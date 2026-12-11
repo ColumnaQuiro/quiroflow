@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { displayRoleDescription, displayRoleName, roleNameTaken, summaryChips, permissionsWithDefaults, type RolePermissions } from '~/utils/rolePermissions'
+import { displayRoleDescription, displayRoleName, roleNameTaken, permissionsWithDefaults, type RolePermissions } from '~/utils/rolePermissions'
 
 // Every role at a glance: what it is for, who holds it, and the handful of
 // permissions that tell it apart from the others. The old page was a bare
 // list of names, so choosing a role for someone meant opening each one and
 // reading thirty switches.
+//
+// «Lujo y simplicidad» (canvas Ajustes 4, 11 Dec 2026): one hairline row per
+// role -- its name, what it is for in the «i», who has it, «Fijo» in plain
+// text for the owner's. The side-by-side comparison table is gone; its route
+// comes back here.
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
@@ -93,10 +98,6 @@ async function createRole() {
   router.push(`/settings/roles/${data.id}`)
 }
 
-const TONES = ['bg-success-bg text-success-text', 'bg-warning-bg text-warning-text', 'bg-info-bg text-info-text', 'bg-brand-tint text-brand-text', 'bg-chip-bg text-ink-700']
-function tone(i: number) {
-  return TONES[i % TONES.length]
-}
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·'
 }
@@ -107,74 +108,62 @@ function describe(r: RoleRow) {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Roles and permissions', 'Roles y permisos')">
-      <NuxtLink
-        to="/settings/roles/compare"
-        data-cy="roles-compare"
-        class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11"
-      >
-        {{ t('Compare roles', 'Comparar roles') }}
-      </NuxtLink>
-      <UiBtn variant="primary" data-cy="roles-new" @click="openNew">
-        {{ t('New role', 'Nuevo rol') }}
-      </UiBtn>
-    </PageHeader>
+    <PageHeader :title="t('Roles and permissions', 'Roles y permisos')" />
 
-    <div class="flex-1 overflow-y-auto">
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="roles-page" :data-ready="ready ? 'true' : undefined">
-          <p class="text-[13.5px] text-ink-muted">{{ t('What each person on the team can see and do.', 'Qué puede ver y hacer cada persona del equipo.') }}</p>
-          <p class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700">
+        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col" data-cy="roles-page" :data-ready="ready ? 'true' : undefined">
+          <div class="flex items-center gap-3">
+            <h2 class="hidden flex-1 text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Roles and permissions', 'Roles y permisos') }}</h2>
+            <UiBtn variant="primary" class="ml-auto" data-cy="roles-new" @click="openNew">
+              {{ t('New role', 'Nuevo rol') }}
+            </UiBtn>
+          </div>
+          <p class="mt-1.5 text-[13.5px] text-ink-muted">
             {{ t('A role is a set of permissions. Each person is given one from their page in', 'Un rol es un conjunto de permisos. Se asigna a cada persona desde su ficha en') }}
-            <NuxtLink to="/settings/team" class="font-normal text-brand-text hover:underline">{{ t('Team', 'Equipo') }}</NuxtLink>.
+            <NuxtLink to="/settings/team" class="text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('Team', 'Equipo') }}</NuxtLink>.
             {{ t('Owners can do everything, whatever role they have.', 'Los propietarios lo pueden todo, tengan el rol que tengan.') }}
           </p>
 
-          <div v-if="!ready" class="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-            <UiSkeleton v-for="i in 4" :key="i" class="h-[150px] rounded-card" />
-          </div>
-          <div v-else class="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+          <section aria-labelledby="h-roles" class="mt-5">
+            <h3 id="h-roles" class="sr-only">{{ t('Roles', 'Roles') }}</h3>
+            <div v-if="!ready" aria-hidden="true">
+              <div v-for="i in 3" :key="i" class="flex h-[60px] items-center gap-4 border-t border-line-row">
+                <UiSkeleton class="h-3.5 w-48 rounded-ctlSm" />
+              </div>
+            </div>
             <NuxtLink
-              v-for="r in roles"
+              v-for="(r, i) in roles"
+              v-else
               :key="r.id"
               :to="`/settings/roles/${r.id}`"
               data-cy="role-card"
               :data-role-name="r.name"
-              class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-5 py-4 hover:border-line-controlHover"
+              class="flex min-h-[60px] items-center gap-4 border-t border-line-row py-2.5 hover:bg-surface-subtle"
+              :class="i === roles.length - 1 ? 'border-b' : ''"
             >
-              <div class="flex items-center gap-2.5">
-                <strong class="flex-1 text-[16px] text-ink-900" data-cy="role-card-name">{{ displayRoleName(r.name, t) }}</strong>
-                <UiPill tone="neutral" v-if="r.is_system">{{ t('Fixed', 'Fijo') }}</UiPill>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-ink-muted" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-              </div>
-              <span v-if="describe(r)" class="text-[13.5px] leading-snug text-ink-500">{{ describe(r) }}</span>
-              <div class="flex flex-wrap gap-1.5">
-                <template v-if="r.is_system">
-                  <UiPill tone="brand">{{ t('Everything', 'Todo') }}</UiPill>
-                </template>
-                <UiPill tone="neutral" v-for="chip in summaryChips(r.permissions, t)" v-else :key="chip">{{ chip }}</UiPill>
-              </div>
-              <div class="flex items-center gap-2" data-cy="role-card-people">
-                <div class="flex gap-1">
+              <span class="flex min-w-0 flex-1 items-center gap-1">
+                <span class="text-[14.5px] text-ink-900" data-cy="role-card-name">{{ displayRoleName(r.name, t) }}</span>
+                <SettingsInfoTip v-if="describe(r)" :text="describe(r)" @click.prevent />
+              </span>
+              <span class="flex items-center gap-2" data-cy="role-card-people">
+                <span class="flex -space-x-1.5">
                   <span
-                    v-for="(m, i) in (membersByRole.get(r.id) ?? []).slice(0, 4)"
+                    v-for="m in (membersByRole.get(r.id) ?? []).slice(0, 4)"
                     :key="m.id"
                     :title="m.full_name"
-                    class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full text-[12px] font-semibold"
-                    :class="tone(i)"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-chip-bg text-[11px] font-medium text-ink-700"
                     data-cy="role-card-avatar"
-                  >
-                    {{ initials(m.full_name) }}
-                  </span>
-                </div>
-                <span v-if="(membersByRole.get(r.id) ?? []).length" class="text-[13px] text-ink-500" data-cy="role-card-count">
-                  {{ (membersByRole.get(r.id) ?? []).length === 1 ? t('1 person', '1 persona') : t(`${(membersByRole.get(r.id) ?? []).length} people`, `${(membersByRole.get(r.id) ?? []).length} personas`) }}
+                  >{{ initials(m.full_name) }}</span>
                 </span>
-                <span v-else class="text-[13px] text-ink-muted" data-cy="role-card-count">{{ t('Nobody has this role', 'Nadie tiene este rol') }}</span>
-              </div>
+                <span v-if="(membersByRole.get(r.id) ?? []).length" class="text-[13.5px] text-ink-500" data-cy="role-card-count">{{ (membersByRole.get(r.id) ?? []).length === 1 ? t('1 person', '1 persona') : t(`${(membersByRole.get(r.id) ?? []).length} people`, `${(membersByRole.get(r.id) ?? []).length} personas`) }}</span>
+                <span v-else class="text-[13.5px] text-ink-500" data-cy="role-card-count">{{ t('Nobody has this role', 'Nadie tiene este rol') }}</span>
+              </span>
+              <span class="w-10 text-right text-[13.5px] text-ink-500">{{ r.is_system ? t('Fixed', 'Fijo') : '' }}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
             </NuxtLink>
-          </div>
+          </section>
         </div>
       </div>
     </div>
@@ -197,7 +186,7 @@ function describe(r: RoleRow) {
             type="text"
             maxlength="60"
             autocomplete="off"
-            class="h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            class="h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none"
             :class="newTried && (nameEmpty || nameTaken) ? 'border-danger-text' : 'border-line-control'"
             :aria-invalid="newTried && (nameEmpty || nameTaken) ? 'true' : undefined"
             aria-describedby="role-new-name-error"
@@ -212,7 +201,7 @@ function describe(r: RoleRow) {
           <select
             v-model="copyFrom"
             data-cy="role-new-copy"
-            class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none"
           >
             <option v-for="r in roles" :key="r.id" :value="r.id">{{ displayRoleName(r.name, t) }}</option>
             <option value="">{{ t('None', 'Ninguno') }}</option>

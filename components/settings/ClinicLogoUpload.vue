@@ -7,7 +7,8 @@ import { IMMUTABLE_CACHE_SECONDS } from '~/utils/storageCache'
 // QR/phone flow (irrelevant here -- staff upload a clinic logo from the
 // settings page they're already on, not from a phone camera).
 const props = defineProps<{ clinicId: string; logoStoragePath: string | null }>()
-const emit = defineEmits<{ uploaded: [] }>()
+// Removing it is the page's to do (one update, beside its other autosaves).
+const emit = defineEmits<{ uploaded: []; remove: [] }>()
 
 const supabase = useSupabaseClient()
 const t = useT()
@@ -57,15 +58,19 @@ function onFileChosen(event: Event) {
 </script>
 
 <template>
-  <div class="flex items-center gap-2">
-    <div class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-ctl border border-line bg-surface-subtle" :title="t('Shown on invoices and the online booking page', 'Se muestra en las facturas y en la página de reserva online')">
-      <img v-if="logoUrl" :src="logoUrl" class="h-full w-full object-contain" :alt="t('Clinic logo', 'Logo de la clínica')" />
-      <span v-else class="text-[11px] text-ink-faint">{{ t('None', 'Ninguno') }}</span>
-    </div>
-    <button type="button" class="text-[12px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-50" :disabled="uploading" @click="pick">
-      {{ uploading ? '…' : logoUrl ? t('Replace', 'Sustituir') : t('Upload', 'Subir') }}
-    </button>
+  <div class="flex flex-wrap items-center gap-3" data-cy="clinic-logo">
+    <template v-if="logoUrl">
+      <span class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-ctl border border-line bg-surface">
+        <img :src="logoUrl" class="h-full w-full object-contain" :alt="t('Clinic logo', 'Logo de la clínica')" />
+      </span>
+      <UiBtn variant="ghost" size="sm" :disabled="uploading" data-cy="clinic-logo-change" @click="pick">{{ uploading ? '…' : t('Change', 'Cambiar') }}</UiBtn>
+      <UiBtn variant="ghost" size="sm" :disabled="uploading" data-cy="clinic-logo-remove" @click="emit('remove')">{{ t('Remove', 'Quitar') }}</UiBtn>
+    </template>
+    <template v-else>
+      <span class="text-[14px] text-ink-500">{{ t('None of its own', 'Ninguno propio') }}</span>
+      <UiBtn variant="ghost" size="sm" :disabled="uploading" data-cy="clinic-logo-upload" @click="pick">{{ uploading ? '…' : t('Use one of its own', 'Usar uno propio') }}</UiBtn>
+    </template>
     <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFileChosen" />
-    <p v-if="error" class="text-[11px] text-danger-text">{{ error }}</p>
+    <p v-if="error" class="w-full text-[13px] text-danger-text">{{ error }}</p>
   </div>
 </template>

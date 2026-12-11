@@ -7,6 +7,10 @@ import type { PermissionRow } from '~/utils/rolePermissions'
 // two-way choices are a radiogroup named by theirs. The old rows were an
 // unnamed role="switch" beside a <span>, which a screen reader announced as
 // "switch, off" with nothing to say what it switched.
+//
+// «Lujo y simplicidad» (canvas Ajustes 4): the name on the left, what it
+// means in the «i» beside it, and the control on the right -- a black switch,
+// or the choices side by side.
 
 const props = defineProps<{ row: PermissionRow; modelValue: string | boolean; disabled?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [string | boolean] }>()
@@ -35,37 +39,37 @@ function onKey(e: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <div v-if="row.kind === 'toggle'" class="flex items-start gap-3.5 border-t border-line-row py-3" data-cy="role-perm" :data-key="row.key">
-    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-      <label :for="uid" class="cursor-pointer text-[14.5px] font-normal text-ink-900" :class="disabled ? 'cursor-default' : ''">{{ row.label }}</label>
-      <span v-if="row.description" :id="`${uid}-d`" class="text-[13px] leading-snug text-ink-500">{{ row.description }}</span>
-    </div>
+  <div v-if="row.kind === 'toggle'" class="flex min-h-[56px] items-center gap-4 border-t border-line-row py-2" data-cy="role-perm" :data-key="row.key">
+    <span class="flex min-w-0 flex-1 items-center gap-1">
+      <label :for="uid" class="cursor-pointer text-[14.5px] text-ink-900" :class="disabled ? 'cursor-default' : ''">{{ row.label }}</label>
+      <SettingsInfoTip v-if="row.description" :text="row.description" />
+    </span>
     <button
       :id="uid"
       type="button"
       role="switch"
       :aria-checked="modelValue === true"
-      :aria-describedby="row.description ? `${uid}-d` : undefined"
+      :aria-description="row.description || undefined"
       :disabled="disabled"
       data-cy="role-perm-switch"
-      class="relative my-[9px] h-[26px] w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-      :class="modelValue === true ? 'bg-brand' : 'bg-toggle-off'"
+      class="relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      :class="modelValue === true ? 'bg-ink-900' : 'bg-toggle-off'"
       @click="emit('update:modelValue', !(modelValue === true))"
     >
-      <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow transition-transform" :class="modelValue === true ? 'translate-x-[18px]' : 'translate-x-0'" />
+      <span class="absolute left-[3px] top-[3px] h-4 w-4 rounded-full bg-surface shadow-card transition-transform" :class="modelValue === true ? 'translate-x-4' : 'translate-x-0'" />
     </button>
   </div>
 
-  <div v-else class="flex flex-col gap-2 border-t border-line-row py-3" data-cy="role-perm" :data-key="row.key">
-    <div class="flex flex-col gap-0.5">
-      <span :id="`${uid}-l`" class="text-[14.5px] font-normal text-ink-900">{{ row.label }}</span>
-      <span v-if="row.description" :id="`${uid}-d`" class="text-[13px] leading-snug text-ink-500">{{ row.description }}</span>
-    </div>
+  <div v-else class="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2" data-cy="role-perm" :data-key="row.key">
+    <span class="flex min-w-0 flex-1 items-center gap-1">
+      <span :id="`${uid}-l`" class="text-[14.5px] text-ink-900">{{ row.label }}</span>
+      <SettingsInfoTip v-if="row.description" :text="row.description" />
+    </span>
     <div
       role="radiogroup"
       :aria-labelledby="`${uid}-l`"
-      :aria-describedby="row.description ? `${uid}-d` : undefined"
-      class="flex flex-wrap gap-0.5 rounded-ctl bg-chip-bg p-[3px] sm:flex-nowrap"
+      :aria-description="row.description || undefined"
+      class="inline-flex flex-wrap rounded-[9px] bg-chip-bg p-[3px]"
     >
       <button
         v-for="(o, i) in row.options"
@@ -77,8 +81,8 @@ function onKey(e: KeyboardEvent, index: number) {
         :disabled="disabled"
         data-cy="role-perm-option"
         :data-value="o.value"
-        class="min-h-9 touch:min-h-11 flex-1 rounded-ctl px-2 text-[13.5px] font-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed"
-        :class="modelValue === o.value ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-700'"
+        class="h-[30px] rounded-[7px] px-3 text-[13.5px] focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900 disabled:cursor-not-allowed touch:h-11"
+        :class="modelValue === o.value ? 'bg-surface font-medium text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-700'"
         @click="pick(o.value)"
         @keydown="onKey($event, i)"
       >

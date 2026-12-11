@@ -5,6 +5,10 @@ import { hasBusinessHoursConfigured, type BusinessHours } from '~/utils/business
 // everything about them is edited. The old Settings -> Practitioners page is
 // the "Nombres importados sin vincular" section here: it never managed
 // practitioners, only linked names on imported appointments to real people.
+//
+// «Lujo y simplicidad» (canvas Ajustes 4, 11 Dec 2026): hairline rows with
+// what each person is in one plain line, a missing second factor as an amber
+// dot rather than a tag, and the invites and «Exigir 2FA» as rows too.
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
@@ -88,6 +92,9 @@ function roleName(id: string | null) {
   const name = roles.value.find((r) => r.id === id)?.name
   if (!name) return t('No role', 'Sin rol')
   return name === 'Owner' ? t('Owner', 'Propietario') : name === 'Practitioner' ? t('Practitioner', 'Profesional') : name === 'Front Desk' ? t('Front Desk', 'Recepción') : name
+}
+function roleIsOwner(id: string | null) {
+  return roles.value.find((r) => r.id === id)?.name === 'Owner'
 }
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·'
@@ -330,166 +337,186 @@ async function setRequireTwoFactor(next: boolean) {
 onMounted(() => {
   if (window.location.hash === '#importados') nextTick(() => document.getElementById('importados')?.scrollIntoView())
 })
+
+const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Team', 'Equipo')">
-      <UiBtn variant="primary" data-cy="team-invite" @click="openInvite()">
-        {{ t('Invite', 'Invitar') }}
-      </UiBtn>
-    </PageHeader>
-    <div class="flex-1 overflow-y-auto">
+    <PageHeader :title="t('Team', 'Equipo')" />
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-5" data-cy="team-page" :data-ready="loading ? undefined : 'true'">
-          <p class="text-[13.5px] text-ink-muted">{{ t('Who signs in to QuiroFlow, with which role, and who of them sees patients.', 'Quién entra en QuiroFlow, con qué rol, y quién atiende pacientes.') }}</p>
-
-          <div v-if="seatAllowance !== null" class="flex items-center gap-4 rounded-card border border-line bg-surface px-4 py-3.5" data-cy="team-seats">
-            <div class="flex flex-1 flex-col gap-2">
-              <span class="text-[14px] text-ink-700">
-                <strong>{{ t(`${practitionersInUse} of ${seatAllowance} practitioner seats`, `${practitionersInUse} de ${seatAllowance} plazas de profesional`) }}</strong>
-                {{ t('on your plan · staff who do not see patients take no seat', 'en tu plan · el personal que no atiende pacientes no ocupa plaza') }}
-              </span>
-              <div role="progressbar" :aria-label="t('Seats used', 'Plazas usadas')" :aria-valuenow="practitionersInUse" aria-valuemin="0" :aria-valuemax="seatAllowance" class="h-1.5 overflow-hidden rounded-full bg-line-row">
-                <div class="h-full bg-brand" :style="{ width: `${Math.min(100, (practitionersInUse / Math.max(1, seatAllowance)) * 100)}%` }" />
-              </div>
+        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-10" data-cy="team-page" :data-ready="loading ? undefined : 'true'">
+          <header class="flex flex-col gap-1.5">
+            <div class="flex items-center gap-3">
+              <h2 class="hidden flex-1 text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Team', 'Equipo') }}</h2>
+              <UiBtn variant="primary" class="ml-auto" data-cy="team-invite" @click="openInvite()">
+                {{ t('Invite', 'Invitar') }}
+              </UiBtn>
             </div>
-            <NuxtLink to="/subscription" class="text-[13.5px] font-normal text-brand-text hover:underline">{{ t('Add seats', 'Añadir plazas') }}</NuxtLink>
-          </div>
+            <p class="text-[13.5px] text-ink-muted">{{ t('Who signs in to QuiroFlow, with which role, and who of them sees patients.', 'Quién entra en QuiroFlow, con qué rol, y quién atiende pacientes.') }}</p>
+            <p v-if="seatAllowance !== null" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-500" data-cy="team-seats">
+              <span>{{ t(`${practitionersInUse} of ${seatAllowance} practitioner seats`, `${practitionersInUse} de ${seatAllowance} plazas de profesional`) }}</span>
+              <span role="progressbar" :aria-label="t('Seats used', 'Plazas usadas')" :aria-valuenow="practitionersInUse" aria-valuemin="0" :aria-valuemax="seatAllowance" class="h-1 w-24 overflow-hidden rounded-full bg-line-row">
+                <span class="block h-full bg-ink-900" :style="{ width: `${Math.min(100, (practitionersInUse / Math.max(1, seatAllowance)) * 100)}%` }" />
+              </span>
+              <SettingsInfoTip :text="t('Staff who do not see patients take no seat.', 'El personal que no atiende pacientes no ocupa plaza.')" />
+              <NuxtLink to="/subscription" class="text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('Add seats', 'Añadir plazas') }}</NuxtLink>
+            </p>
+          </header>
 
           <!-- Members -->
-          <section aria-labelledby="h-members" class="overflow-hidden rounded-card border border-line bg-surface">
-            <h2 id="h-members" class="px-[18px] pt-[18px] text-[16px] font-semibold text-ink-900">{{ t('Team', 'Equipo') }}</h2>
-            <div class="flex flex-wrap items-center gap-2 px-[18px] pb-2.5 pt-3.5">
-              <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="team-search" :aria-label="t('Search the team', 'Buscar en el equipo')" :placeholder="t('Search by name', 'Buscar por nombre')" class="h-9 touch:h-11 min-w-[200px] flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none" />
-              <button
-                v-for="f in [
-                  { key: 'all', label: t(`All · ${active.length}`, `Todos · ${active.length}`) },
-                  { key: 'practitioners', label: t(`Practitioners · ${practitionersInUse}`, `Profesionales · ${practitionersInUse}`) },
-                  { key: 'no2fa', label: t(`Without two-factor · ${membersWithoutTwoFactor.length}`, `Sin verificación en dos pasos · ${membersWithoutTwoFactor.length}`) },
-                ]"
-                :key="f.key"
-                type="button"
-                :aria-pressed="filter === f.key"
-                class="h-9 touch:h-11 rounded-ctl border px-3 text-[13.5px] font-normal"
-                :class="filter === f.key ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700 hover:bg-surface-subtle'"
-                @click="filter = f.key as 'all' | 'practitioners' | 'no2fa'"
-              >
-                {{ f.label }}
-              </button>
+          <section aria-labelledby="h-members">
+            <h2 id="h-members" class="sr-only">{{ t('Team', 'Equipo') }}</h2>
+            <div class="flex flex-wrap items-center gap-3 pb-3">
+              <label class="relative block w-full sm:w-60">
+                <span class="sr-only">{{ t('Search the team', 'Buscar en el equipo') }}</span>
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
+                <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="team-search" :placeholder="t('Search by name', 'Buscar por nombre')" class="h-9 w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11" />
+              </label>
+              <span role="radiogroup" :aria-label="t('Show', 'Mostrar')" class="inline-flex flex-wrap rounded-[9px] bg-chip-bg p-[3px]">
+                <button
+                  v-for="f in [
+                    { key: 'all', label: t(`All ${active.length}`, `Todos ${active.length}`) },
+                    { key: 'practitioners', label: t(`See patients ${practitionersInUse}`, `Atienden pacientes ${practitionersInUse}`) },
+                    { key: 'no2fa', label: t(`Without two-factor ${membersWithoutTwoFactor.length}`, `Sin verificación en dos pasos ${membersWithoutTwoFactor.length}`) },
+                  ]"
+                  :key="f.key"
+                  type="button"
+                  role="radio"
+                  :aria-checked="filter === f.key"
+                  :data-cy="`team-filter-${f.key}`"
+                  class="h-[30px] rounded-[7px] px-3 text-[13.5px] touch:h-11"
+                  :class="filter === f.key ? 'bg-surface font-medium text-ink-900 shadow-card' : 'text-ink-500'"
+                  @click="filter = f.key as 'all' | 'practitioners' | 'no2fa'"
+                >
+                  {{ f.label }}
+                </button>
+              </span>
             </div>
-            <div v-if="loading" class="space-y-2 p-[18px]"><UiSkeleton v-for="i in 3" :key="i" class="h-14 w-full rounded-ctl" /></div>
+            <div v-if="loading" aria-hidden="true">
+              <div v-for="i in 3" :key="i" class="flex h-[68px] items-center gap-4 border-t border-line-row">
+                <UiSkeleton class="h-9 w-9 rounded-full" />
+                <UiSkeleton class="h-3.5 w-56 rounded-ctlSm" />
+              </div>
+            </div>
             <NuxtLink
-              v-for="m in visible"
+              v-for="(m, i) in visible"
               v-else
               :key="m.id"
               :to="`/settings/team/${m.id}`"
               data-cy="team-member-row"
               :data-member-id="m.id"
-              class="flex min-h-[72px] items-center gap-3.5 border-t border-line-row px-[18px] py-3 hover:bg-surface-subtle"
+              class="flex min-h-[68px] items-center gap-4 border-t border-line-row py-3 hover:bg-surface-subtle"
+              :class="i === visible.length - 1 ? 'border-b' : ''"
             >
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold text-white" :style="{ backgroundColor: m.color }">{{ initials(m.full_name) }}</span>
-              <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-                <div class="flex flex-wrap items-center gap-2">
-                  <strong class="text-[15.5px] text-ink-900">{{ m.full_name }}</strong>
-                  <UiPill tone="neutral" v-if="m.id === store.teamMember?.id">{{ t('You', 'Tú') }}</UiPill>
-                  <UiPill tone="brand" v-if="m.is_owner" data-cy="team-row-owner">{{ t('Owner', 'Propietario') }}</UiPill>
-                </div>
-                <div class="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold">
-                  <UiPill tone="neutral" data-cy="team-row-role">{{ roleName(m.role_id) }}</UiPill>
-                  <UiPill tone="info" v-if="m.is_practitioner" data-cy="team-row-practitioner">{{ t('Practitioner', 'Profesional') }}</UiPill>
-                  <UiPill tone="neutral" v-else>{{ t('Does not see patients', 'No atiende pacientes') }}</UiPill>
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-medium text-white" :style="{ backgroundColor: m.color }" aria-hidden="true">{{ initials(m.full_name) }}</span>
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="text-[14.5px] text-ink-900">{{ m.full_name }}<span v-if="m.id === store.teamMember?.id" class="text-ink-500"> ({{ t('you', 'tú') }})</span></span>
+                <span class="text-[13px] text-ink-500">
+                  <span v-if="m.is_owner" data-cy="team-row-owner">{{ t('Owner', 'Propietario') }}</span>
+                  <template v-if="!(m.is_owner && roleIsOwner(m.role_id))"><template v-if="m.is_owner"> · </template><span data-cy="team-row-role">{{ roleName(m.role_id) }}</span></template>
+                  · <span v-if="m.is_practitioner" data-cy="team-row-practitioner">{{ t('sees patients', 'atiende pacientes') }}</span><span v-else>{{ t('does not see patients', 'no atiende pacientes') }}</span>
                   <template v-if="m.is_practitioner">
-                    <UiPill tone="success" v-if="m.online_booking_enabled">{{ t('Online booking', 'Reserva online') }}</UiPill>
-                    <UiPill tone="neutral" v-else>{{ t('Not bookable online', 'No se reserva online') }}</UiPill>
-                    <UiPill tone="neutral" v-if="hasOwnHours(m)">{{ t('Own hours', 'Horario propio') }}</UiPill>
-                    <UiPill tone="neutral" v-if="hoursPerClinic.has(m.id)" data-cy="team-hours-per-clinic">{{ t('Hours per clinic', 'Horario por sede') }}</UiPill>
+                    · {{ m.online_booking_enabled ? t('online booking', 'reserva online') : t('not bookable online', 'no se reserva online') }}
+                    <template v-if="hoursPerClinic.has(m.id)"> · <span data-cy="team-hours-per-clinic">{{ t('hours per clinic', 'horario por sede') }}</span></template>
+                    <template v-else-if="hasOwnHours(m)"> · {{ t('own hours', 'horario propio') }}</template>
                   </template>
-                  <UiPill tone="neutral">{{ clinicsText(m.id) }}</UiPill>
-                  <UiPill tone="success" v-if="twoFactorEnrolled.has(m.id)">{{ t('Two-factor', 'Verificación en dos pasos') }}</UiPill>
-                  <UiPill tone="warning" v-else>{{ t('No two-factor', 'Sin verificación en dos pasos') }}</UiPill>
-                </div>
-              </div>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                  <template v-if="store.clinics.length > 1"> · {{ clinicsText(m.id) }}</template>
+                </span>
+              </span>
+              <span v-if="!twoFactorEnrolled.has(m.id)" class="hidden shrink-0 items-center gap-[7px] text-[13px] text-ink-500 sm:inline-flex" data-cy="team-row-no-2fa">
+                <span class="h-[7px] w-[7px] rounded-full bg-warning-accent" aria-hidden="true" />{{ t('No two-factor', 'Sin verificación en dos pasos') }}
+              </span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
             </NuxtLink>
-            <p v-if="!loading && visible.length === 0" class="border-t border-line-row px-[18px] py-5 text-[14px] text-ink-muted">{{ t('Nobody matches.', 'Nadie coincide.') }}</p>
-            <details v-if="deactivated.length" class="border-t border-line" open data-cy="team-deactivated">
-              <summary class="flex min-h-[52px] cursor-pointer items-center px-[18px] text-[14px] font-semibold text-ink-700">{{ t(`Deactivated · ${deactivated.length}`, `Desactivados · ${deactivated.length}`) }}</summary>
-              <div v-for="m in deactivated" :key="m.id" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-3" data-cy="team-deactivated-row" :data-member-id="m.id">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[13px] font-semibold text-chip-text">{{ initials(m.full_name) }}</span>
-                <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <strong class="text-[15px] text-ink-700">{{ m.full_name }}</strong>
-                  <span class="text-[13px] text-ink-muted">{{ t(`Deactivated ${formatShortDate(m.deleted_at!)} · their appointments, notes and payments are kept`, `Desactivado el ${formatShortDate(m.deleted_at!)} · sus citas, notas y cobros se conservan`) }}</span>
-                </div>
-                <UiBtn data-cy="team-reactivate" @click="reactivate(m)">{{ t('Reactivate', 'Reactivar') }}</UiBtn>
-              </div>
-            </details>
+            <p v-if="!loading && visible.length === 0" class="border-y border-line-row py-5 text-[14px] text-ink-muted">{{ t('Nobody matches.', 'Nadie coincide.') }}</p>
           </section>
 
           <!-- Pending invites -->
-          <section v-if="invites.length" aria-labelledby="h-invites" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-6" data-cy="team-invites">
-            <div class="flex flex-col gap-1">
-              <h2 id="h-invites" class="text-[16px] font-semibold text-ink-900">{{ t(`Pending invites · ${invites.length}`, `Invitaciones pendientes · ${invites.length}`) }}</h2>
-              <p class="text-[13px] text-ink-muted">{{ t('Whoever opens the link joins with that role. Invites do not expire: revoke the ones you no longer want.', 'Quien abra el enlace entra con ese rol. Las invitaciones no caducan: revoca las que ya no quieras.') }}</p>
-            </div>
-            <div v-for="i in invites" :key="i.id" class="flex flex-wrap items-center gap-2.5 border-t border-line-row pt-3" data-cy="team-invite-row">
-              <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                <strong class="text-[14.5px] text-ink-900">{{ inviteTitle(i) }}</strong>
-                <span class="text-[13px] text-ink-500">{{ inviteMeta(i) }}</span>
-              </div>
-              <UiBtn data-cy="team-invite-copy" @click="copyInvite(i)">{{ t('Copy link', 'Copiar enlace') }}</UiBtn>
-              <UiBtn v-if="i.email" data-cy="team-invite-resend" :disabled="resending === i.id" @click="resend(i)">{{ t('Resend email', 'Reenviar email') }}</UiBtn>
-              <button type="button" data-cy="team-invite-revoke" class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-normal text-ink-500 hover:bg-surface-subtle hover:text-ink-700" @click="revokeFor = i">{{ t('Revoke', 'Revocar') }}</button>
+          <section v-if="invites.length" aria-labelledby="h-invites" data-cy="team-invites">
+            <h2 id="h-invites" class="flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900">
+              {{ t('Pending invites', 'Invitaciones pendientes') }}
+              <SettingsInfoTip :text="t('Whoever opens the link joins with that role. Invites do not expire: revoke the ones you no longer want.', 'Quien abra el enlace entra con ese rol. Las invitaciones no caducan: revoca las que ya no quieras.')" />
+            </h2>
+            <div v-for="(inv, n) in invites" :key="inv.id" class="flex min-h-[60px] flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-row py-2.5" :class="n === invites.length - 1 ? 'border-b' : ''" data-cy="team-invite-row">
+              <span class="flex min-w-[220px] flex-1 flex-col gap-0.5">
+                <span class="text-[14.5px] text-ink-900">{{ inviteTitle(inv) }}</span>
+                <span class="text-[13px] text-ink-500">{{ inviteMeta(inv) }}</span>
+              </span>
+              <button type="button" data-cy="team-invite-copy" :class="iconBtn" :aria-label="t('Copy link', 'Copiar enlace')" :title="t('Copy link', 'Copiar enlace')" @click="copyInvite(inv)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>
+              </button>
+              <button v-if="inv.email" type="button" data-cy="team-invite-resend" :class="iconBtn" :disabled="resending === inv.id" :aria-label="t('Resend email', 'Reenviar email')" :title="t('Resend email', 'Reenviar email')" @click="resend(inv)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13" /><path d="M22 2l-7 20-4-9-9-4 20-7z" /></svg>
+              </button>
+              <button type="button" data-cy="team-invite-revoke" :class="iconBtn" :aria-label="t('Revoke', 'Revocar')" :title="t('Revoke', 'Revocar')" @click="revokeFor = inv">
+                <UiCloseIcon class="!h-3.5 !w-3.5" />
+              </button>
             </div>
           </section>
 
           <!-- Imported names -->
-          <section v-if="importedNames.length" id="importados" aria-labelledby="h-imported" class="flex scroll-mt-4 flex-col gap-3 rounded-card border border-line bg-surface p-6" data-cy="team-imported">
-            <div class="flex flex-col gap-1">
-              <h2 id="h-imported" class="text-[16px] font-semibold text-ink-900">{{ t(`Imported names not linked · ${importedNames.length}`, `Nombres importados sin vincular · ${importedNames.length}`) }}</h2>
-              <p class="text-[13px] leading-snug text-ink-muted">{{ t('Appointments imported from PracticeHub that only carry the practitioner\'s name. Link them to someone on the team, or invite that person so they become theirs when they join.', 'Citas importadas de PracticeHub que solo traen el nombre del profesional. Vincúlalas a alguien del equipo, o invítale para que sean suyas al entrar.') }}</p>
-            </div>
-            <div v-for="n in importedNames" :key="n.name" class="flex flex-wrap items-center gap-2.5 border-t border-line-row pt-3" data-cy="team-imported-row" :data-name="n.name">
-              <div class="flex min-w-[180px] flex-1 flex-col gap-0.5">
-                <strong class="text-[14.5px] text-ink-900">{{ n.name }}</strong>
+          <section v-if="importedNames.length" id="importados" aria-labelledby="h-imported" class="scroll-mt-4" data-cy="team-imported">
+            <h2 id="h-imported" class="flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900">
+              {{ t('Imported names not linked', 'Nombres importados sin vincular') }}
+              <SettingsInfoTip :text="t('Appointments imported from PracticeHub that only carry the practitioner\'s name. Link them to someone on the team, or invite that person so they become theirs when they join.', 'Citas importadas de PracticeHub que solo traen el nombre del profesional. Vincúlalas a alguien del equipo, o invítale para que sean suyas al entrar.')" />
+            </h2>
+            <div v-for="(n, k) in importedNames" :key="n.name" class="flex min-h-[60px] flex-wrap items-center gap-2.5 border-t border-line-row py-2.5" :class="k === importedNames.length - 1 ? 'border-b' : ''" data-cy="team-imported-row" :data-name="n.name">
+              <span class="flex min-w-[180px] flex-1 flex-col gap-0.5">
+                <span class="text-[14.5px] text-ink-900">{{ n.name }}</span>
                 <span class="text-[13px] text-ink-500">{{ t(`${n.count} appointments`, `${n.count} citas`) }}</span>
-              </div>
+              </span>
               <p v-if="pendingInviteFor(n.name)" class="text-[13px] text-ink-500" data-cy="team-imported-pending">
                 {{ t(`Invited (${inviteTitle(pendingInviteFor(n.name)!)}): they become theirs when they accept.`, `Invitación enviada (${inviteTitle(pendingInviteFor(n.name)!)}): serán suyas cuando la acepte.`) }}
               </p>
               <template v-else>
-              <select v-model="linkTarget[n.name]" data-cy="team-imported-target" :aria-label="t(`Link ${n.name} to`, `Vincular ${n.name} a`)" class="h-9 touch:h-11 w-[220px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none">
-                <option :value="undefined" disabled>{{ t('Link to…', 'Vincular a…') }}</option>
-                <option v-for="m in active" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-              </select>
-              <UiBtn data-cy="team-imported-link" :disabled="!linkTarget[n.name]" @click="askLink(n)">{{ t('Link', 'Vincular') }}</UiBtn>
-              <button type="button" data-cy="team-imported-invite" class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-normal text-brand-text hover:bg-surface-subtle" @click="openInvite({ name: n.name, link: n.name })">{{ t('Invite as practitioner', 'Invitar como profesional') }}</button>
+                <select v-model="linkTarget[n.name]" data-cy="team-imported-target" :aria-label="t(`Link ${n.name} to`, `Vincular ${n.name} a`)" class="h-9 w-[220px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11">
+                  <option :value="undefined" disabled>{{ t('Link to…', 'Vincular a…') }}</option>
+                  <option v-for="m in active" :key="m.id" :value="m.id">{{ m.full_name }}</option>
+                </select>
+                <UiBtn data-cy="team-imported-link" :disabled="!linkTarget[n.name]" @click="askLink(n)">{{ t('Link', 'Vincular') }}</UiBtn>
+                <UiBtn variant="ghost" data-cy="team-imported-invite" @click="openInvite({ name: n.name, link: n.name })">{{ t('Invite as practitioner', 'Invitar como profesional') }}</UiBtn>
               </template>
             </div>
           </section>
 
-          <!-- Require two-factor -->
-          <section aria-labelledby="h-2fa" class="flex items-start gap-3.5 rounded-card border border-line bg-surface p-6" data-testid="require-two-factor">
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
-              <h2 id="h-2fa" class="text-[16px] font-semibold text-ink-900">{{ t('Require two-factor authentication', 'Exigir verificación en dos pasos') }}</h2>
-              <p class="text-[13px] leading-snug text-ink-muted">
-                {{ t('Everyone on the team signs in with their password and a 6-digit code from an authenticator app. Anyone who has not set it up is asked to the next time they open QuiroFlow.', 'Todo el equipo inicia sesión con su contraseña y un código de 6 dígitos de una app de autenticación. A quien no lo tenga configurado se le pedirá la próxima vez que abra QuiroFlow.') }}
-              </p>
-              <p v-if="!requireTwoFactor && !myTwoFactorVerified && !loading" class="text-[13px] font-semibold text-warning-text">
+          <!-- Security -->
+          <section aria-labelledby="h-2fa" data-testid="require-two-factor">
+            <h2 id="h-2fa" class="pb-3 text-[16px] font-medium text-ink-900">{{ t('Security', 'Seguridad') }}</h2>
+            <div class="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-1 border-y border-line-row py-2">
+              <span class="flex min-w-0 flex-1 items-center gap-1 text-[14.5px] text-ink-900">
+                {{ t('Require two-factor authentication', 'Exigir verificación en dos pasos') }}
+                <SettingsInfoTip :text="t('Everyone on the team signs in with their password and a 6-digit code from an authenticator app. Anyone who has not set it up is asked to the next time they open QuiroFlow.', 'Todo el equipo inicia sesión con su contraseña y un código de 6 dígitos de una app de autenticación. A quien no lo tenga configurado se le pedirá la próxima vez que abra QuiroFlow.')" />
+              </span>
+              <SettingsToggle
+                :model-value="requireTwoFactor"
+                tone="ink"
+                :disabled="loading || savingRequirement || (!requireTwoFactor && !myTwoFactorVerified)"
+                :aria-label="t('Require two-factor authentication', 'Exigir verificación en dos pasos')"
+                @update:model-value="onRequireToggle"
+              />
+              <p v-if="!requireTwoFactor && !myTwoFactorVerified && !loading" class="w-full text-[13.5px] text-ink-500">
                 {{ t('Set up two-factor on your own login first, in', 'Primero configura la verificación en dos pasos en tu propio acceso, en') }}
-                <NuxtLink to="/account" class="underline">{{ t('Account Settings', 'Ajustes de la Cuenta') }}</NuxtLink>.
+                <NuxtLink to="/account" class="text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('Account Settings', 'Ajustes de la Cuenta') }}</NuxtLink>.
               </p>
-              <p v-else-if="membersWithoutTwoFactor.length > 0" class="text-[13px] font-normal text-warning-text">
+              <p v-else-if="membersWithoutTwoFactor.length > 0" class="w-full text-[13.5px] text-ink-500">
                 {{ t('Not set up yet:', 'Aún sin configurar:') }} {{ membersWithoutTwoFactor.map((m) => m.full_name).join(', ') }}
               </p>
             </div>
-            <SettingsToggle
-              :model-value="requireTwoFactor"
-              :disabled="loading || savingRequirement || (!requireTwoFactor && !myTwoFactorVerified)"
-              :aria-label="t('Require two-factor authentication', 'Exigir verificación en dos pasos')"
-              @update:model-value="onRequireToggle"
-            />
+          </section>
+
+          <section v-if="deactivated.length" aria-labelledby="h-deactivated" data-cy="team-deactivated">
+            <h2 id="h-deactivated" class="pb-3 text-[16px] font-medium text-ink-900">{{ t('Deactivated', 'Desactivados') }}</h2>
+            <div v-for="(m, k) in deactivated" :key="m.id" class="flex min-h-[60px] items-center gap-4 border-t border-line-row py-2.5" :class="k === deactivated.length - 1 ? 'border-b' : ''" data-cy="team-deactivated-row" :data-member-id="m.id">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[13px] font-medium text-ink-500" aria-hidden="true">{{ initials(m.full_name) }}</span>
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <NuxtLink :to="`/settings/team/${m.id}`" class="text-[14.5px] text-ink-700 hover:text-ink-900">{{ m.full_name }}</NuxtLink>
+                <span class="text-[13px] text-ink-500">{{ t(`Deactivated ${formatShortDate(m.deleted_at!)} · their appointments, notes and payments are kept`, `Desactivado el ${formatShortDate(m.deleted_at!)} · sus citas, notas y cobros se conservan`) }}</span>
+              </span>
+              <UiBtn data-cy="team-reactivate" @click="reactivate(m)">{{ t('Reactivate', 'Reactivar') }}</UiBtn>
+            </div>
           </section>
         </div>
       </div>

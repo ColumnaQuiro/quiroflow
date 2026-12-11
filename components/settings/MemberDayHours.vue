@@ -9,9 +9,9 @@ import { formatShift, parseShift, type ShiftRanges } from '../../utils/staffShif
 // writes, and since that migration the calendar, online booking, the patient
 // app, the staff app and the AI receptionist all read them.
 //
-// Saved as soon as it is added or removed, like Ausencia below it, rather
-// than with the page's Guardar: it is a fact about a date, not part of the
-// profile being edited.
+// Saved as soon as it is added or removed, like everything on the redesigned
+// page around it (canvas Ajustes 4): one hairline row, what it is in the «i»,
+// and the days under it.
 const props = defineProps<{ memberId: string; name: string }>()
 const t = useT()
 const supabase = useSupabaseClient()
@@ -86,28 +86,31 @@ async function remove(day: string) {
   await load()
 }
 
-const button = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50'
+const button = 'h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-muted2 hover:bg-surface-subtle disabled:opacity-50'
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
-  <div class="flex flex-col gap-3" data-cy="member-day-hours">
-    <div class="flex flex-col gap-1">
-      <span class="text-[14.5px] font-normal text-ink-900">{{ t('Days with different hours', 'Días con horario especial') }}</span>
-      <span class="text-[12.5px] leading-snug text-ink-muted">{{ t('A day they work outside their usual hours, or one they do not work. Only that date changes: the calendar, online booking and the receptionist offer it as set here.', 'Un día que trabaja fuera de su horario, o uno que no trabaja. Solo cambia esa fecha: la agenda, la reserva online y la recepcionista lo ofrecen tal como lo pongas aquí.') }}</span>
+  <div class="flex flex-col gap-2 border-t border-line-row py-2" data-cy="member-day-hours">
+    <div class="flex min-h-[40px] flex-wrap items-center gap-x-4 gap-y-2">
+      <span class="flex items-center gap-1 text-[14.5px] text-ink-900 sm:w-[260px] sm:shrink-0">
+        {{ t('Days with different hours', 'Días con horario especial') }}
+        <SettingsInfoTip :text="t('A day they work outside their usual hours, or one they do not work. Only that date changes: the calendar, online booking and the receptionist offer it as set here.', 'Un día que trabaja fuera de su horario, o uno que no trabaja. Solo cambia esa fecha: la agenda, la reserva online y la recepcionista lo ofrecen tal como lo pongas aquí.')" />
+      </span>
+      <span class="flex-1 text-[14px] text-ink-500">{{ days.length ? '' : t('None', 'Ninguno') }}</span>
+      <button v-if="!adding" type="button" :class="button" :disabled="!loaded" data-cy="member-day-hours-add" @click="startAdding">{{ t('Add a day', 'Añadir un día') }}</button>
     </div>
 
-    <ul v-if="days.length" class="flex flex-col rounded-ctl border border-line">
-      <li v-for="d in days" :key="d.day" class="flex flex-wrap items-center gap-2 border-t border-line-row px-3.5 py-2.5 text-[14px] first:border-t-0" data-cy="member-day-hours-row">
-        <span class="min-w-0 flex-1 font-medium first-letter:uppercase text-ink-900">{{ fmt(d.day) }}</span>
+    <ul v-if="days.length" class="flex flex-col sm:pl-[276px]">
+      <li v-for="d in days" :key="d.day" class="flex flex-wrap items-center gap-2 py-1 text-[14px]" data-cy="member-day-hours-row">
+        <span class="min-w-0 flex-1 first-letter:uppercase text-ink-900">{{ fmt(d.day) }}</span>
         <span v-if="d.ranges.length" class="text-ink-700">{{ formatShift(d.ranges) }}</span>
         <span v-else class="text-ink-500">{{ t('Not working', 'No trabaja') }}</span>
-        <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-brand-text hover:bg-surface-subtle disabled:opacity-50" :disabled="removing === d.day" data-cy="member-day-hours-remove" @click="remove(d.day)">{{ t('Remove', 'Quitar') }}</button>
+        <button type="button" class="h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50" :disabled="removing === d.day" data-cy="member-day-hours-remove" @click="remove(d.day)">{{ t('Remove', 'Quitar') }}</button>
       </li>
     </ul>
 
-    <button v-if="!adding" type="button" :class="[button, 'self-start']" :disabled="!loaded" data-cy="member-day-hours-add" @click="startAdding">{{ t('Add a day', 'Añadir un día') }}</button>
-    <form v-else class="flex flex-col gap-3 rounded-ctl border border-line p-4" data-cy="member-day-hours-form" @submit.prevent="save">
+    <form v-if="adding" class="flex flex-col gap-3 py-2 sm:pl-[276px]" data-cy="member-day-hours-form" @submit.prevent="save">
       <div class="flex flex-wrap items-end gap-3">
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Day', 'Día') }}

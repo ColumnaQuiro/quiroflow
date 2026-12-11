@@ -14,7 +14,11 @@ import { absenceKindLabel, isOpenEndedAbsence, OPEN_ENDED_ABSENCE } from '../../
 // Their visits already booked inside it are not touched here: the count is
 // shown, and "Mover o cancelar sus citas" opens the calendar's Ausencia
 // imprevista with the days filled in.
-const props = defineProps<{ memberId: string; name: string; isPractitioner: boolean }>()
+//
+// `compact` is the team member's settings page (canvas Ajustes 4): no intro
+// and no button of its own -- «Poner en ausencia» is in that page's ⋯ menu,
+// which calls startAdding -- so with nothing recorded it shows nothing.
+const props = defineProps<{ memberId: string; name: string; isPractitioner: boolean; compact?: boolean }>()
 const emit = defineEmits<{ changed: [current: { kind: string; endsOn: string } | null] }>()
 const t = useT()
 const supabase = useSupabaseClient()
@@ -82,6 +86,7 @@ function startAdding() {
   Object.assign(form, { kind: 'sick', from: today.value, returns: '', note: '' })
   adding.value = true
 }
+defineExpose({ startAdding })
 const formProblem = computed(() => {
   if (!form.from) return t('Choose the first day.', 'Elige el primer día.')
   if (form.returns && form.returns <= form.from) return t('They are back after the first day.', 'La vuelta tiene que ser después del primer día.')
@@ -135,7 +140,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
 
 <template>
   <div class="flex flex-col gap-3" data-cy="member-absence" :data-ready="loaded ? 'true' : undefined">
-    <p class="text-[13.5px] leading-snug text-ink-500">
+    <p v-if="!compact" class="text-[13.5px] leading-snug text-ink-500">
       {{
         isPractitioner
           ? t('For a sick leave, maternity or paternity: they stay on the team, but while they are away nobody is offered their time — not online booking, not the waitlist, not the AI receptionist, which offers their patients a colleague instead.', 'Para una baja, maternidad o paternidad: sigue en el equipo, pero mientras esté fuera no se ofrecen sus horas — ni en la reserva online, ni en la lista de espera, ni la recepcionista IA, que a sus pacientes les ofrece otra compañera.')
@@ -161,8 +166,8 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
     </div>
 
     <template v-if="store.isOwner">
-      <button v-if="!adding" type="button" :class="[button, 'self-start']" data-cy="member-absence-add" @click="startAdding">{{ t(`Mark ${name} as away`, `Poner a ${name} en ausencia`) }}</button>
-      <form v-else class="flex flex-col gap-3 rounded-ctl border border-line p-4" data-cy="member-absence-form" @submit.prevent="record">
+      <button v-if="!adding && !compact" type="button" :class="[button, 'self-start']" data-cy="member-absence-add" @click="startAdding">{{ t(`Mark ${name} as away`, `Poner a ${name} en ausencia`) }}</button>
+      <form v-else-if="adding" class="flex flex-col gap-3 rounded-ctl border border-line p-4" data-cy="member-absence-form" @submit.prevent="record">
         <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Type', 'Tipo')">
           <button
             v-for="k in KINDS"
@@ -199,7 +204,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
         </div>
       </form>
     </template>
-    <p v-else-if="!absences.length" class="text-[13px] text-ink-muted">{{ t('Only an owner can mark someone as away.', 'Solo un propietario puede poner a alguien en ausencia.') }}</p>
+    <p v-else-if="!absences.length && !compact" class="text-[13px] text-ink-muted">{{ t('Only an owner can mark someone as away.', 'Solo un propietario puede poner a alguien en ausencia.') }}</p>
 
     <UiConfirmDialog
       v-if="changingReturn"

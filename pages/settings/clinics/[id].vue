@@ -1,24 +1,36 @@
 <script setup lang="ts">
+import type { TablesUpdate } from '~/types/database.types'
 import { hasBusinessHoursConfigured, type BusinessHours } from '~/utils/businessHours'
 import { fullWeek, hoursProblems, normalizeHours } from '~/utils/clinicHours'
 import { COUNTRIES_BY_NAME, countryByCode } from '~/utils/countries'
 import { looksLikePhoneNumber } from '~/utils/phone'
 
-// One clinic, everything about it on one page: what used to be spread over
-// Clinics (name, address, slot), Online Booking (opening hours) and Fiscal
-// Data (legal name, NIF, footer), plus the contact details patients see and
-// a way to close a location that does not erase its diary.
+// One location, in «lujo y simplicidad» (canvas Ajustes 4, approved 11 Dec
+// 2026): two tabs where there was one 3,900 px page.
 //
-// One Guardar for the page. The old table saved each field on blur, silently,
-// and ignored the error -- a failed save looked exactly like a good one.
+//   La sede                name, address, phone, email, country; then
+//                          «Facturas y recepción»: a line for its fiscal data
+//                          (edited in Facturación only), its logo, and the
+//                          check-in portal.
+//   Horario y calendario   opening hours, closures and holidays, and the
+//                          calendar's time zone and slot.
+//
+// Archive and delete moved to the ⋯ beside the name. Everything saves as it
+// is changed -- a choice at once, a text field when it is left, the week a
+// moment after the last edit -- and only the column that changed is written,
+// so the activity log records what someone actually did.
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const route = useRoute()
 const router = useRouter()
 const t = useT()
+const { can } = usePermission()
 const { showToast } = useToast()
 const clinicId = route.params.id as string
+
+// The fiscal data's old anchor here now opens it where it is edited.
+if (route.hash === '#fiscal') await navigateTo(`/settings/invoicing#fiscal-${clinicId}`, { replace: true })
 
 interface Form {
   name: string
@@ -32,26 +44,24 @@ interface Form {
   business_hours: BusinessHours
   timezone: string
   slot_duration_minutes: number
-  legal_name: string
-  tax_id: string
-  invoice_footer_text: string
 }
+type ClinicUpdate = TablesUpdate<'clinics'>
 
 const loaded = ref(false)
 const missing = ref(false)
 const form = ref<Form | null>(null)
-const original = ref('')
+// What is stored, field by field: the baseline each autosave compares with.
+const saved = ref<Form | null>(null)
 const onlineBooking = ref(false)
 const logoPath = ref<string | null>(null)
 const archivedAt = ref<string | null>(null)
+const fiscal = ref<{ legal_name: string | null; tax_id: string | null; invoice_footer_text: string | null }>({ legal_name: null, tax_id: null, invoice_footer_text: null })
 
 const practitioners = ref<{ id: string; full_name: string; ownHours: boolean }[]>([])
 const upcomingCount = ref(0)
 const appointmentCount = ref(0)
 // One taxpayer per account: every factura carries the oldest clinic's legal
-// name and NIF, whichever location it is issued from. The other clinics'
-// fiscal fields were shown -- "printed on this location's facturas" -- and
-// never used.
+// name and NIF, whichever location it is issued from.
 const fiscalClinic = ref<{ id: string; name: string; legal_name: string | null; tax_id: string | null } | null>(null)
 const facturaCount = ref(0)
 const isFiscal = computed(() => !fiscalClinic.value || fiscalClinic.value.id === clinicId)
@@ -67,9 +77,6 @@ function toForm(c: any): Form {
     business_hours: (c.business_hours ?? {}) as BusinessHours,
     timezone: c.timezone ?? 'Europe/Madrid',
     slot_duration_minutes: c.slot_duration_minutes ?? 15,
-    legal_name: c.legal_name ?? '',
-    tax_id: c.tax_id ?? '',
-    invoice_footer_text: c.invoice_footer_text ?? '',
   }
 }
 
@@ -85,7 +92,8 @@ async function load() {
     return
   }
   form.value = toForm(c)
-  original.value = JSON.stringify(form.value)
+  saved.value = toForm(c)
+  fiscal.value = { legal_name: c.legal_name, tax_id: c.tax_id, invoice_footer_text: c.invoice_footer_text }
   onlineBooking.value = c.online_booking_enabled
   logoPath.value = c.logo_storage_path
   archivedAt.value = c.archived_at
@@ -95,7 +103,7 @@ async function load() {
 
 async function loadContext() {
   const now = new Date().toISOString()
-  const [links, upcoming, all, others, fiscal, facturas] = await Promise.all([
+  const [links, upcoming, all, others, fiscalRow, facturas] = await Promise.all([
     supabase.from('team_member_clinics').select('business_hours, team_members(id, full_name, is_practitioner, deleted_at, business_hours)').eq('clinic_id', clinicId),
     supabase
       .from('appointments')
@@ -111,7 +119,7 @@ async function loadContext() {
     supabase.from('clinics').select('id, name, legal_name, tax_id').order('created_at').limit(1).maybeSingle(),
     supabase.from('facturas').select('id', { count: 'exact', head: true }),
   ])
-  fiscalClinic.value = fiscal.data ?? null
+  fiscalClinic.value = fiscalRow.data ?? null
   facturaCount.value = facturas.count ?? 0
   // A week set for THIS clinic is theirs here just as much as a week of their
   // own is (practitionerHoursAt): either way these hours do not apply to them.
@@ -130,121 +138,102 @@ async function loadContext() {
 
 onMounted(load)
 
-// A week with no window on any day is "no hours set", however it is stored --
-// {}, seven empty days, or a day or two missing -- so those compare equal.
-// Anything else compares as the editor would show it: every day present,
-// ranges in order.
-function comparableHours(hours: BusinessHours | null | undefined): BusinessHours | null {
-  return hasBusinessHoursConfigured(hours) ? normalizeHours(hours) : null
+// --- Saving as it changes -------------------------------------------------------
+const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
+
+async function write(update: ClinicUpdate) {
+  saveState.value = 'saving'
+  // Read back: an update a policy refuses is not an error, it changes nothing.
+  const { data, error } = await supabase.from('clinics').update(update).eq('id', clinicId).select('id')
+  if (error || !data?.length) {
+    saveState.value = 'error'
+    showToast(error?.message ?? t('This change was not saved.', 'No se ha guardado el cambio.'), 'error', 8000)
+    return false
+  }
+  saveState.value = 'saved'
+  // The switcher, the calendar's grid and the booking hours read the store's
+  // copy; patch it rather than reloading the whole account.
+  const inStore = store.clinics.find((c) => c.id === clinicId)
+  if (inStore) {
+    const { name, address, business_hours, slot_duration_minutes } = update
+    const patch = { name, address, business_hours, slot_duration_minutes }
+    Object.assign(inStore, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)))
+  }
+  return true
 }
-const OPTIONAL_TEXT = ['address', 'phone', 'email', 'legal_name', 'tax_id', 'invoice_footer_text'] as const
-type ClinicUpdate = Partial<Omit<Form, (typeof OPTIONAL_TEXT)[number]> & Record<(typeof OPTIONAL_TEXT)[number], string | null>>
-// What Save writes to clinics: only the columns this edit changed, compared
-// against the row as it was loaded. Sending the whole form rewrote columns
-// nobody touched -- a phone number change also turned an empty legal name
-// into null and wrote back the opening hours -- and the activity log recorded
-// every one of them as that person's edit.
-const changes = computed(() => {
-  const out: ClinicUpdate = {}
-  if (!form.value) return out
-  const f = form.value
-  const before = JSON.parse(original.value) as Form
-  if (f.name !== before.name) out.name = f.name.trim()
-  for (const k of OPTIONAL_TEXT) if (f[k] !== before[k]) out[k] = f[k].trim() || null
-  // The column is not null: a week with nothing set is written as seven empty
-  // days, its default.
-  if (JSON.stringify(comparableHours(f.business_hours)) !== JSON.stringify(comparableHours(before.business_hours))) out.business_hours = normalizeHours(f.business_hours)
-  if (f.country !== before.country) out.country = f.country
-  if (f.timezone !== before.timezone) out.timezone = f.timezone
-  if (f.slot_duration_minutes !== before.slot_duration_minutes) out.slot_duration_minutes = f.slot_duration_minutes
-  return out
-})
-const dirty = computed(() => Object.keys(changes.value).length > 0)
-// Closures are whole days in the zone the clinic is saved in, not one still
-// being chosen above.
-const savedTimezone = computed(() => (original.value ? (JSON.parse(original.value) as Form).timezone : 'Europe/Madrid'))
-// Bumped when official holidays are closed or reopened, so the closures list re-reads.
-const closuresVersion = ref(0)
-// The editor always works on a full week; form.business_hours only becomes
-// one when it emits a change.
-const editorHours = computed(() => fullWeek(form.value?.business_hours))
-const problems = computed(() => (form.value ? hoursProblems(editorHours.value) : {}))
-const withOwnHours = computed(() => practitioners.value.filter((p) => p.ownHours))
-const withoutOwnHours = computed(() => practitioners.value.filter((p) => !p.ownHours))
-const fiscalIncomplete = computed(() => !!form.value && isFiscal.value && (!form.value.legal_name.trim() || !form.value.tax_id.trim()))
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const emailBad = computed(() => !!form.value?.email.trim() && !EMAIL.test(form.value.email.trim()))
 const phoneBad = computed(() => !!form.value?.phone.trim() && !looksLikePhoneNumber(form.value.phone.trim(), store.defaultPhoneCountry))
 const nameMissing = computed(() => !!form.value && !form.value.name.trim())
-const canSave = computed(() => !nameMissing.value && !emailBad.value && !phoneBad.value && Object.keys(problems.value).length === 0)
 
-// --- Save / discard -------------------------------------------------------------
-const saving = ref(false)
-const tried = ref(false)
-async function save() {
-  if (!form.value) return
-  tried.value = true
-  if (!canSave.value) {
-    showToast(t('Some fields need fixing before this can be saved.', 'Hay campos por corregir antes de guardar.'), 'error')
-    return
-  }
-  saving.value = true
+// A text field, when it is left: written trimmed, empty as null (the name
+// cannot be empty), and not at all while it is wrong.
+async function saveText(key: 'name' | 'address' | 'phone' | 'email') {
   const f = form.value
-  const values = changes.value
-  if (Object.keys(values).length) {
-    const { error } = await supabase.from('clinics').update(values).eq('id', clinicId).select('id').single()
-    if (error) {
-      saving.value = false
-      showToast(error.message, 'error', 8000)
-      return
-    }
+  const before = saved.value
+  if (!f || !before) return
+  const value = f[key].trim()
+  if (value === before[key].trim()) return
+  if ((key === 'name' && nameMissing.value) || (key === 'email' && emailBad.value) || (key === 'phone' && phoneBad.value)) return
+  if (await write({ [key]: key === 'name' ? value : value || null })) {
+    before[key] = value
+    if (key === 'name') f.name = value
   }
-  saving.value = false
-  tried.value = false
-  // The form holds what was written: the trimmed name and the normalised
-  // hours. The optional texts keep '' for null, as toForm loads them.
-  if (values.name !== undefined) f.name = values.name
-  if (values.business_hours) f.business_hours = values.business_hours
-  original.value = JSON.stringify(f)
-  // The switcher, the calendar's grid and the booking hours read the store's
-  // copy; patch it rather than reloading the whole account.
-  const inStore = store.clinics.find((c) => c.id === clinicId)
-  if (inStore) {
-    const { name, address, business_hours, slot_duration_minutes, legal_name, tax_id, invoice_footer_text } = values
-    const patch = { name, address, business_hours, slot_duration_minutes, legal_name, tax_id, invoice_footer_text }
-    Object.assign(inStore, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)))
-  }
-  showToast(t('Saved', 'Guardado'))
 }
-function discard() {
-  form.value = JSON.parse(original.value)
-  tried.value = false
+async function saveChoice<K extends 'country' | 'timezone' | 'slot_duration_minutes'>(key: K, value: Form[K]) {
+  const f = form.value
+  const before = saved.value
+  if (!f || !before || before[key] === value) return
+  f[key] = value
+  if (await write({ [key]: value })) before[key] = value
+  else f[key] = before[key]
 }
 
-// --- Leaving with unsaved changes -------------------------------------------------
-const pendingLeave = ref<string | null>(null)
-onBeforeRouteLeave((to) => {
-  if (!dirty.value || pendingLeave.value === to.fullPath) return true
-  pendingLeave.value = to.fullPath
-  leaveOpen.value = true
-  return false
+// --- Opening hours -----------------------------------------------------------------
+// A week with no window on any day is "no hours set", however it is stored --
+// {}, seven empty days, or a day or two missing -- so those compare equal.
+function comparableHours(hours: BusinessHours | null | undefined): BusinessHours | null {
+  return hasBusinessHoursConfigured(hours) ? normalizeHours(hours) : null
+}
+// The editor always works on a full week; form.business_hours only becomes
+// one when it emits a change.
+const editorHours = computed(() => fullWeek(form.value?.business_hours))
+const problems = computed(() => (form.value ? hoursProblems(editorHours.value) : {}))
+// A moment after the last edit, and only a week with nothing wrong in it:
+// saving each keystroke of a time would write half-typed hours.
+let hoursTimer: ReturnType<typeof setTimeout> | undefined
+function onHours(week: BusinessHours) {
+  if (!form.value) return
+  form.value.business_hours = week
+  clearTimeout(hoursTimer)
+  hoursTimer = setTimeout(saveHours, 700)
+}
+async function saveHours() {
+  clearTimeout(hoursTimer)
+  hoursTimer = undefined
+  const f = form.value
+  const before = saved.value
+  if (!f || !before || Object.keys(problems.value).length) return
+  if (JSON.stringify(comparableHours(f.business_hours)) === JSON.stringify(comparableHours(before.business_hours))) return
+  // The column is not null: a week with nothing set is written as seven empty
+  // days, its default.
+  const week = normalizeHours(f.business_hours)
+  if (await write({ business_hours: week })) before.business_hours = week
+}
+// Leaving within that moment still saves it.
+onBeforeRouteLeave(() => {
+  if (hoursTimer) saveHours()
 })
-const leaveOpen = ref(false)
-function leaveAnyway() {
-  const to = pendingLeave.value
-  leaveOpen.value = false
-  if (to) router.push(to)
-}
-function stayHere() {
-  leaveOpen.value = false
-  pendingLeave.value = null
-}
-function onBeforeUnload(e: BeforeUnloadEvent) {
-  if (dirty.value) e.preventDefault()
-}
-onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
-onUnmounted(() => window.removeEventListener('beforeunload', onBeforeUnload))
+onBeforeUnmount(() => clearTimeout(hoursTimer))
+
+const withOwnHours = computed(() => practitioners.value.filter((p) => p.ownHours))
+const withoutOwnHours = computed(() => practitioners.value.filter((p) => !p.ownHours))
+// Closures are whole days in the zone the clinic is saved in.
+const savedTimezone = computed(() => saved.value?.timezone ?? 'Europe/Madrid')
+// Bumped when official holidays are closed or reopened, so the closures list re-reads.
+const closuresVersion = ref(0)
+const closures = ref<{ startAdding: () => void } | null>(null)
 
 // --- Logo (saved as soon as it is uploaded) ------------------------------------------
 async function onLogoUploaded() {
@@ -252,12 +241,37 @@ async function onLogoUploaded() {
   logoPath.value = data?.logo_storage_path ?? null
   const inStore = store.clinics.find((c) => c.id === clinicId)
   if (inStore) inStore.logo_storage_path = logoPath.value
+  saveState.value = 'saved'
 }
+async function removeLogo() {
+  if (!(await write({ logo_storage_path: null }))) return
+  logoPath.value = null
+  const inStore = store.clinics.find((c) => c.id === clinicId)
+  if (inStore) inStore.logo_storage_path = null
+}
+
+// --- Fiscal data: one line, edited in Facturación --------------------------------------
+const fiscalLine = computed(() => {
+  const footer = fiscal.value.invoice_footer_text?.trim() ? t('with an invoice footer', 'con pie de factura') : t('no invoice footer', 'sin pie de factura')
+  if (!isFiscal.value && fiscalClinic.value) {
+    const who = fiscalClinic.value.legal_name || fiscalClinic.value.name
+    return t(`Issued as ${who}${fiscalClinic.value.tax_id ? ` · ${fiscalClinic.value.tax_id}` : ''} · ${footer}`, `Se emiten como ${who}${fiscalClinic.value.tax_id ? ` · ${fiscalClinic.value.tax_id}` : ''} · ${footer}`)
+  }
+  return [fiscal.value.legal_name || t('No legal name', 'Sin razón social'), fiscal.value.tax_id || t('no NIF', 'sin NIF'), footer].join(' · ')
+})
+const fiscalIncomplete = computed(() => isFiscal.value && (!fiscal.value.legal_name?.trim() || !fiscal.value.tax_id?.trim()))
 
 // --- Archive / delete -------------------------------------------------------------
 const archiveOpen = ref(false)
 const deleteOpen = ref(false)
 const closing = ref(false)
+// Why it cannot be deleted, if it cannot: the reasons the old page gave beside its button.
+const deleteUnavailable = computed(() => {
+  if (isFiscal.value && facturaCount.value > 0) return t('Not available: facturas are issued under this location’s legal name and NIF. Archive it instead if it closes.', 'No disponible: las facturas se emiten con la razón social y el NIF de esta sede. Archívala si cierra.')
+  if (appointmentCount.value > 0) return t(`Not available: this location has ${appointmentCount.value} appointments. Only a location with none, like one created by mistake, can be deleted.`, `No disponible: esta sede tiene ${appointmentCount.value} citas. Solo se puede eliminar una sede sin ninguna cita, como una creada por error.`)
+  if (otherActiveCount.value === 0) return t('Not available: it is your only location.', 'No disponible: es tu única sede.')
+  return ''
+})
 
 async function afterClosing(message: string) {
   if (store.currentClinicId === clinicId) {
@@ -266,7 +280,6 @@ async function afterClosing(message: string) {
   }
   await store.load()
   showToast(message)
-  pendingLeave.value = '/settings/clinics'
   router.push('/settings/clinics')
 }
 
@@ -280,7 +293,7 @@ async function archive() {
     return
   }
   archiveOpen.value = false
-  await afterClosing(t(`${form.value?.name} archived.`, `${form.value?.name} archivada.`))
+  await afterClosing(t(`${saved.value?.name} archived.`, `${saved.value?.name} archivada.`))
 }
 
 async function remove() {
@@ -292,7 +305,7 @@ async function remove() {
     return
   }
   deleteOpen.value = false
-  await afterClosing(t(`${form.value?.name} deleted.`, `${form.value?.name} eliminada.`))
+  await afterClosing(t(`${saved.value?.name} deleted.`, `${saved.value?.name} eliminada.`))
 }
 
 async function reactivate() {
@@ -306,184 +319,186 @@ async function reactivate() {
   showToast(t('Active again.', 'Vuelve a estar activa.'))
 }
 
-const SLOTS = [10, 15, 20, 30, 60]
-const SECTIONS = computed(() => [
+// --- Tabs ------------------------------------------------------------------------------
+// The old page's anchors still land: #horario, #cierres and #zona on the
+// second tab, everything else on the first.
+type Tab = 'sede' | 'horario'
+const TABS = computed<{ id: Tab; label: string }[]>(() => [
   { id: 'sede', label: t('The location', 'La sede') },
-  { id: 'contacto', label: t('Contact', 'Contacto') },
-  { id: 'horario', label: t('Hours', 'Horario') },
-  { id: 'cierres', label: t('Closures', 'Cierres') },
-  { id: 'zona', label: t('Time zone', 'Zona horaria') },
-  { id: 'fiscal', label: t('Billing details', 'Datos fiscales'), flag: fiscalIncomplete.value },
-  { id: 'logo', label: t('Logo', 'Logotipo') },
-  ...(archivedAt.value ? [] : [{ id: 'llegada', label: t('Check-in portal', 'Portal de llegada') }]),
-  ...(archivedAt.value ? [] : [{ id: 'cerrar', label: t('Close this location', 'Cerrar la sede') }]),
+  { id: 'horario', label: t('Hours and calendar', 'Horario y calendario') },
 ])
+const tab = computed<Tab>(() => (['#horario', '#cierres', '#zona'].includes(route.hash) ? 'horario' : 'sede'))
+function openTab(id: string) {
+  router.replace({ hash: id === 'sede' ? '' : `#${id}` })
+}
 
-const initials = computed(() => (form.value?.name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·')
-const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
+const SLOTS = [10, 15, 20, 30, 60]
+const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11'
+const field = 'flex flex-col gap-1.5 text-[14px] text-ink-900'
+const fieldLabel = 'inline-flex items-center gap-1'
+const errorText = 'text-[13px] text-danger-text'
+const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2'
+const rowLabel = 'flex items-center gap-1 text-[14.5px] text-ink-900 sm:w-[260px] sm:shrink-0'
+const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
 </script>
 
 <template>
   <div class="relative flex h-full flex-col">
-    <header class="flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-4 py-3 sm:px-6">
-      <nav :aria-label="t('Breadcrumb', 'Ruta')" class="flex items-center gap-1.5 text-[13px] text-ink-muted">
-        <NuxtLink to="/settings" class="hover:underline">{{ t('Settings', 'Ajustes') }}</NuxtLink>
-        <span aria-hidden="true">›</span>
-        <NuxtLink to="/settings/clinics" class="font-normal text-brand-text hover:underline" data-cy="clinic-back">{{ t('Clinics', 'Clínicas') }}</NuxtLink>
-      </nav>
-      <div v-if="form" class="flex flex-wrap items-center gap-3">
-        <span class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl bg-brand-tint text-[14px] font-semibold text-brand-text">{{ initials }}</span>
-        <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900" data-cy="clinic-title">{{ form.name || t('Untitled', 'Sin nombre') }}</h1>
-        <UiPill tone="neutral" v-if="archivedAt" data-cy="clinic-archived-chip">{{ t('Archived', 'Archivada') }}</UiPill>
-        <NuxtLink
-          v-else
-          to="/settings/online-booking"
-          class="rounded-pill px-2.5 py-0.5 text-[12.5px] font-semibold"
-          :class="onlineBooking ? 'bg-success-bg text-success-text' : 'bg-chip-bg text-chip-text'"
-        >
-          {{ onlineBooking ? t('Online booking on', 'Reserva online activa') : t('Online booking off', 'Sin reserva online') }}
-        </NuxtLink>
-      </div>
-    </header>
-
-    <div class="flex-1 overflow-y-auto">
+    <PageHeader :title="t('Clinics', 'Clínicas')" />
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-32 sm:px-6 sm:pt-6">
-        <SettingsNav />
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This clinic does not exist, or is not yours.', 'Esta clínica no existe o no es tuya.')" data-cy="clinic-missing">
           <template #actions>
             <NuxtLink to="/settings/clinics" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to clinics', 'Volver a clínicas') }}</NuxtLink>
           </template>
         </UiEmptyState>
-        <div v-else-if="!form" class="flex min-w-0 max-w-[720px] flex-1 flex-col gap-4" aria-hidden="true">
-          <UiSkeleton class="h-48 w-full rounded-card" />
-          <UiSkeleton class="h-32 w-full rounded-card" />
-          <UiSkeleton class="h-32 w-full rounded-card" />
+        <div v-else-if="!form" class="flex min-w-0 max-w-[880px] flex-1 flex-col gap-4" aria-hidden="true">
+          <UiSkeleton class="h-24 w-full rounded-ctl" />
+          <UiSkeleton class="h-64 w-full rounded-ctl" />
         </div>
-        <!-- The page's own sections beside it on a wide screen; the settings tabs sit above both. -->
-        <div v-else-if="form" class="flex min-w-0 gap-8">
-          <nav :aria-label="t('Sections', 'Secciones')" class="sticky top-0 hidden w-[180px] shrink-0 flex-col gap-0.5 self-start 2xl:flex">
-            <a
-              v-for="s in SECTIONS"
-              :key="s.id"
-              :href="`#${s.id}`"
-              class="flex min-h-10 items-center justify-between gap-2 rounded-ctlSm px-3 text-[14px] text-ink-700 hover:bg-surface-subtle"
-            >
-              {{ s.label }}
-              <span v-if="s.flag" class="h-2 w-2 rounded-full bg-warning-accent" :aria-label="t('incomplete', 'incompleto')" />
-            </a>
-          </nav>
+        <main v-else-if="form && saved" class="flex min-w-0 max-w-[880px] flex-1 flex-col gap-10" data-cy="clinic-page" :data-ready="loaded ? 'true' : undefined">
+          <SettingsDetailHeader
+            :back="{ to: '/settings/clinics', label: t('Clinics', 'Clínicas'), cy: 'clinic-back' }"
+            :title="saved.name || t('Untitled', 'Sin nombre')"
+            title-cy="clinic-title"
+            :tabs="TABS"
+            :tab="tab"
+            @tab="openTab"
+          >
+            <template #meta>
+              <span v-if="archivedAt" data-cy="clinic-archived-chip">{{ t('Archived', 'Archivada') }}</span>
+              <NuxtLink v-else to="/settings/online-booking" class="inline-flex items-center gap-[7px] hover:text-ink-900" data-cy="clinic-online-status">
+                <span class="h-[7px] w-[7px] rounded-full" :class="onlineBooking ? 'bg-success-accent' : 'bg-ink-faint3'" aria-hidden="true" />
+                {{ onlineBooking ? t('Online booking open', 'Reserva online abierta') : t('Online booking closed', 'Reserva online cerrada') }}
+              </NuxtLink>
+            </template>
+            <template v-if="!archivedAt" #actions>
+              <SettingsMoreMenu :label="t('More actions: archive or delete', 'Más acciones: archivar o eliminar')" cy="clinic-more">
+                <SettingsMoreMenuItem data-cy="clinic-archive" :note="t('Leaves the clinic switcher, the calendar and online booking. Its appointments, patients and facturas are kept, and you can reactivate it whenever you like.', 'Desaparece del selector de clínica, del calendario y de la reserva online. Sus citas, pacientes y facturas se conservan, y puedes reactivarla cuando quieras.')" @select="archiveOpen = true">
+                  {{ t('Archive', 'Archivar') }}
+                </SettingsMoreMenuItem>
+                <SettingsMoreMenuItem data-cy="clinic-delete" danger :disabled="!!deleteUnavailable" :note="deleteUnavailable || t('It has no appointments, so it can be removed entirely.', 'No tiene citas, así que se puede eliminar del todo.')" :note-cy="deleteUnavailable ? 'clinic-delete-unavailable' : undefined" @select="deleteOpen = true">
+                  {{ t('Delete', 'Eliminar') }}
+                </SettingsMoreMenuItem>
+              </SettingsMoreMenu>
+            </template>
+          </SettingsDetailHeader>
 
-          <main class="flex min-w-0 max-w-[720px] flex-1 flex-col gap-6" data-cy="clinic-page" :data-ready="loaded ? 'true' : undefined">
-            <p v-if="archivedAt" class="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface-subtle px-4 py-3 text-[14px] text-ink-700">
-              <span class="flex-1">{{ t('Archived: hidden from the clinic switcher, the calendar and online booking. Its history is kept.', 'Archivada: no aparece en el selector de clínica, el calendario ni la reserva online. Su historial se conserva.') }}</span>
-              <UiBtn data-cy="clinic-page-reactivate" @click="reactivate">
-                {{ t('Reactivate', 'Reactivar') }}
-              </UiBtn>
-            </p>
+          <p v-if="archivedAt" class="-mt-4 flex flex-wrap items-center gap-3 border-b border-line-row pb-4 text-[14px] text-ink-700">
+            <span class="flex-1">{{ t('Archived: hidden from the clinic switcher, the calendar and online booking. Its history is kept.', 'Archivada: no aparece en el selector de clínica, el calendario ni la reserva online. Su historial se conserva.') }}</span>
+            <UiBtn data-cy="clinic-page-reactivate" @click="reactivate">{{ t('Reactivate', 'Reactivar') }}</UiBtn>
+          </p>
 
-            <!-- La sede -->
-            <section id="sede" aria-labelledby="h-sede" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-sede" class="text-[16px] font-semibold text-ink-900">{{ t('The location', 'La sede') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('What it is called and where it is.', 'Cómo se llama y dónde está.') }}</p>
-              </div>
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                {{ t('Name', 'Nombre') }}
-                <input v-model="form.name" data-cy="clinic-name" type="text" :class="[inputClass, tried && nameMissing ? 'border-danger-text' : 'border-line-control']" />
-                <span v-if="tried && nameMissing" class="text-[12.5px] font-normal text-danger-text">{{ t('A location needs a name.', 'La sede necesita un nombre.') }}</span>
-                <span v-else :class="hint">{{ t('Your team sees it in the clinic switcher, and patients in online booking.', 'Lo ve tu equipo en el selector de clínica y los pacientes en la reserva online.') }}</span>
-              </label>
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                {{ t('Address', 'Dirección') }}
-                <textarea v-model="form.address" data-cy="clinic-address" rows="2" :class="[inputClass, 'h-[72px] resize-y border-line-control py-2.5 leading-snug']" />
-                <span :class="hint">{{ t('Printed on your facturas and receipts, and shown in online booking.', 'Aparece en tus facturas y recibos, y en la reserva online.') }}</span>
-              </label>
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                {{ t('Country', 'País') }}
-                <select v-model="form.country" data-cy="clinic-country" :class="[inputClass, 'border-line-control']">
-                  <!-- A stored code this list does not know still shows, rather than reading as blank. -->
-                  <option v-if="!countryByCode(form.country).dial" :value="form.country">{{ form.country }}</option>
-                  <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.name }}</option>
-                </select>
-                <span :class="hint">{{ t('Where this location is. The dial code a number gets when it has none is set in Settings → Messages.', 'Dónde está esta sede. El prefijo que recibe un número sin él se elige en Ajustes → Mensajes.') }}</span>
-              </label>
-            </section>
-
-            <!-- Contacto -->
-            <section id="contacto" aria-labelledby="h-contacto" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-contacto" class="text-[16px] font-semibold text-ink-900">{{ t('Contact', 'Contacto') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('So patients know how to reach this location.', 'Para que los pacientes sepan cómo llegar a vosotros.') }}</p>
-              </div>
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                  {{ t('Phone', 'Teléfono') }}
-                  <input v-model="form.phone" data-cy="clinic-phone" type="tel" autocomplete="tel" :class="[inputClass, phoneBad ? 'border-danger-text' : 'border-line-control']" />
-                  <span v-if="phoneBad" class="text-[12.5px] font-normal text-danger-text">{{ t('That does not look like a phone number.', 'Eso no parece un número de teléfono.') }}</span>
+          <!-- La sede -->
+          <template v-if="tab === 'sede'">
+            <section aria-labelledby="h-sede">
+              <h2 id="h-sede" :class="h2">{{ t('The location', 'La sede') }}</h2>
+              <div class="grid grid-cols-1 gap-x-6 gap-y-5 border-t border-line-row pt-4 sm:grid-cols-2">
+                <label :class="field">
+                  <span :class="fieldLabel">{{ t('Name', 'Nombre') }}<SettingsInfoTip :text="t('Your team sees it in the clinic switcher, and patients in online booking.', 'Lo ve tu equipo en el selector de clínica y los pacientes en la reserva online.')" /></span>
+                  <input v-model="form.name" data-cy="clinic-name" type="text" :class="[inputClass, nameMissing ? 'border-danger-text' : 'border-line-control']" @change="saveText('name')" />
+                  <span v-if="nameMissing" :class="errorText">{{ t('A location needs a name.', 'La sede necesita un nombre.') }}</span>
                 </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                  {{ t('Email', 'Email') }}
-                  <input v-model="form.email" data-cy="clinic-email" type="email" autocomplete="email" :class="[inputClass, emailBad ? 'border-danger-text' : 'border-line-control']" />
-                  <span v-if="emailBad" class="text-[12.5px] font-normal text-danger-text">{{ t('That does not look like an email address.', 'Eso no parece un email.') }}</span>
+                <label :class="field">
+                  <span :class="fieldLabel">{{ t('Address', 'Dirección') }}<SettingsInfoTip :text="t('Printed on your facturas and receipts, and shown in online booking.', 'Aparece en tus facturas y recibos, y en la reserva online.')" /></span>
+                  <input v-model="form.address" data-cy="clinic-address" type="text" autocomplete="street-address" :class="[inputClass, 'border-line-control']" @change="saveText('address')" />
+                </label>
+                <label :class="field">
+                  <span :class="fieldLabel">{{ t('Phone', 'Teléfono') }}<SettingsInfoTip :text="t('Shown to patients once they have booked online and at the foot of confirmation and reminder emails; templates can use it as “Clinic phone”. Empty shows nothing.', 'Se muestra al paciente cuando reserva online y al pie de los emails de confirmación y recordatorio; las plantillas pueden usarlo como «Teléfono de la clínica». Vacío no muestra nada.')" /></span>
+                  <input v-model="form.phone" data-cy="clinic-phone" type="tel" autocomplete="tel" :class="[inputClass, phoneBad ? 'border-danger-text' : 'border-line-control']" @change="saveText('phone')" />
+                  <span v-if="phoneBad" :class="errorText">{{ t('That does not look like a phone number.', 'Eso no parece un número de teléfono.') }}</span>
+                </label>
+                <label :class="field">
+                  <span :class="fieldLabel">{{ t('Email', 'Correo') }}</span>
+                  <input v-model="form.email" data-cy="clinic-email" type="email" autocomplete="email" :class="[inputClass, emailBad ? 'border-danger-text' : 'border-line-control']" @change="saveText('email')" />
+                  <span v-if="emailBad" :class="errorText">{{ t('That does not look like an email address.', 'Eso no parece un email.') }}</span>
+                </label>
+                <label :class="field">
+                  <span :class="fieldLabel">{{ t('Country', 'País') }}<SettingsInfoTip :text="t('Where this location is. The dial code a number gets when it has none is set in Settings → Messages.', 'Dónde está esta sede. El prefijo que recibe un número sin él se elige en Ajustes → Mensajes.')" /></span>
+                  <select :value="form.country" data-cy="clinic-country" :class="[inputClass, 'border-line-control']" @change="saveChoice('country', ($event.target as HTMLSelectElement).value)">
+                    <!-- A stored code this list does not know still shows, rather than reading as blank. -->
+                    <option v-if="!countryByCode(form.country).dial" :value="form.country">{{ form.country }}</option>
+                    <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.name }}</option>
+                  </select>
                 </label>
               </div>
-              <p :class="hint">{{ t('Shown to patients once they have booked online and at the foot of confirmation and reminder emails, and available to WhatsApp templates and automated emails as "Clinic phone" and "Clinic address". Leave them empty to show nothing.', 'Se muestran al paciente cuando reserva online y al pie de los emails de confirmación y recordatorio, y tus plantillas de WhatsApp y emails automáticos pueden usarlos como «Teléfono de la clínica» y «Dirección de la clínica». Déjalos vacíos para no mostrar nada.') }}</p>
             </section>
 
-            <!-- Horario -->
-            <section id="horario" aria-labelledby="h-horario" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-horario" class="text-[16px] font-semibold text-ink-900">{{ t('Opening hours', 'Horario de apertura') }}</h2>
-                <p class="text-[13px] text-ink-muted">
-                  {{ t('The default hours: used by the calendar, by online booking with "any practitioner", by the API, and by any practitioner without hours of their own.', 'El horario por defecto: lo usa el calendario, la reserva online con «cualquier profesional», la API y cualquier profesional que no tenga horario propio.') }}
-                </p>
+            <section aria-labelledby="h-recepcion">
+              <h2 id="h-recepcion" :class="h2">{{ t('Invoices and front desk', 'Facturas y recepción') }}</h2>
+              <div :class="row" data-cy="clinic-fiscal-line">
+                <span :class="rowLabel">{{ t('Fiscal data', 'Datos fiscales') }}<SettingsInfoTip :text="t('Edited in Invoicing, one row per location. Every factura carries the legal name and NIF of the first location, whichever one issues it.', 'Se editan en Facturación, una fila por sede. Todas las facturas llevan la razón social y el NIF de la primera sede, sea cual sea la que la emite.')" /></span>
+                <span class="flex min-w-0 flex-1 items-center gap-2">
+                  <span class="min-w-0 truncate text-[14.5px]" :class="fiscalIncomplete ? 'text-warning-text' : 'text-ink-900'" data-cy="clinic-fiscal-summary">{{ fiscalLine }}</span>
+                  <NuxtLink
+                    v-if="can('billing_config')"
+                    :to="`/settings/invoicing#fiscal-${clinicId}`"
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
+                    :aria-label="t('Edit the fiscal data in Invoicing', 'Editar los datos fiscales en Facturación')"
+                    :title="t('Edit in Invoicing', 'Editar en Facturación')"
+                    data-cy="clinic-fiscal-edit"
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7" /><path d="M8 7h9v9" /></svg>
+                  </NuxtLink>
+                </span>
               </div>
-              <SettingsClinicHoursEditor :model-value="editorHours" :problems="problems" @update:model-value="form.business_hours = $event" />
+              <div :class="row">
+                <span :class="rowLabel">{{ t('Logo', 'Logo') }}<SettingsInfoTip :text="t('On this location’s facturas and receipts. Online booking shows the one in Brand when there is one, and this one otherwise.', 'En las facturas y recibos de esta sede. La reserva online muestra el de Marca si lo hay, y si no, este.')" /></span>
+                <SettingsClinicLogoUpload :clinic-id="clinicId" :logo-storage-path="logoPath" @uploaded="onLogoUploaded" @remove="removeLogo" />
+              </div>
+              <div v-if="!archivedAt" id="llegada" class="border-b border-line-row">
+                <SettingsClinicCheckInPortal :clinic-id="clinicId" @saving="saveState = 'saving'" @saved="saveState = 'saved'" @failed="saveState = 'error'" />
+              </div>
+            </section>
+          </template>
+
+          <!-- Horario y calendario -->
+          <template v-else>
+            <section id="horario" aria-labelledby="h-horario">
+              <h2 id="h-horario" :class="h2">
+                {{ t('Opening hours', 'Horario de apertura') }}
+                <SettingsInfoTip :text="t('Used by the calendar, by online booking with “any practitioner”, by the API, and by any practitioner without hours of their own.', 'Lo usan el calendario, la reserva online con «cualquier profesional», la API y quien no tenga horario propio.')" />
+              </h2>
+              <SettingsWeekHours
+                :model-value="editorHours"
+                :problems="problems"
+                :empty-note="t('No opening hours yet. The calendar marks no time as closed, and online booking only offers practitioners who have hours of their own. Switch on the days you open.', 'Aún sin horario. El calendario no marca ninguna hora como cerrada, y la reserva online solo ofrece a los profesionales con horario propio. Activa los días que abrís.')"
+                @update:model-value="onHours"
+              />
               <!-- A practitioner's own hours are authoritative -- not narrowed
               by these (practitionerWindowsForDay, utils/businessHours.ts) --
               so say who these actually apply to. -->
-              <div v-if="practitioners.length > 0" class="flex gap-2.5 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700" data-cy="clinic-own-hours">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mt-0.5 shrink-0 text-ink-muted" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.5 3.1-5.5 7-5.5s7 2 7 5.5" /></svg>
-                <span>
-                  <template v-if="withOwnHours.length > 0">
-                    <strong>{{ t(`${withOwnHours.length} of ${practitioners.length} practitioners have their own hours`, `${withOwnHours.length} de ${practitioners.length} profesionales tienen horario propio`) }}</strong>{{ t(', and theirs win: these hours neither shorten nor extend them.', ', y el suyo manda: este horario no les aplica, ni para acortarlo ni para alargarlo.') }}
-                  </template>
-                  <template v-else>
-                    <strong>{{ t('No practitioner here has hours of their own', 'Ningún profesional de esta sede tiene horario propio') }}</strong>{{ t(', so these hours apply to all of them.', ', así que este horario les aplica a todos.') }}
-                  </template>
-                  <template v-if="withOwnHours.length > 0 && withoutOwnHours.length > 0">
-                    {{ t(`Using these: ${withoutOwnHours.map((p) => p.full_name).join(', ')}.`, `Usan el de la sede: ${withoutOwnHours.map((p) => p.full_name).join(', ')}.`) }}
-                  </template>
-                  <NuxtLink to="/settings/team" class="font-normal text-brand-text hover:underline">{{ t('See hours in Team', 'Ver horarios en Equipo') }}</NuxtLink>
-                </span>
-              </div>
+              <p v-if="practitioners.length > 0" class="pt-3 text-[13.5px] text-ink-500" data-cy="clinic-own-hours">
+                <template v-if="withOwnHours.length === practitioners.length">{{ practitioners.length === 1 ? t('Its practitioner has hours of their own, so these do not apply to them.', 'Su profesional tiene horario propio, así que este no le aplica.') : t(`All ${practitioners.length} practitioners have hours of their own, so these do not apply to them.`, `Los ${practitioners.length} profesionales tienen horario propio, así que este no les aplica.`) }}</template>
+                <template v-else-if="withOwnHours.length > 0">{{ t(`${withOwnHours.length} of ${practitioners.length} practitioners have their own hours. These apply to ${withoutOwnHours.map((p) => p.full_name).join(', ')}.`, `${withOwnHours.length} de ${practitioners.length} profesionales tienen horario propio. Este se aplica a ${withoutOwnHours.map((p) => p.full_name).join(', ')}.`) }}</template>
+                <template v-else>{{ t('No practitioner here has hours of their own, so these apply to all of them.', 'Ningún profesional de esta sede tiene horario propio, así que este les aplica a todos.') }}</template>
+                <NuxtLink to="/settings/team" class="ml-1 text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('See in Team', 'Ver en Equipo') }}</NuxtLink>
+              </p>
             </section>
 
-            <!-- Cierres y festivos -->
-            <section id="cierres" aria-labelledby="h-cierres" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-cierres" class="text-[16px] font-semibold text-ink-900">{{ t('Holidays and closures', 'Cierres y festivos') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('Whole days the location is shut, for everyone. Shown in the calendar and taken out of online booking. Saved as soon as it is added.', 'Días enteros en que la sede cierra, para todo el equipo. Se ven en el calendario y salen de la reserva online. Se guarda al añadirlo.') }}</p>
+            <section id="cierres" aria-labelledby="h-cierres">
+              <div class="flex items-center gap-3 pb-3">
+                <h2 id="h-cierres" :class="[h2, 'flex-1 !pb-0']">
+                  {{ t('Holidays and closures', 'Cierres y festivos') }}
+                  <SettingsInfoTip :text="t('Whole days the location is shut, for everyone. Shown in the calendar and taken out of online booking. Saved as soon as it is added.', 'Días enteros en que la sede cierra, para todo el equipo. Se ven en el calendario y salen de la reserva online. Se guarda al añadirlo.')" />
+                </h2>
+                <UiBtn data-cy="closure-add" @click="closures?.startAdding()">{{ t('Add closure', 'Añadir cierre') }}</UiBtn>
               </div>
               <SettingsClinicHolidays :clinic-id="clinicId" :timezone="savedTimezone" @changed="closuresVersion++" />
-              <SettingsClinicClosures :key="closuresVersion" :clinic-id="clinicId" :timezone="savedTimezone" />
+              <SettingsClinicClosures ref="closures" :key="closuresVersion" :clinic-id="clinicId" :timezone="savedTimezone" />
             </section>
 
-            <!-- Zona horaria y calendario -->
-            <section id="zona" aria-labelledby="h-zona" class="flex scroll-mt-4 flex-col gap-5 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-zona" class="text-[16px] font-semibold text-ink-900">{{ t('Time zone and calendar', 'Zona horaria y calendario') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('The location\'s local time.', 'La hora de la sede.') }}</p>
+            <section id="zona" aria-labelledby="h-calendario">
+              <h2 id="h-calendario" :class="h2">{{ t('Calendar', 'Calendario') }}</h2>
+              <div :class="[row, '!items-start']">
+                <span :class="[rowLabel, 'pt-2']">{{ t('Time zone', 'Zona horaria') }}<SettingsInfoTip :text="t('The location’s local time. Changing it moves no appointment: each keeps its exact moment. It sets the hours online booking offers and the time in confirmation and reminder emails.', 'La hora de la sede. Cambiarla no mueve ninguna cita: cada una conserva su momento exacto. Decide las horas que ofrece la reserva online y la hora de los emails de confirmación y recordatorio.')" /></span>
+                <div class="min-w-[240px] flex-1">
+                  <SettingsTimeZonePicker :model-value="form.timezone" @update:model-value="saveChoice('timezone', $event)" />
+                </div>
               </div>
-              <div class="flex flex-col gap-1.5">
-                <span class="text-[13px] font-normal text-ink-700">{{ t('Time zone', 'Zona horaria') }}</span>
-                <SettingsTimeZonePicker v-model="form.timezone" />
-                <span :class="hint">{{ t('Changing it moves no appointment: each keeps its exact moment. It sets the hours online booking offers and the time printed in confirmation and reminder emails.', 'Cambiarla no mueve ninguna cita: cada una conserva su momento exacto. Decide las horas que ofrece la reserva online y la hora que aparece en los emails de confirmación y recordatorio.') }}</span>
-              </div>
-              <div class="flex flex-col gap-1.5">
-                <span id="slot-label" class="text-[13px] font-normal text-ink-700">{{ t('Calendar slot', 'Franja del calendario') }}</span>
-                <div role="radiogroup" aria-labelledby="slot-label" class="flex flex-wrap gap-1.5">
+              <div :class="[row, 'border-b']">
+                <span id="slot-label" :class="rowLabel">{{ t('Calendar slot', 'Franja del calendario') }}<SettingsInfoTip :text="t('How finely the calendar grid is divided, and the steps when picking a time. It does not change how long an appointment lasts: appointment types decide that.', 'Cada cuánto se divide la cuadrícula del calendario y los pasos al elegir hora. No cambia lo que dura una cita: eso lo deciden los tipos de cita.')" /></span>
+                <span role="radiogroup" aria-labelledby="slot-label" class="inline-flex flex-wrap rounded-[9px] bg-chip-bg p-[3px]">
                   <button
                     v-for="m in SLOTS"
                     :key="m"
@@ -492,133 +507,24 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
                     data-cy="clinic-slot"
                     :data-minutes="m"
                     :aria-checked="form.slot_duration_minutes === m"
-                    class="h-9 touch:h-11 min-w-[72px] rounded-ctl px-3 text-[14px] font-normal"
-                    :class="form.slot_duration_minutes === m ? 'border-[1.5px] border-brand bg-brand-tint text-brand-text' : 'border border-line-control bg-surface text-ink-700 hover:bg-surface-subtle'"
-                    @click="form.slot_duration_minutes = m"
+                    class="h-[30px] rounded-[7px] px-3.5 text-[14px] touch:h-11"
+                    :class="form.slot_duration_minutes === m ? 'bg-surface font-medium text-ink-900 shadow-card' : 'text-ink-500'"
+                    @click="saveChoice('slot_duration_minutes', m)"
                   >
                     {{ m }} min
                   </button>
-                </div>
-                <span :class="hint">{{ t('How finely the calendar grid is divided, and the steps when picking a time: 15 min shows 9:00, 9:15, 9:30… It does not change how long an appointment lasts — appointment types decide that, and each practitioner can adjust them.', 'Cada cuánto se divide la cuadrícula del calendario y los pasos al elegir hora: con 15 min verás 9:00, 9:15, 9:30… No cambia lo que dura una cita: eso lo deciden los tipos de cita, que cada profesional puede ajustar.') }}</span>
+                </span>
               </div>
             </section>
-
-            <!-- Datos fiscales -->
-            <section id="fiscal" aria-labelledby="h-fiscal" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
-              <div class="flex items-start gap-3">
-                <div class="flex flex-1 flex-col gap-1">
-                  <h2 id="h-fiscal" class="text-[16px] font-semibold text-ink-900">{{ t('Billing details', 'Datos fiscales') }}</h2>
-                  <p v-if="isFiscal" class="text-[13px] text-ink-muted" data-cy="clinic-fiscal-issuer">{{ t('What a factura needs to be valid. Every factura carries this legal name and NIF, whichever location it is issued from.', 'Lo que exige una factura para ser válida. Todas las facturas llevan esta razón social y este NIF, sea cual sea la sede que la emite.') }}</p>
-                  <p v-else class="text-[13px] text-ink-muted">{{ t('Printed on this location\'s facturas and receipts.', 'Se imprime en facturas y recibos de esta sede.') }}</p>
-                </div>
-                <UiPill tone="warning" class="shrink-0" v-if="fiscalIncomplete" data-cy="clinic-fiscal-incomplete">{{ t('Incomplete', 'Incompleto') }}</UiPill>
-              </div>
-              <p v-if="!isFiscal && fiscalClinic" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700" data-cy="clinic-fiscal-elsewhere">
-                {{ t('Facturas from this location are issued under', 'Las facturas de esta sede se emiten con la razón social y el NIF de') }}
-                <NuxtLink :to="`/settings/clinics/${fiscalClinic.id}#fiscal`" class="font-normal text-brand-text hover:underline">{{ fiscalClinic.name }}</NuxtLink>{{ t('’s legal name and NIF', '') }}
-                <template v-if="fiscalClinic.tax_id"> ({{ fiscalClinic.legal_name || fiscalClinic.name }} · {{ fiscalClinic.tax_id }})</template>{{ t(': the account is one taxpayer. What differs per location is the address, the footer and the logo.', ': la cuenta es un solo contribuyente. Lo que cambia por sede es la dirección, el pie y el logotipo.') }}
-              </p>
-              <div v-if="isFiscal" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                  {{ t('Legal name', 'Razón social') }}
-                  <input v-model="form.legal_name" data-cy="clinic-legal-name" type="text" :class="[inputClass, 'border-line-control']" />
-                </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                  {{ t('Tax ID', 'NIF / CIF') }}
-                  <input v-model="form.tax_id" data-cy="clinic-tax-id" type="text" placeholder="B12345678" :class="[inputClass, !form.tax_id.trim() ? 'border-warning-accent' : 'border-line-control']" />
-                  <span v-if="!form.tax_id.trim()" class="text-[12.5px] font-normal text-warning-text">{{ t('Missing. Without it no factura can be issued.', 'Falta. Sin NIF no se pueden emitir facturas.') }}</span>
-                </label>
-              </div>
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                {{ t('Invoice footer', 'Pie de factura') }}
-                <textarea v-model="form.invoice_footer_text" data-cy="clinic-footer" rows="2" :class="[inputClass, 'h-[72px] resize-y border-line-control py-2.5 leading-snug']" />
-                <span :class="hint">{{ t('Printed at the foot of facturas and receipts. Changes apply to new facturas; ones already issued keep what they were issued with.', 'Se imprime al pie de facturas y recibos. Los cambios valen para las facturas nuevas; las ya emitidas conservan lo que tenían.') }}</span>
-              </label>
-            </section>
-
-            <!-- Logotipo -->
-            <section id="logo" aria-labelledby="h-logo" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-logo" class="text-[16px] font-semibold text-ink-900">{{ t('Logo', 'Logotipo') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('On this location\'s facturas, receipts and online booking. Saved as soon as it is uploaded.', 'Aparece en facturas, recibos y la reserva online de esta sede. Se guarda al subirlo.') }}</p>
-              </div>
-              <SettingsClinicLogoUpload :clinic-id="clinicId" :logo-storage-path="logoPath" @uploaded="onLogoUploaded" />
-            </section>
-
-            <!-- Portal de llegada -->
-            <section v-if="!archivedAt" id="llegada" aria-labelledby="h-llegada" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-llegada" class="text-[16px] font-semibold text-ink-900">{{ t('Check-in portal', 'Portal de llegada') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('A tablet at the front desk where patients type their date of birth or DNI/NIE, or show the QR code in their app, to say they have arrived. They show as arrived on the calendar and My Day, and their practitioner is told. Saved on its own, apart from the rest of this page.', 'Una tablet en recepción donde los pacientes escriben su fecha de nacimiento o su DNI/NIE, o enseñan el código QR de su app, para avisar de que han llegado. Aparecen como llegados en el calendario y en Mi día, y se avisa a su profesional. Se guarda aparte del resto de esta página.') }}</p>
-              </div>
-              <SettingsClinicCheckInPortal :clinic-id="clinicId" />
-            </section>
-
-            <!-- Cerrar -->
-            <section v-if="!archivedAt" id="cerrar" aria-labelledby="h-cerrar" class="flex scroll-mt-4 flex-col gap-3 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-cerrar" class="text-[16px] font-semibold text-ink-900">{{ t('Close this location', 'Cerrar esta sede') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('For a location you no longer use. None of its history is lost.', 'Para una sede que ya no usáis. Nada de su historial se pierde.') }}</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-4 rounded-ctl border border-line px-4 py-3.5">
-                <div class="flex min-w-[240px] flex-1 flex-col gap-0.5">
-                  <strong class="text-[14px] text-ink-900">{{ t('Archive', 'Archivar') }}</strong>
-                  <span class="text-[13px] leading-snug text-ink-500">{{ t('Leaves the clinic switcher, the calendar and online booking. Its appointments, patients and facturas are kept, and you can reactivate it whenever you like.', 'Desaparece del selector de clínica, del calendario y de la reserva online. Sus citas, pacientes y facturas se conservan, y puedes reactivarla cuando quieras.') }}</span>
-                </div>
-                <UiBtn data-cy="clinic-archive" @click="archiveOpen = true">
-                  {{ t('Archive…', 'Archivar…') }}
-                </UiBtn>
-              </div>
-              <div class="flex flex-wrap items-center gap-4 rounded-ctl border border-line px-4 py-3.5">
-                <div class="flex min-w-[240px] flex-1 flex-col gap-0.5">
-                  <strong class="text-[14px] text-ink-900">{{ t('Delete', 'Eliminar') }}</strong>
-                  <span v-if="isFiscal && facturaCount > 0" class="text-[13px] leading-snug text-ink-500" data-cy="clinic-delete-unavailable">
-                    {{ t('Not available: facturas are issued under this location’s legal name and NIF. Archive it instead if it closes.', 'No disponible: las facturas se emiten con la razón social y el NIF de esta sede. Archívala si cierra.') }}
-                  </span>
-                  <span v-else-if="appointmentCount > 0" class="text-[13px] leading-snug text-ink-500" data-cy="clinic-delete-unavailable">
-                    {{ t(`Not available: this location has ${appointmentCount} appointments. Only a location with none, like one created by mistake, can be deleted.`, `No disponible: esta sede tiene ${appointmentCount} citas. Solo se puede eliminar una sede sin ninguna cita, como una creada por error.`) }}
-                  </span>
-                  <span v-else-if="otherActiveCount === 0" class="text-[13px] leading-snug text-ink-500">
-                    {{ t('Not available: it is your only location.', 'No disponible: es tu única sede.') }}
-                  </span>
-                  <span v-else class="text-[13px] leading-snug text-ink-500">{{ t('It has no appointments, so it can be removed entirely.', 'No tiene citas, así que se puede eliminar del todo.') }}</span>
-                </div>
-                <button
-                  type="button"
-                  data-cy="clinic-delete"
-                  :disabled="appointmentCount > 0 || otherActiveCount === 0 || (isFiscal && facturaCount > 0)"
-                  class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-normal text-danger-text hover:bg-surface-subtle disabled:cursor-not-allowed disabled:border-line disabled:text-ink-faint"
-                  @click="deleteOpen = true"
-                >
-                  {{ t('Delete…', 'Eliminar…') }}
-                </button>
-              </div>
-            </section>
-          </main>
-        </div>
+          </template>
+        </main>
       </div>
     </div>
-
-    <!-- One save for the whole page. -->
-    <div
-      v-if="dirty"
-      role="region"
-      :aria-label="t('Unsaved changes', 'Cambios sin guardar')"
-      data-cy="clinic-save-bar"
-      class="absolute bottom-6 left-1/2 flex w-[min(720px,calc(100%-32px))] -translate-x-1/2 items-center gap-2.5 rounded-card bg-ink-900 py-3 pl-5 pr-3 text-surface-page shadow-popover"
-    >
-      <span class="flex-1 text-[14px] font-normal">{{ t('Unsaved changes', 'Cambios sin guardar') }}</span>
-      <button type="button" data-cy="clinic-discard" class="h-9 touch:h-11 rounded-ctl border border-surface-page/30 px-3.5 text-[14px] font-normal" @click="discard">
-        {{ t('Discard', 'Descartar') }}
-      </button>
-      <UiBtn variant="primary" data-cy="clinic-save" :disabled="saving" @click="save">
-        {{ saving ? t('Saving…', 'Guardando…') : t('Save changes', 'Guardar cambios') }}
-      </UiBtn>
-    </div>
+    <SettingsSaveState :state="saveState" />
 
     <UiConfirmDialog
       v-if="archiveOpen && form"
-      :title="t(`Archive ${form.name}?`, `¿Archivar ${form.name}?`)"
+      :title="t(`Archive ${saved?.name}?`, `¿Archivar ${saved?.name}?`)"
       :confirm-label="t('Archive', 'Archivar')"
       :cancel-label="t('Cancel', 'Cancelar')"
       :busy="closing || upcomingCount > 0 || otherActiveCount === 0"
@@ -639,26 +545,15 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
     <UiConfirmDialog
       v-if="deleteOpen && form"
       tone="danger"
-      :title="t(`Delete ${form.name}?`, `¿Eliminar ${form.name}?`)"
+      :title="t(`Delete ${saved?.name}?`, `¿Eliminar ${saved?.name}?`)"
       :confirm-label="t('Delete location', 'Eliminar sede')"
       :cancel-label="t('Cancel', 'Cancelar')"
-      :confirm-word="form.name"
+      :confirm-word="saved?.name"
       :busy="closing"
       @confirm="remove"
       @cancel="deleteOpen = false"
     >
       <p class="text-[14px] leading-relaxed text-ink-500">{{ t('It has no appointments, so it can be removed entirely. Its calendar resources, closures, waitlist entries and which practitioners work there go with it; its patients stay, with no location set. This cannot be undone.', 'No tiene citas, así que se puede eliminar del todo. Sus recursos de calendario, cierres, lista de espera y qué profesionales trabajan allí se eliminan con ella; sus pacientes se quedan, sin sede asignada. Esto no se puede deshacer.') }}</p>
-    </UiConfirmDialog>
-
-    <UiConfirmDialog
-      v-if="leaveOpen"
-      :title="t('Leave without saving?', '¿Salir sin guardar?')"
-      :confirm-label="t('Leave without saving', 'Salir sin guardar')"
-      :cancel-label="t('Keep editing', 'Seguir editando')"
-      @confirm="leaveAnyway"
-      @cancel="stayHere"
-    >
-      <p class="text-[14px] leading-relaxed text-ink-500">{{ t('The changes on this page have not been saved.', 'Los cambios de esta página no se han guardado.') }}</p>
     </UiConfirmDialog>
   </div>
 </template>

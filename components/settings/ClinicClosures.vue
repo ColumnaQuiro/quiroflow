@@ -112,6 +112,14 @@ async function add() {
   await load()
 }
 
+// The section's own «Añadir cierre» sits in its heading, on the page.
+function startAdding() {
+  adding.value = true
+}
+defineExpose({ startAdding })
+
+const inputClass = 'h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11'
+
 // Asked first: removing reopens those days for booking at once.
 const removing = ref<Closure | null>(null)
 async function confirmRemove() {
@@ -128,45 +136,50 @@ async function confirmRemove() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3" data-cy="clinic-closures">
-    <p v-if="closures.length === 0" class="text-[13.5px] text-ink-muted">{{ t('No closures coming up.', 'No hay cierres próximos.') }}</p>
-    <div v-for="c in closures" :key="c.id" class="flex items-center gap-3 rounded-ctl border border-line px-3.5 py-2.5" data-cy="clinic-closure">
-      <div class="flex min-w-0 flex-1 flex-col">
-        <span class="flex items-center gap-2 text-[14px] font-normal text-ink-900">{{ range(c) }}<UiPill v-if="c.public_holiday" tone="info" data-cy="clinic-closure-official">{{ t('Official holiday', 'Festivo oficial') }}</UiPill></span>
-        <span v-if="c.note" class="text-[13px] text-ink-500">{{ c.note }}</span>
-      </div>
-      <button type="button" data-cy="clinic-closure-remove" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle hover:text-ink-700" @click="removing = c">
-        {{ t('Remove', 'Quitar') }}
-      </button>
-    </div>
-    <div v-if="adding" class="flex flex-col gap-3 rounded-card border border-line bg-surface-subtle p-3.5">
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
+  <div class="flex flex-col" data-cy="clinic-closures">
+    <div v-if="adding" class="flex flex-col gap-3 border-t border-line-row py-3.5">
+      <div class="flex flex-wrap items-end gap-3">
+        <label class="flex flex-col gap-1.5 text-[13.5px] text-ink-700">
           {{ t('From', 'Desde') }}
-          <input v-model="from" type="date" data-cy="closure-from" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
+          <input v-model="from" type="date" data-cy="closure-from" :class="inputClass" />
         </label>
-        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13.5px] text-ink-700">
           {{ t('To (included)', 'Hasta (incluido)') }}
-          <input v-model="to" type="date" data-cy="closure-to" :min="from || undefined" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
+          <input v-model="to" type="date" data-cy="closure-to" :min="from || undefined" :class="inputClass" />
+        </label>
+        <label class="flex min-w-[200px] flex-1 flex-col gap-1.5 text-[13.5px] text-ink-700">
+          {{ t('Reason (optional)', 'Motivo (opcional)') }}
+          <input v-model="note" type="text" data-cy="closure-note" :placeholder="t('Bank holiday, holidays…', 'Festivo local, vacaciones…')" :class="inputClass" />
         </label>
       </div>
-      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-        {{ t('Reason (optional)', 'Motivo (opcional)') }}
-        <input v-model="note" type="text" data-cy="closure-note" :placeholder="t('Bank holiday, holidays…', 'Festivo local, vacaciones…')" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
-      </label>
-      <p v-if="toBeforeFrom" class="text-[12.5px] font-normal text-danger-text">{{ t('The last day is before the first.', 'El último día es anterior al primero.') }}</p>
-      <p v-else-if="bookedInside > 0" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[13px] text-warning-text" data-cy="closure-booked">
+      <p v-if="toBeforeFrom" class="text-[13px] text-danger-text">{{ t('The last day is before the first.', 'El último día es anterior al primero.') }}</p>
+      <p v-else-if="bookedInside > 0" class="text-[13px] text-warning-text" data-cy="closure-booked">
         {{ t(`${bookedInside} appointments are already booked in these days. Closing hides the free slots but moves nobody.`, `Ya hay ${bookedInside} citas en esos días. Cerrar oculta los huecos libres, pero no mueve a nadie.`) }}
       </p>
       <div class="flex gap-2">
-        <UiBtn @click="adding = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
         <UiBtn variant="primary" data-cy="closure-save" :disabled="saving || !from || toBeforeFrom" @click="add">{{ t('Add closure', 'Añadir cierre') }}</UiBtn>
+        <UiBtn variant="ghost" @click="adding = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
       </div>
     </div>
-    <div v-else>
-      <UiBtn data-cy="closure-add" @click="adding = true">
-        {{ t('Add a holiday or closure…', 'Añadir un día festivo o cierre…') }}
-      </UiBtn>
+
+    <div class="flex min-h-[52px] items-start gap-4 border-y border-line-row py-3">
+      <span class="w-[160px] shrink-0 pt-px text-[14.5px] text-ink-900">{{ t('Coming up', 'Próximos cierres') }}</span>
+      <p v-if="closures.length === 0" class="flex-1 text-[14px] text-ink-500">{{ t('No closures coming up.', 'No hay cierres próximos.') }}</p>
+      <ul v-else class="flex min-w-0 flex-1 flex-col">
+        <li v-for="c in closures" :key="c.id" class="group flex min-h-[32px] items-center gap-3 text-[14px]" data-cy="clinic-closure">
+          <span class="min-w-0 flex-1 text-ink-900">{{ range(c) }}<span v-if="c.note" class="text-ink-500"> · {{ c.note }}</span></span>
+          <span v-if="c.public_holiday" class="text-[13px] text-ink-500" data-cy="clinic-closure-official">{{ t('official', 'oficial') }}</span>
+          <span v-else class="text-[13px] text-ink-500">{{ t('added by hand', 'añadido a mano') }}</span>
+          <button
+            type="button"
+            data-cy="clinic-closure-remove"
+            class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-faint3 hover:bg-surface-subtle hover:text-ink-700 touch:h-11 touch:w-11"
+            :aria-label="t(`Remove the closure ${range(c)}`, `Quitar el cierre ${range(c)}`)"
+            :title="t('Remove', 'Quitar')"
+            @click="removing = c"
+          ><UiCloseIcon class="!h-3.5 !w-3.5" /></button>
+        </li>
+      </ul>
     </div>
 
     <UiConfirmDialog

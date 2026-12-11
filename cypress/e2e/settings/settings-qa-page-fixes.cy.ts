@@ -114,7 +114,7 @@ describe('Settings QA: page fixes', () => {
         }).then((m) => {
           cy.task('db:archiveClinic', { clinicId: centro.id })
           cy.login(account.email, account.password)
-          cy.visit(`/settings/team/${m.teamMemberId}`)
+          cy.visit(`/settings/team/${m.teamMemberId}#agenda`)
           cy.get('[data-cy="member-clinic"]').should('have.length', 1)
           cy.contains('Pick at least one clinic.').scrollIntoView().should('be.visible')
         })

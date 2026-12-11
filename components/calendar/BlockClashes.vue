@@ -30,6 +30,8 @@ const props = defineProps<{
   endsAt: string | null
   practitionerId: string | null
   roomId: string | null
+  /** The block's clinic; the sidebar's when not given. */
+  clinicId?: string | null
 }>()
 const count = defineModel<number>('count', { default: 0 })
 
@@ -59,11 +61,11 @@ async function check() {
     .gt('ends_at', props.startsAt)
     .order('starts_at')
     .limit(200)
-  q = props.practitionerId ? q.eq('practitioner_id', props.practitionerId) : q.eq('clinic_id', store.currentClinicId!)
+  q = props.practitionerId ? q.eq('practitioner_id', props.practitionerId) : q.eq('clinic_id', (props.clinicId ?? store.currentClinicId)!)
   const { data } = await q
   if (mine !== run) return
   visits.value = appointmentsUnderBlock(
-    { practitionerId: props.practitionerId, roomId: props.roomId, clinicId: store.currentClinicId, startsAt: props.startsAt, endsAt: props.endsAt },
+    { practitionerId: props.practitionerId, roomId: props.roomId, clinicId: props.clinicId ?? store.currentClinicId, startsAt: props.startsAt, endsAt: props.endsAt },
     (data as unknown as UnderBlockRow[] | null) ?? [],
   )
   count.value = visits.value.length

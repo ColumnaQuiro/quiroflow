@@ -6,6 +6,8 @@ const props = defineProps<{
   prefillDate?: string
   prefillTime?: string
   prefillRoomId?: string
+  /** The clinic the block is for; the sidebar's when not given. */
+  clinicId?: string | null
 }>()
 
 const emit = defineEmits<{ close: []; saved: [] }>()
@@ -56,7 +58,7 @@ async function save() {
 
   const { error: insertError } = await supabase.from('availability_blocks').insert({
     account_id: store.accountId!,
-    clinic_id: store.currentClinicId!,
+    clinic_id: (props.clinicId ?? store.currentClinicId)!,
     room_id: roomId.value || null,
     starts_at: startsAt.toISOString(),
     ends_at: endsAt.toISOString(),

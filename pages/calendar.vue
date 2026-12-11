@@ -130,7 +130,9 @@ const OVERFLOW_CHIP_PX = 20
 const DAY_ROW_PX = 30
 const WEEK_ROW_PX = 22
 
-interface Room { id: string; name: string }
+// clinic_id: rooms of several clinics are held at once while «Todas las
+// clínicas» is on (utils/calendarClinics); calendar_reference leaves it out.
+interface Room { id: string; name: string; clinic_id?: string }
 interface AppointmentType {
   id: string
   name: string
@@ -151,11 +153,13 @@ interface AppointmentType {
 interface TeamMember { id: string; full_name: string; color: string; business_hours: BusinessHours | null }
 interface TeamMemberClinic { team_member_id: string; clinic_id: string; business_hours?: BusinessHours | null }
 
-interface AvailabilityBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color: string | null; series_id: string | null; kind: string | null; band?: boolean }
+interface AvailabilityBlock { id: string; clinic_id?: string | null; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color: string | null; series_id: string | null; kind: string | null; band?: boolean }
 
 interface AppointmentRow {
   id: string
   patient_id: string
+  /** Which clinic's columns it is drawn in when several are on screen. */
+  clinic_id?: string | null
   room_id: string | null
   practitioner_id: string | null
   appointment_type_id: string | null
@@ -198,6 +202,7 @@ interface AppointmentRow {
 
 interface ClassSessionRow {
   id: string
+  clinic_id?: string | null
   room_id: string | null
   practitioner_id: string
   appointment_type_id: string
@@ -218,7 +223,13 @@ const readOnly = computed(() => restricted('calendar_read_only'))
 const t = useT()
 const { formatShortDate, formatWeekdayDate, formatLongWeekdayDate } = useDates()
 
-const SLOT_MIN = computed(() => store.currentClinic?.slot_duration_minutes ?? 30)
+// With several clinics on screen, the finest of their slots: a click in a
+// 15-minute clinic's columns must not snap to another's half hours.
+const SLOT_MIN = computed(() =>
+  allClinicsOn.value
+    ? Math.min(...shownClinics.value.map((c) => c.slot_duration_minutes ?? 30))
+    : (store.currentClinic?.slot_duration_minutes ?? 30),
+)
 
 // Cash Shift ("Caja") was only reachable from the account-menu dropdown --
 // surfacing it directly on the calendar too, where staff actually work
@@ -271,7 +282,7 @@ function toggleToday() {
 // actions). One open at a time; a press anywhere outside the one that is
 // open, or Escape, closes it. A press rather than an overlay, so the grid
 // underneath stays usable with a popover open.
-type CalendarPop = 'date' | 'view' | 'more'
+type CalendarPop = 'date' | 'view' | 'clinic' | 'more'
 const openPop = ref<CalendarPop | null>(null)
 function togglePop(pop: CalendarPop) {
   openPop.value = openPop.value === pop ? null : pop
@@ -358,6 +369,64 @@ watch(listMode, (v) => {
   }
 })
 const showList = computed(() => listMode.value && viewMode.value !== 'month' && !isPhone.value)
+
+// --- «Todas las clínicas» (canvas NNCbALrp…, option A, 11 Dec 2026) ---
+// A «Clínica» menu beside the view: the clinic on screen, or every clinic this
+// person reaches, each as its own group of columns in the day view. Only for
+// an account with several clinics and a person who reaches several of them
+// (utils/calendarClinics): a one-clinic account sees nothing new.
+//
+// Picking one clinic there is the sidebar's switch (store.setCurrentClinic),
+// so the rest of the app follows it as it always has. «Todas» leaves the
+// sidebar's clinic alone and only changes what the grid draws; it is
+// remembered like the view.
+//
+// Day view only, for now: a week of several clinics is the clinics × days
+// grid planned for later (canvas option B). In a week, a month, the list or
+// the phone agenda the choice is kept, but the calendar shows the sidebar's
+// clinic and the menu's button names it.
+const CALENDAR_ALL_CLINICS_KEY = 'quiroflow-calendar-all-clinics'
+const allClinicsChosen = ref(false)
+onMounted(() => {
+  try {
+    allClinicsChosen.value = localStorage.getItem(CALENDAR_ALL_CLINICS_KEY) === '1'
+  } catch {
+    // Storage blocked: one clinic.
+  }
+})
+watch(allClinicsChosen, (v) => {
+  try {
+    localStorage.setItem(CALENDAR_ALL_CLINICS_KEY, v ? '1' : '0')
+  } catch {
+    // Storage blocked: it lasts until the page is left.
+  }
+})
+const calendarClinics = computed(() => reachableClinics(store.clinics, store.teamMember, teamMemberClinics.value))
+// Not before the memberships are known: until then everyone looks like
+// somebody assigned to no clinic, who reaches all of them.
+const clinicMenuShown = computed(() => referenceLoaded.value && showsClinicMenu(store.clinics.length, calendarClinics.value.length))
+const allClinicsOn = computed(() => allClinicsChosen.value && clinicMenuShown.value && viewMode.value === 'day' && !showList.value && !isPhone.value)
+const shownClinics = computed(() => (allClinicsOn.value ? calendarClinics.value : store.clinics.filter((c) => c.id === store.currentClinicId)))
+const shownClinicIds = computed(() => shownClinics.value.map((c) => c.id))
+function clinicById(id: string | null | undefined) {
+  return store.clinics.find((c) => c.id === (id ?? store.currentClinicId)) ?? null
+}
+function clinicHoursOf(id: string | null | undefined) {
+  return (clinicById(id)?.business_hours ?? null) as BusinessHours | null
+}
+const clinicButtonLabel = computed(() => (allClinicsOn.value ? t('All clinics', 'Todas las clínicas') : (store.currentClinic?.name ?? '')))
+function pickCalendarClinic(id: string | null) {
+  openPop.value = null
+  if (id === null) {
+    allClinicsChosen.value = true
+    // All of them is a day view, for now.
+    viewMode.value = 'day'
+    listMode.value = false
+    return
+  }
+  allClinicsChosen.value = false
+  if (id !== store.currentClinicId) store.setCurrentClinic(id)
+}
 
 // What the list shows (CalendarListView): the range's visits, as the list's
 // rules read them (utils/calendarList). Classes, moved-away markers, cancelled
@@ -503,7 +572,14 @@ onBeforeRouteLeave((to) => {
     // Storage refused: the record goes back to today's calendar instead.
   }
 })
-const rooms = ref<Room[]>([])
+// The rooms of every clinic on screen (one, or all of them under «Todas»),
+// each knowing its clinic. `rooms` is the sidebar clinic's: the week, the
+// panels and everything else that only ever shows one clinic read that.
+const loadedRooms = ref<Room[]>([])
+const rooms = computed(() => roomsAt(store.currentClinicId))
+function roomsAt(clinicId: string | null | undefined): Room[] {
+  return loadedRooms.value.filter((r) => r.clinic_id === (clinicId ?? store.currentClinicId))
+}
 const appointmentTypes = ref<AppointmentType[]>([])
 // Archived types (Settings -> Appointment Types) are not offered for a new
 // appointment, but one already on an appointment stays choosable in that
@@ -570,7 +646,7 @@ const openAppointment = computed(() => {
 })
 /** The tab the appointment panel opens on; the flow tracker's "Cobrar" asks for Cobro. */
 const panelInitialTab = ref<'summary' | 'billing'>('summary')
-const prefill = ref<{ date: string; time: string; roomId: string; practitionerId?: string; appointmentTypeId?: string } | null>(null)
+const prefill = ref<{ date: string; time: string; roomId: string; practitionerId?: string; appointmentTypeId?: string; clinicId?: string | null } | null>(null)
 
 // Booking from a patient's page (/calendar?patient=<id>): the slot is still
 // chosen here, as always, but whichever way the new-appointment panel opens
@@ -621,7 +697,7 @@ const absenceOpen = ref(false)
 const editingBlock = ref<AvailabilityBlock | null>(null)
 // fromGrid: the day, column and times came from a stretch dragged on the grid,
 // so the dialog shows them as context instead of asking for them again.
-const blockPrefill = ref<{ date: string; time: string; endTime?: string; roomId: string; fromGrid?: boolean } | null>(null)
+const blockPrefill = ref<{ date: string; time: string; endTime?: string; roomId: string; fromGrid?: boolean; clinicId?: string | null } | null>(null)
 
 // "Display" toggles, in the toolbar's display popover (CalendarDisplayOptions).
 //
@@ -814,7 +890,7 @@ async function loadReferenceData() {
   overrides.value = ref.overrides ?? []
   teamMemberClinics.value = ref.team_member_clinics ?? []
   dayHours.value = ref.day_hours ?? []
-  if (token === roomsToken) rooms.value = ref.rooms ?? []
+  if (token === roomsToken) loadedRooms.value = (ref.rooms ?? []).map((r) => ({ ...r, clinic_id: store.currentClinicId ?? undefined }))
 }
 
 // Each practitioner with the hours they work at the clinic on screen
@@ -824,25 +900,51 @@ async function loadReferenceData() {
 // occupancy all read business_hours off this list, so they follow. Their
 // one-off days ride along under their dates (withDayHours), which is how an
 // extra Friday stops being hatched and shows in the work week.
-const teamMembers = computed<TeamMember[]>(() => {
-  const clinicHours = store.currentClinic?.business_hours as BusinessHours | null | undefined
-  return loadedTeamMembers.value.map((m) => {
-    const locations = teamMemberClinics.value.filter((tc) => tc.team_member_id === m.id).map((tc) => ({ clinic_id: tc.clinic_id, business_hours: tc.business_hours ?? null }))
-    const days = dayHours.value.filter((d) => d.team_member_id === m.id)
-    return { ...m, business_hours: withDayHours(practitionerHoursAt(store.currentClinicId, clinicHours, m.business_hours, locations), days) }
-  })
+//
+// Worked out for each clinic on screen: under «Todas las clínicas» somebody
+// who works at two of them is in both groups, and free in each only during
+// their hours THERE -- the same reading a single clinic gets.
+const teamByClinic = computed(() => {
+  const ids = new Set([...shownClinicIds.value, ...(store.currentClinicId ? [store.currentClinicId] : [])])
+  const byClinic = new Map<string, { all: TeamMember[]; here: TeamMember[] }>()
+  for (const clinicId of ids) {
+    const clinicHours = clinicHoursOf(clinicId)
+    const all = loadedTeamMembers.value.map((m) => {
+      const locations = teamMemberClinics.value.filter((tc) => tc.team_member_id === m.id).map((tc) => ({ clinic_id: tc.clinic_id, business_hours: tc.business_hours ?? null }))
+      const days = dayHours.value.filter((d) => d.team_member_id === m.id)
+      return { ...m, business_hours: withDayHours(practitionerHoursAt(clinicId, clinicHours, m.business_hours, locations), days) }
+    })
+    const here = all.filter((m) => teamMemberClinics.value.some((tc) => tc.team_member_id === m.id && tc.clinic_id === clinicId))
+    byClinic.set(clinicId, { all, here })
+  }
+  return byClinic
 })
+/** Every practitioner, with the hours they work at this clinic. */
+function teamMembersAt(clinicId: string | null | undefined): TeamMember[] {
+  return teamByClinic.value.get(clinicId ?? store.currentClinicId ?? '')?.all ?? []
+}
+/** The practitioners assigned to this clinic, with their hours there. */
+function clinicTeamMembersAt(clinicId: string | null | undefined): TeamMember[] {
+  return teamByClinic.value.get(clinicId ?? store.currentClinicId ?? '')?.here ?? []
+}
+const teamMembers = computed<TeamMember[]>(() => teamMembersAt(store.currentClinicId))
 
-const clinicTeamMembers = computed(() =>
-  teamMembers.value.filter((m) => teamMemberClinics.value.some((tc) => tc.team_member_id === m.id && tc.clinic_id === store.currentClinicId)),
-)
+// Whose agenda the picker offers: the clinic's practitioners, or under
+// «Todas» everyone assigned to any clinic on screen, once each.
+const clinicTeamMembers = computed(() => {
+  if (!allClinicsOn.value) return clinicTeamMembersAt(store.currentClinicId)
+  const seen = new Map<string, TeamMember>()
+  for (const id of shownClinicIds.value) for (const m of clinicTeamMembersAt(id)) if (!seen.has(m.id)) seen.set(m.id, m)
+  return [...seen.values()].sort((a, b) => a.full_name.localeCompare(b.full_name, 'es'))
+})
 
 // Where the grid ends (utils/calendarRows gridEndHour): 20:00, or the latest
 // anyone here closes, or the latest a visit or class in the range ends --
 // whichever is later. It was a fixed 20:00, and a clinic open until 20:30
 // had its last half hour, and every visit booked in it, off the bottom.
 const endHour = computed(() => {
-  const closing = [store.currentClinic?.business_hours as BusinessHours | null | undefined, ...clinicTeamMembers.value.map((m) => m.business_hours)]
+  const closing = shownClinicIds.value
+    .flatMap((id) => [clinicHoursOf(id), ...clinicTeamMembersAt(id).map((m) => m.business_hours)])
     .flatMap((hours) => Object.values(hours ?? {}).flat().map((w) => w[1]))
   const ends = [...appointments.value, ...classSessions.value].map((v) => visitSpanMinutes(v)[1])
   return gridEndHour(closing, ends)
@@ -899,18 +1001,17 @@ const singlePractitionerId = computed(() => (clinicTeamMembers.value.some((m) =>
 let roomsToken = 0
 async function loadRooms() {
   const token = ++roomsToken
-  if (!store.currentClinicId) {
-    rooms.value = []
+  const ids = shownClinicIds.value
+  if (!ids.length) {
+    loadedRooms.value = []
     return
   }
-  const { data, error } = await supabase
-    .from('calendar_resources')
-    .select('id, name')
-    .eq('clinic_id', store.currentClinicId)
-    .order('name')
+  let query = supabase.from('calendar_resources').select('id, name, clinic_id')
+  query = ids.length === 1 ? query.eq('clinic_id', ids[0]) : query.in('clinic_id', ids)
+  const { data, error } = await query.order('name')
   if (error) throw error
   if (token !== roomsToken) return
-  rooms.value = data ?? []
+  loadedRooms.value = data ?? []
 }
 
 // `silent` reloads without the skeleton: after a step in the open panel the
@@ -920,7 +1021,7 @@ async function loadRooms() {
 // row), so "has forms to complete" rides in this same read -- no request of
 // its own per range, none per block.
 const APPOINTMENT_SELECT =
-  'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, photo_storage_path, pending_forms, red_flags, tags, date_of_birth), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id'
+  'id, patient_id, clinic_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, photo_storage_path, pending_forms, red_flags, tags, date_of_birth), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id'
 
 // `keepClasses` is for the reload after a write to an appointment: the class
 // sessions themselves only change through the class panels, which reload the
@@ -944,12 +1045,13 @@ async function loadAppointments(silent = false, keepClasses = false) {
   const rangeEnd = viewMode.value === 'day' ? addDays(rangeStart, 1) : addDays(rangeStart, 7)
 
   const token = ++loadToken
-  const rangeClassesKey = `${store.currentClinicId}|${rangeStart.toISOString()}|${rangeEnd.toISOString()}|${practitionerFilter.value}`
+  // One clinic, or every clinic of «Todas las clínicas».
+  const clinicIds = shownClinicIds.value
+  const rangeClassesKey = `${clinicIds.join(',')}|${rangeStart.toISOString()}|${rangeEnd.toISOString()}|${practitionerFilter.value}`
   const reuseClasses = keepClasses && classesKey === rangeClassesKey
-  let query = supabase
-    .from('appointments')
-    .select(APPOINTMENT_SELECT)
-    .eq('clinic_id', store.currentClinicId)
+  let query = supabase.from('appointments').select(APPOINTMENT_SELECT)
+  query = clinicIds.length === 1 ? query.eq('clinic_id', clinicIds[0]) : query.in('clinic_id', clinicIds)
+  query = query
     .gte('starts_at', rangeStart.toISOString())
     .lt('starts_at', rangeEnd.toISOString())
     .order('starts_at')
@@ -958,8 +1060,9 @@ async function loadAppointments(silent = false, keepClasses = false) {
   // The group classes on in the range, drawn as one block each (classBlocks).
   let classQuery = supabase
     .from('class_sessions')
-    .select('id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, capacity, appointment_types(name, color), team_members!class_sessions_practitioner_id_fkey(full_name, color)')
-    .eq('clinic_id', store.currentClinicId)
+    .select('id, clinic_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, capacity, appointment_types(name, color), team_members!class_sessions_practitioner_id_fkey(full_name, color)')
+  classQuery = clinicIds.length === 1 ? classQuery.eq('clinic_id', clinicIds[0]) : classQuery.in('clinic_id', clinicIds)
+  classQuery = classQuery
     .is('cancelled_at', null)
     .gte('starts_at', rangeStart.toISOString())
     .lt('starts_at', rangeEnd.toISOString())
@@ -1030,6 +1133,20 @@ async function loadRangeDetails(token: number, appointmentIds: string[], patient
   // The ids go in the body, so a whole-clinic week of several hundred visits
   // is one request: as .in() filters they had to be cut into chunks of 150,
   // or the gateway refused the URL with 414.
+  // Under «Todas las clínicas» the slots freed at the other clinics too: the
+  // function reads one clinic's waitlist, and everything else it returns is
+  // keyed by visit or patient rather than by clinic.
+  const otherClinics = shownClinicIds.value.filter((id) => id !== store.currentClinicId)
+  const otherOffers = otherClinics.length
+    ? supabase
+        .from('waitlist_entries')
+        .select('id, clinic_id, offered_starts_at, offered_ends_at, offered_room_id, offered_practitioner_id, offer_expires_at, patients(first_name, last_name)')
+        .in('clinic_id', otherClinics)
+        .eq('status', 'offered')
+        .gte('offered_starts_at', rangeStart.toISOString())
+        .lt('offered_starts_at', rangeEnd.toISOString())
+        .then(({ data }) => (data ?? []) as unknown as WaitlistOffer[])
+    : Promise.resolve([] as WaitlistOffer[])
   const { data, error } = await supabase.rpc(
     'calendar_range_details' as never,
     {
@@ -1044,8 +1161,10 @@ async function loadRangeDetails(token: number, appointmentIds: string[], patient
     } as never,
   )
   if (error) throw error
+  const offersElsewhere = await otherOffers
   if (token !== loadToken) return
   const details = (data ?? {}) as unknown as Partial<RangeDetails>
+  details.waitlist_offers = [...(details.waitlist_offers ?? []).map((o) => ({ ...o, clinic_id: store.currentClinicId })), ...offersElsewhere]
 
   applyLiveBalances(details.balances ?? [])
   applyFutureAppointmentIds(patientIds, details.future_appointments ?? [])
@@ -1094,7 +1213,9 @@ async function loadMovedAwayMarkers(token: number, moves: MoveOut[]) {
   const missing = [...new Set(moves.map((m) => m.appointment_id).filter((id) => !loaded.has(id)))]
   if (missing.length) {
     const rows = await fetchByIds(missing, (chunk) => {
-      let q = supabase.from('appointments').select(APPOINTMENT_SELECT).eq('clinic_id', store.currentClinicId!).in('id', chunk)
+      const clinicIds = shownClinicIds.value
+      let q = supabase.from('appointments').select(APPOINTMENT_SELECT)
+      q = (clinicIds.length === 1 ? q.eq('clinic_id', clinicIds[0]) : q.in('clinic_id', clinicIds)).in('id', chunk)
       if (practitionerFilter.value === UNASSIGNED_PRACTITIONER) q = q.is('practitioner_id', null)
       else if (practitionerFilter.value && practitionerFilter.value !== ALL_PRACTITIONERS) q = q.eq('practitioner_id', practitionerFilter.value)
       return q
@@ -1160,6 +1281,7 @@ interface WaitlistOffer {
   offered_practitioner_id: string | null
   offer_expires_at: string | null
   patients: { first_name: string; last_name: string | null } | null
+  clinic_id?: string | null
 }
 const waitlistOffers = ref<WaitlistOffer[]>([])
 
@@ -1387,18 +1509,15 @@ async function loadAvailabilityBlocks() {
   const rangeStart = viewMode.value === 'day' ? startOfDay(anchorDate.value) : weekStart.value
   const rangeEnd = viewMode.value === 'day' ? addDays(rangeStart, 1) : addDays(rangeStart, 7)
 
+  const clinicIds = shownClinicIds.value
+  const blocksQuery = supabase.from('availability_blocks').select('id, clinic_id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id, kind')
+  const bandsQuery = supabase.from('calendar_bands').select('id, clinic_id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id')
   const [{ data, error }, bands] = await Promise.all([
-    supabase
-      .from('availability_blocks')
-      .select('id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id, kind')
-      .eq('clinic_id', store.currentClinicId)
+    (clinicIds.length === 1 ? blocksQuery.eq('clinic_id', clinicIds[0]) : blocksQuery.in('clinic_id', clinicIds))
       .lt('starts_at', rangeEnd.toISOString())
       .gt('ends_at', rangeStart.toISOString())
       .order('starts_at'),
-    supabase
-      .from('calendar_bands')
-      .select('id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id')
-      .eq('clinic_id', store.currentClinicId)
+    (clinicIds.length === 1 ? bandsQuery.eq('clinic_id', clinicIds[0]) : bandsQuery.in('clinic_id', clinicIds))
       .lt('starts_at', rangeEnd.toISOString())
       .gt('ends_at', rangeStart.toISOString())
       .order('starts_at'),
@@ -1457,6 +1576,9 @@ onMounted(async () => {
   // above is not a second load.
   await nextTick()
   mounted = true
+  // «Todas las clínicas» is only known once the memberships are: its rooms
+  // are every clinic's, not the one calendar_reference brought.
+  if (allClinicsOn.value) await loadRooms().catch((e) => console.error('calendar: rooms failed', e))
   // Anything that moved meanwhile -- the tab, or a click on Next while the
   // team was still loading -- means the early answer is for the wrong range.
   if (store.currentClinicId !== clinicAtStart) await onClinicChanged()
@@ -1471,7 +1593,7 @@ onMounted(async () => {
   }
 })
 function rangeKey() {
-  return `${viewMode.value}|${toDateKey(anchorDate.value)}|${practitionerFilter.value}`
+  return `${viewMode.value}|${toDateKey(anchorDate.value)}|${practitionerFilter.value}|${shownClinicIds.value.join(',')}`
 }
 async function onClinicChanged() {
   todayStale = true
@@ -1490,6 +1612,16 @@ watch(() => store.currentClinicId, () => {
 watch([viewMode, anchorDate, practitionerFilter], () => {
   if (!mounted) return
   loadRange()
+})
+// «Todas las clínicas» on or off (or a week/month taking it off): the other
+// clinics' rooms, a practitioner tab that still exists, and the range.
+watch(allClinicsOn, async () => {
+  if (!mounted) return
+  const before = practitionerFilter.value
+  ensureValidPractitionerFilter()
+  const roomsLoaded = loadRooms().catch((e) => console.error('calendar: rooms failed', e))
+  // A changed view or filter reloads through the watcher above.
+  await Promise.all([roomsLoaded, practitionerFilter.value === before ? loadRange() : null])
 })
 
 // Opening one visit from elsewhere (/calendar?appointment=<id>) -- a row in
@@ -1511,7 +1643,9 @@ async function openFromLink(id: string) {
     showToast(t('That appointment is no longer in the calendar.', 'Esa cita ya no está en la agenda.'), 'error')
     return
   }
-  if (data.clinic_id && data.clinic_id !== store.currentClinicId && store.clinics.some((c) => c.id === data.clinic_id)) {
+  // Already on screen under «Todas las clínicas»: no need to switch.
+  const shown = allClinicsOn.value && shownClinicIds.value.includes(data.clinic_id)
+  if (data.clinic_id && data.clinic_id !== store.currentClinicId && !shown && store.clinics.some((c) => c.id === data.clinic_id)) {
     store.setCurrentClinic(data.clinic_id)
     // The clinic watcher settles its own tab first, so the one chosen below wins.
     await nextTick()
@@ -1556,7 +1690,7 @@ watch(
 // practitioner to fix it, and moved visits between those columns expecting
 // the practitioner to follow, which it does not. So with no rooms the
 // column has no name and the room-label rows are not drawn at all.
-const hasRooms = computed(() => rooms.value.length > 0)
+const hasRooms = computed(() => (allClinicsOn.value ? loadedRooms.value.some((r) => shownClinicIds.value.includes(r.clinic_id ?? '')) : rooms.value.length > 0))
 // With rooms, "Unassigned" only takes a column while a visit on screen has no
 // room: empty, it was a whole column of nothing on most days (canvas
 // "Calendario — lujo y simplicidad", 6 Dec 2026). With no rooms it is the
@@ -1564,19 +1698,69 @@ const hasRooms = computed(() => rooms.value.length > 0)
 // Anything the grid draws there counts: a visit, a class or a moved-away
 // marker with no room (columnRows), a slot freed by a cancellation and
 // offered to the waitlist, and a new visit being booked with no room.
-const unassignedInUse = computed(() => {
+// Under «Todas las clínicas» each clinic has its own (utils/calendarClinics).
+function unassignedInUse(clinicId: string | null | undefined) {
+  const none = noRoomColumn(clinicId, allClinicsOn.value)
   for (const [key, rows] of columnRows.value) {
-    if (key.endsWith('|__none') && rows.length) return true
+    if (key.endsWith(`|${none}`) && rows.length) return true
   }
-  if (waitlistOffers.value.some((o) => !o.offered_room_id)) return true
-  return !!(modalOpen.value && modalMode.value === 'create' && prefill.value && !prefill.value.roomId)
-})
-const dayColumns = computed(() =>
-  hasRooms.value && !unassignedInUse.value
-    ? [...rooms.value]
-    : [...rooms.value, { id: '__none', name: hasRooms.value ? t('Unassigned', 'Sin asignar') : '' }],
+  if (waitlistOffers.value.some((o) => !o.offered_room_id && colIdOf(null, o.clinic_id) === none)) return true
+  return !!(modalOpen.value && modalMode.value === 'create' && prefill.value && !prefill.value.roomId && colIdOf(null, prefill.value.clinicId) === none)
+}
+interface DayColumn { id: string; name: string; clinicId: string | null; lastOfClinic?: boolean }
+function columnsOfClinic(clinicId: string | null | undefined): DayColumn[] {
+  const own = roomsAt(clinicId)
+  const cid = clinicId ?? store.currentClinicId
+  const named = own.map((r) => ({ id: r.id, name: r.name, clinicId: cid }))
+  if (own.length > 0 && !unassignedInUse(cid)) return named
+  return [...named, { id: noRoomColumn(cid, allClinicsOn.value), name: own.length > 0 ? t('Unassigned', 'Sin asignar') : '', clinicId: cid }]
+}
+// «Todas las clínicas»: each clinic's columns, as that clinic's day view
+// draws them, side by side in the menu's order. A visit is booked into, and
+// dropped onto, the clinic of the column it lands in.
+const dayClinicGroups = computed(() =>
+  allClinicsOn.value
+    ? shownClinics.value.map((c) => {
+        const columns = columnsOfClinic(c.id)
+        columns[columns.length - 1] = { ...columns[columns.length - 1], lastOfClinic: true }
+        return { id: c.id, name: c.name, columns }
+      })
+    : [],
 )
-const dayHeaderPx = computed(() => (hasRooms.value ? DAY_HEADER_PX : 0))
+const dayColumns = computed<DayColumn[]>(() => (allClinicsOn.value ? dayClinicGroups.value.flatMap((g) => g.columns) : columnsOfClinic(store.currentClinicId)))
+/** The column a visit (or anything else with a room) is drawn in. */
+function colIdOf(roomId: string | null | undefined, clinicId: string | null | undefined) {
+  return columnOf(roomId, clinicId ?? store.currentClinicId, allClinicsOn.value)
+}
+/** Whose clinic a column is: a room's, or that of its «Sin asignar». */
+function clinicOfCol(columnId: string): string | null {
+  if (isNoRoomColumn(columnId)) return clinicOfNoRoomColumn(columnId) ?? store.currentClinicId
+  return loadedRooms.value.find((r) => r.id === columnId)?.clinic_id ?? store.currentClinicId
+}
+// The visits of one clinic on the day on screen, for its header.
+function clinicVisitCount(clinicId: string) {
+  return (appointmentsByDay.value.get(toDateKey(anchorDate.value)) ?? []).filter((a) => a.clinic_id === clinicId && a.status !== 'cancelled' && !a.deleted_at && !a.class_session_id).length
+}
+// A clinic's first column carries what is said once per clinic (the online
+// hours' label, a whole-clinic band's name): ci === 0 with one clinic.
+function firstOfClinic(ci: number) {
+  return ci === 0 || dayColumns.value[ci - 1]?.clinicId !== dayColumns.value[ci]?.clinicId
+}
+// «Solo esta» in a clinic's header: back to that one clinic.
+function showOnlyClinic(clinicId: string) {
+  pickCalendarClinic(clinicId)
+}
+// Each column of a grouped day shares the width equally, and a clinic's header
+// takes as many shares as it has columns: flex bases in proportion to the
+// shares, so the 1px borders between columns do not push the headers out of
+// line with the columns under them.
+function groupedColumnStyle(shares = 1) {
+  return allClinicsOn.value ? { flex: `${shares} 1 ${shares}px`, minWidth: '0' } : undefined
+}
+const DAY_COL_MIN_PX = 220
+const GROUPED_DAY_COL_MIN_PX = 150
+const CLINIC_HEADER_PX = 34
+const dayHeaderPx = computed(() => (hasRooms.value ? DAY_HEADER_PX : 0) + (allClinicsOn.value ? CLINIC_HEADER_PX : 0))
 const weekHeaderPx = computed(() => (hasRooms.value ? WEEK_HEADER_PX : WEEK_HEADER_PX - WEEK_ROOM_ROW_PX))
 // Each room sub-column of the week: as wide as the screen allows up to
 // WEEK_ROOM_COL_PX, no narrower than WEEK_ROOM_COL_MIN_PX (past that, scroll).
@@ -1608,7 +1792,7 @@ function blockTint(block: AvailabilityBlock): Record<string, string> {
   return block.color ? { '--block-color': block.color } : {}
 }
 function blocksForRoom(roomId: string) {
-  return availabilityBlocks.value.filter((b) => (b.room_id === roomId || b.room_id === null) && blockAppliesToFilter(b))
+  return availabilityBlocks.value.filter((b) => inColumn(b, roomId) && blockAppliesToFilter(b))
 }
 // A practitioner's own block shows on their tab and on the whole-clinic one,
 // where its label ("Bloqueado para Marta") says whose it is.
@@ -1620,6 +1804,9 @@ function openBlockCreateModal(roomId?: string) {
   editingBlock.value = null
   blockModalOpen.value = true
 }
+// The clinic a block being made or edited belongs to: its own, or the
+// column's it was drawn in (all clinics on screen), or the sidebar's.
+const blockClinicId = computed(() => editingBlock.value?.clinic_id ?? blockPrefill.value?.clinicId ?? store.currentClinicId)
 function openBlockEditModal(block: AvailabilityBlock) {
   editingBlock.value = block
   blockModalOpen.value = true
@@ -1668,7 +1855,7 @@ const appointmentsByDay = computed(() => {
 // "Unassigned", which is not a room anyone works in -- named after whoever
 // had a visit without a room, it read as that person's column.
 function roomPractitionerLabel(roomId: string) {
-  if (roomId === '__none') return ''
+  if (isNoRoomColumn(roomId)) return ''
   const names = [...new Set(appointments.value.filter((a) => a.room_id === roomId && a.team_members?.full_name).map((a) => a.team_members!.full_name))]
   if (names.length > 2) return t(`${names.length} practitioners`, `${names.length} profesionales`)
   return names.join(' · ')
@@ -1766,20 +1953,27 @@ const slotMarks = computed(() => {
 // assigned here: an hour is only closed if NO ONE works it. null means
 // "unrestricted" -- nobody configured anything that could close an hour --
 // and then nothing is hatched, same opt-in rule as before.
-function workingWindowsFor(date: Date): [string, string][] | null {
-  const clinicHours = store.currentClinic?.business_hours as BusinessHours | null | undefined
+//
+// Per clinic: under «Todas las clínicas» each group of columns is hatched by
+// its own clinic's hours and the hours its practitioners work there.
+function workingWindowsFor(date: Date, clinicId: string | null = store.currentClinicId): [string, string][] | null {
+  const clinicHours = clinicHoursOf(clinicId)
+  const here = clinicTeamMembersAt(clinicId)
   const pid = singlePractitionerId.value
   if (pid) {
-    const hours = clinicTeamMembers.value.find((m) => m.id === pid)?.business_hours ?? null
+    // Their tab, at a clinic they are not assigned to: nobody of theirs works here.
+    const member = here.find((m) => m.id === pid)
+    if (!member && allClinicsOn.value) return []
+    const hours = member?.business_hours ?? null
     const dateKey = dateKeyFor(date)
     if (!dayHoursOn(hours, dateKey) && !hasBusinessHoursConfigured(clinicHours) && !hasBusinessHoursConfigured(hours)) return null
     return practitionerWindowsForDay(windowsForDay(date, clinicHours), hours, dayKeyFor(date), dateKey)
   }
-  return unionWorkingWindows(date, clinicHours, clinicTeamMembers.value.map((m) => m.business_hours))
+  return unionWorkingWindows(date, clinicHours, here.map((m) => m.business_hours))
 }
 
-function isWorkingTime(date: Date): boolean {
-  const windows = workingWindowsFor(date)
+function isWorkingTime(date: Date, clinicId: string | null = store.currentClinicId): boolean {
+  const windows = workingWindowsFor(date, clinicId)
   return windows === null || withinWindows(date.getHours() * 60 + date.getMinutes(), windows)
 }
 // Whether a time is outside the hours of the practitioner an appointment
@@ -1796,11 +1990,11 @@ function isWorkingTime(date: Date): boolean {
 // teamMembers rather than clinicTeamMembers: a practitioner not assigned to
 // the clinic being viewed would otherwise fall back to the clinic's hours,
 // which is the same silent pass this is fixing.
-function apptOutsideWorkingHours(at: Date, practitionerId: string | null): boolean {
+function apptOutsideWorkingHours(at: Date, practitionerId: string | null, clinicId: string | null = store.currentClinicId): boolean {
   return outsideWorkingHours(
     at,
-    store.currentClinic?.business_hours as BusinessHours | null | undefined,
-    (teamMembers.value.find((m) => m.id === practitionerId)?.business_hours ?? null) as BusinessHours | null,
+    clinicHoursOf(clinicId),
+    (teamMembersAt(clinicId).find((m) => m.id === practitionerId)?.business_hours ?? null) as BusinessHours | null,
   )
 }
 
@@ -1808,8 +2002,8 @@ function apptOutsideWorkingHours(at: Date, practitionerId: string | null): boole
 // hatched band carrying one "Fuera de horario" label rather than a stack of
 // slot-sized stripes. Worked out at the clinic's slot size, so a lunch break
 // ending at :30 still hatches correctly.
-function closedSlotRects(forDate: Date, tops: HourTops) {
-  const windows = workingWindowsFor(forDate)
+function closedSlotRects(forDate: Date, tops: HourTops, clinicId: string | null) {
+  const windows = workingWindowsFor(forDate, clinicId)
   if (windows === null) return []
   const rects: { top: number; height: number }[] = []
   for (let m = 0; m < totalMin.value; m += SLOT_MIN.value) {
@@ -1824,13 +2018,14 @@ function closedSlotRects(forDate: Date, tops: HourTops) {
 }
 // Per day on screen, at the current view's scale -- every room column of a
 // day shares its day's rects, so they are worked out once, not per column.
+// Keyed by day and clinic: a grouped day has one set per clinic.
 const closedRectsByDay = computed(() => {
   const tops = topsForView()
   const days = viewMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value
-  return new Map(days.map((d) => [toDateKey(d), closedSlotRects(d, tops)]))
+  return new Map(days.flatMap((d) => shownClinicIds.value.map((c) => [`${toDateKey(d)}|${c}`, closedSlotRects(d, tops, c)] as const)))
 })
-function closedRectsFor(day: Date) {
-  return closedRectsByDay.value.get(toDateKey(day)) ?? []
+function closedRectsFor(day: Date, clinicId: string | null = store.currentClinicId) {
+  return closedRectsByDay.value.get(`${toDateKey(day)}|${clinicId}`) ?? []
 }
 
 // The hours kept for booking a type online (utils/calendarBookingWindows),
@@ -1838,10 +2033,11 @@ function closedRectsFor(day: Date) {
 // them with something else. Who counts is who the hatching counts: the
 // practitioner on their own tab, everyone assigned here on the clinic's --
 // each with the hours they work, since a window is only offered inside them.
-function practitionerDaysFor(date: Date): PractitionerDay[] {
-  const clinicHours = store.currentClinic?.business_hours as BusinessHours | null | undefined
+function practitionerDaysFor(date: Date, clinicId: string | null): PractitionerDay[] {
+  const clinicHours = clinicHoursOf(clinicId)
   const pid = singlePractitionerId.value
-  const members = pid ? clinicTeamMembers.value.filter((m) => m.id === pid) : clinicTeamMembers.value
+  const here = clinicTeamMembersAt(clinicId)
+  const members = pid ? here.filter((m) => m.id === pid) : here
   return members.map((m) => ({
     id: m.id,
     working: hoursKnownOn(date, clinicHours, m.business_hours) ? practitionerWindowsOn(date, clinicHours, m.business_hours) : null,
@@ -1851,8 +2047,8 @@ function hhmmMinutes(hhmm: string) {
   const [h, m] = hhmm.split(':').map(Number)
   return h * 60 + (m || 0)
 }
-function bookingBandRects(forDate: Date, tops: HourTops) {
-  return onlineBookingBands(appointmentTypes.value, dayKeyFor(forDate), practitionerDaysFor(forDate)).flatMap((band) => {
+function bookingBandRects(forDate: Date, tops: HourTops, clinicId: string | null) {
+  return onlineBookingBands(appointmentTypes.value, dayKeyFor(forDate), practitionerDaysFor(forDate, clinicId)).flatMap((band) => {
     const from = Math.max(0, hhmmMinutes(band.from) - startHour.value * 60)
     const to = Math.min(totalMin.value, hhmmMinutes(band.to) - startHour.value * 60)
     if (to <= from) return []
@@ -1866,11 +2062,15 @@ const bookingBandsByDay = computed(() => {
   const tops = topsForView()
   const days = viewMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value
   return new Map(
-    days.map((d) => {
-      const painted = paintedBandsOnDay(d).map((b) => blockBoxOnDay(b, d, tops, 0))
-      const auto = bookingBandRects(d, tops).filter((r) => !painted.some((p) => p.top < r.top + r.height && p.top + p.height > r.top))
-      return [toDateKey(d), auto]
-    }),
+    days.flatMap((d) =>
+      shownClinicIds.value.map((c) => {
+        const painted = paintedBandsOnDay(d)
+          .filter((b) => (b.clinic_id ?? store.currentClinicId) === c)
+          .map((b) => blockBoxOnDay(b, d, tops, 0))
+        const auto = bookingBandRects(d, tops, c).filter((r) => !painted.some((p) => p.top < r.top + r.height && p.top + p.height > r.top))
+        return [`${toDateKey(d)}|${c}`, auto] as const
+      }),
+    ),
   )
 })
 function paintedBandsOnDay(day: Date) {
@@ -1880,7 +2080,13 @@ function paintedBandsOnDay(day: Date) {
 }
 // The bands in one day's column: its own room's, and the whole clinic's.
 function paintedBandsFor(day: Date, roomId: string) {
-  return paintedBandsOnDay(day).filter((b) => b.room_id === roomId || b.room_id === null)
+  return paintedBandsOnDay(day).filter((b) => inColumn(b, roomId))
+}
+// A block or band in a column: on its room, or on the whole of the column's
+// clinic (no room). Blocks of several clinics are loaded under «Todas».
+function inColumn(b: { room_id: string | null; clinic_id?: string | null }, columnId: string) {
+  if (b.room_id !== null) return b.room_id === columnId
+  return (b.clinic_id ?? store.currentClinicId) === clinicOfCol(columnId)
 }
 // A soft wash of its colour with a solid edge, like the online hours, so the
 // visits on it stay the loudest thing. No colour: a grey wash.
@@ -1893,8 +2099,8 @@ function paintedBandStyle(band: AvailabilityBlock, day: Date, tops: HourTops) {
 function paintedBandLabelled(band: AvailabilityBlock, columnIndex: number) {
   return band.room_id !== null || columnIndex === 0
 }
-function bookingBandsFor(day: Date) {
-  return bookingBandsByDay.value.get(toDateKey(day)) ?? []
+function bookingBandsFor(day: Date, clinicId: string | null = store.currentClinicId) {
+  return bookingBandsByDay.value.get(`${toDateKey(day)}|${clinicId}`) ?? []
 }
 // A wash of the type's colour, light enough not to drown the visits booked
 // on it, with a solid edge down the day's first column so a pale type still
@@ -1918,8 +2124,8 @@ const SKELETON_BLOCKS: [number, number][][] = [
   [[2, 1.5], [4.5, 1], [7.5, 0.5], [9, 1]],
   [[1.5, 0.5], [3.5, 1.5], [7, 1]],
 ]
-function skeletonBlocks(index: number, tops: HourTops, day?: Date) {
-  const closed = day ? closedRectsFor(day) : []
+function skeletonBlocks(index: number, tops: HourTops, day?: Date, clinicId: string | null = store.currentClinicId) {
+  const closed = day ? closedRectsFor(day, clinicId) : []
   return SKELETON_BLOCKS[index % SKELETON_BLOCKS.length]
     .map(([at, hours]) => ({ top: gridYAt(tops, at * 60) + 1, height: gridYAt(tops, (at + hours) * 60) - gridYAt(tops, at * 60) - 3 }))
     .filter((b) => !closed.some((r) => b.top < r.top + r.height && b.top + b.height > r.top))
@@ -1929,7 +2135,7 @@ const skeletonColumns = computed<(Date | null)[]>(() => (viewMode.value === 'day
 // The unassigned column is usually empty; placeholders there would promise
 // visits that are not coming. Unless it is the only column there is.
 function skeletonInColumn(roomId: string) {
-  return roomId !== '__none' || rooms.value.length === 0
+  return !isNoRoomColumn(roomId) || roomsAt(clinicOfCol(roomId)).length === 0
 }
 
 // --- Stage, block, counts ---
@@ -2398,7 +2604,7 @@ const columnRows = computed(() => {
     if (!isApptVisible(a)) return
     // A class's places are drawn as the class's one block, below.
     if (a.class_session_id && !a._class) return
-    const key = columnKey(dayKey, a.room_id ?? '__none')
+    const key = columnKey(dayKey, colIdOf(a.room_id, a.clinic_id))
     const col = columns.get(key)
     if (col) col.push(a)
     else columns.set(key, [a])
@@ -2442,7 +2648,10 @@ const weekMaxLanes = computed(() => (weekColPx.value >= WEEK_NARROW_COL_PX ? WEE
 // slots four rows deep does not fit on a screen.
 const PLACE_RAIL_PX = 66
 const placeTypes = computed(() => new Map<string, PlaceTypeInfo>(appointmentTypes.value.map((x) => [x.id, { name: x.name, places: Math.max(1, Math.floor(x.places_per_slot ?? 1)) }])))
-const placesOn = computed(() => rowsMode.value && viewMode.value === 'day' && hasPlaceTypes(placeTypes.value))
+// Not under «Todas las clínicas»: a place's row is planned against one
+// clinic's practitioners and types, so the grouped day draws rows mode's
+// visits as rows and leaves the free places to each clinic's own day.
+const placesOn = computed(() => rowsMode.value && viewMode.value === 'day' && hasPlaceTypes(placeTypes.value) && !allClinicsOn.value)
 function placeDuration(type: AppointmentType, practitionerId: string | null) {
   return overrides.value.find((o) => o.appointment_type_id === type.id && o.team_member_id === practitionerId)?.duration_minutes ?? type.duration_minutes
 }
@@ -2565,7 +2774,7 @@ function placesInColumn(roomId: string): PlaceDrawing {
 // A free place clicked: a new visit of that type, with that practitioner, at
 // that time -- or, while picking a time for something else, that time.
 function bookPlace(f: PlaceDrawing['free'][number], roomId: string) {
-  const room = roomId === '__none' ? null : roomId
+  const room = roomOfColumn(roomId)
   if (picking.value) {
     pickSlot(anchorDate.value, f.time, room)
     return
@@ -2691,6 +2900,7 @@ const classBlocks = computed<AppointmentRow[]>(() => {
   return classSessions.value.map((c) => ({
     id: `class:${c.id}`,
     patient_id: '',
+    clinic_id: c.clinic_id ?? null,
     room_id: c.room_id,
     practitioner_id: c.practitioner_id,
     appointment_type_id: c.appointment_type_id,
@@ -2731,7 +2941,7 @@ function blocksForRoomOnDay(day: Date, roomId: string) {
   const dayEnd = addDays(startOfDay(day), 1).getTime()
   return availabilityBlocks.value.filter(
     (b) =>
-      (b.room_id === roomId || b.room_id === null) &&
+      inColumn(b, roomId) &&
       blockAppliesToFilter(b) &&
       new Date(b.starts_at).getTime() < dayEnd &&
       new Date(b.ends_at).getTime() > dayStart,
@@ -2855,6 +3065,7 @@ interface DragState {
   origStartsAt: string
   origEndsAt: string
   origRoomId: string | null
+  origClinicId: string | null
   // The grid scrolls under a drag (the edge auto-scroll below, or the
   // wheel), so the time is measured from where the pointer is in the grid,
   // not on the screen.
@@ -2866,7 +3077,7 @@ interface DragState {
   // The column the block was last over. Over the time gutter or a
   // period-change strip there is no column, and the block stays where it was
   // rather than jumping back to the day it came from.
-  lastCol: { roomId: string | null; dayKey: string } | null
+  lastCol: { roomId: string | null; dayKey: string; clinicId: string | null } | null
 }
 const dragState = ref<DragState | null>(null)
 // The row being dragged, held so a range load mid-drag (the drag went on to
@@ -2880,7 +3091,7 @@ let dragRectsStale = false
 // like before, but the browser's own synthesized click after a real drag
 // must NOT reopen it. Reset by the click handler itself once consumed.
 const dragMoved = ref(false)
-let dragColumnRects: { roomId: string | null; dayKey: string; rect: DOMRect }[] = []
+let dragColumnRects: { roomId: string | null; dayKey: string; clinicId: string | null; rect: DOMRect }[] = []
 
 function topsForView() {
   return viewMode.value === 'day' ? dayTops.value : weekTops.value
@@ -2896,7 +3107,8 @@ function dragDeltaMinutes(startY: number, dy: number, tops: HourTops) {
 }
 function captureColumnRects() {
   dragColumnRects = Array.from(document.querySelectorAll<HTMLElement>('[data-cal-col]')).map((el) => ({
-    roomId: !el.dataset.roomId || el.dataset.roomId === '__none' ? null : el.dataset.roomId,
+    roomId: el.dataset.roomId ? roomOfColumn(el.dataset.roomId) : null,
+    clinicId: el.dataset.clinicId || store.currentClinicId,
     dayKey: el.dataset.dayKey || toDateKey(anchorDate.value),
     rect: el.getBoundingClientRect(),
   }))
@@ -2940,6 +3152,7 @@ function startAppointmentDrag(appt: AppointmentRow, mode: 'move' | 'resize', e: 
     origStartsAt: appt.starts_at,
     origEndsAt: appt.ends_at,
     origRoomId: appt.room_id,
+    origClinicId: appt.clinic_id ?? store.currentClinicId,
     startScrollTop: gridScroller()?.scrollTop ?? 0,
     startGridY: 0,
     lastCol: null,
@@ -3107,6 +3320,7 @@ function abortAppointmentDrag() {
     appt.starts_at = s.origStartsAt
     appt.ends_at = s.origEndsAt
     appt.room_id = s.origRoomId
+    appt.clinic_id = s.origClinicId
   }
   dragMoved.value = false
 }
@@ -3149,11 +3363,13 @@ function applyDrag() {
     const newStart = new Date(new Date(s.origStartsAt).getTime() + deltaMin * 60000)
     const durationMs = new Date(s.origEndsAt).getTime() - new Date(s.origStartsAt).getTime()
     const over = columnAtPoint(dragLastX, dragLastY)
-    if (over) s.lastCol = { roomId: over.roomId, dayKey: over.dayKey }
+    if (over) s.lastCol = { roomId: over.roomId, dayKey: over.dayKey, clinicId: over.clinicId }
     const col = s.lastCol
     let finalStart = newStart
     if (col) {
       appt.room_id = col.roomId
+      // Dropped in another clinic's column (all clinics on screen): that clinic's now.
+      appt.clinic_id = col.clinicId
       const [y, m, d] = col.dayKey.split('-').map(Number)
       finalStart = new Date(y, m - 1, d, newStart.getHours(), newStart.getMinutes(), 0, 0)
     }
@@ -3171,6 +3387,8 @@ interface PendingReschedule {
   newStartsAt: string
   newEndsAt: string
   newRoomId: string | null
+  /** Set when the visit moves to another clinic's column («Todas las clínicas»). */
+  newClinicId?: string | null
   revert: () => void
 }
 const pendingReschedule = ref<PendingReschedule | null>(null)
@@ -3228,7 +3446,7 @@ function moveFailed(error: { message: string } | null) {
   )
 }
 
-async function saveInPlace(appointmentId: string, values: { ends_at: string; room_id: string | null }, revert: () => void) {
+async function saveInPlace(appointmentId: string, values: { ends_at: string; room_id: string | null; clinic_id?: string }, revert: () => void) {
   const { data, error } = await supabase.from('appointments').update(values).eq('id', appointmentId).select('id')
   if (error || !data?.length) {
     revert()
@@ -3260,12 +3478,15 @@ interface ReschedulingAppointment {
   // drag path reads it off the appointment row it is moving; this path has
   // navigated away from that row, so it is carried.
   practitionerId: string | null
+  /** Where it is now, to tell a move to another clinic's column. */
+  clinicId: string | null
 }
 const reschedulingAppointment = ref<ReschedulingAppointment | null>(null)
 
 function startReschedule(appt: {
   id: string
   patient_id: string
+  clinic_id?: string | null
   practitioner_id: string | null
   starts_at: string
   ends_at: string
@@ -3283,6 +3504,7 @@ function startReschedule(appt: {
     startsAt: appt.starts_at,
     endsAt: appt.ends_at,
     practitionerId: appt.practitioner_id,
+    clinicId: appt.clinic_id ?? store.currentClinicId,
   }
 }
 function cancelRescheduleMode() {
@@ -3298,7 +3520,7 @@ function cancelRescheduleMode() {
 // revert() on cancel; if it isn't (a genuinely different week), there's
 // nothing in memory to preview -- confirmReschedule()'s reload is what
 // makes the new position show up once that week comes into view.
-async function pickRescheduleSlot(day: Date, time: string, roomId: string | null) {
+async function pickRescheduleSlot(day: Date, time: string, roomId: string | null, clinicId: string | null) {
   const src = reschedulingAppointment.value
   if (!src || moveClash.value || outOfHoursAsk.value) return
   const [h, m] = time.split(':').map(Number)
@@ -3307,39 +3529,43 @@ async function pickRescheduleSlot(day: Date, time: string, roomId: string | null
   const newEndsAt = new Date(newStartsAt.getTime() + durationMs)
 
   if (
-    apptOutsideWorkingHours(newStartsAt, src.practitionerId) ||
-    apptOutsideWorkingHours(new Date(newEndsAt.getTime() - 1), src.practitionerId)
+    apptOutsideWorkingHours(newStartsAt, src.practitionerId, clinicId) ||
+    apptOutsideWorkingHours(new Date(newEndsAt.getTime() - 1), src.practitionerId, clinicId)
   ) {
     if (!(await askOutOfHours('move'))) return
     // Picking mode may have been left while the question was up.
     if (reschedulingAppointment.value !== src) return
   }
 
-  const clashes = await findMoveClashes({ appointmentId: src.id, practitionerId: src.practitionerId, roomId, startsAt: newStartsAt, endsAt: newEndsAt })
+  const clashes = await findMoveClashes({ appointmentId: src.id, practitionerId: src.practitionerId, roomId, clinicId, startsAt: newStartsAt, endsAt: newEndsAt })
   // Picking mode may have been left while the lookup was out.
   if (reschedulingAppointment.value !== src) return
   if (clashes.length) {
     // Going back leaves picking mode on: the next click is another try.
-    moveClash.value = { clashes, proceed: () => placeRescheduled(src, newStartsAt, newEndsAt, roomId), back: () => {} }
+    moveClash.value = { clashes, proceed: () => placeRescheduled(src, newStartsAt, newEndsAt, roomId, clinicId), back: () => {} }
     return
   }
-  placeRescheduled(src, newStartsAt, newEndsAt, roomId)
+  placeRescheduled(src, newStartsAt, newEndsAt, roomId, clinicId)
 }
 
-function placeRescheduled(src: ReschedulingAppointment, newStartsAt: Date, newEndsAt: Date, roomId: string | null) {
+function placeRescheduled(src: ReschedulingAppointment, newStartsAt: Date, newEndsAt: Date, roomId: string | null, clinicId: string | null) {
   const live = appointments.value.find((a) => a.id === src.id)
-  const orig = live ? { starts_at: live.starts_at, ends_at: live.ends_at, room_id: live.room_id } : null
+  const orig = live ? { starts_at: live.starts_at, ends_at: live.ends_at, room_id: live.room_id, clinic_id: live.clinic_id } : null
+  // Picked in another clinic's column (all clinics on screen): it moves there.
+  const movesClinic = !!clinicId && !!src.clinicId && clinicId !== src.clinicId
   function revert() {
     if (live && orig) {
       live.starts_at = orig.starts_at
       live.ends_at = orig.ends_at
       live.room_id = orig.room_id
+      live.clinic_id = orig.clinic_id
     }
   }
   if (live) {
     live.starts_at = newStartsAt.toISOString()
     live.ends_at = newEndsAt.toISOString()
     live.room_id = roomId
+    if (movesClinic) live.clinic_id = clinicId
   }
 
   pendingReschedule.value = {
@@ -3351,6 +3577,7 @@ function placeRescheduled(src: ReschedulingAppointment, newStartsAt: Date, newEn
     newStartsAt: newStartsAt.toISOString(),
     newEndsAt: newEndsAt.toISOString(),
     newRoomId: roomId,
+    newClinicId: movesClinic ? clinicId : undefined,
     revert,
   }
   reschedulingAppointment.value = null
@@ -3369,17 +3596,20 @@ async function onAppointmentDragEnd(e: PointerEvent) {
 
   const appt = appointments.value.find((a) => a.id === s.apptId)
   if (!appt) return
-  const orig = { starts_at: s.origStartsAt, ends_at: s.origEndsAt, room_id: s.origRoomId }
+  const orig = { starts_at: s.origStartsAt, ends_at: s.origEndsAt, room_id: s.origRoomId, clinic_id: s.origClinicId }
 
   function revert() {
     appt!.starts_at = orig.starts_at
     appt!.ends_at = orig.ends_at
     appt!.room_id = orig.room_id
+    appt!.clinic_id = orig.clinic_id
   }
 
+  // The hours of the clinic it was dropped at.
+  const dropClinic = appt.clinic_id ?? store.currentClinicId
   if (
-    apptOutsideWorkingHours(new Date(appt.starts_at), appt.practitioner_id) ||
-    apptOutsideWorkingHours(new Date(new Date(appt.ends_at).getTime() - 1), appt.practitioner_id)
+    apptOutsideWorkingHours(new Date(appt.starts_at), appt.practitioner_id, dropClinic) ||
+    apptOutsideWorkingHours(new Date(new Date(appt.ends_at).getTime() - 1), appt.practitioner_id, dropClinic)
   ) {
     if (!(await askOutOfHours('save'))) {
       revert()
@@ -3389,15 +3619,16 @@ async function onAppointmentDragEnd(e: PointerEvent) {
 
   // Where it was dropped, taken now: the lookup below is a round trip, and
   // the live row can be replaced by a reload in the meantime.
-  const next = { starts_at: appt.starts_at, ends_at: appt.ends_at, room_id: appt.room_id }
+  const next = { starts_at: appt.starts_at, ends_at: appt.ends_at, room_id: appt.room_id, clinic_id: appt.clinic_id ?? null }
   const same = (a: string, b: string) => new Date(a).getTime() === new Date(b).getTime()
   const sameStart = same(next.starts_at, orig.starts_at)
+  const movesClinic = !!next.clinic_id && next.clinic_id !== orig.clinic_id
   // Snapped back to where it started: nothing to save or to ask about.
-  if (sameStart && same(next.ends_at, orig.ends_at) && next.room_id === orig.room_id) return
+  if (sameStart && same(next.ends_at, orig.ends_at) && next.room_id === orig.room_id && !movesClinic) return
 
   function proceed() {
     if (sameStart) {
-      saveInPlace(appt!.id, { ends_at: next.ends_at, room_id: next.room_id }, revert)
+      saveInPlace(appt!.id, { ends_at: next.ends_at, room_id: next.room_id, ...(movesClinic ? { clinic_id: next.clinic_id! } : {}) }, revert)
       return
     }
     dragRow = appt!
@@ -3410,11 +3641,12 @@ async function onAppointmentDragEnd(e: PointerEvent) {
       newStartsAt: next.starts_at,
       newEndsAt: next.ends_at,
       newRoomId: next.room_id,
+      newClinicId: movesClinic ? next.clinic_id : undefined,
       revert,
     }
   }
 
-  const clashes = await findMoveClashes({ appointmentId: appt.id, practitionerId: appt.practitioner_id, roomId: next.room_id, startsAt: next.starts_at, endsAt: next.ends_at })
+  const clashes = await findMoveClashes({ appointmentId: appt.id, practitionerId: appt.practitioner_id, roomId: next.room_id, clinicId: dropClinic, startsAt: next.starts_at, endsAt: next.ends_at })
   if (clashes.length) {
     moveClash.value = { clashes, proceed, back: revert }
     return
@@ -3434,7 +3666,7 @@ async function confirmReschedule(payload: { reasonId: string | null; note: strin
 
   const { data: moved, error } = await supabase
     .from('appointments')
-    .update({ starts_at: pending.newStartsAt, ends_at: pending.newEndsAt, room_id: pending.newRoomId, rescheduled: true })
+    .update({ starts_at: pending.newStartsAt, ends_at: pending.newEndsAt, room_id: pending.newRoomId, rescheduled: true, ...(pending.newClinicId ? { clinic_id: pending.newClinicId } : {}) })
     .eq('id', pending.appointmentId)
     .select('id')
   if (error || !moved?.length) {
@@ -3574,7 +3806,7 @@ const checkoutPanel = computed(() => {
 // it was being charged in.
 const pickingNextFor = ref<AppointmentRow | null>(null)
 /** The time picked on the calendar, handed to the window as it reopens. */
-const checkoutPick = ref<{ at: string; roomId: string | null } | null>(null)
+const checkoutPick = ref<{ at: string; roomId: string | null; clinicId?: string | null } | null>(null)
 // Either pick mode: a slot click picks rather than books.
 const picking = computed(() => !!reschedulingAppointment.value || !!pickingNextFor.value)
 function checkoutBookOnCalendar() {
@@ -3595,13 +3827,15 @@ function closeCheckout() {
   checkoutAppointment.value = null
   checkoutPick.value = null
 }
-function pickSlot(day: Date, time: string, roomId: string | null) {
-  if (reschedulingAppointment.value) void pickRescheduleSlot(day, time, roomId)
-  else if (pickingNextFor.value) void pickNextVisitSlot(day, time, roomId)
+// clinicId: the clinic of the column picked in, which differs from the
+// sidebar's only under «Todas las clínicas».
+function pickSlot(day: Date, time: string, roomId: string | null, clinicId: string | null = store.currentClinicId) {
+  if (reschedulingAppointment.value) void pickRescheduleSlot(day, time, roomId, clinicId)
+  else if (pickingNextFor.value) void pickNextVisitSlot(day, time, roomId, clinicId)
 }
 // The same questions a move asks before it lands -- outside working hours,
 // blocked time -- then the window, with the time ticked.
-async function pickNextVisitSlot(day: Date, time: string, roomId: string | null) {
+async function pickNextVisitSlot(day: Date, time: string, roomId: string | null, clinicId: string | null) {
   const src = pickingNextFor.value
   if (!src || moveClash.value || outOfHoursAsk.value) return
   const [h, m] = time.split(':').map(Number)
@@ -3611,16 +3845,16 @@ async function pickNextVisitSlot(day: Date, time: string, roomId: string | null)
     return
   }
   const endsAt = new Date(startsAt.getTime() + (new Date(src.ends_at).getTime() - new Date(src.starts_at).getTime()))
-  if (apptOutsideWorkingHours(startsAt, src.practitioner_id) || apptOutsideWorkingHours(new Date(endsAt.getTime() - 1), src.practitioner_id)) {
+  if (apptOutsideWorkingHours(startsAt, src.practitioner_id, clinicId) || apptOutsideWorkingHours(new Date(endsAt.getTime() - 1), src.practitioner_id, clinicId)) {
     if (!(await askOutOfHours('save'))) return
     if (pickingNextFor.value !== src) return
   }
-  const clashes = await findMoveClashes({ appointmentId: src.id, practitionerId: src.practitioner_id, roomId, startsAt, endsAt })
+  const clashes = await findMoveClashes({ appointmentId: src.id, practitionerId: src.practitioner_id, roomId, clinicId, startsAt, endsAt })
   if (pickingNextFor.value !== src) return
   const place = () => {
     pickingNextFor.value = null
     openCheckout(src)
-    checkoutPick.value = { at: startsAt.toISOString(), roomId }
+    checkoutPick.value = { at: startsAt.toISOString(), roomId, clinicId }
   }
   // Going back leaves the pick on: the next click is another try.
   if (clashes.length) {
@@ -3659,10 +3893,12 @@ function checkoutReschedule(appointmentId: string) {
 // practitioner does not work -- and the grid's visible 08:00-21:00 stood in
 // for the hours themselves.
 function checkoutWindowsFor(day: Date): [string, string][] | null {
-  const clinicHours = store.currentClinic?.business_hours as BusinessHours | null | undefined
+  // The visit's own clinic, which under «Todas las clínicas» need not be the sidebar's.
+  const clinicId = checkoutRow.value?.clinic_id ?? store.currentClinicId
+  const clinicHours = clinicHoursOf(clinicId)
   const pid = checkoutRow.value?.practitioner_id
-  if (!pid) return unionWorkingWindows(day, clinicHours, clinicTeamMembers.value.map((m) => m.business_hours))
-  const hours = (teamMembers.value.find((m) => m.id === pid)?.business_hours ?? null) as BusinessHours | null
+  if (!pid) return unionWorkingWindows(day, clinicHours, clinicTeamMembersAt(clinicId).map((m) => m.business_hours))
+  const hours = (teamMembersAt(clinicId).find((m) => m.id === pid)?.business_hours ?? null) as BusinessHours | null
   return hoursKnownOn(day, clinicHours, hours) ? practitionerWindowsOn(day, clinicHours, hours) : null
 }
 // The slot of the column a click on a card landed in.
@@ -3671,7 +3907,7 @@ function pickSlotUnder(e: MouseEvent) {
   const c = gridColumns.value.find((g) => g.dayKey === colEl?.dataset.dayKey && g.roomId === colEl?.dataset.roomId)
   if (!colEl || !c) return
   const min = snapMin(e.clientY - colEl.getBoundingClientRect().top, topsForView())
-  pickSlot(c.day, slotLabel(min), c.roomId === '__none' ? null : c.roomId)
+  pickSlot(c.day, slotLabel(min), roomOfColumn(c.roomId), c.clinicId)
 }
 
 const { fire } = useAutomations()
@@ -3848,7 +4084,7 @@ const hoveredRoomName = computed(() => rooms.value.find((r) => r.id === hoveredA
 // week views. A cell is (column, minute since the grid's first hour), one slot tall.
 const gridColumns = computed(() => {
   const days = viewMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value
-  return days.flatMap((day) => dayColumns.value.map((c) => ({ day, dayKey: toDateKey(day), roomId: c.id, roomName: c.name })))
+  return days.flatMap((day) => dayColumns.value.map((c) => ({ day, dayKey: toDateKey(day), roomId: c.id, roomName: c.name, clinicId: c.clinicId })))
 })
 interface Cell { col: number; min: number }
 const focusCell = ref<Cell | null>(null)
@@ -3894,7 +4130,7 @@ function appointmentAtCell(cell: Cell): AppointmentRow | null {
       (a) =>
         isApptVisible(a) &&
         a.status !== 'cancelled' &&
-        (a.room_id ?? '__none') === c.roomId &&
+        colIdOf(a.room_id, a.clinic_id) === c.roomId &&
         toDateKey(new Date(a.starts_at)) === c.dayKey &&
         new Date(a.starts_at).getTime() <= at &&
         new Date(a.ends_at).getTime() > at,
@@ -3910,10 +4146,10 @@ function cellIsFree(cell: Cell): boolean {
   const start = cellStart(cell).getTime()
   const end = start + SLOT_MIN.value * 60000
   const overlaps = (s: string, e: string) => new Date(s).getTime() < end && new Date(e).getTime() > start
-  if (appointments.value.some((a) => isApptVisible(a) && a.status !== 'cancelled' && (a.room_id ?? '__none') === c.roomId && overlaps(a.starts_at, a.ends_at))) return false
+  if (appointments.value.some((a) => isApptVisible(a) && a.status !== 'cancelled' && colIdOf(a.room_id, a.clinic_id) === c.roomId && overlaps(a.starts_at, a.ends_at))) return false
   if (blocksForRoomOnDay(c.day, c.roomId).some((b) => overlaps(b.starts_at, b.ends_at))) return false
   if (freedSlotsFor(c.dayKey, c.roomId).some((f) => overlaps(f.offered_starts_at, f.offered_ends_at ?? f.offered_starts_at))) return false
-  return isWorkingTime(new Date(start))
+  return isWorkingTime(new Date(start), c.clinicId)
 }
 
 // What the ghost is drawn on: the keyboard's cell while the grid has focus,
@@ -3923,7 +4159,7 @@ const ghostCell = computed<Cell | null>(() => (gridHasFocus.value && focusCell.v
 // the grid -- it has no backdrop, so the two are read side by side.
 function createGhostFor(dayKey: string, roomId: string) {
   if (!modalOpen.value || modalMode.value !== 'create' || !prefill.value) return null
-  if (prefill.value.date !== dayKey || (prefill.value.roomId || '__none') !== roomId) return null
+  if (prefill.value.date !== dayKey || colIdOf(prefill.value.roomId || null, prefill.value.clinicId) !== roomId) return null
   const [h, m] = prefill.value.time.split(':').map(Number)
   const min = h * 60 + m - startHour.value * 60
   // Over a taken slot the full-width marker would hide the visit already
@@ -4088,7 +4324,7 @@ function onRangeSelectUp() {
   const from = Math.min(sel.anchor, sel.cur)
   const to = Math.max(sel.anchor, sel.cur) + SLOT_MIN.value
   rangeSelect.value = { ...sel, done: true }
-  blockPrefill.value = { date: sel.dayKey, time: slotLabel(from), endTime: slotLabel(to), roomId: sel.roomId === '__none' ? '' : sel.roomId, fromGrid: true }
+  blockPrefill.value = { date: sel.dayKey, time: slotLabel(from), endTime: slotLabel(to), roomId: roomOfColumn(sel.roomId) ?? '', fromGrid: true, clinicId: clinicOfCol(sel.roomId) }
   editingBlock.value = null
   blockModalOpen.value = true
 }
@@ -4125,9 +4361,10 @@ function onColumnClick(e: MouseEvent, day: Date, roomId: string, tops: HourTops)
   // lower half of 18:00-18:30 is a click on 18:00.
   const cell = { col: colIndex(toDateKey(day), roomId), min: snapMin(yInColumn(e), tops) }
   const time = slotLabel(cell.min)
-  const room = roomId === '__none' ? null : roomId
+  const room = roomOfColumn(roomId)
+  const clinicId = clinicOfCol(roomId)
   if (picking.value) {
-    pickSlot(day, time, room)
+    pickSlot(day, time, room, clinicId)
     return
   }
   if (lastPointerType === 'touch' || lastPointerType === 'pen') {
@@ -4139,10 +4376,10 @@ function onColumnClick(e: MouseEvent, day: Date, roomId: string, tops: HourTops)
   }
   // Arrow keys carry on from wherever the mouse last booked.
   focusCell.value = cell
-  openCreateAt(day, time, room)
+  openCreateAt(day, time, room, { clinicId })
 }
 
-function openCreateAt(day: Date, time: string, roomId: string | null, place?: { practitionerId?: string; appointmentTypeId?: string }) {
+function openCreateAt(day: Date, time: string, roomId: string | null, place?: { practitionerId?: string; appointmentTypeId?: string; clinicId?: string | null }) {
   // Every way of booking -- the button, a slot click, Enter on a cell, the
   // phone agenda -- ends here, so a read-only calendar is refused once.
   if (readOnly.value) return
@@ -4156,7 +4393,8 @@ function openCreateAt(day: Date, time: string, roomId: string | null, place?: { 
   }
   // A free place clicked (rows mode, one row per place) says whose and of
   // what type, as well as when.
-  prefill.value = { date: toDateKey(day), time, roomId: roomId ?? '', practitionerId: place?.practitionerId, appointmentTypeId: place?.appointmentTypeId }
+  // The clinic of the column clicked; anything else books at the sidebar's.
+  prefill.value = { date: toDateKey(day), time, roomId: roomId ?? '', practitionerId: place?.practitionerId, appointmentTypeId: place?.appointmentTypeId, clinicId: place?.clinicId ?? store.currentClinicId }
   modalMode.value = 'create'
   editingAppointment.value = null
   modalOpen.value = true
@@ -4188,7 +4426,7 @@ async function bookNextFor(a: AppointmentRow) {
   // A visit opened from weeks back: a week after it is in the past too.
   const from = day.getTime() > Date.now() ? day : anchorDate.value
   modalOpen.value = false
-  openCreateAt(from, `${pad(start.getHours())}:${pad(start.getMinutes())}`, a.room_id)
+  openCreateAt(from, `${pad(start.getHours())}:${pad(start.getMinutes())}`, a.room_id, { clinicId: a.clinic_id ?? store.currentClinicId })
   bookNext.value = {
     patientId: a.patient_id,
     practitionerId: a.practitioner_id && teamMembers.value.some((m) => m.id === a.practitioner_id) ? a.practitioner_id : '',
@@ -4255,8 +4493,8 @@ function onGridKeydown(e: KeyboardEvent) {
       if (appt && !picking.value) handleAppointmentClick(appt)
       else {
         const c = gridColumns.value[cell.col]
-        if (picking.value) pickSlot(c.day, slotLabel(cell.min), c.roomId === '__none' ? null : c.roomId)
-        else openCreateAt(c.day, slotLabel(cell.min), c.roomId === '__none' ? null : c.roomId)
+        if (picking.value) pickSlot(c.day, slotLabel(cell.min), roomOfColumn(c.roomId), c.clinicId)
+        else openCreateAt(c.day, slotLabel(cell.min), roomOfColumn(c.roomId), { clinicId: c.clinicId })
       }
       return
     }
@@ -4298,7 +4536,7 @@ function freedSlotsFor(dayKey: string, roomId: string) {
   const nowMs = now.value.getTime()
   return waitlistOffers.value.filter(
     (o) =>
-      (o.offered_room_id ?? '__none') === roomId &&
+      colIdOf(o.offered_room_id, o.clinic_id) === roomId &&
       toDateKey(new Date(o.offered_starts_at)) === dayKey &&
       (!o.offer_expires_at || new Date(o.offer_expires_at).getTime() > nowMs) &&
       (practitionerFilter.value === ALL_PRACTITIONERS || !o.offered_practitioner_id || o.offered_practitioner_id === practitionerFilter.value),
@@ -4694,6 +4932,55 @@ function showNowLineOn(day: Date) {
               <span class="w-3.5 shrink-0" aria-hidden="true">{{ listMode === v[0] ? '✓' : '' }}</span>{{ v[1] }}
             </button>
           </template>
+        </div>
+      </div>
+
+      <!-- «Clínica» (canvas NNCbALrp…, option A, 11 Dec 2026): the clinic
+           on screen, or «Todas las clínicas» last. Only for an account with
+           several clinics, to someone who reaches several of them. -->
+      <div v-if="clinicMenuShown && !isPhone" class="relative shrink-0" data-pop="clinic">
+        <button
+          type="button"
+          data-cy="calendar-clinic"
+          :data-all="allClinicsOn || undefined"
+          aria-haspopup="menu"
+          :aria-expanded="openPop === 'clinic'"
+          :aria-label="t(`Clinic: ${clinicButtonLabel}`, `Clínica: ${clinicButtonLabel}`)"
+          class="flex h-8 max-w-[220px] items-center gap-2 whitespace-nowrap rounded-ctl pl-3 pr-2.5 text-[12.5px] font-normal touch:h-11"
+          :class="openPop === 'clinic' ? 'bg-brand-tint text-brand-text' : 'text-ink-700 hover:bg-surface-subtle hover:text-ink-900'"
+          @click="togglePop('clinic')"
+        >
+          <span class="truncate">{{ clinicButtonLabel }}</span>
+          <svg width="9" height="6" viewBox="0 0 11 7" fill="none" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <div v-if="openPop === 'clinic'" role="menu" class="absolute left-0 top-[calc(100%+6px)] z-40 w-64 rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="calendar-clinic-menu">
+          <button
+            v-for="c in calendarClinics"
+            :key="c.id"
+            type="button"
+            role="menuitemradio"
+            :aria-checked="!allClinicsOn && store.currentClinicId === c.id"
+            data-cy="calendar-clinic-option"
+            :data-clinic-id="c.id"
+            class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
+            :class="!allClinicsOn && store.currentClinicId === c.id ? 'font-semibold text-brand-text' : 'text-ink-900'"
+            @click="pickCalendarClinic(c.id)"
+          >
+            <span class="w-3.5 shrink-0" aria-hidden="true">{{ !allClinicsOn && store.currentClinicId === c.id ? '✓' : '' }}</span><span class="truncate">{{ c.name }}</span>
+          </button>
+          <div class="my-1 h-px bg-line-divider" />
+          <button
+            type="button"
+            role="menuitemradio"
+            :aria-checked="allClinicsOn"
+            data-cy="calendar-clinic-all"
+            class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
+            :class="allClinicsOn ? 'font-semibold text-brand-text' : 'text-ink-900'"
+            @click="pickCalendarClinic(null)"
+          >
+            <span class="w-3.5 shrink-0" aria-hidden="true">{{ allClinicsOn ? '✓' : '' }}</span>{{ t('All clinics', 'Todas las clínicas') }}
+          </button>
+          <p v-if="viewMode !== 'day' || listMode" class="px-3.5 pb-2 pt-0.5 text-[12px] leading-[17px] text-ink-muted">{{ t('All clinics opens the day view.', 'Todas las clínicas abre la vista de día.') }}</p>
         </div>
       </div>
 
@@ -5157,13 +5444,42 @@ function showNowLineOn(day: Date) {
           <span class="sr-only" aria-live="polite">{{ focusAnnouncement }}</span>
 
           <!-- Day view: room columns -->
-          <div v-if="viewMode === 'day'" class="min-h-0 min-w-0 flex-1 overflow-auto" data-cy="grid-scroller" data-view="day">
-            <div :style="{ minWidth: `${58 + dayColumns.length * 220}px` }">
-              <div v-if="hasRooms" class="sticky top-0 z-30 flex bg-surface">
-                <div class="sticky left-0 z-10 h-10 w-[58px] shrink-0 border-b border-r border-line bg-surface"></div>
-                <div v-for="col in dayColumns" :key="col.id" class="flex h-10 flex-1 flex-col items-center justify-center border-b border-r border-line last:border-r-0" data-cy="day-column-head" :data-room="col.name">
-                  <span class="text-[13px] font-normal text-ink-900">{{ col.name }}</span>
-                  <span v-if="!loading && roomPractitionerLabel(col.id)" class="text-[11.5px] leading-none text-ink-muted2" data-cy="day-column-staff">{{ roomPractitionerLabel(col.id) }}</span>
+          <div v-if="viewMode === 'day'" class="min-h-0 min-w-0 flex-1 overflow-auto" data-cy="grid-scroller" data-view="day" :data-all-clinics="allClinicsOn || undefined">
+            <div :style="{ minWidth: `${58 + dayColumns.length * (allClinicsOn ? GROUPED_DAY_COL_MIN_PX : DAY_COL_MIN_PX)}px` }">
+              <div v-if="hasRooms || allClinicsOn" class="sticky top-0 z-30 bg-surface">
+                <!-- «Todas las clínicas»: one header per clinic over its
+                     columns, with the way back to that clinic alone. -->
+                <div v-if="allClinicsOn" class="flex">
+                  <div class="sticky left-0 z-10 w-[58px] shrink-0 border-b border-r border-line bg-surface" :style="{ height: `${CLINIC_HEADER_PX}px` }"></div>
+                  <div
+                    v-for="g in dayClinicGroups"
+                    :key="g.id"
+                    class="flex items-center gap-2 overflow-hidden border-b border-r border-line border-r-line-control px-2.5 last:border-r-0"
+                    :style="{ height: `${CLINIC_HEADER_PX}px`, ...groupedColumnStyle(g.columns.length) }"
+                    data-cy="clinic-group-head"
+                    :data-clinic-id="g.id"
+                  >
+                    <span class="truncate text-[13px] font-semibold text-ink-900">{{ g.name }}</span>
+                    <span v-if="!loading" class="shrink-0 whitespace-nowrap text-[12px] text-ink-muted" data-cy="clinic-group-count">{{ clinicVisitCount(g.id) === 1 ? t('1 appointment', '1 cita') : t(`${clinicVisitCount(g.id)} appointments`, `${clinicVisitCount(g.id)} citas`) }}</span>
+                    <span class="grow" />
+                    <button type="button" class="shrink-0 whitespace-nowrap rounded-ctlSm px-1 text-[12px] text-ink-muted hover:text-ink-900" data-cy="clinic-only-this" :aria-label="t(`Show only ${g.name}`, `Ver solo ${g.name}`)" @click="showOnlyClinic(g.id)">{{ t('Only this clinic', 'Solo esta') }}</button>
+                  </div>
+                </div>
+                <div v-if="hasRooms" class="flex">
+                  <div class="sticky left-0 z-10 h-10 w-[58px] shrink-0 border-b border-r border-line bg-surface"></div>
+                  <div
+                    v-for="col in dayColumns"
+                    :key="col.id"
+                    class="flex h-10 flex-1 flex-col items-center justify-center border-b border-r border-line last:border-r-0"
+                    :class="{ 'border-r-line-control': allClinicsOn && col.lastOfClinic }"
+                    :style="groupedColumnStyle()"
+                    data-cy="day-column-head"
+                    :data-room="col.name"
+                    :data-clinic-id="col.clinicId ?? undefined"
+                  >
+                    <span class="max-w-full truncate px-1 text-[13px] font-normal text-ink-900">{{ col.name }}</span>
+                    <span v-if="!loading && roomPractitionerLabel(col.id)" class="max-w-full truncate px-1 text-[11.5px] leading-none text-ink-muted2" data-cy="day-column-staff">{{ roomPractitionerLabel(col.id) }}</span>
+                  </div>
                 </div>
               </div>
 
@@ -5187,21 +5503,23 @@ function showNowLineOn(day: Date) {
                   :key="col.id"
                   data-cal-col
                   :data-room-id="col.id"
+                  :data-clinic-id="col.clinicId ?? undefined"
                   :data-day-key="toDateKey(anchorDate)"
                   class="relative flex-1 cursor-pointer border-r border-line last:border-r-0"
-                  :class="{ 'pointer-events-none': loading }"
+                  :style="groupedColumnStyle()"
+                  :class="{ 'pointer-events-none': loading, 'border-r-line-control': allClinicsOn && col.lastOfClinic }"
                   @pointerdown="onColumnPointerDown($event, anchorDate, col.id, dayTops)"
                   @pointermove="onColumnPointerMove($event, toDateKey(anchorDate), col.id, dayTops)"
                   @pointerleave="clearColumnHover"
                   @click="onColumnClick($event, anchorDate, col.id, dayTops)"
                 >
-                  <div v-for="rect in closedRectsFor(anchorDate)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }">
+                  <div v-for="rect in closedRectsFor(anchorDate, col.clinicId)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }">
                   </div>
-                  <div v-for="band in bookingBandsFor(anchorDate)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
-                    <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
+                  <div v-for="band in bookingBandsFor(anchorDate, col.clinicId)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-normal text-ink-500" :style="bookingBandStyle(band, firstOfClinic(ci))">
+                    <span v-if="firstOfClinic(ci) && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
                   </div>
                   <div v-for="band in paintedBandsFor(anchorDate, col.id)" :key="`band-${band.id}`" data-cy="cal-band" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1" :style="paintedBandStyle(band, anchorDate, dayTops)">
-                    <button v-if="paintedBandLabelled(band, ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-1 text-[11.5px] font-semibold uppercase tracking-[.04em] text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
+                    <button v-if="paintedBandLabelled(band, firstOfClinic(ci) ? 0 : ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-1 text-[11.5px] font-semibold uppercase tracking-[.04em] text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
                   </div>
                   <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t" :class="m % 30 === 0 ? 'border-cal-half' : 'border-cal-quarter'" :style="{ top: `${gridYAt(dayTops, m)}px` }" :data-slot="slotLabel(m)" />
                   <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-cal-hour" :style="{ top: `${gridYAt(dayTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />
@@ -5209,7 +5527,7 @@ function showNowLineOn(day: Date) {
                   <!-- A range loading: placeholders where the visits go, and
                        nothing to click until it is known what is free. -->
                   <template v-if="loading">
-                    <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(ci, dayTops, anchorDate) : []" :key="`sk-${j}`" class="absolute left-1 right-1 rounded-tile" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
+                    <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(ci, dayTops, anchorDate, col.clinicId) : []" :key="`sk-${j}`" class="absolute left-1 right-1 rounded-tile" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
                   </template>
                   <template v-else>
 
@@ -5511,7 +5829,7 @@ function showNowLineOn(day: Date) {
                       :style="{ minWidth: `${weekColPx}px` }"
                       :title="col.name"
                     >
-                      <span class="truncate">{{ !weekNarrow ? col.name : col.id === '__none' ? t('N/A', 'S/A') : roomShortLabel(col.name) }}</span>
+                      <span class="truncate">{{ !weekNarrow ? col.name : isNoRoomColumn(col.id) ? t('N/A', 'S/A') : roomShortLabel(col.name) }}</span>
                     </div>
                   </div>
                 </div>
@@ -5829,9 +6147,10 @@ function showNowLineOn(day: Date) {
 
     <LazyCalendarNewAppointmentPanel
       v-if="modalOpen && modalMode === 'create'"
-      :rooms="rooms"
+      :clinic-id="prefill?.clinicId ?? store.currentClinicId"
+      :rooms="roomsAt(prefill?.clinicId)"
       :appointment-types="visitTypes"
-      :team-members="teamMembers"
+      :team-members="teamMembersAt(prefill?.clinicId)"
       :prefill-date="prefill?.date"
       :prefill-time="prefill?.time"
       :prefill-room-id="prefill?.roomId"
@@ -5851,9 +6170,9 @@ function showNowLineOn(day: Date) {
       :view="blockView(openAppointment)"
       :payment="paymentFor(openAppointment)"
       :price-cents="priceFor(openAppointment)"
-      :rooms="rooms"
+      :rooms="roomsAt(openAppointment.clinic_id)"
       :appointment-types="typesForPanel(openAppointment.appointment_type_id)"
-      :team-members="clinicTeamMembers"
+      :team-members="clinicTeamMembersAt(openAppointment.clinic_id)"
       :overrides="overrides"
       :initial-tab="panelInitialTab"
       @close="modalOpen = false"
@@ -5927,8 +6246,9 @@ function showNowLineOn(day: Date) {
     <LazyCalendarClassSessionPanel v-if="classPanelId" :session-id="classPanelId" :read-only="readOnly" @close="classPanelId = null" @changed="loadRange()" @open-appointment="openClassPlace" />
     <LazyCalendarAvailabilityBlockModal
       v-if="blockModalOpen"
-      :rooms="rooms"
-      :team-members="clinicTeamMembers"
+      :clinic-id="blockClinicId"
+      :rooms="roomsAt(blockClinicId)"
+      :team-members="clinicTeamMembersAt(blockClinicId)"
       :block="editingBlock ?? undefined"
       :prefill-date="blockPrefill?.date"
       :prefill-time="blockPrefill?.time"

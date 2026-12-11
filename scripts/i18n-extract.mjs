@@ -14,6 +14,9 @@
 //                                            write the missing strings, with their Spanish and
 //                                            the files they come from, for translating
 //
+// It also fails when a catalog is not in sorted order (see serializeCatalog);
+// scripts/i18n-sort.mjs (`npm run i18n:sort`) puts it back.
+//
 // Two kinds of key:
 //
 //   "s" -- a plain string: t('Save', 'Guardar') -> "Save"
@@ -223,9 +226,43 @@ function sortObject(o) {
   return Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]))
 }
 
+// The one way a catalog file is laid out: each half's keys sorted (by UTF-16
+// code unit, so it needs no locale), one key a line.
+//
+// The order is what lets two pull requests that both add strings merge. Most
+// UI changes add a few keys to both catalogs. Appended at the end of a
+// section, any two of them touch the same lines, and the merge queue drops the
+// second one as `merge_conflict`. That happened three times on 10 Dec 2026.
+// Sorted, each new key lands beside its alphabetical neighbours, so two PRs
+// conflict only when they add keys at the very same spot. Git merges two
+// insertions cleanly once a single unchanged line separates them.
+//
+// A git merge driver cannot do this for us. GitHub merges pull requests and
+// merge-queue entries on its own servers and applies no merge driver from
+// .gitattributes there, not even the built-in `union`. A custom driver also
+// needs a command in each clone's git config, which a repository cannot ship.
+export function serializeCatalog(cat) {
+  return JSON.stringify({ s: sortObject(cat.s ?? {}), p: sortObject(cat.p ?? {}) }, null, 1) + '\n'
+}
+
 export function writeCatalog(lang, cat) {
   fs.mkdirSync(path.dirname(catalogPath(lang)), { recursive: true })
-  fs.writeFileSync(catalogPath(lang), JSON.stringify({ s: sortObject(cat.s), p: sortObject(cat.p) }, null, 1) + '\n')
+  fs.writeFileSync(catalogPath(lang), serializeCatalog(cat))
+}
+
+// Whether the file on disk is laid out the way serializeCatalog writes it.
+export function catalogIsCanonical(lang) {
+  let text
+  try {
+    text = fs.readFileSync(catalogPath(lang), 'utf8')
+  } catch {
+    return true
+  }
+  try {
+    return text === serializeCatalog(JSON.parse(text))
+  } catch {
+    return false
+  }
 }
 
 // A translated pattern may only use the placeholders its English key has.
@@ -244,6 +281,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   const todo = []
   let failed = false
+  let incomplete = false
   for (const lang of LANGS) {
     const cat = readCatalog(lang)
     const missing = []
@@ -259,7 +297,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       else if (unused.length) console.log(`${lang}: ${unused.length} unused ${kind === 's' ? 'strings' : 'patterns'} (prune with --write)`)
     }
     if (write) writeCatalog(lang, cat)
-    if (missing.length || broken.length) failed = true
+    else if (!catalogIsCanonical(lang)) {
+      failed = true
+      console.log(`${lang}: i18n/${lang}.json is not in sorted order (or does not parse). Run \`npm run i18n:sort\`.`)
+    }
+    if (missing.length || broken.length) failed = incomplete = true
     console.log(`${lang}: ${missing.length} missing, ${broken.length} with placeholders the English does not have`)
     for (const m of missing.slice(0, 15)) console.log(`  - ${JSON.stringify(m.key)}  (${[...m.files][0]})`)
     for (const b of broken.slice(0, 15)) console.log(`  ! ${JSON.stringify(b)}`)
@@ -278,7 +320,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`wrote ${merged.size} rows to ${args[todoAt + 1]}`)
   }
   if (failed && !args.includes('--report-only')) {
-    console.log('\nEvery t(en, es) needs Portuguese and German too: add them to i18n/pt.json and i18n/de.json.')
+    if (incomplete) console.log('\nEvery t(en, es) needs Portuguese and German too: add them to i18n/pt.json and i18n/de.json,')
+    if (incomplete) console.log('anywhere in the right half, then `npm run i18n:sort` puts each key in its place.')
     process.exit(1)
   }
 }

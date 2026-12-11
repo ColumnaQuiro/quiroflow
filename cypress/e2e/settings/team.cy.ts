@@ -16,12 +16,12 @@ describe('Settings > Team', () => {
     cy.get('[data-cy=confirm-dialog-confirm]').click()
   }
 
-  it('lists the team and edits one person on their own page, with one save', () => {
+  it('lists the team and edits one person on their own page, saving each change', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       openTeam()
       cy.contains('[data-cy=team-member-row]', 'Test Owner').within(() => {
-        cy.contains('You').should('exist')
+        cy.contains('(you)').should('exist')
         cy.get('[data-cy=team-row-owner]').should('exist')
         cy.get('[data-cy=team-row-practitioner]').should('exist')
       })
@@ -30,22 +30,16 @@ describe('Settings > Team', () => {
       // Your own role is not yours to change.
       cy.get('[data-cy=member-role]').should('be.disabled')
 
-      cy.get('[data-cy=member-name]').clear().type('Olga Owner')
+      cy.get('[data-cy=member-name]').clear().type('Olga Owner').blur()
+      cy.get('[data-cy=member-color-change]').click()
       cy.get('[data-cy=member-color][data-color="#14b8a6"]').click()
+      cy.get('[data-cy=settings-saved]').should('have.attr', 'data-state', 'saved')
+
       // No hours of their own: the week stays hidden rather than reading
       // "Closed" seven times.
-      cy.get('[data-cy=member-hours-none]').should('contain', 'No hours of their own')
+      cy.get('[data-cy=detail-tab-agenda]').click()
+      cy.get('[data-cy=member-hours-none]').should('contain', 'whenever the location is open')
       cy.get('[data-cy=hours-not-set]').should('not.exist')
-      cy.get('[data-cy=member-save-bar]').should('be.visible')
-
-      // Leaving with changes asks first.
-      cy.get('[data-cy=member-back]').click()
-      cy.get('[data-cy=confirm-dialog]').should('contain', 'Leave without saving?')
-      cy.get('[data-cy=confirm-dialog-cancel]').click()
-      cy.location('pathname').should('match', /^\/settings\/team\/[0-9a-f-]+$/)
-
-      cy.get('[data-cy=member-save]').click()
-      cy.get('[data-cy=member-save-bar]').should('not.exist')
 
       cy.task('db:teamMemberDetail', { teamMemberId: account.teamMemberId }).then((m: any) => {
         expect(m.full_name).to.eq('Olga Owner')
@@ -71,17 +65,20 @@ describe('Settings > Team', () => {
           openMember('Rita Recepción')
 
           // Not a practitioner: nothing about seeing patients is shown.
+          cy.get('[data-cy=detail-tab-agenda]').click()
           cy.get('[data-cy=member-online]').should('not.exist')
           cy.get('[data-cy=member-practitioner]').click()
           // Bookable online is on by default once they see patients.
           cy.get('[data-cy=member-online]').should('have.attr', 'aria-checked', 'true')
           cy.contains('[data-cy=member-clinic]', 'Sede Norte').click()
+          // One tab per location now that there are two.
+          cy.get('[data-cy=member-location]').should('have.length', 2)
           // Their own hours: Monday morning only.
           cy.get('[data-cy=member-hours-set]').click()
           cy.get('[data-cy=hours-not-set]').should('be.visible')
           cy.get('[data-cy=hours-day-toggle]').first().click()
-          cy.get('[data-cy=member-save]').click()
-          cy.get('[data-cy=member-save-bar]').should('not.exist')
+          cy.wait(1200)
+          cy.get('[data-cy=settings-saved]').should('have.attr', 'data-state', 'saved')
 
           cy.task('db:teamMemberDetail', { teamMemberId: desk.teamMemberId }).then((m: any) => {
             expect(m.is_practitioner).to.eq(true)
@@ -95,11 +92,10 @@ describe('Settings > Team', () => {
           cy.contains('[data-cy=member-clinic]', 'Sede Norte').click()
           cy.get('[data-cy=member-clinic]').first().click()
           cy.contains('Pick at least one clinic.').should('be.visible')
-          cy.get('[data-cy=member-discard]').click()
-          cy.get('[data-cy=member-save-bar]').should('not.exist')
+          cy.task('db:teamMemberDetail', { teamMemberId: desk.teamMemberId }).its('clinicIds').should('have.length', 1)
 
           openTeam()
-          cy.contains('[data-cy=team-member-row]', 'Rita Recepción').should('contain', 'Online booking').and('contain', '2 clinics').and('contain', 'Own hours')
+          cy.contains('[data-cy=team-member-row]', 'Rita Recepción').should('contain', 'online booking').and('contain', 'own hours')
         })
       })
     })
@@ -266,6 +262,7 @@ describe('Settings > Team', () => {
           cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, startsAt: soon, practitionerId: leaver.teamMemberId }).then((appt) => {
             cy.login(account.email, account.password)
             openMember('Leo Leaving')
+            cy.get('[data-cy=member-more]').click()
             cy.get('[data-cy=member-deactivate]').click()
             cy.get('[data-cy=member-deactivate-future]').should('contain', '1 appointments from now on')
             cy.get('[data-cy=member-reassign]').select('Test Owner')
@@ -339,6 +336,7 @@ describe('Settings > Team', () => {
         cy.visit(`/settings/team/${member.teamMemberId}`)
         cy.get('[data-cy=member-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
         cy.get('[data-cy=member-deactivated-chip]').should('be.visible')
+        cy.get('[data-cy=detail-tab-agenda]').click()
         cy.get('[data-cy=member-online]').should('not.exist')
         cy.get('[data-cy=member-online-departed]').should('contain.text', 'Reactivate')
       })
@@ -365,6 +363,8 @@ describe('Settings > Team', () => {
         cy.task('db:teamMemberDetail', { teamMemberId: partner.teamMemberId }).its('is_owner').should('eq', true)
 
         openMember('Test Owner')
+        cy.get('[data-cy=member-more]').click()
+        cy.get('[data-cy=member-absence-add]').should('exist')
         cy.get('[data-cy=member-deactivate]').should('not.exist')
         cy.get('[data-cy=member-reset-password]').should('not.exist')
       })

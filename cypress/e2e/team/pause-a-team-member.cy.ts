@@ -35,6 +35,7 @@ describe('Pausing a team member', () => {
       cy.visit(`/settings/team/${fisio.id}`)
       cy.get('[data-cy=member-absence][data-ready=true]', { timeout: 20000 })
       cy.get('[data-cy=member-away-chip]').should('not.exist')
+      cy.get('[data-cy=member-more]').click()
       cy.get('[data-cy=member-absence-add]').click()
       cy.get('[data-cy=member-absence-kind-parental]').click()
       cy.get('[data-cy=member-absence-from]').should('have.value', today)

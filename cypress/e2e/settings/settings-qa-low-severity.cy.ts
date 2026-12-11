@@ -14,7 +14,7 @@ describe('Settings QA: low-severity fixes', () => {
         values: { account_id: account.accountId, clinic_id: account.clinicId, starts_at: at(10), ends_at: at(12), note: 'Reunión' },
       })
       cy.login(account.email, account.password)
-      cy.visit(`/settings/clinics/${account.clinicId}`)
+      cy.visit(`/settings/clinics/${account.clinicId}#cierres`)
       cy.get('[data-cy=clinic-closure]').scrollIntoView().invoke('text').should('match', /\d{2}:\d{2}–\d{2}:\d{2}/)
       cy.get('[data-cy=clinic-closure-remove]').click()
       cy.get('[data-cy=confirm-dialog]').contains('button', 'Cancel').click()

@@ -58,7 +58,7 @@ describe('Progress permission', () => {
       // switch that can say otherwise.
       cy.task<Role>('db:rolePermissions', { accountId: account.accountId, roleName: 'Practitioner' }).then((role) => {
         expect(role.permissions.progress_access, 'Practitioner sees progress').to.eq(true)
-        cy.visit(`/settings/roles/${role.roleId}`)
+        cy.visit(`/settings/roles/${role.roleId}#notas`)
         cy.get('[data-cy=role-page]').should('have.attr', 'data-ready', 'true')
         cy.get('[data-cy=role-perm][data-key=progress_access] [data-cy=role-perm-switch]').should('have.attr', 'aria-checked', 'true').and('be.disabled')
       })
@@ -66,12 +66,11 @@ describe('Progress permission', () => {
       // Front Desk starts without it and gets it with one switch, notes untouched.
       cy.task<Role>('db:rolePermissions', { accountId: account.accountId, roleName: 'Front Desk' }).then((role) => {
         expect(role.permissions.progress_access, 'Front Desk sees progress by default').to.eq(false)
-        cy.visit(`/settings/roles/${role.roleId}`)
+        cy.visit(`/settings/roles/${role.roleId}#notas`)
         cy.get('[data-cy=role-page]').should('have.attr', 'data-ready', 'true')
         cy.get('[data-cy=role-perm][data-key=progress_access]').should('contain', 'See progress')
         cy.get('[data-cy=role-perm][data-key=progress_access] [data-cy=role-perm-switch]').should('have.attr', 'aria-checked', 'false').click()
-        cy.get('[data-cy=role-save]').click()
-        cy.get('[data-cy=role-save-bar]').should('not.exist')
+        cy.get('[data-cy=settings-saved]').should('have.attr', 'data-state', 'saved')
         cy.task<Role>('db:rolePermissions', { accountId: account.accountId, roleName: 'Front Desk' }).then((after) => {
           expect(after.permissions.progress_access).to.eq(true)
           expect(after.permissions.visit_notes_access).to.eq(false)

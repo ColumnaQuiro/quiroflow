@@ -30,13 +30,12 @@ describe('Every authenticated app page renders for the account owner', () => {
           cy.get('[data-cy=role-page]').should('have.attr', 'data-ready', 'true')
           cy.get('[data-cy=role-name]').should('be.visible')
 
-          cy.visit(`/settings/clinics/${account.clinicId}`)
+          cy.visit(`/settings/clinics/${account.clinicId}#horario`)
           cy.location('pathname').should('eq', `/settings/clinics/${account.clinicId}`)
-          // Below the location's name, address and country: on Cypress's
-          // viewport it starts under the fold of the page's scroll box.
+          // On the «Horario y calendario» tab.
           cy.contains('Opening hours').scrollIntoView().should('be.visible')
 
-          cy.visit(`/settings/team/${account.teamMemberId}`)
+          cy.visit(`/settings/team/${account.teamMemberId}#agenda`)
           cy.location('pathname').should('eq', `/settings/team/${account.teamMemberId}`)
           cy.get('[data-cy=member-page][data-ready=true]').should('contain', 'Sees patients')
 

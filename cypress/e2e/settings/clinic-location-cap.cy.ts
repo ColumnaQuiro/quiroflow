@@ -48,6 +48,7 @@ describe('Clinic location cap', () => {
         cy.login(account.email, account.password)
         cy.visit(`/settings/clinics/${old.id}`)
         cy.get('[data-cy=clinic-page]').should('have.attr', 'data-ready', 'true')
+        cy.get('[data-cy=clinic-more]').click()
         cy.get('[data-cy=clinic-archive]').click()
         cy.get('[data-cy=confirm-dialog-confirm]').click()
         cy.location('pathname').should('eq', '/settings/clinics')
@@ -55,6 +56,7 @@ describe('Clinic location cap', () => {
         // Now paying for Solo, with its one location in use.
         cy.setSubscriptionStatus(account.accountId, 'active')
         openClinics()
+        cy.get('[data-cy=clinics-archived-toggle]').click()
         cy.get(`[data-cy=clinic-archived-row][data-clinic-id="${old.id}"]`).find('[data-cy=clinic-reactivate]').click()
         cy.contains('Your plan covers 1 clinic location(s)').should('be.visible')
         cy.task<{ archived_at: string | null }>('db:clinicRow', { clinicId: old.id }).then((row) => expect(row.archived_at).to.not.equal(null))

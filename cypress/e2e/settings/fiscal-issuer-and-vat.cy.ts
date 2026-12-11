@@ -29,18 +29,22 @@ describe('The clinic facturas are issued under, and IVA', () => {
         factura(account, { number: 'F-2026-0001', amountCents: 4500 })
         cy.login(account.email, account.password)
 
+        // One line under the list names the location whose NIF every factura carries.
         cy.visit('/settings/clinics')
-        cy.get(`[data-clinic-id="${account.clinicId}"] [data-cy="clinic-card-fiscal"]`).should('exist')
-        cy.get(`[data-clinic-id="${centro.id}"] [data-cy="clinic-card-fiscal"]`).should('not.exist')
-        cy.get(`[data-clinic-id="${centro.id}"] [data-cy="clinic-card-missing-nif"]`).should('not.exist')
+        cy.get('[data-cy="clinic-card-fiscal"]').should('have.length', 1).and('contain.text', 'Main Location')
 
-        cy.visit(`/settings/clinics/${centro.id}`)
-        cy.get('[data-cy="clinic-fiscal-elsewhere"]').scrollIntoView().should('be.visible')
-        cy.get('[data-cy="clinic-tax-id"]').should('not.exist')
+        // The fiscal data is edited in Invoicing, one row per location: the
+        // other location says whose NIF it uses and has no NIF of its own.
+        cy.visit(`/settings/invoicing#fiscal-${centro.id}`)
+        cy.get(`#fiscal-${centro.id} [data-cy="clinic-fiscal-elsewhere"]`).scrollIntoView().should('be.visible')
+        cy.get(`#fiscal-${centro.id} [data-cy="clinic-tax-id"]`).should('not.exist')
+        cy.get(`#fiscal-${account.clinicId} [data-cy="fiscal-issuer"]`).should('exist')
+        cy.get(`#fiscal-${account.clinicId} [data-cy="fiscal-clinic-toggle"]`).click()
+        cy.get(`#fiscal-${account.clinicId} [data-cy="clinic-tax-id"]`).should('exist')
 
         cy.visit(`/settings/clinics/${account.clinicId}`)
-        cy.get('[data-cy="clinic-tax-id"]').should('exist')
-        cy.get('[data-cy="clinic-delete-unavailable"]').scrollIntoView().should('contain', 'facturas are issued under')
+        cy.get('[data-cy="clinic-more"]').click()
+        cy.get('[data-cy="clinic-delete-unavailable"]').should('contain', 'facturas are issued under')
         cy.get('[data-cy="clinic-delete"]').should('be.disabled')
 
         // And the database, whatever the page shows.

@@ -107,11 +107,14 @@ describe('Settings review fixes, second round', () => {
       // The manual setup is only offered to a clinic on its own Meta app.
       cy.task('db:setWhatsappAppSecret', { accountId: account.accountId, appSecret: 'own-app-secret' })
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
-      cy.get('[data-cy="whatsapp-manual"]').should('have.attr', 'open')
+      // It is a panel off WhatsApp's row in Integraciones now.
+      cy.visit('/settings/integrations')
+      cy.get('[data-cy="integrations"][data-ready="true"]', { timeout: 30_000 })
+      cy.get('[data-cy="integration-connect-whatsapp"]').click()
+      cy.get('[data-cy="whatsapp-open-manual"]').click()
+      cy.get('[data-cy="whatsapp-manual"]').should('be.visible')
       cy.get('#wa-waba').type('123456789012345')
-      cy.get('[data-cy="whatsapp-manual"]').should('have.attr', 'open')
+      cy.get('[data-cy="whatsapp-manual"]').should('be.visible')
       cy.get('#wa-waba').should('have.value', '123456789012345')
       cy.get('#wa-token').should('be.visible')
     })
@@ -122,13 +125,15 @@ describe('Settings review fixes, second round', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/saved-replies')
       cy.get('[data-cy="replies-settings"][data-ready="true"]')
+      // Each reply saves itself a moment after typing stops.
+      cy.intercept('PATCH', '**/rest/v1/saved_replies*').as('saveReply')
       cy.get('[data-cy="reply-new"]').click()
       cy.get('[data-cy="reply-title"]').clear().type('Horario')
-      cy.get('[data-cy="reply-save"]').click()
+      cy.wait('@saveReply')
       cy.contains('[data-cy="reply-row"]', 'Horario')
       cy.get('[data-cy="reply-new"]').click()
       cy.get('[data-cy="reply-title"]').clear().type('Parking')
-      cy.get('[data-cy="reply-save"]').click()
+      cy.wait('@saveReply')
       cy.contains('[data-cy="reply-row"]', 'Parking')
 
       cy.intercept('PATCH', '**/rest/v1/saved_replies*', { statusCode: 500, body: { message: 'Network down' } }).as('failSave')
@@ -137,19 +142,18 @@ describe('Settings review fixes, second round', () => {
       cy.wait('@failSave')
       cy.get('[data-cy="reply-title"]').should('have.value', 'Parking')
       cy.get('[data-cy="reply-body"]').should('have.value', 'Hay un parking enfrente.')
-      cy.get('[data-cy="reply-editor"]').should('contain', 'Unsaved changes')
+      // The corner says it was not saved; the toast beside it says why.
+      cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'error')
     })
   })
 
   it('previews each paragraph of the email on its own line', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
-      cy.visit('/settings/messages')
+      cy.visit('/settings/messages?open=confirmation')
       cy.get('[data-cy="messages-settings"][data-ready="true"]')
-      cy.get('[data-cy="messages-confirmation"]').within(() => {
-        cy.get('[data-cy="channel-email"]').then(($b) => {
-          if ($b.attr('aria-pressed') !== 'true') cy.wrap($b).click()
-        })
+      cy.get('[data-cy="message-panel"]').within(() => {
+        cy.get('[data-cy="channel-email"]').check()
         cy.get('[contenteditable="true"]').first().clear().type('Hola{enter}Tu cita es mañana')
         cy.get('[data-cy="email-preview"] .whitespace-pre-line').should(($el) => {
           expect($el[0].innerText).to.eq('Hola\nTu cita es mañana')
@@ -163,16 +167,13 @@ describe('Settings review fixes, second round', () => {
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
 
-      cy.visit('/settings/messages')
+      cy.visit('/settings/messages?open=reminder')
       cy.get('[data-cy="messages-settings"][data-ready="true"]')
-      cy.get('[data-cy="messages-reminder"] [data-cy="messages-enabled"]').then(($s) => {
-        if ($s.attr('aria-checked') !== 'true') cy.wrap($s).click()
-      })
       // The reminder's lead is a choice of days now (sent at 10:00 that day),
-      // so there is no box to clear: what is picked is what is saved.
-      cy.get('[data-cy="reminder-days"]').select('2 days before')
-      cy.get('[data-cy="messages-save"]').click()
-      cy.wait('@saveAccount').its('request.body.appointment_reminder_days_before').should('eq', 2)
+      // so there is no box to clear: what is picked is what is saved, at once.
+      cy.get('[data-cy="message-panel"] [data-cy="reminder-days"]').select('2 days before')
+      cy.wait('@saveAccount').its('request.body').should('deep.eq', { appointment_reminder_days_before: 2 })
+      cy.get('[data-cy="whatsapp-default-row"][data-default-key="reminder"]').should('contain', '2 days before')
 
       cy.visit('/settings/online-booking')
       cy.get('[data-cy="booking-settings"][data-ready="true"]')

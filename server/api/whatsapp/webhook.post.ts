@@ -244,7 +244,7 @@ export default defineEventHandler(async (event) => {
     throw createError({
       statusCode: 401,
       statusMessage:
-        'Unauthenticated. Either let Meta post directly (it signs with X-Hub-Signature-256, and Settings > WhatsApp needs your Meta App Secret), or have your forwarder send an API token with the whatsapp:webhook scope.',
+        'Unauthenticated. Either let Meta post directly (it signs with X-Hub-Signature-256, and Settings > Integrations > WhatsApp > Set up by hand needs your Meta App Secret), or have your forwarder send an API token with the whatsapp:webhook scope.',
     })
   }
 
@@ -365,7 +365,7 @@ export default defineEventHandler(async (event) => {
           alreadyReported.add(phoneNumberId)
           console.warn(
             `[whatsapp] no account has phone number id ${phoneNumberId}. Dropping this delivery -- ` +
-              'the number in Settings > WhatsApp may not match the one Meta is sending from.',
+              'the number connected in Settings > Integrations may not match the one Meta is sending from.',
           )
         }
         continue
@@ -378,7 +378,7 @@ export default defineEventHandler(async (event) => {
       if (!(await webhookMayActOnAccount(auth, account.id, rawBody, supabase))) {
         console.error(
           `[whatsapp] rejected an unverified webhook for account ${account.id} (${auth.kind} auth). ` +
-            'On the signature path this usually means no Meta App Secret is stored in Settings > WhatsApp.',
+            'On the signature path this usually means no Meta App Secret is stored (Settings > Integrations > WhatsApp > Set up by hand).',
         )
         unverified++
         continue
@@ -699,7 +699,7 @@ export default defineEventHandler(async (event) => {
   if (unverified > 0) {
     throw createError({
       statusCode: 401,
-      statusMessage: `Could not verify ${unverified} change(s). Check the Meta App Secret in Settings > WhatsApp, or the forwarder's API token.`,
+      statusMessage: `Could not verify ${unverified} change(s). Check the Meta App Secret (Settings > Integrations > WhatsApp > Set up by hand), or the forwarder's API token.`,
     })
   }
 

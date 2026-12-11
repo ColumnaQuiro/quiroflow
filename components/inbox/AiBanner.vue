@@ -93,7 +93,7 @@ const link = 'text-ink-900 underline decoration-line-controlHover underline-offs
         <button v-if="state === 'needs_human'" type="button" :class="link" data-test="mark-handled" @click="$emit('markHandled')">
           {{ t("I've handled it", 'Ya lo he atendido') }}
         </button>
-        <NuxtLink v-if="state === 'blocked' && links" to="/settings/whatsapp?tab=conexion" :class="link">{{ t('Reconnect number', 'Reconectar número') }}</NuxtLink>
+        <NuxtLink v-if="state === 'blocked' && links" to="/settings/integrations" :class="link">{{ t('Reconnect number', 'Reconectar número') }}</NuxtLink>
         <NuxtLink v-else-if="(!state || state === 'none') && quiet && links" to="/growth/receptionist" :class="link">{{ t('Receptionist settings', 'Ajustes de la recepcionista') }}</NuxtLink>
       </span>
     </div>
@@ -185,7 +185,7 @@ const link = 'text-ink-900 underline decoration-line-controlHover underline-offs
       <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-danger-text" />
       <span class="text-[12px] text-danger-text">{{ t('Nothing can be sent until the channel is reconnected.', 'No se puede enviar nada hasta reconectar el canal.') }}</span>
     </div>
-    <NuxtLink v-if="links" to="/settings/whatsapp" class="shrink-0 text-[11.5px] font-normal text-danger-text hover:underline">
+    <NuxtLink v-if="links" to="/settings/integrations" class="shrink-0 text-[11.5px] font-normal text-danger-text hover:underline">
       {{ t('Reconnect number', 'Reconectar número') }} →
     </NuxtLink>
   </div>

@@ -594,7 +594,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                      same alert for a new lead. -->
                 <p id="notify" :class="hint" data-cy="booking-alerts-moved">
                   {{ t('Who is told about a new booking:', 'A quién se avisa de una reserva nueva:') }}
-                  <NuxtLink to="/settings/team-alerts" data-cy="booking-team-alerts-link" class="text-ink-900 underline underline-offset-[3px]">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>
+                  <NuxtLink to="/settings/messages?open=staff_booking" data-cy="booking-team-alerts-link" class="text-ink-900 underline underline-offset-[3px]">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>
                 </p>
               </template>
 

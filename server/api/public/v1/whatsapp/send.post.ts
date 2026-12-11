@@ -50,7 +50,7 @@ export default defineApiHandler({ scope: 'whatsapp:send' }, async ({ event, supa
     .maybeSingle()
   await withMessagingTokens(accountId, account)
   if (!account?.whatsapp_phone_number_id || !account?.whatsapp_access_token) {
-    throw badRequest('WhatsApp is not configured for this account yet. Connect it in Settings → WhatsApp.')
+    throw badRequest('WhatsApp is not connected for this account yet. Connect it in Settings → Integrations.')
   }
   const waAccount = { whatsapp_phone_number_id: account.whatsapp_phone_number_id, whatsapp_access_token: account.whatsapp_access_token }
 

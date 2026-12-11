@@ -206,7 +206,7 @@ export function useSetupChecklist() {
         'Confirmations and reminders go out by WhatsApp. Until it is connected, none of them are sent.',
         'Las confirmaciones y los recordatorios salen por WhatsApp. Hasta que lo conectes, no sale ninguno.',
       ),
-      action: { label: t('Connect', 'Conectar'), to: '/settings/whatsapp' },
+      action: { label: t('Connect', 'Conectar'), to: '/settings/integrations' },
     },
     {
       key: 'reminders',
@@ -218,7 +218,7 @@ export function useSetupChecklist() {
         'The WhatsApp template that reminds each patient of their visit. Email is off unless you turn it on in Messages.',
         'La plantilla de WhatsApp que recuerda la cita a cada paciente. El email está apagado salvo que lo actives tú en Mensajes.',
       ),
-      action: { label: t('Choose templates', 'Elegir plantillas'), to: '/settings/whatsapp?tab=plantillas&open=reminder' },
+      action: { label: t('Choose templates', 'Elegir plantillas'), to: '/settings/messages?open=reminder' },
       alternative: { label: t('Timing and channels', 'Horario y canales'), to: '/settings/messages' },
     },
     {

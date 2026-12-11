@@ -77,19 +77,21 @@ describe('Settings QA: low-severity fixes', () => {
 
   it('saves the staff alert WhatsApp in international form, and refuses an email that is not one', () => {
     cy.seedStaffAccount().then((account) => {
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/team-alerts')
-      cy.get('[data-cy="team-alerts-settings"][data-ready="true"]')
-      cy.get('[data-cy="lead-notify-email"]').clear().type('recepcion')
-      cy.get('[data-cy="lead-notify-whatsapp"]').clear().type('600 111 222')
-      cy.get('[data-cy="team-alerts-save"]').click()
+      // The new-lead alert is a row of Settings > Messages; each field saves when it is left.
+      cy.visit('/settings/messages?open=staff_lead')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
+      cy.get('[data-cy="message-panel"] [data-cy="lead-notify-email"]').clear().type('recepcion').blur()
       cy.contains('not an email address').should('be.visible')
-      cy.get('[data-cy="lead-notify-email"]').clear().type('recepcion@clinica.es')
-      cy.get('[data-cy="team-alerts-save"]').click()
-      cy.get('[data-cy="lead-notify-whatsapp"]').should('have.value', '+34600111222')
-      cy.task<any[]>('db:selectRows', { table: 'accounts', columns: 'new_lead_notify_whatsapp', match: { id: account.accountId } })
-        .its('0.new_lead_notify_whatsapp')
-        .should('eq', '+34600111222')
+      cy.get('[data-cy="message-panel"] [data-cy="lead-notify-whatsapp"]').clear().type('600 111 222').blur()
+      cy.wait('@saveAccount').its('request.body').should('deep.eq', { new_lead_notify_whatsapp: '+34600111222' })
+      cy.get('[data-cy="message-panel"] [data-cy="lead-notify-whatsapp"]').should('have.value', '+34600111222')
+      cy.get('[data-cy="message-panel"] [data-cy="lead-notify-email"]').clear().type('recepcion@clinica.es').blur()
+      cy.wait('@saveAccount').its('request.body').should('deep.eq', { new_lead_notify_email: 'recepcion@clinica.es' })
+      cy.task<any[]>('db:selectRows', { table: 'accounts', columns: 'new_lead_notify_email, new_lead_notify_whatsapp', match: { id: account.accountId } })
+        .its(0)
+        .should('deep.equal', { new_lead_notify_email: 'recepcion@clinica.es', new_lead_notify_whatsapp: '+34600111222' })
     })
   })
 

@@ -1,5 +1,6 @@
-// Settings > Online Booking (one page instead of five tabs) and Settings >
-// WhatsApp (one table for the five message templates).
+// Settings > Online Booking (one page instead of five tabs), and the template
+// each message QuiroFlow sends is sent with -- Settings > WhatsApp once,
+// chosen in that message's panel in Settings > Messages since 11 Dec 2026.
 
 describe('Online Booking settings', () => {
   it('saves the practitioner heading under the key the booking page reads', () => {
@@ -56,77 +57,25 @@ describe('WhatsApp settings', () => {
       cy.task('db:startMetaGraphStub', {})
       cy.task('db:setWhatsappBusinessAccount', { accountId: account.accountId, businessAccountId: '232335383285622' })
       cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'EAAT-stub-token' })
+      // An alert with nobody to WhatsApp has no template to choose.
+      cy.task('db:updateRows', { table: 'accounts', values: { new_lead_notify_whatsapp: '+34600999888' }, match: { id: account.accountId } })
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
-      // Meta's list is held back so "···" is clicked while it is still on its
-      // way. Every row used to open by itself until the list arrived, so that
-      // click closed the row instead -- which failed this test whenever CI
-      // was slow enough to land there.
-      cy.intercept('GET', '**/api/whatsapp/templates*', (req) => {
-        req.on('response', (res) => {
-          res.setDelay(2500)
-        })
-      }).as('templates')
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?tab=conexion')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
-      cy.get('[data-cy="whatsapp-templates-count"]').should('contain', '0 of 6')
+      // The old address still lands on the message.
+      cy.visit('/settings/whatsapp?open=staff_lead')
+      cy.location('pathname').should('eq', '/settings/messages')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
 
-      // Another template than QuiroFlow's own is chosen behind "···".
-      cy.get('[data-cy="whatsapp-tab-plantillas"]').click()
-      cy.get('[data-default-key="staff_lead"] [data-cy="whatsapp-use-other"]').click()
-      cy.get('[data-default-key="staff_lead"] [data-cy="whatsapp-use-other"]').should('have.attr', 'aria-expanded', 'true')
-      cy.wait('@templates')
-      cy.get('[data-template-use="staff-lead"] [data-cy="whatsapp-template-select"] option').contains('recordatorio_cita').then((option) => {
-        cy.get('[data-template-use="staff-lead"] [data-cy="whatsapp-template-select"]').select(String(option.val()))
-      })
-      cy.get('[data-cy="whatsapp-tab-conexion"]').click()
-      cy.get('[data-cy="whatsapp-templates-count"]').should('contain', '1 of 6')
-      cy.get('[data-cy="whatsapp-save"]').click()
-      cy.wait('@saveAccount')
+      // Another template than QuiroFlow's own is chosen behind "Use another",
+      // and saved as soon as it is picked.
+      cy.get('[data-cy="message-panel"] [data-cy="whatsapp-use-other"]').click()
+      cy.get('[data-cy="message-panel"] [data-cy="whatsapp-use-other"]').should('have.attr', 'aria-expanded', 'true')
+      cy.get('[data-template-use="staff_lead"] [data-cy="whatsapp-template-select"]').select('recordatorio_cita|es')
+      cy.wait('@saveAccount').its('request.body').should('deep.eq', { new_lead_notify_whatsapp_template_name: 'recordatorio_cita', new_lead_notify_whatsapp_template_language: 'es' })
+      cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'saved')
       cy.task<{ new_lead_notify_whatsapp_template_name: string }>('db:bookingAndWhatsappSettingsOf', { accountId: account.accountId })
         .its('new_lead_notify_whatsapp_template_name')
         .should('eq', 'recordatorio_cita')
-    })
-  })
-
-  it('lets a template be typed by hand when Meta’s list is not available', () => {
-    cy.seedStaffAccount().then((account) => {
-      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
-      cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?tab=plantillas')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
-
-      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-name"]').type('recordatorio_manual')
-      cy.get('[data-cy="whatsapp-save"]').click()
-      cy.wait('@saveAccount').its('request.body.whatsapp_reminder_template_name').should('eq', 'recordatorio_manual')
-    })
-  })
-
-  it('turns a typed name into one Meta can accept, and flags one stored before', () => {
-    // A clinic typed "confirmación_cita" before connecting, and every
-    // confirmation after that was refused by Meta with nothing on screen.
-    cy.seedStaffAccount().then((account) => {
-      cy.task('auto:setReminderTemplate', { accountId: account.accountId, name: 'recordatorio_próximo' })
-      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
-      cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?tab=plantillas')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
-
-      // Stored with an accent before names were cleaned: said, not hidden.
-      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-use-invalid-name"]').should('be.visible')
-
-      // Typed now: the accent, the capital and the space never make it in.
-      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-template-name"]').type('Confirmación cita')
-      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-template-name"]').should('have.value', 'confirmacion_cita')
-      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-use-invalid-name"]').should('not.exist')
-      // Not connected: nothing to check the name against, so no claim about Meta.
-      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-use-missing-at-meta"]').should('not.exist')
-
-      cy.get('[data-cy="whatsapp-save"]').click()
-      cy.wait('@saveAccount').its('request.body').should((body) => {
-        expect(body.whatsapp_confirmation_template_name).to.eq('confirmacion_cita')
-        expect(body.whatsapp_reminder_template_name).to.eq('recordatorio_proximo')
-      })
     })
   })
 
@@ -137,14 +86,18 @@ describe('WhatsApp settings', () => {
       cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'EAAT-stub-token' })
       cy.task('auto:setReminderTemplate', { accountId: account.accountId, name: 'plantilla_que_no_existe' })
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
+      cy.visit('/settings/messages')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
 
-      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-use-missing-at-meta"]').should('contain', 'plantilla_que_no_existe')
-      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-select"] option').contains('recordatorio_cita').then((option) => {
-        cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-select"]').select(String(option.val()))
-      })
-      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-use-missing-at-meta"]').should('not.exist')
+      cy.get('[data-cy="whatsapp-default-row"][data-default-key="reminder"]').should('have.attr', 'data-state', 'not_at_meta')
+      cy.get('[data-default-key="reminder"] [data-cy="whatsapp-default-status"]').should('contain', 'Not at Meta: not sent')
+      cy.get('[data-default-key="reminder"] [data-cy="message-open"]').click()
+      cy.get('[data-cy="message-panel"] [data-cy="whatsapp-default-status"]').should('contain', 'Not at Meta')
+      cy.get('[data-cy="message-panel"] [data-cy="whatsapp-use-other"]').click()
+      // The one chosen is still shown, marked, so it is clear what is being replaced.
+      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-select"]').should('have.value', 'plantilla_que_no_existe|es').select('recordatorio_cita|es')
+      cy.get('[data-cy="message-panel"] [data-cy="whatsapp-default-status"]').should('contain', 'Ready')
+      cy.get('[data-cy="whatsapp-default-row"][data-default-key="reminder"]').should('have.attr', 'data-state', 'approved')
     })
   })
 })

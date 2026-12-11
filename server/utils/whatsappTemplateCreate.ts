@@ -153,7 +153,7 @@ async function connection(supabase: any, accountId: string): Promise<Connection>
   const { data: account } = await supabase.from('accounts').select('whatsapp_business_account_id, whatsapp_access_token').eq('id', accountId).maybeSingle()
   await withMessagingTokens(accountId, account)
   if (!account?.whatsapp_business_account_id || !account?.whatsapp_access_token) {
-    throw new TemplateCreateError('WhatsApp is not configured. Set it up in Settings > WhatsApp.', 400)
+    throw new TemplateCreateError('WhatsApp is not connected. Connect it in Settings > Integrations.', 400)
   }
   return { graph: useRuntimeConfig().metaGraphBaseUrl, token: account.whatsapp_access_token, wabaId: account.whatsapp_business_account_id }
 }
@@ -362,7 +362,7 @@ export interface TemplateUse {
 
 /**
  * Everything that would stop sending if this template went: the messages
- * chosen in Settings > WhatsApp and every automation step on it. Meta answers
+ * chosen in Settings > Messages and every automation step on it. Meta answers
  * a send on a deleted template with an error, so deleting one still in use
  * turns confirmations or a drip off with nothing on screen to say so.
  */
@@ -375,7 +375,7 @@ export async function whatsAppTemplateUses(supabase: any, accountId: string, tem
     .maybeSingle()
   for (const u of SETTINGS_USES) {
     if (account?.[u.name] === template.name && (account?.[u.language] || 'es') === template.language) {
-      uses.push({ en: `Settings > WhatsApp: ${u.en}`, es: `Ajustes > WhatsApp: ${u.es}` })
+      uses.push({ en: `Settings > Messages: ${u.en}`, es: `Ajustes > Mensajes: ${u.es}` })
     }
   }
   const { data: steps } = await supabase

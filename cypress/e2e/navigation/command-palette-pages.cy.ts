@@ -24,10 +24,10 @@ describe('Pages in the top-bar search', () => {
       // Nothing typed: the sidebar's pages, and Settings as one entry.
       for (const to of ['/calendar', '/waitlist', '/exercises', '/team-chat', '/jornada', '/personal', '/billing', '/settings']) page(to).should('exist')
       page('/growth/leads').should('contain.text', 'Growth › Leads')
-      page('/settings/whatsapp').should('not.exist')
+      page('/settings/webchat').should('not.exist')
 
-      search('whatsapp')
-      page('/settings/whatsapp').should('contain.text', 'Settings › WhatsApp')
+      search('website chat')
+      page('/settings/webchat').should('contain.text', 'Settings › Website chat')
       search('verifactu')
       page('/settings/verifactu').should('exist')
       // Campaigns became Automations; the old name still finds it.
@@ -61,8 +61,8 @@ describe('Pages in the top-bar search', () => {
 
       // In Settings, what the Settings menu shows this role: its own
       // permission per page, and owners-only pages to owners.
-      search('whatsapp')
-      page('/settings/whatsapp').should('exist')
+      search('website chat')
+      page('/settings/webchat').should('exist')
       search('settings')
       page('/settings/messages').should('exist')
       for (const to of ['/settings/payments', '/settings/clinics', '/settings/verifactu', '/settings/activity']) page(to).should('not.exist')

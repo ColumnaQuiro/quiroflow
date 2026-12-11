@@ -91,14 +91,14 @@ export function templateMetaProblem(error: MetaGraphError | null | undefined): B
   if (EDIT_LIMIT_WORDS.test(words)) return EDIT_LIMIT
   if (code === 190) {
     return {
-      en: 'The connection to WhatsApp has expired. Connect it again in Settings › WhatsApp.',
-      es: 'La conexión con WhatsApp ha caducado. Vuelve a conectarla en Ajustes › WhatsApp.',
+      en: 'The connection to WhatsApp has expired. Connect it again in Settings › Integrations.',
+      es: 'La conexión con WhatsApp ha caducado. Vuelve a conectarla en Ajustes › Integraciones.',
     }
   }
   if (code === 10 || code === 200) {
     return {
-      en: 'The WhatsApp connection does not have permission to manage templates. Connect it again in Settings › WhatsApp.',
-      es: 'La conexión con WhatsApp no tiene permiso para gestionar plantillas. Vuelve a conectarla en Ajustes › WhatsApp.',
+      en: 'The WhatsApp connection does not have permission to manage templates. Connect it again in Settings › Integrations.',
+      es: 'La conexión con WhatsApp no tiene permiso para gestionar plantillas. Vuelve a conectarla en Ajustes › Integraciones.',
     }
   }
   if (code === 4 || code === 17 || code === 32 || code === 613 || code === 80008) {

@@ -2,7 +2,7 @@
 //
 // WhatsApp only lets a business start a conversation with an approved
 // template, so the receipt goes as the document header of the one the clinic
-// chose in Settings > WhatsApp. Until it has chosen one the button is there
+// chose for receipts in Settings > Messages. Until it has chosen one the button is there
 // but disabled, and says where to go.
 //
 // Sends go to the local Graph stub (db:startMetaGraphStub): nothing here
@@ -75,16 +75,15 @@ describe('A receipt by WhatsApp', () => {
       button().should('be.disabled')
       cy.get('[data-cy="invoice-whatsapp-reason"]').contains('a', 'Open WhatsApp settings').click()
 
-      // Chosen where every other template is, and saved with the page.
-      cy.location('pathname').should('eq', '/settings/whatsapp')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
+      // Chosen where every other message's template is -- the receipt's own
+      // panel opens -- and saved as it is picked.
+      cy.location('pathname').should('eq', '/settings/messages')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
-      cy.get('[data-template-use="invoice"] [data-cy="whatsapp-template-select"] option').contains(TEMPLATE).then((option) => {
-        cy.get('[data-template-use="invoice"] [data-cy="whatsapp-template-select"]').select(String(option.val()))
-      })
-      cy.get('[data-cy="whatsapp-invoice-template-no-document"]').should('not.exist')
-      cy.get('[data-cy="whatsapp-save"]').click()
+      cy.get('[data-cy="message-panel"] [data-cy="whatsapp-use-other"]').click()
+      cy.get('[data-template-use="invoice"] [data-cy="whatsapp-template-select"]').select(`${TEMPLATE}|es`)
       cy.wait('@saveAccount').its('request.body.whatsapp_invoice_template_name').should('eq', TEMPLATE)
+      cy.get('[data-cy="message-panel"] [data-cy="whatsapp-template-no-document"]').should('not.exist')
 
       // Now it can be pressed.
       cy.visit(`/billing/${invoiceId}`)
@@ -182,9 +181,9 @@ describe('A receipt by WhatsApp', () => {
       cy.task<any[]>('db:metaGraphStubSends').should('have.length', 0)
 
       // The settings page says so where it is chosen.
-      cy.visit('/settings/whatsapp')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
-      cy.get('[data-cy="whatsapp-invoice-template-no-document"]').scrollIntoView().should('be.visible')
+      cy.visit('/settings/messages?open=invoice')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
+      cy.get('[data-cy="message-panel"] [data-cy="whatsapp-template-no-document"]').scrollIntoView().should('be.visible')
     })
   })
 

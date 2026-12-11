@@ -5,8 +5,9 @@ import type { Tables } from '~/types/database.types'
 // (SavedRepliesPicker) instead of retyping them. Shared by everyone.
 //
 // The list and the editor sit side by side, where the list used to turn
-// into the editor and back. Opening another reply saves the one being
-// edited first, so moving between them never loses a change.
+// into the editor and back. A reply saves itself a moment after typing
+// stops («lujo y simplicidad», canvas 3), and opening another one saves the
+// one being edited first, so moving between them never loses a change.
 
 type SavedReply = Tables<'saved_replies'>
 
@@ -21,6 +22,7 @@ const activeId = ref<string | null>(null)
 const title = ref('')
 const body = ref('')
 const saving = ref(false)
+const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 const query = ref('')
 
 const active = computed(() => replies.value.find((r) => r.id === activeId.value) ?? null)
@@ -46,9 +48,12 @@ function show(r: SavedReply) {
 }
 
 // A failed save keeps the reply open with its edits rather than switching
-// away and dropping them; a click while a save is in flight is ignored.
+// away and dropping them. A click while a save is in flight waits for it
+// instead of being dropped: dropping "New reply" left the open reply in the
+// editor, and what was typed next went into it.
 async function openReply(r: SavedReply) {
-  if (r.id === activeId.value || saving.value) return
+  if (inFlight && !(await inFlight)) return
+  if (r.id === activeId.value) return
   if (dirty.value && !(await save())) return
   show(r)
 }
@@ -57,9 +62,12 @@ async function openReply(r: SavedReply) {
 // "Untitled reply".
 const creating = ref(false)
 async function newReply() {
-  if (saving.value || creating.value) return
-  if (dirty.value && !(await save())) return
+  if (creating.value) return
   creating.value = true
+  if ((inFlight && !(await inFlight)) || (dirty.value && !(await save()))) {
+    creating.value = false
+    return
+  }
   const { data, error } = await supabase
     .from('saved_replies')
     .insert({
@@ -82,14 +90,41 @@ async function newReply() {
   nextTick(() => document.querySelector<HTMLInputElement>('[data-cy="reply-title"]')?.select())
 }
 
-async function save(): Promise<boolean> {
+// Saves itself a moment after typing stops.
+let typingTimer: ReturnType<typeof setTimeout> | undefined
+watch([title, body], () => {
+  clearTimeout(typingTimer)
+  if (!dirty.value) return
+  typingTimer = setTimeout(() => {
+    if (dirty.value && !saving.value) save()
+  }, 800)
+})
+onBeforeUnmount(() => {
+  clearTimeout(typingTimer)
+  if (dirty.value && !saving.value) save()
+})
+
+// The save in flight, so a click that arrives meanwhile can wait for it.
+let inFlight: Promise<boolean> | null = null
+function save(): Promise<boolean> {
+  if (inFlight) return inFlight
+  inFlight = saveNow().finally(() => {
+    inFlight = null
+  })
+  return inFlight
+}
+
+async function saveNow(): Promise<boolean> {
   const r = active.value
   if (!r) return false
+  clearTimeout(typingTimer)
   saving.value = true
+  saveState.value = 'saving'
   const values = { title: title.value.trim() || t('Untitled reply', 'Respuesta sin título'), body: body.value, updated_by: store.teamMember?.id ?? null }
   const { data, error } = await supabase.from('saved_replies').update(values).eq('id', r.id).select('*').single()
   saving.value = false
   if (error || !data) {
+    saveState.value = 'error'
     showToast(error?.message ?? t('Could not save.', 'No se pudo guardar.'), 'error')
     return false
   }
@@ -97,7 +132,9 @@ async function save(): Promise<boolean> {
   // Only the blank-title fallback is taken back from the row; anything typed
   // while the request was out stays in the box, and stays unsaved.
   if (activeId.value === r.id && !title.value.trim()) title.value = data.title
-  showToast(t('Saved', 'Guardado'))
+  saveState.value = 'saved'
+  // Typed while the request was out: that goes with the next one.
+  if (dirty.value) typingTimer = setTimeout(() => save(), 800)
   return true
 }
 
@@ -119,27 +156,32 @@ async function confirmDelete() {
   }
 }
 
-const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-500 focus:outline-none'
+const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Saved Replies', 'Respuestas guardadas')">
-      <UiBtn variant="primary" data-cy="reply-new" :disabled="creating" @click="newReply">{{ t('New reply', 'Nueva respuesta') }}</UiBtn>
-    </PageHeader>
-    <div class="flex-1 overflow-y-auto">
+    <PageHeader :title="t('Saved Replies', 'Respuestas guardadas')" />
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[940px] flex-1 flex-col gap-4" data-cy="replies-settings" :data-ready="loading ? undefined : 'true'">
-          <p class="text-[13.5px] text-ink-muted">
-            {{ t('Answers the team inserts in the Inbox instead of retyping them: hours, prices, how to find you. Shared by everyone.', 'Respuestas que el equipo inserta en la Bandeja en lugar de reescribirlas: horarios, precios, cómo llegar. Compartidas por todos.') }}
-          </p>
+        <div class="flex min-w-0 max-w-[940px] flex-1 flex-col gap-6" data-cy="replies-settings" :data-ready="loading ? undefined : 'true'">
+          <header class="flex flex-wrap items-start justify-between gap-4">
+            <div class="flex flex-col gap-1.5">
+              <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Saved Replies', 'Respuestas guardadas') }}</h2>
+              <p class="text-[13px] leading-snug text-ink-500">
+                {{ t('Answers the team inserts in the Inbox instead of retyping them: hours, prices, how to find you. Shared by everyone.', 'Respuestas que el equipo inserta en la Bandeja en lugar de reescribirlas: horarios, precios, cómo llegar. Compartidas por todos.') }}
+              </p>
+            </div>
+            <UiBtn variant="primary" data-cy="reply-new" :disabled="creating" @click="newReply">{{ t('New reply', 'Nueva respuesta') }}</UiBtn>
+          </header>
 
-          <section class="flex min-h-[560px] flex-col overflow-hidden rounded-card border border-line bg-surface md:flex-row">
+          <section class="flex min-h-[520px] flex-col border-t border-line-row md:flex-row">
             <!-- The list -->
-            <div class="flex w-full shrink-0 flex-col border-line max-md:border-b md:w-[320px] md:border-r">
-              <div class="p-3.5">
-                <label class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control px-3 text-ink-muted focus-within:border-brand focus-within:shadow-focus">
+            <div class="flex w-full shrink-0 flex-col border-line-row max-md:border-b md:w-[320px] md:border-r">
+              <div class="py-3.5 pr-3.5">
+                <label class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control px-3 text-ink-muted focus-within:border-ink-500">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
                   <input v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t(`Search ${replies.length} replies`, `Buscar en ${replies.length} respuestas`)" :aria-label="t('Search replies', 'Buscar respuestas')" class="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-ink-900 outline-none" />
                 </label>
@@ -158,8 +200,8 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                     type="button"
                     data-cy="reply-row"
                     :aria-current="r.id === activeId ? 'true' : undefined"
-                    class="flex w-full flex-col gap-0.5 border-t border-line-row px-3.5 py-2.5 text-left hover:bg-surface-subtle"
-                    :class="r.id === activeId ? 'bg-brand-tint shadow-[inset_3px_0_0_rgb(var(--color-brand))]' : ''"
+                    class="flex w-full flex-col gap-0.5 border-t border-line-row py-2.5 pl-1 pr-3.5 text-left hover:bg-surface-subtle"
+                    :class="r.id === activeId ? 'bg-surface-subtle' : ''"
                     @click="openReply(r)"
                   >
                     <strong class="truncate text-[14px] text-ink-900">{{ r.id === activeId ? title || t('Untitled reply', 'Respuesta sin título') : r.title }}</strong>
@@ -170,30 +212,29 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
             </div>
 
             <!-- The editor -->
-            <div v-if="active" class="flex min-w-0 flex-1 flex-col gap-3.5 p-[18px]" data-cy="reply-editor">
-              <div class="flex flex-wrap items-center gap-2.5">
-                <span class="flex-1 text-[12.5px] text-ink-muted">
-                  {{ dirty ? t('Unsaved changes', 'Cambios sin guardar') : t(`Edited ${new Date(active.updated_at).toLocaleDateString(t('en-GB', 'es-ES'))}`, `Editada el ${new Date(active.updated_at).toLocaleDateString(t('en-GB', 'es-ES'))}`) }}
-                </span>
-                <UiBtn class="!border-danger-border !text-danger-text" data-cy="reply-delete" @click="deleting = active">{{ t('Delete', 'Eliminar') }}</UiBtn>
-                <UiBtn variant="primary" data-cy="reply-save" :disabled="saving || !dirty" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
+            <div v-if="active" class="flex min-w-0 flex-1 flex-col gap-3.5 py-3.5 md:pl-6" data-cy="reply-editor">
+              <div class="flex items-end gap-2">
+                <label class="flex flex-1 flex-col gap-1.5 text-[13px] text-ink-500">
+                  {{ t('Name', 'Nombre') }}
+                  <input v-model="title" type="text" data-cy="reply-title" :placeholder="t('Untitled reply', 'Respuesta sin título')" :class="inputClass" @blur="dirty && save()" />
+                </label>
+                <button type="button" :class="iconBtn" :title="t('Delete', 'Eliminar')" :aria-label="t('Delete', 'Eliminar')" data-cy="reply-delete" @click="deleting = active">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" /></svg>
+                </button>
               </div>
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                {{ t('Name', 'Nombre') }}
-                <input v-model="title" type="text" data-cy="reply-title" :placeholder="t('Untitled reply', 'Respuesta sin título')" :class="[inputClass, 'font-normal']" />
-              </label>
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] text-ink-500">
                 {{ t('Message', 'Mensaje') }}
                 <textarea
                   v-model="body"
                   rows="7"
                   data-cy="reply-body"
                   :placeholder="t('What should this reply say?', '¿Qué debería decir esta respuesta?')"
-                  class="resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] font-normal leading-relaxed text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                  class="resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] leading-relaxed text-ink-900 placeholder:text-ink-faint2 focus:border-ink-500 focus:outline-none"
+                  @blur="dirty && save()"
                 />
               </label>
               <div v-if="body.trim()" class="flex flex-col gap-2">
-                <span class="text-[12.5px] font-normal text-ink-500">{{ t('In the Inbox', 'En la Bandeja') }}</span>
+                <span class="text-[13px] text-ink-500">{{ t('How it looks in the Inbox', 'Así se ve en la Bandeja') }}</span>
                 <div class="flex justify-end rounded-ctl bg-surface-page p-4">
                   <p class="max-w-[380px] whitespace-pre-line rounded-[12px_12px_4px_12px] bg-brand px-3 py-2.5 text-[13.5px] leading-snug text-brand-on">{{ body }}</p>
                 </div>
@@ -218,5 +259,6 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
     >
       <p class="text-[14px] leading-snug text-ink-700">{{ t('It disappears from the Inbox for the whole team. Messages already sent with it are not affected.', 'Desaparece de la Bandeja para todo el equipo. Los mensajes ya enviados con ella no cambian.') }}</p>
     </UiConfirmDialog>
+    <SettingsSaveState :state="saveState" />
   </div>
 </template>

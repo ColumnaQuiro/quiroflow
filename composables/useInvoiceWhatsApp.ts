@@ -39,7 +39,7 @@ export function useInvoiceWhatsApp(patientId: MaybeRefOrGetter<string | null | u
   })
 
   const canSend = computed(() => state.value === null)
-  /** The clinic's to fix in Settings > WhatsApp, as opposed to this patient's record. */
+  /** The clinic's to fix in Settings > Messages, as opposed to this patient's record. */
   const needsSetup = computed(() => state.value === 'not_connected' || state.value === 'no_template')
 
   /** Why the button is disabled, for its tooltip; empty when it is not. */
@@ -48,9 +48,9 @@ export function useInvoiceWhatsApp(patientId: MaybeRefOrGetter<string | null | u
       case null:
         return ''
       case 'not_connected':
-        return t('WhatsApp is not connected. Connect it in Settings › WhatsApp.', 'WhatsApp no está conectado. Conéctalo en Ajustes › WhatsApp.')
+        return t('WhatsApp is not connected. Connect it in Settings › Integrations.', 'WhatsApp no está conectado. Conéctalo en Ajustes › Integraciones.')
       case 'no_template':
-        return t('Choose the template for receipts and invoices in Settings › WhatsApp first.', 'Elige antes la plantilla de recibos y facturas en Ajustes › WhatsApp.')
+        return t('Choose the template for receipts and invoices in Settings › Messages first.', 'Elige antes la plantilla de recibos y facturas en Ajustes › Mensajes.')
       case 'minor':
         return t('Not sent by WhatsApp to a patient who is under age.', 'No se envía por WhatsApp a un paciente menor de edad.')
       case 'no_phone':

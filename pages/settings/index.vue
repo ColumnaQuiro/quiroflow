@@ -36,7 +36,7 @@ const router = useRouter()
 // and searched, with the words people type for it (untranslated on purpose:
 // they only have to match). A page with no entry is still listed.
 const DETAILS = computed<Record<string, { description: string; words?: string }>>(() => ({
-  '/settings/integrations': { description: t('WhatsApp, Instagram, Stripe and Meta', 'WhatsApp, Instagram, Stripe y Meta'), words: 'google conectar connect' },
+  '/settings/integrations': { description: t('WhatsApp, Instagram, Stripe and Meta', 'WhatsApp, Instagram, Stripe y Meta'), words: 'google conectar connect numero number facebook messenger dm' },
   '/settings/clinics': { description: t('Locations, hours and holidays', 'Sedes, horarios y festivos'), words: 'horario hours festivo holiday direccion address' },
   '/settings/team': { description: t('Who signs in and what they do', 'Quién entra y qué hace'), words: 'usuario user profesional practitioner invitar invite' },
   '/settings/roles': { description: t('What each role can see and do', 'Qué puede ver y hacer cada rol'), words: 'permiso permission' },
@@ -66,12 +66,9 @@ const DETAILS = computed<Record<string, { description: string; words?: string }>
   '/settings/receipts': { description: t('Numbering, what they show and their email', 'Numeración, lo que muestran y su correo'), words: 'recibo receipt justificante inv correo email' },
   '/settings/verifactu': { description: t('Records sent to the AEAT', 'Envío de registros a la AEAT'), words: 'aeat hacienda certificado certificate' },
   '/settings/third-parties': { description: t('Insurers and companies', 'Mutuas y empresas'), words: 'mutua aseguradora insurer' },
-  '/settings/messages': { description: t('Confirmation and reminder', 'Confirmación y recordatorio'), words: 'recordatorio reminder confirmacion confirmation sms email correo' },
-  '/settings/whatsapp': { description: t('Your number and templates', 'Tu número y las plantillas'), words: 'plantilla template numero number' },
-  '/settings/instagram': { description: t('Direct messages in the Inbox', 'Mensajes directos en la Bandeja'), words: 'facebook messenger dm' },
+  '/settings/messages': { description: t('What is sent on its own, and the WhatsApp templates', 'Lo que se envía solo y las plantillas de WhatsApp'), words: 'recordatorio reminder confirmacion confirmation sms email correo whatsapp plantilla template aviso alert equipo team' },
   '/settings/webchat': { description: t('A chat button on your website', 'Un botón de chat en tu web'), words: 'chat web' },
   '/settings/saved-replies': { description: t('Ready-made answers for the Inbox', 'Respuestas listas para la Bandeja'), words: 'respuesta reply' },
-  '/settings/team-alerts': { description: t('Who hears about bookings and leads', 'A quién avisar de reservas y leads'), words: 'aviso alert notificacion notification' },
   '/settings/leads': { description: t('Pipeline and ads', 'Embudo y anuncios'), words: 'embudo pipeline anuncio ads meta facebook' },
   '/settings/recalls': { description: t('Who follows up, and why patients stop', 'Quién llama y por qué dejan de venir'), words: 'recuperar recall' },
   '/settings/reviews': { description: t('Your Google review link', 'Tu enlace de reseñas de Google'), words: 'resena review google' },

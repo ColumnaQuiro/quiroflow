@@ -61,7 +61,7 @@ export default defineEventHandler(async (event) => {
     .maybeSingle()
   await withMessagingTokens(teamMember.account_id, account)
   if (!account?.whatsapp_phone_number_id || !account?.whatsapp_access_token) {
-    throw createError({ statusCode: 400, statusMessage: 'WhatsApp is not configured. Set it up in Settings > WhatsApp.' })
+    throw createError({ statusCode: 400, statusMessage: 'WhatsApp is not connected. Connect it in Settings > Integrations.' })
   }
 
   const admin = serverSupabaseServiceRole<Database>(event)
@@ -243,7 +243,7 @@ export default defineEventHandler(async (event) => {
   }
   if (filled.missing.length) {
     await discardForm()
-    throw createError({ statusCode: 400, statusMessage: `This template has a part QuiroFlow cannot fill (${filled.missing.join(', ')}). Edit it in Settings > WhatsApp.` })
+    throw createError({ statusCode: 400, statusMessage: `This template has a part QuiroFlow cannot fill (${filled.missing.join(', ')}). Edit it in Settings > Messages.` })
   }
 
   const url: string = `${useRuntimeConfig().metaGraphBaseUrl}/${account.whatsapp_phone_number_id}/messages`

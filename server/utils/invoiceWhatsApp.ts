@@ -26,13 +26,13 @@ import { generateInvoicePdf, type InvoiceDocumentData } from '~/server/utils/inv
 
 /**
  * Why a document cannot go by WhatsApp right now. The first two are the
- * clinic's to fix in Settings > WhatsApp, the rest are about this patient.
+ * clinic's to fix in Settings > Messages, the rest are about this patient.
  */
 export type InvoiceWhatsAppBlocker = 'not_connected' | 'no_template' | 'minor' | 'no_phone' | 'bad_phone'
 
 const BLOCKER_MESSAGES: Record<InvoiceWhatsAppBlocker, string> = {
-  not_connected: 'WhatsApp is not configured. Set it up in Settings > WhatsApp.',
-  no_template: 'No template is chosen for receipts and invoices. Choose one in Settings > WhatsApp.',
+  not_connected: 'WhatsApp is not connected. Connect it in Settings > Integrations.',
+  no_template: 'No template is chosen for receipts and invoices. Choose one in Settings > Messages.',
   minor: 'This patient is under age, so nothing is sent to them by WhatsApp.',
   no_phone: 'This patient has no phone number on file',
   bad_phone: "This patient's phone number could not be formatted for WhatsApp",
@@ -154,7 +154,7 @@ export async function sendInvoiceByWhatsApp(
   if (variant && templateMediaFormat(variant.template) !== 'document') {
     throw createError({
       statusCode: 400,
-      statusMessage: `The template "${templateName}" has no document header, so the PDF cannot be attached. Choose another in Settings > WhatsApp.`,
+      statusMessage: `The template "${templateName}" has no document header, so the PDF cannot be attached. Choose another in Settings > Messages.`,
     })
   }
   const language = variant?.language ?? defaultLanguage
@@ -190,7 +190,7 @@ export async function sendInvoiceByWhatsApp(
     })
   } catch (err: any) {
     if (missing.length) {
-      throw createError({ statusCode: 400, statusMessage: `This template has a part QuiroFlow cannot fill (${missing.join(', ')}). Edit it in Settings > WhatsApp.` })
+      throw createError({ statusCode: 400, statusMessage: `This template has a part QuiroFlow cannot fill (${missing.join(', ')}). Edit it in Settings > Messages.` })
     }
     // error_data.details is where Meta says WHICH parameter or why the file
     // was refused; the message alone is a category.

@@ -8,13 +8,23 @@
 describe('Signup form states', () => {
   const SIGNUP = '**/auth/v1/signup*'
 
+  // The form is server-rendered, so it is on screen before Vue has hydrated
+  // it. A click in that window does nothing and keystrokes can be lost (CI
+  // once typed "omeone@yopmail.com"), so each test waits for hydration to finish.
+  const visitSignup = () => {
+    cy.visit('/signup')
+    cy.get('#__nuxt').should(($root) => {
+      expect(($root[0] as any).__vue_app__?.$nuxt?.isHydrating, 'Nuxt hydrating').to.equal(false)
+    })
+  }
+
   it('keeps the typed email and offers a way out when the address is taken', () => {
     cy.intercept('POST', SIGNUP, {
       statusCode: 400,
       body: { code: 400, error_code: 'user_already_exists', msg: 'User already registered' },
     }).as('signup')
 
-    cy.visit('/signup')
+    visitSignup()
     cy.get('#email').type('owner@example.test')
     cy.get('#password').type('valencia2026')
     cy.contains('button', 'Create account').click()
@@ -38,7 +48,7 @@ describe('Signup form states', () => {
       req.reply({ delay: 4000, statusCode: 400, body: { code: 400, msg: 'never mind' } })
     }).as('slowSignup')
 
-    cy.visit('/signup')
+    visitSignup()
     cy.get('#email').type(`states-${Date.now()}@example.test`)
     cy.get('#password').type('valencia2026')
     cy.contains('button', 'Create account').click()
@@ -58,7 +68,7 @@ describe('Signup form states', () => {
   })
 
   it('shows and hides the password without losing what was typed', () => {
-    cy.visit('/signup')
+    visitSignup()
     cy.get('#password').type('valencia2026')
     cy.get('#password').should('have.attr', 'type', 'password')
 
@@ -74,7 +84,7 @@ describe('Signup form states', () => {
   // "Anonymous sign-ins are disabled" -- true, and meaningless to a clinic.
   it('says what is missing before anything is sent', () => {
     cy.intercept('POST', SIGNUP, cy.spy().as('signupSent'))
-    cy.visit('/signup')
+    visitSignup()
 
     cy.contains('button', 'Create account').click()
     cy.get('#email-error').should('contain', 'Enter your email address')
@@ -95,7 +105,7 @@ describe('Signup form states', () => {
   it('refuses a temporary email address before creating the account', () => {
     cy.intercept('POST', SIGNUP, cy.spy().as('signupSent'))
     cy.intercept('POST', '**/api/signup/check-email').as('check')
-    cy.visit('/signup')
+    visitSignup()
 
     cy.get('#email').type('someone@yopmail.com')
     cy.get('#password').type('valencia2026')

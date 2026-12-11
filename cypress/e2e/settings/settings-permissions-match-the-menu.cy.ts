@@ -119,12 +119,13 @@ describe('Settings permissions match the menu', () => {
         cy.contains('a', 'Messages').should('have.attr', 'href', '/settings/messages')
         // The Settings cards, in the page itself: the sidebar has a "Team"
         // link of its own (team messages), open to everyone.
-        // By address, not text: "Team" is also in "Team alerts", which this
-        // role does get.
+        // By address, not text.
         for (const hidden of ['/settings/online-booking', '/settings/products', '/settings/team', '/settings/verifactu', '/settings/developers']) {
           cy.get(`main a[href="${hidden}"]`).should('not.exist')
         }
-        cy.get('main a[href="/settings/team-alerts"]').should('exist')
+        // Communication, which this role does get.
+        cy.get('main a[href="/settings/webchat"]').should('exist')
+        cy.get('main a[href="/settings/saved-replies"]').should('exist')
       })
     })
   })

@@ -202,8 +202,14 @@ onMounted(load)
 
 // --- fiscal data -------------------------------------------------------------------
 // One taxpayer per account: the oldest clinic's legal name and NIF go on every
-// factura (fill_factura_issuer), each location only its own address. Edited on
-// each clinic's page, beside the address and the pie de factura.
+// factura (fill_factura_issuer), each location only its own address. Edited
+// here and only here since the location page's redesign (canvas Ajustes 4):
+// a row opens in place, its legal name and NIF (the issuing location's only)
+// and the pie de factura save when each field is left. The address stays on
+// the location's page, where patients' copy of it is edited too.
+//
+// Writing a clinic needs clinic_config (the clinics policy), not this page's
+// billing_config, so whoever has only the latter reads the rows and no more.
 const fiscalClinicId = ref<string | null>(null)
 onMounted(async () => {
   const { data } = await supabase.from('clinics').select('id').order('created_at').limit(1).maybeSingle()
@@ -218,6 +224,50 @@ function missingLabel(c: FiscalFields) {
   return t(`Missing ${missing.join(', ')}`, `Falta ${missing.join(', ')}`)
 }
 const firstIncomplete = computed(() => store.clinics.find((c) => !fiscalComplete(c)) ?? null)
+
+const route = useRoute()
+const router = useRouter()
+const { can } = usePermission()
+const canEditFiscal = computed(() => can('clinic_config'))
+const openFiscal = ref<string | null>(null)
+const fiscalDraft = ref({ legal_name: '', tax_id: '', invoice_footer_text: '' })
+function openFiscalRow(id: string | null) {
+  openFiscal.value = id
+  const c = store.clinics.find((x) => x.id === id)
+  fiscalDraft.value = { legal_name: c?.legal_name ?? '', tax_id: c?.tax_id ?? '', invoice_footer_text: c?.invoice_footer_text ?? '' }
+}
+function toggleFiscal(id: string) {
+  router.replace({ hash: openFiscal.value === id ? '' : `#fiscal-${id}` })
+}
+// #fiscal-<clinic> opens that row: the link from a location's page, and from
+// the status line above.
+watch(
+  () => [route.hash, store.clinics.length] as const,
+  ([hash]) => {
+    const id = hash.startsWith('#fiscal-') ? hash.slice('#fiscal-'.length) : null
+    if (id === openFiscal.value) return
+    openFiscalRow(id && store.clinics.some((c) => c.id === id) ? id : null)
+    if (openFiscal.value) nextTick(() => document.getElementById(`fiscal-${id}`)?.scrollIntoView({ block: 'center' }))
+  },
+  { immediate: true },
+)
+async function saveFiscal(key: 'legal_name' | 'tax_id' | 'invoice_footer_text') {
+  const c = store.clinics.find((x) => x.id === openFiscal.value)
+  if (!c || !canEditFiscal.value) return
+  const value = fiscalDraft.value[key].trim()
+  if (value === (c[key] ?? '').trim()) return
+  saveState.value = 'saving'
+  const { data, error } = await supabase.from('clinics').update({ [key]: value || null } as TablesUpdate<'clinics'>).eq('id', c.id).select('id')
+  if (error || !data?.length) {
+    saveState.value = 'error'
+    showToast(error?.message ?? t('This change was not saved.', 'No se ha guardado el cambio.'), 'error')
+    return
+  }
+  // Every page reads the store's copy (the status line here included).
+  c[key] = value || null
+  fiscalDraft.value[key] = value
+  saveState.value = 'saved'
+}
 
 // --- VeriFactu, as half a line in the header ------------------------------------
 // Only owners can read its settings.
@@ -256,7 +306,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
             <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Invoicing', 'Facturación') }}</h2>
             <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-ink-500" data-cy="invoicing-status">
               <span class="h-[7px] w-[7px] shrink-0 rounded-full" :class="firstIncomplete ? 'bg-warning-accent' : 'bg-success-accent'" aria-hidden="true" />
-              <NuxtLink v-if="firstIncomplete" :to="`/settings/clinics/${firstIncomplete.id}#fiscal`" class="text-ink-900 underline underline-offset-[3px]">
+              <NuxtLink v-if="firstIncomplete" :to="`#fiscal-${firstIncomplete.id}`" class="text-ink-900 underline underline-offset-[3px]">
                 {{ t(`${firstIncomplete.name}: ${missingLabel(firstIncomplete).toLowerCase()}`, `${firstIncomplete.name}: ${missingLabel(firstIncomplete).toLowerCase()}`) }}
               </NuxtLink>
               <span v-else class="text-ink-900">{{ t('Ready to issue facturas', 'Lista para emitir facturas') }}</span>
@@ -268,22 +318,59 @@ const h2 = 'text-[16px] font-medium text-ink-900'
           <section id="fiscal" aria-labelledby="h-fiscal" class="scroll-mt-4">
             <h3 id="h-fiscal" :class="[h2, 'pb-3']">{{ t('Fiscal data', 'Datos fiscales') }}</h3>
             <p v-if="store.clinics.length === 0" :class="[row, hint]">{{ t('No clinics yet.', 'Todavía no hay clínicas.') }}</p>
-            <NuxtLink
+            <div
               v-for="(c, i) in store.clinics"
+              :id="`fiscal-${c.id}`"
               :key="c.id"
-              :to="`/settings/clinics/${c.id}#fiscal`"
               data-cy="fiscal-clinic"
-              :class="[row, 'min-h-[64px] hover:bg-surface-subtle', i === store.clinics.length - 1 ? 'border-b' : '']"
+              :data-clinic="c.id"
+              class="scroll-mt-4 border-t border-line-row"
+              :class="i === store.clinics.length - 1 ? 'border-b' : ''"
             >
-              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="text-[14.5px] text-ink-900">{{ c.name }}</span>
-                <span v-if="fiscalComplete(c)" class="truncate text-[13px] text-ink-500">{{ [c.legal_name, c.tax_id, c.address].filter(Boolean).join(' · ') }}</span>
-                <span v-else class="text-[13px] text-warning-text" data-cy="fiscal-missing">{{ missingLabel(c) }}</span>
-                <span v-if="c.invoice_footer_text" class="truncate text-[13px] text-ink-500" data-cy="fiscal-footer">{{ t(`Footer: «${c.invoice_footer_text}»`, `Pie: «${c.invoice_footer_text}»`) }}</span>
-              </span>
-              <span v-if="isFiscalClinic(c) && store.clinics.length > 1" class="text-[13px] text-ink-500">{{ t('Issues the facturas', 'Emite las facturas') }}</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-            </NuxtLink>
+              <button
+                type="button"
+                class="flex min-h-[64px] w-full items-center gap-4 py-2 text-left hover:bg-surface-subtle"
+                :aria-expanded="openFiscal === c.id"
+                :aria-controls="`fiscal-edit-${c.id}`"
+                data-cy="fiscal-clinic-toggle"
+                @click="toggleFiscal(c.id)"
+              >
+                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span class="text-[14.5px] text-ink-900">{{ c.name }}</span>
+                  <span v-if="fiscalComplete(c)" class="truncate text-[13px] text-ink-500">{{ [c.legal_name, c.tax_id, c.address].filter(Boolean).join(' · ') }}</span>
+                  <span v-else class="text-[13px] text-warning-text" data-cy="fiscal-missing">{{ missingLabel(c) }}</span>
+                  <span v-if="c.invoice_footer_text && openFiscal !== c.id" class="truncate text-[13px] text-ink-500" data-cy="fiscal-footer">{{ t(`Footer: «${c.invoice_footer_text}»`, `Pie: «${c.invoice_footer_text}»`) }}</span>
+                </span>
+                <span v-if="isFiscalClinic(c) && store.clinics.length > 1" class="text-[13px] text-ink-500" data-cy="fiscal-issuer">{{ t('Issues the facturas', 'Emite las facturas') }}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-faint3 transition-transform" :class="openFiscal === c.id ? 'rotate-90' : ''" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </button>
+              <div v-if="openFiscal === c.id" :id="`fiscal-edit-${c.id}`" class="flex flex-col gap-4 pb-5 pt-1" data-cy="fiscal-edit">
+                <p v-if="!isFiscalClinic(c)" class="text-[13.5px] leading-snug text-ink-500" data-cy="clinic-fiscal-elsewhere">
+                  {{ t('Its facturas carry the legal name and NIF of the location that issues them all: the account is one taxpayer. What differs per location is the address, the footer and the logo.', 'Sus facturas llevan la razón social y el NIF de la sede que las emite todas: la cuenta es un solo contribuyente. Lo que cambia por sede es la dirección, el pie y el logotipo.') }}
+                </p>
+                <div v-else class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                  <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
+                    <span class="inline-flex items-center gap-1">{{ t('Legal name', 'Razón social') }}<SettingsInfoTip :text="t('Every factura carries this legal name and NIF, whichever location it is issued from.', 'Todas las facturas llevan esta razón social y este NIF, sea cual sea la sede que la emite.')" /></span>
+                    <input v-model="fiscalDraft.legal_name" data-cy="clinic-legal-name" type="text" :disabled="!canEditFiscal" :class="[inputClass, 'w-full disabled:bg-surface-subtle']" @change="saveFiscal('legal_name')" />
+                  </label>
+                  <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
+                    {{ t('Tax ID', 'NIF / CIF') }}
+                    <input v-model="fiscalDraft.tax_id" data-cy="clinic-tax-id" type="text" placeholder="B12345678" :disabled="!canEditFiscal" :class="[inputClass, 'w-full disabled:bg-surface-subtle', !fiscalDraft.tax_id.trim() ? '!border-warning-accent' : '']" @change="saveFiscal('tax_id')" />
+                    <span v-if="!fiscalDraft.tax_id.trim()" class="text-[13px] text-warning-text" data-cy="clinic-fiscal-incomplete">{{ t('Missing. Without it no factura can be issued.', 'Falta. Sin NIF no se pueden emitir facturas.') }}</span>
+                  </label>
+                </div>
+                <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
+                  <span class="inline-flex items-center gap-1">{{ t('Invoice footer', 'Pie de factura') }}<SettingsInfoTip :text="t('Printed at the foot of facturas and receipts. Changes apply to new facturas; ones already issued keep what they were issued with.', 'Se imprime al pie de facturas y recibos. Los cambios valen para las facturas nuevas; las ya emitidas conservan lo que tenían.')" /></span>
+                  <textarea v-model="fiscalDraft.invoice_footer_text" data-cy="clinic-footer" rows="2" :disabled="!canEditFiscal" :class="[inputClass, 'h-[72px] w-full resize-y py-2.5 leading-snug disabled:bg-surface-subtle']" @change="saveFiscal('invoice_footer_text')" />
+                </label>
+                <p class="text-[13.5px] text-ink-500">
+                  <template v-if="c.address">{{ t(`Address: ${c.address}.`, `Dirección: ${c.address}.`) }}</template>
+                  <template v-else><span class="text-warning-text">{{ t('No address yet.', 'Aún sin dirección.') }}</span></template>
+                  <NuxtLink v-if="canEditFiscal" :to="`/settings/clinics/${c.id}`" class="ml-1 text-ink-900 underline decoration-line-control underline-offset-[3px]" data-cy="fiscal-address-link">{{ t('Edit it in the location', 'Editarla en la sede') }}</NuxtLink>
+                </p>
+                <p v-if="!canEditFiscal" class="text-[13.5px] text-ink-500">{{ t('Only someone who can change the clinics can change these.', 'Solo quien puede cambiar las clínicas puede cambiar esto.') }}</p>
+              </div>
+            </div>
           </section>
 
           <template v-if="loading">

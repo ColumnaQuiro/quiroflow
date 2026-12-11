@@ -232,6 +232,7 @@ const canEditFiscal = computed(() => can('clinic_config'))
 const openFiscal = ref<string | null>(null)
 const fiscalDraft = ref({ legal_name: '', tax_id: '', invoice_footer_text: '' })
 function openFiscalRow(id: string | null) {
+  flushFiscal()
   openFiscal.value = id
   const c = store.clinics.find((x) => x.id === id)
   fiscalDraft.value = { legal_name: c?.legal_name ?? '', tax_id: c?.tax_id ?? '', invoice_footer_text: c?.invoice_footer_text ?? '' }
@@ -251,16 +252,54 @@ watch(
   },
   { immediate: true },
 )
+// Each field saves a moment after typing stops and at once when it is left, so
+// nothing depends on the browser's change event (which a field can be left
+// without). The clinic and the value are taken when the save is queued: the
+// row can be closed, or another opened, before it runs.
+type FiscalKey = 'legal_name' | 'tax_id' | 'invoice_footer_text'
+const fiscalTimers = new Map<string, ReturnType<typeof setTimeout>>()
+// What each field is being saved as right now: leaving a field fires both blur
+// and change, and the second must not send the same value again.
+const fiscalInFlight = new Map<string, string>()
 let fiscalSaving = 0
-async function saveFiscal(key: 'legal_name' | 'tax_id' | 'invoice_footer_text') {
-  const c = store.clinics.find((x) => x.id === openFiscal.value)
-  if (!c || !canEditFiscal.value) return
+function settleFiscal() {
+  // Only the last save to land, with nothing else waiting, may say «Guardado».
+  if (fiscalSaving === 0 && fiscalTimers.size === 0 && saveState.value === 'saving') saveState.value = 'saved'
+}
+function queueFiscal(key: FiscalKey, now = false) {
+  const id = openFiscal.value
+  if (!id || !canEditFiscal.value) return
+  const slot = `${id}:${key}`
+  clearTimeout(fiscalTimers.get(slot))
+  fiscalTimers.delete(slot)
   const value = fiscalDraft.value[key].trim()
-  if (value === (c[key] ?? '').trim()) return
+  const c = store.clinics.find((x) => x.id === id)
+  if (!c || value === (c[key] ?? '').trim() || fiscalInFlight.get(slot) === value) return settleFiscal()
   saveState.value = 'saving'
+  if (now) return void saveFiscal(id, key, value)
+  fiscalTimers.set(slot, setTimeout(() => {
+    fiscalTimers.delete(slot)
+    void saveFiscal(id, key, value)
+  }, 700))
+}
+function flushFiscal() {
+  for (const slot of [...fiscalTimers.keys()]) {
+    const [id, key] = slot.split(':') as [string, FiscalKey]
+    clearTimeout(fiscalTimers.get(slot))
+    fiscalTimers.delete(slot)
+    const value = id === openFiscal.value ? fiscalDraft.value[key].trim() : null
+    if (value !== null) void saveFiscal(id, key, value)
+  }
+}
+async function saveFiscal(id: string, key: FiscalKey, value: string) {
+  const c = store.clinics.find((x) => x.id === id)
+  if (!c || value === (c[key] ?? '').trim()) return settleFiscal()
+  const slot = `${id}:${key}`
+  fiscalInFlight.set(slot, value)
   fiscalSaving++
-  const { data, error } = await supabase.from('clinics').update({ [key]: value || null } as TablesUpdate<'clinics'>).eq('id', c.id).select('id')
+  const { data, error } = await supabase.from('clinics').update({ [key]: value || null } as TablesUpdate<'clinics'>).eq('id', id).select('id')
   fiscalSaving--
+  if (fiscalInFlight.get(slot) === value) fiscalInFlight.delete(slot)
   if (error || !data?.length) {
     saveState.value = 'error'
     showToast(error?.message ?? t('This change was not saved.', 'No se ha guardado el cambio.'), 'error')
@@ -268,11 +307,10 @@ async function saveFiscal(key: 'legal_name' | 'tax_id' | 'invoice_footer_text') 
   }
   // Every page reads the store's copy (the status line here included).
   c[key] = value || null
-  fiscalDraft.value[key] = value
-  // Leaving the legal name for the NIF starts a second save while the first is
-  // in flight: only the last one to land may say «Guardado».
-  if (fiscalSaving === 0 && (saveState.value as string) !== 'error') saveState.value = 'saved'
+  settleFiscal()
 }
+onBeforeRouteLeave(flushFiscal)
+onBeforeUnmount(flushFiscal)
 
 // --- VeriFactu, as half a line in the header ------------------------------------
 // Only owners can read its settings.
@@ -356,17 +394,17 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                 <div v-else class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
                   <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
                     <span class="inline-flex items-center gap-1">{{ t('Legal name', 'Razón social') }}<SettingsInfoTip :text="t('Every factura carries this legal name and NIF, whichever location it is issued from.', 'Todas las facturas llevan esta razón social y este NIF, sea cual sea la sede que la emite.')" /></span>
-                    <input v-model="fiscalDraft.legal_name" data-cy="clinic-legal-name" type="text" :disabled="!canEditFiscal" :class="[inputClass, 'w-full disabled:bg-surface-subtle']" @change="saveFiscal('legal_name')" />
+                    <input v-model="fiscalDraft.legal_name" data-cy="clinic-legal-name" type="text" :disabled="!canEditFiscal" :class="[inputClass, 'w-full disabled:bg-surface-subtle']" @input="queueFiscal('legal_name')" @change="queueFiscal('legal_name', true)" @blur="queueFiscal('legal_name', true)" />
                   </label>
                   <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
                     {{ t('Tax ID', 'NIF / CIF') }}
-                    <input v-model="fiscalDraft.tax_id" data-cy="clinic-tax-id" type="text" placeholder="B12345678" :disabled="!canEditFiscal" :class="[inputClass, 'w-full disabled:bg-surface-subtle', !fiscalDraft.tax_id.trim() ? '!border-warning-accent' : '']" @change="saveFiscal('tax_id')" />
+                    <input v-model="fiscalDraft.tax_id" data-cy="clinic-tax-id" type="text" placeholder="B12345678" :disabled="!canEditFiscal" :class="[inputClass, 'w-full disabled:bg-surface-subtle', !fiscalDraft.tax_id.trim() ? '!border-warning-accent' : '']" @input="queueFiscal('tax_id')" @change="queueFiscal('tax_id', true)" @blur="queueFiscal('tax_id', true)" />
                     <span v-if="!fiscalDraft.tax_id.trim()" class="text-[13px] text-warning-text" data-cy="clinic-fiscal-incomplete">{{ t('Missing. Without it no factura can be issued.', 'Falta. Sin NIF no se pueden emitir facturas.') }}</span>
                   </label>
                 </div>
                 <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
                   <span class="inline-flex items-center gap-1">{{ t('Invoice footer', 'Pie de factura') }}<SettingsInfoTip :text="t('Printed at the foot of facturas and receipts. Changes apply to new facturas; ones already issued keep what they were issued with.', 'Se imprime al pie de facturas y recibos. Los cambios valen para las facturas nuevas; las ya emitidas conservan lo que tenían.')" /></span>
-                  <textarea v-model="fiscalDraft.invoice_footer_text" data-cy="clinic-footer" rows="2" :disabled="!canEditFiscal" :class="[inputClass, 'h-[72px] w-full resize-y py-2.5 leading-snug disabled:bg-surface-subtle']" @change="saveFiscal('invoice_footer_text')" />
+                  <textarea v-model="fiscalDraft.invoice_footer_text" data-cy="clinic-footer" rows="2" :disabled="!canEditFiscal" :class="[inputClass, 'h-[72px] w-full resize-y py-2.5 leading-snug disabled:bg-surface-subtle']" @input="queueFiscal('invoice_footer_text')" @change="queueFiscal('invoice_footer_text', true)" @blur="queueFiscal('invoice_footer_text', true)" />
                 </label>
                 <p class="text-[13.5px] text-ink-500">
                   <template v-if="c.address">{{ t(`Address: ${c.address}.`, `Dirección: ${c.address}.`) }}</template>

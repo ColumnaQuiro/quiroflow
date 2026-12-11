@@ -5129,6 +5129,14 @@ export type Database = {
           signed_document_uploaded_at: string | null
           accepted_at: string | null
           accepted_by: string | null
+          signer_name: string | null
+          signer_nif: string | null
+          signer_id_base64: string | null
+          signer_id_name: string | null
+          signer_id_mime: string | null
+          returned_at: string | null
+          returned_by: string | null
+          return_reason: string | null
         }
         Insert: {
           account_id: string
@@ -5140,6 +5148,14 @@ export type Database = {
           signed_document_uploaded_at?: string | null
           accepted_at?: string | null
           accepted_by?: string | null
+          signer_name?: string | null
+          signer_nif?: string | null
+          signer_id_base64?: string | null
+          signer_id_name?: string | null
+          signer_id_mime?: string | null
+          returned_at?: string | null
+          returned_by?: string | null
+          return_reason?: string | null
         }
         Update: {
           account_id?: string
@@ -5151,6 +5167,14 @@ export type Database = {
           signed_document_uploaded_at?: string | null
           accepted_at?: string | null
           accepted_by?: string | null
+          signer_name?: string | null
+          signer_nif?: string | null
+          signer_id_base64?: string | null
+          signer_id_name?: string | null
+          signer_id_mime?: string | null
+          returned_at?: string | null
+          returned_by?: string | null
+          return_reason?: string | null
         }
         Relationships: []
       }

@@ -9,6 +9,13 @@ import {
   verifactuRecordsAlertEmail,
   verifactuRecordsToAlert,
 } from '~/utils/verifactuAlerts'
+import {
+  type DelegationFacts,
+  delegationAlertsDue,
+  delegationReviewOverdueEmail,
+  delegationUploadReminderEmail,
+  recordsAlertSilenced,
+} from '~/utils/verifactuDelegation'
 
 // Tells the people who can act when VeriFactu is not working: an email to the
 // clinic's owners and an event in Sentry. Run by verifactu-cron after it has
@@ -27,7 +34,7 @@ const SETTINGS_URL = 'https://app.quiroflow.com/settings/verifactu'
 type Service = SupabaseClient<Database>
 
 /** Claims alert keys; returns the ones this call won. */
-async function claim(supabase: Service, accountId: string, kind: 'record' | 'certificate', keys: string[]): Promise<Set<string>> {
+async function claim(supabase: Service, accountId: string, kind: 'record' | 'certificate' | 'delegation', keys: string[]): Promise<Set<string>> {
   if (!keys.length) return new Set()
   const { data, error } = await supabase
     .from('verifactu_alerts')
@@ -100,6 +107,17 @@ async function alertRecords(supabase: Service, accountId: string, secretKey: str
   const { data: owed } = await supabase.rpc('factura_records_awaiting_aeat', { p_account_id: accountId })
   if (!owed?.length) return 0
 
+  // Waiting only for QuiroFlow to confirm a signed document it already has:
+  // the clinic has done its part, and QuiroFlow has its own review alert
+  // (alertDelegations). Nothing is claimed, so once the document is returned
+  // -- or confirmed and the records still fail -- the alert goes as usual.
+  const { data: delegation } = await supabase
+    .from('verifactu_delegations')
+    .select('route, requested_at, signed_document_uploaded_at, accepted_at, returned_at')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (delegation && recordsAlertSilenced(toFacts(delegation))) return 0
+
   const ids = owed.map((r) => r.factura_record_id)
   const [{ data: rows }, { data: alerted }, { data: answers }] = await Promise.all([
     supabase.from('factura_records').select('id, generated_at, environment').in('id', ids),
@@ -170,6 +188,65 @@ async function alertCertificates(supabase: Service, errors: string[]): Promise<n
   return sent
 }
 
+function toFacts(d: { route: string; requested_at: string; signed_document_uploaded_at: string | null; accepted_at: string | null; returned_at: string | null }): DelegationFacts {
+  return {
+    route: d.route === 'apoderamiento' ? 'apoderamiento' : 'colaboracion_social',
+    requestedAt: d.requested_at,
+    signedDocumentUploadedAt: d.signed_document_uploaded_at,
+    acceptedAt: d.accepted_at,
+    returnedAt: d.returned_at,
+  }
+}
+
+/**
+ * Signed documents nobody has moved: a reminder to the clinic three days after
+ * choosing QuiroFlow (or a return) with nothing uploaded, and an alert to
+ * QuiroFlow's owners when a document has waited more than two working days.
+ * Each once (verifactu_alerts, kind 'delegation').
+ */
+async function alertDelegations(supabase: Service, now: Date, errors: string[]): Promise<number> {
+  const { data: rows } = await supabase
+    .from('verifactu_delegations')
+    .select('account_id, route, requested_at, signed_document_uploaded_at, accepted_at, returned_at')
+    .eq('route', 'colaboracion_social')
+    .is('accepted_at', null)
+  if (!rows?.length) return 0
+  const platform = (await supabase.from('verifactu_platform').select('account_id').maybeSingle()).data?.account_id ?? null
+  const { data: accounts } = await supabase.from('accounts').select('id, verifactu_mode').in('id', rows.map((r) => r.account_id))
+  const off = new Set((accounts ?? []).filter((a) => a.verifactu_mode !== 'test' && a.verifactu_mode !== 'live').map((a) => a.id))
+  const { data: sent } = await supabase.from('verifactu_alerts').select('account_id, key').eq('kind', 'delegation').in('account_id', rows.map((r) => r.account_id))
+
+  let count = 0
+  for (const row of rows) {
+    // Off: nothing is owed to the AEAT yet, so nobody is chased.
+    if (off.has(row.account_id)) continue
+    try {
+      const facts = toFacts(row)
+      const already = new Set((sent ?? []).filter((a) => a.account_id === row.account_id).map((a) => a.key))
+      const due = delegationAlertsDue(facts, now, already)
+      if (!due.length) continue
+      const won = await claim(supabase, row.account_id, 'delegation', due.map((d) => d.key))
+      const name = await clinicName(supabase, row.account_id)
+      for (const alert of due.filter((d) => won.has(d.key))) {
+        if (alert.kind === 'upload-reminder') {
+          await emailAll(await recipients(supabase, [row.account_id]), delegationUploadReminderEmail({ clinicName: name, returned: !!facts.returnedAt, settingsUrl: SETTINGS_URL }), errors)
+        } else {
+          await report(`VeriFactu: ${name}'s signed document has waited more than two working days for review`, {
+            accountId: row.account_id,
+            fingerprint: ['verifactu-delegation-review', row.account_id],
+            extra: { clinic: name, uploadedAt: facts.signedDocumentUploadedAt },
+          })
+          if (platform) await emailAll(await recipients(supabase, [platform]), delegationReviewOverdueEmail({ clinicName: name, uploadedAt: facts.signedDocumentUploadedAt!, settingsUrl: SETTINGS_URL }), errors)
+        }
+        count++
+      }
+    } catch (err) {
+      errors.push(`delegation ${row.account_id}: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+  return count
+}
+
 /**
  * Everything worth telling someone about, for every clinic that owes the AEAT
  * something. Never throws: an alert that fails must not fail the tick that
@@ -180,10 +257,11 @@ export async function sendVerifactuAlerts(
   owingAccountIds: string[],
   secretKey: string,
   now = new Date(),
-): Promise<{ records: number; certificates: number; errors?: string[] }> {
+): Promise<{ records: number; certificates: number; delegations: number; errors?: string[] }> {
   const errors: string[] = []
   let records = 0
   let certificates = 0
+  let delegations = 0
   for (const accountId of owingAccountIds) {
     try {
       records += await alertRecords(supabase, accountId, secretKey, now, errors)
@@ -196,5 +274,10 @@ export async function sendVerifactuAlerts(
   } catch (err) {
     errors.push(`certificates: ${err instanceof Error ? err.message : String(err)}`)
   }
-  return { records, certificates, ...(errors.length ? { errors } : {}) }
+  try {
+    delegations = await alertDelegations(supabase, now, errors)
+  } catch (err) {
+    errors.push(`delegations: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  return { records, certificates, delegations, ...(errors.length ? { errors } : {}) }
 }

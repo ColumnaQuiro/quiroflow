@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   const [{ data: account }, { data: clinic }, { data: cert }, { data: secret }, { data: owed }, { data: last }, { count: productionRecords }, { count: testRecords }] =
     await Promise.all([
       admin.from('accounts').select('verifactu_mode, verifactu_production_from, verifactu_sender').eq('id', accountId).maybeSingle(),
-      admin.from('clinics').select('tax_id, legal_name, name').eq('account_id', accountId).order('created_at').limit(1).maybeSingle(),
+      admin.from('clinics').select('tax_id, legal_name, name, address').eq('account_id', accountId).order('created_at').limit(1).maybeSingle(),
       admin.from('verifactu_certificates').select('pkcs12_base64, certificate_type, subject, not_after, updated_at').eq('account_id', accountId).maybeSingle(),
       admin.from('account_secrets').select('value, updated_at').eq('account_id', accountId).eq('name', PASSPHRASE_SECRET_NAME).maybeSingle(),
       admin.rpc('factura_records_awaiting_aeat', { p_account_id: accountId }),
@@ -33,7 +33,7 @@ export default defineEventHandler(async (event) => {
 
   const [platform, { data: delegation }] = await Promise.all([
     verifactuPlatformIdentity(admin),
-    admin.from('verifactu_delegations').select('route, requested_at, signed_document_name, signed_document_uploaded_at, accepted_at').eq('account_id', accountId).maybeSingle(),
+    admin.from('verifactu_delegations').select('route, requested_at, signed_document_name, signed_document_uploaded_at, accepted_at, signer_name, signer_id_name, returned_at, return_reason').eq('account_id', accountId).maybeSingle(),
   ])
   const sender = (isDelegated(account?.verifactu_sender) ? account!.verifactu_sender : 'own_certificate') as 'own_certificate' | 'apoderamiento' | 'colaboracion_social'
   const isPlatform = !!platform && platform.accountId === accountId
@@ -101,7 +101,7 @@ export default defineEventHandler(async (event) => {
     // Once the production chain has started the AEAT holds it: the date and
     // the mode are fixed from then on (enforced by accounts_guard_verifactu).
     locked: (productionRecords ?? 0) > 0,
-    company: { nif: clinic?.tax_id ?? null, legalName: clinic?.legal_name || null },
+    company: { nif: clinic?.tax_id ?? null, legalName: clinic?.legal_name || null, address: clinic?.address ?? null },
     certificate: cert
       ? {
           type: cert.certificate_type as 'representative' | 'seal',
@@ -126,6 +126,10 @@ export default defineEventHandler(async (event) => {
           signedDocumentName: delegation.signed_document_name,
           signedDocumentUploadedAt: delegation.signed_document_uploaded_at,
           acceptedAt: delegation.accepted_at,
+          signerName: delegation.signer_name,
+          hasSignerId: !!delegation.signer_id_name,
+          returnedAt: delegation.returned_at,
+          returnReason: delegation.return_reason,
         }
       : null,
     activity: {

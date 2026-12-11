@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
 
   const { data: rows, error } = await admin
     .from('verifactu_delegations')
-    .select('account_id, route, requested_at, signed_document_name, signed_document_uploaded_at, accepted_at')
+    .select('account_id, route, requested_at, signed_document_name, signed_document_uploaded_at, accepted_at, signer_name, signer_id_name, returned_at, return_reason')
     .order('requested_at', { ascending: true })
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
 
@@ -34,6 +34,10 @@ export default defineEventHandler(async (event) => {
         signedDocumentName: r.signed_document_name,
         signedDocumentUploadedAt: r.signed_document_uploaded_at,
         acceptedAt: r.accepted_at,
+        signerName: r.signer_name,
+        hasSignerId: !!r.signer_id_name,
+        returnedAt: r.returned_at,
+        returnReason: r.return_reason,
       }
     }),
   }

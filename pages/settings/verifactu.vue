@@ -16,12 +16,16 @@ interface Delegation {
   signedDocumentName: string | null
   signedDocumentUploadedAt: string | null
   acceptedAt: string | null
+  signerName: string | null
+  hasSignerId: boolean
+  returnedAt: string | null
+  returnReason: string | null
 }
 interface Settings {
   mode: Mode
   productionFrom: string | null
   locked: boolean
-  company: { nif: string | null; legalName: string | null }
+  company: { nif: string | null; legalName: string | null; address: string | null }
   certificate: {
     type: 'representative' | 'seal'
     subject: string | null
@@ -177,24 +181,38 @@ async function saveSender() {
   }
 }
 
-const docFile = ref<File | null>(null)
-const docInput = ref<HTMLInputElement | null>(null)
-const uploadingDoc = ref(false)
+// --- The signed document (QuiroFlow sends by colaboración social) -------------
+// Where it stands (utils/verifactuDelegation.ts): to sign, in review with
+// QuiroFlow, returned with a reason, or confirmed. Signing and uploading
+// happen in VerifactuSignDialog.
+const signOpen = ref(false)
+const docState = computed(() => {
+  const s = settings.value
+  if (!s || s.sender !== 'colaboracion_social' || s.delegation?.route !== 'colaboracion_social') return null
+  return delegationState({
+    route: 'colaboracion_social',
+    requestedAt: s.delegation.requestedAt,
+    signedDocumentUploadedAt: s.delegation.signedDocumentUploadedAt,
+    acceptedAt: s.delegation.acceptedAt,
+    returnedAt: s.delegation.returnedAt,
+  })
+})
+async function onSigned() {
+  signOpen.value = false
+  await load()
+}
 
-async function uploadSignedDocument() {
-  if (!docFile.value) return
-  uploadingDoc.value = true
+async function downloadBlob(url: string, fileName: string) {
   try {
-    const fileBase64 = await fileToBase64(docFile.value)
-    await useStaffFetch('/api/verifactu/delegation-document', { method: 'POST', body: { fileBase64, fileName: docFile.value.name } })
-    showToast(t('Document uploaded', 'Documento subido'))
-    docFile.value = null
-    if (docInput.value) docInput.value.value = ''
-    await load()
+    const blob = await useStaffFetch<Blob>(url, { responseType: 'blob' })
+    const href = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = href
+    a.download = fileName
+    a.click()
+    URL.revokeObjectURL(href)
   } catch (e: any) {
-    showToast(e?.data?.statusMessage || e?.message || t('Could not upload the document.', 'No se pudo subir el documento.'), 'error')
-  } finally {
-    uploadingDoc.value = false
+    showToast(e?.data?.statusMessage || e?.message || t('Could not download it.', 'No se pudo descargar.'), 'error')
   }
 }
 
@@ -203,6 +221,35 @@ interface PlatformDelegation extends Delegation {
   accountId: string
   clinicName: string | null
   nif: string | null
+}
+
+/** Where a clinic's request stands, as QuiroFlow's list says it. */
+function platformStateLabel(d: PlatformDelegation) {
+  const state = delegationState(d)
+  if (state === 'confirmed') return t('Confirmed', 'Confirmado')
+  if (state === 'returned') return t('Returned', 'Devuelto')
+  if (state === 'to-sign') return t('Waiting for the document', 'Esperando el documento')
+  return t('To review', 'Por revisar')
+}
+
+// Returning a document asks for the reason, which goes to the clinic.
+const returnAsk = ref<PlatformDelegation | null>(null)
+const returnReason = ref('')
+async function confirmReturn() {
+  const d = returnAsk.value
+  const reason = returnReason.value.trim()
+  if (!d || !reason) return
+  returnAsk.value = null
+  decidingFor.value = d.accountId
+  try {
+    await useStaffFetch(`/api/verifactu/delegations/${d.accountId}`, { method: 'PUT', body: { returned: true, reason } })
+    returnReason.value = ''
+    await loadDelegations()
+  } catch (e: any) {
+    showToast(e?.data?.statusMessage || e?.message || t('Could not save.', 'No se pudo guardar.'), 'error')
+  } finally {
+    decidingFor.value = null
+  }
 }
 const delegations = ref<PlatformDelegation[]>([])
 const decidingFor = ref<string | null>(null)
@@ -237,14 +284,8 @@ async function setAccepted(d: PlatformDelegation, accepted: boolean) {
   }
 }
 
-async function downloadSignedDocument(d: PlatformDelegation) {
-  const blob = await useStaffFetch<Blob>(`/api/verifactu/delegations/${d.accountId}/document`, { responseType: 'blob' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = d.signedDocumentName ?? 'documento-representacion.pdf'
-  a.click()
-  URL.revokeObjectURL(url)
+function downloadSignedDocument(d: PlatformDelegation, part: 'document' | 'id' = 'document') {
+  return downloadBlob(`/api/verifactu/delegations/${d.accountId}/document${part === 'id' ? '?part=id' : ''}`, part === 'id' ? 'dni' : (d.signedDocumentName ?? 'documento-representacion.pdf'))
 }
 
 // --- Certificate ---------------------------------------------------------------
@@ -297,7 +338,10 @@ const notSendingBecause = computed(() => {
   if (!s || s.mode === 'off') return null
   if (!s.company.nif) return t('the clinic has no NIF in Invoicing › Fiscal data', 'la clínica no tiene NIF en Facturación › Datos fiscales')
   if (s.sender !== 'own_certificate') {
-    if (s.sender === 'colaboracion_social' && !s.delegation?.signedDocumentUploadedAt) return t('the signed representation document has not been uploaded', 'no se ha subido el documento de representación firmado')
+    if (docState.value === 'to-sign') return t('the signed representation document has not been uploaded', 'no se ha subido el documento de representación firmado')
+    if (docState.value === 'returned') return t('QuiroFlow sent the signed document back', 'QuiroFlow ha devuelto el documento firmado')
+    // In review: said by the status box itself, not as a fault.
+    if (docState.value === 'in-review') return null
     if (!s.delegation?.acceptedAt) return t('QuiroFlow has not confirmed your authorisation yet', 'QuiroFlow aún no ha confirmado tu autorización')
     return null
   }
@@ -335,6 +379,16 @@ const daysToLive = computed(() => (settings.value?.productionFrom ? Math.ceil((n
 const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; title: string; detail: string } | null>(() => {
   const s = settings.value
   if (!s) return null
+  if (docState.value === 'in-review' && s.mode !== 'off') {
+    return {
+      tone: 'neutral',
+      title: t('Document in review', 'Documento en revisión'),
+      detail: t(
+        `You sent it on ${madridDate(s.delegation!.signedDocumentUploadedAt!)}. We confirm it within one working day, and then everything pending is sent.`,
+        `Lo enviaste el ${madridDate(s.delegation!.signedDocumentUploadedAt!)}. Lo confirmamos en un día laborable y entonces se envía todo lo pendiente.`,
+      ),
+    }
+  }
   if (notSendingBecause.value) return { tone: 'warning', title: t('Nothing is being sent yet', 'Todavía no se envía nada'), detail: notSendingBecause.value }
   if (s.mode === 'off') return { tone: 'neutral', title: t('VeriFactu is off', 'VeriFactu está desactivado'), detail: t('Facturas are still recorded and chained, so switching on later sends the whole history.', 'Las facturas se siguen registrando y encadenando, así que al activarlo se envía todo el historial.') }
   if (s.mode === 'test' || liveInFuture.value) {
@@ -392,7 +446,9 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
                 <h3 id="h-status" class="text-[16px] font-medium text-ink-900">{{ status.title }}</h3>
                 <p v-if="notSendingBecause" data-cy="verifactu-not-sending" class="text-[13.5px] text-danger-text">{{ t('Nothing is being sent yet:', 'Todavía no se envía nada:') }} {{ notSendingBecause }}.</p>
                 <p v-else class="text-[13.5px] text-ink-500">{{ status.detail }}</p>
+                <p v-if="docState === 'returned' && settings.delegation?.returnReason" class="text-[13px] text-ink-700" data-cy="verifactu-return-reason">{{ settings.delegation.returnReason }}</p>
               </div>
+              <UiBtn v-if="docState === 'to-sign' || docState === 'returned'" variant="primary" data-cy="verifactu-sign-open" @click="signOpen = true">{{ t('Sign the document', 'Firmar el documento') }}</UiBtn>
               <!-- What used to be the Activity section, as a few lines: what is
                    waiting (each one in Informes › Facturas) and the AEAT's last word. -->
               <div class="flex w-full flex-col gap-1 border-t border-line-row pt-3 text-[13px] text-ink-500" data-cy="verifactu-activity">
@@ -518,25 +574,41 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
                   </ol>
                 </div>
 
-                <!-- Route B: the signed document. -->
-                <div v-if="settings.sender === 'colaboracion_social' && sender === 'colaboracion_social'" class="rounded-ctl bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="verifactu-colaboracion-steps">
-                  <p class="font-normal text-ink-900">{{ t('The representation document', 'El documento de representación') }}</p>
-                  <p class="mt-1">
-                    {{ t('Fill in the model representation document of the', 'Rellena el modelo de documento de representación de la') }}
-                    <a href="https://www.boe.es/buscar/doc.php?id=BOE-A-2024-27600" target="_blank" rel="noopener" class="font-normal text-brand-text hover:text-brand-hover">Resolución de 18 de diciembre de 2024 (BOE-A-2024-27600)</a>
-                    {{ t('naming', 'a favor de') }} <span class="font-normal">{{ [settings.platform.legalName, settings.platform.nif].filter(Boolean).join(' · ') }}</span>{{ t(', have your legal representative sign it — by hand with a copy of their ID, or with a qualified electronic signature — and upload the PDF.', ', haz que lo firme tu representante legal —a mano con copia de su DNI, o con firma electrónica cualificada— y sube el PDF.') }}
-                  </p>
-                  <p v-if="settings.delegation?.signedDocumentUploadedAt" class="mt-2 flex items-center gap-1.5 text-ink-500" data-cy="verifactu-signed-document">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="text-success-text" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
-                    {{ settings.delegation.signedDocumentName }} · {{ formatDateTime(settings.delegation.signedDocumentUploadedAt) }}
-                  </p>
-                  <form class="mt-2 flex flex-wrap items-center gap-2" @submit.prevent="uploadSignedDocument">
-                    <input ref="docInput" type="file" accept="application/pdf,.pdf" data-cy="verifactu-signed-document-file" class="max-w-full text-[12.5px] text-ink-muted file:mr-3 file:h-9 file:cursor-pointer file:rounded-ctl file:border file:border-solid file:border-line-control file:bg-surface file:px-3.5 file:text-[13px] file:font-normal file:text-ink-500 hover:file:border-line-controlHover touch:file:h-11" @change="docFile = ($event.target as HTMLInputElement).files?.[0] ?? null" />
-                    <UiBtn type="submit" data-cy="verifactu-signed-document-upload" :disabled="!docFile || uploadingDoc">
-                      {{ uploadingDoc ? t('Uploading…', 'Subiendo…') : settings.delegation?.signedDocumentUploadedAt ? t('Replace document', 'Sustituir documento') : t('Upload signed document', 'Subir documento firmado') }}
-                    </UiBtn>
-                  </form>
-                  <p v-if="settings.delegation?.acceptedAt" class="mt-1.5 text-[12.5px] text-warning-text" data-cy="verifactu-replace-warning">
+                <!-- Route B: the signed document, as one row. Signing happens in the dialog. -->
+                <div v-if="settings.sender === 'colaboracion_social' && sender === 'colaboracion_social'" class="flex flex-wrap items-center gap-3 border-t border-line-row py-3" data-cy="verifactu-colaboracion-steps">
+                  <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span class="text-[14.5px] text-ink-900">{{ t('Representation document', 'Documento de representación') }}</span>
+                    <span v-if="settings.delegation?.signedDocumentUploadedAt && docState !== 'returned'" class="text-[13px] text-ink-500" data-cy="verifactu-signed-document">
+                      {{ settings.delegation.signedDocumentName }} ·
+                      <template v-if="settings.delegation.signerName">{{ t(`signed by ${settings.delegation.signerName}`, `firmado por ${settings.delegation.signerName}`) }} · </template>
+                      {{ formatDateTime(settings.delegation.signedDocumentUploadedAt) }}<template v-if="settings.delegation.hasSignerId"> · {{ t('with their ID card', 'con su DNI') }}</template>
+                    </span>
+                    <span v-else class="text-[13px] text-ink-500">
+                      {{ t('The AEAT’s model (Anexo I,', 'El modelo de la AEAT (Anexo I,') }}
+                      <a href="https://www.boe.es/buscar/doc.php?id=BOE-A-2024-27600" target="_blank" rel="noopener" class="underline underline-offset-[3px] hover:text-ink-900">BOE-A-2024-27600</a>){{ t(', filled in for you to sign.', '), rellenado para que lo firmes.') }}
+                    </span>
+                  </span>
+                  <button
+                    v-if="settings.delegation?.signedDocumentUploadedAt && docState !== 'returned'"
+                    type="button"
+                    :aria-label="t('See the signed document', 'Ver el documento firmado')"
+                    :title="t('See the signed document', 'Ver el documento firmado')"
+                    data-cy="verifactu-signed-document-view"
+                    class="-m-2 p-2 text-ink-muted hover:text-ink-900 touch:-m-3 touch:p-3"
+                    @click="downloadBlob('/api/verifactu/delegation-document', settings.delegation.signedDocumentName ?? 'documento-representacion.pdf')"
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+                  </button>
+                  <button
+                    v-if="docState === 'in-review' || docState === 'confirmed'"
+                    type="button"
+                    class="text-[13px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900"
+                    data-cy="verifactu-sign-replace"
+                    @click="signOpen = true"
+                  >
+                    {{ t('Replace', 'Sustituir') }}
+                  </button>
+                  <p v-if="docState === 'confirmed'" class="w-full text-[12.5px] text-ink-500" data-cy="verifactu-replace-warning">
                     {{ t('Replacing it sends it back to QuiroFlow for confirmation, and nothing is sent to the AEAT for you until it is confirmed again.', 'Sustituirlo lo devuelve a QuiroFlow para confirmarlo, y no se envía nada a la AEAT por ti hasta que se confirme de nuevo.') }}
                   </p>
                 </div>
@@ -670,16 +742,23 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
               <p v-if="!delegations.length" class="border-t border-line bg-surface px-[18px] py-4 text-[13px] text-ink-muted">{{ t('No clinic has asked yet.', 'Ninguna clínica lo ha pedido aún.') }}</p>
               <div v-for="d in delegations" :key="d.accountId" class="flex flex-wrap items-center gap-3 border-t border-line bg-surface px-[18px] py-3" data-cy="verifactu-delegation-row">
                 <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <strong class="text-[14.5px] text-ink-900">{{ d.clinicName || t('Unnamed clinic', 'Clínica sin nombre') }} <span class="font-normal text-ink-muted">· {{ d.nif || t('no NIF', 'sin NIF') }}</span></strong>
+                  <strong class="text-[14.5px] font-medium text-ink-900">{{ d.clinicName || t('Unnamed clinic', 'Clínica sin nombre') }} <span class="font-normal text-ink-muted">· {{ d.nif || t('no NIF', 'sin NIF') }}</span></strong>
                   <span class="text-[12.5px] text-ink-muted">
-                    {{ d.route === 'apoderamiento' ? t('Apoderamiento IZ860', 'Apoderamiento IZ860') : t('Signed document', 'Documento firmado') }}
+                    <span data-cy="verifactu-delegation-state" :class="delegationState(d) === 'in-review' ? 'text-ink-900' : delegationState(d) === 'returned' ? 'text-warning-text' : ''">{{ platformStateLabel(d) }}</span>
+                    · {{ d.route === 'apoderamiento' ? t('Apoderamiento IZ860', 'Apoderamiento IZ860') : t('Signed document', 'Documento firmado') }}
+                    <template v-if="d.signerName"> · {{ t(`signed by ${d.signerName}`, `firmado por ${d.signerName}`) }}</template>
                     · {{ t('asked', 'pedido') }} {{ formatDateTime(d.requestedAt) }}
+                    <template v-if="d.signedDocumentUploadedAt"> · {{ t('uploaded', 'subido') }} {{ formatDateTime(d.signedDocumentUploadedAt) }}</template>
                     <template v-if="d.acceptedAt"> · {{ t('confirmed', 'confirmado') }} {{ formatDateTime(d.acceptedAt) }}</template>
                   </span>
+                  <span v-if="d.returnReason && delegationState(d) === 'returned'" class="text-[12.5px] text-warning-text">{{ d.returnReason }}</span>
                 </div>
-                <span v-if="!d.acceptedAt" class="text-[13px] text-warning-text">{{ t('Waiting', 'Pendiente') }}</span>
-                <UiBtn v-if="d.route === 'colaboracion_social' && d.signedDocumentUploadedAt" size="sm" @click="downloadSignedDocument(d)">{{ t('Document', 'Documento') }}</UiBtn>
-                <UiBtn v-if="!d.acceptedAt" variant="primary" size="sm" data-cy="verifactu-delegation-accept" :disabled="decidingFor === d.accountId || (d.route === 'colaboracion_social' && !d.signedDocumentUploadedAt)" @click="acceptAsk = d">{{ t('Confirm', 'Confirmar') }}</UiBtn>
+                <template v-if="d.route === 'colaboracion_social' && d.signedDocumentUploadedAt">
+                  <button type="button" class="text-[13px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900" data-cy="verifactu-delegation-document" @click="downloadSignedDocument(d)">{{ t('Document', 'Documento') }}</button>
+                  <button v-if="d.hasSignerId" type="button" class="text-[13px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900" data-cy="verifactu-delegation-id" @click="downloadSignedDocument(d, 'id')">{{ t('ID card', 'DNI') }}</button>
+                </template>
+                <UiBtn v-if="delegationState(d) === 'in-review' && d.route === 'colaboracion_social'" size="sm" data-cy="verifactu-delegation-return" :disabled="decidingFor === d.accountId" @click="returnAsk = d">{{ t('Return', 'Devolver') }}</UiBtn>
+                <UiBtn v-if="!d.acceptedAt" variant="primary" size="sm" data-cy="verifactu-delegation-accept" :disabled="decidingFor === d.accountId || (d.route === 'colaboracion_social' && delegationState(d) !== 'in-review')" @click="acceptAsk = d">{{ t('Confirm', 'Confirmar') }}</UiBtn>
                 <UiBtn v-else size="sm" data-cy="verifactu-delegation-withdraw" :disabled="decidingFor === d.accountId" @click="setAccepted(d, false)">{{ t('Withdraw', 'Retirar') }}</UiBtn>
               </div>
             </section>
@@ -704,6 +783,30 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
       </div>
     </UiConfirmDialog>
 
+    <SettingsVerifactuSignDialog
+      v-if="signOpen && settings?.platform"
+      :company="settings.company"
+      :platform="settings.platform"
+      :return-reason="docState === 'returned' ? settings.delegation?.returnReason : null"
+      @close="signOpen = false"
+      @uploaded="onSigned"
+    />
+
+    <UiConfirmDialog
+      v-if="returnAsk"
+      :title="t(`Return the document from ${returnAsk.clinicName ?? returnAsk.nif}?`, `¿Devolver el documento de ${returnAsk.clinicName ?? returnAsk.nif}?`)"
+      :confirm-label="t('Return', 'Devolver')"
+      :cancel-label="t('Cancel', 'Cancelar')"
+      :disabled="!returnReason.trim()"
+      @confirm="confirmReturn"
+      @cancel="returnAsk = null"
+    >
+      <label class="flex flex-col gap-1.5 text-[13px] text-ink-700">
+        {{ t('What has to change. The clinic’s owners get it by email and see it on their page.', 'Qué hay que cambiar. Los propietarios de la clínica lo reciben por correo y lo ven en su página.') }}
+        <textarea v-model="returnReason" rows="3" maxlength="1000" data-cy="verifactu-return-reason-input" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900" />
+      </label>
+    </UiConfirmDialog>
+
     <UiConfirmDialog
       v-if="acceptAsk"
       :title="t(`Confirm the authorisation from ${acceptAsk.clinicName ?? acceptAsk.nif}?`, `¿Confirmar la autorización de ${acceptAsk.clinicName ?? acceptAsk.nif}?`)"
@@ -716,7 +819,7 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
         {{
           acceptAsk.route === 'apoderamiento'
             ? t(`Confirm that QuiroFlow has ACCEPTED the IZ860 apoderamiento from ${acceptAsk.clinicName ?? acceptAsk.nif} in the AEAT’s office. From now on its records are sent with QuiroFlow’s certificate.`, `Confirma que QuiroFlow ha ACEPTADO el apoderamiento IZ860 de ${acceptAsk.clinicName ?? acceptAsk.nif} en la sede de la AEAT. Desde ahora sus registros se envían con el certificado de QuiroFlow.`)
-            : t(`Confirm that the signed document from ${acceptAsk.clinicName ?? acceptAsk.nif} has been checked. From now on its records are sent with QuiroFlow’s certificate.`, `Confirma que se ha revisado el documento firmado de ${acceptAsk.clinicName ?? acceptAsk.nif}. Desde ahora sus registros se envían con el certificado de QuiroFlow.`)
+            : t(`Confirm that the signed document and the ID card from ${acceptAsk.clinicName ?? acceptAsk.nif} have been checked. Your confirmation is recorded with your name and the time, and from now on its records are sent with QuiroFlow’s certificate. The clinic’s owners are told by email.`, `Confirma que se han revisado el documento firmado y el DNI de ${acceptAsk.clinicName ?? acceptAsk.nif}. Tu confirmación queda registrada con tu nombre y la hora, y desde ahora sus registros se envían con el certificado de QuiroFlow. Los propietarios de la clínica reciben un correo.`)
         }}
       </p>
     </UiConfirmDialog>

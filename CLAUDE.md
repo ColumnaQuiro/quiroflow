@@ -460,6 +460,22 @@ or `npm run check:i18n` (part of `preflight`) fails and lists it.
 Rewording the English orphans the old key, so the pruned entry has to be
 re-added under the new one.
 
+**Each half of a catalog is kept in sorted key order**, and `check:i18n`
+fails a file that is not. Add new entries anywhere, then run
+`npm run i18n:sort`. Most UI PRs add strings, and appended at the end of a
+section any two of them edit the same lines. The merge queue then drops the
+second PR as `merge_conflict` without saying why: #1568 twice and #1574 once
+on 10 Dec 2026. Sorted, a new key lands between its alphabetical neighbours,
+and git merges two insertions cleanly once one unchanged line separates them.
+Over the 60 most recent PRs that added keys, 3.8% of pairs would still share
+an insertion point; appended, every pair adding to the same
+section conflicts. A `.gitattributes` merge
+driver cannot do this: GitHub merges PRs and queue entries on its own servers
+and applies none, not even the built-in `union`. When a catalog does
+conflict, in a local merge or rebase, `npm run i18n:sort` also resolves it.
+It merges git's three versions key by key and lists any key both sides
+changed differently.
+
 Template literals are keyed with their `${…}` numbered: ``t(`Hello ${name}`, …)``
 is `"Hello {0}"`. A value that is itself an English word
 (`${n === 1 ? 'visit' : 'visits'}`) is translated with a word list,

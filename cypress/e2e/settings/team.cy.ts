@@ -84,8 +84,11 @@ describe('Settings > Team', () => {
             expect(m.is_practitioner).to.eq(true)
             expect(m.online_booking_enabled).to.eq(true)
             expect(m.clinicIds).to.have.members([account.clinicId, north.id])
-            expect(m.business_hours.mon).to.deep.eq([['09:00', '14:00']])
-            expect(m.business_hours.tue).to.deep.eq([])
+            // With two locations, «Propio» is a week for the location whose
+            // tab is open (the first), not their usual week everywhere.
+            expect(m.clinicHours[account.clinicId].mon).to.deep.eq([['09:00', '14:00']])
+            expect(m.clinicHours[account.clinicId].tue).to.deep.eq([])
+            expect(m.clinicHours[north.id]).to.eq(null)
           })
 
           // Untick every clinic: a practitioner needs at least one.
@@ -95,7 +98,7 @@ describe('Settings > Team', () => {
           cy.task('db:teamMemberDetail', { teamMemberId: desk.teamMemberId }).its('clinicIds').should('have.length', 1)
 
           openTeam()
-          cy.contains('[data-cy=team-member-row]', 'Rita Recepción').should('contain', 'online booking').and('contain', 'own hours')
+          cy.contains('[data-cy=team-member-row]', 'Rita Recepción').should('contain', 'online booking').and('contain', 'hours per clinic')
         })
       })
     })

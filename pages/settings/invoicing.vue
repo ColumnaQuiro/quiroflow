@@ -251,13 +251,16 @@ watch(
   },
   { immediate: true },
 )
+let fiscalSaving = 0
 async function saveFiscal(key: 'legal_name' | 'tax_id' | 'invoice_footer_text') {
   const c = store.clinics.find((x) => x.id === openFiscal.value)
   if (!c || !canEditFiscal.value) return
   const value = fiscalDraft.value[key].trim()
   if (value === (c[key] ?? '').trim()) return
   saveState.value = 'saving'
+  fiscalSaving++
   const { data, error } = await supabase.from('clinics').update({ [key]: value || null } as TablesUpdate<'clinics'>).eq('id', c.id).select('id')
+  fiscalSaving--
   if (error || !data?.length) {
     saveState.value = 'error'
     showToast(error?.message ?? t('This change was not saved.', 'No se ha guardado el cambio.'), 'error')
@@ -266,7 +269,9 @@ async function saveFiscal(key: 'legal_name' | 'tax_id' | 'invoice_footer_text') 
   // Every page reads the store's copy (the status line here included).
   c[key] = value || null
   fiscalDraft.value[key] = value
-  saveState.value = 'saved'
+  // Leaving the legal name for the NIF starts a second save while the first is
+  // in flight: only the last one to land may say «Guardado».
+  if (fiscalSaving === 0 && saveState.value !== 'error') saveState.value = 'saved'
 }
 
 // --- VeriFactu, as half a line in the header ------------------------------------

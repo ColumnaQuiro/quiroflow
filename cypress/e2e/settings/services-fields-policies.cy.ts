@@ -29,6 +29,8 @@ describe('Services, new patient fields and scheduling policies', () => {
       // nothing read.
       cy.get('[data-cy="services-tax-line"]').should('contain', 'IVA')
 
+      // The list is a list: a new service is a row of its own, opened from the header.
+      cy.clickUntil('[data-cy="service-add"]', '[data-cy="service-new"]')
       cy.get('[data-cy="service-new-name"]').type('Informe clínico')
       cy.get('[data-cy="service-new-price"]').type('35,00')
       cy.get('[data-cy="service-new-save"]').click()

@@ -18,6 +18,10 @@ const ICONS = {
   // A page of figures: a sheet with a folded corner.
   page: 'M6 3h8l4 4v14H6zM14 3v4h4',
   // A cake with one candle, as the calendar's birthday chip.
+  // A box: what a clinic keeps on its shelves.
+  box: 'M21 7.5l-9-4.5-9 4.5m18 0v9l-9 4.5m9-13.5l-9 4.5m0 9l-9-4.5v-9m9 13.5v-9m-9-4.5l9 4.5',
+  // A ticket: a bono's sessions.
+  ticket: 'M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z',
   cake: 'M12 3c.7.8 1 1.4 1 1.9a1 1 0 01-2 0c0-.5.3-1.1 1-1.9zM12 7.5v4M5 11.5h14a1.5 1.5 0 011.5 1.5v7.5h-17V13A1.5 1.5 0 015 11.5zM3.5 16c1.4 1 2.8 1 4.2 0s2.8-1 4.3 0 2.8 1 4.3 0 2.8-1 4.2 0',
 }
 const t = useT()
@@ -37,6 +41,8 @@ const allGroups = computed(() => [
       { to: '/reports/profitability', label: t('Profitability by practitioner', 'Rentabilidad por profesional'), description: t('What each practitioner brings in, beside what they cost', 'Lo que aporta cada profesional, frente a lo que cuesta'), icon: ICONS.billing },
       { to: '/reports/income-performance', label: t('Income Performance', 'Rendimiento de ingresos'), description: t('Compare practitioners month over month', 'Compara profesionales mes a mes'), icon: ICONS.trendingUp },
       { to: '/reports/memberships', label: t('Memberships', 'Membresías'), description: t('Active count, monthly revenue, and failed payments', 'Recuento activo, ingresos mensuales y pagos fallidos'), icon: ICONS.badgeCheck },
+      { to: '/reports/bonos', label: t('Bonos', 'Bonos'), description: t('Bonos sold in the period, and the sessions still to use', 'Bonos vendidos en el periodo y las sesiones que quedan por usar'), icon: ICONS.ticket },
+      { to: '/reports/stock', label: t('Stock', 'Stock'), description: t('Sales, deliveries and adjustments of each product', 'Ventas, entradas y ajustes de cada producto'), icon: ICONS.box },
     ],
   },
   {

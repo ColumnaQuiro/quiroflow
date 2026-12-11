@@ -86,6 +86,7 @@ export const APP_PAGES = [
   '/reports',
   '/reports/appointment-distribution',
   '/reports/birthdays',
+  '/reports/bonos',
   '/reports/communications',
   '/reports/data-exports',
   '/reports/daily-transactions',
@@ -104,6 +105,7 @@ export const APP_PAGES = [
   '/reports/gestoria',
   '/reports/scheduled-reminders',
   '/reports/statistics',
+  '/reports/stock',
   '/reports/upcoming-visits',
 ]
 

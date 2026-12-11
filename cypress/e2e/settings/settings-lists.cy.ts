@@ -54,26 +54,28 @@ describe('Settings list pages', () => {
     })
   })
 
-  it('creates a bono showing its price per session, then edits it', () => {
+  it('creates a bono showing its price per session, then edits it in its panel', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/packages')
       cy.get('[data-cy="settings-list"][data-ready="true"]')
 
-      cy.get('[data-cy="package-add"]').click()
+      cy.clickUntil('[data-cy="package-add"]', '[data-cy="package-form"]')
       cy.get('[data-cy="package-name-input"]').type('Bono prueba')
       cy.get('[data-cy="package-sessions-input"]').clear().type('8')
       cy.get('[data-cy="package-price-input"]').type('200,00')
-      cy.get('[data-cy="package-form"]').should('contain', '25,00')
+      cy.get('[data-cy="package-per-session"]').should('contain', '25,00')
       cy.get('[data-cy="package-save"]').click()
 
-      cy.contains('[data-cy="package-card"]', 'Bono prueba').as('card')
-      cy.get('@card').should('contain', '8 sessions').and('contain', '25,00').find('[data-cy="package-sold"]').should('have.text', 'Not sold yet')
+      // Settings shows no sales: the row is the bono, its price and its rate.
+      cy.contains('[data-cy="package-row"]', 'Bono prueba').as('row')
+      cy.get('@row').should('contain', '8 sessions').and('contain', '25,00').and('not.contain', 'sold')
 
-      cy.get('@card').find('[data-cy="package-edit"]').click()
-      cy.get('[data-cy="package-sessions-input"]').clear().type('10')
-      cy.get('[data-cy="package-save"]').click()
-      cy.contains('[data-cy="package-card"]', 'Bono prueba').should('contain', '10 sessions').and('contain', '20,00')
+      // Already open, the panel now saves each field as it is left.
+      cy.get('[data-cy="package-sessions-input"]').clear().type('10').blur()
+      cy.get('[data-cy="settings-saved"]').should('exist')
+      cy.contains('[data-cy="package-row"]', 'Bono prueba').should('contain', '10 sessions').and('contain', '20,00')
+      cy.task<{ session_count: number }[]>('db:selectRows', { table: 'packages', columns: 'session_count', match: { account_id: account.accountId } }).its('0.session_count').should('eq', 10)
     })
   })
 
@@ -83,7 +85,7 @@ describe('Settings list pages', () => {
       cy.visit('/settings/memberships')
       cy.get('[data-cy="settings-list"][data-ready="true"]')
 
-      cy.get('[data-cy="membership-add"]').click()
+      cy.clickUntil('[data-cy="membership-add"]', '[data-cy="membership-form"]')
       cy.get('[data-cy="membership-name-input"]').type('Trimestral')
       cy.get('[data-cy="membership-price-input"]').type('120,00')
       cy.get('[data-cy="membership-period-input"]').select('3 months')

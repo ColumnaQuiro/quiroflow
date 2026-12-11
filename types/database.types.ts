@@ -10503,6 +10503,7 @@ export type Database = {
           created_at: string
           dashboard_layout: Json
           deleted_at: string | null
+          first_visit_overlap_minutes: number
           full_name: string
           id: string
           is_owner: boolean
@@ -10522,6 +10523,7 @@ export type Database = {
           created_at?: string
           dashboard_layout?: Json
           deleted_at?: string | null
+          first_visit_overlap_minutes?: number
           full_name: string
           id?: string
           is_owner?: boolean
@@ -10541,6 +10543,7 @@ export type Database = {
           created_at?: string
           dashboard_layout?: Json
           deleted_at?: string | null
+          first_visit_overlap_minutes?: number
           full_name?: string
           id?: string
           is_owner?: boolean
@@ -12283,6 +12286,7 @@ export type Database = {
           ends_at: string
           joinable: boolean
           starts_at: string
+          tail_minutes: number
         }[]
       }
       get_my_bootstrap: { Args: never; Returns: Json }

@@ -28,6 +28,9 @@ interface Form {
   role_id: string | null
   is_practitioner: boolean
   online_booking_enabled: boolean
+  // A first visit may start in the last this-many minutes of another visit
+  // of theirs (team_members.first_visit_overlap_minutes); 0 never.
+  first_visit_overlap_minutes: number
   clinic_ids: string[]
   // As stored: null is "no hours of their own", and stays null until someone
   // sets some. Normalising it on load made every save write a week back.
@@ -66,7 +69,7 @@ async function load() {
   if (!store.accountId) await store.load()
   const accountId = store.accountId!
   const [m, links, r, all, ov, tf, acc, future] = await Promise.all([
-    supabase.from('team_members').select('id, full_name, color, role_id, is_practitioner, online_booking_enabled, business_hours, is_owner, deleted_at, created_at, photo_storage_path').eq('id', memberId).maybeSingle(),
+    supabase.from('team_members').select('id, full_name, color, role_id, is_practitioner, online_booking_enabled, first_visit_overlap_minutes, business_hours, is_owner, deleted_at, created_at, photo_storage_path').eq('id', memberId).maybeSingle(),
     supabase.from('team_member_clinics').select('clinic_id, business_hours').eq('team_member_id', memberId),
     supabase.from('account_roles').select('id, name').order('is_system', { ascending: false }).order('name'),
     supabase.from('team_members').select('id, full_name, is_practitioner').eq('account_id', accountId).is('deleted_at', null).neq('id', memberId).order('full_name'),
@@ -86,6 +89,7 @@ async function load() {
     role_id: m.data.role_id,
     is_practitioner: m.data.is_practitioner,
     online_booking_enabled: m.data.online_booking_enabled,
+    first_visit_overlap_minutes: m.data.first_visit_overlap_minutes ?? 0,
     clinic_ids: (links.data ?? []).map((l) => l.clinic_id).sort(),
     business_hours: m.data.business_hours as BusinessHours | null,
     clinic_hours: Object.fromEntries((links.data ?? []).map((l) => [l.clinic_id, l.business_hours as BusinessHours | null])),
@@ -157,6 +161,7 @@ const changes = computed(() => {
   // see is not this save's to rewrite.
   const online = before.is_practitioner && !f.is_practitioner ? false : f.online_booking_enabled
   if (online !== before.online_booking_enabled) out.online_booking_enabled = online
+  if (f.first_visit_overlap_minutes !== before.first_visit_overlap_minutes) out.first_visit_overlap_minutes = f.first_visit_overlap_minutes
   const hours = canonicalHours(f.business_hours)
   if (JSON.stringify(hours) !== JSON.stringify(canonicalHours(before.business_hours))) out.business_hours = hours
   return out
@@ -538,6 +543,16 @@ const card = 'flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg
                   </div>
                   <SettingsToggle v-if="!deletedAt" v-model="form.online_booking_enabled" data-cy="member-online" :aria-label="t('Bookable online', 'Se puede reservar online')" />
                 </div>
+                <label class="flex items-start gap-3.5 border-t border-line-row pt-4">
+                  <span class="flex min-w-0 flex-1 flex-col gap-1">
+                    <span class="text-[14.5px] font-normal text-ink-900">{{ t('First visit at the end of another visit', 'Primera visita al final de otra cita') }}</span>
+                    <span :class="hint">{{ t('A first visit with them can start in the last minutes of any other visit of theirs. Online booking and the AI receptionist offer those times too.', 'Una primera visita con este profesional puede empezar en los últimos minutos de cualquier otra cita suya. La reserva online y la recepcionista IA también ofrecen esas horas.') }}</span>
+                  </span>
+                  <select v-model.number="form.first_visit_overlap_minutes" data-cy="member-first-visit-overlap" :class="[inputClass, 'w-auto border-line-control']">
+                    <option :value="0">{{ t('Never', 'Nunca') }}</option>
+                    <option v-for="m in [5, 10, 15, 20, 30]" :key="m" :value="m">{{ t(`Last ${m} min`, `Últimos ${m} min`) }}</option>
+                  </select>
+                </label>
                 <div v-if="activeClinics.length > 1 || noClinic" class="flex flex-col gap-2 border-t border-line-row pt-4">
                   <span class="text-[14.5px] font-normal text-ink-900">{{ t('Clinics', 'Sedes') }}</span>
                   <div class="flex flex-wrap gap-2">

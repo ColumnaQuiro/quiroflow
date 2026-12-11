@@ -32,11 +32,3 @@ export function periodLabel(p: MembershipPeriod, t: T): string {
       return n === 1 ? t('month', 'mes') : t(`${n} months`, `${n} meses`)
   }
 }
-
-/** A plan's price spread over one month, for totals across plans with different periods. */
-export function monthlyCents(priceCents: number, p: MembershipPeriod): number {
-  const n = Math.max(1, p.billing_interval_count)
-  if (p.billing_interval === 'week') return (priceCents * 52) / 12 / n
-  if (p.billing_interval === 'year') return priceCents / 12 / n
-  return priceCents / n
-}

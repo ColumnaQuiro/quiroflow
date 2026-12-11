@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
 import { parseEurosToCents } from '~/utils/appointmentTypes'
+import type { BonoOptionDraft } from '~/components/settings/BonoOptionEditor.vue'
 import { optionAmountsText, optionFirstCents, optionIsEven, optionTotalCents, readInstallmentOptions, writeInstallmentOptions, type InstallmentOption } from '~/utils/bonoInstallments'
 
 // Bono templates. A sale copies the name, session count and price into
@@ -11,6 +12,10 @@ import { optionAmountsText, optionFirstCents, optionIsEven, optionTotalCents, re
 // Besides its price (paid at once), a bono can be sold in plazos, each option
 // priced on its own: 2 x 250 EUR, 3 x 180 EUR. The sale records the option, so
 // changing these changes nothing already sold either.
+//
+// «Lujo y simplicidad» (Ajustes 5 · Lo que vendes, 11 Dec 2026): the list in
+// rows and each bono in a side panel that saves itself. No sales figures
+// here: what was sold and the sessions still to use are in Informes › Bonos.
 
 interface PackageRow {
   id: string
@@ -20,10 +25,6 @@ interface PackageRow {
   installment_options: unknown
   invoice_concept: string | null
 }
-interface Sales {
-  sold: number
-  open: number
-}
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
@@ -31,395 +32,348 @@ const t = useT()
 const { showToast } = useToast()
 
 const packages = ref<PackageRow[]>([])
-const sales = ref<Record<string, Sales>>({})
 const loading = ref(true)
+const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
 async function load() {
   const { data } = await supabase.from('packages').select('id, name, session_count, price_cents, installment_options, invoice_concept').order('name')
   packages.value = data ?? []
   loading.value = false
-  // Sold is a head count; open reads only the not-closed purchases, since
-  // "sessions left" compares two columns, which PostgREST cannot filter on.
-  // Same rule as usePatientFinancialSummary: open means not closed and not
-  // used up.
-  const results = await Promise.all(
-    packages.value.map((p) =>
-      Promise.all([
-        supabase.from('package_purchases').select('id', { count: 'exact', head: true }).eq('package_id', p.id),
-        supabase.from('package_purchases').select('sessions_total, sessions_used').eq('package_id', p.id).eq('is_closed', false),
-      ]),
-    ),
-  )
-  sales.value = Object.fromEntries(
-    packages.value.map((p, i) => {
-      const [sold, open] = results[i]
-      return [p.id, { sold: sold.count ?? 0, open: (open.data ?? []).filter((x) => x.sessions_used < x.sessions_total).length }]
-    }),
-  )
 }
 onMounted(load)
 
+const centsText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
 function perSession(p: { session_count: number; price_cents: number }) {
   return p.session_count > 0 ? formatEur(Math.round(p.price_cents / p.session_count)) : ''
 }
+const sessionsLabel = (n: number) => (n === 1 ? t('1 session', '1 sesión') : t(`${n} sessions`, `${n} sesiones`))
 function optionsOf(p: PackageRow): InstallmentOption[] {
   return readInstallmentOptions(p.installment_options)
 }
 function optionLabel(o: InstallmentOption) {
   if (!optionIsEven(o)) return t(`${o.installments} plazos: ${optionAmountsText(o, formatEur)}`, `${o.installments} plazos: ${optionAmountsText(o, formatEur)}`)
-  return t(`${o.installments} × ${formatEur(optionFirstCents(o))}`, `${o.installments} plazos de ${formatEur(optionFirstCents(o))}`)
+  return t(`${o.installments} plazos of ${formatEur(optionFirstCents(o))}`, `${o.installments} plazos de ${formatEur(optionFirstCents(o))}`)
 }
-function soldLabel(id: string) {
-  const s = sales.value[id]
-  if (!s) return ''
-  if (s.sold === 0) return t('Not sold yet', 'Aún sin vender')
-  return s.sold === 1 ? t('1 sold', '1 vendido') : t(`${s.sold} sold`, `${s.sold} vendidos`)
-}
-function openLabel(id: string) {
-  const s = sales.value[id]
-  if (!s) return ''
-  if (s.open === 0) return t('None open', 'Ninguno abierto')
-  return t(`${s.open} with sessions left`, `${s.open} con sesiones pendientes`)
+// "38,00 € por sesión · o en 3 plazos": plain words, where a pill used to be.
+function rowNote(p: PackageRow) {
+  const parts = [t(`${perSession(p)} per session`, `${perSession(p)} por sesión`)]
+  const opts = optionsOf(p)
+  if (opts.length) parts.push(t(`or in ${opts.map((o) => o.installments).join(' or ')} plazos`, `o en ${opts.map((o) => o.installments).join(' o ')} plazos`))
+  return parts.join(' · ')
 }
 
-// --- the form, for a new bono or an existing one ---
+// --- the side panel: one bono, saved as it changes ----------------------------
 
-const editing = ref<PackageRow | 'new' | null>(null)
-const formName = ref('')
-const formSessions = ref('10')
-const formPrice = ref('')
-// One row per split option, as typed: the number of plazos and what each
-// costs -- one amount for all of them, or, once "a different amount each" is
-// chosen, one per plazo in order ("160 now, 140 later").
-interface FormOption {
-  installments: string
-  amount: string
-  uneven: boolean
-  amounts: string[]
+interface Draft {
+  id: string | null
+  name: string
+  sessions: string
+  price: string
+  concept: string
 }
-const formOptions = ref<FormOption[]>([])
-// packages.invoice_concept: what the factura line says for this bono; '' for its name.
-const formConcept = ref('')
-const centsText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
-const saving = ref(false)
+const draft = ref<Draft | null>(null)
+const current = computed(() => (draft.value?.id ? (packages.value.find((p) => p.id === draft.value!.id) ?? null) : null))
 const formError = ref('')
+const creating = ref(false)
 
-function openNew() {
-  editing.value = 'new'
-  formName.value = ''
-  formSessions.value = '10'
-  formPrice.value = ''
-  formConcept.value = ''
-  formOptions.value = []
+function open(p: PackageRow | null) {
   formError.value = ''
+  optEditing.value = null
+  draft.value = p
+    ? { id: p.id, name: p.name, sessions: String(p.session_count), price: centsText(p.price_cents), concept: p.invoice_concept ?? '' }
+    : { id: null, name: '', sessions: '10', price: '', concept: '' }
+  if (!p) nextTick(() => document.querySelector<HTMLInputElement>('[data-cy="package-name-input"]')?.focus())
 }
-function openEdit(p: PackageRow) {
-  editing.value = p
-  formName.value = p.name
-  formSessions.value = String(p.session_count)
-  formPrice.value = (p.price_cents / 100).toFixed(2).replace('.', ',')
-  formConcept.value = p.invoice_concept ?? ''
-  formOptions.value = optionsOf(p).map((o) => ({
-    installments: String(o.installments),
-    amount: centsText(optionFirstCents(o)),
-    uneven: !optionIsEven(o),
-    amounts: o.amountsCents.map(centsText),
-  }))
+function closePanel() {
+  draft.value = null
+}
+
+const draftSessions = computed(() => Number.parseInt(draft.value?.sessions ?? '', 10))
+// Empty is not zero: a blank price is refused, a typed 0 is a free bono.
+const draftPriceCents = computed(() => parseEurosToCents(draft.value?.price ?? '') ?? Number.NaN)
+const draftValid = computed(() => !!draft.value && draft.value.name.trim() !== '' && draftSessions.value > 0 && Number.isFinite(draftPriceCents.value) && draftPriceCents.value >= 0)
+const draftPerSession = computed(() => (draftValid.value ? perSession({ session_count: draftSessions.value, price_cents: draftPriceCents.value }) : ''))
+
+function draftValues() {
+  const d = draft.value!
+  return { name: d.name.trim(), session_count: draftSessions.value, price_cents: draftPriceCents.value, invoice_concept: d.concept.trim() || null }
+}
+
+async function create() {
+  const d = draft.value
+  if (!d || d.id) return
   formError.value = ''
-}
-
-function addOption() {
-  const used = new Set(formOptions.value.map((o) => Number.parseInt(o.installments, 10)))
-  let next = 2
-  while (used.has(next) && next < 24) next++
-  const priceCents = parseEurosToCents(formPrice.value)
-  // Starts at the up-front price split evenly: the commonest case, and a
-  // number to change rather than a blank to work out.
-  const amount = priceCents !== null && priceCents !== undefined && priceCents > 0 ? (Math.round(priceCents / next) / 100).toFixed(2).replace('.', ',') : ''
-  formOptions.value = [...formOptions.value, { installments: String(next), amount, uneven: false, amounts: [] }]
-}
-// The per-plazo fields follow the number of plazos: a plazo added starts at
-// the last one's amount, a plazo taken away takes its amount with it.
-function plazoCount(o: FormOption): number {
-  const n = Number.parseInt(o.installments, 10)
-  return Number.isInteger(n) && n >= 2 && n <= 24 ? n : 0
-}
-function fitAmounts(o: FormOption) {
-  const n = plazoCount(o)
-  if (!o.uneven || !n) return
-  const last = o.amounts[o.amounts.length - 1] ?? o.amount
-  o.amounts = Array.from({ length: n }, (_, i) => o.amounts[i] ?? last)
-}
-function setUneven(o: FormOption, uneven: boolean) {
-  if (uneven) {
-    o.uneven = true
-    o.amounts = []
-    fitAmounts(o)
-  } else {
-    o.amount = o.amounts[0] ?? o.amount
-    o.uneven = false
-  }
-}
-function removeOption(i: number) {
-  formOptions.value = formOptions.value.filter((_, j) => j !== i)
-}
-
-const formSessionsNum = computed(() => Number.parseInt(formSessions.value, 10))
-// Empty is not zero: a blank price is refused, a typed 0 is a free plan.
-const formPriceCents = computed(() => parseEurosToCents(formPrice.value) ?? Number.NaN)
-const parsedOptions = computed<InstallmentOption[]>(() =>
-  formOptions.value.map((o) => {
-    const installments = Number(o.installments)
-    const amountsCents = o.uneven
-      ? o.amounts.map((a) => parseEurosToCents(a) ?? Number.NaN)
-      : Array.from({ length: plazoCount(o) }, () => parseEurosToCents(o.amount) ?? Number.NaN)
-    return { installments, amountsCents }
-  }),
-)
-function optionTotal(i: number) {
-  const o = parsedOptions.value[i]
-  return o && Number.isInteger(o.installments) && o.amountsCents.length === o.installments && o.amountsCents.every(Number.isFinite) ? formatEur(optionTotalCents(o)) : ''
-}
-// Why the split options cannot be saved, or ''.
-const optionsProblem = computed(() => {
-  const seen = new Set<number>()
-  for (const o of parsedOptions.value) {
-    if (!Number.isInteger(o.installments) || o.installments < 2 || o.installments > 24) return t('Each option is between 2 and 24 plazos.', 'Cada opción es de 2 a 24 plazos.')
-    if (o.amountsCents.length !== o.installments || o.amountsCents.some((c) => !Number.isFinite(c) || c <= 0)) return t('Each option needs what one plazo costs.', 'Cada opción necesita el importe de cada plazo.')
-    if (seen.has(o.installments)) return t('Two options have the same number of plazos.', 'Hay dos opciones con el mismo número de plazos.')
-    seen.add(o.installments)
-  }
-  return ''
-})
-const formValid = computed(() => formName.value.trim() !== '' && formSessionsNum.value > 0 && Number.isFinite(formPriceCents.value) && formPriceCents.value >= 0 && !optionsProblem.value)
-const formPerSession = computed(() => (formValid.value ? perSession({ session_count: formSessionsNum.value, price_cents: formPriceCents.value }) : ''))
-
-async function save() {
-  formError.value = ''
-  if (!formValid.value) {
-    formError.value = optionsProblem.value || t('A bono needs a name, at least one session and a price.', 'Un bono necesita nombre, al menos una sesión y un precio.')
+  if (!draftValid.value) {
+    formError.value = t('A bono needs a name, at least one session and a price.', 'Un bono necesita nombre, al menos una sesión y un precio.')
     return
   }
-  saving.value = true
-  const values = {
-    name: formName.value.trim(),
-    session_count: formSessionsNum.value,
-    price_cents: formPriceCents.value,
-    installment_options: writeInstallmentOptions(parsedOptions.value),
-    invoice_concept: formConcept.value.trim() || null,
-  }
-  const { error } =
-    editing.value === 'new'
-      ? await supabase.from('packages').insert({ account_id: store.accountId!, ...values })
-      : await supabase.from('packages').update(values).eq('id', editing.value!.id)
-  saving.value = false
+  creating.value = true
+  const { data, error } = await supabase
+    .from('packages')
+    .insert({ account_id: store.accountId!, ...draftValues(), installment_options: [] })
+    .select('id')
+    .single()
+  creating.value = false
   if (error) {
     formError.value = error.message
     return
   }
-  editing.value = null
   useBillingTemplates().invalidate()
   await load()
+  d.id = data.id
+  saveState.value = 'saved'
+}
+
+async function write(values: Partial<Omit<PackageRow, 'id'>>) {
+  const p = current.value
+  if (!p) return false
+  saveState.value = 'saving'
+  const { error } = await supabase.from('packages').update(values as never).eq('id', p.id)
+  if (error) {
+    saveState.value = 'error'
+    formError.value = error.message
+    return false
+  }
+  Object.assign(p, values)
+  useBillingTemplates().invalidate()
+  saveState.value = 'saved'
+  return true
+}
+
+// An existing one saves as each field is left.
+async function save() {
+  const p = current.value
+  if (!p || !draft.value) return
+  formError.value = ''
+  if (!draftValid.value) {
+    formError.value = t('A bono needs a name, at least one session and a price.', 'Un bono necesita nombre, al menos una sesión y un precio.')
+    return
+  }
+  const v = draftValues()
+  if (v.name === p.name && v.session_count === p.session_count && v.price_cents === p.price_cents && v.invoice_concept === p.invoice_concept) return
+  await write(v)
 }
 
 const removing = ref(false)
 async function remove() {
-  if (!editing.value || editing.value === 'new') return
+  const p = current.value
+  if (!p) return
   removing.value = true
-  const { error } = await supabase.from('packages').delete().eq('id', editing.value.id)
+  const { error } = await supabase.from('packages').delete().eq('id', p.id)
   removing.value = false
   if (error) {
     showToast(error.message, 'error')
     return
   }
-  editing.value = null
+  closePanel()
   useBillingTemplates().invalidate()
   await load()
 }
 
-const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+// --- paying in plazos: each option edited in its own row, ✓ saves it ------------
+
+const optEditing = ref<number | 'new' | null>(null)
+const optDraft = ref<BonoOptionDraft>({ installments: '2', amount: '', uneven: false, amounts: [] })
+const optError = ref('')
+
+function parseOption(o: BonoOptionDraft): InstallmentOption {
+  const installments = Number(o.installments)
+  const count = Number.isInteger(installments) && installments >= 2 && installments <= 24 ? installments : 0
+  const amountsCents = o.uneven ? o.amounts.map((a) => parseEurosToCents(a) ?? Number.NaN) : Array.from({ length: count }, () => parseEurosToCents(o.amount) ?? Number.NaN)
+  return { installments, amountsCents }
+}
+function startAddOption() {
+  const p = current.value
+  if (!p) return
+  const used = new Set(optionsOf(p).map((o) => o.installments))
+  let next = 2
+  while (used.has(next) && next < 24) next++
+  // Starts at the up-front price split evenly: the commonest case, and a
+  // number to change rather than a blank to work out.
+  const amount = p.price_cents > 0 ? centsText(Math.round(p.price_cents / next)) : ''
+  optDraft.value = { installments: String(next), amount, uneven: false, amounts: [] }
+  optError.value = ''
+  optEditing.value = 'new'
+}
+function startEditOption(i: number) {
+  const p = current.value
+  if (!p) return
+  const o = optionsOf(p)[i]!
+  optDraft.value = { installments: String(o.installments), amount: centsText(optionFirstCents(o)), uneven: !optionIsEven(o), amounts: o.amountsCents.map(centsText) }
+  optError.value = ''
+  optEditing.value = i
+}
+
+async function saveOption() {
+  const p = current.value
+  if (!p || optEditing.value === null) return
+  optError.value = ''
+  const o = parseOption(optDraft.value)
+  if (!Number.isInteger(o.installments) || o.installments < 2 || o.installments > 24) {
+    optError.value = t('Each option is between 2 and 24 plazos.', 'Cada opción es de 2 a 24 plazos.')
+    return
+  }
+  if (o.amountsCents.length !== o.installments || o.amountsCents.some((c) => !Number.isFinite(c) || c <= 0)) {
+    optError.value = t('Each option needs what one plazo costs.', 'Cada opción necesita el importe de cada plazo.')
+    return
+  }
+  const others = optionsOf(p).filter((_, i) => i !== optEditing.value)
+  if (others.some((x) => x.installments === o.installments)) {
+    optError.value = t('Two options have the same number of plazos.', 'Hay dos opciones con el mismo número de plazos.')
+    return
+  }
+  const next = [...others, o].sort((a, b) => a.installments - b.installments)
+  if (await write({ installment_options: writeInstallmentOptions(next) })) optEditing.value = null
+}
+
+async function removeOption(i: number) {
+  const p = current.value
+  if (!p) return
+  optEditing.value = null
+  await write({ installment_options: writeInstallmentOptions(optionsOf(p).filter((_, j) => j !== i)) })
+}
+
+const input = 'h-9 touch:h-11 w-full min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
+const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
+const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
+const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
+const ghostBtn = 'inline-flex h-[34px] items-center gap-1.5 rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11'
+const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
+const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-cols-[minmax(0,1fr)_190px_250px_28px]'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Packages / Bonos', 'Bonos')">
-      <UiBtn variant="primary" data-cy="package-add" @click="openNew">{{ t('New bono', 'Nuevo bono') }}</UiBtn>
-    </PageHeader>
-    <div class="flex-1 overflow-y-auto">
+    <PageHeader :title="t('Bonos', 'Bonos')" />
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="settings-list" :data-ready="loading ? undefined : 'true'">
-          <p class="text-[13.5px] text-ink-muted">
-            {{ t('Session bundles you sell to patients, such as "Bono 10 sesiones".', 'Paquetes de sesiones que vendes a los pacientes, como "Bono 10 sesiones".') }}
-          </p>
+        <div class="flex min-w-0 max-w-[920px] flex-1 flex-col" data-cy="settings-list" :data-ready="loading ? undefined : 'true'">
+          <header class="flex items-center gap-3">
+            <div class="flex flex-1 items-center gap-1">
+              <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Bonos', 'Bonos') }}</h2>
+              <SettingsHelpIcon
+                :text="t(
+                  'Session bundles you sell to patients. Changing or removing a bono only affects future sales: those already sold keep their sessions, price and plazos.',
+                  'Paquetes de sesiones que vendes a los pacientes. Cambiar o eliminar un bono solo afecta a las ventas futuras: los ya vendidos conservan sesiones, precio y plazos.',
+                )"
+              />
+            </div>
+            <UiBtn variant="primary" data-cy="package-add" @click="open(null)">{{ t('New bono', 'Nuevo bono') }}</UiBtn>
+          </header>
 
-          <h2 class="mt-1 text-[16px] font-semibold text-ink-900">{{ t(`Bonos · ${packages.length}`, `Bonos · ${packages.length}`) }}</h2>
-
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <section :aria-label="t('Bonos', 'Bonos')" class="mt-6">
+            <div :class="grid" class="pb-2.5 text-[13px] text-ink-500 max-sm:hidden">
+              <span>{{ t('Name', 'Nombre') }}</span>
+              <span>{{ t('Sessions and price', 'Sesiones y precio') }}</span>
+              <span />
+              <span />
+            </div>
             <template v-if="loading">
-              <div v-for="i in 2" :key="i" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-[18px]">
-                <UiSkeleton class="h-4 w-32 rounded-ctlSm" />
-                <UiSkeleton class="h-7 w-24 rounded-ctlSm" />
-              </div>
+              <div v-for="i in 3" :key="i" class="flex min-h-[56px] items-center border-t border-line-row" aria-hidden="true"><UiSkeleton class="h-4 w-full max-w-[420px] rounded-ctlSm" /></div>
             </template>
-            <UiEmptyState
-              v-else-if="packages.length === 0 && editing !== 'new'"
-              class="col-span-full !py-4"
-              :title="t('No bonos yet', 'Todavía no hay bonos')"
-              :description="t('Create the first one to sell it from a patient\'s Billing tab.', 'Crea el primero para venderlo desde la pestaña Facturación del paciente.')"
+            <p v-else-if="!packages.length" class="border-t border-line-row py-4 text-[13.5px] text-ink-muted" data-cy="packages-empty">
+              {{ t('No bonos yet. Create the first one to sell it from a patient\'s Billing tab.', 'Todavía no hay bonos. Crea el primero para venderlo desde la pestaña Facturación del paciente.') }}
+            </p>
+            <div
+              v-for="p in loading ? [] : packages"
+              :key="p.id"
+              role="button"
+              tabindex="0"
+              :class="[grid, draft?.id === p.id ? 'bg-surface-subtle' : '']"
+              class="min-h-[56px] cursor-pointer border-t border-line-row py-1.5 text-[14.5px] hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none"
+              data-cy="package-row"
+              :aria-label="t(`Open ${p.name}`, `Abrir ${p.name}`)"
+              @click="open(p)"
+              @keydown.enter="open(p)"
             >
-              <template #icon>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8zM14 6v12" stroke-dasharray="0" /></svg>
-              </template>
-              <template #actions>
-                <UiBtn variant="primary" @click="openNew">{{ t('New bono', 'Nuevo bono') }}</UiBtn>
-              </template>
-            </UiEmptyState>
-
-            <article v-for="p in packages" :key="p.id" data-cy="package-card" class="flex flex-col overflow-hidden rounded-card border border-line bg-surface" :class="editing !== 'new' && editing?.id === p.id ? 'ring-2 ring-brand' : ''">
-              <div class="flex items-start gap-2 pb-3.5 pl-[18px] pr-2.5 pt-4">
-                <div class="flex min-w-0 flex-1 flex-col gap-2.5">
-                  <strong class="text-[15.5px] text-ink-900" data-cy="package-name">{{ p.name }}</strong>
-                  <div class="flex flex-wrap items-baseline gap-x-2.5">
-                    <span class="tabular-nums text-[23px] font-semibold text-ink-900">{{ formatEur(p.price_cents) }}</span>
-                    <span class="text-[13.5px] text-ink-500">{{ p.session_count === 1 ? t('1 session', '1 sesión') : t(`${p.session_count} sessions`, `${p.session_count} sesiones`) }}</span>
-                  </div>
-                  <UiPill tone="brand" class="self-start">{{ t(`${perSession(p)} per session`, `${perSession(p)} por sesión`) }}</UiPill>
-                  <ul v-if="optionsOf(p).length" class="flex flex-col gap-0.5 text-[13px] text-ink-700" data-cy="package-installment-options">
-                    <li v-for="o in optionsOf(p)" :key="o.installments" data-cy="package-installment-option">
-                      {{ t('or', 'o') }} <strong class="font-semibold text-ink-900">{{ optionLabel(o) }}</strong>
-                      <span class="text-ink-500">· {{ formatEur(optionTotalCents(o)) }} {{ t('in all', 'en total') }}</span>
-                    </li>
-                  </ul>
-                </div>
-                <button
-                  type="button"
-                  data-cy="package-edit"
-                  class="flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-700"
-                  :aria-label="t(`Edit ${p.name}`, `Editar ${p.name}`)"
-                  @click="openEdit(p)"
-                >
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                </button>
-              </div>
-              <div class="mt-auto flex flex-wrap gap-x-3 border-t border-line-row bg-surface-subtle px-[18px] py-2.5 text-[13px] text-ink-500">
-                <span data-cy="package-sold">{{ soldLabel(p.id) }}</span>
-                <span class="text-ink-muted" aria-hidden="true">·</span>
-                <span>{{ openLabel(p.id) }}</span>
-              </div>
-            </article>
-
-            <form
-              v-if="editing"
-              data-cy="package-form"
-              class="col-span-full flex flex-col gap-3.5 rounded-card border-[1.5px] border-brand bg-surface p-[18px] shadow-focus"
-              @submit.prevent="save"
-            >
-              <strong class="text-[15px] text-ink-900">{{ editing === 'new' ? t('New bono', 'Nuevo bono') : t(`Editing "${editing.name}"`, `Editando "${editing.name}"`) }}</strong>
-              <div class="grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-                <label class="col-span-2 flex flex-col gap-1.5 text-[13px] font-normal text-ink-700 sm:col-span-1">
-                  {{ t('Name', 'Nombre') }}
-                  <input v-model="formName" data-cy="package-name-input" type="text" placeholder="Bono 10 sesiones" :class="inputClass" />
-                </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                  {{ t('Sessions', 'Sesiones') }}
-                  <input v-model="formSessions" data-cy="package-sessions-input" type="number" min="1" inputmode="numeric" :class="[inputClass, 'text-right']" />
-                </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                  {{ t('Price (€)', 'Precio (€)') }}
-                  <input v-model="formPrice" data-cy="package-price-input" type="text" inputmode="decimal" placeholder="300,00" :class="[inputClass, 'text-right']" />
-                </label>
-              </div>
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                {{ t('Concept on the factura', 'Concepto en la factura') }}
-                <input v-model="formConcept" data-cy="package-invoice-concept-input" type="text" maxlength="300" :placeholder="formName || 'Bono 10 sesiones'" :class="inputClass" />
-                <span class="text-[12.5px] text-ink-muted">{{ t('What the factura line says. Empty: the name. Changes apply to new facturas only.', 'Lo que pone la línea de la factura. Vacío: el nombre. Los cambios valen para las facturas nuevas.') }}</span>
-              </label>
-              <fieldset class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
-                <legend class="px-1 text-[13px] font-semibold text-ink-700">{{ t('Paying in plazos', 'Pago fraccionado') }}</legend>
-                <p class="text-[12.5px] text-ink-500">
-                  {{ t('Optional. Each option has its own price, which can add up to more than paying at once.', 'Opcional. Cada opción tiene su propio precio, que puede sumar más que pagar de una vez.') }}
-                </p>
-                <div v-for="(o, i) in formOptions" :key="i" class="flex flex-wrap items-center gap-2 text-[13.5px] text-ink-700" data-cy="package-option-row">
-                  <input
-                    v-model="o.installments"
-                    data-cy="package-option-installments"
-                    type="number"
-                    min="2"
-                    max="24"
-                    inputmode="numeric"
-                    :aria-label="t('Number of plazos', 'Número de plazos')"
-                    :class="[inputClass, '!w-20 text-right']"
-                    @input="fitAmounts(o)"
-                  />
-                  <template v-if="o.uneven">
-                    <span>{{ t('plazos:', 'plazos:') }}</span>
-                    <template v-for="(_, j) in o.amounts" :key="j">
-                      <span v-if="j > 0" class="text-ink-500">+</span>
-                      <input
-                        v-model="o.amounts[j]"
-                        data-cy="package-option-plazo-amount"
-                        type="text"
-                        inputmode="decimal"
-                        placeholder="150,00"
-                        :aria-label="t(`Plazo ${j + 1} (€)`, `Plazo ${j + 1} (€)`)"
-                        :class="[inputClass, '!w-24 text-right']"
-                      />
-                    </template>
-                    <span>€</span>
-                  </template>
-                  <template v-else>
-                  <span>{{ t('plazos of', 'plazos de') }}</span>
-                  <input
-                    v-model="o.amount"
-                    data-cy="package-option-amount"
-                    type="text"
-                    inputmode="decimal"
-                    placeholder="250,00"
-                    :aria-label="t('Each plazo (€)', 'Cada plazo (€)')"
-                    :class="[inputClass, '!w-28 text-right']"
-                  />
-                  <span>€</span>
-                  </template>
-                  <span v-if="optionTotal(i)" class="text-ink-500" data-cy="package-option-total">= {{ optionTotal(i) }} {{ t('in all', 'en total') }}</span>
-                  <button type="button" class="text-[12.5px] text-brand hover:underline" data-cy="package-option-uneven" @click="setUneven(o, !o.uneven)">
-                    {{ o.uneven ? t('Same amount each', 'Mismo importe en todos') : t('A different amount each', 'Un importe distinto en cada uno') }}
-                  </button>
-                  <button
-                    type="button"
-                    class="ml-auto flex h-8 w-8 touch:h-11 touch:w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface hover:text-danger-text"
-                    :aria-label="t('Remove this option', 'Quitar esta opción')"
-                    data-cy="package-option-remove"
-                    @click="removeOption(i)"
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                  </button>
-                </div>
-                <UiBtn variant="ghost" size="sm" class="self-start" data-cy="package-option-add" :disabled="formOptions.length >= 12" @click="addOption">
-                  {{ t('Add a plazos option', 'Añadir opción en plazos') }}
-                </UiBtn>
-              </fieldset>
-              <div class="flex flex-wrap items-center gap-2.5">
-                <UiBtn v-if="editing !== 'new'" data-cy="package-remove" class="!border-danger-border !text-danger-text" :disabled="removing" @click="remove">
-                  {{ t('Remove bono', 'Eliminar bono') }}
-                </UiBtn>
-                <span class="flex-1 text-[13.5px] text-ink-500">
-                  <template v-if="formPerSession">{{ t('That is', 'Son') }} <strong class="text-ink-900">{{ t(`${formPerSession} per session`, `${formPerSession} por sesión`) }}</strong>.</template>
-                </span>
-                <UiBtn variant="ghost" @click="editing = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-                <UiBtn variant="primary" type="submit" data-cy="package-save" :disabled="saving">
-                  {{ saving ? t('Saving…', 'Guardando…') : editing === 'new' ? t('Create bono', 'Crear bono') : t('Save', 'Guardar') }}
-                </UiBtn>
-              </div>
-              <p v-if="formError" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
-            </form>
-          </div>
-
-          <p class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700">
-            {{ t('Changing or removing a bono only affects future sales. Bonos already sold keep their sessions, price and plazos.', 'Cambiar o eliminar un bono solo afecta a las ventas futuras. Los bonos ya vendidos conservan sus sesiones, su precio y sus plazos.') }}
-          </p>
+              <span class="flex min-w-0 flex-col">
+                <span class="truncate text-ink-900" data-cy="package-name">{{ p.name }}</span>
+                <span class="text-[13px] text-ink-500 sm:hidden">{{ sessionsLabel(p.session_count) }} · {{ formatEur(p.price_cents) }}</span>
+              </span>
+              <span class="tabular-nums text-ink-900 max-sm:hidden" data-cy="package-price">{{ sessionsLabel(p.session_count) }} · {{ formatEur(p.price_cents) }}</span>
+              <span class="text-[13.5px] text-ink-500 max-sm:hidden" data-cy="package-note">{{ rowNote(p) }}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="justify-self-end text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </div>
+            <div class="border-t border-line-row" />
+          </section>
         </div>
       </div>
     </div>
+
+    <!-- One bono, saved as it changes -->
+    <SettingsSidePanel v-if="draft" :title="draft.id ? (current?.name ?? draft.name) : t('New bono', 'Nuevo bono')" cy="package-form" @close="closePanel">
+      <template v-if="current" #actions>
+        <SettingsRowMenu :name="current.name" cy="package-more" :items="[{ label: t('Remove bono', 'Eliminar bono'), action: remove, danger: true, cy: 'package-remove' }]" />
+      </template>
+
+      <section aria-labelledby="h-bono">
+        <div class="flex items-center pb-2"><h3 id="h-bono" :class="h3">{{ t('Bono', 'Bono') }}</h3></div>
+        <label :class="fieldRow">
+          <span :class="fieldLabel">{{ t('Name', 'Nombre') }}</span>
+          <input v-model="draft.name" data-cy="package-name-input" type="text" placeholder="Bono 10 sesiones" :class="[input, 'flex-1']" @change="save" @keydown.enter.prevent="draft.id ? save() : create()" />
+        </label>
+        <label :class="fieldRow">
+          <span :class="fieldLabel">{{ t('Sessions', 'Sesiones') }}</span>
+          <input v-model="draft.sessions" data-cy="package-sessions-input" type="number" min="1" inputmode="numeric" :class="[input, '!w-[110px] text-right']" @change="save" />
+        </label>
+        <label :class="fieldRow">
+          <span :class="fieldLabel">{{ t('Price', 'Precio') }}</span>
+          <span class="flex items-center gap-2 text-[13px] text-ink-500" data-cy="package-per-session">
+            <input v-model="draft.price" data-cy="package-price-input" type="text" inputmode="decimal" placeholder="300,00" :class="[input, '!w-[110px] text-right']" @change="save" />
+            €<template v-if="draftPerSession"> · {{ t(`${draftPerSession} per session`, `${draftPerSession} por sesión`) }}</template>
+          </span>
+        </label>
+        <div :class="fieldRow">
+          <label for="package-concept" :class="fieldLabel">
+            {{ t('Concept on the factura', 'Concepto en la factura') }}
+            <SettingsHelpIcon :text="t('What the factura line says. Empty: the name. Applies to new facturas.', 'Lo que dice la línea de la factura. Vacío: el nombre. Vale para las facturas nuevas.')" />
+          </label>
+          <input id="package-concept" v-model="draft.concept" data-cy="package-invoice-concept-input" type="text" maxlength="300" :placeholder="draft.name || 'Bono 10 sesiones'" :class="[input, 'min-w-[200px] flex-1']" @change="save" />
+        </div>
+        <div class="border-t border-line-row" />
+      </section>
+
+      <section v-if="current" aria-labelledby="h-plazos">
+        <div class="flex items-center gap-1 pb-2">
+          <h3 id="h-plazos" :class="h3">
+            {{ t('Paying in plazos', 'Pago en plazos') }}
+            <SettingsHelpIcon :text="t('Optional. Each option has its own price, which can add up to more than paying at once.', 'Opcional. Cada opción tiene su precio, que puede sumar más que pagar de una vez.')" />
+          </h3>
+          <button type="button" :class="ghostBtn" data-cy="package-option-add" :disabled="optionsOf(current).length >= 12 || optEditing !== null" @click="startAddOption">{{ t('Add option', 'Añadir opción') }}</button>
+        </div>
+
+        <template v-for="(o, i) in optionsOf(current)" :key="o.installments">
+          <div v-if="optEditing !== i" :class="fieldRow" data-cy="package-installment-option">
+            <span class="flex-1 text-ink-900">{{ optionLabel(o) }} <span class="text-[13px] text-ink-500">· {{ t(`${formatEur(optionTotalCents(o))} in all`, `${formatEur(optionTotalCents(o))} en total`) }}</span></span>
+            <span class="flex">
+              <button type="button" :class="iconBtn" data-cy="package-option-edit" :aria-label="t('Edit option', 'Editar opción')" :title="t('Edit', 'Editar')" @click="startEditOption(i)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
+              </button>
+              <button type="button" :class="iconBtn" data-cy="package-option-remove" :aria-label="t('Remove option', 'Quitar opción')" :title="t('Remove', 'Quitar')" @click="removeOption(i)">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
+            </span>
+          </div>
+          <SettingsBonoOptionEditor v-else v-model="optDraft" @save="saveOption" @cancel="optEditing = null" />
+        </template>
+
+        <!-- A new option, in a row of its own under the others. -->
+        <SettingsBonoOptionEditor v-if="optEditing === 'new'" v-model="optDraft" @save="saveOption" @cancel="optEditing = null" />
+        <p v-if="!optionsOf(current).length && optEditing !== 'new'" class="border-t border-line-row py-3 text-[13.5px] text-ink-500">{{ t('Paid at once only.', 'Solo pago de una vez.') }}</p>
+        <p v-if="optError" role="alert" class="pt-1 text-[13px] text-danger-text" data-cy="package-option-error">{{ optError }}</p>
+        <div class="border-t border-line-row" />
+      </section>
+
+      <p v-if="formError" role="alert" class="text-[13px] text-danger-text" data-cy="package-error">{{ formError }}</p>
+      <div v-if="!draft.id" class="flex items-center gap-2">
+        <UiBtn type="button" variant="primary" data-cy="package-save" :disabled="creating" @click="create">{{ creating ? t('Creating…', 'Creando…') : t('Create bono', 'Crear bono') }}</UiBtn>
+        <UiBtn type="button" @click="closePanel">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      </div>
+      <p v-if="removing" class="text-[13px] text-ink-500">{{ t('Removing…', 'Eliminando…') }}</p>
+      <SettingsSaveState :state="saveState" />
+    </SettingsSidePanel>
+
+    <SettingsSaveState v-if="!draft" :state="saveState" />
   </div>
 </template>

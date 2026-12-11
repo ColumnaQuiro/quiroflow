@@ -47,20 +47,24 @@ describe('Gift vouchers', () => {
     cy.login(account.email, account.password)
     cy.visit('/settings/gift-vouchers')
     cy.get('[data-cy=gift-settings][data-ready=true]', { timeout: 20000 })
-    cy.get('[data-cy=gift-enabled]').check()
-    cy.get('input[aria-label="Amount in euros"]').type('75{enter}')
-    cy.get('[data-cy=gift-settings-save]').click()
-    // Exactly "Saved": the toast. A bare contains('Saved') found the menu's
-    // "Saved Replies" link first, and passed or failed on whether that link
-    // happened to be scrolled into view.
-    cy.contains(/^Saved$/).should('be.visible')
+    // Closed until the clinic opens it, as Reserva online; each change saves itself.
+    cy.get('[data-cy=gift-status]').should('have.attr', 'data-status', 'closed').and('contain', 'Online sales closed')
+    cy.clickUntil('[data-cy=gift-open]', '[data-cy=gift-status][data-status=open]')
+    cy.get('[data-cy=gift-new-amount]').type('75{enter}')
+    cy.get('[data-cy=gift-amount]').should('contain', '75,00')
+    cy.get('[data-cy=settings-saved]').should('exist')
     cy.task<{ enabled: boolean; amounts_cents: number[] }[]>('db:selectRows', { table: 'gift_voucher_settings', columns: 'enabled, amounts_cents', match: { account_id: account.accountId } })
       .its('0').should('deep.equal', { enabled: true, amounts_cents: [3000, 5000, 7500, 10000] })
+
+    // The page wears the clinic's colour, as its booking page does.
+    cy.task('db:updateRows', { table: 'accounts', values: { patient_app_brand_color: '#0e7c66' }, match: { id: account.accountId } })
 
     // The page offers what was set, and what it sends for an amount is the
     // amount and the people; the price is the server's (refused below).
     cy.intercept('POST', '/api/public-booking/gift-voucher', { statusCode: 200, body: { url: '/payment-done?status=success' } }).as('buy')
     cy.visit(`/regalo/${account.accountSlug}`)
+    cy.get('[data-cy=gift-page][data-branded=true]').invoke('attr', 'style').should('contain', '--color-brand:')
+    cy.get('[data-cy=gift-brand-head]').should('contain', 'Regala un bono')
     cy.get('[data-cy=gift-amount-7500]').should('contain', '75 €').click()
     cy.get('[data-cy=gift-preview]').should('have.text', '75 €')
     cy.get('[data-cy=gift-to]').type('Andrés')

@@ -5,14 +5,39 @@ import type { Database } from '~/types/database.types'
 // services and bonos it sells as gifts, and how long they last -- only what
 // Settings > Bonos regalo switched on, with prices read here, never from the
 // page. No session: anyone may look at a clinic's gift page.
+//
+// And the clinic's look, exactly as its booking page has it (Ajustes 5, 11
+// Dec 2026): Settings › Marca's colour (or the booking page's own, from
+// before Marca existed) and logo (Marca's, or the first clinic's), unless
+// the booking page was told to leave the logo out. Sent whether or not the
+// page sells anything, so "no vende bonos regalo online" wears it too.
 export default defineEventHandler(async (event) => {
   const slug = String(getQuery(event).slug ?? '')
   if (!slug) throw createError({ statusCode: 400, statusMessage: 'slug is required' })
   const supabase = serverSupabaseServiceRole<Database>(event)
-  const { data: account } = await supabase.from('accounts').select('id, name, stripe_publishable_key').eq('slug', slug).maybeSingle()
+  const { data: account } = await supabase
+    .from('accounts')
+    .select('id, name, stripe_publishable_key, patient_app_brand_color, online_booking_primary_color, patient_app_brand_logo_path, online_booking_hide_logo')
+    .eq('slug', slug)
+    .maybeSingle()
   if (!account) throw createError({ statusCode: 404, statusMessage: 'Clinic not found' })
+
+  let logoPath: string | null = null
+  if (!account.online_booking_hide_logo) {
+    logoPath = account.patient_app_brand_logo_path
+    if (!logoPath) {
+      const { data: clinic } = await supabase.from('clinics').select('logo_storage_path').eq('account_id', account.id).eq('online_booking_enabled', true).is('archived_at', null).order('name').limit(1).maybeSingle()
+      logoPath = clinic?.logo_storage_path ?? null
+    }
+  }
+  // Public bucket (0096_clinic_logo.sql): getPublicUrl is a local computation.
+  const brand = {
+    brandColor: account.patient_app_brand_color || account.online_booking_primary_color || null,
+    logoUrl: logoPath ? supabase.storage.from('clinic-logos').getPublicUrl(logoPath).data.publicUrl : null,
+  }
+
   const { data: s } = await supabase.from('gift_voucher_settings').select('*').eq('account_id', account.id).maybeSingle()
-  if (!s?.enabled || !account.stripe_publishable_key) return { enabled: false, clinicName: account.name }
+  if (!s?.enabled || !account.stripe_publishable_key) return { enabled: false, clinicName: account.name, ...brand }
   const [{ data: packages }, { data: types }] = await Promise.all([
     s.package_ids.length ? supabase.from('packages').select('id, name, price_cents, session_count').eq('account_id', account.id).in('id', s.package_ids) : Promise.resolve({ data: [] }),
     s.appointment_type_ids.length
@@ -22,6 +47,7 @@ export default defineEventHandler(async (event) => {
   return {
     enabled: true,
     clinicName: account.name,
+    ...brand,
     amountsCents: s.amounts_cents,
     allowCustomAmount: s.allow_custom_amount,
     validMonths: s.valid_months,

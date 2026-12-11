@@ -1,9 +1,9 @@
 // Products and stock: an owner sets a product up, receives a delivery and
-// adjusts the count (Settings > Products & stock); the desk sells from the
+// adjusts the count in its panel (Settings > Productos); the desk sells from the
 // patient's Money tab, which takes the stock, records the payment and issues
 // a factura per IVA rate at the PRODUCT's rate -- not the clinic's exemption.
 describe('Products and stock', () => {
-  it('sets a product up, receives a delivery, adjusts it, and shows the margin', () => {
+  it('sets a product up in its panel, receives a delivery, adjusts it, and shows the margin', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/products')
@@ -16,26 +16,64 @@ describe('Products and stock', () => {
       cy.get('[data-cy=product-save]').click()
       cy.get('[data-cy=product-row][data-name="Almohada cervical"]').find('[data-cy=product-stock]').should('contain', '0')
 
-      cy.get('[data-cy=receive-product]').select('Almohada cervical')
+      // Stock is the product's own: received and adjusted in its panel.
+      cy.get('[data-cy=product-receive]').click()
       cy.get('[data-cy=receive-units]').type('10')
       cy.get('[data-cy=receive-cost]').type('18,00')
       cy.get('[data-cy=receive-supplier]').type('Ortopedia Demo')
       cy.get('[data-cy=receive-save]').click()
       cy.get('[data-cy=product-row][data-name="Almohada cervical"]').find('[data-cy=product-stock]').should('contain', '10')
+      cy.get('[data-cy=product-left]').should('contain', '10')
       // 36,30 with 21 % IVA is 30,00 before tax; at 18,00 a unit, 40 %.
       cy.get('[data-cy=product-row][data-name="Almohada cervical"]').find('[data-cy=product-margin]').should('contain', '40 %')
 
-      cy.get('[data-cy=product-row][data-name="Almohada cervical"]').find('[data-cy=product-adjust]').click()
+      cy.get('[data-cy=product-adjust]').click()
       cy.get('[data-cy=adjust-delta]').type('-1')
       cy.get('[data-cy=adjust-reason]').type('Llegó rota')
       cy.get('[data-cy=adjust-save]').click()
       cy.get('[data-cy=product-row][data-name="Almohada cervical"]').find('[data-cy=product-stock]').should('contain', '9')
-      cy.get('[data-cy=movement-row][data-kind=adjust]').should('contain', 'Llegó rota')
-      cy.get('[data-cy=movement-row][data-kind=receive]').should('contain', 'Ortopedia Demo')
 
       // Units only move with a movement: not by writing the number.
       cy.task<{ kind: string; delta: number }[]>('db:selectRows', { table: 'product_stock_movements', columns: 'kind, delta', match: { account_id: account.accountId } }).then((rows) => {
         expect(rows.map((r) => [r.kind, r.delta]).sort()).to.deep.eq([['adjust', -1], ['receive', 10]])
+      })
+
+      // The movements are a report now, reached from the product's ⋯.
+      cy.get('[data-cy=product-more]').click()
+      cy.get('[data-cy=product-movements]').click()
+      cy.location('pathname').should('eq', '/reports/stock')
+      cy.location('search').should('contain', 'product=')
+      cy.get('[data-cy=stock-report][data-ready=true]', { timeout: 20000 })
+      cy.get('[data-cy=stock-row][data-kind=adjust]').should('contain', 'Llegó rota')
+      cy.get('[data-cy=stock-row][data-kind=receive]').should('contain', 'Ortopedia Demo')
+    })
+  })
+
+  it('receives a delivery of several products at once', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:insertRows', {
+        table: 'services_products',
+        rows: [
+          { account_id: account.accountId, kind: 'product', name: 'Almohada cervical', price_cents: 3630, tax_rate: 21, stock_units: 2 },
+          { account_id: account.accountId, kind: 'product', name: 'Magnesio', price_cents: 1100, tax_rate: 10, stock_units: 1 },
+        ],
+      })
+      cy.login(account.email, account.password)
+      cy.visit('/settings/products')
+      cy.get('[data-cy=products-settings][data-ready=true]', { timeout: 20000 })
+      cy.clickUntil('[data-cy=receive-open]', '[data-cy=delivery-form]')
+      cy.get('[data-cy=delivery-line]').eq(0).find('[data-cy=delivery-product]').select('Almohada cervical')
+      cy.get('[data-cy=delivery-line]').eq(0).find('[data-cy=delivery-units]').type('4')
+      cy.get('[data-cy=delivery-add-line]').click()
+      cy.get('[data-cy=delivery-line]').eq(1).find('[data-cy=delivery-product]').select('Magnesio')
+      cy.get('[data-cy=delivery-line]').eq(1).find('[data-cy=delivery-units]').type('6')
+      cy.get('[data-cy=delivery-supplier]').type('Ortopedia Demo')
+      cy.get('[data-cy=delivery-save]').click()
+      cy.get('[data-cy=delivery-form]').should('not.exist')
+      cy.get('[data-cy=product-row][data-name="Almohada cervical"]').find('[data-cy=product-stock]').should('contain', '6')
+      cy.get('[data-cy=product-row][data-name="Magnesio"]').find('[data-cy=product-stock]').should('contain', '7')
+      cy.task<{ kind: string; delta: number; supplier: string }[]>('db:selectRows', { table: 'product_stock_movements', columns: 'kind, delta, supplier', match: { account_id: account.accountId } }).then((rows) => {
+        expect(rows.map((r) => [r.kind, r.delta, r.supplier]).sort()).to.deep.eq([['receive', 4, 'Ortopedia Demo'], ['receive', 6, 'Ortopedia Demo']])
       })
     })
   })

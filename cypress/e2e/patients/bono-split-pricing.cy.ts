@@ -12,25 +12,29 @@ describe('Bonos priced by plazos', () => {
       cy.task('db:createPackageTemplate', { accountId: account.accountId, name: 'Bono 10 sesiones', sessionCount: 10, priceCents: 50000 })
       cy.login(account.email, account.password)
       cy.visit('/settings/packages')
+      cy.get('[data-cy="settings-list"][data-ready="true"]', { timeout: 20000 })
 
-      cy.contains('[data-cy="package-card"]', 'Bono 10 sesiones').find('[data-cy="package-edit"]').click()
-      // A new option starts at the price split evenly...
+      cy.clickUntil('[data-cy="package-row"]:contains("Bono 10 sesiones")', '[data-cy="package-form"]')
+      // A new option starts at the price split evenly, and ✓ saves it...
       cy.get('[data-cy="package-option-add"]').click()
-      cy.get('[data-cy="package-option-row"]').eq(0).within(() => {
+      cy.get('[data-cy="package-option-row"]').within(() => {
         cy.get('[data-cy="package-option-installments"]').should('have.value', '2')
         cy.get('[data-cy="package-option-amount"]').should('have.value', '250,00')
+        cy.get('[data-cy="package-option-save"]').click()
       })
+      cy.get('[data-cy="package-installment-option"]').should('have.length', 1)
       // ...and is priced freely: three plazos costing more than paying at once.
       cy.get('[data-cy="package-option-add"]').click()
-      cy.get('[data-cy="package-option-row"]').eq(1).within(() => {
+      cy.get('[data-cy="package-option-row"]').within(() => {
         cy.get('[data-cy="package-option-installments"]').clear().type('3')
         cy.get('[data-cy="package-option-amount"]').clear().type('180,00')
         cy.get('[data-cy="package-option-total"]').should('contain', '540,00')
+        cy.get('[data-cy="package-option-save"]').click()
       })
-      cy.get('[data-cy="package-save"]').click()
-      cy.get('[data-cy="package-form"]').should('not.exist')
+      cy.get('[data-cy="settings-saved"]').should('exist')
 
-      cy.contains('[data-cy="package-card"]', 'Bono 10 sesiones').find('[data-cy="package-installment-option"]').should('have.length', 2).and('contain', '540,00')
+      cy.get('[data-cy="package-installment-option"]').should('have.length', 2).and('contain', '540,00')
+      cy.contains('[data-cy="package-row"]', 'Bono 10 sesiones').find('[data-cy="package-note"]').should('contain', 'or in 2 or 3 plazos')
       cy.task('db:selectRows', { table: 'packages', columns: 'price_cents, installment_options', match: { account_id: account.accountId } }).then((rows: any) => {
         expect(rows[0].price_cents).to.eq(50000)
         expect(rows[0].installment_options).to.deep.eq([
@@ -40,10 +44,11 @@ describe('Bonos priced by plazos', () => {
       })
 
       // Two options with the same number of plazos are refused, not saved.
-      cy.contains('[data-cy="package-card"]', 'Bono 10 sesiones').find('[data-cy="package-edit"]').click()
-      cy.get('[data-cy="package-option-row"]').eq(1).find('[data-cy="package-option-installments"]').clear().type('2')
-      cy.get('[data-cy="package-save"]').click()
-      cy.get('[data-cy="package-form"]').should('contain', 'Two options have the same number of plazos')
+      cy.get('[data-cy="package-option-edit"]').eq(1).click()
+      cy.get('[data-cy="package-option-row"]').find('[data-cy="package-option-installments"]').clear().type('2')
+      cy.get('[data-cy="package-option-save"]').click()
+      cy.get('[data-cy="package-option-error"]').should('contain', 'Two options have the same number of plazos')
+      cy.task('db:selectRows', { table: 'packages', columns: 'installment_options', match: { account_id: account.accountId } }).its('0.installment_options').should('have.length', 2)
     })
   })
 
@@ -174,20 +179,20 @@ describe('Bonos priced by plazos', () => {
         cy.task('db:createPackageTemplate', { accountId: account.accountId, name: 'Bono 8', sessionCount: 8, priceCents: 28000 })
         cy.login(account.email, account.password)
         cy.visit('/settings/packages')
+        cy.get('[data-cy="settings-list"][data-ready="true"]', { timeout: 20000 })
 
-        cy.contains('[data-cy="package-card"]', 'Bono 8').find('[data-cy="package-edit"]').click()
+        cy.clickUntil('[data-cy="package-row"]:contains("Bono 8")', '[data-cy="package-form"]')
         cy.get('[data-cy="package-option-add"]').click()
-        cy.get('[data-cy="package-option-row"]').eq(0).within(() => {
+        cy.get('[data-cy="package-option-row"]').within(() => {
           cy.get('[data-cy="package-option-uneven"]').click()
           cy.get('[data-cy="package-option-amount"]').should('not.exist')
           cy.get('[data-cy="package-option-plazo-amount"]').should('have.length', 2)
           cy.get('[data-cy="package-option-plazo-amount"]').eq(0).clear().type('160,00')
           cy.get('[data-cy="package-option-plazo-amount"]').eq(1).clear().type('140,00')
           cy.get('[data-cy="package-option-total"]').should('contain', '300,00')
+          cy.get('[data-cy="package-option-save"]').click()
         })
-        cy.get('[data-cy="package-save"]').click()
-        cy.get('[data-cy="package-form"]').should('not.exist')
-        cy.contains('[data-cy="package-card"]', 'Bono 8').find('[data-cy="package-installment-option"]').should('contain', '160,00').and('contain', '140,00').and('contain', '300,00')
+        cy.get('[data-cy="package-installment-option"]').should('contain', '160,00').and('contain', '140,00').and('contain', '300,00')
         cy.task('db:selectRows', { table: 'packages', columns: 'installment_options', match: { account_id: account.accountId } }).then((rows: any) => {
           expect(rows[0].installment_options).to.deep.eq([{ installments: 2, amounts_cents: [16000, 14000] }])
         })

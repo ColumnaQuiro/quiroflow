@@ -2441,6 +2441,7 @@ export type Database = {
           created_at: string
           duration_minutes: number | null
           id: string
+          places_per_slot: number | null
           price_cents: number | null
           team_member_id: string
           updated_at: string
@@ -2451,6 +2452,7 @@ export type Database = {
           created_at?: string
           duration_minutes?: number | null
           id?: string
+          places_per_slot?: number | null
           price_cents?: number | null
           team_member_id: string
           updated_at?: string
@@ -2461,6 +2463,7 @@ export type Database = {
           created_at?: string
           duration_minutes?: number | null
           id?: string
+          places_per_slot?: number | null
           price_cents?: number | null
           team_member_id?: string
           updated_at?: string

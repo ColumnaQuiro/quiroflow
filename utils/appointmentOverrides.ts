@@ -3,6 +3,8 @@ export interface AppointmentTypeOverride {
   team_member_id: string
   duration_minutes: number | null
   price_cents: number | null
+  /** Patients they take at one start for the type; null or absent for the type's own places_per_slot. */
+  places_per_slot?: number | null
 }
 
 export function effectiveDuration(
@@ -27,4 +29,20 @@ export function effectivePriceCents(
 ): number {
   const o = teamMemberId ? overrides.find((x) => x.appointment_type_id === appointmentTypeId && x.team_member_id === teamMemberId) : undefined
   return o?.price_cents ?? typeDefaultPriceCents
+}
+
+/**
+ * How many of a type one practitioner takes at one start: their own
+ * (appointment_type_overrides.places_per_slot) or the type's, as
+ * appointment_slot_taken reads it (20261212101500_places_per_slot_per_practitioner.sql).
+ * Anything below 1 counts as 1.
+ */
+export function effectivePlacesPerSlot(
+  typePlaces: number | null | undefined,
+  appointmentTypeId: string,
+  teamMemberId: string | null | undefined,
+  overrides: AppointmentTypeOverride[],
+): number {
+  const o = teamMemberId ? overrides.find((x) => x.appointment_type_id === appointmentTypeId && x.team_member_id === teamMemberId) : undefined
+  return Math.max(1, Math.floor(Number(o?.places_per_slot ?? typePlaces ?? 1) || 1))
 }

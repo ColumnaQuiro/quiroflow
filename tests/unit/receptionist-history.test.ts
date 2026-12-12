@@ -120,6 +120,11 @@ describe('Days twelve and thirteen', () => {
 describe('A reply that states a booking nothing made', () => {
   const none = new Set<string>()
 
+  // 11 Dec 2026: "te lo dejo reservado" (lo, not la) passed with nothing booked.
+  it('catches "te lo dejo reservado" with nothing booked', () => {
+    expect(unbookedClaim('El martes 15 de diciembre a las 9:00 te lo dejo reservado con Miguel.', none, none)).toContain('9:00')
+  })
+
   it('catches a confirmation with nothing booked in the reply', () => {
     expect(unbookedClaim('Te confirmo tu cita del jueves 29 de octubre a las 15:00 con Ana; para la de tu pareja, mi compañera se pondrá en contacto.', none, none)).toContain('15:00')
   })

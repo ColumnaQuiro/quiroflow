@@ -103,7 +103,7 @@ describe('a confirmation in words', () => {
 
   it('gives someone new the address and what follows', () => {
     const text = confirmationInWords({ ...details, moved: false, typeName: 'Primera visita', address: 'Calle Mayor 1, Valencia', earlierOffer: true }, 'es')
-    expect(text).toBe('Reservado: Primera visita el miércoles 2 de diciembre a las 16:30, con Marta. Estamos en Calle Mayor 1, Valencia. Te llegará también la confirmación. Si se libera algo antes, te escribo.')
+    expect(text).toBe('Reservado: tu primera visita el miércoles 2 de diciembre a las 16:30, con Marta. Estamos en Calle Mayor 1, Valencia. Te llegará también la confirmación. Si se libera algo antes, te escribo.')
   })
 
   it('promises no confirmation to someone who asked for no automatic messages', () => {

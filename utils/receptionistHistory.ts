@@ -207,10 +207,10 @@ export function clockTimes(text: string): Set<string> {
 // "Te confirmo tu cita", "queda reservada", "tu cita queda a las 18:30",
 // "queda todo listo": a visit stated as booked. A question ("¿Te confirmo
 // las 18:00?") offers it, and is not one.
-const BOOKED_CLAIM = /\b(?:(?:no\s+)?(?:te\s+)?la\s+dejo\s+(?:reservad|cancelad|anulad)|te\s+la\s+(?:quito|anulo|cancelo)\b|te\s+confirmo|confirmad[oa]s?\b|te\s+(?:he\s+)?(?:reservado|apuntado|movido|cambiado)|he\s+(?:reservado|movido|cambiado|apuntado)|queda(?:n)?\s+(?:reservad|confirmad|movid|cambiad|apuntad|cancelad|todo\s+listo|para\s+el|el\s|a\s+las)|(?:tu|su|la)\s+cita\s+(?:queda|pasa)\b|pasa\s+al?\s)/i
+const BOOKED_CLAIM = /\b(?:(?:no\s+)?(?:te\s+)?l[oa]s?\s+dejo\s+(?:reservad|cancelad|anulad)|te\s+la\s+(?:quito|anulo|cancelo)\b|te\s+confirmo|confirmad[oa]s?\b|te\s+(?:he\s+)?(?:reservado|apuntado|movido|cambiado)|he\s+(?:reservado|movido|cambiado|apuntado)|queda(?:n)?\s+(?:reservad|confirmad|movid|cambiad|apuntad|cancelad|todo\s+listo|para\s+el|el\s|a\s+las)|(?:tu|su|la)\s+cita\s+(?:queda|pasa)\b|pasa\s+al?\s)/i
 // A claim with no time in it is checked only when it is unmistakably a
 // booking -- "Confirmado" alone may answer "¿lo tenéis apuntado?".
-const UNTIMED_CLAIM = /\b(?:(?:no\s+)?(?:te\s+)?la\s+dejo\s+(?:reservad|cancelad|anulad)|te\s+la\s+(?:quito|anulo|cancelo)\b|queda(?:n)?\s+(?:reservad|movid|cambiad|todo\s+listo)|te\s+(?:he\s+)?(?:reservado|movido)|he\s+(?:reservado|movido))/i
+const UNTIMED_CLAIM = /\b(?:(?:no\s+)?(?:te\s+)?l[oa]s?\s+dejo\s+(?:reservad|cancelad|anulad)|te\s+la\s+(?:quito|anulo|cancelo)\b|queda(?:n)?\s+(?:reservad|movid|cambiad|todo\s+listo)|te\s+(?:he\s+)?(?:reservado|movido)|he\s+(?:reservado|movido))/i
 // A change to a visit: cancelled or moved. A visit they already have may be
 // restated freely ("sigue en pie"), but it may only be said to be cancelled
 // or moved when a tool did it in this reply.
@@ -408,3 +408,30 @@ export const CARD_ANSWERS_LINE = 'When something under "What you know about this
  * given two times for a first visit (20 Oct 2026).
  */
 export const NOT_CHIROPRACTIC_SYMPTOM_LINE = 'A symptom that is not about the back, neck, joints, muscles, posture or headaches -- urinary or bowel problems, chest pain, fever, unexplained weight loss, sudden weakness -- is a red flag: do not explain how chiropractic helps with it and do not answer it with a visit. Hand it over to the chiropractor as "Stop and hand over to a person when" says, and tell them the chiropractor will look at it. A passing illness or an appointment elsewhere given only as the reason they cannot come (gastroenteritis, flu, a sick child, a tooth or the dentist) is not a red flag: cancel or move the visit as usual.'
+
+/** A reply putting right something it said before. */
+const CORRECTS_ITSELF = /(?<!\p{L})(?:corrijo|corregir|corrijamos|rectifico|rectificar|me equivoqu[eé] en mi|mi (?:mensaje|respuesta) anterior (?:no era|era incorrect|estaba mal|no es correct)|correct(?:ing)? (?:my|the|what I said in my) (?:earlier|previous|last|other) (?:reply|message|answer)|I need to correct|a correction)(?!\p{L})/iu
+
+/**
+ * The reply without the paragraphs that "correct" an earlier reply, when the
+ * receptionist has written nothing yet today: what it would be correcting is
+ * from another day, and was true on that day.
+ *
+ * On 11 Dec 2026 a reply ended "I also need to correct my earlier reply. There
+ * is no visit for you today", about one sent on 9 Dec that said, correctly,
+ * that the patient had a visit "today, Wednesday 9 December". The history
+ * carries the day of each message (withDayMarks); the model read "today" in
+ * it as its own today all the same.
+ *
+ * `ownRepliesAt` are when the receptionist's earlier replies in the
+ * conversation were sent. A reply that is nothing but the correction is left
+ * as it is, for the checks after it to deal with.
+ */
+export function withoutStaleCorrection(reply: string, ownRepliesAt: string[], now: Date, timeZone: string): string {
+  if (!CORRECTS_ITSELF.test(reply)) return reply
+  const today = clinicDateOf(now, timeZone)
+  if (ownRepliesAt.some((at) => !Number.isNaN(Date.parse(at)) && clinicDateOf(new Date(at), timeZone) === today)) return reply
+  const kept = reply.split(/\n\s*\n/).filter((paragraph) => !CORRECTS_ITSELF.test(paragraph))
+  const text = kept.join('\n\n').trim()
+  return text ? text : reply
+}

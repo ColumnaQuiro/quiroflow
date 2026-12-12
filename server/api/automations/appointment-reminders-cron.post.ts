@@ -4,6 +4,7 @@ import {
   appointmentReminderDecision,
   clampReminderDays,
   effectiveReminderLead,
+  followsOnFromAnother,
   lateReminderMinLeadHours,
   reminderCandidateRange,
   type ReminderCandidate,
@@ -45,13 +46,14 @@ const SEND_CONCURRENCY = 5
 type CandidateRow = ReminderCandidate & {
   id: string
   account_id: string
+  patient_id: string
   patients: { appointment_reminder_hours_before: number | null } | null
   accounts: { appointment_reminder_days_before: number | null } | null
   clinics: { timezone: string | null } | null
 }
 
 const CANDIDATE_COLUMNS =
-  'id, account_id, starts_at, created_at, confirmation_sent_at, reminder_claimed_at, rescheduled, patients!inner(appointment_reminder_hours_before), accounts!inner(appointment_reminder_enabled, appointment_reminder_days_before), clinics(timezone)'
+  'id, account_id, patient_id, starts_at, created_at, confirmation_sent_at, reminder_claimed_at, rescheduled, patients!inner(appointment_reminder_hours_before), accounts!inner(appointment_reminder_enabled, appointment_reminder_days_before), clinics(timezone)'
 
 export default defineEventHandler(async (event) => {
   const runtimeConfig = useRuntimeConfig()
@@ -159,8 +161,11 @@ export default defineEventHandler(async (event) => {
   let skipped = 0
   await mapWithConcurrency([...found.values()], SEND_CONCURRENCY, async (appt) => {
     const lead = effectiveReminderLead(appt.patients?.appointment_reminder_hours_before, appt.accounts?.appointment_reminder_days_before, appt.clinics?.timezone)
-    const decision = appointmentReminderDecision(appt, lead, nowDate)
+    let decision = appointmentReminderDecision(appt, lead, nowDate)
     if (decision !== 'send' && decision !== 'skip') return
+    // The second half of a double session: the earlier half's reminder is
+    // the pair's, so this one is claimed as a skip.
+    if (decision === 'send' && (await isSecondHalf(supabase, appt))) decision = 'skip'
     // A skip is claimed too: it is final for this appointment time, and
     // claimed it stops being fetched on every tick until the visit.
     if (!(await claimAppointmentReminder(supabase, appt.id, appt.starts_at))) return
@@ -174,3 +179,22 @@ export default defineEventHandler(async (event) => {
 
   return { sent, skipped, confirmationsCaughtUp: caughtUp.length }
 })
+
+/** Whether the patient has another live visit running up to this one's start (followsOnFromAnother). */
+async function isSecondHalf(supabase: any, appt: CandidateRow): Promise<boolean> {
+  if (!appt.patient_id) return false
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('id, starts_at, ends_at')
+    .eq('account_id', appt.account_id)
+    .eq('patient_id', appt.patient_id)
+    .eq('status', 'booked')
+    .is('deleted_at', null)
+    .neq('id', appt.id)
+    .lt('starts_at', appt.starts_at)
+    .gte('ends_at', appt.starts_at)
+    .limit(5)
+  // Unreadable: a reminder too many beats none.
+  if (error) return false
+  return followsOnFromAnother(appt, (data ?? []) as { id: string; starts_at: string; ends_at: string | null }[])
+}

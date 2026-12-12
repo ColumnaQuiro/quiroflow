@@ -1,4 +1,6 @@
 import { teamCallNames } from './receptionistClinic'
+import { asksWhetherToCancel } from './receptionistFollowThrough'
+import { clockTimes } from './receptionistHistory'
 
 // The house style of a receptionist reply, checked in code after the model
 // has written it.
@@ -13,7 +15,7 @@ import { teamCallNames } from './receptionistClinic'
 //
 // A plain module (no Nuxt auto-imports) so the unit tests can pin it.
 
-export type StyleProblem = 'emoji' | 'opener' | 'colleague' | 'numeric_date' | 'ad' | 'surname' | 'price_reason' | 'affection' | 'no_record' | 'type_name' | 'change_question' | 'treatment_promise' | 'self_gender'
+export type StyleProblem = 'emoji' | 'opener' | 'colleague' | 'numeric_date' | 'ad' | 'surname' | 'price_reason' | 'affection' | 'no_record' | 'type_name' | 'change_question' | 'treatment_promise' | 'self_gender' | 'offer_order' | 'two_questions' | 'markdown' | 'colleague_gender' | 'other_type'
 
 /** What the checks beyond the text itself need to know (styleProblems, fixStyle). */
 export interface StyleContext {
@@ -25,6 +27,10 @@ export interface StyleContext {
   personaName?: string
   /** Their last message. */
   lastInbound?: string
+  /** Who the times under the reply are with (their names as the offer has them), when it offers times. */
+  offeredWith?: string[]
+  /** The type of the visit booked or moved in this reply, as the diary has it (BookedDetails.typeName). */
+  visitType?: string
 }
 
 /**
@@ -67,7 +73,10 @@ export function personaIsFemale(name: string | null | undefined): boolean {
 function typeNamesUsed(text: string, typeNames: string[]): string[] {
   return typeNames.filter((name) => {
     const words = name.trim().split(/\s+/)
-    if (words.length < 2 || words.filter((w) => /^\p{Lu}/u.test(w)).length < 2) return false
+    // "Ajuste 30" in a list of sessions and prices (4 Dec 2026): a name
+    // with a number in it is the diary's, whatever its capitals.
+    const internal = words.filter((w) => /^\p{Lu}/u.test(w)).length >= 2 || (/^\p{Lu}/u.test(words[0] ?? '') && words.some((w) => /\d/.test(w)))
+    if (words.length < 2 || !internal) return false
     return new RegExp(`(?<!\\p{L})${escape(name.trim())}(?!\\p{L})`, 'u').test(text)
   })
 }
@@ -144,11 +153,17 @@ export function styleProblems(text: string, teamNames: string[] = [], context: S
   const promise = TREATMENT_PROMISE.exec(text)
   if (promise && !(context.knowledge && plainText(context.knowledge).includes(plainText(promise[0])))) found.push('treatment_promise')
   if (personaIsFemale(context.personaName) && new RegExp(MALE_SELF.source, 'iu').test(text)) found.push('self_gender')
+  if (MARKDOWN_BOLD.test(text)) found.push('markdown')
+  const tidied = tidyOffer(text.replace(MARKDOWN_BOLD_ALL, unbold))
+  if (tidied !== text.replace(MARKDOWN_BOLD_ALL, unbold)) found.push('offer_order')
+  if (questionsBesideTimes(tidied) > 1) found.push('two_questions')
+  if (maleColleagueFor(text, teamNames, context)) found.push('colleague_gender')
+  if (context.visitType && otherTypeNamed(text, context.visitType)) found.push('other_type')
   return found
 }
 
 /** The ones fixStyle mends by itself, without asking the model again. */
-export const FIXED_IN_CODE: StyleProblem[] = ['emoji', 'opener', 'surname', 'affection', 'self_gender']
+export const FIXED_IN_CODE: StyleProblem[] = ['emoji', 'opener', 'surname', 'affection', 'self_gender', 'offer_order', 'markdown', 'colleague_gender', 'other_type']
 
 /** The note the model gets back when a reply has to be reworded. */
 export function styleNote(problems: StyleProblem[]): string {
@@ -165,6 +180,11 @@ export function styleNote(problems: StyleProblem[]): string {
     change_question: 'They tapped "Cambiar cita": they have already said they want to change it. Do not ask whether they want to ("¿Te va bien cambiarla?", "Si quieres cambiarla"): offer the two new times straight away.',
     treatment_promise: 'It says how a condition will be treated or what the visit will do for it ("lo trataremos", "suele usarse para", "te ayudará a"). Do not explain or promise any of that: say the chiropractor will assess it at the first visit and tell them what can be done.',
     self_gender: 'It speaks of yourself in the masculine: you are a woman ("yo misma", "encantada").',
+    offer_order: 'It asks which time suits them more than once, or before the times: name the times first and ask once, at the end.',
+    two_questions: 'It asks more than one question. Ask one, at the end, after the times: which of them suits them ("¿Cuál te viene mejor?"). Say anything else as a statement before the times. The only second question allowed is, when they cannot come to the visit they have, "¿Te quito mientras tanto la cita del <día> a las <hora>?", exactly so.',
+    markdown: 'It uses Markdown (**bold**): WhatsApp shows the asterisks. Write plain text.',
+    colleague_gender: 'It speaks of "mi compañera, la quiropráctica" while the times are with a man: name him ("Matteo, el quiropráctico").',
+    other_type: 'It calls their visit by another type than the one it is: call it "tu cita", or by its own type.',
     price_reason: 'It explains a price ("precio estándar", "precio normal", "como no es paciente") or says whether someone is a patient of the clinic: give the price alone ("La primera visita son 70 €"), with no label and no reason, and never say whether anyone is or is not a patient.',
   }
   return `Rewrite your reply. ${problems.map((p) => lines[p]).join(' ')} Keep everything else exactly as it was, and do not call any tool again.`
@@ -176,7 +196,7 @@ export function styleNote(problems: StyleProblem[]): string {
  * practitioner's full name cut to the name the receptionist calls them by.
  */
 export function fixStyle(text: string, teamNames: string[] = [], context: StyleContext = {}): string {
-  let out = text.replace(EMOJI, '')
+  let out = text.replace(EMOJI, '').replace(MARKDOWN_BOLD_ALL, unbold)
   // Alba is a woman: "te lo reservo yo mismo" (13 Nov 2026).
   if (personaIsFemale(context.personaName)) out = out.replace(MALE_SELF, (found) => matchCase(found, FEMALE_SELF[found.toLowerCase()] ?? found)).replace(/[ \t]+([.,;:!?])/g, '$1').replace(/[ \t]{2,}/g, ' ')
   // A kiss or a hug as a sentence of its own, or hung on the end of one,
@@ -192,6 +212,10 @@ export function fixStyle(text: string, teamNames: string[] = [], context: StyleC
   for (const [full, called] of teamCallNames(teamNames)) {
     if (full !== called) out = out.replace(new RegExp(`(?<!\\p{L})${escape(full)}(?!\\p{L})`, 'gu'), called)
   }
+  const him = maleColleagueFor(out, teamNames, context)
+  if (him) out = out.replace(FEMALE_COLLEAGUE, () => `${him}, el quiropráctico`)
+  if (context.visitType) out = withOwnType(out, context.visitType)
+  out = tidyOffer(out)
   return out.split('\n').map((line) => line.trimEnd()).join('\n').trim()
 }
 
@@ -209,4 +233,261 @@ function capitalise(text: string): string {
 
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** "**miércoles 16 de diciembre a las 09:00**": WhatsApp shows the asterisks (4 and 9 Dec 2026). */
+const MARKDOWN_BOLD = /\*\*([^*\n]+?)\*\*|__([^_\n]+?)__/u
+const MARKDOWN_BOLD_ALL = /\*\*([^*\n]+?)\*\*|__([^_\n]+?)__/gu
+const unbold = (_: string, starred?: string, underlined?: string) => starred ?? underlined ?? ''
+
+// ---------------------------------------------------------------------------
+// One question, after the times.
+//
+// A reply that offers times was written in two turns (withOfferLead): what
+// the model wrote beside offer_times, then the reply after it. Both asked.
+// In the first ten days of December 2026 offers went out with "¿Cuál te
+// viene mejor?" after the answer to what they asked AND "¿Cuál prefieres?"
+// after the times; with the question in front of the times; with the
+// details asked for twice, once before the times; and opening with "Ambas
+// citas son con Matteo." before any time was named. Each is mended here, by
+// moving or dropping whole sentences -- never rewording one.
+// ---------------------------------------------------------------------------
+
+interface Piece { text: string; sep: string }
+
+const BULLET = /^\s*(?:[-•*]|\d+[.)])\s+/u
+/** "¿Cuál te viene mejor?", "¿Cuál prefieres, el lunes … o el martes …?", "Dime cuál prefieres: …". */
+const WHICH = /^(?:y\s+)?(?:¿\s*)?(?:cu[aá]l|qu[eé]\s+(?:hora|opci[oó]n|d[ií]a))\s+(?:de\s+(?:las\s+dos|los\s+dos|ellas|ellos|estas|estos)\s+)?(?:te\s+(?:viene|va|encaja|cuadra)\s+mejor|prefieres|eliges)(?!\p{L})[^?]*\?$|^dime\s+cu[aá]l\s+(?:prefieres|te\s+viene\s+mejor)(?!\p{L})|^which\b[^?]*\?$|^(?:lequel|laquelle)\b[^?]*\?$/iu
+/** "Para reservarla necesito tu nombre y apellidos y tu email." */
+const DETAILS_WHAT = /(?<!\p{L})(?:nombre\s+y\s+apellidos?|tu\s+(?:e-?mail|correo)|tu\s+(?:n[uú]mero\s+de\s+)?m[oó]vil)(?!\p{L})/iu
+const DETAILS_ASK = /(?<!\p{L})(?:necesito|dime|d[ií]me|ind[ií]came|p[aá]same|env[ií]ame|me\s+(?:das|dices|pasas|indicas))(?!\p{L})/iu
+/** "Ambas citas son con Matteo, el quiropráctico." -- who, before any time. */
+const BOTH_WITH = /^(?:ambas|ambos|los\s+dos|las\s+dos)(?:\s+(?:citas|horas|opciones|huecos|horarios))?\s+(?:son|ser[ií]an|est[aá]n)\s+con\s+(.+?)\.$/iu
+
+function piecesOf(text: string): Piece[] {
+  const pieces: Piece[] = []
+  const lines = text.split(/(\n+)/)
+  for (let i = 0; i < lines.length; i += 2) {
+    const line = lines[i] ?? ''
+    const after = lines[i + 1] ?? ''
+    if (!line.trim()) {
+      if (pieces.length) pieces[pieces.length - 1]!.sep += after
+      continue
+    }
+    const parts = BULLET.test(line) ? [line] : line.split(/(?<=[.!?])[ \t]+/)
+    parts.forEach((part, k) => pieces.push({ text: part, sep: k < parts.length - 1 ? ' ' : after }))
+  }
+  return pieces
+}
+
+const newlines = (sep: string) => (sep.match(/\n/g) ?? []).length
+
+function removePiece(pieces: Piece[], i: number): Piece {
+  const [gone] = pieces.splice(i, 1)
+  const before = pieces[i - 1]
+  if (before && newlines(gone!.sep) > newlines(before.sep)) before.sep = gone!.sep
+  return gone!
+}
+
+function insertAfter(pieces: Piece[], j: number, piece: Piece): void {
+  let at = j
+  while (BULLET.test(pieces[at]!.text) && pieces[at + 1] && BULLET.test(pieces[at + 1]!.text)) at++
+  const target = pieces[at]!
+  piece.sep = target.sep
+  target.sep = BULLET.test(target.text) ? '\n\n' : ' '
+  pieces.splice(at + 1, 0, piece)
+}
+
+const isWhich = (p: Piece) => WHICH.test(p.text.trim())
+const isDetails = (p: Piece) => DETAILS_WHAT.test(p.text) && DETAILS_ASK.test(p.text) && clockTimes(p.text).size === 0
+/** A piece naming an offered time: not the visit they are asked about cancelling. */
+const offersAClock = (p: Piece) => clockTimes(p.text).size > 0 && !asksWhetherToCancel(p.text)
+
+/**
+ * The reply with one "which suits you" question, after the times; the
+ * details asked for once, after that; and "Ambas citas son con …" after
+ * the times it is about. The text itself when there was nothing to do.
+ */
+export function tidyOffer(text: string): string {
+  const pieces = piecesOf(text)
+  let changed = false
+  const lastOffered = () => pieces.reduce((last, p, i) => (offersAClock(p) ? i : last), -1)
+
+  // Asked which more than once: one stays -- the one naming the times, else
+  // the first after them, else the last -- and the bare others go.
+  const which = pieces.filter(isWhich)
+  if (which.length > 1) {
+    const withTimes = which.filter((p) => clockTimes(p.text).size > 0)
+    const after = which.filter((p) => pieces.indexOf(p) > lastOffered())
+    const keep = withTimes.length ? withTimes[withTimes.length - 1]! : after.length ? after[0]! : which[which.length - 1]!
+    for (const p of which) if (p !== keep && clockTimes(p.text).size === 0) {
+      removePiece(pieces, pieces.indexOf(p))
+      changed = true
+    }
+  }
+  // The details asked for twice: the last stays.
+  const details = pieces.filter(isDetails)
+  for (const p of details.slice(0, -1)) {
+    removePiece(pieces, pieces.indexOf(p))
+    changed = true
+  }
+  // A bare question before the times goes after them, and the details after it.
+  const question = pieces.find((p) => isWhich(p) && clockTimes(p.text).size === 0)
+  if (question && lastOffered() > pieces.indexOf(question)) {
+    const moved = removePiece(pieces, pieces.indexOf(question))
+    insertAfter(pieces, lastOffered(), moved)
+    changed = true
+  }
+  const ask = pieces.find(isDetails)
+  const asked = pieces.find(isWhich)
+  const anchor = asked && pieces.indexOf(asked) > lastOffered() ? pieces.indexOf(asked) : lastOffered()
+  if (ask && anchor >= 0 && pieces.indexOf(ask) < anchor) {
+    const moved = removePiece(pieces, pieces.indexOf(ask))
+    insertAfter(pieces, asked && pieces.indexOf(asked) > lastOffered() ? pieces.indexOf(asked) : lastOffered(), moved)
+    changed = true
+  }
+  // "Ambas citas son con Matteo." before the times: followed by the question
+  // naming them, it says so in front of it; otherwise it goes after them.
+  const firstOffered = pieces.findIndex(offersAClock)
+  const both = pieces.findIndex((p, i) => i < firstOffered && clockTimes(p.text).size === 0 && BOTH_WITH.test(p.text.trim()))
+  if (both >= 0) {
+    const who = pieces[both]!.text.trim().match(BOTH_WITH)![1]!
+    if (both + 1 === firstOffered && isWhich(pieces[firstOffered]!)) {
+      pieces[both]!.text = `Tengo estas dos horas con ${who}.`
+      changed = true
+    } else if (!BULLET.test(pieces[firstOffered]!.text)) {
+      const moved = removePiece(pieces, both)
+      insertAfter(pieces, firstOffered - 1, moved)
+      changed = true
+    }
+  }
+  if (!changed) return text
+  return pieces.map((p) => p.text + p.sep).join('').trim()
+}
+
+/** How many questions a reply that names a time asks (the cancel-meanwhile one counts once, with the rest). */
+function questionsBesideTimes(text: string): number {
+  if (!clockTimes(text).size) return 0
+  const asked = piecesOf(text).filter((p) => p.text.trim().endsWith('?'))
+  // "¿Te quito mientras tanto la cita del martes 10 a las 9:30?" is the
+  // second question the base rules ask for when they cannot come to it.
+  return asked.filter((p) => !asksWhetherToCancel(p.text)).length
+}
+
+// ---------------------------------------------------------------------------
+// "Mi compañera, la quiropráctica" for a man.
+//
+// Offered two times with Matteo, a lead was told "Mi compañera, la
+// quiropráctica, valorará tu lumbalgia" in the sentence before (6 Dec 2026).
+// "Mi compañera" is the team that answers messages; the chiropractor the
+// times are with is named.
+// ---------------------------------------------------------------------------
+
+const FEMALE_COLLEAGUE = /(?<!\p{L})mi compañera,?\s+la quiropr[aá]ctica(?!\p{L})/giu
+/** Women's names that end in -o. */
+const FEMALE_NAMES_IN_O = new Set(['rocio', 'consuelo', 'rosario', 'amparo', 'socorro', 'carmo', 'mayo'])
+/** Men's names that end in neither -o nor -a. */
+const MALE_NAMES = new Set(['raul', 'daniel', 'javier', 'miguel', 'jose', 'manuel', 'andres', 'jorge', 'ivan', 'david', 'ruben', 'oscar', 'luis', 'enrique', 'jesus', 'angel', 'adrian', 'martin', 'joel', 'marc', 'jordi', 'pau', 'alex', 'victor', 'samuel', 'gabriel', 'nicolas', 'tomas', 'josep', 'xavier', 'carles', 'felipe', 'vicente', 'elliot', 'jean', 'pierre', 'michel', 'thomas', 'james', 'john', 'peter', 'paul', 'mark', 'sergi', 'oriol', 'albert', 'robert', 'rafael', 'ismael', 'aitor', 'unai', 'inaki', 'ander', 'eneko', 'mikel', 'iker', 'gorka', 'xabier', 'cesar', 'ruy', 'nil', 'biel'])
+
+/** Whether a first name is a man's, read the way Spanish reads one; false when it cannot tell. */
+export function nameIsMale(name: string | null | undefined): boolean {
+  const first = (name ?? '').trim().split(/\s+/)[0]?.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() ?? ''
+  if (first.length < 2) return false
+  if (MALE_NAMES_IN_A.has(first) || MALE_NAMES.has(first)) return true
+  return first.endsWith('o') && !FEMALE_NAMES_IN_O.has(first)
+}
+
+/** The man the times are with, when a reply offering them speaks of "mi compañera, la quiropráctica". */
+function maleColleagueFor(text: string, teamNames: string[], context: StyleContext): string | null {
+  if (!new RegExp(FEMALE_COLLEAGUE.source, 'iu').test(text) || !clockTimes(text).size) return null
+  const firstOf = (name: string) => name.trim().split(/\s+/)[0] ?? ''
+  const named = context.offeredWith?.length
+    ? context.offeredWith.map(firstOf)
+    : [...teamCallNames(teamNames).values()].map(firstOf).filter((name) => name.length > 1 && new RegExp(`(?<!\\p{L})${escape(name)}(?!\\p{L})`, 'u').test(text))
+  const whom = [...new Set(named.filter(Boolean))]
+  return whom.length === 1 && nameIsMale(whom[0]) ? whom[0]! : null
+}
+
+// ---------------------------------------------------------------------------
+// The visit called by its own type.
+//
+// A "Mantenimiento" visit, moved, was called "tu cita de revisión" in the
+// confirmation (11 Dec 2026): a different type, so a different length and
+// price to the person reading it. After a booking or a move, a type word the
+// visit's own type does not have becomes "tu cita".
+// ---------------------------------------------------------------------------
+
+const TYPE_WORD = /(?<!\p{L})(tu|su)\s+(?:(?:cita|sesi[oó]n|visita)\s+de\s+)?(revisi[oó]n|ajuste|mantenimiento|primera\s+visita|informe|valoraci[oó]n|seguimiento|reevaluaci[oó]n)(?!\p{L})/giu
+
+function otherTypeNamed(text: string, visitType: string): boolean {
+  const own = plainText(visitType)
+  return [...text.matchAll(TYPE_WORD)].some((m) => !own.includes(plainText(m[2]!).replace(/\s+/g, ' ')))
+}
+
+function withOwnType(text: string, visitType: string): string {
+  const own = plainText(visitType)
+  return text.replace(TYPE_WORD, (found, det: string, word: string) => (own.includes(plainText(word).replace(/\s+/g, ' ')) ? found : `${det} cita`))
+}
+
+// ---------------------------------------------------------------------------
+// A draft that says it booked.
+//
+// A clinic whose receptionist only drafts had drafts reading "El martes 15 a
+// las 9:00 te lo dejo reservado" and "Te confirmo el lunes 14 a las 16:30.
+// Mi compañera te escribirá para confirmarlo" (10 and 11 Dec 2026). With no
+// book_appointment nothing was booked, and a person sending the draft as it
+// stood would have told them otherwise. A draft proposes; a colleague
+// confirms.
+// ---------------------------------------------------------------------------
+
+/** A sentence that states a booking. */
+const DRAFT_CLAIM = /(?<!\p{L})(?:te\s+confirmo|(?:te\s+)?l[oa]s?\s+dejo\s+(?:reservad|apuntad|confirmad)|te\s+dejo\s+(?:reservad|apuntad)|te\s+(?:l[oa]s?\s+)?reservo|te\s+(?:l[oa]s?\s+)?(?:he\s+)?(?:reservado|apuntado)|he\s+(?:reservado|apuntado)|queda(?:n)?\s+(?:reservad|confirmad|apuntad)|ya\s+est[aá]\s+reservad|reservado\s*:)/iu
+/** ...that does even without a time in it. */
+const DRAFT_CLAIM_UNTIMED = /(?<!\p{L})(?:(?:te\s+)?l[oa]s?\s+dejo\s+(?:reservad|apuntad)|te\s+(?:l[oa]s?\s+)?(?:he\s+)?reservado|he\s+reservado|queda(?:n)?\s+reservad|ya\s+est[aá]\s+reservad|reservado\s*:)/iu
+/** A conditional is an offer: "si te encaja, te lo reservo". */
+const CONDITIONAL = /(?<!\p{L})(?:si|cuando|en\s+cuanto|dime|d[ií]melo)(?!\p{L})/iu
+
+function draftSentences(text: string): string[] {
+  return text.split(/(?<=[.!?;])\s+|\n+/).map((s) => s.trim()).filter(Boolean)
+}
+
+/**
+ * The sentence of a reply written without book_appointment that says a time
+ * is booked, or null. `done` and `standing` as for unbookedClaim: times a
+ * tool confirmed, and the visits they already have, which may be restated.
+ */
+export function draftBookingClaim(text: string, done: Set<string>, standing: Set<string>): string | null {
+  for (const s of draftSentences(text)) {
+    if (s.startsWith('¿') || s.endsWith('?') || !DRAFT_CLAIM.test(s) || CONDITIONAL.test(s)) continue
+    const times = clockTimes(s)
+    if (!times.size) {
+      if (!done.size && DRAFT_CLAIM_UNTIMED.test(s)) return s
+      continue
+    }
+    if ([...times].some((t) => !done.has(t) && !standing.has(t))) return s
+  }
+  return null
+}
+
+/** What is said to the model when a reply it cannot book with says it booked. */
+export function draftClaimNote(sentence: string): string {
+  return `[Note from the clinic system, not from the patient] Your reply says "${sentence.slice(0, 200)}", but you cannot book: nothing is booked until a colleague does it. Never say a time is booked, reserved or confirmed ("te confirmo", "te lo dejo reservado", "te reservo"). Propose the time ("te propongo el lunes 14 a las 16:30") or say your colleague will book it and confirm it. Write only the message.`
+}
+
+/** The words of a booking claim turned into a proposal, when a second try still made one. */
+export function withoutDraftClaim(text: string, done: Set<string>, standing: Set<string>): string {
+  let out = text
+  for (let i = 0; i < 5; i++) {
+    const claim = draftBookingClaim(out, done, standing)
+    if (!claim) break
+    const mended = claim
+      .replace(/(?<!\p{L})(t)e\s+confirmo(?!\p{L})/iu, (_, t: string) => `${t}e propongo`)
+      .replace(/(?<!\p{L})(?:te\s+)?(l[oa]s?)\s+dejo\s+(?:reservad|apuntad|confirmad)[oa]s?(?!\p{L})/iu, (_, it: string) => `se lo paso a mi compañera para que te ${it.toLowerCase()} confirme`)
+      .replace(/(?<!\p{L})te\s+(l[oa]s?)\s+reservo(?!\p{L})/iu, (_, it: string) => `se lo paso a mi compañera para que te ${it.toLowerCase()} reserve`)
+      .replace(/(?<!\p{L})te\s+reservo(?!\p{L})/iu, 'le pido a mi compañera que te reserve')
+      .replace(/(?<!\p{L})(?:te\s+)?(?:l[oa]s?\s+)?(?:he\s+)?reservado(?!\p{L})/iu, 'le he pedido a mi compañera que te reserve')
+    if (mended === claim) break
+    out = out.replace(claim, capitalise(mended))
+  }
+  return out
 }

@@ -1,6 +1,6 @@
 import { announceHandover, type ReceptionistTarget } from '~/server/utils/receptionistSend'
 import { receptionistHandlesNewLeads } from '~/server/utils/receptionist'
-import { autoReplyNow, campaignNeedsNoAnswer, clinicOpenAt, UNSENT_DRAFT_MINUTES, UNSENT_DRAFT_OUTCOMES } from '~/utils/receptionistAutoReply'
+import { answersWhatAPersonAsked, autoReplyNow, campaignNeedsNoAnswer, clinicOpenAt, onlySaysItWasAMistake, sentBySystem, UNSENT_DRAFT_MINUTES, UNSENT_DRAFT_OUTCOMES, type WordedMessage } from '~/utils/receptionistAutoReply'
 import type { BusinessHours } from '~/utils/businessHours'
 import { isAiPaused } from '~/server/utils/receptionistPause'
 
@@ -94,7 +94,7 @@ export async function resumeHeldReplies(supabase: any, opts: { url: string; secr
   const done: { key: string; outcome: string }[] = []
   for (const row of newest.values()) {
     try {
-      const outcome = await resumeOne(supabase, row, answering.has(row.account_id), opts, open.has(row.account_id))
+      const outcome = await resumeOne(supabase, row, answering.has(row.account_id), opts, open.get(row.account_id) ?? null)
       if (outcome) done.push({ key: row.conversation_key, outcome })
     } catch (err) {
       console.error(`[receptionist] could not resume the held reply in ${row.conversation_key}:`, (err as Error)?.message ?? err)
@@ -103,27 +103,35 @@ export async function resumeHeldReplies(supabase: any, opts: { url: string; secr
   return done
 }
 
-/**
- * Whether everything they wrote since the clinic last wrote is courtesy that
- * wants no answer ("Vale, gracias", a thanks, an emoji): campaignNeedsNoAnswer.
- */
-async function onlyCourtesySinceClinic(supabase: any, accountId: string, leadId: string | null, patientId: string | null): Promise<boolean> {
+/** The conversation's last messages, oldest first, as the checks below read them. */
+async function recentMessages(supabase: any, accountId: string, leadId: string | null, patientId: string | null): Promise<WordedMessage[]> {
   const recent = (query: any) => query.eq('account_id', accountId).order('created_at', { ascending: false }).limit(10)
+  const columns = 'direction, body_preview, created_at, sent_by_ai, template_name, rule_id, automation_action_id, origin'
   const reads: Promise<{ data: unknown[] | null }>[] = []
-  if (leadId) reads.push(recent(supabase.from('whatsapp_messages').select('direction, body_preview, created_at').eq('lead_id', leadId)))
+  if (leadId) reads.push(recent(supabase.from('whatsapp_messages').select(columns).eq('lead_id', leadId)))
   if (patientId) {
-    reads.push(recent(supabase.from('whatsapp_messages').select('direction, body_preview, created_at').eq('patient_id', patientId)))
-    reads.push(recent(supabase.from('patient_app_messages').select('direction, body, created_at').eq('patient_id', patientId)))
+    reads.push(recent(supabase.from('whatsapp_messages').select(columns).eq('patient_id', patientId)))
+    reads.push(recent(supabase.from('patient_app_messages').select('direction, body, created_at, sent_by_ai').eq('patient_id', patientId)))
   }
-  const messages = (await Promise.all(reads))
-    .flatMap(({ data }) => (data ?? []) as { direction: string; body_preview?: string | null; body?: string | null; created_at: string }[])
-    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+  type Row = { direction: string; body_preview?: string | null; body?: string | null; created_at: string; sent_by_ai?: boolean | null; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null }
+  return (await Promise.all(reads))
+    .flatMap(({ data }) => (data ?? []) as Row[])
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
+    .map((m) => ({ direction: m.direction, body: m.body_preview ?? m.body ?? '', createdAt: m.created_at, sentByAi: m.sent_by_ai === true, automated: sentBySystem(m) }))
+}
+
+/**
+ * Whether everything they wrote since the clinic last wrote wants no answer:
+ * courtesy ("Vale, gracias", a thanks, an emoji: campaignNeedsNoAnswer), or
+ * only that their last message was a mistake (onlySaysItWasAMistake).
+ */
+function nothingToAnswer(messages: WordedMessage[]): boolean {
   const since: string[] = []
-  for (const m of messages) {
-    if (m.direction !== 'inbound') break
-    since.push(m.body_preview ?? m.body ?? '')
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]!.direction !== 'inbound') break
+    since.unshift(messages[i]!.body)
   }
-  return campaignNeedsNoAnswer(since)
+  return campaignNeedsNoAnswer(since) || onlySaysItWasAMistake(since)
 }
 
 type HeldRow = { id: string; account_id: string; conversation_key: string; kind: 'lead' | 'patient'; outcome?: string; answers_through: string | null; created_at: string }
@@ -133,8 +141,9 @@ async function resumeOne(
   row: HeldRow,
   answeringNow: boolean,
   opts: { url: string; secret: string },
-  // The clinic is open now: somebody from the team is about.
-  clinicOpen = false,
+  // The clinic is open now: somebody from the team is about. Null: it has no
+  // hours set, unknown.
+  clinicOpen: boolean | null = false,
 ): Promise<string | null> {
   const leadId = row.kind === 'lead' ? row.conversation_key.replace(/^lead:/, '') : null
   const patientId = row.kind === 'patient' ? row.conversation_key : null
@@ -197,8 +206,11 @@ async function resumeOne(
 
   // A draft nobody sent for "Vale, gracias" after a colleague's message is
   // not a question waiting: it was answered by not answering. It made a
-  // "mensaje sin contestar" task all the same (3 Dec 2026).
-  if (unsentDraft && (await onlyCourtesySinceClinic(supabase, row.account_id, leadId, patientId))) {
+  // "mensaje sin contestar" task all the same (3 Dec 2026). Nor is a reply
+  // held for "Pues me he equivocado de nombre", written after a colleague's
+  // message: it became a task saying nobody had answered her (11 Dec 2026).
+  const messages = await recentMessages(supabase, row.account_id, leadId, patientId)
+  if (nothingToAnswer(messages)) {
     return (await settle('dismissed')) ? 'dismissed' : null
   }
 
@@ -214,7 +226,12 @@ async function resumeOne(
   // replies in 21 conversations at one clinic, 21 Nov - 1 Dec 2026). Out of
   // hours nobody is about, and the receptionist still answers: an MRI sent at
   // 19:03 sat unanswered until morning when it did not (29 Oct 2026).
-  const theirConversation = row.outcome === 'held_person' && clinicOpen
+  // A clinic with no opening hours is not known to be closed: somebody who
+  // was writing an hour ago may well be there. And an answer to what a person
+  // asked or proposed is theirs at any hour (answersWhatAPersonAsked): it was
+  // resent to an owner's patients twice in three days at a clinic with no
+  // hours set (7 and 9 Dec 2026).
+  const theirConversation = row.outcome === 'held_person' && (clinicOpen !== false || answersWhatAPersonAsked(messages))
   if (!unsentDraft && !theirConversation && answeringNow && (await receptionistHandlesNewLeads(supabase, row.account_id))) {
     if (!(await settle('resent'))) return null
     const { error } = await supabase.rpc('dispatch_receptionist_reply', {
@@ -237,16 +254,13 @@ async function resumeOne(
   return 'handed_over'
 }
 
-/** Accounts whose first clinic is open at `now` by its hours (clinicOpenAt); none without hours. */
-async function accountsOpenNow(supabase: any, accountIds: string[], now: Date): Promise<Set<string>> {
-  if (!accountIds.length) return new Set()
+/** Whether each account's first clinic is open at `now` by its hours (clinicOpenAt): null with no hours set. */
+async function accountsOpenNow(supabase: any, accountIds: string[], now: Date): Promise<Map<string, boolean | null>> {
+  const open = new Map<string, boolean | null>()
+  if (!accountIds.length) return open
   const { data: clinics } = await supabase.from('clinics').select('account_id, timezone, business_hours, created_at').in('account_id', accountIds).is('archived_at', null).order('created_at')
-  const seen = new Set<string>()
-  const open = new Set<string>()
   for (const clinic of (clinics ?? []) as { account_id: string; timezone: string | null; business_hours: BusinessHours | null }[]) {
-    if (seen.has(clinic.account_id)) continue
-    seen.add(clinic.account_id)
-    if (clinicOpenAt(now, clinic.timezone, clinic.business_hours) === true) open.add(clinic.account_id)
+    if (!open.has(clinic.account_id)) open.set(clinic.account_id, clinicOpenAt(now, clinic.timezone, clinic.business_hours))
   }
   return open
 }

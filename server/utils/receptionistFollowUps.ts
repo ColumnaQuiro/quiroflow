@@ -3,10 +3,9 @@ import { announceHandover, sendAsReceptionist, type ReceptionistTarget } from '~
 import { accountsAnsweringNow } from '~/server/utils/receptionistHeld'
 import { hasReceptionist } from '~/server/utils/requireGrowth'
 import { isWithin24hWindow } from '~/server/utils/whatsappSend'
-import { choiceLanguage } from '~/utils/cancellationReason'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { offersTimes } from '~/utils/receptionistFollowThrough'
-import { NUDGE_EVERY_DAYS, agreedText, followUpDecision, followUpTaskReason, nudgeDueAt, nudgeText, type FollowUpKind } from '~/utils/receptionistConversion'
+import { NUDGE_EVERY_DAYS, agreedText, followUpDecision, followUpLanguage, followUpTaskReason, nudgeDueAt, nudgeText, type FollowUpKind } from '~/utils/receptionistConversion'
 import { isAiPaused } from '~/server/utils/receptionistPause'
 
 // The receptionist writing first.
@@ -209,7 +208,8 @@ async function runOne(event: H3Event, supabase: any, row: FollowUpRow, now: Date
   if (decision === 'send') {
     // Claimed first: a tick that is cut off after sending must not send again.
     if (!(await finish(supabase, row.id, 'sent', now))) return 'taken'
-    const text = row.kind === 'agreed' ? agreedText(name, choiceLanguage(language)) : nudgeText(name, choiceLanguage(language))
+    const written = followUpLanguage(...(await conversationSoFar(supabase, row, leadId, patientId)), language)
+    const text = row.kind === 'agreed' ? agreedText(name, written) : nudgeText(name, written)
     try {
       await sendAsReceptionist(event, supabase, row.account_id, target, text)
       return 'sent'
@@ -225,4 +225,32 @@ async function runOne(event: H3Event, supabase: any, row: FollowUpRow, now: Date
   if (!(await finish(supabase, row.id, 'task', now))) return 'taken'
   await announceHandover(supabase, row.account_id, target, person, followUpTaskReason(row.kind))
   return 'task'
+}
+
+/**
+ * What they last wrote (oldest first) and the receptionist's last reply, for
+ * the language a follow-up is written in. Voice notes count by their
+ * transcript.
+ */
+async function conversationSoFar(supabase: any, row: FollowUpRow, leadId: string | null, patientId: string | null): Promise<[string[], string | null]> {
+  try {
+    const scope = (query: any) => (leadId ? query.eq('lead_id', leadId) : query.eq('patient_id', patientId))
+    const { data: wa } = await scope(
+      supabase.from('whatsapp_messages').select('direction, sent_by_ai, body_preview, transcript, created_at').eq('account_id', row.account_id).order('created_at', { ascending: false }).limit(20),
+    )
+    const messages = ((wa ?? []) as { direction: string; sent_by_ai: boolean | null; body_preview: string | null; transcript: string | null; created_at: string }[])
+      .map((m) => ({ inbound: m.direction === 'inbound', ai: m.sent_by_ai === true, text: (m.transcript || m.body_preview || '').trim(), at: m.created_at }))
+    if (!leadId && patientId && row.channel === 'app') {
+      const { data: app } = await supabase.from('patient_app_messages').select('direction, sent_by_ai, body, created_at').eq('account_id', row.account_id).eq('patient_id', patientId).order('created_at', { ascending: false }).limit(20)
+      for (const m of (app ?? []) as { direction: string; sent_by_ai: boolean | null; body: string | null; created_at: string }[]) {
+        messages.push({ inbound: m.direction === 'inbound', ai: m.sent_by_ai === true, text: (m.body ?? '').trim(), at: m.created_at })
+      }
+    }
+    messages.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    const inbound = messages.filter((m) => m.inbound && m.text).map((m) => m.text)
+    const lastReply = [...messages].reverse().find((m) => !m.inbound && m.ai && m.text)?.text ?? null
+    return [inbound, lastReply]
+  } catch {
+    return [[], null]
+  }
 }

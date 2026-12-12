@@ -19,6 +19,7 @@ import {
 } from '~/utils/receptionistSlots'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, startOfLocalDate } from '~/utils/clinicClock'
 import { practitionerHoursAt, type BusinessHours, type DayHoursRow } from '~/utils/businessHours'
+import { hoursTheTeamAnswers } from '~/utils/receptionistHandover'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
 import { patientAge } from '~/utils/patientAge'
 import { typeAsksForDeposit } from '~/utils/depositRelease'
@@ -790,7 +791,17 @@ export async function loadReceptionistCalendar(
     return fallback()
   }
   const timeZone = clinics?.[0]?.timezone || DEFAULT_CLINIC_TIMEZONE
-  const businessHours = (clinics?.[0]?.business_hours ?? null) as BusinessHours | null
+  // When the team is there to answer a handover: the clinic's hours, on the
+  // days somebody sees patients (hoursTheTeamAnswers). A read that fails
+  // leaves the clinic's hours as they are.
+  const { data: seeing } = await supabase
+    .from('team_members')
+    .select('business_hours')
+    .eq('account_id', accountId)
+    .eq('is_practitioner', true)
+    .eq('online_booking_enabled', true)
+    .is('deleted_at', null)
+  const businessHours = hoursTheTeamAnswers((clinics?.[0]?.business_hours ?? null) as BusinessHours | null, ((seeing ?? []) as { business_hours: unknown }[]).map((m) => m.business_hours as BusinessHours | null))
   if (!clinics?.length || offeredTypes.length === 0) return fallback(timeZone, businessHours)
 
   try {

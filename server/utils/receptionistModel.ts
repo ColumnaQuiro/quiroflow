@@ -7,7 +7,7 @@ import { availabilityLists, FREE_TIMES_MAX_DAYS, FREE_TIMES_MAX_TIMES, parseFree
 import { clinicDateOf, clinicStamp, startOfLocalDate } from '~/utils/clinicClock'
 import { briefingLeak } from '~/utils/receptionistGuard'
 import { isNoReply, replyActed } from '~/utils/receptionistAutoReply'
-import { FIXED_IN_CODE, fixStyle, styleNote, styleProblems, type StyleContext } from '~/utils/receptionistStyle'
+import { FIXED_IN_CODE, draftBookingClaim, draftClaimNote, fixStyle, styleNote, styleProblems, withoutDraftClaim, type StyleContext } from '~/utils/receptionistStyle'
 import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt } from '~/utils/receptionistPrompt'
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
@@ -16,10 +16,11 @@ import { depositOfferNote, mentionsDeposit } from '~/utils/depositRelease'
 import { findTypeByName, movesWithAnyone, namedByThem, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
-import { contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
+import { claimEndOnClosedDay, contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
 import { languageNote, languageProblem, theirLanguage } from '~/utils/receptionistLanguageCheck'
 import { REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, reasonAsksForTimes, sameTimesAsLastOffer } from '~/utils/receptionistRepeatOffer'
 import { shiftDate } from '~/utils/automationTriggerMatch'
+import { callsTimeInvalid, impossibleTime, impossibleTimeNote, ownVisitsIn, ownVisitsNote } from '~/utils/receptionistAskedTimes'
 import { teamBackOnNote, withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
 
 // How the receptionist talks to the model, for all three of its callers --
@@ -288,8 +289,12 @@ export function freeTimesLookup(
     const usualDays = widened && whose.practitionerIds ? await workingDaysOf(calendarClient, accountId, whose.practitionerIds) : null
     const widenedNote = widened ? ` Their usual chiropractor has no hours on those days (a day off, or no longer booked online), so these are the rest of the team's: say they are with another chiropractor, and book with any_chiropractor true.${usualDays ? ` ${usualDays} If they would rather keep their own, look up one of those days.` : ''}` : ''
     const firstVisitNote = firstVisitMove && !withWhom ? ' These are the whole team\'s: a first visit moves to whoever is free first. Offer the earliest that suit them, whoever they are with; offer_times says who each one is with.' : ''
+    // Their own visits in those days (ownVisitsNote): someone asking for
+    // "la semana que viene" with two visits that week already was offered
+    // two more (11 Dec 2026).
+    const theirVisits = forName ? '' : ownVisitsNote(ownVisitsIn((booked?.appointments ?? []).map((a) => ({ stamp: clinicStamp(a.startsAt, timeZone) })), query.from, shiftDate(query.from, query.days - 1), moveOn ? moveOn.replace('T', ' ') : null))
     return {
-      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}`, ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
+      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}`, ...(theirVisits ? [theirVisits] : []), ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
       isError: false,
       source: {
         from: query.from,
@@ -436,6 +441,12 @@ async function runOnce(
      */
     mustHandOver?: string | null
     /**
+     * Why a hand_over_to_colleague with this reason is refused, or null when
+     * it stands: someone new whose only reason is an old accident is booked,
+     * not handed over (oldInjuryHandOverRefusal, 4 Dec 2026).
+     */
+    refuseHandOver?: ((reason: string) => string | null) | null
+    /**
      * Offer book_appointment (receptionistBooking.ts): only when the reply is
      * sent without review, so a calendar change is never made behind a draft
      * a person has not read yet.
@@ -517,6 +528,16 @@ async function runOnce(
   },
 ): Promise<ReceptionistRun> {
   const messages: Anthropic.MessageParam[] = [...opts.messages]
+  // A clock time that cannot be one ("13:90"): asked back as the time it
+  // most likely is, never called invalid (5 Dec 2026).
+  const lastTheirs = [...opts.messages].reverse().find((m) => m.role === 'user')
+  const impossible = lastTheirs ? impossibleTime([messageText(lastTheirs.content)]) : null
+  if (impossible && lastTheirs) {
+    const at = messages.lastIndexOf(lastTheirs)
+    const blocks = typeof lastTheirs.content === 'string' ? [{ type: 'text' as const, text: lastTheirs.content }] : [...lastTheirs.content]
+    messages[at] = { role: 'user', content: [...blocks, { type: 'text', text: impossibleTimeNote(impossible) }] }
+  }
+  let invalidTimeRewritten = false
   // What the checks in code did to this reply, and what it cost, for its
   // record (receptionist_reply_traces).
   const checks: string[] = []
@@ -602,6 +623,9 @@ async function runOnce(
     toolUses.push({ name: 'book_appointment', input: opts.alreadyBooked.input, ok: true })
   }
   let claimRewritten = false
+  // Whether a reply written without book_appointment that says it booked
+  // was sent back once (draftBookingClaim).
+  let draftClaimRewritten = false
   // Whether a reply misstating the time of their own visit was sent back once.
   let timeRewritten = false
   // Whether a reply breaking the house style (styleProblems) was already
@@ -728,6 +752,22 @@ async function runOnce(
         messages.push({ role: 'user', content: unsent(unbookedClaimNote(claim, { noVisits: (opts.standingTimes?.size ?? 0) === 0 })) })
         continue
       }
+      // Without book_appointment -- a draft, or a clinic that does not let
+      // it book -- nothing it says is booked: "te lo dejo reservado" in a
+      // draft (10 and 11 Dec 2026) goes back once, and is turned into a
+      // proposal in code the second time (utils/receptionistStyle.ts).
+      const draftClaim = !opts.book && text && !isNoReply(text) ? draftBookingClaim(text, done, opts.standingTimes ?? new Set()) : null
+      if (draftClaim && !draftClaimRewritten) {
+        draftClaimRewritten = true
+        checks.push('draft_claim_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: unsent(draftClaimNote(draftClaim)) })
+        continue
+      }
+      if (draftClaim) {
+        text = withoutDraftClaim(text, done, opts.standingTimes ?? new Set())
+        checks.push('draft_claim_mended')
+      }
       // Their visit's time is the diary's: a reply giving it another, because
       // they insisted, goes back once and is refused the second time.
       // The times offer_times offered in this reply are offers, not their
@@ -789,12 +829,28 @@ async function runOnce(
         messages.push({ role: 'user', content: unsent(onlyClaimNote(onlyClaim, others)) })
         continue
       }
+      // "No tenemos huecos por la mañana hasta el domingo 20": the lead chose
+      // the Sunday and was told the clinic is closed on Sundays (7 Dec 2026).
+      // The day a claim runs to is the last one the clinic is open.
+      const closedEnd = fullClaim && !contradicted ? claimEndOnClosedDay(fullClaim.sentence, opts.freeTimes!.from, sources) : null
+      if (fullClaim && closedEnd && text.includes(fullClaim.sentence)) {
+        text = text.replace(fullClaim.sentence, closedEnd)
+        checks.push('closed_day_end_in_code')
+      }
       const skipped = fullClaim && offering && !fullClaimRewritten ? skippedFreeTime(fullClaim, offeredSlots, sources) : null
       if (fullClaim && skipped) {
         fullClaimRewritten = true
         checks.push('skipped_week_rewritten')
         messages.push({ role: 'assistant', content: message.content })
         messages.push({ role: 'user', content: unsent(skippedNote(fullClaim, skipped)) })
+        continue
+      }
+      // "13:90 no es una hora válida": back once to ask what they meant.
+      if (impossible && text && !invalidTimeRewritten && callsTimeInvalid(text)) {
+        invalidTimeRewritten = true
+        checks.push('invalid_time_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: unsent(impossibleTimeNote(impossible)) })
         continue
       }
       // The same two times they have just answered with something else
@@ -838,7 +894,10 @@ async function runOnce(
       // The house style, checked in code (utils/receptionistStyle.ts): what
       // needs rewording goes back once -- not after a booking, which a second
       // round must not be tempted to repeat -- and the rest is mended here.
-      const needsWords = text ? styleProblems(text, opts.teamNames, styleContext).filter((problem) => !FIXED_IN_CODE.includes(problem)) : []
+      // Who the times are with, and the type of a visit it booked or moved.
+      const withWhom = offering ? [...new Set((offer?.slots ?? []).map((slot) => slot.practitionerName ?? '').filter(Boolean))] : []
+      const styleNow: StyleContext = { ...styleContext, ...(withWhom.length ? { offeredWith: withWhom } : {}), ...(bookedDetails ? { visitType: bookedDetails.typeName } : {}) }
+      const needsWords = text ? styleProblems(text, opts.teamNames, styleNow).filter((problem) => !FIXED_IN_CODE.includes(problem)) : []
       if (needsWords.length && !styleRewritten && !booked) {
         styleRewritten = true
         checks.push('style_rewritten')
@@ -846,7 +905,7 @@ async function runOnce(
         messages.push({ role: 'user', content: unsent(styleNote(needsWords)) })
         continue
       }
-      const reply = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleContext) : text
+      const reply = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleNow) : text
       const leak = reply ? briefingLeak(reply, opts.internalNotes) : null
       if (leak) {
         console.warn(`[receptionist] withheld a draft for ${opts.logLabel}: it ${leak}`)
@@ -904,7 +963,9 @@ async function runOnce(
           if (!result.isError) {
             booked = true
             bookedVisit = true
-            bookedDetails = (result as { booked?: BookedDetails }).booked ?? null
+            // "Already done" (the same visit asked for twice) books nothing new:
+            // a visit booked in code before the model was asked stays this reply's.
+            bookedDetails = (result as { booked?: BookedDetails }).booked ?? bookedDetails
           }
         } else if (use.name === 'cancel_appointment' && opts.cancel) {
           result = await opts.cancel(use.input).catch((err) => {
@@ -975,7 +1036,10 @@ async function runOnce(
           const reason = String((use.input as { reason?: unknown })?.reason ?? '').trim().slice(0, 300)
           // The handover stands either way: a reason that says nothing is
           // asked for again, never a cause to lose the handover itself.
-          if (handoverReasonSaysNothing(reason)) {
+          const refusal = mustHandOver ? null : opts.refuseHandOver?.(reason) ?? null
+          if (refusal) {
+            result = { content: refusal, isError: true }
+          } else if (handoverReasonSaysNothing(reason)) {
             handedOver = handedOver ?? UNEXPLAINED_HANDOVER_REASON
             result = { content: `Your colleagues have been told, but "${reason}" tells them nothing. Call hand_over_to_colleague again with the reason as one full sentence in Spanish: what the person needs and why you handed it over.`, isError: true }
           } else {

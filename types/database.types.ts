@@ -7309,6 +7309,7 @@ export type Database = {
       patient_files: {
         Row: {
           account_id: string
+          appointment_id: string | null
           compressed_at: string | null
           created_at: string
           external_reference: string | null
@@ -7317,6 +7318,7 @@ export type Database = {
           id: string
           is_xray: boolean
           patient_id: string
+          patient_note: string | null
           resized_at: string | null
           size_bytes: number | null
           storage_path: string | null
@@ -7326,6 +7328,7 @@ export type Database = {
         }
         Insert: {
           account_id: string
+          appointment_id?: string | null
           compressed_at?: string | null
           created_at?: string
           external_reference?: string | null
@@ -7334,6 +7337,7 @@ export type Database = {
           id?: string
           is_xray?: boolean
           patient_id: string
+          patient_note?: string | null
           resized_at?: string | null
           size_bytes?: number | null
           storage_path?: string | null
@@ -7343,6 +7347,7 @@ export type Database = {
         }
         Update: {
           account_id?: string
+          appointment_id?: string | null
           compressed_at?: string | null
           created_at?: string
           external_reference?: string | null
@@ -7351,6 +7356,7 @@ export type Database = {
           id?: string
           is_xray?: boolean
           patient_id?: string
+          patient_note?: string | null
           resized_at?: string | null
           size_bytes?: number | null
           storage_path?: string | null

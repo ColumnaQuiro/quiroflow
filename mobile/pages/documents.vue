@@ -29,6 +29,8 @@ const { documents, loading, loadError, reload, busyId, open } = usePatientDocume
               {{ new Date(file.created_at).toLocaleDateString(locale) }}
               <template v-if="fileSizeLabel(file.size_bytes)"> &middot; {{ fileSizeLabel(file.size_bytes) }}</template>
             </p>
+            <!-- What the practitioner wrote with it (a Pizarra sent from the visit). -->
+            <p v-if="file.patient_note" class="mt-1.5 whitespace-pre-line text-[13px] leading-[1.45] text-ink-700" data-cy="document-note">{{ file.patient_note }}</p>
           </div>
           <button
             type="button"

@@ -51,16 +51,18 @@ const initials = computed(() =>
         <div class="min-w-0 flex-1">
           <div class="flex items-baseline justify-between gap-3">
             <p class="font-normal text-ink-900">{{ appointmentType.name }}</p>
-            <span class="shrink-0 tabular-nums font-normal text-ink-900">{{ formatPrice(priceCents) }}</span>
+            <!-- A free visit shows no amounts at all: "0,00 €" three times over
+                 says nothing and reads as a bill. -->
+            <span v-if="priceCents > 0" class="shrink-0 tabular-nums font-normal text-ink-900" data-cy="booking-summary-price">{{ formatPrice(priceCents) }}</span>
           </div>
           <p v-if="durationMinutes" class="text-ink-muted">{{ durationMinutes }} min</p>
           <p v-if="description" class="mt-1 whitespace-pre-line break-words text-ink-700" data-cy="booking-summary-description">{{ description }}</p>
-          <div v-if="onlinePaymentRequired !== undefined" class="mt-1.5 space-y-0.5 text-xs">
-            <div class="flex items-center justify-between">
+          <div v-if="onlinePaymentRequired !== undefined && priceCents > 0" class="mt-1.5 space-y-0.5 text-xs" data-cy="booking-summary-split">
+            <div v-if="dueNowCents > 0" class="flex items-center justify-between">
               <span class="text-ink-muted">{{ say({ es: 'Pagar ahora', en: 'Pay now', fr: 'À payer maintenant' }) }}</span>
               <span class="tabular-nums font-normal text-ink-900">{{ formatPrice(dueNowCents) }}</span>
             </div>
-            <div class="flex items-center justify-between">
+            <div v-if="dueAtVisitCents > 0" class="flex items-center justify-between">
               <span class="text-ink-muted">{{ say({ es: 'Pagar en la consulta', en: 'Pay at the clinic', fr: 'À payer au cabinet' }) }}</span>
               <span class="tabular-nums font-normal text-ink-900">{{ formatPrice(dueAtVisitCents) }}</span>
             </div>

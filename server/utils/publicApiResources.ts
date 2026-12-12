@@ -25,6 +25,9 @@ export interface ApiResource {
   sortable: string[]
   defaultOrder: { column: string; ascending: boolean }
   baseFilters?: { column: string; op: 'is_null' | 'eq'; value?: unknown }[]
+  // The table has the integration-owned `metadata` map, so a list accepts
+  // ?metadata[key]=value (publicApiQuery.ts).
+  metadataFilter?: boolean
   serialize: (row: Record<string, any>) => Record<string, unknown>
 }
 
@@ -52,6 +55,7 @@ export const patientsResource: ApiResource = {
   },
   sortable: ['created_at', 'first_name', 'last_name', 'date_of_birth'],
   defaultOrder: { column: 'created_at', ascending: false },
+  metadataFilter: true,
   serialize: (row) => ({
     id: row.id,
     first_name: row.first_name,
@@ -107,6 +111,7 @@ export const appointmentsResource: ApiResource = {
   },
   sortable: ['starts_at', 'ends_at', 'created_at'],
   defaultOrder: { column: 'starts_at', ascending: false },
+  metadataFilter: true,
   // Cancelling through the API soft-deletes rather than dropping the row, so
   // without this every list would keep returning cancelled-and-removed
   // appointments forever.

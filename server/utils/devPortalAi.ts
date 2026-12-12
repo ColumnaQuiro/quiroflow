@@ -216,7 +216,7 @@ export function devPortalLlmsTxt() {
     lines.push('', `## ${section.en}`, '')
     for (const page of section.pages) lines.push(`- [${page.en}](${DEV_PORTAL_ORIGIN}/${page.slug}.md): ${page.summary}`)
   }
-  lines.push('', '## Optional', '', `- [OpenAPI 3.1 document](${API_BASE_URL}/openapi.json): the machine-readable contract the reference is built from`)
+  lines.push('', '## Optional', '', `- [OpenAPI 3.1 document](${API_BASE_URL}/openapi.json): the machine-readable contract the reference is built from`, `- [Postman collection](${API_BASE_URL}/postman.json): every endpoint, generated from the OpenAPI document, with a bearer-token variable`)
   return `${lines.join('\n')}\n`
 }
 
@@ -251,7 +251,7 @@ QuiroFlow is practice-management software for chiropractic clinics. Its API is R
 - **Ids are UUIDs.** An id from another clinic behaves exactly like one that does not exist (\`404\`).
 - **Unknown filters and fields are refused** with \`400 invalid_request\`, never silently ignored. Check the reference for the field list instead of guessing.
 - **Your own ids:** patients and appointments take an \`external_reference\`, unique per clinic. A second record with the same one is a \`409 conflict\`, so it is safe to retry a create that carries it.
-- **metadata** on patients and appointments holds your own key/value pairs (strings only, ${METADATA_MAX_KEYS} keys at most). A \`PATCH\` merges the keys sent; a key set to \`null\` is removed. It is not filterable: use \`external_reference\` to look a record up.
+- **metadata** on patients and appointments holds your own key/value pairs (strings only, ${METADATA_MAX_KEYS} keys at most). A \`PATCH\` merges the keys sent; a key set to \`null\` is removed. Lists filter on it with \`metadata[key]=value\` (exact string match, several keys ANDed); to look one record up by your own id, prefer \`external_reference\`.
 
 ## Reading lists
 
@@ -266,6 +266,13 @@ QuiroFlow is practice-management software for chiropractic clinics. Its API is R
 1. \`GET /practitioners\`, \`GET /appointment-types\` and \`GET /clinics\` for the ids.
 2. \`GET /availability\` for slots that are really free: it applies the clinic's own hours, durations and booking rules.
 3. \`POST /appointments\` with a slot it returned. The checks run again on create, so a slot taken in the meantime is a \`409\`.
+
+## Keeping a copy in sync
+
+- Deletions: \`GET /deleted?since=<ISO>\` lists patients and appointments deleted at or after \`since\` (\`id\`, \`type\`, \`deleted_at\`, oldest first; \`type=patient|appointment\` narrows it). Store the last \`deleted_at\` you processed and pass it next time; an id may come back twice, so make the delete idempotent.
+- A patient merged into another is listed as deleted; their appointments move to the surviving patient and keep their ids.
+- A cancelled appointment is **not** deleted: it stays in \`GET /appointments\` with \`status: "cancelled"\`.
+- Each type needs the read scope of the records themselves (\`patients:read\`, \`appointments:read\`).
 
 ## Errors and retries
 

@@ -128,7 +128,13 @@ export const DEV_PORTAL_SECTIONS: DevPortalSection[] = [
       { slug: 'errors', en: 'Errors', es: 'Errores', summary: 'The error response shape and every status and error code the API returns.' },
       { slug: 'rate-limits', en: 'Rate limits', es: 'Límites de uso', summary: 'Requests per window per token, the X-RateLimit headers, and what to do on a 429.' },
       { slug: 'idempotency', en: 'Safe retries', es: 'Reintentos seguros', summary: 'The Idempotency-Key header: retry a POST without creating something twice.' },
-      { slug: 'metadata', en: 'Metadata', es: 'Metadatos', summary: 'Keep your own key/value pairs on patients and appointments.' },
+      { slug: 'metadata', en: 'Metadata', es: 'Metadatos', summary: 'Keep your own key/value pairs on patients and appointments, and filter lists on them.' },
+      {
+        slug: 'sync',
+        en: 'Keeping in sync',
+        es: 'Sincronización',
+        summary: 'Keep a copy current: new and changed records, GET /deleted for what was deleted or merged, and finding records by your own keys.',
+      },
     ],
   },
   {

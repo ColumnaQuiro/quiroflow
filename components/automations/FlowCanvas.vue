@@ -86,6 +86,12 @@ function onPointerUp(e: PointerEvent) {
   drag = null
 }
 function onWheel(e: WheelEvent) {
+  // The step menu floats inside the canvas: a scroll over it scrolls its
+  // list, not the flow behind it (and a pinch over it zooms neither).
+  if ((e.target as HTMLElement).closest('[role="menu"]')) {
+    if (e.ctrlKey || e.metaKey) e.preventDefault()
+    return
+  }
   if (e.ctrlKey || e.metaKey) {
     e.preventDefault()
     const rect = viewport.value!.getBoundingClientRect()
@@ -165,9 +171,13 @@ const menuStyle = computed(() => {
   if (!p || !el) return {}
   const x = p.x * zoom.value + pan.value.x + 22
   const y = p.y * zoom.value + pan.value.y - 20
+  const top = Math.max(8, Math.min(y, el.clientHeight - 420))
   return {
     left: `${Math.max(8, Math.min(x, el.clientWidth - 308))}px`,
-    top: `${Math.max(8, Math.min(y, el.clientHeight - 420))}px`,
+    top: `${top}px`,
+    // The canvas clips what overflows it, so the menu ends above its bottom
+    // edge and scrolls inside, rather than hiding its last steps.
+    maxHeight: `min(520px, 70vh, ${Math.max(160, el.clientHeight - top - 8)}px)`,
   }
 })
 function pickStep(type: string) {

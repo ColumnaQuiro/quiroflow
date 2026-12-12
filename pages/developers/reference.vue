@@ -163,7 +163,9 @@ function curlFor(method: string, path: string) {
     <template v-else-if="spec">
       <p>
         Base URL <code>{{ serverUrl }}</code>. Every endpoint needs a bearer token; the scope each one requires is shown beside it. Fetch
-        the <a href="/api/public/v1/openapi.json">OpenAPI 3.1 description</a> to generate a client.
+        the <a href="/api/public/v1/openapi.json">OpenAPI 3.1 description</a> to generate a client, or import the
+        <a href="/api/public/v1/postman.json" data-cy="postman-link">Postman collection</a> (File → Import → Link) and set its
+        <code>apiToken</code> variable.
       </p>
 
       <section v-for="group in groups" :key="group.name" class="mt-9">

@@ -42,6 +42,24 @@ const ENTRIES = [
     },
   },
   {
+    date: '2026-12-12',
+    version: 'v1',
+    title: 'Connect an AI assistant to a clinic',
+    changes: [
+      'QuiroFlow is an MCP server at https://app.quiroflow.com/api/mcp. Claude, ChatGPT, Cursor or any MCP client signs in with OAuth as somebody on the team and reads patients, appointments and free times with that person’s role. Read only. See Connect an AI assistant.',
+      'Who may connect one is a role permission, Connect AI assistants (owners have it; other roles start without it). Each person sees and disconnects theirs in Account settings.',
+      'GET /availability is unchanged; it now shares its slot rules with the MCP server’s find_free_slots, so both offer the same times.',
+    ],
+    es: {
+      title: 'Conecta un asistente de IA a una clínica',
+      changes: [
+        'QuiroFlow es un servidor MCP en https://app.quiroflow.com/api/mcp. Claude, ChatGPT, Cursor o cualquier cliente MCP inicia sesión con OAuth como alguien del equipo y lee pacientes, citas y huecos libres con el rol de esa persona. Solo lectura. Mira Conectar un asistente de IA.',
+        'Quién puede conectar uno es un permiso del rol, Conectar asistentes de IA (los propietarios lo tienen; los demás roles empiezan sin él). Cada persona ve y desconecta los suyos en Ajustes de la cuenta.',
+        'GET /availability no cambia; ahora comparte sus reglas de huecos con find_free_slots del servidor MCP, así que los dos ofrecen las mismas horas.',
+      ],
+    },
+  },
+  {
     date: '2026-12-11',
     version: 'v1',
     title: 'GET /me, safe retries and metadata',
@@ -240,7 +258,7 @@ const SHOWN = computed(() =>
     )"
   >
     <div class="space-y-8">
-      <section v-for="entry in SHOWN" :key="entry.date">
+      <section v-for="entry in SHOWN" :key="`${entry.date} ${entry.title}`">
         <h2 class="!mt-0 text-[16px] font-semibold text-ink-900">{{ entry.title }}</h2>
         <p class="mt-1 text-[12.5px] tabular-nums text-ink-faint">
           <time>{{ entry.date }}</time><template v-if="entry.version !== '—'"> · {{ entry.version }}</template>

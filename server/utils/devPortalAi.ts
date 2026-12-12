@@ -367,7 +367,7 @@ The Introduction page lists it (${DEV_PORTAL_ORIGIN}/introduction.md). Do not tr
 // reads the documentation and nothing else -- no clinic, no token, no patient
 // data.
 
-const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
+export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const MCP_INSTRUCTIONS =
   'Documentation for the QuiroFlow API. Search it with search_quiroflow_docs, read a whole page with read_quiroflow_doc, and read the exact contract with get_quiroflow_openapi. ' +
   'Answer from these pages rather than from memory. This server sees documentation only: it cannot reach any clinic or its data. ' +

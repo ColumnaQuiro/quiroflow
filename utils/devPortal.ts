@@ -99,6 +99,13 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
         summary: 'Connect these docs to Claude, Claude Code, ChatGPT, Cursor or VS Code over MCP, install the skill file, and read any page as Markdown.',
         esSummary: 'Conecta esta documentación a Claude, Claude Code, ChatGPT, Cursor o VS Code por MCP, instala el archivo de skill y lee cualquier página en Markdown.',
       },
+      {
+        slug: 'ai-assistants',
+        en: 'Connect an AI assistant',
+        es: 'Conectar un asistente de IA',
+        summary: "The clinic MCP server: connect Claude, ChatGPT or any MCP client to a clinic's QuiroFlow with OAuth sign-in; it reads patients, appointments and free times as that person, read-only.",
+        esSummary: 'El servidor MCP de la clínica: conecta Claude, ChatGPT o cualquier cliente MCP al QuiroFlow de una clínica iniciando sesión con OAuth; lee pacientes, citas y huecos libres como esa persona, solo lectura.',
+      },
     ],
   },
   {

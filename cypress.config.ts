@@ -5,6 +5,7 @@ import { routeTasks } from './cypress/support/tasks/routes'
 import { pdfTasks } from './cypress/support/tasks/pdf'
 import { automationTasks } from './cypress/support/tasks/automations'
 import { gocardlessTasks } from './cypress/support/tasks/gocardless'
+import { oauthTasks } from './cypress/support/tasks/oauth'
 
 dotenv.config()
 
@@ -20,7 +21,7 @@ export default defineConfig({
     viewportWidth: 1440,
     viewportHeight: 900,
     setupNodeEvents(on, config) {
-      on('task', { ...dbTasks, ...routeTasks, ...pdfTasks, ...automationTasks, ...gocardlessTasks })
+      on('task', { ...dbTasks, ...routeTasks, ...pdfTasks, ...automationTasks, ...gocardlessTasks, ...oauthTasks })
       return config
     },
   },

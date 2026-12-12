@@ -28,7 +28,19 @@ async function onSubmit() {
   // ever reaching its two-factor check. The session itself is already here.
   const twoFactor = await gate()
   loading.value = false
-  await navigateTo(twoFactor === 'ok' ? '/dashboard' : '/two-factor')
+  // ?next= from a page that needs a sign-in first (pages/oauth/consent.vue),
+  // carried through the two-factor step too.
+  const next = nextPath()
+  if (twoFactor === 'ok') await navigateTo(next ?? '/dashboard')
+  else await navigateTo({ path: '/two-factor', query: next ? { next } : {} })
+}
+
+// Only a same-app path, never a full URL someone put in a link -- as
+// pages/two-factor.vue reads it.
+const route = useRoute()
+function nextPath() {
+  const next = typeof route.query.next === 'string' ? route.query.next : ''
+  return next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/two-factor') ? next : null
 }
 </script>
 

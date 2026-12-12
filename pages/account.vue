@@ -361,6 +361,7 @@ const sections = computed(() => [
   ...(isPractitioner.value ? [{ id: 'agenda', label: t('Your schedule', 'Tu agenda') }] : []),
   { id: 'idioma', label: t('Language', 'Idioma') },
   { id: 'seguridad', label: t('Security', 'Seguridad') },
+  { id: 'asistentes', label: t('AI assistants', 'Asistentes de IA') },
   { id: 'acceso', label: t('Remove my access', 'Eliminar mi acceso') },
 ])
 const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acceso'))
@@ -665,6 +666,9 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
               </button>
             </div>
           </section>
+
+          <!-- 4b. AI assistants it connected -->
+          <AccountAiAssistants />
 
           <!-- 5. Remove my access: set apart -->
           <section id="acceso" aria-labelledby="h-del" data-cy="account-remove-access" class="mt-4 flex scroll-mt-6 flex-col gap-3 rounded-card border border-danger-border bg-surface p-4 sm:p-6">

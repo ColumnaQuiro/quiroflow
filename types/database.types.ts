@@ -14,6 +14,114 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_assistant_connections: {
+        Row: {
+          account_id: string
+          authorization_id: string
+          client_id: string
+          client_name: string | null
+          created_at: string
+          second_factor: boolean
+          session_id: string | null
+          team_member_id: string | null
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          authorization_id: string
+          client_id: string
+          client_name?: string | null
+          created_at?: string
+          second_factor: boolean
+          session_id?: string | null
+          team_member_id?: string | null
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          authorization_id?: string
+          client_id?: string
+          client_name?: string | null
+          created_at?: string
+          second_factor?: boolean
+          session_id?: string | null
+          team_member_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_assistant_connections_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_assistant_connections_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_assistant_requests: {
+        Row: {
+          account_id: string
+          client_id: string
+          client_name: string | null
+          created_at: string
+          duration_ms: number
+          error_message: string | null
+          id: number
+          ok: boolean
+          team_member_id: string | null
+          tool: string
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          client_id: string
+          client_name?: string | null
+          created_at?: string
+          duration_ms: number
+          error_message?: string | null
+          id?: never
+          ok: boolean
+          team_member_id?: string | null
+          tool: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          client_id?: string
+          client_name?: string | null
+          created_at?: string
+          duration_ms?: number
+          error_message?: string | null
+          id?: never
+          ok?: boolean
+          team_member_id?: string | null
+          tool?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_assistant_requests_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_assistant_requests_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_usage: {
         Row: {
           account_id: string | null
@@ -11806,6 +11914,15 @@ export type Database = {
       }
     }
     Functions: {
+      oauth_authorization_for_consent: {
+        Args: { p_authorization_id: string }
+        Returns: {
+          client_id: string
+          client_name: string
+          status: string
+          user_id: string
+        }[]
+      }
       deposit_due_at: {
         Args: { p_booked_at: string; p_hours: number; p_starts_at: string }
         Returns: string

@@ -395,15 +395,38 @@ function onKeydown(e: KeyboardEvent) {
     b.undo()
   }
 }
+// A two-finger sideways swipe on a Mac trackpad is the browser's Back. Over a
+// step's panel, which does not scroll sideways, it left the builder in the
+// middle of editing -- and with nothing unsaved, nothing asked first. So on
+// this page a sideways scroll only ever scrolls something that can still move
+// that way; the rest of it is swallowed. overscroll-behavior-x is what Chrome
+// and Firefox read for the same gesture; Safari goes by the prevented wheel.
+function onSidewaysWheel(e: WheelEvent) {
+  if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
+  for (let el = e.target as HTMLElement | null; el && el !== document.documentElement; el = el.parentElement) {
+    if (el.scrollWidth <= el.clientWidth) continue
+    const overflow = getComputedStyle(el).overflowX
+    if (overflow !== 'auto' && overflow !== 'scroll') continue
+    const canMove = e.deltaX < 0 ? el.scrollLeft > 0 : el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    if (canMove) return
+  }
+  e.preventDefault()
+}
+let rootOverscroll = ''
 onMounted(() => {
   window.addEventListener('beforeunload', onBeforeUnload)
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('wheel', onSidewaysWheel, { passive: false })
   document.addEventListener('visibilitychange', onVisibility)
+  rootOverscroll = document.documentElement.style.overscrollBehaviorX
+  document.documentElement.style.overscrollBehaviorX = 'none'
 })
 onUnmounted(() => {
   window.removeEventListener('beforeunload', onBeforeUnload)
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('wheel', onSidewaysWheel)
   document.removeEventListener('visibilitychange', onVisibility)
+  document.documentElement.style.overscrollBehaviorX = rootOverscroll
 })
 
 // ---- header

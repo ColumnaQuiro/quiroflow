@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import { ApiError, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, badRequest } from '~/server/utils/publicApi'
+import { METADATA_MAX_KEYS, METADATA_MAX_KEY_LENGTH, METADATA_MAX_VALUE_LENGTH } from '~/utils/apiContract'
 
 // Query-string handling for list endpoints: ?page / ?page_size, ?order, and
 // the field=operator:value filter syntax the portal documents.
@@ -62,17 +63,48 @@ export function parseOrder(event: H3Event, sortable: string[], fallback: { colum
 
 interface ParsedFilter {
   field: string
-  operator: Operator
+  // 'contains' is not one a caller can write: it is what ?metadata[key]=value
+  // becomes, a jsonb @> on the column.
+  operator: Operator | 'contains'
   value: string
 }
 
-export function parseFilters(event: H3Event, filterable: Record<string, FilterType>): ParsedFilter[] {
+const METADATA_PARAM_RE = /^metadata\[(.*)\]$/
+
+export function parseFilters(event: H3Event, filterable: Record<string, FilterType>, opts: { metadata?: boolean } = {}): ParsedFilter[] {
   const q = getQuery(event)
   const filters: ParsedFilter[] = []
+  // ?metadata[crm_id]=C-1042&metadata[source]=meta: every key must match,
+  // exactly, as the string it was written as. Collected into one object so
+  // the query asks one containment question rather than one per key.
+  const metadata: Record<string, string> = {}
 
   for (const [key, rawValue] of Object.entries(q)) {
     if (RESERVED.has(key)) continue
+    const metadataKey = opts.metadata ? key.match(METADATA_PARAM_RE)?.[1] : undefined
+    if (metadataKey !== undefined) {
+      const value = String(Array.isArray(rawValue) ? rawValue[rawValue.length - 1] : rawValue)
+      if (!metadataKey.trim() || metadataKey.length > METADATA_MAX_KEY_LENGTH) {
+        throw badRequest(`metadata keys must be 1 to ${METADATA_MAX_KEY_LENGTH} characters; "${metadataKey.slice(0, 60)}" is not.`, key)
+      }
+      if (value.length > METADATA_MAX_VALUE_LENGTH) {
+        throw badRequest(`metadata[${metadataKey}] is longer than ${METADATA_MAX_VALUE_LENGTH} characters.`, key)
+      }
+      metadata[metadataKey] = value
+      if (Object.keys(metadata).length > METADATA_MAX_KEYS) {
+        throw badRequest(`At most ${METADATA_MAX_KEYS} metadata filters in one request.`, key)
+      }
+      continue
+    }
     if (!(key in filterable)) {
+      if (key.startsWith('metadata')) {
+        throw badRequest(
+          opts.metadata
+            ? 'Filter metadata one key at a time, as metadata[key]=value (e.g. metadata[crm_id]=C-1042).'
+            : 'This endpoint has no metadata to filter on.',
+          key,
+        )
+      }
       throw badRequest(`Unknown filter "${key}". Filterable fields: ${Object.keys(filterable).join(', ')}.`, key)
     }
     // A repeated param (?id=eq:1&id=eq:2) arrives as an array; take the last
@@ -90,6 +122,7 @@ export function parseFilters(event: H3Event, filterable: Record<string, FilterTy
     validateOperand(key, operator, operand, filterable[key])
     filters.push({ field: key, operator, value: operand })
   }
+  if (Object.keys(metadata).length) filters.push({ field: 'metadata', operator: 'contains', value: JSON.stringify(metadata) })
   return filters
 }
 
@@ -180,6 +213,11 @@ export function applyFilters<Q extends Record<string, any>>(query: Q, filters: P
         break
       case 'not-null':
         q = q.not(field, 'is', null)
+        break
+      case 'contains':
+        // jsonb @>: string values only are ever stored, so containment of
+        // {"key": "value"} is exactly "this key holds this string".
+        q = q.contains(field, JSON.parse(value))
         break
     }
   }

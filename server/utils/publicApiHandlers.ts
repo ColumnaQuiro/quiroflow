@@ -41,7 +41,7 @@ export function listHandler(resource: ApiResource) {
     // can act on, rather than a query that runs and returns the wrong rows.
     const pagination = parsePagination(event)
     const order = parseOrder(event, resource.sortable, resource.defaultOrder)
-    const filters = parseFilters(event, resource.filterable)
+    const filters = parseFilters(event, resource.filterable, { metadata: resource.metadataFilter })
 
     const query = applyFilters(scoped(supabase, resource, accountId), filters)
       .order(order.column, { ascending: order.ascending })

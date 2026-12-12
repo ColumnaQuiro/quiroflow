@@ -47,6 +47,8 @@ export interface SlotType extends PromptType {
   onlineWindows?: OnlineBookingWindows | null
   /** appointment_types.places_per_slot: how many of it one practitioner takes at one start; absent for one. */
   placesPerSlot?: number | null
+  /** appointment_type_overrides.places_per_slot, by practitioner: theirs instead of the type's. */
+  placesByPractitioner?: Record<string, number>
 }
 
 export interface SlotAppointment extends BookingBusyRange {
@@ -206,7 +208,7 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
             // A type taking several at once can join one of its own visits,
             // and a first visit may start in the last minutes of one, with a
             // practitioner who works that way (visitsWithFirstVisitTail).
-            busy: busyForType([...visitsWithFirstVisitTail(visits.get(p.id) ?? [], type, p.firstVisitOverlapMinutes), ...(blocked.get(p.id) ?? [])], type),
+            busy: busyForType([...visitsWithFirstVisitTail(visits.get(p.id) ?? [], type, p.firstVisitOverlapMinutes), ...(blocked.get(p.id) ?? [])], { id: type.id, placesPerSlot: type.placesByPractitioner?.[p.id] ?? type.placesPerSlot }),
             notBefore,
             notAfter: windowEnd,
             type: { windows: type.onlineWindows, practitionerId: p.id },

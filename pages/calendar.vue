@@ -18,7 +18,7 @@ import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalen
 import { gridBandMinutes, gridEndHour, gridLinearTops, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/utils/bookingSlots'
-import { hasPlaceTypes, placeBandMinutes, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
+import { hasPlaceTypes, placeBandMinutes, placesOf, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
 import type { MoveClash } from '~/utils/moveClash'
 import type { BlockView, VisitMarkerView } from '~/components/calendar/AppointmentBlock.vue'
 import type { FlowRow } from '~/components/calendar/FlowTracker.vue'
@@ -2647,7 +2647,21 @@ const weekMaxLanes = computed(() => (weekColPx.value >= WEEK_NARROW_COL_PX ? WEE
 // drew it. The week view keeps its rows as they were: a week of 15-minute
 // slots four rows deep does not fit on a screen.
 const PLACE_RAIL_PX = 66
-const placeTypes = computed(() => new Map<string, PlaceTypeInfo>(appointmentTypes.value.map((x) => [x.id, { name: x.name, places: Math.max(1, Math.floor(x.places_per_slot ?? 1)) }])))
+// With each practitioner's own places where they have them
+// (appointment_type_overrides.places_per_slot).
+const placeTypes = computed(
+  () =>
+    new Map<string, PlaceTypeInfo>(
+      appointmentTypes.value.map((x) => [
+        x.id,
+        {
+          name: x.name,
+          places: Math.max(1, Math.floor(x.places_per_slot ?? 1)),
+          byPractitioner: Object.fromEntries(overrides.value.filter((o) => o.appointment_type_id === x.id && o.places_per_slot).map((o) => [o.team_member_id, o.places_per_slot as number])),
+        },
+      ]),
+    ),
+)
 // Not under «Todas las clínicas»: a place's row is planned against one
 // clinic's practitioners and types, so the grouped day draws rows mode's
 // visits as rows and leaves the free places to each clinic's own day.
@@ -2655,7 +2669,11 @@ const placesOn = computed(() => rowsMode.value && viewMode.value === 'day' && ha
 function placeDuration(type: AppointmentType, practitionerId: string | null) {
   return overrides.value.find((o) => o.appointment_type_id === type.id && o.team_member_id === practitionerId)?.duration_minutes ?? type.duration_minutes
 }
-const multiPlaceTypes = computed(() => appointmentTypes.value.filter((x) => !x.archived_at && Math.floor(x.places_per_slot ?? 1) > 1))
+// A type that takes several at one start with somebody: by itself, or by a
+// practitioner's own places.
+const multiPlaceTypes = computed(() =>
+  appointmentTypes.value.filter((x) => !x.archived_at && (Math.floor(x.places_per_slot ?? 1) > 1 || overrides.value.some((o) => o.appointment_type_id === x.id && (o.places_per_slot ?? 1) > 1))),
+)
 // Bands of the slot, cut finer where a type with places starts more often
 // (Ajuste every 15 minutes in a diary of 30-minute slots), so every start
 // with places has its own band and its own line.
@@ -2689,7 +2707,7 @@ const dayPlaceOffers = computed<PlaceOffer[]>(() => {
     const own = typeWindowsOn(type.online_booking_windows, weekday, pid)
     const windows = (own ? intersectWindows(own, working) : working).map(([a, b]) => [hhmmMinutes(a) - offset, hhmmMinutes(b) - offset] as [number, number])
     for (const start of placeOfferStarts(windows, placeDuration(type, pid))) {
-      if (start >= 0 && start < totalMin.value) out.push({ start, places: Math.floor(type.places_per_slot ?? 1), typeId: type.id, practitionerId: pid })
+      if (start >= 0 && start < totalMin.value) out.push({ start, places: placesOf(placeTypes.value, type.id, pid), typeId: type.id, practitionerId: pid })
     }
   }
   return out

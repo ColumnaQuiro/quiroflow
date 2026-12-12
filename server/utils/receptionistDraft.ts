@@ -7,17 +7,17 @@ import { followUpChannel, scheduleNudgeAfterOffer } from '~/server/utils/recepti
 import { askWhyCancelledTool, bookingTool, cancellationReasonTool, cancelTool, giveVisitTool, offerTimesTool, stopEarlierTimeOffersTool, waitlistTool, writeBackTool, type BookingContext } from '~/server/utils/receptionistBooking'
 import { recentImages, withImages } from '~/server/utils/receptionistImages'
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
-import { historyLine, standingClockTimes, withDayMarks } from '~/utils/receptionistHistory'
+import { historyLine, standingClockTimes, withDayMarks, withoutStaleCorrection } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
 import { autoReplyHeldBack, sentBySystem, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
-import { cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers } from '~/utils/receptionistLeadOrigin'
+import { cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers, oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { leadNameIsTheirs, movesWithAnyone, typesForAudience, typesAfterFirstVisit, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
-import { chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
+import { bodyImageReply, bodyImageSent, BODY_IMAGE_REASON, conditionNotTreated, chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
 import { theirLanguage } from '~/utils/receptionistLanguageCheck'
 
 /** stop_follow_ups, for a lead: there is nothing of theirs to stop. */
@@ -335,6 +335,33 @@ export async function draftLeadReply(
     return { status: 'sent', text: voiceNoteText, handedOver: true }
   }
 
+  // A picture of their body or of a medical test: never commented on. It goes
+  // to the chiropractor, in words written here (bodyImageSent): "por lo que
+  // describes..." with a price and times went to a lead who had sent one
+  // (7 Dec 2026).
+  if (bodyImageSent(ordered.map((m: { direction: string; body_preview: string | null; media_type?: string | null; sent_by_ai?: boolean | null; created_at: string; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null }) => ({ direction: m.direction, body: m.body_preview, mediaType: m.media_type, sentByAi: m.sent_by_ai === true, automated: sentBySystem(m), createdAt: m.created_at })))) {
+    const imageText = bodyImageReply(theirs)
+    await supabase.from('leads').update({ ai_draft_body: imageText, ai_draft_created_at: new Date().toISOString(), ...(newestInboundAt ? { ai_drafted_through_at: newestInboundAt } : {}) }).eq('id', leadId).eq('account_id', accountId)
+    if (!sends || !opts.send) {
+      await record('drafted', null)
+      return { status: 'drafted', draft: imageText }
+    }
+    const target = { kind: 'lead' as const, leadId, channel: replyChannel }
+    const name = lead.full_name ?? 'Lead'
+    await record('sent', null, { handedOver: true })
+    await handToPerson(supabase, accountId, leadId)
+    try {
+      await sendAsReceptionist(opts.send.event, supabase, accountId, target, withTeamBackOn(imageText, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours), theirs === 'en' ? 'en' : 'es'))
+    } catch (err) {
+      console.error(`[receptionist] could not send to lead ${leadId}:`, (err as Error)?.message ?? err)
+      await announceHandover(supabase, accountId, target, name, `${BODY_IMAGE_REASON} ${sendFailedReason(err)}`)
+      return { status: 'drafted', draft: imageText }
+    }
+    await supabase.from('leads').update({ ai_draft_body: null }).eq('id', leadId).eq('account_id', accountId)
+    await announceHandover(supabase, accountId, target, name, BODY_IMAGE_REASON)
+    return { status: 'sent', text: imageText, handedOver: true }
+  }
+
   // A clinic offering earlier times for first visits (earlierVisitOffers.ts):
   // a lead who books one far ahead is told, and may say they would rather not.
   const { data: earlierAccount } = await calendarClient.from('accounts').select('earlier_first_visit_offers').eq('id', accountId).maybeSingle()
@@ -364,6 +391,8 @@ export async function draftLeadReply(
           earlierTimeOffers: earlierOn,
           theirWords: ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''),
           clinicLastWords: (ours as { body_preview?: string | null } | null)?.body_preview ?? null,
+          // Someone new naming a condition the clinic does not list (conditionNotTreated).
+          untreatedCondition: audience === 'existing' ? null : conditionNotTreated(config.knowledge ?? [], config.escalationRules ?? [], [...allTheirWords, ...leadForm.map((a) => a.answer)]),
         }
       : null
   const book = actions ? bookingTool(actions) : null
@@ -444,6 +473,8 @@ export async function draftLeadReply(
     freeTimes: promptFreeTimes(calendar, config.bookingWindowDays),
     handOver: sends,
     mustHandOver: formAnswer ? formHandOverReason(formAnswer) : null,
+    // Someone new hurt in an old accident is booked, not handed over (oldInjuryHandOverRefusal).
+    refuseHandOver: audience !== 'existing' && book ? (reason: string) => oldInjuryHandOverRefusal(reason, [...allTheirWords, ...leadForm.map((a) => a.answer)]) : null,
     book,
     waitlist,
     cancel,
@@ -462,7 +493,10 @@ export async function draftLeadReply(
     teamBackOn: teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours),
     style: { typeNames: bookable.map((type) => type.name), knowledge: JSON.stringify(config.knowledge ?? []), personaName: config.personaName },
   })
-  const { text: draft, refused, handedOver, toolUses } = run
+  const { refused, handedOver, toolUses } = run
+  // A "correction" of a reply from another day is not one (withoutStaleCorrection).
+  const draft = run.text ? withoutStaleCorrection(run.text, ordered.filter((m: { direction: string; sent_by_ai?: boolean | null }) => m.direction === 'outbound' && m.sent_by_ai === true).map((m: { created_at: string }) => m.created_at), new Date(), calendar.timeZone) : run.text
+  if (draft !== run.text) run.checks.push('stale_correction_dropped')
 
   // The model judged that nothing needs saying (a thanks the list missed).
   if (!refused && draft && isNoReply(draft)) {

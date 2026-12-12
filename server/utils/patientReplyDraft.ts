@@ -8,9 +8,9 @@ import { askWhyCancelledTool, bookingTool, cancellationReasonTool, cancelTool, g
 import { loadEarlierVisitFacts } from '~/server/utils/earlierVisitOffers'
 import { recentImages, withImages, type StoredImage } from '~/server/utils/receptionistImages'
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
-import { historyLine, standingClockTimes, withDayMarks } from '~/utils/receptionistHistory'
+import { historyLine, standingClockTimes, withDayMarks, withoutStaleCorrection } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { autoReplyHeldBack, sentBySystem, campaignNeedsNoAnswer, campaignReplyIsPlainBooking, writesFromTheTeam, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
+import { addressedToTeamMember, onlySaysItWasAMistake, autoReplyHeldBack, sentBySystem, campaignNeedsNoAnswer, campaignReplyIsPlainBooking, writesFromTheTeam, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
@@ -20,8 +20,9 @@ import { choiceLanguage } from '~/utils/cancellationReason'
 import { matchChild, movesWithAnyone, patientAudience, typesAfterFirstVisit, typesForAudience, typesForMinor, typesForSomeoneTheyBring } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
 import { carePlanCadenceLabel } from '~/utils/carePlanCadence'
-import { answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, handedOverReply, isUnheardVoiceNote, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
+import { bodyImageReply, bodyImageSent, BODY_IMAGE_REASON, conditionNotTreated, introducedAsSomeoneElse, answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, handedOverReply, isUnheardVoiceNote, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
 import { theirLanguage } from '~/utils/receptionistLanguageCheck'
+import { oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { buildPatientReplyPrompt, type PatientAppFacts, openBono, summariseVisitHistory, type PastVisit, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
 import { isAiPaused } from '~/server/utils/receptionistPause'
 
@@ -43,6 +44,17 @@ import { isAiPaused } from '~/server/utils/receptionistPause'
 // receptionistDraft.ts): short, briefed writing.
 const MAX_TOKENS = 2048
 const HISTORY_TURNS = 24
+
+/** Why a message written to somebody of the team by name went to them (addressedToTeamMember). */
+function personalMessageReason(name: string): string {
+  return `Le ha escrito a ${name} personalmente, por su nombre: es para ${name}, no para la recepcionista, que no le ha contestado.`
+}
+
+/** How far back "Soy <name>" still says who is writing (introducedAsSomeoneElse). */
+const SOMEONE_ELSE_HOURS = 12
+
+/** How recent a handover a "me he equivocado" lifts (onlySaysItWasAMistake). */
+const MISTAKE_LIFTS_HANDOVER_HOURS = 2
 
 /** Why a reply to a minor's record went to a person. */
 const MINOR_RECORD_REASON = 'Ha escrito desde un número que está en la ficha de un menor, y a un menor no le respondo yo. Te he dejado un borrador: mira quién escribe y contéstale tú.'
@@ -397,12 +409,64 @@ export async function draftPatientReply(
     return { status: 'sent', text: voiceNoteText, handedOver: true }
   }
 
+  // A picture of their body or of a medical test: never commented on. It goes
+  // to their record and to the chiropractor, in words written here
+  // (bodyImageSent), not by the model.
+  if (!handoverOpen && newestInboundAt && (opts.store || opts.send) && bodyImageSent(turns.map((m) => ({ direction: m.direction, body: m.body, mediaType: m.media_type, sentByAi: m.sent_by_ai === true, automated: m.automated === true, createdAt: m.created_at })))) {
+    const now = new Date().toISOString()
+    const imageText = bodyImageReply(theirs)
+    await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: imageText, handover_lifts_on_reply: false, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })
+    if (!sends || !opts.send || !channel) {
+      await record('drafted', null)
+      return { status: 'drafted', draft: imageText }
+    }
+    const target = { kind: 'patient' as const, patientId, channel }
+    const name = patient.first_name ?? 'Paciente'
+    await record('sent', null, { handedOver: true })
+    try {
+      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(imageText, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours), theirs === 'en' ? 'en' : 'es'))
+    } catch (err) {
+      console.error(`[receptionist] could not send to patient ${patientId}:`, (err as Error)?.message ?? err)
+      await announceHandover(service, accountId, target, name, `${BODY_IMAGE_REASON} ${sendFailedReason(err)}`)
+      return { status: 'drafted', draft: imageText }
+    }
+    await service.from('inbox_reply_drafts').update({ dismissed_at: new Date().toISOString() }).eq('account_id', accountId).eq('conversation_key', patientId)
+    await announceHandover(service, accountId, target, name, BODY_IMAGE_REASON)
+    return { status: 'sent', text: imageText, handedOver: true }
+  }
+
   // Somebody of the team writing from their own record ("220€ bono" from the
   // owner, 3 Dec 2026) is not a patient: nothing to answer (writesFromTheTeam).
   if (newestInboundAt && (opts.store || opts.send)) {
     const { data: staff } = await service.from('team_members').select('full_name, user_id').eq('account_id', accountId).is('deleted_at', null)
     const members = ((staff ?? []) as { full_name: string; user_id: string | null }[]).map((m) => ({ fullName: m.full_name, userId: m.user_id }))
     if (writesFromTheTeam({ firstName: patient.first_name ?? null, lastName: (patient as { last_name?: string | null }).last_name ?? null, userId: patient.user_id ?? null }, members)) {
+      await record('no_reply', null)
+      return leaveAlone()
+    }
+    // Written to somebody of the team by name, about nothing the receptionist
+    // does ("Hey <name>... I made this for you", 11 Dec 2026): theirs, in
+    // silence. The receptionist stays out until somebody has answered.
+    const sinceOurs = turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body)
+    const addressee = handoverOpen ? null : addressedToTeamMember(sinceOurs, members.map((m) => m.fullName))
+    if (addressee && opts.send && channel) {
+      const now = new Date().toISOString()
+      await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: '-', drafted_through_at: newestInboundAt, dismissed_at: now, handed_over_at: now, handover_lifts_on_reply: false, created_at: now })
+      await record('no_reply', null, { handedOver: true })
+      await announceHandover(service, accountId, { kind: 'patient', patientId, channel }, patient.first_name ?? 'Paciente', personalMessageReason(addressee))
+      return { status: 'nothing_to_answer' }
+    }
+    // Only that what they sent was a mistake ("Ostras perdón, me he
+    // equivocado", 11 Dec 2026): nothing to answer, and a handover made for
+    // what they sent by mistake -- within the last couple of hours, and
+    // nobody having answered it -- is lifted, its task ticked off.
+    if (onlySaysItWasAMistake(sinceOurs)) {
+      const handedOverAt = handover?.handed_over_at ?? null
+      if (handoverOpen && handedOverAt && Date.now() - Date.parse(handedOverAt) < MISTAKE_LIFTS_HANDOVER_HOURS * 3600_000) {
+        const now = new Date().toISOString()
+        await service.from('inbox_reply_drafts').update({ handed_over_at: null }).eq('account_id', accountId).eq('conversation_key', patientId)
+        await service.from('staff_tasks').update({ done_at: now }).eq('account_id', accountId).eq('patient_id', patientId).eq('receptionist_handover', true).is('done_at', null).gte('created_at', new Date(Date.parse(handedOverAt) - 60_000).toISOString())
+      }
       await record('no_reply', null)
       return leaveAlone()
     }
@@ -481,6 +545,10 @@ export async function draftPatientReply(
           earlierTimeOffers: earlierOn,
           theirWords: turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body ?? ''),
           clinicLastWords: ours?.body ?? null,
+          // "Soy <name>" from this phone, in the last half day (introducedAsSomeoneElse).
+          writerIsSomeoneElse: introducedAsSomeoneElse(turns.filter((m) => m.direction === 'inbound' && Date.now() - Date.parse(m.created_at) < SOMEONE_ELSE_HOURS * 3600_000).map((m) => m.body), { firstName: patient.first_name ?? null, lastName: (patient as { last_name?: string | null }).last_name ?? null }),
+          // Someone new naming a condition the clinic does not list (conditionNotTreated).
+          untreatedCondition: audience === 'existing' ? null : conditionNotTreated(config.knowledge ?? [], config.escalationRules ?? [], allTheirWords),
         }
       : null
   const book = actions ? bookingTool(actions) : null
@@ -578,6 +646,8 @@ export async function draftPatientReply(
     findFreeTimes,
     freeTimes: promptFreeTimes(calendar, config.bookingWindowDays),
     handOver: sends,
+    // Someone new hurt in an old accident is booked, not handed over (oldInjuryHandOverRefusal).
+    refuseHandOver: audience !== 'existing' && book ? (reason: string) => oldInjuryHandOverRefusal(reason, allTheirWords) : null,
     book,
     waitlist,
     cancel,
@@ -596,7 +666,10 @@ export async function draftPatientReply(
     teamBackOn: teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours),
     style: { typeNames: bookable.map((type) => type.name), knowledge: JSON.stringify(config.knowledge ?? []), personaName: config.personaName },
   })
-  const { text: draft, refused, handedOver, toolUses } = run
+  const { refused, handedOver, toolUses } = run
+  // A "correction" of a reply from another day is not one (withoutStaleCorrection).
+  const draft = run.text ? withoutStaleCorrection(run.text, turns.filter((m) => m.direction === 'outbound' && m.sent_by_ai === true).map((m) => m.created_at), new Date(), calendar.timeZone) : run.text
+  if (draft !== run.text) run.checks.push('stale_correction_dropped')
   // The model judged that nothing needs saying (a thanks the list missed).
   if (!refused && draft && isNoReply(draft)) {
     await record('no_reply', run)

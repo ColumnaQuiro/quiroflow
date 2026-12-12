@@ -15,7 +15,7 @@
 //
 // Pure, with no `~` imports: the app auto-imports this directory too, and in
 // its build `~` resolves to mobile/.
-import type { BusinessHours } from './businessHours'
+import { hasBusinessHoursConfigured, type BusinessHours } from './businessHours'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, wallClock } from './clinicClock'
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
@@ -69,6 +69,27 @@ export function teamAnswersOn(now: Date, timeZone: string | null | undefined, ho
       : { date, spanish: `el ${WEEKDAYS_ES[weekday]}`, english: `on ${WEEKDAYS_EN[weekday]}` }
   }
   return null
+}
+
+/**
+ * The clinic's hours, on the days somebody who sees patients works: what
+ * teamAnswersOn reads. A day the clinic is open with nobody seeing patients
+ * -- the desk's Friday morning at one clinic -- is not a day the team
+ * answers a conversation handed to them: a handover at 13:18 on Friday 11 Dec
+ * 2026 told the patient "mi compañera se pondrá en contacto contigo en breve",
+ * and the chiropractors were back on Monday.
+ *
+ * `memberHours` are the weekly hours of those who see patients; one with none
+ * set works the clinic's. With nobody listed, the clinic's hours as they are.
+ */
+export function hoursTheTeamAnswers(clinicHours: BusinessHours | null | undefined, memberHours: (BusinessHours | null | undefined)[]): BusinessHours | null {
+  if (!clinicHours) return null
+  if (!memberHours.length || memberHours.some((hours) => !hasBusinessHoursConfigured(hours))) return clinicHours
+  const out: BusinessHours = { ...clinicHours }
+  for (const day of DAY_KEYS) {
+    if (!memberHours.some((hours) => (hours?.[day] ?? []).length > 0)) out[day] = []
+  }
+  return out
 }
 
 /** For the model, in the handover's tool result. */

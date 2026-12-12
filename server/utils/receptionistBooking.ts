@@ -366,6 +366,19 @@ export interface BookingContext {
    * before booking a type that asks for one.
    */
   clinicLastWords?: string | null
+  /**
+   * The name they gave for themselves when it is not the record's
+   * (introducedAsSomeoneElse): nothing is booked or moved in this record for
+   * them. "Soy <name> <surname>" from another patient's phone was booked in
+   * the phone owner's record (10 Dec 2026).
+   */
+  writerIsSomeoneElse?: string | null
+  /**
+   * For someone new: a condition they name that the clinic's own list of what
+   * it treats does not include (conditionNotTreated). Their first visit is
+   * not booked; it goes to the chiropractor (9 Dec 2026).
+   */
+  untreatedCondition?: string | null
 }
 
 type ToolResult = { content: string; isError: boolean }
@@ -394,6 +407,16 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
  * children, or a visit for themselves and one for their partner, is several
  * people, each booked once.
  */
+/** book_appointment's answer when the person writing said they are someone else (writerIsSomeoneElse). */
+export function someoneElseRefusal(name: string): string {
+  return `Not booked: they said they are ${name}, and this phone is on another person's record, so nothing can be booked or moved in this record for them. Ask in one short question whether the visit is for ${name} or for the person this phone belongs to. If it is for ${name}, call hand_over_to_colleague with ${name}'s full name and the day and time they want, and tell them your colleague will book it in their own record; do not say it is booked.`
+}
+
+/** book_appointment's answer for a condition the clinic does not list among what it treats (untreatedCondition). */
+export function untreatedConditionRefusal(condition: string): string {
+  return `Not booked: they asked about ${condition}, which is not on the clinic's own list of what it treats, and the clinic's rule is that the chiropractor answers that first. Do not say whether the clinic treats it, do not describe what they told you as something else, and do not offer times. Call hand_over_to_colleague saying they ask whether ${condition} can be treated, and tell them the chiropractor will write to them.`
+}
+
 export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<BookingResult> {
   const used = new Set<string>()
   return async (input) => {
@@ -479,6 +502,11 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     if (whom === 'self') {
       const relativeMeant = relativeVisitMentioned(ctx.theirWords ?? [])
       if (relativeMeant) return { content: relativeVisitRefusal(relativeMeant), isError: true }
+      // Written from somebody else's phone by someone who says who they are.
+      if (ctx.writerIsSomeoneElse) return { content: someoneElseRefusal(ctx.writerIsSomeoneElse), isError: true }
+      // A condition the clinic does not list among what it treats: the
+      // chiropractor's to answer before a first visit is booked.
+      if (ctx.untreatedCondition && !(typeof value.move_visit_on === 'string' && value.move_visit_on.trim())) return { content: untreatedConditionRefusal(ctx.untreatedCondition), isError: true }
     }
 
     // What is being booked: a move keeps the visit's type and is found by

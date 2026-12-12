@@ -51,6 +51,7 @@ export default defineEventHandler((event) => {
       { name: 'Catalog', description: 'Clinics, practitioners, appointment types and services — the reference data everything else points at.' },
       { name: 'Billing', description: 'Invoices and payments (read-only in v1).' },
       { name: 'Messaging', description: 'Send WhatsApp messages as the clinic.' },
+      { name: 'Sync', description: 'What was deleted, for integrations that keep a copy of patients and appointments.' },
       { name: 'Migration', description: 'Write a clinic’s history in from the software it is leaving: past invoices (receipts, never facturas), payments, clinical notes and files, marked as imported.' },
     ],
     paths: {
@@ -67,6 +68,7 @@ export default defineEventHandler((event) => {
       ...collection('/invoices', API_RESOURCES.invoices, 'Billing', ['invoice', 'invoices'], 'Invoice', { detail: true }),
       ...collection('/payments', API_RESOURCES.payments, 'Billing', ['payment', 'payments'], 'Payment', {}),
       '/whatsapp/send': whatsappPath(),
+      '/deleted': deletedPath(),
       ...historyOpenApiPaths(),
     },
     components: {
@@ -444,12 +446,50 @@ function orderParam(resource: ApiResource) {
 }
 
 function filterParams(resource: ApiResource) {
-  return Object.entries(resource.filterable).map(([field, type]) => ({
+  const params: Record<string, unknown>[] = Object.entries(resource.filterable).map(([field, type]) => ({
     name: field,
     in: 'query',
     schema: { type: 'string' },
     description: `Filter on \`${field}\`, a ${type}. Accepts any of the operators above.`,
   }))
+  if (resource.metadataFilter) {
+    params.push({
+      name: 'metadata',
+      in: 'query',
+      style: 'deepObject',
+      explode: true,
+      schema: { type: 'object', additionalProperties: { type: 'string', maxLength: METADATA_MAX_VALUE_LENGTH }, maxProperties: METADATA_MAX_KEYS },
+      description: `Exact match on a metadata value, written \`metadata[key]=value\`, e.g. \`metadata[crm_id]=C-1042\`. Several keys are ANDed. Operators do not apply: the value is compared as the string it was stored as.`,
+    })
+  }
+  return params
+}
+
+function deletedPath() {
+  return {
+    get: {
+      tags: ['Sync'],
+      summary: 'List deleted records',
+      description:
+        'Patients and appointments deleted since a time, so an integration that keeps a copy can remove them. Only ids, type and time are returned. ' +
+        'A patient merged into another is listed as deleted (their appointments move to the surviving patient and keep their ids). ' +
+        'A cancelled appointment is not deleted: it stays in `GET /appointments` with `status: "cancelled"`. ' +
+        'Oldest first. `since` is inclusive, so store the last `deleted_at` you processed and pass it next time.',
+      security: [{ bearerAuth: ['patients:read'] }, { bearerAuth: ['appointments:read'] }],
+      parameters: [
+        { name: 'since', in: 'query', required: true, schema: { type: 'string', format: 'date-time' }, description: 'Return records deleted at or after this time (ISO 8601).' },
+        { name: 'type', in: 'query', required: false, schema: { type: 'string', enum: ['patient', 'appointment'] }, description: 'Only this type. Without it, every type the token has the read scope for.' },
+        ...paginationParams(),
+      ],
+      responses: {
+        200: listResponse('DeletedRecord'),
+        400: errorResponse('`since` missing or not a datetime, an unknown `type`, or an unknown parameter.'),
+        401: errorResponse('Missing, invalid, revoked or expired token.'),
+        403: errorResponse('Token has neither `patients:read` nor `appointments:read`, or lacks the one for the `type` asked for.'),
+        429: errorResponse('Rate limit exceeded.'),
+      },
+    },
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -540,6 +580,15 @@ function schemas() {
             request_id: uuid('Matches the X-QuiroFlow-Request-Id header and the clinic’s usage log.'),
           },
         },
+      },
+    },
+    DeletedRecord: {
+      type: 'object',
+      required: ['id', 'type', 'deleted_at'],
+      properties: {
+        id: { type: 'string', format: 'uuid', description: 'The id the record had.' },
+        type: { type: 'string', enum: ['patient', 'appointment'] },
+        deleted_at: { type: 'string', format: 'date-time' },
       },
     },
     PaginationLinks: {

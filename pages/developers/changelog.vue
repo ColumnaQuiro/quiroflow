@@ -9,6 +9,17 @@ const ENTRIES = [
   {
     date: '2026-12-12',
     version: 'v1',
+    title: 'Deleted records, metadata filters and a Postman collection',
+    changes: [
+      'GET /deleted lists the patients and appointments deleted since a time (ids, type and time only), so an integration that keeps a copy can remove them. A patient merged into another counts as deleted; a cancelled appointment does not.',
+      'GET /patients and GET /appointments filter on metadata with metadata[key]=value: an exact match on the stored string, several keys ANDed.',
+      'A Postman collection generated from the OpenAPI document, at /api/public/v1/postman.json, with the token as a collection variable.',
+      'The request log in Settings → Developers exports to CSV, with the token and errors-only filters applied.',
+    ],
+  },
+  {
+    date: '2026-12-12',
+    version: 'v1',
     title: 'Migrating a clinic’s history',
     // One item, not two: see the 2026-10-11 entry.
     changes: [
@@ -119,7 +130,7 @@ const ENTRIES = [
 <template>
   <DevportalPage title="Changelog" lead="What changed in the API, newest first. Breaking changes ship as a new version, never here.">
     <div class="space-y-8">
-      <section v-for="entry in ENTRIES" :key="entry.date">
+      <section v-for="entry in ENTRIES" :key="`${entry.date} ${entry.title}`">
         <h2 class="!mt-0 text-[16px] font-semibold text-ink-900">{{ entry.title }}</h2>
         <p class="mt-1 text-[12.5px] tabular-nums text-ink-faint">
           <time>{{ entry.date }}</time><template v-if="entry.version !== '—'"> · {{ entry.version }}</template>

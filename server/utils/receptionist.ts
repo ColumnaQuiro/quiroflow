@@ -832,7 +832,7 @@ export async function loadReceptionistCalendar(
       ).then(must),
       supabase
         .from('appointment_type_overrides')
-        .select('appointment_type_id, team_member_id, duration_minutes')
+        .select('appointment_type_id, team_member_id, duration_minutes, places_per_slot')
         .eq('account_id', accountId)
         .in('appointment_type_id', offeredTypes.map((type) => type.id))
         .then(must),
@@ -881,6 +881,10 @@ export async function loadReceptionistCalendar(
       practitionerIds: type.practitionerIds?.length ? type.practitionerIds : widenedFor.length && practitionerIds ? practitionerIds : [],
       durationByPractitioner: Object.fromEntries(
         overrides.filter((o) => o.appointment_type_id === type.id && o.duration_minutes).map((o) => [o.team_member_id, o.duration_minutes!]),
+      ),
+      // Their own places at one start (appointment_type_overrides.places_per_slot).
+      placesByPractitioner: Object.fromEntries(
+        overrides.filter((o) => o.appointment_type_id === type.id && o.places_per_slot).map((o) => [o.team_member_id, o.places_per_slot!]),
       ),
     }))
 

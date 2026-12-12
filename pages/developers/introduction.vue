@@ -67,7 +67,8 @@ const CAPABILITIES = [
       </li>
       <li>
         Call an endpoint. <NuxtLink :to="link('reference')">Endpoints</NuxtLink> lists every one, and the machine-readable
-        <a href="/api/public/v1/openapi.json">OpenAPI spec</a> will generate a client for you.
+        <a href="/api/public/v1/openapi.json">OpenAPI spec</a> will generate a client for you. To try requests by hand, import the
+        <a href="/api/public/v1/postman.json">Postman collection</a> and put your token in its <code>apiToken</code> variable.
       </li>
     </ol>
 

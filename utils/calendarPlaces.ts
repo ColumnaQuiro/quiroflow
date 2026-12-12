@@ -27,6 +27,8 @@ export interface PlaceTypeInfo {
   name: string
   /** places_per_slot; anything below 1 counts as 1. */
   places: number
+  /** appointment_type_overrides.places_per_slot: a practitioner's own, instead of `places`. */
+  byPractitioner?: Record<string, number>
 }
 
 /** A visit drawn in the column, in minutes from the grid's first hour. */
@@ -104,12 +106,19 @@ export interface PlacePlan<K> {
   conts: PlaceCont[]
 }
 
-const placesOf = (types: Map<string, PlaceTypeInfo>, typeId: string | null) =>
-  Math.max(1, Math.floor((typeId ? types.get(typeId)?.places : 1) ?? 1) || 1)
+/** The places of a type at one start with one practitioner: theirs, where they have their own. */
+export function placesOf(types: Map<string, PlaceTypeInfo>, typeId: string | null, practitionerId?: string | null): number {
+  const t = typeId ? types.get(typeId) : undefined
+  const own = practitionerId ? t?.byPractitioner?.[practitionerId] : undefined
+  return Math.max(1, Math.floor((own ?? t?.places ?? 1) || 1))
+}
 
-/** Whether any type on the list takes more than one person at a time. */
+/** Whether any type on the list takes more than one person at a time, with anyone. */
 export function hasPlaceTypes(types: Map<string, PlaceTypeInfo>): boolean {
-  for (const t of types.values()) if (t.places > 1) return true
+  for (const t of types.values()) {
+    if (t.places > 1) return true
+    if (t.byPractitioner && Object.values(t.byPractitioner).some((n) => n > 1)) return true
+  }
   return false
 }
 
@@ -175,14 +184,14 @@ export function summarisePlaces<K>(visits: PlaceVisit<K>[], types: Map<string, P
     const k = `${v.start}|${v.practitionerId ?? ''}`
     const list = v.counts ? groups.get(k) : undefined
     const typeIds = list ? [...new Set(list.map((x) => x.typeId))] : []
-    if (!list || Math.max(...typeIds.map((t) => placesOf(types, t))) <= 1) {
+    if (!list || Math.max(...typeIds.map((t) => placesOf(types, t, v.practitionerId))) <= 1) {
       out.push({ visit: v.key })
       continue
     }
     if (done.has(k)) continue
     done.add(k)
     const mixed = typeIds.length > 1
-    const places = Math.min(...typeIds.map((t) => placesOf(types, t)))
+    const places = Math.min(...typeIds.map((t) => placesOf(types, t, v.practitionerId)))
     const booked = list.length
     out.push({
       summary: {
@@ -247,13 +256,13 @@ export function planPlaces<K>(visits: PlaceVisit<K>[], offers: PlaceOffer[], typ
     const { start, practitionerId } = list[0]
     const offer = offerAt.get(k)
     const typeIds = [...new Set(list.map((v) => v.typeId))]
-    const most = Math.max(...typeIds.map((t) => placesOf(types, t)))
+    const most = Math.max(...typeIds.map((t) => placesOf(types, t, practitionerId)))
     if (most <= 1 && !(offer && offer.places > 1)) {
       for (const v of list) entries.push({ start, pid: practitionerId ?? '', order: order++, rows: 1, visits: [{ key: v.key, over: false, railed: false }], free: [] })
       continue
     }
     const mixed = typeIds.length > 1
-    const places = Math.min(...typeIds.map((t) => placesOf(types, t)))
+    const places = Math.min(...typeIds.map((t) => placesOf(types, t, practitionerId)))
     const n = list.length
     const free = Math.max(0, places - n)
     const typeId = mixed ? null : typeIds[0]

@@ -34,7 +34,6 @@ describe('Settings list pages', () => {
       cy.task('db:createReferralSource', { accountId: account.accountId, name: 'Radio local' })
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nuria', referralSource: 'Cartel del barrio' }).as('nuria')
 
-      cy.intercept('POST', '**/rest/v1/rpc/reorder_referral_sources').as('reorder')
       cy.intercept('POST', '**/rest/v1/rpc/rename_referral_source').as('rename')
       cy.login(account.email, account.password)
       cy.visit('/settings/referral-sources')
@@ -58,11 +57,21 @@ describe('Settings list pages', () => {
       expectOrder(['Cartel del barrio:active', 'Folleto:active', 'Radio local:active'])
       cy.get('[data-cy="source-row"][data-name="Folleto"] [data-cy="source-drag-handle"]').trigger('keydown', { key: 'ArrowUp' })
       expectOrder(['Folleto:active', 'Cartel del barrio:active', 'Radio local:active'])
-      cy.wait('@reorder')
-      cy.wait('@reorder')
-      cy.task<{ name: string; sort_order: number }[]>('db:selectRows', { table: 'referral_sources', columns: 'name, sort_order', match: { account_id: account.accountId } }).should((rows) => {
-        expect(rows.sort((x, y) => x.sort_order - y.sort_order).map((r) => r.name)).to.deep.equal(['Folleto', 'Cartel del barrio', 'Radio local'])
-      })
+      // How many saves that took is not fixed: the seeded options have no
+      // order, so adding one renumbers the list first. cy.task does not retry,
+      // so read the table until the last save has landed.
+      const savedOrder = (want: string[], triesLeft = 40): void => {
+        cy.task<{ name: string; sort_order: number }[]>('db:selectRows', { table: 'referral_sources', columns: 'name, sort_order', match: { account_id: account.accountId } }).then((rows) => {
+          const got = rows.sort((x, y) => x.sort_order - y.sort_order).map((r) => r.name)
+          if (triesLeft > 0 && JSON.stringify(got) !== JSON.stringify(want)) {
+            cy.wait(250)
+            savedOrder(want, triesLeft - 1)
+          } else {
+            expect(got).to.deep.equal(want)
+          }
+        })
+      }
+      savedOrder(['Folleto', 'Cartel del barrio', 'Radio local'])
 
       // Renaming takes the patients who have it along.
       cy.get('button[aria-label="Rename Cartel del barrio"]').click()

@@ -227,4 +227,20 @@ describe('Public API: migrating history', () => {
       })
     })
   })
+
+  it('puts the history endpoints in the Postman collection, the file upload as form-data', () => {
+    cy.request('/api/public/v1/postman.json').then((res) => {
+      const requests = res.body.item.flatMap((folder: any) => folder.item.map((item: any) => ({ folder: folder.name, ...item })))
+      const history = requests.filter((r: any) => r.request.url.path[0] === 'history')
+      expect(history.map((r: any) => r.request.url.path.join('/')).sort()).to.deep.eq(['history/files', 'history/invoices', 'history/notes', 'history/payments'])
+      history.forEach((r: any) => expect(r.folder).to.eq('Migration'))
+
+      const upload = history.find((r: any) => r.request.url.path[1] === 'files')
+      expect(upload.request.body.mode).to.eq('formdata')
+      expect(upload.request.header.map((h: any) => h.key)).not.to.include('Content-Type')
+      const file = upload.request.body.formdata.find((f: any) => f.key === 'file')
+      expect(file).to.include({ type: 'file', disabled: false })
+      expect(upload.request.body.formdata.find((f: any) => f.key === 'metadata').disabled).to.eq(true)
+    })
+  })
 })

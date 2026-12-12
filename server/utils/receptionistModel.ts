@@ -16,10 +16,11 @@ import { depositOfferNote, mentionsDeposit } from '~/utils/depositRelease'
 import { findTypeByName, movesWithAnyone, namedByThem, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
-import { contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
+import { claimEndOnClosedDay, contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
 import { languageNote, languageProblem, theirLanguage } from '~/utils/receptionistLanguageCheck'
 import { REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, reasonAsksForTimes, sameTimesAsLastOffer } from '~/utils/receptionistRepeatOffer'
 import { shiftDate } from '~/utils/automationTriggerMatch'
+import { callsTimeInvalid, impossibleTime, impossibleTimeNote, ownVisitsIn, ownVisitsNote } from '~/utils/receptionistAskedTimes'
 import { teamBackOnNote, withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
 
 // How the receptionist talks to the model, for all three of its callers --
@@ -288,8 +289,12 @@ export function freeTimesLookup(
     const usualDays = widened && whose.practitionerIds ? await workingDaysOf(calendarClient, accountId, whose.practitionerIds) : null
     const widenedNote = widened ? ` Their usual chiropractor has no hours on those days (a day off, or no longer booked online), so these are the rest of the team's: say they are with another chiropractor, and book with any_chiropractor true.${usualDays ? ` ${usualDays} If they would rather keep their own, look up one of those days.` : ''}` : ''
     const firstVisitNote = firstVisitMove && !withWhom ? ' These are the whole team\'s: a first visit moves to whoever is free first. Offer the earliest that suit them, whoever they are with; offer_times says who each one is with.' : ''
+    // Their own visits in those days (ownVisitsNote): someone asking for
+    // "la semana que viene" with two visits that week already was offered
+    // two more (11 Dec 2026).
+    const theirVisits = forName ? '' : ownVisitsNote(ownVisitsIn((booked?.appointments ?? []).map((a) => ({ stamp: clinicStamp(a.startsAt, timeZone) })), query.from, shiftDate(query.from, query.days - 1), moveOn ? moveOn.replace('T', ' ') : null))
     return {
-      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}`, ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
+      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}`, ...(theirVisits ? [theirVisits] : []), ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
       isError: false,
       source: {
         from: query.from,
@@ -517,6 +522,16 @@ async function runOnce(
   },
 ): Promise<ReceptionistRun> {
   const messages: Anthropic.MessageParam[] = [...opts.messages]
+  // A clock time that cannot be one ("13:90"): asked back as the time it
+  // most likely is, never called invalid (5 Dec 2026).
+  const lastTheirs = [...opts.messages].reverse().find((m) => m.role === 'user')
+  const impossible = lastTheirs ? impossibleTime([messageText(lastTheirs.content)]) : null
+  if (impossible && lastTheirs) {
+    const at = messages.lastIndexOf(lastTheirs)
+    const blocks = typeof lastTheirs.content === 'string' ? [{ type: 'text' as const, text: lastTheirs.content }] : [...lastTheirs.content]
+    messages[at] = { role: 'user', content: [...blocks, { type: 'text', text: impossibleTimeNote(impossible) }] }
+  }
+  let invalidTimeRewritten = false
   // What the checks in code did to this reply, and what it cost, for its
   // record (receptionist_reply_traces).
   const checks: string[] = []
@@ -808,12 +823,28 @@ async function runOnce(
         messages.push({ role: 'user', content: unsent(onlyClaimNote(onlyClaim, others)) })
         continue
       }
+      // "No tenemos huecos por la mañana hasta el domingo 20": the lead chose
+      // the Sunday and was told the clinic is closed on Sundays (7 Dec 2026).
+      // The day a claim runs to is the last one the clinic is open.
+      const closedEnd = fullClaim && !contradicted ? claimEndOnClosedDay(fullClaim.sentence, opts.freeTimes!.from, sources) : null
+      if (fullClaim && closedEnd && text.includes(fullClaim.sentence)) {
+        text = text.replace(fullClaim.sentence, closedEnd)
+        checks.push('closed_day_end_in_code')
+      }
       const skipped = fullClaim && offering && !fullClaimRewritten ? skippedFreeTime(fullClaim, offeredSlots, sources) : null
       if (fullClaim && skipped) {
         fullClaimRewritten = true
         checks.push('skipped_week_rewritten')
         messages.push({ role: 'assistant', content: message.content })
         messages.push({ role: 'user', content: unsent(skippedNote(fullClaim, skipped)) })
+        continue
+      }
+      // "13:90 no es una hora válida": back once to ask what they meant.
+      if (impossible && text && !invalidTimeRewritten && callsTimeInvalid(text)) {
+        invalidTimeRewritten = true
+        checks.push('invalid_time_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: unsent(impossibleTimeNote(impossible)) })
         continue
       }
       // The same two times they have just answered with something else
@@ -926,7 +957,9 @@ async function runOnce(
           if (!result.isError) {
             booked = true
             bookedVisit = true
-            bookedDetails = (result as { booked?: BookedDetails }).booked ?? null
+            // "Already done" (the same visit asked for twice) books nothing new:
+            // a visit booked in code before the model was asked stays this reply's.
+            bookedDetails = (result as { booked?: BookedDetails }).booked ?? bookedDetails
           }
         } else if (use.name === 'cancel_appointment' && opts.cancel) {
           result = await opts.cancel(use.input).catch((err) => {

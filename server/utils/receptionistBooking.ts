@@ -27,6 +27,7 @@ import { relativeVisitMentioned, relativeVisitRefusal } from '~/utils/receptioni
 import { depositBookedLine, depositConsentRefusal, depositLinkText, depositNeedsConsent, depositOfferLine } from '~/utils/depositRelease'
 import { markLinkSent, requestDeposit } from '~/server/utils/depositRelease'
 import type { BookedDetails, StoredOffer, StoredOfferSlot } from '~/utils/receptionistOffers'
+import { ILL_OR_EMERGENCY_NOTE, askedPairs, askedTimes, daysNamed, endsBeforeWork, illOrEmergency, keepsOtherVisit, pairLabel, startsWorkAt } from '~/utils/receptionistAskedTimes'
 
 // The AI receptionist booking a visit, or moving one, on its own -- only when
 // it is answering on its own (utils/receptionistAutoReply.ts): a draft a
@@ -358,6 +359,8 @@ export interface BookingContext {
   theirWords?: string[]
   /** offer_times was refused once because they keep another visit that week: a second call is theirs to make. */
   offerAfterKeptRefused?: boolean
+  /** offer_times was refused once for leaving out a free time they asked for: the second call stands. */
+  askedTimeRefused?: boolean
   /** ask_why_cancelled is offered in this reply, so a cancelled first visit's reason is asked with it. */
   asksWhyCancelled?: boolean
   /**
@@ -465,6 +468,25 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     // reply -- while two children, or them and their partner, may be.
     const whom = brought ? `brought:${brought.e164}` : relative ? `relative:${relative.id}` : child ? (child.existing ? `child:${child.existing.id}` : `new-child:${child.name.toLowerCase()}`) : 'self'
     if (used.has(whom)) return { content: 'You have already booked or moved a visit for this person in this reply. Do not book them again: tell them what was booked.', isError: true }
+
+    // The same visit asked for again, for the same person at the same time:
+    // done already, not "not free". The code booked a time a patient tapped,
+    // the model called book_appointment for it once more, was told 17:45
+    // was not free -- it was hers -- and told her it "acaba de ocuparse",
+    // then moved her to 15:45 (9 Dec 2026).
+    if (!brought) {
+      const theirId = relative ? relative.id : child ? (child.existing?.id ?? null) : await ownPatientId(ctx)
+      const moveOn = typeof value.move_visit_on === 'string' ? value.move_visit_on.trim().replace('T', ' ') : ''
+      const wantedType = moveOn
+        ? (ctx.booked.appointments.find((a) => localStamp(a.startsAt, ctx.timeZone) === moveOn)?.typeId ?? null)
+        : (findTypeByName([...new Map([...ctx.types, ...ctx.booked.types, ...(ctx.referral?.types ?? []), ...(ctx.family?.forNew ?? []), ...(ctx.family?.forReturning ?? []), ...(ctx.minors?.forNewChild ?? []), ...(ctx.minors?.forReturningChild ?? [])].map((t) => [t.id, t])).values()], value.appointment_type)?.id ?? null)
+      const already = theirId ? await bookedAt(ctx, theirId, start, wantedType) : null
+      if (already) {
+        used.add(whom)
+        const when = start.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone })
+        return { content: `Already done: ${child ? `${child.name} has` : relative ? `${relative.firstName} has` : 'they have'} this visit booked for ${when}${already.practitionerName ? `, with ${already.practitionerName}` : ''}. Nothing more to book or move: tell them it is booked, with the day and time in words. Never say that time was taken or is not free -- they are the one who has it.`, isError: false }
+      }
+    }
 
     // Changed twice already without coming: the next one is a person's, said
     // here too in case the prompt's own section was not followed. Their own
@@ -654,6 +676,8 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     // A new time the same day is a nudge, not a lost visit. Read before the change.
     const moveNotice = moving && clinicDateOf(new Date(moving.startsAt), ctx.timeZone) !== date ? noticeHours(new Date(), moving.startsAt) : null
     const lateMove = isNoticeWorthStating(moveNotice)
+    // Ill, or an emergency: the notice rule is not theirs to hear (illOrEmergency).
+    const excused = lateMove && illOrEmergency(ctx.theirWords ?? [])
     const priorMoves = lateMove && ctx.person.patientId ? await loadPriorChangeNotices(ctx, ctx.person.patientId) : []
 
     const chiropractorNote = !moving && typeof value.note_for_chiropractor === 'string' ? value.note_for_chiropractor.replace(/\s+/g, ' ').trim().slice(0, 300) : ''
@@ -763,7 +787,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     return {
       content: [
         `${moving ? 'Moved' : 'Booked'}: ${type.name}${child ? ` for ${child.name}, in the child's name with them as tutor` : relative ? ` for ${relative.firstName}, in their own name` : brought ? ` for ${brought.firstName}, in their own name, referred by the person writing` : ''}, ${whenEn}${practitionerName ? `, with ${practitionerName}` : ''}. ${moving ? 'Their old time is free again.' : relative || brought ? `${(relative ?? brought)!.firstName} will get the clinic's usual confirmation themselves${brought ? ', on their own phone' : ''}.` : quiet ? 'They asked not to get automatic messages, so no confirmation or reminder will be sent: do not promise one.' : `They will also get the clinic's usual confirmation${child ? ', as the tutor' : ''}.`} Tell them, with the day and time in words.`,
-        lateMove ? changeNoticeNote(moveNotice, priorMoves, 'moved') : '',
+        lateMove ? (excused ? ILL_OR_EMERGENCY_NOTE : changeNoticeNote(moveNotice, priorMoves, 'moved')) : '',
         near.length ? `They also have ${near.length === 1 ? 'a visit' : 'visits'} on ${near.join(' and ')}: mention ${near.length === 1 ? 'it' : 'them'}, and ask whether they want to keep ${near.length === 1 ? 'it' : 'them'}.` : '',
         address ? `It is their first visit: give them the clinic's address, ${address}.` : '',
         depositLine,
@@ -782,7 +806,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
           return { date: nearDate!, time: nearTime! }
         }),
         earlierOffer: Boolean(earlier),
-        noticeRuleMayApply: lateMove,
+        noticeRuleMayApply: lateMove && !excused,
         forSomeoneElse: Boolean(child || relative || brought),
         deposit,
       },
@@ -816,6 +840,54 @@ async function freeWith(
     if (group) return { practitionerId, clinicId: group.clinicId }
   }
   return null
+}
+
+/** The patient the person writing is: a lead's, read again, since a booking in this reply may have made one. */
+async function ownPatientId(ctx: BookingContext): Promise<string | null> {
+  if (ctx.person.patientId) return ctx.person.patientId
+  if (ctx.person.kind !== 'lead') return null
+  try {
+    const { data } = await ctx.service.from('leads').select('patient_id').eq('id', ctx.person.leadId).eq('account_id', ctx.accountId).maybeSingle()
+    return (data as { patient_id: string | null } | null)?.patient_id ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Their booked visit starting at `start`, of `typeId` when one is given, read
+ * from the diary rather than from the list the reply started with: a visit
+ * the code booked or moved a moment ago is not in that list yet.
+ */
+async function bookedAt(ctx: BookingContext, patientId: string, start: Date, typeId: string | null): Promise<{ practitionerName: string | null } | null> {
+  try {
+    const { data, error } = await ctx.service
+      .from('appointments')
+      .select('id, starts_at, appointment_type_id, practitioner_name')
+      .eq('account_id', ctx.accountId)
+      .eq('patient_id', patientId)
+      .eq('starts_at', start.toISOString())
+      .eq('status', 'booked')
+      .is('deleted_at', null)
+      .limit(1)
+    if (error) return null
+    const row = ((data ?? []) as { starts_at?: string | null; appointment_type_id?: string | null; practitioner_name?: string | null }[])
+      .find((r) => r.starts_at && new Date(r.starts_at).getTime() === start.getTime() && (!typeId || !r.appointment_type_id || r.appointment_type_id === typeId))
+    return row ? { practitionerName: row.practitioner_name ?? null } : null
+  } catch {
+    return null
+  }
+}
+
+/** Whether anything at all is free for one of `types` on `date` (the clinic's), with anyone. */
+async function anythingFreeOn(ctx: BookingContext, types: OfferedType[], date: string): Promise<boolean> {
+  try {
+    const calendar = await loadReceptionistCalendar(ctx.service, ctx.accountId, ctx.config, types, new Date(), { from: startOfLocalDate(date, ctx.timeZone), days: 1 }, null)
+    return (calendar.availability?.groups ?? []).some((g) => g.days.some((d) => d.date === date && d.times.length > 0))
+  } catch {
+    // Unknown: as before, the notice is said.
+    return true
+  }
 }
 
 /**
@@ -1315,7 +1387,10 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
       content: [
         `Cancelled: ${typeName ?? 'their visit'}, ${format('en-GB')}. The time is free again. Tell them it is cancelled, with the day and time in words.`,
         // Before what to offer next, which the model otherwise lets crowd it out.
-        late ? changeNoticeNote(notice, priorLate, 'cancelled') : '',
+        // Ill, or an emergency: the rule is not said to them (2 Dec 2026, a
+        // patient cancelling after a night of vomiting was told the session
+        // would come out of her bono). The desk's note still has the notice.
+        late ? (illOrEmergency(ctx.theirWords ?? []) ? ILL_OR_EMERGENCY_NOTE : changeNoticeNote(notice, priorLate, 'cancelled')) : '',
         keeps && !firstVisit
           ? keptVisitNote(keeps)
           : atLimit
@@ -1460,7 +1535,7 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
   return async (input, hints = {}) => {
     const value = (input ?? {}) as { times?: unknown; appointment_type?: unknown; move_visit_on?: unknown; for_name?: unknown }
     const today = clinicDateOf(new Date(), ctx.timeZone)
-    const asked = cleanSlots(value.times, Math.min(MAX_SLOTS_TO_TAP, Math.max(1, ctx.config.slotsPerReply))).filter((slot) => slot.date >= today && wallClockToUtc(slot.date, slot.time, ctx.timeZone) > Date.now())
+    let asked = cleanSlots(value.times, Math.min(MAX_SLOTS_TO_TAP, Math.max(1, ctx.config.slotsPerReply))).filter((slot) => slot.date >= today && wallClockToUtc(slot.date, slot.time, ctx.timeZone) > Date.now())
     if (!asked.length) return { content: 'No valid times were given: each needs date as YYYY-MM-DD and time as HH:MM, in the future. Offer the times in words only, or call it again.', isError: true }
     // Cancelled one visit and keeping another that week: nothing to offer,
     // unless they asked for another time too -- then the second call goes.
@@ -1471,12 +1546,37 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
     }
 
     const forOther = (typeof value.for_name === 'string' && value.for_name.trim() !== '') || Boolean(hints.forName)
+    const moveOn = typeof value.move_visit_on === 'string' ? value.move_visit_on.trim().replace('T', ' ') : ''
+    const theirWords = ctx.theirWords ?? []
+    // They pressed «Cambiar cita» and wrote that they will go to another
+    // visit they already have: cancel, offer nothing -- as cancel_appointment
+    // already says when no button was pressed (keptVisitNote). Offered two
+    // more times instead (2 Dec 2026). Once: a second call is theirs to make.
+    const ownStamps = ctx.booked.appointments.map((a) => localStamp(a.startsAt, ctx.timeZone))
+    const keepsInstead = !forOther && !ctx.offerAfterKeptRefused ? keepsOtherVisit(theirWords, ownStamps.map((stamp) => ({ stamp })), moveOn || null) : null
+    if (keepsInstead) {
+      ctx.offerAfterKeptRefused = true
+      return { content: `Not offered: they wrote that they will keep their visit on ${keepsInstead}. ${moveOn ? `Cancel the one on ${moveOn} with cancel_appointment` : 'Cancel the visit they cannot come to with cancel_appointment'} and offer nothing: tell them it is cancelled and the one on ${keepsInstead} stays. Only if they asked in so many words for another time as well, call offer_times again.`, isError: true }
+    }
     // Their own visit, changed too often without them coming: no times to
     // tap, since book_appointment would refuse whichever they chose.
     if (!forOther && (ctx.changesWithoutComing ?? 0) >= REPEAT_CHANGE_LIMIT) {
+      // Only for a day that can be booked. Asked for the 26th or 27th, both
+      // closed, a patient was told her visit had been changed twice and her
+      // place could not be guaranteed, and answered that "la IA se ha
+      // rallado" (2 Dec 2026). The days they named come first.
+      const theirDays = [...new Set(theirWords.flatMap((words) => daysNamed(words, today)))].filter((date) => date >= today).slice(0, 3)
+      if (theirDays.length) {
+        const movingType = moveOn ? ctx.booked.types.find((t) => t.id === ctx.booked.appointments.find((a) => localStamp(a.startsAt, ctx.timeZone) === moveOn)?.typeId) : undefined
+        const forTypes = movingType ? [movingType] : ctx.types.length ? ctx.types : ctx.booked.types
+        const open = forTypes.length ? (await Promise.all(theirDays.map((date) => anythingFreeOn(ctx, forTypes, date)))).some(Boolean) : true
+        if (!open) {
+          const days = theirDays.map((date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })).join(' or ')
+          return { content: `Not offered. Nothing can be booked on ${days}, the day${theirDays.length === 1 ? '' : 's'} they asked for: the clinic is closed or full. Tell them so in one short sentence and ask which other day would suit them. Say nothing yet about their visit having been changed before: that is only for when they ask for a day that can be booked.`, isError: true }
+        }
+      }
       return { content: repeatChangeOfferRefusal(ctx.changesWithoutComing!), isError: true }
     }
-    const moveOn = typeof value.move_visit_on === 'string' ? value.move_visit_on.trim().replace('T', ' ') : ''
     const typeNamed = typeof value.appointment_type === 'string' && value.appointment_type.trim() !== ''
     let moving: BookedAppointment | null = null
     if (moveOn && !forOther) {
@@ -1491,9 +1591,37 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
     const named = findTypeByName([...ctx.types, ...ctx.booked.types], value.appointment_type)
     const type = moving ? ctx.booked.types.find((t) => t.id === moving!.typeId) : typeNamed ? findTypeByName(ctx.types, value.appointment_type) : undefined
 
+    // Never on a day they already have another visit of their own. Offered
+    // Monday 14 to move a visit, a patient already had another that Monday at
+    // 17:45 (8 Dec 2026). book_appointment refuses those days anyway.
+    let ownDayDropped: OfferedSlot[] = []
+    if (!forOther) {
+      const otherDays = new Set(ctx.booked.appointments.filter((a) => a !== moving).map((a) => clinicDateOf(new Date(a.startsAt), ctx.timeZone)))
+      ownDayDropped = asked.filter((slot) => otherDays.has(slot.date))
+      asked = asked.filter((slot) => !otherDays.has(slot.date))
+      if (!asked.length) {
+        return { content: `Not offered: they already have a visit of their own on ${ownDayDropped.map((slot) => slot.date).join(', ')}, and two of their visits never go on one day. Offer times on other days.`, isError: true }
+      }
+    }
+    // Over before they start work: "trabajo a partir de las 13" is a
+    // morning, and was offered an afternoon (4 Dec 2026); someone who starts
+    // at 14:00 was offered 13:30 (11 Dec).
+    const workAt = forOther ? null : startsWorkAt(theirWords)
+    let workDropped: OfferedSlot[] = []
+    if (workAt) {
+      const minutes = named?.durationMinutes ?? type?.durationMinutes ?? 30
+      workDropped = asked.filter((slot) => !endsBeforeWork(slot.time, minutes, workAt))
+      asked = asked.filter((slot) => endsBeforeWork(slot.time, minutes, workAt))
+      if (!asked.length) {
+        return { content: `Not offered: they start work at ${workAt}, so only a visit over well before then suits them -- a morning time, ending by half an hour before ${workAt}. None of these is. Look for times like that and offer those.`, isError: true }
+      }
+    }
+
     let slots: StoredOfferSlot[] = asked
     let offer: OfferDraft = { slots: asked, typeName: named?.name ?? null, moveVisitOn: null, pinned: false, anyChiropractor: false, auto: false }
     let dropped: OfferedSlot[] = []
+    // What they asked for in so many words, said first (askedTimeLine).
+    let askedLine = ''
     if (type && !forOther) {
       try {
         // Whose diary, exactly as book_appointment works it out.
@@ -1527,6 +1655,30 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         }
         if (!free.length) {
           return { content: `None of those times is free${moving && !firstVisitMove ? ' with the chiropractor of the visit being moved, and a move stays with them' : ''} for ${type.name}. Do not offer them: look at the Booking list or call find_free_times again, and offer times that are listed.`, isError: true }
+        }
+        // An exact day and time they asked for: whether it is free comes
+        // first, and a free one is offered. Asked for Friday 11 at 18:30 or
+        // 19:00, a lead was offered the 15th and the 17th without a word
+        // about the 11th, and the desk gave them the 11th at 19:00, which was
+        // free (4 Dec 2026); "a las 18h" was answered with 18:30 and 19:00
+        // and nothing about 18:00 (6 Dec).
+        const pairs = askedPairs(askedTimes(theirWords, today), free.map((slot) => slot.date))
+          .filter((pair) => wallClockToUtc(pair.date, pair.time, ctx.timeZone) > Date.now() && (!workAt || endsBeforeWork(pair.time, type.durationMinutes || 30, workAt)))
+        if (pairs.length) {
+          const isOffered = (pair: { date: string; time: string }) => free.some((slot) => slot.date === pair.date && slot.time === pair.time)
+          const freeAsked: { date: string; time: string }[] = []
+          const takenAsked: { date: string; time: string }[] = []
+          for (const pair of pairs.filter((p) => !isOffered(p))) {
+            if (await freeWith(ctx, type, pair.date, pair.time, candidates, cache)) freeAsked.push(pair)
+            else takenAsked.push(pair)
+          }
+          if (freeAsked.length && !ctx.askedTimeRefused) {
+            ctx.askedTimeRefused = true
+            return { content: `Not offered: they asked for ${freeAsked.map(pairLabel).join(' or ')}, and ${freeAsked.length === 1 ? 'it is' : 'those are'} free. Call offer_times again with ${freeAsked.length === 1 ? 'that time' : 'those times'} first, and begin the reply by saying so ("el viernes 11 a las 19:00 lo tengo libre").`, isError: true }
+          }
+          const inOffer = pairs.filter(isOffered)
+          if (inOffer.length) askedLine += ` They asked for ${inOffer.map(pairLabel).join(' or ')}: free, and among these -- say that first.`
+          if (takenAsked.length) askedLine += ` They asked for ${takenAsked.map(pairLabel).join(' or ')}: not free. Begin the reply by saying so in a few words, then offer these.`
         }
         const { data: team } = await ctx.service.from('team_members').select('id, full_name').in('id', [...new Set(free.map((slot) => slot.practitionerId!))])
         const nameOf = new Map(((team ?? []) as { id: string; full_name: string | null }[]).map((m) => [m.id, m.full_name]))
@@ -1565,8 +1717,10 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
     }
     const withWhom = slots.some((slot) => slot.practitionerName) ? ` They are: ${slots.map((slot) => `${slot.date} ${slot.time}${slot.practitionerName ? ` with ${slot.practitionerName}` : ''}`).join('; ')}. If you say who a time is with, say exactly that.` : ''
     const notFree = dropped.length ? ` Not offered, because ${dropped.length === 1 ? 'it is' : 'they are'} not free: ${dropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${dropped.length === 1 ? 'it' : 'them'}.` : ''
+    const ownDay = ownDayDropped.length ? ` Not offered, because they already have a visit that day: ${ownDayDropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${ownDayDropped.length === 1 ? 'it' : 'them'}.` : ''
+    const beforeWork = workDropped.length ? ` Not offered, because they start work at ${workAt}: ${workDropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${workDropped.length === 1 ? 'it' : 'them'}.` : ''
     const depositLine = depositType?.deposit ? ` ${depositOfferLine(depositType.name, depositType.deposit)}` : ''
-    return { content: `These ${slots.length === 1 ? 'time goes' : `${slots.length} times go`} under your reply as buttons to tap, with "another day" after them.${withWhom}${notFree}${depositLine} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
+    return { content: `These ${slots.length === 1 ? 'time goes' : `${slots.length} times go`} under your reply as buttons to tap, with "another day" after them.${withWhom}${notFree}${ownDay}${beforeWork}${askedLine}${depositLine} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
   }
 }
 

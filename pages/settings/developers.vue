@@ -47,6 +47,53 @@ async function loadLogs(more = false) {
 }
 watch([logToken, logErrorsOnly], () => loadLogs())
 
+// Every request the current filters match, not just the page on screen: the
+// log keeps 90 days (prune_api_request_logs), read 1,000 rows at a time.
+// Bodies are never stored, so none are exported.
+const exporting = ref(false)
+const EXPORT_PAGE = 1000
+const EXPORT_MAX = 100_000
+async function exportLogs() {
+  exporting.value = true
+  try {
+    const rows: RequestLog[] = []
+    while (rows.length < EXPORT_MAX) {
+      let query = supabase
+        .from('api_request_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(rows.length, rows.length + EXPORT_PAGE - 1)
+      if (logToken.value) query = query.eq('token_id', logToken.value)
+      if (logErrorsOnly.value) query = query.gte('status_code', 400)
+      const { data, error } = await query
+      if (error) throw error
+      rows.push(...(data ?? []))
+      if ((data?.length ?? 0) < EXPORT_PAGE) break
+    }
+    // Column names are the API's own field names, in English whatever the
+    // interface language: this file goes to a developer.
+    const header = ['created_at', 'method', 'path', 'status_code', 'duration_ms', 'token_name', 'token_prefix', 'request_id', 'error_message']
+    const body = rows.map((r) => [
+      new Date(r.created_at).toISOString(),
+      r.method,
+      r.path,
+      r.status_code,
+      r.duration_ms,
+      tokenName(r.token_id),
+      tokenPrefix(r.token_id),
+      r.request_id,
+      r.error_message,
+    ])
+    const { sheetCsv, saveSheetFile } = await import('~/utils/spreadsheetFile')
+    saveSheetFile(sheetCsv([header, ...body]), `api-requests-${new Date().toISOString().slice(0, 10)}.csv`)
+  } catch {
+    showToast(t('Could not export the requests. Try again.', 'No se han podido exportar las solicitudes. Inténtalo de nuevo.'), 'error')
+  } finally {
+    exporting.value = false
+  }
+}
+
 onMounted(() => {
   load()
   loadLogs()
@@ -264,7 +311,10 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
                 <h2 id="h-activity" class="text-[16px] font-semibold text-ink-900">{{ t('Recent requests', 'Solicitudes recientes') }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">{{ t("Calls made with this clinic's tokens, newest first. Quote the request id when asking about one.", 'Llamadas hechas con los tokens de esta clínica, de la más reciente a la más antigua. Indica el id de la solicitud al preguntar por una.') }}</p>
               </div>
-              <UiBtn size="sm" @click="load(); loadLogs()">{{ t('Refresh', 'Actualizar') }}</UiBtn>
+              <div class="flex gap-2">
+                <UiBtn size="sm" :disabled="exporting || logs.length === 0" data-cy="log-export" @click="exportLogs">{{ exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV') }}</UiBtn>
+                <UiBtn size="sm" @click="load(); loadLogs()">{{ t('Refresh', 'Actualizar') }}</UiBtn>
+              </div>
             </div>
             <div class="flex flex-wrap items-center gap-3 px-[18px] pb-3" data-cy="log-filters">
               <select v-model="logToken" :aria-label="t('Token', 'Token')" class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700" data-cy="log-token">

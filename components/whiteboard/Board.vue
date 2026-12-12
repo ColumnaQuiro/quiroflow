@@ -283,7 +283,9 @@ function onPointerDown(e: PointerEvent) {
   // tap); losing capture is harmless, losing the pointer is not.
   try {
     canvas.value!.setPointerCapture(e.pointerId)
-  } catch {}
+  } catch {
+    // keep going without capture
+  }
   const p = local(e)
   pointers.set(e.pointerId, { ...p, type: e.pointerType })
 

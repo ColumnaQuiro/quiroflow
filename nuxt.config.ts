@@ -304,6 +304,8 @@ export default defineNuxtConfig({
         // A satisfaction survey ("¿qué tal te hemos atendido?"): a patient's
         // link from a message, with no login, gated by its own token.
         '/valorar/**',
+        // The patient's videoconsulta link (pages/v): the code is the key.
+        '/v/[^/]+',
         // An article a clinic sent a patient without the app: no login, gated
         // by its own token (pages/aprende).
         '/aprende/**',
@@ -380,6 +382,10 @@ export default defineNuxtConfig({
     // unreadable, so each clinic would have to enter theirs again.
     verifactuSecretKey: '',
     resendApiKey: '',
+    // Videoconsulta (server/utils/dailyVideo.ts): QuiroFlow's own Daily key,
+    // NUXT_DAILY_API_KEY. Empty means online visits cannot be started: the
+    // call screens say so instead of failing.
+    dailyApiKey: '',
     // Fallback provider for when Resend's free daily quota runs out (see
     // server/utils/resend.ts). Optional: unset means Resend only, as before.
     // Must be QuiroFlow's own Brevo account (hola@quiroflow.com) with

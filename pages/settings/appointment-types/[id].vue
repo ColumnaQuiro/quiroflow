@@ -44,6 +44,10 @@ interface Form {
   stage: string
   forMinors: boolean
   forReferrals: boolean
+  /** appointment_types.visit_mode: 'in_clinic', or 'online' for a videoconsulta. */
+  visitMode: string
+  /** appointment_types.video_opens_minutes_before: when the patient may enter the waiting room. */
+  videoOpens: string | number
   /** appointment_types.practitioner_ids: who does it; empty for everyone. */
   practitionerIds: string[]
   online: boolean
@@ -124,6 +128,8 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
     stage: row.stage ?? '',
     forMinors: !!row.for_minors,
     forReferrals: !!row.for_referrals,
+    visitMode: row.visit_mode === 'online' ? 'online' : 'in_clinic',
+    videoOpens: String(row.video_opens_minutes_before ?? 10),
     // Only people still on the team: someone who left is no choice to show.
     practitionerIds: ((row.practitioner_ids ?? []) as string[]).filter((id) => people.some((p) => p.id === id)),
     online: !!row.online_booking_enabled,
@@ -257,6 +263,8 @@ const changes = computed(() => {
   if (f.stage !== before.stage) out.stage = f.stage || null
   if (f.forMinors !== before.forMinors) out.for_minors = f.forMinors
   if (f.forReferrals !== before.forReferrals) out.for_referrals = f.forReferrals
+  if (f.visitMode !== before.visitMode) out.visit_mode = f.visitMode
+  if (!same(f.videoOpens, before.videoOpens)) out.video_opens_minutes_before = Math.min(60, Math.max(0, Math.round(Number(f.videoOpens) || 0)))
   if (!same([...f.practitionerIds].sort(), [...before.practitionerIds].sort())) out.practitioner_ids = f.practitionerIds
   if (f.online !== before.online) out.online_booking_enabled = f.online
   if (f.description.trim() !== before.description.trim()) out.online_description = f.description.trim() || null
@@ -898,6 +906,26 @@ const errorText = 'text-[13px] font-normal text-danger-text'
               <select v-model="form.stage" data-cy="type-stage" :class="[inputClass, 'w-[220px] border-line-control']">
                 <option v-for="s in STAGES" :key="s.value" :value="s.value">{{ s.label }}</option>
               </select>
+            </label>
+            <label :class="row">
+              <span :class="labelCol">
+                {{ t('Where it happens', 'Dónde se hace') }}
+                <span :class="hint">{{ t('Online: the patient gets a link and joins the video call from their phone or computer.', 'Online: el paciente recibe un enlace y entra a la videollamada desde el móvil o el ordenador.') }}</span>
+              </span>
+              <select v-model="form.visitMode" data-cy="type-visit-mode" :class="[inputClass, 'w-[220px] border-line-control']">
+                <option value="in_clinic">{{ t('At the clinic', 'En la clínica') }}</option>
+                <option value="online">{{ t('Online (video call)', 'Online (videoconsulta)') }}</option>
+              </select>
+            </label>
+            <label v-if="form.visitMode === 'online'" :class="row">
+              <span :class="labelCol">
+                {{ t('Waiting room opens', 'La sala de espera se abre') }}
+                <span :class="hint">{{ t('Before the time of the visit. The patient enters the call only when you start it.', 'Antes de la hora de la cita. El paciente entra a la llamada solo cuando tú la empiezas.') }}</span>
+              </span>
+              <span class="flex items-center gap-2">
+                <input v-model="form.videoOpens" data-cy="type-video-opens" type="number" min="0" max="60" step="5" inputmode="numeric" :class="[inputClass, 'w-[100px] text-right border-line-control']" />
+                <span class="text-[14px] text-ink-500">{{ t('min before', 'min antes') }}</span>
+              </span>
             </label>
             <label v-if="String(form.places).trim() === ''" :class="row">
               <span :class="labelCol">

@@ -2699,6 +2699,8 @@ export type Database = {
           places_per_slot: number
           practitioner_ids: string[]
           sort_order: number | null
+          video_opens_minutes_before: number
+          visit_mode: string
           stage: string | null
         }
         Insert: {
@@ -2730,6 +2732,8 @@ export type Database = {
           places_per_slot?: number
           practitioner_ids?: string[]
           sort_order?: number | null
+          video_opens_minutes_before?: number
+          visit_mode?: string
           stage?: string | null
         }
         Update: {
@@ -2761,6 +2765,8 @@ export type Database = {
           places_per_slot?: number
           practitioner_ids?: string[]
           sort_order?: number | null
+          video_opens_minutes_before?: number
+          visit_mode?: string
           stage?: string | null
         }
         Relationships: [
@@ -10803,6 +10809,54 @@ export type Database = {
             columns: ["role_id"]
             isOneToOne: false
             referencedRelation: "account_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      video_visits: {
+        Row: {
+          account_id: string
+          appointment_id: string
+          created_at: string
+          ended_at: string | null
+          join_code: string
+          patient_joined_at: string | null
+          room_name: string | null
+          started_at: string | null
+        }
+        Insert: {
+          account_id: string
+          appointment_id: string
+          created_at?: string
+          ended_at?: string | null
+          join_code: string
+          patient_joined_at?: string | null
+          room_name?: string | null
+          started_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          appointment_id?: string
+          created_at?: string
+          ended_at?: string | null
+          join_code?: string
+          patient_joined_at?: string | null
+          room_name?: string | null
+          started_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_visits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "video_visits_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: true
+            referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
         ]

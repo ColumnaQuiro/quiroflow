@@ -25,6 +25,9 @@ export interface MergeContext {
   googleReviewUrl?: string
   /** The visit's "how did we do" page, /valorar/<token> (satisfaction_surveys). */
   satisfactionUrl?: string
+  /** An online visit's link, /v/<code> (video_visits), and the code alone for a template's URL button. */
+  videoUrl?: string
+  videoCode?: string
   waitlistClaimLink?: string
   waitlistSlotDatetime?: string
   /**
@@ -211,6 +214,8 @@ function fieldValue(recipient: MergeRecipient, source: string, context?: MergeCo
   if (source === 'email') return recipient.email ?? ''
   if (source === 'google_review_link') return context?.googleReviewUrl ?? ''
   if (source === 'satisfaction_link') return context?.satisfactionUrl ?? ''
+  if (source === 'video_link') return context?.videoUrl ?? ''
+  if (source === 'video_code') return context?.videoCode ?? ''
   if (source === 'waitlist_claim_link') return context?.waitlistClaimLink ?? ''
   if (source === 'waitlist_slot_datetime') return context?.waitlistSlotDatetime ?? ''
   if (source === 'earlier_slot_datetime' || source === 'earlier_visit_datetime') {

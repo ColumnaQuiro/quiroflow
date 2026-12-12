@@ -155,6 +155,8 @@ const { formatWeekdayDate, formatShortDate } = useDates()
 const { can } = usePermission()
 
 const a = computed(() => props.appointment)
+// An online visit opens its videoconsulta from here (pages/videoconsulta).
+const videoVisit = useVideoVisit(() => props.appointment?.id)
 const patientName = computed(() => `${a.value.patients?.first_name ?? ''} ${a.value.patients?.last_name ?? ''}`.trim())
 const durationMin = computed(() => Math.max(5, Math.round((new Date(a.value.ends_at).getTime() - new Date(a.value.starts_at).getTime()) / 60000)))
 
@@ -933,6 +935,16 @@ watch(billingOpen, (open) => {
         </div>
         <!-- The visit's tools: icons, no border, a grey ground on hover, each named by its tooltip. -->
         <div class="relative flex shrink-0 items-center gap-0.5">
+          <NuxtLink
+            v-if="videoVisit.online.value && a.status === 'booked'"
+            :to="videoVisit.href.value"
+            class="flex h-9 shrink-0 items-center gap-1.5 rounded-ctl px-2.5 text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11"
+            :title="t('Open the video call', 'Abrir la videoconsulta')"
+            data-cy="checkout-dialog-video"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
+            {{ t('Video call', 'Videoconsulta') }}
+          </NuxtLink>
           <NuxtLink :to="`/patients/${a.patient_id}`" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Chart', 'Ficha')" :aria-label="t('Chart', 'Ficha')" data-cy="checkout-dialog-chart">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 13.5c.7-2.6 2.8-4 5.25-4s4.55 1.4 5.25 4" /></svg>
           </NuxtLink>

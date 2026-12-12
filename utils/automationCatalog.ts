@@ -1015,6 +1015,7 @@ export const VARIABLE_SOURCES: { value: string; label: Pair; group?: VariableGro
   { value: 'appointment_time', label: ['Appointment time', 'Hora de la cita'], group: 'appointment' },
   { value: 'google_review_link', label: ['Google review link', 'Enlace de reseña de Google'], group: 'links' },
   { value: 'satisfaction_link', label: ['Satisfaction question link', 'Enlace para valorar la visita'], group: 'links' },
+  { value: 'video_link', label: ['Video call link', 'Enlace de la videoconsulta'], group: 'links' },
   { value: 'waitlist_claim_link', label: ['Waitlist claim link', 'Enlace para reservar el hueco'], group: 'links' },
   { value: 'waitlist_slot_datetime', label: ['Offered slot date & time', 'Fecha y hora del hueco ofrecido'], group: 'appointment' },
   { value: 'invoice_number', label: ['Invoice number', 'Número de factura'], group: 'billing' },
@@ -1052,6 +1053,8 @@ export const BUTTON_PARAM_SOURCES: { value: string; label: Pair }[] = [
   { value: 'doc', label: ['A document to sign or fill', 'Un documento para firmar o rellenar'] },
   { value: 'phone', label: ['Their phone number', 'Su teléfono'] },
   { value: 'first_name', label: ['First name', 'Nombre'] },
+  // For a button whose URL ends in /v/{{1}}: the videoconsulta of the visit.
+  { value: 'video_code', label: ['Video call (the code of its link)', 'Videoconsulta (el código de su enlace)'] },
   { value: 'text', label: ['Fixed text', 'Texto fijo'] },
 ]
 

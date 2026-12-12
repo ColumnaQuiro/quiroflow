@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.124.0",
+    "@daily-co/daily-js": "^0.95.0",
     "@nuxtjs/supabase": "^2.1.0",
     "@nuxtjs/tailwindcss": "^6.14.0",
     "@pdfsmaller/pdf-encrypt": "1.2.0",

@@ -435,6 +435,15 @@ async function buildMergeContext(
       ? await satisfactionLink(supabase, accountId, appointmentId, origin, ruleId)
       : undefined
 
+  // {{video_link}}: an online visit's link, /v/<code>. The row is made with
+  // the visit (video_visits); a visit at the clinic has none, and the field
+  // is then empty.
+  let videoCode: string | undefined
+  if (appointmentId && (uses('video_link') || uses('video_code'))) {
+    const { data: video } = await supabase.from('video_visits').select('join_code').eq('appointment_id', appointmentId).maybeSingle()
+    videoCode = (video as { join_code?: string } | null)?.join_code ?? undefined
+  }
+
   // The patient's own practitioner, read once for the fields that name them.
   const needsUsual = uses('practitioner_first_name') || uses('usual_practitioner_name')
   let usual: string | null = null
@@ -505,6 +514,8 @@ async function buildMergeContext(
     nextAppointmentAt,
     googleReviewUrl,
     satisfactionUrl,
+    videoCode,
+    videoUrl: videoCode ? `${origin}/v/${videoCode}` : undefined,
     practitionerFirstName,
     appointmentPractitionerFirstName,
     lastVisitAt,
@@ -810,6 +821,7 @@ function actionsUse(actions: ActionRow[], source: string) {
   return actions.some((action) => {
     const config = action.config ?? {}
     if (Array.isArray(config.variables) && config.variables.some((v: { source?: string }) => v?.source === source)) return true
+    if (Array.isArray(config.button_params) && config.button_params.some((v: { source?: string }) => v?.source === source)) return true
     return emailConfigsOf(action).some((email) => {
       if (typeof email.subject === 'string' && email.subject.includes(token)) return true
       if (typeof email.body === 'string' && email.body.includes(token)) return true

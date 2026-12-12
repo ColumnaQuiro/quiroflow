@@ -56,13 +56,15 @@ interface AppointmentContext {
   clinicPhone: string | null
   clinicEmail: string | null
   clinicTimezone: string
+  /** An online visit's link, /v/<code> (video_visits); null for a visit at the clinic. */
+  videoUrl: string | null
 }
 
 async function loadAppointmentContext(supabase: any, appointmentId: string): Promise<AppointmentContext | null> {
   const { data } = await supabase
     .from('appointments')
     .select(
-      'id, account_id, patient_id, starts_at, team_members(full_name), appointment_types(name), patients(first_name, last_name, email, preferred_language, is_minor, do_not_contact), clinics(name, address, phone, email, timezone)',
+      'id, account_id, patient_id, starts_at, team_members(full_name), appointment_types(name, visit_mode), video_visits(join_code), patients(first_name, last_name, email, preferred_language, is_minor, do_not_contact), clinics(name, address, phone, email, timezone)',
     )
     .eq('id', appointmentId)
     // A deleted appointment is never messaged about. "Eliminar cita" only sets
@@ -106,7 +108,15 @@ async function loadAppointmentContext(supabase: any, appointmentId: string): Pro
     clinicPhone: data.clinics?.phone ?? null,
     clinicEmail: data.clinics?.email ?? null,
     clinicTimezone: data.clinics?.timezone || CLINIC_TIMEZONE,
+    videoUrl: videoUrlOf(data),
   }
+}
+
+// One-to-one on appointment_id, so PostgREST may embed an object or a list.
+function videoUrlOf(data: { appointment_types?: { visit_mode?: string } | null; video_visits?: { join_code?: string } | { join_code?: string }[] | null }): string | null {
+  if (data.appointment_types?.visit_mode !== 'online') return null
+  const video = Array.isArray(data.video_visits) ? data.video_visits[0] : data.video_visits
+  return video?.join_code ? `https://app.quiroflow.com/v/${video.join_code}` : null
 }
 
 function mergeText(template: string, ctx: AppointmentContext, escape = false): string {
@@ -122,6 +132,7 @@ function mergeText(template: string, ctx: AppointmentContext, escape = false): s
     if (key === 'clinic_name') return wrap(ctx.clinicName)
     if (key === 'clinic_address') return wrap(ctx.clinicAddress ?? '')
     if (key === 'clinic_phone') return wrap(ctx.clinicPhone ?? '')
+    if (key === 'video_link') return wrap(ctx.videoUrl ?? '')
     return ''
   })
 }
@@ -213,6 +224,7 @@ function resolveWhatsAppVariables(bodyText: string, ctx: AppointmentContext, lan
       clinic_name: ctx.clinicName,
       clinic_address: ctx.clinicAddress,
       clinic_phone: ctx.clinicPhone,
+      video_link: ctx.videoUrl,
     },
     chosen,
   )
@@ -393,7 +405,8 @@ function clinicFooter(ctx: AppointmentContext): string {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const lines: string[] = []
   if (ctx.clinicName) lines.push(`<strong style="color:#1F1F2B;">${esc(ctx.clinicName)}</strong>`)
-  if (ctx.clinicAddress) lines.push(esc(ctx.clinicAddress).replace(/\n/g, '<br>'))
+  // A video visit has no address to go to.
+  if (ctx.clinicAddress && !ctx.videoUrl) lines.push(esc(ctx.clinicAddress).replace(/\n/g, '<br>'))
   const reach = [
     ctx.clinicPhone ? `<a href="tel:${esc(ctx.clinicPhone.replace(/\s+/g, ''))}" style="color:#4F46E5;">${esc(ctx.clinicPhone)}</a>` : '',
     ctx.clinicEmail ? `<a href="mailto:${esc(ctx.clinicEmail)}" style="color:#4F46E5;">${esc(ctx.clinicEmail)}</a>` : '',
@@ -404,13 +417,25 @@ function clinicFooter(ctx: AppointmentContext): string {
   return `<div style="padding:16px 32px 24px;border-top:1px solid #E4E4EA;font-size:13px;line-height:1.6;color:#6B6B78;">${lines.join('<br>')}</div>`
 }
 
+// An online visit's email carries its link even when the clinic's text was
+// written for visits at the clinic and has no {{video_link}}: without it the
+// patient has no way in.
+function videoBlock(ctx: AppointmentContext, body: string, recipient: MessageRecipient): string {
+  if (!ctx.videoUrl || body.includes('{{video_link}}')) return ''
+  const en = (recipient.preferredLanguage ?? 'es').startsWith('en')
+  const url = ctx.videoUrl.replace(/"/g, '&quot;')
+  const lead = en ? 'This is a video call. Join it from this link, from your phone or computer:' : 'Es una videoconsulta. Entra desde este enlace, con el móvil o el ordenador:'
+  const button = en ? 'Join the video call' : 'Entrar a la videoconsulta'
+  return `<p style="margin:20px 0 10px;">${lead}</p><p style="margin:0;"><a href="${url}" style="display:inline-block;padding:11px 20px;border-radius:10px;background:#18181B;color:#FFFFFF;text-decoration:none;font-weight:500;">${button}</a></p>`
+}
+
 async function sendEmail(ctx: AppointmentContext, recipient: MessageRecipient, subject: string, body: string): Promise<boolean> {
   if (!recipient.email) return false
   const note = recipient.isTutor ? tutorEmailNote(ctx.patientFirstName, recipient.preferredLanguage) : ''
   const html = `
     <div style="background:#F4F4F6;padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
       <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border-radius:14px;border:1px solid #E4E4EA;overflow:hidden;">
-        <div style="padding:24px 32px 32px;font-size:14px;line-height:1.6;color:#4A4A57;">${note}${mergeText(body, ctx, true)}</div>${clinicFooter(ctx)}
+        <div style="padding:24px 32px 32px;font-size:14px;line-height:1.6;color:#4A4A57;">${note}${mergeText(body, ctx, true)}${videoBlock(ctx, body, recipient)}</div>${clinicFooter(ctx)}
       </div>
     </div>
   `
@@ -475,7 +500,7 @@ async function sendForPurpose(supabase: any, appointmentId: string, purpose: 'co
         title: purpose === 'reminder' ? 'Recordatorio de cita' : 'Cita confirmada',
         // A reminder asks, as the WhatsApp one does: tapping it opens the
         // visits screen, where "Confirmar asistencia" records the answer.
-        body: `${ctx.appointmentTypeName} · ${when}${ctx.practitionerName ? ` · ${ctx.practitionerName}` : ''}${purpose === 'reminder' ? '. Toca para confirmar tu asistencia.' : ''}`,
+        body: `${ctx.appointmentTypeName}${ctx.videoUrl ? ' (videoconsulta)' : ''} · ${when}${ctx.practitionerName ? ` · ${ctx.practitionerName}` : ''}${purpose === 'reminder' ? '. Toca para confirmar tu asistencia.' : ''}`,
         data: { type: `appointment_${purpose}`, key: ctx.id },
       })
       // Only counts as sent if it actually reached a device. Otherwise a

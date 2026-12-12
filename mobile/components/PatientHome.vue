@@ -187,8 +187,10 @@ function eur(cents: number) {
             {{ next.appointment_types?.name ?? t('Appointment', 'Cita') }}
             <template v-if="next.team_members?.full_name"> &middot; {{ next.team_members.full_name }}</template>
           </p>
+          <!-- A videoconsulta: the way in. Nobody arrives at a video visit. -->
+          <PatientVideoJoin class="mt-4" :appt="next" />
           <!-- On the day: "Ya estoy aquí" on arrival (utils/selfCheckIn.ts). -->
-          <PatientCheckIn v-if="features.check_in" class="mt-4" :appt="next" />
+          <PatientCheckIn v-if="features.check_in && next.appointment_types?.visit_mode !== 'online'" class="mt-4" :appt="next" />
           <PatientConfirmVisit class="mt-3" :appt="next" :busy="confirmingId === next.id" @confirm="confirmAttendance" />
           <PatientNextVisitActions class="mt-3" :appointment-id="next.id" :clinic-id="next.clinic_id" />
           <div class="mt-1 flex flex-wrap gap-x-5">

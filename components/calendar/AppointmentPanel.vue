@@ -102,6 +102,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; changed: []; reschedule: []; 'book-next': [] }>()
 
+// An online visit opens its videoconsulta from here (pages/videoconsulta).
+// Inside the checkout dialog (`column`) the dialog's header offers it.
+const videoVisit = useVideoVisit(() => props.appointment.id)
+
 // Justificante de asistencia (server/api/appointments/[id]/attendance-certificate).
 // Opened rather than downloaded where the browser allows it, because the
 // next thing anyone does with it is print it for the patient.
@@ -992,6 +996,15 @@ defineExpose({
           @offered="checkoutOffered = $event"
         />
 
+        <NuxtLink
+          v-if="!column && videoVisit.online.value && appointment.status === 'booked'"
+          :to="videoVisit.href.value"
+          class="flex h-10 items-center justify-center gap-2 rounded-ctl bg-brand text-[14px] text-brand-on hover:bg-brand-hover touch:h-11"
+          data-cy="panel-video"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
+          {{ t('Open the video call', 'Abrir la videoconsulta') }}
+        </NuxtLink>
         <!-- Where it stands: status + confirmation + flow, one track. -->
         <section>
           <template v-if="!column">

@@ -22,11 +22,23 @@
 // cross-site and keeps the full path for our own navigation.
 //
 // Permissions-Policy: the app records audio (useAudioRecorder) and takes
-// photos, both from its own pages; it never asks for location. Naming them
+// photos, both from its own pages, and holds video calls in Daily's iframe
+// (below); it never asks for location. Naming them
 // stops an embedded third party from inheriting the microphone or the
 // camera, and turns a stray geolocation prompt into a refusal. `payment` is
 // deliberately not listed: Stripe's own iframes use it, and the browser
 // default already lets them.
+// Videoconsulta runs inside Daily's iframe (server/utils/dailyVideo.ts),
+// which needs the camera, the microphone and, to share a screen,
+// display-capture. Granted to Daily's origin on EVERY page, not only on the
+// call pages: a policy belongs to the document, and a professional who opens
+// the call from the calendar arrives by client-side navigation, still inside
+// whichever page the app was first loaded on. NUXT_DAILY_DOMAIN (the
+// subdomain, e.g. "quiroflow") names the exact origin; the wildcard is for
+// browsers that read it.
+const dailyDomain = String(process.env.NUXT_DAILY_DOMAIN ?? '').trim()
+const VIDEO_ORIGINS = [dailyDomain ? `"https://${dailyDomain}.daily.co"` : '', '"https://*.daily.co"'].filter(Boolean).join(' ')
+
 export default defineEventHandler((event) => {
   const path = event.path
   const embeddable = path === '/book' || path.startsWith('/book/') || path.startsWith('/book?')
@@ -38,5 +50,5 @@ export default defineEventHandler((event) => {
     setHeader(event, 'X-Frame-Options', 'SAMEORIGIN')
   }
   setHeader(event, 'Referrer-Policy', 'strict-origin-when-cross-origin')
-  setHeader(event, 'Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()')
+  setHeader(event, 'Permissions-Policy', `camera=(self ${VIDEO_ORIGINS}), microphone=(self ${VIDEO_ORIGINS}), display-capture=(self ${VIDEO_ORIGINS}), geolocation=()`)
 })

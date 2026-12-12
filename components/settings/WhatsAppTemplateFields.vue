@@ -44,6 +44,7 @@ const sample = computed<Record<AppointmentBodyField, string>>(() => {
     clinic_name: spanish.value ? 'Tu clínica' : 'Your clinic',
     clinic_address: 'Calle Mayor 1',
     clinic_phone: '600 000 000',
+    video_link: 'https://app.quiroflow.com/v/ejemplo',
   }
 })
 const preview = computed(() => fillBody(props.bodyText, appointmentBodyVariables(props.bodyText, sample.value, props.modelValue)))

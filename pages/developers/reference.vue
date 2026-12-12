@@ -87,8 +87,15 @@ function resolve(schema: SchemaNode | undefined, depth = 0): SchemaNode | undefi
   return schema
 }
 
+// JSON for every endpoint but the file upload, which is multipart.
+function bodySchema(op: Operation) {
+  const content = op.requestBody?.content
+  return resolve((content?.['application/json'] ?? content?.['multipart/form-data'])?.schema)
+}
+const isMultipart = (op: Operation) => !!op.requestBody?.content?.['multipart/form-data']
+
 function bodyFields(op: Operation) {
-  const schema = resolve(op.requestBody?.content?.['application/json']?.schema)
+  const schema = bodySchema(op)
   if (!schema?.properties) return []
   return Object.entries(schema.properties).map(([name, node]) => ({
     name,
@@ -99,7 +106,7 @@ function bodyFields(op: Operation) {
 }
 
 function bodyNote(op: Operation) {
-  return resolve(op.requestBody?.content?.['application/json']?.schema)?.description
+  return bodySchema(op)?.description
 }
 
 // Descriptions in the spec are plain text with markdown-style backticks (the
@@ -146,9 +153,10 @@ async function openFromHash() {
 onMounted(openFromHash)
 watch(() => route.hash, openFromHash)
 
-function curlFor(method: string, path: string) {
+function curlFor(method: string, path: string, op: Operation) {
   const url = `${serverUrl.value}${path.replace('{id}', '{id}')}`
   if (method === 'GET' || method === 'DELETE') return `curl${method === 'DELETE' ? ' -X DELETE' : ''} "${url}" \\\n  -H "Authorization: Bearer qf_live_..."`
+  if (isMultipart(op)) return `curl -X ${method} "${url}" \\\n  -H "Authorization: Bearer qf_live_..." \\\n  -F "file=@scan.pdf" \\\n  -F "patient_id=..." \\\n  -F "created_at=2021-05-04" \\\n  -F "external_reference=..."`
   return `curl -X ${method} "${url}" \\\n  -H "Authorization: Bearer qf_live_..." \\\n  -H "Content-Type: application/json" \\\n  -d '{ ... }'`
 }
 </script>
@@ -226,7 +234,7 @@ function curlFor(method: string, path: string) {
                 </li>
               </ul>
 
-              <DevportalCode :code="curlFor(entry.method, entry.path)" language="curl" />
+              <DevportalCode :code="curlFor(entry.method, entry.path, entry.op)" language="curl" />
             </div>
           </div>
         </div>

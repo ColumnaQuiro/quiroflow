@@ -66,6 +66,12 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
       { slug: 'rate-limits', en: 'Rate limits', es: 'Límites de uso', summary: 'Requests per window per token, the X-RateLimit headers, and what to do on a 429.' },
       { slug: 'idempotency', en: 'Safe retries', es: 'Reintentos seguros', summary: 'The Idempotency-Key header: retry a POST without creating something twice.' },
       { slug: 'metadata', en: 'Metadata', es: 'Metadatos', summary: 'Keep your own key/value pairs on patients and appointments.' },
+      {
+        slug: 'migrating-history',
+        en: 'Migrating history',
+        es: 'Migrar el historial',
+        summary: 'Write a clinic’s past receipts, payments, clinical notes and files in from its old software. Migrated receipts never become facturas.',
+      },
     ],
   },
   {

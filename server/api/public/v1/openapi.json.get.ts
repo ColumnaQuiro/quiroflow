@@ -2,6 +2,7 @@ import { IDEMPOTENCY_KEY_MAX_LENGTH, IDEMPOTENCY_KEY_TTL_HOURS, METADATA_MAX_KEY
 import { API_SCOPES, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE } from '~/server/utils/publicApi'
 import { API_RESOURCES } from '~/server/utils/publicApiResources'
 import type { ApiResource } from '~/server/utils/publicApiResources'
+import { historyOpenApiPaths, historyOpenApiSchemas } from '~/server/utils/publicApiHistoryOpenApi'
 
 // The machine-readable contract behind developers.quiroflow.com. It's public
 // and unauthenticated on purpose -- the portal's reference page renders from
@@ -50,6 +51,7 @@ export default defineEventHandler((event) => {
       { name: 'Catalog', description: 'Clinics, practitioners, appointment types and services — the reference data everything else points at.' },
       { name: 'Billing', description: 'Invoices and payments (read-only in v1).' },
       { name: 'Messaging', description: 'Send WhatsApp messages as the clinic.' },
+      { name: 'Migration', description: 'Write a clinic’s history in from the software it is leaving: past invoices (receipts, never facturas), payments, clinical notes and files, marked as imported.' },
     ],
     paths: {
       '/me': mePath(),
@@ -65,6 +67,7 @@ export default defineEventHandler((event) => {
       ...collection('/invoices', API_RESOURCES.invoices, 'Billing', ['invoice', 'invoices'], 'Invoice', { detail: true }),
       ...collection('/payments', API_RESOURCES.payments, 'Billing', ['payment', 'payments'], 'Payment', {}),
       '/whatsapp/send': whatsappPath(),
+      ...historyOpenApiPaths(),
     },
     components: {
       securitySchemes: {
@@ -522,6 +525,7 @@ function patientWritableProperties() {
 
 function schemas() {
   return {
+    ...historyOpenApiSchemas(),
     Error: {
       type: 'object',
       properties: {

@@ -47,13 +47,15 @@ export interface TimelineSources {
 // anamnesis and invoice notes ("QC-..."). None of them is a recall and
 // nobody was contacted, yet that is what an 'other' row read as. A
 // Quirocitas call ("QC-call-") really was one, so it stays a call.
-const IMPORT_SOURCES: Record<string, string> = { 'QH-': 'QuiroHiro', 'PH-': 'PracticeHub', 'QC-': 'Quirocitas' }
+// A note an integration migrated through the public API (POST /history/notes)
+// is stored as "API-note-<its reference>" for the same reason.
+const IMPORT_SOURCES: Record<string, string> = { 'QH-': 'QuiroHiro', 'PH-': 'PracticeHub', 'QC-': 'Quirocitas', 'API-note-': 'API' }
 
 /** The system a contact-history row was imported from when it is a note brought over, not a call; null for anything logged here. */
 export function importedNoteSource(row: { action: string; external_reference?: string | null }): string | null {
   const ref = row.external_reference
   if (row.action !== 'other' || !ref || ref.startsWith('QC-call-')) return null
-  return IMPORT_SOURCES[ref.slice(0, 3)] ?? null
+  return Object.entries(IMPORT_SOURCES).find(([prefix]) => ref.startsWith(prefix))?.[1] ?? null
 }
 
 const CHANNELS: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', email: 'Email', app: 'App', push: 'Push' }

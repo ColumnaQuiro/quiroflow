@@ -43,9 +43,9 @@ export interface BookingBusyRange {
  * it is. Null when the patient chooses.
  *
  * Skipping the choice used to take the first practitioner listed, so the
- * page offered that one person's week and never anybody else's: at
- * Columnaquiro the "Oferta Primera visita" showed only Jordana's times while
- * Natacha had free ones (12 Dec 2026).
+ * page offered that one person's week and never anybody else's: a clinic's
+ * first-visit offer showed one chiropractor's full week while the other had
+ * free times (12 Dec 2026).
  */
 export function bookingPractitionerUnasked(practitionerIds: string[], bypass: boolean): string | 'any' | null {
   if (practitionerIds.length === 1) return practitionerIds[0]!

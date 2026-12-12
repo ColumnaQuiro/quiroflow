@@ -69,7 +69,10 @@ async function loadReferredPatients() {
 onMounted(async () => {
   const [{ data: members }, { data: sources }, { data: reminderSettings }] = await Promise.all([
     supabase.from('team_members').select('id, full_name').order('full_name'),
-    supabase.from('referral_sources').select('*').order('name'),
+    // Only the active options, in the order Settings › Origen puts them in.
+    // A patient on an inactive one keeps it: the select below offers their
+    // current value even when it is not in this list.
+    supabase.from('referral_sources').select('*').eq('status', 'active').order('sort_order', { ascending: true, nullsFirst: false }).order('name'),
     supabase.from('accounts').select('appointment_reminder_enabled, appointment_reminder_days_before').eq('id', store.accountId!).maybeSingle(),
   ])
   teamMembers.value = members ?? []

@@ -91,7 +91,8 @@ const shownAttributes = computed(() =>
 const referralSources = ref<Tables<'referral_sources'>[]>([])
 onMounted(async () => {
   const [{ data: sources }, { data: account }, { data: attrs }] = await Promise.all([
-    supabase.from('referral_sources').select('*').eq('status', 'active').order('name'),
+    // The order Settings › Origen puts them in; any without one after, by name.
+    supabase.from('referral_sources').select('*').eq('status', 'active').order('sort_order', { ascending: true, nullsFirst: false }).order('name'),
     supabase.from('accounts').select('new_patient_field_config').eq('id', store.accountId!).maybeSingle(),
     supabase.from('patient_attributes').select(PATIENT_ATTRIBUTE_COLUMNS).is('archived_at', null).order('section', { ascending: false }).order('position').order('created_at'),
   ])
@@ -307,11 +308,12 @@ async function onSubmit() {
               <option value="other">{{ t('Other', 'Otro') }}</option>
             </select>
           </div>
-          <div>
+          <div v-if="isVisible('referral_source')">
             <label class="block text-sm font-normal text-ink-700" for="referral-source">{{ t('Referral source', 'Fuente de referencia') }}</label>
             <select
               id="referral-source"
               v-model="referralSource"
+              :required="isRequired('referral_source')"
               class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
             >
               <option value="">{{ t('Not set', 'Sin especificar') }}</option>

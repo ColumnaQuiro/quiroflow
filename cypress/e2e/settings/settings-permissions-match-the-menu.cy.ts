@@ -107,11 +107,11 @@ describe('Settings permissions match the menu', () => {
     })
   })
 
-  it('gates Online Booking, Changes & cancellations and New Patient Fields like the menu, and shows only the cards a role can open', () => {
+  it('gates Online Booking, Changes & cancellations and Fields like the menu, and shows only the cards a role can open', () => {
     cy.seedStaffAccount().then((account) => {
       member(account, { settings_access: true, clinic_config: false, billing_config: false, communication_config: true, dashboard_scope: 'all' }).then((email) => {
         cy.login(email, PASSWORD)
-        for (const path of ['/settings/online-booking', '/settings/reschedule-reasons', '/settings/new-patient-fields']) {
+        for (const path of ['/settings/online-booking', '/settings/reschedule-reasons', '/settings/fields', '/settings/new-patient-fields']) {
           cy.visit(path)
           cy.location('pathname', { timeout: 20000 }).should('eq', '/dashboard')
         }

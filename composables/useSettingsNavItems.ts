@@ -73,10 +73,13 @@ export function useSettingsNavItems() {
       label: t('Patient record', 'Ficha del paciente'),
       items: [
         { label: t('Patient types', 'Tipos de paciente'), to: '/settings/patient-types', perm: 'clinic_config' },
-        { label: t('Referral Sources', 'Fuentes de referencia'), to: '/settings/referral-sources', perm: 'clinic_config' },
+        // «Origen», as the field on the record is called (it was «Fuentes de
+        // referencia»). New Patient Fields and Custom Fields are one page,
+        // Fields, since canvas «Ajustes 6» (11 Dec 2026); both old addresses
+        // redirect to it.
+        { label: t('Origin', 'Origen'), to: '/settings/referral-sources', perm: 'clinic_config' },
         { label: t('Tags', 'Etiquetas'), to: '/settings/tags', perm: 'clinic_config' },
-        { label: t('New Patient Fields', 'Campos de nuevo paciente'), to: '/settings/new-patient-fields', perm: 'clinic_config' },
-        { label: t('Custom Fields', 'Campos personalizados'), to: '/settings/custom-fields', perm: 'clinic_config' },
+        { label: t('Fields', 'Campos'), to: '/settings/fields', perm: 'clinic_config' },
       ],
     },
     // What the clinic hands a patient during their care.

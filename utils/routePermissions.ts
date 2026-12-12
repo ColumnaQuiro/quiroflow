@@ -38,7 +38,7 @@ const rules: Rule[] = [
       // online-booking, reschedule-reasons and new-patient-fields were missing
       // until 30 Sep 2026 and fell through to plain settings_access, so a
       // role the menu hid them from could still open them by address.
-      ['/settings/clinics', '/settings/appointment-types', '/settings/rooms', '/settings/referral-sources', '/settings/tags', '/settings/patient-types', '/settings/education', '/settings/care-plans', '/settings/note-templates', '/settings/app', '/settings/branding', '/settings/online-booking', '/settings/reschedule-reasons', '/settings/new-patient-fields', '/settings/custom-fields'].includes(p) ||
+      ['/settings/clinics', '/settings/appointment-types', '/settings/rooms', '/settings/referral-sources', '/settings/tags', '/settings/patient-types', '/settings/education', '/settings/care-plans', '/settings/note-templates', '/settings/app', '/settings/branding', '/settings/online-booking', '/settings/reschedule-reasons', '/settings/new-patient-fields', '/settings/custom-fields', '/settings/fields'].includes(p) ||
       p.startsWith('/settings/clinics/') ||
       p.startsWith('/settings/appointment-types/') ||
       // /settings/education/<id>: one article's editor.

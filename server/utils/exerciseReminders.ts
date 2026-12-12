@@ -2,6 +2,7 @@ import type { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { exerciseReminderDue } from '~/utils/exerciseReminderDue'
+import { readPatientAppFeatures } from '~/utils/patientAppFeatures'
 import { sendPushToPatients } from './pushNotifications'
 
 // The patient app's daily "¿Has hecho tus ejercicios hoy?", for patients who
@@ -23,7 +24,19 @@ export async function sendExerciseReminders(service: Service, now = new Date()):
       .select('id, account_id, exercise_reminder_hour, exercise_reminded_on, clinics(timezone)')
       .not('exercise_reminder_hour', 'is', null)
       .not('user_id', 'is', null)
+    // Not for a clinic that turned the reminder, or Cuidarme, off in the app
+    // (Settings › App de pacientes › Visibilidad).
+    const accountIds = [...new Set(((patients as { account_id: string }[] | null) ?? []).map((p) => p.account_id))]
+    const off = new Set<string>()
+    if (accountIds.length) {
+      const { data: accounts } = await service.from('accounts').select('id, patient_app_features').in('id', accountIds)
+      for (const a of (accounts as unknown as { id: string; patient_app_features: unknown }[] | null) ?? []) {
+        const f = readPatientAppFeatures(a.patient_app_features)
+        if (!f.exercise_reminder || !f.exercises) off.add(a.id)
+      }
+    }
     for (const p of (patients as unknown as { id: string; account_id: string; exercise_reminder_hour: number | null; exercise_reminded_on: string | null; clinics: { timezone: string | null } | null }[] | null) ?? []) {
+      if (off.has(p.account_id)) continue
       const { due, day } = exerciseReminderDue(p, now, p.clinics?.timezone || DEFAULT_CLINIC_TIMEZONE)
       if (!due) continue
       const { data: active } = await service.from('patient_exercises').select('id, patient_exercise_logs(done_on)').eq('patient_id', p.id).is('ended_at', null)

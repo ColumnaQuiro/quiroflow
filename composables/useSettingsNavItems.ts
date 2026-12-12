@@ -57,15 +57,14 @@ export function useSettingsNavItems() {
         { label: t('Rooms', 'Salas'), to: '/settings/rooms', perm: 'clinic_config' },
       ],
     },
-    // Everything a patient sees of the clinic outside it: the booking page,
-    // the app, and the clinic's look in the app.
+    // Everything a patient sees of the clinic outside it: the booking page
+    // and the app (whose Marca tab is the clinic's look in the app).
     {
       key: 'patients',
       label: t('For your patients', 'Para tus pacientes'),
       items: [
         { label: t('Online Booking', 'Reserva online'), to: '/settings/online-booking', perm: 'clinic_config' },
-        { label: t('Mobile App', 'App móvil'), to: '/settings/app', perm: 'clinic_config' },
-        { label: t('Brand', 'Marca'), to: '/settings/branding', perm: 'clinic_config' },
+        { label: t('Patient app', 'App de pacientes'), to: '/settings/app', perm: 'clinic_config' },
       ],
     },
     {

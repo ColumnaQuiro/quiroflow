@@ -76,6 +76,8 @@ const supabase = useSupabaseClient()
 // changed here with "¿Para quién es la cita?" (composables/useFamily.ts).
 // create_patient_booking checks the login may book for them.
 const family = useFamily()
+// Booking for a family member only while the clinic shows family in the app.
+const { features } = usePatientAppExtras()
 const forPatient = () => (family.active.value ? { p_patient_id: family.active.value.patientId } : {})
 const t = useT()
 const locale = computed(() => t('en-GB', 'es-ES'))
@@ -495,7 +497,7 @@ async function submitBooking() {
     </div>
 
     <div v-else-if="phase === 'select'" class="space-y-4">
-      <fieldset v-if="family.hasFamily.value" data-cy="book-for-whom">
+      <fieldset v-if="family.hasFamily.value && features.family" data-cy="book-for-whom">
         <legend class="block text-[12.5px] font-normal text-ink-700">{{ t('Who is it for?', '¿Para quién es la cita?') }}</legend>
         <div class="mt-1.5 flex flex-wrap gap-2">
           <button

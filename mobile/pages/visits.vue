@@ -30,10 +30,12 @@ watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 const t = useT()
 const locale = computed(() => t('en-GB', 'es-ES'))
 const { settings } = usePatientAppInfo()
+// What the clinic shows in the app (Settings › App de pacientes › Visibilidad).
+const { features } = usePatientAppExtras()
 const { patient, loading: identityLoading } = useIdentity()
 const patientId = computed(() => patient.value?.id ?? '')
 
-const { upcoming, past, loading, loadError, reload, busyId, canChange, cancel, confirmAttendance, confirmingId, hasCertificate, openCertificate, certificateBusyId } = usePatientAppointments(
+const { upcoming, past: allPast, loading, loadError, reload, busyId, canChange, cancel, confirmAttendance, confirmingId, hasCertificate, openCertificate, certificateBusyId } = usePatientAppointments(
   () => patientId.value,
   () => settings.value,
 )
@@ -85,6 +87,8 @@ function payOutstanding() {
 }
 const recentInvoices = computed(() => invoices.value.slice(0, 3))
 
+// Cancelled and missed visits stay in the history unless the clinic hides them.
+const past = computed(() => (features.value.past_cancelled ? allPast.value : allPast.value.filter((a) => a.status !== 'cancelled' && a.status !== 'no_show')))
 const showAllPast = ref(false)
 const PAST_PREVIEW = 5
 const visiblePast = computed(() => (showAllPast.value ? past.value : past.value.slice(0, PAST_PREVIEW)))
@@ -141,7 +145,7 @@ function eur(cents: number) {
               <p v-if="next.team_members?.full_name" class="mt-0.5 text-[12.5px] text-ink-muted">{{ next.team_members.full_name }}</p>
             </div>
           </div>
-          <PatientCheckIn class="mt-3" :appt="next" />
+          <PatientCheckIn v-if="features.check_in" class="mt-3" :appt="next" />
           <PatientConfirmVisit class="mt-3" :appt="next" :busy="confirmingId === next.id" @confirm="confirmAttendance" />
           <div v-if="canChange(next) && (settings.rescheduleEnabled || settings.cancelEnabled)" class="mt-3 flex gap-2">
             <button v-if="settings.rescheduleEnabled" type="button" class="h-11 flex-1 rounded-ctl border border-line-control text-[13.5px] font-normal text-ink-700 disabled:opacity-60" :disabled="busyId === next.id" data-cy="patient-plan-reschedule" @click="goReschedule(next.id)">
@@ -163,6 +167,7 @@ function eur(cents: number) {
 
       <!-- The care plan: how far along, and its booked dates -->
       <PatientCarePlanCard
+        v-if="features.care_plan"
         class="mt-3"
         :patient-id="patientId"
         messages-to="/messages"
@@ -171,7 +176,7 @@ function eur(cents: number) {
       />
 
       <!-- Sessions left, credit, and what is owed -->
-      <section class="mt-3 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-plan-money">
+      <section v-if="features.bonos" class="mt-3 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-plan-money">
         <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Sessions and balance', 'Sesiones y saldo') }}</p>
         <div v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-10 w-full rounded-ctl" /></div>
         <template v-else>
@@ -183,7 +188,7 @@ function eur(cents: number) {
               :sessions-total="pkg.sessions_total"
               :sessions-used="pkg.sessions_used"
               :shared-by="pkg.shared ? pkg.ownerName : undefined"
-              :wallet-id="pkg.shared ? undefined : pkg.id"
+              :wallet-id="pkg.shared || !features.wallet ? undefined : pkg.id"
             />
           </div>
           <p v-else class="mt-2 text-[13px] text-ink-faint">{{ t('You have no active package.', 'No tienes ningún bono activo.') }}</p>

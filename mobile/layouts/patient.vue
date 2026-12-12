@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PatientAppFeature } from '../../utils/patientAppFeatures'
 // The patient side of the app, with tabs. Mirrors layouts/practitioner.vue,
 // including why the bar disappears rather than hides when the keyboard is
 // up: a page that pads its own bottom by the keyboard height (the message
@@ -48,6 +49,21 @@ const personKey = computed(() => family.active.value?.patientId ?? 'me')
 const route = useRoute()
 const CLINICAL = ['/care', '/progress', '/messages', '/documents', '/exercises', '/learn']
 const locked = computed(() => !family.canSeeClinical.value && CLINICAL.some((p) => route.path === p || route.path.startsWith(`${p}/`)))
+// The parts the clinic turned off (Settings › App de pacientes ›
+// Visibilidad), likewise when opened from a link: said, not shown.
+const { features } = usePatientAppExtras()
+const FEATURE_PATHS: [string, PatientAppFeature][] = [
+  ['/care/habits', 'own_habits'],
+  ['/care/habit', 'own_habits'],
+  ['/care/progress', 'streak'],
+  ['/care', 'care'],
+  ['/exercises', 'exercises'],
+  ['/learn', 'clinic_tips'],
+  ['/progress', 'posture'],
+  ['/messages', 'messages'],
+  ['/documents', 'documents'],
+]
+const hiddenByClinic = computed(() => FEATURE_PATHS.some(([p, f]) => (route.path === p || route.path.startsWith(`${p}/`)) && !features.value[f]))
 </script>
 
 <template>
@@ -68,7 +84,17 @@ const locked = computed(() => !family.canSeeClinical.value && CLINICAL.some((p) 
          screens still overflow the wrapper and scroll here as before. -->
     <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
       <PatientActingBanner v-if="tabsVisible" />
+      <!-- Settings › App de pacientes › Avisos: a strip along the top, and a
+           window over everything when the app opens. -->
+      <PatientAppBanners v-if="tabsVisible" shape="top" :booking-enabled="settings.bookingEnabled" />
+      <PatientAppBanners v-if="tabsVisible" shape="modal" :booking-enabled="settings.bookingEnabled" />
       <div v-if="locked" class="p-4"><PatientClinicalLocked /></div>
+      <div v-else-if="hiddenByClinic" class="p-4">
+        <div class="rounded-card border border-line bg-surface px-5 py-8 text-center shadow-card" data-cy="patient-hidden-by-clinic">
+          <p class="text-[14px] font-normal text-ink-900">{{ t('Not available', 'No disponible') }}</p>
+          <p class="mx-auto mt-1.5 max-w-sm text-[13px] text-ink-muted">{{ t('Your clinic does not show this in the app.', 'Tu clínica no muestra esto en la app.') }}</p>
+        </div>
+      </div>
       <div v-else :key="personKey" class="flex min-h-0 flex-1 flex-col">
         <slot />
       </div>

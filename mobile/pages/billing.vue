@@ -16,6 +16,8 @@ watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 const t = useT()
 const locale = computed(() => t('en-GB', 'es-ES'))
 const { patient } = useIdentity()
+// What the clinic shows in the app (Settings › App de pacientes › Visibilidad).
+const { features } = usePatientAppExtras()
 const patientId = computed(() => patient.value?.id ?? '')
 
 const { loading: moneyLoading, outstandingCents, creditLedgerCents, activePackages, activeMembership, refresh: refreshMoney } = usePatientFinancialSummary(
@@ -74,7 +76,7 @@ function eur(cents: number) {
       </div>
     </div>
 
-    <div class="mt-3">
+    <div v-if="features.bonos" class="mt-3">
       <PatientCard :title="t('Your packages', 'Tus bonos')">
         <div v-if="moneyLoading"><UiSkeleton class="h-10 w-full rounded-ctl" /></div>
         <div v-else-if="activePackages.length > 0" class="space-y-4">
@@ -85,7 +87,7 @@ function eur(cents: number) {
             :sessions-total="pkg.sessions_total"
             :sessions-used="pkg.sessions_used"
             :shared-by="pkg.shared ? pkg.ownerName : undefined"
-            :wallet-id="pkg.shared ? undefined : pkg.id"
+            :wallet-id="pkg.shared || !features.wallet ? undefined : pkg.id"
           />
           <p v-if="activeMembership" class="border-t border-line-divider pt-3 text-[12.5px] text-ink-muted">
             {{ t(`${activeMembership.membership_name} membership active`, `Membresía ${activeMembership.membership_name} activa`) }}

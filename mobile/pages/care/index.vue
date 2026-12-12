@@ -15,11 +15,16 @@ watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 const t = useT()
 const { patient } = useIdentity()
 const patientId = computed(() => patient.value?.id ?? '')
+// What the clinic shows in the app (Settings › App de pacientes › Visibilidad).
+const { features } = usePatientAppExtras()
 
 const { streak, today, active, load: reloadProgress } = useCareProgress(() => patientId.value)
-const { items: exercises, doneToday: exerciseDone, toggleToday, busyId } = usePatientExercises(() => patientId.value)
-const { habits, doneToday: habitDone, tick } = useHabits(() => patientId.value)
+const { items: assignedExercises, doneToday: exerciseDone, toggleToday, busyId } = usePatientExercises(() => patientId.value)
+const { habits: ownHabits, doneToday: habitDone, tick } = useHabits(() => patientId.value)
 const { preference: lang } = useLang()
+// A part the clinic hides counts for nothing towards the day either.
+const exercises = computed(() => (features.value.exercises ? assignedExercises.value : []))
+const habits = computed(() => (features.value.own_habits ? ownHabits.value : []))
 
 const week = computed(() => thisWeek(today.value).map((d, i) => ({ day: d, letter: weekdayInitials(lang.value)[i]!, state: dayState(d, today.value, active.value, streak.value.free) })))
 const freeThisWeek = computed(() => week.value.find((d) => d.state === 'free'))
@@ -66,7 +71,7 @@ async function tickHabit(h: (typeof habits.value)[number]) {
 <template>
   <PatientScreen :title="t('Self-care', 'Cuidarme')">
     <div v-if="patientId" class="flex flex-col gap-3" data-cy="care">
-      <NuxtLink to="/care/progress" class="block rounded-card border border-line bg-surface p-4 shadow-card" data-cy="care-streak">
+      <NuxtLink v-if="features.streak" to="/care/progress" class="block rounded-card border border-line bg-surface p-4 shadow-card" data-cy="care-streak">
         <div class="flex items-center gap-3">
           <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-brand-text" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.7 2.2-4.8.2 1.6 1 2.8 2.3 3.3C11 8 11.3 4.8 12 2z" /></svg>
@@ -117,7 +122,7 @@ async function tickHabit(h: (typeof habits.value)[number]) {
         </button>
       </article>
 
-      <section class="rounded-card border border-line bg-surface px-4 py-1 shadow-card" data-cy="care-habits">
+      <section v-if="features.own_habits" class="rounded-card border border-line bg-surface px-4 py-1 shadow-card" data-cy="care-habits">
         <div v-for="h in todaysHabits" :key="h.id" class="flex items-center gap-3 border-b border-line-row py-2.5" data-cy="care-habit">
           <span class="min-w-0 flex-1 text-[14px] text-ink-900">{{ habitLabel(h, lang) }}</span>
           <span class="h-1.5 w-16 overflow-hidden rounded-full bg-surface-subtle" aria-hidden="true">
@@ -133,8 +138,10 @@ async function tickHabit(h: (typeof habits.value)[number]) {
         </NuxtLink>
       </section>
 
-      <PatientLearnCard class="mt-2" :patient-id="patientId" :link-to="(id) => `/learn/${id}`" />
-      <PatientLearnLibrary class="mt-2" :link-to="(id) => `/learn/${id}`" />
+      <template v-if="features.clinic_tips">
+        <PatientLearnCard class="mt-2" :patient-id="patientId" :link-to="(id) => `/learn/${id}`" />
+        <PatientLearnLibrary class="mt-2" :link-to="(id) => `/learn/${id}`" />
+      </template>
     </div>
     <CareDayComplete v-if="celebrate" :streak="streak.current" :week-done="week.filter((d) => d.state === 'done').length" @close="celebrate = false" />
   </PatientScreen>

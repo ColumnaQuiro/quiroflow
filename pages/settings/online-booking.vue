@@ -326,6 +326,18 @@ const shades = computed(() => clinicBrandPalette(brandColor.value || CLINIC_BRAN
 const rgb = (v: number[]) => `rgb(${v.join(' ')})`
 const logoPath = computed(() => brandLogoPath.value ?? bookingClinics.value.find((c) => c.logo_storage_path)?.logo_storage_path ?? null)
 const logoUrl = computed(() => (logoPath.value ? supabase.storage.from('clinic-logos').getPublicUrl(logoPath.value).data.publicUrl : null))
+
+// The logo and colour, written from Aspecto (SettingsBrandFields). The booking
+// page reads them through get_public_booking_info; the app reads the same
+// columns with the «Marca propia» add-on.
+async function saveBrand(update: Record<string, unknown>) {
+  const ok = await writeAccount(update as TablesUpdate<'accounts'>)
+  if (ok) {
+    if ('patient_app_brand_color' in update) brandColor.value = (update.patient_app_brand_color as string | null) ?? null
+    if ('patient_app_brand_logo_path' in update) brandLogoPath.value = (update.patient_app_brand_logo_path as string | null) ?? null
+  }
+  return ok
+}
 const initials = computed(() => (store.accountName ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'Q')
 const previewTypes = computed(() => (onlineTypes.value.length ? onlineTypes.value : types.value).slice(0, 2))
 const PREVIEW_DAYS = [
@@ -602,15 +614,15 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               <template v-else-if="tab === 'aspecto'">
                 <section aria-labelledby="h-brand">
                   <h3 id="h-brand" :class="h2">{{ t('Logo and colour', 'Logo y color') }}</h3>
-                  <NuxtLink to="/settings/branding" :class="row" class="group" data-cy="booking-brand-link">
-                    <img v-if="logoUrl" :src="logoUrl" alt="" class="h-9 w-9 shrink-0 rounded-[10px] object-contain" />
-                    <span v-else class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[13px] font-semibold" :style="{ background: rgb(shades.brand), color: rgb(shades.on) }" aria-hidden="true">{{ initials }}</span>
-                    <span :class="labelCol">
-                      {{ t('Your clinic’s', 'Los de tu clínica') }}
-                      <span :class="hint">{{ t('Changed in Brand, and used on the booking page and in the app.', 'Se cambian en Marca y valen para la reserva y la app.') }}</span>
-                    </span>
-                    <svg class="text-ink-500 group-hover:text-ink-900" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
-                  </NuxtLink>
+                  <!-- Free, here. The same logo and colour go into the patient
+                       app with the «Marca propia» add-on (App de pacientes › Marca). -->
+                  <SettingsBrandFields
+                    cy-prefix="booking-brand"
+                    :logo-path="brandLogoPath"
+                    :color="brandColor"
+                    :fallback-logo-path="bookingClinics.find((c) => c.logo_storage_path)?.logo_storage_path ?? null"
+                    :save="saveBrand"
+                  />
                 </section>
 
                 <section aria-labelledby="h-shown">

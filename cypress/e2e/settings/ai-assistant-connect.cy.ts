@@ -56,6 +56,11 @@ describe('Connecting an AI assistant', () => {
             mcp(token, { method: 'tools/list' }).then((list) => {
               expect(list.status).to.eq(200)
               expect(list.body.result.tools.map((t: { name: string }) => t.name)).to.deep.eq(MCP_TOOLS)
+              // Claude's connector directory reads the title from the annotations.
+              for (const tool of list.body.result.tools as { title: string; annotations: { title?: string; readOnlyHint?: boolean } }[]) {
+                expect(tool.annotations.title, 'annotations.title').to.eq(tool.title)
+                expect(tool.annotations.readOnlyHint, 'readOnlyHint').to.eq(true)
+              }
             })
 
             mcp(token, { method: 'tools/call', params: { name: 'get_clinic_overview', arguments: {} } }).then((call) => {

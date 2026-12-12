@@ -3,7 +3,7 @@ import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { looksLikePhoneNumber } from '~/utils/phone'
 import { effectiveDuration, effectivePriceCents, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { practitionerHoursAt, practitionerWindowsForDay, withDayHours, type DayHoursRow } from '~/utils/businessHours'
-import { bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows, type BookingBusyRange } from '~/utils/bookingSlots'
+import { bookingPractitionerUnasked, bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows, type BookingBusyRange } from '~/utils/bookingSlots'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { BOOKING_LANGUAGES, bookingLanguageFromAcceptLanguage, bookingLanguageFromList, bookingLanguageOfTag, type BookingLanguage } from '~/utils/bookingLanguage'
 import { bookingLinkIds, bookingLinkPick, narrowUnlessEmpty } from '~/utils/bookingLink'
@@ -216,11 +216,15 @@ const offeredTypes = computed(() => {
   return narrowUnlessEmpty(named, (t) => !t.practitioner_ids?.length || t.practitioner_ids.some((id) => who.includes(id)))
 })
 // Sentinel teamMemberId meaning "let the patient skip picking a specific
-// practitioner" -- distinct from bypassPractitioner below (an admin-forced
-// auto-pick with no UI at all). Resolved to a real member id the moment a
-// slot is picked in pickSlot(), so nothing downstream (summary, submit,
-// success screen) ever needs to know this mode existed.
+// practitioner": chosen by the patient ("Cualquier profesional"), or by the
+// clinic for a type with bypassPractitioner, which then shows no choice at
+// all. Resolved to a real member id when the time is confirmed
+// (confirmSlot), so nothing downstream (submit, success screen) ever needs to
+// know this mode existed.
 const ANY_PRACTITIONER = '__any__'
+// The practitioner behind the time picked in "any practitioner" mode, until
+// it is confirmed. Up here because the duration and price read it.
+const pickedMemberId = ref<string | null>(null)
 
 const clinic = computed(() => info.value?.clinics.find((c) => c.id === clinicId.value) ?? null)
 const appointmentType = computed(() => localTypes.value.find((t) => t.id === appointmentTypeId.value) ?? null)
@@ -346,16 +350,28 @@ const stepTitle = computed(() => {
   return ''
 })
 
+// Whose duration and price the summary shows: the practitioner chosen, or in
+// "any practitioner" mode whoever the picked time belongs to (the type's own
+// until a time is picked).
+const summaryMemberId = computed(() => (anyPractitionerMode.value ? pickedMemberId.value : teamMemberId.value))
 const effectiveDurationMinutes = computed(() =>
   appointmentType.value
-    ? effectiveDuration(appointmentType.value.duration_minutes, appointmentTypeId.value, teamMemberId.value, info.value?.overrides ?? [])
+    ? effectiveDuration(appointmentType.value.duration_minutes, appointmentTypeId.value, summaryMemberId.value, info.value?.overrides ?? [])
     : 0,
 )
 const effectivePrice = computed(() =>
   appointmentType.value
-    ? effectivePriceCents(appointmentType.value.default_price_cents, appointmentTypeId.value, teamMemberId.value, info.value?.overrides ?? [])
+    ? effectivePriceCents(appointmentType.value.default_price_cents, appointmentTypeId.value, summaryMemberId.value, info.value?.overrides ?? [])
     : 0,
 )
+// A visit's length with one practitioner: theirs for the type when they
+// have their own (appointment_type_overrides.duration_minutes), as
+// create_public_booking books it.
+function durationWith(memberId: string): number {
+  return appointmentType.value
+    ? effectiveDuration(appointmentType.value.duration_minutes, appointmentTypeId.value, memberId, info.value?.overrides ?? [])
+    : 0
+}
 
 function formatPrice(cents: number) {
   return (cents / 100).toLocaleString(locale.value, { style: 'currency', currency: 'EUR' })
@@ -554,20 +570,23 @@ onUnmounted(() => {
 })
 
 function onClinicChange() {
-  const forClinic = availablePractitioners.value
-  teamMemberId.value = forClinic.length === 1 || bypassPractitioner.value ? (forClinic[0]?.id ?? '') : ''
+  teamMemberId.value = practitionerWithoutAsking()
 }
 
-// "Bypass practitioner selection" shows any available practitioner rather
-// than asking the patient to pick one: "any" is "the first one offering
-// this clinic and this type", same one-practitioner auto-pick the page
-// already did before this feature existed.
+// "Bypass practitioner selection" asks the patient nothing and offers every
+// practitioner who does the type here, as "any practitioner" does: the time
+// picked says whose visit it is (bookingPractitionerUnasked).
 const bypassPractitioner = computed(() => !!appointmentType.value?.online_bypass_practitioner)
+// Who is booked when the patient is not asked; '' when the patient chooses.
+function practitionerWithoutAsking(): string {
+  const who = bookingPractitionerUnasked(availablePractitioners.value.map((m) => m.id), bypassPractitioner.value)
+  return who === 'any' ? ANY_PRACTITIONER : (who ?? '')
+}
 watch(appointmentTypeId, () => {
   // One practitioner left (the type's, or the link's) is no choice: picked,
   // as at load, so the page moves on rather than waiting on a Continue
   // button with nobody chosen.
-  if (bypassPractitioner.value || availablePractitioners.value.length === 1) teamMemberId.value = availablePractitioners.value[0]?.id ?? ''
+  if (bypassPractitioner.value || availablePractitioners.value.length === 1) teamMemberId.value = practitionerWithoutAsking()
   // Someone picked before the type who does not do it is no longer a choice.
   else if (teamMemberId.value && teamMemberId.value !== ANY_PRACTITIONER && !availablePractitioners.value.some((m) => m.id === teamMemberId.value)) teamMemberId.value = ''
 })
@@ -863,7 +882,9 @@ function slotsForMember(
     timeZone: clinicTimeZone.value,
     clinicHours: clinic.value?.business_hours,
     practitionerHours: memberBusinessHours,
-    durationMinutes: effectiveDurationMinutes.value,
+    // Their own length: with "any practitioner" one may take 45 minutes
+    // where the type says 60, and fits where the type's would not.
+    durationMinutes: durationWith(memberId),
     busy,
     notBefore: earliestStart(),
     notAfter: latestStart.value,
@@ -932,8 +953,8 @@ const slotGroups = computed(() =>
 // wrong time without the patient ever seeing which one. The practitioner
 // behind an "any practitioner" time is kept aside rather than written into
 // teamMemberId here, which would narrow the times on screen to that one
-// person's while the patient was still looking at them.
-const pickedMemberId = ref<string | null>(null)
+// person's while the patient was still looking at them (pickedMemberId,
+// declared with ANY_PRACTITIONER).
 function pickSlot(slot: DaySlot) {
   selectedSlot.value = slot.time
   pickedMemberId.value = slot.memberId
@@ -941,9 +962,15 @@ function pickSlot(slot: DaySlot) {
 function isPickedSlot(slot: DaySlot) {
   return selectedSlot.value?.getTime() === slot.time.getTime()
 }
+// Set when confirming turned "any practitioner" into one, so going back to
+// the times offers everyone's again rather than only that person's.
+const resolvedFromAny = ref(false)
 function confirmSlot() {
   if (!selectedSlot.value) return
-  if (anyPractitionerMode.value && pickedMemberId.value) teamMemberId.value = pickedMemberId.value
+  if (anyPractitionerMode.value && pickedMemberId.value) {
+    teamMemberId.value = pickedMemberId.value
+    resolvedFromAny.value = true
+  }
   phase.value = 'details'
 }
 // The practitioner the summary names: the one chosen, or, for "any
@@ -1184,6 +1211,10 @@ function onPaymentSucceeded() {
 }
 
 function backToDatetime() {
+  if (resolvedFromAny.value) {
+    teamMemberId.value = ANY_PRACTITIONER
+    resolvedFromAny.value = false
+  }
   phase.value = 'datetime'
 }
 
@@ -1374,7 +1405,7 @@ function applyBooking(payload: BookingPayload | null | undefined) {
   clinicId.value = offeredClinics.value[0]?.id ?? parsed.clinics[0].id
   if (offeredTypes.value.length === 1) appointmentTypeId.value = offeredTypes.value[0].id
   const forClinic = availablePractitioners.value
-  if (forClinic.length === 1 || bypassPractitioner.value) teamMemberId.value = forClinic[0]?.id ?? ''
+  if (forClinic.length === 1 || bypassPractitioner.value) teamMemberId.value = practitionerWithoutAsking()
   // The calendar opens on the clinic's current month. new Date() alone is the
   // month wherever the code runs -- UTC on the server, the visitor's zone in
   // the browser -- and the two disagree for the first and last hours of every

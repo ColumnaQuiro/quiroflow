@@ -35,6 +35,24 @@ export interface BookingBusyRange {
   tail_minutes?: number | null
 }
 
+/**
+ * Who a patient books with when they are not asked: the only practitioner
+ * there is, or -- for a type that skips the choice
+ * (appointment_types.online_bypass_practitioner) and has several -- 'any', so
+ * every one of their diaries is offered and the time picked says whose visit
+ * it is. Null when the patient chooses.
+ *
+ * Skipping the choice used to take the first practitioner listed, so the
+ * page offered that one person's week and never anybody else's: at
+ * Columnaquiro the "Oferta Primera visita" showed only Jordana's times while
+ * Natacha had free ones (12 Dec 2026).
+ */
+export function bookingPractitionerUnasked(practitionerIds: string[], bypass: boolean): string | 'any' | null {
+  if (practitionerIds.length === 1) return practitionerIds[0]!
+  if (bypass && practitionerIds.length > 1) return 'any'
+  return null
+}
+
 /** A visit as the slot builders read it, with its type when it is known. */
 export interface TypedBusyRange extends BookingBusyRange {
   typeId?: string | null

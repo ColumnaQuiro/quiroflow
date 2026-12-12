@@ -41,6 +41,8 @@ describe('Sharing the patient app', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/app')
       cy.get('[data-cy=app-join-code]').should('have.text', account.accountSlug)
+      // General renders on the server; a click before hydration does nothing.
+      cy.get('[data-cy=app-settings]').should('have.attr', 'data-ready', 'true')
       cy.get('[data-cy=app-qr]').click()
       cy.get('[data-cy=app-qr-image]').should('have.attr', 'src').and('match', /^data:image\/png/)
       cy.get('[data-cy=app-qr-download]').should('be.visible')
@@ -69,14 +71,18 @@ describe('Sharing the patient app', () => {
     // Both are in bookmarks, so the merge left redirects rather than 404s.
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
-      cy.visit('/settings/patient-app')
-      cy.location('pathname').should('eq', '/settings/app')
-      cy.get('[data-cy=app-general]').should('be.visible')
-
+      // Branding first: landing on /settings/app#marca from /settings/app is
+      // a change of hash alone, which never fires the load event cy.visit
+      // waits for.
       cy.visit('/settings/branding')
       cy.location('pathname').should('eq', '/settings/app')
       cy.location('hash').should('eq', '#marca')
       cy.get('[data-cy=app-brand]').should('be.visible')
+
+      cy.visit('/settings')
+      cy.visit('/settings/patient-app')
+      cy.location('pathname').should('eq', '/settings/app')
+      cy.get('[data-cy=app-general]').should('be.visible')
     })
   })
 })

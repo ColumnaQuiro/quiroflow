@@ -28,6 +28,8 @@ describe('Settings › Patient app', () => {
         cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
         cy.login(account.email, account.password)
         cy.visit('/settings/app')
+        // A tab clicked before the page hydrates has no handler yet.
+        cy.get('[data-cy=app-settings]').should('have.attr', 'data-ready', 'true')
         cy.get('[data-cy=app-tab-visibilidad]').click()
         cy.location('hash').should('eq', '#visibilidad')
 

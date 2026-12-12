@@ -20,8 +20,10 @@ onMounted(async () => {
   const { data } = await supabase.from('addons').select('monthly_price_cents, annual_price_cents').eq('id', 'branding').maybeSingle()
   price.value = { monthly: data?.monthly_price_cents ?? null, annual: data?.annual_price_cents ?? null }
 })
-// The annual price is for the year; the card says what it comes to a month.
-const annualMonthly = computed(() => (price.value.annual ? Math.round(price.value.annual / 12 / 100) * 100 : null))
+// addons.annual_price_cents is already a monthly figure -- what a month costs
+// when billed for the year (1300 = 13 EUR, charged as 156 EUR a year;
+// 20261111065621_branding_addon_price.sql) -- as it is for the plans.
+const annualMonthly = computed(() => price.value.annual)
 const euros = (cents: number) => formatEur(cents).replace(/[,.]00(?=\s?€)/, '')
 const requestedDay = computed(() => (props.requestedAt ? new Date(props.requestedAt).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long' }) : ''))
 

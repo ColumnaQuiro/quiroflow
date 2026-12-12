@@ -30,7 +30,7 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
       </div>
 
       <h1 class="mt-8 text-2xl font-semibold text-ink-900">{{ t('Privacy policy', 'Política de privacidad') }}</h1>
-      <p class="mt-1 text-[13px] text-ink-faint">{{ t('Last updated: 27 November 2026', 'Última actualización: 27 de noviembre de 2026') }}</p>
+      <p class="mt-1 text-[13px] text-ink-faint">{{ t('Last updated: 12 December 2026', 'Última actualización: 12 de diciembre de 2026') }}</p>
 
       <div class="mt-8 rounded-card border border-line bg-surface p-5 text-[13.5px] leading-relaxed text-ink-700">
         <p class="font-normal text-ink-900">{{ t('Who this policy covers, and who it doesn\'t', 'A quién se aplica esta política, y a quién no') }}</p>
@@ -77,6 +77,15 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
             <li>
               <strong>{{ t('Security and audit logs', 'Registros de seguridad y auditoría') }}</strong>
               {{ t('(staff sign-ins with IP address and device; who opened or changed which record, and when): to protect the clinic\'s data and let the clinic answer who accessed a patient\'s record (GDPR Art. 32; legitimate interest, Art. 6(1)(f)). Visible only to the clinic\'s owners.', '(inicios de sesión del personal con dirección IP y dispositivo; quién abrió o cambió cada ficha y cuándo): para proteger los datos de la clínica y que pueda responder quién accedió a la historia de un paciente (art. 32 RGPD; interés legítimo, art. 6.1.f). Solo los ven los propietarios de la clínica.') }}
+            </li>
+            <li id="ai-assistants" data-cy="privacy-ai-assistants">
+              <strong>{{ t('AI assistants a staff member connects', 'Asistentes de IA que conecta el personal') }}</strong>
+              {{
+                t(
+                  '(Claude, ChatGPT or another assistant connected through QuiroFlow\'s MCP server): only if the clinic allows it and a staff member connects one, signing in and approving it. The assistant then reads, as that person and within their role, the patients, appointments and free times it asks for; it cannot change anything, and clinical notes, documents, payments and messages are not available to it. What it reads is sent to the assistant\'s provider, which the clinic chooses and which is not a QuiroFlow subprocessor: the clinic is responsible for having an agreement with that provider that lets it share patient data. QuiroFlow does not receive or keep the conversation with the assistant. For each request we record who made it, through which assistant, which tool, whether it worked and how long it took — never what was asked or answered — and every patient record the assistant opens goes to the clinic\'s access log, as opening it in the app does. These records are kept while the clinic\'s account is active. A staff member can disconnect an assistant at any time in Account settings › AI assistants, and it stops working at once.',
+                  '(Claude, ChatGPT u otro asistente conectado mediante el servidor MCP de QuiroFlow): solo si la clínica lo permite y alguien del personal conecta uno, iniciando sesión y aprobándolo. El asistente lee entonces, como esa persona y dentro de su rol, los pacientes, citas y huecos libres que pide; no puede cambiar nada, y las notas clínicas, documentos, pagos y mensajes quedan fuera. Lo que lee se envía al proveedor del asistente, que elige la clínica y que no es un subencargado de QuiroFlow: la clínica es responsable de tener con ese proveedor un acuerdo que le permita compartir datos de pacientes. QuiroFlow no recibe ni guarda la conversación con el asistente. De cada petición registramos quién la hizo, con qué asistente, qué herramienta, si funcionó y cuánto tardó — nunca lo que se preguntó ni lo que se respondió —, y cada ficha de paciente que abre el asistente queda en el registro de accesos de la clínica, igual que al abrirla en la app. Estos registros se conservan mientras la cuenta de la clínica esté activa. Cualquier persona puede desconectar su asistente cuando quiera en Ajustes de la cuenta › Asistentes de IA, y deja de funcionar al momento.',
+                )
+              }}
             </li>
             <li>
               <strong>{{ t('Error reports', 'Informes de errores') }}</strong>

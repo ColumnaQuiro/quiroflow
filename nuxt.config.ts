@@ -182,11 +182,21 @@ export default defineNuxtConfig({
     // The index page deliberately gets no alias: its bare path would be "/",
     // which the app's own sign-in entry point already owns. The docs
     // subdomain's root is handled by a redirect to /introduction instead.
+    //
+    // Each page is also registered in Spanish at /developers/es/<slug> and
+    // /es/<slug>: the same component, which reads its language from the path
+    // (useDevPortal). Every slug gets both, translated or not, so the
+    // language switch never 404s.
     'pages:extend'(pages) {
-      const aliases = pages
-        .filter((page) => DEV_PORTAL_SLUGS.some((slug) => page.path === `/developers/${slug}`))
-        .map((page) => ({ ...page, name: `${page.name}-alias`, path: page.path.replace('/developers', '') }))
-      pages.push(...aliases)
+      const portalPages = pages.filter((page) => DEV_PORTAL_SLUGS.some((slug) => page.path === `/developers/${slug}`))
+      for (const page of portalPages) {
+        const bare = page.path.replace('/developers', '')
+        pages.push(
+          { ...page, name: `${page.name}-alias`, path: bare },
+          { ...page, name: `${page.name}-es`, path: `/developers/es${bare}` },
+          { ...page, name: `${page.name}-es-alias`, path: `/es${bare}` },
+        )
+      }
     },
   },
   routeRules: {
@@ -348,6 +358,7 @@ export default defineNuxtConfig({
         '/developers',
         '/developers/**',
         ...DEV_PORTAL_SLUGS.map((slug) => `/${slug}`),
+        ...DEV_PORTAL_SLUGS.map((slug) => `/es/${slug}`),
       ],
     },
   },

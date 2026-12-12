@@ -1,5 +1,6 @@
 import { API_BASE_URL, API_SCOPES, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, METADATA_MAX_KEYS, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS } from '~/utils/apiContract'
-import { DEV_PORTAL_ORIGIN, DEV_PORTAL_PAGES, DEV_PORTAL_SECTIONS, headingAnchor } from '~/utils/devPortal'
+import type { DevPortalLang } from '~/utils/devPortal'
+import { DEV_PORTAL_ORIGIN, DEV_PORTAL_PAGES, DEV_PORTAL_SECTIONS, devPortalHasSpanish, devPortalPath, headingAnchor } from '~/utils/devPortal'
 
 // The developer portal, readable by AI tools: /llms.txt, /llms-full.txt,
 // every page as /<slug>.md, a skill file, and a docs-only MCP server. Served
@@ -13,6 +14,12 @@ import { DEV_PORTAL_ORIGIN, DEV_PORTAL_PAGES, DEV_PORTAL_SECTIONS, headingAnchor
 // the OpenAPI document directly, because the page shows each endpoint's
 // details only once it is opened, and an agent needs all of them.
 //
+// Spanish (utils/devPortal.ts) comes the same way: /es/<slug>.md is the Spanish
+// page rendered and converted. A page with no Spanish yet answers its Spanish
+// URL with its English Markdown, as the page itself does. /es/llms.txt indexes
+// the Spanish pages; the skill file and the MCP server's own wording stay
+// English, since they are read by agents, which read either language.
+//
 // The HTML libraries are imported inside the functions that use them: a
 // top-level import here would load on every cold start of the server, whatever
 // the request (CLAUDE.md, "A top-level import in server/utils").
@@ -25,22 +32,24 @@ export function devPortalPageBySlug(slug: string) {
 }
 
 /** The page as Markdown, or null for a slug the portal does not have. */
-export async function devPortalPageMarkdown(slug: string): Promise<string | null> {
+export async function devPortalPageMarkdown(slug: string, asked: DevPortalLang = 'en'): Promise<string | null> {
   if (!devPortalPageBySlug(slug)) return null
+  const lang: DevPortalLang = asked === 'es' && devPortalHasSpanish(slug) ? 'es' : 'en'
 
-  const cached = markdownCache.get(slug)
+  const key = `${lang}:${slug}`
+  const cached = markdownCache.get(key)
   if (cached && !import.meta.dev && Date.now() - cached.at < CACHE_MS) return cached.markdown
 
-  const body = slug === 'reference' ? referenceMarkdown(await fetchOpenApi()) : await renderedPageMarkdown(slug)
-  const markdown = `${body.trim()}\n\nSource: ${DEV_PORTAL_ORIGIN}/${slug}\n`
-  markdownCache.set(slug, { at: Date.now(), markdown })
+  const body = slug === 'reference' ? referenceMarkdown(await fetchOpenApi(), lang) : await renderedPageMarkdown(slug, lang)
+  const markdown = `${body.trim()}\n\n${lang === 'es' ? 'Fuente' : 'Source'}: ${DEV_PORTAL_ORIGIN}${devPortalPath(slug, true, lang)}\n`
+  markdownCache.set(key, { at: Date.now(), markdown })
   return markdown
 }
 
-async function renderedPageMarkdown(slug: string) {
+async function renderedPageMarkdown(slug: string, lang: DevPortalLang) {
   // The app-host shape of the URL renders on any host, including the one this
   // in-process fetch goes to.
-  const html = await $fetch<string>(`/developers/${slug}`, { responseType: 'text', headers: { accept: 'text/html' } })
+  const html = await $fetch<string>(devPortalPath(slug, false, lang), { responseType: 'text', headers: { accept: 'text/html' } })
 
   const [{ parse }, { NodeHtmlMarkdown }] = await Promise.all([import('node-html-parser'), import('node-html-markdown')])
   const article = parse(html, { comment: false }).querySelector('article')
@@ -80,7 +89,7 @@ function absolutiseLinks(markdown: string) {
   const portalSlugs = new Set(DEV_PORTAL_PAGES.map((page) => page.slug))
   return markdown.replace(/\]\((\/[^)\s]*)\)/g, (_match, path: string) => {
     const portalPath = path.replace(/^\/developers(?=\/)/, '')
-    const slug = portalPath.slice(1).split(/[#?]/)[0]!
+    const slug = portalPath.replace(/^\/es(?=\/)/, '').slice(1).split(/[#?]/)[0]!
     if (portalSlugs.has(slug)) return `](${DEV_PORTAL_ORIGIN}${portalPath})`
     return `](https://app.quiroflow.com${path})`
   })
@@ -124,7 +133,41 @@ export async function fetchOpenApi() {
   return await $fetch<OpenApiDocument>('/api/public/v1/openapi.json')
 }
 
-function referenceMarkdown(spec: OpenApiDocument) {
+// The reference's own words. What each endpoint does, its parameters and its
+// responses come from the OpenAPI document, which is in English.
+const REFERENCE_WORDS = {
+  en: {
+    title: 'Endpoints',
+    intro: (base: string) =>
+      `Base URL \`${base}\`. Every endpoint needs a bearer token; the scope each one requires is listed with it. The machine-readable contract is the OpenAPI 3.1 document at ${API_BASE_URL}/openapi.json.`,
+    scope: 'Scope',
+    parameters: 'Parameters:',
+    header: '| Name | In | Type | Required | Description |',
+    yes: 'yes',
+    no: 'no',
+    filterable: 'Filterable fields (see Filtering & sorting):',
+    body: 'Request body (JSON):',
+    bodyHeader: '| Field | Type | Required | Description |',
+    responses: 'Responses:',
+  },
+  es: {
+    title: 'Endpoints',
+    intro: (base: string) =>
+      `URL base \`${base}\`. Todos los endpoints necesitan un token bearer; junto a cada uno está el permiso que exige. El contrato completo, para máquinas, es el documento OpenAPI 3.1 en ${API_BASE_URL}/openapi.json. La descripción de cada endpoint, de sus parámetros y de sus respuestas sale de ese documento y está en inglés.`,
+    scope: 'Permiso',
+    parameters: 'Parámetros:',
+    header: '| Nombre | En | Tipo | Obligatorio | Descripción |',
+    yes: 'sí',
+    no: 'no',
+    filterable: 'Campos filtrables (ver Filtrado y ordenación):',
+    body: 'Cuerpo de la petición (JSON):',
+    bodyHeader: '| Campo | Tipo | Obligatorio | Descripción |',
+    responses: 'Respuestas:',
+  },
+}
+
+function referenceMarkdown(spec: OpenApiDocument, lang: DevPortalLang = 'en') {
+  const words = REFERENCE_WORDS[lang]
   const refName = (ref?: string) => ref?.split('/').pop() ?? ''
   const resolve = (schema: SchemaNode | undefined, depth = 0): SchemaNode | undefined => {
     if (!schema || depth > 4) return schema
@@ -149,11 +192,7 @@ function referenceMarkdown(spec: OpenApiDocument) {
   }
   const cell = (value: string) => value.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')
 
-  const out: string[] = [
-    '# Endpoints',
-    '',
-    `Base URL \`${spec.servers[0]?.url ?? API_BASE_URL}\`. Every endpoint needs a bearer token; the scope each one requires is listed with it. The machine-readable contract is the OpenAPI 3.1 document at ${API_BASE_URL}/openapi.json.`,
-  ]
+  const out: string[] = [`# ${words.title}`, '', words.intro(spec.servers[0]?.url ?? API_BASE_URL)]
 
   for (const tag of spec.tags) {
     const operations = Object.entries(spec.paths)
@@ -166,35 +205,35 @@ function referenceMarkdown(spec: OpenApiDocument) {
       const scope = op.security?.[0]?.bearerAuth?.[0]
       out.push('', `### ${method.toUpperCase()} ${path}`, '')
       if (op.summary) out.push(op.summary.endsWith('.') ? op.summary : `${op.summary}.`, '')
-      if (scope) out.push(`Scope: \`${scope}\``, '')
+      if (scope) out.push(`${words.scope}: \`${scope}\``, '')
       if (op.description) out.push(op.description, '')
 
       const params = op.parameters ?? []
       const steering = params.filter((p) => p.in !== 'query' || STEERING_PARAMS.includes(p.name) || p.required)
       const filterable = params.filter((p) => p.in === 'query' && !STEERING_PARAMS.includes(p.name) && !p.required).map((p) => `\`${p.name}\``)
       if (steering.length) {
-        out.push('Parameters:', '', '| Name | In | Type | Required | Description |', '| --- | --- | --- | --- | --- |')
+        out.push(words.parameters, '', words.header, '| --- | --- | --- | --- | --- |')
         for (const p of steering) {
-          out.push(`| \`${p.name}\` | ${p.in} | ${p.schema ? typeLabel(p.schema) : 'string'} | ${p.required ? 'yes' : 'no'} | ${cell(p.description ?? '')} |`)
+          out.push(`| \`${p.name}\` | ${p.in} | ${p.schema ? typeLabel(p.schema) : 'string'} | ${p.required ? words.yes : words.no} | ${cell(p.description ?? '')} |`)
         }
         out.push('')
       }
-      if (filterable.length) out.push(`Filterable fields (see Filtering & sorting): ${filterable.join(', ')}`, '')
+      if (filterable.length) out.push(`${words.filterable} ${filterable.join(', ')}`, '')
 
       const body = resolve(op.requestBody?.content?.['application/json']?.schema)
       if (body?.properties) {
-        out.push('Request body (JSON):', '')
+        out.push(words.body, '')
         if (body.description) out.push(body.description, '')
-        out.push('| Field | Type | Required | Description |', '| --- | --- | --- | --- |')
+        out.push(words.bodyHeader, '| --- | --- | --- | --- |')
         for (const [name, node] of Object.entries(body.properties)) {
-          out.push(`| \`${name}\` | ${typeLabel(node)} | ${body.required?.includes(name) ? 'yes' : 'no'} | ${cell(node.description ?? '')} |`)
+          out.push(`| \`${name}\` | ${typeLabel(node)} | ${body.required?.includes(name) ? words.yes : words.no} | ${cell(node.description ?? '')} |`)
         }
         out.push('')
       }
 
       const responses = Object.entries(op.responses ?? {})
       if (responses.length) {
-        out.push('Responses:', '')
+        out.push(words.responses, '')
         for (const [status, response] of responses) out.push(`- \`${status}\`: ${cell(response.description ?? '')}`)
       }
     }
@@ -204,13 +243,14 @@ function referenceMarkdown(spec: OpenApiDocument) {
 
 // --- llms.txt and the whole site as one file ---------------------------------
 
-export function devPortalLlmsTxt() {
+export function devPortalLlmsTxt(lang: DevPortalLang = 'en') {
+  if (lang === 'es') return spanishLlmsTxt()
   const lines = [
     '# QuiroFlow API',
     '',
     `> A REST API over the data in a QuiroFlow chiropractic clinic: patients, appointments and free slots, practitioners, invoices and payments, leads, WhatsApp sending and webhooks. Base URL ${API_BASE_URL}; bearer tokens with per-resource scopes; ${RATE_LIMIT_REQUESTS} requests per ${RATE_LIMIT_WINDOW_SECONDS} seconds per token; UTC timestamps; money in integer cents.`,
     '',
-    `Every page below is Markdown. The whole site is one file at ${DEV_PORTAL_ORIGIN}/llms-full.txt, and ${DEV_PORTAL_ORIGIN}/skill.md tells a coding agent how to use the API. The docs are also an MCP server at ${DEV_PORTAL_ORIGIN}/mcp (documentation only, no clinic data).`,
+    `Every page below is Markdown. The whole site is one file at ${DEV_PORTAL_ORIGIN}/llms-full.txt, and ${DEV_PORTAL_ORIGIN}/skill.md tells a coding agent how to use the API. The docs are also an MCP server at ${DEV_PORTAL_ORIGIN}/mcp (documentation only, no clinic data). The same documentation in Spanish is indexed at ${DEV_PORTAL_ORIGIN}/es/llms.txt.`,
   ]
   for (const section of DEV_PORTAL_SECTIONS) {
     lines.push('', `## ${section.en}`, '')
@@ -220,8 +260,31 @@ export function devPortalLlmsTxt() {
   return `${lines.join('\n')}\n`
 }
 
-export async function devPortalLlmsFull() {
-  const pages = await Promise.all(DEV_PORTAL_PAGES.map((page) => devPortalPageMarkdown(page.slug)))
+// Lists only the pages that have their Spanish; the rest are named once at
+// the end, in English, so an agent reading Spanish still finds them.
+function spanishLlmsTxt() {
+  const lines = [
+    '# API de QuiroFlow',
+    '',
+    `> Una API REST sobre los datos de una clínica quiropráctica en QuiroFlow: pacientes, citas y huecos libres, profesionales, recibos y pagos, leads, envío por WhatsApp y webhooks. URL base ${API_BASE_URL}; tokens bearer con permisos por recurso; ${RATE_LIMIT_REQUESTS} peticiones cada ${RATE_LIMIT_WINDOW_SECONDS} segundos por token; fechas en UTC; importes en céntimos enteros.`,
+    '',
+    `Cada página de abajo está en Markdown. Toda la documentación en español está en un solo archivo en ${DEV_PORTAL_ORIGIN}/es/llms-full.txt. ${DEV_PORTAL_ORIGIN}/skill.md (en inglés) le explica a un agente de código cómo usar la API, y la documentación es también un servidor MCP en ${DEV_PORTAL_ORIGIN}/mcp (solo documentación, ningún dato de clínicas). El índice en inglés está en ${DEV_PORTAL_ORIGIN}/llms.txt.`,
+  ]
+  const untranslated: string[] = []
+  for (const section of DEV_PORTAL_SECTIONS) {
+    const pages = section.pages.filter((page) => page.esSummary)
+    untranslated.push(...section.pages.filter((page) => !page.esSummary).map((page) => `- [${page.en}](${DEV_PORTAL_ORIGIN}/${page.slug}.md): ${page.summary}`))
+    if (!pages.length) continue
+    lines.push('', `## ${section.es}`, '')
+    for (const page of pages) lines.push(`- [${page.es}](${DEV_PORTAL_ORIGIN}/es/${page.slug}.md): ${page.esSummary}`)
+  }
+  if (untranslated.length) lines.push('', '## Todavía solo en inglés', '', ...untranslated)
+  lines.push('', '## Opcional', '', `- [Documento OpenAPI 3.1](${API_BASE_URL}/openapi.json): el contrato completo, para máquinas, del que sale la referencia (en inglés)`)
+  return `${lines.join('\n')}\n`
+}
+
+export async function devPortalLlmsFull(lang: DevPortalLang = 'en') {
+  const pages = await Promise.all(DEV_PORTAL_PAGES.map((page) => devPortalPageMarkdown(page.slug, lang)))
   return `${pages.filter(Boolean).join('\n\n---\n\n')}\n`
 }
 
@@ -300,7 +363,16 @@ The Introduction page lists it (${DEV_PORTAL_ORIGIN}/introduction.md). Do not tr
 const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const MCP_INSTRUCTIONS =
   'Documentation for the QuiroFlow API. Search it with search_quiroflow_docs, read a whole page with read_quiroflow_doc, and read the exact contract with get_quiroflow_openapi. ' +
-  'Answer from these pages rather than from memory. This server sees documentation only: it cannot reach any clinic or its data.'
+  'Answer from these pages rather than from memory. This server sees documentation only: it cannot reach any clinic or its data. ' +
+  'The documentation is in English and Spanish (the same content): pass language "es" to search or read the Spanish pages.'
+
+// Both tools take it; the English is the default, and what a page with no
+// Spanish yet is read in.
+const LANGUAGE_ARG = {
+  type: 'string',
+  enum: ['en', 'es'],
+  description: 'The language of the pages: "en" (default) or "es" for Spanish. The content is the same.',
+}
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
 
@@ -308,10 +380,15 @@ const MCP_TOOLS = [
   {
     name: 'search_quiroflow_docs',
     title: 'Search the QuiroFlow API docs',
-    description: 'Search every page of the QuiroFlow API documentation. Returns the best-matching sections, each with its page, heading, link and the start of its text.',
+    description:
+      'Search every page of the QuiroFlow API documentation. Returns the best-matching sections, each with its page, heading, link and the start of its text. ' +
+      'Searches the English pages unless language is "es"; a query that matches nothing in English is tried on the Spanish pages.',
     inputSchema: {
       type: 'object',
-      properties: { query: { type: 'string', description: 'What to look for, e.g. "webhook signature" or "filter appointments by date".' } },
+      properties: {
+        query: { type: 'string', description: 'What to look for, e.g. "webhook signature" or "filter appointments by date".' },
+        language: LANGUAGE_ARG,
+      },
       required: ['query'],
     },
     annotations: READ_ONLY,
@@ -322,7 +399,10 @@ const MCP_TOOLS = [
     description: `Read one documentation page in full, as Markdown. Pages: ${DEV_PORTAL_PAGES.map((page) => page.slug).join(', ')}.`,
     inputSchema: {
       type: 'object',
-      properties: { page: { type: 'string', description: 'The page slug (e.g. "authentication") or its URL.' } },
+      properties: {
+        page: { type: 'string', description: 'The page slug (e.g. "authentication") or its URL; a /es/ URL reads the Spanish page.' },
+        language: LANGUAGE_ARG,
+      },
       required: ['page'],
     },
     annotations: READ_ONLY,
@@ -351,6 +431,14 @@ const MCP_RESOURCES = [
     name: page.slug,
     title: page.en,
     description: page.summary,
+    mimeType: 'text/markdown',
+  })),
+  { uri: 'quiroflow-docs://es/llms.txt', name: 'es/llms.txt', title: 'Índice de páginas', description: 'Cada página de la documentación en español, con una línea sobre ella.', mimeType: 'text/plain' },
+  ...DEV_PORTAL_PAGES.filter((page) => page.esSummary).map((page) => ({
+    uri: `quiroflow-docs://pages/es/${page.slug}.md`,
+    name: `es/${page.slug}`,
+    title: page.es,
+    description: page.esSummary!,
     mimeType: 'text/markdown',
   })),
 ]
@@ -418,8 +506,9 @@ export async function devPortalMcpHandle(message: JsonRpcRequest): Promise<JsonR
 async function readMcpResource(uri: string) {
   if (uri === 'quiroflow-docs://skill.md') return devPortalSkill()
   if (uri === 'quiroflow-docs://llms.txt') return devPortalLlmsTxt()
-  const match = uri.match(/^quiroflow-docs:\/\/pages\/([a-z0-9-]+)\.md$/)
-  return match ? await devPortalPageMarkdown(match[1]!) : null
+  if (uri === 'quiroflow-docs://es/llms.txt') return devPortalLlmsTxt('es')
+  const match = uri.match(/^quiroflow-docs:\/\/pages\/(es\/)?([a-z0-9-]+)\.md$/)
+  return match ? await devPortalPageMarkdown(match[2]!, match[1] ? 'es' : 'en') : null
 }
 
 function toolText(value: string, isError = false) {
@@ -427,15 +516,18 @@ function toolText(value: string, isError = false) {
 }
 
 async function callMcpTool(name: string, args: Record<string, unknown>) {
+  const language: DevPortalLang | undefined = args.language === 'es' ? 'es' : args.language === 'en' ? 'en' : undefined
+
   if (name === 'read_quiroflow_doc') {
     const asked = String(args.page ?? '').trim()
-    // A slug, or any URL shape of a page: /x, /x.md, /developers/x, x#anchor.
-    const slug = asked
+    // A slug, or any URL shape of a page: /x, /x.md, /developers/x, /es/x, x#anchor.
+    const path = asked
       .replace(/^https?:\/\/[^/]+/, '')
       .replace(/^\/(developers\/)?/, '')
       .replace(/[#?].*$/, '')
       .replace(/\.md$/, '')
-    const markdown = await devPortalPageMarkdown(slug)
+    const slug = path.replace(/^es\//, '')
+    const markdown = await devPortalPageMarkdown(slug, language ?? (path.startsWith('es/') ? 'es' : 'en'))
     if (!markdown) return toolText(`There is no page "${asked}". Pages: ${DEV_PORTAL_PAGES.map((page) => page.slug).join(', ')}.`, true)
     return toolText(markdown)
   }
@@ -443,7 +535,10 @@ async function callMcpTool(name: string, args: Record<string, unknown>) {
   if (name === 'search_quiroflow_docs') {
     const query = String(args.query ?? '').trim()
     if (!query) return toolText('Give a query to search for.', true)
-    const hits = await searchDocs(query)
+    // A query in Spanish finds nothing on the English pages, so with no
+    // language asked for, those get a second try in Spanish.
+    let hits = await searchDocs(query, 8, language ?? 'en')
+    if (!hits.length && !language) hits = await searchDocs(query, 8, 'es')
     if (!hits.length) return toolText(`Nothing in the QuiroFlow API docs matches "${query}". Try other words, or read a page with read_quiroflow_doc.`)
     return toolText(hits.map((hit) => `## ${hit.page} › ${hit.heading}\n${hit.url}\n\n${hit.snippet}`).join('\n\n---\n\n'))
   }
@@ -474,21 +569,32 @@ export interface DocSearchHit {
   score: number
 }
 
-/** Ranks the sections (## and ### headings) of every page against a query. */
-export async function searchDocs(query: string, limit = 8): Promise<DocSearchHit[]> {
-  const terms = query
-    .toLowerCase()
+// Lower case without accents, so "autenticacion" finds "Autenticación".
+function fold(text: string) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+/** Ranks the sections (## and ### headings) of every page, in one language, against a query. */
+export async function searchDocs(query: string, limit = 8, lang: DevPortalLang = 'en'): Promise<DocSearchHit[]> {
+  const terms = fold(query)
     .split(/[^\p{L}\p{N}_.-]+/u)
     .filter((term) => term.length > 1)
   if (!terms.length) return []
 
-  const pages = await Promise.all(DEV_PORTAL_PAGES.map(async (page) => ({ page, markdown: await devPortalPageMarkdown(page.slug) })))
+  const pages = await Promise.all(DEV_PORTAL_PAGES.map(async (page) => ({ page, markdown: await devPortalPageMarkdown(page.slug, lang) })))
   const hits: DocSearchHit[] = []
   for (const { page, markdown } of pages) {
     if (!markdown) continue
+    // A page with no Spanish answers in English (devPortalPageMarkdown), and
+    // its title and links follow what it answered in.
+    const shown: DevPortalLang = lang === 'es' && page.esSummary ? 'es' : 'en'
+    const title = shown === 'es' ? page.es : page.en
+    const pageUrl = `${DEV_PORTAL_ORIGIN}${devPortalPath(page.slug, true, lang)}`
     for (const section of markdown.split(/\n(?=#{2,3} )/)) {
-      const heading = section.match(/^#{1,3} (.+)$/m)?.[1]?.trim() ?? page.en
-      const haystack = section.toLowerCase()
+      const heading = section.match(/^#{1,3} (.+)$/m)?.[1]?.trim() ?? title
+      const haystack = fold(section)
+      const foldedHeading = fold(heading)
+      const foldedTitle = fold(title)
       // Each term scores by how often it appears (capped, so one long code
       // sample does not win alone) and more in the heading. A section that
       // covers every term beats one that repeats a single term: "webhook
@@ -498,19 +604,19 @@ export async function searchDocs(query: string, limit = 8): Promise<DocSearchHit
       let covered = 0
       for (const term of terms) {
         const count = haystack.split(term).length - 1
-        const inTitle = page.en.toLowerCase().includes(term)
+        const inTitle = foldedTitle.includes(term)
         if (count || inTitle) covered++
-        if (count) score += Math.min(count, 5) + (heading.toLowerCase().includes(term) ? 6 : 0)
+        if (count) score += Math.min(count, 5) + (foldedHeading.includes(term) ? 6 : 0)
       }
       if (!score) continue
       score *= (covered / terms.length) ** 2
       const isTop = section.startsWith('# ')
       hits.push({
         slug: page.slug,
-        page: page.en,
-        heading: isTop ? page.en : heading,
-        url: `${DEV_PORTAL_ORIGIN}/${page.slug}${isTop ? '' : `#${headingAnchor(heading)}`}`,
-        snippet: section.replace(/^#{1,3} .+\n+/, '').replace(/\n\nSource: \S+\s*$/, '').slice(0, 700).trim(),
+        page: title,
+        heading: isTop ? title : heading,
+        url: `${pageUrl}${isTop ? '' : `#${headingAnchor(heading)}`}`,
+        snippet: section.replace(/^#{1,3} .+\n+/, '').replace(/\n\n(?:Source|Fuente): \S+\s*$/, '').slice(0, 700).trim(),
         score,
       })
     }

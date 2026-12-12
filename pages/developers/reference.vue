@@ -2,8 +2,12 @@
 import { headingAnchor } from '~/utils/devPortal'
 
 definePageMeta({ layout: 'developers' })
-const { useDocHead } = useDevPortal()
-useDocHead('Endpoints', 'Every endpoint in the QuiroFlow API, with parameters, request bodies and responses.', 'reference')
+const { lang, tr, useDocHead } = useDevPortal()
+useDocHead(
+  'Endpoints',
+  tr('Every endpoint in the QuiroFlow API, with parameters, request bodies and responses.', 'Todos los endpoints de la API de QuiroFlow, con sus parámetros, cuerpos de petición y respuestas.'),
+  'reference',
+)
 
 interface SchemaNode {
   type?: string
@@ -154,14 +158,33 @@ function curlFor(method: string, path: string) {
 </script>
 
 <template>
-  <DevportalPage title="Endpoints" lead="Generated from the API's own OpenAPI description, so it always matches what's deployed.">
+  <DevportalPage
+    title="Endpoints"
+    :lead="tr(
+      'Generated from the API\'s own OpenAPI description, so it always matches what\'s deployed.',
+      'Generada a partir de la descripción OpenAPI de la propia API, así que siempre coincide con lo que está desplegado.',
+    )"
+  >
     <div v-if="error" class="rounded-card border border-danger-border bg-danger-bg p-4 text-[13px] text-danger-text">
-      Couldn't load the API description. Try
-      <a href="/api/public/v1/openapi.json" class="underline">the raw spec</a>.
+      {{ tr('Couldn\'t load the API description. Try', 'No se ha podido cargar la descripción de la API. Prueba con') }}
+      <a href="/api/public/v1/openapi.json" class="underline">{{ tr('the raw spec', 'la especificación sin procesar') }}</a>.
     </div>
 
     <template v-else-if="spec">
-      <p>
+      <template v-if="lang === 'es'">
+        <p>
+          URL base <code>{{ serverUrl }}</code>. Todos los endpoints necesitan un token bearer; junto a cada uno verás el permiso que exige.
+          Descarga la <a href="/api/public/v1/openapi.json">descripción OpenAPI 3.1</a> para generar un cliente.
+        </p>
+        <!-- The groups, summaries and descriptions below are the OpenAPI
+             document's, which is English: one source for the API and its
+             reference, rather than a Spanish copy that drifts from it. -->
+        <p>
+          Lo que hace cada endpoint, sus parámetros y sus respuestas salen directamente de ese documento, así que están en inglés. Los nombres
+          de campos, rutas y códigos son los mismos en cualquier idioma.
+        </p>
+      </template>
+      <p v-else>
         Base URL <code>{{ serverUrl }}</code>. Every endpoint needs a bearer token; the scope each one requires is shown beside it. Fetch
         the <a href="/api/public/v1/openapi.json">OpenAPI 3.1 description</a> to generate a client.
       </p>
@@ -192,7 +215,7 @@ function curlFor(method: string, path: string) {
               <p v-if="entry.op.description" class="dp-prose whitespace-pre-line text-[13px] leading-relaxed text-ink-muted2" v-html="inlineCode(entry.op.description)" />
 
               <template v-if="controlParams(entry.op).length">
-                <p class="mt-4 text-[12.5px] font-normal text-ink-700">Parameters</p>
+                <p class="mt-4 text-[12.5px] font-normal text-ink-700">{{ tr('Parameters', 'Parámetros') }}</p>
                 <DevportalParams
                   :params="controlParams(entry.op).map((p) => ({
                     name: p.name,
@@ -204,20 +227,20 @@ function curlFor(method: string, path: string) {
               </template>
 
               <template v-if="filterableFields(entry.op).length">
-                <p class="mt-3 text-[12.5px] font-normal text-ink-700">Filterable fields</p>
+                <p class="mt-3 text-[12.5px] font-normal text-ink-700">{{ tr('Filterable fields', 'Campos filtrables') }}</p>
                 <p class="mt-1.5 flex flex-wrap gap-1.5">
                   <code v-for="field in filterableFields(entry.op)" :key="field" class="rounded-ctlSm bg-surface px-1.5 py-0.5 font-mono text-[11.5px] text-ink-700">{{ field }}</code>
                 </p>
               </template>
 
               <template v-if="bodyFields(entry.op).length">
-                <p class="mt-4 text-[12.5px] font-normal text-ink-700">Request body</p>
+                <p class="mt-4 text-[12.5px] font-normal text-ink-700">{{ tr('Request body', 'Cuerpo de la petición') }}</p>
                 <!-- eslint-disable-next-line vue/no-v-html -- our own spec text, escaped by inlineCode -->
                 <p v-if="bodyNote(entry.op)" class="mt-1 text-[12.5px] leading-relaxed text-ink-muted2" v-html="inlineCode(bodyNote(entry.op) ?? '')" />
                 <DevportalParams :params="bodyFields(entry.op)" />
               </template>
 
-              <p class="mt-4 text-[12.5px] font-normal text-ink-700">Responses</p>
+              <p class="mt-4 text-[12.5px] font-normal text-ink-700">{{ tr('Responses', 'Respuestas') }}</p>
               <ul class="mt-1.5 space-y-1">
                 <li v-for="(response, status) in entry.op.responses" :key="status" class="flex gap-2.5 text-[12.5px]">
                   <code class="w-[36px] shrink-0 font-mono text-ink-900">{{ status }}</code>

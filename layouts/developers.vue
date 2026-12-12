@@ -5,16 +5,16 @@ import { DEV_PORTAL_ORIGIN } from '~/utils/devPortal'
 // layout: there's no sidebar of clinic navigation, no account menu and no
 // session, because most people reading this have never signed in.
 const route = useRoute()
-const { link, sections, onDevHost } = useDevPortal()
+const { link, sections, onDevHost, lang, slug: currentSlug, pathIn, tr } = useDevPortal()
 
 const mobileNavOpen = ref(false)
 watch(() => route.path, () => (mobileNavOpen.value = false))
 
-// Both URL shapes resolve the same page (see utils/devPortal.ts), so the
-// highlight has to recognise both -- otherwise nothing looks selected when a
-// page is reached at the shape the current host doesn't generate links for.
+// Every URL shape of a page (with or without /developers, in either
+// language) resolves the same slug (see utils/devPortal.ts), so the highlight
+// holds whichever shape the page was reached at.
 function isActive(slug: string) {
-  return route.path === `/${slug}` || route.path === `/developers/${slug}`
+  return currentSlug.value === slug
 }
 
 // Where "Get a token" sends people. The portal is public, so this is the one
@@ -59,22 +59,47 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
             <circle cx="9" cy="9" r="5.5" />
             <path d="m13.2 13.2 3.3 3.3" stroke-linecap="round" />
           </svg>
-          Search the docs
+          {{ tr('Search the docs', 'Buscar en la documentación') }}
           <kbd class="ml-auto text-[11.5px] text-ink-faint">{{ isMac ? '⌘' : 'Ctrl ' }}K</kbd>
         </button>
 
         <div class="flex shrink-0 items-center gap-4">
-          <a :href="tokenSettingsUrl" class="hidden text-[13px] font-normal text-ink-muted2 hover:text-ink-900 sm:inline">Sign in</a>
+          <!-- The same page in the other language. Plain links, so each
+               language is a crawlable URL of its own; nothing is remembered,
+               and the browser's language is never used to pick one. On a
+               phone it moves into the menu: the header has no room for it. -->
+          <nav class="hidden items-center gap-1.5 text-[12.5px] sm:flex" :aria-label="tr('Language', 'Idioma')">
+            <NuxtLink
+              :to="pathIn('en')"
+              hreflang="en"
+              lang="en"
+              :aria-current="lang === 'en' ? 'true' : undefined"
+              :class="lang === 'en' ? 'text-ink-900' : 'text-ink-faint hover:text-ink-900'"
+            >
+              EN
+            </NuxtLink>
+            <span class="text-line-control" aria-hidden="true">·</span>
+            <NuxtLink
+              :to="pathIn('es')"
+              hreflang="es"
+              lang="es"
+              :aria-current="lang === 'es' ? 'true' : undefined"
+              :class="lang === 'es' ? 'text-ink-900' : 'text-ink-faint hover:text-ink-900'"
+            >
+              ES
+            </NuxtLink>
+          </nav>
+          <a :href="tokenSettingsUrl" class="hidden text-[13px] font-normal text-ink-muted2 hover:text-ink-900 sm:inline">{{ tr('Sign in', 'Iniciar sesión') }}</a>
           <a
             :href="tokenSettingsUrl"
             class="inline-flex h-8 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover"
           >
-            Get a token
+            {{ tr('Get a token', 'Crear token') }}
           </a>
           <button
             type="button"
             class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-muted2 md:hidden touch:h-10 touch:w-10"
-            aria-label="Search the docs"
+            :aria-label="tr('Search the docs', 'Buscar en la documentación')"
             @click="searchOpen = true"
           >
             <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -86,7 +111,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
             type="button"
             class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-muted2 lg:hidden touch:h-10 touch:w-10"
             :aria-expanded="mobileNavOpen"
-            aria-label="Toggle documentation navigation"
+            :aria-label="tr('Toggle documentation navigation', 'Mostrar u ocultar la navegación')"
             @click="mobileNavOpen = !mobileNavOpen"
           >
             <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -104,7 +129,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
       >
         <div class="space-y-7 lg:sticky lg:top-[96px]">
           <div v-for="section in sections" :key="section.en">
-            <p class="text-[12px] text-ink-faint">{{ section.en }}</p>
+            <p class="text-[12px] text-ink-faint">{{ tr(section.en, section.es) }}</p>
             <div class="mt-2 border-l border-line-divider">
               <NuxtLink
                 v-for="page in section.pages"
@@ -113,15 +138,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
                 class="-ml-px block border-l py-1 pl-3 text-[13.5px] leading-snug"
                 :class="isActive(page.slug) ? 'border-ink-900 text-ink-900' : 'border-transparent text-ink-muted2 hover:text-ink-900'"
               >
-                {{ page.en }}
+                {{ tr(page.en, page.es) }}
               </NuxtLink>
             </div>
           </div>
 
           <div class="space-y-1 border-t border-line-divider pt-5 text-[12.5px]">
-            <a href="/api/public/v1/openapi.json" class="block text-ink-muted2 hover:text-ink-900">OpenAPI document</a>
-            <a href="/llms.txt" class="block text-ink-muted2 hover:text-ink-900">llms.txt</a>
-            <NuxtLink :to="link('ai-tools')" class="block text-ink-muted2 hover:text-ink-900">MCP server</NuxtLink>
+            <a href="/api/public/v1/openapi.json" class="block text-ink-muted2 hover:text-ink-900">{{ tr('OpenAPI document', 'Documento OpenAPI') }}</a>
+            <a :href="lang === 'es' ? '/es/llms.txt' : '/llms.txt'" class="block text-ink-muted2 hover:text-ink-900">llms.txt</a>
+            <NuxtLink :to="link('ai-tools')" class="block text-ink-muted2 hover:text-ink-900">{{ tr('MCP server', 'Servidor MCP') }}</NuxtLink>
+          </div>
+
+          <div class="flex gap-4 border-t border-line-divider pt-5 text-[12.5px] sm:hidden">
+            <NuxtLink :to="pathIn('en')" hreflang="en" lang="en" :class="lang === 'en' ? 'text-ink-900' : 'text-ink-muted2'">English</NuxtLink>
+            <NuxtLink :to="pathIn('es')" hreflang="es" lang="es" :class="lang === 'es' ? 'text-ink-900' : 'text-ink-muted2'">Español</NuxtLink>
           </div>
         </div>
       </nav>
@@ -136,9 +166,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
         <p>© {{ new Date().getFullYear() }} QuiroFlow</p>
         <div class="flex flex-wrap items-center gap-4">
           <a href="mailto:hola@quiroflow.com" class="hover:text-ink-600">hola@quiroflow.com</a>
-          <a href="https://app.quiroflow.com/legal/terms" class="hover:text-ink-600">Terms</a>
-          <a href="https://app.quiroflow.com/legal/privacy" class="hover:text-ink-600">Privacy</a>
-          <a href="https://app.quiroflow.com/legal/security" class="hover:text-ink-600">Security</a>
+          <a href="https://app.quiroflow.com/legal/terms" class="hover:text-ink-600">{{ tr('Terms', 'Términos') }}</a>
+          <a href="https://app.quiroflow.com/legal/privacy" class="hover:text-ink-600">{{ tr('Privacy', 'Privacidad') }}</a>
+          <a href="https://app.quiroflow.com/legal/security" class="hover:text-ink-600">{{ tr('Security', 'Seguridad') }}</a>
           <!-- Only shown on the app-host copies: on the docs subdomain the
                reader is already on the canonical site. -->
           <a v-if="!onDevHost" :href="DEV_PORTAL_ORIGIN" class="hover:text-ink-600">developers.quiroflow.com</a>

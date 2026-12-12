@@ -2,8 +2,15 @@
 import { METADATA_MAX_KEYS, METADATA_MAX_KEY_LENGTH, METADATA_MAX_VALUE_LENGTH } from '~/utils/apiContract'
 
 definePageMeta({ layout: 'developers' })
-const { link, useDocHead } = useDevPortal()
-useDocHead('Metadata', 'Keep your own key/value pairs on QuiroFlow patients and appointments.', 'metadata')
+const { link, lang, tr, useDocHead } = useDevPortal()
+useDocHead(
+  tr('Metadata', 'Metadatos'),
+  tr(
+    'Keep your own key/value pairs on QuiroFlow patients and appointments.',
+    'Guarda tus propios pares clave/valor en los pacientes y las citas de QuiroFlow.',
+  ),
+  'metadata',
+)
 
 const create = `curl -X POST https://app.quiroflow.com/api/public/v1/patients \\
   -H "Authorization: Bearer $QUIROFLOW_TOKEN" \\
@@ -23,51 +30,110 @@ const update = `curl -X PATCH https://app.quiroflow.com/api/public/v1/patients/0
 
 <template>
   <DevportalPage
-    title="Metadata"
-    lead="Keep your own key/value pairs on patients and appointments: your CRM's id, the campaign that brought someone in, anything your side needs to match a record."
+    :title="tr('Metadata', 'Metadatos')"
+    :lead="tr(
+      'Keep your own key/value pairs on patients and appointments: your CRM\'s id, the campaign that brought someone in, anything your side needs to match a record.',
+      'Guarda tus propios pares clave/valor en pacientes y citas: el id de tu CRM, la campaña que trajo a alguien o cualquier dato que necesites en tu lado para casar un registro.',
+    )"
   >
-    <p>
-      <code>metadata</code> is an object of strings on every patient and appointment. QuiroFlow stores it and returns it, in every response and
-      in every <NuxtLink :to="link('webhooks')">webhook</NuxtLink>, and never reads it or shows it to the clinic. It saves you a lookup table
-      on your side keyed by our ids.
-    </p>
+    <template v-if="lang === 'es'">
+      <p>
+        <code>metadata</code> es un objeto de cadenas presente en cada paciente y cada cita. QuiroFlow lo guarda y lo devuelve en todas las
+        respuestas y en todos los <NuxtLink :to="link('webhooks')">webhooks</NuxtLink>, pero nunca lo lee ni se lo muestra a la clínica. Te
+        ahorra mantener en tu lado una tabla de correspondencias con nuestros ids.
+      </p>
 
-    <h2>Writing it</h2>
+      <h2>Escribirlos</h2>
+    </template>
+    <template v-else>
+      <p>
+        <code>metadata</code> is an object of strings on every patient and appointment. QuiroFlow stores it and returns it, in every response and
+        in every <NuxtLink :to="link('webhooks')">webhook</NuxtLink>, and never reads it or shows it to the clinic. It saves you a lookup table
+        on your side keyed by our ids.
+      </p>
+
+      <h2>Writing it</h2>
+    </template>
     <DevportalCode :code="create" language="curl" />
-    <p>On <code>PATCH</code>, the keys you send are merged into what is stored, so two integrations can each keep their own keys:</p>
+    <p v-if="lang === 'es'">
+      En un <code>PATCH</code>, las claves que envías se fusionan con lo que ya hay guardado, así que dos integraciones pueden tener cada una
+      sus propias claves:
+    </p>
+    <p v-else>On <code>PATCH</code>, the keys you send are merged into what is stored, so two integrations can each keep their own keys:</p>
     <DevportalCode :code="update" language="curl" />
     <DevportalParams
       :params="[
-        { name: 'A key with a string', type: 'set', description: 'Adds the key, or replaces its value.' },
-        { name: 'A key with null', type: 'remove', description: 'Removes that key. Keys you do not send are left alone.' },
-        { name: 'metadata: null', type: 'clear', description: 'Removes every key.' },
+        {
+          name: tr('A key with a string', 'Una clave con una cadena'),
+          type: tr('set', 'asigna'),
+          description: tr('Adds the key, or replaces its value.', 'Añade la clave o sustituye su valor.'),
+        },
+        {
+          name: tr('A key with null', 'Una clave con null'),
+          type: tr('remove', 'elimina'),
+          description: tr(
+            'Removes that key. Keys you do not send are left alone.',
+            'Elimina esa clave. Las claves que no envías se quedan como están.',
+          ),
+        },
+        { name: 'metadata: null', type: tr('clear', 'vacía'), description: tr('Removes every key.', 'Elimina todas las claves.') },
       ]"
     />
 
-    <h2>Limits</h2>
-    <ul>
-      <li>Up to {{ METADATA_MAX_KEYS }} keys, each of 1 to {{ METADATA_MAX_KEY_LENGTH }} characters.</li>
-      <li>
-        Values are strings of up to {{ METADATA_MAX_VALUE_LENGTH }} characters. Send numbers and booleans as text: a value reads back exactly
-        as it was written.
-      </li>
-      <li>A write that breaks a limit is refused with 400 and <code>"field": "metadata"</code>, and changes nothing.</li>
-    </ul>
+    <template v-if="lang === 'es'">
+      <h2>Límites</h2>
+      <ul>
+        <li>Hasta {{ METADATA_MAX_KEYS }} claves, cada una de 1 a {{ METADATA_MAX_KEY_LENGTH }} caracteres.</li>
+        <li>
+          Los valores son cadenas de hasta {{ METADATA_MAX_VALUE_LENGTH }} caracteres. Envía los números y los booleanos como texto: cada valor
+          se devuelve exactamente como se escribió.
+        </li>
+        <li>Una escritura que se salta un límite se rechaza con un 400 y <code>"field": "metadata"</code>, y no cambia nada.</li>
+      </ul>
 
-    <DevportalCallout tone="warning">
-      Keep clinical details and anything you would not put in a log out of metadata. It is not encrypted beyond the rest of the record, and it
-      goes out in webhooks. When a clinic anonymises a patient, their metadata, and their appointments' metadata, is erased with the rest.
-    </DevportalCallout>
+      <DevportalCallout tone="warning">
+        No guardes en los metadatos datos clínicos ni nada que no escribirías en un log. No van más cifrados que el resto de la
+        ficha, y salen en los webhooks. Cuando una clínica anonimiza a un paciente, sus metadatos y los de sus citas se borran con todo lo
+        demás.
+      </DevportalCallout>
 
-    <p>
-      One timing detail: an appointment created with metadata gets it saved just after the booking, so its <code>appointment.created</code>
-      webhook comes without it and the <code>appointment.updated</code> that follows carries it. Patients get it in
-      <code>patient.created</code>.
-    </p>
+      <p>
+        Un detalle de tiempos: una cita creada con metadatos los guarda justo después de la reserva, así que su webhook
+        <code>appointment.created</code> llega sin ellos y el <code>appointment.updated</code> que le sigue ya los lleva. Los pacientes los
+        tienen ya en <code>patient.created</code>.
+      </p>
 
-    <p>
-      Metadata cannot be filtered on. To find a record by your own id, use <code>external_reference</code>, which is unique per account and
-      filterable: <code>GET /patients?external_reference=C-1042</code>.
-    </p>
+      <p>
+        No se puede filtrar por metadatos. Para encontrar un registro por tu propio id, usa <code>external_reference</code>, que es único en
+        cada cuenta y filtrable: <code>GET /patients?external_reference=C-1042</code>.
+      </p>
+    </template>
+    <template v-else>
+      <h2>Limits</h2>
+      <ul>
+        <li>Up to {{ METADATA_MAX_KEYS }} keys, each of 1 to {{ METADATA_MAX_KEY_LENGTH }} characters.</li>
+        <li>
+          Values are strings of up to {{ METADATA_MAX_VALUE_LENGTH }} characters. Send numbers and booleans as text: a value reads back exactly
+          as it was written.
+        </li>
+        <li>A write that breaks a limit is refused with 400 and <code>"field": "metadata"</code>, and changes nothing.</li>
+      </ul>
+
+      <DevportalCallout tone="warning">
+        Keep clinical details and anything you would not put in a log out of metadata. It is not encrypted beyond the rest of the record, and it
+        goes out in webhooks. When a clinic anonymises a patient, their metadata, and their appointments' metadata, is erased with the rest.
+      </DevportalCallout>
+
+      <p>
+        One timing detail: an appointment created with metadata gets it saved just after the booking, so its <code>appointment.created</code>
+        webhook comes without it and the <code>appointment.updated</code> that follows carries it. Patients get it in
+        <code>patient.created</code>.
+      </p>
+
+      <p>
+        Metadata cannot be filtered on. To find a record by your own id, use <code>external_reference</code>, which is unique per account and
+        filterable: <code>GET /patients?external_reference=C-1042</code>.
+      </p>
+    </template>
   </DevportalPage>
 </template>

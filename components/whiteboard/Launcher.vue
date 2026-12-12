@@ -224,7 +224,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport v-if="stage !== 'closed'" to="body">
     <!-- 1. Nueva pizarra -->
-    <div v-if="stage === 'pick'" class="fixed inset-0 z-[70] flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" @click.self="closeAll">
+    <div v-if="stage === 'pick'" class="fixed inset-0 z-[70] flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" v-backdrop-close="closeAll">
       <div role="dialog" aria-modal="true" :aria-label="t('New whiteboard', 'Nueva pizarra')" class="flex max-h-[92vh] w-full max-w-[760px] flex-col gap-5 overflow-y-auto rounded-t-card bg-surface p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-popover sm:rounded-card sm:p-7" data-cy="whiteboard-picker">
         <div class="flex items-start gap-3">
           <div class="flex flex-1 flex-col gap-1">
@@ -271,7 +271,7 @@ onBeforeUnmount(() => {
     />
 
     <!-- 3. Guardar pizarra -->
-    <div v-if="stage === 'save'" class="fixed inset-0 z-[75] flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" @click.self="stage = 'draw'">
+    <div v-if="stage === 'save'" class="fixed inset-0 z-[75] flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" v-backdrop-close="() => { stage = 'draw' }">
       <div role="dialog" aria-modal="true" :aria-label="t('Save whiteboard', 'Guardar pizarra')" class="flex max-h-[92vh] w-full max-w-[760px] flex-col gap-5 overflow-y-auto rounded-t-card bg-surface p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-popover sm:flex-row sm:gap-7 sm:rounded-card sm:p-7" data-cy="whiteboard-save">
         <div class="hidden w-[200px] shrink-0 flex-col gap-2.5 sm:flex">
           <div class="flex h-[280px] items-center justify-center overflow-hidden rounded-[12px] border border-line-divider bg-surface-subtle">

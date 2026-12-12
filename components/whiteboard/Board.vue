@@ -571,9 +571,7 @@ const tools: { key: Tool; label: [string, string]; path: string }[] = [
       </div>
     </div>
 
-    <!-- Its own markup rather than UiConfirmDialog: that one closes through
-    the web app's v-backdrop-close plugin, which the staff app does not load. -->
-    <div v-if="confirmingClose" class="fixed inset-0 z-[80] flex items-end justify-center bg-scrim/40 p-4 sm:items-center" @click.self="confirmingClose = false">
+    <div v-if="confirmingClose" v-backdrop-close="() => { confirmingClose = false }" class="fixed inset-0 z-[80] flex items-end justify-center bg-scrim/40 p-4 sm:items-center">
       <div role="alertdialog" aria-modal="true" :aria-label="t('Discard this drawing?', '¿Descartar este dibujo?')" class="w-full max-w-[420px] rounded-card border border-line bg-surface p-6 shadow-popover">
         <h2 class="text-[18px] font-semibold text-ink-900">{{ t('Discard this drawing?', '¿Descartar este dibujo?') }}</h2>
         <p class="mt-2 text-[14px] text-ink-700">{{ t('It has not been saved anywhere.', 'No se ha guardado en ningún sitio.') }}</p>

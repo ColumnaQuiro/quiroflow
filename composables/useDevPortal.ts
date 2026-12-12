@@ -41,11 +41,12 @@ export function useDevPortal() {
   function useDocHead(title: string, description: string, pageSlug: string) {
     const spanish = devPortalHasSpanish(pageSlug)
     const shown: DevPortalLang = spanish ? lang.value : 'en'
+    const alternate = (hreflang: string, href: string) => ({ rel: 'alternate' as const, hreflang, href })
     const alternates = spanish
       ? [
-          { rel: 'alternate', hreflang: 'en', href: `${DEV_PORTAL_ORIGIN}/${pageSlug}` },
-          { rel: 'alternate', hreflang: 'es', href: `${DEV_PORTAL_ORIGIN}/es/${pageSlug}` },
-          { rel: 'alternate', hreflang: 'x-default', href: `${DEV_PORTAL_ORIGIN}/${pageSlug}` },
+          alternate('en', `${DEV_PORTAL_ORIGIN}/${pageSlug}`),
+          alternate('es', `${DEV_PORTAL_ORIGIN}/es/${pageSlug}`),
+          alternate('x-default', `${DEV_PORTAL_ORIGIN}/${pageSlug}`),
         ]
       : []
     useHead({

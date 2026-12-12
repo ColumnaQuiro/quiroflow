@@ -157,6 +157,7 @@ export const NOT_SWEPT_HERE: Record<string, string> = {
   '/': 'redirects to /login; asserted in the unauthenticated test',
   '/developers': 'section root; redirects to /developers/introduction, asserted in the developer portal test',
   '/inbox': 'covered by cypress/e2e/inbox/inbox.cy.ts',
+  '/oauth/consent': 'needs an authorization_id Supabase issues to a registered OAuth client; covered by cypress/e2e/settings/ai-assistant-connect.cy.ts',
   '/campaigns': 'redirects to /automations; asserted in growth/growth-automations.cy.ts',
   '/growth/automations': 'redirects to /automations (keeping ?run links); asserted in growth/growth-automations.cy.ts',
   '/subscription': 'covered by cypress/e2e/subscription/billing.cy.ts',

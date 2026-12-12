@@ -327,6 +327,10 @@ export default defineNuxtConfig({
         '/forgot-password',
         '/reset-password',
         '/legal/**',
+        // Where an AI assistant's OAuth request lands. Signed out, the page
+        // sends the person to /login?next= itself, so they come back to the
+        // request; this redirect would drop it.
+        '/oauth/consent',
         // API routes authenticate themselves (bearer token for /api/public/**,
         // service-role for webhooks, a Supabase session for the rest) and
         // must never get this redirect-to-login treatment. Without this, any

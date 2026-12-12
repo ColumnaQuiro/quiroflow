@@ -44,8 +44,8 @@ interface Arrow {
 }
 const ARROWS = computed<Arrow[]>(() => [
   { d: 'M160 166 H198', label: tr('has', 'tiene'), lx: 179, ly: 157 },
-  { d: 'M350 166 H388', label: tr('billed', 'cobrada'), lx: 369, ly: 157 },
-  { d: 'M540 166 H578', label: tr('paid by', 'se paga'), lx: 559, ly: 157 },
+  { d: 'M350 166 H388', label: tr('billed', 'cobro'), lx: 369, ly: 157 },
+  { d: 'M540 166 H578', label: tr('paid by', 'pagos'), lx: 559, ly: 157 },
   { d: 'M85 62 L245 138' },
   { d: 'M275 62 V138' },
   { d: 'M465 62 L305 138' },

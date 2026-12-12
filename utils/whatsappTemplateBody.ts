@@ -22,7 +22,7 @@
 import type { Bilingual } from './whatsappTemplateDraft'
 
 /** What an appointment message can put in a blank. */
-export type AppointmentBodyField = 'first_name' | 'last_name' | 'date' | 'time' | 'appointment_type' | 'practitioner' | 'clinic_name' | 'clinic_address' | 'clinic_phone'
+export type AppointmentBodyField = 'first_name' | 'last_name' | 'date' | 'time' | 'appointment_type' | 'practitioner' | 'clinic_name' | 'clinic_address' | 'clinic_phone' | 'video_link'
 
 export const APPOINTMENT_BODY_FIELDS: { key: AppointmentBodyField; label: Bilingual }[] = [
   { key: 'first_name', label: { en: 'First name', es: 'Nombre' } },
@@ -34,6 +34,8 @@ export const APPOINTMENT_BODY_FIELDS: { key: AppointmentBodyField; label: Biling
   { key: 'clinic_name', label: { en: 'Clinic name', es: 'Nombre de la clínica' } },
   { key: 'clinic_address', label: { en: 'Clinic address', es: 'Dirección de la clínica' } },
   { key: 'clinic_phone', label: { en: 'Clinic phone', es: 'Teléfono de la clínica' } },
+  // An online visit's /v/<code>; at the clinic, empty, so the first name.
+  { key: 'video_link', label: { en: 'Video call link', es: 'Enlace de la videoconsulta' } },
 ]
 
 /** The order every appointment template was filled in before a clinic could say otherwise. */
@@ -63,7 +65,7 @@ export function appointmentBodyField(index: number, chosen: readonly (string | n
  */
 export function appointmentBodyVariables(
   bodyText: string | null | undefined,
-  values: Record<AppointmentBodyField, string | null | undefined>,
+  values: Partial<Record<AppointmentBodyField, string | null | undefined>>,
   chosen?: readonly (string | null | undefined)[] | null,
 ): string[] {
   return Array.from({ length: bodySlotCount(bodyText) }, (_, i) => values[appointmentBodyField(i, chosen)]?.trim() || values.first_name?.trim() || '')

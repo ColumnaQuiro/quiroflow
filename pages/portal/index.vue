@@ -63,8 +63,10 @@ function eur(cents: number) {
             {{ next.appointment_types?.name ?? t('Appointment', 'Cita') }}
             <template v-if="next.team_members?.full_name"> &middot; {{ next.team_members.full_name }}</template>
           </p>
+          <!-- A videoconsulta: the way in. Nobody arrives at a video visit. -->
+          <PatientVideoJoin class="mt-3" :appt="next" />
           <!-- On the day: "Ya estoy aquí" on arrival (utils/selfCheckIn.ts). -->
-          <PatientCheckIn class="mt-3" :appt="next" />
+          <PatientCheckIn v-if="next.appointment_types?.visit_mode !== 'online'" class="mt-3" :appt="next" />
           <PatientConfirmVisit class="mt-3" :appt="next" :busy="confirmingId === next.id" @confirm="confirmAttendance" />
           <PatientNextVisitActions class="mt-3" :appointment-id="next.id" :clinic-id="next.clinic_id" />
           <NuxtLink to="/portal/appointments" class="mt-3 inline-block text-[12.5px] font-normal text-brand-text hover:text-brand-hover">

@@ -15,6 +15,7 @@ const SCREENS: [prefix: string, title: (t: T) => string][] = [
   ['/settings', (t) => t('Settings', 'Ajustes')],
   ['/dashboard', (t) => t('Dashboard', 'Panel')],
   ['/practitioner', (t) => t('My Day', 'Mi día')],
+  ['/videoconsulta', (t) => t('Video call', 'Videoconsulta')],
   ['/calendar', (t) => t('Calendar', 'Calendario')],
   ['/jornada', (t) => t('Working time', 'Registro de jornada')],
   ['/personal', (t) => t('Staff', 'Personal')],

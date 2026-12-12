@@ -38,6 +38,8 @@ interface BookingAppointmentType {
   practitioner_ids?: string[]
   /** What the clinic tells patients about it; null (or absent, before 20261116183812) for nothing. */
   online_description?: string | null
+  /** 'online' for a videoconsulta; absent before 20261212192728. */
+  visit_mode?: string
 }
 interface BookingTeamMember {
   id: string
@@ -160,6 +162,8 @@ onMounted(() => {
 // link to Stripe's own card page, offered as the step after booking.
 const policy = ref<{ card_on_file: boolean; cancellation_fee_cents: number | null; missed_appointment_fee_cents: number | null; notice_hours: number } | null>(null)
 const cardUrl = ref<string | null>(null)
+// The videoconsulta link of what was just booked, when it is one.
+const videoUrl = ref<string | null>(null)
 function openCardPage() {
   if (!cardUrl.value) return
   // Stripe's page will not load inside a frame: an embedded booking widget
@@ -1066,8 +1070,9 @@ async function submitBooking() {
     return
   }
   submitting.value = false
-  const result = data as unknown as { appointment_id: string; starts_at: string; invoice_id: string | null; payment_required_cents: number; discount_applied_cents: number; card_url?: string | null; gift?: { redeemed: boolean; label?: string; message?: string; reason?: string } | null }
+  const result = data as unknown as { appointment_id: string; starts_at: string; invoice_id: string | null; payment_required_cents: number; discount_applied_cents: number; card_url?: string | null; gift?: { redeemed: boolean; label?: string; message?: string; reason?: string } | null; video_url?: string | null }
   cardUrl.value = result.card_url ?? null
+  videoUrl.value = result.video_url ?? null
   giftResult.value = result.gift ?? null
   confirmation.value = result
   discountAppliedCents.value = result.discount_applied_cents ?? 0
@@ -1584,7 +1589,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                     ></span>
                     <span class="min-w-0 flex-1">
                       <span class="block break-words font-normal text-ink-900">{{ ty.name }}</span>
-                      <span class="block text-sm text-ink-muted">{{ ty.duration_minutes }} min</span>
+                      <span class="block text-sm text-ink-muted">{{ ty.duration_minutes }} min<template v-if="ty.visit_mode === 'online'"> · <span data-cy="booking-service-online">{{ say({ es: 'Videoconsulta', en: 'Video call', fr: 'Téléconsultation' }) }}</span></template></span>
                       <span v-if="ty.online_description" class="mt-1.5 block whitespace-pre-line break-words text-sm text-ink-700" data-cy="booking-service-description">{{ ty.online_description }}</span>
                     </span>
                     <span v-if="ty.default_price_cents > 0" class="shrink-0 tabular-nums text-sm font-normal text-ink-900">{{ formatPrice(effectivePriceCents(ty.default_price_cents, ty.id, '', info.overrides)) }}</span>
@@ -1951,8 +1956,13 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
           <p class="mt-1">{{ teamMember?.full_name }} · {{ clinic?.name }}</p>
           <!-- How to reach this location if plans change -- its own phone
                and email from Settings -> Clinics, each only when set. -->
+          <!-- A videoconsulta: the way in, rather than a place to go. -->
+          <div v-if="videoUrl" class="mt-3 border-t border-line-divider pt-3" data-cy="booking-video">
+            <p>{{ say({ es: 'Es una videoconsulta. Entrará desde este enlace, con el móvil o el ordenador; también se lo enviamos.', en: 'This is a video call. You will join it from this link, on your phone or computer; we will also send it to you.', fr: 'C’est une téléconsultation. Vous la rejoindrez depuis ce lien, sur votre téléphone ou votre ordinateur ; nous vous l’enverrons aussi.' }) }}</p>
+            <a :href="videoUrl" class="mt-2 inline-block break-all font-normal text-brand-text hover:underline" data-cy="booking-video-link">{{ videoUrl }}</a>
+          </div>
           <div v-if="clinic?.address || clinic?.phone || clinic?.email" class="mt-3 flex flex-col gap-0.5 border-t border-line-divider pt-3" data-cy="booking-clinic-contact">
-            <span v-if="clinic?.address" class="whitespace-pre-line">{{ clinic?.address }}</span>
+            <span v-if="clinic?.address && !videoUrl" class="whitespace-pre-line">{{ clinic?.address }}</span>
             <span v-if="clinic?.phone || clinic?.email" class="break-words">
               <a v-if="clinic?.phone" :href="`tel:${(clinic?.phone ?? '').replace(/\s+/g, '')}`" class="font-normal text-brand-text hover:underline">{{ clinic?.phone }}</a>
               <template v-if="clinic?.phone && clinic?.email"> · </template>

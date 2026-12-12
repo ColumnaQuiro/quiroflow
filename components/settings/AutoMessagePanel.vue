@@ -273,6 +273,7 @@ const MERGE_FIELDS = computed(() => [
   { key: 'clinic_name', label: t('Clinic name', 'Nombre de la clínica') },
   { key: 'clinic_address', label: t('Clinic address', 'Dirección de la clínica') },
   { key: 'clinic_phone', label: t('Clinic phone', 'Teléfono de la clínica') },
+  { key: 'video_link', label: t('Video call link', 'Enlace de la videoconsulta') },
 ])
 const SAMPLE: Record<string, string> = {
   first_name: 'Lucía',
@@ -283,6 +284,7 @@ const SAMPLE: Record<string, string> = {
   clinic_name: store.accountName || 'Clínica',
   clinic_address: 'Calle Colón 12',
   clinic_phone: '+34 960 000 000',
+  video_link: 'https://app.quiroflow.com/v/ejemplo',
 }
 function sample(text: string) {
   if (!import.meta.client) return text

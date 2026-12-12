@@ -17,7 +17,9 @@ export interface PatientAppointmentRow {
   starts_at: string
   ends_at: string
   status: string
-  appointment_types: { name: string } | null
+  appointment_types: { name: string; visit_mode?: string; video_opens_minutes_before?: number } | null
+  /** An online visit's link code (video_visits); one-to-one, embedded as an object or a list. */
+  video_visits?: { join_code: string } | { join_code: string }[] | null
   team_members: { full_name: string } | null
   clinic_id?: string | null
   /** 'confirmed' once the patient said they are coming (WhatsApp reply, or the app). */
@@ -31,7 +33,7 @@ export interface PatientAppointmentRow {
 
 // clinic_id so the screens can show a visit at its clinic's hour
 // (usePatientAppInfo().zoneOf), not the phone's.
-const SELECT = 'id, clinic_id, starts_at, ends_at, status, confirmation_status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, appointment_types(name), team_members(full_name)'
+const SELECT = 'id, clinic_id, starts_at, ends_at, status, confirmation_status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, appointment_types(name, visit_mode, video_opens_minutes_before), video_visits(join_code), team_members(full_name)'
 
 export function usePatientAppointments(patientId: () => string, settings: () => PatientAppSettings) {
   const supabase = useSupabaseClient()

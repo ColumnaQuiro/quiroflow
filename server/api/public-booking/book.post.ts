@@ -97,7 +97,12 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  return { ...(data as Record<string, unknown>), card_url: cardUrl, gift }
+  // A videoconsulta: its link, made with the visit (video_visits), so the
+  // success screen can hand it over at once.
+  const { data: video } = await service.from('video_visits').select('join_code').eq('appointment_id', result.appointment_id).maybeSingle()
+  const videoUrl = video?.join_code ? `${getRequestURL(event).origin}/v/${video.join_code}` : null
+
+  return { ...(data as Record<string, unknown>), card_url: cardUrl, gift, video_url: videoUrl }
 })
 
 // The language the patient booked in (pages/book/[slug].vue), kept as their

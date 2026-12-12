@@ -48,6 +48,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (to.path.startsWith('/unsubscribe/')) return
   // A satisfaction survey link, answered with no login (pages/valorar).
   if (to.path.startsWith('/valorar/')) return
+  // A patient's videoconsulta link (pages/v/[code].vue), opened with no login
+  // -- and a signed-in phone must not be sent to its portal instead.
+  if (/^\/v\/[^/]+$/.test(to.path)) return
   // An article sent to a patient without the app (pages/aprende), token-gated.
   if (to.path.startsWith('/aprende/')) return
   // A clinic's gift voucher page (pages/regalo), public like its booking page.

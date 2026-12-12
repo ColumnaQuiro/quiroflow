@@ -1,6 +1,6 @@
 import { slotTitle, type OfferedSlot, type SlotLanguage } from './receptionistConversion'
 import { isOnlyThanksOrSorry } from './receptionistAutoReply'
-import { chosenOfferedTime } from './receptionistFollowThrough'
+import { chosenOfferedTime, NOT_A_CHOICE } from './receptionistFollowThrough'
 import { clockTimes } from './receptionistHistory'
 
 // The times the receptionist offered, kept as data -- and what is done with
@@ -111,20 +111,52 @@ export function slotClock(slot: OfferedSlot): string {
  */
 export function matchAcceptedSlot<S extends StoredOfferSlot>(slots: S[], inbound: string[], teamNames: string[] = []): S | null {
   const written = inbound.map((m) => m.trim()).filter(Boolean)
-  const messages = written.filter((m) => !isOnlyThanksOrSorry(m))
-  if (!slots.length || !messages.length || messages.length > 2 || written.length > 5) return null
-  let found: S | null = null
+  const messages = written.filter((m) => !isOnlyThanksOrSorry(m) && !isUnshownMessage(m))
+  if (!slots.length || !messages.length || messages.length > 4 || written.length > 6) return null
+  // Taps and words apart. A time they wrote in words is what they chose,
+  // over a tap beside it: a patient tapped "lunes 14 · 17:30", wrote "El
+  // lunes perfecto 👌", then tapped "Otro día" -- four messages, read as no
+  // choice; asked "¿Te lo confirmo…?", she tapped the Wednesday too, and the
+  // Wednesday was booked (2 Dec 2026).
+  let tapped: S | null = null
+  let tapsAgree = true
+  let otherDay = false
+  let said: S | null = null
+  let words = 0
   for (const message of messages) {
-    const slot = tappedSlot(slots, message) ?? saidSlot(slots, message)
+    const tap = tappedSlot(slots, message)
+    if (tap) {
+      if (tapped && (tapped.date !== tap.date || tapped.time !== tap.time)) tapsAgree = false
+      tapped = tapped ?? tap
+      continue
+    }
+    if (isOtherDayTap(message)) {
+      otherDay = true
+      continue
+    }
+    words++
+    const slot = saidSlot(slots, message)
     if (!slot) return null
-    if (found && (found.date !== slot.date || found.time !== slot.time)) return null
-    found = slot
+    if (said && (said.date !== slot.date || said.time !== slot.time)) return null
+    said = slot
   }
+  // Every message in words has to say the same time; taps only count alone.
+  const found = said ?? (words === 0 && tapsAgree && !otherDay ? tapped : null)
   // "El jueves con Natacha" to an offer of Thursday with Jordana was booked
   // with Jordana, in code, without a word (25 Nov 2026): a chiropractor
   // named who is not the one that time is with is for the model to read.
   if (found && namesSomeoneElse(found, messages, teamNames)) return null
   return found
+}
+
+/** The "Otro día" row under an offer, tapped. */
+function isOtherDayTap(message: string): boolean {
+  return ['otro dia', 'another day', 'un autre jour'].includes(fold(message))
+}
+
+/** What the webhook stores for a message WhatsApp does not show (utils/whatsappInbound.ts): it says nothing either way. */
+function isUnshownMessage(message: string): boolean {
+  return fold(message).startsWith('(mensaje que whatsapp no permite mostrar')
 }
 
 /**
@@ -202,6 +234,7 @@ function tappedSlot<S extends OfferedSlot>(slots: S[], message: string): S | nul
 }
 
 function saidSlot<S extends OfferedSlot>(slots: S[], message: string): S | null {
+  if (slots.length === 1) return saidOnlySlot(slots[0]!, message)
   if (slots.length < 2) return null
   // The same reader as for an offer in words, given the times as a sentence.
   const sentence = `${slots.map((slot) => `el ${weekdayAndDay(slot)} a las ${slotClock(slot)}`).join(' o ')}?`
@@ -210,6 +243,29 @@ function saidSlot<S extends OfferedSlot>(slots: S[], message: string): S | null 
   const fits = slots.filter((slot) => slotClock(slot) === chosen.time && (chosen.dayOfMonth === null || Number(slot.date.slice(8)) === chosen.dayOfMonth))
   return fits.length === 1 ? fits[0]! : null
 }
+
+const ASSENT = /\b(?:si|vale|perfecto|perfecta|genial|estupendo|ok|okey|de acuerdo|me va bien|me viene bien|me va genial|me viene genial|me cuadra|me sirve|reservalo|reservamelo|apuntame|yes|great|perfect|fine)\b/
+
+/**
+ * The only time offered, chosen in words: its weekday or its day named, with
+ * a yes beside it -- "el lunes perfecto". A bare "vale" is not enough: it may
+ * answer anything else in the message it follows.
+ */
+function saidOnlySlot<S extends OfferedSlot>(slot: S, message: string): S | null {
+  const reply = fold(message)
+  if (!reply || reply.length > 80 || reply.includes('?') || /\bno\b/.test(reply) || NOT_A_CHOICE.test(reply) || !ASSENT.test(reply)) return null
+  const [weekday, day] = weekdayAndDay(slot).split(' ')
+  const names = { weekday: new RegExp(`\\b${fold(weekday!)}\\b`).test(reply), day: new RegExp(`\\b${day}\\b(?![:.h]\\d)`).test(reply) }
+  if (!names.weekday && !names.day) return null
+  // Nothing in it that is another day or another time.
+  const otherDays = [...reply.matchAll(/\b(\d{1,2})\b(?![:.h]\d)/g)].map((m) => m[1]).filter((n) => n !== day)
+  const times = [...reply.matchAll(/\b([01]?\d|2[0-3])[:.h]([0-5]\d)\b/g)].map((m) => `${Number(m[1])}:${m[2]}`)
+  if (otherDays.length || times.some((t) => t !== slotClock(slot))) return null
+  if (WEEKDAYS_ES.some((w) => w !== fold(weekday!) && new RegExp(`\\b${w}\\b`).test(reply))) return null
+  return slot
+}
+
+const WEEKDAYS_ES = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
 
 const LOCALE: Record<SlotLanguage, string> = { es: 'es-ES', en: 'en-GB', fr: 'fr-FR' }
 

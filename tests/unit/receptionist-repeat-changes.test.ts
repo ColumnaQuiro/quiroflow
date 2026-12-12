@@ -70,8 +70,11 @@ describe('What the receptionist is told about them', () => {
     const section = repeatChangeSection(2, { canBook: true, sendsItself: true })
     expect(section).toContain('# They have changed their visit twice without coming')
     expect(section).toContain('do not offer times and do not call book_appointment for it')
-    expect(section).toContain('Veo que ya hemos cambiado tu cita dos veces y todavía no has podido venir')
-    expect(section).toContain('no podemos garantizarte el hueco')
+    expect(section).toContain('Como esta cita ya la hemos movido dos veces, este cambio te lo gestiona mi compañera')
+    expect(section).toContain('no podemos garantizártelo')
+    // Without reproach, and only for a day that can be booked (2 Dec 2026).
+    expect(section).not.toContain('Veo que ya hemos cambiado tu cita')
+    expect(section).toContain('Only for a day that can be booked')
     expect(section).toContain('call hand_over_to_colleague')
     // A visit they will not come to is still cancelled, so the time is not lost.
     expect(section).toContain('cancel it with cancel_appointment as usual')

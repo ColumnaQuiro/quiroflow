@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{ code: string; language?: string }>()
+const { tr } = useDevPortal()
 
 // The fence language the page's Markdown gets (server/utils/devPortalAi.ts
 // reads it from the class). Labels that are not a language get none.
@@ -19,7 +20,7 @@ async function copy() {
     <div v-if="language" data-md-skip class="flex items-center justify-between rounded-t-ctl border border-b-0 border-line bg-surface-subtle px-3 py-1.5">
       <span class="text-[11.5px] text-ink-faint">{{ language }}</span>
       <button type="button" class="text-[11.5px] font-normal text-ink-muted2 hover:text-ink-700" @click="copy">
-        {{ copied ? 'Copied' : 'Copy' }}
+        {{ copied ? tr('Copied', 'Copiado') : tr('Copy', 'Copiar') }}
       </button>
     </div>
     <button
@@ -28,7 +29,7 @@ async function copy() {
       class="absolute right-2 top-2 rounded-ctlSm border border-line-control bg-surface px-2 py-0.5 text-[11.5px] text-ink-muted2 opacity-0 transition group-hover:opacity-100 hover:text-ink-700"
       @click="copy"
     >
-      {{ copied ? 'Copied' : 'Copy' }}
+      {{ copied ? tr('Copied', 'Copiado') : tr('Copy', 'Copiar') }}
     </button>
     <!-- Deliberately literal colours rather than bg-ink-900/text-white: the
          ink scale inverts between themes, so that pairing renders white text

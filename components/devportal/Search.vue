@@ -13,7 +13,7 @@ interface Hit {
 }
 
 const open = defineModel<boolean>('open', { default: false })
-const { link } = useDevPortal()
+const { link, lang, tr } = useDevPortal()
 const router = useRouter()
 
 const query = ref('')
@@ -35,7 +35,8 @@ watch(query, (value) => {
   timer = setTimeout(async () => {
     const ticket = ++latest
     try {
-      const res = await $fetch<{ hits: Hit[] }>('/developers/search', { query: { q: value } })
+      // The language being read: a Spanish reader searches the Spanish pages.
+      const res = await $fetch<{ hits: Hit[] }>('/developers/search', { query: { q: value, lang: lang.value } })
       if (ticket !== latest) return
       hits.value = res.hits
       selected.value = 0
@@ -77,7 +78,7 @@ function onKey(e: KeyboardEvent) {
 <template>
   <Teleport to="body">
     <div v-if="open" class="fixed inset-0 z-50 flex items-start justify-center bg-black/20 px-4 pt-[12vh]" @mousedown.self="open = false">
-      <div class="w-full max-w-[600px] overflow-hidden rounded-card border border-line bg-surface shadow-popover" role="dialog" aria-label="Search the documentation">
+      <div class="w-full max-w-[600px] overflow-hidden rounded-card border border-line bg-surface shadow-popover" role="dialog" :aria-label="tr('Search the documentation', 'Buscar en la documentación')">
         <div class="flex items-center gap-2.5 border-b border-line-divider px-4">
           <svg viewBox="0 0 20 20" class="h-4 w-4 shrink-0 text-ink-faint" fill="none" stroke="currentColor" stroke-width="1.7">
             <circle cx="9" cy="9" r="5.5" />
@@ -87,7 +88,7 @@ function onKey(e: KeyboardEvent) {
             ref="input"
             v-model="query"
             type="search"
-            placeholder="Search the docs"
+            :placeholder="tr('Search the docs', 'Buscar en la documentación')"
             class="h-12 w-full bg-transparent text-[14.5px] text-ink-900 outline-none placeholder:text-ink-faint"
             @keydown="onKey"
           />
@@ -95,8 +96,10 @@ function onKey(e: KeyboardEvent) {
         </div>
 
         <div class="max-h-[56vh] overflow-y-auto p-1.5">
-          <p v-if="!query.trim()" class="px-3 py-6 text-center text-[13px] text-ink-faint">Search every page, e.g. “webhook signature” or “filter by date”.</p>
-          <p v-else-if="!loading && !hits.length" class="px-3 py-6 text-center text-[13px] text-ink-faint">Nothing matches “{{ query }}”.</p>
+          <p v-if="!query.trim()" class="px-3 py-6 text-center text-[13px] text-ink-faint">
+            {{ tr('Search every page, e.g. “webhook signature” or “filter by date”.', 'Busca en todas las páginas, por ejemplo «firma del webhook» o «filtrar por fecha».') }}
+          </p>
+          <p v-else-if="!loading && !hits.length" class="px-3 py-6 text-center text-[13px] text-ink-faint">{{ tr(`Nothing matches “${query}”.`, `Nada coincide con «${query}».`) }}</p>
           <button
             v-for="(hit, i) in hits"
             :key="`${hit.slug}#${hit.anchor}`"

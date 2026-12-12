@@ -1,20 +1,22 @@
-import { DEV_PORTAL_SLUGS, isDevPortalHost } from '~/utils/devPortal'
+import { isDevPortalHost, parseDevPortalPath } from '~/utils/devPortal'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   // The developer portal (developers.quiroflow.com, and the same pages under
   // /developers on the app host) is public documentation -- it has to render
   // for someone with no QuiroFlow account, so it's checked before anything
   // that assumes a session. Its bare-slug aliases are listed too because on
-  // the docs subdomain those are the real URLs; see utils/devPortal.ts.
-  const isPortalPath = to.path.startsWith('/developers') || DEV_PORTAL_SLUGS.includes(to.path.slice(1))
+  // the docs subdomain those are the real URLs, and so are their Spanish
+  // copies under /es; see utils/devPortal.ts.
+  const isPortalPath = to.path.startsWith('/developers') || !!parseDevPortalPath(to.path)
   if (isPortalPath) return
 
   // The docs subdomain's root. It can't render the intro page in place --
   // "/" already belongs to the app's sign-in entry point -- so it redirects
-  // to the first page instead, which is also the honest URL for it.
+  // to the first page instead, which is also the honest URL for it. /es and
+  // anything unknown under it goes to the Spanish one.
   const requestUrl = useRequestURL()
   if (isDevPortalHost(requestUrl.hostname)) {
-    return navigateTo('/introduction', { replace: true })
+    return navigateTo(/^\/es(\/|$)/.test(to.path) ? '/es/introduction' : '/introduction', { replace: true })
   }
 
   // A clinic's booking subdomain (<slug>.<appDomain>) should only ever show

@@ -578,6 +578,7 @@ export function typeForMove<T extends { id: string; name: string }>(
   visits: { startsAt: string; typeId: string | null }[],
   types: T[],
   timeZone: string,
+  now?: number,
 ): { type: T } | { error: string } {
   const wanted = visitOn.trim().replace('T', ' ')
   const visit = visits.find((v) => clinicStamp(v.startsAt, timeZone) === wanted)
@@ -586,8 +587,28 @@ export function typeForMove<T extends { id: string; name: string }>(
     return { error: `They have no booked visit at ${wanted}. Their visits: ${theirs || 'none'}. Call it again with the right move_visit_on, or without it for a new visit.` }
   }
   const type = types.find((t) => t.id === visit.typeId)
+  if (now !== undefined && visitHasStarted(visit.startsAt, now)) return { error: pastVisitMoveRefusal(wanted, type?.name ?? null) }
   if (!type) return { error: 'That visit has no type the clinic offers here. Call hand_over_to_colleague saying which visit they want to move and when.' }
   return { type }
+}
+
+/**
+ * A visit whose time has come is not theirs to move any more. One from
+ * earlier today that nobody marked still reads as booked, and the
+ * receptionist moved it: a patient who missed his visit and asked to be
+ * charged for it accepted another day the clinic offered, and the missed
+ * visit became that day's, so it vanished from the diary (11 Dec 2026).
+ * What happened at that time -- came, missed, charged -- is the clinic's
+ * to record.
+ */
+export function visitHasStarted(startsAt: string, now: number): boolean {
+  const at = new Date(startsAt).getTime()
+  return !Number.isNaN(at) && at <= now
+}
+
+/** What the tools answer when asked to move a visit that has already started (visitHasStarted). */
+export function pastVisitMoveRefusal(at: string, typeName: string | null): string {
+  return `Their visit at ${at} has already started or passed, so it cannot be moved: what happened at that time is for the clinic to record. For the new time, book a new visit${typeName ? ` (appointment_type "${typeName}")` : ''} without move_visit_on, and leave the visit at ${at} as it is. Do not say it was moved or cancelled.`
 }
 
 /**

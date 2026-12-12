@@ -409,11 +409,16 @@ const GROUPS = computed<{ key: Group; label: string }[]>(() => [
 const visible = computed(() => integrations.value.filter((i) => can(i.perm)))
 
 type Result = { status: Status } | { failed: true }
+/**
+ * What each row's stored read said, filled in row by row as each answers. The
+ * list itself is painted at once from what the page already knows (name, mark,
+ * what it does): no row waits for another's read, so one slow endpoint -- a
+ * function starting cold takes seconds -- holds up only its own row.
+ */
 const results = ref<Record<string, Result>>({})
 /** What each live check said, once it has; it wins over `results`. */
 const liveResults = ref<Record<string, Result>>({})
-const loading = ref(true)
-/** Every live check has answered too (for the e2e specs, which wait on data-ready). */
+/** Every read and live check has answered (for the e2e specs, which wait on data-ready). */
 const settled = ref(false)
 
 /** A promise made at most once, on first use. */
@@ -430,7 +435,6 @@ function outcome(s: PromiseSettledResult<Status>): Result {
 
 async function load() {
   const run = ++generation
-  if (!Object.keys(results.value).length) loading.value = true
   settled.value = false
   liveResults.value = {}
   const list = visible.value
@@ -457,11 +461,14 @@ async function load() {
         })
       : null,
   )
-  const stored = await Promise.allSettled(list.map((i) => i.load(reads)))
-  if (run !== generation) return
-  results.value = Object.fromEntries(list.map((i, n) => [i.key, outcome(stored[n]!)]))
-  loading.value = false
-  await Promise.all(lives)
+  // Each row's stored read lands on it as soon as it answers. A reload after a
+  // change keeps the previous answer on screen until the new one replaces it.
+  const stored = list.map((i) =>
+    Promise.allSettled([i.load(reads)]).then(([s]) => {
+      if (run === generation) results.value = { ...results.value, [i.key]: outcome(s!) }
+    }),
+  )
+  await Promise.all([...stored, ...lives])
   if (run === generation) settled.value = true
 }
 onMounted(load)
@@ -487,8 +494,11 @@ const rows = computed(() =>
     }
     // Still waiting on the live check: say so on the row rather than in the details.
     const checking = Boolean(status?.checking && !live)
-    const shown = Boolean(status && (status.connected || (status.offered ?? i.offered)))
-    return { ...i, status, checking, failed, shown }
+    // Nothing has answered for this row yet: it is listed as the deployment
+    // offers it, and its status fills in when its read lands.
+    const pending = !status && !failed
+    const shown = pending ? i.offered : Boolean(status && (status.connected || (status.offered ?? i.offered)))
+    return { ...i, status, checking, failed, pending, shown }
   }),
 )
 const failed = computed(() => rows.value.filter((r) => r.failed))
@@ -513,70 +523,67 @@ const hint = 'text-[13px] leading-snug text-ink-500'
             <p :class="hint">{{ t('The services QuiroFlow connects to. Each connection is made and managed here.', 'Los servicios con los que se conecta QuiroFlow. Cada conexión se hace y se gestiona aquí.') }}</p>
           </header>
 
-          <template v-if="loading">
-            <div v-for="i in 4" :key="i" class="flex min-h-[72px] items-center gap-3.5 border-t border-line-row py-2"><UiSkeleton class="h-9 w-9 rounded-ctl" /><UiSkeleton class="h-4 w-40 rounded-ctlSm" /></div>
-          </template>
+          <p v-if="failed.length" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-500" data-cy="integrations-failed">
+            <span>{{ t(`Could not check: ${failed.map((r) => r.name).join(', ')}.`, `No se pudo comprobar: ${failed.map((r) => r.name).join(', ')}.`) }}</span>
+            <UiBtn size="sm" data-cy="integrations-retry" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
+          </p>
 
-          <template v-else>
-            <p v-if="failed.length" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-500" data-cy="integrations-failed">
-              <span>{{ t(`Could not check: ${failed.map((r) => r.name).join(', ')}.`, `No se pudo comprobar: ${failed.map((r) => r.name).join(', ')}.`) }}</span>
-              <UiBtn size="sm" data-cy="integrations-retry" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
-            </p>
-
-            <section v-for="g in groups" :key="g.key" :aria-labelledby="`h-${g.key}`" :data-cy="`integrations-${g.key}`">
-              <h3 :id="`h-${g.key}`" class="pb-3 text-[16px] font-medium text-ink-900">{{ g.label }}</h3>
-              <div
-                v-for="row in g.rows"
-                :key="row.key"
-                class="flex min-h-[72px] items-center gap-3.5 border-t border-line-row py-2 last:border-b"
-                :data-cy="`integration-${row.key}`"
-                :data-connected="row.status?.connected ? 'true' : 'false'"
-              >
-                <SettingsIntegrationLogo :brand="row.brand" />
-                <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span class="text-[14.5px] text-ink-900">{{ row.name }}</span>
-                  <UiSkeleton v-if="row.checking" class="h-[14px] w-[180px] rounded-ctlSm" data-cy="integration-checking" />
-                  <span v-else-if="row.status?.attention" class="text-[13px] leading-snug text-warning-text" :data-cy="`integration-attention-${row.key}`">{{ row.status.attention }}</span>
-                  <span v-else-if="row.status?.connected" class="break-words text-[13px] leading-snug text-ink-500" data-cy="integration-account">{{ row.status.account }}</span>
-                  <span v-else :class="hint">{{ row.description }}</span>
-                </div>
-
-                <!-- How it is doing: a dot and a word, only once it is connected. -->
-                <span v-if="row.status?.connected" class="hidden w-[150px] shrink-0 items-center gap-[7px] text-[13.5px] sm:flex" :class="row.status.attention || row.status.pill?.tone === 'warning' ? 'text-ink-900' : 'text-ink-500'" data-cy="integration-status">
-                  <span
-                    class="h-[7px] w-[7px] shrink-0 rounded-full"
-                    :class="row.status.attention || row.status.pill?.tone === 'warning' ? 'bg-warning-accent' : row.status.pill?.tone === 'neutral' ? 'bg-toggle-off' : 'bg-success-accent'"
-                    aria-hidden="true"
-                  />
-                  {{ row.status.pill?.label ?? (row.status.attention ? t('Check', 'Revisar') : t('Connected', 'Conectado')) }}
-                </span>
-
-                <!-- Its fix, as a button, when it has stopped working. -->
-                <template v-if="row.status?.connected && row.status.fix">
-                  <button v-if="row.status.fix.action" type="button" :class="button" :data-cy="`integration-fix-${row.key}`" @click="row.status.fix.action?.()">{{ row.status.fix.label }}</button>
-                  <a v-else-if="row.status.fix.external" :href="row.status.fix.to" :class="button" :data-cy="`integration-fix-${row.key}`">{{ row.status.fix.label }}</a>
-                  <NuxtLink v-else :to="row.status.fix.to!" :class="button" :data-cy="`integration-fix-${row.key}`">{{ row.status.fix.label }}</NuxtLink>
-                </template>
-
-                <!-- Not connected: Connect. -->
-                <template v-if="row.status && !row.status.connected">
-                  <button v-if="row.connect.action" type="button" :disabled="connecting === row.key" :class="button" :data-cy="`integration-connect-${row.key}`" @click="row.connect.action?.()">{{ row.connect.label }}</button>
-                  <a v-else-if="row.connect.external" :href="row.connect.to" :class="button" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</a>
-                  <NuxtLink v-else :to="row.connect.to!" :class="button" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</NuxtLink>
-                </template>
-
-                <!-- Everything else about it, in its ⋯. -->
-                <SettingsPaymentConnectionMenu
-                  v-if="row.key === 'stripe' || row.key === 'gocardless'"
-                  v-show="row.status?.connected || row.key === 'stripe'"
-                  :provider="row.key === 'stripe' ? 'stripe' : 'gocardless'"
-                  :connected="Boolean(row.status?.connected && !row.status?.viaKeys)"
-                  @changed="load"
-                />
-                <SettingsRowMenu v-else-if="row.status?.connected && row.menu" :items="row.menu(row.status)" :name="row.name" :cy="`integration-menu-${row.key}`" />
+          <section v-for="g in groups" :key="g.key" :aria-labelledby="`h-${g.key}`" :data-cy="`integrations-${g.key}`">
+            <h3 :id="`h-${g.key}`" class="pb-3 text-[16px] font-medium text-ink-900">{{ g.label }}</h3>
+            <div
+              v-for="row in g.rows"
+              :key="row.key"
+              class="flex min-h-[72px] items-center gap-3.5 border-t border-line-row py-2 last:border-b"
+              :data-cy="`integration-${row.key}`"
+              :data-connected="row.status?.connected ? 'true' : 'false'"
+            >
+              <SettingsIntegrationLogo :brand="row.brand" />
+              <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="text-[14.5px] text-ink-900">{{ row.name }}</span>
+                <UiSkeleton v-if="row.checking" class="h-[14px] w-[180px] rounded-ctlSm" data-cy="integration-checking" />
+                <span v-else-if="row.status?.attention" class="text-[13px] leading-snug text-warning-text" :data-cy="`integration-attention-${row.key}`">{{ row.status.attention }}</span>
+                <span v-else-if="row.status?.connected" class="break-words text-[13px] leading-snug text-ink-500" data-cy="integration-account">{{ row.status.account }}</span>
+                <span v-else :class="hint">{{ row.description }}</span>
               </div>
-            </section>
-          </template>
+
+              <!-- How it is doing: a dot and a word, only once it is connected. -->
+              <span v-if="row.status?.connected" class="hidden w-[150px] shrink-0 items-center gap-[7px] text-[13.5px] sm:flex" :class="row.status.attention || row.status.pill?.tone === 'warning' ? 'text-ink-900' : 'text-ink-500'" data-cy="integration-status">
+                <span
+                  class="h-[7px] w-[7px] shrink-0 rounded-full"
+                  :class="row.status.attention || row.status.pill?.tone === 'warning' ? 'bg-warning-accent' : row.status.pill?.tone === 'neutral' ? 'bg-toggle-off' : 'bg-success-accent'"
+                  aria-hidden="true"
+                />
+                {{ row.status.pill?.label ?? (row.status.attention ? t('Check', 'Revisar') : t('Connected', 'Conectado')) }}
+              </span>
+
+              <!-- Its read has not answered yet: where the status or Connect will go. -->
+              <UiSkeleton v-if="row.pending" class="h-[14px] w-[90px] shrink-0 rounded-ctlSm" data-cy="integration-pending" />
+
+              <!-- Its fix, as a button, when it has stopped working. -->
+              <template v-if="row.status?.connected && row.status.fix">
+                <button v-if="row.status.fix.action" type="button" :class="button" :data-cy="`integration-fix-${row.key}`" @click="row.status.fix.action?.()">{{ row.status.fix.label }}</button>
+                <a v-else-if="row.status.fix.external" :href="row.status.fix.to" :class="button" :data-cy="`integration-fix-${row.key}`">{{ row.status.fix.label }}</a>
+                <NuxtLink v-else :to="row.status.fix.to!" :class="button" :data-cy="`integration-fix-${row.key}`">{{ row.status.fix.label }}</NuxtLink>
+              </template>
+
+              <!-- Not connected: Connect. -->
+              <template v-if="row.status && !row.status.connected">
+                <button v-if="row.connect.action" type="button" :disabled="connecting === row.key" :class="button" :data-cy="`integration-connect-${row.key}`" @click="row.connect.action?.()">{{ row.connect.label }}</button>
+                <a v-else-if="row.connect.external" :href="row.connect.to" :class="button" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</a>
+                <NuxtLink v-else :to="row.connect.to!" :class="button" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</NuxtLink>
+              </template>
+
+              <!-- Everything else about it, in its ⋯. -->
+              <SettingsPaymentConnectionMenu
+                v-if="row.key === 'stripe' || row.key === 'gocardless'"
+                v-show="!row.pending && (row.status?.connected || row.key === 'stripe')"
+                :provider="row.key === 'stripe' ? 'stripe' : 'gocardless'"
+                :connected="Boolean(row.status?.connected && !row.status?.viaKeys)"
+                @changed="load"
+              />
+              <SettingsRowMenu v-else-if="row.status?.connected && row.menu" :items="row.menu(row.status)" :name="row.name" :cy="`integration-menu-${row.key}`" />
+            </div>
+          </section>
         </div>
       </div>
     </div>

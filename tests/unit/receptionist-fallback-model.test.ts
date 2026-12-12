@@ -108,7 +108,7 @@ describe('words around what it did', () => {
   it('are a confirmation written from the booking when the model books and says nothing', async () => {
     const { client, models } = fakeClient([calls('book_appointment', { date: '2026-12-02', time: '16:30' }), empty])
     const run = await runReceptionistModel(client, { ...base, book: async () => ({ content: 'Booked.', isError: false, booked: BOOKED }) as any })
-    expect(run.text).toBe('Reservado: Primera visita el miércoles 2 de diciembre a las 16:30, con Marta. Te llegará también la confirmación.')
+    expect(run.text).toBe('Reservado: tu primera visita el miércoles 2 de diciembre a las 16:30, con Marta. Te llegará también la confirmación.')
     expect(run.checks).toEqual(['empty_confirmation_in_code'])
     expect(run.refused).toBe(false)
     expect(models).toHaveLength(2)

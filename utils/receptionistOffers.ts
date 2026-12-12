@@ -364,14 +364,33 @@ export function confirmationIsPlain(details: BookedDetails): boolean {
   return !details.noticeRuleMayApply && !details.forSomeoneElse
 }
 
+/**
+ * A first visit, as its confirmation tells: the clinic's address is given
+ * only for one (firstVisitAddress), and its type is named so in most diaries.
+ */
+const FIRST_VISIT_TYPE = /primera|first|premi[eè]re|inicial|1\s*[ªa]\s*visita/i
+
+/**
+ * The visit as a confirmation calls it: "tu primera visita" or "tu cita".
+ * Never the diary's name for it -- "Reservado: Oferta Primera visita" and
+ * "Reservado: Ajuste 30" went out on 10 Dec 2026, names nobody says aloud.
+ */
+function visitInWords(details: BookedDetails, language: SlotLanguage): string {
+  const first = Boolean(details.address) || FIRST_VISIT_TYPE.test(details.typeName)
+  if (language === 'en') return first ? 'your first visit' : 'your visit'
+  if (language === 'fr') return first ? 'votre première visite' : 'votre rendez-vous'
+  return first ? 'tu primera visita' : 'tu cita'
+}
+
 /** The confirmation of a visit booked or moved, in words. */
 export function confirmationInWords(details: BookedDetails, language: SlotLanguage): string {
+  const visit = visitInWords(details, language)
   const when = slotInWords(details.slot, language)
   const who = firstName(details.practitionerName)
   const near = details.near.map((slot) => slotInWords(slot, language))
   if (language === 'en') {
     return [
-      details.moved ? `Done: your visit is now on ${when}${who ? `, with ${who}` : ''}.` : `Booked: ${details.typeName} on ${when}${who ? `, with ${who}` : ''}.`,
+      details.moved ? `Done: your visit is now on ${when}${who ? `, with ${who}` : ''}.` : `Booked: ${visit} on ${when}${who ? `, with ${who}` : ''}.`,
       details.address ? `We are at ${details.address}.` : '',
       !details.moved && !details.quiet ? 'You will get our confirmation too.' : '',
       details.earlierOffer ? 'If an earlier time frees up, I will write to you.' : '',
@@ -381,7 +400,7 @@ export function confirmationInWords(details: BookedDetails, language: SlotLangua
   }
   if (language === 'fr') {
     return [
-      details.moved ? `C'est fait : votre rendez-vous est déplacé au ${when}${who ? `, avec ${who}` : ''}.` : `C'est réservé : ${details.typeName} le ${when}${who ? `, avec ${who}` : ''}.`,
+      details.moved ? `C'est fait : votre rendez-vous est déplacé au ${when}${who ? `, avec ${who}` : ''}.` : `C'est réservé : ${visit} le ${when}${who ? `, avec ${who}` : ''}.`,
       details.address ? `Nous sommes au ${details.address}.` : '',
       !details.moved && !details.quiet ? 'Vous recevrez aussi notre confirmation.' : '',
       details.earlierOffer ? 'Si un créneau se libère plus tôt, je vous écris.' : '',
@@ -390,7 +409,7 @@ export function confirmationInWords(details: BookedDetails, language: SlotLangua
     ].filter(Boolean).join(' ')
   }
   return [
-    details.moved ? `Hecho: tu cita queda cambiada al ${when}${who ? `, con ${who}` : ''}.` : `Reservado: ${details.typeName} el ${when}${who ? `, con ${who}` : ''}.`,
+    details.moved ? `Hecho: tu cita queda cambiada al ${when}${who ? `, con ${who}` : ''}.` : `Reservado: ${visit} el ${when}${who ? `, con ${who}` : ''}.`,
     details.address ? `Estamos en ${details.address}.` : '',
     !details.moved && !details.quiet ? 'Te llegará también la confirmación.' : '',
     details.earlierOffer ? 'Si se libera algo antes, te escribo.' : '',

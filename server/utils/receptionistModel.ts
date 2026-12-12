@@ -7,7 +7,7 @@ import { availabilityLists, FREE_TIMES_MAX_DAYS, FREE_TIMES_MAX_TIMES, parseFree
 import { clinicDateOf, clinicStamp, startOfLocalDate } from '~/utils/clinicClock'
 import { briefingLeak } from '~/utils/receptionistGuard'
 import { isNoReply, replyActed } from '~/utils/receptionistAutoReply'
-import { FIXED_IN_CODE, fixStyle, styleNote, styleProblems, type StyleContext } from '~/utils/receptionistStyle'
+import { FIXED_IN_CODE, draftBookingClaim, draftClaimNote, fixStyle, styleNote, styleProblems, withoutDraftClaim, type StyleContext } from '~/utils/receptionistStyle'
 import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt } from '~/utils/receptionistPrompt'
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
@@ -602,6 +602,9 @@ async function runOnce(
     toolUses.push({ name: 'book_appointment', input: opts.alreadyBooked.input, ok: true })
   }
   let claimRewritten = false
+  // Whether a reply written without book_appointment that says it booked
+  // was sent back once (draftBookingClaim).
+  let draftClaimRewritten = false
   // Whether a reply misstating the time of their own visit was sent back once.
   let timeRewritten = false
   // Whether a reply breaking the house style (styleProblems) was already
@@ -728,6 +731,22 @@ async function runOnce(
         messages.push({ role: 'user', content: unsent(unbookedClaimNote(claim, { noVisits: (opts.standingTimes?.size ?? 0) === 0 })) })
         continue
       }
+      // Without book_appointment -- a draft, or a clinic that does not let
+      // it book -- nothing it says is booked: "te lo dejo reservado" in a
+      // draft (10 and 11 Dec 2026) goes back once, and is turned into a
+      // proposal in code the second time (utils/receptionistStyle.ts).
+      const draftClaim = !opts.book && text && !isNoReply(text) ? draftBookingClaim(text, done, opts.standingTimes ?? new Set()) : null
+      if (draftClaim && !draftClaimRewritten) {
+        draftClaimRewritten = true
+        checks.push('draft_claim_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: unsent(draftClaimNote(draftClaim)) })
+        continue
+      }
+      if (draftClaim) {
+        text = withoutDraftClaim(text, done, opts.standingTimes ?? new Set())
+        checks.push('draft_claim_mended')
+      }
       // Their visit's time is the diary's: a reply giving it another, because
       // they insisted, goes back once and is refused the second time.
       // The times offer_times offered in this reply are offers, not their
@@ -838,7 +857,10 @@ async function runOnce(
       // The house style, checked in code (utils/receptionistStyle.ts): what
       // needs rewording goes back once -- not after a booking, which a second
       // round must not be tempted to repeat -- and the rest is mended here.
-      const needsWords = text ? styleProblems(text, opts.teamNames, styleContext).filter((problem) => !FIXED_IN_CODE.includes(problem)) : []
+      // Who the times are with, and the type of a visit it booked or moved.
+      const withWhom = offering ? [...new Set((offer?.slots ?? []).map((slot) => slot.practitionerName ?? '').filter(Boolean))] : []
+      const styleNow: StyleContext = { ...styleContext, ...(withWhom.length ? { offeredWith: withWhom } : {}), ...(bookedDetails ? { visitType: bookedDetails.typeName } : {}) }
+      const needsWords = text ? styleProblems(text, opts.teamNames, styleNow).filter((problem) => !FIXED_IN_CODE.includes(problem)) : []
       if (needsWords.length && !styleRewritten && !booked) {
         styleRewritten = true
         checks.push('style_rewritten')
@@ -846,7 +868,7 @@ async function runOnce(
         messages.push({ role: 'user', content: unsent(styleNote(needsWords)) })
         continue
       }
-      const reply = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleContext) : text
+      const reply = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleNow) : text
       const leak = reply ? briefingLeak(reply, opts.internalNotes) : null
       if (leak) {
         console.warn(`[receptionist] withheld a draft for ${opts.logLabel}: it ${leak}`)

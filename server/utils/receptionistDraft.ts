@@ -17,7 +17,7 @@ import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from 
 import { cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers } from '~/utils/receptionistLeadOrigin'
 import { leadNameIsTheirs, movesWithAnyone, typesForAudience, typesAfterFirstVisit, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
-import { chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
+import { chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, saysNothing, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
 import { theirLanguage } from '~/utils/receptionistLanguageCheck'
 
 /** stop_follow_ups, for a lead: there is nothing of theirs to stop. */
@@ -122,7 +122,8 @@ export async function draftLeadReply(
   // answers now (utils/receptionistAutoReply.ts): the reply is sent rather
   // than stored -- unless a person is in the conversation, the day's limit is
   // reached, or it is not a WhatsApp conversation, when it drafts as before.
-  opts: { send?: { event: H3Event } } = {},
+  // `fromTick`: asked by the draft tick rather than by a person in Growth.
+  opts: { send?: { event: H3Event }; fromTick?: boolean } = {},
 ): Promise<DraftOutcome> {
   // What everything below is read as of: anything the team does after this,
   // in the conversation or the diary, holds a sent reply back (heldBackBeforeSending).
@@ -132,7 +133,7 @@ export async function draftLeadReply(
     .from('leads')
     // Where they came from, so a reply that depends on it (an ad-only price)
     // is given without asking a question the record already answers.
-    .select('id, full_name, email, phone, ai_state, patient_id, channel, source, external_source, lead_attribution(campaign, ad)')
+    .select('id, full_name, email, phone, ai_state, patient_id, channel, source, external_source, ai_draft_body, lead_attribution(campaign, ad)')
     .eq('id', leadId)
     .eq('account_id', accountId)
     .is('deleted_at', null)
@@ -312,8 +313,17 @@ export async function draftLeadReply(
   // The language they write in, for the fixed words below (theirLanguage):
   // Spanish unless their own messages are clearly English.
   const theirs = theirLanguage(ordered.filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''))
-  if (ordered.slice(lastOutbound + 1).some((m: { direction: string; media_type?: string | null; transcript?: string | null }) => m.direction === 'inbound' && isUnheardVoiceNote(m.media_type, m.transcript))) {
+  if (ordered.slice(lastOutbound + 1).some((m: { direction: string; media_type?: string | null; transcript?: string | null; body_preview?: string | null }) => m.direction === 'inbound' && isUnheardVoiceNote(m.media_type, m.transcript, m.body_preview))) {
     const voiceNoteText = voiceNoteReply(theirs)
+    // A draft already waiting is a person's to finish and stays as it is; the
+    // voice note becomes a task beside it. Before, such a lead was not read
+    // at all, and a voice note left nothing (6 Dec 2026).
+    if (lead.ai_draft_body && opts.fromTick) {
+      if (newestInboundAt) await supabase.from('leads').update({ ai_drafted_through_at: newestInboundAt }).eq('id', leadId).eq('account_id', accountId)
+      await record('voice_note', null, { handedOver: true })
+      await announceHandover(supabase, accountId, { kind: 'lead', leadId, channel: replyChannel }, lead.full_name ?? 'Lead', VOICE_NOTE_REASON)
+      return { status: 'drafted', draft: lead.ai_draft_body }
+    }
     await supabase.from('leads').update({ ai_draft_body: voiceNoteText, ai_draft_created_at: new Date().toISOString(), ...(newestInboundAt ? { ai_drafted_through_at: newestInboundAt } : {}) }).eq('id', leadId).eq('account_id', accountId)
     if (!sends || !opts.send) {
       await record('voice_note', null)
@@ -465,7 +475,7 @@ export async function draftLeadReply(
   const { text: draft, refused, handedOver, toolUses } = run
 
   // The model judged that nothing needs saying (a thanks the list missed).
-  if (!refused && draft && isNoReply(draft)) {
+  if (!refused && draft && (isNoReply(draft) || saysNothing(draft))) {
     await record('no_reply', run)
     return leaveAlone()
   }

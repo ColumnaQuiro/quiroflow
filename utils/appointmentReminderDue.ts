@@ -155,6 +155,20 @@ export function appointmentReminderDecision(appt: ReminderCandidate, lead: Remin
 }
 
 /**
+ * Whether a visit is the second half of a double session: the same patient
+ * has another visit that starts before it and runs up to (or into) its start.
+ * Its reminder is then the earlier visit's, and it sends none of its own.
+ * At one clinic booking 2 x 30 min, every double session got two reminders
+ * on the same morning, one per half (1-10 Dec 2026).
+ *
+ * `others`: the patient's other live visits (booked, not deleted).
+ */
+export function followsOnFromAnother(appt: { id?: string; starts_at: string }, others: { id?: string; starts_at: string; ends_at: string | null }[]): boolean {
+  const start = Date.parse(appt.starts_at)
+  return others.some((o) => (o.id === undefined || o.id !== appt.id) && Boolean(o.ends_at) && Date.parse(o.starts_at) < start && Date.parse(o.ends_at!) >= start)
+}
+
+/**
  * Whether a patient's answer to a visit (Confirmar, or asking to change it)
  * was an answer to a reminder of it: given at or after one of the reminders
  * already sent for it. A reminder automation passes over a visit only then

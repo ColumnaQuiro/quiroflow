@@ -20,7 +20,7 @@ import { choiceLanguage } from '~/utils/cancellationReason'
 import { matchChild, movesWithAnyone, patientAudience, typesAfterFirstVisit, typesForAudience, typesForMinor, typesForSomeoneTheyBring } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
 import { carePlanCadenceLabel } from '~/utils/carePlanCadence'
-import { answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, handedOverReply, isUnheardVoiceNote, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
+import { answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, handedOverReply, isUnheardVoiceNote, saysNothing, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
 import { theirLanguage } from '~/utils/receptionistLanguageCheck'
 import { buildPatientReplyPrompt, type PatientAppFacts, openBono, summariseVisitHistory, type PastVisit, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
 import { isAiPaused } from '~/server/utils/receptionistPause'
@@ -598,7 +598,7 @@ export async function draftPatientReply(
   })
   const { text: draft, refused, handedOver, toolUses } = run
   // The model judged that nothing needs saying (a thanks the list missed).
-  if (!refused && draft && isNoReply(draft)) {
+  if (!refused && draft && (isNoReply(draft) || saysNothing(draft))) {
     await record('no_reply', run)
     return leaveAlone()
   }

@@ -17,8 +17,46 @@ import type { CheckedLanguage } from './receptionistLanguageCheck'
  * 20 Nov 2026 this checked the media type alone, so a transcribed voice note
  * still got the fixed "No puedo escuchar notas de voz" and went to a person.
  */
-export function isUnheardVoiceNote(mediaType: string | null | undefined, transcript?: string | null): boolean {
-  return mediaType === 'audio' && !transcript?.trim()
+export function isUnheardVoiceNote(mediaType: string | null | undefined, transcript?: string | null, body?: string | null): boolean {
+  if (transcript?.trim()) return false
+  // Instagram and Messenger store a voice note as the text "(audio)", with no
+  // media type and nothing to transcribe (instagramWebhook.ts,
+  // messengerWebhook.ts): on 6 Dec 2026 a lead's one went to the model as if
+  // they had written the word.
+  return mediaType === 'audio' || (!mediaType && body?.trim() === '(audio)')
+}
+
+/**
+ * For the draft tick, a lead's inbound message, read newest first: 'due' to
+ * answer it now, 'done' when nothing of theirs is left to look at, 'older' to
+ * look at the message before it.
+ *
+ * A lead with a draft already waiting was never read again until somebody
+ * dealt with it, which is right for a text -- that draft is a person's to
+ * finish, not the tick's to overwrite -- but not for a voice note nobody can
+ * hear: on 6 Dec 2026 a lead's voice note at 16:22 sat behind a draft written
+ * five days earlier and left no draft and no task. One of those is due, and
+ * the reply path turns it into a task (generateLeadDraft).
+ */
+export function leadMessageVerdict(
+  message: { createdAt: string; mediaType?: string | null; transcript?: string | null; body?: string | null },
+  lead: { draftWaiting: boolean; draftedThrough: string | null },
+): 'due' | 'done' | 'older' {
+  if (lead.draftedThrough && new Date(message.createdAt).getTime() <= new Date(lead.draftedThrough).getTime()) return 'done'
+  if (!lead.draftWaiting) return 'due'
+  return isUnheardVoiceNote(message.mediaType, message.transcript, message.body) ? 'due' : 'older'
+}
+
+/**
+ * A reply with not one letter, digit or emoji in it ("-", "…", "."): nothing said.
+ * Read as "no reply" (isNoReply), so it is neither counted as a reply
+ * (receptionist_replies is what a clinic is billed by) nor left as a draft.
+ * Checked on 11 Dec 2026: every '-' row in inbox_reply_drafts was the tick's
+ * own "read, nothing to answer" mark, already dismissed and never counted, so
+ * this is the guard that keeps a model's empty answer from becoming one.
+ */
+export function saysNothing(text: string | null | undefined): boolean {
+  return !/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(text ?? '')
 }
 
 /** The fixed answer to a voice note it could not hear (BASE_ESCALATIONS says the same words). */

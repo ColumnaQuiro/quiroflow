@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import { hasGrowth, hasReceptionist } from '~/server/utils/requireGrowth'
 import { TRIAL_ALLOWANCE_COLUMNS, overMonthlyLimit, trialAllowanceUsedUp } from '~/server/utils/receptionistUsage'
 import { TYPING_PAUSE_SECONDS, stillTyping } from '~/utils/receptionistAutoReply'
+import { leadMessageVerdict } from '~/utils/receptionistFollowThrough'
 import { accountsAnsweringNow } from '~/server/utils/receptionistHeld'
 import { aiPausedConversations } from '~/server/utils/receptionistPause'
 
@@ -126,7 +127,7 @@ export default defineEventHandler(async (event) => {
     // join, and the generated types do not model filtering through one.
     const { data: page, error } = await (supabase as any)
       .from('whatsapp_messages')
-      .select('id, lead_id, created_at, leads!inner(id, account_id, ai_drafted_through_at)')
+      .select('id, lead_id, created_at, media_type, body_preview, transcript, leads!inner(id, account_id, ai_drafted_through_at, ai_draft_body)')
       .in('account_id', leadAccounts)
       .eq('direction', 'inbound')
       .not('lead_id', 'is', null)
@@ -145,8 +146,8 @@ export default defineEventHandler(async (event) => {
       .in('leads.ai_state', ['handling', 'none'])
       .is('leads.deleted_at', null)
       // A draft already sitting there is somebody's to deal with, not ours to
-      // replace. Overwriting it would discard an edit in progress.
-      .is('leads.ai_draft_body', null)
+      // replace: such a lead is due only for a voice note nobody can hear,
+      // which becomes a task and leaves the draft as it is (leadMessageVerdict).
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, from + PAGE - 1)
@@ -155,16 +156,21 @@ export default defineEventHandler(async (event) => {
       break
     }
 
-    const rows = (page ?? []) as { lead_id: string; created_at: string; leads: { id: string; account_id: string; ai_drafted_through_at: string | null } }[]
+    const rows = (page ?? []) as { lead_id: string; created_at: string; media_type: string | null; body_preview: string | null; transcript: string | null; leads: { id: string; account_id: string; ai_drafted_through_at: string | null; ai_draft_body: string | null } }[]
     for (const message of rows) {
       if (seen.has(message.lead_id)) continue
-      seen.add(message.lead_id)
 
       // Nothing new since the last draft. This is what stops a discarded draft
       // being rewritten on the next tick, over and over, with the clinic unable
-      // to get rid of it.
-      const draftedThrough = message.leads.ai_drafted_through_at
-      if (draftedThrough && new Date(message.created_at).getTime() <= new Date(draftedThrough).getTime()) continue
+      // to get rid of it. With a draft waiting, their older messages are read
+      // on for a voice note.
+      const verdict = leadMessageVerdict(
+        { createdAt: message.created_at, mediaType: message.media_type, transcript: message.transcript, body: message.body_preview },
+        { draftWaiting: Boolean(message.leads.ai_draft_body), draftedThrough: message.leads.ai_drafted_through_at },
+      )
+      if (verdict === 'older') continue
+      seen.add(message.lead_id)
+      if (verdict === 'done') continue
       // Still typing: the next tick has the whole burst.
       if (stillTyping(message.created_at, new Date(), pause)) continue
 

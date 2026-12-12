@@ -353,7 +353,6 @@ async function phonesOf(context: ClinicMcpContext, patientIds: string[]) {
 const APPOINTMENT_SELECT =
   'id, starts_at, ends_at, status, note, patient_id, patients(first_name, last_name), appointment_types(name), team_members!appointments_practitioner_id_fkey(full_name), clinics(name)'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function appointmentOut(row: Record<string, any>, timezone: string, withPatient = true) {
   return {
     id: row.id,

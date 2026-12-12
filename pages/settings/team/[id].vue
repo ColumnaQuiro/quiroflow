@@ -47,6 +47,7 @@ interface Override {
   id: string
   duration_minutes: number | null
   price_cents: number | null
+  places_per_slot?: number | null
   type: { id: string; name: string; duration_minutes: number; default_price_cents: number } | null
 }
 
@@ -83,7 +84,7 @@ async function load() {
     supabase.from('team_member_clinics').select('clinic_id, business_hours').eq('team_member_id', memberId),
     supabase.from('account_roles').select('id, name').order('is_system', { ascending: false }).order('name'),
     supabase.from('team_members').select('id, full_name, is_practitioner').eq('account_id', accountId).is('deleted_at', null).neq('id', memberId).order('full_name'),
-    supabase.from('appointment_type_overrides').select('id, duration_minutes, price_cents, type:appointment_types(id, name, duration_minutes, default_price_cents)').eq('team_member_id', memberId),
+    supabase.from('appointment_type_overrides').select('id, duration_minutes, price_cents, places_per_slot, type:appointment_types(id, name, duration_minutes, default_price_cents)').eq('team_member_id', memberId),
     supabase.rpc('team_two_factor_status', { p_account_id: accountId }),
     supabase.from('accounts').select('require_two_factor').eq('id', accountId).maybeSingle(),
     supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('practitioner_id', memberId).is('deleted_at', null).neq('status', 'cancelled').gte('starts_at', new Date().toISOString()),
@@ -471,7 +472,9 @@ const lastAccessLine = computed(() => {
   return createdAt.value ? t(`${last} · on the team since ${formatShortDate(createdAt.value)}`, `${last} · en el equipo desde el ${formatShortDate(createdAt.value)}`) : last
 })
 const overridesLine = computed(() =>
-  overrides.value.map((o) => `${o.type!.name} ${o.duration_minutes ?? o.type!.duration_minutes} min · ${formatEur(o.price_cents ?? o.type!.default_price_cents ?? 0)}`).join('; '),
+  overrides.value
+    .map((o) => `${o.type!.name} ${o.duration_minutes ?? o.type!.duration_minutes} min · ${formatEur(o.price_cents ?? o.type!.default_price_cents ?? 0)}${(o.places_per_slot ?? 1) > 1 ? ` · ${t(`${o.places_per_slot} at a time`, `${o.places_per_slot} a la vez`)}` : ''}`)
+    .join('; '),
 )
 
 const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11'

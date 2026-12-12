@@ -102,6 +102,44 @@ describe('Data and developer settings', () => {
     })
   })
 
+  it('rotates a token: the new one shown once, the old one kept for the grace period', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ token: string }>('db:createApiToken', { accountId: account.accountId, scopes: ['patients:read'] }).then(({ token: oldRaw }) => {
+        const call = (raw: string) => cy.request({ url: '/api/public/v1/patients', headers: { Authorization: `Bearer ${raw}` }, failOnStatusCode: false }).its('status')
+
+        cy.login(account.email, account.password)
+        cy.visit('/settings/developers')
+        cy.get('[data-cy="developers-settings"][data-ready="true"]')
+        cy.get('[data-cy="token-row"]').should('have.length', 1)
+
+        cy.get('[data-cy="token-row"]').find('[data-cy="token-rotate"]').click()
+        cy.get('[data-cy="token-rotate-dialog"]').find('[data-cy="token-grace-24"]').should('be.checked')
+        cy.get('[data-cy="confirm-dialog"]').contains('button', 'Make the new token').click()
+
+        cy.get('[data-cy="token-raw"]').invoke('text').should('match', /^qf_live_[0-9a-f]{48}$/).then((newRaw) => {
+          expect(newRaw).not.to.eq(oldRaw)
+          // Both work while the old one is in its grace period; the new one
+          // carries the same scopes.
+          call(newRaw).should('eq', 200)
+          call(oldRaw).should('eq', 200)
+          cy.task<{ scopes: string[] }[]>('db:selectRows', { table: 'api_tokens', columns: 'scopes', match: { account_id: account.accountId } }).then((rows) => {
+            expect(rows.map((r) => r.scopes)).to.deep.eq([['patients:read'], ['patients:read']])
+          })
+
+          cy.get('[data-cy="token-row"]').should('have.length', 2)
+          cy.get('[data-cy="token-expires-soon"]').should('have.length', 1).and('contain', '24 h')
+
+          // Rotating the new one with no grace period stops it at once.
+          cy.contains('[data-cy="token-row"]', newRaw.slice(0, 16)).find('[data-cy="token-rotate"]').click()
+          cy.get('[data-cy="token-grace-0"]').check()
+          cy.get('[data-cy="confirm-dialog"]').contains('button', 'Make the new token').click()
+          cy.get('[data-cy="token-raw"]').invoke('text').should('not.eq', newRaw)
+          call(newRaw).should('eq', 401)
+        })
+      })
+    })
+  })
+
   it('adds an endpoint, logs what the database sends it, and deletes it through a dialog', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)

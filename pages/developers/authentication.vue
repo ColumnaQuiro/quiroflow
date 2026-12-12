@@ -134,11 +134,19 @@ const forbidden = `{
       See <NuxtLink :to="link('errors')">Errors</NuxtLink> for the full response shape and every code the API returns.
     </p>
 
+    <h2>Rotating a token</h2>
+    <p>
+      <strong>Rotate</strong>, beside each token in <strong>Settings → Developers → API &amp; Tokens</strong>, makes a new token with the same
+      name, scopes and app details and shows it once. The old token keeps working for the grace period the clinic picks — none, an hour, a
+      day or a week — so you can deploy the new one before the old one stops. Until it does, the old token's row says how many hours it has
+      left. A token with an expiry gets the same lifetime again, counted from the rotation.
+    </p>
+
     <h2>If a token leaks</h2>
     <p>
-      Revoke it in <strong>Settings → Developers → API &amp; Tokens</strong>. Revocation takes effect on the very next request — there's no cache to wait out.
-      Then create a replacement and deploy it. The usage log on the same page lists the most recent calls, with path, status and time, which is
-      where to start working out the blast radius; ask us for the full history of a token if you need more.
+      Revoke it in <strong>Settings → Developers → API &amp; Tokens</strong>, or rotate it with no grace period. Either takes effect on the very
+      next request — there's no cache to wait out. Then deploy the replacement. The request log on the same page lists every call, newest first,
+      with path, status, time and request id, and can be narrowed to one token or to errors: that is where to start working out the blast radius.
     </p>
   </DevportalPage>
 </template>

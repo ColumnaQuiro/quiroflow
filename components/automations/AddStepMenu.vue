@@ -44,7 +44,7 @@ function pick(type: string, locked: boolean) {
         class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11"
       />
     </div>
-    <div class="overflow-y-auto p-1.5">
+    <div class="min-h-0 touch-pan-y overflow-y-auto overscroll-contain p-1.5">
       <template v-for="g in groups" :key="g.key">
         <span class="block px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ say(t, g.label) }}</span>
         <button

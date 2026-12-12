@@ -47,7 +47,7 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: 
 const DATE = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'A calendar date at the clinic, YYYY-MM-DD.' }
 const UUID = { type: 'string', format: 'uuid' }
 
-export const CLINIC_MCP_TOOLS: Tool[] = [
+const TOOLS: Tool[] = [
   {
     name: 'get_clinic_overview',
     title: 'Clinic overview',
@@ -125,6 +125,14 @@ export const CLINIC_MCP_TOOLS: Tool[] = [
     annotations: READ_ONLY,
   },
 ]
+
+// The title goes in two places: the tool's own `title` (MCP 2025-06-18) and
+// `annotations.title` (older clients, and what Claude's connector directory
+// reads -- without it every tool is flagged "Missing title annotation").
+export const CLINIC_MCP_TOOLS: Tool[] = TOOLS.map((tool) => ({
+  ...tool,
+  annotations: { title: tool.title, ...tool.annotations },
+}))
 
 class ToolError extends Error {}
 

@@ -18,7 +18,8 @@ const tagged = `curl -X POST https://app.quiroflow.com/api/public/v1/patients \\
     "metadata": { "test": "true", "run": "2027-03-01" }
   }'`
 
-const findTagged = `GET /api/public/v1/patients?external_reference=like:test-`
+const findTagged = `GET /api/public/v1/patients?metadata[test]=true
+GET /api/public/v1/patients?external_reference=like:test-`
 
 const tidy = `# Cancel a test appointment (it stays in the calendar as cancelled)
 curl -X DELETE https://app.quiroflow.com/api/public/v1/appointments/c41e… \\
@@ -79,8 +80,9 @@ const firstTen = `GET /api/public/v1/patients?page_size=10&order=created_at.asc`
     </p>
     <DevportalCode :code="tagged" language="curl" />
     <p>
-      <NuxtLink :to="link('metadata')">Metadata</NuxtLink> comes back on every response and webhook, so your code can skip test records, but it
-      cannot be filtered on. The prefix on <code>external_reference</code> can:
+      <NuxtLink :to="link('metadata')">Metadata</NuxtLink> comes back on every response and webhook, so your code can skip test records.
+      Both can be searched for: <code>GET /patients</code> and <code>GET /appointments</code> filter on a metadata value, and on a prefix of
+      <code>external_reference</code>:
     </p>
     <DevportalCode :code="findTagged" language="http" />
     <p>

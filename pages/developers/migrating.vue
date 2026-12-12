@@ -177,7 +177,8 @@ const perHour = Math.floor((3600 / RATE_LIMIT_WINDOW_SECONDS) * RATE_LIMIT_REQUE
     <p>
       While the clinic still uses the old system, subscribe to QuiroFlow's <NuxtLink :to="link('webhooks')">webhooks</NuxtLink> to carry
       changes back, and use <code>external_reference</code> to find each record on either side. To catch up on new records after a pause,
-      filter on <code>created_at=gte:</code> and the time you last looked; see <NuxtLink :to="link('filtering')">Filtering &amp; sorting</NuxtLink>.
+      filter on <code>created_at=gte:</code> and the time you last looked, and ask <code>GET /deleted</code> for what was deleted or merged in
+      the meantime; see <NuxtLink :to="link('sync')">Keeping in sync</NuxtLink>.
     </p>
   </DevportalPage>
 </template>

@@ -148,7 +148,8 @@ const reschedule = `PATCH /api/public/v1/appointments/c41e…
     <DevportalCode :code="conflict" language="http" />
     <p>
       The one exception is an appointment type the clinic sees several patients at once for, such as a group session: bookings of that same
-      type at the same start succeed until its places are full. <code>GET /availability</code> still offers such a time only while it is
+      type at the same start, with the same practitioner, succeed until its places are full. The clinic sets the number of places on the type,
+      and can set a different one for each practitioner. <code>GET /availability</code> still offers such a time only while it is
       empty.
     </p>
     <p>

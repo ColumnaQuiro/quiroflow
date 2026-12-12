@@ -14,6 +14,8 @@ export interface PatientDocumentRow {
   file_type: string | null
   size_bytes: number | null
   created_at: string
+  /** What the practitioner wrote to go with it, e.g. a Pizarra sent from a visit. */
+  patient_note: string | null
 }
 
 export function usePatientDocuments(patientId: () => string) {
@@ -35,7 +37,7 @@ export function usePatientDocuments(patientId: () => string) {
     loading.value = true
     const { data, error } = await supabase
       .from('patient_files')
-      .select('id, file_name, file_type, size_bytes, created_at')
+      .select('id, file_name, file_type, size_bytes, created_at, patient_note')
       .eq('patient_id', id)
       .order('created_at', { ascending: false })
     loading.value = false

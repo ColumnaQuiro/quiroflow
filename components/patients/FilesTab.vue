@@ -56,6 +56,7 @@ function onDrop(event: DragEvent) {
 }
 const error = ref('')
 const fileInput = ref<HTMLInputElement>()
+const whiteboard = ref<{ open: () => void } | null>(null)
 
 async function load() {
   loading.value = true
@@ -326,10 +327,22 @@ async function confirmRemove() {
            Secondary like Documents' and Letters' buttons above it: three
            indigo buttons on one tab left none of them the next step. The
            input is sr-only, not hidden, so the keyboard can reach it. -->
-      <label class="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-500 focus-within:shadow-focus hover:border-line-controlHover touch:h-10">
-        {{ uploading ? t('Uploading…', 'Subiendo…') : t('Upload file', 'Subir archivo') }}
-        <input ref="fileInput" type="file" multiple class="sr-only" :disabled="uploading" @change="(e) => uploadFiles((e.target as HTMLInputElement).files!)" />
-      </label>
+      <div class="flex shrink-0 items-center gap-2">
+        <!-- A drawing to explain something, saved here as an image (components/whiteboard). -->
+        <UiBtn v-if="store.accountId" size="sm" data-cy="files-whiteboard" @click="whiteboard?.open()">{{ t('Whiteboard', 'Pizarra') }}</UiBtn>
+        <label class="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-500 focus-within:shadow-focus hover:border-line-controlHover touch:h-10">
+          {{ uploading ? t('Uploading…', 'Subiendo…') : t('Upload file', 'Subir archivo') }}
+          <input ref="fileInput" type="file" multiple class="sr-only" :disabled="uploading" @change="(e) => uploadFiles((e.target as HTMLInputElement).files!)" />
+        </label>
+      </div>
+      <WhiteboardLauncher
+        v-if="store.accountId"
+        ref="whiteboard"
+        :account-id="store.accountId"
+        :patient-id="patientId"
+        :team-member-id="store.teamMember?.id ?? null"
+        @saved="load"
+      />
     </div>
     <p v-if="error" class="px-4 pt-3 text-[13px] text-danger-text">{{ error }}</p>
 

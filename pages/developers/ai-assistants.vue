@@ -161,6 +161,39 @@ const tools = [
         marcada como asistente de IA. Si tu clínica exige la verificación en dos pasos, un asistente solo se acepta si se aprobó con el código.
       </p>
 
+      <h2>Si algo no funciona</h2>
+      <ul>
+        <li>
+          <strong>«Tu rol en QuiroFlow no permite conectar asistentes de IA».</strong> Un propietario tiene que activar
+          <strong>Conectar asistentes de IA</strong> para tu rol en <strong>Ajustes → Roles</strong>. Después vuelve a preguntar; no hace falta
+          conectarlo de nuevo.
+        </li>
+        <li>
+          <strong>«Esta conexión ha terminado» o «La verificación en dos pasos se aplica ahora a esta cuenta».</strong> Se desconectó el asistente o
+          tu clínica empezó a exigir el código. Desconéctalo y vuelve a conectarlo en tu asistente, y apruébalo con tu código.
+        </li>
+        <li>
+          <strong>«Esta cuenta no está en el equipo de una clínica de QuiroFlow».</strong> Iniciaste sesión con una cuenta que no es del personal,
+          como la de paciente de la app. Desconéctalo y vuelve a conectarlo con tu usuario de la clínica.
+        </li>
+        <li>
+          <strong>No encuentra una cita o un paciente que sí está.</strong> El asistente ve lo mismo que tu rol: si tu rol solo muestra tu propia
+          agenda, no verá la de los demás. Pídele también que use la fecha de la clínica, que le da <code>get_clinic_overview</code>.
+        </li>
+        <li>
+          <strong>Le pides reservar, mover o cancelar.</strong> No puede: el conector solo lee. Puede buscarte la hora libre con
+          <code>find_free_slots</code> para que la reserves tú en QuiroFlow.
+        </li>
+      </ul>
+
+      <h2>Privacidad y soporte</h2>
+      <p>
+        Lo que el asistente lee se envía al proveedor del asistente, que elige tu clínica. QuiroFlow no recibe ni guarda la conversación: de cada
+        petición solo registra quién la hizo, con qué asistente, qué herramienta y si funcionó. Los detalles están en la
+        <a href="https://app.quiroflow.com/legal/privacy#ai-assistants">política de privacidad</a>. Para cualquier duda o problema, escríbenos a
+        <a href="mailto:hola@quiroflow.com">hola@quiroflow.com</a>.
+      </p>
+
       <h2>Para desarrolladores</h2>
       <p>
         El servidor sigue la especificación de autorización de MCP: una petición sin autenticar recibe un <code>401</code> cuya cabecera
@@ -243,6 +276,38 @@ const tools = [
       <p>
         Every patient record an assistant opens is in <strong>Settings → Activity log</strong> under the person who connected it, marked as an AI
         assistant. If your clinic requires two-factor login, an assistant is only accepted when it was approved with the code.
+      </p>
+
+      <h2>If something doesn't work</h2>
+      <ul>
+        <li>
+          <strong>“Your role in QuiroFlow does not allow connecting AI assistants.”</strong> An owner turns on <strong>Connect AI assistants</strong>
+          for your role in <strong>Settings → Roles</strong>. Then ask again; there is no need to reconnect.
+        </li>
+        <li>
+          <strong>“This connection has ended” or “Two-factor login now applies to this account.”</strong> The assistant was disconnected, or your
+          clinic started requiring the code. Disconnect and reconnect it in your assistant, and approve it with your code.
+        </li>
+        <li>
+          <strong>“This account is not on the team of a QuiroFlow clinic.”</strong> You signed in with an account that is not staff, such as a
+          patient login from the app. Disconnect and reconnect it with your clinic login.
+        </li>
+        <li>
+          <strong>It can't find an appointment or a patient that is there.</strong> The assistant sees what your role sees: if your role shows only
+          your own calendar, it won't see anyone else's. Ask it to use the clinic's date, which <code>get_clinic_overview</code> gives it.
+        </li>
+        <li>
+          <strong>You ask it to book, move or cancel.</strong> It can't: the connector only reads. It can find the free time with
+          <code>find_free_slots</code> so you can book it in QuiroFlow.
+        </li>
+      </ul>
+
+      <h2>Privacy and support</h2>
+      <p>
+        What the assistant reads is sent to the assistant's provider, which your clinic chooses. QuiroFlow does not receive or keep the
+        conversation: for each request it records only who made it, through which assistant, which tool and whether it worked. The details are in
+        the <a href="https://app.quiroflow.com/legal/privacy#ai-assistants">privacy policy</a>. For any question or problem, email
+        <a href="mailto:hola@quiroflow.com">hola@quiroflow.com</a>.
       </p>
 
       <h2>For developers</h2>

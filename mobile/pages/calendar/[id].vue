@@ -659,6 +659,17 @@ watch(
                   <PractitionerVisitExercises v-if="context" :account-id="context.accountId" :patient-id="appointment.patient_id" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @plan="openHistory('exercise')" />
                 </div>
               </template>
+              <!-- Drawings made in this visit (root components/whiteboard), and the button for a new one. -->
+              <WhiteboardVisitBoards
+                v-if="context"
+                :account-id="context.accountId"
+                :patient-id="appointment.patient_id"
+                :appointment-id="appointment.id"
+                :team-member-id="context.teamMemberId"
+                :editable="canWriteNotes"
+                :patient-name="fullName"
+                :patient-first-name="appointment.patients?.first_name"
+              />
             </template>
           </template>
         </template>

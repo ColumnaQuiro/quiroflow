@@ -1,9 +1,10 @@
-// Settings > Brand: the clinic's own logo, name and colour in the patient app.
+// The clinic's own logo, name and colour (accounts.patient_app_brand_*).
 //
-// Two things have to hold. A clinic can set its look up and see it before
-// buying anything, and none of it reaches a patient until the account has the
-// add-on -- which the database decides (get_clinic_branding), since that is
-// what the app asks, signed out, with nothing but the join code.
+// The logo and colour are free on the booking page, set in Reserva online ›
+// Aspecto; inside the patient app they need the «Marca propia» add-on, set up
+// in App de pacientes › Marca. None of it reaches a patient's app until the
+// account has the add-on -- which the database decides (get_clinic_branding),
+// since that is what the app asks, signed out, with nothing but the join code.
 
 interface Branding { name: string; color: string | null; logo_path: string | null; active: boolean }
 
@@ -11,28 +12,16 @@ function brandingFor(slug: string) {
   return cy.task<{ error: string | null; data: Branding | null }>('db:callRpcAsAnon', { fn: 'get_clinic_branding', args: { p_slug: slug } })
 }
 
-describe('Settings > Brand', () => {
-  it('lets a clinic set its look up as a preview, and gives patients nothing without the add-on', () => {
+describe('Settings > clinic brand', () => {
+  it('sets the colour free in Online Booking, and gives the app nothing without the add-on', () => {
     cy.seedStaffAccount().then((account) => {
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/branding')
+      cy.visit('/settings/online-booking#aspecto')
 
-      cy.get('[data-cy=branding-status]').should('contain', 'preview only').and('contain', '15,00')
-      // The owner is sent to Subscription to buy it, where Stripe's charge is shown first.
-      cy.get('[data-cy=branding-activate]').should('have.attr', 'href', '/subscription?addon=branding')
-      cy.get('[data-cy=branding-save]').should('be.disabled')
-
-      cy.get('[data-cy=branding-name]').type('Clínica Demo')
-      cy.get('[data-cy=branding-preset-0f766e]').click()
-      cy.get('[data-cy=branding-colour]').should('have.value', '#0f766e')
-      // The preview is the clinic's from the first keystroke, in both themes.
-      cy.get('[data-cy=branding-preview-light] [data-cy=branding-preview-name]').should('have.text', 'Clínica Demo')
-      cy.get('[data-cy=branding-preview-dark]').should('have.attr', 'style').and('contain', '--color-brand:')
-      cy.get('[data-cy=branding-preview-light]').should('have.attr', 'style').and('contain', '--color-brand: 15 118 110;')
-
-      cy.get('[data-cy=branding-save]').click()
-      cy.contains('Saved.').should('be.visible')
-      cy.get('[data-cy=branding-save]').should('be.disabled')
+      cy.get('[data-cy=booking-brand-preset-0f766e]').click()
+      cy.wait('@saveAccount').its('request.body').should('deep.include', { patient_app_brand_color: '#0f766e' })
+      cy.get('[data-cy=booking-brand-colour]').should('have.value', '#0f766e')
 
       // Saved, and still nothing for a patient's phone to draw with.
       brandingFor(account.accountSlug).then((r) => {
@@ -40,27 +29,33 @@ describe('Settings > Brand', () => {
         expect(r.data).to.be.null
       })
 
-      // And it is still there after a reload.
-      cy.reload()
-      cy.get('[data-cy=branding-name]').should('have.value', 'Clínica Demo')
-      cy.get('[data-cy=branding-colour]').should('have.value', '#0f766e')
+      // In the app's settings, Marca offers the plans instead of the fields.
+      cy.visit('/settings/app#marca')
+      cy.get('[data-cy=app-brand]').should('have.attr', 'data-active', 'false')
+      cy.get('[data-cy=app-plan-brand-add]').should('contain', '15')
+      cy.get('[data-cy=branding-name]').should('not.exist')
     })
   })
 
-  it('reaches patients once the account has the add-on, and stops when it is locked', () => {
+  it('edits the name in the app once the account has the add-on, and stops when it is locked', () => {
     cy.seedStaffAccount().then((account) => {
-      cy.task('db:updateRows', { table: 'accounts', values: { patient_app_brand_name: 'Clínica Demo', patient_app_brand_color: '#be123c' }, match: { id: account.accountId } })
+      cy.task('db:updateRows', { table: 'accounts', values: { patient_app_brand_color: '#be123c' }, match: { id: account.accountId } })
       cy.task('db:updateRows', { table: 'subscriptions', values: { branding_addon: true }, match: { account_id: account.accountId } })
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
+
+      cy.login(account.email, account.password)
+      cy.visit('/settings/app#marca')
+      cy.get('[data-cy=app-brand]').should('have.attr', 'data-active', 'true')
+      cy.get('[data-cy=app-brand-status]').should('contain', 'Your own brand')
+      cy.get('[data-cy=branding-name]').type('Clínica Demo').blur()
+      cy.wait('@saveAccount').its('request.body').should('deep.include', { patient_app_brand_name: 'Clínica Demo' })
+      cy.get('[data-cy=branding-preview-light] [data-cy=branding-preview-name]').should('have.text', 'Clínica Demo')
+      cy.get('[data-cy=branding-preview-light]').should('have.attr', 'style').and('contain', '--color-brand:')
 
       brandingFor(account.accountSlug).then((r) => {
         expect(r.error).to.be.null
         expect(r.data).to.deep.include({ name: 'Clínica Demo', color: '#be123c', active: true })
       })
-
-      cy.login(account.email, account.password)
-      cy.visit('/settings/branding')
-      cy.get('[data-cy=branding-status]').should('contain', 'Your patients see this look')
-      cy.get('[data-cy=branding-activate]').should('not.exist')
 
       // A locked account keeps nothing it had bought.
       cy.setSubscriptionStatus(account.accountId, 'locked')
@@ -87,13 +82,12 @@ describe('Settings > Brand', () => {
 
   it('refuses a colour that is not one', () => {
     cy.seedStaffAccount().then((account) => {
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/branding')
-      cy.get('[data-cy=branding-colour]').type('teal')
-      cy.get('[data-cy=branding-colour]').should('have.attr', 'aria-invalid', 'true')
-      cy.get('[data-cy=branding-name]').type('Clínica Demo')
-      cy.get('[data-cy=branding-save]').click()
-      cy.contains('That is not a colour').should('be.visible')
+      cy.visit('/settings/online-booking#aspecto')
+      cy.get('[data-cy=booking-brand-colour]').type('teal').blur()
+      cy.get('[data-cy=booking-brand-colour]').should('have.attr', 'aria-invalid', 'true')
+      cy.get('@saveAccount.all').should('have.length', 0)
     })
   })
 })

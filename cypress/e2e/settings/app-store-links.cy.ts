@@ -1,11 +1,13 @@
 import { appStoreUrl, playStoreUrl } from '../../../utils/appLinks'
 
-// Reception's copy of the two store links, and the guard that stops a
-// half-configured one reaching a patient.
+// Settings › App de pacientes › General: reception's copy of the clinic code
+// and the two store links, and the guard that stops a half-configured one
+// reaching a patient.
 //
 // Both assertions read utils/appLinks rather than a literal URL, so the day
 // the App Store's numeric ID is filled in these tests change meaning with it
 // instead of turning red on a correct change.
+const short = (u: string) => u.replace(/^https?:\/\//, '')
 
 describe('Sharing the patient app', () => {
   it('gives staff a copyable Google Play link', () => {
@@ -13,14 +15,9 @@ describe('Sharing the patient app', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/app')
 
-      cy.contains('Share the app').should('be.visible')
-      cy.contains('code', playStoreUrl()).should('be.visible')
-
-      // The preview underneath is the same component patients see, so a
-      // broken link here is a broken link there.
-      cy.get('a[href*="play.google.com"]')
-        .should('have.attr', 'href', playStoreUrl())
-        .and('have.attr', 'rel', 'noopener')
+      cy.get('[data-cy=app-general]').should('be.visible')
+      cy.get('[data-cy=app-store-android]').should('contain', short(playStoreUrl()))
+      cy.get('[data-cy=app-store-android-copy]').should('be.visible')
     })
   })
 
@@ -28,34 +25,27 @@ describe('Sharing the patient app', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/app')
-      cy.contains('Share the app').should('be.visible')
-
-      if (appStoreUrl()) {
-        cy.get('a[href*="apps.apple.com"]').should('have.attr', 'href', appStoreUrl())
+      const ios = appStoreUrl()
+      if (ios) {
+        cy.get('[data-cy=app-store-ios]').should('contain', short(ios))
       } else {
-        // Nothing linking to Apple anywhere on the page: no button, no code
-        // block, no half-formed `…/id` URL for someone to paste at a patient.
-        cy.get('a[href*="apps.apple.com"]').should('not.exist')
-        cy.contains('link not set up yet').should('be.visible')
+        // No half-formed `…/id` URL for someone to paste at a patient.
+        cy.get('[data-cy=app-store-ios]').should('contain', 'Link not set up yet.')
+        cy.get('[data-cy=app-store-ios-copy]').should('not.exist')
       }
     })
   })
 
-  it('does not render the section behind the settings load', () => {
-    // The links are constants, so they must be on screen before the account
-    // round trip finishes -- that is the whole reason the section sits
-    // outside the loading gate.
+  it('shows the clinic code as a QR to scan in «Join your clinic»', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/app')
-      // Both pages merged into /settings/app, so Appointments now sits
-      // further down a scrolling column. The assertion here was never about
-      // the fold -- it is that these render while the account round trip is
-      // still in flight, which is why the section lives outside the loading
-      // gate. Scrolling to it keeps that meaning and drops the layout
-      // coupling that made this spec fail on a reorder.
-      cy.contains('Share the app').should('be.visible')
-      cy.contains('h2', 'What patients can do').scrollIntoView().should('be.visible')
+      cy.get('[data-cy=app-join-code]').should('have.text', account.accountSlug)
+      // General renders on the server; a click before hydration does nothing.
+      cy.get('[data-cy=app-settings]').should('have.attr', 'data-ready', 'true')
+      cy.get('[data-cy=app-qr]').click()
+      cy.get('[data-cy=app-qr-image]').should('have.attr', 'src').and('match', /^data:image\/png/)
+      cy.get('[data-cy=app-qr-download]').should('be.visible')
     })
   })
 
@@ -77,15 +67,22 @@ describe('Sharing the patient app', () => {
     })
   })
 
-  it('still answers the old /settings/patient-app URL', () => {
-    // That URL is in bookmarks and quite possibly in a message already sent
-    // to a patient, so the merge left a redirect rather than a 404.
+  it('still answers the old /settings/patient-app and /settings/branding URLs', () => {
+    // Both are in bookmarks, so the merge left redirects rather than 404s.
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
-      cy.visit('/settings/patient-app')
-
+      // Branding first: landing on /settings/app#marca from /settings/app is
+      // a change of hash alone, which never fires the load event cy.visit
+      // waits for.
+      cy.visit('/settings/branding')
       cy.location('pathname').should('eq', '/settings/app')
-      cy.contains('Share the app').should('be.visible')
+      cy.location('hash').should('eq', '#marca')
+      cy.get('[data-cy=app-brand]').should('be.visible')
+
+      cy.visit('/settings')
+      cy.visit('/settings/patient-app')
+      cy.location('pathname').should('eq', '/settings/app')
+      cy.get('[data-cy=app-general]').should('be.visible')
     })
   })
 })

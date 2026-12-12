@@ -1967,6 +1967,12 @@ export type Database = {
           patient_app_brand_name: string | null
           patient_app_cancel_enabled: boolean
           patient_app_change_notice_hours: number
+          patient_app_features: Json
+          patient_app_review_after_visit: number
+          patient_app_review_enabled: boolean
+          patient_app_review_min_stars: number
+          patient_app_white_label_requested_at: string | null
+          patient_app_white_label_requested_by: string | null
           patient_app_reschedule_enabled: boolean
           practicehub_api_key: string | null
           practicehub_base_url: string | null
@@ -2104,6 +2110,12 @@ export type Database = {
           patient_app_brand_name?: string | null
           patient_app_cancel_enabled?: boolean
           patient_app_change_notice_hours?: number
+          patient_app_features?: Json
+          patient_app_review_after_visit?: number
+          patient_app_review_enabled?: boolean
+          patient_app_review_min_stars?: number
+          patient_app_white_label_requested_at?: string | null
+          patient_app_white_label_requested_by?: string | null
           patient_app_reschedule_enabled?: boolean
           practicehub_api_key?: string | null
           practicehub_base_url?: string | null
@@ -2242,6 +2254,12 @@ export type Database = {
           patient_app_brand_name?: string | null
           patient_app_cancel_enabled?: boolean
           patient_app_change_notice_hours?: number
+          patient_app_features?: Json
+          patient_app_review_after_visit?: number
+          patient_app_review_enabled?: boolean
+          patient_app_review_min_stars?: number
+          patient_app_white_label_requested_at?: string | null
+          patient_app_white_label_requested_by?: string | null
           patient_app_reschedule_enabled?: boolean
           practicehub_api_key?: string | null
           practicehub_base_url?: string | null
@@ -6858,6 +6876,72 @@ export type Database = {
             columns: ["account_id"]
             isOneToOne: false
             referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patient_app_banners: {
+        Row: {
+          account_id: string
+          body: string | null
+          button_action: string | null
+          button_label: string | null
+          button_url: string | null
+          created_at: string
+          created_by: string | null
+          ends_on: string | null
+          id: string
+          image_path: string | null
+          reach_count: number | null
+          removed_at: string | null
+          shape: string
+          title: string
+        }
+        Insert: {
+          account_id: string
+          body?: string | null
+          button_action?: string | null
+          button_label?: string | null
+          button_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_on?: string | null
+          id?: string
+          image_path?: string | null
+          reach_count?: number | null
+          removed_at?: string | null
+          shape?: string
+          title: string
+        }
+        Update: {
+          account_id?: string
+          body?: string | null
+          button_action?: string | null
+          button_label?: string | null
+          button_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_on?: string | null
+          id?: string
+          image_path?: string | null
+          reach_count?: number | null
+          removed_at?: string | null
+          shape?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_app_banners_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_app_banners_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
         ]
@@ -12566,6 +12650,7 @@ export type Database = {
         Returns: { team_member_id: string; enrolled: boolean }[]
       }
       get_my_permissions: { Args: { target_account_id: string }; Returns: Json }
+      get_patient_app_extras: { Args: { p_patient_id?: string }; Returns: Json }
       get_patient_booking_info: { Args: { p_patient_id?: string }; Returns: Json }
       get_my_family: {
         Args: never

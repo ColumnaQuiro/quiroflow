@@ -4,7 +4,9 @@ import { devicePlatform, directionsUrl, telUrl } from '../../utils/clinicLinks'
 // "Tu clínica": each of the patient's clinics, where it is and how to reach
 // it -- in the app and the portal. Messages is the app's or the portal's own
 // chat with the clinic, passed in because the route differs.
-defineProps<{ messagesTo: string }>()
+// messagesTo: unset when the clinic hides messages in the app (Settings ›
+// App de pacientes › Visibilidad): the Message button is then not shown.
+defineProps<{ messagesTo?: string }>()
 
 const t = useT()
 const { clinics } = usePatientClinics()
@@ -28,7 +30,7 @@ function openDirections(url: string) {
       <div class="mt-2.5 flex flex-wrap gap-2">
         <a v-if="telUrl(c.phone)" :href="telUrl(c.phone)!" class="flex min-h-9 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" data-cy="patient-clinic-call">{{ t('Call', 'Llamar') }}</a>
         <button v-if="directionsUrl(c, platform)" type="button" class="min-h-9 rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" data-cy="patient-clinic-directions" @click="openDirections(directionsUrl(c, platform)!)">{{ t('Directions', 'Cómo llegar') }}</button>
-        <NuxtLink :to="messagesTo" class="flex min-h-9 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle">{{ t('Message', 'Escribir') }}</NuxtLink>
+        <NuxtLink v-if="messagesTo" :to="messagesTo" class="flex min-h-9 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle">{{ t('Message', 'Escribir') }}</NuxtLink>
       </div>
     </section>
   </div>

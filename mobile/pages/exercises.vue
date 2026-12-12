@@ -10,11 +10,12 @@ watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 const t = useT()
 const { patient } = useIdentity()
 const patientId = computed(() => patient.value?.id ?? '')
+const { features } = usePatientAppExtras()
 </script>
 
 <template>
   <PatientScreen :title="t('Exercises', 'Ejercicios')" back="/care" :back-label="t('Self-care', 'Cuidarme')">
     <PatientExercises v-if="patientId" :patient-id="patientId" />
-    <ExerciseReminderSetting v-if="patientId" class="mt-3" :patient-id="patientId" />
+    <ExerciseReminderSetting v-if="patientId && features.exercise_reminder" class="mt-3" :patient-id="patientId" />
   </PatientScreen>
 </template>

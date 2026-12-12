@@ -46,25 +46,31 @@ describe('Settings QA: page fixes', () => {
     })
   })
 
-  it('refuses a cleared notice box on Mobile App, and confirms an announcement in the app', () => {
+  it('saves the notice from its menu, and sends nothing until a notice is confirmed', () => {
     cy.seedStaffAccount().then((account) => {
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.intercept('POST', '/api/patient-push/send').as('send')
       cy.login(account.email, account.password)
-      cy.visit('/settings/app')
+      cy.visit('/settings/app#visibilidad')
       // The notice only applies while patients may cancel or move a visit.
-      cy.get('[data-cy="app-cancel"] [role="switch"], [data-cy="app-cancel"][role="switch"]').first().then(($s) => {
-        if ($s.attr('aria-checked') !== 'true') cy.wrap($s).click()
+      cy.get('[data-cy=app-cancel]').then(($s) => {
+        if ($s.attr('aria-checked') !== 'true') {
+          cy.wrap($s).click()
+          cy.wait('@saveAccount')
+        }
       })
-      cy.get('#notice-hours').scrollIntoView().clear()
-      cy.get('[data-cy="app-save"]').click()
-      cy.contains('whole number of hours').should('be.visible')
-      cy.get('@saveAccount.all').should('have.length', 0)
+      // A menu of whole hours: a cleared box or 1.5 can no longer be typed.
+      cy.get('[data-cy=app-notice-hours]').select('48')
+      cy.wait('@saveAccount').its('request.body').should('deep.include', { patient_app_change_notice_hours: 48 })
+      cy.get('[data-cy=settings-saved]').should('have.attr', 'data-state', 'saved')
 
-      cy.get('input[maxlength="64"]').scrollIntoView().type('Cerrado el viernes')
-      cy.get('textarea[maxlength="300"]').type('Por festivo local.')
-      cy.contains('button', /^Send to/).click()
-      cy.get('[data-cy="confirm-dialog"]').should('contain', 'Cerrado el viernes').contains('button', 'Cancel').click()
+      cy.visit('/settings/app#avisos')
+      cy.get('[data-cy=app-notice-new]').click()
+      cy.get('[data-cy=app-notice-title]').type('Cerrado el viernes')
+      cy.get('[data-cy=app-notice-body]').type('Por festivo local.')
+      cy.get('[data-cy=app-notice-send]').should('contain', 'Send to').and('not.be.disabled')
+      cy.get('[data-cy=app-dialog-close]').click()
+      cy.get('[data-cy=app-notice-dialog]').should('not.exist')
       cy.get('@send.all').should('have.length', 0)
     })
   })

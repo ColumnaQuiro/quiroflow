@@ -23,6 +23,8 @@ const family = useFamily()
 const familyOpen = ref(false)
 const locale = computed(() => t('en-GB', 'es-ES'))
 const { settings } = usePatientAppInfo()
+// What the clinic shows in the app (Settings › App de pacientes › Visibilidad).
+const { features } = usePatientAppExtras()
 
 const { upcoming, loading: apptLoading, confirmAttendance, confirmingId, canChange } = usePatientAppointments(
   () => props.patientId,
@@ -143,7 +145,7 @@ function eur(cents: number) {
         </h1>
         <div class="flex shrink-0 items-center gap-2">
           <button
-            v-if="family.hasFamily.value"
+            v-if="family.hasFamily.value && features.family"
             type="button"
             class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl bg-surface pl-1.5 pr-3.5 text-[14px] font-normal text-ink-900"
             data-cy="family-switcher-toggle"
@@ -186,7 +188,7 @@ function eur(cents: number) {
             <template v-if="next.team_members?.full_name"> &middot; {{ next.team_members.full_name }}</template>
           </p>
           <!-- On the day: "Ya estoy aquí" on arrival (utils/selfCheckIn.ts). -->
-          <PatientCheckIn class="mt-4" :appt="next" />
+          <PatientCheckIn v-if="features.check_in" class="mt-4" :appt="next" />
           <PatientConfirmVisit class="mt-3" :appt="next" :busy="confirmingId === next.id" @confirm="confirmAttendance" />
           <PatientNextVisitActions class="mt-3" :appointment-id="next.id" :clinic-id="next.clinic_id" />
           <div class="mt-1 flex flex-wrap gap-x-5">
@@ -210,8 +212,10 @@ function eur(cents: number) {
     </header>
 
     <div class="flex-1 px-4 pb-6 pt-4 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]">
+      <!-- The clinic's banner, under the next visit (Settings › App de pacientes › Avisos) -->
+      <PatientAppBanners class="mb-3" shape="card" :booking-enabled="settings.bookingEnabled" />
       <!-- Something owed: said first, with the way to settle it -->
-      <section v-if="!moneyLoading && amountDueCents > 0" class="mb-3 flex items-center gap-3 border-b border-line-divider py-3.5" data-cy="patient-home-owed">
+      <section v-if="features.bonos && !moneyLoading && amountDueCents > 0" class="mb-3 flex items-center gap-3 border-b border-line-divider py-3.5" data-cy="patient-home-owed">
         <div class="min-w-0 flex-1">
           <p class="text-[15px] font-normal text-ink-900">{{ t(`You owe ${eur(amountDueCents)}`, `Tienes ${eur(amountDueCents)} pendientes`) }}</p>
           <p v-if="!canPayOnline" class="mt-0.5 text-[13px] text-ink-muted">{{ t('You can pay it at the clinic.', 'Lo puedes pagar en la clínica.') }}</p>
@@ -232,7 +236,7 @@ function eur(cents: number) {
       <!-- The summary of the Plan tab: the care plan as a spine, then
            sessions and credit -->
       <div data-cy="patient-home-summary" class="flex flex-col gap-3">
-        <NuxtLink v-if="carePlan && planProgress" to="/visits" class="flex gap-5 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-home-plan">
+        <NuxtLink v-if="features.care_plan && carePlan && planProgress" to="/visits" class="flex gap-5 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-home-plan">
           <div v-if="spine.length" class="flex w-11 shrink-0 flex-col items-center gap-1 pt-0.5" role="img" :aria-label="t(`Plan: ${planProgress.done} of ${carePlan.total_visits} visits done`, `Plan: ${planProgress.done} de ${carePlan.total_visits} visitas hechas`)">
             <span
               v-for="(v, i) in spine"
@@ -254,7 +258,7 @@ function eur(cents: number) {
           </div>
         </NuxtLink>
 
-        <div data-tour="money">
+        <div v-if="features.bonos" data-tour="money">
           <div v-if="moneyLoading" class="rounded-card border border-line bg-surface p-4 shadow-card">
             <UiSkeleton class="h-4 w-24 rounded-ctlSm" />
             <UiSkeleton class="mt-2 h-8 w-32 rounded-ctlSm" />
@@ -286,7 +290,7 @@ function eur(cents: number) {
       <!-- Exercises live on Cuidarme now; Documentos left the tab bar for it,
            so on a phone it opens from here (useAppNav.ts). -->
       <NuxtLink
-        v-if="family.canSeeClinical.value"
+        v-if="family.canSeeClinical.value && features.documents"
         to="/documents"
         class="mt-3 flex min-h-[56px] items-center justify-between rounded-card border border-line bg-surface px-4 shadow-card md:hidden"
         data-cy="patient-home-documents"
@@ -297,14 +301,16 @@ function eur(cents: number) {
       </NuxtLink>
 
       <!-- What the clinic sent them to read or watch -->
-      <PatientLearnCard v-if="family.canSeeClinical.value" class="mt-3" :patient-id="props.patientId" :link-to="(id) => `/learn/${id}`" />
+      <PatientLearnCard v-if="family.canSeeClinical.value && features.clinic_tips" class="mt-3" :patient-id="props.patientId" :link-to="(id) => `/learn/${id}`" />
 
       <!-- Their referral link, when the clinic has the programme on -->
       <PatientReferralCard v-if="!family.actingForOther.value" class="mt-3" :patient-id="props.patientId" />
 
       <!-- The clinic: where it is and how to reach it -->
-      <PatientClinicCards class="mt-3" messages-to="/messages" />
+      <PatientClinicCards class="mt-3" :messages-to="features.messages ? '/messages' : undefined" />
     </div>
     <FamilySheet v-if="familyOpen" @close="familyOpen = false" />
+    <!-- After the clinic's Nth visit, once: stars, then Google or a word to the clinic -->
+    <PatientReviewPrompt :patient-id="props.patientId" :clinic-name="settings.clinicName" />
   </div>
 </template>

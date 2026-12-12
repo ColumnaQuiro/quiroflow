@@ -1,4 +1,4 @@
-import { DEV_PORTAL_SLUGS } from '../../../utils/devPortal'
+import { DEV_PORTAL_SLUGS, DEV_PORTAL_TABS, devPortalTabOf } from '../../../utils/devPortal'
 
 describe('Developer portal', () => {
   it('smoke-tests the developer portal, at both of the URL shapes it is served at', () => {
@@ -8,10 +8,17 @@ describe('Developer portal', () => {
     cy.visit('/developers')
     cy.location('pathname').should('eq', '/developers/introduction')
 
+    // The layout rendered, with the page's own tab the active one -- the
+    // sidebar under it shows that tab's pages only.
+    const tabsShow = (slug: string) => {
+      const tab = DEV_PORTAL_TABS.find((t) => t.key === devPortalTabOf(slug))!
+      cy.contains('nav[aria-label="Documentation"] a[aria-current="page"]', tab.en).should('be.visible')
+    }
+
     for (const slug of DEV_PORTAL_SLUGS) {
       cy.visit(`/developers/${slug}`)
       cy.location('pathname').should('eq', `/developers/${slug}`)
-      cy.contains('a', 'Introduction').should('be.visible')
+      tabsShow(slug)
 
       // The prefix-free alias, which is what developers.quiroflow.com serves.
       // Registered by the pages:extend hook in nuxt.config.ts -- if that
@@ -19,7 +26,7 @@ describe('Developer portal', () => {
       // it because the app host keeps working either way.
       cy.visit(`/${slug}`)
       cy.location('pathname').should('eq', `/${slug}`)
-      cy.contains('a', 'Introduction').should('be.visible')
+      tabsShow(slug)
     }
   })
 

@@ -167,22 +167,39 @@ async function createInvite(opts: { accountId: string; email: string; roleName?:
   return { token: invite.token as string }
 }
 
+/**
+ * The auth user with this email, looked for on every page of users rather
+ * than the first thousand. A miss names the newest addresses there are, so a
+ * signup that saved a different address than the spec typed says so.
+ */
+async function authUserByEmail(email: string) {
+  const perPage = 1000
+  const seen: { email?: string; created_at: string }[] = []
+  for (let page = 1; ; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage })
+    if (error) throw error
+    const user = data.users.find((u) => u.email === email)
+    if (user) return user
+    seen.push(...data.users)
+    if (data.users.length < perPage) break
+  }
+  const newest = seen
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 5)
+    .map((u) => u.email)
+  throw new Error(`No user ${email} among ${seen.length}; the newest are ${newest.join(', ')}`)
+}
+
 /** Whether the account owner signed up as this email is a practitioner. */
 async function ownerIsPractitioner(opts: { email: string }) {
-  const { data: users, error } = await admin.auth.admin.listUsers({ perPage: 1000 })
-  if (error) throw error
-  const user = users.users.find((u) => u.email === opts.email)
-  if (!user) throw new Error(`No user ${opts.email}`)
+  const user = await authUserByEmail(opts.email)
   const member = unwrap(await admin.from('team_members').select('is_practitioner').eq('user_id', user.id).eq('is_owner', true).single())
   return member.is_practitioner as boolean
 }
 
 /** The first clinic of the account the owner signed up as this email made: what onboarding saved on it. */
 async function ownerFirstClinic(opts: { email: string }) {
-  const { data: users, error } = await admin.auth.admin.listUsers({ perPage: 1000 })
-  if (error) throw error
-  const user = users.users.find((u) => u.email === opts.email)
-  if (!user) throw new Error(`No user ${opts.email}`)
+  const user = await authUserByEmail(opts.email)
   const member = unwrap(await admin.from('team_members').select('account_id').eq('user_id', user.id).eq('is_owner', true).single())
   return unwrap(
     await admin

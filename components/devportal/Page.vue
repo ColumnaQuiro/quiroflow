@@ -140,7 +140,7 @@ const chatGptUrl = computed(() => `https://chatgpt.com/?hints=search&q=${encodeU
 
     <!-- "On this page", filled in once mounted from the headings themselves. -->
     <aside data-md-skip class="hidden w-[188px] shrink-0 xl:block">
-      <div v-if="headings.length > 1" class="sticky top-[88px] max-h-[calc(100vh-110px)] overflow-y-auto">
+      <div v-if="headings.length > 1" class="sticky top-[129px] max-h-[calc(100vh-150px)] overflow-y-auto">
         <p class="text-[12px] text-ink-faint">On this page</p>
         <nav class="mt-2 border-l border-line-divider">
           <a
@@ -172,7 +172,7 @@ const chatGptUrl = computed(() => `https://chatgpt.com/?hints=search&q=${encodeU
   font-weight: 600;
   letter-spacing: -0.012em;
   color: rgb(var(--color-ink-900));
-  scroll-margin-top: 5rem;
+  scroll-margin-top: 7.5rem;
 }
 .dp-prose > h2:first-child {
   margin-top: 0;
@@ -182,7 +182,7 @@ const chatGptUrl = computed(() => `https://chatgpt.com/?hints=search&q=${encodeU
   font-size: 14.5px;
   font-weight: 600;
   color: rgb(var(--color-ink-800));
-  scroll-margin-top: 5rem;
+  scroll-margin-top: 7.5rem;
 }
 .dp-prose > p,
 .dp-prose > ul,

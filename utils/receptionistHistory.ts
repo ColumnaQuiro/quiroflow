@@ -207,10 +207,10 @@ export function clockTimes(text: string): Set<string> {
 // "Te confirmo tu cita", "queda reservada", "tu cita queda a las 18:30",
 // "queda todo listo": a visit stated as booked. A question ("¿Te confirmo
 // las 18:00?") offers it, and is not one.
-const BOOKED_CLAIM = /\b(?:(?:no\s+)?(?:te\s+)?la\s+dejo\s+(?:reservad|cancelad|anulad)|te\s+la\s+(?:quito|anulo|cancelo)\b|te\s+confirmo|confirmad[oa]s?\b|te\s+(?:he\s+)?(?:reservado|apuntado|movido|cambiado)|he\s+(?:reservado|movido|cambiado|apuntado)|queda(?:n)?\s+(?:reservad|confirmad|movid|cambiad|apuntad|cancelad|todo\s+listo|para\s+el|el\s|a\s+las)|(?:tu|su|la)\s+cita\s+(?:queda|pasa)\b|pasa\s+al?\s)/i
+const BOOKED_CLAIM = /\b(?:(?:no\s+)?(?:te\s+)?l[oa]s?\s+dejo\s+(?:reservad|cancelad|anulad)|te\s+la\s+(?:quito|anulo|cancelo)\b|te\s+confirmo|confirmad[oa]s?\b|te\s+(?:he\s+)?(?:reservado|apuntado|movido|cambiado)|he\s+(?:reservado|movido|cambiado|apuntado)|queda(?:n)?\s+(?:reservad|confirmad|movid|cambiad|apuntad|cancelad|todo\s+listo|para\s+el|el\s|a\s+las)|(?:tu|su|la)\s+cita\s+(?:queda|pasa)\b|pasa\s+al?\s)/i
 // A claim with no time in it is checked only when it is unmistakably a
 // booking -- "Confirmado" alone may answer "¿lo tenéis apuntado?".
-const UNTIMED_CLAIM = /\b(?:(?:no\s+)?(?:te\s+)?la\s+dejo\s+(?:reservad|cancelad|anulad)|te\s+la\s+(?:quito|anulo|cancelo)\b|queda(?:n)?\s+(?:reservad|movid|cambiad|todo\s+listo)|te\s+(?:he\s+)?(?:reservado|movido)|he\s+(?:reservado|movido))/i
+const UNTIMED_CLAIM = /\b(?:(?:no\s+)?(?:te\s+)?l[oa]s?\s+dejo\s+(?:reservad|cancelad|anulad)|te\s+la\s+(?:quito|anulo|cancelo)\b|queda(?:n)?\s+(?:reservad|movid|cambiad|todo\s+listo)|te\s+(?:he\s+)?(?:reservado|movido)|he\s+(?:reservado|movido))/i
 // A change to a visit: cancelled or moved. A visit they already have may be
 // restated freely ("sigue en pie"), but it may only be said to be cancelled
 // or moved when a tool did it in this reply.

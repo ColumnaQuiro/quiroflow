@@ -33,6 +33,11 @@ export const IDEMPOTENCY_KEY_MAX_LENGTH = 255
 export const DEFAULT_PAGE_SIZE = 100
 export const MAX_PAGE_SIZE = 100
 
+// POST /history/files. A Netlify function takes at most 6 MB of request, and
+// a binary body reaches it base64-encoded (a third larger), so a file much
+// past 4 MB would be cut off before QuiroFlow ever saw it.
+export const HISTORY_FILE_MAX_BYTES = 4 * 1024 * 1024
+
 // Deliberately coarse. A finer grid (patients:read.email and so on) reads
 // well in docs and then nobody uses it, while every extra scope is another
 // thing a clinic can get wrong when issuing a token. Read/write split per
@@ -44,6 +49,14 @@ export const API_SCOPES = [
   { key: 'appointments:write', group: 'Appointments', en: 'Book, reschedule and cancel appointments', es: 'Reservar, reprogramar y cancelar citas' },
   { key: 'catalog:read', group: 'Catalog', en: 'Read clinics, practitioners, appointment types and services', es: 'Leer clínicas, profesionales, tipos de cita y servicios' },
   { key: 'billing:read', group: 'Billing', en: 'Read invoices and payments', es: 'Leer recibos y pagos' },
+  // Migrating a clinic in from its previous software: past receipts and the
+  // payments against them, marked as imported, never facturas. Apart from
+  // billing:read on purpose -- reading money and rewriting its history are
+  // different things to hand a third party.
+  { key: 'billing_history:write', group: 'Migration', en: 'Import past receipts and payments (never facturas)', es: 'Importar recibos y pagos pasados (nunca facturas)' },
+  // Clinical, so apart again: a billing migration needs none of it. Also
+  // bounded by the person who made the token -- see publicApiHistory.ts.
+  { key: 'clinical_history:write', group: 'Migration', en: 'Import past clinical notes and patient files', es: 'Importar notas clínicas y archivos de pacientes pasados' },
   // Lead-gen platforms post enquiries in: Meta lead ads, a landing page, a
   // form builder. Write-only on purpose -- pushing an enquiry in is a much
   // smaller thing to hand out than the ability to read the whole pipeline,

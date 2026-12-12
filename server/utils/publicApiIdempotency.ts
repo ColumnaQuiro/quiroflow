@@ -109,6 +109,16 @@ export async function claimIdempotencyKey(
 // differently is the same request: a client library re-serialising its retry
 // should not be told it reused a key.
 async function hashRequest(event: H3Event, path: string) {
+  // A multipart upload (POST /history/files) is sent with a boundary its
+  // client makes up afresh for every attempt, so its bytes never match a
+  // retry's. Its parts do: compared by name, filename, type and content.
+  if ((getHeader(event, 'content-type') ?? '').toLowerCase().startsWith('multipart/form-data')) {
+    const parts = (await readMultipartFormData(event).catch(() => undefined)) ?? []
+    const canonical = parts
+      .map((p) => ({ name: p.name ?? '', filename: p.filename ?? null, type: p.type ?? null, sha256: createHash('sha256').update(p.data).digest('hex') }))
+      .sort((a, b) => (a.name === b.name ? a.sha256.localeCompare(b.sha256) : a.name.localeCompare(b.name)))
+    return createHash('sha256').update(`${event.method} ${path}\n${stableStringify(canonical)}`).digest('hex')
+  }
   const raw = (await readRawBody(event).catch(() => undefined)) ?? ''
   let canonical = raw
   try {

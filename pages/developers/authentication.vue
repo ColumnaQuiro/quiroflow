@@ -31,6 +31,7 @@ const GROUP_ES: Record<string, string> = {
   Billing: 'Facturación',
   Growth: 'Captación',
   Messaging: 'Mensajería',
+  Migration: 'Migración',
 }
 const groupLabel = (group: string) => tr(group, GROUP_ES[group] ?? group)
 

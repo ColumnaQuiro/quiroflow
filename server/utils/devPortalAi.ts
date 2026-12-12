@@ -1,4 +1,4 @@
-import { API_BASE_URL, API_SCOPES, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, METADATA_MAX_KEYS, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS } from '~/utils/apiContract'
+import { API_BASE_URL, API_SCOPES, DEFAULT_PAGE_SIZE, HISTORY_FILE_MAX_BYTES, MAX_PAGE_SIZE, METADATA_MAX_KEYS, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS } from '~/utils/apiContract'
 import type { DevPortalLang } from '~/utils/devPortal'
 import { DEV_PORTAL_ORIGIN, DEV_PORTAL_PAGES, DEV_PORTAL_SECTIONS, devPortalHasSpanish, devPortalPath, headingAnchor } from '~/utils/devPortal'
 
@@ -147,6 +147,7 @@ const REFERENCE_WORDS = {
     no: 'no',
     filterable: 'Filterable fields (see Filtering & sorting):',
     body: 'Request body (JSON):',
+    bodyMultipart: 'Request body (multipart/form-data):',
     bodyHeader: '| Field | Type | Required | Description |',
     responses: 'Responses:',
   },
@@ -161,6 +162,7 @@ const REFERENCE_WORDS = {
     no: 'no',
     filterable: 'Campos filtrables (ver Filtrado y ordenación):',
     body: 'Cuerpo de la petición (JSON):',
+    bodyMultipart: 'Cuerpo de la petición (multipart/form-data):',
     bodyHeader: '| Campo | Tipo | Obligatorio | Descripción |',
     responses: 'Respuestas:',
   },
@@ -220,9 +222,10 @@ function referenceMarkdown(spec: OpenApiDocument, lang: DevPortalLang = 'en') {
       }
       if (filterable.length) out.push(`${words.filterable} ${filterable.join(', ')}`, '')
 
-      const body = resolve(op.requestBody?.content?.['application/json']?.schema)
+      const multipart = !!op.requestBody?.content?.['multipart/form-data']
+      const body = resolve((op.requestBody?.content?.['application/json'] ?? op.requestBody?.content?.['multipart/form-data'])?.schema)
       if (body?.properties) {
-        out.push(words.body, '')
+        out.push(multipart ? words.bodyMultipart : words.body, '')
         if (body.description) out.push(body.description, '')
         out.push(words.bodyHeader, '| --- | --- | --- | --- |')
         for (const [name, node] of Object.entries(body.properties)) {
@@ -345,6 +348,17 @@ QuiroFlow is practice-management software for chiropractic clinics. Its API is R
 - To check a token, call \`GET /me\`: its account, scopes and expiry. Any valid token may call it.
 - Rate limit: ${RATE_LIMIT_REQUESTS} requests per ${RATE_LIMIT_WINDOW_SECONDS} seconds **per token**. Every response carries \`X-RateLimit-Limit\`, \`X-RateLimit-Remaining\` and \`X-RateLimit-Reset\`.
 - Log \`X-QuiroFlow-Request-Id\`, never response bodies: they hold patient data.
+
+## Migrating a clinic's history
+
+- \`POST /history/invoices\`, \`/history/payments\` (scope \`billing_history:write\`), \`/history/notes\` and \`/history/files\` (scope \`clinical_history:write\`) write the past in, marked as imported exactly like QuiroFlow's own importers. They are for history only: a date in the future is a \`400\`.
+- **A migrated invoice is a receipt, never a factura.** It is not numbered in the clinic's series, not signed, not sent to the AEAT and never enters the VeriFactu chain. Do not try to make facturas through these endpoints, and do not promise a clinic that migrated receipts are fiscal records.
+- \`external_reference\` is **required** on every history write and unique per clinic: a second write with it is a \`409\`, so a migration can be re-run from the top safely.
+- Order: patients (\`POST /patients\`), then past appointments (\`POST /appointments\` with status \`completed\`), then invoices, then payments with their \`invoice_id\`, then notes (with \`appointment_id\` when the note belongs to a visit) and files.
+- An invoice keeps the \`status\` you send (\`paid\`, \`unpaid\`, \`void\`); a payment never changes it. \`unpaid\` means the patient still owes it.
+- A payment's \`method\` is a key of the clinic's payment methods (\`cash\`, \`card\`, \`other\`…); \`credit\` is refused. Negative amounts are refunds.
+- Files go as \`multipart/form-data\` (part \`file\` plus text parts), at most ${HISTORY_FILE_MAX_BYTES / 1024 / 1024} MB each.
+- Clinical writes also need the token's maker to be an owner or able to see and edit visit notes; otherwise \`403\`.
 
 ## Webhooks
 

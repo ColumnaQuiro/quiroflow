@@ -104,11 +104,12 @@ const CAPABILITIES = computed(() => [
 
       <h2>Lo que esta API todavía no hace</h2>
       <p>
-        Mejor que conozcas los límites ahora que tropezarte con ellos después. En la v1 no hay acceso a las notas clínicas, a los documentos
-        del paciente ni a los archivos subidos, ni por la API ni en los payloads de los webhooks; no se pueden crear recibos, pagos ni
-        devoluciones; no hay acceso a las facturas (las facturas fiscales de VeriFactu): los <code>invoices</code> de la API son los
-        <em>recibos</em> que ves en QuiroFlow; y no hay endpoints para bonos, membresías ni planes de cuidados. La lectura es amplia; la
-        escritura se limita a pacientes, citas, leads y mensajes de WhatsApp.
+        Mejor que conozcas los límites ahora que tropezarte con ellos después. En la v1 no se pueden leer las notas clínicas, los documentos
+        del paciente ni los archivos subidos, ni por la API ni en los payloads de los webhooks; no se pueden crear recibos, pagos ni
+        devoluciones actuales (los pasados sí se pueden migrar: mira <NuxtLink :to="link('migrating-history')">Migrar el historial</NuxtLink>);
+        no hay acceso a las facturas (las facturas fiscales de VeriFactu): los <code>invoices</code> de la API son los <em>recibos</em> que
+        ves en QuiroFlow; y no hay endpoints para bonos, membresías ni planes de cuidados. La lectura es amplia; la escritura se limita a
+        pacientes, citas, leads, mensajes de WhatsApp e historial migrado.
       </p>
       <p>
         Si tu integración necesita alguna de esas cosas, cuéntanos qué estás construyendo: el orden lo marca lo que de verdad está frenando a
@@ -149,10 +150,11 @@ const CAPABILITIES = computed(() => [
 
       <h2>What this API does not do yet</h2>
       <p>
-        Being explicit about the edges saves you finding them the hard way. In v1 there is no access to clinical notes, patient documents or
-        uploaded files — neither through the API nor in webhook payloads; no writing of invoices, payments or refunds; no access to
-        facturas (the VeriFactu fiscal invoices) — the invoices here are the receipts QuiroFlow shows as <em>Recibos</em>; and no endpoints for
-        packages, memberships or care plans. Reading is broad; writing is limited to patients, appointments, leads and WhatsApp messages.
+        Being explicit about the edges saves you finding them the hard way. In v1 there is no reading of clinical notes, patient documents or
+        uploaded files — neither through the API nor in webhook payloads; no writing of current invoices, payments or refunds (past ones can be
+        migrated in: see <NuxtLink :to="link('migrating-history')">Migrating history</NuxtLink>); no access to facturas (the VeriFactu fiscal
+        invoices) — the invoices here are the receipts QuiroFlow shows as <em>Recibos</em>; and no endpoints for packages, memberships or care
+        plans. Reading is broad; writing is limited to patients, appointments, leads, WhatsApp messages and migrated history.
       </p>
       <p>
         If your integration needs one of those, say what you're building — the ordering is driven by what people are actually blocked on.

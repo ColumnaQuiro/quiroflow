@@ -89,8 +89,9 @@ async function createPatient(patient) {
         las envía, así que dos integraciones no pueden pisarse.
       </p>
       <p>
-        Funciona en todos los <code>POST</code>: pacientes, citas, leads y mensajes de WhatsApp. <code>PATCH</code> y <code>DELETE</code> ya
-        se pueden repetir sin riesgo.
+        Funciona en todos los <code>POST</code>: pacientes, citas, leads, mensajes de WhatsApp y el
+        <NuxtLink :to="link('migrating-history')">historial</NuxtLink>, incluida la subida de archivos multipart, cuyo reintento se reconoce por
+        sus partes y no por su boundary. <code>PATCH</code> y <code>DELETE</code> ya se pueden repetir sin riesgo.
       </p>
 
       <h2>Qué recibe un reintento</h2>
@@ -102,8 +103,9 @@ async function createPatient(patient) {
         that sent them, so two integrations cannot collide.
       </p>
       <p>
-        It works on every <code>POST</code>: patients, appointments, leads and WhatsApp messages. <code>PATCH</code> and <code>DELETE</code>
-        are safe to repeat already.
+        It works on every <code>POST</code>: patients, appointments, leads, WhatsApp messages and
+        <NuxtLink :to="link('migrating-history')">history</NuxtLink>, the multipart file upload included, whose retry is matched on its parts
+        rather than its boundary. <code>PATCH</code> and <code>DELETE</code> are safe to repeat already.
       </p>
 
       <h2>What a retry gets back</h2>

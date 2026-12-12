@@ -161,6 +161,13 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
         summary: 'Keep a copy current: new and changed records, GET /deleted for what was deleted or merged, and finding records by your own keys.',
         esSummary: 'Mantén una copia al día: registros nuevos y cambiados, GET /deleted para lo que se borró o se fusionó, y cómo encontrar registros por tus propias claves.',
       },
+      {
+        slug: 'migrating-history',
+        en: 'Migrating history',
+        es: 'Migrar el historial',
+        summary: 'Write a clinic’s past receipts, payments, clinical notes and files in from its old software. Migrated receipts never become facturas.',
+        esSummary: 'Trae los recibos, pagos, notas clínicas y archivos pasados de una clínica desde su programa anterior. Los recibos migrados nunca se convierten en facturas.',
+      },
     ],
   },
   {

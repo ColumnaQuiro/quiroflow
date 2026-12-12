@@ -4,7 +4,8 @@
 // My Day's charting pane and in the staff app's visit screen, below the note.
 //
 // The drawings are the patient_files rows linked to this appointment
-// (20261212130000_patient_files_visit_and_patient_note.sql). A file uploaded
+// (20261212130000_patient_files_visit_and_patient_note.sql; an id, not a
+// foreign key, so a deleted visit simply has none). A file uploaded
 // some other way and linked later would show here too, which is what "the
 // visit's files" should mean.
 

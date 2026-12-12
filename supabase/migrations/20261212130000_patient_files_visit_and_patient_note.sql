@@ -8,8 +8,17 @@
 --   visit_notes: the mobile app writes only visit_notes.body, and the trigger
 --   visit_notes_fields_follow_body nulls `fields` whenever body changes
 --   alone, so an image inside the note would be wiped the first time the note
---   was edited on a phone. On delete set null: a deleted visit leaves the
---   drawing in Archivos.
+--   was edited on a phone.
+--
+--   Deliberately NOT a foreign key. With one, patient_files would reference
+--   both patients and appointments, and PostgREST would read it as a junction
+--   between the two: every existing `patients -> appointments(...)` embed
+--   (useAppointmentFacts, invoiceData, satisfactionSurvey, billing/[id], the
+--   waitlist) would then find two relationships and fail with PGRST201 --
+--   in the release already live, the moment this applies on merge. A visit
+--   that is deleted leaves the id pointing at nothing, which costs nothing:
+--   it is only ever read as "the files of this visit", and the drawing stays
+--   in Archivos.
 --
 -- * patient_note -- the few words that go with a file shared with the patient
 --   ("Lo que vimos hoy: ..."), shown under it in their Documentos. Read by the
@@ -20,7 +29,7 @@
 -- anonymize_patient need nothing: both columns travel with the patient_files
 -- row they already move or delete. trg_audit_patient_files audits them.
 
-alter table patient_files add column if not exists appointment_id uuid references appointments (id) on delete set null;
+alter table patient_files add column if not exists appointment_id uuid;
 alter table patient_files add column if not exists patient_note text;
 alter table patient_files add constraint patient_files_patient_note_length check (patient_note is null or char_length(patient_note) <= 2000);
 

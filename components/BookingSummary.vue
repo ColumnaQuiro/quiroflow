@@ -62,7 +62,8 @@ const initials = computed(() =>
               <span class="text-ink-muted">{{ say({ es: 'Pagar ahora', en: 'Pay now', fr: 'À payer maintenant' }) }}</span>
               <span class="tabular-nums font-normal text-ink-900">{{ formatPrice(dueNowCents) }}</span>
             </div>
-XX, en: 'Pay at the clinic', fr: 'À payer au cabinet' }) }}</span>
+            <div v-if="dueAtVisitCents > 0" class="flex items-center justify-between">
+              <span class="text-ink-muted">{{ say({ es: 'Pagar en la consulta', en: 'Pay at the clinic', fr: 'À payer au cabinet' }) }}</span>
               <span class="tabular-nums font-normal text-ink-900">{{ formatPrice(dueAtVisitCents) }}</span>
             </div>
           </div>

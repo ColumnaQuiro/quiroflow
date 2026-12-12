@@ -66,8 +66,9 @@ async function createPatient(patient) {
       that sent them, so two integrations cannot collide.
     </p>
     <p>
-      It works on every <code>POST</code>: patients, appointments, leads and WhatsApp messages. <code>PATCH</code> and <code>DELETE</code>
-      are safe to repeat already.
+      It works on every <code>POST</code>: patients, appointments, leads, WhatsApp messages and
+      <NuxtLink :to="link('migrating-history')">history</NuxtLink>, the multipart file upload included, whose retry is matched on its parts
+      rather than its boundary. <code>PATCH</code> and <code>DELETE</code> are safe to repeat already.
     </p>
 
     <h2>What a retry gets back</h2>

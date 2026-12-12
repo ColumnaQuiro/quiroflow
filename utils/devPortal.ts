@@ -78,6 +78,12 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
         es: 'Sincronización',
         summary: 'Keep a copy current: new and changed records, GET /deleted for what was deleted or merged, and finding records by your own keys.',
       },
+      {
+        slug: 'migrating-history',
+        en: 'Migrating history',
+        es: 'Migrar el historial',
+        summary: 'Write a clinic’s past receipts, payments, clinical notes and files in from its old software. Migrated receipts never become facturas.',
+      },
     ],
   },
   {

@@ -1,8 +1,8 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
-import { notifyInboxTeamMembers } from '~/server/utils/pushNotifications'
+import { notifyInboxTeamMembers, sendPushToUsers } from '~/server/utils/pushNotifications'
 import { clinicOpenAt } from '~/utils/receptionistAutoReply'
-import { handoverReminderBody, handoverReminderDecision } from '~/utils/handoverReminder'
+import { handoverReminderBody, handoverReminderDecision, isRedFlagHandover, RED_FLAG_REMINDER_TITLE } from '~/utils/handoverReminder'
 import type { BusinessHours } from '~/utils/businessHours'
 import { handOverUnansweredCancelQuestions } from '~/server/utils/receptionistPendingCancel'
 import { resumeHeldReplies } from '~/server/utils/receptionistHeld'
@@ -125,7 +125,10 @@ export default defineEventHandler(async (event) => {
     // having only waited on them (handoverStillOpen): as answered as a person.
     const back = takenBack.get(key)
     const answeredByReceptionist = Boolean(back && back.aiAt > task.created_at && (!back.handedOverAt || back.handedOverAt < task.created_at))
-    const decision = answeredByReceptionist ? 'answered' : handoverReminderDecision(task, lastReply.get(key) ?? null, open.get(task.account_id) ?? null, now)
+    // A warning sign (tingling, the bladder, chest pain...) is not left until
+    // the clinic opens (isRedFlagHandover).
+    const urgent = isRedFlagHandover(task.title)
+    const decision = answeredByReceptionist ? 'answered' : handoverReminderDecision(task, lastReply.get(key) ?? null, open.get(task.account_id) ?? null, now, urgent)
     if (decision === 'wait') continue
 
     // Claimed before the push, and only if still unclaimed: a second call in
@@ -148,16 +151,30 @@ export default defineEventHandler(async (event) => {
       answered.push(task.id)
       continue
     }
-    await notifyInboxTeamMembers(supabase, task.account_id, 'Recordatorio · necesita a una persona', handoverReminderBody(task.title), {
+    await notifyInboxTeamMembers(supabase, task.account_id, urgent ? RED_FLAG_REMINDER_TITLE : 'Recordatorio · necesita a una persona', handoverReminderBody(task.title), {
       type: 'inbox_handover_reminder',
       key,
     })
+    // And to the owner, whoever has the Inbox or its pushes off, and whatever
+    // their hours: nobody had answered a warning sign in two hours.
+    if (urgent) await pushOwners(supabase, task.account_id, handoverReminderBody(task.title), key)
     reminded.push(task.id)
   }
 
   // The ids, not just counts: a background job nobody watches.
   return { reminded, answered, tickedOff, cancelQuestions, heldReplies, followUps, acceptedUnbooked, deposits }
 })
+
+/** A push to the account's owners directly (sendPushToUsers), past their Avisos. */
+async function pushOwners(supabase: any, accountId: string, body: string, key: string) {
+  try {
+    const { data: owners } = await supabase.from('team_members').select('user_id').eq('account_id', accountId).eq('is_owner', true).is('deleted_at', null).not('user_id', 'is', null)
+    const userIds = ((owners ?? []) as { user_id: string | null }[]).map((o) => o.user_id).filter((id): id is string => Boolean(id))
+    await sendPushToUsers(supabase, userIds, { title: RED_FLAG_REMINDER_TITLE, body, data: { type: 'inbox_handover_reminder', key } })
+  } catch (err) {
+    console.error('[handover-reminder-cron] could not push the owner:', (err as Error)?.message ?? err)
+  }
+}
 
 /** How far back an open handover is still looked at to tick it off. */
 const TICK_OFF_MAX_AGE_DAYS = 30

@@ -3,6 +3,7 @@ import {
   answeredAReminder,
   appointmentReminderDecision,
   effectiveReminderLead,
+  followsOnFromAnother,
   reminderCandidateRange,
   reminderOpensAt,
   REMINDER_CRON_INTERVAL_MINUTES,
@@ -238,5 +239,22 @@ describe('an answer that silences the next reminder', () => {
   it('is not one with no time recorded', () => {
     expect(answeredAReminder(null, [t(72 * HOUR)])).toBe(false)
     expect(answeredAReminder(t(1 * HOUR), [null, undefined])).toBe(false)
+  })
+})
+
+// 1-10 Dec 2026: a double session (2 x 30 min) got one reminder per half.
+describe('followsOnFromAnother', () => {
+  const first = { id: 'a', starts_at: '2026-12-15T09:00:00Z', ends_at: '2026-12-15T09:30:00Z' }
+  it('is the second half when another visit runs up to its start', () => {
+    expect(followsOnFromAnother({ id: 'b', starts_at: '2026-12-15T09:30:00Z' }, [first])).toBe(true)
+    // Overlapping counts too.
+    expect(followsOnFromAnother({ id: 'b', starts_at: '2026-12-15T09:15:00Z' }, [first])).toBe(true)
+  })
+  it('is not when there is a gap, it is the earlier one, or the other is itself', () => {
+    expect(followsOnFromAnother({ id: 'b', starts_at: '2026-12-15T09:45:00Z' }, [first])).toBe(false)
+    expect(followsOnFromAnother({ id: 'a', starts_at: '2026-12-15T09:00:00Z' }, [first, { id: 'b', starts_at: '2026-12-15T09:30:00Z', ends_at: '2026-12-15T10:00:00Z' }])).toBe(false)
+    expect(followsOnFromAnother({ id: 'a', starts_at: '2026-12-15T09:30:00Z' }, [{ ...first }])).toBe(false)
+    expect(followsOnFromAnother({ id: 'b', starts_at: '2026-12-15T09:30:00Z' }, [{ ...first, ends_at: null }])).toBe(false)
+    expect(followsOnFromAnother({ id: 'b', starts_at: '2026-12-15T09:30:00Z' }, [])).toBe(false)
   })
 })

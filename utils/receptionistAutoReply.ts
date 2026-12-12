@@ -165,10 +165,120 @@ export function personRepliedSince(messages: ConversationMessage[], since: strin
 export function handoverStillOpen(messages: ConversationMessage[], handover: { handedOverAt: string | null; liftsOnReply: boolean }): boolean {
   if (!handover.handedOverAt) return false
   if (personRepliedSince(messages, handover.handedOverAt)) return false
-  if (!handover.liftsOnReply) return true
   const from = new Date(handover.handedOverAt).getTime()
+  // Written again more than a day after it: a new matter, not the one handed
+  // over, whose task is still there for the team.
+  if (messages.some((m) => m.direction === 'inbound' && new Date(m.createdAt).getTime() > from + HANDOVER_STALE_HOURS * 3600_000)) return false
+  if (!handover.liftsOnReply) return true
   return !messages.some((m) => m.direction === 'inbound' && new Date(m.createdAt).getTime() > from)
 }
+
+/**
+ * How long a handover nobody picked up keeps the receptionist out of a
+ * conversation. A handover of 4 Dec 2026 (a visit booked on a day its
+ * practitioner does not work) was never answered by anyone; a week later the
+ * same new patient cancelled that first visit at 07:24 and tapped «Cambiar
+ * cita» at 10:31, and both replies -- the second with two good times -- were
+ * left as drafts behind the old handover, which nobody sent all day
+ * (11 Dec 2026). WhatsApp's own window is a day: past it, what they write is
+ * a new conversation.
+ */
+export const HANDOVER_STALE_HOURS = 24
+
+/** A message with what it said, for the checks that read the words. */
+export interface WordedMessage extends ConversationMessage {
+  body: string
+}
+
+/**
+ * Whether their latest message answers what a person from the clinic asked or
+ * proposed: the last thing the clinic wrote before it was that person's, it
+ * asks something or names a time, and it is less than a day old.
+ *
+ * Such an answer is that person's whenever it is picked up again. A patient
+ * sent at 10:53 the mobile number the owner had asked her for, and the
+ * receptionist answered it at 13:00, two minutes before the owner did
+ * (7 Dec 2026); another accepted the 20:00 the owner had offered and the
+ * receptionist wrote to her twice about it (9 Dec 2026). The hold had run its
+ * two hours, and the clinic, with no opening hours set, never read as open.
+ */
+export function answersWhatAPersonAsked(messages: WordedMessage[]): boolean {
+  const inbound = messages.filter((m) => m.direction === 'inbound')
+  if (!inbound.length) return false
+  const latest = Math.max(...inbound.map((m) => new Date(m.createdAt).getTime()))
+  // Their own messages in a row: the first of them is what answers.
+  const sorted = [...messages].sort((x, y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime())
+  let i = sorted.length - 1
+  while (i >= 0 && (sorted[i]!.direction === 'inbound' || new Date(sorted[i]!.createdAt).getTime() > latest)) i--
+  const before = i >= 0 ? sorted[i]! : null
+  if (!before || !byAPerson(before)) return false
+  if (latest - new Date(before.createdAt).getTime() >= ANSWERING_A_PERSON_HOURS * 3600_000) return false
+  return before.body.includes('?') || /(?<!\d)(?:[01]?\d|2[0-3])[:.h][0-5]\d(?!\d)|(?<!\p{L})(?:a las|at)\s+\d{1,2}(?!\d)|\d{1,2}\s*(?:pm|am|h)(?!\p{L})/iu.test(before.body)
+}
+
+/**
+ * Whether everything they said is only that the last thing was a mistake --
+ * "Ostras perdón, me he equivocado", "me he equivocado de nombre", "sorry,
+ * wrong chat" -- which wants no answer from anyone.
+ *
+ * A video sent by mistake was handed to the chiropractor, and the "me he
+ * equivocado" that followed left that handover open; another patient's "Pues
+ * me he equivocado de nombre", written after a colleague's message, became a
+ * task saying nobody had answered her (11 Dec 2026).
+ */
+export function onlySaysItWasAMistake(texts: string[]): boolean {
+  if (!texts.length) return false
+  let mistake = false
+  for (const text of texts) {
+    if (text.includes('?')) return false
+    const words = normalized(text).split(' ').filter(Boolean)
+    if (!words.length) return false
+    // "Me he equivocado, no puedo el martes" still says something.
+    if (ABOUT_A_VISIT.test(normalized(text))) return false
+    if (MISTAKE.test(normalized(text)) && words.length <= 14) {
+      mistake = true
+      continue
+    }
+    // A thanks, a "perdón" or a laugh beside it.
+    if (isReactionBody(text) || words.every((word) => COURTESY.has(word) || SORRY.has(word) || /^\p{Extended_Pictographic}+$/u.test(word) || /^(?:ja|je|ha)+$/.test(word))) continue
+    return false
+  }
+  return mistake
+}
+
+const MISTAKE = /(?<!\p{L})(?:me he equivocado|me equivoque|me equivocado|me he confundido|me confundi|error mio|ha sido un error|fue un error|ha sido sin querer|sin querer|por error|equivocacion|no era para (?:vosotros|ti|usted|aqui)|wrong (?:chat|person|number|contact)|by mistake|my mistake|my bad|sent (?:it|that|this) by mistake)(?!\p{L})/u
+
+/**
+ * The team member a message is written to by name, when it is personal --
+ * "Hey <name>... I made this for you", "Hola <name>, gracias por todo" --
+ * rather than about a visit. Null otherwise.
+ *
+ * A patient wrote to the owner by her first name to give her something she
+ * had made for her, and the receptionist answered first, before the team had
+ * seen it (11 Dec 2026). One addressed by name that asks about a visit ("Dr.
+ * <name>, ¿podemos pasar la sesión a la semana que viene?") is still the
+ * receptionist's.
+ */
+export function addressedToTeamMember(texts: string[], teamNames: string[]): string | null {
+  const first = texts.find((text) => text.trim().length > 0)
+  if (!first) return null
+  const all = normalized(texts.join(' '))
+  if (ABOUT_A_VISIT.test(all)) return null
+  const opening = normalized(first).split(' ').filter(Boolean)
+  let at = 0
+  while (at < opening.length && at < 3 && GREETING.has(opening[at]!)) at++
+  const named = opening[at]
+  if (!named || named.length < 3) return null
+  for (const full of teamNames) {
+    const firstName = normalized(full).split(' ').filter((word) => !TITLES.has(word))[0]
+    if (firstName && firstName.length >= 3 && firstName === named) return full
+  }
+  return null
+}
+
+const GREETING = new Set(['hey', 'hi', 'hello', 'hola', 'holi', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'querida', 'querido', 'dear', 'dr', 'dra', 'doctor', 'doctora', 'good', 'morning', 'afternoon', 'evening'])
+const TITLES = new Set(['dr', 'dra', 'doctor', 'doctora'])
+const ABOUT_A_VISIT = /(?<!\p{L})(?:cita|citas|sesion|sesiones|visita|visitas|consulta|ajuste|hora|horas|hueco|reservar|reserva|cancelar|cancelo|anular|cambiar|mover|aplazar|semana|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|appointment|appointments|session|visit|book|booking|cancel|reschedule|move|tomorrow|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|precio|cuesta|price|bono)(?!\p{L})/u
 
 /**
  * Whether a reply puts a time that has already gone by on "hoy" / "today":

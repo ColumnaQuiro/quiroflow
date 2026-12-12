@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
   const sendOpts = body.send === true ? { send: { event } } : {}
   try {
     if (kind === 'lead') {
-      const outcome = await draftLeadReply(supabase, accountId, id, supabase, sendOpts)
+      const outcome = await draftLeadReply(supabase, accountId, id, supabase, { ...sendOpts, fromTick: true })
       // The AI cannot answer this one: the model declined, this deployment
       // has no model to ask, or the clinic's monthly ceiling (or the trial's
       // allowance) is reached. Left

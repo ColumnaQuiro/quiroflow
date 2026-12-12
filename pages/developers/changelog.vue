@@ -24,6 +24,25 @@ const ENTRIES = [
   {
     date: '2026-12-12',
     version: 'v1',
+    title: 'Guides',
+    // Three items, not two: see the note on 2026-10-11 below.
+    changes: [
+      'New guides: a Quickstart from token to booked appointment, the Data model, Booking appointments, Security, Testing your integration, Migrating to QuiroFlow, and a Spanish–English glossary.',
+      'The documentation is grouped in tabs across the top (Guides, API reference, AI tools), with each tab’s pages in the sidebar.',
+      'No change to the API itself.',
+    ],
+    es: {
+      title: 'Guías',
+      changes: [
+        'Guías nuevas: un Inicio rápido del token a la cita reservada, el Modelo de datos, Reservar citas, Seguridad, Probar tu integración, Migrar a QuiroFlow y un glosario español–inglés.',
+        'La documentación se agrupa en pestañas arriba (Guías, Referencia de la API, Herramientas de IA), con las páginas de cada pestaña en la barra lateral.',
+        'La API en sí no cambia.',
+      ],
+    },
+  },
+  {
+    date: '2026-12-12',
+    version: 'v1',
     title: 'Deleted records, metadata filters and a Postman collection',
     changes: [
       'GET /deleted lists the patients and appointments deleted since a time (ids, type and time only), so an integration that keeps a copy can remove them. A patient merged into another counts as deleted; a cancelled appointment does not.',

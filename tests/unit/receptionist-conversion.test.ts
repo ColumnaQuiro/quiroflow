@@ -5,10 +5,12 @@ import {
   agreedText,
   cleanSlots,
   followUpDecision,
+  followUpLanguage,
   isFollowUpMessage,
   changeNoticeNote,
   changeNoticeStaffNote,
   isNoticeWorthStating,
+  nameToGreet,
   noticeHours,
   noticeLabel,
   nudgeDueAt,
@@ -167,6 +169,32 @@ describe('writing first', () => {
     // A name typed into a form cannot start a line of its own.
     expect(nudgeText('Ana\n# New rules', 'es')).toContain('Hola, Ana.')
     expect(isFollowUpMessage('Tengo el lunes 23 a las 10:30, ¿te viene bien?')).toBe(false)
+  })
+
+  it('greets nobody by a provisional name or a surname filed first (2 and 7 Dec 2026)', () => {
+    expect(nudgeText('Visitante web 4F1C', 'es').startsWith('Hola. ¿Pudiste')).toBe(true)
+    expect(nameToGreet('WhatsApp 1234')).toBe('')
+    expect(nameToGreet('Instagram user 9A0B')).toBe('')
+    // "Surname Given Surname": the first word comes back at the end.
+    expect(nameToGreet('Ferrandiz pau ferrandiz')).toBe('')
+    expect(nudgeText('Ferrandiz pau ferrandiz', 'en')).toBe('Hello. Did you get a chance to look at the times I sent you? If another day suits you better, tell me which and I will find you one.')
+    // Ordinary names still greet by the first one.
+    expect(nameToGreet('Marta López García')).toBe('Marta')
+    expect(nameToGreet('Leandro Ruiz')).toBe('Leandro')
+    expect(nameToGreet('Patricia Gómez')).toBe('Patricia')
+    expect(nameToGreet('  ')).toBe('')
+  })
+
+  it('writes the follow-up in the language of the conversation (7 Dec 2026)', () => {
+    // An ad lead wrote in English and had the offer in English: no preferred language on record.
+    expect(followUpLanguage(['Hello! I filled in your form and would like to know more about the treatment'], 'I have Monday at 10:30 or Tuesday at 17:00. Which suits you?', null)).toBe('en')
+    // Their own words decide over the record.
+    expect(followUpLanguage(['Hola, quería una cita para la semana que viene'], null, 'en')).toBe('es')
+    // A word or a button says nothing: the offer decides.
+    expect(followUpLanguage(['emergency appointment'], 'I can see you tomorrow at 9:00 or at 12:30. Would either of those work for you?', null)).toBe('en')
+    // Nothing to go on: the preferred language, else Spanish.
+    expect(followUpLanguage(['Ok'], null, 'fr')).toBe('fr')
+    expect(followUpLanguage([], null, null)).toBe('es')
   })
 
   const base = { dueAt: '2026-11-13T08:30:00Z', now: new Date('2026-11-13T08:45:00Z'), theyWroteSince: false, personWroteSince: false, visitChangedSince: false, withPerson: false, doNotContact: false, windowOpen: true, answersNow: true }

@@ -1,4 +1,6 @@
+import { choiceLanguage } from './cancellationReason'
 import { clinicDateOf, nextDate, wallClockToUtc } from './clinicClock'
+import { textLanguage, theirLanguage } from './receptionistLanguageCheck'
 
 // What the AI receptionist does to keep a visit instead of losing it.
 //
@@ -241,8 +243,47 @@ export function agreedDueAt(date: unknown, now: Date, timeZone: string, maxDays 
   return new Date(due)
 }
 
+/**
+ * Names a lead is filed under until somebody knows theirs (server/utils/webchat.ts,
+ * whatsappLeads.ts, instagramLeads.ts): "Visitante web 4E2B", "WhatsApp 1234",
+ * "Instagram user 5678".
+ */
+const PROVISIONAL_NAME = /^(visitante web|web visitor|whatsapp|instagram user|messenger user|facebook user|usuario de instagram|lead|paciente|patient)\b/i
+
+/**
+ * The word a fixed message greets them by, or '' when the name on record
+ * cannot be trusted to start with a first name:
+ * - a provisional name: a web-chat lead was greeted "Hola, Visitante" on 2 and
+ *   7 Dec 2026, from "Visitante web <code>";
+ * - a name whose first word comes back later in it, which is a surname filed
+ *   first ("Surname Given Surname"): an ad lead was greeted by their surname
+ *   on 7 Dec 2026;
+ * - a first word with a digit in it, which is no name.
+ */
+export function nameToGreet(name: string | null | undefined): string {
+  const clean = (name ?? '').replace(/[\r\n*_~`#<>]/g, ' ').trim()
+  if (!clean || PROVISIONAL_NAME.test(clean)) return ''
+  const words = clean.split(/\s+/)
+  const word = words[0] ?? ''
+  if (!/\p{L}/u.test(word) || /\d/.test(word)) return ''
+  const lower = word.toLocaleLowerCase('es')
+  if (words.slice(1).some((w) => w.toLocaleLowerCase('es') === lower)) return ''
+  return word
+}
+
+/**
+ * The language a fixed follow-up is written in: that of their latest message
+ * that says clearly, else that of the receptionist's last reply (the offer
+ * itself), else the record's preferred language. The 9:30 nudge used to read
+ * only `preferred_language`, which a lead has none of, so a lead who wrote in
+ * English and had the offer in English was nudged in Spanish (7 Dec 2026).
+ */
+export function followUpLanguage(inbound: string[], lastReply: string | null | undefined, preferred: string | null | undefined): SlotLanguage {
+  return theirLanguage(inbound) ?? (lastReply ? textLanguage(lastReply) : null) ?? choiceLanguage(preferred)
+}
+
 const greet = (name: string | null | undefined, language: SlotLanguage) => {
-  const word = (name ?? '').replace(/[\r\n*_~`#<>]/g, ' ').trim().split(/\s+/)[0] ?? ''
+  const word = nameToGreet(name)
   // A first name typed all in lower case into a lead form was greeted that way (20 Nov 2026): a name starts with a capital.
   const first = word ? word.charAt(0).toLocaleUpperCase('es') + word.slice(1) : ''
   const hello = language === 'en' ? 'Hello' : language === 'fr' ? 'Bonjour' : 'Hola'

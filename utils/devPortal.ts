@@ -11,7 +11,7 @@
 // same component on the server and in the browser, with no rewrite in play
 // and nothing to keep in sync at the edge.
 //
-// A page added here appears in the sidebar and gets its alias automatically.
+// A page added here appears in its tab's sidebar and gets its alias automatically.
 // It is also listed in /llms.txt with its `summary`, served as Markdown at
 // /<slug>.md and readable through the docs MCP server
 // (server/utils/devPortalAi.ts), with nothing else to update.
@@ -51,6 +51,7 @@
 // word for word: tú, and the words clinics use (bono, recibo, factura, ficha,
 // primera visita).
 
+
 export type DevPortalLang = 'en' | 'es'
 export const DEV_PORTAL_LANGS: DevPortalLang[] = ['en', 'es']
 
@@ -66,10 +67,29 @@ export interface DevPortalPage {
   esSummary?: string
 }
 
-export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage[] }[] = [
+// The tabs across the top of the portal. Each section below belongs to one,
+// and the sidebar shows only the sections of the tab the reader is in.
+// `home` is the page the tab itself links to.
+export type DevPortalTab = 'guides' | 'reference' | 'ai'
+
+export const DEV_PORTAL_TABS: { key: DevPortalTab; en: string; es: string; home: string }[] = [
+  { key: 'guides', en: 'Guides', es: 'Guías', home: 'introduction' },
+  { key: 'reference', en: 'API reference', es: 'Referencia de la API', home: 'reference' },
+  { key: 'ai', en: 'AI tools', es: 'Herramientas de IA', home: 'ai-tools' },
+]
+
+export interface DevPortalSection {
+  en: string
+  es: string
+  tab: DevPortalTab
+  pages: DevPortalPage[]
+}
+
+export const DEV_PORTAL_SECTIONS: DevPortalSection[] = [
   {
     en: 'Getting started',
     es: 'Primeros pasos',
+    tab: 'guides',
     pages: [
       {
         slug: 'introduction',
@@ -77,6 +97,13 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
         es: 'Introducción',
         summary: 'What the API covers, how to get a token, and what it does not do yet.',
         esSummary: 'Qué cubre la API, cómo conseguir un token y qué no hace todavía.',
+      },
+      {
+        slug: 'quickstart',
+        en: 'Quickstart',
+        es: 'Inicio rápido',
+        summary: 'From nothing to a booked appointment: check the token, find or create the patient, find a free slot, book it.',
+        esSummary: 'De cero a una cita reservada: comprueba el token, busca o crea al paciente, encuentra un hueco libre y resérvalo.',
       },
       {
         slug: 'authentication',
@@ -92,25 +119,68 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
         summary: 'The single base URL, what may change within a version, response headers, and conventions (UTC timestamps, money in cents, UUIDs).',
         esSummary: 'La URL base única, qué puede cambiar dentro de una versión, las cabeceras de respuesta y las convenciones (fechas en UTC, importes en céntimos, UUID).',
       },
+    ],
+  },
+  {
+    en: 'Guides',
+    es: 'Guías',
+    tab: 'guides',
+    pages: [
       {
-        slug: 'ai-tools',
-        en: 'Use with AI',
-        es: 'Usar con IA',
-        summary: 'Connect these docs to Claude, Claude Code, ChatGPT, Cursor or VS Code over MCP, install the skill file, and read any page as Markdown.',
-        esSummary: 'Conecta esta documentación a Claude, Claude Code, ChatGPT, Cursor o VS Code por MCP, instala el archivo de skill y lee cualquier página en Markdown.',
+        slug: 'data-model',
+        en: 'Data model',
+        es: 'Modelo de datos',
+        summary: 'How patients, appointments, bonos, receipts, payments and VeriFactu facturas relate, and which of them the API reads and writes.',
+        esSummary: 'Cómo se relacionan pacientes, citas, bonos, recibos, pagos y facturas de VeriFactu, y cuáles lee y escribe la API.',
       },
       {
-        slug: 'ai-assistants',
-        en: 'Connect an AI assistant',
-        es: 'Conectar un asistente de IA',
-        summary: "The clinic MCP server: connect Claude, ChatGPT or any MCP client to a clinic's QuiroFlow with OAuth sign-in; it reads patients, appointments and free times as that person, read-only.",
-        esSummary: 'El servidor MCP de la clínica: conecta Claude, ChatGPT o cualquier cliente MCP al QuiroFlow de una clínica iniciando sesión con OAuth; lee pacientes, citas y huecos libres como esa persona, solo lectura.',
+        slug: 'booking',
+        en: 'Booking appointments',
+        es: 'Reservar citas',
+        summary: 'Free slots, the calendar rules a booking is held to, and what happens when someone else takes the slot first.',
+        esSummary: 'Huecos libres, las reglas de la agenda que se aplican a una reserva y qué pasa cuando otra persona coge el hueco antes.',
+      },
+      {
+        slug: 'testing',
+        en: 'Testing your integration',
+        es: 'Probar tu integración',
+        summary: 'Getting a test clinic, tagging test records with metadata, and starting with ten records before the whole clinic.',
+        esSummary: 'Cómo conseguir una clínica de prueba, marcar los registros de prueba con metadatos y empezar con diez registros antes que con la clínica entera.',
+      },
+      {
+        slug: 'security',
+        en: 'Security',
+        es: 'Seguridad',
+        summary: 'What QuiroFlow guarantees, what your integration must do, and a checklist before going live.',
+        esSummary: 'Qué garantiza QuiroFlow, qué tiene que hacer tu integración y una lista de comprobación antes de salir a producción.',
+      },
+      {
+        slug: 'migrating',
+        en: 'Migrating to QuiroFlow',
+        es: 'Migrar a QuiroFlow',
+        summary: 'What Settings › Import brings in without code (PracticeHub, Quirocitas, QuiroHiro, Stripe, CSV) and what to move over the API.',
+        esSummary: 'Lo que Ajustes › Importar trae sin código (PracticeHub, Quirocitas, QuiroHiro, Stripe, CSV) y lo que conviene pasar por la API.',
+      },
+      {
+        slug: 'migrating-history',
+        en: 'Migrating history',
+        es: 'Migrar el historial',
+        summary: 'Write a clinic’s past receipts, payments, clinical notes and files in from its old software. Migrated receipts never become facturas.',
+        esSummary: 'Trae los recibos, pagos, notas clínicas y archivos pasados de una clínica desde su programa anterior. Los recibos migrados nunca se convierten en facturas.',
+      },
+      {
+        slug: 'glossary',
+        en: 'Spanish–English glossary',
+        es: 'Glosario español–inglés',
+        summary: 'Bono, recibo, factura, ficha, alta, primera visita and the other Spanish clinic words the API and the app use.',
+        esSummary: 'Bono, recibo, factura, ficha, alta, primera visita y las demás palabras de clínica en español que usan la API y la app.',
       },
     ],
   },
   {
     en: 'Core concepts',
     es: 'Conceptos básicos',
+    tab: 'reference',
     pages: [
       {
         slug: 'pagination',
@@ -161,18 +231,12 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
         summary: 'Keep a copy current: new and changed records, GET /deleted for what was deleted or merged, and finding records by your own keys.',
         esSummary: 'Mantén una copia al día: registros nuevos y cambiados, GET /deleted para lo que se borró o se fusionó, y cómo encontrar registros por tus propias claves.',
       },
-      {
-        slug: 'migrating-history',
-        en: 'Migrating history',
-        es: 'Migrar el historial',
-        summary: 'Write a clinic’s past receipts, payments, clinical notes and files in from its old software. Migrated receipts never become facturas.',
-        esSummary: 'Trae los recibos, pagos, notas clínicas y archivos pasados de una clínica desde su programa anterior. Los recibos migrados nunca se convierten en facturas.',
-      },
     ],
   },
   {
     en: 'Reference',
     es: 'Referencia',
+    tab: 'reference',
     pages: [
       {
         slug: 'reference',
@@ -197,9 +261,35 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
       },
     ],
   },
+  {
+    en: 'AI tools',
+    es: 'Herramientas de IA',
+    tab: 'ai',
+    pages: [
+      {
+        slug: 'ai-tools',
+        en: 'Use with AI',
+        es: 'Usar con IA',
+        summary: 'Connect these docs to Claude, Claude Code, ChatGPT, Cursor or VS Code over MCP, install the skill file, and read any page as Markdown.',
+        esSummary: 'Conecta esta documentación a Claude, Claude Code, ChatGPT, Cursor o VS Code por MCP, instala el archivo de skill y lee cualquier página en Markdown.',
+      },
+      {
+        slug: 'ai-assistants',
+        en: 'Connect an AI assistant',
+        es: 'Conectar un asistente de IA',
+        summary: "The clinic MCP server: connect Claude, ChatGPT or any MCP client to a clinic's QuiroFlow with OAuth sign-in; it reads patients, appointments and free times as that person, read-only.",
+        esSummary: 'El servidor MCP de la clínica: conecta Claude, ChatGPT o cualquier cliente MCP al QuiroFlow de una clínica iniciando sesión con OAuth; lee pacientes, citas y huecos libres como esa persona, solo lectura.',
+      },
+    ],
+  },
 ]
 
 export const DEV_PORTAL_PAGES = DEV_PORTAL_SECTIONS.flatMap((section) => section.pages)
+
+/** The tab a page is in; the first tab for a slug the portal does not have. */
+export function devPortalTabOf(slug: string): DevPortalTab {
+  return DEV_PORTAL_SECTIONS.find((section) => section.pages.some((page) => page.slug === slug))?.tab ?? 'guides'
+}
 
 export const DEV_PORTAL_SLUGS = DEV_PORTAL_PAGES.map((page) => page.slug)
 

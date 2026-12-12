@@ -1,6 +1,20 @@
 import { faker } from '@faker-js/faker'
 
 describe('Signup and onboarding', () => {
+  // The form is server-rendered, so it is on screen before Vue has hydrated
+  // it, and keystrokes typed in that window are lost: the account is then
+  // created under the rest of the address ("-1797…@example.test") and every
+  // lookup by the full one finds nobody. Wait for hydration, as
+  // signup-states.cy.ts does, and check the field holds the whole address.
+  const signUp = (email: string, password: string) => {
+    cy.visit('/signup')
+    cy.get('#__nuxt').should(($root) => {
+      expect(($root[0] as any).__vue_app__?.$nuxt?.isHydrating, 'Nuxt hydrating').to.equal(false)
+    })
+    cy.get('#email').type(email).should('have.value', email)
+    cy.get('#password').type(password)
+  }
+
   it('signs up, completes onboarding, and lands on the dashboard with a working account', () => {
     const email = `signup-${Date.now()}-${Math.floor(Math.random() * 100000)}@example.test`
     const password = 'Test1234!'
@@ -8,9 +22,7 @@ describe('Signup and onboarding', () => {
     const accountName = `${faker.company.name()} Clinic`
     const clinicName = faker.location.city()
 
-    cy.visit('/signup')
-    cy.get('#email').type(email)
-    cy.get('#password').type(password)
+    signUp(email, password)
     // What is being agreed to is linked before the button is pressed.
     cy.get('[data-cy=signup-legal] a[href="/legal/terms"]').should('be.visible')
     cy.get('[data-cy=signup-legal] a[href="/legal/privacy"]').should('be.visible')
@@ -148,9 +160,7 @@ describe('Signup and onboarding', () => {
   it('asks whether the owner sees patients, and a manager is not made a practitioner', () => {
     const email = `signup-mgr-${Date.now()}-${Math.floor(Math.random() * 100000)}@example.test`
 
-    cy.visit('/signup')
-    cy.get('#email').type(email)
-    cy.get('#password').type('Test1234!')
+    signUp(email, 'Test1234!')
     cy.contains('button', 'Create account').click()
     cy.location('pathname', { timeout: 15000 }).should('eq', '/onboarding')
 

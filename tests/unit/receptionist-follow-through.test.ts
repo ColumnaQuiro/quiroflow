@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asksToChangeVisit, asksWhetherToCancel, cancelQuestionDue, offersTimes, chosenOfferedTime, chosenTimeNote, handoverReasonSaysNothing, isUnheardVoiceNote, offeredTimes, sendFailedReason, VOICE_NOTE_REPLY } from '../../utils/receptionistFollowThrough'
+import { asksToChangeVisit, asksWhetherToCancel, cancelQuestionDue, offersTimes, chosenOfferedTime, chosenTimeNote, handoverReasonSaysNothing, isUnheardVoiceNote, leadMessageVerdict, offeredTimes, saysNothing, sendFailedReason, VOICE_NOTE_REPLY } from '../../utils/receptionistFollowThrough'
 import { BASE_BEHAVIOUR, BASE_ESCALATIONS } from '../../utils/receptionistBaseRules'
 import { CONFIRM_BEFORE_BOOKING, phoneSharersSection } from '../../utils/receptionistTypes'
 import { COLLEAGUE_MARK, historyMarkersSection, VOICE_NOTE_TRANSCRIPT_MARK } from '../../utils/receptionistHistory'
@@ -84,6 +84,35 @@ describe('voice notes and refused sends', () => {
     expect(isUnheardVoiceNote('audio', '   ')).toBe(true)
     expect(isUnheardVoiceNote('image')).toBe(false)
     expect(BASE_ESCALATIONS.find((r) => r.rule.includes('voice note'))!.action).toContain(VOICE_NOTE_REPLY.replace(/\.$/, ''))
+  })
+
+  // 11 Dec 2026: a reply of "-" must be no reply, never a counted draft.
+  it('reads a reply with nothing in it as no reply', () => {
+    for (const empty of ['-', ' - ', '…', '.', '', '  \n ']) expect(saysNothing(empty)).toBe(true)
+    for (const said of ['Vale', '10:30', '👍', 'Sí.']) expect(saysNothing(said)).toBe(false)
+  })
+
+  // 6 Dec 2026: an Instagram voice note is stored as "(audio)" with no media type.
+  it('knows an Instagram or Messenger voice note by its text', () => {
+    expect(isUnheardVoiceNote(null, null, '(audio)')).toBe(true)
+    expect(isUnheardVoiceNote(undefined, undefined, ' (audio) ')).toBe(true)
+    expect(isUnheardVoiceNote(null, null, 'Te mando un audio')).toBe(false)
+    expect(isUnheardVoiceNote(null, null, '(image)')).toBe(false)
+  })
+
+  // 6 Dec 2026: a lead's voice note sat behind a five-day-old draft, and the tick never read it.
+  it('reads past a waiting draft only for a voice note nobody can hear', () => {
+    const waiting = { draftWaiting: true, draftedThrough: '2026-12-01T07:27:00Z' }
+    expect(leadMessageVerdict({ createdAt: '2026-12-06T15:22:10Z', body: '(audio)' }, waiting)).toBe('due')
+    expect(leadMessageVerdict({ createdAt: '2026-12-06T15:22:10Z', mediaType: 'audio' }, waiting)).toBe('due')
+    // A text behind a waiting draft is the person's: look further back, never overwrite.
+    expect(leadMessageVerdict({ createdAt: '2026-12-06T15:30:00Z', body: '¿Me dices algo?' }, waiting)).toBe('older')
+    expect(leadMessageVerdict({ createdAt: '2026-12-06T15:22:10Z', mediaType: 'audio', transcript: 'Quería cita' }, waiting)).toBe('older')
+    // Already read past it: nothing.
+    expect(leadMessageVerdict({ createdAt: '2026-12-01T07:00:00Z', body: '(audio)' }, waiting)).toBe('done')
+    // No draft waiting: newest unread message is due, whatever it is.
+    expect(leadMessageVerdict({ createdAt: '2026-12-06T15:30:00Z', body: 'Hola' }, { draftWaiting: false, draftedThrough: null })).toBe('due')
+    expect(leadMessageVerdict({ createdAt: '2026-12-06T15:30:00Z', body: 'Hola' }, { draftWaiting: false, draftedThrough: '2026-12-06T15:30:00Z' })).toBe('done')
   })
 
   // 20 Nov 2026: transcription shipped on the 18th, but the check still looked

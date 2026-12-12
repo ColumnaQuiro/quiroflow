@@ -257,3 +257,60 @@ export function skippedNote(claim: NoFreeTimeClaim, skipped: { date: string; tim
   const label = (date: string) => `${new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${date}`
   return `Your reply says "${claim.sentence}" and then offers later times, but ${label(skipped.date)} at ${skipped.time} is free, earlier than any you offered${claim.part ? ` -- in the ${claim.part}` : ''}. Offer the earliest free times after the dates that are full; if you leave a week out, say why in a few words.`
 }
+
+const WEEKDAY_ACCENTED = '(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)'
+const MONTH_NAMES = Object.keys(MONTHS)
+
+/**
+ * Whether the clinic is shut on `date`, as far as the free times it was given
+ * can tell: a Saturday or Sunday with no free time on that weekday anywhere
+ * in them, or a weekday with none on that weekday in two weeks of them.
+ */
+function closedOn(date: string, sources: FreeTimesSource[]): boolean {
+  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay()
+  let seen = 0
+  for (const source of sources) {
+    for (const group of source.groups) {
+      for (const day of group.days) {
+        if (new Date(`${day.date}T12:00:00Z`).getUTCDay() !== weekday) continue
+        if (day.times.length) return false
+      }
+    }
+    // How many of this weekday the source spans.
+    for (let d = source.from; d <= source.to; d = shiftDate(d, 1)) {
+      if (new Date(`${d}T12:00:00Z`).getUTCDay() === weekday) seen++
+    }
+  }
+  if (weekday === 0 || weekday === 6) return true
+  return seen >= 2
+}
+
+/**
+ * The sentence of a "nothing free" claim with the day it runs to moved back
+ * to the last day the clinic is open -- or null when that day is open.
+ *
+ * "No tenemos huecos por la mañana hasta el domingo 20": the lead chose the
+ * Sunday, and was told the clinic is closed on Sundays (7 Dec 2026). The
+ * claim is the same up to the Friday, and the Friday is what is said.
+ */
+export function claimEndOnClosedDay(sentence: string, today: string, sources: FreeTimesSource[]): string | null {
+  const pattern = new RegExp(`\\b((?:hasta|antes)\\s+(?:el|del?)\\s+(?:d[ií]a\\s+)?)(${WEEKDAY_ACCENTED}\\s+)?(\\d{1,2})(\\s+de\\s+(\\p{L}+))?`, 'iu')
+  const m = pattern.exec(sentence)
+  if (!m) return null
+  const named = m[5] ? plain(m[5]) : null
+  const month = named && MONTH_NAMES.includes(named) ? MONTHS[named]! : null
+  const date = upcomingDate(today, Number(m[3]), month)
+  if (!date || !closedOn(date, sources)) return null
+  // "Antes del domingo 20" and "hasta el domingo 20" both run to the Friday
+  // before, when Saturday is shut too: said as "hasta el viernes 18".
+  let last = date
+  for (let i = 0; i < 6 && closedOn(last, sources); i++) last = shiftDate(last, -1)
+  if (closedOn(last, sources) || last < today || last === date) return null
+  const at = new Date(`${last}T12:00:00Z`)
+  const weekday = at.toLocaleDateString('es-ES', { weekday: 'long', timeZone: 'UTC' })
+  const monthName = at.toLocaleDateString('es-ES', { month: 'long', timeZone: 'UTC' })
+  const withMonth = m[4] || last.slice(5, 7) !== date.slice(5, 7)
+  const lead = /^antes/i.test(m[1]!) ? `${/^A/.test(m[1]!) ? 'Hasta' : 'hasta'} el ` : m[1]
+  const said = `${lead}${weekday} ${Number(last.slice(8, 10))}${withMonth ? ` de ${monthName}` : ''}`
+  return sentence.replace(m[0], said)
+}

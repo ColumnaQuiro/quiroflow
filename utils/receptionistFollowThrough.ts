@@ -17,8 +17,46 @@ import type { CheckedLanguage } from './receptionistLanguageCheck'
  * 20 Nov 2026 this checked the media type alone, so a transcribed voice note
  * still got the fixed "No puedo escuchar notas de voz" and went to a person.
  */
-export function isUnheardVoiceNote(mediaType: string | null | undefined, transcript?: string | null): boolean {
-  return mediaType === 'audio' && !transcript?.trim()
+export function isUnheardVoiceNote(mediaType: string | null | undefined, transcript?: string | null, body?: string | null): boolean {
+  if (transcript?.trim()) return false
+  // Instagram and Messenger store a voice note as the text "(audio)", with no
+  // media type and nothing to transcribe (instagramWebhook.ts,
+  // messengerWebhook.ts): on 6 Dec 2026 a lead's one went to the model as if
+  // they had written the word.
+  return mediaType === 'audio' || (!mediaType && body?.trim() === '(audio)')
+}
+
+/**
+ * For the draft tick, a lead's inbound message, read newest first: 'due' to
+ * answer it now, 'done' when nothing of theirs is left to look at, 'older' to
+ * look at the message before it.
+ *
+ * A lead with a draft already waiting was never read again until somebody
+ * dealt with it, which is right for a text -- that draft is a person's to
+ * finish, not the tick's to overwrite -- but not for a voice note nobody can
+ * hear: on 6 Dec 2026 a lead's voice note at 16:22 sat behind a draft written
+ * five days earlier and left no draft and no task. One of those is due, and
+ * the reply path turns it into a task (generateLeadDraft).
+ */
+export function leadMessageVerdict(
+  message: { createdAt: string; mediaType?: string | null; transcript?: string | null; body?: string | null },
+  lead: { draftWaiting: boolean; draftedThrough: string | null },
+): 'due' | 'done' | 'older' {
+  if (lead.draftedThrough && new Date(message.createdAt).getTime() <= new Date(lead.draftedThrough).getTime()) return 'done'
+  if (!lead.draftWaiting) return 'due'
+  return isUnheardVoiceNote(message.mediaType, message.transcript, message.body) ? 'due' : 'older'
+}
+
+/**
+ * A reply with not one letter, digit or emoji in it ("-", "…", "."): nothing said.
+ * Read as "no reply" (isNoReply), so it is neither counted as a reply
+ * (receptionist_replies is what a clinic is billed by) nor left as a draft.
+ * Checked on 11 Dec 2026: every '-' row in inbox_reply_drafts was the tick's
+ * own "read, nothing to answer" mark, already dismissed and never counted, so
+ * this is the guard that keeps a model's empty answer from becoming one.
+ */
+export function saysNothing(text: string | null | undefined): boolean {
+  return !/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(text ?? '')
 }
 
 /** The fixed answer to a voice note it could not hear (BASE_ESCALATIONS says the same words). */
@@ -371,6 +409,161 @@ export function offeredTypeAt(runs: { tool_uses: unknown }[], date: string, time
       if (!listed) continue
       return typeof input.appointment_type === 'string' && input.appointment_type.trim() ? input.appointment_type.trim() : null
     }
+  }
+  return null
+}
+
+/** A message as bodyImageSent reads it. */
+export interface MediaTurn {
+  direction: string
+  body: string | null
+  mediaType?: string | null
+  sentByAi?: boolean
+  automated?: boolean
+  createdAt: string
+}
+
+/** How far back an image counts as part of what they are saying now. */
+const BODY_IMAGE_HOURS = 2
+
+/** A picture or a document in a message, however the channel stored it. */
+function isPicture(turn: MediaTurn): boolean {
+  if (turn.mediaType === 'image' || turn.mediaType === 'video' || turn.mediaType === 'document') return true
+  return /^\s*(?:\(image\)|\(video\)|\[image\]|\[video\b|\[document\b)/i.test(turn.body ?? '')
+}
+
+const foldWords = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** Words that say a picture is of their body or of a medical test. */
+const ABOUT_THEIR_BODY = /(?<!\p{L})(?:mi situacion|esto es (?:lo que|mi|como)|asi (?:tengo|esta|estoy)|radiograf\p{L}*|resonancia|ecograf\p{L}*|escaner|tac|rx|rmn|informe|informes|prueba|pruebas|analitica|diagnostico|lesion|hernia|protrusion|escoliosis|me duele|duele|dolor|dolores|mi espalda|mi columna|mi cuello|mi rodilla|mi hombro|mi cadera|mi pie|x-?ray|mri|scan|my back|my neck|my spine|it hurts|pain|my situation)(?!\p{L})/u
+
+/**
+ * Whether they have sent, in what they are saying now, a picture of their
+ * body or of a medical test: an image, a video or a document, with words that
+ * say it is them ("esto es mi situación, tengo dolores", a "resonancia", "mi
+ * espalda"). The receptionist's own replies in between do not end it; a
+ * person's, or an automated message, does.
+ *
+ * Decided here, not by the model. A new lead sent an image and then "esto es
+ * mi situación, tengo dolores", and was answered "por lo que describes, la
+ * quiropráctica suele trabajar la movilidad de la columna", with a price and
+ * times (7 Dec 2026), although every clinic's rules say such a picture is not
+ * commented on: it goes to their record and to the chiropractor.
+ */
+export function bodyImageSent(turns: MediaTurn[]): boolean {
+  const inbound = turns.filter((t) => t.direction === 'inbound')
+  if (!inbound.length) return false
+  const newest = Math.max(...inbound.map((t) => Date.parse(t.createdAt)))
+  const span: MediaTurn[] = []
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const turn = turns[i]!
+    if (turn.direction === 'outbound') {
+      if (turn.sentByAi && !turn.automated) continue
+      break
+    }
+    if (newest - Date.parse(turn.createdAt) > BODY_IMAGE_HOURS * 3600_000) break
+    span.unshift(turn)
+  }
+  if (!span.some(isPicture)) return false
+  return span.some((t) => ABOUT_THEIR_BODY.test(foldWords(t.body ?? '')))
+}
+
+/** Why a picture of their body or a test went to a person, for the handover note. */
+export const BODY_IMAGE_REASON = 'Ha enviado una imagen o un documento de su cuerpo o de una prueba médica. No lo he comentado: añádelo a su ficha y que lo revise la quiropráctica o el quiropráctico antes de contestarle.'
+
+/** What is sent for it, in the language they write in: it goes to their record and to the chiropractor. */
+export function bodyImageReply(language: CheckedLanguage | null | undefined): string {
+  return language === 'en'
+    ? 'Thank you for sending it. I am adding it to your record and passing it to the chiropractor to review; they will write to you as soon as they can.'
+    : 'Gracias por enviarlo. Lo añado a tu ficha y se lo paso al equipo de quiropráctica para que lo revise; te escribirán en cuanto puedan.'
+}
+
+/** Words after "soy" that are not a name: "soy nueva", "soy la madre de...". */
+const NOT_A_NAME = new Set(['yo', 'nueva', 'nuevo', 'paciente', 'la', 'el', 'su', 'tu', 'una', 'un', 'de', 'del', 'quien', 'yo', 'mama', 'madre', 'padre', 'papa', 'hija', 'hijo', 'marido', 'mujer', 'pareja', 'novia', 'novio', 'amiga', 'amigo', 'hermana', 'hermano', 'abuela', 'abuelo', 'tia', 'tio', 'prima', 'primo'])
+
+/**
+ * The name they give for themselves ("Soy Ana Pérez", "My name is Ana"),
+ * when it is not the name on the record of the phone they write from -- or
+ * null. Only a name that starts with a capital, so "soy nueva" or "soy la
+ * madre de..." are not taken for one.
+ *
+ * Someone wrote "Soy <first name> <surname>" from another patient's phone
+ * and the visit was booked in the phone owner's record, though the writer
+ * had a record of their own (10 Dec 2026).
+ */
+export function introducedAsSomeoneElse(texts: string[], record: { firstName: string | null; lastName: string | null }): string | null {
+  const own = foldWords(`${record.firstName ?? ''} ${record.lastName ?? ''}`).split(/\s+/).filter(Boolean)
+  if (!own.length) return null
+  for (const text of texts) {
+    const match = /(?:^|[\s,.!¡¿;:])(?:[Ss]oy|[Mm]e llamo|[Mm]i nombre es|[Mm]y name is|I am|I'm|[Tt]his is)\s+((?:\p{Lu}[\p{L}'-]+)(?:\s+(?:de\s+(?:la\s+|los\s+)?)?\p{Lu}[\p{L}'-]+){0,3})/u.exec(text)
+    if (!match) continue
+    const words = foldWords(match[1]!).split(/\s+/).filter(Boolean)
+    if (!words.length || NOT_A_NAME.has(words[0]!)) continue
+    // Their own first name, or a name of theirs: it is them.
+    if (own.includes(words[0]!)) continue
+    return match[1]!.trim()
+  }
+  return null
+}
+
+/**
+ * Named conditions a person may ask about, each with the words that name it
+ * and the words that, on a clinic's list, cover it. Diagnoses only: pain
+ * ("me duele la espalda") is the reason anyone comes, never this.
+ */
+const CONDITIONS: { name: string; says: RegExp; listed: RegExp }[] = [
+  { name: 'escoliosis', says: /escoliosis|scoliosis/, listed: /escoliosis|scoliosis/ },
+  { name: 'artrosis', says: /artrosis|osteoartritis|osteoarthritis|rizartrosis|coxartrosis|gonartrosis/, listed: /artrosis|osteoartritis|osteoarthritis/ },
+  { name: 'artritis', says: /(?<!osteo)artritis|(?<!osteo)arthritis/, listed: /(?<!osteo)artritis|(?<!osteo)arthritis/ },
+  { name: 'fibromialgia', says: /fibromialgia|fibromyalgia/, listed: /fibromialgia|fibromyalgia/ },
+  { name: 'hernia discal', says: /hernia|herniated/, listed: /hernia|herniated/ },
+  { name: 'protrusión discal', says: /protrusion/, listed: /protrusion|hernia/ },
+  { name: 'ciática', says: /ciatic|sciatica/, listed: /ciatic|sciatica/ },
+  { name: 'migraña', says: /migran|migraine|cefalea/, listed: /migran|migraine|cefalea|dolores? de cabeza|headache/ },
+  { name: 'vértigo', says: /vertigo/, listed: /vertigo/ },
+  { name: 'fascitis plantar', says: /fascitis|fasciitis/, listed: /fascitis|fasciitis/ },
+  { name: 'tendinitis', says: /tendinitis|tendinopatia|tendonitis|epicondilitis|bursitis/, listed: /tendinitis|tendinopatia|tendonitis|epicondilitis|bursitis/ },
+  { name: 'túnel carpiano', says: /tunel carpiano|carpal tunnel/, listed: /tunel carpiano|carpal tunnel/ },
+  { name: 'espondilitis o espondilolistesis', says: /espondil|spondyl/, listed: /espondil|spondyl/ },
+  { name: 'estenosis', says: /estenosis|stenosis/, listed: /estenosis|stenosis/ },
+  { name: 'osteoporosis', says: /osteoporosis/, listed: /osteoporosis/ },
+  { name: 'cifosis o hiperlordosis', says: /cifosis|hipercifosis|hiperlordosis|kyphosis|lordosis/, listed: /cifosis|lordosis|kyphosis|postura/ },
+  { name: 'la articulación temporomandibular', says: /temporomandibular|\batm\b|\btmj\b|bruxismo|bruxism/, listed: /temporomandibular|\batm\b|\btmj\b|bruxismo|mandibula|jaw/ },
+  { name: 'latigazo cervical', says: /latigazo|whiplash/, listed: /latigazo|whiplash|cervical|cuello/ },
+  { name: 'síndrome piramidal', says: /piramidal|piriformis/, listed: /piramidal|piriformis/ },
+  { name: 'plagiocefalia', says: /plagiocefalia|plagiocephaly/, listed: /plagiocefalia|plagiocephaly/ },
+  { name: 'asma', says: /\basma\b|asthma/, listed: /\basma\b|asthma/ },
+  { name: 'problemas digestivos', says: /reflujo|colon irritable|digestiv|colicos?\b|reflux|ibs\b/, listed: /reflujo|colon|digestiv|colic|reflux/ },
+]
+
+/** A clinic's rule that a reason not on its list goes to the chiropractor. */
+const LIST_RULE = /no (?:aparece|esta|figura|sale) en (?:la|esta|nuestra) lista|not (?:on|in) (?:the|this|our) list/
+
+/**
+ * The condition they name that the clinic's own list of what it treats does
+ * not include -- or null. Only at a clinic that keeps such a list in its
+ * knowledge (a line listing at least four reasons) and says, in a card or a
+ * rule, that a reason not on it is the chiropractor's to answer.
+ *
+ * On 9 Dec 2026 someone asked one clinic whether they treat lumbar
+ * scoliosis; it is not on that clinic's list, whose own rule is to neither
+ * confirm nor rule it out but pass it to the chiropractor. The receptionist
+ * said they treat "la lumbalgia que nos describes" -- nothing of the kind had
+ * been described -- and booked a first visit.
+ */
+export function conditionNotTreated(knowledge: { title: string; lines: string[] }[], rules: { rule: string; action: string }[], theirWords: string[]): string | null {
+  const everything = [...knowledge.flatMap((card) => card.lines), ...rules.flatMap((rule) => [rule.rule, rule.action])].map(foldWords)
+  if (!everything.some((line) => LIST_RULE.test(line))) return null
+  const listed = knowledge
+    .flatMap((card) => card.lines)
+    .map(foldWords)
+    .map((line) => line.slice(line.indexOf(':') + 1))
+    .filter((items) => items.split(/,|;|\sy\s|\sand\s/).filter((item) => item.trim()).length >= 4)
+    .join(' , ')
+  if (!listed) return null
+  const said = foldWords(theirWords.join(' '))
+  for (const condition of CONDITIONS) {
+    if (condition.says.test(said) && !condition.listed.test(listed)) return condition.name
   }
   return null
 }

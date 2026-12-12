@@ -340,6 +340,17 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
             <PractitionerVisitExercises v-if="store.accountId" :account-id="store.accountId" :patient-id="appointment.patient_id" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @plan="historyRef?.openPanel('exercise')" />
           </template>
         </PatientsExamAutofill>
+        <!-- Drawings made in this visit, and the button for a new one. -->
+        <WhiteboardVisitBoards
+          v-if="noteMode !== null && store.accountId"
+          :account-id="store.accountId"
+          :patient-id="appointment.patient_id"
+          :appointment-id="appointment.id"
+          :team-member-id="store.teamMember?.id ?? null"
+          :editable="canEditNotes"
+          :patient-name="patientName"
+          :patient-first-name="patientName?.split(' ')[0]"
+        />
       </div>
 
       <!-- Where the note stands, at the bottom right of the note. -->

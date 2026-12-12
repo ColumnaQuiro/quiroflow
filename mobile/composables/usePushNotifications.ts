@@ -68,6 +68,8 @@ function routeTap(data: Record<string, string> | undefined) {
   if (type === 'learn' && data?.sendId) return navigateTo(`/learn/${data.sendId}`)
   // A posture comparison the practitioner sent (server/api/posture/comparisons.post.ts): Progreso, where it is the first card.
   if (type === 'posture_comparison') return navigateTo('/progress')
+  // A Pizarra the practitioner drew and sent (server/api/patients/files/share.post.ts): Documentos, where it is with their note.
+  if (type === 'patient_document') return navigateTo('/documents')
   // "Avisar al publicar": something new in the clinic's library, on Cuidarme
   // (server/api/learn/announce.post.ts).
   if (type === 'learn_library') return navigateTo('/care')

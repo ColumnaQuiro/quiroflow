@@ -46,6 +46,8 @@ onBeforeUnmount(() => {
 const patientPhoneDigits = ref<string | null>(null)
 const copiedId = ref<string | null>(null)
 
+const recordRefresh = usePatientRecordRefresh()
+
 async function load() {
   loading.value = true
   const [{ data: docData }, { data: templateData }] = await Promise.all([
@@ -171,6 +173,7 @@ async function sendDoc() {
       await useStaffFetch('/api/whatsapp/inbox-send', { method: 'POST', body: { patientId: props.patientId, text } })
     }
     showToast(channel === 'email' ? t(`Form sent by email to ${recipient.value?.email}`, `Formulario enviado por email a ${recipient.value?.email}`) : t('Form sent by WhatsApp', 'Formulario enviado por WhatsApp'))
+    recordRefresh.changed()
     sendAsk.value = null
   } catch (err: any) {
     // Most often WhatsApp's 24-hour window: free text only goes to someone
@@ -311,6 +314,7 @@ async function toggleComplete() {
   if (!error) {
     activeDoc.value = { ...activeDoc.value, completed_at: newCompletedAt }
     docs.value = docs.value.map((d) => (d.id === activeDoc.value!.id ? { ...d, completed_at: newCompletedAt } : d))
+    recordRefresh.changed()
   }
 }
 
@@ -332,6 +336,7 @@ async function removeDoc() {
   }
   docs.value = docs.value.filter((d) => d.id !== doc.id)
   if (activeDoc.value?.id === doc.id) activeDoc.value = null
+  recordRefresh.changed()
 }
 
 function statusFor(doc: Doc): { label: string; tone: 'success' | 'warning' } {

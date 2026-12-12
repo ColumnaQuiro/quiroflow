@@ -106,8 +106,9 @@ describe('A visit says how it was paid', () => {
 
         // The bono row names the pack, what is left of it, and the clinic's
         // own reference -- which is what staff quote.
-        cy.contains('li', 'Bono 10').should('contain.text', '9').and('contain.text', 'left')
-        cy.contains('li', 'Bono 10').should('contain.text', 'BONO-55')
+        // In the tab, not the record's column, which lists the bono too.
+        cy.get('[role=tabpanel]').contains('li', 'Bono 10').should('contain.text', '9').and('contain.text', 'left')
+        cy.get('[role=tabpanel]').contains('li', 'Bono 10').should('contain.text', 'BONO-55')
 
         // The settled row names the factura, not the internal invoice.
         cy.contains('li', 'F2026-0044').should('contain.text', 'Card')
@@ -177,8 +178,10 @@ describe('A visit says how it was paid', () => {
         for (const [width, height] of [[1440, 900], [390, 844]] as [number, number][]) {
           cy.viewport(width, height)
           cy.visit(`/patients/${patient.id}?tab=appointments`)
-          cy.contains('dt', 'Visits, last 12 months').should('be.visible')
-          cy.contains('dt', 'Cancelled').should('be.visible')
+          // On a phone the record's column comes first, so the figures are
+          // below it: scrolled to, not hidden.
+          cy.contains('dt', 'Visits, last 12 months').scrollIntoView().should('be.visible')
+          cy.contains('dt', 'Cancelled').scrollIntoView().should('be.visible')
           cy.document().then((doc) => {
             expect(doc.documentElement.scrollWidth, `no sideways scroll at ${width}`).to.be.at.most(
               doc.documentElement.clientWidth,

@@ -39,7 +39,7 @@ describe('Care plan progress', () => {
         cy.contains('tr', 'Rosa Vuelve').should('contain.text', 'No booking')
 
         cy.visit(`/patients/${patient.id}`)
-        cy.contains('Plan lumbar').parent().should('contain.text', 'Visit 2 of 10')
+        cy.get('[data-cy=record-plan]').should('contain.text', 'Plan lumbar').and('contain.text', '2 of 10')
 
         cy.visit(`/patients/${patient.id}?tab=clinical`)
         cy.contains('2 of 10 visits').should('be.visible')

@@ -1,5 +1,6 @@
 // The record's activity timeline: what happened to the patient, newest
-// first, with who did it and on which channel, filterable by kind. The
+// first, with who did it and on which channel, filterable by kind (the
+// Resumen's «Toda la actividad» menu). The
 // wording and ordering rules are unit-tested (patient-timeline.test.ts); this
 // pins the page reading the real tables, RLS included.
 
@@ -33,11 +34,11 @@ describe('Patient activity timeline', () => {
         cy.contains('[data-cy="timeline-event"]', 'Perfecto, allí estaré').should('contain', 'App').find('[data-cy="timeline-actor"]').should('have.text', 'Patient')
 
         // Contact: the call and the two app messages.
-        cy.get('[data-cy="timeline-filter-contact"]').click()
+        cy.get('[data-cy="timeline-filter"]').select('contact')
         cy.get('[data-cy="timeline-event"]').should('have.length', 3).and('contain', 'voicemail')
-        cy.get('[data-cy="timeline-filter-care"]').click()
+        cy.get('[data-cy="timeline-filter"]').select('care')
         cy.get('[data-cy="timeline-event"]').should('have.length', 2)
-        cy.get('[data-cy="timeline-filter-visit"]').click()
+        cy.get('[data-cy="timeline-filter"]').select('visit')
         cy.get('[data-cy="timeline-event"]').should('have.length', 2)
       })
     })

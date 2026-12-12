@@ -75,7 +75,7 @@ const name = computed(() => `${props.patient.first_name} ${props.patient.last_na
 <template>
   <section v-if="loading ? !booked : current || !booked" aria-labelledby="ov-care-stop" class="border-t border-line pt-5 first:border-t-0 first:pt-0" data-cy="patient-care-stop">
     <div class="flex items-center justify-between gap-2">
-      <h2 id="ov-care-stop" class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Stopped coming', 'Baja') }}</h2>
+      <h2 id="ov-care-stop" class="text-[14px] font-medium text-ink-900">{{ t('Stopped coming', 'Baja') }}</h2>
       <button v-if="canRecord && !loading" type="button" class="text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus" data-cy="care-stop-edit" @click="editing = true">
         {{ current ? t('Change', 'Cambiar') : t('Record reason', 'Registrar motivo') }}
       </button>

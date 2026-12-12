@@ -63,6 +63,11 @@ const props = defineProps<{
   sharedBonos?: { id: string; package_name: string; sessions_total: number; sessions_used: number; ownerName?: string }[]
   /** Where the detail links to (Money); without it, as in the patient portal, there is no link. */
   patientId?: string
+  /**
+   * Words on one line instead of pills -- the patient record's column, which
+   * has no pills. Same figures, same order, same shared-bono detail.
+   */
+  plain?: boolean
 }>()
 
 const t = useT()
@@ -90,13 +95,21 @@ useDismissOnOutside(root, open)
 </script>
 
 <template>
-  <span v-if="show" ref="root" class="relative inline-flex flex-wrap items-center gap-1.5" data-cy="balance-pill">
-    <UiPill v-if="outstandingCents > 0" tone="danger">{{ formatEur(outstandingCents) }} {{ t('due', 'pendiente') }}</UiPill>
-    <UiPill v-if="availableCents > 0" tone="success">{{ formatEur(availableCents) }} {{ t('available', 'disponible') }}</UiPill>
+  <span v-if="show" ref="root" :class="plain ? 'relative inline-flex flex-wrap items-baseline gap-x-1.5 tabular-nums' : 'relative inline-flex flex-wrap items-center gap-1.5'" data-cy="balance-pill">
+    <template v-if="plain">
+      <span v-if="outstandingCents > 0" class="text-danger-text">{{ formatEur(outstandingCents) }} {{ t('due', 'pendiente') }}</span>
+      <span v-if="outstandingCents > 0 && availableCents > 0" class="text-ink-faint" aria-hidden="true">·</span>
+      <span v-if="availableCents > 0" class="text-ink-900">{{ formatEur(availableCents) }} {{ t('available', 'disponible') }}</span>
+      <span v-if="shared.length > 0 && (outstandingCents > 0 || availableCents > 0)" class="text-ink-faint" aria-hidden="true">·</span>
+    </template>
+    <template v-else>
+      <UiPill v-if="outstandingCents > 0" tone="danger">{{ formatEur(outstandingCents) }} {{ t('due', 'pendiente') }}</UiPill>
+      <UiPill v-if="availableCents > 0" tone="success">{{ formatEur(availableCents) }} {{ t('available', 'disponible') }}</UiPill>
+    </template>
     <button
       v-if="shared.length > 0"
       type="button"
-      class="inline-flex items-center rounded-pill bg-info-bg px-2 py-0.5 text-[11px] font-normal tabular-nums text-info-text outline-none hover:underline focus-visible:shadow-focus"
+      :class="plain ? 'text-ink-muted2 underline decoration-line-divider underline-offset-2 outline-none hover:text-ink-900 focus-visible:shadow-focus' : 'inline-flex items-center rounded-pill bg-info-bg px-2 py-0.5 text-[11px] font-normal tabular-nums text-info-text outline-none hover:underline focus-visible:shadow-focus'"
       :aria-expanded="open"
       aria-haspopup="dialog"
       data-cy="shared-bono-pill"

@@ -141,8 +141,6 @@ function visitType(note: NoteRow) {
 // The flags are single free-text columns, so each renders as one pill
 // carrying its own text. There is no count to show and splitting the prose
 // to invent one would be a number nobody wrote.
-const redFlags = computed(() => patient.value?.red_flags?.trim() || null)
-const yellowFlags = computed(() => patient.value?.yellow_flags?.trim() || null)
 
 const goalChips = computed(() => patientGoalItems(patient.value?.goals))
 
@@ -158,176 +156,137 @@ function closeNotes() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <!-- The band. What you need before the patient is in the room, at full
-         width so it is above the fold on any screen this app targets. -->
-    <section aria-labelledby="clin-band" class="rounded-card border border-line bg-surface p-4 shadow-card">
-      <h2 id="clin-band" class="sr-only">{{ t('Clinical summary', 'Resumen clínico') }}</h2>
-
-      <div v-if="loading" class="flex flex-col gap-2">
-        <UiSkeleton class="h-4 w-64 rounded" />
-        <UiSkeleton class="h-4 w-48 rounded" />
+  <!-- Sections in rows over hairlines, in the order a practitioner reads them
+       before the patient is in the room (canvas «Pacientes — lujo y
+       simplicidad», 11 Dec 2026): the clinical details, the visit notes, the
+       plan, the goals, the home exercises. The flags and the pinned note are
+       in the record's left column, on every tab. -->
+  <div class="flex flex-col">
+    <section aria-labelledby="clin-band" class="border-b border-line-divider pb-5 pt-2">
+      <div class="flex items-center">
+        <h2 id="clin-band" class="flex-1 text-[16px] font-medium text-ink-900">{{ t('Clinical details', 'Datos clínicos') }}</h2>
+        <button
+          v-if="can('patients_edit')"
+          type="button"
+          class="-my-1 flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted2 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-10 touch:w-10"
+          :title="t('Edit clinical details', 'Editar datos clínicos')"
+          :aria-label="t('Edit clinical details', 'Editar datos clínicos')"
+          data-cy="clinical-edit"
+          @click="editingClinical = true"
+        >
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M10.5 2.5l3 3-8 8H2.5v-3z" /></svg>
+          <span class="sr-only">{{ t('Edit clinical details', 'Editar datos clínicos') }}</span>
+        </button>
       </div>
-
-      <template v-else>
-        <!-- The button beside the two fields rather than on a row of its own
-             above them, which pushed the band's content down by a line. -->
-        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-start">
-          <dl class="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
-            <div>
-              <dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Chief complaint', 'Motivo de consulta') }}</dt>
-              <!-- No onset date: the schema keeps the complaint as one text
-                   column and has nowhere to put "since when". Recording it
-                   needs a migration, not a guess from the first visit date. -->
-              <dd class="mt-1 whitespace-pre-line break-words text-[15px] text-ink-900" data-cy="clinical-chief-complaint">{{ patient?.chief_complaint?.trim() || t('Not recorded', 'Sin registrar') }}</dd>
-            </div>
-            <div>
-              <dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Working diagnosis', 'Diagnóstico de trabajo') }}</dt>
-              <!-- Likewise no since-date and no author: diagnosis is a single
-                   column with no history behind it. -->
-              <dd class="mt-1 whitespace-pre-line break-words text-[15px] text-ink-900">{{ patient?.diagnosis?.trim() || t('Not recorded', 'Sin registrar') }}</dd>
-            </div>
-          </dl>
-          <UiBtn v-if="can('patients_edit')" variant="secondary" size="sm" class="self-end sm:self-start" @click="editingClinical = true">
-            {{ t('Edit clinical details', 'Editar datos clínicos') }}
-          </UiBtn>
-        </div>
-
-        <div v-if="redFlags || yellowFlags" class="mt-3 flex flex-col gap-1.5 border-t border-line-divider pt-3">
-          <p v-if="redFlags" class="flex items-start gap-2">
-            <UiPill tone="danger" dot class="mt-px shrink-0">{{ t('Red flag', 'Señal roja') }}</UiPill>
-            <span class="min-w-0 whitespace-pre-line break-words text-[13.5px] text-ink-700">{{ redFlags }}</span>
-          </p>
-          <p v-if="yellowFlags" class="flex items-start gap-2">
-            <UiPill tone="warning" dot class="mt-px shrink-0">{{ t('Yellow flag', 'Señal amarilla') }}</UiPill>
-            <span class="min-w-0 whitespace-pre-line break-words text-[13.5px] text-ink-700">{{ yellowFlags }}</span>
-          </p>
-        </div>
-      </template>
+      <div v-if="loading" class="mt-4 flex flex-col gap-2"><UiSkeleton class="h-4 w-64 rounded" /><UiSkeleton class="h-4 w-48 rounded" /></div>
+      <dl v-else class="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-[14px]">
+        <dt class="text-ink-muted2">{{ t('Chief complaint', 'Motivo de consulta') }}</dt>
+        <dd class="min-w-0 whitespace-pre-line break-words" :class="patient?.chief_complaint?.trim() ? 'text-ink-900' : 'text-ink-muted2'" data-cy="clinical-chief-complaint">{{ patient?.chief_complaint?.trim() || t('Not recorded', 'Sin registrar') }}</dd>
+        <dt class="text-ink-muted2">{{ t('Working diagnosis', 'Diagnóstico de trabajo') }}</dt>
+        <dd class="min-w-0 whitespace-pre-line break-words" :class="patient?.diagnosis?.trim() ? 'text-ink-900' : 'text-ink-muted2'">{{ patient?.diagnosis?.trim() || t('Not recorded', 'Sin registrar') }}</dd>
+      </dl>
+      <!-- The clinic's own clinical fields (Settings > Custom fields), under
+           the two they extend. Shows nothing without clinical access. -->
+      <PatientsCustomFieldsCard :patient-id="patientId" section="clinical" class="mt-4" />
     </section>
 
-    <!-- The clinic's own clinical fields (Settings > Custom fields), under
-         the band they extend. Shows nothing without clinical access. -->
-    <PatientsCustomFieldsCard :patient-id="patientId" section="clinical" />
-
-    <div class="flex flex-col gap-4 xl:flex-row xl:items-start">
-      <!-- Notes: the last visit open, the rest a line each until opened. -->
-      <section aria-labelledby="clin-notes" class="min-w-0 flex-1 rounded-card border border-line bg-surface shadow-card">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line-divider px-4 py-3">
-          <h2 id="clin-notes" class="text-[13.5px] font-semibold text-ink-700">
-            {{ t('Visit notes', 'Notas de visita') }}
-            <span v-if="!loading" class="ml-1 font-normal text-ink-faint">{{ notes.length }}</span>
-          </h2>
-          <div class="flex flex-wrap items-center gap-2">
-            <UiBtn v-if="!loading && notes.length > 1" variant="ghost" size="sm" data-cy="notes-toggle-all" @click="toggleAll">
-              {{ allOpen ? t('Close all', 'Cerrar todas') : t('Open all', 'Abrir todas') }}
-            </UiBtn>
-            <UiBtn
-              v-if="!loading && notes.length > 0"
-              variant="secondary"
-              size="sm"
-              :disabled="downloading"
-              data-cy="clinical-history-pdf"
-              @click="downloadHistory"
-            >
-              {{ downloading ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF') }}
-            </UiBtn>
-            <!-- A note hangs off an appointment, so this opens the charting
-                 panel for the most recent one rather than pretending a note
-                 can exist on its own. -->
-            <UiBtn
-              v-if="can('patients_edit') && latestAppointmentId"
-              variant="primary"
-              size="sm"
-              @click="notesAppointmentId = latestAppointmentId"
-            >
-              {{ t('Add note', 'Añadir nota') }}
-            </UiBtn>
-          </div>
-        </div>
-
-        <div v-if="loading" class="space-y-3 p-4">
-          <UiSkeleton v-for="i in 3" :key="i" class="h-9 touch:h-11 rounded-ctl" />
-        </div>
-
-        <p v-else-if="notes.length === 0" class="px-4 py-8 text-center text-[13px] text-ink-faint">
-          {{ t('No visit notes yet. Each note belongs to a visit and is written from its appointment.', 'Aún no hay notas de visita. Cada nota pertenece a una cita y se escribe desde ella.') }}
-        </p>
-
-        <ul v-else class="divide-y divide-line-row">
-          <li v-for="note in notes" :key="note.id" class="px-4 py-3">
-            <button
-              type="button"
-              class="flex w-full items-baseline justify-between gap-3 text-left outline-none focus-visible:shadow-focus"
-              :aria-expanded="expanded.has(note.id)"
-              @click="toggle(note.id)"
-            >
-              <span class="min-w-0">
-                <span class="text-[13px] font-normal text-ink-900">{{ visitDate(note) }}</span>
-                <span v-if="visitType(note)" class="text-[12.5px] text-ink-muted2"> · {{ visitType(note) }}</span>
-                <span v-if="note.template_name && note.template_name.trim().toLowerCase() !== (visitType(note) ?? '').trim().toLowerCase()" class="ml-1.5 rounded-pill bg-chip-bg px-1.5 py-0.5 text-[11.5px] font-normal text-ink-muted" data-cy="clinical-note-template">{{ note.template_name }}</span>
-              </span>
-              <span class="shrink-0 text-[12px] font-normal text-brand-text">
-                {{ expanded.has(note.id) ? t('Close', 'Cerrar') : t('Open', 'Abrir') }}
-              </span>
-            </button>
-
-            <p v-if="!expanded.has(note.id)" class="mt-0.5 truncate text-[12.5px] text-ink-muted2">
-              {{ Array.isArray(note.fields) ? templatedNotePreview(note.fields, t) || visitNotePreview(note.body) : visitNotePreview(note.body) }}
-            </p>
-
-            <div v-else class="mt-2">
-              <!-- Structured notes keep their structure, under the same
-                   headings as My Day's history. An unstructured one is shown
-                   as written rather than forced into headings it never had. -->
-              <PatientsVisitNoteSections :body="note.body" :fields="note.fields" />
-
-              <div class="mt-2.5 flex items-center justify-between gap-3 border-t border-line-divider pt-2">
-                <p class="min-w-0 text-[11.5px] text-ink-faint">
-                  {{ authorOf(note) ?? t('Author not recorded', 'Autor sin registrar') }} ·
-                  {{ formatLongDate(note.created_at) }}
-                </p>
-                <!-- The same charting panel "Add note" opens, pointed at THIS
-                     note's visit rather than the newest one. Routing the edit
-                     through it rather than giving this tab a second textarea
-                     keeps one editor for a visit note across the app -- the
-                     calendar and My Day open the same component. -->
-                <!-- A note on a template is corrected field by field, in
-                     the visit's history (PatientsVisitNotesTab); this panel
-                     edits text, and would flatten it. -->
-                <UiBtn
-                  v-if="can('visit_notes_edit') && !Array.isArray(note.fields)"
-                  variant="ghost"
-                  size="sm"
-                  class="shrink-0"
-                  @click="notesAppointmentId = note.appointment_id"
-                >
-                  {{ t('Edit', 'Editar') }}
-                </UiBtn>
-              </div>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <!-- The plan, and the goals it is working towards. -->
-      <div class="flex w-full shrink-0 flex-col gap-4 xl:w-[340px]">
-        <PatientsPhaseStats :patient-id="patientId" />
-
-        <section aria-labelledby="clin-goals" class="rounded-card border border-line bg-surface p-4 shadow-card">
-          <h2 id="clin-goals" class="text-[13.5px] font-semibold text-ink-700">{{ t('Goals', 'Objetivos') }}</h2>
-          <!-- Goals are one free-text column, so they have no per-goal state
-               to show and no outcome measures behind them. Rendering a
-               from → to arrow here would mean inventing both numbers. -->
-          <div v-if="goalChips.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
-            <span v-for="goal in goalChips" :key="goal" class="rounded-pill bg-chip-bg px-2 py-0.5 text-[12px] text-chip-text">{{ goal }}</span>
-          </div>
-          <p v-else class="mt-2 text-[12.5px] text-ink-faint">{{ t('No goals recorded.', 'Sin objetivos registrados.') }}</p>
-        </section>
-
-        <PatientsStickyNotePanel :patient-id="patientId" />
-        <LearnStaffSend v-if="exercisesAccountId" :account-id="exercisesAccountId" :patient-id="patientId" :complaint="patient?.chief_complaint" :diagnosis="patient?.diagnosis" />
+    <!-- Notes: the last visit open, the rest a line each until opened. -->
+    <section aria-labelledby="clin-notes" class="border-b border-line-divider pt-7">
+      <div class="flex flex-wrap items-center gap-2 border-b border-line-divider pb-3">
+        <h2 id="clin-notes" class="flex-1 text-[16px] font-medium text-ink-900">
+          {{ t('Visit notes', 'Notas de visita') }}
+          <span v-if="!loading" class="ml-1 font-normal text-ink-muted2">{{ notes.length }}</span>
+        </h2>
+        <button
+          v-if="!loading && notes.length > 0"
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-10 touch:w-10"
+          :disabled="downloading"
+          :title="downloading ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF')"
+          :aria-label="t('Download PDF', 'Descargar PDF')"
+          data-cy="clinical-history-pdf"
+          @click="downloadHistory"
+        >
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M8 2.5v8M4.75 7.5 8 10.75 11.25 7.5M3 13.25h10" /></svg>
+        </button>
+        <UiBtn v-if="!loading && notes.length > 1" variant="ghost" size="sm" data-cy="notes-toggle-all" @click="toggleAll">
+          {{ allOpen ? t('Close all', 'Cerrar todas') : t('Open all', 'Abrir todas') }}
+        </UiBtn>
+        <!-- A note hangs off an appointment, so this opens the charting
+             panel for the most recent one rather than pretending a note can
+             exist on its own. -->
+        <UiBtn v-if="can('patients_edit') && latestAppointmentId" variant="primary" size="sm" @click="notesAppointmentId = latestAppointmentId">
+          {{ t('Add note', 'Añadir nota') }}
+        </UiBtn>
       </div>
+
+      <div v-if="loading" class="space-y-3 py-4"><UiSkeleton v-for="i in 3" :key="i" class="h-9 rounded-ctl touch:h-11" /></div>
+      <p v-else-if="notes.length === 0" class="py-6 text-[13.5px] text-ink-muted2">
+        {{ t('No visit notes yet. Each note belongs to a visit and is written from its appointment.', 'Aún no hay notas de visita. Cada nota pertenece a una cita y se escribe desde ella.') }}
+      </p>
+      <ul v-else data-cy="clinical-notes">
+        <li v-for="note in notes" :key="note.id" class="border-b border-line-divider py-3.5 last:border-b-0">
+          <button
+            type="button"
+            class="grid w-full grid-cols-[1fr_auto] items-start gap-x-4 text-left outline-none focus-visible:shadow-focus sm:grid-cols-[136px_1fr_auto]"
+            :aria-expanded="expanded.has(note.id)"
+            @click="toggle(note.id)"
+          >
+            <span class="min-w-0">
+              <span class="block text-[14px] text-ink-900">{{ visitDate(note) }}</span>
+              <span v-if="visitType(note)" class="block text-[12.5px] text-ink-muted2">{{ visitType(note) }}</span>
+              <span v-if="note.template_name && note.template_name.trim().toLowerCase() !== (visitType(note) ?? '').trim().toLowerCase()" class="block text-[12.5px] text-ink-muted2" data-cy="clinical-note-template">{{ note.template_name }}</span>
+            </span>
+            <span class="col-span-2 row-start-2 mt-1 min-w-0 sm:col-span-1 sm:row-start-1 sm:mt-0">
+              <span v-if="!expanded.has(note.id)" class="block truncate text-[14px] text-ink-900">
+                {{ Array.isArray(note.fields) ? templatedNotePreview(note.fields, t) || visitNotePreview(note.body) : visitNotePreview(note.body) }}
+              </span>
+              <span class="block text-[12.5px] text-ink-muted2">{{ authorOf(note) ?? t('Author not recorded', 'Autor sin registrar') }}</span>
+            </span>
+            <UiChevron dir="right" class="mt-1 text-ink-muted2 transition-transform" :class="expanded.has(note.id) ? 'rotate-90' : ''" />
+            <span class="sr-only">{{ expanded.has(note.id) ? t('Close', 'Cerrar') : t('Open', 'Abrir') }}</span>
+          </button>
+
+          <div v-if="expanded.has(note.id)" class="mt-3 sm:pl-[152px]">
+            <!-- Structured notes keep their structure, under the same
+                 headings as My Day's history. An unstructured one is shown as
+                 written rather than forced into headings it never had. -->
+            <PatientsVisitNoteSections :body="note.body" :fields="note.fields" />
+            <div class="mt-2.5 flex items-center justify-between gap-3">
+              <p class="min-w-0 text-[12.5px] text-ink-muted2">{{ t(`Written ${formatLongDate(note.created_at)}`, `Escrita el ${formatLongDate(note.created_at)}`) }}</p>
+              <!-- The same charting panel "Add note" opens, pointed at THIS
+                   note's visit. A note on a template is corrected field by
+                   field, in the visit's history; this panel edits text, and
+                   would flatten it. -->
+              <UiBtn v-if="can('visit_notes_edit') && !Array.isArray(note.fields)" variant="ghost" size="sm" class="shrink-0" @click="notesAppointmentId = note.appointment_id">
+                {{ t('Edit', 'Editar') }}
+              </UiBtn>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <!-- The plan, period by period (the left column has its one line). -->
+    <div class="border-b border-line-divider py-7">
+      <PatientsPhaseStats :patient-id="patientId" />
+    </div>
+
+    <section aria-labelledby="clin-goals" class="border-b border-line-divider py-7">
+      <div class="flex items-center">
+        <h2 id="clin-goals" class="flex-1 text-[16px] font-medium text-ink-900">{{ t('Goals', 'Objetivos') }}</h2>
+        <button v-if="can('patients_edit')" type="button" class="text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-ink-700 focus-visible:shadow-focus" @click="editingClinical = true">
+          {{ goalChips.length ? t('Edit', 'Editar') : t('Add', 'Añadir') }}
+        </button>
+      </div>
+      <!-- Goals are one free-text column, so they have no per-goal state to
+           show and no outcome measures behind them. -->
+      <p v-if="goalChips.length > 0" class="mt-4 text-[14px] text-ink-900">{{ goalChips.join(' · ') }}</p>
+      <p v-else class="mt-4 text-[13.5px] text-ink-muted2">{{ t('No goals recorded.', 'Sin objetivos registrados.') }}</p>
+    </section>
+
+    <div v-if="exercisesAccountId" class="border-b border-line-divider py-7 empty:hidden">
+      <LearnStaffSend :account-id="exercisesAccountId" :patient-id="patientId" :complaint="patient?.chief_complaint" :diagnosis="patient?.diagnosis" />
     </div>
 
     <!-- Home exercises, full width so each one shows with its picture and

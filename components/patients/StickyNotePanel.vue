@@ -49,27 +49,48 @@ async function toggleEditing() {
 </script>
 
 <template>
-  <div v-if="!loading" class="rounded-card border border-warning-border bg-warning-bg2 p-4 shadow-card" data-cy="sticky-note">
-    <div class="flex items-center justify-between gap-2">
-      <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Patient note', 'Nota del paciente') }}</p>
-      <button v-if="can('patients_edit')" type="button" class="text-[12px] font-normal text-brand-text hover:text-brand-hover" data-cy="sticky-note-edit" @click="toggleEditing">
-        {{ editing ? t('Done', 'Listo') : t('Edit', 'Editar') }}
+  <!-- No yellow card since 11 Dec 2026 (canvas «Pacientes — lujo y
+       simplicidad»): a heading, the note, a pen. It sits in the record's left
+       column, where PracticeHub keeps it. -->
+  <section v-if="!loading" data-cy="sticky-note" :aria-label="t('Pinned note', 'Nota fija')">
+    <div class="flex items-center">
+      <h2 class="flex-1 text-[14px] font-medium text-ink-900">{{ t('Pinned note', 'Nota fija') }}</h2>
+      <button
+        v-if="can('patients_edit') && !editing"
+        type="button"
+        class="-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-muted2 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-10 touch:w-10"
+        :title="t('Edit the pinned note', 'Editar la nota fija')"
+        :aria-label="t('Edit the pinned note', 'Editar la nota fija')"
+        data-cy="sticky-note-edit"
+        @click="toggleEditing"
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M10.5 2.5l3 3-8 8H2.5v-3z" /></svg>
+      </button>
+      <button
+        v-else-if="editing"
+        type="button"
+        class="text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-ink-700 focus-visible:shadow-focus disabled:opacity-50"
+        :disabled="saving"
+        data-cy="sticky-note-done"
+        @click="toggleEditing"
+      >
+        {{ t('Done', 'Listo') }}
       </button>
     </div>
 
     <template v-if="!editing">
-      <p v-if="stickyNote" class="mt-2.5 whitespace-pre-wrap text-[12.5px] leading-snug text-ink-600">{{ stickyNote }}</p>
-      <p v-else class="mt-2 text-[12.5px] text-ink-faint">{{ t('No note recorded.', 'No hay nota registrada.') }}</p>
+      <p v-if="stickyNote" class="mt-3 whitespace-pre-wrap break-words text-[13.5px] leading-[1.55] text-ink-900">{{ stickyNote }}</p>
+      <p v-else class="mt-3 text-[13.5px] text-ink-muted2">{{ t('No note.', 'Sin nota.') }}</p>
     </template>
 
     <textarea
       v-else
       v-model="stickyNote"
-      rows="3"
+      rows="4"
       :placeholder="t('A note that stays on this patient. It also shows on the calendar when you hover over one of their appointments.', 'Una nota que se queda en este paciente. También aparece en el calendario al pasar el ratón por una de sus citas.')"
-      class="mt-2.5 w-full rounded-ctl border border-warning-border bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-warning-accent focus:outline-none"
+      class="mt-3 w-full rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[13.5px] leading-[1.5] text-ink-900 focus:border-ink-900 focus:outline-none"
       @blur="save"
     ></textarea>
-    <p v-if="saveError" role="alert" class="mt-1.5 text-[12px] text-danger-text" data-cy="sticky-note-error">{{ saveError }}</p>
-  </div>
+    <p v-if="saveError" role="alert" class="mt-1.5 text-[12.5px] text-danger-text" data-cy="sticky-note-error">{{ saveError }}</p>
+  </section>
 </template>

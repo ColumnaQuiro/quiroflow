@@ -145,7 +145,6 @@ onMounted(() => warmChunks(() => [
   import('~/components/patients/ProgressTab.vue'),
   import('~/components/patients/AppointmentsTab.vue'),
   import('~/components/patients/BillingTab.vue'),
-  import('~/components/patients/CommunicationsTab.vue'),
   import('~/components/patients/AttachmentsTab.vue'),
 ]))
 
@@ -157,8 +156,6 @@ const { outstandingCents, availableCents, activePackages } = usePatientFinancial
 // Someone else's bonos shared with this patient: a pill of their own beside
 // the balance, since availableCents leaves them out (UiBalancePill).
 const sharedBonos = computed(() => activePackages.value.filter((p) => p.shared))
-
-const isVip = computed(() => !!patient.value?.tags.some((tag) => tag.toUpperCase() === 'VIP'))
 
 // Minors get no communications at all -- the tab and every send entry point
 // are hidden rather than merely disabled, matching how do-not-contact
@@ -179,7 +176,7 @@ const tabs = computed(() => store.isBlindSpotOnly ? [
   { key: 'clinical', label: t('Clinical', 'Clínico') },
   // Pain visit by visit, what was adjusted, posture: "See progress"
   // (progress_access), which "See visit notes" includes.
-  ...(can('progress_access') || can('visit_notes_access') ? [{ key: 'progress', label: t('Progress', 'Progreso') }] : []),
+  ...(can('progress_access') || can('visit_notes_access') ? [{ key: 'progress', label: t('Assessments', 'Valoraciones') }] : []),
   // Blind Spot (punto ciego): with the add-on or the Blind Spot plan, under
   // the same permission as Progress. An account that bought only Blind Spot
   // sees just this and the overview (utils/blindSpotPlan.ts).
@@ -190,11 +187,10 @@ const tabs = computed(() => store.isBlindSpotOnly ? [
   // seeded for months while nothing read it; the Money tab showed regardless.
   // Charging a visit stays possible from the calendar with billing_access.
   ...(can('billing_history_view') ? [{ key: 'money', label: t('Money', 'Dinero') }] : []),
-  // Also hidden without inbox_access: 0164 stops those roles reading
-  // messages at all, so the tab would render an empty thread that reads as
-  // "this patient has never been contacted" -- worse than not offering it.
-  ...(patient.value?.is_minor || !can('inbox_access') ? [] : [{ key: 'communications', label: t('Communications', 'Comunicaciones') }]),
-  { key: 'attachments', label: t('Attachments', 'Adjuntos') },
+  // No Communications tab since 11 Dec 2026 (canvas «Pacientes — lujo y
+  // simplicidad»): every message sent and received is already a line of the
+  // Resumen's log, and writing to them is the message icon beside the tabs.
+  { key: 'attachments', label: t('Files', 'Archivos') },
 ])
 
 // The old tab names still work. They are in bookmarks, in links mailed
@@ -207,6 +203,8 @@ const TAB_ALIASES: Record<string, string> = {
   docs: 'attachments',
   files: 'attachments',
   letters: 'attachments',
+  communications: 'overview',
+  messages: 'overview',
 }
 
 // /billing/<id>'s Refund button lands here: the ledger owns the refund modal,
@@ -231,6 +229,16 @@ const appInviteOpen = ref(false)
 const cancelFutureOpen = ref(false)
 // Bumped after a bulk change to their visits, so the open tab reads them again.
 const tabsKey = ref(0)
+// The left column reads its own summary; told to read it again when
+// something here changes what it shows (visits cancelled in bulk).
+const recordColumn = ref<{ reload: () => void } | null>(null)
+// What the column read (patient_overview), handed to the Resumen tab.
+const overview = ref<Record<string, unknown> | null>(null)
+const overviewFailed = ref(false)
+function onOverview(data: Record<string, unknown> | null, failed: boolean) {
+  overview.value = data
+  overviewFailed.value = failed
+}
 
 // Merging is the answer to the duplicate records the PracticeHub migration
 // left behind, and to the ones a front desk creates by booking the same person
@@ -351,26 +359,51 @@ function onTabKeydown(event: KeyboardEvent) {
   // through them costs nothing a user would resent.
   nextTick(() => tabRefs.get(key)?.focus())
 }
+
+// The actions sit beside the tabs on a wide screen. On a phone the column
+// comes first and is long, so they move up beside the name instead of waiting
+// below it. One copy at a time, so each data-cy names one button.
+const narrow = useMediaQuery('(max-width: 1023.98px)')
+const recordActionsProps = computed(() => ({
+  status: patient.value?.status ?? 'active',
+  canMessage: canMessage.value,
+  canContact: canContact.value,
+  hasPhone: !!primaryNumber.value,
+  canEdit: can('patients_edit'),
+  canManageRecord: can('patients_delete_merge'),
+  canExport: store.isOwner,
+  canBook: true,
+  canCharge: can('billing_history_view') && can('payments_allocate'),
+  archiving: archiving.value,
+}))
+const recordActionsOn = {
+  message: () => (whatsAppOpen.value = true),
+  sendApp: () => (appInviteOpen.value = true),
+  cancelFuture: () => (cancelFutureOpen.value = true),
+  book: () => navigateTo({ path: '/calendar', query: { patient: patientId } }),
+  charge: () => handleCharge(),
+  archive: () => toggleArchived(),
+  merge: () => (mergeOpen.value = true),
+  remove: () => (deleteOpen.value = true),
+  exportData: () => exportData(),
+}
 </script>
 
 <template>
-  <div v-if="loading" class="flex h-full flex-col">
-    <header class="shrink-0 border-b border-line bg-surface px-4 py-3 sm:px-6">
+  <!-- While the record loads: its shape, the column and the tabs. -->
+  <div v-if="loading" class="flex h-full flex-col bg-surface lg:flex-row">
+    <div class="shrink-0 px-4 pt-4 sm:px-6 lg:w-[348px] lg:border-r lg:border-line-divider lg:pt-6">
       <div class="flex items-center gap-3">
-        <UiSkeleton class="h-10 w-10 rounded-full" />
-        <UiSkeleton class="h-[15px] w-40 rounded" />
+        <UiSkeleton class="h-11 w-11 rounded-full" />
+        <div class="flex-1 space-y-1.5"><UiSkeleton class="h-[16px] w-40 rounded" /><UiSkeleton class="h-3 w-28 rounded" /></div>
       </div>
-      <UiSkeleton class="mt-2.5 h-3.5 w-64 rounded" />
-    </header>
-    <div class="flex-1 overflow-y-auto bg-surface-page">
-      <div class="px-4 py-5 sm:px-6">
-        <div class="flex gap-4 border-b border-chip-border pb-3">
-          <UiSkeleton v-for="i in 6" :key="i" class="h-4 w-16 rounded" />
-        </div>
-        <div class="mt-5 space-y-3">
-          <UiSkeleton v-for="i in 6" :key="i" class="h-4 w-full rounded" />
-        </div>
+      <div class="mt-6 hidden space-y-3 lg:block"><UiSkeleton v-for="i in 6" :key="i" class="h-3.5 w-full rounded" /></div>
+    </div>
+    <div class="min-w-0 flex-1 px-4 sm:px-6 lg:px-8">
+      <div class="flex gap-5 border-b border-line-divider py-3.5 lg:mt-3">
+        <UiSkeleton v-for="i in 6" :key="i" class="h-4 w-16 rounded" />
       </div>
+      <div class="mt-5 space-y-3"><UiSkeleton v-for="i in 6" :key="i" class="h-4 w-full rounded" /></div>
     </div>
   </div>
   <!-- The first read failed. Not "not found": the patient is very likely
@@ -407,15 +440,15 @@ function onTabKeydown(event: KeyboardEvent) {
       </template>
     </UiEmptyState>
   </div>
-  <!-- Below lg the banner scrolls away with the record instead of staying
-  pinned: on a phone it is the call/message/book card, about half an iPhone
-  screen, and pinned it left the open tab a strip to scroll in. The tab bar
-  is sticky, so the sections stay one tap away either way. -->
-  <div v-else-if="patient" class="flex h-full flex-col overflow-y-auto bg-surface-page lg:overflow-hidden">
-    <div class="shrink-0 bg-surface-page px-4 pt-4 sm:px-6">
-      <PatientsBanner
+  <!-- Two columns from lg (PracticeHub's layout): the patient down the left,
+  the same on every tab, each scrolling on its own; the tabs and their
+  actions on the right. Below lg the column comes first and the page scrolls
+  as one, the tab bar sticking to the top. -->
+  <div v-else-if="patient" class="flex h-full flex-col overflow-y-auto bg-surface lg:flex-row lg:overflow-hidden" data-cy="patient-record">
+    <div class="shrink-0 px-4 pt-4 sm:px-6 lg:w-[348px] lg:overflow-y-auto lg:border-r lg:border-line-divider lg:px-6 lg:pt-6">
+      <PatientsRecordColumn
+        ref="recordColumn"
         :patient="patient"
-        :is-vip="isVip"
         :available-cents="availableCents"
         :outstanding-cents="outstandingCents"
         :shared-bonos="sharedBonos"
@@ -424,63 +457,56 @@ function onTabKeydown(event: KeyboardEvent) {
         :can-contact="canContact"
         :can-message="canMessage"
         :can-edit="can('patients_edit')"
-        :can-manage-record="can('patients_delete_merge')"
-        :can-export="store.isOwner"
         :can-book="true"
-        :can-charge="can('billing_history_view') && can('payments_allocate')"
-        :archiving="archiving"
         :primary-number="primaryNumber"
         :tutor="tutor"
         :back-to="backTo"
+        @updated="loadPatient"
         @photo-updated="loadPatient"
         @message="whatsAppOpen = true"
-        @send-app="appInviteOpen = true"
-        @cancel-future="cancelFutureOpen = true"
         @book="navigateTo({ path: '/calendar', query: { patient: patientId } })"
         @charge="handleCharge"
-        @archive="toggleArchived"
-        @merge="mergeOpen = true"
-        @remove="deleteOpen = true"
-        @export-data="exportData"
-      />
+        @loaded="onOverview"
+      >
+        <template v-if="narrow" #actions>
+          <PatientsRecordActions v-bind="recordActionsProps" v-on="recordActionsOn" />
+        </template>
+      </PatientsRecordColumn>
     </div>
 
-    <div class="bg-surface-page lg:flex-1 lg:overflow-y-auto">
-      <div class="min-w-0 px-4 sm:px-6">
-        <!-- A real tablist. These were buttons carrying aria-current, which
-        announces "the page you are on" -- they are not pages, and a screen
-        reader was told there were six links rather than one set of six
-        tabs. With the roles comes roving focus: one tab stop for the whole
-        set, arrows to move between them, Home and End to jump.
-        On a phone the six wrap onto two rows: scrolled sideways, Attachments
-        and Communications started off the edge of the screen, and nothing
-        said they were there. -->
-        <div
-          role="tablist"
-          class="sticky top-0 z-10 flex flex-wrap gap-x-1 border-b border-chip-border bg-surface-page sm:flex-nowrap sm:gap-1 sm:overflow-x-auto"
-          :aria-label="t('Patient record sections', 'Secciones de la ficha')"
-          @keydown="onTabKeydown"
-        >
-          <button
-            v-for="tab in tabs"
-            :key="tab.key"
-            :ref="(el) => setTabRef(tab.key, el)"
-            type="button"
-            role="tab"
-            :id="`tab-${tab.key}`"
-            :aria-controls="`panel-${tab.key}`"
-            :aria-selected="activeTab === tab.key"
-            :tabindex="activeTab === tab.key ? 0 : -1"
-            class="h-10 shrink-0 px-[11px] text-[13.5px] outline-none focus-visible:shadow-focus"
-            :class="
-              activeTab === tab.key
-                ? 'font-semibold text-ink-700 shadow-[inset_0_-2px_0_rgb(var(--color-brand))]'
-                : 'text-ink-muted hover:text-ink-600'
-            "
-            @click="activeTab = tab.key"
+    <div class="min-w-0 lg:flex-1 lg:overflow-y-auto">
+      <div class="min-w-0 px-4 sm:px-6 lg:px-8">
+        <!-- A real tablist, with roving focus: one tab stop for the whole
+        set, arrows to move between them, Home and End to jump. -->
+        <div class="sticky top-0 z-10 flex items-center gap-2 border-b border-line-divider bg-surface lg:pt-3">
+          <div
+            role="tablist"
+            class="flex min-w-0 flex-1 flex-wrap gap-x-5 sm:flex-nowrap sm:overflow-x-auto"
+            :aria-label="t('Patient record sections', 'Secciones de la ficha')"
+            @keydown="onTabKeydown"
           >
-            {{ tab.label }}
-          </button>
+            <button
+              v-for="tab in tabs"
+              :key="tab.key"
+              :ref="(el) => setTabRef(tab.key, el)"
+              type="button"
+              role="tab"
+              :id="`tab-${tab.key}`"
+              :aria-controls="`panel-${tab.key}`"
+              :aria-selected="activeTab === tab.key"
+              :tabindex="activeTab === tab.key ? 0 : -1"
+              class="h-11 shrink-0 text-[14px] outline-none focus-visible:shadow-focus"
+              :class="
+                activeTab === tab.key
+                  ? 'text-ink-900 shadow-[inset_0_-1.5px_0_rgb(var(--color-ink-900))]'
+                  : 'text-ink-muted2 hover:text-ink-900'
+              "
+              @click="activeTab = tab.key"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
+          <PatientsRecordActions v-if="!narrow" v-bind="recordActionsProps" v-on="recordActionsOn" />
         </div>
 
         <div
@@ -491,7 +517,7 @@ function onTabKeydown(event: KeyboardEvent) {
           :aria-labelledby="`tab-${activeTab}`"
           tabindex="0"
         >
-          <PatientsOverviewTab v-if="activeTab === 'overview'" :patient="patient" @updated="loadPatient" />
+          <PatientsOverviewTab v-if="activeTab === 'overview'" :patient="patient" :overview="overview" :overview-failed="overviewFailed" @updated="loadPatient" />
 
           <LazyPatientsClinicalTab v-else-if="activeTab === 'clinical'" :patient-id="patientId" />
           <LazyPatientsProgressTab v-else-if="activeTab === 'progress' && patient" :patient-id="patientId" :patient="patient">
@@ -519,15 +545,6 @@ function onTabKeydown(event: KeyboardEvent) {
             :open-payment-trigger="chargeRequested"
             :refund-invoice-id="refundInvoiceId"
             @payment-trigger-consumed="chargeRequested = false"
-          />
-
-          <LazyPatientsCommunicationsTab
-            v-else-if="activeTab === 'communications'"
-            :patient-id="patientId"
-            :first-name="patient.first_name"
-            :preferred-language="patient.preferred_language"
-            :can-contact="canMessage"
-            :do-not-contact="patient.do_not_contact"
           />
 
           <LazyPatientsAttachmentsTab v-else-if="activeTab === 'attachments'" :patient-id="patientId" />
@@ -564,7 +581,7 @@ function onTabKeydown(event: KeyboardEvent) {
       :patient-id="patient.id"
       :patient-name="patient.first_name"
       @close="cancelFutureOpen = false"
-      @done="(n: number) => { cancelFutureOpen = false; tabsKey++; showToast(t(`${n} appointment${n === 1 ? '' : 's'} cancelled`, `${n} cita${n === 1 ? '' : 's'} anulada${n === 1 ? '' : 's'}`)) }"
+      @done="(n: number) => { cancelFutureOpen = false; tabsKey++; recordColumn?.reload(); showToast(t(`${n} appointment${n === 1 ? '' : 's'} cancelled`, `${n} cita${n === 1 ? '' : 's'} anulada${n === 1 ? '' : 's'}`)) }"
     />
 
     <LazyPatientsMergePatientModal v-if="mergeOpen" :patient="patient" @close="mergeOpen = false" @merged="onMerged" />

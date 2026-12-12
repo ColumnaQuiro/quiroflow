@@ -51,7 +51,7 @@ describe('Reasons for stopping care', () => {
         cy.contains('[data-cy=parked-row]', 'Laura Baja').find('[data-cy=parked-stop-reason]').should('have.text', 'Precio')
 
         // Changed on the record: the same stop, not a second one.
-        cy.visit(`/patients/${laura.id}`)
+        cy.visit(`/patients/${laura.id}?sub=recalls`)
         cy.get('[data-cy=care-stop-reason-name]').should('have.text', 'Precio')
         cy.get('[data-cy=patient-care-stop]').should('contain.text', 'Le sube la cuota')
         cy.get('[data-cy=care-stop-edit]').click({ scrollBehavior: 'center' })
@@ -91,14 +91,14 @@ describe('Reasons for stopping care', () => {
       patient('Marta').then((booked) => {
         visit(booked.id, 40, 'completed')
         visit(booked.id, -7, 'booked')
-        cy.visit(`/patients/${booked.id}`)
-        cy.get('section[aria-labelledby=ov-next]').should('contain.text', 'Not confirmed')
+        cy.visit(`/patients/${booked.id}?sub=recalls`)
+        cy.get('[data-cy=record-next]').should('contain.text', 'Not confirmed')
         cy.get('[data-cy=patient-care-stop]').should('not.exist')
       })
 
       patient('Iris').then((lapsed) => {
         visit(lapsed.id, 40, 'completed')
-        cy.visit(`/patients/${lapsed.id}`)
+        cy.visit(`/patients/${lapsed.id}?sub=recalls`)
         cy.get('[data-cy=care-stop-edit]').should('contain.text', 'Record reason')
       })
     })

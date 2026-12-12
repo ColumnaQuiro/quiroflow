@@ -59,8 +59,8 @@ describe('Patients', () => {
         const legacy: Record<string, string> = {
           'visit-notes': 'Clinical',
           billing: 'Money',
-          docs: 'Attachments',
-          files: 'Attachments',
+          docs: 'Files',
+          files: 'Files',
         }
         for (const [old, label] of Object.entries(legacy)) {
           cy.visit(`/patients/${patient.id}?tab=${old}`)

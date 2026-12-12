@@ -69,11 +69,12 @@ describe('Paying a bono after sessions were drawn on credit', () => {
             expect(invoices.map((i: any) => i.status), 'the bono paid in full pays its drawn sessions').to.deep.eq(['paid', 'paid'])
           })
 
-          // And the Overview stops asking for it, which is where it was seen.
-          // "Nothing booked." only renders once the overview has loaded.
+          // And the record's notices stop asking for it, which is where it
+          // was seen. The next-visit notice only renders once the summary
+          // has loaded.
           cy.visit(`/patients/${patient.id}`)
-          cy.contains('Nothing booked.', { timeout: 15000 }).should('be.visible')
-          cy.contains('Needs attention').should('not.exist')
+          cy.get('[data-cy=record-next]', { timeout: 15000 }).should('contain.text', 'No future appointment')
+          cy.get('[data-cy=record-unpaid]').should('not.exist')
         })
       })
     })

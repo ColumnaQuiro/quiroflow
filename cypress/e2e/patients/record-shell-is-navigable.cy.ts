@@ -27,9 +27,9 @@ describe('Moving around the patient record', () => {
 
         // Wrapping backwards from the first tab lands on the last.
         cy.contains('button', 'Clinical').type('{leftarrow}{leftarrow}')
-        cy.contains('button', 'Attachments').should('have.attr', 'aria-selected', 'true')
+        cy.contains('button', 'Files').should('have.attr', 'aria-selected', 'true')
 
-        cy.contains('button', 'Attachments').type('{home}')
+        cy.contains('button', 'Files').type('{home}')
         cy.contains('button', 'Overview').should('have.attr', 'aria-selected', 'true')
       })
     })

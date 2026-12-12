@@ -91,7 +91,8 @@ const CAPABILITIES = computed(() => [
         </li>
         <li>
           Llama a un endpoint. En <NuxtLink :to="link('reference')">Endpoints</NuxtLink> están todos, y con la
-          <a href="/api/public/v1/openapi.json">especificación OpenAPI</a> puedes generar un cliente automáticamente.
+          <a href="/api/public/v1/openapi.json">especificación OpenAPI</a> puedes generar un cliente automáticamente. Para probar peticiones a
+          mano, importa la <a href="/api/public/v1/postman.json">colección de Postman</a> y pon tu token en su variable <code>apiToken</code>.
         </li>
       </ol>
 
@@ -135,7 +136,8 @@ const CAPABILITIES = computed(() => [
         </li>
         <li>
           Call an endpoint. <NuxtLink :to="link('reference')">Endpoints</NuxtLink> lists every one, and the machine-readable
-          <a href="/api/public/v1/openapi.json">OpenAPI spec</a> will generate a client for you.
+          <a href="/api/public/v1/openapi.json">OpenAPI spec</a> will generate a client for you. To try requests by hand, import the
+          <a href="/api/public/v1/postman.json">Postman collection</a> and put your token in its <code>apiToken</code> variable.
         </li>
       </ol>
 

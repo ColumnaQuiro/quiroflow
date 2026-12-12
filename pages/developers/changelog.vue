@@ -22,6 +22,26 @@ interface ChangelogEntry {
 // Without it the entry shows in English on /es/changelog.
 const ENTRIES = [
   {
+    date: '2026-12-12',
+    version: 'v1',
+    title: 'Deleted records, metadata filters and a Postman collection',
+    changes: [
+      'GET /deleted lists the patients and appointments deleted since a time (ids, type and time only), so an integration that keeps a copy can remove them. A patient merged into another counts as deleted; a cancelled appointment does not.',
+      'GET /patients and GET /appointments filter on metadata with metadata[key]=value: an exact match on the stored string, several keys ANDed.',
+      'A Postman collection generated from the OpenAPI document, at /api/public/v1/postman.json, with the token as a collection variable.',
+      'The request log in Settings → Developers exports to CSV, with the token and errors-only filters applied.',
+    ],
+    es: {
+      title: 'Registros borrados, filtros por metadatos y una colección de Postman',
+      changes: [
+        'GET /deleted lista los pacientes y las citas borrados desde un momento dado (solo id, tipo y hora), para que una integración que guarda una copia pueda eliminarlos. Un paciente fusionado con otro cuenta como borrado; una cita cancelada, no.',
+        'GET /patients y GET /appointments filtran por metadatos con metadata[clave]=valor: coincidencia exacta con el texto guardado; si hay varias claves, tienen que cumplirse todas.',
+        'Una colección de Postman generada a partir del documento OpenAPI, en /api/public/v1/postman.json, con el token como variable de la colección.',
+        'El registro de peticiones de Ajustes → Desarrolladores se exporta a CSV, con los filtros de token y de solo errores aplicados.',
+      ],
+    },
+  },
+  {
     date: '2026-12-11',
     version: 'v1',
     title: 'GET /me, safe retries and metadata',

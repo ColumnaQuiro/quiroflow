@@ -32,7 +32,8 @@ const typeId = route.params.id as string
 
 // Durations are string | number: v-model on a number input returns a number
 // once typed and the string it was given before.
-interface OverrideForm { duration: string | number; price: string }
+// places: appointment_type_overrides.places_per_slot, '' for the type's own.
+interface OverrideForm { duration: string | number; price: string; places: string | number }
 interface Form {
   name: string
   duration: string | number
@@ -112,7 +113,7 @@ const receptionistOffers = computed(() => receptionistOffersType({ id: typeId, a
 // every clinic's archive warning.
 const archiveStopsReceptionist = computed(() => receptionistOffers.value && (receptionistEnabled.value || receptionistIds.value.includes(typeId)))
 
-function toForm(row: any, overrides: { team_member_id: string; duration_minutes: number | null; price_cents: number | null }[], people: Practitioner[]): Form {
+function toForm(row: any, overrides: { team_member_id: string; duration_minutes: number | null; price_cents: number | null; places_per_slot?: number | null }[], people: Practitioner[]): Form {
   const byMember = Object.fromEntries(overrides.map((o) => [o.team_member_id, o]))
   return {
     name: row.name ?? '',
@@ -151,7 +152,7 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
     overrides: Object.fromEntries(
       people.map((p) => {
         const o = byMember[p.id]
-        return [p.id, { duration: o?.duration_minutes != null ? String(o.duration_minutes) : '', price: centsToInput(o?.price_cents) }]
+        return [p.id, { duration: o?.duration_minutes != null ? String(o.duration_minutes) : '', price: centsToInput(o?.price_cents), places: o?.places_per_slot != null ? String(o.places_per_slot) : '' }]
       }),
     ),
   }
@@ -164,7 +165,7 @@ async function load() {
     // Active practitioners only: an override for someone who has left or does
     // not treat would be a price nobody can be booked at.
     supabase.from('team_members').select('id, full_name').eq('is_practitioner', true).is('deleted_at', null).order('full_name'),
-    supabase.from('appointment_type_overrides').select('team_member_id, duration_minutes, price_cents').eq('appointment_type_id', typeId),
+    supabase.from('appointment_type_overrides').select('team_member_id, duration_minutes, price_cents, places_per_slot').eq('appointment_type_id', typeId),
     supabase.from('appointment_types').select('id, name').is('archived_at', null).neq('id', typeId),
     supabase.from('accounts').select('online_booking_max_days_ahead, stripe_publishable_key').eq('id', store.accountId!).maybeSingle(),
   ])
@@ -296,7 +297,7 @@ const changes = computed(() => {
 })
 const overrideChanges = computed(() => {
   const before = saved.value?.overrides ?? {}
-  return Object.entries(form.value?.overrides ?? {}).filter(([id, o]) => !same(o, before[id] ?? { duration: '', price: '' }))
+  return Object.entries(form.value?.overrides ?? {}).filter(([id, o]) => !same(o, before[id] ?? { duration: '', price: '', places: '' }))
 })
 const dirty = computed(() => Object.keys(changes.value).length > 0 || overrideChanges.value.length > 0)
 
@@ -417,16 +418,37 @@ const problems = computed(() =>
       )
     : {},
 )
+// A class: its places are the class's, so nobody has places of their own.
+const classType = computed(() => String(form.value?.places ?? '').trim() !== '')
+// The type's own places at one start, shown where a practitioner has none.
+const typePlaces = computed(() => {
+  const n = Number(String(form.value?.perSlot ?? '').trim() || 1)
+  return Number.isInteger(n) && n >= 1 ? n : 1
+})
+// Whether a practitioner has anything of their own, for the button that clears it.
+function hasOwn(id: string) {
+  const o = form.value?.overrides[id]
+  return !!(o && (String(o.duration).trim() || String(o.price).trim() || String(o.places ?? '').trim()))
+}
+// The per-practitioner table: a places column unless the type is a class.
+const overrideGrid = computed(() => (classType.value ? 'grid-cols-[minmax(0,1fr)_100px_110px_64px]' : 'grid-cols-[minmax(0,1fr)_88px_100px_76px_64px]'))
+// A practitioner's own places at one start: '' for the type's own (null).
+function parseOverridePlaces(v: string | number | null | undefined): number | null {
+  const t = String(v ?? '').trim()
+  return t === '' ? null : Number(t)
+}
 const overrideProblems = computed(() => {
-  const out: Record<string, { duration?: boolean; price?: boolean }> = {}
+  const out: Record<string, { duration?: boolean; price?: boolean; places?: boolean }> = {}
   for (const [id, o] of Object.entries(form.value?.overrides ?? {})) {
     const d = parseMinutes(o.duration)
     const p = parseEurosToCents(o.price)
+    const n = parseOverridePlaces(o.places)
     const bad = {
       duration: d !== null && (Number.isNaN(d) || d < DURATION_MIN || d > DURATION_MAX),
       price: p !== null && (Number.isNaN(p) || p < 0),
+      places: n !== null && (!Number.isInteger(n) || n < 1 || n > 50),
     }
-    if (bad.duration || bad.price) out[id] = bad
+    if (bad.duration || bad.price || bad.places) out[id] = bad
   }
   return out
 })
@@ -517,13 +539,15 @@ async function save() {
     .map(async ([memberId, o]) => {
       const duration = parseMinutes(o.duration)
       const price = parseEurosToCents(o.price)
-      if (duration === null && price === null) {
+      // Not for a class: its places are the class's (appointment_types_places_or_class_check).
+      const places = classType.value ? null : parseOverridePlaces(o.places)
+      if (duration === null && price === null && places === null) {
         return supabase.from('appointment_type_overrides').delete().eq('appointment_type_id', typeId).eq('team_member_id', memberId)
       }
       return supabase
         .from('appointment_type_overrides')
         .upsert(
-          { account_id: store.accountId!, appointment_type_id: typeId, team_member_id: memberId, duration_minutes: duration, price_cents: price },
+          { account_id: store.accountId!, appointment_type_id: typeId, team_member_id: memberId, duration_minutes: duration, price_cents: price, places_per_slot: places },
           { onConflict: 'appointment_type_id,team_member_id' },
         )
     })
@@ -1161,13 +1185,14 @@ const errorText = 'text-[13px] font-normal text-danger-text'
           <!-- Por profesional -->
           <section v-show="tab === 'profesionales'" aria-labelledby="h-profesionales" class="flex flex-col gap-2.5">
             <h2 id="h-profesionales" class="sr-only">{{ t('Per practitioner', 'Por profesional') }}</h2>
-            <p class="text-[13px] leading-snug text-ink-500">{{ t(`Who does this type. If someone takes longer or charges differently, enter theirs; left empty, the type's own is used: ${form.duration} min and ${formatEur(priceCents)}.`, `Quién hace este tipo de cita. Si alguien tarda o cobra distinto, pon aquí lo suyo; si lo dejas vacío, usa lo del tipo: ${form.duration} min y ${formatEur(priceCents)}.`) }}</p>
+            <p class="text-[13px] leading-snug text-ink-500">{{ t(`Who does this type. If someone takes longer, charges differently or sees more at once, enter theirs; left empty, the type's own is used: ${form.duration} min, ${formatEur(priceCents)} and ${typePlaces} at a time.`, `Quién hace este tipo de cita. Si alguien tarda, cobra o atiende a la vez distinto, pon aquí lo suyo; si lo dejas vacío, usa lo del tipo: ${form.duration} min, ${formatEur(priceCents)} y ${typePlaces} a la vez.`) }}</p>
             <p v-if="practitioners.length === 0" class="text-[14px] text-ink-500">{{ t('There are no active practitioners yet.', 'Todavía no hay profesionales activos.') }}</p>
             <div v-else role="table" :aria-label="t('Per practitioner', 'Por profesional')" data-cy="type-practitioners">
-              <div role="row" class="grid grid-cols-[minmax(0,1fr)_100px_110px_64px] items-center gap-3 pb-2 text-[12.5px] text-ink-500">
+              <div role="row" class="grid items-center gap-3 pb-2 text-[12.5px] text-ink-500" :class="overrideGrid">
                 <span role="columnheader">{{ t('Practitioner', 'Profesional') }}</span>
                 <span role="columnheader">{{ t('Duration', 'Duración') }}</span>
                 <span role="columnheader">{{ t('Price', 'Precio') }}</span>
+                <span v-if="!classType" role="columnheader">{{ t('At a time', 'A la vez') }}</span>
                 <span role="columnheader" class="text-right">{{ t('Does it', 'Lo hace') }}</span>
               </div>
               <div
@@ -1176,7 +1201,8 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 role="row"
                 data-cy="type-override-row"
                 :data-member-id="p.id"
-                class="grid min-h-[52px] grid-cols-[minmax(0,1fr)_100px_110px_64px] items-center gap-3 border-t border-line-row last:border-b"
+                class="grid min-h-[52px] items-center gap-3 border-t border-line-row last:border-b"
+                :class="overrideGrid"
               >
                 <span role="cell" class="truncate text-[14.5px]" :class="doesIt(p.id) ? 'text-ink-900' : 'text-ink-500'">{{ p.full_name }}</span>
                 <template v-if="doesIt(p.id)">
@@ -1204,19 +1230,43 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                       :class="[inputClass, 'w-full text-right', overrideProblems[p.id]?.price ? 'border-danger-text' : 'border-line-control']"
                     />
                     <button
-                      v-if="form.overrides[p.id]!.duration || form.overrides[p.id]!.price"
+                      v-if="classType && hasOwn(p.id)"
                       type="button"
                       data-cy="type-override-clear"
                       :aria-label="t(`Remove ${p.full_name}'s own price`, `Quitar el precio propio de ${p.full_name}`)"
                       :title="t('Use the type\'s own', 'Usar lo del tipo')"
                       class="absolute -right-8 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900"
-                      @click="form.overrides[p.id] = { duration: '', price: '' }"
+                      @click="form.overrides[p.id] = { duration: '', price: '', places: '' }"
+                    >
+                      <UiCloseIcon />
+                    </button>
+                  </span>
+                  <span v-if="!classType" role="cell" class="relative">
+                    <input
+                      v-model="form.overrides[p.id]!.places"
+                      data-cy="type-override-places"
+                      type="number"
+                      inputmode="numeric"
+                      min="1"
+                      max="50"
+                      :placeholder="String(typePlaces)"
+                      :aria-label="t(`Patients at a time for ${p.full_name}`, `Pacientes a la vez de ${p.full_name}`)"
+                      :class="[inputClass, 'w-full text-right', overrideProblems[p.id]?.places ? 'border-danger-text' : 'border-line-control']"
+                    />
+                    <button
+                      v-if="hasOwn(p.id)"
+                      type="button"
+                      data-cy="type-override-clear"
+                      :aria-label="t(`Remove ${p.full_name}'s own price`, `Quitar el precio propio de ${p.full_name}`)"
+                      :title="t('Use the type\'s own', 'Usar lo del tipo')"
+                      class="absolute -right-8 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900"
+                      @click="form.overrides[p.id] = { duration: '', price: '', places: '' }"
                     >
                       <UiCloseIcon />
                     </button>
                   </span>
                 </template>
-                <span v-else role="cell" class="col-span-2 text-[13px] text-ink-500">{{ t('Does not do it', 'No lo hace') }}</span>
+                <span v-else role="cell" class="text-[13px] text-ink-500" :class="classType ? 'col-span-2' : 'col-span-3'">{{ t('Does not do it', 'No lo hace') }}</span>
                 <span role="cell" class="flex justify-end">
                   <SettingsToggle
                     tone="ink"
@@ -1231,7 +1281,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 </span>
               </div>
             </div>
-            <p v-if="Object.keys(overrideProblems).length > 0" :class="errorText" data-cy="type-error-overrides">{{ t(`Durations between ${DURATION_MIN} and ${DURATION_MAX} minutes, prices of 0 or more.`, `Duraciones entre ${DURATION_MIN} y ${DURATION_MAX} minutos, precios de 0 o más.`) }}</p>
+            <p v-if="Object.keys(overrideProblems).length > 0" :class="errorText" data-cy="type-error-overrides">{{ t(`Durations between ${DURATION_MIN} and ${DURATION_MAX} minutes, prices of 0 or more, between 1 and 50 at a time.`, `Duraciones entre ${DURATION_MIN} y ${DURATION_MAX} minutos, precios de 0 o más, entre 1 y 50 a la vez.`) }}</p>
             <p :class="hint">{{ t('Patients are only offered times with whoever does it: on the booking page, in the app, through the API and by the AI receptionist. The team can still book anyone from the calendar.', 'A los pacientes solo se les ofrecen horas con quien lo hace: en la página de reservas, en la app, por la API y con la recepcionista IA. Desde la agenda el equipo puede reservar con cualquiera.') }}</p>
           </section>
         </main>

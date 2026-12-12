@@ -174,7 +174,9 @@ function curlFor(method: string, path: string) {
       <template v-if="lang === 'es'">
         <p>
           URL base <code>{{ serverUrl }}</code>. Todos los endpoints necesitan un token bearer; junto a cada uno verás el permiso que exige.
-          Descarga la <a href="/api/public/v1/openapi.json">descripción OpenAPI 3.1</a> para generar un cliente.
+          Descarga la <a href="/api/public/v1/openapi.json">descripción OpenAPI 3.1</a> para generar un cliente, o importa la
+          <a href="/api/public/v1/postman.json" data-cy="postman-link">colección de Postman</a> (File → Import → Link) y rellena su variable
+          <code>apiToken</code>.
         </p>
         <!-- The groups, summaries and descriptions below are the OpenAPI
              document's, which is English: one source for the API and its
@@ -186,7 +188,9 @@ function curlFor(method: string, path: string) {
       </template>
       <p v-else>
         Base URL <code>{{ serverUrl }}</code>. Every endpoint needs a bearer token; the scope each one requires is shown beside it. Fetch
-        the <a href="/api/public/v1/openapi.json">OpenAPI 3.1 description</a> to generate a client.
+        the <a href="/api/public/v1/openapi.json">OpenAPI 3.1 description</a> to generate a client, or import the
+        <a href="/api/public/v1/postman.json" data-cy="postman-link">Postman collection</a> (File → Import → Link) and set its
+        <code>apiToken</code> variable.
       </p>
 
       <section v-for="group in groups" :key="group.name" class="mt-9">

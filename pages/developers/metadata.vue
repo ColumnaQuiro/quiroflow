@@ -26,6 +26,11 @@ const update = `curl -X PATCH https://app.quiroflow.com/api/public/v1/patients/0
   -d '{ "metadata": { "campaign": null, "segment": "returning" } }'
 
 # → "metadata": { "crm_id": "C-1042", "segment": "returning" }`
+
+const filter = `curl -G https://app.quiroflow.com/api/public/v1/patients \\
+  -H "Authorization: Bearer $QUIROFLOW_TOKEN" \\
+  --data-urlencode "metadata[campaign]=spring-2027" \\
+  --data-urlencode "metadata[segment]=returning"`
 </script>
 
 <template>
@@ -103,9 +108,16 @@ const update = `curl -X PATCH https://app.quiroflow.com/api/public/v1/patients/0
         tienen ya en <code>patient.created</code>.
       </p>
 
+      <h2>Filtrar por metadatos</h2>
       <p>
-        No se puede filtrar por metadatos. Para encontrar un registro por tu propio id, usa <code>external_reference</code>, que es único en
-        cada cuenta y filtrable: <code>GET /patients?external_reference=C-1042</code>.
+        <code>GET /patients</code> y <code>GET /appointments</code> aceptan <code>metadata[clave]=valor</code>: coincide exactamente con el
+        texto guardado en esa clave. Si pones varias claves, tienen que coincidir todas. Los operadores de filtro no se aplican aquí, y se
+        combina con cualquier otro filtro.
+      </p>
+      <DevportalCode :code="filter" language="curl" />
+      <p>
+        Para buscar un registro concreto por tu propio id, sigue siendo mejor <code>external_reference</code>: es único en cada cuenta, así
+        que un segundo registro con el mismo se rechaza en lugar de aparecer en la búsqueda.
       </p>
     </template>
     <template v-else>
@@ -130,9 +142,15 @@ const update = `curl -X PATCH https://app.quiroflow.com/api/public/v1/patients/0
         <code>patient.created</code>.
       </p>
 
+      <h2>Filtering on it</h2>
       <p>
-        Metadata cannot be filtered on. To find a record by your own id, use <code>external_reference</code>, which is unique per account and
-        filterable: <code>GET /patients?external_reference=C-1042</code>.
+        <code>GET /patients</code> and <code>GET /appointments</code> take <code>metadata[key]=value</code>: an exact match on the string
+        stored under that key. Several keys must all match. The filter operators do not apply here, and it combines with every other filter.
+      </p>
+      <DevportalCode :code="filter" language="curl" />
+      <p>
+        To look one record up by your own id, <code>external_reference</code> is still the better fit: it is unique per account, so a second
+        record with the same one is refused rather than found.
       </p>
     </template>
   </DevportalPage>

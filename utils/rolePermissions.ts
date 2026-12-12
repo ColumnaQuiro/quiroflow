@@ -27,6 +27,7 @@ export interface RolePermissions {
   communication_config: boolean
   data_admin: boolean
   developers_access: boolean
+  ai_assistants: boolean
   billing_access: boolean
   recalls_access: boolean
   inbox_access: boolean
@@ -75,6 +76,7 @@ export const EMPTY_PERMISSIONS: RolePermissions = {
   communication_config: false,
   data_admin: false,
   developers_access: false,
+  ai_assistants: false,
   billing_access: false,
   recalls_access: false,
   inbox_access: false,
@@ -247,6 +249,18 @@ export function permissionGroups(t: T): PermissionGroup[] {
           key: 'appointments_delete',
           label: t('Delete appointments', 'Eliminar citas'),
           description: t('Remove an appointment from the calendar (cancelling one is always allowed).', 'Borrar una cita del calendario (cancelarla siempre se puede).'),
+        },
+        {
+          // Enforced in server/api/mcp.ts on every call and on the consent
+          // page, not by RLS: the assistant's token IS the person's session,
+          // so what it can read is already exactly what their role reads.
+          kind: 'toggle',
+          key: 'ai_assistants',
+          label: t('Connect AI assistants', 'Conectar asistentes de IA'),
+          description: t(
+            'Let Claude, ChatGPT or another AI assistant read the clinic as them, with this role\'s access. Read only.',
+            'Dejar que Claude, ChatGPT u otro asistente de IA consulte la clínica como esa persona, con el acceso de este rol. Solo lectura.',
+          ),
         },
       ],
     },

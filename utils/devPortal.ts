@@ -111,6 +111,12 @@ export const DEV_PORTAL_SECTIONS: DevPortalSection[] = [
         es: 'Glosario español–inglés',
         summary: 'Bono, recibo, factura, ficha, alta, primera visita and the other Spanish clinic words the API and the app use.',
       },
+      {
+        slug: 'ai-assistants',
+        en: 'Connect an AI assistant',
+        es: 'Conectar un asistente de IA',
+        summary: "The clinic MCP server: connect Claude, ChatGPT or any MCP client to a clinic's QuiroFlow with OAuth sign-in; it reads patients, appointments and free times as that person, read-only.",
+      },
     ],
   },
   {

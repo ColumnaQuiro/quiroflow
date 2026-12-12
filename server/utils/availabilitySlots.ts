@@ -3,6 +3,8 @@ import { wallClockToUtc } from '~/utils/clinicClock'
 import type { BusinessHours } from '~/utils/businessHours'
 import { ApiError, badRequest } from '~/server/utils/publicApi'
 import { assertBelongsToAccount } from '~/server/utils/publicApiHandlers'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '~/types/database.types'
 
 // Free slots for booking, for GET /api/public/v1/availability and the clinic
 // MCP server's find_free_slots (server/utils/clinicMcp.ts): one reading of
@@ -32,7 +34,7 @@ export interface AvailabilityQuery {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function computeAvailability(supabase: any, accountId: string, query: AvailabilityQuery) {
+export async function computeAvailability(supabase: SupabaseClient<Database>, accountId: string, query: AvailabilityQuery) {
   const { clinicId, appointmentTypeId, from, to } = query
   const practitionerFilter = query.practitionerId
   if (to < from) throw badRequest('"to" must be on or after "from".', 'to')

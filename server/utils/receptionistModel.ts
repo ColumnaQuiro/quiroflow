@@ -205,7 +205,7 @@ export function freeTimesLookup(
     let firstVisitMove = false
     if (moveOn) {
       if (forName) return { content: 'move_visit_on is only for a visit of the person writing. Leave it out when looking up times for someone else.', isError: true }
-      const found = typeForMove(moveOn, booked?.appointments ?? [], booked?.types ?? [], timeZone)
+      const found = typeForMove(moveOn, booked?.appointments ?? [], booked?.types ?? [], timeZone, Date.now())
       if ('error' in found) return { content: found.error, isError: true }
       moving = found.type
       firstVisitMove = movesWithAnyone(moving)

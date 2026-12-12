@@ -120,8 +120,10 @@ const perHour = Math.floor((3600 / RATE_LIMIT_WINDOW_SECONDS) * RATE_LIMIT_REQUE
     <h2>Over the API</h2>
     <p>
       Use the API for a system the importer does not read, or to keep another system in step while the clinic uses both. Through it you can
-      write patients and appointments, including past ones. Receipts, payments, bonos, clinical notes and files cannot be written through the
-      API yet; ways to write that history are coming. Until then, bring them in through Settings › Import, or ask us.
+      write patients and appointments, including past ones, and then the history around them: past receipts, the payments against them,
+      clinical notes and files, each on its original date. That has its own endpoints and scopes, described in
+      <NuxtLink :to="link('migrating-history')">Migrating history</NuxtLink>. Bonos and memberships cannot be written through the API yet;
+      bring them in through Settings › Import, or ask us.
     </p>
 
     <h3>1. Set up the catalog in QuiroFlow</h3>

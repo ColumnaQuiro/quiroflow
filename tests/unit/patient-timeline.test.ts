@@ -89,6 +89,9 @@ describe('the patient timeline', () => {
     expect(importedNoteSource({ action: 'other', external_reference: 'QH-note-1' })).toBe('QuiroHiro')
     expect(importedNoteSource({ action: 'other', external_reference: 'PH-careplan-2' })).toBe('PracticeHub')
     expect(importedNoteSource({ action: 'other', external_reference: 'QC-history-3' })).toBe('Quirocitas')
+    expect(importedNoteSource({ action: 'other', external_reference: 'API-note-legacy-77' })).toBe('API')
+    // Only the migration's own prefix: a reference that merely starts "API" is not one.
+    expect(importedNoteSource({ action: 'other', external_reference: 'API-77' })).toBeNull()
     expect(importedNoteSource({ action: 'other', external_reference: 'QC-call-4' })).toBeNull()
     expect(importedNoteSource({ action: 'called_no_answer', external_reference: 'QC-call-5' })).toBeNull()
     expect(importedNoteSource({ action: 'other', external_reference: null })).toBeNull()

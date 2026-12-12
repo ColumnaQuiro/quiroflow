@@ -2498,7 +2498,7 @@ async function setWhatsappAppSecret(opts: { accountId: string; appSecret: string
   return { configured: true }
 }
 
-async function createApiToken(opts: { accountId: string; scopes: string[]; expiresAt?: string }) {
+async function createApiToken(opts: { accountId: string; scopes: string[]; expiresAt?: string; /** The team member who made it, as Settings records it. */ createdBy?: string }) {
   // Same hash the server re-derives on every request (sha256 of the raw
   // token), so the spec can hold the raw value and the database only the hash.
   const raw = `qf_live_${randomUUID().replace(/-/g, '')}`
@@ -2515,6 +2515,7 @@ async function createApiToken(opts: { accountId: string; scopes: string[]; expir
         token_prefix: raw.slice(0, 16),
         scopes: opts.scopes,
         ...(opts.expiresAt ? { expires_at: opts.expiresAt } : {}),
+        ...(opts.createdBy ? { created_by: opts.createdBy } : {}),
       })
       .select('id')
       .single(),

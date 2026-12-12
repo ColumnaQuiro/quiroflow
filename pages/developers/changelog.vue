@@ -39,6 +39,15 @@ const ENTRIES = [
     ],
   },
   {
+    date: '2026-12-12',
+    version: 'v1',
+    title: 'Migrating a clinic’s history',
+    // One item, not two: see the 2026-10-11 entry.
+    changes: [
+      'POST /history/invoices, /history/payments, /history/notes and /history/files write a clinic’s past in from its old software, dated in the past and marked as imported, under two new scopes (billing_history:write and clinical_history:write). A migrated invoice is a receipt only: it never becomes a factura or enters the VeriFactu chain. See Migrating history.',
+    ],
+  },
+  {
     date: '2026-12-11',
     version: 'v1',
     title: 'GET /me, safe retries and metadata',

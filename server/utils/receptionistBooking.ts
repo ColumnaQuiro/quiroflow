@@ -20,7 +20,7 @@ import { deferFirstVisit, findLastCancelledVisit, isFirstVisitStage, recordCance
 import { leadPhoneAsContactNumber, phoneMatches, toE164Loose, whatsappDigits } from '~/utils/phone'
 import { inverseRelation, type FamilyRelation } from '~/utils/familyRelations'
 import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDueAt, cleanSlots, changeNoticeNote, changeNoticeStaffNote, isNoticeWorthStating, noticeHours, priorChangeNotices, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
-import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, movesWithAnyone, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
+import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, movesWithAnyone, newPatientDetails, pastVisitMoveRefusal, typePrice, visitHasStarted } from '~/utils/receptionistTypes'
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
 import { waitlistTimeFromReceptionist } from '~/utils/waitlistOffer'
 import { relativeVisitMentioned, relativeVisitRefusal } from '~/utils/receptionistRelativeVisit'
@@ -505,6 +505,10 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
         const theirs = ctx.booked.appointments.map((a) => localStamp(a.startsAt, ctx.timeZone)).join(', ')
         return { content: `They have no booked visit at ${wanted}. Their visits: ${theirs || 'none'}.`, isError: true }
       }
+      // One whose time has come is the clinic's to record, never moved (visitHasStarted).
+      if (visitHasStarted(moving.startsAt, Date.now())) {
+        return { content: pastVisitMoveRefusal(wanted, ctx.booked.types.find((t) => t.id === moving!.typeId)?.name ?? null), isError: true }
+      }
       type = ctx.booked.types.find((t) => t.id === moving!.typeId)
       if (!type) return { content: 'That visit cannot be moved by you. Call hand_over_to_colleague.', isError: true }
       // Moved onto a day they already have another visit: two visits that
@@ -532,7 +536,9 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       // a second visit at 16:00, with the 11:30 left in the diary and passed
       // to a person (3 Nov 2026). A visit of their own on a day they already
       // have one is a move of that one, not a new booking.
-      const sameDay = ctx.booked.appointments.find((a) => clinicDateOf(new Date(a.startsAt), ctx.timeZone) === date)
+      // One that has already started is not movable (visitHasStarted), so it
+      // is no reason to refuse: sent back to move it, the move refused too.
+      const sameDay = ctx.booked.appointments.find((a) => clinicDateOf(new Date(a.startsAt), ctx.timeZone) === date && !visitHasStarted(a.startsAt, Date.now()))
       if (sameDay) {
         const at = localStamp(sameDay.startsAt, ctx.timeZone)
         return { content: `They already have a visit at ${at}. To change its time, book again with move_visit_on = "${at}"; if they cannot come to it at all, cancel it with cancel_appointment first. Never book them a second visit that day, and do not say anything is booked.`, isError: true }
@@ -1484,6 +1490,9 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
       if (!moving) {
         const theirs = ctx.booked.appointments.map((a) => localStamp(a.startsAt, ctx.timeZone)).join(', ')
         return { content: `They have no booked visit at ${moveOn}. Their visits: ${theirs || 'none'}. Call it again with the right move_visit_on, or without it for a new visit.`, isError: true }
+      }
+      if (visitHasStarted(moving.startsAt, Date.now())) {
+        return { content: pastVisitMoveRefusal(moveOn, ctx.booked.types.find((t) => t.id === moving!.typeId)?.name ?? null), isError: true }
       }
     }
     // As long as the longest visit these could be: the type named, else

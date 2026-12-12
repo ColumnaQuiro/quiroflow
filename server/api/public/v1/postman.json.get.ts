@@ -69,10 +69,15 @@ function requestItem(spec: Json, path: string, method: string, parameters: Json[
   }
 
   const bodySchema = op.requestBody?.content?.['application/json']?.schema
+  // A file upload (POST /history/files): Postman sets the multipart
+  // Content-Type and boundary itself, so no header is added for it.
+  const formSchema = op.requestBody?.content?.['multipart/form-data']?.schema
   const body = bodySchema
     ? { mode: 'raw', raw: JSON.stringify(exampleBody(spec, bodySchema), null, 2), options: { raw: { language: 'json' } } }
-    : undefined
-  if (body) header.push({ key: 'Content-Type', value: 'application/json' })
+    : formSchema
+      ? { mode: 'formdata', formdata: formFields(spec, formSchema) }
+      : undefined
+  if (bodySchema) header.push({ key: 'Content-Type', value: 'application/json' })
 
   const queryString = query.filter((q) => !q.disabled).map((q) => `${q.key}=${q.value}`).join('&')
   return {
@@ -111,6 +116,20 @@ function exampleBody(spec: Json, schema: Json): unknown {
     if (required.has(key) || p.example !== undefined) out[key] = p.example ?? exampleFor(spec, p)
   }
   return out
+}
+
+// One form field per property: a binary one as a file to pick, the rest as
+// text, with the optional ones switched off as in the query strings.
+function formFields(spec: Json, schema: Json): Json[] {
+  const s = resolve(spec, schema)
+  const required = new Set<string>(s.required ?? [])
+  return Object.entries<Json>(s.properties ?? {}).map(([key, prop]) => {
+    const p = resolve(spec, prop)
+    const disabled = !required.has(key)
+    if (p.format === 'binary') return { key, type: 'file', src: [], description: p.description, disabled }
+    const value = p.example ?? exampleFor(spec, p)
+    return { key, type: 'text', value: typeof value === 'string' ? value : JSON.stringify(value), description: p.description, disabled }
+  })
 }
 
 function exampleFor(spec: Json, schema: Json | undefined): any {

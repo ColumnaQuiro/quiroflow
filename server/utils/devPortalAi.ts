@@ -600,17 +600,25 @@ export async function searchDocs(query: string, limit = 8, lang: DevPortalLang =
       // covers every term beats one that repeats a single term: "webhook
       // signature" should land on Verifying the signature, not on the
       // Webhooks intro. The page's own title counts towards coverage.
+      //
+      // The intro's heading IS the page title, which already counts for
+      // every section of the page, so it earns the heading bonus only when
+      // the query names nothing but the page ("webhooks"). Otherwise an intro
+      // that happens to mention every term outranks the section about them:
+      // the Spanish Webhooks intro says "secreto de firma", and "firma
+      // webhook" landed there instead of on Verificar la firma.
+      const isTop = section.startsWith('# ')
+      const headingCounts = !isTop || terms.every((term) => foldedTitle.includes(term))
       let score = 0
       let covered = 0
       for (const term of terms) {
         const count = haystack.split(term).length - 1
         const inTitle = foldedTitle.includes(term)
         if (count || inTitle) covered++
-        if (count) score += Math.min(count, 5) + (foldedHeading.includes(term) ? 6 : 0)
+        if (count) score += Math.min(count, 5) + (headingCounts && foldedHeading.includes(term) ? 6 : 0)
       }
       if (!score) continue
       score *= (covered / terms.length) ** 2
-      const isTop = section.startsWith('# ')
       hits.push({
         slug: page.slug,
         page: title,

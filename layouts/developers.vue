@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEV_PORTAL_ORIGIN } from '~/utils/devPortal'
+import { DEV_PORTAL_ORIGIN, DEV_PORTAL_SLUGS, DEV_PORTAL_TABS, devPortalTabOf } from '~/utils/devPortal'
 
 // Chrome for the public developer portal. Deliberately not the app's default
 // layout: there's no sidebar of clinic navigation, no account menu and no
@@ -16,6 +16,11 @@ watch(() => route.path, () => (mobileNavOpen.value = false))
 function isActive(slug: string) {
   return route.path === `/${slug}` || route.path === `/developers/${slug}`
 }
+
+// The tab the current page is in. The sidebar shows only its sections.
+const currentSlug = computed(() => DEV_PORTAL_SLUGS.find((slug) => isActive(slug)) ?? 'introduction')
+const activeTab = computed(() => devPortalTabOf(currentSlug.value))
+const tabSections = computed(() => sections.filter((section) => section.tab === activeTab.value))
 
 // Where "Get a token" sends people. The portal is public, so this is the one
 // link that reaches back into the app, and on the docs subdomain it has to be
@@ -95,15 +100,32 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
           </button>
         </div>
       </div>
+
+      <!-- The tabs. Underlined when active, on the header's own hairline, and
+           scrollable sideways rather than wrapped on a narrow screen. -->
+      <nav class="mx-auto max-w-[1320px] overflow-x-auto px-5" aria-label="Documentation">
+        <div class="flex h-10 items-stretch gap-6">
+          <NuxtLink
+            v-for="tab in DEV_PORTAL_TABS"
+            :key="tab.key"
+            :to="link(tab.home)"
+            class="-mb-px flex shrink-0 items-center border-b text-[13.5px]"
+            :class="activeTab === tab.key ? 'border-ink-900 text-ink-900' : 'border-transparent text-ink-muted2 hover:text-ink-900'"
+            :aria-current="activeTab === tab.key ? 'page' : undefined"
+          >
+            {{ tab.en }}
+          </NuxtLink>
+        </div>
+      </nav>
     </header>
 
     <div class="mx-auto flex max-w-[1320px] gap-12 px-5">
       <nav
         class="shrink-0 lg:w-[208px] lg:py-10"
-        :class="mobileNavOpen ? 'fixed inset-x-0 top-14 z-20 max-h-[70vh] overflow-y-auto border-b border-line bg-surface p-5 shadow-popover lg:static lg:max-h-none lg:border-0 lg:p-0 lg:shadow-none' : 'hidden lg:block'"
+        :class="mobileNavOpen ? 'fixed inset-x-0 top-[97px] z-20 max-h-[70vh] overflow-y-auto border-b border-line bg-surface p-5 shadow-popover lg:static lg:max-h-none lg:border-0 lg:p-0 lg:shadow-none' : 'hidden lg:block'"
       >
-        <div class="space-y-7 lg:sticky lg:top-[96px]">
-          <div v-for="section in sections" :key="section.en">
+        <div class="space-y-7 lg:sticky lg:top-[137px]">
+          <div v-for="section in tabSections" :key="section.en">
             <p class="text-[12px] text-ink-faint">{{ section.en }}</p>
             <div class="mt-2 border-l border-line-divider">
               <NuxtLink

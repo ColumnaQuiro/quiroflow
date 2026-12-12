@@ -7,6 +7,17 @@ useDocHead('Changelog', 'Changes to the QuiroFlow API, newest first.', 'changelo
 // under a new version, never here -- see Base URL & versioning.
 const ENTRIES = [
   {
+    date: '2026-12-12',
+    version: 'v1',
+    title: 'Guides',
+    // Three items, not two: see the note on 2026-10-11 below.
+    changes: [
+      'New guides: a Quickstart from token to booked appointment, the Data model, Booking appointments, Security, Testing your integration, Migrating to QuiroFlow, and a Spanish–English glossary.',
+      'The documentation is grouped in tabs across the top (Guides, API reference, AI tools), with each tab’s pages in the sidebar.',
+      'No change to the API itself.',
+    ],
+  },
+  {
     date: '2026-12-11',
     version: 'v1',
     title: 'GET /me, safe retries and metadata',

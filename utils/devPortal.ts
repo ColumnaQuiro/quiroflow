@@ -11,7 +11,7 @@
 // same component on the server and in the browser, with no rewrite in play
 // and nothing to keep in sync at the edge.
 //
-// A page added here appears in the sidebar and gets its alias automatically.
+// A page added here appears in its tab's sidebar and gets its alias automatically.
 // It is also listed in /llms.txt with its `summary`, served as Markdown at
 // /<slug>.md and readable through the docs MCP server
 // (server/utils/devPortalAi.ts), with nothing else to update.
@@ -25,12 +25,37 @@ export interface DevPortalPage {
   summary: string
 }
 
-export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage[] }[] = [
+// The tabs across the top of the portal. Each section below belongs to one,
+// and the sidebar shows only the sections of the tab the reader is in.
+// `home` is the page the tab itself links to.
+export type DevPortalTab = 'guides' | 'reference' | 'ai'
+
+export const DEV_PORTAL_TABS: { key: DevPortalTab; en: string; es: string; home: string }[] = [
+  { key: 'guides', en: 'Guides', es: 'Guías', home: 'introduction' },
+  { key: 'reference', en: 'API reference', es: 'Referencia de la API', home: 'reference' },
+  { key: 'ai', en: 'AI tools', es: 'Herramientas de IA', home: 'ai-tools' },
+]
+
+export interface DevPortalSection {
+  en: string
+  es: string
+  tab: DevPortalTab
+  pages: DevPortalPage[]
+}
+
+export const DEV_PORTAL_SECTIONS: DevPortalSection[] = [
   {
     en: 'Getting started',
     es: 'Primeros pasos',
+    tab: 'guides',
     pages: [
       { slug: 'introduction', en: 'Introduction', es: 'Introducción', summary: 'What the API covers, how to get a token, and what it does not do yet.' },
+      {
+        slug: 'quickstart',
+        en: 'Quickstart',
+        es: 'Inicio rápido',
+        summary: 'From nothing to a booked appointment: check the token, find or create the patient, find a free slot, book it.',
+      },
       {
         slug: 'authentication',
         en: 'Authentication',
@@ -43,17 +68,55 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
         es: 'URL base y versiones',
         summary: 'The single base URL, what may change within a version, response headers, and conventions (UTC timestamps, money in cents, UUIDs).',
       },
+    ],
+  },
+  {
+    en: 'Guides',
+    es: 'Guías',
+    tab: 'guides',
+    pages: [
       {
-        slug: 'ai-tools',
-        en: 'Use with AI',
-        es: 'Usar con IA',
-        summary: 'Connect these docs to Claude, Claude Code, ChatGPT, Cursor or VS Code over MCP, install the skill file, and read any page as Markdown.',
+        slug: 'data-model',
+        en: 'Data model',
+        es: 'Modelo de datos',
+        summary: 'How patients, appointments, bonos, receipts, payments and VeriFactu facturas relate, and which of them the API reads and writes.',
+      },
+      {
+        slug: 'booking',
+        en: 'Booking appointments',
+        es: 'Reservar citas',
+        summary: 'Free slots, the calendar rules a booking is held to, and what happens when someone else takes the slot first.',
+      },
+      {
+        slug: 'testing',
+        en: 'Testing your integration',
+        es: 'Probar tu integración',
+        summary: 'Getting a test clinic, tagging test records with metadata, and starting with ten records before the whole clinic.',
+      },
+      {
+        slug: 'security',
+        en: 'Security',
+        es: 'Seguridad',
+        summary: 'What QuiroFlow guarantees, what your integration must do, and a checklist before going live.',
+      },
+      {
+        slug: 'migrating',
+        en: 'Migrating to QuiroFlow',
+        es: 'Migrar a QuiroFlow',
+        summary: 'What Settings › Import brings in without code (PracticeHub, Quirocitas, QuiroHiro, Stripe, CSV) and what to move over the API.',
+      },
+      {
+        slug: 'glossary',
+        en: 'Spanish–English glossary',
+        es: 'Glosario español–inglés',
+        summary: 'Bono, recibo, factura, ficha, alta, primera visita and the other Spanish clinic words the API and the app use.',
       },
     ],
   },
   {
     en: 'Core concepts',
     es: 'Conceptos básicos',
+    tab: 'reference',
     pages: [
       { slug: 'pagination', en: 'Pagination', es: 'Paginación', summary: 'The list envelope (total_entries, data, links), page and page_size, and following links.next.' },
       {
@@ -71,6 +134,7 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
   {
     en: 'Reference',
     es: 'Referencia',
+    tab: 'reference',
     pages: [
       {
         slug: 'reference',
@@ -87,9 +151,27 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
       { slug: 'changelog', en: 'Changelog', es: 'Registro de cambios', summary: 'Dated changes to the API, newest first.' },
     ],
   },
+  {
+    en: 'AI tools',
+    es: 'Herramientas de IA',
+    tab: 'ai',
+    pages: [
+      {
+        slug: 'ai-tools',
+        en: 'Use with AI',
+        es: 'Usar con IA',
+        summary: 'Connect these docs to Claude, Claude Code, ChatGPT, Cursor or VS Code over MCP, install the skill file, and read any page as Markdown.',
+      },
+    ],
+  },
 ]
 
 export const DEV_PORTAL_PAGES = DEV_PORTAL_SECTIONS.flatMap((section) => section.pages)
+
+/** The tab a page is in; the first tab for a slug the portal does not have. */
+export function devPortalTabOf(slug: string): DevPortalTab {
+  return DEV_PORTAL_SECTIONS.find((section) => section.pages.some((page) => page.slug === slug))?.tab ?? 'guides'
+}
 
 export const DEV_PORTAL_SLUGS = DEV_PORTAL_PAGES.map((page) => page.slug)
 

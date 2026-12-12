@@ -78,7 +78,7 @@ function onSaved() {
 <template>
   <div v-if="editable || files.length" class="flex flex-col gap-3 border-b border-line py-4" data-cy="visit-whiteboards">
     <div class="flex items-center">
-      <span class="text-[12.5px] font-medium text-ink-700">{{ t('Whiteboard', 'Pizarra') }}</span>
+      <span class="text-[16px] font-medium text-ink-900">{{ t('Whiteboard', 'Pizarra') }}</span>
       <button
         v-if="editable"
         type="button"

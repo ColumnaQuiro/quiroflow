@@ -190,9 +190,10 @@ function render() {
     paint(workCtx, live)
     layer = work
   }
+  // The space around the board is the host's own background (bg-surface-subtle),
+  // so it follows the light or dark theme; only the board itself is paper-white.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.fillStyle = '#F4F5F7'
-  ctx.fillRect(0, 0, cssW, cssH)
+  ctx.clearRect(0, 0, cssW, cssH)
   ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.ox, dpr * view.oy)
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, W, H)
@@ -278,7 +279,11 @@ function onPointerDown(e: PointerEvent) {
   if (textEntry.value) commitText()
   if (e.pointerType === 'mouse' && e.button !== 0) return
   if (e.pointerType === 'pen') penSeen = true
-  canvas.value!.setPointerCapture(e.pointerId)
+  // Throws for a pointer the browser already considers gone (a very quick
+  // tap); losing capture is harmless, losing the pointer is not.
+  try {
+    canvas.value!.setPointerCapture(e.pointerId)
+  } catch {}
   const p = local(e)
   pointers.set(e.pointerId, { ...p, type: e.pointerType })
 
@@ -303,6 +308,9 @@ function onPointerDown(e: PointerEvent) {
 
   const b = toBoard(p)
   if (tool.value === 'text') {
+    // Without this the mousedown that follows moves focus back off the new
+    // input, its blur commits it empty, and the text box never shows.
+    e.preventDefault()
     openText(b, p)
     return
   }
@@ -493,7 +501,7 @@ const tools: { key: Tool; label: [string, string]; path: string }[] = [
         <button type="button" class="inline-flex h-10 items-center rounded-ctl border border-brand bg-brand px-4 text-[14px] text-brand-on hover:bg-brand-hover sm:px-5 sm:text-[15px]" data-cy="whiteboard-done" @click="done">{{ t('Done', 'Listo') }}</button>
       </div>
 
-      <div ref="host" class="relative min-h-0 flex-1 overflow-hidden">
+      <div ref="host" class="relative min-h-0 flex-1 overflow-hidden bg-surface-subtle">
         <canvas
           ref="canvas"
           class="absolute inset-0 h-full w-full touch-none select-none"
@@ -554,7 +562,7 @@ const tools: { key: Tool; label: [string, string]; path: string }[] = [
               :aria-pressed="color === c.value"
               @click="pickColor(c.value)"
             >
-              <i class="block h-5 w-5 rounded-full" :style="{ background: c.value, boxShadow: color === c.value ? '0 0 0 2px #fff, 0 0 0 3.5px #15171E' : undefined }" />
+              <i class="block h-5 w-5 rounded-full border border-line" :style="{ background: c.value, boxShadow: color === c.value ? '0 0 0 2px #fff, 0 0 0 3.5px #15171E' : undefined }" />
             </button>
             <span class="mx-1 h-7 w-px bg-line" aria-hidden="true" />
             <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-[10px]" :class="!thick ? 'bg-surface-subtle' : 'hover:bg-surface-subtle'" :aria-label="t('Thin stroke', 'Trazo fino')" :title="t('Thin stroke', 'Trazo fino')" :aria-pressed="!thick" @click="thick = false">

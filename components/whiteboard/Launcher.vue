@@ -287,7 +287,7 @@ onBeforeUnmount(() => {
           </label>
           <div>
             <div class="flex min-h-[52px] items-center gap-3.5 border-t border-line-divider text-[15px] text-ink-900">
-              <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-ink-900 text-white" aria-hidden="true">
+              <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-ink-900 text-surface" aria-hidden="true">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
               </span>
               <span class="flex-1">{{ t("In the patient's Files", 'En Archivos de la ficha') }}</span>
@@ -308,11 +308,11 @@ onBeforeUnmount(() => {
                 :aria-checked="sendToPatient"
                 :aria-label="t('Send to the patient', 'Enviar al paciente')"
                 class="relative h-[26px] w-11 shrink-0 rounded-full transition-colors"
-                :class="sendToPatient ? 'bg-ink-900' : 'bg-line-control'"
+                :class="sendToPatient ? 'bg-ink-900' : 'bg-toggle-off'"
                 data-cy="whiteboard-send"
                 @click="sendToPatient = !sendToPatient"
               >
-                <span class="absolute top-[3px] h-5 w-5 rounded-full bg-white transition-[left]" :class="sendToPatient ? 'left-[21px]' : 'left-[3px]'" />
+                <span class="absolute top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-[left]" :class="sendToPatient ? 'left-[21px]' : 'left-[3px]'" />
               </button>
             </div>
           </div>

@@ -119,7 +119,47 @@ const foldText = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 // The warning signs the base rules name as a chiropractor's to judge before
 // a visit. Pain getting worse is not one of them for someone new: they are
 // booked, and the chiropractor told (NEW_PERSON_IN_PAIN, 1 Dec 2026).
-const ALARM = /\b(?:incontinencia|no puedo orinar|(?:al|para) orinar|sangre en la orina|dolor (?:en el|de) pecho|fiebre|fractur|me (?:he )?(?:caido|cai)\b|una caida|accidente|me (?:han )?operad|operacion reciente|perdida de peso|bladder|bowel|chest pain|fever|accident|surgery)|\bhormigue|\badormec|\bentumec|\bse me duermen?\b|\bmareos?\b|\bvertigos?\b|\b(?:perdida|falta) de (?:fuerza|sensibilidad)\b|\b(?:pierdo|perdiendo|perdido|sin) (?:la )?fuerza\b|\btingl|\bnumb|\bdizz|\bpins and needles\b|\b(?:loss of|losing|lost) (?:strength|feeling|sensation)\b/
+const ALARM = /\b(?:incontinencia|no puedo orinar|(?:al|para) orinar|sangre en la orina|dolor (?:en el|de) pecho|fiebre|perdida de peso|bladder|bowel|chest pain|fever)|\bhormigue|\badormec|\bentumec|\bse me duermen?\b|\bmareos?\b|\bvertigos?\b|\b(?:perdida|falta) de (?:fuerza|sensibilidad)\b|\b(?:pierdo|perdiendo|perdido|sin) (?:la )?fuerza\b|\btingl|\bnumb|\bdizz|\bpins and needles\b|\b(?:loss of|losing|lost) (?:strength|feeling|sensation)\b/
+
+// An accident, a fall, a fracture or an operation: a warning sign only when it
+// was recent ("in the last weeks", BASE_ESCALATIONS). A new lead whose neck
+// had hurt "desde que tuve un accidente", with nothing to say it was recent,
+// was passed to the chiropractor instead of being offered a first visit, and
+// then nobody answered her (4 Dec 2026).
+const INJURY = /\b(?:me (?:he )?(?:caido|cai)\b|una caida|caida|accidente|latigazo|me (?:han )?operad|operacion|cirugia|accident|surgery|whiplash|\bfell\b|a fall\b)/
+const RECENT = /\b(?:hace (?:\d+|un|una|unos|unas|dos|tres|cuatro|pocos|pocas) (?:dias?|semanas?)|hace (?:un|1) mes|ayer|anteayer|antes de ayer|esta semana|esta manana|la semana pasada|este mes|el otro dia|hace poco|recientemente|reciente|el (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo) pasado|el fin de semana|yesterday|recently|last (?:week|weekend)|this week|(?:days|a week|weeks) ago)\b/
+// A fracture is one as it is ("tengo una fractura en una vértebra"), unless
+// they say it is old.
+const FRACTURE = /\bfractur|\bbroken\b|\bme (?:he )?roto\b/
+const OLD = /\b(?:hace (?:\d+|un|una|unos|unas|dos|tres|cuatro|cinco|muchos|muchas|varios|varias|bastantes) (?:anos?|meses)|hace (?:mucho|tiempo|bastante)|de (?:pequen[oa]|nin[oa]|joven|adolescente)|anos atras|en (?:19|20)\d\d|years ago|long ago|as a (?:child|kid|teenager))\b/
+
+/**
+ * Whether what they wrote names a warning sign: tingling, numbness, dizziness,
+ * the bladder... at any time, or an accident, fall, fracture or operation
+ * that it says was recent.
+ */
+export function namesWarningSign(text: string): boolean {
+  const folded = foldText(text)
+  return ALARM.test(folded) || (INJURY.test(folded) && RECENT.test(folded)) || (FRACTURE.test(folded) && !OLD.test(folded))
+}
+
+/**
+ * Why hand_over_to_colleague is refused for someone new whose only reason is
+ * an accident, fall or operation that is not recent -- or null when the
+ * handover stands. `reason` is what the model gave; `theirWords` everything
+ * they wrote (and their form). Someone new in pain from an old injury is
+ * booked like anyone in pain (NEW_PERSON_IN_PAIN); only a recent one, or a
+ * warning sign, goes to the chiropractor first.
+ */
+export function oldInjuryHandOverRefusal(reason: string, theirWords: string[]): string | null {
+  const said = foldText(theirWords.join(' '))
+  const injured = (text: string) => INJURY.test(text) || FRACTURE.test(text)
+  // Handed over for something else -- a call, a complaint -- it stands.
+  if (!injured(foldText(reason)) || !injured(said) || namesWarningSign(said)) return null
+  // The reason itself names a warning sign they did not: left to stand.
+  if (ALARM.test(foldText(reason))) return null
+  return 'Not handed over: an accident, fall or operation that they do not say was in the last weeks is not a warning sign. They are someone new in pain: offer and book their first visit as "Someone new who is in pain" says, with the accident in note_for_chiropractor. Do not tell them the chiropractor has to see it first.'
+}
 
 /**
  * The form answer that has to reach the chiropractor before anyone books --
@@ -136,8 +176,7 @@ const ALARM = /\b(?:incontinencia|no puedo orinar|(?:al|para) orinar|sangre en l
  */
 export function formSymptomToHandOver(answers: LeadFormAnswer[]): string | null {
   for (const { answer } of answers) {
-    const text = foldText(answer)
-    if (ALARM.test(text)) return answer
+    if (namesWarningSign(answer)) return answer
   }
   return null
 }

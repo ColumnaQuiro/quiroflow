@@ -441,6 +441,12 @@ async function runOnce(
      */
     mustHandOver?: string | null
     /**
+     * Why a hand_over_to_colleague with this reason is refused, or null when
+     * it stands: someone new whose only reason is an old accident is booked,
+     * not handed over (oldInjuryHandOverRefusal, 4 Dec 2026).
+     */
+    refuseHandOver?: ((reason: string) => string | null) | null
+    /**
      * Offer book_appointment (receptionistBooking.ts): only when the reply is
      * sent without review, so a calendar change is never made behind a draft
      * a person has not read yet.
@@ -1030,7 +1036,10 @@ async function runOnce(
           const reason = String((use.input as { reason?: unknown })?.reason ?? '').trim().slice(0, 300)
           // The handover stands either way: a reason that says nothing is
           // asked for again, never a cause to lose the handover itself.
-          if (handoverReasonSaysNothing(reason)) {
+          const refusal = mustHandOver ? null : opts.refuseHandOver?.(reason) ?? null
+          if (refusal) {
+            result = { content: refusal, isError: true }
+          } else if (handoverReasonSaysNothing(reason)) {
             handedOver = handedOver ?? UNEXPLAINED_HANDOVER_REASON
             result = { content: `Your colleagues have been told, but "${reason}" tells them nothing. Call hand_over_to_colleague again with the reason as one full sentence in Spanish: what the person needs and why you handed it over.`, isError: true }
           } else {

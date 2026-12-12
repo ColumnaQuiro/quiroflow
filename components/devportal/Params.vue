@@ -6,6 +6,7 @@ export interface Param {
   description: string
 }
 defineProps<{ params: Param[]; title?: string }>()
+const { tr } = useDevPortal()
 </script>
 
 <template>
@@ -17,8 +18,8 @@ defineProps<{ params: Param[]; title?: string }>()
              no table header and its first parameter becomes one. -->
         <thead>
           <tr class="border-b border-line-row text-left text-[12px] text-ink-faint">
-            <th class="w-[30%] px-3 py-2 font-normal">Name</th>
-            <th class="px-3 py-2 font-normal">Description</th>
+            <th class="w-[30%] px-3 py-2 font-normal">{{ tr('Name', 'Nombre') }}</th>
+            <th class="px-3 py-2 font-normal">{{ tr('Description', 'Descripción') }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-line-row">
@@ -26,7 +27,7 @@ defineProps<{ params: Param[]; title?: string }>()
             <td class="w-[30%] px-3 py-2">
               <code class="font-mono text-[12px] text-ink-900">{{ param.name }}</code>
               <p class="mt-0.5 tabular-nums text-[11.5px] text-ink-faint">
-                {{ param.type }}<span v-if="param.required" class="text-danger-text"> · required</span>
+                {{ param.type }}<span v-if="param.required" class="text-danger-text"> · {{ tr('required', 'obligatorio') }}</span>
               </p>
             </td>
             <td class="px-3 py-2 leading-relaxed text-ink-muted2">

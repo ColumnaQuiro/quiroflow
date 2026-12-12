@@ -9,6 +9,7 @@ import { DEV_PORTAL_SLUGS } from '~/utils/devPortal'
 //   /llms-full.txt     every page in one file
 //   /skill.md          a skill file for coding agents
 //   /<slug>.md         one page as Markdown (also /developers/<slug>.md)
+//   /es/...            llms.txt, llms-full.txt and <slug>.md in Spanish
 //   /mcp               the docs MCP server (also /developers/mcp)
 //   /developers/search the portal's own search box, as JSON
 //
@@ -22,8 +23,9 @@ import { DEV_PORTAL_SLUGS } from '~/utils/devPortal'
 // hosts, like the pages themselves, and lets everything else through after a
 // couple of string checks.
 
-const PAGE_MD = /^\/(?:developers\/)?([a-z0-9-]+)\.md$/
-const PAGE_HTML = /^\/(?:developers\/)?([a-z0-9-]+)\/?$/
+const PAGE_MD = /^\/(?:developers\/)?(es\/)?([a-z0-9-]+)\.md$/
+const PAGE_HTML = /^\/(?:developers\/)?(es\/)?([a-z0-9-]+)\/?$/
+const SPANISH = /^\/(?:developers\/)?es\//
 
 export default defineEventHandler(async (event) => {
   const path = event.path.split('?')[0]!
@@ -32,17 +34,16 @@ export default defineEventHandler(async (event) => {
 
   if (event.method !== 'GET' && event.method !== 'HEAD') return
 
-  if (path === '/llms.txt' || path === '/developers/llms.txt') {
-    return send(event, 'text/plain', devPortalLlmsTxt())
-  }
-  if (path === '/llms-full.txt' || path === '/developers/llms-full.txt') {
-    return send(event, 'text/plain', await devPortalLlmsFull())
-  }
+  // /llms.txt, /es/llms.txt, and each under /developers.
+  const lang = SPANISH.test(path) ? 'es' : 'en'
+  const file = path.replace(/^\/(?:developers\/)?(?:es\/)?(?=llms)/, '/')
+  if (file === '/llms.txt') return send(event, 'text/plain', devPortalLlmsTxt(lang))
+  if (file === '/llms-full.txt') return send(event, 'text/plain', await devPortalLlmsFull(lang))
   // The portal's own ⌘K search, the same ranking the MCP server's search tool
   // uses. Under /developers on both hosts: no page has that slug.
   if (path === '/developers/search') {
     const query = String(getQuery(event).q ?? '').slice(0, 200)
-    const hits = query.trim() ? await searchDocs(query, 10) : []
+    const hits = query.trim() ? await searchDocs(query, 10, getQuery(event).lang === 'es' ? 'es' : 'en') : []
     setHeader(event, 'Cache-Control', 'public, max-age=300')
     return { hits: hits.map(({ slug, page, heading, url, snippet }) => ({ slug, page, heading, anchor: url.split('#')[1] ?? '', snippet: plainSnippet(snippet) })) }
   }
@@ -51,13 +52,13 @@ export default defineEventHandler(async (event) => {
     return send(event, 'text/markdown', devPortalSkill())
   }
 
-  const markdownSlug = path.match(PAGE_MD)?.[1]
-  const htmlSlug = path.match(PAGE_HTML)?.[1]
+  const markdownSlug = path.match(PAGE_MD)?.[2]
+  const htmlSlug = path.match(PAGE_HTML)?.[2]
   const wantsMarkdown = !!htmlSlug && /^text\/markdown/i.test(getRequestHeader(event, 'accept') ?? '')
   const slug = markdownSlug ?? (wantsMarkdown ? htmlSlug : undefined)
   if (!slug || !DEV_PORTAL_SLUGS.includes(slug)) return
 
-  const markdown = await devPortalPageMarkdown(slug)
+  const markdown = await devPortalPageMarkdown(slug, lang)
   if (markdown === null) return
   if (wantsMarkdown) setHeader(event, 'Vary', 'Accept')
   return send(event, 'text/markdown', markdown)

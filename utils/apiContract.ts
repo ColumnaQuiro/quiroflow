@@ -48,7 +48,7 @@ export const API_SCOPES = [
   { key: 'appointments:read', group: 'Appointments', en: 'Read appointments and availability', es: 'Leer citas y disponibilidad' },
   { key: 'appointments:write', group: 'Appointments', en: 'Book, reschedule and cancel appointments', es: 'Reservar, reprogramar y cancelar citas' },
   { key: 'catalog:read', group: 'Catalog', en: 'Read clinics, practitioners, appointment types and services', es: 'Leer clínicas, profesionales, tipos de cita y servicios' },
-  { key: 'billing:read', group: 'Billing', en: 'Read invoices and payments', es: 'Leer facturas y pagos' },
+  { key: 'billing:read', group: 'Billing', en: 'Read invoices and payments', es: 'Leer recibos y pagos' },
   // Migrating a clinic in from its previous software: past receipts and the
   // payments against them, marked as imported, never facturas. Apart from
   // billing:read on purpose -- reading money and rewriting its history are

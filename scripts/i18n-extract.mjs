@@ -52,7 +52,16 @@ const DIRS = [
 //    which is created in the clinic's own language, not shown through t(),
 //    and the sample values a WhatsApp template is reviewed with (`example`),
 //    which go to Meta in the template's language.
-const SKIP_FILES = [/^pages\/legal\//, /^utils\/legalSubprocessors\.ts$/]
+//  - the developer portal, which is English and Spanish only, each page
+//    holding both (utils/devPortal.ts). Its [en, es] pairs and { en, es }
+//    objects would otherwise ask for Portuguese and German nobody reads.
+const SKIP_FILES = [
+  /^pages\/legal\//,
+  /^utils\/legalSubprocessors\.ts$/,
+  /^pages\/developers\//,
+  /^components\/devportal\//,
+  /^layouts\/developers\.vue$/,
+]
 const SKIP_OBJECT_PROPS = new Set(['body', 'subject', 'html', 'example'])
 
 function walk(p, out) {

@@ -1,4 +1,4 @@
-import { DEV_PORTAL_SLUGS } from '../../../utils/devPortal'
+import { DEV_PORTAL_PAGES, DEV_PORTAL_SLUGS } from '../../../utils/devPortal'
 
 describe('Developer portal', () => {
   it('smoke-tests the developer portal, at both of the URL shapes it is served at', () => {
@@ -105,5 +105,50 @@ describe('Developer portal', () => {
     rpc({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'search_quiroflow_docs', arguments: { query: 'webhook signature' } } })
       .its('body.result.content.0.text')
       .should('contain', 'https://developers.quiroflow.com/webhooks#verifying-the-signature')
+  })
+
+  // Spanish beside English (utils/devPortal.ts): the same page component at
+  // /es/<slug>, registered by pages:extend. A broken /es route 404s only in
+  // Spanish, which nobody reading the English would notice.
+  it('serves every page in Spanish too, and its Markdown, llms.txt and search', () => {
+    for (const slug of DEV_PORTAL_SLUGS) {
+      cy.visit(`/es/${slug}`)
+      cy.location('pathname').should('eq', `/es/${slug}`)
+      cy.contains('a', 'Introducción').should('be.visible')
+    }
+    cy.visit('/developers/es/authentication')
+    cy.get('html').should('have.attr', 'lang', 'es')
+    cy.get('h1').should('have.text', 'Autenticación')
+    cy.get('link[rel="alternate"][hreflang="en"]').should('have.attr', 'href', 'https://developers.quiroflow.com/authentication')
+    // The switch goes to the same page in the other language.
+    cy.contains('a', /^\s*EN\s*$/).click()
+    cy.location('pathname').should('eq', '/developers/authentication')
+    cy.get('h1').should('have.text', 'Authentication')
+
+    const docsHost = { Host: 'developers.localtest.me' }
+    cy.request({ url: '/es/llms.txt', headers: docsHost }).then((res) => {
+      expect(res.body).to.match(/^# API de QuiroFlow\n/)
+      for (const page of DEV_PORTAL_PAGES.filter((p) => p.esSummary)) {
+        expect(res.body, `es/llms.txt lists ${page.slug}`).to.contain(`https://developers.quiroflow.com/es/${page.slug}.md`)
+      }
+    })
+    cy.request('/es/rate-limits.md').then((res) => {
+      expect(res.body).to.match(/^# Límites de uso\n/)
+      expect(res.body).not.to.contain('Copiar página')
+    })
+    cy.request({ url: '/sitemap.xml', headers: docsHost }).its('body').should('contain', 'https://developers.quiroflow.com/es/webhooks<')
+
+    // The ⌘K box searches the language being read, accents or not.
+    cy.request('/developers/search?q=firma%20webhook&lang=es')
+      .its('body.hits.0')
+      .should('include', { slug: 'webhooks', anchor: 'verificar-la-firma' })
+    cy.request({
+      method: 'POST',
+      url: '/mcp',
+      headers: { Accept: 'application/json, text/event-stream' },
+      body: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'search_quiroflow_docs', arguments: { query: 'autenticacion', language: 'es' } } },
+    })
+      .its('body.result.content.0.text')
+      .should('contain', 'https://developers.quiroflow.com/es/authentication')
   })
 })

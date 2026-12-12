@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { DEV_PORTAL_ORIGIN, DEV_PORTAL_SLUGS, headingAnchor } from '~/utils/devPortal'
+import { DEV_PORTAL_ORIGIN, devPortalPath, headingAnchor } from '~/utils/devPortal'
 
 defineProps<{ title: string; lead?: string }>()
 
-const route = useRoute()
-const { link } = useDevPortal()
-
-// Both URL shapes end in the slug.
-const slug = computed(() => DEV_PORTAL_SLUGS.find((s) => route.path === `/${s}` || route.path === `/developers/${s}`) ?? 'introduction')
+// The slug and language come from the URL, in any of its shapes.
+const { link, lang, slug, hasSpanish, tr } = useDevPortal()
 const markdownUrl = computed(() => `${link(slug.value)}.md`)
 
 // Headings get ids from their text, so a section can be linked to and the
@@ -73,7 +70,10 @@ async function copyPage() {
   setTimeout(() => (copied.value = false), 1800)
 }
 
-const askAbout = computed(() => `Read ${DEV_PORTAL_ORIGIN}/${slug.value}.md so I can ask questions about it.`)
+const askAbout = computed(() => {
+  const url = `${DEV_PORTAL_ORIGIN}${devPortalPath(slug.value, true, lang.value)}.md`
+  return tr(`Read ${url} so I can ask questions about it.`, `Lee ${url} para que pueda hacerte preguntas sobre ella.`)
+})
 const claudeUrl = computed(() => `https://claude.ai/new?q=${encodeURIComponent(askAbout.value)}`)
 const chatGptUrl = computed(() => `https://chatgpt.com/?hints=search&q=${encodeURIComponent(askAbout.value)}`)
 </script>
@@ -92,12 +92,12 @@ const chatGptUrl = computed(() => `https://chatgpt.com/?hints=search&q=${encodeU
                 <rect x="6.5" y="6.5" width="10" height="10" rx="2" />
                 <path d="M13.5 6.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v7A1.5 1.5 0 0 0 5 13.5h1.5" />
               </svg>
-              {{ copied ? 'Copied' : 'Copy page' }}
+              {{ copied ? tr('Copied', 'Copiada') : tr('Copy page', 'Copiar página') }}
             </button>
             <button
               type="button"
               class="flex items-center rounded-r-ctl border-l border-line-control px-2 hover:bg-surface-subtle"
-              aria-label="More ways to read this page"
+              :aria-label="tr('More ways to read this page', 'Más formas de leer esta página')"
               :aria-expanded="menuOpen"
               @click="menuOpen = !menuOpen"
             >
@@ -109,30 +109,36 @@ const chatGptUrl = computed(() => `https://chatgpt.com/?hints=search&q=${encodeU
 
           <div v-if="menuOpen" class="absolute right-0 top-10 z-20 w-[260px] rounded-card border border-line bg-surface p-1 shadow-popover">
             <button type="button" class="dp-menu-item" @click="copyPage">
-              <span class="text-ink-900">Copy page</span>
-              <span>As Markdown, for an AI tool</span>
+              <span class="text-ink-900">{{ tr('Copy page', 'Copiar página') }}</span>
+              <span>{{ tr('As Markdown, for an AI tool', 'En Markdown, para una herramienta de IA') }}</span>
             </button>
             <a :href="markdownUrl" target="_blank" rel="noopener" class="dp-menu-item">
-              <span class="text-ink-900">View as Markdown</span>
-              <span>This page as plain text</span>
+              <span class="text-ink-900">{{ tr('View as Markdown', 'Ver en Markdown') }}</span>
+              <span>{{ tr('This page as plain text', 'Esta página como texto plano') }}</span>
             </a>
             <a :href="claudeUrl" target="_blank" rel="noopener" class="dp-menu-item">
-              <span class="text-ink-900">Open in Claude</span>
-              <span>Ask questions about this page</span>
+              <span class="text-ink-900">{{ tr('Open in Claude', 'Abrir en Claude') }}</span>
+              <span>{{ tr('Ask questions about this page', 'Pregunta sobre esta página') }}</span>
             </a>
             <a :href="chatGptUrl" target="_blank" rel="noopener" class="dp-menu-item">
-              <span class="text-ink-900">Open in ChatGPT</span>
-              <span>Ask questions about this page</span>
+              <span class="text-ink-900">{{ tr('Open in ChatGPT', 'Abrir en ChatGPT') }}</span>
+              <span>{{ tr('Ask questions about this page', 'Pregunta sobre esta página') }}</span>
             </a>
             <NuxtLink :to="link('ai-tools')" class="dp-menu-item" @click="menuOpen = false">
-              <span class="text-ink-900">Connect your editor</span>
-              <span>These docs as an MCP server</span>
+              <span class="text-ink-900">{{ tr('Connect your editor', 'Conecta tu editor') }}</span>
+              <span>{{ tr('These docs as an MCP server', 'Esta documentación como servidor MCP') }}</span>
             </NuxtLink>
           </div>
         </div>
       </div>
 
       <p v-if="lead" class="mt-2.5 text-[15px] leading-relaxed text-ink-muted2">{{ lead }}</p>
+      <!-- A Spanish URL for a page that has no Spanish yet shows the English
+           body (utils/devPortal.ts); this says so, in Spanish. -->
+      <p v-if="lang === 'es' && !hasSpanish" data-md-skip class="mt-4 border-l-2 border-line-control pl-3 text-[13px] text-ink-muted2">
+        Esta página aún no está traducida: te la mostramos en inglés.
+        <NuxtLink :to="link(slug, 'en')" hreflang="en" class="text-ink-900 underline decoration-line-control underline-offset-[3px]">Ver la versión en inglés</NuxtLink>
+      </p>
       <div ref="body" class="dp-prose mt-8">
         <slot />
       </div>
@@ -141,7 +147,7 @@ const chatGptUrl = computed(() => `https://chatgpt.com/?hints=search&q=${encodeU
     <!-- "On this page", filled in once mounted from the headings themselves. -->
     <aside data-md-skip class="hidden w-[188px] shrink-0 xl:block">
       <div v-if="headings.length > 1" class="sticky top-[88px] max-h-[calc(100vh-110px)] overflow-y-auto">
-        <p class="text-[12px] text-ink-faint">On this page</p>
+        <p class="text-[12px] text-ink-faint">{{ tr('On this page', 'En esta página') }}</p>
         <nav class="mt-2 border-l border-line-divider">
           <a
             v-for="h in headings"

@@ -77,7 +77,7 @@ alter table public.ai_assistant_connections enable row level security;
 -- own; whoever manages the clinic's integrations reads the clinic's.
 create policy "ai assistant connections readable" on public.ai_assistant_connections
   for select to authenticated
-  using (user_id = auth.uid() or has_permission(account_id, 'developers_access'));
+  using (user_id = (select auth.uid()) or has_permission(account_id, 'developers_access'));
 
 select public.require_two_factor_on('public.ai_assistant_connections');
 select public.grant_data_api('public.ai_assistant_connections');
@@ -188,7 +188,7 @@ alter table public.ai_assistant_requests enable row level security;
 
 create policy "ai assistant requests readable" on public.ai_assistant_requests
   for select to authenticated
-  using (user_id = auth.uid() or has_permission(account_id, 'developers_access'));
+  using (user_id = (select auth.uid()) or has_permission(account_id, 'developers_access'));
 
 select public.require_two_factor_on('public.ai_assistant_requests');
 select public.grant_data_api('public.ai_assistant_requests');

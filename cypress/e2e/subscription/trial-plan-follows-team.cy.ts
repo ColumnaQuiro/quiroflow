@@ -54,7 +54,7 @@ describe('A trial plan that follows the team', () => {
       // The card the owner adds is for Practice, not for the Solo the trial
       // started on. Stubbed: Stripe is not configured in CI.
       cy.intercept('POST', '/api/billing/subscribe', { statusCode: 200, body: { url: '/subscription?checkout=stub' } }).as('checkout')
-      cy.contains('button', 'Add payment method').click()
+      cy.get('[data-cy=subscription-add-card]').click()
       cy.wait('@checkout').its('request.body.planId').should('eq', 'pro')
 
       // Withdrawing the invite leaves one practitioner again: back to Solo.

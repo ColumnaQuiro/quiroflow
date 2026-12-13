@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { billingMethodLabel, formatEur } from '~/utils/billing'
 import { RECEPTIONIST_BLOCK_PRICE_CENTS, RECEPTIONIST_INCLUDED_REPLIES } from '~/utils/receptionistAllowance'
 
-// Growth and the AI receptionist, added or removed from the Subscription page
-// itself. Both used to be reachable only inside "Change plan", where nobody
-// looking for "add the receptionist" thinks to look.
+// The Add-ons tab (proposal C, 13 Dec 2026): what the plan already includes,
+// then what can be added, each a card with its price and a switch. Turning a
+// switch opens a confirmation with Stripe's own prorated figure before
+// anything is bought or removed.
 //
 // A change goes through the same two routes Change plan uses: /api/billing/
 // preview shows Stripe's own prorated figure before anything is committed,
@@ -17,13 +18,12 @@ import { RECEPTIONIST_BLOCK_PRICE_CENTS, RECEPTIONIST_INCLUDED_REPLIES } from '~
 // (receptionistLineWanted): adding Growth to an account that has the
 // receptionist replaces it.
 //
-// The clinic's own brand in the patient app is the third row and stands
-// apart: no plan and no other add-on includes it, and the trial does not
-// either. It is named in the request only when it is the thing being changed
-// -- the server leaves it as it is otherwise -- so adding the receptionist
-// cannot touch it.
-// Blind Spot (punto ciego) is the fourth, and behaves as the brand does: named
-// only when it is what changes. The trial includes it, as it includes Growth.
+// The clinic's own brand in the patient app stands apart: no plan and no
+// other add-on includes it, and the trial does not either. It is named in the
+// request only when it is the thing being changed -- the server leaves it as
+// it is otherwise -- so adding the receptionist cannot touch it. Blind Spot
+// behaves as the brand does: named only when it is what changes. The trial
+// includes it, as it includes Growth.
 type AddonKey = 'growth' | 'receptionist' | 'branding' | 'blind_spot'
 /** free: complimentary; plan: in the plan's price; growth: inside Growth. */
 type RowState = 'free' | 'plan' | 'growth' | 'on' | 'off'
@@ -31,6 +31,7 @@ interface Prices { monthly_price_cents: number; annual_price_cents: number }
 
 const props = defineProps<{
   planId: string
+  planName: string
   interval: 'monthly' | 'annual'
   extraProfessionals: number
   /** Bought as its own line (subscriptions.growth_addon). */
@@ -44,101 +45,99 @@ const props = defineProps<{
   receptionistPrices: Prices | null
   /** Bought as its own line (subscriptions.branding_addon). */
   brandingOn?: boolean
-  /** Null while the catalogue has no such add-on: the row is then not shown. */
+  /** Null while the catalogue has no such add-on: the card is then not shown. */
   brandingPrices?: Prices | null
   /** Bought as its own line (subscriptions.blind_spot_addon). */
   blindSpotOn?: boolean
-  /** Null while the catalogue has no price for it, or on the Blind Spot plan: the row is then not shown. */
+  /** Null while the catalogue has no price for it, or on the Blind Spot plan: the card is then not shown. */
   blindSpotPrices?: Prices | null
   canManage: boolean
+  /** This month's receptionist replies, under its card once the account has it. */
+  receptionistReplies?: number | null
+  /** For the confirmation: what the month comes to now, ex-IVA, and when it renews. */
+  perMonthCents?: number | null
+  renewalDate?: string | null
+  card?: { brand: string; last4: string | null } | null
 }>()
 const emit = defineEmits<{ changed: [expect: { growth: boolean; receptionist: boolean; branding: boolean; blindSpot: boolean }] }>()
 const t = useT()
+const { formatLongDate } = useDates()
 
 const growthIncluded = computed(() => props.comped || props.planIncludesGrowth)
 const receptionistIncluded = computed(() => growthIncluded.value || props.growthOn)
 
-function priceOf(p: Prices | null) {
+// annual_price_cents is the per-month figure on annual billing, so both read "/mes".
+function priceOf(p: Prices | null | undefined) {
   if (!p) return null
   return props.interval === 'annual' ? p.annual_price_cents : p.monthly_price_cents
 }
 
-const rows = computed(() => [
+interface Row { key: AddonKey; name: string; description: string; price: number | null; state: RowState }
+
+const rows = computed<Row[]>(() => [
   {
-    key: 'growth' as const,
+    key: 'growth',
     name: t('Growth', 'Growth'),
-    description: t(
-      'Lead capture from your ads, the AI receptionist, automations and reputation.',
-      'Captación desde tus anuncios, la recepcionista IA, automatizaciones y reputación.',
-    ),
+    description: t('Lead capture from your ads, automations and reputation.', 'Captación desde tus anuncios, automatizaciones y reputación.'),
     price: priceOf(props.growthPrices),
-    state: (props.comped ? 'free' : growthIncluded.value ? 'plan' : props.growthOn ? 'on' : 'off') as RowState,
+    state: props.comped ? 'free' : growthIncluded.value ? 'plan' : props.growthOn ? 'on' : 'off',
   },
   {
-    key: 'receptionist' as const,
+    key: 'receptionist',
     name: t('AI receptionist', 'Recepcionista IA'),
     // The allowance and its price only for an account that can be charged
-    // for it: a complimentary one pays nothing, extra replies included, and
-    // its page carries no money at all.
+    // for it: a complimentary one pays nothing, extra replies included.
     description: props.comped
       ? t('Answers WhatsApp and books from your calendar.', 'Contesta WhatsApp y reserva desde tu agenda.')
       : t(
-          `Answers WhatsApp and books from your calendar. ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString(t('en-GB', 'es-ES'))} replies a month included; past them, ${formatEur(RECEPTIONIST_BLOCK_PRICE_CENTS)} + IVA per 1,000, only the ones used.`,
-          `Contesta WhatsApp y reserva desde tu agenda. ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} respuestas al mes incluidas; las de más, a ${formatEur(RECEPTIONIST_BLOCK_PRICE_CENTS)} + IVA cada 1.000, solo las que se usen.`,
+          `Answers WhatsApp and books from your calendar. ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} replies a month; past them, ${formatEur(RECEPTIONIST_BLOCK_PRICE_CENTS)} per 1,000 more.`,
+          `Contesta WhatsApp y reserva desde tu agenda. ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} respuestas al mes; pasadas, ${formatEur(RECEPTIONIST_BLOCK_PRICE_CENTS)} por cada 1.000 más.`,
         ),
     price: priceOf(props.receptionistPrices),
-    state: (props.comped ? 'free' : receptionistIncluded.value ? 'growth' : props.receptionistOn ? 'on' : 'off') as RowState,
+    state: props.comped ? 'free' : receptionistIncluded.value ? 'growth' : props.receptionistOn ? 'on' : 'off',
   },
   ...(props.brandingPrices
-    ? [
-        {
-          key: 'branding' as const,
-          name: t('Your brand in the patient app', 'Tu marca en la app de pacientes'),
-          description: t(
-            'Your logo, your name and your colour in the patient app and on the wallet pass, in place of QuiroFlow\'s.',
-            'Tu logo, tu nombre y tu color en la app de pacientes y en el pase de Wallet, en lugar de los de QuiroFlow.',
-          ),
-          price: priceOf(props.brandingPrices),
-          state: (props.comped ? 'free' : props.brandingOn ? 'on' : 'off') as RowState,
-        },
-      ]
+    ? [{
+        key: 'branding' as const,
+        name: t('Your brand in the app', 'Tu marca en la app'),
+        description: t('Your logo, your name and your colour in the patient app and on the Wallet pass.', 'Tu logo, tu nombre y tu color en la app de pacientes y en el pase de Wallet.'),
+        price: priceOf(props.brandingPrices),
+        state: (props.comped ? 'free' : props.brandingOn ? 'on' : 'off') as RowState,
+      }]
     : []),
   ...(props.blindSpotPrices
-    ? [
-        {
-          key: 'blind_spot' as const,
-          name: t('Blind Spot', 'Blind Spot'),
-          description: t(
-            'The blind spot test on any screen: both eyes mapped before and after the adjustment, their history, and a report for the patient.',
-            'La prueba de punto ciego en cualquier pantalla: los dos ojos, antes y después del ajuste, su evolución y un informe para el paciente.',
-          ),
-          price: priceOf(props.blindSpotPrices),
-          state: (props.comped ? 'free' : props.blindSpotOn ? 'on' : 'off') as RowState,
-        },
-      ]
+    ? [{
+        key: 'blind_spot' as const,
+        name: t('Blind Spot', 'Blind Spot'),
+        description: t('The blind spot test on any screen, with its history and a report.', 'La prueba de punto ciego en cualquier pantalla, con su evolución e informe.'),
+        price: priceOf(props.blindSpotPrices),
+        state: (props.comped ? 'free' : props.blindSpotOn ? 'on' : 'off') as RowState,
+      }]
     : []),
 ])
 
-// The trial includes Growth, and the receptionist on an allowance
-// (RECEPTIONIST_TRIAL_REPLIES), but not the branding, so "In your trial" is
-// true of the first two rows only, and adding the branding during a trial
-// gives it now rather than keeping it for later.
-function pillOf(row: { key: AddonKey; state: RowState }) {
-  if (row.key === 'branding' && row.state === 'off' && props.trialing) return { tone: 'chip' as const, label: t('Not in the trial', 'No incluida en la prueba') }
-  return STATE_PILL.value[row.state]
-}
+// Included or bought first; what can still be added after.
+const groups = computed(() =>
+  [
+    { key: 'in-plan', title: t('In your plan', 'En tu plan'), items: rows.value.filter((r) => r.state !== 'off') },
+    { key: 'can-add', title: t('You can add', 'Puedes añadir'), items: rows.value.filter((r) => r.state === 'off') },
+  ].filter((g) => g.items.length),
+)
 
-const STATE_PILL = computed<Record<RowState, { tone: 'brand' | 'success' | 'chip'; label: string }>>(() => ({
-  free: { tone: 'brand' as const, label: t('No charge', 'Sin cargo') },
-  plan: { tone: 'success' as const, label: t('Included in your plan', 'Incluido en tu plan') },
-  growth: { tone: 'success' as const, label: t('Included in Growth', 'Incluida en Growth') },
-  on: { tone: 'success' as const, label: t('Active', 'Activo') },
-  off: { tone: 'chip' as const, label: props.trialing ? t('In your trial', 'En tu prueba') : t('Not added', 'Sin contratar') },
-}))
+/** The grey line beside the name. The trial includes Growth and the receptionist, not the brand. */
+function stateLabel(row: Row): string {
+  if (row.state === 'free') return t('No charge', 'Sin cargo')
+  if (row.state === 'plan') return t(`Included in ${props.planName}`, `Incluido en ${props.planName}`)
+  if (row.state === 'growth') return t('Included in Growth', 'Incluida en Growth')
+  if (row.state === 'on') return t('Added', 'Añadido')
+  if (props.trialing && row.key !== 'branding') return t('In your trial', 'En tu prueba')
+  return ''
+}
 
 // ----------------------------------------------------------- the change
 
 const pending = ref<{ key: AddonKey; on: boolean } | null>(null)
+const pendingRow = computed(() => rows.value.find((r) => r.key === pending.value?.key) ?? null)
 const preview = ref<{ loading: boolean; amountDueCents: number | null; error: string }>({ loading: false, amountDueCents: null, error: '' })
 const confirming = ref(false)
 const confirmError = ref('')
@@ -181,7 +180,7 @@ async function start(key: AddonKey, on: boolean) {
 }
 
 function cancel() {
-  pending.value = null
+  if (!confirming.value) pending.value = null
 }
 
 async function confirm() {
@@ -203,86 +202,110 @@ async function confirm() {
   }
 }
 
-// The receptionist's own card has an "Add" button; it lands here.
+/** The month after the change, ex-IVA. Growth replacing a bought receptionist takes that line off too. */
+const totalAfter = computed(() => {
+  const row = pendingRow.value
+  const p = pending.value
+  if (props.perMonthCents === null || props.perMonthCents === undefined || !row || !p || row.price === null) return null
+  let total = props.perMonthCents + (p.on ? row.price : -row.price)
+  if (row.key === 'growth' && p.on && props.receptionistOn) total -= priceOf(props.receptionistPrices) ?? 0
+  return Math.max(0, total)
+})
+
+// The Plan tab and Settings > Brand open the same confirmation.
 defineExpose({ start })
 </script>
 
 <template>
-  <SubscriptionCard>
-    <div data-cy="subscription-addons">
-      <h3 class="text-[14px] font-semibold text-ink-900">{{ t('Add-ons', 'Complementos') }}</h3>
-      <div
-        v-for="row in rows"
-        :key="row.key"
-        class="mt-3 border-t border-line-divider pt-3"
-        :data-cy="`subscription-addon-${row.key}`"
-      >
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-[13.5px] font-normal text-ink-900">{{ row.name }}</span>
-              <SubscriptionPill :tone="pillOf(row).tone" :data-cy="`subscription-addon-${row.key}-state`">{{ pillOf(row).label }}</SubscriptionPill>
+  <div class="flex flex-col gap-8" data-cy="subscription-addons">
+    <section v-for="group in groups" :key="group.key">
+      <h3 class="inline-flex items-center gap-1 pb-2 text-[13px] font-normal text-ink-muted">
+        {{ group.title }}
+        <SettingsHelpIcon
+          v-if="group.key === 'can-add' && !comped"
+          :text="t('Added to the next invoice, prorated for the days left. Remove one and what you have not used is credited.', 'Se suman a la próxima factura, prorrateados por los días que quedan. Al quitarlos, se descuenta lo que no uses.')"
+        />
+      </h3>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div v-for="row in group.items" :key="row.key" class="flex flex-col gap-2 rounded-[16px] border border-line bg-surface px-[22px] py-5" :data-cy="`subscription-addon-${row.key}`">
+          <div class="flex items-baseline gap-3">
+            <p class="flex-1 text-[16px] font-semibold text-ink-900">{{ row.name }}</p>
+            <p class="text-[13px] text-ink-muted" :data-cy="`subscription-addon-${row.key}-state`">{{ stateLabel(row) }}</p>
+          </div>
+          <p class="flex-1 text-[13px] leading-[1.45] text-ink-muted">{{ row.description }}</p>
+          <div class="mt-1.5 flex min-h-[36px] items-center gap-3">
+            <div class="min-w-0 flex-1 text-[13px] text-ink-muted">
+              <template v-if="row.key === 'receptionist' && row.state !== 'off' && receptionistReplies !== null && receptionistReplies !== undefined">
+                {{ t(`${receptionistReplies.toLocaleString('es-ES')} of ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} this month`, `${receptionistReplies.toLocaleString('es-ES')} de ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} este mes`) }}
+              </template>
+              <NuxtLink v-else-if="row.key === 'branding'" to="/settings/branding" class="text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900">
+                {{ t('See how it looks', 'Ver cómo queda') }}
+              </NuxtLink>
             </div>
-            <p class="mt-1 text-[12.5px] leading-[1.5] text-ink-muted">{{ row.description }}</p>
-          </div>
-          <div class="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end sm:gap-1.5">
-            <span v-if="row.price !== null && (row.state === 'on' || row.state === 'off')" class="tabular-nums text-[13px] font-normal text-ink-900">
-              {{ formatEur(row.price) }}{{ t('/mo + IVA', '/mes + IVA') }}
+            <span v-if="row.state === 'free' || row.state === 'plan' || row.state === 'growth'" class="text-[13px] text-ink-muted">
+              {{ row.state === 'free' ? t('No charge', 'Sin cargo') : t('No extra cost', 'Sin coste extra') }}
             </span>
-            <template v-if="canManage && pending?.key !== row.key">
-              <UiBtn
-                v-if="row.state === 'off'"
-                size="sm"
-                variant="primary"
-                :data-cy="`subscription-addon-${row.key}-add`"
-                @click="start(row.key, true)"
-              >
-                {{ trialing && row.key !== 'branding' ? t('Keep after the trial', 'Mantener tras la prueba') : t('Add', 'Añadir') }}
-              </UiBtn>
-              <UiBtn
-                v-else-if="row.state === 'on'"
-                size="sm"
-                variant="secondary"
-                :data-cy="`subscription-addon-${row.key}-remove`"
-                @click="start(row.key, false)"
-              >
-                {{ t('Remove', 'Quitar') }}
-              </UiBtn>
-            </template>
-          </div>
-        </div>
-
-        <!-- Stripe's figure, never one worked out here: a proration is wrong
-        the moment a credit or a mid-period change is involved. -->
-        <div v-if="pending?.key === row.key" class="mt-3 rounded-ctl border border-line bg-surface-subtle p-3" :data-cy="`subscription-addon-${row.key}-confirm`">
-          <p v-if="pending.on && row.key === 'growth' && receptionistOn" class="mb-1 text-[12.5px] text-ink-700">
-            {{ t('Growth includes the AI receptionist, so its own line comes off.', 'Growth incluye la recepcionista IA, así que su línea aparte se quita.') }}
-          </p>
-          <p v-else-if="!pending.on && row.key === 'growth' && !receptionistOn" class="mb-1 text-[12.5px] text-ink-700">
-            {{ t('The AI receptionist goes with Growth. Add it on its own afterwards if you want to keep it.', 'La recepcionista IA se va con Growth. Añádela aparte después si quieres conservarla.') }}
-          </p>
-          <p class="text-[12.5px] text-ink-muted" data-cy="subscription-addon-preview">
-            <template v-if="preview.loading">{{ t('Working out the charge…', 'Calculando el cargo…') }}</template>
-            <template v-else-if="preview.error">{{ preview.error }}</template>
-            <template v-else-if="preview.amountDueCents === null">
-              {{ t('You will add a card and confirm in Stripe.', 'Añadirás una tarjeta y confirmarás en Stripe.') }}
-            </template>
-            <template v-else-if="preview.amountDueCents > 0">
-              {{ t(`Charged today, prorated, IVA included: ${formatEur(preview.amountDueCents)}.`, `Se cobra hoy, prorrateado, IVA incluido: ${formatEur(preview.amountDueCents)}.`) }}
-            </template>
             <template v-else>
-              {{ t('Nothing is charged today; the change shows on your next invoice.', 'Hoy no se cobra nada; el cambio aparece en tu próxima factura.') }}
+              <span v-if="row.price !== null" class="text-[14px] tabular-nums text-ink-900">{{ formatEur(row.price) }}{{ t('/mo', '/mes') }}</span>
+              <SettingsToggle
+                v-if="canManage"
+                tone="ink"
+                :model-value="row.state === 'on'"
+                :aria-label="row.name"
+                :data-cy="`subscription-addon-${row.key}-${row.state === 'on' ? 'remove' : 'add'}`"
+                @update:model-value="(on: boolean) => start(row.key, on)"
+              />
             </template>
-          </p>
-          <p v-if="confirmError" role="alert" class="mt-1.5 text-[12.5px] text-danger-text">{{ confirmError }}</p>
-          <div class="mt-2.5 flex gap-2">
-            <UiBtn size="sm" variant="primary" :disabled="confirming || preview.loading || !!preview.error" data-cy="subscription-addon-confirm" @click="confirm">
-              {{ confirming ? t('Working…', 'Procesando…') : pending.on ? t('Confirm and add', 'Confirmar y añadir') : t('Confirm and remove', 'Confirmar y quitar') }}
-            </UiBtn>
-            <UiBtn size="sm" variant="ghost" :disabled="confirming" @click="cancel">{{ t('Cancel', 'Cancelar') }}</UiBtn>
           </div>
         </div>
       </div>
-    </div>
-  </SubscriptionCard>
+    </section>
+
+    <!-- Stripe's figure, never one worked out here: a proration is wrong the
+         moment a credit or a mid-period change is involved. -->
+    <UiConfirmDialog
+      v-if="pending && pendingRow"
+      :title="pending.on ? t(`Add ${pendingRow.name}`, `Añadir ${pendingRow.name}`) : t(`Remove ${pendingRow.name}`, `Quitar ${pendingRow.name}`)"
+      :confirm-label="confirming ? t('Working…', 'Procesando…') : pending.on ? t('Add', 'Añadir') : t('Remove', 'Quitar')"
+      :cancel-label="t('Cancel', 'Cancelar')"
+      :busy="confirming"
+      :disabled="preview.loading || !!preview.error"
+      @confirm="confirm"
+      @cancel="cancel"
+    >
+      <div class="flex flex-col gap-3" :data-cy="`subscription-addon-${pendingRow.key}-confirm`">
+        <p class="text-[14px] leading-[1.45] text-ink-muted">{{ pendingRow.description }}</p>
+        <p v-if="pending.on && pendingRow.key === 'growth' && receptionistOn" class="text-[14px] text-ink-700">
+          {{ t('Growth includes the AI receptionist, so its own line comes off.', 'Growth incluye la recepcionista IA, así que su línea aparte se quita.') }}
+        </p>
+        <p v-else-if="!pending.on && pendingRow.key === 'growth' && !receptionistOn" class="text-[14px] text-ink-700">
+          {{ t('The AI receptionist goes with Growth. Add it on its own afterwards if you want to keep it.', 'La recepcionista IA se va con Growth. Añádela aparte después si quieres conservarla.') }}
+        </p>
+        <div class="border-b border-line-row text-[14px] text-ink-900">
+          <div v-if="pendingRow.price !== null" class="flex justify-between gap-3 border-t border-line-row py-2.5">
+            <span>{{ t('Each month', 'Cada mes') }}</span>
+            <span class="tabular-nums">{{ pending.on ? '' : '−' }}{{ formatEur(pendingRow.price) }} + IVA</span>
+          </div>
+          <div class="flex justify-between gap-3 border-t border-line-row py-2.5" data-cy="subscription-addon-preview">
+            <span v-if="preview.loading" class="text-ink-muted">{{ t('Working out the charge…', 'Calculando el cargo…') }}</span>
+            <span v-else-if="preview.error" class="text-danger-text">{{ preview.error }}</span>
+            <span v-else-if="preview.amountDueCents === null" class="text-ink-muted">{{ t('You will add a card and confirm in Stripe.', 'Añadirás una tarjeta y confirmarás en Stripe.') }}</span>
+            <template v-else-if="preview.amountDueCents > 0">
+              <span>{{ t('Today, prorated, IVA included', 'Hoy, prorrateado, IVA incluido') }}</span>
+              <span class="tabular-nums">{{ formatEur(preview.amountDueCents) }}</span>
+            </template>
+            <span v-else class="text-ink-muted">{{ t('Nothing is charged today; the change shows on your next invoice.', 'Hoy no se cobra nada; el cambio aparece en tu próxima factura.') }}</span>
+          </div>
+          <div v-if="totalAfter !== null && renewalDate" class="flex justify-between gap-3 border-t border-line-row py-2.5 font-semibold">
+            <span>{{ t(`From ${formatLongDate(renewalDate)}, in total`, `Desde el ${formatLongDate(renewalDate)}, en total`) }}</span>
+            <span class="tabular-nums">{{ formatEur(totalAfter) }} + IVA</span>
+          </div>
+        </div>
+        <p v-if="card && pending.on" class="text-[13px] text-ink-muted">
+          {{ t(`Charged to ${billingMethodLabel(card)}. You can remove it whenever you like and what you have not used is credited.`, `Se cobra a la ${billingMethodLabel(card)}. Puedes quitarlo cuando quieras y se descuenta lo que no uses.`) }}
+        </p>
+        <p v-if="confirmError" role="alert" class="text-[13px] text-danger-text">{{ confirmError }}</p>
+      </div>
+    </UiConfirmDialog>
+  </div>
 </template>

@@ -1,120 +1,104 @@
 <script setup lang="ts">
-import { billingMethodLabel, formatEur, formatRelativeDays } from '~/utils/billing'
+import { formatEur, formatRelativeDays } from '~/utils/billing'
 
-// The number this page exists for. It used to be a fragment of a string in
-// the page header, joined to the status with five literal spaces.
+// The number this page exists for, beside the plan: what will be charged,
+// when, and to which card (proposal C). The card drawn as a card, or a dashed
+// space where it will go. Its one link is the next thing to do: add a card,
+// change it, or update the one that bounced.
 //
-// The amount is the one Stripe will actually take, tax included, and the line
-// under it splits out the IVA -- so the headline can never be confused with
-// the plan's per-month price, which lives on a different card entirely.
+// The amount is the one Stripe will actually take, IVA included, whenever
+// Stripe can say; otherwise the plan's price with IVA, marked as an estimate
+// once there is a subscription to have read it from.
 const props = withDefaults(
   defineProps<{
-    variant: 'active' | 'trial' | 'past_due'
+    variant: 'active' | 'trial' | 'grace' | 'read_only' | 'past_due'
+    /** IVA included. */
     totalCents: number | null
-    subtotalCents?: number | null
-    taxCents?: number | null
     date: string | null
-    card: { brand: string; last4: string | null } | null
-    /** past_due only. */
-    retryDate?: string | null
-    declineReason?: string | null
-    /** Set when the figure is our own arithmetic because Stripe could not be read. */
+    card: { brand: string; last4: string | null; expMonth: number | null; expYear: number | null } | null
+    /**
+     * The subscription has a card behind it, whether or not Stripe could be
+     * read just now: never ask for a card the account already gave.
+     */
+    cardOnFile?: boolean
+    holder?: string | null
+    /** The day the trial ended, for the grace week's "the month counts from". */
+    trialEndedOn?: string | null
+    /** The figure is our own arithmetic because Stripe could not be read. */
     estimated?: boolean
+    busy?: boolean
+    /** On Payments and invoices, where "View payments" would point at itself. */
+    compact?: boolean
   }>(),
-  { subtotalCents: null, taxCents: null, retryDate: null, declineReason: null, estimated: false },
+  { cardOnFile: false, holder: null, trialEndedOn: null, estimated: false, busy: false, compact: false },
 )
-
-const emit = defineEmits<{ portal: [] }>()
+const emit = defineEmits<{ addCard: []; portal: []; payments: [] }>()
 
 const t = useT()
 const { formatLongDate } = useDates()
 const { preference: lang } = useLang()
 
-const eyebrow = computed(() =>
-  props.variant === 'trial'
-    ? t('First payment', 'Primer pago')
-    : props.variant === 'past_due'
-      ? t('Payment failed', 'Pago rechazado')
-      : t('Next payment', 'Próximo pago'),
-)
+const eyebrow = computed(() => {
+  if (props.variant === 'active') return props.date ? `${t('Next payment', 'Próximo pago')} · ${formatRelativeDays(props.date, lang.value)}` : t('Next payment', 'Próximo pago')
+  if (props.variant === 'past_due') return t('Payment pending', 'Pago pendiente')
+  if (props.variant === 'read_only') return t('When you add the card', 'Al añadir la tarjeta')
+  return t('First payment', 'Primer pago')
+})
+const heading = computed(() => {
+  if (props.variant === 'read_only') return t('Charged today', 'Se cobra hoy')
+  if (props.variant === 'grace') return t('When you add the card', 'Al añadir la tarjeta')
+  return props.date ? formatLongDate(props.date) : '—'
+})
+const needsCard = computed(() => !(props.card || props.cardOnFile) || props.variant === 'grace' || props.variant === 'read_only')
 </script>
 
 <template>
-  <SubscriptionCard :tone="variant === 'past_due' ? 'danger' : 'default'">
-    <p
-      class="text-[11px] font-medium uppercase tracking-[0.08em]"
-      :class="variant === 'trial' ? 'text-info-text' : variant === 'past_due' ? 'text-danger-text' : 'text-ink-muted'"
-    >
-      {{ eyebrow }}
-    </p>
-
-    <p
-      class="mt-2.5 text-[29px] font-semibold tracking-tightTitle"
-      :class="variant === 'past_due' ? 'text-danger-text' : 'text-ink-900'"
-    >
-      {{ totalCents === null ? '—' : formatEur(totalCents) }}
-    </p>
-    <p v-if="subtotalCents !== null && taxCents" class="mt-1 text-[12.5px] text-ink-muted">
-      {{ formatEur(subtotalCents) }} + {{ formatEur(taxCents) }} {{ t('IVA', 'IVA') }}
-    </p>
-    <p v-else-if="totalCents !== null" class="mt-1 text-[12.5px] text-ink-muted">{{ t('+ IVA', '+ IVA') }}</p>
-    <p v-if="estimated" class="mt-1 text-[12px] text-ink-muted">
-      {{ t('Estimated — Stripe confirms the exact figure on the invoice.', 'Estimado: Stripe confirma la cifra exacta en la factura.') }}
-    </p>
-
-    <div class="my-3.5 h-px bg-line-divider" />
-
-    <div v-if="date" class="flex items-center gap-2">
-      <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" class="h-[15px] w-[15px] shrink-0 text-ink-muted">
-        <rect x="2.6" y="3.8" width="12.8" height="11" rx="2.2" stroke="currentColor" stroke-width="1.4" />
-        <path d="M2.6 7.2H15.4" stroke="currentColor" stroke-width="1.4" />
-        <path d="M6.2 2.4V5M11.8 2.4V5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-      </svg>
-      <span class="flex-1 text-[13.5px] font-normal text-ink-700">{{ formatLongDate(date) }}</span>
-      <span class="text-[12.5px] text-ink-muted">{{ formatRelativeDays(date, lang) }}</span>
+  <section class="flex flex-col gap-[18px] rounded-[16px] border border-line bg-surface px-6 py-[22px]" :aria-label="t('Payment', 'Pago')" data-cy="subscription-next-payment">
+    <div class="flex flex-col gap-0.5">
+      <p class="text-[13px] text-ink-muted">{{ eyebrow }}</p>
+      <p class="text-[16px] font-semibold text-ink-900">{{ heading }}</p>
     </div>
-
-    <div v-if="card" class="mt-2.5 flex items-center gap-2">
-      <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" class="h-[15px] w-[15px] shrink-0 text-ink-muted">
-        <rect x="2.4" y="4.4" width="13.2" height="9.2" rx="2" stroke="currentColor" stroke-width="1.4" />
-        <path d="M2.4 7.6h13.2" stroke="currentColor" stroke-width="1.4" />
-      </svg>
-      <span class="flex-1 tabular-nums text-[13px] capitalize text-ink-500">{{ billingMethodLabel(card) }}</span>
-    </div>
-
-    <!-- Trial: there is nothing to charge yet, and saying so is the point. -->
-    <div v-if="variant === 'trial' && !card" class="mt-2.5 flex items-start gap-2 rounded-ctl border border-info-border bg-info-bg px-3 py-2.5">
-      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="mt-px h-3.5 w-3.5 shrink-0 text-info-text">
-        <circle cx="8" cy="8" r="5.9" stroke="currentColor" stroke-width="1.4" />
-        <path d="M8 5.2v.2M8 7.4v3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-      </svg>
-      <p class="text-[12.5px] leading-[1.5] text-ink-700">{{ t('No card on file yet.', 'Todavía no hay tarjeta guardada.') }}</p>
-    </div>
-
-    <div v-if="variant === 'past_due'" class="mt-2.5 space-y-1.5">
-      <p v-if="declineReason" class="text-[12.5px] leading-[1.5] text-ink-700">{{ declineReason }}</p>
-      <p v-if="retryDate" class="text-[12.5px] text-ink-muted">
-        {{ t('We try again on', 'Lo intentamos de nuevo el') }} {{ formatLongDate(retryDate) }}.
+    <div>
+      <p class="text-[30px] font-semibold tracking-[-0.02em] tabular-nums text-ink-900" data-cy="subscription-next-payment-amount">
+        {{ totalCents === null ? '—' : formatEur(totalCents) }}<span class="text-[14px] font-normal tracking-normal text-ink-muted"> {{ t('incl. IVA', 'con IVA') }}</span>
+      </p>
+      <p v-if="estimated && (variant === 'active' || variant === 'past_due')" class="mt-1 text-[13px] text-ink-muted">
+        {{ t('Estimated — Stripe confirms the exact figure on the invoice.', 'Estimado: Stripe confirma la cifra exacta en la factura.') }}
       </p>
     </div>
 
-    <div class="mt-3.5 border-t border-line-divider pt-3">
-      <button
-        v-if="variant !== 'active'"
-        type="button"
-        class="flex h-9 touch:h-11 w-full items-center justify-center gap-1.5 rounded-ctl text-[13.5px] font-normal outline-none focus-visible:shadow-focus lg:h-10"
-        :class="variant === 'past_due' ? 'bg-danger-text text-danger-on' : 'bg-brand text-brand-on hover:bg-brand-hover'"
-        @click="emit('portal')"
-      >
-        {{ variant === 'past_due' ? t('Update card in Stripe', 'Actualizar tarjeta en Stripe') : t('Add payment method', 'Añadir método de pago') }}
-        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3">
-          <path d="M6 3.4h6.6V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-          <path d="M12.6 3.4L4.2 11.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-        </svg>
-      </button>
-      <SubscriptionOutboundLink v-else as="button" @click="emit('portal')">
-        {{ t('View upcoming invoice in Stripe', 'Ver la próxima factura en Stripe') }}
-      </SubscriptionOutboundLink>
+    <SubscriptionCardArt v-if="card && !needsCard" :card="card" :holder="holder" />
+    <div v-else class="flex aspect-[1.6] w-full max-w-[236px] items-center justify-center rounded-[14px] border border-dashed border-line-control">
+      <p class="text-[13px] text-ink-muted">{{ needsCard ? t('No card yet', 'Todavía no hay tarjeta') : t('Card on file', 'Tarjeta guardada') }}</p>
     </div>
-  </SubscriptionCard>
+
+    <p v-if="variant === 'past_due' && !needsCard" class="text-[13px] text-ink-muted">{{ t('This card was declined.', 'Esta tarjeta fue rechazada.') }}</p>
+    <p v-if="variant === 'grace' && trialEndedOn" class="text-[13px] text-ink-muted">
+      {{ t(`The month counts from ${formatLongDate(trialEndedOn)}, the day the trial ended.`, `El mes cuenta desde el ${formatLongDate(trialEndedOn)}, el día que terminó la prueba.`) }}
+    </p>
+
+    <div class="flex flex-wrap gap-4">
+      <button
+        v-if="needsCard"
+        type="button"
+        class="text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900 disabled:opacity-50"
+        :disabled="busy"
+        data-cy="subscription-add-card"
+        @click="emit('addCard')"
+      >
+        {{ t('Add a card', 'Añadir tarjeta') }}
+      </button>
+      <SubscriptionOutboundLink v-else as="button" data-cy="subscription-update-card" @click="emit('portal')">
+        {{ variant === 'past_due' ? t('Update card', 'Actualizar tarjeta') : t('Change card', 'Cambiar tarjeta') }}
+      </SubscriptionOutboundLink>
+      <button
+        v-if="variant === 'active' && !compact"
+        type="button"
+        class="text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
+        @click="emit('payments')"
+      >
+        {{ t('View payments', 'Ver pagos') }}
+      </button>
+    </div>
+  </section>
 </template>

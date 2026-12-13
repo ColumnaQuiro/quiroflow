@@ -28,7 +28,7 @@ describe('Adding a payment method', () => {
       cy.visit('/subscription')
       stubBoth()
 
-      cy.contains('button', 'Add payment method').click()
+      cy.get('[data-cy=subscription-add-card]').click()
 
       cy.wait('@checkout').its('request.body').should((body) => {
         // The plan they are already trialing, so there is nothing to ask
@@ -55,10 +55,10 @@ describe('Adding a payment method', () => {
       cy.visit('/subscription')
       stubBoth()
 
-      // Whatever this button reads -- "Manage payment method" with a card on
-      // file, "Add payment method" without one -- an account WITH a customer
-      // belongs in the portal, which is the right tool once it exists.
-      cy.contains('button', /payment method/i).click()
+      // Whatever the card link reads -- "Change card" with a card on file,
+      // "Add a card" without one -- an account WITH a customer belongs in the
+      // portal, which is the right tool once it exists.
+      cy.get('[data-cy=subscription-update-card], [data-cy=subscription-add-card]').first().click()
       cy.wait('@portal')
       cy.get('@checkout.all').should('have.length', 0)
     })
@@ -81,15 +81,13 @@ describe('Adding a payment method', () => {
       cy.visit('/subscription')
       stubBoth()
 
-      // Nothing left to cancel or manage in Stripe, so the card that hands
-      // over to it for both is gone from Billing. Checked first: the click
-      // below navigates away.
-      cy.contains('button', 'Billing').click()
-      cy.contains('No billing details yet').should('be.visible')
-      cy.contains('Card and billing data live in Stripe').should('not.exist')
-      cy.contains('button', 'Plan').click()
+      // Nothing left to cancel in Stripe, so Payments and invoices offers no
+      // cancellation. Checked first: the click below navigates away.
+      cy.get('[data-cy=subscription-tab-payments]').click()
+      cy.get('[data-cy=subscription-cancel]').should('not.exist')
+      cy.get('[data-cy=subscription-tab-plan]').click()
 
-      cy.contains('button', /payment method/i).click()
+      cy.get('[data-cy=subscription-add-card]').click()
       cy.wait('@checkout')
       cy.get('@portal.all').should('have.length', 0)
     })
@@ -107,9 +105,7 @@ describe('Adding a payment method', () => {
 
       // Before: a plain trial is asked, in both places.
       cy.contains('[data-cy=trial-banner] a', 'Add a card').should('be.visible')
-      cy.get('[data-test="trial-banner"]').within(() => {
-        cy.contains('button', 'Add payment method').should('be.visible')
-      })
+      cy.get('[data-cy=subscription-add-card]').should('be.visible')
 
       cy.task('db:setSubscriptionStripeIds', {
         accountId: account.accountId,
@@ -118,11 +114,11 @@ describe('Adding a payment method', () => {
       })
       cy.reload()
 
-      cy.get('[data-test="trial-banner"]').within(() => {
+      cy.get('[data-cy=subscription-trial-notice]').within(() => {
         cy.contains('Your card is on file and nothing has been charged yet.').should('be.visible')
         cy.contains('The first payment is taken on').should('be.visible')
-        cy.contains('button', 'Add payment method').should('not.exist')
       })
+      cy.get('[data-cy=subscription-add-card]').should('not.exist')
       cy.contains('[data-cy=trial-banner] a', 'Add a card').should('not.exist')
     })
   })
@@ -147,7 +143,7 @@ describe('Adding a payment method', () => {
         body: { statusMessage: 'Platform billing Stripe is not configured on this deployment' },
       }).as('portal')
 
-      cy.contains('button', /payment method/i).click()
+      cy.get('[data-cy=subscription-update-card]').click()
       cy.wait('@portal')
 
       // The reason Stripe gave, on screen -- and the page still where it was,

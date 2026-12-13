@@ -1,5 +1,6 @@
-// The Add-ons card on the Subscription page: Growth and the AI receptionist
-// added or removed there, without going through "Change plan".
+// The Add-ons tab on the Subscription page: Growth, the AI receptionist and
+// the brand switched on or off there, without going through "Change plan".
+// The switch opens a confirmation (ConfirmDialog) with Stripe's charge first.
 //
 // /api/billing/preview and /api/billing/subscribe are stubbed for the same
 // reason as the other subscription specs -- they call Stripe, which CI does not
@@ -17,42 +18,35 @@ function seedActiveSubscriber() {
   })
 }
 
-describe('The Add-ons card', () => {
+function openAddons() {
+  cy.visit('/subscription')
+  cy.get('[data-cy=subscription-tab-addons]', { timeout: 20000 }).click()
+}
+
+describe('The Add-ons tab', () => {
   it('adds the AI receptionist from the Subscription page, showing Stripe\'s charge first', () => {
     seedActiveSubscriber().then(() => {
       cy.intercept('POST', '/api/billing/preview', { statusCode: 200, body: { previewable: true, amountDueCents: 1530, taxCents: 266, currency: 'eur' } }).as('preview')
       cy.intercept('POST', '/api/billing/subscribe', { statusCode: 200, body: { updated: true } }).as('subscribe')
-      cy.visit('/subscription')
+      openAddons()
 
-      cy.get('[data-cy=subscription-addon-receptionist]', { timeout: 20000 }).scrollIntoView()
-      cy.get('[data-cy=subscription-addon-receptionist-state]').should('have.text', 'Not added')
+      cy.get('[data-cy=subscription-addon-receptionist]').scrollIntoView()
+      cy.get('[data-cy=subscription-addon-receptionist-add]').should('have.attr', 'aria-checked', 'false')
       cy.get('[data-cy=subscription-addon-receptionist]').should('contain', '19,00')
       cy.get('[data-cy=subscription-addon-receptionist-add]').click()
 
       cy.wait('@preview').its('request.body').should('deep.equal', { planId: 'starter', interval: 'monthly', extraProfessionals: 0, growth: false, receptionist: true })
       cy.get('[data-cy=subscription-addon-preview]').should('contain', '15,30')
-      cy.get('[data-cy=subscription-addon-confirm]').click()
+      cy.get('[data-cy=confirm-dialog-confirm]').click()
       cy.wait('@subscribe').its('request.body').should('deep.equal', { planId: 'starter', interval: 'monthly', extraProfessionals: 0, growth: false, receptionist: true })
-    })
-  })
-
-  it('opens the same confirmation from the receptionist card\'s Add button', () => {
-    seedActiveSubscriber().then(() => {
-      cy.intercept('POST', '/api/billing/preview', { statusCode: 200, body: { previewable: true, amountDueCents: 0, taxCents: 0, currency: 'eur' } }).as('preview')
-      cy.visit('/subscription')
-      cy.get('[data-cy=subscription-receptionist-add]', { timeout: 20000 }).click()
-      cy.get('[data-cy=subscription-addon-receptionist-confirm]').should('be.visible')
-      cy.wait('@preview').its('request.body.receptionist').should('eq', true)
-      // Not the Change plan panel.
-      cy.contains('h2', 'Change plan').should('not.exist')
     })
   })
 
   it('never charges the receptionist on top of Growth', () => {
     seedActiveSubscriber().then((account) => {
       cy.task('db:setGrowthAddon', { accountId: account.accountId, enabled: true })
-      cy.visit('/subscription')
-      cy.get('[data-cy=subscription-addon-receptionist-state]', { timeout: 20000 }).should('have.text', 'Included in Growth')
+      openAddons()
+      cy.get('[data-cy=subscription-addon-receptionist-state]').should('have.text', 'Included in Growth')
       cy.get('[data-cy=subscription-addon-receptionist-add]').should('not.exist')
       cy.get('[data-cy=subscription-addon-growth-remove]').should('be.visible')
     })
@@ -63,10 +57,11 @@ describe('The Add-ons card', () => {
       cy.setComped(account.accountId, true)
       cy.login(account.email, account.password)
       cy.visit('/subscription')
-      cy.get('[data-cy=subscription-addon-growth-state]', { timeout: 20000 }).should('have.text', 'No charge')
-      cy.get('[data-cy=subscription-addon-receptionist-state]').should('have.text', 'No charge')
-      cy.get('[data-cy=subscription-addons]').should('not.contain', '€')
-      cy.get('[data-cy=subscription-addon-growth-add], [data-cy=subscription-addon-receptionist-add]').should('not.exist')
+      // No tabs and no add-ons: the plan says what it includes instead.
+      cy.get('[data-cy=plan-name]', { timeout: 20000 }).should('be.visible')
+      cy.get('[data-cy=subscription-plan]').should('contain', 'Growth, Your brand and Blind Spot included')
+      cy.get('[data-cy=subscription-tab-addons]').should('not.exist')
+      cy.get('[data-cy=subscription-addons]').should('not.exist')
     })
   })
 
@@ -77,16 +72,16 @@ describe('The Add-ons card', () => {
     seedActiveSubscriber().then(() => {
       cy.intercept('POST', '/api/billing/preview', { statusCode: 200, body: { previewable: true, amountDueCents: 1210, taxCents: 210, currency: 'eur' } }).as('preview')
       cy.intercept('POST', '/api/billing/subscribe', { statusCode: 200, body: { updated: true } }).as('subscribe')
-      cy.visit('/subscription')
+      openAddons()
 
-      cy.get('[data-cy=subscription-addon-branding]', { timeout: 20000 }).scrollIntoView()
-      cy.get('[data-cy=subscription-addon-branding-state]').should('have.text', 'Not added')
+      cy.get('[data-cy=subscription-addon-branding]').scrollIntoView()
+      cy.get('[data-cy=subscription-addon-branding-add]').should('have.attr', 'aria-checked', 'false')
       cy.get('[data-cy=subscription-addon-branding]').should('contain', '15,00')
       cy.get('[data-cy=subscription-addon-branding-add]').click()
 
       cy.wait('@preview').its('request.body').should('deep.equal', { planId: 'starter', interval: 'monthly', extraProfessionals: 0, growth: false, receptionist: false, branding: true })
       cy.get('[data-cy=subscription-addon-preview]').should('contain', '12,10')
-      cy.get('[data-cy=subscription-addon-confirm]').click()
+      cy.get('[data-cy=confirm-dialog-confirm]').click()
       cy.wait('@subscribe').its('request.body').should('deep.equal', { planId: 'starter', interval: 'monthly', extraProfessionals: 0, growth: false, receptionist: false, branding: true })
     })
   })
@@ -104,8 +99,8 @@ describe('The Add-ons card', () => {
     seedActiveSubscriber().then((account) => {
       cy.task('db:updateRows', { table: 'subscriptions', values: { branding_addon: true }, match: { account_id: account.accountId } })
       cy.intercept('POST', '/api/billing/preview', { statusCode: 200, body: { previewable: true, amountDueCents: 0, taxCents: 0, currency: 'eur' } }).as('preview')
-      cy.visit('/subscription')
-      cy.get('[data-cy=subscription-addon-branding-state]', { timeout: 20000 }).should('have.text', 'Active')
+      openAddons()
+      cy.get('[data-cy=subscription-addon-branding-state]').should('have.text', 'Added')
       cy.get('[data-cy=subscription-addon-branding-remove]').click()
       cy.wait('@preview').its('request.body.branding').should('eq', false)
     })

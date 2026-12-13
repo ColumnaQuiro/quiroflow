@@ -8,8 +8,7 @@ describe('Platform billing: trial banner, subscription page, and read-only', () 
       cy.visit('/subscription')
       cy.contains('h1', 'Subscription').should('exist')
       cy.contains('Solo').should('be.visible')
-      cy.contains('Free trial').should('be.visible')
-      cy.contains(/days? left in your free trial/).should('be.visible')
+      cy.get('[data-cy=subscription-trial-notice]').invoke('text').should('match', /Free trial · day \d+ of 30/)
     })
   })
 
@@ -41,25 +40,23 @@ describe('Platform billing: trial banner, subscription page, and read-only', () 
       cy.login(account.email, account.password)
       cy.visit('/subscription')
 
-      // The plan and what it covers still render...
+      // The plan still renders...
       cy.contains('Complimentary').should('be.visible')
-      cy.contains('What the plan covers').should('be.visible')
-      cy.contains('Nothing is charged for this account').should('be.visible')
+      cy.get('[data-cy=plan-amount]').should('have.text', 'No charge')
+      cy.contains('it does not expire and there is no card on file').should('be.visible')
 
       // ...but a comped account is shown no money at all, rather than zeroes:
-      // no price block, no Billing or Payments view, and no way to start
+      // no price block, no tabs (so no Payments view), and no way to start
       // charging an account we agreed not to charge.
       cy.contains('Total per month').should('not.exist')
-      cy.contains('Next payment').should('not.exist')
-      cy.contains('[role="tab"]', 'Billing').should('not.exist')
-      cy.contains('[role="tab"]', 'Payments').should('not.exist')
+      cy.get('[data-cy=subscription-next-payment]').should('not.exist')
+      cy.get('[role="tab"]').should('not.exist')
       cy.contains('button', 'Change plan').should('not.exist')
 
       // No seat ceiling is claimed for an account the trigger will not
       // enforce one against (practitioner_seat_allowance returns null when
       // comped).
-      cy.contains('No seat limit on this account').should('be.visible')
-      cy.contains('seats').should('not.contain', ' of ')
+      cy.get('[data-cy=plan-meter-seats]').should('contain', 'no limit on this account').and('not.contain', ' of ')
     })
   })
 
@@ -72,12 +69,10 @@ describe('Platform billing: trial banner, subscription page, and read-only', () 
       })
       cy.login(account.email, account.password)
       cy.visit('/subscription')
-      // Below the add-ons card, which now lists Blind Spot too: scrolled to first.
       cy.get('[data-cy=subscription-receptionist]', { timeout: 20000 }).scrollIntoView().should('be.visible')
       cy.get('[data-cy=subscription-receptionist-state]').should('have.text', 'No charge')
       cy.get('[data-cy=subscription-receptionist-replies]').should('have.text', '3')
-      cy.get('[data-cy=subscription-receptionist]').invoke('text').should('match', /of 1\.?000 replies included this month/)
-      cy.get('[data-cy=subscription-receptionist-terms]').should('contain', 'pays nothing for it')
+      cy.get('[data-cy=subscription-receptionist]').invoke('text').should('match', /of 1\.?000 replies this month/)
       // Still no money on a comped account's page.
       cy.get('[data-cy=subscription-receptionist]').should('not.contain', '€')
     })
@@ -90,9 +85,10 @@ describe('Platform billing: trial banner, subscription page, and read-only', () 
       cy.task('db:seedReceptionistReplies', { accountId: account.accountId, count: 37 })
       cy.login(account.email, account.password)
       cy.visit('/subscription')
-      cy.get('[data-cy=subscription-receptionist-state]', { timeout: 20000 }).should('have.text', 'In your trial')
+      cy.get('[data-cy=subscription-receptionist-state]', { timeout: 20000 }).should('have.text', 'Free during the trial')
       cy.get('[data-cy=subscription-receptionist-replies]').should('have.text', '37')
       cy.get('[data-cy=subscription-receptionist]').should('contain', 'of 200 replies in the free trial')
+      cy.get('[data-cy=subscription-tab-addons]').click()
       cy.get('[data-cy=subscription-addon-receptionist-state]').should('have.text', 'In your trial')
       cy.get('[data-cy=subscription-addon-growth-state]').should('have.text', 'In your trial')
     })
@@ -102,7 +98,7 @@ describe('Platform billing: trial banner, subscription page, and read-only', () 
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/subscription')
-      cy.get('[data-cy=subscription-receptionist-state]', { timeout: 20000 }).should('have.text', 'In your trial')
+      cy.get('[data-cy=subscription-receptionist-state]', { timeout: 20000 }).should('have.text', 'Free during the trial')
       cy.get('[data-cy=subscription-receptionist-replies]').should('have.text', '0')
     })
   })
@@ -118,7 +114,7 @@ describe('Platform billing: trial banner, subscription page, and read-only', () 
       cy.location('pathname').should('eq', '/subscription')
       cy.contains('h1', 'Subscription').should('exist')
       cy.get('[data-cy=trial-ended-banner]').should('contain.text', 'Your account is read-only')
-      cy.get('[data-cy=trial-ended-add-card]').should('be.visible')
+      cy.get('[data-cy=subscription-add-card]').should('be.visible')
       cy.contains('Solo').should('be.visible')
     })
   })

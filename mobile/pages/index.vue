@@ -44,6 +44,8 @@ async function signOut() {
   await useHabitReminders().clear()
   // Signing out forgets Face ID on this device (composables/useAppLock.ts).
   await useAppLock().forget()
+  // Off this phone's kept logins (composables/useSavedLogins.ts).
+  forgetSavedLoginFor(user.value?.sub)
   await supabase.auth.signOut({ scope: 'local' })
   ;(document.activeElement as HTMLElement | null)?.blur()
   await new Promise((resolve) => setTimeout(resolve, 350))

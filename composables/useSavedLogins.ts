@@ -6,6 +6,7 @@ import {
   upsertSavedLogin,
   type SavedLogin,
 } from '../utils/savedLogins'
+import type { Session } from '@supabase/supabase-js'
 
 // Changing between the accounts kept on this browser (utils/savedLogins.ts):
 // the account menu lists them, and so does /login once signed out.
@@ -17,8 +18,10 @@ import {
 // first clinic -- store, realtime channels, anything a component cached --
 // is left on screen under the second one's session.
 //
-// Web only. The mobile app keeps its session elsewhere and has its own
-// sign-in; nothing there calls this.
+// The mobile app uses it too (mobile/components/StaffAccountsSetting.vue),
+// with its own `home` and three hooks for what only a phone has: the push
+// token follows the account in use, Face ID keeps the new session, and the
+// home-screen widget forgets the clinic being left.
 
 // Where /login reads the address to fill in when a kept login has to give
 // its password again. Not a query parameter: an email address has no
@@ -43,7 +46,19 @@ function writeStored(list: SavedLogin[]) {
   }
 }
 
-export function useSavedLogins() {
+export interface SavedLoginsOptions {
+  /** Where a login opens after changing to it. The web's dashboard by default. */
+  home?: string
+  /** Before the session changes hands, while the one being left still holds it. */
+  beforeSwitch?: () => Promise<void>
+  /** The server refused the other login and the one in use stays: undo beforeSwitch. */
+  switchRefused?: () => Promise<void>
+  /** The other login's session is set; the page has not been loaded again yet. */
+  afterSwitch?: (session: Session) => Promise<void>
+}
+
+export function useSavedLogins(options: SavedLoginsOptions = {}) {
+  const home = options.home ?? '/dashboard'
   const supabase = useSupabaseClient()
   const store = useAccountStore()
   // Empty on the server and until refresh() runs in the browser: storage is
@@ -112,19 +127,25 @@ export function useSavedLogins() {
       if (!target.tokens) return askForPassword(target.email)
       // The one being left, with the tokens it has right now.
       await keepCurrent()
+      await options.beforeSwitch?.()
       // Refused comes back as an error; a token too mangled to read is thrown.
-      const refused = await supabase.auth.setSession(target.tokens).then((r) => !!r.error, () => true)
-      if (refused) {
+      const result = await supabase.auth.setSession(target.tokens).then(
+        (r) => (r.error ? null : r.data.session),
+        () => null,
+      )
+      if (!result) {
         // Refused: signed out from another device, the password changed, or
         // the account is gone. The session in use is untouched. The row stays
         // so the person sees which account it was, and gives its password.
+        await options.switchRefused?.()
         const next = upsertSavedLogin(readStored(), { ...target, tokens: null })
         writeStored(next)
         logins.value = next
         return askForPassword(target.email)
       }
+      await options.afterSwitch?.(result)
       // A full load, not a navigation; see the top of this file.
-      window.location.assign('/dashboard')
+      window.location.assign(home)
     } finally {
       busy.value = false
     }
@@ -159,6 +180,14 @@ export function useSavedLogins() {
   }
 
   return { logins, others, busy, refresh, keepCurrent, keepCurrentIfKeeping, addAnother, switchTo, forget, forgetCurrent }
+}
+
+// Signing out on the phone (mobile/pages/profile.vue and the rest): the same
+// as forgetCurrent, without the composable, which would load the staff
+// context on a patient's screens only to take a row out of storage.
+export function forgetSavedLoginFor(userId: string | null | undefined) {
+  if (!userId) return
+  writeStored(removeSavedLogin(readStored(), userId))
 }
 
 // For plugins/saved-logins.client.ts, which has no component to live in.

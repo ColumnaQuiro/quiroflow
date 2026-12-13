@@ -15,8 +15,17 @@ export default defineNuxtPlugin(async () => {
   await timeboxed(
     (async () => {
       await lock.init()
-      // Opened from closed: always asked, however recently it was used.
-      await lock.lockIfSignedIn()
+      // Opened from closed: always asked, however recently it was used --
+      // except the reload that follows changing account
+      // (useAppSavedLogins.ts), which is the same person a moment later.
+      let justSwitched = false
+      try {
+        justSwitched = sessionStorage.getItem(JUST_SWITCHED_KEY) === '1'
+        sessionStorage.removeItem(JUST_SWITCHED_KEY)
+      } catch {
+        justSwitched = false
+      }
+      if (!justSwitched) await lock.lockIfSignedIn()
     })(),
     1500,
   )

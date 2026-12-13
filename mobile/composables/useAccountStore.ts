@@ -13,6 +13,8 @@ export function useAccountStore() {
   const { context } = usePractitionerContext()
   return reactive({
     accountId: computed(() => context.value?.accountId ?? null),
+    // The name the kept logins go by (composables/useSavedLogins.ts).
+    accountName: computed(() => context.value?.accountName ?? ''),
     teamMember: computed(() => (context.value ? { id: context.value.teamMemberId, full_name: context.value.fullName } : null)),
     isOwner: computed(() => context.value?.isOwner ?? false),
     currentClinicId: computed(() => context.value?.clinicId ?? null),

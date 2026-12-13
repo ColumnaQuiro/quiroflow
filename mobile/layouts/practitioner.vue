@@ -48,6 +48,12 @@ const { keyboardHeight } = useKeyboardInset()
 const { items, isActive } = useStaffNav()
 const { context, loadFailed, retry, clinics } = usePractitionerContext()
 watch(context, (ctx) => { if (ctx) homeWidget.refresh() }, { immediate: true })
+// Once this phone keeps logins (composables/useSavedLogins.ts), the one in use
+// belongs on the list: that is how a login just added gets there, and how a
+// renamed clinic gets its new name. Waits for the context, which names the
+// person and the clinic, and is only there once a second factor owed is given.
+const savedLogins = useSavedLogins()
+watch(() => context.value?.teamMemberId, (id) => { if (id) void savedLogins.keepCurrentIfKeeping() }, { immediate: true })
 // With more than one location, the side menu names the one the app is in.
 const clinicName = computed(() => (clinics.value.length > 1 ? clinics.value.find((c) => c.id === context.value?.clinicId)?.name : null))
 const t = useT()

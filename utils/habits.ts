@@ -23,6 +23,12 @@ export interface Habit {
   enabled: boolean
   /** Only while the phone is at one of these places; empty = anywhere. */
   placeIds: string[]
+  /**
+   * The reading it was added from («Añadir a mis hábitos» under a reading),
+   * as the learn_sends id the app opens it by, and its title to show.
+   */
+  readingId?: string
+  readingTitle?: string
 }
 
 export interface HabitPlace {

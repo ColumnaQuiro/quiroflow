@@ -30,12 +30,40 @@ export interface Answer {
  * because platforms disagree about `phone_number` vs `phoneNumber`.
  */
 const NOT_A_QUESTION = new Set([
-  'firstname', 'lastname', 'fullname', 'name', 'email', 'phone', 'phonenumber',
   'city', 'country', 'zip', 'postalcode', 'street', 'state', 'province',
 ])
 
+export type ContactField = 'first_name' | 'last_name' | 'full_name' | 'email' | 'phone'
+
+/**
+ * The contact field a key names, in English or as a Spanish (or Portuguese)
+ * form builder writes it. Meta usually keys its standard questions `email`,
+ * `full_name` and `phone_number`, but a form built in Spanish can come back
+ * keyed by the label instead -- `correo_electrónico`, `nombre_y_apellidos`,
+ * `número_de_teléfono` -- and reading only the English names filed none of
+ * those leads at all: "the form gave neither a phone number nor an email".
+ * Accents, case, underscores, spaces and hyphens are ignored.
+ */
+const CONTACT_FIELDS: Record<string, ContactField> = {
+  firstname: 'first_name', nombre: 'first_name', nome: 'first_name',
+  lastname: 'last_name', apellido: 'last_name', apellidos: 'last_name', sobrenome: 'last_name', apelido: 'last_name',
+  fullname: 'full_name', name: 'full_name', nombreyapellidos: 'full_name', nombreyapellido: 'full_name',
+  nombrecompleto: 'full_name', nomecompleto: 'full_name',
+  email: 'email', emailaddress: 'email', correo: 'email', correoelectronico: 'email', enderecodeemail: 'email',
+  phone: 'phone', phonenumber: 'phone', telefono: 'phone', numerodetelefono: 'phone', telefonomovil: 'phone',
+  movil: 'phone', numerodemovil: 'phone', celular: 'phone', telefone: 'phone', numerodetelefone: 'phone',
+}
+
+function normaliseKey(key: string) {
+  return key.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[_\s\-.¿?:]/g, '')
+}
+
+export function contactFieldOf(key: string): ContactField | null {
+  return CONTACT_FIELDS[normaliseKey(key)] ?? null
+}
+
 export function isQuestionKey(key: string) {
-  return !NOT_A_QUESTION.has(key.toLowerCase().replace(/[_\s-]/g, ''))
+  return !contactFieldOf(key) && !NOT_A_QUESTION.has(normaliseKey(key))
 }
 
 /**

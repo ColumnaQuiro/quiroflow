@@ -285,7 +285,6 @@ function widgetMeta(type: string): string | undefined {
       </p>
       <template v-else>
         <DashboardFirstSteps v-if="store.isOwner && !editing" class="empty:hidden" />
-        <DashboardSetupProgress v-if="store.isOwner && !editing" />
         <DashboardAddWidgetPicker v-if="editing" :existing-types="[...widgets.map((w) => w.type), ...hiddenTypes]" @add="onAddWidget" />
 
         <p v-if="figuresFailed" role="alert" class="flex items-center gap-2 text-[13px] text-ink-900" data-cy="panel-figures-error">

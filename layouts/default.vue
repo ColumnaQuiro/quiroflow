@@ -185,7 +185,8 @@ watch(supabaseFailure, (f) => {
   grace week, or a cancelled plan) is READ-ONLY: every screen still opens, and
   what is refused is changing anything (20261120184541_trial_grace_then_read_only).
   BillingBanner says so above every screen, and SubscriptionAddCardDialog asks
-  for a card when a change is refused. -->
+  for a card when a change is refused. A trial that still has days left is
+  only a line in the top bar (BillingTrialLine). -->
   <!-- 100dvh where the browser has it: 100vh on iPhone Safari is the height
   with its toolbars hidden, so the bottom of every page -- the Inbox composer,
   a list's last row -- sat behind the toolbar. Behind @supports rather than
@@ -232,6 +233,9 @@ watch(supabaseFailure, (f) => {
             <span v-if="pageHeadingMeta" class="ml-2.5 text-[12.5px] text-ink-muted2">{{ pageHeadingMeta }}</span>
           </span>
           <div class="ml-auto flex shrink-0 items-center gap-1">
+            <!-- A trial with days left: a grey line here, not a bar above
+            every screen (12 Dec 2026). Its end is BillingBanner's. -->
+            <BillingTrialLine />
             <AppNewMenu />
             <button
               type="button"

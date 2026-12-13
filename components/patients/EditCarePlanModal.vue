@@ -128,10 +128,8 @@ function applyTemplate() {
   if (tpl.total_visits !== null) totalVisits.value = tpl.total_visits
   nextPhases.value = tpl.next_phases.map((p) => ({ ...p }))
   markers.value = tpl.visit_markers.map((m) => ({ at: m.at, repeat: !!m.every, every: m.every ?? m.at, appointment_type_id: m.appointment_type_id ?? '', label: m.label ?? '' }))
-  paymentKind.value = tpl.payment_kind
-  // The patient's own bono or membership, when there is only one to choose.
-  if (tpl.payment_kind === 'bono' && !bonoId.value && bonos.value.length === 1) bonoId.value = bonos.value[0]!.id
-  if (tpl.payment_kind === 'membership' && !membershipId.value && memberships.value.length === 1) membershipId.value = memberships.value[0]!.id
+  // How it is paid is the patient's own (their bono, their membership), not
+  // the template's: templates no longer say it (canvas «Ajustes 8»).
 }
 
 onMounted(async () => {

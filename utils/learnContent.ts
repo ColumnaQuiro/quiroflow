@@ -31,7 +31,14 @@ export type LearnTextBlockType = (typeof LEARN_TEXT_BLOCKS)[number]
 export type LearnTextBlock = { id: string; type: LearnTextBlockType; runs: LearnRun[] }
 export type LearnImageBlock = { id: string; type: 'image'; path: string; caption?: string }
 export type LearnDividerBlock = { id: string; type: 'divider' }
-export type LearnBlock = LearnTextBlock | LearnImageBlock | LearnDividerBlock
+/**
+ * A video in the text: a YouTube or Vimeo link (`url`) or the clinic's own
+ * upload in learn-media (`path`), one of the two. App versions from before
+ * it existed drop it; learn_articles.video_url / media_path still carry the
+ * article's main video for them (learnLegacyVideo).
+ */
+export type LearnVideoBlock = { id: string; type: 'video'; url?: string; path?: string; caption?: string }
+export type LearnBlock = LearnTextBlock | LearnImageBlock | LearnDividerBlock | LearnVideoBlock
 
 export function isLearnTextBlock(b: LearnBlock): b is LearnTextBlock {
   return (LEARN_TEXT_BLOCKS as readonly string[]).includes(b.type)
@@ -55,6 +62,21 @@ export function learnSafeHref(href: unknown): string | undefined {
   if (!v || v.length > 2000) return undefined
   if (/^(https?:\/\/|mailto:|tel:)/i.test(v)) return v
   // "www.example.com" typed without its scheme.
+  if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(v)) return `https://${v}`
+  return undefined
+}
+
+/** A learn-media video path: "<account uuid>/<name>.<video ext>". */
+export function isLearnVideoPath(path: unknown): path is string {
+  return typeof path === 'string' && /^[0-9a-f-]{36}\/[\w.-]{1,120}\.(mp4|mov|webm)$/i.test(path)
+}
+
+/** A video link a reader may open: http(s) only. */
+export function learnVideoUrl(url: unknown): string | undefined {
+  if (typeof url !== 'string') return undefined
+  const v = url.trim()
+  if (!v || v.length > 2000) return undefined
+  if (/^https?:\/\//i.test(v)) return v
   if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(v)) return `https://${v}`
   return undefined
 }
@@ -104,6 +126,13 @@ export function normalizeLearnContent(value: unknown): LearnBlock[] {
     } else if (o.type === 'divider') {
       ids.add(id)
       out.push({ id, type: 'divider' })
+    } else if (o.type === 'video') {
+      const path = isLearnVideoPath(o.path) ? o.path : undefined
+      const url = path ? undefined : learnVideoUrl(o.url)
+      if (!path && !url) continue
+      ids.add(id)
+      const caption = typeof o.caption === 'string' ? o.caption.slice(0, 500) : ''
+      out.push({ id, type: 'video', ...(path ? { path } : { url }), ...(caption ? { caption } : {}) })
     }
   }
   return out
@@ -147,7 +176,7 @@ export function learnContentPlainText(blocks: LearnBlock[]): string {
   let prevList = false
   for (const b of blocks) {
     if (!isLearnTextBlock(b)) {
-      if (b.type === 'image' && b.caption?.trim()) parts.push(b.caption.trim())
+      if ((b.type === 'image' || b.type === 'video') && b.caption?.trim()) parts.push(b.caption.trim())
       prevList = false
       n = 0
       continue
@@ -171,17 +200,57 @@ export function learnContentPlainText(blocks: LearnBlock[]): string {
 export function estimateLearnMinutes(blocks: LearnBlock[]): number | null {
   const words = learnContentPlainText(blocks).split(/\s+/).filter(Boolean).length
   if (!words) return null
-  return Math.min(60, Math.max(1, Math.round(words / 180)))
+  // About 200 words a minute (canvas «Ajustes 8»).
+  return Math.min(60, Math.max(1, Math.round(words / 200)))
 }
 
-/** The learn-media paths the blocks show. */
+/** The learn-media paths the blocks show: their images and uploaded videos. */
 export function learnContentImagePaths(blocks: LearnBlock[]): string[] {
-  return blocks.filter((b): b is LearnImageBlock => b.type === 'image').map((b) => b.path)
+  const out: string[] = []
+  for (const b of blocks) if ((b.type === 'image' || b.type === 'video') && b.path) out.push(b.path)
+  return out
+}
+
+/** The videos in the text, in order. */
+export function learnContentVideos(blocks: LearnBlock[]): LearnVideoBlock[] {
+  return blocks.filter((b): b is LearnVideoBlock => b.type === 'video')
+}
+
+/**
+ * The article's own video columns (video_url, media_path) that no video in
+ * its text accounts for. Since readings take a cover photo OR a video, those
+ * columns hold either the cover video or, beside a cover photo, a copy of
+ * the first video in the text for app versions that cannot draw a video
+ * block. A copy is not shown twice; what is left over is the cover video
+ * (no cover photo) or, from before the change, a video to show under the
+ * cover photo.
+ */
+export function learnLegacyVideo(blocks: LearnBlock[], video: { url?: string | null; path?: string | null }): { url: string | null; path: string | null } {
+  const videos = learnContentVideos(blocks)
+  const url = video.url?.trim() && !videos.some((b) => b.url && b.url === learnVideoUrl(video.url)) ? video.url.trim() : null
+  const path = video.path && !videos.some((b) => b.path === video.path) ? video.path : null
+  return { url, path }
+}
+
+/**
+ * What to keep in video_url / media_path for app versions that read only
+ * those: the cover video, else the first linked and the first uploaded
+ * video in the text.
+ */
+export function learnVideoColumns(blocks: LearnBlock[], cover: { url?: string | null; path?: string | null } | null): { video_url: string | null; media_path: string | null } {
+  if (cover && (cover.url || cover.path)) return { video_url: cover.path ? null : (cover.url ?? null), media_path: cover.path ?? null }
+  const videos = learnContentVideos(blocks)
+  return { video_url: videos.find((b) => b.url)?.url ?? null, media_path: videos.find((b) => b.path)?.path ?? null }
 }
 
 /** Whether the blocks hold anything a reader would see. */
 export function learnContentIsEmpty(blocks: LearnBlock[]): boolean {
   return !blocks.some((b) => !isLearnTextBlock(b) || learnRunsText(b.runs).trim())
+}
+
+/** Whether the text says anything in words (a video or image alone does not). */
+export function learnContentHasText(blocks: LearnBlock[]): boolean {
+  return blocks.some((b) => isLearnTextBlock(b) && learnRunsText(b.runs).trim())
 }
 
 // ---- inline HTML <-> runs (one block's contenteditable)

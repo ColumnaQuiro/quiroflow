@@ -70,21 +70,21 @@ describe('Settings take effect where they are used', () => {
     })
   })
 
-  it('a form sent from a patient’s record is counted in Docs', () => {
+  it('a form sent from a patient’s record is counted in Reports › Documents and readings', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:createDocTemplate', { accountId: account.accountId, title: 'Consentimiento informado', category: 'consent' })
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Dora', lastName: 'Docs' }).then((patient: any) => {
         cy.login(account.email, account.password)
-        cy.visit('/settings/docs')
-        cy.get('[data-cy="docs-settings"][data-ready="true"]')
-        cy.contains('[data-cy="doc-row"]', 'Consentimiento informado').find('[data-cy="doc-counts"]').should('have.text', 'Not sent yet')
+        cy.visit('/reports/clinical-content')
+        cy.get('[data-cy="clinical-content-report"][data-ready="true"]')
+        cy.contains('[data-cy="report-doc-row"]', 'Consentimiento informado').find('[data-cy="doc-counts"]').should('have.text', 'Not sent yet')
 
         cy.visit(`/patients/${patient.id}?tab=attachments`)
         cy.contains('button', 'Send a form').click()
         cy.contains('button', 'Consentimiento informado').click()
-        cy.visit('/settings/docs')
-        cy.get('[data-cy="docs-settings"][data-ready="true"]')
-        cy.contains('[data-cy="doc-row"]', 'Consentimiento informado').find('[data-cy="doc-counts"]').should('have.text', '1 sent · 0 completed')
+        cy.visit('/reports/clinical-content')
+        cy.get('[data-cy="clinical-content-report"][data-ready="true"]')
+        cy.contains('[data-cy="report-doc-row"]', 'Consentimiento informado').find('[data-cy="doc-counts"]').should('have.text', '1 sent · 0 completed')
       })
     })
   })

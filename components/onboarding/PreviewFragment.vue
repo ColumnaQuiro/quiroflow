@@ -5,7 +5,7 @@
 </script>
 
 <template>
-  <div class="min-w-0 overflow-hidden rounded-card border border-line bg-surface shadow-card">
+  <div class="min-w-0 overflow-hidden rounded-card border border-line bg-surface">
     <slot />
   </div>
 </template>

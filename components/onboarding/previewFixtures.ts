@@ -21,13 +21,6 @@
 // The phone number is 600 00 00 00 for the same reason: all-zero after the
 // prefix, so it reads as a format example and cannot belong to anybody.
 
-/**
- * Where a new clinic's records are coming from, as the Import step asks it.
- * The keys are pages/settings/import.vue's own ?source= values; 'none' is a
- * clinic starting empty.
- */
-export type ImportSource = 'practicehub' | 'quirocitas' | 'other' | 'none'
-
 export type PreviewTone = 'brand' | 'success' | 'neutral'
 
 export interface PreviewAppointment {
@@ -66,71 +59,9 @@ export const PREVIEW_APPOINTMENTS: PreviewAppointment[] = [
   { day: 2, slot: 4, patient: 'Iván Torres', detail: 'Adjustment · Sala 1', detailEs: 'Ajuste · Sala 1', tone: 'brand' },
 ]
 
-export const PREVIEW_PATIENT = {
-  name: 'Lucía Ferrer',
-  initials: 'LF',
-  phone: '+34 600 00 00 00',
-  since: 'Aug 2025',
-  sinceEs: 'ago 2025',
-  next: 'Tue 09:00',
-  nextEs: 'mar 09:00',
-  totalBilled: '€155,00',
-  visits: [
-    { date: '14 Sep', service: 'Adjustment · Alba Esteve · Sala 1', amount: '€45,00' },
-    { date: '31 Aug', service: 'Adjustment · Alba Esteve · Sala 2', amount: '€45,00' },
-    { date: '17 Aug', service: 'Initial Assessment · Alba Esteve · Sala 1', amount: '€65,00' },
-  ],
-  note: {
-    date: '14 Sep',
-    body: 'Cervical rotation improved to near full range on the right. Continued home exercise, three sets daily. Reassess in two weeks; no red flags.',
-    bodyEs:
-      'La rotación cervical ha mejorado hasta casi el rango completo por la derecha. Continúa con los ejercicios en casa, tres series diarias. Revisión en dos semanas; sin señales de alarma.',
-  },
-  invoice: { number: '2026-0142', amount: '€45,00' },
-}
-
-/** The step 3 reminder thread, in whichever language the clinic just picked. */
-export const PREVIEW_THREAD = {
-  en: {
-    badge: 'Reminder · 24 h',
-    outbound:
-      'Hi Lucía, a reminder of your appointment at {clinic}: Tuesday 22 September at 09:00 — Adjustment with Alba Esteve, Sala 1.',
-    instruction: 'Reply {confirm} or {change}.',
-    confirm: 'CONFIRM',
-    change: 'RESCHEDULE',
-    sentAt: 'Sent 21 Sep · 18:40',
-    reply: 'CONFIRM',
-    replyAt: '18:42',
-    confirmed: 'Appointment confirmed',
-    confirmedDetail: '— the calendar updated itself',
-    followUp:
-      'Thanks, Lucía. See you at Carrer de Sorní 12, Valencia. Arrive 5 minutes early if this is your first visit.',
-    alsoEmail: 'Also by email',
-    template: 'Template: Appointment reminder (EN)',
-  },
-  es: {
-    badge: 'Recordatorio · 24 h',
-    outbound:
-      'Hola Lucía, te recordamos tu cita en {clinic}: martes 22 de septiembre a las 09:00 — Ajuste con Alba Esteve, Sala 1.',
-    instruction: 'Responde {confirm} o {change}.',
-    confirm: 'CONFIRMAR',
-    change: 'CAMBIAR',
-    sentAt: 'Enviado 21 sep · 18:40',
-    reply: 'CONFIRMAR',
-    replyAt: '18:42',
-    confirmed: 'Cita confirmada',
-    confirmedDetail: '— la agenda se ha actualizado sola',
-    followUp:
-      'Gracias, Lucía. Te esperamos en Carrer de Sorní 12, Valencia. Llega 5 minutos antes si es tu primera visita.',
-    alsoEmail: 'También por email',
-    template: 'Plantilla: Recordatorio de cita (ES)',
-  },
-}
-
 /** Neutral stand-ins for step 2's live-bound preview before anything is typed. */
 export const PREVIEW_PLACEHOLDERS = {
-  practice: { en: 'Your practice', es: 'Tu consulta' },
-  location: { en: 'Your first clinic', es: 'Tu primera clínica' },
+  practice: { en: 'Your clinic', es: 'Tu clínica' },
 }
 
 /**

@@ -62,7 +62,16 @@ function onDocumentClick(e: MouseEvent) {
 onMounted(() => document.addEventListener('click', onDocumentClick))
 onUnmounted(() => document.removeEventListener('click', onDocumentClick))
 
+// Other accounts kept on this browser, to change to without signing out
+// (composables/useSavedLogins.ts). Read in the browser only: the list lives
+// in its storage.
+const { others: otherLogins, busy: switching, keepCurrentIfKeeping, addAnother, switchTo, forgetCurrent } = useSavedLogins()
+onMounted(() => void keepCurrentIfKeeping())
+
 async function signOut() {
+  // The login leaves this browser's kept accounts with its session; any
+  // others stay, and /login offers them.
+  await forgetCurrent()
   // This device only. The default, scope 'global', also signed the person
   // out of every other phone and browser; the web's Account page keeps a
   // separate "sign out of other devices".
@@ -146,6 +155,25 @@ async function signOut() {
             @click="chooseTheme(opt.value)"
           >{{ opt.label }}</button>
         </div>
+      </div>
+      <!-- Changing account. The other accounts kept on this browser, then
+      the way to keep one more. -->
+      <div class="border-t border-line-divider py-1" data-cy="account-menu-logins">
+        <button
+          v-for="login in otherLogins"
+          :key="login.userId"
+          type="button"
+          :disabled="switching"
+          data-cy="account-menu-switch"
+          class="flex w-full max-w-[260px] flex-col px-3 py-2 text-left hover:bg-surface-subtle disabled:opacity-60"
+          @click="switchTo(login.userId)"
+        >
+          <span class="w-full truncate text-[13px] text-ink-700">{{ login.clinic || login.name || login.email }}</span>
+          <span class="w-full truncate text-[11.5px] text-ink-muted2">{{ login.tokens ? login.email : t('Sign in again', 'Vuelve a iniciar sesión') }}</span>
+        </button>
+        <button type="button" class="block w-full px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle" data-cy="account-menu-add-login" @click="addAnother">
+          {{ t('Add another account', 'Añadir otra cuenta') }}
+        </button>
       </div>
       <button type="button" class="block w-full border-t border-line-divider px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle" @click="signOut">
         {{ t('Sign out', 'Cerrar sesión') }}

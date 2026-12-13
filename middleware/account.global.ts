@@ -174,13 +174,18 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // An account that bought only Blind Spot has no dashboard: its home is the
   // list of tests, and anything outside that product sends it there rather
   // than to /dashboard?denied=1, which it could not open either.
+  const addingLogin = to.path === '/login' && to.query.add !== undefined
   if (hasAccount && store.isBlindSpotOnly) {
+    if (addingLogin) return
     if (['/onboarding', '/login', '/signup', '/', '/dashboard'].includes(to.path) || !isRouteAllowed(store, to.path)) {
       return to.path === '/blind-spot' ? undefined : navigateTo('/blind-spot')
     }
     return
   }
   if (hasAccount && ['/onboarding', '/login', '/signup', '/'].includes(to.path)) {
+    // "Add another account" (composables/useSavedLogins.ts): the one place a
+    // signed-in person is meant to see the sign-in form.
+    if (addingLogin) return
     return navigateTo('/dashboard')
   }
 

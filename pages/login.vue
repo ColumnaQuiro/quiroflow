@@ -10,6 +10,32 @@ const password = ref('')
 const error = ref('')
 const loading = ref(false)
 
+// Accounts kept on this browser (composables/useSavedLogins.ts). Signed out,
+// they are offered above the form: one click and that login is back, with no
+// password. `adding` is the account menu's "Add another account": somebody
+// still signed in, here to sign in to one more.
+const route = useRoute()
+const store = useAccountStore()
+const { others: savedLogins, busy: switching, refresh: refreshSavedLogins, keepCurrent, switchTo, forget } = useSavedLogins()
+const adding = computed(() => route.query.add !== undefined)
+onMounted(async () => {
+  await refreshSavedLogins()
+  // Reached by typing the address rather than from the menu: the account in
+  // use is kept all the same, or signing in below would simply replace it.
+  if (adding.value && store.teamMember) await keepCurrent()
+  // A kept login that has to give its password again arrives with its
+  // address (see askForPassword there).
+  try {
+    const remembered = sessionStorage.getItem(SAVED_LOGIN_EMAIL_KEY)
+    if (remembered) {
+      email.value = remembered
+      sessionStorage.removeItem(SAVED_LOGIN_EMAIL_KEY)
+    }
+  } catch {
+    // The form starts empty.
+  }
+})
+
 async function onSubmit() {
   error.value = ''
   loading.value = true
@@ -31,13 +57,18 @@ async function onSubmit() {
   // ?next= from a page that needs a sign-in first (pages/oauth/consent.vue),
   // carried through the two-factor step too.
   const next = nextPath()
+  // Signing in over another account's session: a full load, so nothing the
+  // first account left in memory is shown under the second.
+  if (adding.value) {
+    window.location.assign(twoFactor === 'ok' ? '/dashboard' : '/two-factor')
+    return
+  }
   if (twoFactor === 'ok') await navigateTo(next ?? '/dashboard')
   else await navigateTo({ path: '/two-factor', query: next ? { next } : {} })
 }
 
 // Only a same-app path, never a full URL someone put in a link -- as
 // pages/two-factor.vue reads it.
-const route = useRoute()
 function nextPath() {
   const next = typeof route.query.next === 'string' ? route.query.next : ''
   return next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/two-factor') ? next : null
@@ -51,17 +82,48 @@ function nextPath() {
     </template>
 
     <template #heading>
-      <AuthDoorSwitch current="staff" class="mb-7" />
+      <!-- Not while adding an account: the patient side is another sign-in
+           altogether, and would replace the session being kept. -->
+      <AuthDoorSwitch v-if="!adding" current="staff" class="mb-7" />
       <h1 class="text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900 lg:text-[30px]">
-        {{ t('Sign in', 'Inicia sesión') }}
+        {{ adding ? t('Add another account', 'Añadir otra cuenta') : t('Sign in', 'Inicia sesión') }}
       </h1>
       <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted lg:text-[15px]">
-        {{ t("Your clinic's calendar, patient records and invoicing.", 'Agenda, fichas y facturación de tu clínica.') }}
+        <template v-if="adding">
+          {{ t('The account you are in stays signed in on this browser. Change between them from the menu under your name.', 'La cuenta en la que estás sigue abierta en este navegador. Cambia de una a otra desde el menú de tu nombre.') }}
+          <a href="/dashboard" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Go back', 'Volver') }}</a>
+        </template>
+        <template v-else>
+          {{ t("Your clinic's calendar, patient records and invoicing.", 'Agenda, fichas y facturación de tu clínica.') }}
+        </template>
       </p>
     </template>
 
     <template #form>
-      <form class="mt-5 flex flex-col gap-[18px] lg:mt-[26px]" @submit.prevent="onSubmit">
+      <!-- Accounts kept on this browser: one click, no password. -->
+      <div v-if="savedLogins.length" class="mt-5 lg:mt-[26px]" data-cy="saved-logins">
+        <p class="text-[13px] text-ink-muted">{{ t('Accounts on this browser', 'Cuentas en este navegador') }}</p>
+        <ul class="mt-2 divide-y divide-line-divider border-y border-line-divider">
+          <li v-for="login in savedLogins" :key="login.userId" class="flex items-center gap-3">
+            <button
+              type="button"
+              :disabled="switching || loading"
+              data-cy="saved-login"
+              class="flex min-w-0 flex-1 flex-col py-2.5 text-left outline-none hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-60"
+              @click="switchTo(login.userId)"
+            >
+              <span class="w-full truncate text-[14px] text-ink-900">{{ login.clinic || login.name || login.email }}</span>
+              <span class="w-full truncate text-[12.5px] text-ink-muted">{{ login.tokens ? login.email : t('Sign in again', 'Vuelve a iniciar sesión') }}</span>
+            </button>
+            <button type="button" class="shrink-0 text-[12.5px] font-normal text-ink-muted hover:text-ink-700" data-cy="saved-login-forget" @click="forget(login.userId)">
+              {{ t('Remove', 'Quitar') }}
+            </button>
+          </li>
+        </ul>
+        <p class="mt-4 text-[13px] text-ink-muted">{{ t('Or sign in to another one', 'O entra en otra') }}</p>
+      </div>
+
+      <form class="flex flex-col gap-[18px]" :class="savedLogins.length ? 'mt-3' : 'mt-5 lg:mt-[26px]'" @submit.prevent="onSubmit">
         <OnboardingFormField id="email" :label="t('Email', 'Correo electrónico')">
           <OnboardingTextInput id="email" v-model="email" type="email" autocomplete="username" required :readonly="loading" />
         </OnboardingFormField>

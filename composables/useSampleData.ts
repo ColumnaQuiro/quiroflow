@@ -36,7 +36,7 @@ export function useSampleData() {
   async function refresh() {
     const accountId = store.accountId
     if (!accountId) return
-    const { data, error } = await supabase.rpc('sample_data_summary', { p_account_id: accountId })
+    const { data, error } = await supabase.rpc('sample_data_summary' as never, { p_account_id: accountId } as never)
     if (error) throw error
     summary.value = fromRpc(data)
     loadedFor.value = accountId
@@ -58,14 +58,14 @@ export function useSampleData() {
   }
 
   async function load() {
-    const { data, error } = await supabase.rpc('load_sample_data', { p_account_id: store.accountId! })
+    const { data, error } = await supabase.rpc('load_sample_data' as never, { p_account_id: store.accountId! } as never)
     if (error) throw error
     summary.value = fromRpc(data)
     loadedFor.value = store.accountId
   }
 
   async function clear() {
-    const { error } = await supabase.rpc('clear_sample_data', { p_account_id: store.accountId! })
+    const { error } = await supabase.rpc('clear_sample_data' as never, { p_account_id: store.accountId! } as never)
     if (error) throw error
     summary.value = { ...EMPTY }
     loadedFor.value = store.accountId

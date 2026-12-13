@@ -153,13 +153,13 @@ async function onSubmit() {
 
     <template #heading>
       <h1 class="text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900 lg:text-[30px]">
-        {{ t('Create your QuiroFlow account', 'Crea tu cuenta de QuiroFlow') }}
+        {{ t('Create your account', 'Crea tu cuenta') }}
       </h1>
       <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted lg:mt-[11px] lg:text-[15px]">
         {{
           t(
-            'One account runs every clinic in your practice — schedules, patient records, reminders and invoicing.',
-            'Una sola cuenta gestiona todas las clínicas de tu consulta: agendas, historiales, recordatorios y facturación.',
+            'Calendar, records, reminders and invoicing for all your clinics, in one account.',
+            'Agenda, historiales, recordatorios y facturación de todas tus clínicas, en una cuenta.',
           )
         }}
       </p>
@@ -209,9 +209,9 @@ async function onSubmit() {
 
         <p class="text-center text-[12.5px] leading-relaxed text-ink-muted" data-cy="signup-legal">
           {{ t('By creating an account you accept the', 'Al crear la cuenta aceptas las') }}
-          <NuxtLink to="/legal/terms" target="_blank" class="font-medium text-brand-text hover:text-brand-hover">{{ t('Terms of service', 'Condiciones del servicio') }}</NuxtLink>
+          <NuxtLink to="/legal/terms" target="_blank" class="text-ink-900 underline decoration-line-control underline-offset-2 hover:decoration-ink-900">{{ t('Terms of service', 'Condiciones del servicio') }}</NuxtLink>
           {{ t('and the', 'y la') }}
-          <NuxtLink to="/legal/privacy" target="_blank" class="font-medium text-brand-text hover:text-brand-hover">{{ t('Privacy policy', 'Política de privacidad') }}</NuxtLink>.
+          <NuxtLink to="/legal/privacy" target="_blank" class="text-ink-900 underline decoration-line-control underline-offset-2 hover:decoration-ink-900">{{ t('Privacy policy', 'Política de privacidad') }}</NuxtLink>.
         </p>
 
         <p v-if="loading" class="flex items-center justify-center gap-1.5 text-[12.5px] text-ink-muted">
@@ -224,7 +224,7 @@ async function onSubmit() {
 
         <p v-else class="text-center text-[13.5px] text-ink-muted">
           {{ t('Already using QuiroFlow?', '¿Ya usas QuiroFlow?') }}
-          <NuxtLink to="/login" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Sign in', 'Inicia sesión') }}</NuxtLink>
+          <NuxtLink to="/login" class="text-ink-900 hover:underline">{{ t('Sign in', 'Inicia sesión') }}</NuxtLink>
         </p>
       </form>
     </template>

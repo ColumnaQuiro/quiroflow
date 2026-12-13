@@ -41,7 +41,7 @@ describe('The end of a free trial: grace week, then read-only', () => {
         // asks the owner once a day.
         cy.login(graceAccount.email, graceAccount.password)
         cy.visit('/dashboard')
-        cy.get('[data-cy=grace-banner]').should('contain.text', 'Your free trial ended on').and('contain.text', 'or the account becomes read-only')
+        cy.get('[data-cy=grace-banner]').should('contain.text', 'Your trial ended on').and('contain.text', 'after that, read-only')
         cy.get('[data-cy=add-card-dialog-body]').should('contain.text', 'Everything keeps working until').and('contain.text', 'Billing counts from')
         cy.get('[data-cy=confirm-dialog-cancel]').click()
         cy.get('[data-cy=add-card-dialog-body]').should('not.exist')

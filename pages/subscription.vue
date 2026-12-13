@@ -190,6 +190,19 @@ const phase = computed<'comped' | 'past_due' | 'grace' | 'read_only' | 'trial' |
   if (state.value === 'trialing') return 'trial'
   return 'active'
 })
+// How long this account's trial is, from the row itself: the subscription is
+// created with the trial (create_account_with_owner), so its end minus its
+// creation is the length it was promised -- 15 days since
+// 20261031144140_fifteen_day_trial, 30 for the trials started before. A
+// fixed 30 read «Día 15 de 30» on the first day of a 15-day trial. With no
+// creation date, the days left are the best floor there is.
+const trialTotalDays = computed(() => {
+  const sub = subscription.value
+  const left = store.trialDaysLeft ?? 0
+  if (!sub?.trial_ends_at || !sub.created_at) return Math.max(1, left)
+  const days = Math.round((new Date(sub.trial_ends_at).getTime() - new Date(sub.created_at).getTime()) / 86_400_000)
+  return Math.max(1, left, days)
+})
 // No practitioner or location cap: comped, or a trial with no card yet. The
 // database lifts them on the same rule, so the plan card cannot claim a
 // limit that the seat trigger does not enforce.
@@ -814,7 +827,7 @@ async function addPaymentMethod() {
             <SubscriptionTrialBanner
               v-if="phase === 'trial' && store.trialDaysLeft !== null"
               :days-left="store.trialDaysLeft"
-              :total-days="30"
+              :total-days="trialTotalDays"
               :ends-at="subscription.trial_ends_at"
               :card-on-file="!!subscription.stripe_subscription_id"
             />

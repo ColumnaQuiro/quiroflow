@@ -8,9 +8,8 @@ const t = useT()
 
 <template>
   <OnboardingPreview
-    :eyebrow="t('Just sent', 'Recién enviado')"
-    :title="t(`This is what's waiting in your inbox`, 'Esto es lo que te espera en tu bandeja')"
-    :body="t('One button, one link, no account details in the message.', 'Un botón, un enlace, y ningún dato de la cuenta en el mensaje.')"
+    :eyebrow="t('What arrives', 'Lo que te llega')"
+    :title="t('One button, and nothing else', 'Un botón, y nada más')"
   >
     <OnboardingPreviewFragment>
       <div class="border-b border-line-divider p-4">
@@ -30,12 +29,12 @@ const t = useT()
         <p class="mt-2.5 text-[14px] leading-[1.6] text-ink-700">
           {{
             t(
-              `Confirm this address and we'll pick up where you left off — naming your practice and adding your first clinic.`,
-              'Confirma esta dirección y seguimos donde lo dejaste: el nombre de tu consulta y tu primera clínica.',
+              `Confirm this address and we'll pick up where you left off: your clinic and its hours.`,
+              'Confirma esta dirección y seguimos donde lo dejaste: tu clínica y su horario.',
             )
           }}
         </p>
-        <span class="mt-4 inline-flex h-9 touch:h-11 items-center rounded-ctl bg-brand px-[18px] text-[14px] font-normal text-brand-on">
+        <span class="mt-4 inline-flex h-9 touch:h-11 items-center rounded-ctl bg-ink-900 px-[18px] text-[14px] font-normal text-surface">
           {{ t('Confirm email address', 'Confirmar dirección') }}
         </span>
         <p class="mt-4 text-[12.5px] leading-[1.55] text-ink-muted">
@@ -48,7 +47,7 @@ const t = useT()
         </p>
       </div>
 
-      <div class="border-t border-line-divider bg-surface-subtle px-4 py-[13px]">
+      <div class="border-t border-line-divider px-4 py-[13px]">
         <p class="text-[11.5px] leading-[1.5] text-ink-muted">
           {{
             t(

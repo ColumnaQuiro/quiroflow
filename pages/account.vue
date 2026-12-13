@@ -337,6 +337,7 @@ async function signOutOthers() {
 // before the click, so it says so instead of failing after a confirmation.
 const soleOwner = computed(() => !!store.teamMember?.is_owner && ownerCount.value !== null && ownerCount.value <= 1)
 const confirmingDelete = ref(false)
+const { forgetCurrent: forgetCurrentLogin } = useSavedLogins()
 const deletingAccount = ref(false)
 async function deleteAccount() {
   deletingAccount.value = true
@@ -348,6 +349,8 @@ async function deleteAccount() {
     showToast(err?.data?.statusMessage ?? t('Could not remove your access.', 'No se pudo eliminar tu acceso.'), 'error')
     return
   }
+  // Off this browser's kept accounts too (composables/useSavedLogins.ts).
+  await forgetCurrentLogin()
   await supabase.auth.signOut({ scope: 'local' })
   // Same as the account menu's Sign out: the claims can outlive the session,
   // and the store would otherwise still hold the access just removed.

@@ -1,7 +1,7 @@
 import { toE164Loose } from '~/utils/phone'
 import { readableAnswer } from '~/utils/automationFields'
 import { loose } from '~/server/utils/publicApiHandlers'
-import { fileLead, humanise, isQuestionKey, accountHasGrowth, type Answer, type FiledLead, type LeadToFile } from '~/server/utils/leadIngest'
+import { fileLead, humanise, isQuestionKey, contactFieldOf, accountHasGrowth, type Answer, type ContactField, type FiledLead, type LeadToFile } from '~/server/utils/leadIngest'
 
 // Facebook (and Instagram) lead ads, read straight from Meta.
 //
@@ -80,9 +80,10 @@ export async function fetchFormName(formId: string | undefined, pageToken: strin
   }
 }
 
-function fieldValue(lead: MetaLead, ...names: string[]): string | undefined {
+/** The first non-empty answer to a contact field, whatever language its key is in. */
+function fieldValue(lead: MetaLead, kind: ContactField): string | undefined {
   for (const field of lead.field_data ?? []) {
-    if (names.includes(field.name.toLowerCase())) {
+    if (contactFieldOf(field.name) === kind) {
       const value = (field.values ?? []).filter(Boolean).join(', ').trim()
       if (value) return value
     }
@@ -117,7 +118,7 @@ export function leadFromMeta(lead: MetaLead, formName: string | null, page: Page
   const lastName = fieldValue(lead, 'last_name')
   const fullName = fieldValue(lead, 'full_name') ?? [firstName, lastName].filter(Boolean).join(' ').trim()
   const email = fieldValue(lead, 'email')?.toLowerCase()
-  const rawPhone = fieldValue(lead, 'phone_number', 'phone')
+  const rawPhone = fieldValue(lead, 'phone')
   const phone = rawPhone ? (toE164Loose(rawPhone, page.defaultPhoneCountry) ?? undefined) : undefined
 
   if (!phone && !email) return { skip: 'the form gave neither a phone number nor an email' }

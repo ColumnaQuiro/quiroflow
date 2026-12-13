@@ -117,9 +117,10 @@ describe('Communication settings', () => {
         })
       })
       cy.login(account.email, account.password)
-      cy.visit('/settings/docs')
-      cy.get('[data-cy="docs-settings"][data-ready="true"]')
-      cy.contains('[data-cy="doc-row"]', 'Consentimiento').find('[data-cy="doc-counts"]').should('have.text', '2 sent · 1 completed')
+      // Counted in Reports since canvas «Ajustes 8», not in Settings.
+      cy.visit('/reports/clinical-content')
+      cy.get('[data-cy="clinical-content-report"][data-ready="true"]')
+      cy.contains('[data-cy="report-doc-row"]', 'Consentimiento').find('[data-cy="doc-counts"]').should('have.text', '2 sent · 1 completed')
     })
   })
 })

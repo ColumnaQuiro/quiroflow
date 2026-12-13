@@ -32,7 +32,7 @@ const t = useT()
     </section>
 
     <section aria-labelledby="attachments-letters-heading">
-      <h2 id="attachments-letters-heading" class="sr-only">{{ t('Letters', 'Cartas') }}</h2>
+      <h2 id="attachments-letters-heading" class="sr-only">{{ t('Clinical reports', 'Informes clínicos') }}</h2>
       <PatientsLettersTab :patient-id="patientId" />
     </section>
 

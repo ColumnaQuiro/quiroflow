@@ -46,6 +46,7 @@ export default defineEventHandler(async (event) => {
     images,
     coverSrc,
     mediaSrc,
+    mediaPath: a.media_path,
     videoUrl: a.video_url,
     minutes: a.minutes,
     programName: a.exercise_programs?.name ?? null,

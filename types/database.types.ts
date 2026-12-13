@@ -6160,6 +6160,7 @@ export type Database = {
           cover_path: string | null
           created_at: string
           created_by: string | null
+          habits: string[]
           exercise_program_id: string | null
           id: string
           media_path: string | null
@@ -6183,6 +6184,7 @@ export type Database = {
           cover_path?: string | null
           created_at?: string
           created_by?: string | null
+          habits?: string[]
           exercise_program_id?: string | null
           id?: string
           media_path?: string | null
@@ -6206,6 +6208,7 @@ export type Database = {
           cover_path?: string | null
           created_at?: string
           created_by?: string | null
+          habits?: string[]
           exercise_program_id?: string | null
           id?: string
           media_path?: string | null

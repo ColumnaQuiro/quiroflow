@@ -6,11 +6,13 @@ import {
   learnRunsFromHtml,
   learnRunsText,
   learnRunsToHtml,
+  learnVideoUrl,
   newLearnBlockId,
   type LearnBlock,
   type LearnTextBlock,
   type LearnTextBlockType,
 } from '~/utils/learnContent'
+import { videoEmbedUrl } from '~/utils/learn'
 
 // The body of an education article, edited like a Notion page
 // (utils/learnContent.ts): one block per paragraph, heading, list item,
@@ -32,10 +34,12 @@ import {
 //
 // Images are private (learn-media): `upload` puts one there and returns its
 // path, `sign` turns paths into URLs to show. `uploaded` reports each new
-// path so the page can delete the ones never saved.
+// path so the page can delete the ones never saved. A video in the text is
+// a link (YouTube or Vimeo play inline) or an upload through `uploadVideo`.
 const props = defineProps<{
   modelValue: LearnBlock[]
   upload: (file: File) => Promise<{ path: string } | { error: string }>
+  uploadVideo?: (file: File) => Promise<{ path: string } | { error: string }>
   sign: (paths: string[]) => Promise<Record<string, string>>
   placeholder?: string
 }>()
@@ -234,6 +238,7 @@ const MENU: MenuItem[] = [
   { key: 'quote', label: t('Quote', 'Cita'), hint: t('Highlighted quote', 'Cita destacada'), icon: '❝', words: 'cita quote' },
   { key: 'callout', label: t('Callout', 'Nota destacada'), hint: t('A tip in a box', 'Un consejo en un recuadro'), icon: '💡', words: 'nota callout consejo destacado tip' },
   { key: 'image', label: t('Image', 'Imagen'), hint: t('Upload a photo', 'Subir una foto'), icon: '🖼', words: 'imagen image foto photo' },
+  { key: 'video', label: t('Video', 'Vídeo'), hint: t('A YouTube or Vimeo link, or an upload', 'Un enlace de YouTube o Vimeo, o un vídeo subido'), icon: '▶', words: 'video youtube vimeo' },
   { key: 'divider', label: t('Divider', 'Separador'), hint: t('A line between sections', 'Una línea entre secciones'), icon: '—', words: 'separador divider linea line' },
 ]
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -266,6 +271,7 @@ function choose(item: MenuItem) {
   if (!b) return
   b.runs = []
   if (item.key === 'divider') return replaceWithDivider(id)
+  if (item.key === 'video') return replaceWithVideo(id)
   if (item.key === 'image') {
     writeHtml(id)
     commit()
@@ -289,6 +295,15 @@ function replaceWithDivider(id: string) {
   blocks.value.splice(i, 1, { id: newLearnBlockId(), type: 'divider' }, next)
   commit()
   focusBlock(next.id, 'start')
+}
+function replaceWithVideo(id: string) {
+  const i = indexOf(id)
+  const video: LearnBlock = { id: newLearnBlockId(), type: 'video' }
+  const after = blocks.value[i + 1]
+  if (after) blocks.value.splice(i, 1, video)
+  else blocks.value.splice(i, 1, video, emptyParagraph())
+  commit()
+  nextTick(() => (rootRef.value?.querySelector(`[data-video-url="${video.id}"]`) as HTMLInputElement | null)?.focus())
 }
 function removeBlock(id: string) {
   const i = indexOf(id)
@@ -520,7 +535,7 @@ async function onDrop(id: string, e: DragEvent) {
 
 const srcs = ref<Record<string, string>>({})
 watch(
-  () => blocks.value.filter((b) => b.type === 'image').map((b) => (b as { path: string }).path),
+  () => blocks.value.flatMap((b) => ((b.type === 'image' || b.type === 'video') && b.path ? [b.path] : [])),
   async (paths) => {
     const missing = paths.filter((p) => !srcs.value[p])
     if (!missing.length) return
@@ -581,9 +596,56 @@ async function onFile(e: Event) {
   let after = target.afterId
   for (const f of files) after = (await addImage(f, after)) ?? after
 }
+// ---- videos
+
+const videoInput = ref<HTMLInputElement | null>(null)
+const uploadingVideo = ref<string | null>(null)
+const videoError = ref<{ id: string; message: string } | null>(null)
+let videoFor: string | null = null
+function pickVideo(id: string) {
+  videoFor = id
+  videoInput.value?.click()
+}
+async function onVideoFile(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  const id = videoFor
+  videoFor = null
+  if (!file || !id || !props.uploadVideo) return
+  videoError.value = null
+  uploadingVideo.value = id
+  const result = await props.uploadVideo(file)
+  uploadingVideo.value = null
+  if ('error' in result) return (videoError.value = { id, message: result.error })
+  emit('uploaded', result.path)
+  const b = blocks.value.find((x) => x.id === id)
+  if (b?.type !== 'video') return
+  delete b.url
+  b.path = result.path
+  commit()
+}
+function setVideoUrl(id: string, value: string) {
+  const b = blocks.value.find((x) => x.id === id)
+  if (b?.type !== 'video' || !value.trim()) return
+  const url = learnVideoUrl(value)
+  if (!url) return (videoError.value = { id, message: t('Paste a link that starts with https://', 'Pega un enlace que empiece por https://') })
+  videoError.value = null
+  delete b.path
+  b.url = url
+  commit()
+}
+function clearVideo(id: string) {
+  const b = blocks.value.find((x) => x.id === id)
+  if (b?.type !== 'video') return
+  delete b.url
+  delete b.path
+  commit()
+}
+
 function setCaption(id: string, caption: string) {
   const b = blocks.value.find((x) => x.id === id)
-  if (b?.type !== 'image') return
+  if (b?.type !== 'image' && b?.type !== 'video') return
   if (caption) b.caption = caption.slice(0, 500)
   else delete b.caption
   commit()
@@ -684,7 +746,7 @@ function addBelow(id: string) {
   focusBlock(next.id, 'end').then(() => updateMenu(next.id))
 }
 
-defineExpose({ uploading: computed(() => uploadingIds.value.size > 0) })
+defineExpose({ uploading: computed(() => uploadingIds.value.size > 0 || !!uploadingVideo.value) })
 
 const textClass: Record<LearnTextBlockType, string> = {
   paragraph: 'text-[15.5px] leading-relaxed',
@@ -708,6 +770,7 @@ const numberOf = (i: number) => {
 <template>
   <div ref="rootRef" class="learn-editor relative" data-cy="learn-editor">
     <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="hidden" data-cy="learn-image-input" @change="onFile" />
+    <input ref="videoInput" type="file" accept="video/mp4,video/quicktime,video/webm" class="hidden" data-cy="learn-video-input" @change="onVideoFile" />
     <div :key="generation" class="flex flex-col">
       <div
         v-for="(b, i) in blocks"
@@ -745,6 +808,7 @@ const numberOf = (i: number) => {
             <div class="my-1 border-t border-line-row" />
           </template>
           <button v-if="b.type === 'image'" type="button" class="block w-full px-3 py-1.5 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle" @click="pickImage(b.id, b.id); closeBlockMenu()">{{ t('Replace image', 'Cambiar imagen') }}</button>
+          <button v-if="b.type === 'video' && (b.url || b.path)" type="button" class="block w-full px-3 py-1.5 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle" @click="clearVideo(b.id); closeBlockMenu()">{{ t('Change video', 'Cambiar vídeo') }}</button>
           <button type="button" class="block w-full px-3 py-1.5 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle" @click="duplicateBlock(b.id); closeBlockMenu()">{{ t('Duplicate', 'Duplicar') }}</button>
           <button type="button" class="block w-full px-3 py-1.5 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle disabled:text-ink-faint" :disabled="i === 0" @click="moveBlock(b.id, i - 1); closeBlockMenu()">{{ t('Move up', 'Subir') }}</button>
           <button type="button" class="block w-full px-3 py-1.5 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle disabled:text-ink-faint" :disabled="i === blocks.length - 1" @click="moveBlock(b.id, i + 1); closeBlockMenu()">{{ t('Move down', 'Bajar') }}</button>
@@ -778,6 +842,49 @@ const numberOf = (i: number) => {
           </template>
           <hr v-else-if="b.type === 'divider' && !uploadingIds.has(b.id)" class="my-3 border-line" data-cy="learn-block-divider" />
           <div v-else-if="uploadingIds.has(b.id)" class="flex aspect-[16/9] w-full items-center justify-center rounded-card bg-surface-subtle text-[13px] text-ink-muted">{{ t('Uploading image…', 'Subiendo imagen…') }}</div>
+          <figure v-else-if="b.type === 'video'" class="my-1 flex flex-col gap-1" data-cy="learn-block-video">
+            <template v-if="b.url || b.path">
+              <template v-if="b.path">
+                <video v-if="srcs[b.path]" :src="srcs[b.path]" controls playsinline preload="metadata" class="max-h-[420px] w-full rounded-card bg-black object-contain" />
+                <div v-else class="aspect-video w-full animate-pulse rounded-card bg-surface-subtle" />
+              </template>
+              <div v-else-if="videoEmbedUrl(b.url)" class="relative w-full overflow-hidden rounded-card bg-ink-900" style="padding-top: 56.25%">
+                <iframe :src="videoEmbedUrl(b.url)!" :title="t('Video', 'Vídeo')" class="absolute inset-0 h-full w-full" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin" />
+              </div>
+              <p v-else class="rounded-card border border-line px-3 py-2.5 text-[13.5px] text-ink-700">
+                {{ b.url }}
+                <span class="block text-[12.5px] text-ink-muted">{{ t('Only YouTube and Vimeo play inside the article; other links are shown as a link.', 'Solo YouTube y Vimeo se ven dentro de la lectura; otros enlaces se muestran como enlace.') }}</span>
+              </p>
+              <input
+                type="text"
+                :value="b.caption ?? ''"
+                :placeholder="t('Add a caption (optional)', 'Añade un pie de foto (opcional)')"
+                class="w-full bg-transparent text-center text-[13px] text-ink-muted placeholder:text-ink-faint focus:outline-none"
+                @change="setCaption(b.id, ($event.target as HTMLInputElement).value.trim())"
+              />
+            </template>
+            <div v-else class="flex flex-col gap-2 rounded-card border border-line px-4 py-3.5">
+              <span class="text-[13.5px] text-ink-900">{{ t('Video', 'Vídeo') }}</span>
+              <input
+                type="text"
+                inputmode="url"
+                autocapitalize="off"
+                :data-video-url="b.id"
+                :placeholder="t('Paste a YouTube or Vimeo link', 'Pega un enlace de YouTube o Vimeo')"
+                class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none"
+                data-cy="learn-block-video-url"
+                @keydown.enter.prevent="setVideoUrl(b.id, ($event.target as HTMLInputElement).value)"
+                @change="setVideoUrl(b.id, ($event.target as HTMLInputElement).value)"
+              />
+              <div v-if="uploadVideo" class="flex items-center gap-2 text-[12.5px]">
+                <button type="button" class="text-ink-700 hover:text-ink-900 disabled:text-ink-muted" :disabled="uploadingVideo === b.id" data-cy="learn-block-video-upload" @click="pickVideo(b.id)">
+                  {{ uploadingVideo === b.id ? t('Uploading… it can take a minute', 'Subiendo… puede tardar un minuto') : t('Or upload a video', 'O sube un vídeo') }}
+                </button>
+                <span class="text-ink-faint">{{ t('up to 200 MB', 'hasta 200 MB') }}</span>
+              </div>
+              <p v-if="videoError?.id === b.id" class="text-[12.5px] text-danger-text">{{ videoError.message }}</p>
+            </div>
+          </figure>
           <figure v-else-if="b.type === 'image'" class="my-1 flex flex-col gap-1" data-cy="learn-block-image">
             <img v-if="srcs[b.path]" :src="srcs[b.path]" :alt="b.caption ?? ''" class="max-h-[520px] w-full rounded-card bg-surface-subtle object-contain" />
             <div v-else class="aspect-[16/9] w-full animate-pulse rounded-card bg-surface-subtle" />

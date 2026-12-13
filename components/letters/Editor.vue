@@ -5,12 +5,14 @@
 // and what it is given is reduced the same way before it reaches innerHTML,
 // because a body is written by any member through the Data API.
 //
-// `fields` adds the merge-field picker (Settings > Letters). A letter on the
-// record is already filled in, so it has none: a token typed there would
-// print as written. `readonly` shows the letter without the toolbar, for
+// `fields` adds the merge-field picker (Settings > Informes clínicos). A
+// letter on the record is already filled in, so it has none: a token typed
+// there would print as written. With fields, each {{key}} is shown as a chip
+// with its name («Nombre del paciente», canvas «Ajustes 8») and turned back
+// into {{key}} in what is emitted, so the stored body is unchanged. `readonly` shows the letter without the toolbar, for
 // someone who may read it but not change it.
 import { LETTER_MERGE_FIELDS } from '~/utils/docFields'
-import { sanitizeLetterHtml } from '~/utils/letters'
+import { escapeLetterText, sanitizeLetterHtml } from '~/utils/letters'
 
 const props = defineProps<{ modelValue: string; fields?: boolean; label?: string; readonly?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -19,8 +21,31 @@ const t = useT()
 const editorRef = ref<HTMLDivElement | null>(null)
 let lastEmitted: string | null = null
 
+const FIELD_LABEL = Object.fromEntries(LETTER_MERGE_FIELDS.map((f) => [f.key, f]))
+const CHIP_CLASS = 'mx-px inline-block rounded-ctlSm border border-line bg-surface-subtle px-1.5 text-[13px] leading-[1.5] text-ink-800 align-baseline select-all'
+const chipLabel = (key: string) => {
+  const f = FIELD_LABEL[key]
+  return f ? t(f.en, f.es) : key
+}
+function chipHtml(key: string) {
+  return `<span contenteditable="false" data-field="${key}" data-cy="letter-field-chip" class="${CHIP_CLASS}">${escapeLetterText(chipLabel(key))}</span>`
+}
+
 function render(value: string) {
-  if (editorRef.value) editorRef.value.innerHTML = sanitizeLetterHtml(value)
+  if (!editorRef.value) return
+  const html = sanitizeLetterHtml(value)
+  editorRef.value.innerHTML = props.fields ? html.replace(/\{\{(\w+)\}\}/g, (whole, key: string) => (FIELD_LABEL[key] ? chipHtml(key) : whole)) : html
+}
+
+// The editor's HTML with each chip back as its {{key}}, and without the
+// zero-width spaces that keep the caret beside one.
+function serialize(): string {
+  const el = editorRef.value
+  if (!el) return ''
+  if (!props.fields) return el.innerHTML
+  const clone = el.cloneNode(true) as HTMLElement
+  clone.querySelectorAll('[data-field]').forEach((n) => n.replaceWith(document.createTextNode(`{{${n.getAttribute('data-field')}}}`)))
+  return clone.innerHTML.replace(/\u200b/g, '')
 }
 onMounted(() => {
   render(props.modelValue)
@@ -35,7 +60,7 @@ watch(
 )
 
 function onInput() {
-  lastEmitted = editorRef.value?.innerHTML ?? ''
+  lastEmitted = serialize()
   emit('update:modelValue', lastEmitted)
 }
 
@@ -93,7 +118,29 @@ function insertField(key: string) {
   fieldChoice.value = ''
   if (!key) return
   restoreSelection()
-  document.execCommand('insertText', false, `{{${key}}}`)
+  const el = editorRef.value
+  if (!el) return
+  const tmp = document.createElement('div')
+  tmp.innerHTML = chipHtml(key)
+  const chip = tmp.firstChild as HTMLElement
+  // A zero-width space after it, so the caret has somewhere to stand.
+  const after = document.createTextNode('\u200b')
+  const selection = window.getSelection()
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null
+  if (range && el.contains(range.commonAncestorContainer)) {
+    range.deleteContents()
+    range.insertNode(after)
+    range.insertNode(chip)
+  } else {
+    const last = el.lastElementChild ?? el
+    last.append(chip, after)
+  }
+  const caret = document.createRange()
+  caret.setStart(after, 1)
+  caret.collapse(true)
+  selection?.removeAllRanges()
+  selection?.addRange(caret)
+  savedRange = caret.cloneRange()
   onInput()
 }
 
@@ -118,10 +165,10 @@ const toolbarBtn = 'flex h-7 min-w-7 touch:h-10 touch:min-w-10 items-center just
         v-model="fieldChoice"
         data-cy="letter-field-picker"
         class="ml-auto h-7 touch:h-10 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none"
-        :aria-label="t('Insert a field', 'Insertar un campo')"
+        :aria-label="t('Insert a detail', 'Insertar un dato')"
         @change="insertField(fieldChoice)"
       >
-        <option value="">{{ t('+ Insert a field…', '+ Insertar un campo…') }}</option>
+        <option value="">{{ t('+ Insert a detail…', '+ Insertar un dato…') }}</option>
         <option v-for="f in LETTER_MERGE_FIELDS" :key="f.key" :value="f.key">{{ t(f.en, f.es) }}{{ f.clinical ? ` (${t('clinical', 'clínico')})` : '' }}</option>
       </select>
     </div>
@@ -132,7 +179,7 @@ const toolbarBtn = 'flex h-7 min-w-7 touch:h-10 touch:min-w-10 items-center just
       role="textbox"
       :aria-readonly="readonly ? 'true' : undefined"
       aria-multiline="true"
-      :aria-label="label ?? t('Letter', 'Carta')"
+      :aria-label="label ?? t('Clinical report', 'Informe clínico')"
       class="min-h-[320px] px-5 py-4 text-[14px] leading-relaxed text-ink-900 focus:outline-none [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_ul]:list-disc [&_ul]:pl-6"
       @input="onInput"
       @focus="onFocus"

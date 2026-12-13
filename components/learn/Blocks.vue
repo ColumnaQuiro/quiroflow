@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { isLearnTextBlock, learnRunsText, type LearnBlock, type LearnTextBlock } from '../../utils/learnContent'
+import { videoEmbedUrl } from '../../utils/learn'
 
 // An article's body as the patient reads it (utils/learnContent.ts), in
 // the app, the portal, the no-login link and the editor's preview. Each
 // block is its own element; consecutive list items are one list. Images are
-// private (learn-media), so they come signed, as `images`: path → URL.
+// private (learn-media), so they come signed, as `images`: path → URL --
+// an uploaded video too. A linked video plays inline when it is YouTube or
+// Vimeo (utils/learn.ts) and is a plain link otherwise.
 // Shared with mobile/.
 const props = defineProps<{ blocks: LearnBlock[]; images?: Record<string, string> }>()
 
@@ -44,6 +47,17 @@ const groups = computed<Group[]>(() => {
           <img v-if="images?.[g.block.path]" :src="images[g.block.path]" :alt="g.block.caption ?? ''" loading="lazy" class="max-h-[80vh] w-full rounded-card bg-surface-subtle object-contain" />
           <div v-else class="aspect-[4/3] w-full animate-pulse rounded-card bg-surface-subtle" aria-hidden="true" />
           <figcaption v-if="g.block.caption" class="text-center text-[13px] text-ink-muted">{{ g.block.caption }}</figcaption>
+        </figure>
+        <figure v-else-if="g.block.type === 'video'" class="my-1 flex flex-col gap-1.5" data-cy="learn-video-block">
+          <template v-if="g.block.path">
+            <video v-if="images?.[g.block.path]" :src="images[g.block.path]" controls playsinline preload="metadata" class="max-h-[70vh] w-full rounded-card bg-black object-contain" />
+            <div v-else class="aspect-video w-full animate-pulse rounded-card bg-surface-subtle" aria-hidden="true" />
+          </template>
+          <div v-else-if="videoEmbedUrl(g.block.url)" class="relative w-full overflow-hidden rounded-card bg-ink-900" style="padding-top: 56.25%">
+            <iframe :src="videoEmbedUrl(g.block.url)!" :title="g.block.caption || 'Vídeo'" class="absolute inset-0 h-full w-full" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin" />
+          </div>
+          <a v-else :href="g.block.url" target="_blank" rel="noopener noreferrer" class="text-[15px] font-normal text-brand-text underline">{{ g.block.caption || g.block.url }}</a>
+          <figcaption v-if="g.block.caption && (g.block.path || videoEmbedUrl(g.block.url))" class="text-center text-[13px] text-ink-muted">{{ g.block.caption }}</figcaption>
         </figure>
         <p v-else-if="g.block.type === 'paragraph'" class="whitespace-pre-line" data-cy="learn-paragraph"><LearnRuns :runs="g.block.runs" /></p>
       </template>

@@ -5,7 +5,9 @@ import { learnContentImagePaths, learnInLanguage, type LearnArticleText } from '
 // (components/learn/Article.vue does the reading). Opening it tells the
 // clinic it was read (api/learn/open). Shown in the language on the
 // patient's record when the article has it (utils/learnContent.ts), and its
-// cover and images are signed here. Shared with mobile/.
+// cover, images and videos are signed here. Shared with mobile/, which
+// adds «Añadir a mis hábitos» under it through the `habits` slot (habits
+// live on the phone only).
 const props = defineProps<{ sendId: string; exercisesTo: string }>()
 
 const t = useT()
@@ -17,7 +19,7 @@ interface Send {
   opened_at: string | null
   accounts: { name: string } | null
   patients: { preferred_language: string | null } | null
-  learn_articles: { title: string; summary: string | null; body: string; content: unknown; translations: unknown; video_url: string | null; media_path: string | null; cover_path: string | null; minutes: number | null; exercise_program_id: string | null } | null
+  learn_articles: { title: string; summary: string | null; body: string; content: unknown; translations: unknown; video_url: string | null; media_path: string | null; cover_path: string | null; minutes: number | null; exercise_program_id: string | null; habits?: string[] | null } | null
 }
 const send = ref<Send | null>(null)
 const text = ref<LearnArticleText | null>(null)
@@ -29,7 +31,7 @@ const learnMedia = useLearnMedia()
 onMounted(async () => {
   const { data } = await supabase
     .from('learn_sends')
-    .select('id, opened_at, accounts(name), patients(preferred_language), learn_articles(title, summary, body, content, translations, video_url, media_path, cover_path, minutes, exercise_program_id)')
+    .select('id, opened_at, accounts(name), patients(preferred_language), learn_articles(title, summary, body, content, translations, video_url, media_path, cover_path, minutes, exercise_program_id, habits)')
     .eq('id', props.sendId)
     .maybeSingle()
   send.value = data as unknown as Send | null
@@ -58,6 +60,7 @@ onMounted(async () => {
       :images="images"
       :cover-src="coverSrc"
       :media-src="mediaSrc"
+      :media-path="send.learn_articles.media_path"
       :video-url="send.learn_articles.video_url"
       :minutes="send.learn_articles.minutes"
       :clinic-name="send.accounts?.name"
@@ -65,6 +68,7 @@ onMounted(async () => {
       <NuxtLink v-if="send.learn_articles.exercise_program_id" :to="exercisesTo" class="rounded-card border border-line bg-surface-subtle p-4 text-[15px] font-normal text-brand-text">
         {{ t('Your exercises', 'Tus ejercicios') }} ›
       </NuxtLink>
+      <slot name="habits" :habits="send.learn_articles.habits ?? []" :title="text.title" :send-id="sendId" />
     </LearnArticle>
   </div>
 </template>

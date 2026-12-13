@@ -29,7 +29,17 @@ describe('Patient education', () => {
       cy.get('[data-cy=learn-title]').type('Nuestro método')
       cy.get('[data-cy=learn-block-text]').first().type('Primer párrafo.{enter}Segundo párrafo.')
       cy.get('[data-cy=learn-block-text]').should('have.length', 2)
+      // The cover is a photo or a video: here a YouTube link.
+      cy.get('[data-cy=learn-cover-add]').click()
+      cy.get('[data-cy=learn-cover-menu]').should('be.visible')
       cy.get('[data-cy=learn-video-url]').type('https://youtu.be/dQw4w9WgXcQ')
+      cy.get('[data-cy=learn-cover-video-add]').click()
+      cy.get('[data-cy=learn-cover-video]').should('be.visible')
+      // And a video inside the text, from the block menu.
+      cy.get('[data-cy=learn-block-text]').last().type('{enter}/')
+      cy.get('[data-cy=learn-slash-video]').click()
+      cy.get('[data-cy=learn-block-video-url]').type('https://vimeo.com/76979871{enter}')
+      cy.get('[data-cy=learn-block-video] iframe').should('have.attr', 'src', 'https://player.vimeo.com/video/76979871')
       cy.get('[data-cy=learn-tag-add]').click()
       cy.get('[data-cy=learn-tag-primera_visita]').click()
       // Worked out from the text, not typed.
@@ -38,8 +48,11 @@ describe('Patient education', () => {
       cy.location('pathname').should('match', /^\/settings\/education\/[0-9a-f-]{36}$/)
       cy.get('[data-cy=learn-back]').click()
       cy.get('[data-cy=learn-row]').should('have.length', 13)
-      cy.task<{ title: string; tags: string[]; video_url: string; starter_key: string | null; body: string }[]>('db:selectRows', { table: 'learn_articles', columns: 'title, tags, video_url, starter_key, body', match: { account_id: account.accountId, title: 'Nuestro método' } }).then(([a]) => {
+      cy.task<{ title: string; tags: string[]; video_url: string; starter_key: string | null; body: string; content: { type: string; url?: string }[] }[]>('db:selectRows', { table: 'learn_articles', columns: 'title, tags, video_url, starter_key, body, content', match: { account_id: account.accountId, title: 'Nuestro método' } }).then(([a]) => {
         expect(a!.tags).to.deep.eq(['primera_visita'])
+        // The cover video stays in video_url, which older app versions read.
+        expect(a!.video_url).to.eq('https://youtu.be/dQw4w9WgXcQ')
+        expect(a!.content.filter((b) => b.type === 'video').map((b) => b.url)).to.deep.eq(['https://vimeo.com/76979871'])
         expect(a!.starter_key).to.eq(null)
         // The plain text of the blocks, for app versions that read only body.
         expect(a!.body).to.eq('Primer párrafo.\n\nSegundo párrafo.')

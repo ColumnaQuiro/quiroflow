@@ -3,9 +3,14 @@ import { cleanLearnTag, learnTagLabel, learnTagsInUse, LEARN_TAGS, videoEmbedUrl
 import {
   estimateLearnMinutes,
   learnContentFromBody,
+  learnContentHasText,
   learnContentImagePaths,
   learnContentIsEmpty,
   learnContentPlainText,
+  learnLegacyVideo,
+  learnVideoColumns,
+  learnVideoUrl,
+  newLearnBlockId,
   LEARN_LANGUAGES,
   normalizeLearnContent,
   normalizeLearnTranslations,
@@ -106,13 +111,32 @@ async function load() {
       phase.value = 'missing'
       return
     }
-    const content = normalizeLearnContent(a.content)
+    const normalized = normalizeLearnContent(a.content)
+    let content = normalized.length ? normalized : learnContentFromBody(a.body)
+    // The cover is a photo or a video. The video columns hold the cover
+    // video, or a copy of the first video in the text (learnLegacyVideo).
+    // Beside a cover photo, a video the text does not have yet -- saved
+    // before readings had video blocks -- becomes the text's first block.
+    const legacy = learnLegacyVideo(content, { url: a.video_url, path: a.media_path })
+    let coverUrl = ''
+    let coverPath: string | null = null
+    const moved: LearnBlock[] = []
+    if (a.cover_path) {
+      if (legacy.path) moved.push({ id: newLearnBlockId(), type: 'video', path: legacy.path })
+      if (legacy.url && learnVideoUrl(legacy.url)) moved.push({ id: newLearnBlockId(), type: 'video', url: learnVideoUrl(legacy.url) })
+    } else if (legacy.path) {
+      coverPath = legacy.path
+      if (legacy.url && learnVideoUrl(legacy.url)) moved.push({ id: newLearnBlockId(), type: 'video', url: learnVideoUrl(legacy.url) })
+    } else coverUrl = legacy.url ?? ''
+    content = [...moved, ...content]
+    const tr = normalizeLearnTranslations(a.translations)
+    if (moved.length) for (const code of Object.keys(tr) as LearnLanguage[]) if (tr[code]!.content.length) tr[code]!.content = [...moved, ...tr[code]!.content]
     Object.assign(form, {
       title: a.title,
       summary: a.summary ?? '',
-      content: content.length ? content : learnContentFromBody(a.body),
-      video_url: a.video_url ?? '',
-      media_path: a.media_path,
+      content,
+      video_url: coverUrl,
+      media_path: coverPath,
       cover_path: a.cover_path,
       visible_to_patients: a.visible_to_patients,
       announce: !a.announced_at,
@@ -121,7 +145,7 @@ async function load() {
       exercise_program_id: a.exercise_program_id ?? '',
       habits: [...((a as { habits?: string[] | null }).habits ?? [])],
     })
-    translations.value = normalizeLearnTranslations(a.translations)
+    translations.value = tr
     announcedAt.value = a.announced_at
     savedAssets.value = [...a.asset_paths]
   }
@@ -129,6 +153,7 @@ async function load() {
   await nextTick()
   snapshot.value = current()
   signCover()
+  signCoverVideo()
 }
 watch(() => store.accountId, load, { immediate: true })
 
@@ -204,11 +229,48 @@ async function onCover(e: Event) {
   if ('error' in result) return (formError.value = result.error)
   uploadedHere.add(result.path)
   form.cover_path = result.path
+  removeCoverVideo()
   signCover()
 }
 function removeCover() {
   form.cover_path = null
   coverSrc.value = null
+}
+
+// The cover is a photo OR a video (canvas «Ajustes 8»): a YouTube or Vimeo
+// link, or the clinic's own upload. Kept in video_url / media_path, which
+// app versions from before read as the article's video.
+const coverMenu = ref(false)
+const coverLink = ref('')
+const hasCoverVideo = computed(() => !form.cover_path && !!(form.video_url.trim() || form.media_path))
+const coverVideoSrc = ref<string | null>(null)
+async function signCoverVideo() {
+  const path = form.media_path
+  coverVideoSrc.value = path ? ((await learnMedia.signedUrls([path]))[path] ?? null) : null
+}
+function pickCoverPhoto() {
+  coverMenu.value = false
+  coverInput.value?.click()
+}
+function pickCoverVideo() {
+  coverMenu.value = false
+  videoInput.value?.click()
+}
+function setCoverLink() {
+  const url = learnVideoUrl(coverLink.value)
+  if (!url) return (formError.value = t('Paste a link that starts with https://', 'Pega un enlace que empiece por https://'))
+  formError.value = ''
+  form.video_url = url
+  form.media_path = null
+  coverVideoSrc.value = null
+  removeCover()
+  coverLink.value = ''
+  coverMenu.value = false
+}
+function removeCoverVideo() {
+  form.video_url = ''
+  form.media_path = null
+  coverVideoSrc.value = null
 }
 
 const uploadingVideo = ref(false)
@@ -224,12 +286,15 @@ async function onVideo(e: Event) {
   if ('error' in result) return (formError.value = result.error)
   uploadedHere.add(result.path)
   form.media_path = result.path
+  form.video_url = ''
+  removeCover()
+  signCoverVideo()
 }
-function previewVideo() {
-  const path = form.media_path
-  if (path) openWhenReady(() => learnMedia.signedUrl(path))
+async function uploadVideo(file: File): Promise<{ path: string } | { error: string }> {
+  if (!store.accountId) return { error: t('No clinic selected.', 'No hay clínica seleccionada.') }
+  return learnMedia.upload(store.accountId, file)
 }
-const videoNote = computed(() => (form.video_url.trim() && !videoEmbedUrl(form.video_url) ? t('Only YouTube and Vimeo play inside the article; other links are shown as a link.', 'Solo YouTube y Vimeo se ven dentro de la lectura; otros enlaces se muestran como enlace.') : ''))
+const coverEmbed = computed(() => (form.media_path ? null : videoEmbedUrl(form.video_url)))
 
 // ---- tags: the built-in ones, the clinic's own, and a new one
 
@@ -276,7 +341,7 @@ const canAnnounce = computed(() => form.visible_to_patients && !announcedAt.valu
 const saving = ref(false)
 function assetsOf(): string[] {
   const paths = new Set<string>()
-  if (form.media_path) paths.add(form.media_path)
+  if (hasCoverVideo.value && form.media_path) paths.add(form.media_path)
   if (form.cover_path) paths.add(form.cover_path)
   for (const p of learnContentImagePaths(form.content)) paths.add(p)
   for (const code of languages.value) for (const p of learnContentImagePaths(translations.value[code]!.content)) paths.add(p)
@@ -290,11 +355,11 @@ async function save() {
     activeLanguage.value = 'es'
     return (formError.value = t('Give it a title.', 'Ponle un título.'))
   }
-  if (learnContentIsEmpty(blocks) && !form.video_url.trim() && !form.media_path) return (formError.value = t('Write something or add a video.', 'Escribe algo o añade un vídeo.'))
+  if (learnContentIsEmpty(blocks) && !hasCoverVideo.value) return (formError.value = t('Write something or add a video.', 'Escribe algo o añade un vídeo.'))
   if (uploadingVideo.value || uploadingCover.value || editorRef.value?.uploading) return (formError.value = t('Wait for the upload to finish.', 'Espera a que termine de subir.'))
   // Worked out, not typed (canvas «Ajustes 8»): the text at ~200 words a
   // minute. A reading that is only a video keeps what it had.
-  const minutes = learnContentIsEmpty(blocks) ? (form.minutes === '' ? null : Number(form.minutes)) : Math.min(60, Math.max(1, estimated.value || 1))
+  const minutes = !learnContentHasText(blocks) ? (form.minutes === '' ? null : Number(form.minutes)) : Math.min(60, Math.max(1, estimated.value || 1))
   saving.value = true
   const cleanTranslations: LearnTranslations = {}
   for (const code of languages.value) {
@@ -307,8 +372,9 @@ async function save() {
     content: blocks,
     body: learnContentPlainText(blocks),
     translations: cleanTranslations,
-    video_url: form.video_url.trim() || null,
-    media_path: form.media_path,
+    // The cover video, or a copy of the first video in the text, for app
+    // versions that read only these (learnVideoColumns).
+    ...learnVideoColumns(blocks, hasCoverVideo.value ? { url: form.video_url.trim() || null, path: form.media_path } : null),
     cover_path: form.cover_path,
     visible_to_patients: form.visible_to_patients,
     tags: form.tags,
@@ -387,9 +453,9 @@ const previewText = computed(() => ({
 }))
 watch(preview, async (on) => {
   if (on) previewImages.value = await learnMedia.signedUrls(learnContentImagePaths(previewText.value.content))
+  if (on) signCoverVideo()
 })
 
-const inputClass = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-surface px-3 text-[13px] text-ink-700 hover:border-line-controlHover'
 const languageName = (code: string) => docLanguageName(code, t)
 </script>
@@ -446,23 +512,49 @@ const languageName = (code: string) => docLanguageName(code, t)
           </div>
 
           <div v-if="preview" class="rounded-card border border-line bg-surface p-5 sm:p-8" data-cy="learn-preview-pane">
-            <LearnArticle :title="previewText.title" :summary="previewText.summary" :content="previewText.content" :images="previewImages" :cover-src="coverSrc" :video-url="form.video_url || null" :minutes="estimated || (form.minutes === '' ? null : Number(form.minutes))" :clinic-name="store.accountName" />
+            <LearnArticle :title="previewText.title" :summary="previewText.summary" :content="previewText.content" :images="previewImages" :cover-src="coverSrc" :video-url="hasCoverVideo ? form.video_url || null : null" :media-src="hasCoverVideo ? coverVideoSrc : null" :media-path="hasCoverVideo ? form.media_path : null" :minutes="estimated || (form.minutes === '' ? null : Number(form.minutes))" :clinic-name="store.accountName" />
           </div>
           <template v-else>
-            <!-- Cover -->
+            <!-- Cover: a photo or a video (canvas «Ajustes 8»). -->
             <div class="group relative mb-4">
               <input ref="coverInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" data-cy="learn-cover-input" @change="onCover" />
+              <input ref="videoInput" type="file" accept="video/mp4,video/quicktime,video/webm" class="hidden" data-cy="learn-media-input" @change="onVideo" />
               <div v-if="form.cover_path" class="relative overflow-hidden rounded-card bg-surface-subtle">
                 <img v-if="coverSrc" :src="coverSrc" alt="" class="aspect-[16/9] w-full object-cover" data-cy="learn-cover-image" />
                 <div v-else class="aspect-[16/9] w-full animate-pulse" />
                 <div class="absolute right-3 top-3 flex gap-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-                  <button type="button" class="rounded-ctl bg-surface px-2.5 py-1 text-[12.5px] font-normal text-ink-800 shadow" @click="coverInput?.click()">{{ t('Change cover', 'Cambiar portada') }}</button>
+                  <button type="button" class="rounded-ctl bg-surface px-2.5 py-1 text-[12.5px] font-normal text-ink-800 shadow" @click="coverMenu = !coverMenu">{{ t('Change cover', 'Cambiar portada') }}</button>
                   <button type="button" class="rounded-ctl bg-surface px-2.5 py-1 text-[12.5px] font-normal text-ink-800 shadow" data-cy="learn-cover-remove" @click="removeCover">{{ t('Remove', 'Quitar') }}</button>
                 </div>
               </div>
-              <button v-else-if="original" type="button" class="text-[13px] font-normal text-ink-muted hover:text-ink-800 disabled:opacity-60" :disabled="uploadingCover" data-cy="learn-cover-add" @click="coverInput?.click()">
-                {{ uploadingCover ? t('Uploading…', 'Subiendo…') : `🖼 ${t('Add a cover', 'Añadir portada')}` }}
+              <div v-else-if="hasCoverVideo" class="relative overflow-hidden rounded-card bg-ink-900" data-cy="learn-cover-video">
+                <video v-if="form.media_path && coverVideoSrc" :src="coverVideoSrc" controls playsinline preload="metadata" class="aspect-[16/9] w-full bg-black object-contain" />
+                <div v-else-if="form.media_path" class="aspect-[16/9] w-full animate-pulse bg-surface-subtle" />
+                <div v-else-if="coverEmbed" class="relative w-full" style="padding-top: 56.25%">
+                  <iframe :src="coverEmbed" :title="t('Video', 'Vídeo')" class="absolute inset-0 h-full w-full" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin" />
+                </div>
+                <p v-else class="bg-surface px-4 py-5 text-[13.5px] text-ink-700">
+                  {{ form.video_url }}
+                  <span class="block text-[12.5px] text-ink-muted">{{ t('Only YouTube and Vimeo play inside the article; other links are shown as a link.', 'Solo YouTube y Vimeo se ven dentro de la lectura; otros enlaces se muestran como enlace.') }}</span>
+                </p>
+                <div class="absolute right-3 top-3 flex gap-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                  <button type="button" class="rounded-ctl bg-surface px-2.5 py-1 text-[12.5px] font-normal text-ink-800 shadow" @click="coverMenu = !coverMenu">{{ t('Change cover', 'Cambiar portada') }}</button>
+                  <button type="button" class="rounded-ctl bg-surface px-2.5 py-1 text-[12.5px] font-normal text-ink-800 shadow" data-cy="learn-cover-video-remove" @click="removeCoverVideo">{{ t('Remove', 'Quitar') }}</button>
+                </div>
+              </div>
+              <button v-else-if="original" type="button" class="text-[13px] font-normal text-ink-muted hover:text-ink-800 disabled:opacity-60" :disabled="uploadingCover || uploadingVideo" data-cy="learn-cover-add" @click="coverMenu = !coverMenu">
+                {{ uploadingCover || uploadingVideo ? t('Uploading…', 'Subiendo…') : `🖼 ${t('Add a cover: photo or video', 'Añadir portada: foto o vídeo')}` }}
               </button>
+              <div v-if="coverMenu" class="absolute left-0 top-full z-30 mt-1.5 flex w-80 flex-col rounded-card border border-line bg-surface py-1 shadow-lg" data-cy="learn-cover-menu">
+                <button type="button" class="px-3.5 py-2 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle" data-cy="learn-cover-photo" @click="pickCoverPhoto">{{ t('Upload a photo', 'Subir una foto') }}</button>
+                <button type="button" class="px-3.5 py-2 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle" data-cy="learn-media-upload" @click="pickCoverVideo">
+                  {{ t('Upload a video', 'Subir un vídeo') }} <span class="text-[12.5px] text-ink-faint">· {{ t('up to 200 MB', 'hasta 200 MB') }}</span>
+                </button>
+                <form class="flex items-center gap-2 border-t border-line-row px-3.5 py-2.5" @submit.prevent="setCoverLink">
+                  <input v-model="coverLink" type="text" inputmode="url" autocapitalize="off" :placeholder="t('YouTube or Vimeo link', 'Enlace de YouTube o Vimeo')" class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-900 focus:border-ink-500 focus:outline-none" data-cy="learn-video-url" />
+                  <button type="submit" class="text-[13px] text-ink-900 disabled:text-ink-faint" :disabled="!coverLink.trim()" data-cy="learn-cover-video-add">{{ t('Add', 'Añadir') }}</button>
+                </form>
+              </div>
             </div>
 
             <textarea
@@ -481,7 +573,7 @@ const languageName = (code: string) => docLanguageName(code, t)
               data-cy="learn-summary"
             />
             <div class="mt-5">
-              <LearnBlockEditor :key="activeLanguage" ref="editorRef" v-model="content" :upload="uploadImage" :sign="sign" @uploaded="onUploaded" @error="(m: string) => (formError = m)" />
+              <LearnBlockEditor :key="activeLanguage" ref="editorRef" v-model="content" :upload="uploadImage" :upload-video="uploadVideo" :sign="sign" @uploaded="onUploaded" @error="(m: string) => (formError = m)" />
             </div>
           </template>
           <p v-if="formError" role="alert" class="mt-3 text-[13px] font-normal text-danger-text" data-cy="learn-error">{{ formError }}</p>
@@ -564,24 +656,6 @@ const languageName = (code: string) => docLanguageName(code, t)
             <span class="tabular-nums text-ink-700" data-cy="learn-minutes">{{ estimated ? `${estimated} min` : '—' }}</span>
           </div>
 
-          <!-- Vídeo -->
-          <section class="flex flex-col gap-2 border-t border-line-row py-3" data-cy="learn-media-field">
-            <span class="text-[14px] text-ink-900">{{ t('Video', 'Vídeo') }}</span>
-            <input v-model="form.video_url" type="text" inputmode="url" autocapitalize="off" :placeholder="t('YouTube or Vimeo link', 'Enlace de YouTube o Vimeo')" :class="inputClass" data-cy="learn-video-url" />
-            <p v-if="videoNote" class="text-[12.5px] text-warning-text">{{ videoNote }}</p>
-            <div v-if="form.media_path" class="flex flex-wrap items-center gap-3 text-[12.5px]">
-              <span class="text-ink-900" data-cy="learn-media-attached">{{ t('Video uploaded', 'Vídeo subido') }}</span>
-              <button type="button" class="text-ink-700 underline" @click="previewVideo">{{ t('View', 'Ver') }}</button>
-              <button type="button" class="text-ink-muted hover:text-danger-text" data-cy="learn-media-remove" @click="form.media_path = null">{{ t('Remove', 'Quitar') }}</button>
-            </div>
-            <div v-else class="text-[12.5px]">
-              <input ref="videoInput" type="file" accept="video/mp4,video/quicktime,video/webm" class="hidden" data-cy="learn-media-input" @change="onVideo" />
-              <button type="button" class="text-ink-700 hover:text-ink-900 disabled:text-ink-muted" :disabled="uploadingVideo" data-cy="learn-media-upload" @click="videoInput?.click()">
-                {{ uploadingVideo ? t('Uploading… it can take a minute', 'Subiendo… puede tardar un minuto') : t('+ Or upload your own', '+ O sube uno vuestro') }}
-              </button>
-              <span class="ml-1 text-ink-faint">{{ t('vertical, up to 200 MB', 'vertical, hasta 200 MB') }}</span>
-            </div>
-          </section>
           <div class="border-t border-line-row" />
         </aside>
       </div>

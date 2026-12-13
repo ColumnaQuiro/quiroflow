@@ -3,8 +3,11 @@ import {
   estimateLearnMinutes,
   learnBlocksFromHtml,
   learnBlocksFromText,
+  learnContentImagePaths,
   learnContentPlainText,
   learnInLanguage,
+  learnLegacyVideo,
+  learnVideoColumns,
   learnRunsFromHtml,
   learnRunsToHtml,
   normalizeLearnContent,
@@ -133,5 +136,37 @@ describe('languages', () => {
 
   it('reads only the languages it supports', () => {
     expect(Object.keys(normalizeLearnTranslations(article.translations))).toEqual(['en'])
+  })
+})
+
+describe('video blocks', () => {
+  const blocks = normalizeLearnContent([
+    { id: 'v1', type: 'video', url: 'youtu.be/abc' },
+    { id: 'v2', type: 'video', path: `${ACCOUNT}/clip.mp4`, url: 'https://ignored.example' },
+    { id: 'v3', type: 'video', path: `${ACCOUNT}/clip.exe` },
+    { id: 'v4', type: 'video', url: 'javascript:alert(1)' },
+    { id: 'v5', type: 'video' },
+  ])
+
+  it('keeps a link or an upload, and nothing else', () => {
+    expect(blocks).toEqual([
+      { id: 'v1', type: 'video', url: 'https://youtu.be/abc' },
+      { id: 'v2', type: 'video', path: `${ACCOUNT}/clip.mp4` },
+    ])
+  })
+
+  it('counts an uploaded video among the paths to sign', () => {
+    expect(learnContentImagePaths(blocks)).toEqual([`${ACCOUNT}/clip.mp4`])
+  })
+
+  it('does not show the copy kept for older apps twice', () => {
+    expect(learnLegacyVideo(blocks, { url: 'https://youtu.be/abc', path: `${ACCOUNT}/clip.mp4` })).toEqual({ url: null, path: null })
+    expect(learnLegacyVideo(blocks, { url: 'https://vimeo.com/1', path: null })).toEqual({ url: 'https://vimeo.com/1', path: null })
+  })
+
+  it('keeps the cover video in the columns, else the first videos in the text', () => {
+    expect(learnVideoColumns(blocks, { url: 'https://vimeo.com/1' })).toEqual({ video_url: 'https://vimeo.com/1', media_path: null })
+    expect(learnVideoColumns(blocks, null)).toEqual({ video_url: 'https://youtu.be/abc', media_path: `${ACCOUNT}/clip.mp4` })
+    expect(learnVideoColumns([], null)).toEqual({ video_url: null, media_path: null })
   })
 })

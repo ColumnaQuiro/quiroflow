@@ -8,6 +8,7 @@ interface ApptRow {
   id: string
   starts_at: string
   practitioner_name: string | null
+  patient_id: string
   patients: { first_name: string; last_name: string | null } | null
 }
 
@@ -24,7 +25,7 @@ async function load() {
   endOfDay.setHours(23, 59, 59, 999)
   let query = supabase
     .from('appointments')
-    .select('id, starts_at, practitioner_name, patients(first_name, last_name)')
+    .select('id, starts_at, practitioner_name, patient_id, patients(first_name, last_name)')
     .eq('status', 'booked')
     .is('deleted_at', null)
     .gte('starts_at', now.toISOString())
@@ -61,7 +62,7 @@ function patientName(r: ApptRow) {
   <p v-else-if="rows.length === 0" class="text-[13px] text-ink-faint">{{ t('Nothing left booked today.', 'No quedan citas reservadas hoy.') }}</p>
   <ul v-else class="divide-y divide-line-row2">
     <li v-for="r in rows" :key="r.id" class="flex items-center gap-2 py-1.5 text-[13px] first:pt-0 last:pb-0">
-      <span class="min-w-0 flex-1 truncate text-ink-700">{{ patientName(r) }}</span>
+      <span class="flex min-w-0 flex-1 items-center gap-1.5"><span class="truncate text-ink-700">{{ patientName(r) }}</span><PatientsSampleMark :patient-id="r.patient_id" /></span>
       <!-- Shrinks too, capped, so a long practitioner name cannot squeeze the
            patient's to nothing on a phone. -->
       <span class="min-w-0 max-w-[40%] truncate text-ink-muted2">{{ r.practitioner_name ?? '' }}</span>

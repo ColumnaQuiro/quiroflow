@@ -19,6 +19,8 @@ export interface MyDayRowVisit {
   status: string
   checked_in_at: string | null
   note?: string | null
+  /** For the «Ejemplo» mark (useSampleData); a row without it shows none. */
+  patient_id?: string
   patients: { first_name: string; last_name: string | null; red_flags?: string | null; sticky_note?: string | null } | null
   appointment_types: { name: string } | null
 }
@@ -96,6 +98,7 @@ const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived',
         :class="[settled ? 'text-ink-muted2' : 'text-ink-900', { 'line-through': state === 'noshow', 'font-medium': !!stateLabel, 'blur-sm select-none': privacyMode }]"
         data-cy="worklist-name"
       >{{ name }}</span>
+      <PatientsSampleMark :patient-id="visit.patient_id" />
       <span class="truncate text-[12.5px] text-ink-muted2">{{ typeName }}<template v-if="listing"> · <span data-cy="worklist-listing">{{ listing }}</span></template></span>
     </span>
     <span v-else class="pointer-events-none relative min-w-0 flex-1">
@@ -103,7 +106,7 @@ const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived',
         class="block break-words text-[15px] leading-snug"
         :class="[settled ? 'text-ink-muted2' : 'text-ink-900', { 'line-through': state === 'noshow', 'blur-sm select-none': privacyMode }]"
         data-cy="worklist-name"
-      >{{ name }}</span>
+      >{{ name }} <PatientsSampleMark :patient-id="visit.patient_id" class="relative -top-px ml-0.5" /></span>
       <span class="mt-0.5 block truncate text-[12.5px] text-ink-muted2">{{ typeName }}<template v-if="listing"> · <span data-cy="worklist-listing">{{ listing }}</span></template></span>
       <span v-if="noteLine" class="mt-0.5 block max-w-[440px] truncate text-[12.5px] text-ink-faint" :class="{ 'blur-sm select-none': privacyMode }" data-cy="worklist-note">{{ noteLine }}</span>
     </span>

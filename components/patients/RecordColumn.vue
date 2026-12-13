@@ -53,6 +53,8 @@ const store = useAccountStore()
 const t = useT()
 const { formatLongDate, formatWeekdayDate } = useDates()
 const { can } = usePermission()
+const sampleData = useSampleData()
+onMounted(() => sampleData.ensure())
 
 // -- Who -------------------------------------------------------------------
 const fullName = computed(() => [props.patient.first_name, props.patient.last_name].filter(Boolean).join(' '))
@@ -163,7 +165,9 @@ const notices = computed<Notice[]>(() => {
     })
   }
   if (pregnancy.value) out.push({ key: 'pregnancy', text: `${t('Pregnant', 'Embarazada')} · ${pregnancyWeeksLabel(pregnancy.value, t)}`, cy: 'banner-pregnancy' })
-  if (p.do_not_contact) out.push({ key: 'dnc', tone: 'danger', text: t('Do not contact', 'No contactar') })
+  // A sample patient is do-not-contact by construction (20261213203000_sample_data.sql): say why, not alarm.
+  if (p.do_not_contact && sampleData.isSample(p.id)) out.push({ key: 'dnc', text: t('Sample patient: never contacted', 'Paciente de ejemplo: nunca se le contacta') })
+  else if (p.do_not_contact) out.push({ key: 'dnc', tone: 'danger', text: t('Do not contact', 'No contactar') })
   if (o && !failed.value) {
     if (o.next_appointment) {
       const a = o.next_appointment
@@ -251,7 +255,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
       </NuxtLink>
       <PatientsPhotoUpload class="shrink-0" :patient-id="patient.id" :photo-storage-path="patient.photo_storage_path" :initials="initials" @uploaded="emit('photoUpdated')" />
       <div class="min-w-0 flex-1">
-        <h1 class="text-[18px] font-semibold leading-tight tracking-tightTitle text-ink-900 [overflow-wrap:anywhere]">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }}</h1>
+        <h1 class="text-[18px] font-semibold leading-tight tracking-tightTitle text-ink-900 [overflow-wrap:anywhere]">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }} <PatientsSampleMark :patient-id="patient.id" class="relative -top-px ml-1 align-middle" /></h1>
         <p v-if="preferredName" class="text-[13px] text-ink-muted" data-cy="banner-preferred-name">“{{ preferredName }}”</p>
         <p v-if="metaLine || patient.status !== 'active' || patient.is_minor" class="mt-0.5 text-[12.5px] text-ink-muted2">
           {{ metaLine }}<template v-if="patient.is_minor">{{ metaLine ? ' · ' : '' }}{{ t('Minor', 'Menor') }}</template><template v-if="patient.status !== 'active'">{{ metaLine || patient.is_minor ? ' · ' : '' }}<span data-cy="record-inactive">{{ t('Archived', 'Archivado') }}</span></template>

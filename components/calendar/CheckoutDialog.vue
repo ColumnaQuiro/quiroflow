@@ -1230,10 +1230,6 @@ watch(billingOpen, (open) => {
                 <span class="block text-[12px] text-ink-muted">{{ renewal.activeMembershipId.value ? t('They already have it: the plan is paid by it.', 'Ya la tiene: el plan se paga con ella.') : t("The clinic's membership. Collected as usual, in Money.", 'La membresía de la clínica. Se cobra como siempre, en Dinero.') }}</span>
               </span>
             </label>
-            <label v-if="planChoice && renewal.offerHabits.value && renewal.newHabits.value.length" class="flex items-center gap-2 text-[12.5px] text-ink-700">
-              <input v-model="renewal.withHabits.value" type="checkbox" class="h-4 w-4 accent-brand" :disabled="planApplied" data-cy="checkout-plan-habits" />
-              {{ t('Send the habits pack', 'Enviar el paquete de hábitos') }} · {{ t(`${renewal.newHabits.value.length} ${renewal.newHabits.value.length === 1 ? 'reading' : 'readings'}`, `${renewal.newHabits.value.length} ${renewal.newHabits.value.length === 1 ? 'lectura' : 'lecturas'}`) }}
-            </label>
           </div>
 
           <!-- The plan chosen and when its first visit falls; "cambiar" opens its type, name and cadence. -->

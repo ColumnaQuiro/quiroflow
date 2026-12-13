@@ -39,6 +39,10 @@ describe('Letters', () => {
         cy.get('[data-cy=letter-field-picker]').select('chief_complaint')
         cy.get('[data-cy=letter-body]').type('{enter}Visitas: ')
         cy.get('[data-cy=letter-field-picker]').select('visit_count')
+        // Shown by name, not as {{full_name}}; filled in beside it with an invented patient.
+        cy.get('[data-cy=letter-field-chip]').first().should('have.text', 'Patient name')
+        cy.get('[data-cy=letter-body]').should('not.contain.text', '{{')
+        cy.get('[data-cy=letter-preview-body]').should('contain.text', 'Paciente: Lucía Prieto Gómez con DNI 00000000T').and('contain.text', 'Visitas: 6')
         cy.intercept('PATCH', '**/rest/v1/letter_templates*').as('saveTemplate')
         cy.get('[data-cy=letter-template-save]').click()
         cy.wait('@saveTemplate').its('response.statusCode').should('eq', 200)

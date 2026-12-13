@@ -100,6 +100,10 @@ button,
 
   --color-brand-tint: 30 30 42;
   --color-brand-tintBorder: 52 52 72;
+
+  /* Hours nobody works on the calendar: a step off the near-black surface
+     (the web's 34 36 45 is the old indigo and read as a band). */
+  --color-cal-closed: 24 24 27;
 }
 
 /* A screen's head: the page's own colour. Nothing inside it is re-coloured

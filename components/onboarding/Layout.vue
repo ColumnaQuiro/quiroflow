@@ -96,7 +96,7 @@ useHead(() => (props.embedded ? { htmlAttrs: { class: 'auth-screen' } } : {}))
     </div>
 
     <!-- ============ RIGHT: product preview ============ -->
-    <div class="relative hidden flex-1 overflow-hidden border-l border-line bg-surface-page lg:block">
+    <div class="relative hidden flex-1 overflow-hidden border-l border-line-divider bg-surface-page lg:block">
       <slot name="preview" />
       <!-- Closes the crop at the bottom, so a tall fragment reads as cropped
            rather than cut off. -->

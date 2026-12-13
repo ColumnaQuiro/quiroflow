@@ -1,382 +1,274 @@
 <script setup lang="ts">
-// The way from "account created" to "first visit booked", shown on the
-// dashboard to the owner who just signed up.
+// «Para empezar»: the way from "account created" to "first visit booked",
+// shown on the dashboard to the owner who just signed up, with one line under
+// it pointing at the whole of Puesta en marcha (/setup).
 //
-// A new account is a clinic, a room and a trial, and nothing else: no
-// appointment types, so neither the calendar nor the booking page can take a
-// visit; no patients to put in it. Every widget below this reads zero. These
-// three steps are the shortest path to the first thing that is not zero.
+// Four rows, each read from the clinic's own data through useSetupChecklist
+// (one setup_checklist() request, shared with /setup), so doing a step any
+// other way -- the Settings menu, an import -- ticks it just the same:
 //
-// Each step is read from the clinic's own data rather than from anything
-// clicked here, so doing it any other way (the Settings menu, an import) ticks
-// it just the same, and an established clinic, which has all three, never
-// sees this at all.
+//   1. the clinic, its hours and its team: what onboarding already did, done
+//      once the hours step and the team step of /setup are done or skipped;
+//   2. what you offer (or an import, which brings it);
+//   3. WhatsApp, without which no confirmation or reminder goes out;
+//   4. the first visit.
 //
-// Two steps come and go. Bringing records from other software is offered
-// first, optional unless the Import step of onboarding named a source (then
-// it is the step to do now) and gone once the clinic said it is starting
-// fresh. Linking imported practitioners appears only once an import has left
-// visits under a name from the old software rather than a person on the team:
-// until they are linked those visits sit in nobody's calendar column.
+// The row to do now is the first one still open: its circle and title in ink
+// and its action the screen's one brand button. «Lujo y simplicidad» (canvas
+// XAQ97N63…, 12 Dec 2026): white, hairlines, no badges.
 //
-// The one exception is the "done" state. A clinic that has everything would
-// otherwise be congratulated on first load, years in; so it only appears in a
-// browser that saw at least one step still open.
+// Once all four are done the card goes, and only the Puesta en marcha line
+// stays while anything there is still open. An established clinic, which
+// booked its first visit long ago, never sees the card at all: it appears
+// only while there is no visit yet, or in a browser that already saw it open.
+// «Ocultar» hides both the card and the line.
 
-const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const checklist = useSetupChecklist()
+const { loaded, failed, facts, steps, settledCount, total, complete: setupComplete, hoursDone, hoursReview } = checklist
 
-const loaded = ref(false)
-const hasType = ref(false)
-const latestPatientId = ref<string | null>(null)
-const hasAppointment = ref(false)
-const hasImported = ref(false)
-const unlinkedVisits = ref(0)
-// What onboarding's Import step answered: a source key, 'none', or nothing
-// (an account from before that step, or another browser).
+const ready = ref(false)
+const dismissed = ref(false)
+const lineHidden = ref(false)
+const sawOpen = ref(false)
+// What onboarding's Import step answered: a source key, 'none', or nothing.
 const importChoice = ref<string | null>(null)
 
-const dismissed = ref(false)
-const sawOpen = ref(false)
-const sawLink = ref(false)
-
 // localStorage can throw (private windows, blocked site data). Losing it only
-// means the card comes back or the "done" state is skipped, so failures are
-// swallowed rather than surfaced.
+// means the card comes back, so failures are swallowed rather than surfaced.
 const storageKey = (what: string) => `first-steps-${what}:${store.accountId}`
-function readFlag(what: string) {
+const lineKey = () => `setup-progress-hidden:${store.accountId}`
+function read(key: string) {
   try {
-    return localStorage.getItem(storageKey(what)) === '1'
-  } catch {
-    return false
-  }
-}
-function writeFlag(what: string, value = '1') {
-  try {
-    localStorage.setItem(storageKey(what), value)
-  } catch {
-    // ignore
-  }
-}
-function readValue(what: string) {
-  try {
-    return localStorage.getItem(storageKey(what))
+    return localStorage.getItem(key)
   } catch {
     return null
   }
 }
-
-// One request, shared with the setup line below this card (loadSetupFacts):
-// these were five of their own, two of them exact counts of every
-// appointment and every imported patient to compare with zero.
-async function load() {
-  const { data, error } = await loadSetupFacts(supabase, store.accountId!)
-  // A failed read must not invite an established clinic to "add its first
-  // patient", so any error hides the card instead of showing a step as open.
-  if (error || !data) {
-    dismissed.value = true
-    loaded.value = true
-    return
+function write(key: string) {
+  try {
+    localStorage.setItem(key, '1')
+  } catch {
+    // ignore
   }
-  hasType.value = data.services
-  latestPatientId.value = data.latest_patient_id
-  hasAppointment.value = data.first_visit
-  hasImported.value = data.imported
-  unlinkedVisits.value = data.unlinked_visits
-  loaded.value = true
 }
 
 onMounted(async () => {
-  dismissed.value = readFlag('dismissed')
-  sawLink.value = readFlag('link-seen')
-  sawOpen.value = readFlag('seen')
-  importChoice.value = readValue('import')
-  if (dismissed.value) {
-    loaded.value = true
+  dismissed.value = read(storageKey('dismissed')) === '1'
+  sawOpen.value = read(storageKey('seen')) === '1'
+  lineHidden.value = read(lineKey()) === '1'
+  importChoice.value = read(storageKey('import'))
+  // Nothing left to show: not worth the request.
+  if (dismissed.value && lineHidden.value) {
+    ready.value = true
     return
   }
-  await load()
+  await checklist.load()
+  ready.value = true
+  // A list that is complete stays complete: stop asking on every visit.
+  if (!failed.value && setupComplete.value) hideLine()
 })
 
-const importSource = computed(() => (['practicehub', 'quirocitas', 'other'].includes(importChoice.value ?? '') ? importChoice.value! : null))
-const importSourceName = computed(() =>
-  importSource.value === 'practicehub' ? 'PracticeHub' : importSource.value === 'quirocitas' ? 'Quirocitas' : t('a CSV file', 'un archivo CSV'),
-)
-
-function startFresh() {
-  importChoice.value = 'none'
-  writeFlag('import', 'none')
-}
-
-interface Step {
-  key: string
+interface Row {
+  key: 'clinic' | 'type' | 'whatsapp' | 'visit'
   done: boolean
-  /** Shown, but not needed for the card to count as complete. */
-  optional?: boolean
   title: string
   body: string
-  action: { label: string; to: string }
-  alternative?: { label: string; to?: string; onClick?: () => void }
+  action?: { label: string; to: string }
+  /** Quieter links shown before the action. */
+  links: { label: string; to?: string; onClick?: () => void; cy: string }[]
 }
 
-const steps = computed<Step[]>(() => [
-  // Before the three below because an import does all of them at once: it
-  // brings the types, the patients and their visits.
-  ...(importChoice.value === 'none' && !hasImported.value
-    ? []
-    : [
-        {
-          key: 'import',
-          done: hasImported.value,
-          optional: !importSource.value,
-          title:
-            importSource.value === 'other'
-              ? t('Bring your patients from a CSV or Excel file', 'Trae tus pacientes desde un archivo CSV o Excel')
-              : importSource.value
-                ? t(`Bring your records from ${importSourceName.value}`, `Trae tus datos desde ${importSourceName.value}`)
-                : t('Coming from other software?', '¿Vienes de otro programa?'),
-          // What each importer really brings (pages/settings/import.vue): a CSV
-          // or Excel file is patients only. The "Optional" pill and the "Starting fresh"
-          // link already say it can be skipped, so the body does not.
-          body:
-            importSource.value === 'other'
-              ? t('Patients only: a file does not bring visits or bonos.', 'Solo pacientes: un archivo no trae visitas ni bonos.')
-              : importSource.value
-                ? t('Patients first, then their visits, bonos, payments, notes and files.', 'Primero los pacientes, luego sus visitas, bonos, pagos, notas y archivos.')
-                : t('Everything from PracticeHub or Quirocitas, or your patients from a CSV or Excel file.', 'Todo desde PracticeHub o Quirocitas, o tus pacientes desde un archivo CSV o Excel.'),
-          action: { label: t('Import', 'Importar'), to: `/settings/import${importSource.value ? `?source=${importSource.value}` : ''}` },
-          alternative: { label: t('Starting fresh', 'Empiezo de cero'), onClick: startFresh },
-        },
-      ]),
-  ...(sawLink.value
-    ? [
-        {
-          key: 'link',
-          done: unlinkedVisits.value === 0,
-          title: t('Link imported practitioners', 'Vincula los profesionales importados'),
-          body:
-            unlinkedVisits.value === 1
-              ? t(
-                  '1 visit is under a name from your old software. Link the name to someone on your team, so the visit lands in their column.',
-                  '1 visita está a nombre de alguien de tu programa anterior. Vincula el nombre con alguien de tu equipo para que caiga en su columna.',
-                )
-              : t(
-                  `${unlinkedVisits.value} visits are under a name from your old software. Link each name to someone on your team, so the visits land in their column.`,
-                  `${unlinkedVisits.value} visitas están a nombre de alguien de tu programa anterior. Vincula cada nombre con alguien de tu equipo para que caigan en su columna.`,
-                ),
-          action: { label: t('Link names', 'Vincular nombres'), to: '/settings/team#importados' },
-        },
-      ]
-    : []),
+const teamSettled = computed(() => {
+  const team = steps.value.find((s) => s.key === 'team')
+  return !!team && checklist.isSettled(team)
+})
+
+// Row 1 stands for two steps of /setup and offers whichever is still open:
+// the hours first (to set, or to review when onboarding filled them in), then
+// the team.
+const clinicRow = computed<Row>(() => {
+  const base = {
+    key: 'clinic' as const,
+    done: hoursDone.value && teamSettled.value,
+    title: t('Your clinic, its hours and your team', 'Tu clínica, su horario y tu equipo'),
+  }
+  if (base.done) return { ...base, body: t('Done when you signed up.', 'Hecho al darte de alta.'), links: [] }
+  if (!hoursDone.value) {
+    const hours = steps.value.find((s) => s.key === 'hours')!
+    return {
+      ...base,
+      body: hours.body,
+      action: hours.action,
+      links: hoursReview.value ? [{ label: t('That’s fine', 'Está bien así'), onClick: checklist.confirmHours, cy: 'first-steps-clinic-confirm' }] : [],
+    }
+  }
+  const team = steps.value.find((s) => s.key === 'team')!
+  return {
+    ...base,
+    body: team.body,
+    action: team.action,
+    links: [{ label: t('Not now', 'Ahora no'), onClick: () => checklist.skip('team'), cy: 'first-steps-clinic-skip' }],
+  }
+})
+
+const rows = computed<Row[]>(() => [
+  clinicRow.value,
   {
     key: 'type',
-    done: hasType.value,
+    done: facts.services,
     title: t('Add what you offer', 'Añade lo que ofreces'),
     body: t(
-      'An appointment type with its length and price. The calendar and your booking page both need one.',
-      'Un tipo de cita con su duración y su precio. La agenda y tu página de reservas lo necesitan.',
+      'Each type of visit with its length and price. The calendar and online booking need it.',
+      'Cada tipo de visita con su duración y su precio. La agenda y la reserva online lo necesitan.',
     ),
     action: { label: t('Add a type', 'Añadir tipo'), to: '/settings/appointment-types?new=1' },
+    links: [
+      {
+        label: t('Import from other software', 'Importar de otro programa'),
+        // The source onboarding's Import step named, if any; the import page
+        // ignores one it does not know.
+        to: `/settings/import${importChoice.value && importChoice.value !== 'none' ? `?source=${encodeURIComponent(importChoice.value)}` : ''}`,
+        cy: 'first-steps-type-import',
+      },
+    ],
   },
   {
-    key: 'patient',
-    done: !!latestPatientId.value,
-    title: t('Add your first patient', 'Añade tu primer paciente'),
-    body: t(
-      'A name and a phone number are enough to start.',
-      'Con el nombre y un teléfono basta para empezar.',
-    ),
-    action: { label: t('New patient', 'Nuevo paciente'), to: '/patients?new=1' },
+    key: 'whatsapp',
+    done: facts.whatsapp,
+    title: t('Connect WhatsApp', 'Conecta WhatsApp'),
+    body: t('Without it, no confirmation or reminder goes out.', 'Sin él no sale ninguna confirmación ni ningún recordatorio.'),
+    action: { label: t('Connect', 'Conectar'), to: '/settings/integrations' },
+    links: [],
   },
-  // Not "the reminder goes out the day before": a new account has no WhatsApp
-  // connected and no reminder template chosen, and a reminder needs both
-  // (server/utils/appointmentNotifications.ts). Both are steps in /setup.
   {
     key: 'visit',
-    done: hasAppointment.value,
-    title: t('Book their first visit', 'Reserva su primera visita'),
-    body: t(
-      'Pick a slot in the calendar. Reminders go out on their own once WhatsApp and the reminder message are set up.',
-      'Elige un hueco en la agenda. Los recordatorios salen solos en cuanto configures WhatsApp y el mensaje de recordatorio.',
-    ),
+    done: facts.firstVisit,
+    title: t('Book your first visit', 'Reserva tu primera visita'),
+    body: t('Pick a slot in the calendar; the reminder goes out on its own.', 'Elige un hueco en la agenda; el recordatorio sale solo.'),
     action: {
       label: t('Open the calendar', 'Abrir la agenda'),
-      to: latestPatientId.value ? `/calendar?patient=${latestPatientId.value}` : '/calendar',
+      to: facts.latestPatientId ? `/calendar?patient=${facts.latestPatientId}` : '/calendar',
     },
+    links: [],
   },
 ])
 
-const complete = computed(() => steps.value.every((s) => s.done || s.optional))
-// The step to do now: the first open one that is not optional. Earlier steps
-// can be done out of order (an import brings patients before any type
-// exists), so this is not simply a count of the done ones.
-const currentKey = computed(() => steps.value.find((s) => !s.done && !s.optional)?.key ?? null)
+const doneRows = computed(() => rows.value.filter((r) => r.done).length)
+const complete = computed(() => doneRows.value === rows.value.length)
+const currentKey = computed(() => rows.value.find((r) => !r.done)?.key ?? null)
 
-// "Your first visit, three steps away" -- counting the steps there are, which
-// is no longer always three.
-const headingCount = computed(() => {
-  const n = steps.value.filter((s) => !s.optional).length
-  return [t('three', 'tres'), t('four', 'cuatro'), t('five', 'cinco')][n - 3] ?? String(n)
-})
+const cardVisible = computed(
+  () => store.isOwner && loaded.value && !failed.value && !dismissed.value && !complete.value && (sawOpen.value || !facts.firstVisit),
+)
+const lineVisible = computed(() => store.isOwner && loaded.value && !failed.value && !cardVisible.value && !lineHidden.value && !setupComplete.value)
 
-// Only for a clinic still on its first steps (this browser saw one open): a
-// clinic that migrated long ago and still has a name or two unlinked must not
-// get the card back years in. Once on screen the step stays, ticked, after
-// the last name is linked, rather than vanishing the moment it is done.
-watch([unlinkedVisits, sawOpen], ([n, open]) => {
-  if (n > 0 && open) {
-    sawLink.value = true
-    writeFlag('link-seen')
-  }
-})
-
-watch([loaded, complete], ([isLoaded, isComplete]) => {
-  if (isLoaded && !isComplete && !dismissed.value) {
+watch(cardVisible, (open) => {
+  if (open && !sawOpen.value) {
     sawOpen.value = true
-    writeFlag('seen')
+    write(storageKey('seen'))
   }
 })
 
-const wide = computed(() => steps.value.length > 3)
-
-const visible = computed(() => store.isOwner && loaded.value && !dismissed.value && (!complete.value || sawOpen.value))
-
+function hideLine() {
+  lineHidden.value = true
+  write(lineKey())
+}
 function dismiss() {
   dismissed.value = true
-  writeFlag('dismissed')
+  write(storageKey('dismissed'))
+  hideLine()
 }
+
+const textLink = 'whitespace-nowrap text-[14px] underline decoration-line-controlHover underline-offset-[3px] hover:decoration-current'
 </script>
 
 <template>
   <!-- data-ready lets a spec tell "checked and hidden" from "not checked yet". -->
-  <div data-cy="first-steps-root" :data-ready="loaded ? 'true' : undefined">
-    <section
-      v-if="visible"
-      class="mb-4 rounded-card border border-line bg-surface shadow-card"
-      data-cy="first-steps"
-      :data-complete="complete ? 'true' : undefined"
-      aria-labelledby="first-steps-heading"
-    >
-      <!-- Done: one line of acknowledgement and the next thing worth doing,
-           instead of three struck-through rows. -->
-      <div v-if="complete" class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-success-border bg-success-bg">
-          <svg viewBox="0 0 12 12" fill="none" aria-hidden="true" class="h-3.5 w-3.5 text-success-text">
-            <path d="M2.4 6.3L4.8 8.7L9.6 3.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </span>
-        <div class="min-w-0 flex-1">
-          <h2 id="first-steps-heading" class="text-[14px] font-semibold tracking-tightTitle text-ink-900">
-            {{ t('Your first visit is booked', 'Tu primera visita está reservada') }}
-          </h2>
-          <p class="mt-0.5 text-[12.5px] leading-[1.5] text-ink-muted">
-            {{ t('Next, let patients book themselves: turn on online booking, choose the types they can book, and share your page.', 'Ahora, deja que los pacientes reserven solos: activa la reserva online, elige qué tipos pueden reservar y comparte tu página.') }}
-          </p>
-        </div>
-        <div class="flex shrink-0 items-center gap-2">
-          <NuxtLink
-            to="/settings/online-booking"
-            class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11"
-          >
-            {{ t('Online booking', 'Reserva online') }}
-          </NuxtLink>
-          <UiBtn variant="ghost" data-cy="first-steps-dismiss" @click="dismiss">{{ t('Done', 'Hecho') }}</UiBtn>
-        </div>
+  <div data-cy="first-steps-root" :data-ready="ready ? 'true' : undefined">
+    <section v-if="cardVisible" class="mb-3 max-w-[880px]" data-cy="first-steps" aria-labelledby="first-steps-heading">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 id="first-steps-heading" class="text-[16px] font-semibold text-ink-900">
+          {{ t('Getting started', 'Para empezar') }}
+          <span class="pl-1.5 font-normal tabular-nums text-ink-muted">{{ t(`${doneRows} of 4`, `${doneRows} de 4`) }}</span>
+        </h2>
+        <button type="button" class="h-[30px] shrink-0 text-[13.5px] text-ink-muted hover:text-ink-900 touch:h-10" data-cy="first-steps-dismiss" @click="dismiss">
+          {{ t('Hide', 'Ocultar') }}
+        </button>
       </div>
 
-      <template v-else>
-        <div class="flex items-start justify-between gap-3 px-4 pt-4 sm:px-5">
-          <div>
-            <h2 id="first-steps-heading" class="text-[15px] font-semibold tracking-tightTitle text-ink-900">
-              {{ t(`Your first visit, ${headingCount} steps away`, `Tu primera visita, a ${headingCount} pasos`) }}
-            </h2>
-            <p class="mt-0.5 text-[12.5px] text-ink-muted">
-              {{ t('Each one ticks itself off once it is done, however you do it.', 'Cada uno se marca solo cuando está hecho, lo hagas como lo hagas.') }}
-            </p>
-          </div>
-          <button
-            type="button"
-            class="-mr-1.5 -mt-1 inline-flex h-7 shrink-0 items-center rounded-ctlSm px-1.5 text-[12px] font-normal text-ink-muted2 hover:bg-surface-subtle hover:text-ink-600 touch:h-10"
-            data-cy="first-steps-dismiss"
-            @click="dismiss"
+      <ol class="mt-2 border-b border-line-row">
+        <li
+          v-for="(row, i) in rows"
+          :key="row.key"
+          class="flex min-h-[56px] flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-line-row py-3 sm:flex-nowrap"
+          :data-cy="`first-steps-${row.key}`"
+          :data-done="row.done ? 'true' : 'false'"
+          :aria-current="row.key === currentKey ? 'step' : undefined"
+        >
+          <span v-if="row.done" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink-900 text-surface">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            <span class="sr-only">{{ t('Done', 'Hecho') }}</span>
+          </span>
+          <span
+            v-else
+            class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] text-[12.5px] tabular-nums"
+            :class="row.key === currentKey ? 'border-ink-900 font-semibold text-ink-900' : 'border-line-control text-ink-muted'"
           >
-            {{ t('Hide', 'Ocultar') }}
-          </button>
-        </div>
+            <span aria-hidden="true">{{ i + 1 }}</span>
+            <span class="sr-only">{{ t('To do', 'Pendiente') }}</span>
+          </span>
 
-        <!-- Three steps sit side by side from md; four or five need lg. -->
-        <ol class="mt-3.5 grid grid-cols-1 border-t border-line-divider" :class="wide ? 'lg:auto-cols-fr lg:grid-flow-col' : 'md:grid-cols-3'">
-          <li
-            v-for="(step, i) in steps"
-            :key="step.key"
-            class="flex gap-3 border-line-divider px-4 py-3.5 sm:px-5"
-            :class="[
-              wide ? 'lg:flex-col lg:gap-2.5 lg:py-4' : 'md:flex-col md:gap-2.5 md:py-4',
-              i > 0 && (wide ? 'border-t lg:border-l lg:border-t-0' : 'border-t md:border-l md:border-t-0'),
-              step.key === currentKey && 'bg-brand-tint/40',
-            ]"
-            :data-cy="`first-steps-${step.key}`"
-            :data-done="step.done ? 'true' : 'false'"
-            :aria-current="step.key === currentKey ? 'step' : undefined"
-          >
+          <span class="min-w-0 flex-1">
             <span
-              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11.5px] font-normal tabular-nums"
-              :class="
-                step.done
-                  ? 'border border-success-border bg-success-bg text-success-text'
-                  : step.key === currentKey
-                    ? 'bg-brand text-brand-on'
-                    : 'border border-line-control bg-surface text-ink-muted2'
-              "
+              class="block text-[14.5px]"
+              :class="row.done ? 'text-ink-muted line-through decoration-line-controlHover' : row.key === currentKey ? 'font-medium text-ink-900' : 'text-ink-900'"
             >
-              <svg v-if="step.done" viewBox="0 0 12 12" fill="none" class="h-3 w-3" aria-hidden="true">
-                <path d="M2.4 6.3L4.8 8.7L9.6 3.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <template v-else>{{ i + 1 }}</template>
-              <span class="sr-only">{{ step.done ? t('Done', 'Hecho') : t('To do', 'Pendiente') }}</span>
+              {{ row.title }}
             </span>
+            <span v-if="!row.done || row.key === 'clinic'" class="mt-0.5 block text-[13px] leading-[1.5] text-ink-muted">{{ row.body }}</span>
+          </span>
 
-            <div class="min-w-0 flex-1">
-              <h3 class="text-[13.5px] font-semibold" :class="step.done ? 'text-ink-muted' : 'text-ink-900'">
-                {{ step.title }}
-                <span v-if="step.optional && !step.done" class="ml-1 text-[11.5px] font-normal text-ink-muted">{{ t('Optional', 'Opcional') }}</span>
-              </h3>
-              <p v-if="!step.done" class="mt-1 max-w-[42ch] text-[12.5px] leading-[1.5] text-ink-muted">{{ step.body }}</p>
+          <span v-if="!row.done" class="flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 pl-[38px] sm:w-auto sm:shrink-0 sm:flex-nowrap sm:pl-0">
+            <template v-for="link in row.links" :key="link.cy">
+              <NuxtLink v-if="link.to" :to="link.to" :class="textLink" class="text-ink-muted" :data-cy="link.cy">{{ link.label }}</NuxtLink>
+              <button v-else type="button" :class="textLink" class="text-ink-muted" :data-cy="link.cy" @click="link.onClick?.()">{{ link.label }}</button>
+            </template>
+            <template v-if="row.action">
+              <NuxtLink
+                v-if="row.key === currentKey"
+                :to="row.action.to"
+                class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-ctl bg-brand px-3.5 text-[14px] font-medium text-brand-on hover:bg-brand-hover touch:h-11"
+              >
+                {{ row.action.label }}
+              </NuxtLink>
+              <NuxtLink v-else :to="row.action.to" :class="textLink" class="text-ink-900">{{ row.action.label }}</NuxtLink>
+            </template>
+          </span>
+        </li>
+      </ol>
 
-              <div v-if="!step.done" class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <NuxtLink
-                  :to="step.action.to"
-                  class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-ctl px-3 text-[12.5px] touch:h-10"
-                  :class="
-                    step.key === currentKey
-                      ? 'border border-brand bg-brand font-normal text-brand-on hover:bg-brand-hover'
-                      : 'border border-line-control bg-surface font-normal text-ink-500 hover:border-line-controlHover'
-                  "
-                >
-                  {{ step.action.label }}
-                </NuxtLink>
-                <NuxtLink
-                  v-if="step.alternative?.to"
-                  :to="step.alternative.to"
-                  class="text-[12px] text-ink-muted underline decoration-line-control underline-offset-[3px] hover:text-brand-text hover:decoration-current"
-                >
-                  {{ step.alternative.label }}
-                </NuxtLink>
-                <button
-                  v-else-if="step.alternative?.onClick"
-                  type="button"
-                  class="text-[12px] text-ink-muted underline decoration-line-control underline-offset-[3px] hover:text-brand-text hover:decoration-current"
-                  :data-cy="`first-steps-${step.key}-alternative`"
-                  @click="step.alternative.onClick"
-                >
-                  {{ step.alternative.label }}
-                </button>
-              </div>
-            </div>
-          </li>
-        </ol>
-      </template>
+      <p class="mt-3 text-[13px] leading-[1.5] text-ink-muted" data-cy="setup-progress">
+        {{ t(`Getting set up: ${settledCount} of ${total}`, `Puesta en marcha: ${settledCount} de ${total}`) }}
+        <span class="px-1" aria-hidden="true">·</span>
+        <NuxtLink to="/setup" class="text-ink-900 underline decoration-line-controlHover underline-offset-[3px] hover:decoration-current" data-cy="setup-progress-open">
+          {{ t('See all the steps', 'Ver todos los pasos') }}
+        </NuxtLink>
+      </p>
     </section>
+
+    <!-- The four are done (or the card was never for this clinic): what is
+         left of Puesta en marcha, in one line. -->
+    <p v-else-if="lineVisible" class="mb-3 flex max-w-[880px] flex-wrap items-baseline gap-x-1 text-[13px] leading-[1.5] text-ink-muted" data-cy="setup-progress">
+      <span>{{ t(`Getting set up: ${settledCount} of ${total}`, `Puesta en marcha: ${settledCount} de ${total}`) }}</span>
+      <span class="px-1" aria-hidden="true">·</span>
+      <NuxtLink to="/setup" class="text-ink-900 underline decoration-line-controlHover underline-offset-[3px] hover:decoration-current" data-cy="setup-progress-open">
+        {{ t('See all the steps', 'Ver todos los pasos') }}
+      </NuxtLink>
+      <button type="button" class="ml-3 text-[13px] text-ink-muted hover:text-ink-900 touch:h-10" data-cy="setup-progress-hide" @click="hideLine">
+        {{ t('Hide', 'Ocultar') }}
+      </button>
+    </p>
   </div>
 </template>

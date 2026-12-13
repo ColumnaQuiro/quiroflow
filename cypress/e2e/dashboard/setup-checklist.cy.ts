@@ -9,7 +9,7 @@ describe('Setup checklist', () => {
       cy.get('[data-cy=setup][data-ready=true]', { timeout: 20000 })
 
       // A fresh account: WhatsApp is not connected, so no reminder would go out.
-      cy.get('[data-cy=setup-whatsapp]').should('have.attr', 'data-state', 'open').and('contain', 'none of them are sent')
+      cy.get('[data-cy=setup-whatsapp]').should('have.attr', 'data-state', 'open').and('contain', 'no confirmation or reminder goes out')
       cy.get('[data-cy=setup-services]').should('have.attr', 'data-state', 'open')
       cy.get('[data-cy=setup-import]').should('have.attr', 'data-state', 'open')
       // The step to do now carries the primary button.
@@ -68,7 +68,7 @@ describe('Setup checklist', () => {
       cy.login(account.email, account.password)
       cy.visit('/setup')
       cy.get('[data-cy=setup][data-ready=true]', { timeout: 20000 })
-      cy.get('[data-cy=setup-online_booking]').should('have.attr', 'data-state', 'open').and('contain', 'opening hours')
+      cy.get('[data-cy=setup-online_booking]').should('have.attr', 'data-state', 'open')
 
       // The owner has no hours of their own; the clinic's are enough.
       cy.task('db:updateRows', {
@@ -79,6 +79,39 @@ describe('Setup checklist', () => {
       cy.reload()
       cy.get('[data-cy=setup][data-ready=true]', { timeout: 20000 })
       cy.get('[data-cy=setup-online_booking]').should('have.attr', 'data-state', 'done')
+    })
+  })
+
+  // Bonos and automatic charges are optional; the hours onboarding filled in
+  // ask to be looked at once; VeriFactu is not on the list before it applies.
+  it('ticks bonos, asks to review the default hours, and leaves VeriFactu out', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:updateRows', {
+        table: 'clinics',
+        values: { business_hours: { mon: [['09:00', '14:00'], ['16:00', '20:00']], tue: [['09:00', '14:00'], ['16:00', '20:00']], wed: [['09:00', '14:00'], ['16:00', '20:00']], thu: [['09:00', '14:00'], ['16:00', '20:00']], fri: [['09:00', '14:00'], ['16:00', '20:00']], sat: [], sun: [] } },
+        match: { id: account.clinicId },
+      })
+      cy.login(account.email, account.password)
+      cy.window().then((win) => win.localStorage.setItem(`setup-hours-review:${account.accountId}`, '1'))
+      cy.visit('/setup')
+      cy.get('[data-cy=setup][data-ready=true]', { timeout: 20000 })
+      cy.get('[data-cy=setup-verifactu]').should('not.exist')
+      cy.get('[data-cy=setup-account]').should('have.attr', 'data-state', 'done')
+
+      cy.get('[data-cy=setup-hours]').should('have.attr', 'data-state', 'open').and('contain', 'Review your hours')
+      cy.get('[data-cy=setup-hours-confirm]').click()
+      cy.get('[data-cy=setup-hours]').should('have.attr', 'data-state', 'done').and('contain', 'Monday to Friday, 9:00–14:00 and 16:00–20:00')
+
+      cy.get('[data-cy=setup-bonos]').should('have.attr', 'data-state', 'open').and('contain', 'Optional')
+      cy.get('[data-cy=setup-automatic_charges]').should('have.attr', 'data-state', 'open').and('contain', 'Optional')
+      cy.get('[data-cy=setup-automatic_charges-skip]').should('contain', 'Not now').click()
+      cy.get('[data-cy=setup-automatic_charges]').should('have.attr', 'data-state', 'skipped')
+
+      cy.task('db:createPackageTemplate', { accountId: account.accountId, name: 'Bono 5', sessionCount: 5, priceCents: 20000 })
+      cy.reload()
+      cy.get('[data-cy=setup][data-ready=true]', { timeout: 20000 })
+      cy.get('[data-cy=setup-bonos]').should('have.attr', 'data-state', 'done')
+      cy.get('[data-cy=setup-hours]').should('have.attr', 'data-state', 'done')
     })
   })
 

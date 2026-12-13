@@ -1,9 +1,10 @@
 // At 200% zoom (720x450) the rows above the Inbox list -- trial banner, top
 // bar, title, notifications banner, search, tabs, chips -- took ~330 of 450px
-// and left one and a half conversations. The banners can be put away and
-// stay away (the notifications one is now a single line at the foot of the
-// list), and over the list there is one row of two pills: every other filter
-// is under the funnel beside the search, which says what is on.
+// and left one and a half conversations. The trial is now a line inside the
+// top bar rather than a row of its own, the notifications banner can be put
+// away and stays away (it is a single line at the foot of the list), and over
+// the list there is one row of two pills: every other filter is under the
+// funnel beside the search, which says what is on.
 
 const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString()
 const daysFromNow = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
@@ -59,24 +60,26 @@ describe('Inbox header on a short window', () => {
     })
   })
 
-  it('hides the trial banner for a day, but not in the last three days', () => {
+  it('keeps the trial to a line in the top bar, with its end date and nothing to put away', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:updateRows', { table: 'subscriptions', match: { account_id: account.accountId }, values: { status: 'trialing', trial_ends_at: daysFromNow(10) } })
       cy.login(account.email, account.password)
       cy.visit('/dashboard')
       cy.get('[data-cy=sidebar]').should('have.attr', 'data-ready', 'true')
-      cy.get('[data-cy=trial-banner]').should('contain.text', '10 days left in your trial')
-      cy.get('[data-cy=trial-banner-hide]').click()
-      cy.get('[data-cy=trial-banner]').should('not.exist')
-      cy.reload()
-      cy.get('[data-cy=sidebar]').should('have.attr', 'data-ready', 'true')
-      cy.get('[data-cy=trial-banner]').should('not.exist')
+      cy.get('[data-cy=top-bar-search]').parent().find('[data-cy=trial-banner]').contains(/Free trial until .+ · 10 days left/).should('be.visible')
+      cy.get('[data-cy=trial-banner]').contains('a', 'Add a card').should('have.attr', 'href', '/subscription')
+      cy.get('[data-cy=trial-banner-hide]').should('not.exist')
 
-      // Near the end it comes back, with nothing to put it away.
+      // Near the end it says so in ink, with the same link.
       cy.task('db:updateRows', { table: 'subscriptions', match: { account_id: account.accountId }, values: { trial_ends_at: daysFromNow(2) } })
       cy.reload()
-      cy.get('[data-cy=trial-banner]').should('contain.text', '2 days left in your trial')
-      cy.get('[data-cy=trial-banner-hide]').should('not.exist')
+      cy.get('[data-cy=trial-banner]').contains('2 days left in your trial').should('be.visible')
+      cy.get('[data-cy=trial-banner]').contains('a', 'Add a card').should('be.visible')
+
+      // On a phone, the count and the link.
+      cy.viewport(375, 700)
+      cy.get('[data-cy=trial-banner]').contains(/^2 days$/).should('be.visible')
+      cy.get('[data-cy=trial-banner]').contains('a', 'Add a card').should('be.visible')
     })
   })
 })

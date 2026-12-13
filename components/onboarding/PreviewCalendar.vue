@@ -6,9 +6,11 @@ const t = useT()
 // The staff sign-in shows the same calendar under its own heading.
 const props = defineProps<{ eyebrow?: string; title?: string; body?: string }>()
 
+// Every visit in the same grey: the preview shows the shape of a week, and
+// colour is kept for the one button on the left.
 const TONE = {
-  brand: { box: 'bg-brand-tint border-brand-tintBorder', dot: 'bg-brand' },
-  success: { box: 'bg-success-bg border-success-border', dot: 'bg-success-text' },
+  brand: { box: 'bg-surface-subtle border-line', dot: 'bg-ink-500' },
+  success: { box: 'bg-surface-subtle border-line', dot: 'bg-ink-500' },
   neutral: { box: 'bg-surface-subtle border-line', dot: 'bg-ink-faint' },
 }
 
@@ -19,23 +21,19 @@ function at(day: number, slot: number) {
 
 <template>
   <OnboardingPreview
-    :eyebrow="props.eyebrow ?? t(`A look at what you're setting up`, 'Un vistazo a lo que estás montando')"
-    :title="props.title ?? t('Every appointment knows its clinic and its room', 'Cada cita sabe en qué clínica y en qué sala está')"
-    :body="
-      props.body ??
-      t(
-        'Valencia and Madrid keep separate calendars, separate rooms, one shared patient history.',
-        'Valencia y Madrid tienen agendas y salas separadas, y un único historial compartido.',
-      )
-    "
+    :eyebrow="props.eyebrow ?? t('What it looks like inside', 'Así se ve por dentro')"
+    :title="props.title ?? t('Every appointment knows its clinic and room', 'Cada cita sabe en qué clínica y sala está')"
+    :body="props.body"
   >
     <OnboardingPreviewFragment>
       <div class="flex items-center gap-3 border-b border-line-divider px-4 py-[13px]">
         <span class="text-[14px] font-normal text-ink-900">{{ t(PREVIEW_WEEK.label, PREVIEW_WEEK.labelEs) }}</span>
         <span class="text-[12.5px] text-ink-muted">Valencia</span>
         <span class="flex-1" />
-        <span class="rounded-pill border border-brand-tintBorder bg-brand-tint px-2.5 py-[3px] text-[11.5px] font-normal text-brand-text">Sala 1</span>
-        <span class="rounded-pill border border-line bg-surface-subtle px-2.5 py-[3px] text-[11.5px] font-normal text-ink-500">Sala 2</span>
+        <span class="flex items-center gap-1 text-[12.5px] text-ink-muted">
+          Sala 1
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3"><path d="M4 6.5L8 10.5L12 6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </span>
       </div>
 
       <div class="grid" style="grid-template-columns: 54px repeat(5, minmax(0, 1fr))">

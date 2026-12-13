@@ -51,6 +51,11 @@ async function renderedPageMarkdown(slug: string, lang: DevPortalLang) {
   // in-process fetch goes to.
   const html = await $fetch<string>(devPortalPath(slug, false, lang), { responseType: 'text', headers: { accept: 'text/html' } })
 
+  // node-html-parser 9 bundles css-select and css-what into its own dist, and
+  // package.json overrides node-html-markdown onto that same copy. Keep it so:
+  // with node-html-parser 6, css-select 5 require()d css-what, which is ESM-only
+  // from 8.1.0, and the production function cannot require() ESM — every
+  // /<slug>.md answered 500 (Sentry JAVASCRIPT-NUXT-3N).
   const [{ parse }, { NodeHtmlMarkdown }] = await Promise.all([import('node-html-parser'), import('node-html-markdown')])
   const article = parse(html, { comment: false }).querySelector('article')
   if (!article) throw createError({ statusCode: 500, statusMessage: `The ${slug} page rendered no <article>` })

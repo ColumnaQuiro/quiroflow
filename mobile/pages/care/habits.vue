@@ -3,6 +3,7 @@ import { MAX_REMINDERS_PER_DAY, habitLabel, habitSummary, remindersPerDay, type 
 
 // "Mis hábitos": the patient's own reminders, on this phone only
 // (useHabits), each switched on or off here and edited at /care/habit/<id>.
+// One added under a reading («Añadir a mis hábitos») links back to it.
 // The meter is the daily cap (utils/habits.ts says why there is one).
 definePageMeta({ layout: 'patient' })
 
@@ -41,14 +42,21 @@ const ICONS: Record<HabitKind, { path: string; tone: string }> = {
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl" :class="ICONS[h.kind].tone" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path :d="ICONS[h.kind].path" /></svg>
         </span>
-        <NuxtLink :to="`/care/habit/${h.id}`" class="min-w-0 flex-1">
-          <span class="block text-[14.5px] font-normal text-ink-900">{{ habitLabel(h, lang) }}</span>
-          <span class="block text-[12.5px] text-ink-muted">{{ h.enabled ? habitSummary(h, lang) : t('Paused', 'Pausado') }}</span>
-          <span v-if="h.enabled && h.placeIds.length" class="flex items-center gap-1 text-[12.5px] text-brand-text">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
-            {{ t(`Only at ${placeNames(h.placeIds, t(' or ', ' o '))}`, `Solo en ${placeNames(h.placeIds, ' o ')}`) }}
-          </span>
-        </NuxtLink>
+        <div class="min-w-0 flex-1">
+          <NuxtLink :to="`/care/habit/${h.id}`" class="block">
+            <span class="block text-[14.5px] font-normal text-ink-900">{{ habitLabel(h, lang) }}</span>
+            <span class="block text-[12.5px] text-ink-muted">{{ h.enabled ? habitSummary(h, lang) : t('Paused', 'Pausado') }}</span>
+            <span v-if="h.enabled && h.placeIds.length" class="flex items-center gap-1 text-[12.5px] text-brand-text">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+              {{ t(`Only at ${placeNames(h.placeIds, t(' or ', ' o '))}`, `Solo en ${placeNames(h.placeIds, ' o ')}`) }}
+            </span>
+          </NuxtLink>
+          <!-- Added from a reading: back to it. -->
+          <NuxtLink v-if="h.readingId" :to="`/learn/${h.readingId}`" class="mt-0.5 flex items-center gap-1 text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-2" data-cy="habit-reading">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5" /></svg>
+            <span class="truncate">{{ h.readingTitle || t('The reading', 'La lectura') }}</span>
+          </NuxtLink>
+        </div>
         <button
           type="button"
           role="switch"

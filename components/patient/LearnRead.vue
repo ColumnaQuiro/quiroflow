@@ -68,7 +68,7 @@ onMounted(async () => {
       <NuxtLink v-if="send.learn_articles.exercise_program_id" :to="exercisesTo" class="rounded-card border border-line bg-surface-subtle p-4 text-[15px] font-normal text-brand-text">
         {{ t('Your exercises', 'Tus ejercicios') }} ›
       </NuxtLink>
-      <slot name="habits" :habits="send.learn_articles.habits ?? []" :title="text.title" :send-id="sendId" />
+      <slot name="habits" :habits="send.learn_articles.habits ?? []" :title="text.title" />
     </LearnArticle>
   </div>
 </template>

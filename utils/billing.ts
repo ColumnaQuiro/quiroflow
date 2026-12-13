@@ -23,6 +23,19 @@ const LOCALE = 'es-ES'
 
 export const MONTHS_PER_YEAR = 12
 
+/**
+ * Spanish IVA on QuiroFlow's own subscription. Only for figures that are
+ * labelled as derived from a price ("118,00 € + IVA · 142,78 € con IVA"):
+ * what Stripe will actually take comes from its upcoming invoice, which knows
+ * the customer's real tax rate.
+ */
+export const SUBSCRIPTION_IVA_RATE = 0.21
+
+/** A price ex-IVA with IVA added, to the cent. */
+export function withIva(cents: number): number {
+  return Math.round(cents * (1 + SUBSCRIPTION_IVA_RATE))
+}
+
 // Note for anyone writing a test against this: Intl puts a NON-BREAKING
 // space before the euro sign, which is correct Spanish typography and stops
 // "€" being orphaned on its own line in a narrow table cell. Cypress's

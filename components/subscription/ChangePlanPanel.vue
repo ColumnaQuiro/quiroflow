@@ -29,6 +29,8 @@ const props = defineProps<{
   receptionistAddon: { monthly_price_cents: number; annual_price_cents: number } | null
   card: { brand: string; last4: string | null } | null
   renewalDate: string | null
+  /** Opened from the Monthly / Annual switch on the Plan tab: start on that cadence. */
+  initialInterval?: 'monthly' | 'annual' | null
 }>()
 
 const emit = defineEmits<{ back: [], changed: [] }>()
@@ -36,7 +38,7 @@ const emit = defineEmits<{ back: [], changed: [] }>()
 const t = useT()
 const { formatLongDate } = useDates()
 
-const interval = ref<'monthly' | 'annual'>(props.currentInterval)
+const interval = ref<'monthly' | 'annual'>(props.initialInterval ?? props.currentInterval)
 const extraSeats = ref(props.currentExtraSeats)
 const extraClinics = ref(props.currentExtraClinics)
 const wantsGrowth = ref(props.currentGrowth)

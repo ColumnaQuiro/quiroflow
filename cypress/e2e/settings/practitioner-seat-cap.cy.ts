@@ -113,7 +113,7 @@ describe('Practitioner seat cap', () => {
         cy.get('@practitionerToggle').should('have.attr', 'aria-checked', 'true')
 
         cy.visit('/subscription')
-        cy.contains('No seat limit during your free trial.').should('be.visible')
+        cy.get('[data-cy=plan-meter-seats]').should('contain', 'no limit during the trial')
       })
     })
   })

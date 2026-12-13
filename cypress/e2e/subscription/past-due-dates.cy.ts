@@ -52,10 +52,12 @@ describe('A failed payment names its dates, or says it cannot', () => {
       cy.visit('/subscription')
       cy.wait('@billingInfo')
 
-      cy.contains('Your last payment failed').should('be.visible')
-      // The amount Stripe actually tried to take, not the plan's price.
-      cy.contains('166,98').should('be.visible')
-      cy.contains('21 September 2026').should('be.visible')
+      // The amount Stripe actually tried to take, not the plan's price, and
+      // the day it tried.
+      cy.get('[data-cy=subscription-failed-notice]')
+        .should('contain', 'We could not charge')
+        .and('contain', '166,98')
+        .and('contain', '21 September 2026')
       cy.contains('Your card has insufficient funds.').should('be.visible')
       cy.contains('We try again on 24 September 2026').should('be.visible')
       cy.contains('access ends on 5 October 2026').should('be.visible')
@@ -76,13 +78,12 @@ describe('A failed payment names its dates, or says it cannot', () => {
       cy.visit('/subscription')
       cy.wait('@billingInfo')
 
-      cy.contains('Your last payment failed').should('be.visible')
+      cy.get('[data-cy=subscription-failed-notice]').should('contain', 'Your last payment failed')
       cy.contains('We will try the card again automatically.').should('be.visible')
       cy.contains('Access continues while we keep retrying.').should('be.visible')
 
-      // No invented dates anywhere in the banner.
-      cy.contains('Your last payment failed')
-        .closest('div')
+      // No invented dates anywhere in the notice.
+      cy.get('[data-cy=subscription-failed-notice]')
         .should('not.contain', 'access ends on')
         .and('not.contain', 'We try again on')
     })

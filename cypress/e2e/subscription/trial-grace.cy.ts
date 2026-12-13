@@ -50,7 +50,8 @@ describe('The end of a free trial: grace week, then read-only', () => {
         cy.get('[data-cy=add-card-dialog-body]').should('not.exist')
 
         cy.visit('/subscription')
-        cy.get('[data-cy=trial-ended-banner]').should('contain.text', 'Your free trial has ended').and('contain.text', 'The first payment counts from')
+        cy.get('[data-cy=trial-ended-banner]').should('contain.text', 'Your free trial ended on').and('contain.text', 'Everything keeps working until')
+        cy.get('[data-cy=subscription-next-payment]').should('contain.text', 'The month counts from')
       })
     })
   })

@@ -2,18 +2,23 @@
 import { planIncludesGrowth } from '~/utils/growthPlans'
 import { BLIND_SPOT_PLAN_ID } from '~/utils/blindSpotPlan'
 import { receptionistOnTrialAllowance } from '~/utils/receptionistAllowance'
-import { clinicAllowance, limitsGrandfathered, planLimitsWaived, checkoutTrialEnd, formatEur, nextChargeTotal, pricePerMonth, seatAllowance, subscriptionState, billingMethodLabel } from '~/utils/billing'
+import { annualSavingPercent, clinicAllowance, limitsGrandfathered, meterPercent, planLimitsWaived, checkoutTrialEnd, formatEur, nextChargeTotal, pricePerMonth, seatAllowance, subscriptionState, trialGraceEndsAt, withIva } from '~/utils/billing'
 import type { PaymentEntry } from '~/components/subscription/PaymentsTable.vue'
+import type { PlanMeter } from '~/components/subscription/PlanCard.vue'
+import type { PriceRow } from '~/components/subscription/PriceRows.vue'
 
-// /subscription.
+// /subscription, in «lujo y simplicidad» (proposal C, chosen 13 Dec 2026 on
+// canvas 7LRj5WvayXZsdmqiTkTAr7): three tabs -- Plan, Add-ons, Payments and
+// invoices -- white cards on hairlines, no icons, and the brand colour only on
+// "Change plan".
 //
-// This replaced a three-tab page capped at 768px whose most important fact --
-// what Stripe is about to charge, and when -- was a run-on string in the page
-// header, assembled by joining parts with five literal spaces.
+// The Plan tab answers the three questions an owner opens it with: what am I
+// on (the plan card, with its seats and clinics), how much of the AI
+// receptionist have I used (its card: replies, nothing else -- the rest is on
+// its own page), and what will be charged, when, to which card (the payment
+// card beside them). "What you pay" lists the bill line by line under them.
 //
-// Two things drive the new shape. The rail carries the next payment and the
-// card on every view, so that answer is never more than a glance away. And
-// nothing on this page formats money or a date itself: utils/billing.ts owns
+// Nothing on this page formats money or a date itself: utils/billing.ts owns
 // both, which is what stopped es-ES amounts appearing inside en-US dates in
 // the same sentence.
 
@@ -97,7 +102,7 @@ const supabase = useSupabaseClient()
 const t = useT()
 const { formatLongDate } = useDates()
 const { showToast } = useToast()
-const { loading: loadingPortal, openPortal } = useBillingPortal()
+const { openPortal } = useBillingPortal()
 
 const subscription = ref<SubscriptionRow | null>(null)
 const plans = ref<PlanRow[]>([])
@@ -120,7 +125,8 @@ const receptionistPricing = computed(() =>
   receptionistAddon.value ? { monthlyPriceCents: receptionistAddon.value.monthly_price_cents, annualPriceCents: receptionistAddon.value.annual_price_cents } : null,
 )
 // 7,50 EUR a month per location from a clinic's VeriFactu live date. Not
-// chosen here: it follows Settings > VeriFactu and the number of locations.
+// chosen here: it follows Settings > VeriFactu and the number of locations,
+// and is not charged while verifactu_locations stays 0.
 const verifactuFee = ref<AddonRow | null>(null)
 const verifactuFeePricing = computed(() =>
   verifactuFee.value ? { monthlyPriceCents: verifactuFee.value.monthly_price_cents, annualPriceCents: verifactuFee.value.annual_price_cents } : null,
@@ -171,8 +177,21 @@ const state = computed(() =>
   subscription.value ? subscriptionState(subscription.value.status, subscription.value.comped) : 'locked',
 )
 const comped = computed(() => state.value === 'comped')
+/**
+ * The page's situation, which picks the notice, the payment card and the
+ * words on the plan card. The grace week is still 'trialing' in the
+ * database; the store's trialEnded is what tells it apart.
+ */
+const phase = computed<'comped' | 'past_due' | 'grace' | 'read_only' | 'trial' | 'active'>(() => {
+  if (comped.value) return 'comped'
+  if (state.value === 'past_due') return 'past_due'
+  if (store.trialEnded) return 'grace'
+  if (state.value === 'locked' || state.value === 'canceled') return 'read_only'
+  if (state.value === 'trialing') return 'trial'
+  return 'active'
+})
 // No practitioner or location cap: comped, or a trial with no card yet. The
-// database lifts them on the same rule, so the usage card cannot claim a
+// database lifts them on the same rule, so the plan card cannot claim a
 // limit that the seat trigger does not enforce.
 const limitsWaived = computed(() => planLimitsWaived(subscription.value))
 const interval = computed<'monthly' | 'annual'>(() =>
@@ -272,53 +291,53 @@ const perMonthCents = computed(() =>
   planPricing.value ? pricePerMonth(planPricing.value, shape.value, addonPricing.value, verifactuFeePricing.value, receptionistPricing.value, brandingPricing.value, blindSpotPricing.value) : 0,
 )
 
-// Stripe's own figure wherever it exists. The local computation is the
-// fallback for an account with no readable customer, and it is flagged as an
-// estimate when it is used -- never presented as the invoice.
+// What the next charge will be, IVA included. Stripe's own figure wherever it
+// exists; otherwise the price with IVA, flagged as an estimate once there is
+// a subscription Stripe should have answered for -- never presented as the
+// invoice.
 const usingStripeAmount = computed(() => !!billingInfo.value?.upcoming)
 const nextChargeCents = computed(() => {
   if (billingInfo.value?.upcoming) return billingInfo.value.upcoming.totalCents
-  return planPricing.value ? nextChargeTotal(planPricing.value, shape.value, addonPricing.value, verifactuFeePricing.value, receptionistPricing.value, brandingPricing.value, blindSpotPricing.value) : null
+  return planPricing.value ? withIva(nextChargeTotal(planPricing.value, shape.value, addonPricing.value, verifactuFeePricing.value, receptionistPricing.value, brandingPricing.value, blindSpotPricing.value)) : null
 })
-const nextChargeSubtotal = computed(() => billingInfo.value?.upcoming?.subtotalCents ?? null)
-const nextChargeTax = computed(() => billingInfo.value?.upcoming?.taxCents ?? null)
 
-const planLineItems = computed(() => {
+const planLineItems = computed<PriceRow[]>(() => {
   const sub = subscription.value
   const plan = sub?.plans
   if (!sub || !plan) return []
   const annual = interval.value === 'annual'
-  const items = [
+  const items: PriceRow[] = [
     {
       key: 'plan',
       label: t(`${plan.name} plan`, `Plan ${plan.name}`),
+      detail: planIncludesText(plan.included_professionals, plan.included_clinics),
       amountCents: annual ? plan.annual_price_cents : plan.monthly_price_cents,
     },
   ]
   if (sub.extra_professionals > 0 && plan.extra_professional_price_cents) {
     items.push({
       key: 'seats',
-      label: t(
-        `${sub.extra_professionals} extra practitioner ${sub.extra_professionals === 1 ? 'seat' : 'seats'}`,
-        `${sub.extra_professionals} ${sub.extra_professionals === 1 ? 'plaza' : 'plazas'} de profesional extra`,
-      ),
+      label: sub.extra_professionals === 1
+        ? t('Extra practitioner seat', 'Plaza de profesional extra')
+        : t(`${sub.extra_professionals} extra practitioner seats`, `${sub.extra_professionals} plazas de profesional extra`),
+      detail: seatCeiling.value !== null ? t(`${practitioners.value.length} of ${seatCeiling.value} seats in use`, `${practitioners.value.length} de ${seatCeiling.value} plazas en uso`) : null,
       amountCents: sub.extra_professionals * plan.extra_professional_price_cents,
+      editLabel: t('Change the seats', 'Cambiar las plazas'),
     })
   }
   if (extraClinicsBilled.value > 0 && plan.extra_clinic_price_cents) {
     items.push({
       key: 'locations',
-      label:
-        extraClinicsBilled.value === 1
-          ? t('1 extra clinic', '1 clínica extra')
-          : t(`${extraClinicsBilled.value} extra clinics`, `${extraClinicsBilled.value} clínicas extra`),
+      label: extraClinicsBilled.value === 1 ? t('Extra clinic', 'Clínica extra') : t(`${extraClinicsBilled.value} extra clinics`, `${extraClinicsBilled.value} clínicas extra`),
+      detail: clinicCeiling.value !== null ? t(`${store.clinics.length} of ${clinicCeiling.value} in use`, `${store.clinics.length} de ${clinicCeiling.value} en uso`) : null,
       amountCents: extraClinicsBilled.value * plan.extra_clinic_price_cents,
     })
   }
   if (growthBilled.value && growthAddon.value) {
     items.push({
       key: 'growth',
-      label: t('Growth add-on', 'Complemento Growth'),
+      label: t('Growth', 'Growth'),
+      detail: t('Includes the AI receptionist', 'Incluye la recepcionista IA'),
       amountCents: annual ? growthAddon.value.annual_price_cents : growthAddon.value.monthly_price_cents,
     })
   }
@@ -332,7 +351,7 @@ const planLineItems = computed(() => {
   if (sub.branding_addon && brandingAddon.value) {
     items.push({
       key: 'branding',
-      label: t('Your brand in the patient app', 'Tu marca en la app de pacientes'),
+      label: t('Your brand in the app', 'Tu marca en la app'),
       amountCents: annual ? brandingAddon.value.annual_price_cents : brandingAddon.value.monthly_price_cents,
     })
   }
@@ -347,15 +366,20 @@ const planLineItems = computed(() => {
   if (locations > 0 && verifactuFee.value) {
     items.push({
       key: 'verifactu',
-      label: t(
-        `VeriFactu · ${locations} ${locations === 1 ? 'location' : 'locations'}`,
-        `VeriFactu · ${locations} ${locations === 1 ? 'centro' : 'centros'}`,
-      ),
+      label: t('VeriFactu', 'VeriFactu'),
+      detail: locations === 1 ? t('1 location', '1 centro') : t(`${locations} locations`, `${locations} centros`),
       amountCents: locations * (annual ? verifactuFee.value.annual_price_cents : verifactuFee.value.monthly_price_cents),
     })
   }
   return items
 })
+
+function planIncludesText(seats: number | null, clinics: number | null) {
+  if (seats === null && clinics === null) return t('No practitioner or clinic limit', 'Sin límite de profesionales ni clínicas')
+  const s = seats === null ? t('unlimited practitioners', 'profesionales sin límite') : seats === 1 ? t('1 practitioner', '1 profesional') : t(`${seats} practitioners`, `${seats} profesionales`)
+  const c = clinics === null ? t('unlimited clinics', 'clínicas sin límite') : clinics === 1 ? t('1 clinic', '1 clínica') : t(`${clinics} clinics`, `${clinics} clínicas`)
+  return t(`${s} and ${c} included`, `${s} y ${c} incluidos`)
+}
 
 const seatCeiling = computed(() =>
   seatAllowance(subscription.value?.plans?.included_professionals, subscription.value?.extra_professionals ?? 0, limitsWaived.value),
@@ -365,39 +389,133 @@ const clinicCeiling = computed(() =>
   clinicAllowance(subscription.value?.plans, subscription.value?.extra_clinics ?? 0, limitsWaived.value),
 )
 
-const billingDay = computed(() => {
-  const iso = billingInfo.value?.nextPaymentDate
-  return iso ? new Date(iso).getDate() : null
+// ------------------------------------------------------------ the plan card
+
+const openTrial = computed(() => limitsWaived.value && !comped.value && !limitsGrandfathered(subscription.value))
+
+const planSubtitle = computed(() => {
+  const sub = subscription.value
+  if (!sub) return ''
+  const cadence = interval.value === 'annual' ? t('Annual', 'Anual') : t('Monthly', 'Mensual')
+  switch (phase.value) {
+    case 'comped':
+      // Nothing to buy on a complimentary account, so no Add-ons tab: what it
+      // includes is said here instead.
+      return `${sub.created_at ? t(`Complimentary access since ${formatLongDate(sub.created_at)}`, `Acceso de cortesía desde el ${formatLongDate(sub.created_at)}`) : t('Complimentary access', 'Acceso de cortesía')} · ${t('Growth, Your brand and Blind Spot included', 'Growth, Tu marca y Blind Spot incluidos')}`
+    case 'trial':
+      return planFollowsTeam.value
+        ? t('Free trial · the plan follows your team until you choose one', 'Prueba gratuita · el plan sigue a tu equipo hasta que elijas uno')
+        : t('Free trial', 'Prueba gratuita')
+    case 'grace':
+      return t('Trial ended', 'Prueba terminada')
+    case 'read_only':
+      return state.value === 'canceled' ? t('Cancelled · read-only', 'Cancelada · en solo lectura') : t('No card · read-only', 'Sin tarjeta · en solo lectura')
+    case 'past_due':
+      return t(`${cadence} · payment pending`, `${cadence} · pago pendiente`)
+    default: {
+      const withGrowth = sub.growth_addon || currentPlanIncludesGrowth.value
+      if (withGrowth) return t(`${cadence} · with Growth and the AI receptionist`, `${cadence} · con Growth y la recepcionista IA`)
+      if (sub.receptionist_addon) return t(`${cadence} · with the AI receptionist`, `${cadence} · con la recepcionista IA`)
+      return cadence
+    }
+  }
 })
 
-const alternativePerMonth = computed(() => {
-  const plan = subscription.value?.plans
-  if (!plan || interval.value === 'annual') return null
-  return plan.annual_price_cents
+const planAmountNote = computed(() => {
+  if (phase.value === 'comped') return t('it does not expire and there is no card on file', 'no caduca y no hay tarjeta guardada')
+  if (phase.value === 'trial' && subscription.value?.trial_ends_at) return t(`+ IVA from ${formatLongDate(subscription.value.trial_ends_at)}`, `+ IVA desde el ${formatLongDate(subscription.value.trial_ends_at)}`)
+  if (phase.value === 'read_only') return t('+ IVA once reactivated', '+ IVA al reactivarla')
+  return t(`+ IVA · ${formatEur(withIva(perMonthCents.value))} incl. IVA`, `+ IVA · ${formatEur(withIva(perMonthCents.value))} con IVA`)
 })
-const alternativeYearly = computed(() => (alternativePerMonth.value === null ? null : alternativePerMonth.value * 12))
+
+const planMeters = computed<PlanMeter[]>(() => {
+  const sub = subscription.value
+  const plan = sub?.plans
+  if (!sub || phase.value === 'read_only') return []
+  const used = practitioners.value.length
+  const clinics = store.clinics.length
+  const unlimitedNote = comped.value ? t('no limit on this account', 'sin límite en esta cuenta') : t('no limit during the trial', 'sin límite en la prueba')
+
+  const seats: PlanMeter = { key: 'seats', label: t('Practitioners', 'Profesionales'), percent: null, foot: '' }
+  if (comped.value || openTrial.value) {
+    seats.aside = openTrial.value && plan?.included_professionals ? t(`${plan.included_professionals} included`, `${plan.included_professionals} incluidos`) : null
+    seats.percent = openTrial.value ? meterPercent(used, plan?.included_professionals ?? null) : null
+    seats.foot = `${used} · ${unlimitedNote}`
+  } else if (seatCeiling.value === null) {
+    seats.foot = t(`${used} · no seat limit`, `${used} · sin límite de plazas`)
+  } else {
+    seats.aside = sub.extra_professionals > 0 && plan?.extra_professional_price_cents ? t(`${sub.extra_professionals} extra · ${formatEur(plan.extra_professional_price_cents)}`, `${sub.extra_professionals} extra · ${formatEur(plan.extra_professional_price_cents)}`) : null
+    seats.percent = meterPercent(used, seatCeiling.value)
+    seats.foot = t(`${used} of ${seatCeiling.value} seats`, `${used} de ${seatCeiling.value} plazas`)
+  }
+
+  const locations: PlanMeter = { key: 'clinics', label: t('Clinics', 'Clínicas'), percent: null, foot: '' }
+  if (comped.value || openTrial.value) {
+    locations.aside = openTrial.value && plan?.included_clinics ? (plan.included_clinics === 1 ? t('1 included', '1 incluida') : t(`${plan.included_clinics} included`, `${plan.included_clinics} incluidas`)) : null
+    locations.percent = openTrial.value ? meterPercent(clinics, plan?.included_clinics ?? null) : null
+    locations.foot = `${clinics} · ${unlimitedNote}`
+  } else if (clinicCeiling.value === null) {
+    locations.foot = t(`${clinics} · no clinic limit`, `${clinics} · sin límite de clínicas`)
+  } else {
+    // A plan that does not sell extra clinics: the next one needs Clinic.
+    locations.aside = extraClinicsBilled.value > 0 && plan?.extra_clinic_price_cents
+      ? t(`${extraClinicsBilled.value} extra · ${formatEur(plan.extra_clinic_price_cents)}`, `${extraClinicsBilled.value} extra · ${formatEur(plan.extra_clinic_price_cents)}`)
+      : !plan?.extra_clinic_price_cents && clinics >= clinicCeiling.value ? t('Another, with Clinic', 'Otra, con Clinic') : null
+    locations.percent = meterPercent(clinics, clinicCeiling.value)
+    locations.foot = t(`${clinics} of ${clinicCeiling.value}`, `${clinics} de ${clinicCeiling.value}`)
+  }
+  return [seats, locations]
+})
+
+const annualLabel = computed(() => {
+  if (!planPricing.value) return null
+  const saving = annualSavingPercent({ monthlyPriceCents: planPricing.value.monthlyPriceCents, annualPriceCents: planPricing.value.annualPriceCents })
+  return saving > 0 ? t(`Annual · save ${saving}%`, `Anual · ahorra ${saving} %`) : t('Annual', 'Anual')
+})
+
+const paymentVariant = computed<'active' | 'trial' | 'grace' | 'read_only' | 'past_due'>(() =>
+  phase.value === 'comped' ? 'active' : phase.value,
+)
+const paymentDate = computed(() => billingInfo.value?.nextPaymentDate ?? (phase.value === 'trial' ? subscription.value?.trial_ends_at ?? null : null))
+
+/** When the account went read-only: the end of the grace week after the trial. */
+const readOnlySince = computed(() => {
+  if (store.graceEndsAt) return store.graceEndsAt
+  const ends = subscription.value?.trial_ends_at
+  if (phase.value !== 'read_only' || state.value !== 'locked' || !ends) return null
+  // Locked by hand, or for a payment that never came: no trial date to name.
+  const since = trialGraceEndsAt(ends)
+  return since.getTime() <= Date.now() ? since : null
+})
 
 // ------------------------------------------------------------------ views
 
-type View = 'plan' | 'billing' | 'payments'
-const view = ref<View>('plan')
+type View = 'plan' | 'addons' | 'payments'
+const view = ref<View>(route.query.tab === 'payments' ? 'payments' : route.query.tab === 'addons' ? 'addons' : 'plan')
 const changingPlan = ref(false)
+const changeInterval = ref<'monthly' | 'annual' | null>(null)
 
-// A comped account has no bill, so the two billing views have nothing to
-// show. The control renders "Plan" alone rather than offering two dead tabs.
-const views = computed(() =>
-  comped.value
-    ? [{ key: 'plan', label: t('Plan', 'Plan') }]
-    : [
-        { key: 'plan', label: t('Plan', 'Plan') },
-        { key: 'billing', label: t('Billing', 'Facturación') },
-        { key: 'payments', label: t('Payments', 'Pagos') },
-      ],
-)
+// A comped account has no bill and nothing to buy: no tabs at all. An account
+// that bought only Blind Spot buys no add-ons.
+const views = computed(() => {
+  if (comped.value) return []
+  return [
+    { key: 'plan', label: t('Plan', 'Plan') },
+    ...(store.isBlindSpotOnly ? [] : [{ key: 'addons', label: t('Add-ons', 'Complementos') }]),
+    { key: 'payments', label: t('Payments and invoices', 'Pagos y facturas') },
+  ]
+})
 
 watch(view, (value) => {
+  changingPlan.value = false
   if (value === 'payments') loadPayments()
-})
+}, { immediate: true })
+
+function openChangePlan(intervalWanted: 'monthly' | 'annual' | null = null) {
+  changeInterval.value = intervalWanted
+  view.value = 'plan'
+  changingPlan.value = true
+}
 
 // ---------------------------------------------------------------- payments
 
@@ -411,12 +529,12 @@ async function loadPayments() {
     const result = await $fetch<{ payments: PaymentEntry[] }>('/api/billing/payments')
     payments.value = result.payments
     paymentsLoaded.value = true
+  } catch {
+    payments.value = []
   } finally {
     loadingPayments.value = false
   }
 }
-
-const recentPayments = computed(() => payments.value.slice(0, 3))
 
 // -------------------------------------------------------- post-checkout poll
 
@@ -504,29 +622,24 @@ onMounted(async () => {
     pollForActivation()
   }
 
-  // Settings > Brand sends the owner here to switch the add-on on: the same
-  // confirmation the row's own Add button opens, with Stripe's charge shown
-  // before anything is bought.
-  if (route.query.addon === 'branding' && store.isOwner && brandingAddon.value && !comped.value && !subscription.value?.branding_addon) {
+  // Settings > Brand and the Blind Spot test send the owner here to switch
+  // the add-on on: the Add-ons tab opens on the same confirmation its switch
+  // opens, with Stripe's charge shown before anything is bought.
+  const addon = route.query.addon
+  const wanted =
+    (addon === 'branding' && brandingAddon.value && !subscription.value?.branding_addon) ||
+    (addon === 'blind_spot' && blindSpotOffered.value && !subscription.value?.blind_spot_addon)
+  if (wanted && store.isOwner && !comped.value && !store.isBlindSpotOnly) {
+    view.value = 'addons'
     await nextTick()
-    addonsCard.value?.start('branding', true)
-    addonsCard.value?.$el?.scrollIntoView({ behavior: smoothScroll(), block: 'center' })
-  }
-  // The Blind Spot tab and test say "add it under Subscription" and link here.
-  if (route.query.addon === 'blind_spot' && store.isOwner && blindSpotOffered.value && !comped.value && !subscription.value?.blind_spot_addon) {
-    await nextTick()
-    addonsCard.value?.start('blind_spot', true)
-    addonsCard.value?.$el?.scrollIntoView({ behavior: smoothScroll(), block: 'center' })
+    addonsCard.value?.start(addon as 'branding' | 'blind_spot', true)
   }
 })
 
-// The change is applied by Stripe in place (subscribe.post.ts updates the
-// subscription with create_prorations), so the row here is stale until the
-// webhook lands. Re-reading both is cheaper than guessing what changed.
-// The Add-ons card. Its change lands through the Stripe webhook, a moment
-// after subscribe answers, so the row is re-read until it says what was asked
-// for -- a single reload right away would still show the add-on off.
-const addonsCard = ref<{ start: (key: 'growth' | 'receptionist' | 'branding' | 'blind_spot', on: boolean) => void; $el?: HTMLElement } | null>(null)
+// The add-on's change lands through the Stripe webhook, a moment after
+// subscribe answers, so the row is re-read until it says what was asked for
+// -- a single reload right away would still show the add-on off.
+const addonsCard = ref<{ start: (key: 'growth' | 'receptionist' | 'branding' | 'blind_spot', on: boolean) => void } | null>(null)
 async function onAddonChanged(expect: { growth: boolean; receptionist: boolean; branding: boolean; blindSpot: boolean }) {
   for (let i = 0; i < 8; i++) {
     await loadSubscription()
@@ -537,12 +650,10 @@ async function onAddonChanged(expect: { growth: boolean; receptionist: boolean; 
   await loadBillingInfo()
   paymentsLoaded.value = false
 }
-// The receptionist card's "Add" opens the same confirmation, not Change plan.
-function addReceptionist() {
-  addonsCard.value?.start('receptionist', true)
-  addonsCard.value?.$el?.scrollIntoView({ behavior: smoothScroll(), block: 'center' })
-}
 
+// The change is applied by Stripe in place (subscribe.post.ts updates the
+// subscription with create_prorations), so the row here is stale until the
+// webhook lands. Re-reading both is cheaper than guessing what changed.
 async function onPlanChanged() {
   changingPlan.value = false
   loading.value = true
@@ -558,15 +669,13 @@ function openStripeCancel() {
   openPortal('cancel')
 }
 
-// "Add payment method", on the trial banner.
+// "Add a card", on the payment card.
 //
-// This used to call openStripePortal(), and could not work: the Customer
+// This once called openStripePortal(), and could not work: the Customer
 // Portal needs a Stripe customer, and a TRIALING account has never had one --
 // nothing creates it until a subscription is started. portal-session answered
 // 400 every time, useBillingPortal swallowed it, and the browser was sent to
-// a mailto:. So the button that says "Add payment method" opened an email
-// client instead, on every click, for every trial, with nothing logged and
-// nothing on screen to explain it.
+// a mailto:.
 //
 // Collecting a first card is Checkout's job, and Checkout is also what
 // creates the customer the portal needs later. The plan is the one they are
@@ -577,10 +686,6 @@ function openStripeCancel() {
 // An account that DOES have a customer (past_due, or changing a card later)
 // still goes to the portal, which is the right tool once it exists.
 const addingCard = ref(false)
-// In the grace week the first payment is taken the day the card goes on --
-// counted from the end of the trial (graceBackdate) -- not on the trial's end
-// date, which has already gone.
-const todayIso = new Date().toISOString()
 
 async function addPaymentMethod() {
   const sub = subscription.value
@@ -631,313 +736,248 @@ async function addPaymentMethod() {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader
-      :title="t('Subscription', 'Suscripción')"
-      :meta="
-        store.accountName +
-        (store.teamMember?.full_name ? ` · ${t('Owner', 'Propietario')}: ${store.teamMember.full_name}` : '') +
-        (subscription?.created_at ? ` · ${t('Customer since', 'Cliente desde')} ${formatLongDate(subscription.created_at)}` : '')
-      "
-    />
+    <PageHeader :title="t('Subscription', 'Suscripción')" />
 
-    <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-7 pt-4 lg:px-8 lg:pt-6">
-      <!-- Not the permission: /api/billing/* refuses a non-owner server-side.
-           This is the courtesy that explains why the page is empty. -->
-      <SubscriptionNonOwnerNotice
-        v-if="!store.isOwner"
-        :owner-name="null"
-        :support-email="SUPPORT_EMAIL"
-        class="mx-auto max-w-[620px]"
-      />
+    <div class="flex-1 overflow-y-auto bg-surface px-4 pb-16 pt-5 sm:px-6 lg:px-10 lg:pt-7">
+      <div class="flex max-w-[1080px] flex-col gap-8">
+        <!-- Not the permission: /api/billing/* refuses a non-owner server-side.
+             This is the courtesy that explains why the page is empty. -->
+        <SubscriptionNonOwnerNotice v-if="!store.isOwner" :owner-name="null" :support-email="SUPPORT_EMAIL" class="max-w-[620px]" />
 
-      <SubscriptionLoadingSkeleton v-else-if="loading" />
+        <SubscriptionLoadingSkeleton v-else-if="loading" />
 
-      <div v-else-if="!subscription" class="text-[13px] text-ink-muted">
-        {{ t('No subscription found. Contact', 'No se ha encontrado ninguna suscripción. Escríbenos a') }}
-        <a :href="contactHref" class="font-normal text-brand-text hover:text-brand-hover">{{ SUPPORT_EMAIL }}</a>.
-      </div>
-
-      <template v-else>
-        <div class="mt-1">
-          <SubscriptionSegmentedControl v-model="view" :items="views" />
+        <div v-else-if="!subscription" class="text-[14px] text-ink-muted">
+          {{ t('No subscription found. Contact', 'No se ha encontrado ninguna suscripción. Escríbenos a') }}
+          <a :href="contactHref" class="text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ SUPPORT_EMAIL }}</a>.
         </div>
 
-        <SubscriptionActivatingCard
-          v-if="activating"
-          class="mt-4"
-          :amount-cents="nextChargeCents"
-          :first-charge-on="activatingFirstChargeOn"
-          :attempt="attempt"
-          :max-attempts="MAX_ATTEMPTS"
-          :seconds-to-next="secondsToNext"
-          :support-email="SUPPORT_EMAIL"
-          @refresh="refreshNow"
-        />
+        <template v-else>
+          <header class="flex flex-wrap items-start gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="hidden items-center gap-1 lg:flex">
+                <h2 class="text-[22px] font-semibold tracking-tightTitle text-ink-900">{{ t('Subscription', 'Suscripción') }}</h2>
+                <SettingsHelpIcon :text="t('Your plan with QuiroFlow, what you pay and when. Only the account owner sees it.', 'Tu plan con QuiroFlow, lo que pagas y cuándo. Solo la ve el propietario de la cuenta.')" />
+              </div>
+              <p class="mt-1 text-[14px] text-ink-muted">
+                {{ store.accountName }}<template v-if="subscription.created_at"> · {{ t(`customer since ${formatLongDate(subscription.created_at)}`, `cliente desde el ${formatLongDate(subscription.created_at)}`) }}</template>
+              </p>
+            </div>
+            <button
+              v-if="!comped && !changingPlan"
+              type="button"
+              class="inline-flex h-9 items-center rounded-[8px] bg-brand px-4 text-[14px] font-medium text-brand-on hover:bg-brand-hover touch:h-11"
+              data-cy="subscription-change-plan"
+              @click="openChangePlan()"
+            >
+              {{ t('Change plan', 'Cambiar de plan') }}
+            </button>
+          </header>
 
-        <!-- ======================= CHANGE PLAN ========================= -->
-        <!-- Its own screen rather than a section below the fold: it is the
-             action the summary's primary button exists to reach. Full width,
-             because the three plan cards and the footer summary need it. -->
-        <SubscriptionChangePlanPanel
-          v-if="view === 'plan' && changingPlan"
-          class="mt-4"
-          :plans="plans"
-          :current-plan-id="subscription.plan_id"
-          :limits-waived-on-plan="subscription.limits_waived_on_plan"
-          :current-interval="interval"
-          :current-extra-seats="subscription.extra_professionals"
-          :current-extra-clinics="extraClinicsBilled"
-          :open-clinic-count="store.clinics.length"
-          :current-growth="!!subscription.growth_addon"
-          :growth-addon="growthAddon"
-          :current-receptionist="receptionistBilled"
-          :receptionist-addon="receptionistAddon"
-          :card="billingInfo?.card ?? null"
-          :renewal-date="billingInfo?.nextPaymentDate ?? null"
-          @back="changingPlan = false"
-          @changed="onPlanChanged"
-        />
+          <SubscriptionTabs v-if="views.length > 1" v-model="view" :items="views" />
 
-        <!-- ============================ PLAN ============================ -->
-        <div v-else-if="view === 'plan'" class="mt-4 flex flex-col gap-4 lg:flex-row lg:gap-6">
-          <div class="flex min-w-0 flex-1 flex-col gap-4 lg:max-w-[756px]">
+          <SubscriptionActivatingCard
+            v-if="activating"
+            :amount-cents="nextChargeCents"
+            :first-charge-on="activatingFirstChargeOn"
+            :attempt="attempt"
+            :max-attempts="MAX_ATTEMPTS"
+            :seconds-to-next="secondsToNext"
+            :support-email="SUPPORT_EMAIL"
+            @refresh="refreshNow"
+          />
+
+          <!-- ======================= CHANGE PLAN ========================= -->
+          <!-- Its own screen rather than a section below the fold: it is the
+               action the header's primary button exists to reach. -->
+          <SubscriptionChangePlanPanel
+            v-if="view === 'plan' && changingPlan"
+            :plans="plans"
+            :current-plan-id="subscription.plan_id"
+            :limits-waived-on-plan="subscription.limits_waived_on_plan"
+            :current-interval="interval"
+            :initial-interval="changeInterval"
+            :current-extra-seats="subscription.extra_professionals"
+            :current-extra-clinics="extraClinicsBilled"
+            :open-clinic-count="store.clinics.length"
+            :current-growth="!!subscription.growth_addon"
+            :growth-addon="growthAddon"
+            :current-receptionist="receptionistBilled"
+            :receptionist-addon="receptionistAddon"
+            :card="billingInfo?.card ?? null"
+            :renewal-date="billingInfo?.nextPaymentDate ?? null"
+            @back="changingPlan = false"
+            @changed="onPlanChanged"
+          />
+
+          <!-- ============================ PLAN ============================ -->
+          <template v-else-if="view === 'plan'">
             <SubscriptionTrialBanner
-              v-if="state === 'trialing' && store.trialDaysLeft !== null"
+              v-if="phase === 'trial' && store.trialDaysLeft !== null"
               :days-left="store.trialDaysLeft"
               :total-days="30"
               :ends-at="subscription.trial_ends_at"
               :card-on-file="!!subscription.stripe_subscription_id"
-              @add-card="addPaymentMethod"
-              @compare-plans="changingPlan = true"
             />
-
             <SubscriptionTrialEndedBanner
-              v-else-if="store.isOwner && (store.trialEnded || state === 'locked' || state === 'canceled')"
-              :mode="store.trialEnded ? 'grace' : 'read_only'"
+              v-else-if="phase === 'grace' || phase === 'read_only'"
+              :mode="phase === 'grace' ? 'grace' : 'read_only'"
               :trial-ends-at="subscription.trial_ends_at"
-              :grace-ends-at="store.graceEndsAt"
-              :busy="addingCard"
-              @add-card="addPaymentMethod"
+              :grace-ends-at="phase === 'grace' ? store.graceEndsAt : readOnlySince"
             />
-
             <SubscriptionFailedBanner
-              v-else-if="state === 'past_due'"
+              v-else-if="phase === 'past_due'"
               :amount-cents="billingInfo?.pastDue?.amountCents ?? nextChargeCents"
               :attempted-on="billingInfo?.pastDue?.attemptedAt ?? null"
-              :card="billingInfo?.card ?? null"
               :decline-reason="billingInfo?.pastDue?.declineReason ?? t('The bank declined it.', 'El banco lo rechazó.')"
               :next-attempt-at="billingInfo?.pastDue?.nextAttemptAt ?? null"
               :cancel-at="billingInfo?.pastDue?.cancelAt ?? null"
               :invoice-url="billingInfo?.pastDue?.invoiceUrl ?? null"
-              @update-card="openStripePortal"
             />
 
-            <SubscriptionPlanCard
-              :plan-name="subscription.plans?.name ?? t('Plan', 'Plan')"
-              :description="
-                t(
-                  'Everything your practice runs on — calendar, patient records, reminders and invoicing.',
-                  'Todo lo que hace funcionar tu consulta: agenda, historiales, recordatorios y facturación.',
-                )
-              "
-              :state="state"
-              :line-items="planLineItems"
-              :total-per-month-cents="perMonthCents"
-              :interval="interval"
-              :billing-day="billingDay"
-              :alternative-per-month-cents="alternativePerMonth"
-              :alternative-yearly-cents="alternativeYearly"
-              :comped-since="subscription.created_at"
-              :trial-ends-at="subscription.trial_ends_at"
-              :plan-follows-team="planFollowsTeam"
-              :can-manage="store.isOwner"
-              @change-plan="changingPlan = true"
-            />
-
-            <SubscriptionUsageCard
-              :practitioner-count="practitioners.length"
-              :seat-allowance="seatCeiling"
-              :practitioner-names="practitioners.map((p) => p.full_name ?? '').filter(Boolean).slice(0, 3)"
-              :extra-seat-price-cents="subscription.plans?.extra_professional_price_cents ?? null"
-              :clinic-count="store.clinics.length"
-              :clinic-allowance="clinicCeiling"
-              :extra-clinic-price-cents="subscription.plans?.extra_clinic_price_cents ?? null"
-              :plan-clinics="subscription.plans?.included_clinics ?? null"
-              :clinic-names="store.clinics.map((c) => c.name)"
-              :comped="comped"
-              :open-trial="limitsWaived && !comped && !limitsGrandfathered(subscription)"
-              :plan-name="subscription.plans?.name ?? null"
-              :plan-seats="subscription.plans?.included_professionals ?? null"
-            />
-
-            <!-- An account that bought only Blind Spot buys none of these. -->
-            <SubscriptionAddonsCard
-              v-if="!store.isBlindSpotOnly"
-              ref="addonsCard"
-              :plan-id="subscription.plan_id"
-              :interval="interval"
-              :extra-professionals="subscription.extra_professionals ?? 0"
-              :growth-on="!!subscription.growth_addon"
-              :receptionist-on="!!subscription.receptionist_addon"
-              :plan-includes-growth="currentPlanIncludesGrowth"
-              :comped="comped"
-              :trialing="subscription.status === 'trialing'"
-              :growth-prices="growthAddon"
-              :receptionist-prices="receptionistAddon"
-              :branding-on="!!subscription.branding_addon"
-              :branding-prices="brandingAddon"
-              :blind-spot-on="!!subscription.blind_spot_addon"
-              :blind-spot-prices="store.isBlindSpotOnly ? null : blindSpotOffered"
-              :can-manage="store.isOwner"
-              @changed="onAddonChanged"
-            />
-
-            <SubscriptionReceptionistCard
-              v-if="!store.isBlindSpotOnly"
-              :included-by="receptionistIncludedBy"
-              :replies="receptionistReplies"
-              :trial-replies="onTrialAllowance ? receptionistTrialReplies : undefined"
-              :monthly-price-cents="receptionistAddon?.monthly_price_cents ?? null"
-              :can-manage="store.isOwner"
-              @add="addReceptionist"
-            />
-
-            <SubscriptionCard v-if="!comped">
-              <div class="flex items-center gap-2.5">
-                <h3 class="flex-1 text-[14px] font-semibold text-ink-900">{{ t('Recent payments', 'Pagos recientes') }}</h3>
-                <button
-                  type="button"
-                  class="inline-flex min-h-[44px] items-center text-[12.5px] font-normal text-brand-text hover:text-brand-hover lg:min-h-0"
-                  @click="view = 'payments'"
-                >
-                  {{ t('View all payments', 'Ver todos los pagos') }}
-                </button>
+            <div class="grid items-start gap-5" :class="comped ? '' : 'lg:grid-cols-[minmax(0,1fr)_300px]'">
+              <div class="flex min-w-0 flex-col gap-5">
+                <SubscriptionPlanCard
+                  :plan-name="subscription.plans?.name ?? t('Plan', 'Plan')"
+                  :subtitle="planSubtitle"
+                  :follows-team="phase === 'trial' && planFollowsTeam"
+                  :amount-label="comped ? t('Your fee', 'Tu cuota') : t('Per month', 'Al mes')"
+                  :amount="comped ? t('No charge', 'Sin cargo') : formatEur(perMonthCents)"
+                  :amount-note="planAmountNote"
+                  :meters="planMeters"
+                />
+                <SubscriptionReceptionistCard
+                  v-if="receptionistIncludedBy && !store.isBlindSpotOnly"
+                  :included-by="receptionistIncludedBy"
+                  :replies="receptionistReplies"
+                  :trial-replies="onTrialAllowance ? receptionistTrialReplies : undefined"
+                />
               </div>
-              <div v-if="recentPayments.length" class="mt-1.5">
-                <div
-                  v-for="payment in recentPayments"
-                  :key="payment.saleId"
-                  class="flex items-center gap-3 border-b border-line-divider py-2.5 last:border-0"
-                >
-                  <span class="w-[120px] shrink-0 text-[12.5px] text-ink-muted lg:w-[178px]">{{ formatLongDate(payment.date) }}</span>
-                  <span class="min-w-0 flex-1 truncate text-[13.5px] text-ink-700">{{ payment.product }}</span>
-                  <span class="tabular-nums text-[13px] font-normal text-ink-900">{{ formatEur(payment.transactionAmountCents) }}</span>
-                </div>
-              </div>
-              <p v-else class="mt-2.5 text-[12.5px] text-ink-muted">
-                {{ t('No payments yet.', 'Todavía no hay pagos.') }}
-                <template v-if="subscription.trial_ends_at && store.trialDaysLeft !== null">
-                  {{ t('The first lands on', 'El primero será el') }} {{ formatLongDate(subscription.trial_ends_at) }}.
-                </template>
-              </p>
-            </SubscriptionCard>
-          </div>
-
-          <!-- The rail. Present on Plan and Billing so the next payment is
-               never more than a glance away; Payments drops it for width. -->
-          <div v-if="!comped" class="flex flex-col gap-4 lg:w-[356px] lg:shrink-0">
-            <SubscriptionNextPaymentCard
-              :variant="state === 'past_due' ? 'past_due' : state === 'trialing' ? 'trial' : 'active'"
-              :total-cents="nextChargeCents"
-              :subtotal-cents="nextChargeSubtotal"
-              :tax-cents="nextChargeTax"
-              :date="billingInfo?.nextPaymentDate ?? (store.trialEnded ? todayIso : subscription.trial_ends_at)"
-              :card="billingInfo?.card ?? null"
-              :retry-date="billingInfo?.pastDue?.nextAttemptAt ?? null"
-              :decline-reason="state === 'past_due' ? (billingInfo?.pastDue?.declineReason ?? null) : null"
-              :estimated="!usingStripeAmount"
-              @portal="openStripePortal"
-            />
-            <SubscriptionPaymentMethodCard
-              v-if="state !== 'trialing' || billingInfo?.card"
-              :card="billingInfo?.card ?? null"
-              :holder="billingInfo?.name ?? null"
-              @portal="addPaymentMethod"
-            />
-            <SubscriptionHelpCard :email="SUPPORT_EMAIL" />
-          </div>
-        </div>
-
-        <!-- =========================== BILLING =========================== -->
-        <div v-else-if="view === 'billing'" class="mt-4 flex flex-col gap-4 lg:flex-row lg:gap-6">
-          <div class="flex min-w-0 flex-1 flex-col gap-4 lg:max-w-[756px]">
-            <div v-if="!billingInfo?.hasCustomer" class="rounded-card border border-line bg-surface p-[18px] text-[13px] text-ink-muted shadow-card">
-              {{ t('No billing details yet — start a subscription first.', 'Todavía no hay datos de facturación: primero inicia una suscripción.') }}
-            </div>
-            <template v-else>
-              <SubscriptionBillingRecord
-                :account-name="store.accountName"
-                :owner-name="store.teamMember?.full_name ?? null"
-                :billing-email="billingInfo?.email ?? null"
-                :country="billingInfo?.country ?? null"
-                :tax-id="billingInfo?.taxId ?? null"
-                :address="billingInfo?.address ?? null"
+              <SubscriptionNextPaymentCard
+                v-if="!comped"
+                :variant="paymentVariant"
+                :total-cents="phase === 'past_due' ? (billingInfo?.pastDue?.amountCents ?? nextChargeCents) : nextChargeCents"
+                :date="phase === 'past_due' ? (billingInfo?.pastDue?.attemptedAt ?? null) : paymentDate"
                 :card="billingInfo?.card ?? null"
+                :card-on-file="!!subscription.stripe_subscription_id && state !== 'canceled'"
+                :holder="billingInfo?.name ?? store.accountName"
+                :trial-ended-on="subscription.trial_ends_at"
+                :estimated="!usingStripeAmount && !!subscription.stripe_subscription_id"
+                :busy="addingCard"
+                @add-card="addPaymentMethod"
+                @portal="openStripePortal"
+                @payments="view = 'payments'"
+              />
+            </div>
+
+            <SubscriptionPriceRows
+              v-if="!comped && phase !== 'read_only' && planLineItems.length"
+              :title="phase === 'trial' || phase === 'grace' ? t('What you will pay', 'Lo que pagarás') : t('What you pay', 'Lo que pagas')"
+              :help="phase === 'trial' && planFollowsTeam
+                ? t('During the trial the plan follows your team: Practice from two practitioners, invites included. Choose one yourself and it stays.', 'Durante la prueba el plan sigue a tu equipo: Practice a partir de dos profesionales, contando las invitaciones. Si eliges uno tú, se mantiene.')
+                : null"
+              :interval="interval"
+              :annual-label="annualLabel"
+              :can-change="store.isOwner"
+              :rows="planLineItems"
+              :total-label="t('Total per month', 'Total al mes')"
+              :total-cents="perMonthCents"
+              :total-note="t(`+ IVA · ${formatEur(withIva(perMonthCents))} incl. IVA`, `+ IVA · ${formatEur(withIva(perMonthCents))} con IVA`)"
+              @interval="(value) => openChangePlan(value)"
+              @edit="openChangePlan()"
+            />
+          </template>
+
+          <!-- ========================== ADD-ONS =========================== -->
+          <SubscriptionAddonsCard
+            v-else-if="view === 'addons'"
+            ref="addonsCard"
+            :plan-id="subscription.plan_id"
+            :plan-name="subscription.plans?.name ?? ''"
+            :interval="interval"
+            :extra-professionals="subscription.extra_professionals ?? 0"
+            :growth-on="!!subscription.growth_addon"
+            :receptionist-on="!!subscription.receptionist_addon"
+            :plan-includes-growth="currentPlanIncludesGrowth"
+            :comped="comped"
+            :trialing="subscription.status === 'trialing'"
+            :growth-prices="growthAddon"
+            :receptionist-prices="receptionistAddon"
+            :branding-on="!!subscription.branding_addon"
+            :branding-prices="brandingAddon"
+            :blind-spot-on="!!subscription.blind_spot_addon"
+            :blind-spot-prices="blindSpotOffered"
+            :can-manage="store.isOwner"
+            :receptionist-replies="receptionistReplies"
+            :per-month-cents="perMonthCents"
+            :renewal-date="billingInfo?.nextPaymentDate ?? null"
+            :card="billingInfo?.card ?? null"
+            @changed="onAddonChanged"
+          />
+
+          <!-- ==================== PAYMENTS AND INVOICES ==================== -->
+          <template v-else>
+            <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+              <SubscriptionPaymentsTable
+                :payments="payments"
+                :loading="loadingPayments"
+                :first-charge-date="phase === 'trial' ? subscription.trial_ends_at : null"
+                @download-all="openStripePortal"
+              />
+              <SubscriptionNextPaymentCard
+                :variant="paymentVariant"
+                :total-cents="phase === 'past_due' ? (billingInfo?.pastDue?.amountCents ?? nextChargeCents) : nextChargeCents"
+                :date="phase === 'past_due' ? (billingInfo?.pastDue?.attemptedAt ?? null) : paymentDate"
+                :card="billingInfo?.card ?? null"
+                :card-on-file="!!subscription.stripe_subscription_id && state !== 'canceled'"
+                :holder="billingInfo?.name ?? store.accountName"
+                :trial-ended-on="subscription.trial_ends_at"
+                :estimated="!usingStripeAmount && !!subscription.stripe_subscription_id"
+                :busy="addingCard"
+                compact
+                @add-card="addPaymentMethod"
                 @portal="openStripePortal"
               />
-            </template>
-            <!-- Keyed off our OWN subscription row, not off billing-info.
-                 Reading the Stripe customer can fail (rate limit, outage, a
-                 key that is not configured in an environment) and an owner
-                 who cannot reach "Cancel subscription" because of that has no
-                 way out of a plan they are paying for. -->
-            <SubscriptionStripeHandoffCard
-              v-if="subscription.stripe_subscription_id && state !== 'canceled'"
-              :customer-since="subscription.created_at"
-              :access-ends-at="billingInfo?.nextPaymentDate ?? null"
-              @portal="openStripePortal"
-              @cancel="openStripeCancel"
-            />
-          </div>
-          <div class="flex flex-col gap-4 lg:w-[356px] lg:shrink-0">
-            <SubscriptionNextPaymentCard
-              :variant="state === 'past_due' ? 'past_due' : state === 'trialing' ? 'trial' : 'active'"
-              :total-cents="nextChargeCents"
-              :subtotal-cents="nextChargeSubtotal"
-              :tax-cents="nextChargeTax"
-              :date="billingInfo?.nextPaymentDate ?? (store.trialEnded ? todayIso : subscription.trial_ends_at)"
-              :card="billingInfo?.card ?? null"
-              :estimated="!usingStripeAmount"
-              @portal="openStripePortal"
-            />
-            <SubscriptionHelpCard :email="SUPPORT_EMAIL" />
-          </div>
-        </div>
-
-        <!-- ========================== PAYMENTS ========================== -->
-        <div v-else class="mt-4 flex flex-col gap-4">
-          <!-- No rail here: the table takes the full width, so the same facts
-               become a strip above it rather than disappearing. -->
-          <SubscriptionCard>
-            <div class="flex flex-wrap items-center gap-3">
-              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border border-brand-tintBorder bg-brand-tint">
-                <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" class="h-4 w-4 text-brand-text">
-                  <rect x="2.6" y="3.8" width="12.8" height="11" rx="2.2" stroke="currentColor" stroke-width="1.4" />
-                  <path d="M2.6 7.2H15.4" stroke="currentColor" stroke-width="1.4" />
-                </svg>
-              </span>
-              <span class="text-[12.5px] font-normal text-ink-muted">{{ t('Next payment', 'Próximo pago') }}</span>
-              <span class="tabular-nums text-[17px] font-semibold text-ink-900">{{ nextChargeCents === null ? '—' : formatEur(nextChargeCents) }}</span>
-              <span class="text-[13px] text-ink-500">
-                <template v-if="billingInfo?.nextPaymentDate">{{ t('on', 'el') }} {{ formatLongDate(billingInfo.nextPaymentDate) }}</template>
-                <template v-if="nextChargeSubtotal !== null && nextChargeTax"> · {{ formatEur(nextChargeSubtotal) }} + {{ formatEur(nextChargeTax) }} IVA</template>
-                <template v-if="billingInfo?.card"> · {{ billingMethodLabel(billingInfo.card) }}</template>
-              </span>
-              <span class="flex-1" />
-              <SubscriptionOutboundLink as="button" @click="openStripePortal">
-                {{ t('View upcoming invoice in Stripe', 'Ver la próxima factura en Stripe') }}
-              </SubscriptionOutboundLink>
             </div>
-          </SubscriptionCard>
 
-          <SubscriptionPaymentsTable
-            :payments="payments"
-            :loading="loadingPayments"
-            :first-charge-date="subscription.trial_ends_at"
-            @download-all="openStripePortal"
-          />
-        </div>
-      </template>
+            <SubscriptionBillingRecord
+              v-if="billingInfo?.hasCustomer"
+              :account-name="store.accountName"
+              :name="billingInfo?.name ?? null"
+              :tax-id="billingInfo?.taxId ?? null"
+              :billing-email="billingInfo?.email ?? null"
+              :address="billingInfo?.address ?? null"
+              @portal="openStripePortal"
+            />
+            <p v-else class="text-[14px] text-ink-muted">{{ t('No billing details yet — start a subscription first.', 'Todavía no hay datos de facturación: primero inicia una suscripción.') }}</p>
+
+            <!-- Keyed off our OWN subscription row, not off billing-info.
+                 Reading the Stripe customer can fail (rate limit, outage, a key
+                 that is not configured in an environment) and an owner who
+                 cannot reach "Cancel subscription" because of that has no way
+                 out of a plan they are paying for. -->
+            <div v-if="subscription.stripe_subscription_id && state !== 'canceled'" class="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+              <button
+                type="button"
+                class="text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
+                data-cy="subscription-cancel"
+                @click="openStripeCancel"
+              >
+                {{ t('Cancel subscription', 'Cancelar la suscripción') }}
+              </button>
+              <span class="text-[14px] text-ink-muted">
+                <template v-if="billingInfo?.nextPaymentDate">{{ t(`If you cancel, you keep access until ${formatLongDate(billingInfo.nextPaymentDate)}.`, `Si la cancelas, sigues teniendo acceso hasta el ${formatLongDate(billingInfo.nextPaymentDate)}.`) }}</template>
+                <template v-else>{{ t('If you cancel, you keep access until the end of the period you have paid for.', 'Si la cancelas, sigues teniendo acceso hasta el final del periodo pagado.') }}</template>
+              </span>
+            </div>
+          </template>
+
+          <p v-if="!changingPlan" class="text-[14px] text-ink-muted">
+            {{ t('Any question about your invoice? Write to', '¿Alguna duda con tu factura? Escríbenos a') }}
+            <a :href="contactHref" class="text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900">{{ SUPPORT_EMAIL }}</a>
+            {{ t('and a person answers.', 'y te responde una persona.') }}
+          </p>
+        </template>
+      </div>
     </div>
   </div>
 </template>

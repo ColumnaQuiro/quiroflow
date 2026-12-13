@@ -15,14 +15,16 @@ withDefaults(defineProps<{ href?: string; as?: 'a' | 'button'; tone?: 'brand' | 
 })
 
 const t = useT()
-const TONE = { brand: 'text-brand-text hover:text-brand-hover', danger: 'text-danger-text hover:text-danger-text' }
+// «Lujo y simplicidad»: ink with a grey underline, never the brand colour,
+// which this page keeps for its one primary button.
+const TONE = { brand: 'text-ink-900', danger: 'text-danger-text' }
 </script>
 
 <template>
   <component
     :is="as"
     v-bind="as === 'a' ? { href, target: '_blank', rel: 'noopener noreferrer' } : { type: 'button' }"
-    class="inline-flex min-h-[44px] items-center gap-1 text-[13px] font-normal outline-none focus-visible:underline lg:min-h-0"
+    class="inline-flex min-h-[44px] items-center gap-[5px] text-[14px] font-normal underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-current focus-visible:decoration-current lg:min-h-0"
     :class="TONE[tone]"
   >
     <span><slot /></span>

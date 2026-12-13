@@ -89,8 +89,8 @@ export function useSettingsNavItems() {
         { label: t('Care plans', 'Planes de cuidados'), to: '/settings/care-plans', perm: 'clinic_config' },
         { label: t('Note templates', 'Plantillas de nota'), to: '/settings/note-templates', perm: 'clinic_config' },
         { label: t('Docs', 'Documentos'), to: '/settings/docs', perm: 'communication_config' },
-        { label: t('Letters', 'Cartas'), to: '/settings/letters', perm: 'communication_config' },
-        { label: t('Education', 'Educación'), to: '/settings/education', perm: 'clinic_config' },
+        { label: t('Clinical reports', 'Informes clínicos'), to: '/settings/letters', perm: 'communication_config' },
+        { label: t('Readings', 'Lecturas'), to: '/settings/education', perm: 'clinic_config' },
       ],
     },
     {

@@ -173,8 +173,8 @@ const ENTITY_LABELS = computed<Record<string, string>>(() => ({
   patient_membership: t('Membership', 'Membresía'),
   patient_file: t('Patient file', 'Archivo del paciente'),
   patient_doc: t('Patient document', 'Documento del paciente'),
-  patient_letter: t('Letter', 'Carta'),
-  letter_template: t('Letter template', 'Plantilla de carta'),
+  patient_letter: t('Clinical report', 'Informe clínico'),
+  letter_template: t('Clinical report template', 'Plantilla de informe clínico'),
   team_member: t('Team member', 'Miembro del equipo'),
   team_member_clinic: t('Clinic assignment', 'Asignación de clínica'),
   role: t('Role', 'Rol'),
@@ -251,7 +251,7 @@ function accessDetail(row: AccessRow) {
   if (row.kind === 'export') {
     // One patient's document rather than a list: there are no rows to count.
     if (d.document === 'clinical_history') return `${t('clinical history', 'historial clínico')} · ${d.notes ?? '?'} ${t('notes', 'notas')}`
-    if (d.document === 'letter') return `${t('letter', 'carta')}${d.title ? ` · ${d.title}` : ''}`
+    if (d.document === 'letter') return `${t('clinical report', 'informe clínico')}${d.title ? ` · ${d.title}` : ''}`
     if (d.document === 'attendance_certificate') return t('attendance certificate', 'justificante de asistencia')
     const which =
       d.export === 'recalls'

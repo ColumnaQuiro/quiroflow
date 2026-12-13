@@ -18,8 +18,6 @@ import { CARE_PLAN_TEMPLATE_COLUMNS, readCarePlanTemplate, sortCarePlanTemplates
 //   - The clinic's membership, when it has one, can pay the plan: the patient
 //     is enrolled (or their active one reused).
 //   - A bono can be opened for the patient with it, owed in full.
-//   - The habits pack, when the clinic has one for this choice, is sent
-//     through api/learn/send, leaving out readings the patient already has.
 //   - Discharge starts no plan and brings them back into Recalls after the
 //     clinic's months (recall_snoozed_until).
 //
@@ -41,7 +39,6 @@ export function usePlanRenewal(o: {
 }) {
   const t = useT()
   const supabase = useSupabaseClient()
-  const authedFetch = useAuthedFetch()
   const { fire } = useAutomations()
 
   const plan = ref<PlanRenewalPlan | null>(null)
@@ -53,7 +50,6 @@ export function usePlanRenewal(o: {
   const config = ref<MaintenanceConfig>(maintenanceConfig(null))
   const membership = ref<PlanRenewalMembership | null>(null)
   const activeMembershipId = ref<string | null>(null)
-  const habitArticles = ref<{ id: string; title: string; video_url: string | null; had: boolean }[]>([])
   /** The clinic's templates other than the maintenance, in its order: what "Nuevo plan" chooses from. */
   const templates = ref<CarePlanTemplate[]>([])
   const templateId = ref('')
@@ -64,7 +60,6 @@ export function usePlanRenewal(o: {
   const packageId = ref('')
   const installments = ref(1)
   const withMembership = ref(true)
-  const withHabits = ref(true)
   const packageOptions = computed(() => readInstallmentOptions(packages.value.find((x) => x.id === packageId.value)?.installment_options))
   watch(packageId, () => {
     installments.value = 1
@@ -119,22 +114,16 @@ export function usePlanRenewal(o: {
       // else the clinic's first.
       const ending = plan.value.name.trim().toLowerCase()
       templateId.value = (templates.value.find((x) => x.name.trim().toLowerCase() === ending) ?? templates.value[0])?.id ?? ''
-      const habitIds = config.value.habitsArticleIds
       const canSell = o.canSellBono()
-      const [pk, mem, active, arts, sentBefore] = await Promise.all([
+      const [pk, mem, active] = await Promise.all([
         canSell ? supabase.from('packages').select('id, name, price_cents, session_count, installment_options').order('name') : Promise.resolve({ data: [] }),
         canSell && config.value.membershipId ? supabase.from('memberships').select('id, name, price_cents, billing_interval, billing_interval_count').eq('id', config.value.membershipId).maybeSingle() : Promise.resolve({ data: null }),
         canSell && config.value.membershipId ? supabase.from('patient_memberships').select('id').eq('patient_id', o.patientId()).eq('membership_id', config.value.membershipId).eq('status', 'active').limit(1) : Promise.resolve({ data: [] }),
-        habitIds.length ? supabase.from('learn_articles').select('id, title, video_url').in('id', habitIds).is('archived_at', null) : Promise.resolve({ data: [] }),
-        habitIds.length ? supabase.from('learn_sends').select('article_id').eq('patient_id', o.patientId()).in('article_id', habitIds) : Promise.resolve({ data: [] }),
       ])
       packages.value = (pk.data as typeof packages.value | null) ?? []
       // A membership deleted since it was chosen in Settings is simply not offered.
       membership.value = (mem.data as PlanRenewalMembership | null) ?? null
       activeMembershipId.value = ((active.data as { id: string }[] | null) ?? [])[0]?.id ?? null
-      const had = new Set(((sentBefore.data as { article_id: string }[] | null) ?? []).map((s) => s.article_id))
-      const found = (arts.data as { id: string; title: string; video_url: string | null }[] | null) ?? []
-      habitArticles.value = habitIds.map((id) => found.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a).map((a) => ({ ...a, had: had.has(a.id) }))
       const after = lastBooked.value ? new Date(lastBooked.value) : new Date()
       after.setDate(after.getDate() + 1)
       startOn.value = iso(after < new Date() ? new Date() : after)
@@ -214,7 +203,7 @@ export function usePlanRenewal(o: {
 
   const recallOn = computed(() => dischargeRecallDate(config.value.dischargeRecallMonths, new Date()))
   const months = computed(() => config.value.dischargeRecallMonths)
-  const describeDischarge = computed(() => t(`Close the plan. Back in Recalls in ${months.value} ${months.value === 1 ? 'month' : 'months'}.`, `Cerrar el plan. Vuelve a Recordatorios a los ${months.value} ${months.value === 1 ? 'mes' : 'meses'}.`))
+  const describeDischarge = computed(() => t(`Close the plan. Back in Recalls in ${months.value} ${months.value === 1 ? 'month' : 'months'}.`, `Cerrar el plan. Vuelve a Recuperaciones a los ${months.value} ${months.value === 1 ? 'mes' : 'meses'}.`))
   const membershipPeriod = computed(() => {
     const m = membership.value
     if (!m) return ''
@@ -225,24 +214,6 @@ export function usePlanRenewal(o: {
   })
   const offerMembership = computed(() => kind.value === 'continue' && !!membership.value)
   const membershipChosen = computed(() => offerMembership.value && withMembership.value)
-  // The pack is offered for the choice the clinic asked for, and only with something new in it.
-  const offerHabits = computed(() => habitArticles.value.length > 0 && (kind.value === 'continue' ? config.value.habitsOnStart : config.value.habitsOnDischarge))
-  const newHabits = computed(() => habitArticles.value.filter((a) => !a.had))
-
-  // Sends the pack, if it is ticked. Returns a sentence about it for the result, never throws.
-  async function sendHabits(): Promise<string> {
-    if (!offerHabits.value || !withHabits.value || !newHabits.value.length) return ''
-    try {
-      const r = await authedFetch<{ sends: unknown[]; channel: string | null }>('/api/learn/send', { method: 'POST', body: { patientId: o.patientId(), articleIds: newHabits.value.map((a) => a.id) } })
-      const n = r.sends.length
-      if (!n) return ''
-      const how = r.channel === 'app' ? t('to their app', 'a su app') : r.channel === 'email' ? t('by email', 'por email') : t('as a link on their record', 'como enlace en su ficha')
-      return t(` Habits pack sent ${how} (${n}).`, ` Paquete de hábitos enviado ${how} (${n}).`)
-    } catch {
-      return t(" The habits pack couldn't be sent; send it from their record.", ' No se ha podido enviar el paquete de hábitos; envíalo desde su ficha.')
-    }
-  }
-
   /** Does the choice. True when it was done; `error` says why not, `finished` what was done. */
   async function renew(withBono: boolean): Promise<boolean> {
     if (!plan.value || !o.editable()) return false
@@ -256,9 +227,8 @@ export function usePlanRenewal(o: {
           error.value = t("Couldn't save. Try again.", 'No se ha podido guardar. Inténtalo de nuevo.')
           return false
         }
-        const habits = await sendHabits()
         finished.value =
-          t(`Discharged: back in Recalls from ${until.toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long' })}.`, `Alta: vuelve a Recordatorios el ${until.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}.`) + habits
+          t(`Discharged: back in Recalls from ${until.toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long' })}.`, `Alta: vuelve a Recuperaciones el ${until.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}.`)
         return true
       }
       const label = name.value.trim() || maintenanceName.value
@@ -332,13 +302,12 @@ export function usePlanRenewal(o: {
         error.value = t("Couldn't create the plan. Try again.", 'No se ha podido crear el plan. Inténtalo de nuevo.')
         return false
       }
-      const habits = await sendHabits()
       const base = patientMembershipId
         ? t(`${label} created, paid by ${membership.value!.name}.`, `${label} creado, con ${membership.value!.name}.`)
         : purchaseId
           ? t(`${label} created, with ${pkg!.name} to collect at the desk.`, `${label} creado, con ${pkg!.name} pendiente de cobro en recepción.`)
           : t(`${label} created.`, `${label} creado.`)
-      finished.value = base + habits
+      finished.value = base
       return true
     } finally {
       busy.value = false
@@ -355,7 +324,6 @@ export function usePlanRenewal(o: {
     config,
     membership,
     activeMembershipId,
-    habitArticles,
     kind,
     shape,
     name,
@@ -363,7 +331,6 @@ export function usePlanRenewal(o: {
     packageId,
     installments,
     withMembership,
-    withHabits,
     packageOptions,
     busy,
     error,
@@ -391,8 +358,6 @@ export function usePlanRenewal(o: {
     membershipPeriod,
     offerMembership,
     membershipChosen,
-    offerHabits,
-    newHabits,
     renew,
   }
 }

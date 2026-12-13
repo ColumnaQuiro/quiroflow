@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Tables } from '~/types/database.types'
-import { sanitizeLetterHtml } from '~/utils/letters'
+import { fillLetterBody, sanitizeLetterHtml } from '~/utils/letters'
 
 // Settings › Informes clínicos (called «Cartas» until canvas «Ajustes 8»):
 // the templates staff start a clinical report from (letter_templates,
@@ -146,6 +146,40 @@ async function confirmDelete() {
   if (active.value?.id === tpl.id) active.value = null
 }
 
+// Beside the editor, the page as it prints, filled in with an invented
+// patient (canvas «Ajustes 8»). The letterhead is the clinic's own, as the
+// PDF draws it (server/utils/letterData.ts).
+const sampleClinic = computed(() => store.currentClinic ?? store.clinics[0] ?? null)
+const sampleLogo = computed(() => {
+  const path = sampleClinic.value?.logo_storage_path ?? store.clinics.find((c) => c.logo_storage_path)?.logo_storage_path
+  return path ? supabase.storage.from('clinic-logos').getPublicUrl(path).data.publicUrl : null
+})
+const longDate = (d: Date) => new Intl.DateTimeFormat(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long', year: 'numeric' }).format(d)
+const sampleVars = computed<Record<string, string>>(() => {
+  const clinic = sampleClinic.value
+  const lastVisit = new Date()
+  lastVisit.setDate(lastVisit.getDate() - 3)
+  return {
+    full_name: 'Lucía Prieto Gómez',
+    first_name: 'Lucía',
+    last_name: 'Prieto Gómez',
+    national_id: '00000000T',
+    date_of_birth: '03/04/1988',
+    address: t('1 Example Street, 46001 Valencia', 'Calle Ejemplo 1, 46001 Valencia'),
+    today: longDate(new Date()),
+    clinic_name: clinic?.name || store.accountName,
+    clinic_tax_id: clinic?.tax_id ?? '',
+    clinic_address: clinic?.address ?? '',
+    practitioner_name: store.teamMember?.full_name ?? 'Sara Molina',
+    last_visit_date: longDate(lastVisit),
+    visit_count: '6',
+    chief_complaint: t('low back pain when sitting', 'dolor lumbar al estar sentada'),
+    diagnosis: t('mechanical low back pain', 'lumbalgia mecánica'),
+  }
+})
+const previewHtml = computed(() => fillLetterBody(body.value, sampleVars.value))
+const clinicInitials = computed(() => (sampleClinic.value?.name || store.accountName).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join(''))
+
 const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14.5px]'
 const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
@@ -158,7 +192,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[920px] flex-1 flex-col" data-cy="letters-settings" :data-ready="loading ? undefined : 'true'">
+        <div class="flex min-w-0 flex-1 flex-col" :class="active ? 'max-w-[1280px]' : 'max-w-[920px]'" data-cy="letters-settings" :data-ready="loading ? undefined : 'true'">
           <template v-if="!active">
             <header class="flex items-center gap-3">
               <div class="flex flex-1 items-center gap-1">
@@ -237,7 +271,28 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                 "
               />
             </div>
-            <LettersEditor v-model="body" fields :label="t('Template text', 'Texto de la plantilla')" />
+            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+              <LettersEditor v-model="body" fields :label="t('Template text', 'Texto de la plantilla')" />
+              <figure class="flex flex-col gap-2" data-cy="letter-template-preview">
+                <figcaption class="text-[13px] text-ink-500">{{ t('Preview with a sample patient', 'Vista previa con un paciente de ejemplo') }}</figcaption>
+                <!-- An A4 sheet: 210 × 297. -->
+                <div class="aspect-[210/297] w-full overflow-hidden rounded-[3px] border border-line bg-white px-[9%] py-[8%] shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+                  <div class="flex items-start gap-3 border-b border-line-row pb-3">
+                    <template v-if="showLogo">
+                      <img v-if="sampleLogo" :src="sampleLogo" alt="" class="h-9 w-auto max-w-[96px] object-contain" />
+                      <span v-else class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-surface-subtle text-[12px] font-semibold text-ink-700" aria-hidden="true">{{ clinicInitials }}</span>
+                    </template>
+                    <div class="min-w-0 text-[10.5px] leading-snug text-ink-500">
+                      <p class="text-[12px] font-semibold text-ink-900">{{ sampleVars.clinic_name }}</p>
+                      <p v-if="sampleVars.clinic_tax_id || sampleVars.clinic_address">{{ [sampleVars.clinic_tax_id, sampleVars.clinic_address].filter(Boolean).join(' · ') }}</p>
+                    </div>
+                  </div>
+                  <!-- fillLetterBody's output is sanitizeLetterHtml's: paragraphs, lists and b/i/u only. -->
+                  <!-- eslint-disable-next-line vue/no-v-html -->
+                  <div class="mt-2 text-[11px] leading-relaxed text-ink-900 [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5" data-cy="letter-preview-body" v-html="previewHtml" />
+                </div>
+              </figure>
+            </div>
           </section>
         </div>
       </div>

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-
-vi.mock('#supabase/server', () => ({ serverSupabaseServiceRole: () => null }))
-
 import { leadFromMeta, type MetaLead } from '../../server/utils/metaLeadAds'
 import { contactFieldOf, isQuestionKey } from '../../server/utils/leadIngest'
+
+// Hoisted by vitest above the imports: publicApi.ts imports it at load time.
+vi.mock('#supabase/server', () => ({ serverSupabaseServiceRole: () => null }))
 
 const page = { formSubmissionIsConsent: true, defaultPhoneCountry: 'ES' }
 

@@ -364,7 +364,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
           <!-- The builder -->
           <section v-else data-cy="doc-editor">
             <div class="flex flex-wrap items-center gap-3 pb-3">
-              <button type="button" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle" @click="backToList">
+              <button type="button" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle" data-cy="doc-editor-back" @click="backToList">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
                 {{ t('Docs', 'Documentos') }}
               </button>

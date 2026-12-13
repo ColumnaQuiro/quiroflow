@@ -41,6 +41,8 @@ describe('Putting a diagram on a document template', () => {
       // blob URL that only existed in that one page's memory.
       cy.reload()
       cy.contains('button', 'Mapa del dolor', { timeout: 15000 }).click()
+      // Fields open as rows, closed; the diagram is in the field's settings.
+      cy.get('[data-cy="doc-field-row"]').first().find('[data-cy="doc-field-open"]').click()
       cy.contains('button', 'Replace diagram').should('be.visible')
       cy.get('img[alt="Diagram"]')
         .should('be.visible')

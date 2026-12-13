@@ -68,7 +68,7 @@ describe('Drafting a form with AI', () => {
       cy.wait('@draft')
 
       // Leaving an unsaved draft asks first, like any unsaved edit.
-      cy.contains('button', 'Templates').click()
+      cy.get('[data-cy=doc-editor-back]').click()
       cy.contains('Leave without saving?').should('be.visible')
       cy.contains('button', 'Leave without saving').click()
       cy.contains('No templates yet.').should('be.visible')

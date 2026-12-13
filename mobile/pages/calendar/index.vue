@@ -797,6 +797,43 @@ const columns = computed<Column[]>(() => {
 })
 const showColumnHeads = computed(() => columns.value.length > 1 || multiDay.value)
 
+// Hours nobody works, tinted as the web calendar tints them (closedSlotRects
+// in pages/calendar.vue, .cal-closed): a practitioner's column by their own
+// hours (the clinic's standing in if they never set any), everyone's and the
+// no-practitioner column by the union of the team -- an hour is closed only
+// if nobody works it. null = nothing configured, so nothing is tinted.
+// Until 13 Dec 2026 the app drew no such tint and every hour looked bookable.
+const CLOSED_STEP = 15
+function workingWindowsFor(c: Column): [string, string][] | null {
+  const d = new Date(`${c.date}T12:00:00`)
+  const clinic = clinicHours.value
+  if (c.practitionerId) {
+    const hours = practitioners.value.find((p) => p.id === c.practitionerId)?.business_hours ?? null
+    if (!dayHoursOn(hours, c.date) && !hasBusinessHoursConfigured(clinic) && !hasBusinessHoursConfigured(hours)) return null
+    return practitionerWindowsForDay(windowsForDay(d, clinic), hours, dayKeyFor(d), c.date)
+  }
+  return unionWorkingWindows(d, clinic, practitioners.value.map((p) => p.business_hours))
+}
+const closedRects = computed<Record<string, { top: number; height: number }[]>>(() => {
+  const out: Record<string, { top: number; height: number }[]> = {}
+  for (const c of columns.value) {
+    const windows = workingWindowsFor(c)
+    const rects: { top: number; height: number }[] = []
+    if (windows !== null) {
+      for (let m = range.value.start; m < range.value.end; m += CLOSED_STEP) {
+        if (withinWindows(m, windows)) continue
+        const top = yOf(m)
+        const bottom = yOf(m + CLOSED_STEP)
+        const last = rects[rects.length - 1]
+        if (last && Math.abs(last.top + last.height - top) < 0.5) last.height = bottom - last.top
+        else rects.push({ top, height: bottom - top })
+      }
+    }
+    out[c.key] = rects
+  }
+  return out
+})
+
 const MIN_TILE = 22
 interface Placed { a: Appointment; top: number; height: number; lane: number; lanes: number }
 // What the timeline draws: every visit, except that a group class's places
@@ -1490,6 +1527,8 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                 @pointerdown="onSlotDown($event, c)"
                 @click="onPlaceTap($event, c)"
               >
+                <!-- Hours nobody works: a flat tint, under everything else and never in the way of a tap -->
+                <div v-for="r in closedRects[c.key]" :key="r.top" class="agenda-closed pointer-events-none absolute left-0 right-0" :style="{ top: `${r.top}px`, height: `${r.height}px` }" data-cy="agenda-closed-hours" />
                 <!-- The visit being placed, where the tap put it -->
                 <div v-if="placedGhost && placedGhost.columnKey === c.key" class="pointer-events-none absolute left-1 right-1 z-[5] flex items-start overflow-hidden rounded-tile border-[1.5px] border-brand bg-brand-tint px-2 py-1 text-[12px] font-medium text-brand-text" :style="{ top: `${placedGhost.top + 1}px`, height: `${placedGhost.height - 2}px` }" data-cy="agenda-placed">
                   <span class="truncate">{{ placedGhost.label }}</span>
@@ -1764,6 +1803,11 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
 </template>
 
 <style scoped>
+/* Hours nobody works: the web calendar's flat tint (--color-cal-closed), no
+   stripes, so it never reads as a block. */
+.agenda-closed {
+  background: rgb(var(--color-cal-closed));
+}
 .agenda-blocked {
   /* Theme variables, so the stripes follow a dark theme too. */
   background: repeating-linear-gradient(135deg, rgb(var(--color-line-row)), rgb(var(--color-line-row)) 6px, rgb(var(--color-surface-subtle)) 6px, rgb(var(--color-surface-subtle)) 12px);

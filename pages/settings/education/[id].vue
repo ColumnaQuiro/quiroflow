@@ -75,6 +75,7 @@ const form = reactive({
   tags: [] as string[],
   minutes: '' as string | number,
   exercise_program_id: '',
+  habits: [] as string[],
 })
 const translations = ref<LearnTranslations>({})
 const announcedAt = ref<string | null>(null)
@@ -83,7 +84,6 @@ const uploadedHere = new Set<string>()
 const programs = ref<{ id: string; name: string }[]>([])
 const libraryTags = ref<string[]>([])
 const appPatients = ref(0)
-const sentCount = ref(0)
 const phase = ref<'loading' | 'missing' | 'ready'>('loading')
 const snapshot = ref('')
 const current = () => JSON.stringify({ ...form, announce: undefined, translations: translations.value })
@@ -100,10 +100,7 @@ async function load() {
   libraryTags.value = learnTagsInUse((lib.data as { tags: string[] }[] | null) ?? [], { allBuiltIn: true })
   appPatients.value = n.count ?? 0
   if (articleId.value) {
-    const [{ data }, s] = await Promise.all([
-      supabase.from('learn_articles').select('id, title, summary, body, content, translations, video_url, media_path, cover_path, asset_paths, visible_to_patients, announced_at, tags, minutes, exercise_program_id').eq('id', articleId.value).eq('account_id', store.accountId).maybeSingle(),
-      supabase.from('learn_sends').select('id', { count: 'exact', head: true }).eq('article_id', articleId.value),
-    ])
+    const { data } = await supabase.from('learn_articles').select('id, title, summary, body, content, translations, video_url, media_path, cover_path, asset_paths, visible_to_patients, announced_at, tags, minutes, exercise_program_id, habits').eq('id', articleId.value).eq('account_id', store.accountId).maybeSingle()
     const a = data as Row | null
     if (!a) {
       phase.value = 'missing'
@@ -122,11 +119,11 @@ async function load() {
       tags: [...a.tags],
       minutes: a.minutes ?? '',
       exercise_program_id: a.exercise_program_id ?? '',
+      habits: [...((a as { habits?: string[] | null }).habits ?? [])],
     })
     translations.value = normalizeLearnTranslations(a.translations)
     announcedAt.value = a.announced_at
     savedAssets.value = [...a.asset_paths]
-    sentCount.value = s.count ?? 0
   }
   phase.value = 'ready'
   await nextTick()
@@ -253,6 +250,25 @@ function addTag() {
   if (!libraryTags.value.includes(key)) libraryTags.value = [...libraryTags.value, key]
 }
 
+// ---- habits it goes with: the app's fixed list (habit_checkins.habit). The
+// app offers «Añadir a mis hábitos» under the reading for each one.
+const HABIT_LABELS = computed<Record<string, string>>(() => ({
+  agua: t('Drink water', 'Beber agua'),
+  estirar: t('Stretch', 'Estirar'),
+  respirar: t('Breathe', 'Respirar'),
+  postura: t('Posture', 'Postura'),
+  levantarse: t('Get up and move', 'Levantarse'),
+  otro: t('Other', 'Otro'),
+}))
+const habitChoices = computed(() => Object.keys(HABIT_LABELS.value).filter((k) => !form.habits.includes(k)))
+function addHabit(e: Event) {
+  const select = e.target as HTMLSelectElement
+  if (select.value && !form.habits.includes(select.value)) form.habits = [...form.habits, select.value]
+  select.value = ''
+}
+const tagMenuOpen = ref(false)
+const programName = computed(() => programs.value.find((p) => p.id === form.exercise_program_id)?.name ?? '')
+
 // ---- saving
 
 const estimated = computed(() => estimateLearnMinutes(form.content))
@@ -276,8 +292,9 @@ async function save() {
   }
   if (learnContentIsEmpty(blocks) && !form.video_url.trim() && !form.media_path) return (formError.value = t('Write something or add a video.', 'Escribe algo o añade un vídeo.'))
   if (uploadingVideo.value || uploadingCover.value || editorRef.value?.uploading) return (formError.value = t('Wait for the upload to finish.', 'Espera a que termine de subir.'))
-  const minutes = form.minutes === '' ? null : Number(form.minutes)
-  if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 60)) return (formError.value = t('Minutes: 1 to 60.', 'Minutos: de 1 a 60.'))
+  // Worked out, not typed (canvas «Ajustes 8»): the text at ~200 words a
+  // minute. A reading that is only a video keeps what it had.
+  const minutes = learnContentIsEmpty(blocks) ? (form.minutes === '' ? null : Number(form.minutes)) : Math.min(60, Math.max(1, estimated.value || 1))
   saving.value = true
   const cleanTranslations: LearnTranslations = {}
   for (const code of languages.value) {
@@ -297,6 +314,7 @@ async function save() {
     tags: form.tags,
     minutes,
     exercise_program_id: form.exercise_program_id || null,
+    habits: form.habits,
     updated_at: new Date().toISOString(),
   }
   // content and translations are jsonb; their typed shape is utils/learnContent.ts.
@@ -372,13 +390,13 @@ watch(preview, async (on) => {
 })
 
 const inputClass = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const chip = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700')
+const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-surface px-3 text-[13px] text-ink-700 hover:border-line-controlHover'
 const languageName = (code: string) => docLanguageName(code, t)
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="articleId ? t('Edit article', 'Editar lectura') : t('New article', 'Nueva lectura')" :meta="dirty ? t('Unsaved changes', 'Cambios sin guardar') : undefined">
+    <PageHeader :title="articleId ? t('Edit reading', 'Editar lectura') : t('New reading', 'Nueva lectura')" :meta="dirty ? t('Unsaved changes', 'Cambios sin guardar') : undefined">
       <NuxtLink to="/settings/education" class="text-[13px] font-normal text-ink-500 hover:text-ink-800" data-cy="learn-back">‹ {{ t('Education', 'Educación') }}</NuxtLink>
       <UiBtn :aria-pressed="preview" data-cy="learn-preview" @click="preview = !preview">{{ preview ? t('Edit', 'Editar') : t('Preview', 'Vista previa') }}</UiBtn>
       <UiBtn variant="primary" :disabled="saving || phase !== 'ready'" data-cy="learn-save" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
@@ -428,7 +446,7 @@ const languageName = (code: string) => docLanguageName(code, t)
           </div>
 
           <div v-if="preview" class="rounded-card border border-line bg-surface p-5 sm:p-8" data-cy="learn-preview-pane">
-            <LearnArticle :title="previewText.title" :summary="previewText.summary" :content="previewText.content" :images="previewImages" :cover-src="coverSrc" :video-url="form.video_url || null" :minutes="form.minutes === '' ? estimated : Number(form.minutes)" :clinic-name="store.accountName" />
+            <LearnArticle :title="previewText.title" :summary="previewText.summary" :content="previewText.content" :images="previewImages" :cover-src="coverSrc" :video-url="form.video_url || null" :minutes="estimated || (form.minutes === '' ? null : Number(form.minutes))" :clinic-name="store.accountName" />
           </div>
           <template v-else>
             <!-- Cover -->
@@ -470,74 +488,101 @@ const languageName = (code: string) => docLanguageName(code, t)
         </main>
 
         <!-- What is the same in every language -->
-        <aside class="flex w-full shrink-0 flex-col gap-5 lg:sticky lg:top-6 lg:w-[300px] lg:self-start" data-cy="learn-properties">
-          <section class="flex flex-col gap-2">
-            <h2 class="text-[12.5px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Tags', 'Etiquetas') }}</h2>
-            <div class="flex flex-wrap gap-1.5">
-              <button v-for="key in tagOptions" :key="key" type="button" :aria-pressed="form.tags.includes(key)" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(form.tags.includes(key))" :data-cy="`learn-tag-${key}`" @click="toggleTag(key)">
-                {{ learnTagLabel(key) }}
-              </button>
+        <aside class="flex w-full shrink-0 flex-col lg:sticky lg:top-6 lg:w-[320px] lg:self-start" data-cy="learn-properties">
+          <!-- Quién la ve: two options, side by side. -->
+          <div class="flex flex-col gap-2 pb-3" data-cy="learn-visibility">
+            <span class="flex items-center gap-1 text-[14px] text-ink-900">
+              {{ t('Who sees it', 'Quién la ve') }}
+              <SettingsHelpIcon :text="t('Whoever you send it to, from their record; or every patient, in their app and portal under Habits and advice.', 'A quien se la envíes, desde su ficha; o todos los pacientes, en su app y su portal, en «Hábitos y consejos».')" />
+            </span>
+            <div class="grid grid-cols-2 rounded-ctl border border-line-control p-0.5" role="group" :aria-label="t('Who sees it', 'Quién la ve')">
+              <button type="button" :aria-pressed="!form.visible_to_patients" class="h-8 rounded-[6px] text-[13px] touch:h-10" :class="!form.visible_to_patients ? 'bg-ink-900 text-white' : 'text-ink-700 hover:bg-surface-subtle'" data-cy="learn-visible-sent" @click="form.visible_to_patients = false">{{ t('Whoever you send it to', 'A quien se la envíes') }}</button>
+              <button type="button" :aria-pressed="form.visible_to_patients" class="h-8 rounded-[6px] text-[13px] touch:h-10" :class="form.visible_to_patients ? 'bg-ink-900 text-white' : 'text-ink-700 hover:bg-surface-subtle'" data-cy="learn-visible-all" @click="form.visible_to_patients = true">{{ t('Everyone', 'Todos') }}</button>
             </div>
-            <form class="flex gap-1.5" @submit.prevent="addTag">
-              <input v-model="newTag" type="text" maxlength="40" :placeholder="t('New tag, e.g. Nutrition', 'Nueva etiqueta, p. ej. Nutrición')" class="h-8 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] focus:border-brand focus:outline-none" data-cy="learn-new-tag" />
-              <UiBtn type="submit" size="sm" :disabled="!newTag.trim()" data-cy="learn-add-tag">{{ t('Add', 'Añadir') }}</UiBtn>
-            </form>
-            <p class="text-[12px] text-ink-muted">{{ t(`The ${Object.keys(LEARN_TAGS).length} that come with QuiroFlow also suggest articles from the reason for visit; yours group and filter the library.`, `Las ${Object.keys(LEARN_TAGS).length} de QuiroFlow además sugieren lecturas según el motivo de consulta; las vuestras agrupan y filtran la biblioteca.`) }}</p>
+            <label v-if="canAnnounce" class="flex items-center gap-2 text-[13.5px] text-ink-900" data-cy="learn-announce">
+              <input v-model="form.announce" type="checkbox" class="h-4 w-4 accent-ink-900" data-cy="learn-announce-check" />
+              {{ t('Tell them when it is published', 'Avisar al publicar') }} · {{ t(`${appPatients} patients with the app`, `${appPatients} pacientes con la app`) }}
+              <SettingsHelpIcon :text="t('One notification, when you save. Editing it later never sends another.', 'Un solo aviso, al guardar. Si la editas después, no se repite.')" />
+            </label>
+            <p v-else-if="form.visible_to_patients && announcedAt" class="text-[12.5px] text-ink-muted" data-cy="learn-announced">{{ t(`Patients were told on ${new Date(announcedAt).toLocaleDateString('en-GB')}.`, `Se avisó a los pacientes el ${new Date(announcedAt).toLocaleDateString('es-ES')}.`) }}</p>
+          </div>
+
+          <!-- Etiquetas: neutral pills, ✕ to take one off, «+ Añadir» for the rest. -->
+          <section class="flex flex-col gap-2 border-t border-line-row py-3" data-cy="learn-tags">
+            <span class="flex items-center gap-1 text-[14px] text-ink-900">
+              {{ t('Tags', 'Etiquetas') }}
+              <SettingsHelpIcon :text="t(`The ${Object.keys(LEARN_TAGS).length} that come with QuiroFlow also suggest readings from the reason for visit; yours group and filter the library.`, `Las ${Object.keys(LEARN_TAGS).length} de QuiroFlow además sugieren lecturas según el motivo de consulta; las vuestras agrupan y filtran la biblioteca.`)" />
+            </span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button v-for="key in form.tags" :key="key" type="button" aria-pressed="true" :class="pill" :title="t('Remove', 'Quitar')" :data-cy="`learn-tag-${key}`" @click="toggleTag(key)">{{ learnTagLabel(key) }} <span aria-hidden="true" class="ml-1 text-ink-faint">✕</span></button>
+              <button type="button" class="h-7 rounded-full px-2 text-[13px] text-ink-700 hover:bg-surface-subtle" :aria-expanded="tagMenuOpen" data-cy="learn-tag-add" @click="tagMenuOpen = !tagMenuOpen">+ {{ t('Add', 'Añadir') }}</button>
+            </div>
+            <div v-if="tagMenuOpen" class="flex flex-col gap-2 rounded-ctl border border-line p-2" data-cy="learn-tag-menu">
+              <div class="flex flex-wrap gap-1.5">
+                <button v-for="key in tagOptions.filter((k) => !form.tags.includes(k))" :key="key" type="button" aria-pressed="false" :class="pill" class="text-ink-500" :data-cy="`learn-tag-${key}`" @click="toggleTag(key)">{{ learnTagLabel(key) }}</button>
+              </div>
+              <form class="flex gap-1.5" @submit.prevent="addTag">
+                <input v-model="newTag" type="text" maxlength="40" :placeholder="t('New tag, e.g. Nutrition', 'Nueva etiqueta, p. ej. Nutrición')" class="h-8 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] focus:border-ink-500 focus:outline-none" data-cy="learn-new-tag" />
+                <UiBtn type="submit" size="sm" :disabled="!newTag.trim()" data-cy="learn-add-tag">{{ t('Add', 'Añadir') }}</UiBtn>
+              </form>
+            </div>
           </section>
 
-          <section class="flex flex-col gap-2" data-cy="learn-media-field">
-            <h2 class="text-[12.5px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Video', 'Vídeo') }}</h2>
+          <!-- Ejercicios que la acompañan -->
+          <section class="flex flex-col gap-2 border-t border-line-row py-3">
+            <label for="learn-program" class="text-[14px] text-ink-900">{{ t('Exercises with it', 'Ejercicios que la acompañan') }}</label>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button v-if="form.exercise_program_id" type="button" :class="pill" :title="t('Remove', 'Quitar')" data-cy="learn-program-pill" @click="form.exercise_program_id = ''">{{ programName }} <span aria-hidden="true" class="ml-1 text-ink-faint">✕</span></button>
+              <select v-else id="learn-program" v-model="form.exercise_program_id" class="h-7 rounded-full border-0 bg-transparent px-2 text-[13px] text-ink-700 hover:bg-surface-subtle" data-cy="learn-program">
+                <option value="">+ {{ t('Add', 'Añadir') }}</option>
+                <option v-for="p in programs" :key="p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+            </div>
+          </section>
+
+          <!-- Hábitos: the app's fixed list. -->
+          <section class="flex flex-col gap-2 border-t border-line-row py-3" data-cy="learn-habits">
+            <span class="flex items-center gap-1 text-[14px] text-ink-900">
+              {{ t('Habits', 'Hábitos') }}
+              <SettingsHelpIcon :text="t('The app’s habits this reading goes with. Under the reading, the patient sees «Add to my habits»; in My habits, each one links back to it.', 'Los hábitos de la app con los que va esta lectura. Debajo de la lectura, el paciente ve «Añadir a mis hábitos»; en Mis hábitos, cada uno enlaza con ella.')" />
+            </span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button v-for="h in form.habits" :key="h" type="button" :class="pill" :title="t('Remove', 'Quitar')" :data-cy="`learn-habit-${h}`" @click="form.habits = form.habits.filter((x) => x !== h)">{{ HABIT_LABELS[h] ?? h }} <span aria-hidden="true" class="ml-1 text-ink-faint">✕</span></button>
+              <select v-if="habitChoices.length" class="h-7 rounded-full border-0 bg-transparent px-2 text-[13px] text-ink-700 hover:bg-surface-subtle" :aria-label="t('Add a habit', 'Añadir un hábito')" data-cy="learn-habit-add" @change="addHabit">
+                <option value="">+ {{ t('Add', 'Añadir') }}</option>
+                <option v-for="h in habitChoices" :key="h" :value="h">{{ HABIT_LABELS[h] }}</option>
+              </select>
+            </div>
+          </section>
+
+          <!-- Minutos: worked out from the text. -->
+          <div class="flex items-center justify-between border-t border-line-row py-3 text-[14px]">
+            <span class="flex items-center gap-1 text-ink-900">
+              {{ t('Reading time', 'Tiempo de lectura') }}
+              <SettingsHelpIcon :text="t('Worked out from the text, at about 200 words a minute. It is what the patient sees beside the title.', 'Se calcula con el texto, a unas 200 palabras por minuto. Es lo que ve el paciente junto al título.')" />
+            </span>
+            <span class="tabular-nums text-ink-700" data-cy="learn-minutes">{{ estimated ? `${estimated} min` : '—' }}</span>
+          </div>
+
+          <!-- Vídeo -->
+          <section class="flex flex-col gap-2 border-t border-line-row py-3" data-cy="learn-media-field">
+            <span class="text-[14px] text-ink-900">{{ t('Video', 'Vídeo') }}</span>
             <input v-model="form.video_url" type="text" inputmode="url" autocapitalize="off" :placeholder="t('YouTube or Vimeo link', 'Enlace de YouTube o Vimeo')" :class="inputClass" data-cy="learn-video-url" />
             <p v-if="videoNote" class="text-[12.5px] text-warning-text">{{ videoNote }}</p>
-            <div v-if="form.media_path" class="flex flex-wrap items-center gap-3 rounded-ctl border border-line-control bg-surface px-3 py-2 text-[12.5px]">
-              <span class="font-normal text-ink-900" data-cy="learn-media-attached">{{ t('Video uploaded', 'Vídeo subido') }}</span>
-              <button type="button" class="font-normal text-brand-text" @click="previewVideo">{{ t('View', 'Ver') }}</button>
-              <button type="button" class="font-normal text-ink-muted hover:text-danger-text" data-cy="learn-media-remove" @click="form.media_path = null">{{ t('Remove', 'Quitar') }}</button>
+            <div v-if="form.media_path" class="flex flex-wrap items-center gap-3 text-[12.5px]">
+              <span class="text-ink-900" data-cy="learn-media-attached">{{ t('Video uploaded', 'Vídeo subido') }}</span>
+              <button type="button" class="text-ink-700 underline" @click="previewVideo">{{ t('View', 'Ver') }}</button>
+              <button type="button" class="text-ink-muted hover:text-danger-text" data-cy="learn-media-remove" @click="form.media_path = null">{{ t('Remove', 'Quitar') }}</button>
             </div>
             <div v-else class="text-[12.5px]">
               <input ref="videoInput" type="file" accept="video/mp4,video/quicktime,video/webm" class="hidden" data-cy="learn-media-input" @change="onVideo" />
-              <button type="button" class="font-normal text-brand-text disabled:text-ink-muted" :disabled="uploadingVideo" data-cy="learn-media-upload" @click="videoInput?.click()">
+              <button type="button" class="text-ink-700 hover:text-ink-900 disabled:text-ink-muted" :disabled="uploadingVideo" data-cy="learn-media-upload" @click="videoInput?.click()">
                 {{ uploadingVideo ? t('Uploading… it can take a minute', 'Subiendo… puede tardar un minuto') : t('+ Or upload your own', '+ O sube uno vuestro') }}
               </button>
               <span class="ml-1 text-ink-faint">{{ t('vertical, up to 200 MB', 'vertical, hasta 200 MB') }}</span>
             </div>
           </section>
-
-          <section class="grid grid-cols-[96px_1fr] gap-3">
-            <label class="block text-[12.5px] font-normal text-ink-700">
-              {{ t('Minutes', 'Minutos') }}
-              <input v-model="form.minutes" type="number" min="1" max="60" :placeholder="estimated ? `≈ ${estimated}` : ''" :class="[inputClass, 'mt-1']" data-cy="learn-minutes" />
-            </label>
-            <label class="block text-[12.5px] font-normal text-ink-700">
-              {{ t('Exercises with it', 'Ejercicios que lo acompañan') }}
-              <select v-model="form.exercise_program_id" :class="[inputClass, 'mt-1']" data-cy="learn-program">
-                <option value="">{{ t('None', 'Ninguno') }}</option>
-                <option v-for="p in programs" :key="p.id" :value="p.id">{{ p.name }}</option>
-              </select>
-            </label>
-          </section>
-
-          <fieldset class="flex flex-col gap-2" data-cy="learn-visibility">
-            <legend class="mb-1.5 text-[12.5px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Who sees it', 'Quién la ve') }}</legend>
-            <label class="flex items-start gap-2.5 rounded-ctl border px-3 py-2.5 text-[13.5px] text-ink-900" :class="!form.visible_to_patients ? 'border-brand bg-brand-tint' : 'border-line-control'">
-              <input v-model="form.visible_to_patients" type="radio" :value="false" class="mt-0.5" data-cy="learn-visible-sent" />
-              <span><span class="font-normal">{{ t('Only whoever it is sent to', 'Solo a quien se la envíe') }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t('From the patient record.', 'Desde la ficha del paciente.') }}</span></span>
-            </label>
-            <label class="flex items-start gap-2.5 rounded-ctl border px-3 py-2.5 text-[13.5px] text-ink-900" :class="form.visible_to_patients ? 'border-brand bg-brand-tint' : 'border-line-control'">
-              <input v-model="form.visible_to_patients" type="radio" :value="true" class="mt-0.5" data-cy="learn-visible-all" />
-              <span><span class="font-normal">{{ t('Visible to all patients', 'Visible para todos los pacientes') }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t('In their app and portal, under Habits and advice.', 'En su app y su portal, en «Hábitos y consejos».') }}</span></span>
-            </label>
-            <label v-if="canAnnounce" class="flex items-start gap-2.5 rounded-ctl bg-surface-subtle px-3 py-2.5 text-[13.5px] text-ink-900" data-cy="learn-announce">
-              <input v-model="form.announce" type="checkbox" class="mt-0.5" data-cy="learn-announce-check" />
-              <span>
-                <span class="font-normal">{{ t('Tell them when it is published', 'Avisar al publicar') }}</span> · {{ t(`${appPatients} patients with the app`, `${appPatients} pacientes con la app`) }}<br />
-                <span class="text-[12.5px] text-ink-muted">{{ t('One notification, when you save. Editing it later never sends another.', 'Un solo aviso, al guardar. Si la editas después, no se repite.') }}</span>
-              </span>
-            </label>
-            <p v-else-if="form.visible_to_patients && announcedAt" class="text-[12.5px] text-ink-muted" data-cy="learn-announced">{{ t(`Patients were told on ${new Date(announcedAt).toLocaleDateString('en-GB')}.`, `Se avisó a los pacientes el ${new Date(announcedAt).toLocaleDateString('es-ES')}.`) }}</p>
-          </fieldset>
-
-          <p v-if="articleId" class="text-[12.5px] text-ink-muted">{{ t(`Sent ${sentCount} times.`, `Enviada ${sentCount} veces.`) }}</p>
+          <div class="border-t border-line-row" />
         </aside>
       </div>
     </div>

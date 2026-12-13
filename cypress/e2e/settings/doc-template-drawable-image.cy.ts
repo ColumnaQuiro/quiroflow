@@ -14,11 +14,11 @@ describe('Putting a diagram on a document template', () => {
       // knows once the account store has loaded -- clicking before that
       // returns silently and leaves the list exactly as it was.
       cy.contains('No templates yet.', { timeout: 15000 }).should('be.visible')
-      cy.contains('button', 'New Template').click()
+      cy.contains('button', 'New template').click()
       cy.get('input[placeholder="Untitled template"]', { timeout: 15000 }).clear().type('Mapa del dolor')
 
-      cy.contains('button', 'Add block').click()
-      cy.contains('button', 'Drawable image').click()
+      cy.contains('button', 'Add field').click()
+      cy.contains('button', 'Drawing on an image').click()
       cy.get('input[placeholder="Question / label…"]').type('Mark where it hurts')
 
       cy.contains('button', 'Upload diagram').should('be.visible')

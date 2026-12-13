@@ -118,10 +118,10 @@ const toolbarBtn = 'flex h-7 min-w-7 touch:h-10 touch:min-w-10 items-center just
         v-model="fieldChoice"
         data-cy="letter-field-picker"
         class="ml-auto h-7 touch:h-10 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none"
-        :aria-label="t('Insert a field', 'Insertar un campo')"
+        :aria-label="t('Insert a detail', 'Insertar un dato')"
         @change="insertField(fieldChoice)"
       >
-        <option value="">{{ t('+ Insert a field…', '+ Insertar un campo…') }}</option>
+        <option value="">{{ t('+ Insert a detail…', '+ Insertar un dato…') }}</option>
         <option v-for="f in LETTER_MERGE_FIELDS" :key="f.key" :value="f.key">{{ t(f.en, f.es) }}{{ f.clinical ? ` (${t('clinical', 'clínico')})` : '' }}</option>
       </select>
     </div>
@@ -132,7 +132,7 @@ const toolbarBtn = 'flex h-7 min-w-7 touch:h-10 touch:min-w-10 items-center just
       role="textbox"
       :aria-readonly="readonly ? 'true' : undefined"
       aria-multiline="true"
-      :aria-label="label ?? t('Letter', 'Carta')"
+      :aria-label="label ?? t('Clinical report', 'Informe clínico')"
       class="min-h-[320px] px-5 py-4 text-[14px] leading-relaxed text-ink-900 focus:outline-none [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_ul]:list-disc [&_ul]:pl-6"
       @input="onInput"
       @focus="onFocus"

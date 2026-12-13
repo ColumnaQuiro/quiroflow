@@ -120,8 +120,12 @@ describe('Note templates', () => {
       })
       cy.get('[data-cy=note-field-remember]').check()
       cy.get('[data-cy=note-template-save]').click()
+      // Created: from here on it saves as it changes, and the button goes.
+      cy.get('[data-cy=note-template-save]').should('not.exist')
+      cy.get('[data-cy=doc-field-subtitle]').should('contain.text', 'linked with «How do you sleep?»').and('contain.text', 'remembers the last note')
+      cy.get('[data-cy=note-template-back]').click()
 
-      cy.contains('[data-cy=note-template-row]', 'Re-exam note').should('contain.text', '1 field').and('contain.text', 'Re-exam')
+      cy.contains('[data-cy=note-template-row]', 'Re-exam note').should('contain.text', 'Opens on its own in Re-exam')
       cy.task<{ name: string; appointment_type_ids: string[]; fields: { label: string; fillFrom?: string; remember?: boolean }[] }[]>('db:selectRows', { table: 'note_templates', columns: 'name, appointment_type_ids, fields', match: { account_id: account.accountId } }).should((rows) => {
         expect(rows).to.have.length(1)
         expect(rows[0]!.appointment_type_ids).to.have.length(1)

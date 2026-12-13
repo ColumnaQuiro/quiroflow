@@ -19,9 +19,9 @@ describe('Patient education', () => {
       cy.get('[data-cy=learn-add-starters]').click()
       cy.get('[data-cy=learn-row]').should('have.length', 12)
       cy.get('[data-cy=learn-starters]').should('not.exist')
-      cy.get('[data-cy=learn-filter-embarazo]').click()
+      cy.get('[data-cy=learn-filter-tag]').select('embarazo')
       cy.get('[data-cy=learn-row]').should('have.length', 1).and('contain', 'Espalda y embarazo')
-      cy.get('[data-cy=learn-filter-all]').click()
+      cy.get('[data-cy=learn-filter-tag]').select('')
 
       // A new one of the clinic's own, with a video, written in its own page.
       cy.get('[data-cy=learn-new]').click()
@@ -30,8 +30,10 @@ describe('Patient education', () => {
       cy.get('[data-cy=learn-block-text]').first().type('Primer párrafo.{enter}Segundo párrafo.')
       cy.get('[data-cy=learn-block-text]').should('have.length', 2)
       cy.get('[data-cy=learn-video-url]').type('https://youtu.be/dQw4w9WgXcQ')
+      cy.get('[data-cy=learn-tag-add]').click()
       cy.get('[data-cy=learn-tag-primera_visita]').click()
-      cy.get('[data-cy=learn-minutes]').type('2')
+      // Worked out from the text, not typed.
+      cy.get('[data-cy=learn-minutes]').should('have.text', '1 min')
       cy.get('[data-cy=learn-save]').click()
       cy.location('pathname').should('match', /^\/settings\/education\/[0-9a-f-]{36}$/)
       cy.get('[data-cy=learn-back]').click()
@@ -74,6 +76,7 @@ describe('Patient education', () => {
         cy.get('[data-cy=learn-slash-callout]').click()
         cy.get('[data-cy=learn-block-text][data-type=callout]').type('Lleva siempre una botella.')
         // A tag of the clinic's own, beside the built-in ones.
+        cy.get('[data-cy=learn-tag-add]').click()
         cy.get('[data-cy=learn-new-tag]').type('Nutrición')
         cy.get('[data-cy=learn-add-tag]').click()
         cy.get('[data-cy="learn-tag-Nutrición"]').should('have.attr', 'aria-pressed', 'true')
@@ -201,7 +204,7 @@ describe('Patient education', () => {
           cy.get(`[data-cy=learn-edit-${visible!.id}]`).click()
           cy.get('[data-cy=learn-form][data-ready=true]', { timeout: 20000 })
           cy.get('[data-cy=learn-announce]').should('not.exist')
-          cy.get('[data-cy=learn-visible-all]').check()
+          cy.get('[data-cy=learn-visible-all]').click().should('have.attr', 'aria-pressed', 'true')
           cy.get('[data-cy=learn-announce-check]').should('be.checked')
           cy.get('[data-cy=learn-save]').click()
           cy.get('[data-cy=learn-announced]').should('be.visible')

@@ -63,7 +63,7 @@ describe('Letters', () => {
         cy.get('[data-cy=letter-clinical-omitted]').should('not.exist')
         cy.get('[data-cy=letter-body]').type('{moveToEnd}{enter}Un saludo cordial.')
         cy.get('[data-cy=letter-save]').click()
-        cy.contains('Letter saved').should('be.visible')
+        cy.contains('Report saved').should('be.visible')
         cy.contains('[data-cy=letter-row]', 'Informe de prueba').should('be.visible')
 
         cy.task<{ id: string; body: string; clinic_id: string }[]>('db:selectRows', { table: 'patient_letters', columns: 'id, body, clinic_id', match: { patient_id: patient.id } }).then((rows) => {

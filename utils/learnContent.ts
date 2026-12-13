@@ -171,7 +171,8 @@ export function learnContentPlainText(blocks: LearnBlock[]): string {
 export function estimateLearnMinutes(blocks: LearnBlock[]): number | null {
   const words = learnContentPlainText(blocks).split(/\s+/).filter(Boolean).length
   if (!words) return null
-  return Math.min(60, Math.max(1, Math.round(words / 180)))
+  // About 200 words a minute (canvas «Ajustes 8»).
+  return Math.min(60, Math.max(1, Math.round(words / 200)))
 }
 
 /** The learn-media paths the blocks show. */

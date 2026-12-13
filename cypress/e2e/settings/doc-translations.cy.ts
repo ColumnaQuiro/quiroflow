@@ -59,7 +59,7 @@ describe('Translating a form', () => {
 
       // A question added to the original is in English too -- as one to translate.
       cy.get('[data-cy=doc-language-tab-es]').click()
-      cy.contains('button', 'Add block').click()
+      cy.contains('button', 'Add field').click()
       cy.contains('button', 'Short answer').click()
       cy.get('input[placeholder="Question / label…"]').last().type('¿Desde cuándo?')
       cy.get('[data-cy=doc-language-tab-en]').should('contain', '1').click()

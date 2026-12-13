@@ -138,6 +138,20 @@ export function useAppLock() {
     }
   }
 
+  /**
+   * Face ID (or the phone's passcode) before getting into a login kept on
+   * this phone from the sign-in screen (StaffSavedLogins). Without it,
+   * "Usar contraseña" on the lock would lead to a list that opens every
+   * account with one tap, and the lock would guard nothing. A phone with no
+   * biometry has only its own passcode lock, as it does for everything else.
+   */
+  async function verify(reason: string): Promise<boolean> {
+    if (!isNative()) return true
+    await init()
+    if (!biometry.value) return true
+    return confirm(reason)
+  }
+
   async function unlock(): Promise<boolean> {
     const ok = await confirm(t('Unlock QuiroFlow', 'Desbloquear QuiroFlow'))
     if (ok) locked.value = false
@@ -222,6 +236,7 @@ export function useAppLock() {
     enable,
     forget,
     unlock,
+    verify,
     signIn,
     keep,
     backgrounded,

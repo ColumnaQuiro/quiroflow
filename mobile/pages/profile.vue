@@ -22,6 +22,9 @@ async function signOut() {
   // Signing out forgets Face ID on this device (composables/useAppLock.ts).
   await useAppLock().forget()
   await useHomeWidget().clear()
+  // Off this phone's kept logins (composables/useSavedLogins.ts); any others
+  // stay, and /login offers them.
+  forgetSavedLoginFor(user.value?.sub)
   await supabase.auth.signOut({ scope: 'local' })
   ;(document.activeElement as HTMLElement | null)?.blur()
   await new Promise((resolve) => setTimeout(resolve, 350))
@@ -64,6 +67,9 @@ async function deleteAccount() {
   // Signing out forgets Face ID on this device (composables/useAppLock.ts).
   await useAppLock().forget()
   await useHomeWidget().clear()
+  // Off this phone's kept logins (composables/useSavedLogins.ts); any others
+  // stay, and /login offers them.
+  forgetSavedLoginFor(user.value?.sub)
   await supabase.auth.signOut({ scope: 'local' })
   await navigateTo('/login')
 }
@@ -112,6 +118,7 @@ async function deleteAccount() {
           </button>
         </div>
       </div>
+      <StaffAccountsSetting v-if="context" />
       <StaffPushSettings v-if="context" />
       <StaffSecuritySettings v-if="context" :account-id="context.accountId" />
       <LanguageSetting />

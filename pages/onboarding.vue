@@ -5,6 +5,7 @@ import { previewSlug } from '~/components/onboarding/previewFixtures'
 import { hasBusinessHoursConfigured, type BusinessHours } from '~/utils/businessHours'
 import { fullWeek, hoursProblems, normalizeHours } from '~/utils/clinicHours'
 import { clinicZoneForCountry, countryForZone, utcOffsetLabel, zoneFromId, zoneInCountry } from '~/utils/timeZones'
+import { CLINIC_TYPE_KEYS, CLINIC_TYPE_PROFILES, orderedClinicTypes, startingAppointmentTypes, type ClinicTypeKey } from '~/utils/clinicTypes'
 
 definePageMeta({ layout: false })
 
@@ -14,15 +15,15 @@ const route = useRoute()
 const store = useAccountStore()
 const t = useT()
 
-// Steps 2-5 of the sign-up (signup.vue is step 1): the clinic, its hours, who
-// treats there, and the end. Preferences (theme, language) left the flow --
-// the language already follows the sign-in toggle and the browser, the theme
-// stays on System, and both live in Account -- and "Coming from other
-// software?" moved into the last screen, where choosing a program opens its
-// importer at once instead of being remembered for later.
-type Step = 'form' | 'hours' | 'team' | 'launch'
+// Steps 2-6 of the sign-up (signup.vue is step 1): the clinic, what kind of
+// clinic it is, its hours, who treats there, and the end. Preferences (theme,
+// language) left the flow -- the language already follows the sign-in toggle
+// and the browser, the theme stays on System, and both live in Account -- and
+// "Coming from other software?" moved into the last screen, where choosing a
+// program opens its importer at once instead of being remembered for later.
+type Step = 'form' | 'type' | 'hours' | 'team' | 'launch'
 const step = ref<Step>('form')
-const stepNumber = computed(() => ({ form: 2, hours: 3, team: 4, launch: 5 })[step.value])
+const stepNumber = computed(() => ({ form: 2, type: 3, hours: 4, team: 5, launch: 6 })[step.value])
 
 const ownerName = ref('')
 const ownerNameError = ref('')
@@ -345,7 +346,92 @@ async function onSubmit() {
       // The account exists; it carries on as the whole product.
     }
   }
-  step.value = 'hours'
+  step.value = 'type'
+}
+
+// ---- Step 3: what kind of clinic it is ----
+//
+// Stored on the account (accounts.clinic_types), several allowed: a clinic
+// with physiotherapy and nutrition under one roof ticks both. What it changes
+// today is what the clinic starts with: the appointment types of its kind
+// ("Primera visita" and "Ajuste", "Primera sesión" and "Sesión"...), so the
+// calendar can be booked from the first minute. The words used across the
+// app and switching modules off read the same column later (utils/clinicTypes.ts).
+const clinicTypes = ref<ClinicTypeKey[]>([])
+const typeError = ref('')
+const savingType = ref(false)
+
+function toggleClinicType(key: ClinicTypeKey) {
+  typeError.value = ''
+  clinicTypes.value = clinicTypes.value.includes(key) ? clinicTypes.value.filter((k) => k !== key) : [...clinicTypes.value, key]
+}
+
+// The appointment types this page made, and for which answer, so that Back
+// and a different answer swap them instead of adding a second set.
+const seededTypes = ref<{ ids: string[]; signature: string }>({ ids: [], signature: '' })
+
+async function seedAppointmentTypes(picked: ClinicTypeKey[]) {
+  // Named in the language of the person signing up. Two kinds can share a name
+  // in one language and not another (Portuguese calls a first visit and a
+  // first consultation the same), and active names are unique per account,
+  // so each name goes in once.
+  const seen = new Set<string>()
+  const rows = startingAppointmentTypes(picked)
+    .map((r) => ({ ...r, label: t(r.name.en, r.name.es) }))
+    .filter((r) => !seen.has(r.label.toLocaleLowerCase()) && !!seen.add(r.label.toLocaleLowerCase()))
+  const signature = rows.map((r) => r.label).join('|')
+  if (seededTypes.value.ids.length) {
+    if (seededTypes.value.signature === signature) return
+    // Made a moment ago on this page: nothing can have been booked with them.
+    const { error: deleteError } = await supabase.from('appointment_types').delete().in('id', seededTypes.value.ids)
+    if (deleteError) throw deleteError
+    seededTypes.value = { ids: [], signature: '' }
+  } else {
+    // Types that are already there were made by someone (a reload after this
+    // step, or an importer): the clinic's own list wins over a starting one.
+    const { count, error: countError } = await supabase
+      .from('appointment_types')
+      .select('id', { count: 'exact', head: true })
+      .eq('account_id', store.accountId!)
+    if (countError) throw countError
+    if (count) return
+  }
+  const { data, error: insertError } = await supabase
+    .from('appointment_types')
+    .insert(
+      rows.map((r) => ({
+        account_id: store.accountId!,
+        name: r.label,
+        duration_minutes: r.durationMinutes,
+        stage: r.stage,
+      })),
+    )
+    .select('id')
+  if (insertError) throw insertError
+  seededTypes.value = { ids: (data ?? []).map((d) => d.id), signature }
+}
+
+async function saveClinicType() {
+  if (savingType.value) return
+  typeError.value = ''
+  errorDetail.value = ''
+  const picked = orderedClinicTypes(clinicTypes.value)
+  if (!picked.length) {
+    typeError.value = t('Tick at least one.', 'Marca al menos una.')
+    return
+  }
+  savingType.value = true
+  try {
+    const { error: accountError } = await supabase.from('accounts').update({ clinic_types: picked }).eq('id', store.accountId!)
+    if (accountError) throw accountError
+    await seedAppointmentTypes(picked)
+    step.value = 'hours'
+  } catch (e: unknown) {
+    typeError.value = t('Your answer wasn’t saved. Try again.', 'No se ha guardado tu respuesta. Inténtalo de nuevo.')
+    errorDetail.value = (e as { message?: string })?.message ?? ''
+  } finally {
+    savingType.value = false
+  }
 }
 
 // Step 2's Back is the only one that leaves the page: the auth user already
@@ -356,7 +442,7 @@ async function backToSignup() {
   await navigateTo('/signup')
 }
 
-// ---- Step 4: who treats patients ----
+// ---- Step 5: who treats patients ----
 //
 // Each practitioner gets a column in the calendar. They are invited through
 // the same account_invites rows Settings › Team creates, so an invite made
@@ -470,7 +556,7 @@ async function saveTeam() {
   }
 }
 
-// ---- Step 5: done, and where the records are coming from ----
+// ---- Step 6: done, and where the records are coming from ----
 const firstName = computed(() => ownerName.value.trim().split(/\s+/)[0] ?? '')
 const IMPORTERS = computed(() => [
   { key: 'practicehub', title: 'PracticeHub', body: t('Patients, visits, bonos, invoices, notes and files', 'Pacientes, citas, bonos, facturas, notas y archivos'), to: '/settings/import?source=practicehub' },
@@ -506,6 +592,20 @@ const IMPORTERS = computed(() => [
       </h1>
       <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted lg:text-[15px]">
         {{ t('Its name is enough to start.', 'Con el nombre basta para empezar.') }}
+      </p>
+    </template>
+
+    <template v-else-if="step === 'type'" #heading>
+      <h1 ref="headingEl" tabindex="-1" class="text-[24px] font-semibold leading-[1.2] tracking-tightTitle text-ink-900 outline-none lg:text-[28px]">
+        {{ t('What kind of clinic is it?', '¿Qué tipo de clínica es?') }}
+      </h1>
+      <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted lg:text-[15px]">
+        {{
+          t(
+            'We show you only what you will use, and call things what you call them. You can tick more than one.',
+            'Te enseñamos solo lo que vas a usar y llamamos a las cosas como las llamas tú. Puedes marcar varias.',
+          )
+        }}
       </p>
     </template>
 
@@ -652,7 +752,54 @@ const IMPORTERS = computed(() => [
         </div>
       </form>
 
-      <!-- Step 3: opening hours -->
+      <!-- Step 3: what kind of clinic -->
+      <div v-else-if="step === 'type'" class="mt-5 flex flex-col gap-4" data-cy="onboarding-type">
+        <div role="group" :aria-label="t('Kind of clinic', 'Tipo de clínica')" class="border-b border-line-divider">
+          <button
+            v-for="key in CLINIC_TYPE_KEYS"
+            :key="key"
+            type="button"
+            role="checkbox"
+            :aria-checked="clinicTypes.includes(key)"
+            class="flex min-h-[52px] w-full items-center gap-3.5 border-t border-line-divider py-2 text-left text-[14.5px] text-ink-900"
+            :data-test="`clinic-type-${key}`"
+            @click="toggleClinicType(key)"
+          >
+            <span
+              aria-hidden="true"
+              class="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px]"
+              :class="clinicTypes.includes(key) ? 'bg-ink-900 text-surface' : 'border-[1.5px] border-line-control'"
+            >
+              <svg v-if="clinicTypes.includes(key)" viewBox="0 0 24 24" fill="none" class="h-3 w-3">
+                <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="flex-1">{{ t(CLINIC_TYPE_PROFILES[key].label.en, CLINIC_TYPE_PROFILES[key].label.es) }}</span>
+          </button>
+        </div>
+
+        <div v-if="typeError" role="alert" class="text-[12.5px] leading-[1.45] text-danger-text" data-cy="onboarding-type-error">
+          <p>{{ typeError }}</p>
+          <p v-if="errorDetail" class="mt-1 text-ink-muted">{{ t('Details:', 'Detalle:') }} {{ errorDetail }}</p>
+        </div>
+
+        <div class="mt-1 flex items-center gap-3">
+          <OnboardingBackLink :disabled="savingType" @click="step = 'form'">{{ t('Back', 'Atrás') }}</OnboardingBackLink>
+          <span class="flex-1" />
+          <OnboardingPrimaryButton
+            class="!w-auto px-6"
+            type="button"
+            data-test="type-continue"
+            :loading="savingType"
+            :loading-label="t('Saving…', 'Guardando…')"
+            @click="saveClinicType"
+          >
+            {{ t('Continue', 'Continuar') }}
+          </OnboardingPrimaryButton>
+        </div>
+      </div>
+
+      <!-- Step 4: opening hours -->
       <div v-else-if="step === 'hours'" class="mt-6 flex flex-col gap-4 lg:mt-7" data-cy="onboarding-hours">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-ink-muted" data-cy="onboarding-timezone">
           <span>
@@ -683,7 +830,7 @@ const IMPORTERS = computed(() => [
         </p>
 
         <div class="mt-1 flex flex-wrap items-center gap-3">
-          <OnboardingBackLink :disabled="!!savingHours" @click="step = 'form'">{{ t('Back', 'Atrás') }}</OnboardingBackLink>
+          <OnboardingBackLink :disabled="!!savingHours" @click="step = 'type'">{{ t('Back', 'Atrás') }}</OnboardingBackLink>
           <span class="flex-1" />
           <button
             type="button"
@@ -707,7 +854,7 @@ const IMPORTERS = computed(() => [
         </div>
       </div>
 
-      <!-- Step 4: the team -->
+      <!-- Step 5: the team -->
       <div v-else-if="step === 'team'" class="mt-6 flex flex-col gap-4 lg:mt-7" data-cy="onboarding-team">
         <ul class="divide-y divide-line-divider border-y border-line-divider">
           <li class="flex items-center gap-3 py-3">
@@ -778,7 +925,7 @@ const IMPORTERS = computed(() => [
         </div>
       </div>
 
-      <!-- Step 5: done -->
+      <!-- Step 6: done -->
       <div v-else class="mt-7 flex flex-col" data-cy="onboarding-launch">
         <p class="text-[15px] font-semibold text-ink-900">{{ t('Coming from other software?', '¿Vienes de otro programa?') }}</p>
         <p class="mt-1 text-[13.5px] text-ink-muted">{{ t('Bring your patients with their history.', 'Trae tus pacientes con su historial.') }}</p>
@@ -808,6 +955,7 @@ const IMPORTERS = computed(() => [
 
     <template #preview>
       <OnboardingPreviewPractice v-if="step === 'form'" :practice="clinicName" />
+      <OnboardingPreviewClinicType v-else-if="step === 'type'" :picked="clinicTypes" />
       <OnboardingPreviewCalendar
         v-else-if="step === 'hours'"
         :eyebrow="t('What your patients will see', 'Lo que verán tus pacientes')"

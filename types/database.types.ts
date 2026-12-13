@@ -1885,6 +1885,7 @@ export type Database = {
           cash_close_count_cash: boolean
           cash_close_requires_processed: boolean
           clinical_retention_years: number
+          clinic_types: string[] | null
           created_at: string
           default_phone_country: string
           earlier_first_visit_offers: boolean
@@ -2029,6 +2030,7 @@ export type Database = {
           cash_close_count_cash?: boolean
           cash_close_requires_processed?: boolean
           clinical_retention_years?: number
+          clinic_types?: string[] | null
           created_at?: string
           earlier_first_visit_offers?: boolean
           email_branding?: Json | null
@@ -2172,6 +2174,7 @@ export type Database = {
           cash_close_count_cash?: boolean
           cash_close_requires_processed?: boolean
           clinical_retention_years?: number
+          clinic_types?: string[] | null
           created_at?: string
           default_phone_country?: string
           earlier_first_visit_offers?: boolean

@@ -5,22 +5,23 @@
 // which stood taller than some of the forms it introduced; the line says the
 // same thing, and the shape of the flow is told by the count.
 //
-// Five steps: the account, the clinic, its hours, the team and the end. The
-// Preferences step went (language is picked at sign-in and follows the
-// browser; appearance stays on System; both live in Account), and "Coming
-// from other software?" moved into the last screen, where its answer opens
-// the importer straight away.
+// Six steps: the account, the clinic, what kind of clinic, its hours, the
+// team and the end. The Preferences step went (language is picked at sign-in
+// and follows the browser; appearance stays on System; both live in Account),
+// and "Coming from other software?" moved into the last screen, where its
+// answer opens the importer straight away.
 const props = withDefaults(defineProps<{ current: number; nameOverride?: string }>(), {
   nameOverride: undefined,
 })
 
 const t = useT()
 
-const TOTAL = 5
+const TOTAL = 6
 
 const stepNames = computed(() => [
   t('Create account', 'Crear cuenta'),
   t('Your clinic', 'Tu clínica'),
+  t('Kind of clinic', 'Tipo de clínica'),
   t('Opening hours', 'Horario'),
   t('Your team', 'Tu equipo'),
   t('Ready', 'Listo'),

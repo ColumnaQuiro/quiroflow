@@ -212,6 +212,17 @@ async function ownerFirstClinic(opts: { email: string }) {
   )
 }
 
+/** What kind of clinic onboarding stored for this owner's account, and the appointment types it started with. */
+async function ownerClinicTypes(opts: { email: string }) {
+  const user = await authUserByEmail(opts.email)
+  const member = unwrap(await admin.from('team_members').select('account_id').eq('user_id', user.id).eq('is_owner', true).single())
+  const account = unwrap(await admin.from('accounts').select('clinic_types').eq('id', member.account_id).single())
+  const types = unwrap(
+    await admin.from('appointment_types').select('name, duration_minutes, stage').eq('account_id', member.account_id).is('archived_at', null).order('sort_order'),
+  )
+  return { clinicTypes: account.clinic_types as string[] | null, appointmentTypes: types }
+}
+
 /** The attribution row a public booking recorded, if any -- keyed by account since the spec does not know the appointment id. */
 async function bookingAttribution(opts: { accountId: string }) {
   const { data } = await admin
@@ -5026,6 +5037,7 @@ export const dbTasks = {
   'db:createInvite': createInvite,
   'db:ownerIsPractitioner': ownerIsPractitioner,
   'db:ownerFirstClinic': ownerFirstClinic,
+  'db:ownerClinicTypes': ownerClinicTypes,
   'db:createPatient': createPatient,
   'db:seedManyPatients': seedManyPatients,
   'db:patientByName': patientByName,

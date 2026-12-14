@@ -61,7 +61,11 @@ export async function mcpCaller(event: H3Event): Promise<McpCaller | null> {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { autoRefreshToken: false, persistSession: false },
   })
-  const { data } = await user.auth.getClaims(token)
+  // getClaims() throws, rather than returning an error, on a token that is not
+  // a JWT at all (decodeJWT: "Invalid UTF-8 sequence"), so a client sending
+  // garbage got a 500 instead of the 401 that tells it to sign in again
+  // (Sentry JAVASCRIPT-NUXT-3R).
+  const data = await user.auth.getClaims(token).then(r => r.data, () => null)
   const claims = data?.claims as (Record<string, unknown> & { sub?: string }) | undefined
   const clientId = typeof claims?.client_id === 'string' ? claims.client_id : ''
   const sessionId = typeof claims?.session_id === 'string' ? claims.session_id : ''

@@ -195,3 +195,62 @@ describe('Changing the price in the appointment popup', () => {
     })
   })
 })
+
+// «Dividir el pago» inside the quick charge (canvas CtDChVYB…, option A):
+// part in cash, the rest by card, in the same card and one press -- the last
+// part is always the rest, and nothing is charged while the parts add up to
+// more than is due.
+describe('Splitting the payment in the quick charge', () => {
+  it('charges part in cash and the rest by card, one payment each', () => {
+    seed('Pago', 'Dividido').then(({ account, appointmentId }) => {
+      cy.login(account.email, account.password)
+      openSalida('Pago Dividido')
+      cy.get('[data-cy=checkout-dialog]').within(() => {
+        cy.contains('[data-cy=checkout-money]', 'Charge 45,00 €', { timeout: 15000 }).should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-cy=checkout-split-add]').should('contain', 'Split between methods').click()
+        cy.get('[data-cy=checkout-split-part]').should('have.length', 2)
+        cy.get('[data-cy=checkout-split-method]').eq(0).select('cash')
+        cy.get('[data-cy=checkout-split-method]').eq(1).select('card')
+
+        // More than is due: said, and nothing to process.
+        cy.get('[data-cy=checkout-split-amount]').type('50')
+        cy.get('[data-cy=checkout-split-error]').should('contain', 'more than')
+        cy.get('[data-cy=checkout-split-rest]').should(($r) => expect(textOf($r)).to.contain('0,00 €'))
+
+        cy.get('[data-cy=checkout-split-amount]').clear().type('20')
+        cy.get('[data-cy=checkout-split-error]').should('not.exist')
+        cy.get('[data-cy=checkout-split-rest]').should(($r) => expect(textOf($r)).to.contain('25,00 €'))
+        cy.get('[data-cy=checkout-dialog-primary]').should(($b) => {
+          const title = ($b.attr('title') ?? '').replace(/\s+/g, ' ')
+          expect(title).to.contain('20,00 € by cash').and.contain('25,00 € by card')
+        })
+        cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
+      })
+      cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+
+      cy.task<any[]>('db:invoicesForAppointment', { appointmentId }).then((invoices) => {
+        expect(invoices, 'one receipt').to.have.length(1)
+        expect(invoices[0].status).to.eq('paid')
+        const payments = invoices[0].payments.map((p: any) => `${p.method}:${p.amount_cents}`).sort()
+        expect(payments).to.deep.equal(['card:2500', 'cash:2000'])
+      })
+    })
+  })
+
+  it('goes back to one method when a part is taken off', () => {
+    seed('Pago', 'Unico').then(({ account }) => {
+      cy.login(account.email, account.password)
+      openSalida('Pago Unico')
+      cy.get('[data-cy=checkout-dialog]').within(() => {
+        cy.get('[data-cy=checkout-split-add]', { timeout: 15000 }).click()
+        cy.get('[data-cy=checkout-split-part]').should('have.length', 2)
+        cy.get('[data-cy=checkout-split-add]').should('contain', 'Another method').click()
+        cy.get('[data-cy=checkout-split-part]').should('have.length', 3)
+        cy.get('[data-cy=checkout-split-remove]').eq(2).click()
+        cy.get('[data-cy=checkout-split-remove]').eq(1).click()
+        cy.get('[data-cy=checkout-split]').should('not.exist')
+        cy.get('[data-cy=checkout-method]').should('be.visible')
+      })
+    })
+  })
+})

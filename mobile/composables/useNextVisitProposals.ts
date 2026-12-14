@@ -41,6 +41,12 @@ export interface FutureVisit {
   team_members: { full_name: string | null } | null
 }
 interface Plan { name: string; frequency_value: number; frequency_unit: string; visits_per_period: number | null; total_visits: number | null; started_at: string }
+export interface NextWho { id: string; full_name: string }
+/** «Cualquiera»: every practitioner's free times together (canvas CtDChVYB…, B). */
+export const ANY_PRACTITIONER = 'any'
+type Hours = { clinic: BusinessHours | null; practitioner: BusinessHours | null }
+type LinkRow = { team_member_id: string; clinic_id: string; business_hours: BusinessHours | null }
+type DayRow = { team_member_id: string; day: string; ranges: [string, string][] }
 
 // Staff booking treats "no hours set anywhere" as no restriction (BookVisitSheet).
 const FALLBACK_DAY: [string, string][] = [['08:00', '20:00']]
@@ -76,18 +82,40 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
   })
   const planLabel = computed(() => (plan.value ? carePlanCadenceLabel(plan.value, t) : ''))
 
-  // The hours read by the last load, so the times can be proposed again for
-  // another cadence without reading everything again.
-  let hours: { clinic: BusinessHours | null; practitioner: BusinessHours | null } | null = null
+  // Who the next visit is with (14 Dec 2026, canvas CtDChVYB… option B): the
+  // practitioner of this visit to start with, another one, or «Cualquiera» --
+  // everyone's free times together, each saying whose it is (`proposalWho`).
+  // The web's checkout has the same tabs (components/calendar/CheckoutDialog).
+  const team = ref<NextWho[]>([])
+  const who = ref<string>(ANY_PRACTITIONER)
+  /** Whose each proposed time is: its ms to the practitioners free then. */
+  const proposalWho = ref<Map<number, string[]>>(new Map())
+  /** The practitioner a time is with when nobody chose one: this tab's, else this visit's. */
+  const whoNow = computed(() => (who.value === ANY_PRACTITIONER ? (opts.visit()?.practitioner_id ?? null) : who.value))
+
+  // What the last load read, so the times can be proposed again for another
+  // cadence or another practitioner without reading everything again.
+  let read: { clinicHours: BusinessHours | null; members: { id: string; business_hours: BusinessHours | null }[]; links: LinkRow[]; days: DayRow[] } | null = null
+  // The hours of whoever the tab is on (this visit's practitioner under «Cualquiera»).
+  let hours: Hours | null = null
+  function hoursFor(pid: string | null): Hours | null {
+    const clinicId = context.value?.clinicId
+    if (!read || !clinicId) return null
+    const own = pid ? (read.members.find((m) => m.id === pid)?.business_hours ?? null) : null
+    const practitionerHours = pid
+      ? withDayHours(practitionerHoursAt(clinicId, read.clinicHours, own, read.links.filter((l) => l.team_member_id === pid)), read.days.filter((d) => d.team_member_id === pid))
+      : null
+    const configured = hasBusinessHoursConfigured(read.clinicHours) || hasBusinessHoursConfigured(practitionerHours)
+    return { clinic: configured ? read.clinicHours : FALLBACK_HOURS, practitioner: configured ? practitionerHours : null }
+  }
   async function load() {
     const v = opts.visit()
     const clinicId = context.value?.clinicId
     if (!v || !clinicId) return
     loading.value = true
     const after = new Date(Math.max(Date.now(), Date.parse(v.ends_at))).toISOString()
-    const pid = v.practitioner_id
     const none = Promise.resolve({ data: null, error: null })
-    const [type, plans, future, clinic, member, links, days, patient] = await Promise.all([
+    const [type, plans, future, clinic, members, links, days, patient] = await Promise.all([
       v.appointment_type_id ? supabase.from('appointment_types').select('stage').eq('id', v.appointment_type_id).maybeSingle() : none,
       supabase.from('care_plans').select('name, frequency_value, frequency_unit, visits_per_period, total_visits, started_at').eq('patient_id', v.patient_id).order('created_at', { ascending: false }).limit(1),
       supabase
@@ -101,9 +129,10 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
         .order('starts_at')
         .limit(6),
       supabase.from('clinics').select('business_hours').eq('id', clinicId).maybeSingle(),
-      pid ? supabase.from('team_members').select('business_hours').eq('id', pid).maybeSingle() : none,
-      pid ? supabase.from('team_member_clinics').select('team_member_id, clinic_id, business_hours').eq('team_member_id', pid) : none,
-      pid ? supabase.from('shift_days').select('team_member_id, day, ranges').eq('team_member_id', pid).gte('day', new Date().toISOString().slice(0, 10)) : none,
+      // Every practitioner, for the tabs: the next visit can be with someone else.
+      supabase.from('team_members').select('id, full_name, business_hours').is('deleted_at', null).eq('is_practitioner', true).order('full_name'),
+      supabase.from('team_member_clinics').select('team_member_id, clinic_id, business_hours'),
+      supabase.from('shift_days').select('team_member_id, day, ranges').gte('day', new Date().toISOString().slice(0, 10)),
       supabase.from('patients').select('is_minor, do_not_contact').eq('id', v.patient_id).maybeSingle(),
     ])
     carryType.value = !!v.appointment_type_id && !type.error && !ONE_OFF_STAGES.includes((type.data as { stage?: string } | null)?.stage ?? '')
@@ -124,15 +153,21 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
       remaining.value = Math.max(0, plan.value.total_visits - (count ?? 0))
     }
 
-    const clinicHours = (clinic.data as { business_hours: BusinessHours | null } | null)?.business_hours ?? null
-    const ownHours = (member.data as { business_hours: BusinessHours | null } | null)?.business_hours ?? null
-    const practitionerHours = withDayHours(
-      practitionerHoursAt(clinicId, clinicHours, ownHours, (links.data as { team_member_id: string; clinic_id: string; business_hours: BusinessHours | null }[] | null) ?? []),
-      (days.data as { team_member_id: string; day: string; ranges: [string, string][] }[] | null) ?? [],
-    )
-    const configured = hasBusinessHoursConfigured(clinicHours) || hasBusinessHoursConfigured(practitionerHours)
-    hours = { clinic: configured ? clinicHours : FALLBACK_HOURS, practitioner: configured ? practitionerHours : null }
-    await propose(v, hours.clinic, hours.practitioner)
+    const memberRows = (members.data as { id: string; full_name: string; business_hours: BusinessHours | null }[] | null) ?? []
+    const linkRows = (links.data as LinkRow[] | null) ?? []
+    read = {
+      clinicHours: (clinic.data as { business_hours: BusinessHours | null } | null)?.business_hours ?? null,
+      members: memberRows,
+      links: linkRows,
+      days: (days.data as DayRow[] | null) ?? [],
+    }
+    // Who works here: linked to this clinic, or to none (they work at all of
+    // them). This visit's practitioner first, as the tab the sheet opens on.
+    const here = memberRows.filter((m) => m.id === v.practitioner_id || linkRows.some((l) => l.team_member_id === m.id && l.clinic_id === clinicId) || !linkRows.some((l) => l.team_member_id === m.id))
+    team.value = [...here.filter((m) => m.id === v.practitioner_id), ...here.filter((m) => m.id !== v.practitioner_id)].map((m) => ({ id: m.id, full_name: m.full_name }))
+    who.value = v.practitioner_id ?? ANY_PRACTITIONER
+    hours = hoursFor(whoNow.value)
+    await propose(v)
     loading.value = false
   }
   /** Proposes again from what the last load read: for a cadence chosen since. */
@@ -140,18 +175,33 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     const v = opts.visit()
     if (!v || !hours) return
     loading.value = true
-    await propose(v, hours.clinic, hours.practitioner)
+    await propose(v)
     loading.value = false
   }
+  /** Another tab: one practitioner's times, or everyone's («Cualquiera»). */
+  async function setWho(id: string) {
+    if (id === who.value || !read) return
+    who.value = id
+    hours = hoursFor(whoNow.value)
+    await repropose()
+  }
 
-  async function propose(v: ProposalVisit, clinicHours: BusinessHours | null, practitionerHours: BusinessHours | null) {
+  // Only the latest proposal lands: tapping two tabs quickly must not leave
+  // the first one's times under the second one's name.
+  let proposing = 0
+  async function propose(v: ProposalVisit) {
+    const run = ++proposing
     const today = clinicDateOf(new Date(), tz.value)
     const gap = opts.gapDays?.() ?? (plan.value ? carePlanGapDays(plan.value) : 7)
     let due = addDaysToDate(clinicDateOf(new Date(v.starts_at), tz.value), gap)
     if (due < today) due = today
     const from = startOfLocalDate(due, tz.value).toISOString()
     const to = startOfLocalDate(addDaysToDate(due, DAYS_AHEAD), tz.value).toISOString()
-    const busy = await busyBetween(v, from, to)
+    const people = who.value === ANY_PRACTITIONER ? team.value.map((m) => m.id) : [whoNow.value]
+    const byPerson = await Promise.all(
+      people.map(async (pid) => ({ pid, hours: hoursFor(pid), busy: await busyBetween(v, from, to, pid) })),
+    )
+    if (run !== proposing) return
     const own = wallClock(new Date(v.starts_at), tz.value)
     const ownMin = own.hour * 60 + own.minute
     const minuteOf = (d: Date) => {
@@ -159,9 +209,25 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
       return w.hour * 60 + w.minute
     }
     const out: Date[] = []
+    const whose = new Map<number, string[]>()
     for (let i = 0; i < DAYS_AHEAD && out.length < MAX_PROPOSALS; i++) {
       const date = addDaysToDate(due, i)
-      const free = staffDayTimes({ date, timeZone: tz.value, clinicHours, practitionerHours, durationMinutes: durationMin.value, busy }).filter((s) => s.state === 'free')
+      // Each time once, with everyone free then.
+      const free: { at: Date }[] = []
+      for (const p of byPerson) {
+        if (!p.hours) continue
+        for (const s of staffDayTimes({ date, timeZone: tz.value, clinicHours: p.hours.clinic, practitionerHours: p.hours.practitioner, durationMinutes: durationMin.value, busy: p.busy })) {
+          if (s.state !== 'free') continue
+          const ms = s.at.getTime()
+          const ids = whose.get(ms)
+          if (ids) {
+            if (p.pid && !ids.includes(p.pid)) ids.push(p.pid)
+            continue
+          }
+          whose.set(ms, p.pid ? [p.pid] : [])
+          free.push({ at: s.at })
+        }
+      }
       if (!free.length) continue
       // Their usual time, or the nearest to it; then one from the other half
       // of the day (afternoon if that was the morning), for whoever cannot.
@@ -172,20 +238,22 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
       const other = byNear.find((s) => (minuteOf(s.at) < 14 * 60) !== morning)
       if (other && out.length < MAX_PROPOSALS) out.push(other.at)
     }
+    proposalWho.value = new Map(out.map((d) => [d.getTime(), whose.get(d.getTime()) ?? []]))
     proposals.value = out
   }
 
-  // What the practitioner already has, and the closures for them or the whole clinic.
-  async function busyBetween(v: ProposalVisit, from: string, to: string): Promise<BookingBusyRange[]> {
+  // What the practitioner already has, and the closures for them or the whole
+  // clinic. `pid`: whose; the tab's practitioner when not given.
+  async function busyBetween(v: ProposalVisit, from: string, to: string, pid: string | null = whoNow.value): Promise<BookingBusyRange[]> {
     const [visits, blocks] = await Promise.all([
-      v.practitioner_id
-        ? supabase.from('appointments').select('starts_at, ends_at').eq('practitioner_id', v.practitioner_id).neq('status', 'cancelled').is('deleted_at', null).lt('starts_at', to).gt('ends_at', from)
+      pid
+        ? supabase.from('appointments').select('starts_at, ends_at').eq('practitioner_id', pid).neq('status', 'cancelled').is('deleted_at', null).lt('starts_at', to).gt('ends_at', from)
         : Promise.resolve({ data: [] as BookingBusyRange[], error: null }),
       supabase.from('availability_blocks').select('starts_at, ends_at, practitioner_id, room_id').eq('clinic_id', context.value!.clinicId!).lt('starts_at', to).gt('ends_at', from),
     ])
     return [
       ...((visits.data as BookingBusyRange[] | null) ?? []),
-      ...((blocks.data as (BookingBusyRange & { practitioner_id: string | null; room_id: string | null })[] | null) ?? []).filter((b) => b.practitioner_id === v.practitioner_id || (b.practitioner_id === null && b.room_id === null)),
+      ...((blocks.data as (BookingBusyRange & { practitioner_id: string | null; room_id: string | null })[] | null) ?? []).filter((b) => b.practitioner_id === pid || (b.practitioner_id === null && b.room_id === null)),
     ]
   }
 
@@ -228,11 +296,11 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     const to = startOfLocalDate(addDaysToDate(date, 1), tz.value).toISOString()
     const [busy, booked] = await Promise.all([
       busyBetween(v, from, to),
-      v.practitioner_id
+      whoNow.value
         ? supabase
             .from('appointments')
             .select('starts_at, ends_at, patients(first_name, last_name), appointment_types(name)')
-            .eq('practitioner_id', v.practitioner_id)
+            .eq('practitioner_id', whoNow.value)
             .neq('status', 'cancelled')
             .is('deleted_at', null)
             .lt('starts_at', to)
@@ -259,7 +327,7 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
   }
 
   /** Books the next visit at `start`. Returns its id, or why it failed. */
-  async function book(start: Date, o: { confirm?: boolean } = {}): Promise<{ id: string | null; error: string | null }> {
+  async function book(start: Date, o: { confirm?: boolean; practitionerId?: string | null } = {}): Promise<{ id: string | null; error: string | null }> {
     const v = opts.visit()
     const ctx = context.value
     if (!v || !ctx?.clinicId) return { id: null, error: t('Could not book the visit.', 'No se ha podido reservar la cita.') }
@@ -270,7 +338,7 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
         account_id: ctx.accountId,
         clinic_id: ctx.clinicId,
         patient_id: v.patient_id,
-        practitioner_id: v.practitioner_id,
+        practitioner_id: o.practitionerId !== undefined ? o.practitionerId : v.practitioner_id,
         room_id: v.room_id,
         appointment_type_id: carryType.value ? v.appointment_type_id : null,
         starts_at: start.toISOString(),
@@ -293,12 +361,12 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
    * the first visit and the list of dates, as the web sends a series
    * (send-series-confirmation) -- not a WhatsApp per visit.
    */
-  async function bookMany(starts: Date[]): Promise<{ booked: Date[]; error: string | null }> {
+  async function bookMany(starts: Date[], whoOf: (at: Date) => string | null = () => whoNow.value): Promise<{ booked: Date[]; error: string | null }> {
     const booked: Date[] = []
     const ids: string[] = []
     let error: string | null = null
     for (const s of [...starts].sort((a, b) => a.getTime() - b.getTime())) {
-      const res = await book(s, { confirm: false })
+      const res = await book(s, { confirm: false, practitionerId: whoOf(s) })
       if (res.error || !res.id) {
         error = res.error
         break
@@ -311,5 +379,5 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     return { booked, error }
   }
 
-  return { loading, plan, planLabel, remaining, futures, proposals, carryType, durationMin, load, repropose, book, bookMany, planSeries, busyBetween, dayAgenda, worksOn }
+  return { loading, plan, planLabel, remaining, futures, proposals, proposalWho, team, who, whoNow, setWho, carryType, durationMin, load, repropose, book, bookMany, planSeries, busyBetween, dayAgenda, worksOn }
 }

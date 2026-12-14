@@ -257,6 +257,7 @@ const checkout = ref<{
   finishable: boolean
   finish: () => Promise<boolean>
   busy: boolean
+  blocked: boolean
 } | null>(null)
 const checkoutOffered = ref(false)
 const charged = ref(false)
@@ -782,10 +783,23 @@ const nothingToDo = computed(() => !willCharge.value && !willFinish.value && !wi
 // With the detailed charge open and the visit not charged yet, the button
 // does not charge, so it says what it does ("Reservar lun 7 · 11:20") rather
 // than "Procesar", which reads as taking the money.
-const primaryLabel = computed(() => (working.value ? t('Working…', 'Un momento…') : nothingToDo.value ? t('Done', 'Listo') : billingOpen.value && !charged.value ? label() : t('Process', 'Procesar')))
+const primaryLabel = computed(() =>
+  working.value
+    ? t('Working…', 'Un momento…')
+    : chargeBlocked.value
+      ? t('Process · check the amounts', 'Procesar · revisa los importes')
+      : nothingToDo.value
+        ? t('Done', 'Listo')
+        : billingOpen.value && !charged.value
+          ? label()
+          : t('Process', 'Procesar'),
+)
 /** What "Procesar" is about to do, as a sentence: its tooltip. */
 const primaryDescription = computed(() => label())
 const busy = computed(() => working.value || marking.value || !!checkout.value?.busy || !!pending.value?.busy || renewal.busy.value)
+// The quick charge's split does not add up: the button waits for it rather
+// than closing, or booking without charging (VisitCheckout `blocked`).
+const chargeBlocked = computed(() => !billingOpen.value && !charged.value && !!checkout.value?.blocked)
 
 /** Books one next visit at `start`; its id, or null with `error` set. */
 async function bookNext(start: Date): Promise<string | null> {
@@ -845,7 +859,7 @@ async function bookPicked(): Promise<boolean> {
 
 /** Does what is ticked, in order: charge, sell the renewal, what comes after the plan, book. */
 async function run() {
-  if (busy.value) return
+  if (busy.value || chargeBlocked.value) return
   const booking = willBook.value
   if (nothingToDo.value) {
     emit('close')
@@ -1560,7 +1574,7 @@ watch(billingOpen, (open) => {
           <!-- The clinic checks patients in and this one has not been: that
                leads, and the charge waits beside it for when they come out
                (or for now, if they pay first). -->
-          <UiBtn class="!h-10" :disabled="busy" :title="primaryDescription" data-cy="checkout-dialog-charge" @click="run">{{ primaryLabel }}</UiBtn>
+          <UiBtn class="!h-10" :disabled="busy || chargeBlocked" :title="primaryDescription" data-cy="checkout-dialog-charge" @click="run">{{ primaryLabel }}</UiBtn>
           <button
             type="button"
             class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
@@ -1575,7 +1589,7 @@ watch(billingOpen, (open) => {
           <button
             type="button"
             class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
-            :disabled="busy"
+            :disabled="busy || chargeBlocked"
             :title="primaryDescription"
             data-cy="checkout-dialog-primary"
             @click="run"

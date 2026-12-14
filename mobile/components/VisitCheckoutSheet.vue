@@ -36,6 +36,7 @@ import { carePlanTemplateSummary } from '../../utils/carePlanTemplates'
 import type { PlanNextChoice } from '../../composables/usePlanRenewal'
 import { shareReportFile, shareReportMessage } from '../utils/shareReportFile'
 import type { VisitBono } from '../../utils/visitPayment'
+import { ANY_PRACTITIONER } from '../composables/useNextVisitProposals'
 
 export interface CheckoutSheetVisit {
   id: string
@@ -218,6 +219,11 @@ const {
   creditOffered,
   creditCents,
   restCents,
+  splitParts,
+  splitting,
+  split,
+  addPart,
+  removePart,
   pickCheckout,
   pickMethod,
   sellId,
@@ -383,19 +389,51 @@ const planName = computed(() => renewal.name.value.trim() || renewal.maintenance
 // -- Próxima cita and Sus próximas citas -------------------------------------
 // The times follow the plan chosen above (its cadence), else the current plan's.
 const next = useNextVisitProposals({ visit: () => a.value, gapDays: () => (planFollows.value ? carePlanGapDays(renewal.shape.value) : null) })
-const { planLabel, futures, proposals, loading: proposalsLoading } = next
+const { planLabel, futures, proposals, loading: proposalsLoading, team, who: nextWho, proposalWho } = next
 // Several can be picked at once (8 Dec 2026): each is booked, with one
 // confirmation for them all (useNextVisitProposals bookMany).
 const picked = ref<number[]>([])
 const booked = ref<Date[]>([])
 // Times chosen in the sheet's agenda, shown beside the proposals.
 const agendaTimes = ref<number[]>([])
-const slots = computed(() => [...new Set([...proposals.value.map((d) => d.getTime()), ...agendaTimes.value])].sort((x, y) => x - y).map((ms) => new Date(ms)))
+// Who each picked time is with (14 Dec 2026, canvas CtDChVYB… option B): the
+// tab it was picked on, or under «Cualquiera» this visit's practitioner when
+// free then, else the first who is. Booked with them (bookMany).
+const pickedWho = ref<Record<number, string | null>>({})
+const showWho = computed(() => team.value.length > 1)
+const nameOf = (id: string | null | undefined) => team.value.find((m) => m.id === id)?.full_name ?? ''
+function initialsOf(id: string) {
+  const words = nameOf(id).split(/\s+/).filter((w) => w && !/^dra?\.?$/i.test(w))
+  return words.slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('')
+}
+function whoFor(ms: number): string | null {
+  if (nextWho.value !== ANY_PRACTITIONER) return nextWho.value
+  const free = proposalWho.value.get(ms) ?? []
+  const own = a.value.practitioner_id
+  return own && free.includes(own) ? own : (free[0] ?? own ?? null)
+}
+// The initials under a time: whose it is once picked; under «Cualquiera», everyone free then.
+function slotInitials(ms: number): string {
+  if (!showWho.value) return ''
+  if (picked.value.includes(ms)) {
+    const id = pickedWho.value[ms]
+    return id ? initialsOf(id) : ''
+  }
+  if (nextWho.value !== ANY_PRACTITIONER) return ''
+  return (proposalWho.value.get(ms) ?? []).map(initialsOf).join(' · ')
+}
+// The times on screen: this tab's, the agenda's, and every one already picked
+// (on another tab too, so it can be seen and unticked).
+const slots = computed(() => [...new Set([...proposals.value.map((d) => d.getTime()), ...agendaTimes.value, ...picked.value])].sort((x, y) => x - y).map((ms) => new Date(ms)))
 // Ticked to start with when nothing is booked after today; already booked,
 // nothing is, so the button only charges.
 function pickFirst() {
   const first = proposals.value[0]
   picked.value = !futures.value.length && canBook.value && !discharging.value && first ? [first.getTime()] : []
+  pickedWho.value = first && picked.value.length ? { [first.getTime()]: whoFor(first.getTime()) } : {}
+}
+async function chooseWho(id: string) {
+  await next.setWho(id)
 }
 onMounted(async () => {
   await next.load()
@@ -419,7 +457,14 @@ const nextHint = computed(() => {
 })
 function pick(ms: number) {
   if (booked.value.length || discharging.value) return
-  picked.value = picked.value.includes(ms) ? picked.value.filter((x) => x !== ms) : [...picked.value, ms]
+  if (picked.value.includes(ms)) {
+    picked.value = picked.value.filter((x) => x !== ms)
+    const { [ms]: _gone, ...rest } = pickedWho.value
+    pickedWho.value = rest
+    return
+  }
+  picked.value = [...picked.value, ms]
+  pickedWho.value = { ...pickedWho.value, [ms]: whoFor(ms) }
 }
 const pickedDates = computed(() => [...picked.value].sort((x, y) => x - y).map((ms) => new Date(ms)))
 const whenShort = (d: Date) => `${dayLabel(d).toLowerCase()} · ${timeLabel(d)}`
@@ -454,17 +499,19 @@ const toBookLabel = computed(() => (toBook.value.length === 1 ? whenShort(toBook
 const agendaOpen = ref(false)
 const { place } = usePlaceInCalendar()
 const dueDate = computed(() => clinicDateOf(proposals.value[0] ?? new Date(), tz.value))
-const agendaWhat = computed(() => [props.practitionerName, a.value.appointment_types?.name, `${next.durationMin.value} min`].filter(Boolean).join(' · '))
+const agendaWhat = computed(() => [nameOf(next.whoNow.value) || props.practitionerName, a.value.appointment_types?.name, `${next.durationMin.value} min`].filter(Boolean).join(' · '))
 function onAgendaPick(at: Date) {
   agendaOpen.value = false
   const ms = at.getTime()
   if (!slots.value.some((d) => d.getTime() === ms)) agendaTimes.value = [...agendaTimes.value, ms]
   if (!picked.value.includes(ms)) picked.value = [...picked.value, ms]
+  // The agenda is the tab's practitioner's (this visit's under «Cualquiera»).
+  pickedWho.value = { ...pickedWho.value, [ms]: next.whoNow.value }
 }
 function toCalendar(day?: string) {
   agendaOpen.value = false
   emit('close')
-  void place({ patientId: a.value.patient_id, typeId: a.value.appointment_type_id, practitionerId: a.value.practitioner_id, day: day ?? dueDate.value, plan: restOfPlan.value && restOffered.value })
+  void place({ patientId: a.value.patient_id, typeId: a.value.appointment_type_id, practitionerId: next.whoNow.value, day: day ?? dueDate.value, plan: restOfPlan.value && restOffered.value })
 }
 function moveVisit(v: { id: string; starts_at: string; practitioner_id: string | null; appointment_type_id: string | null }) {
   emit('close')
@@ -672,7 +719,13 @@ const primaryDescription = computed(() => {
 const primaryLabel = computed(() => (working.value || processing.value ? t('One moment…', 'Un momento…') : nothingToDo.value ? t('Done', 'Listo') : t('Process', 'Procesar')))
 // While a bono is still to be chosen (two or more), charging cannot go ahead.
 // A visit still to come is not charged here, so it does not wait for one.
-const blockedReason = computed(() => (checkoutOffered.value && !charged.value && !ahead.value && checkoutChoice.value === '' ? t('Choose which bono pays for this visit.', 'Elige con qué bono se paga esta visita.') : ''))
+const blockedReason = computed(() => {
+  if (!checkoutOffered.value || charged.value) return ''
+  if (!ahead.value && checkoutChoice.value === '') return t('Choose which bono pays for this visit.', 'Elige con qué bono se paga esta visita.')
+  // A split whose parts do not add up: never close, or book, without charging.
+  if (checkoutChoice.value === 'money' && splitting.value && split.value.error) return t('Check the amounts of the split payment.', 'Revisa los importes del pago dividido.')
+  return ''
+})
 /** The sentence for the caller: "Cobrada con bono y reservada lun 4 · 10:00." */
 function sentence(parts: string[]) {
   if (!parts.length) return ''
@@ -737,10 +790,11 @@ async function run() {
       emit('changed')
     }
     if (willBook.value) {
-      const res = await next.bookMany(toBook.value)
+      const res = await next.bookMany(toBook.value, (at) => (at.getTime() in pickedWho.value ? (pickedWho.value[at.getTime()] ?? null) : next.whoNow.value))
       if (res.booked.length) {
         booked.value = res.booked
         picked.value = []
+        pickedWho.value = {}
         restOfPlan.value = false
         done.push(res.booked.length === 1 ? t(`booked ${whenShort(res.booked[0]!)}`, `reservada ${whenShort(res.booked[0]!)}`) : t(`${res.booked.length} visits booked`, `${res.booked.length} citas reservadas`))
         emit('changed')
@@ -889,7 +943,7 @@ async function run() {
               <span class="shrink-0 text-right text-[12.5px] leading-tight tabular-nums text-ink-muted">{{ bonoLeftLabel(p) }}</span>
             </button>
             <!-- Money: one option per method, two to a row -->
-            <div v-if="canTakeMoney" class="grid grid-cols-2 gap-2">
+            <div v-if="canTakeMoney && !(splitting && checkoutChoice === 'money')" class="grid grid-cols-2 gap-2">
               <button
                 v-for="m in shownMethods"
                 :key="m.key"
@@ -927,6 +981,46 @@ async function run() {
                 <span class="text-ink-muted">· {{ moneyCents > spendableCreditCents ? t(`the method charges ${formatEur(moneyCents - spendableCreditCents)}`, `el método cobra ${formatEur(moneyCents - spendableCreditCents)}`) : t('covers the visit', 'cubre la visita') }}</span>
               </span>
             </label>
+            <!-- «Dividir el pago» (canvas CtDChVYB…, A): the rest split between
+                 methods, the last part always the rest (useVisitCheckout split). -->
+            <div v-if="canTakeMoney && splitting && checkoutChoice === 'money'" class="flex flex-col gap-2 rounded-[12px] border border-brand px-3.5 py-3 ring-[3px] ring-brand-tint" data-cy="checkout-split">
+              <p class="text-[14px] font-medium tabular-nums text-ink-900">{{ t(`Split ${formatEur(restCents)}`, `Dividir ${formatEur(restCents)}`) }}</p>
+              <div v-for="(p, i) in splitParts" :key="i" class="flex items-center gap-2" data-cy="checkout-split-part">
+                <input
+                  v-if="i < splitParts.length - 1"
+                  v-model="p.amount"
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="0,00"
+                  :disabled="busy"
+                  :aria-label="t('Amount', 'Importe')"
+                  data-cy="checkout-split-amount"
+                  class="h-11 w-28 shrink-0 rounded-[12px] border border-line-control bg-surface px-3 text-right text-[14px] tabular-nums text-ink-700"
+                />
+                <span v-else class="flex h-11 w-28 shrink-0 items-center justify-end border-b border-line-control px-3 text-[14px] tabular-nums" :class="split.restCents > 0 ? 'text-ink-700' : 'text-ink-muted'" data-cy="checkout-split-rest">{{ formatEur(Math.max(0, split.restCents)) }}</span>
+                <select v-model="p.method" :disabled="busy" :aria-label="t('Method', 'Método')" data-cy="checkout-split-method" class="h-11 min-w-0 flex-1 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
+                  <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
+                </select>
+                <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-muted active:bg-surface-subtle" :aria-label="t('Take off this part', 'Quitar esta parte')" data-cy="checkout-split-remove" @click="removePart(i)">
+                  <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+                </button>
+              </div>
+              <p v-if="split.error" role="alert" class="text-[12.5px] text-danger-text" data-cy="checkout-split-error">
+                {{ split.error === 'over' ? t(`The parts add up to more than ${formatEur(restCents)}.`, `Las partes suman más de ${formatEur(restCents)}.`) : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.') }}
+              </p>
+              <p v-else class="text-[12.5px] text-ink-muted">{{ t('The last part is always the rest: no adding up.', 'La última parte es siempre el resto: no hay que sumar.') }}</p>
+              <button type="button" :disabled="busy" class="min-h-11 self-start text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" data-cy="checkout-split-add" @click="addPart">{{ t('+ Another method', '+ Otro método') }}</button>
+            </div>
+            <button
+              v-else-if="canTakeMoney && checkoutChoice === 'money' && restCents > 0 && paymentMethods.length > 1"
+              type="button"
+              :disabled="busy"
+              class="min-h-11 self-start text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]"
+              data-cy="checkout-split-add"
+              @click="addPart"
+            >
+              {{ t('Split between methods', 'Dividir entre métodos') }}
+            </button>
             <!-- Services and products charged with the visit; on a visit that
                  costs nothing, what is charged at all. -->
             <div v-if="canAddService" class="flex flex-col gap-1.5 pt-1" data-cy="checkout-extras">
@@ -1069,6 +1163,23 @@ async function run() {
               {{ booked.length === 1 ? t(`Booked ${whenShort(booked[0]!)}`, `Reservada ${whenShort(booked[0]!)}`) : t(`${booked.length} visits booked, from ${whenShort(booked[0]!)}`, `${booked.length} citas reservadas, desde ${whenShort(booked[0]!)}`) }}
             </p>
             <template v-else>
+              <!-- Who with: this visit's practitioner first, the others, «Cualquiera» -->
+              <div v-if="showWho" role="tablist" :aria-label="t('Who with', 'Con quién')" class="-mx-1 mb-2 flex gap-1 overflow-x-auto px-1" data-cy="checkout-next-who">
+                <button
+                  v-for="m in [...team, { id: ANY_PRACTITIONER, full_name: t('Anyone', 'Cualquiera') }]"
+                  :key="m.id"
+                  type="button"
+                  role="tab"
+                  :aria-selected="nextWho === m.id"
+                  :disabled="busy"
+                  class="flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-[14px]"
+                  :class="nextWho === m.id ? 'border-ink-900 text-ink-900' : 'border-transparent text-ink-muted'"
+                  :data-cy="m.id === ANY_PRACTITIONER ? 'checkout-next-who-any' : `checkout-next-who-${m.id}`"
+                  @click="chooseWho(m.id)"
+                >
+                  {{ m.full_name }}
+                </button>
+              </div>
               <div role="group" :aria-label="t('Next visit', 'Próxima cita')" class="grid grid-cols-2 gap-2" data-cy="visit-checkout-slots">
                 <button
                   v-for="s in slots"
@@ -1078,10 +1189,14 @@ async function run() {
                   :disabled="busy"
                   class="flex h-12 min-w-0 items-center justify-between gap-1.5 rounded-[10px] border px-3 text-[14px] tabular-nums"
                   :class="picked.includes(s.getTime()) ? 'border-brand bg-brand-tint text-brand-text ring-1 ring-brand' : 'border-line-control text-ink-900'"
+                  :data-who="(picked.includes(s.getTime()) ? pickedWho[s.getTime()] : whoFor(s.getTime())) ?? ''"
                   data-cy="visit-checkout-slot"
                   @click="pick(s.getTime())"
                 >
-                  <span class="min-w-0 truncate">{{ slotDay(s) }} <b class="font-semibold">{{ timeLabel(s) }}</b></span>
+                  <span class="flex min-w-0 flex-col items-start leading-tight">
+                    <span class="min-w-0 max-w-full truncate">{{ slotDay(s) }} <b class="font-semibold">{{ timeLabel(s) }}</b></span>
+                    <span v-if="slotInitials(s.getTime())" class="max-w-full truncate text-[11px] text-ink-muted" data-cy="visit-checkout-slot-who">{{ slotInitials(s.getTime()) }}</span>
+                  </span>
                   <span v-if="picked.includes(s.getTime())" class="shrink-0" aria-hidden="true">✓</span>
                 </button>
                 <button type="button" class="flex h-12 items-center justify-center rounded-[10px] border border-dashed border-line-control text-[14px] text-ink-700" data-cy="visit-checkout-agenda" @click="agendaOpen = true">{{ t('See the diary', 'Ver agenda') }}</button>

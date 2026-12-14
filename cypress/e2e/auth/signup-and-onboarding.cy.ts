@@ -79,7 +79,19 @@ describe('Signup and onboarding', () => {
 
     cy.contains('button', 'Create clinic').click()
 
-    // Step 3: when the clinic opens. A clinic that finished onboarding without
+    // Step 3: what kind of clinic. Several can be ticked, and the starting
+    // appointment types are those of every kind ticked, each name once.
+    cy.contains('h1', 'What kind of clinic is it?', { timeout: 15000 }).should('be.visible')
+    cy.get('[data-cy=onboarding-step]').should('contain', 'Step 3 of 6')
+    cy.get('[data-test=clinic-type-physiotherapy]').click().should('have.attr', 'aria-checked', 'true')
+    cy.get('[data-test=clinic-type-nutrition]').click().should('have.attr', 'aria-checked', 'true')
+    // The panel answers the question as it is ticked: a session and a
+    // consultation, and nutrition's measurements among what comes switched on.
+    cy.get('[data-cy=onboarding-type-preview-visits]').should('contain', 'Session').and('contain', 'Consultation').and('contain', 'physiotherapist')
+    cy.get('[data-cy=onboarding-type-preview-modules]').should('contain', 'Measurements with a chart').and('not.contain', 'Spinal listings')
+    cy.get('[data-test=type-continue]').click()
+
+    // Step 4: when the clinic opens. A clinic that finished onboarding without
     // hours had a booking page offering nobody, so it is asked, starting from
     // a typical week. The zone beside it comes from the country -- every
     // clinic used to be created in Madrid's, wherever it was.
@@ -90,6 +102,11 @@ describe('Signup and onboarding', () => {
     cy.get('[data-test=hours-continue]').click()
 
     cy.contains('h1', 'Who sees patients at the clinic?', { timeout: 15000 }).should('be.visible')
+    cy.task<{ clinicTypes: string[]; appointmentTypes: { name: string; stage: string }[] }>('db:ownerClinicTypes', { email }).then((stored) => {
+      expect(stored.clinicTypes).to.deep.eq(['physiotherapy', 'nutrition'])
+      expect(stored.appointmentTypes.map((a) => a.name)).to.deep.eq(['First session', 'First consultation', 'Session', 'Consultation'])
+      expect(stored.appointmentTypes.map((a) => a.stage)).to.deep.eq(['first_visit', 'first_visit', 'adjustment', 'adjustment'])
+    })
     cy.task<{ timezone: string; business_hours: Record<string, [string, string][]> }>('db:ownerFirstClinic', { email }).then((clinic) => {
       expect(clinic.timezone).to.eq('Europe/Lisbon')
       expect(clinic.business_hours.mon).to.deep.eq([['09:00', '14:00'], ['16:00', '20:00']])
@@ -107,6 +124,12 @@ describe('Signup and onboarding', () => {
     cy.contains('h1', `When is ${clinicName} open?`).should('be.visible')
     cy.get('[data-cy=hours-day][data-day=sat] [data-cy=hours-day-toggle]').should('have.attr', 'aria-checked', 'true')
     cy.contains('button', 'Back').click()
+    // A different answer replaces the starting types rather than adding a
+    // second set beside them.
+    cy.contains('h1', 'What kind of clinic is it?').should('be.visible')
+    cy.get('[data-test=clinic-type-physiotherapy]').should('have.attr', 'aria-checked', 'true')
+    cy.get('[data-test=clinic-type-nutrition]').should('have.attr', 'aria-checked', 'true').click()
+    cy.contains('button', 'Back').click()
     cy.contains('h1', 'Your clinic').should('be.visible')
     cy.get('#owner-name').should('have.value', ownerName)
     cy.get('#clinic-name').should('have.value', clinicName)
@@ -115,10 +138,18 @@ describe('Signup and onboarding', () => {
     cy.get('#clinic-name').clear().type(renamed)
     cy.contains('button', 'Save and continue').click()
 
+    cy.contains('h1', 'What kind of clinic is it?', { timeout: 15000 }).should('be.visible')
+    cy.get('[data-test=clinic-type-nutrition]').should('have.attr', 'aria-checked', 'false')
+    cy.get('[data-test=type-continue]').click()
+
     cy.contains('h1', `When is ${renamed} open?`, { timeout: 15000 }).should('be.visible')
+    cy.task<{ clinicTypes: string[]; appointmentTypes: { name: string }[] }>('db:ownerClinicTypes', { email }).then((stored) => {
+      expect(stored.clinicTypes).to.deep.eq(['physiotherapy'])
+      expect(stored.appointmentTypes.map((a) => a.name)).to.deep.eq(['First session', 'Session'])
+    })
     cy.get('[data-test=hours-continue]').click()
 
-    // Step 4: who sees patients. A colleague added without an email is an
+    // Step 5: who sees patients. A colleague added without an email is an
     // invite waiting in Settings › Team, listed here with no address.
     cy.contains('h1', 'Who sees patients at the clinic?', { timeout: 15000 }).should('be.visible')
     const colleague = faker.person.fullName()
@@ -187,7 +218,21 @@ describe('Signup and onboarding', () => {
     cy.contains('[role="alert"]', 'Enter a phone number we can reach you on').should('be.visible')
     cy.get('#owner-phone').type('612 345 678')
     cy.contains('button', 'Create clinic').click()
+
+    // The kind of clinic has no default: nothing ticked is not an answer.
+    cy.get('[data-cy=onboarding-type]', { timeout: 15000 }).should('be.visible')
+    cy.get('[data-test=type-continue]').click()
+    cy.get('[data-cy=onboarding-type-error]').should('contain', 'Tick at least one')
+    cy.get('[data-test=clinic-type-chiropractic]').click()
+    cy.get('[data-test=type-continue]').click()
     cy.get('[data-cy=onboarding-hours]', { timeout: 15000 }).should('be.visible')
+    cy.task<{ clinicTypes: string[]; appointmentTypes: { name: string; duration_minutes: number; stage: string }[] }>('db:ownerClinicTypes', { email }).then((stored) => {
+      expect(stored.clinicTypes).to.deep.eq(['chiropractic'])
+      expect(stored.appointmentTypes).to.deep.eq([
+        { name: 'First visit', duration_minutes: 45, stage: 'first_visit' },
+        { name: 'Adjustment', duration_minutes: 15, stage: 'adjustment' },
+      ])
+    })
 
     // A week with every day closed is the empty week this step exists to
     // avoid, so it is not accepted.

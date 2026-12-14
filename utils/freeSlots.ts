@@ -84,8 +84,12 @@ export interface CheckoutDayQuery {
   busy: Busy[]
   now: number
   max: number
-  /** Chosen on the calendar by the desk: always in, wherever it falls. */
-  picked?: Date | null
+  /**
+   * Chosen by the desk -- on the calendar or in the week -- one time or
+   * several (a patient booked for more than one visit at once): always in,
+   * wherever they fall.
+   */
+  picked?: Date | readonly Date[] | null
   /** The plan's suggestion: in only when it is inside the hours. */
   plan?: Date | null
 }
@@ -100,7 +104,9 @@ export interface CheckoutDayQuery {
  */
 export function checkoutDayTimes(q: CheckoutDayQuery): number[] {
   const { windows, durationMin: dur } = q
-  if (windows && windows.length === 0 && !q.picked) return []
+  const sameDay = (d: Date) => d.getFullYear() === q.day.getFullYear() && d.getMonth() === q.day.getMonth() && d.getDate() === q.day.getDate()
+  const picks = (q.picked == null ? [] : Array.isArray(q.picked) ? q.picked : [q.picked as Date]).filter(sameDay)
+  if (windows && windows.length === 0 && !picks.length) return []
   const first = windows ? 0 : q.dayStartHour * 60
   const last = windows ? 24 * 60 : q.dayEndHour * 60
   const fits = (m: number) => m >= first && m + dur <= last && (!windows || (withinWindows(m, windows) && withinWindows(m + dur - 1, windows)))
@@ -122,14 +128,22 @@ export function checkoutDayTimes(q: CheckoutDayQuery): number[] {
     if (chosen.length >= q.max) break
     if (chosen.every((c) => Math.abs(c - m) >= gap)) chosen.push(m)
   }
-  const sameDay = (d: Date) => d.getFullYear() === q.day.getFullYear() && d.getMonth() === q.day.getMonth() && d.getDate() === q.day.getDate()
-  for (const [must, always] of [[q.picked, true], [q.plan, false]] as const) {
-    if (!must || !sameDay(must)) continue
+  const kept = new Set<number>()
+  const musts: [Date, boolean][] = [...picks.map((d) => [d, true] as [Date, boolean]), ...(q.plan && sameDay(q.plan) ? [[q.plan, false] as [Date, boolean]] : [])]
+  for (const [must, always] of musts) {
     const m = must.getHours() * 60 + must.getMinutes()
-    if (chosen.includes(m) || (!always && !fits(m))) continue
-    // In place of the time furthest from the visit's own.
-    if (chosen.length >= q.max) chosen.sort((x, y) => Math.abs(x - q.anchorMin) - Math.abs(y - q.anchorMin)).pop()
+    if (chosen.includes(m)) {
+      kept.add(m)
+      continue
+    }
+    if (!always && !fits(m)) continue
+    // In place of the time furthest from the visit's own -- never one picked.
+    if (chosen.length >= q.max) {
+      const out = chosen.filter((c) => !kept.has(c)).sort((x, y) => Math.abs(y - q.anchorMin) - Math.abs(x - q.anchorMin))[0]
+      if (out !== undefined) chosen.splice(chosen.indexOf(out), 1)
+    }
     chosen.push(m)
+    kept.add(m)
   }
   return chosen.sort((x, y) => x - y)
 }

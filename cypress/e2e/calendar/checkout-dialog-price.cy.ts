@@ -131,6 +131,49 @@ describe('Changing the price in the appointment popup', () => {
     })
   })
 
+  // The detailed charge used to take the footer's button with it, so a visit
+  // repriced to 0 € there had nothing left to press for its next visit.
+  it('books the next visit with the detailed charge open, after a 0 € price', () => {
+    seed('Cero', 'Siguiente').then(({ account, patientId, appointmentId }) => {
+      cy.login(account.email, account.password)
+      openSalida('Cero Siguiente')
+      cy.get('[data-cy=checkout-dialog]').within(() => {
+        setPrice('0')
+        cy.get('[data-cy=appt-receipt-status]', { timeout: 15000 }).should('contain', 'Paid')
+        // Still in the detailed charge: the button is there, and only books.
+        cy.get('[data-cy=checkout-dialog-billing]').should('be.visible')
+        cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Done')
+        cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').first().click()
+        cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'Book')
+        cy.get('[data-cy=checkout-dialog-primary]').click()
+      })
+      cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+      cy.task<{ id: string; status: string }[]>('db:selectRows', { table: 'appointments', columns: 'id, status', match: { patient_id: patientId } }).then((rows) => {
+        expect(rows.find((r) => r.id === appointmentId)!.status).to.eq('completed')
+        expect(rows.filter((r) => r.id !== appointmentId).map((r) => r.status), 'the next visit').to.deep.equal(['booked'])
+      })
+    })
+  })
+
+  // Not charged yet: the button books the next visit and leaves the charge
+  // to the detailed one's own button -- it never charges from behind it.
+  it('does not charge from the footer while the detailed charge is open', () => {
+    seed('Detalle', 'Abierto').then(({ account, patientId, appointmentId }) => {
+      cy.login(account.email, account.password)
+      openSalida('Detalle Abierto')
+      cy.get('[data-cy=checkout-dialog]').within(() => {
+        cy.get('[data-cy=checkout-details]', { timeout: 15000 }).click()
+        cy.contains('Not charged yet', { timeout: 15000 }).should('be.visible')
+        cy.get('[data-cy=checkout-dialog-primary]').should('not.exist')
+        cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').first().click()
+        cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Book').and('not.contain', 'Charge').click()
+      })
+      cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+      cy.task<any[]>('db:invoicesForAppointment', { appointmentId }).should('have.length', 0)
+      cy.task<{ id: string }[]>('db:selectRows', { table: 'appointments', columns: 'id', match: { patient_id: patientId, status: 'booked' } }).should('have.length', 2)
+    })
+  })
+
   it('marks the upcoming visits with their type colour', () => {
     seed('Barra', 'Proxima').then(({ account, patientId, typeId }) => {
       cy.task('db:createAppointment', {

@@ -69,6 +69,9 @@ export interface CheckoutPanelProps {
 // visit (CancelStep: the fee and the waitlist questions) replaces it, with a
 // way back. Never a side panel.
 
+/** A next visit's time ticked in the window, and where a calendar pick put it. */
+export interface NextPick { at: string; roomId: string | null; clinicId?: string | null }
+
 export interface CheckoutAppointment {
   id: string
   patient_id: string
@@ -117,12 +120,13 @@ const props = defineProps<{
    *  an absent boolean prop reads as false, so callers that pass nothing bill. */
   noBilling?: boolean
   /**
-   * The next visit's time, picked on the calendar itself ("Elegir en el
-   * calendario"): the window reopens with it ticked, so its one button books
-   * it -- after charging, as with a time picked from the week below -- in the
-   * room it was picked in.
+   * The next visits' times, picked on the calendar itself ("Elegir en el
+   * calendario"): the window reopens with them ticked -- the ones ticked
+   * before it closed and the one just picked -- so its one button books them
+   * all, after charging, as with times picked from the week below. Each in
+   * the room (and clinic) it was picked in.
    */
-  initialPick?: { at: string; roomId: string | null; clinicId?: string | null } | null
+  initialPicks?: NextPick[] | null
   /**
    * When the practitioner's note for this visit was signed: Mi Día's
    * "Terminar visita" signs it and opens this window, which says so in its
@@ -142,9 +146,11 @@ const emit = defineEmits<{
    * really is -- to pick from. The host closes this window, lets the desk click
    * a slot on the calendar itself, and reopens it with that time as
    * `initialPick`. Never a side panel: this window is where the visit is
-   * charged and the next one booked.
+   * charged and the next one booked. It carries the times already ticked,
+   * so the window comes back with those and the new one (several next
+   * visits can be booked at once).
    */
-  'book-on-calendar': []
+  'book-on-calendar': [picks: NextPick[]]
 }>()
 
 const t = useT()
@@ -271,8 +277,14 @@ const futures = ref<{ id: string; starts_at: string; ends_at: string; appointmen
 const slotsLoading = ref(true)
 /** The plan's proposed day and time, drawn dashed when another is picked. */
 const target = ref<Date | null>(null)
-const picked = ref<Date | null>(null)
-const booked = ref<Date | null>(null)
+// Several can be ticked at once -- the next visits of a plan booked in one go,
+// as the staff app does (8 Dec 2026) -- each booked by the one button.
+const picked = ref<Date[]>([])
+const booked = ref<Date[]>([])
+// Where a time picked on the calendar was picked: its room and clinic.
+const pickedPlaces = new Map<number, NextPick>()
+for (const p of props.initialPicks ?? []) pickedPlaces.set(new Date(p.at).getTime(), p)
+const isPicked = (d: Date) => picked.value.some((p) => p.getTime() === d.getTime())
 // Confirmed to the patient, as a booking from the new-appointment panel is
 // (NewAppointmentPanel's "Send WhatsApp confirmation", on by default).
 const sendConfirmation = ref(true)
@@ -415,7 +427,7 @@ function choosePlan(c: PlanNextChoice) {
   }
   renewal.chooseNext(c)
   if (c === 'discharge') {
-    picked.value = null
+    picked.value = []
     planEditing.value = false
   }
 }
@@ -525,9 +537,10 @@ async function proposeSlots() {
     // ticked time was booked by a press meant only to charge). The plan's time
     // is drawn dashed as the suggestion. Proposed again (another plan chosen
     // below), a time already ticked stays ticked.
-    const fromCalendar = props.initialPick && !props.readOnly ? new Date(props.initialPick.at) : null
-    if (!picked.value) picked.value = fromCalendar
-    await showWeek(mondayOf(picked.value ?? first ?? proposed))
+    const fromCalendar = !props.readOnly ? (props.initialPicks ?? []).map((p) => new Date(p.at)) : []
+    if (!picked.value.length) picked.value = [...fromCalendar].sort((x, y) => x.getTime() - y.getTime())
+    // The week of the time just picked on the calendar (the last one).
+    await showWeek(mondayOf(fromCalendar[fromCalendar.length - 1] ?? picked.value[0] ?? first ?? proposed))
   } finally {
     if (run === proposeRun) slotsLoading.value = false
   }
@@ -559,7 +572,7 @@ const week = computed<DaySlots[]>(() => {
     day.setDate(day.getDate() + i)
     if (day.getTime() < today.getTime()) continue
     const windows = props.windowsFor(day)
-    const pickedHere = !!picked.value && sameDay(picked.value, day)
+    const pickedHere = picked.value.some((p) => sameDay(p, day))
     if (windows && windows.length === 0 && !pickedHere) continue
     const at = (m: number) => {
       const d = new Date(day)
@@ -582,7 +595,7 @@ const week = computed<DaySlots[]>(() => {
       plan: target.value,
     }).map((m) => {
       const d = at(m)
-      const state: SlotState = picked.value?.getTime() === d.getTime() ? 'picked' : !isFree(d) ? 'busy' : target.value?.getTime() === d.getTime() ? 'plan' : 'free'
+      const state: SlotState = isPicked(d) ? 'picked' : !isFree(d) ? 'busy' : target.value?.getTime() === d.getTime() ? 'plan' : 'free'
       return { at: d, state }
     })
     out.push({ day, slots })
@@ -596,22 +609,31 @@ const weekLabel = computed(() => {
 })
 const weekHasTimes = computed(() => week.value.some((d) => d.slots.some((s) => s.state !== 'busy')))
 function pick(at: Date) {
-  if (props.readOnly || booked.value || discharging.value) return
-  picked.value = picked.value?.getTime() === at.getTime() ? null : at
+  if (props.readOnly || booked.value.length || discharging.value) return
+  picked.value = isPicked(at) ? picked.value.filter((p) => p.getTime() !== at.getTime()) : [...picked.value, at].sort((x, y) => x.getTime() - y.getTime())
+}
+/** "Elegir en el calendario", carrying the times already ticked. */
+function bookOnCalendar() {
+  emit('book-on-calendar', picked.value.map((d) => pickedPlaces.get(d.getTime()) ?? { at: d.toISOString(), roomId: a.value.room_id, clinicId: a.value.clinic_id ?? null }))
 }
 
 // ---- The one button ----------------------------------------------------
 const working = ref(false)
 const error = ref('')
 
-const willCharge = computed(() => checkoutOffered.value && !charged.value && !!checkout.value?.canProcess)
+// While the detailed charge ("Dividir el pago o cambiar un precio") is open,
+// its own button charges: the footer's never charges through the quick one
+// hidden behind it, but still books, sells and starts the plan.
+const willCharge = computed(() => !billingOpen.value && checkoutOffered.value && !charged.value && !!checkout.value?.canProcess)
 const willRenew = computed(() => !!pending.value?.renewal && !props.readOnly)
 // Paid ahead and now happened: nothing to charge, but the visit is still open
 // (VisitCheckout's finishable), so the button closes it.
-const willFinish = computed(() => !!checkout.value?.finishable && !charged.value && !props.readOnly)
-const willBook = computed(() => !!picked.value && !booked.value && !props.readOnly && !discharging.value)
+const willFinish = computed(() => !billingOpen.value && !!checkout.value?.finishable && !charged.value && !props.readOnly)
+const willBook = computed(() => picked.value.length > 0 && !booked.value.length && !props.readOnly && !discharging.value)
 const willPlan = computed(() => planChoiceShown.value && !!planChoice.value && !planApplied.value)
-const pickedLabel = computed(() => (picked.value ? `${slotDay(picked.value)} · ${formatTime(picked.value)}` : ''))
+const whenLabel = (d: Date) => `${slotDay(d)} · ${formatTime(d)}`
+/** "lun 7 · 11:20", or "3 citas" when several are ticked. */
+const pickedLabel = computed(() => (picked.value.length === 1 ? whenLabel(picked.value[0]!) : picked.value.length > 1 ? t(`${picked.value.length} visits`, `${picked.value.length} citas`) : ''))
 
 /** "Cobrar con bono, vender Bono 10 y reservar lun 7 · 11:25", from what is ticked. */
 function joined(parts: string[], and: string) {
@@ -654,24 +676,28 @@ function label() {
 }
 const nothingToDo = computed(() => !willCharge.value && !willFinish.value && !willRenew.value && !willPlan.value && !willBook.value)
 /** "Procesar"; "Listo" when nothing is left to do, and the press only closes. */
-const primaryLabel = computed(() => (working.value ? t('Working…', 'Un momento…') : nothingToDo.value ? t('Done', 'Listo') : t('Process', 'Procesar')))
+// With the detailed charge open and the visit not charged yet, the button
+// does not charge, so it says what it does ("Reservar lun 7 · 11:20") rather
+// than "Procesar", which reads as taking the money.
+const primaryLabel = computed(() => (working.value ? t('Working…', 'Un momento…') : nothingToDo.value ? t('Done', 'Listo') : billingOpen.value && !charged.value ? label() : t('Process', 'Procesar')))
 /** What "Procesar" is about to do, as a sentence: its tooltip. */
 const primaryDescription = computed(() => label())
 const busy = computed(() => working.value || marking.value || !!checkout.value?.busy || !!pending.value?.busy || renewal.busy.value)
 
-async function bookNext(start: Date): Promise<boolean> {
+/** Books one next visit at `start`; its id, or null with `error` set. */
+async function bookNext(start: Date): Promise<string | null> {
   const end = new Date(start.getTime() + nextDurationMin.value * 60000)
-  // The room of the column it was clicked in, when it is the time picked on
+  // The room of the column it was clicked in, when it is a time picked on
   // the calendar; any other time keeps this visit's room.
-  const fromCalendar = props.initialPick && new Date(props.initialPick.at).getTime() === start.getTime()
+  const place = pickedPlaces.get(start.getTime())
   const { data: created, error: err } = await supabase
     .from('appointments')
     .insert({
       account_id: store.accountId!,
       // The clinic of the column picked in, else this visit's own.
-      clinic_id: ((fromCalendar ? props.initialPick!.clinicId : null) ?? a.value.clinic_id ?? store.currentClinicId)!,
+      clinic_id: ((place ? place.clinicId : null) ?? a.value.clinic_id ?? store.currentClinicId)!,
       patient_id: a.value.patient_id,
-      room_id: fromCalendar ? props.initialPick!.roomId : a.value.room_id,
+      room_id: place ? place.roomId : a.value.room_id,
       practitioner_id: a.value.practitioner_id,
       appointment_type_id: nextTypeId.value || null,
       starts_at: start.toISOString(),
@@ -682,12 +708,35 @@ async function bookNext(start: Date): Promise<boolean> {
     .single()
   if (err || !created) {
     error.value = err?.message ?? t('Could not book the next visit.', 'No se ha podido reservar la próxima cita.')
-    return false
+    return null
   }
   fire('appointment.booked', { patientId: a.value.patient_id, appointmentId: created.id })
-  if (sendConfirmation.value) useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: created.id } }).catch(() => {})
-  booked.value = start
-  return true
+  return created.id
+}
+
+/**
+ * Every time ticked, in order, with ONE confirmation for them all -- the
+ * first visit and the list of dates (send-series-confirmation) when there
+ * are several, as the staff app's bookMany sends -- not a WhatsApp per visit.
+ * A failure stops there: what was booked stays booked and leaves the ticked
+ * list, so pressing again does not book it twice.
+ */
+async function bookPicked(): Promise<boolean> {
+  const ids: string[] = []
+  let ok = true
+  for (const start of [...picked.value].sort((x, y) => x.getTime() - y.getTime())) {
+    const id = await bookNext(start)
+    if (!id) {
+      ok = false
+      break
+    }
+    ids.push(id)
+    booked.value = [...booked.value, start]
+    picked.value = picked.value.filter((p) => p.getTime() !== start.getTime())
+  }
+  if (sendConfirmation.value && ids.length === 1) useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: ids[0] } }).catch(() => {})
+  if (sendConfirmation.value && ids.length > 1) useStaffFetch('/api/appointments/send-series-confirmation', { method: 'POST', body: { appointmentIds: ids } }).catch(() => {})
+  return ok
 }
 
 /** Does what is ticked, in order: charge, sell the renewal, what comes after the plan, book. */
@@ -729,10 +778,10 @@ async function run() {
       planApplied.value = true
       emit('changed')
     }
-    if (booking && picked.value) {
-      const ok = await bookNext(picked.value)
+    if (booking && picked.value.length) {
+      const ok = await bookPicked()
+      if (booked.value.length) emit('changed')
       if (!ok) return
-      emit('changed')
     }
     emit('close')
   } finally {
@@ -1233,13 +1282,13 @@ watch(billingOpen, (open) => {
           </div>
 
           <!-- The plan chosen and when its first visit falls; "cambiar" opens its type, name and cadence. -->
-          <div v-if="planFollows && !booked" class="flex items-center gap-2 text-[12.5px]" data-cy="checkout-plan-summary">
+          <div v-if="planFollows && !booked.length" class="flex items-center gap-2 text-[12.5px]" data-cy="checkout-plan-summary">
             <span class="min-w-0 truncate text-ink-700">{{ planNextLabel }}</span>
             <button v-if="!readOnly && !planApplied" type="button" class="shrink-0 rounded-ctlSm px-1 text-[12px] text-brand-text hover:bg-brand-tint" :aria-expanded="planEditing" data-cy="checkout-plan-change" @click="planEditing = !planEditing">
               {{ planEditing ? t('Done', 'Listo') : t('change', 'cambiar') }}
             </button>
           </div>
-          <div v-if="planFollows && planEditing && !booked" class="flex flex-col gap-2.5 rounded-ctl border border-line p-2.5" data-cy="checkout-plan-editor">
+          <div v-if="planFollows && planEditing && !booked.length" class="flex flex-col gap-2.5 rounded-ctl border border-line p-2.5" data-cy="checkout-plan-editor">
             <label class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
               {{ t('Name', 'Nombre') }}
               <input v-model="renewal.name.value" class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11" data-cy="checkout-plan-name" />
@@ -1247,7 +1296,7 @@ watch(billingOpen, (open) => {
             <AppointmentsPlanShapeFields v-model="renewal.shape.value" cy-prefix="checkout-plan" />
           </div>
 
-          <label v-if="!readOnly && !booked && nextTypes.length && !discharging && (!planFollows || planEditing)" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
+          <label v-if="!readOnly && !booked.length && nextTypes.length && !discharging && (!planFollows || planEditing)" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
             {{ t('Type', 'Tipo') }}
             <select :value="nextTypeId" class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11" data-cy="checkout-next-type" @change="chooseNextType(($event.target as HTMLSelectElement).value)">
               <option value="">{{ t('No type', 'Sin tipo') }}</option>
@@ -1269,17 +1318,17 @@ watch(billingOpen, (open) => {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
               </button>
             </div>
-            <div v-if="weekHasTimes" role="radiogroup" :aria-label="t('Next visit', 'Próxima cita')" class="grid gap-1.5" :style="{ gridTemplateColumns: `repeat(${week.length}, minmax(0, 1fr))` }">
+            <div v-if="weekHasTimes" role="group" :aria-label="t('Next visits', 'Próximas citas')" class="grid gap-1.5" :style="{ gridTemplateColumns: `repeat(${week.length}, minmax(0, 1fr))` }">
               <div v-for="d in week" :key="d.day.getTime()" class="flex min-w-0 flex-col gap-1.5">
                 <span class="truncate text-center text-[11.5px] font-normal capitalize text-ink-700">{{ slotDay(d.day) }}</span>
                 <button
                   v-for="s in d.slots"
                   :key="s.at.getTime()"
                   type="button"
-                  role="radio"
+                  role="checkbox"
                   :aria-checked="s.state === 'picked'"
                   :aria-label="`${slotDay(s.at)} ${formatTime(s.at)}${s.state === 'busy' ? ` · ${t('taken', 'ocupado')}` : s.state === 'plan' ? ` · ${t('the plan\'s', 'la del plan')}` : ''}`"
-                  :disabled="s.state === 'busy' || readOnly || !!booked"
+                  :disabled="s.state === 'busy' || readOnly || !!booked.length"
                   class="h-[30px] w-full rounded-ctlSm border tabular-nums text-[11.5px]"
                   :class="{
                     'border-brand bg-brand font-normal text-brand-on': s.state === 'picked',
@@ -1297,28 +1346,32 @@ watch(billingOpen, (open) => {
             </div>
             <p v-else class="text-[13px] text-ink-muted" data-cy="checkout-week-empty">{{ t('No free time this week for this practitioner.', 'No hay huecos libres esta semana para este profesional.') }}</p>
           </template>
-          <p v-if="!readOnly && !booked && !picked" class="text-[12px] text-ink-muted" data-cy="checkout-pick-hint">
+          <p v-if="!readOnly && !booked.length && !picked.length" class="text-[12px] text-ink-muted" data-cy="checkout-pick-hint">
             {{ hasNext ? t('They already have a visit booked; tick a time to book another.', 'Ya tiene próxima cita; marca una hora para reservar otra.') : t('No time ticked: tick one to book it.', 'Ninguna hora marcada: marca una para reservarla.') }}
           </p>
+          <p v-else-if="!readOnly && !booked.length" class="text-[12px] text-ink-muted" data-cy="checkout-pick-more">
+            {{ t('Tick more times to book several.', 'Marca más horas para reservar varias.') }}
+          </p>
           <button
-            v-if="!readOnly && !booked"
+            v-if="!readOnly && !booked.length"
             type="button"
             class="-mx-1 flex items-center gap-1.5 self-start rounded-ctlSm px-1 py-1 text-[13px] font-normal text-brand-text hover:bg-brand-tint"
             data-cy="checkout-book-on-calendar"
-            @click="emit('book-on-calendar')"
+            @click="bookOnCalendar"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
             {{ t('Pick on the calendar', 'Elegir en el calendario') }}
           </button>
-          <label v-if="!readOnly && !booked" class="flex items-center gap-3 text-[12.5px] text-ink-muted">
+          <label v-if="!readOnly && !booked.length" class="flex items-center gap-3 text-[12.5px] text-ink-muted">
             <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>
             <SettingsToggle v-model="sendConfirmation" :aria-label="t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp')" data-cy="checkout-send-confirmation" />
           </label>
           </template>
-          <p v-if="booked" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`Booked ${slotDay(booked)} · ${formatTime(booked)}`, `Reservada ${slotDay(booked)} · ${formatTime(booked)}`) }}</p>
+          <p v-if="booked.length === 1" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`Booked ${whenLabel(booked[0]!)}`, `Reservada ${whenLabel(booked[0]!)}`) }}</p>
+          <p v-else-if="booked.length" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`${booked.length} visits booked`, `${booked.length} citas reservadas`) }}</p>
 
           <h4 class="mt-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</h4>
-          <ul v-if="futures.length || (picked && !booked)" class="flex flex-col gap-1.5" data-cy="checkout-dialog-futures">
+          <ul v-if="futures.length || picked.length" class="flex flex-col gap-1.5" data-cy="checkout-dialog-futures">
             <!-- Each in its type's colour, as the patient record's Citas tab marks them. -->
             <li v-for="f in futures" :key="f.id" class="relative flex items-center gap-2 rounded-ctl border border-line bg-surface py-1.5 pl-4 pr-2.5" data-cy="checkout-dialog-future">
               <UiAppointmentTypeBar :color="f.appointment_types?.color" />
@@ -1329,11 +1382,23 @@ watch(billingOpen, (open) => {
               <UiBtn v-if="!readOnly" size="sm" :data-cy="`checkout-dialog-move-${f.id}`" @click="emit('reschedule', f.id)">{{ t('Move', 'Mover') }}</UiBtn>
             </li>
             <!-- What the button is about to book, where it will sit. -->
-            <li v-if="picked && !booked" class="relative flex items-center gap-2 rounded-ctl border border-dashed border-brand-tintDeepBorder bg-brand-tint py-1.5 pl-4 pr-2.5" data-cy="checkout-dialog-new">
+            <li v-for="p in picked" :key="p.getTime()" class="relative flex items-center gap-2 rounded-ctl border border-dashed border-brand-tintDeepBorder bg-brand-tint py-1.5 pl-4 pr-2.5" data-cy="checkout-dialog-new">
               <UiAppointmentTypeBar :color="nextType?.color" />
-              <p class="min-w-0 flex-1 text-[13px] font-normal text-brand-text"><span class="capitalize">{{ slotDay(picked) }}</span> · <span class="tabular-nums">{{ formatTime(picked) }}</span></p>
+              <p class="min-w-0 flex-1 text-[13px] font-normal text-brand-text"><span class="capitalize">{{ slotDay(p) }}</span> · <span class="tabular-nums">{{ formatTime(p) }}</span></p>
               <span class="truncate text-[12px] text-ink-muted">{{ nextTypeName }}</span>
               <UiPill tone="brand">{{ t('new', 'nueva') }}</UiPill>
+              <!-- A time picked on the calendar may be in a week not on screen: untick it here. -->
+              <button
+                v-if="!readOnly"
+                type="button"
+                class="-mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11"
+                :disabled="busy"
+                :aria-label="t(`Untick ${whenLabel(p)}`, `Desmarcar ${whenLabel(p)}`)"
+                data-cy="checkout-dialog-new-remove"
+                @click="pick(p)"
+              >
+                <UiCloseIcon />
+              </button>
             </li>
           </ul>
           <p v-else class="text-[12.5px] text-ink-muted">{{ t('Nothing booked after today.', 'No tiene nada reservado después de hoy.') }}</p>
@@ -1358,8 +1423,12 @@ watch(billingOpen, (open) => {
         </div>
         <p v-if="error" role="alert" class="min-w-0 flex-1 text-[13px] text-danger-text" data-cy="checkout-dialog-error">{{ error }}</p>
         <span v-else class="flex-1" />
-        <!-- While the detailed charge is open, its own button charges. -->
-        <template v-if="billingOpen" />
+        <!-- While the detailed charge is open, its own button charges; this one
+             stays for what else is ticked (the next visits, the plan), and once
+             the visit is charged there -- 0 € included -- to close. It used to
+             be gone whenever the detailed charge was open, so a visit repriced
+             to 0 € there could not book its next visit. -->
+        <template v-if="billingOpen && !charged && nothingToDo" />
         <template v-else-if="leadsWithCheckin">
           <!-- The clinic checks patients in and this one has not been: that
                leads, and the charge waits beside it for when they come out

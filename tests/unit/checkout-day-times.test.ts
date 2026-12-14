@@ -52,6 +52,16 @@ describe('checkout next-visit times', () => {
     expect(hhmm(checkoutDayTimes({ ...base, windows: [], anchorMin: 600, picked: at(18) }))).toEqual(['18:00'])
   })
 
+  it('keeps every time picked on the day, even more than fit, and never swaps one out', () => {
+    const picked = [at(18), at(19), at(12)]
+    const times = hhmm(checkoutDayTimes({ ...base, windows: split, anchorMin: 600, max: 2, picked, plan: at(17) }))
+    expect(times).toEqual(expect.arrayContaining(['12:00', '18:00', '19:00']))
+    // Another day's picks are not this day's.
+    const other = new Date(at(18))
+    other.setDate(other.getDate() + 1)
+    expect(checkoutDayTimes({ ...base, windows: [], anchorMin: 600, picked: [other] })).toEqual([])
+  })
+
   it("drops the plan's time when it is outside the hours, keeps it inside", () => {
     expect(hhmm(checkoutDayTimes({ ...base, windows: split, anchorMin: 600, max: 1, plan: at(15) }))).toEqual(['10:00'])
     expect(hhmm(checkoutDayTimes({ ...base, windows: split, anchorMin: 600, max: 1, plan: at(17) }))).toEqual(['17:00'])

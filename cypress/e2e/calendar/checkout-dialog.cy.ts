@@ -261,6 +261,56 @@ describe('The one-screen checkout', () => {
 
   // "Eliminar la cita", the footer's bin icon: the question used to open
   // inside a hidden tab, so nothing showed and nothing was deleted.
+  // Several next visits at once, as the staff app books them (8 Dec 2026):
+  // times ticked in the week stay ticked through "Elegir en el calendario",
+  // the one picked there joins them, and the one button books them all.
+  it('books several next visits in one press, from the week and the calendar', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+        const startsAt = tenMinutesAgo()
+        seedVisit(account, null, 'Varias', 'Citas', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(({ patientId, appointmentId }) => {
+          cy.login(account.email, account.password)
+          openSalida('Varias Citas')
+          cy.get('[data-cy=checkout-dialog]').within(() => {
+            cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]', { timeout: 15000 }).eq(0).click()
+            cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').eq(0).click()
+            cy.get('[data-cy=checkout-slot][data-state=picked]').should('have.length', 2)
+            cy.get('[data-cy=checkout-dialog-new]').should('have.length', 2)
+            // Unticked from the list as from the week.
+            cy.get('[data-cy=checkout-dialog-new-remove]').first().click()
+            cy.get('[data-cy=checkout-dialog-new]').should('have.length', 1)
+            cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').eq(1).click()
+            cy.get('[data-cy=checkout-dialog-new]').should('have.length', 2)
+            cy.get('[data-cy=checkout-book-on-calendar]').click()
+          })
+
+          // Tomorrow at 09:30, as in the spec above.
+          cy.get('[aria-label="Next"]').click()
+          cy.get('[data-cal-col]').first().then(($c) => {
+            const px = $c[0]!.getBoundingClientRect().height / 12
+            cy.wrap($c).click(30, px * 1.5 + 5)
+          })
+          cy.get('[data-cy=checkout-dialog], [data-cy=confirm-dialog]', { timeout: 15000 }).then(($el) => {
+            if ($el.is('[data-cy=confirm-dialog]')) cy.get('[data-cy=confirm-dialog-confirm]').click()
+          })
+
+          cy.get('[data-cy=checkout-dialog]', { timeout: 15000 }).within(() => {
+            cy.get('[data-cy=checkout-dialog-new]', { timeout: 15000 }).should('have.length', 3).and('contain', '09:30')
+            cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'book 3 visits')
+            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
+          })
+          cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+
+          cy.task<{ id: string; status: string; appointment_type_id: string | null }[]>('db:selectRows', { table: 'appointments', columns: 'id, status, appointment_type_id', match: { patient_id: patientId } }).then((rows) => {
+            const next = rows.filter((r) => r.id !== appointmentId)
+            expect(next, 'three next visits').to.have.length(3)
+            expect(next.every((r) => r.status === 'booked' && r.appointment_type_id === type.id)).to.eq(true)
+          })
+        })
+      })
+    })
+  })
+
   it('deletes the visit from the footer on the first try', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {

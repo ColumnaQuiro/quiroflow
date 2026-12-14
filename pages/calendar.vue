@@ -3792,7 +3792,7 @@ function openCheckout(appt: AppointmentRow, tab: 'salida' | 'cita' | 'cobro' = '
   checkoutAppointment.value = appt
   // A time picked on the calendar belongs to the window it was picked for,
   // and is set again right after this by the pick that reopens it.
-  checkoutPick.value = null
+  checkoutPicks.value = null
 }
 // Looked up by id in the live list, as openAppointment is: a step taken in the
 // window reloads the grid, and the window is handed the fresh row.
@@ -3823,14 +3823,22 @@ const checkoutPanel = computed(() => {
 // new-appointment side panel instead, which took the visit out of the window
 // it was being charged in.
 const pickingNextFor = ref<AppointmentRow | null>(null)
-/** The time picked on the calendar, handed to the window as it reopens. */
-const checkoutPick = ref<{ at: string; roomId: string | null; clinicId?: string | null } | null>(null)
+type NextPick = { at: string; roomId: string | null; clinicId?: string | null }
+/**
+ * The times ticked in the window, handed to it as it reopens: the ones it
+ * had ticked when it went to the calendar, and the one just picked there.
+ * Several next visits can be booked at once, so a pick adds to them.
+ */
+const checkoutPicks = ref<NextPick[] | null>(null)
+/** What the window had ticked when "Elegir en el calendario" closed it. */
+let picksBeforeCalendar: NextPick[] = []
 // Either pick mode: a slot click picks rather than books.
 const picking = computed(() => !!reschedulingAppointment.value || !!pickingNextFor.value)
-function checkoutBookOnCalendar() {
+function checkoutBookOnCalendar(picks: NextPick[] = []) {
   const row = checkoutRow.value
   checkoutAppointment.value = null
-  checkoutPick.value = null
+  checkoutPicks.value = null
+  picksBeforeCalendar = picks
   if (!row || readOnly.value) return
   reschedulingAppointment.value = null
   pickingNextFor.value = row
@@ -3839,11 +3847,13 @@ function checkoutBookOnCalendar() {
 function cancelPickNext() {
   const row = pickingNextFor.value
   pickingNextFor.value = null
-  if (row) openCheckout(row)
+  if (!row) return
+  openCheckout(row)
+  checkoutPicks.value = picksBeforeCalendar.length ? picksBeforeCalendar : null
 }
 function closeCheckout() {
   checkoutAppointment.value = null
-  checkoutPick.value = null
+  checkoutPicks.value = null
 }
 // clinicId: the clinic of the column picked in, which differs from the
 // sidebar's only under «Todas las clínicas».
@@ -3872,7 +3882,8 @@ async function pickNextVisitSlot(day: Date, time: string, roomId: string | null,
   const place = () => {
     pickingNextFor.value = null
     openCheckout(src)
-    checkoutPick.value = { at: startsAt.toISOString(), roomId, clinicId }
+    const at = startsAt.toISOString()
+    checkoutPicks.value = [...picksBeforeCalendar.filter((p) => new Date(p.at).getTime() !== startsAt.getTime()), { at, roomId, clinicId }]
   }
   // Going back leaves the pick on: the next click is another try.
   if (clashes.length) {
@@ -3891,7 +3902,7 @@ onMounted(() => window.addEventListener('keydown', onPickKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onPickKey))
 function checkoutReschedule(appointmentId: string) {
   checkoutAppointment.value = null
-  checkoutPick.value = null
+  checkoutPicks.value = null
   // Their future visit is usually outside the range on screen: read it, then
   // hand it to the same reschedule mode the panel's "Move" starts.
   void supabase
@@ -6215,7 +6226,7 @@ function showNowLineOn(day: Date) {
       :step-min="SLOT_MIN"
       :windows-for="checkoutWindowsFor"
       :read-only="readOnly"
-      :initial-pick="checkoutPick"
+      :initial-picks="checkoutPicks"
       @close="closeCheckout"
       @changed="reloadAfterChange()"
       @reschedule="checkoutReschedule"

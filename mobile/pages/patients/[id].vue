@@ -17,7 +17,8 @@
 //
 // Each section loads on its own, in parallel, with its own skeleton and its
 // own error, so a slow or failing one does not hold up or blank the rest.
-import { formatEur } from '../../../utils/billing'
+import { formatEur, formatShortDateYear } from '../../../utils/billing'
+import { bonoExpiryLine, bonoLocalToday } from '../../../utils/bonoExpiry'
 import { openEndedPlanLabel, planVisitsToBook } from '../../../utils/planRenewal'
 import { formatPhoneDisplay, toE164 } from '../../../utils/phone'
 import { patientGoalItems } from '../../../utils/patientGoals'
@@ -240,6 +241,30 @@ const bonoSummary = computed(() => {
   const left = list.reduce((sum, p) => sum + Math.max(0, p.sessions_total - p.sessions_used), 0)
   const sub = list.length === 1 ? `${list[0].package_name}${list[0].shared && list[0].ownerName ? ` · ${t('shared by', 'de')} ${list[0].ownerName}` : ''}` : t(`${list.length} bonos`, `${list.length} bonos`)
   return { left, sub }
+})
+// Bono dates in the web Billing tab's words (utils/bonoExpiry.bonoExpiryLine).
+// Live: the bono that expires first, «caduca el 14 dic 2027», amber in its
+// last 30 days -- with several bonos only then, and with its name, because the
+// figure above adds them all up. Expired with sessions never used: «Caducado
+// el 3 dic 2026 · 4 sin usar», greyed, newest first. Neither offers a session:
+// the checkout's bonos leave expired ones out (useVisitCharging), and the
+// database refuses one.
+const { preference: lang } = useLang()
+const bonoDay = (day: string) => formatShortDateYear(`${day}T12:00:00`, lang.value)
+const bonoExpiryNote = computed(() => {
+  const list = money.activePackages.value
+  const first = list.filter((p) => p.expires_at).sort((a, b) => a.expires_at!.localeCompare(b.expires_at!))[0]
+  if (!first) return null
+  const line = bonoExpiryLine(first, bonoLocalToday(), t, bonoDay)
+  if (!line || line.state === 'expired') return null
+  if (list.length === 1) return line
+  return line.state === 'soon' ? { ...line, text: `${first.package_name} · ${line.text}` } : null
+})
+const expiredBonoLines = computed(() => {
+  const today = bonoLocalToday()
+  return [...money.expiredPackages.value]
+    .sort((a, b) => (b.expires_at ?? '').localeCompare(a.expires_at ?? ''))
+    .map((p) => ({ id: p.id, name: p.package_name, text: bonoExpiryLine(p, today, t, bonoDay)?.text ?? '' }))
 })
 
 // -- Forms (patient_docs) -----------------------------------------------------
@@ -553,6 +578,8 @@ onMounted(() => {
                 <template v-else>
                   <span class="block text-[14px] font-normal text-ink-900">{{ bonoSummary ? `${bonoSummary.left} ${bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones')}` : t('None active', 'Ninguno activo') }}</span>
                   <span v-if="money.bonoValueCents.value > 0" class="block text-[12.5px] tabular-nums text-ink-muted2" data-cy="patient-summary-bono-value">{{ t(`${formatEur(money.bonoValueCents.value)} unused`, `${formatEur(money.bonoValueCents.value)} sin usar`) }}</span>
+                  <span v-if="bonoExpiryNote?.state === 'soon'" class="block truncate text-[12.5px] text-warning-text" data-cy="patient-summary-bono-expiry">{{ bonoExpiryNote.text }}</span>
+                  <span v-else-if="!bonoSummary && expiredBonoLines[0]" class="block truncate text-[12.5px] text-ink-faint" data-cy="patient-summary-bono-expired">{{ expiredBonoLines[0].text }}</span>
                 </template>
               </button>
               <button type="button" class="rounded-card border border-line bg-surface px-3.5 py-3 text-left shadow-card" data-cy="patient-summary-balance" @click="setTab('money')">
@@ -649,10 +676,18 @@ onMounted(() => {
                 <p class="text-[14px] font-normal text-ink-900" data-cy="patient-bonos">{{ bonoSummary.left }} {{ bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones') }}</p>
                 <p class="truncate text-[12.5px] text-ink-muted2">{{ bonoSummary.sub }}</p>
                 <p v-if="money.bonoValueCents.value > 0" class="text-[12.5px] tabular-nums text-ink-muted2" data-cy="patient-bono-value">{{ t(`${formatEur(money.bonoValueCents.value)} unused`, `${formatEur(money.bonoValueCents.value)} sin usar`) }}</p>
+                <p v-if="bonoExpiryNote" class="truncate text-[12.5px]" :class="bonoExpiryNote.state === 'soon' ? 'text-warning-text' : 'text-ink-muted2'" data-cy="patient-bono-expiry">{{ bonoExpiryNote.text }}</p>
               </template>
               <template v-else>
                 <p class="text-[14px] font-semibold text-ink-900" data-cy="patient-bonos">{{ t('None active', 'Ninguno activo') }}</p>
               </template>
+              <!-- Expired with sessions left: greyed, said, and nothing to use. -->
+              <div v-if="!money.loading.value && expiredBonoLines.length" class="mt-1.5 space-y-0.5" data-cy="patient-bonos-expired">
+                <p v-for="b in expiredBonoLines" :key="b.id" class="text-[12.5px] text-ink-faint">
+                  <span class="block truncate">{{ b.name }}</span>
+                  <span class="block">{{ b.text }}</span>
+                </p>
+              </div>
             </section>
             <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3">
               <h2 class="mb-1.5 text-[13px] font-normal text-ink-muted">{{ t('Balance', 'Saldo') }}</h2>

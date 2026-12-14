@@ -20,9 +20,13 @@ const { patient } = useIdentity()
 const { features } = usePatientAppExtras()
 const patientId = computed(() => patient.value?.id ?? '')
 
-const { loading: moneyLoading, outstandingCents, creditLedgerCents, activePackages, activeMembership, refresh: refreshMoney } = usePatientFinancialSummary(
+const { loading: moneyLoading, outstandingCents, creditLedgerCents, activePackages, expiredPackages, activeMembership, refresh: refreshMoney } = usePatientFinancialSummary(
   () => patientId.value,
 )
+// The live bonos, then the expired ones with sessions they never used, greyed
+// («Caducado el 3 dic 2026 · 4 sin usar»): the first thing someone whose bono
+// vanished from this list would ask the desk about.
+const shownPackages = computed(() => [...activePackages.value, ...expiredPackages.value])
 
 // Fresh figures each time this screen is shown again and when the app comes
 // back to the front -- see PatientHome.vue: the cached summary otherwise kept
@@ -79,15 +83,16 @@ function eur(cents: number) {
     <div v-if="features.bonos" class="mt-3">
       <PatientCard :title="t('Your packages', 'Tus bonos')">
         <div v-if="moneyLoading"><UiSkeleton class="h-10 w-full rounded-ctl" /></div>
-        <div v-else-if="activePackages.length > 0" class="space-y-4">
+        <div v-else-if="shownPackages.length > 0" class="space-y-4">
           <PatientBonoProgress
-            v-for="pkg in activePackages"
+            v-for="pkg in shownPackages"
             :key="pkg.id"
             :name="pkg.package_name"
             :sessions-total="pkg.sessions_total"
             :sessions-used="pkg.sessions_used"
             :shared-by="pkg.shared ? pkg.ownerName : undefined"
             :wallet-id="pkg.shared || !features.wallet ? undefined : pkg.id"
+            :expires-at="pkg.expires_at"
           />
           <p v-if="activeMembership" class="border-t border-line-divider pt-3 text-[12.5px] text-ink-muted">
             {{ t(`${activeMembership.membership_name} membership active`, `Membresía ${activeMembership.membership_name} activa`) }}

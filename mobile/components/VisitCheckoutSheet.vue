@@ -28,7 +28,8 @@
 // strong colour, the red flag the only red. Opened by a tap on a visit in the
 // agenda, from Mi día ("Detalles de la cita", "No ha venido"), and by the
 // visit screen's "Terminar visita" once the note is signed.
-import { formatEur } from '../../utils/billing'
+import { formatEur, formatShortDateYear } from '../../utils/billing'
+import { bonoExpiryLine, bonoLocalToday } from '../../utils/bonoExpiry'
 import { appointmentStage, hasArrived, isUnconfirmedStage, salidaLeadsWith } from '../../utils/appointmentStage'
 import { carePlanGapDays } from '../../utils/carePlanCadence'
 import { nextVisitInLabel } from '../../utils/planRenewal'
@@ -263,6 +264,12 @@ const bonoCard = computed(() => {
 })
 const formsLine = computed(() => (props.pendingForms > 0 ? t('Forms not filled in', 'Formularios sin hacer') : ''))
 // "quedan 4 → 3 después de hoy": a bono's sessions once this visit draws one.
+// «caduca el 14 dic 2027» under a bono offered here, amber in its last 30
+// days. Expired bonos are not offered at all (useVisitCharging leaves them out).
+function bonoExpiryNote(p: { expires_at?: string | null; sessions_total: number; sessions_used: number }) {
+  const line = bonoExpiryLine(p, bonoLocalToday(), t, (day) => formatShortDateYear(`${day}T12:00:00`, lang.value))
+  return line && line.state !== 'expired' ? line : null
+}
 function bonoLeftLabel(p: { sessions_total: number; sessions_used: number }) {
   const n = p.sessions_total - p.sessions_used
   return isToday.value ? t(`${n} left → ${n - 1} after today`, `quedan ${n} → ${n - 1} después de hoy`) : t(`${n} left → ${n - 1} after this visit`, `quedan ${n} → ${n - 1} después de esta cita`)
@@ -981,6 +988,7 @@ async function run() {
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-[15px] text-ink-900">{{ p.package_name }}</span>
                 <span v-if="p.shared" class="block text-[12.5px] text-ink-muted">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</span>
+                <span v-if="bonoExpiryNote(p)" class="block text-[12.5px]" :class="bonoExpiryNote(p)!.state === 'soon' ? 'text-warning-text' : 'text-ink-muted'" data-cy="checkout-bono-expiry">{{ bonoExpiryNote(p)!.text }}</span>
               </span>
               <span class="shrink-0 text-right text-[12.5px] leading-tight tabular-nums text-ink-muted">{{ bonoLeftLabel(p) }}</span>
             </button>

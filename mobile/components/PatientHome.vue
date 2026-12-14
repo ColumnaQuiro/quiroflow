@@ -4,7 +4,8 @@ let shownBefore = false
 </script>
 
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatEur, formatShortDateYear } from '../../utils/billing'
+import { bonoExpiryLine, bonoLocalToday } from '../../utils/bonoExpiry'
 
 // The patient's home screen: a summary -- anything owed, when am I next in,
 // what do I have left -- and a way through to the rest.
@@ -80,6 +81,18 @@ const sessionsPct = computed(() => (sessionsTotal.value > 0 ? Math.round((sessio
 const onlyBono = computed(() => (activePackages.value.length === 1 ? activePackages.value[0]! : null))
 const bonoTitle = computed(() => onlyBono.value?.package_name ?? t('Your packages', 'Tus bonos'))
 const bonoSharedBy = computed(() => (onlyBono.value?.shared ? onlyBono.value.ownerName : undefined))
+// The date of the bono that expires first, as the Billing tab says it: «caduca
+// el 14 dic 2027», amber in its last 30 days. With several bonos only once it
+// is that close, and with the bono's name, since the figure above adds them up.
+const { preference: lang } = useLang()
+const bonoExpiry = computed(() => {
+  const first = activePackages.value.filter((p) => p.expires_at).sort((a, b) => a.expires_at!.localeCompare(b.expires_at!))[0]
+  if (!first) return null
+  const line = bonoExpiryLine(first, bonoLocalToday(), t, (day) => formatShortDateYear(`${day}T12:00:00`, lang.value))
+  if (!line || line.state === 'expired') return null
+  if (onlyBono.value) return line
+  return line.state === 'soon' ? { ...line, text: `${first.package_name} · ${line.text}` } : null
+})
 
 // At the clinic's hour, not the phone's: a patient whose phone is set to
 // another zone saw a visit booked for 10:00 as 09:00.
@@ -275,6 +288,7 @@ function eur(cents: number) {
             </p>
             <div class="mt-3 h-2 overflow-hidden rounded-full bg-chip-bg"><div class="h-2 rounded-full" :class="sessionsLeft <= 2 ? 'bg-warning-accent' : 'bg-brand'" :style="{ width: `${sessionsPct}%` }" /></div>
             <p v-if="bonoSharedBy" class="mt-2 text-[12.5px] text-ink-faint">{{ t(`Shared by ${bonoSharedBy}`, `Compartido por ${bonoSharedBy}`) }}</p>
+            <p v-if="bonoExpiry" class="mt-2 truncate text-[12.5px]" :class="bonoExpiry.state === 'soon' ? 'text-warning-text' : 'text-ink-faint'" data-cy="patient-home-bono-expiry">{{ bonoExpiry.text }}</p>
           </NuxtLink>
           <NuxtLink v-else-if="creditLedgerCents > 0" to="/billing" class="block rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-home-credit">
             <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Credit', 'Saldo') }}</p>

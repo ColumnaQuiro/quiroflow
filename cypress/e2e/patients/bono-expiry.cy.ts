@@ -17,12 +17,16 @@ describe('Bonos that expire', () => {
       cy.visit('/settings/packages')
       cy.get('[data-cy="settings-list"][data-ready="true"]').should('exist')
 
-      cy.get('[data-cy="package-add"]').click()
+      // clickUntil, as settings-lists does: a click before hydration opens
+      // nothing, and the panel then re-renders under the next command.
+      cy.clickUntil('[data-cy="package-add"]', '[data-cy="package-form"]')
       cy.get('[data-cy="package-name-input"]').type('Bono caduca')
       cy.get('[data-cy="package-sessions-input"]').clear().type('10')
       cy.get('[data-cy="package-price-input"]').type('380')
       cy.get('[data-cy="package-expiry-select"]').select('Expires')
-      cy.get('[data-cy="package-expiry-count"]').clear().type('6')
+      cy.get('[data-cy="package-expiry-count"]').should('have.value', '12')
+      cy.get('[data-cy="package-expiry-count"]').clear()
+      cy.get('[data-cy="package-expiry-count"]').type('6')
       cy.get('[data-cy="package-expiry-example"]').should('contain', 'Sold today, it expires on')
       cy.get('[data-cy="package-save"]').click()
 

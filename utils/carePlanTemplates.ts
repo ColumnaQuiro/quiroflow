@@ -1,7 +1,7 @@
 // Care plan templates (Settings > Care plans, migration care_plan_templates):
 // a care plan without a patient -- name, cadence, length, the phases after it,
 // its re-exam visits and how it is usually paid. Choosing one in "New care
-// plan" copies it into the plan; nothing points back at it. One per clinic is
+// plan" copies it into the plan; nothing points back at it. At most one per clinic is
 // the maintenance, what "Keep coming" in the end-of-plan review proposes.
 //
 // The same idea as PracticeHub 2.0's care plan templates, where a plan's

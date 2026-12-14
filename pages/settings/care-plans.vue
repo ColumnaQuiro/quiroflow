@@ -190,7 +190,13 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
             <template v-if="loading">
               <div v-for="i in 3" :key="i" class="flex min-h-[56px] items-center border-t border-line-row" aria-hidden="true"><UiSkeleton class="ml-10 h-4 w-64 rounded-ctlSm" /></div>
             </template>
-            <p v-else-if="!templates.length" class="border-t border-line-row py-4 text-[13.5px] text-ink-muted">{{ t('No templates yet.', 'Aún no hay plantillas.') }}</p>
+            <div v-else-if="!templates.length" class="flex flex-col items-start gap-3 border-t border-line-row py-6" data-cy="templates-empty">
+              <p class="text-[14.5px] text-ink-900">{{ t('No templates yet.', 'Aún no hay plantillas.') }}</p>
+              <p class="max-w-[520px] text-[13.5px] leading-snug text-ink-muted">
+                {{ t("Make the plans you use most, such as an initial phase, a corrective plan or maintenance, and start a patient's plan from them.", 'Crea los planes que más usas, como una fase inicial, un plan correctivo o el mantenimiento, y empieza el plan de un paciente desde ellos.') }}
+              </p>
+              <UiBtn variant="secondary" data-cy="template-new-first" @click="openPanel(null)">{{ t('Create the first template', 'Crear la primera plantilla') }}</UiBtn>
+            </div>
             <ol v-else :aria-label="t('Templates, in order', 'Plantillas, en orden')">
               <li
                 v-for="(tpl, i) in templates"

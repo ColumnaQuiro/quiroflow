@@ -77,7 +77,9 @@ interface Draft {
   sessions: string
   price: string
   concept: string
-  // Bonos that expire (20261214161824): '' is "does not expire".
+  // Bonos that expire (20261214161824). Kept apart from the length, so
+  // emptying the number to type another does not switch the rule off.
+  expires: boolean
   expiryCount: string
   expiryUnit: BonoExpiryUnit
   expiryFrom: BonoExpiryFrom
@@ -92,25 +94,26 @@ function open(p: PackageRow | null) {
   optEditing.value = null
   draft.value = p
     ? { id: p.id, name: p.name, sessions: String(p.session_count), price: centsText(p.price_cents), concept: p.invoice_concept ?? '', ...expiryDraftOf(p) }
-    : { id: null, name: '', sessions: '10', price: '', concept: '', expiryCount: '', expiryUnit: 'month', expiryFrom: 'purchase' }
+    : { id: null, name: '', sessions: '10', price: '', concept: '', expires: false, expiryCount: '12', expiryUnit: 'month', expiryFrom: 'purchase' }
   if (!p) nextTick(() => document.querySelector<HTMLInputElement>('[data-cy="package-name-input"]')?.focus())
 }
 function closePanel() {
   draft.value = null
 }
 
-function expiryDraftOf(p: PackageRow): Pick<Draft, 'expiryCount' | 'expiryUnit' | 'expiryFrom'> {
+function expiryDraftOf(p: PackageRow): Pick<Draft, 'expires' | 'expiryCount' | 'expiryUnit' | 'expiryFrom'> {
   const rule = readBonoExpiryRule(p)
-  return rule ? { expiryCount: String(rule.count), expiryUnit: rule.unit, expiryFrom: rule.from } : { expiryCount: '', expiryUnit: 'month', expiryFrom: 'purchase' }
+  return rule ? { expires: true, expiryCount: String(rule.count), expiryUnit: rule.unit, expiryFrom: rule.from } : { expires: false, expiryCount: '12', expiryUnit: 'month', expiryFrom: 'purchase' }
 }
 
 // "Caduca" picked with no length yet starts at 12 months: the commonest
 // case, and a number to change rather than a blank to work out.
 const draftExpires = computed({
-  get: () => (draft.value?.expiryCount ?? '') !== '',
+  get: () => draft.value?.expires ?? false,
   set: (on: boolean) => {
     if (!draft.value) return
-    draft.value.expiryCount = on ? '12' : ''
+    draft.value.expires = on
+    if (on && draft.value.expiryCount === '') draft.value.expiryCount = '12'
     save()
   },
 })

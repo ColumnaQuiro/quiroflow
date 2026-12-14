@@ -289,3 +289,45 @@ export function openingPaymentRows(dueCents: number, spendableCreditCents: numbe
     ? [{ method: 'credit', cents: fromCreditCents }, { method: defaultMethod, cents: restCents }]
     : [{ method: 'credit', cents: fromCreditCents }]
 }
+
+/** One part of a payment split in the quick checkout: what was typed in its box. */
+export interface SplitPart {
+  method: string
+  amount: string
+}
+
+// "20", "20,5", "20,50 €", "20.50" to cents; empty is 0, anything else NaN.
+// The same reading as utils/appointmentTypes parseEurosToCents, kept here
+// because this file imports nothing by value (see the top).
+function typedCents(text: string): number {
+  const raw = text.replace(/€/g, '').replace(/\s/g, '')
+  if (raw === '') return 0
+  const normal = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : /^\d+\.\d{1,2}$/.test(raw) ? raw : raw.replace(/\./g, '')
+  if (!/^\d+(\.\d{1,2})?$/.test(normal)) return Number.NaN
+  return Math.round(parseFloat(normal) * 100)
+}
+
+/**
+ * «Dividir el pago» inside the quick checkout (canvas CtDChVYB…, option A,
+ * 14 Dec 2026): what each part charges. Every part but the last is what was
+ * typed in it; the last is always the rest, so nobody has to add up. A part
+ * at 0 (or left empty) charges nothing and is dropped, as recordPayment drops
+ * it. Before this, paying a 50 € visit part in cash and part by card meant
+ * the detailed charge, which raised the receipt and then took each payment
+ * on its own.
+ *
+ * `error`: why it cannot be charged as typed -- an amount that is not one,
+ * or typed parts that add up to more than there is to charge.
+ */
+export function splitPaymentCents(
+  totalCents: number,
+  parts: SplitPart[],
+): { rows: { method: string; cents: number }[]; restCents: number; error: 'amount' | 'over' | null } {
+  if (parts.length === 0) return { rows: [], restCents: totalCents, error: null }
+  const typed = parts.slice(0, -1).map((p) => ({ method: p.method, cents: typedCents(p.amount) }))
+  if (typed.some((p) => Number.isNaN(p.cents))) return { rows: [], restCents: 0, error: 'amount' }
+  const restCents = totalCents - typed.reduce((n, p) => n + p.cents, 0)
+  if (restCents < 0) return { rows: [], restCents, error: 'over' }
+  const rows = [...typed, { method: parts[parts.length - 1]!.method, cents: restCents }].filter((r) => r.cents > 0)
+  return { rows, restCents, error: null }
+}

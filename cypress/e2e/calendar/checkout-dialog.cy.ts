@@ -21,11 +21,14 @@ function justStarted(): string {
   return new Date(Math.max(startOfToday.getTime(), Date.now() - 5 * 60000)).toISOString()
 }
 
-function openSalida(name: string) {
+// `practitionerId`: the calendar's tab, where the clinic has more than one
+// practitioner (it shows one at a time, and may open on the other one).
+function openSalida(name: string, practitionerId?: string) {
   cy.visit('/calendar', {
     onBeforeLoad: (win) => {
       win.localStorage.setItem('quiroflow-calendar-view-mode', 'day')
       win.localStorage.setItem('quiroflow-calendar-click-opens-panel', '0')
+      if (practitionerId) win.localStorage.setItem('quiroflow-calendar-practitioner', practitionerId)
     },
   })
   cy.contains('[data-cy=appt-block]', name, { timeout: 20000 }).click()
@@ -261,6 +264,97 @@ describe('The one-screen checkout', () => {
 
   // "Eliminar la cita", the footer's bin icon: the question used to open
   // inside a hidden tab, so nothing showed and nothing was deleted.
+  // Several next visits at once, as the staff app books them (8 Dec 2026):
+  // times ticked in the week stay ticked through "Elegir en el calendario",
+  // the one picked there joins them, and the one button books them all.
+  it('books several next visits in one press, from the week and the calendar', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+        const startsAt = tenMinutesAgo()
+        seedVisit(account, null, 'Varias', 'Citas', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(({ patientId, appointmentId }) => {
+          cy.login(account.email, account.password)
+          openSalida('Varias Citas')
+          cy.get('[data-cy=checkout-dialog]').within(() => {
+            cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]', { timeout: 15000 }).eq(0).click()
+            cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').eq(0).click()
+            cy.get('[data-cy=checkout-slot][data-state=picked]').should('have.length', 2)
+            cy.get('[data-cy=checkout-dialog-new]').should('have.length', 2)
+            // Unticked from the list as from the week.
+            cy.get('[data-cy=checkout-dialog-new-remove]').first().click()
+            cy.get('[data-cy=checkout-dialog-new]').should('have.length', 1)
+            cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').eq(1).click()
+            cy.get('[data-cy=checkout-dialog-new]').should('have.length', 2)
+            cy.get('[data-cy=checkout-book-on-calendar]').click()
+          })
+
+          // Tomorrow at 09:30, as in the spec above.
+          cy.get('[aria-label="Next"]').click()
+          cy.get('[data-cal-col]').first().then(($c) => {
+            const px = $c[0]!.getBoundingClientRect().height / 12
+            cy.wrap($c).click(30, px * 1.5 + 5)
+          })
+          cy.get('[data-cy=checkout-dialog], [data-cy=confirm-dialog]', { timeout: 15000 }).then(($el) => {
+            if ($el.is('[data-cy=confirm-dialog]')) cy.get('[data-cy=confirm-dialog-confirm]').click()
+          })
+
+          cy.get('[data-cy=checkout-dialog]', { timeout: 15000 }).within(() => {
+            cy.get('[data-cy=checkout-dialog-new]', { timeout: 15000 }).should('have.length', 3).and('contain', '09:30')
+            cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'book 3 visits')
+            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
+          })
+          cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+
+          cy.task<{ id: string; status: string; appointment_type_id: string | null }[]>('db:selectRows', { table: 'appointments', columns: 'id, status, appointment_type_id', match: { patient_id: patientId } }).then((rows) => {
+            const next = rows.filter((r) => r.id !== appointmentId)
+            expect(next, 'three next visits').to.have.length(3)
+            expect(next.every((r) => r.status === 'booked' && r.appointment_type_id === type.id)).to.eq(true)
+          })
+        })
+      })
+    })
+  })
+
+  // Canvas "Profesional de la próxima cita", option B (14 Dec 2026): a tab per
+  // practitioner, this visit's first, and «Cualquiera» with everyone's times.
+  it('books the next visit with another practitioner from their tab', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ teamMemberId: string }>('db:createTeamMemberWithRole', {
+        accountId: account.accountId,
+        clinicId: account.clinicId,
+        roleName: 'Practitioner',
+        email: `otra-${Date.now()}@test.quiroflow.local`,
+        password: 'Test1234!',
+        fullName: 'Otra Profesional',
+        isPractitioner: true,
+      }).then((other) => {
+        cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+          const startsAt = tenMinutesAgo()
+          seedVisit(account, null, 'Otro', 'Profesional', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(({ patientId, appointmentId }) => {
+            cy.login(account.email, account.password)
+            openSalida('Otro Profesional', account.teamMemberId)
+            cy.get('[data-cy=checkout-dialog]').within(() => {
+              // Opens on this visit's practitioner.
+              cy.get(`[data-cy=checkout-next-who-${account.teamMemberId}]`, { timeout: 15000 }).should('have.attr', 'aria-selected', 'true')
+              // «Cualquiera» marks each time with who has it.
+              cy.get('[data-cy=checkout-next-who-any]').click()
+              cy.contains('[data-cy=checkout-slot][data-state=free]', 'OP', { timeout: 15000 }).should('exist')
+              cy.get(`[data-cy=checkout-next-who-${other.teamMemberId}]`).click()
+              cy.get(`[data-cy=checkout-slot][data-state=free][data-who=${other.teamMemberId}]`, { timeout: 15000 }).first().click()
+              cy.get('[data-cy=checkout-dialog-new-what]').should('contain', 'Otra Profesional')
+              cy.get('[data-cy=checkout-dialog-primary]').click()
+            })
+            cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+            cy.task<{ id: string; practitioner_id: string | null }[]>('db:selectRows', { table: 'appointments', columns: 'id, practitioner_id', match: { patient_id: patientId } }).then((rows) => {
+              const next = rows.filter((r) => r.id !== appointmentId)
+              expect(next, 'one next visit').to.have.length(1)
+              expect(next[0]!.practitioner_id, 'with the other practitioner').to.eq(other.teamMemberId)
+            })
+          })
+        })
+      })
+    })
+  })
+
   it('deletes the visit from the footer on the first try', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {

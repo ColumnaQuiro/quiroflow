@@ -9,6 +9,7 @@ import {
   lineItemsTotalCents,
   linePriceChangeable,
   openingPaymentRows,
+  splitPaymentCents,
   planInvoiceUnderBono,
   practiceHubChargedAtPurchase,
   visitLineMissing,
@@ -277,5 +278,42 @@ describe('A special price on the visit (seniors, students...)', () => {
   it('is not offered on a visit drawn from a bono or split with an insurer', () => {
     expect(linePriceChangeable({ ...open, coveredByBono: true })).toBe(false)
     expect(linePriceChangeable({ ...open, chargedToThirdParty: true })).toBe(false)
+  })
+})
+
+describe('splitPaymentCents (dividir el pago in the quick checkout)', () => {
+  it('charges one part in full', () => {
+    expect(splitPaymentCents(5000, [{ method: 'cash', amount: '' }])).toEqual({ rows: [{ method: 'cash', cents: 5000 }], restCents: 5000, error: null })
+  })
+
+  it('gives the last part the rest, whatever is typed in it', () => {
+    const out = splitPaymentCents(5000, [
+      { method: 'cash', amount: '20,00 €' },
+      { method: 'card', amount: '99' },
+    ])
+    expect(out.rows).toEqual([
+      { method: 'cash', cents: 2000 },
+      { method: 'card', cents: 3000 },
+    ])
+    expect(out.error).toBeNull()
+  })
+
+  it('drops parts at 0, including a last part with nothing left', () => {
+    expect(splitPaymentCents(5000, [{ method: 'cash', amount: '20' }, { method: 'bizum', amount: '0' }, { method: 'card', amount: '' }]).rows).toEqual([
+      { method: 'cash', cents: 2000 },
+      { method: 'card', cents: 3000 },
+    ])
+    expect(splitPaymentCents(5000, [{ method: 'cash', amount: '50' }, { method: 'card', amount: '' }]).rows).toEqual([{ method: 'cash', cents: 5000 }])
+  })
+
+  it('refuses parts that add up to more than is due, and amounts that are not one', () => {
+    expect(splitPaymentCents(5000, [{ method: 'cash', amount: '60' }, { method: 'card', amount: '' }]).error).toBe('over')
+    expect(splitPaymentCents(5000, [{ method: 'cash', amount: 'veinte' }, { method: 'card', amount: '' }]).error).toBe('amount')
+    expect(splitPaymentCents(5000, [{ method: 'cash', amount: '-5' }, { method: 'card', amount: '' }]).error).toBe('amount')
+  })
+
+  it('reads a point as decimals and thousands as Spain writes them', () => {
+    expect(splitPaymentCents(200000, [{ method: 'cash', amount: '1.234,50' }, { method: 'card', amount: '' }]).rows[0]).toEqual({ method: 'cash', cents: 123450 })
+    expect(splitPaymentCents(5000, [{ method: 'cash', amount: '12.5' }, { method: 'card', amount: '' }]).rows[0]).toEqual({ method: 'cash', cents: 1250 })
   })
 })

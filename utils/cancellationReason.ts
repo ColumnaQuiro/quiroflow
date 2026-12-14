@@ -86,6 +86,8 @@ export function cancellationReasonLabel(reason: string | null, t: (en: string, e
     case 'other': return t('Other reason', 'Otro motivo')
     // Released by the 15-minute job: the deposit was not paid in time (utils/depositRelease.ts). Never a choice a patient taps.
     case 'unpaid': return t('Deposit not paid', 'Depósito sin pagar')
+    // The desk's «Cancelar todas» (patient record › Próximas): they left their treatment. Never a choice a patient taps either.
+    case 'left_treatment': return t('Left the treatment', 'Deja el tratamiento')
     default: return t('Not said', 'Sin motivo')
   }
 }

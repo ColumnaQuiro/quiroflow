@@ -56,25 +56,26 @@ describe('Plan renewal at the review', () => {
   }
   const closed = () => cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
 
-  // Every clinic starts with a maintenance template (care_plan_templates),
-  // named Mantenimiento: one a month, no end.
-  it('proposes the default maintenance -- one a month, no end -- already chosen after Finish visit, and starts it', () => {
+  // A clinic starts with no templates (care_plan_templates), so "keep
+  // coming" falls back to the cadence on accounts: one a month, no end.
+  it('with no maintenance template, proposes the default -- one a month, no end -- already chosen after Finish visit, and starts it', () => {
     endingPlan().then(({ account, patient }) => {
       finishVisit(account)
       cy.get('[data-cy=checkout-dialog]').within(() => {
         cy.get('[data-cy=checkout-plan-none]').should('not.exist')
-        cy.get('[data-cy=checkout-plan-summary]').should('contain', 'Mantenimiento').and('contain', 'in 1 month')
+        cy.get('[data-cy=checkout-plan-summary]').should('contain', 'Maintenance').and('contain', 'in 1 month')
         cy.get('[data-cy=checkout-plan-change]').click()
         cy.get('[data-cy=checkout-plan-every]').should('have.value', '1')
         cy.get('[data-cy=checkout-plan-unit]').should('have.value', 'month')
         cy.get('[data-cy=checkout-plan-no-end]').should('be.checked')
         // Nothing configured, so no membership is offered.
         cy.get('[data-cy=checkout-plan-membership]').should('not.exist')
-        cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('match', /start Mantenimiento/i)
+        cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('match', /start Maintenance/i)
         process()
       })
       closed()
-      cy.task<PlanRow[]>('db:selectRows', { table: 'care_plans', columns: PLAN_COLUMNS, match: { patient_id: patient.id, name: 'Mantenimiento' } }).then((rows) => {
+      cy.task('db:selectRows', { table: 'care_plan_templates', columns: 'id', match: { account_id: account.accountId } }).should('have.length', 0)
+      cy.task<PlanRow[]>('db:selectRows', { table: 'care_plans', columns: PLAN_COLUMNS, match: { patient_id: patient.id, name: 'Maintenance' } }).then((rows) => {
         expect(rows).to.have.length(1)
         expect(rows[0]).to.include({ frequency_value: 1, frequency_unit: 'month', visits_per_period: 1, total_visits: null, payment_kind: 'per_visit' })
       })
@@ -97,10 +98,9 @@ describe('Plan renewal at the review', () => {
           // The cadence is the maintenance template's; the membership stays on
           // the account. A habits pack left there from before canvas «Ajustes
           // 8» is no longer offered: readings are sent from the record.
-          cy.task('db:updateRows', {
+          cy.task('db:insertRows', {
             table: 'care_plan_templates',
-            match: { account_id: account.accountId, is_maintenance: true },
-            values: { visits_per_period: 1, frequency_value: 3, frequency_unit: 'week', total_visits: 8 },
+            rows: [{ account_id: account.accountId, name: 'Mantenimiento', visits_per_period: 1, frequency_value: 3, frequency_unit: 'week', total_visits: 8, is_maintenance: true }],
           })
           cy.task('db:updateRows', {
             table: 'accounts',

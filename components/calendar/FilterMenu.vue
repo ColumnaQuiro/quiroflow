@@ -4,19 +4,16 @@ import { FILTER_DOT_CLASS } from '../../composables/useAppointmentStage'
 
 // The calendar's filter: a funnel in the toolbar's second row, beside the
 // privacy eye and "Cerrar caja" (canvas "Ajustes del calendario: versión
-// simple", option B, 6 Dec 2026). It holds what decides WHICH visits are on
-// screen, so the settings panel only says HOW they look:
+// simple", option B, 6 Dec 2026). It holds the day's counts (sin confirmar,
+// sin procesar, deben…), each one a filter that dims the rest -- they used to
+// be chips under the grid.
 //
-//   - the day's counts (sin confirmar, sin procesar, deben…), each one a
-//     filter that dims the rest -- they used to be chips under the grid;
-//   - "Ver también": cancelled, no-show, rescheduled and deleted visits, all
-//     read the same way round (on = shown), where the settings had four
-//     switches each worded its own way.
+// It also held "Ver también" (cancelled, no-show, moved, deleted) until 14 Dec,
+// when those went back to the settings panel's «Qué citas se ven»: they are a
+// preference set once, and nobody looked for them behind an icon.
 //
 // With a filter on, the funnel becomes a pill with its name and count; its ×
 // takes it off.
-
-export type ShowKey = 'cancelled' | 'noShows' | 'rescheduled' | 'deleted'
 
 const props = defineProps<{
   /** Every count, in the toolbar's order, with how many visits on screen match. */
@@ -25,9 +22,8 @@ const props = defineProps<{
   total: number
   totalLabel: string
   active: StageFilter | null
-  show: Record<ShowKey, boolean>
 }>()
-const emit = defineEmits<{ pick: [key: StageFilter | null]; toggleShow: [key: ShowKey] }>()
+const emit = defineEmits<{ pick: [key: StageFilter | null] }>()
 const t = useT()
 
 const open = ref(false)
@@ -42,12 +38,6 @@ const BEFORE = new Set<StageFilter>(['pending', 'resched'])
 const before = computed(() => props.items.filter((i) => BEFORE.has(i.key)))
 const during = computed(() => props.items.filter((i) => !BEFORE.has(i.key)))
 const activeItem = computed(() => props.items.find((i) => i.key === props.active) ?? null)
-const showRows = computed<{ key: ShowKey; label: string }[]>(() => [
-  { key: 'cancelled', label: t('Cancelled', 'Canceladas') },
-  { key: 'noShows', label: t('No-shows', 'No vino') },
-  { key: 'rescheduled', label: t('Rescheduled', 'Reprogramadas') },
-  { key: 'deleted', label: t('Deleted', 'Eliminadas') },
-])
 const capitalise = (s: string) => s.charAt(0).toLocaleUpperCase('es') + s.slice(1)
 
 function pick(key: StageFilter | null) {
@@ -122,23 +112,6 @@ function pick(key: StageFilter | null) {
           <span class="tabular-nums text-[12.5px]" :class="active === i.key ? '' : 'text-ink-muted'">{{ i.n }}</span>
         </button>
       </template>
-      <div class="mx-1 my-1.5 h-px bg-line-divider" />
-      <div class="px-2.5 pb-1 pt-1 text-[11px] font-medium uppercase tracking-[.06em] text-ink-muted">{{ t('Also show', 'Ver también') }}</div>
-      <button
-        v-for="r in showRows"
-        :key="r.key"
-        type="button"
-        role="menuitemcheckbox"
-        :aria-checked="show[r.key]"
-        class="flex h-[34px] w-full items-center gap-2.5 rounded-ctl px-2.5 text-left hover:bg-surface-subtle touch:h-11"
-        :data-cy="`day-show-${r.key}`"
-        @click="emit('toggleShow', r.key)"
-      >
-        <span class="flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-[4px] border-[1.5px]" :class="show[r.key] ? 'border-brand bg-brand text-brand-on' : 'border-ink-faint'" aria-hidden="true">
-          <svg v-if="show[r.key]" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-        </span>
-        <span class="flex-1">{{ r.label }}</span>
-      </button>
     </div>
   </div>
 </template>

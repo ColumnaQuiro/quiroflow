@@ -37,7 +37,7 @@ import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, defaultCalendarView, loadCale
 import { formatEur } from '../../../utils/billing'
 import { blockKindName } from '../../../utils/blockKinds'
 import { calendarNoteSource, practitionerBadgeLabels, shortPatientName } from '../../../utils/appointmentBlock'
-import { gridLinearTops, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '../../../utils/calendarRows'
+import { gridLinearTops, gridMinuteAt, gridRowHeights, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '../../../utils/calendarRows'
 import type { BlockView, PractitionerBadgeView } from '../../../components/calendar/AppointmentBlock.vue'
 
 const user = useSupabaseUser()
@@ -869,10 +869,17 @@ const shownAppointments = computed<Appointment[]>(() => {
 // A week-list row's first line: the patient, or the class and how full it is
 // (never shortened by privacy mode -- it names nobody).
 const tileLabel = (a: Appointment) => (a._class ? `${a.appointment_types?.name ?? t('Class', 'Clase')} · ${a._class.taken}/${a._class.capacity}` : shown(nameOf(a)))
-// Rows mode: each visit full width, one row, stacked in the hour it starts in.
-function stack(sorted: Appointment[], date: string): Placed[] {
-  const rowTops = gridStackRows(sorted.map((a) => minuteOfDay(a.starts_at, date) - range.value.start), tops.value, ROW.value)
-  return sorted.map((a, i) => ({ a, top: rowTops[i], height: ROW.value, lane: 0, lanes: 1 }))
+// Rows mode: each visit full width, stacked in the hour it starts in, and as
+// long as it lasts down to the next row under it (gridRowHeights), the way
+// the columns view draws it. At the same start the shortest goes first, so
+// the longest is the one nothing stops.
+function stack(list: Appointment[], date: string): Placed[] {
+  const sorted = [...list].sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at) || Date.parse(x.ends_at) - Date.parse(y.ends_at))
+  const starts = sorted.map((a) => minuteOfDay(a.starts_at, date) - range.value.start)
+  const rowTops = gridStackRows(starts, tops.value, ROW.value)
+  const ends = sorted.map((a, i) => gridYAt(tops.value, starts[i] + (Date.parse(a.ends_at) - Date.parse(a.starts_at)) / 60_000))
+  const heights = gridRowHeights(rowTops, ends, rowTops, ROW.value)
+  return sorted.map((a, i) => ({ a, top: rowTops[i], height: heights[i], lane: 0, lanes: 1 }))
 }
 function layout(list: Appointment[], date: string): Placed[] {
   const sorted = [...list].sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at))
@@ -1693,7 +1700,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       @done="afterCancelled"
       @close="cancelFor = null"
     />
-    <!-- The filter's sheet: the day's counters (one at a time) and "show no-shows". -->
+    <!-- The filter's sheet: the day's counters, one at a time. "No vino" is in the gear's «Qué citas se ven» since 14 Dec, as on the web. -->
     <div v-if="filterOpen" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="agenda-filter-sheet" v-backdrop-close="() => (filterOpen = false)">
       <div class="rounded-t-[22px] bg-surface pb-[max(env(safe-area-inset-bottom),1rem)] pt-2 md:w-[400px] md:rounded-[18px]" role="dialog" :aria-label="t('Filter visits', 'Filtrar citas')">
         <div class="mx-auto mb-1 h-1 w-[38px] rounded-full bg-line-control md:hidden" />
@@ -1715,11 +1722,6 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         >
           <span class="flex-1">{{ c.label }}</span>
           <span class="tabular-nums text-[13px]" :class="counterFilter === c.key ? '' : 'text-ink-muted'">{{ c.n }}</span>
-        </button>
-        <p class="px-4 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Also show', 'Ver también') }}</p>
-        <button type="button" role="switch" :aria-checked="!hideNoShows" class="flex min-h-12 w-full items-center gap-3 px-4 text-left text-[14.5px] text-ink-900" data-cy="agenda-show-noshows" @click="hideNoShows = !hideNoShows">
-          <span class="flex-1">{{ t('No-shows', 'No vino') }}</span>
-          <AppToggleKnob :on="!hideNoShows" />
         </button>
       </div>
     </div>

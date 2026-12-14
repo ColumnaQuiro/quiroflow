@@ -237,7 +237,7 @@ export async function ruleFiltersMatch(
 
   if (typeof filters.care_plan_overdue_days === 'number') {
     const [{ data: plans }, { data: visits }] = await Promise.all([
-      supabase.from('care_plans').select('created_at, started_at, total_visits, frequency_value, frequency_unit, visits_per_period').eq('patient_id', patientId),
+      supabase.from('care_plans').select('created_at, started_at, total_visits, frequency_value, frequency_unit, visits_per_period, ended_at').eq('patient_id', patientId),
       supabase.from('appointments').select('starts_at, status').eq('patient_id', patientId).is('deleted_at', null),
     ])
     const overdue = carePlanOverdueDays(plans ?? [], visits ?? [], new Date())
@@ -359,11 +359,13 @@ async function atomFiltersMatch(supabase: any, patientId: string, filters: Autom
   }
 
   if (filters.care_plan_state) {
-    const { data: plan } = await supabase.from('care_plans').select('started_at, total_visits').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    const { data: plan } = await supabase.from('care_plans').select('started_at, total_visits, ended_at').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(1).maybeSingle()
     let state: 'active' | 'finished' | 'none' = 'none'
     if (plan) {
       state = 'active'
-      if (plan.total_visits) {
+      // Closed (they left it) is finished, whatever was done.
+      if (plan.ended_at) state = 'finished'
+      else if (plan.total_visits) {
         // Finished: as many completed visits since it started as the plan has.
         const { count } = await supabase
           .from('appointments')

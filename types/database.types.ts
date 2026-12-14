@@ -3957,6 +3957,7 @@ export type Database = {
         Row: {
           account_id: string
           created_at: string
+          ended_at: string | null
           created_by: string | null
           external_reference: string | null
           frequency_unit: string
@@ -3976,6 +3977,7 @@ export type Database = {
         Insert: {
           account_id: string
           created_at?: string
+          ended_at?: string | null
           created_by?: string | null
           external_reference?: string | null
           frequency_unit?: string
@@ -3995,6 +3997,7 @@ export type Database = {
         Update: {
           account_id?: string
           created_at?: string
+          ended_at?: string | null
           created_by?: string | null
           external_reference?: string | null
           frequency_unit?: string

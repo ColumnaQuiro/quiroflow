@@ -237,7 +237,7 @@ export async function segmentAudience(
   if (candidates.length && typeof f.care_plan_overdue_days === 'number') {
     const min = Math.max(1, f.care_plan_overdue_days)
     const plans = await allRows<OverduePlan & { patient_id: string }>((from, to) =>
-      service.from('care_plans').select('patient_id, created_at, started_at, total_visits, frequency_value, frequency_unit, visits_per_period').eq('account_id', accountId).order('id').range(from, to),
+      service.from('care_plans').select('patient_id, created_at, started_at, total_visits, frequency_value, frequency_unit, visits_per_period, ended_at').eq('account_id', accountId).order('id').range(from, to),
     )
     const plansBy = new Map<string, OverduePlan[]>()
     for (const p of plans) plansBy.set(p.patient_id, [...(plansBy.get(p.patient_id) ?? []), p])

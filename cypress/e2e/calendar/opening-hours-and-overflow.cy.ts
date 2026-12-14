@@ -42,17 +42,17 @@ describe('Calendar: opening hours, remembered switches, Day view overflow', () =
       cy.get('[data-cy=calendar-settings-done]').click()
       cy.get('[data-cy=calendar-display-panel]').should('not.exist')
 
-      // Rescheduled visits are the toolbar filter's "Also show" (checked = shown).
-      cy.get('[data-cy=day-filter-menu]').click()
-      cy.get('[data-cy=day-show-rescheduled]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
-      cy.get('[data-cy=day-filter-menu]').click()
+      // Moved visits are Ajustes › Qué citas se ven (on = shown).
+      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
+      cy.get('[data-cy=calendar-show-rescheduled]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
+      cy.get('[data-cy=calendar-settings-done]').click()
 
       // It stays as it was left after a reload.
       cy.reload()
       cy.contains('[data-cy=appt-block]', 'Paula Tarde').should('exist')
-      cy.get('[data-cy=day-filter-menu]').click()
-      cy.get('[data-cy=day-show-rescheduled]').should('have.attr', 'aria-checked', 'false')
-      cy.get('[data-cy=day-filter-menu]').click()
+      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
+      cy.get('[data-cy=calendar-show-rescheduled]').should('have.attr', 'aria-checked', 'false')
+      cy.get('[data-cy=calendar-settings-done]').click()
       hourMark('08:00').should('exist')
     })
   })

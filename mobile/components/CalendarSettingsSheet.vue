@@ -6,7 +6,8 @@
 // through the grid's own block; which flags a visit carries (one fixed list,
 // since the simpler gear of 6 Dec 2026); and how the agenda behaves -- the
 // view it opens on, whose diary, the working week and visits at the same time
-// in rows. Privacy mode and the filter (counters, no-shows) are the agenda
+// in rows; and «Qué citas se ven» (no-shows; back in the gear on 14 Dec, as on
+// the web). Privacy mode and the filter (the day's counters) are the agenda
 // bar's own buttons, as on the web. The now line is always on, and every counter of the
 // day is shown, as on the web.
 //
@@ -212,6 +213,16 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
               </button>
             </li>
           </ul>
+
+          <!-- Qué citas se ven -->
+          <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Which visits show', 'Qué citas se ven') }}</p>
+          <button type="button" role="switch" :aria-checked="!hideNoShows" :class="row" data-cy="agenda-settings-show-noshows" @click="emit('update:hideNoShows', !hideNoShows)">
+            <span class="min-w-0 flex-1">
+              <span class="block">{{ t('No-shows', 'No vino') }}</span>
+              <span class="block text-[12px] leading-snug text-ink-muted">{{ t('Dimmed, with their flag', 'Apagadas, con su aviso') }}</span>
+            </span>
+            <AppToggleKnob :on="!hideNoShows" />
+          </button>
 
           <!-- Calendario · tu vista -->
           <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Calendar · your view', 'Calendario · tu vista') }}</p>

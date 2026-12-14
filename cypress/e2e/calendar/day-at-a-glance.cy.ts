@@ -117,14 +117,16 @@ describe('Calendar: the day at a glance', () => {
 
       // Cancelled visits leave the grid until asked for.
       cy.contains('[data-cy=appt-block]', 'Carla Cancel').should('not.exist')
-      // The switch is the toolbar filter's "Also show".
-      cy.get('[data-cy=day-filter-menu]').click()
-      cy.get('[data-cy=day-show-cancelled]').should('have.attr', 'aria-checked', 'false').click().should('have.attr', 'aria-checked', 'true')
+      // The switch is in Ajustes del calendario › Qué citas se ven.
+      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
+      cy.get('[data-cy=calendar-show-cancelled]').should('have.attr', 'aria-checked', 'false').click().should('have.attr', 'aria-checked', 'true')
+      cy.get('[data-cy=calendar-settings-done]').click()
       block('Carla Cancel').should('have.attr', 'data-stage', 'cancelled')
-      cy.get('[data-cy=day-show-cancelled]').click().should('have.attr', 'aria-checked', 'false')
+      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
+      cy.get('[data-cy=calendar-show-cancelled]').click().should('have.attr', 'aria-checked', 'false')
+      cy.get('[data-cy=calendar-settings-done]').click()
+      cy.get('[data-cy=calendar-display-panel]').should('not.exist')
       cy.contains('[data-cy=appt-block]', 'Carla Cancel').should('not.exist')
-      cy.get('[data-cy=day-filter-menu]').click()
-      cy.get('[data-cy=day-filter-popover]').should('not.exist')
 
       // Hours nobody works are hatched (08:00-09:00 here).
       cy.get('[data-cy=closed-hours]').should('exist')

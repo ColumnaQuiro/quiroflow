@@ -311,6 +311,47 @@ describe('The one-screen checkout', () => {
     })
   })
 
+  // Canvas "Profesional de la próxima cita", option B (14 Dec 2026): a tab per
+  // practitioner, this visit's first, and «Cualquiera» with everyone's times.
+  it('books the next visit with another practitioner from their tab', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ teamMemberId: string }>('db:createTeamMemberWithRole', {
+        accountId: account.accountId,
+        clinicId: account.clinicId,
+        roleName: 'Practitioner',
+        email: `otra-${Date.now()}@test.quiroflow.local`,
+        password: 'Test1234!',
+        fullName: 'Otra Profesional',
+        isPractitioner: true,
+      }).then((other) => {
+        cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+          const startsAt = tenMinutesAgo()
+          seedVisit(account, null, 'Otro', 'Profesional', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(({ patientId, appointmentId }) => {
+            cy.login(account.email, account.password)
+            openSalida('Otro Profesional')
+            cy.get('[data-cy=checkout-dialog]').within(() => {
+              // Opens on this visit's practitioner.
+              cy.get(`[data-cy=checkout-next-who-${account.teamMemberId}]`, { timeout: 15000 }).should('have.attr', 'aria-selected', 'true')
+              // «Cualquiera» marks each time with who has it.
+              cy.get('[data-cy=checkout-next-who-any]').click()
+              cy.contains('[data-cy=checkout-slot][data-state=free]', 'OP', { timeout: 15000 }).should('exist')
+              cy.get(`[data-cy=checkout-next-who-${other.teamMemberId}]`).click()
+              cy.get(`[data-cy=checkout-slot][data-state=free][data-who=${other.teamMemberId}]`, { timeout: 15000 }).first().click()
+              cy.get('[data-cy=checkout-dialog-new-what]').should('contain', 'Otra Profesional')
+              cy.get('[data-cy=checkout-dialog-primary]').click()
+            })
+            cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+            cy.task<{ id: string; practitioner_id: string | null }[]>('db:selectRows', { table: 'appointments', columns: 'id, practitioner_id', match: { patient_id: patientId } }).then((rows) => {
+              const next = rows.filter((r) => r.id !== appointmentId)
+              expect(next, 'one next visit').to.have.length(1)
+              expect(next[0]!.practitioner_id, 'with the other practitioner').to.eq(other.teamMemberId)
+            })
+          })
+        })
+      })
+    })
+  })
+
   it('deletes the visit from the footer on the first try', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {

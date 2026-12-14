@@ -3823,7 +3823,7 @@ const checkoutPanel = computed(() => {
 // new-appointment side panel instead, which took the visit out of the window
 // it was being charged in.
 const pickingNextFor = ref<AppointmentRow | null>(null)
-type NextPick = { at: string; roomId: string | null; clinicId?: string | null }
+type NextPick = { at: string; roomId: string | null; clinicId?: string | null; practitionerId?: string | null }
 /**
  * The times ticked in the window, handed to it as it reopens: the ones it
  * had ticked when it went to the calendar, and the one just picked there.
@@ -3832,13 +3832,16 @@ type NextPick = { at: string; roomId: string | null; clinicId?: string | null }
 const checkoutPicks = ref<NextPick[] | null>(null)
 /** What the window had ticked when "Elegir en el calendario" closed it. */
 let picksBeforeCalendar: NextPick[] = []
+/** Who the time picked on the calendar is with: the window's tab then (null: the visit's practitioner). */
+let pickNextPractitioner: string | null = null
 // Either pick mode: a slot click picks rather than books.
 const picking = computed(() => !!reschedulingAppointment.value || !!pickingNextFor.value)
-function checkoutBookOnCalendar(picks: NextPick[] = []) {
+function checkoutBookOnCalendar(picks: NextPick[] = [], practitionerId: string | null = null) {
   const row = checkoutRow.value
   checkoutAppointment.value = null
   checkoutPicks.value = null
   picksBeforeCalendar = picks
+  pickNextPractitioner = practitionerId
   if (!row || readOnly.value) return
   reschedulingAppointment.value = null
   pickingNextFor.value = row
@@ -3873,17 +3876,19 @@ async function pickNextVisitSlot(day: Date, time: string, roomId: string | null,
     return
   }
   const endsAt = new Date(startsAt.getTime() + (new Date(src.ends_at).getTime() - new Date(src.starts_at).getTime()))
-  if (apptOutsideWorkingHours(startsAt, src.practitioner_id, clinicId) || apptOutsideWorkingHours(new Date(endsAt.getTime() - 1), src.practitioner_id, clinicId)) {
+  // With whoever the window's tab was on, which need not be this visit's practitioner.
+  const practitionerId = pickNextPractitioner ?? src.practitioner_id
+  if (apptOutsideWorkingHours(startsAt, practitionerId, clinicId) || apptOutsideWorkingHours(new Date(endsAt.getTime() - 1), practitionerId, clinicId)) {
     if (!(await askOutOfHours('save'))) return
     if (pickingNextFor.value !== src) return
   }
-  const clashes = await findMoveClashes({ appointmentId: src.id, practitionerId: src.practitioner_id, roomId, clinicId, startsAt, endsAt })
+  const clashes = await findMoveClashes({ appointmentId: src.id, practitionerId, roomId, clinicId, startsAt, endsAt })
   if (pickingNextFor.value !== src) return
   const place = () => {
     pickingNextFor.value = null
     openCheckout(src)
     const at = startsAt.toISOString()
-    checkoutPicks.value = [...picksBeforeCalendar.filter((p) => new Date(p.at).getTime() !== startsAt.getTime()), { at, roomId, clinicId }]
+    checkoutPicks.value = [...picksBeforeCalendar.filter((p) => new Date(p.at).getTime() !== startsAt.getTime()), { at, roomId, clinicId, practitionerId }]
   }
   // Going back leaves the pick on: the next click is another try.
   if (clashes.length) {
@@ -3921,11 +3926,12 @@ function checkoutReschedule(appointmentId: string) {
 // whoever's tab is open, or everyone's union, so it offered hours this
 // practitioner does not work -- and the grid's visible 08:00-21:00 stood in
 // for the hours themselves.
-function checkoutWindowsFor(day: Date): [string, string][] | null {
+// Another practitioner's, when the window's tab is on them.
+function checkoutWindowsFor(day: Date, practitionerId?: string | null): [string, string][] | null {
   // The visit's own clinic, which under «Todas las clínicas» need not be the sidebar's.
   const clinicId = checkoutRow.value?.clinic_id ?? store.currentClinicId
   const clinicHours = clinicHoursOf(clinicId)
-  const pid = checkoutRow.value?.practitioner_id
+  const pid = practitionerId === undefined ? checkoutRow.value?.practitioner_id : practitionerId
   if (!pid) return unionWorkingWindows(day, clinicHours, clinicTeamMembersAt(clinicId).map((m) => m.business_hours))
   const hours = (teamMembersAt(clinicId).find((m) => m.id === pid)?.business_hours ?? null) as BusinessHours | null
   return hoursKnownOn(day, clinicHours, hours) ? practitionerWindowsOn(day, clinicHours, hours) : null

@@ -553,6 +553,8 @@ onBeforeUnmount(() => panelObserver?.disconnect())
               </div>
             </div>
           </section>
+
+          <SettingsSampleDataSection />
         </div>
       </div>
     </div>

@@ -885,7 +885,10 @@ defineExpose({
       <div v-if="!embedded" class="flex items-center gap-3">
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-semibold text-brand-text">{{ initials }}</span>
         <div class="flex min-w-0 flex-1 flex-col">
-          <h2 id="appt-name" class="truncate text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ view.name }}</h2>
+          <div class="flex min-w-0 items-center gap-2">
+            <h2 id="appt-name" class="truncate text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ view.name }}</h2>
+            <PatientsSampleMark :patient-id="appointment.patient_id" />
+          </div>
           <span class="truncate text-[12.5px] text-ink-muted" data-cy="appt-sheet-facts">{{ headerSub }}</span>
         </div>
         <NuxtLink :to="`/patients/${appointment.patient_id}`" class="flex h-9 touch:h-11 shrink-0 items-center gap-1 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-brand-tint">

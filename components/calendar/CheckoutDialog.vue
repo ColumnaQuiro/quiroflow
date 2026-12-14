@@ -9,6 +9,7 @@ import { markerForVisit, visitMarkerLabel, type CarePlanVisitMarker } from '../.
 import { checkoutDayTimes, checkoutDayTimesAny, findFreeSlots, firstClash, fitsWorkingWindows, type Busy } from '../../utils/freeSlots'
 import type { VisitPayment } from '../../utils/visitPayment'
 import { effectiveDuration, type AppointmentTypeOverride } from '../../utils/appointmentOverrides'
+import { everyRoomTaken, nextVisitRoom, type NextVisitRoomChoice, type RoomBusyRow } from '../../utils/nextVisitRoom'
 import type { BlockView } from './AppointmentBlock.vue'
 import type { PanelActivityRow, PanelAppointment } from './AppointmentPanel.vue'
 
@@ -483,16 +484,50 @@ watch(gapDays, (gap) => {
 })
 
 // ---- The week of free times ---------------------------------------------
-// Monday of the week on screen, and what is booked in it for the same
-// practitioner or room.
+// Monday of the week on screen, and what is booked in it: for the
+// practitioners on the tabs, and in every room of this visit's clinic.
 const weekStart = ref<Date | null>(null)
-interface BusyRow extends Busy { who: string | null; room: string | null }
+type BusyRow = Busy & RoomBusyRow
 const weekRows = ref<BusyRow[]>([])
 let weekRead = 0
-/** What is booked for this practitioner, or in the room the visit would take. */
+// The rooms of this visit's clinic, in the calendar's order (by name, as
+// online booking picks a free one). Each ticked time says which it goes in
+// (canvas CtDChVYB…, «Sala de la próxima cita», B).
+const clinicRooms = ref<{ id: string; name: string }[]>([])
+let roomsRead: Promise<void> | null = null
+const ROOM_HABIT_DAYS = 28
+function readRooms(): Promise<void> {
+  const clinicId = a.value.clinic_id ?? store.currentClinicId
+  roomsRead ??= (async () => {
+    if (!clinicId) return
+    // And the last four weeks here: the room each practitioner usually takes.
+    const since = new Date(Date.now() - ROOM_HABIT_DAYS * 86400000).toISOString()
+    const [{ data }, habit] = await Promise.all([
+      supabase.from('calendar_resources').select('id, name').eq('clinic_id', clinicId).order('name'),
+      supabase.from('appointments').select('starts_at, ends_at, practitioner_id, room_id').eq('clinic_id', clinicId).neq('status', 'cancelled').is('deleted_at', null).not('room_id', 'is', null).gte('starts_at', since).lte('starts_at', new Date().toISOString()),
+    ])
+    clinicRooms.value = (data as { id: string; name: string }[] | null) ?? []
+    remember(((habit.data ?? []) as { starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null }[]).map((b) => ({ start: new Date(b.starts_at).getTime(), end: new Date(b.ends_at).getTime(), who: b.practitioner_id, room: b.room_id })))
+  })()
+  return roomsRead
+}
+const roomIds = computed(() => clinicRooms.value.map((r) => r.id))
+const roomNameOf = (id: string | null) => clinicRooms.value.find((r) => r.id === id)?.name ?? ''
+/**
+ * What is booked for this practitioner, and when no room is left: a time
+ * with every room taken is not offered. It used to be this visit's room
+ * that blocked a time, whoever the next visit was with.
+ */
 function busyOf(rows: BusyRow[], who: string | null): Busy[] {
-  const room = a.value.room_id
-  return rows.filter((r) => (!!who && r.who === who) || (!!room && r.room === room))
+  return [...rows.filter((r) => !!who && r.who === who), ...everyRoomTaken(roomIds.value, rows)]
+}
+// Everything read so far, for each ticked time's room: the room a
+// practitioner works in that day, or uses most, from any week looked at.
+const seenRows = new Map<string, BusyRow>()
+const seenVersion = ref(0)
+function remember(rows: BusyRow[]) {
+  for (const r of rows) seenRows.set(`${r.start}|${r.end}|${r.who}|${r.room}`, r)
+  seenVersion.value++
 }
 
 function mondayOf(d: Date): Date {
@@ -501,20 +536,33 @@ function mondayOf(d: Date): Date {
   m.setDate(m.getDate() - ((m.getDay() + 6) % 7))
   return m
 }
-// Read once for every practitioner on the tabs, so changing tab reads nothing.
+// Read once for every practitioner on the tabs and every room, so changing tab reads nothing.
 async function readBusy(from: Date, to: Date): Promise<BusyRow[]> {
+  await readRooms()
   const ids = [...new Set([a.value.practitioner_id, ...whoOptions.value.map((m) => m.id)].filter((x): x is string => !!x))]
-  const who = [ids.length ? `practitioner_id.in.(${ids.join(',')})` : null, a.value.room_id ? `room_id.eq.${a.value.room_id}` : null].filter(Boolean).join(',')
+  const rooms = [...new Set([...roomIds.value, a.value.room_id].filter((x): x is string => !!x))]
+  const who = [ids.length ? `practitioner_id.in.(${ids.join(',')})` : null, rooms.length ? `room_id.in.(${rooms.join(',')})` : null].filter(Boolean).join(',')
   if (!who) return []
-  const { data } = await supabase
-    .from('appointments')
-    .select('starts_at, ends_at, practitioner_id, room_id')
-    .neq('status', 'cancelled')
-    .is('deleted_at', null)
-    .gte('ends_at', from.toISOString())
-    .lte('starts_at', to.toISOString())
-    .or(who)
-  return ((data ?? []) as { starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null }[]).map((b) => ({ start: new Date(b.starts_at).getTime(), end: new Date(b.ends_at).getTime(), who: b.practitioner_id, room: b.room_id }))
+  const [visits, closures] = await Promise.all([
+    supabase
+      .from('appointments')
+      .select('starts_at, ends_at, practitioner_id, room_id')
+      .neq('status', 'cancelled')
+      .is('deleted_at', null)
+      .gte('ends_at', from.toISOString())
+      .lte('starts_at', to.toISOString())
+      .or(who),
+    // A room closed for the afternoon is taken, whoever would see the patient.
+    rooms.length
+      ? supabase.from('availability_blocks').select('starts_at, ends_at, room_id').is('practitioner_id', null).in('room_id', rooms).lt('starts_at', to.toISOString()).gt('ends_at', from.toISOString())
+      : Promise.resolve({ data: [] }),
+  ])
+  const rows: BusyRow[] = [
+    ...((visits.data ?? []) as { starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null }[]).map((b) => ({ start: new Date(b.starts_at).getTime(), end: new Date(b.ends_at).getTime(), who: b.practitioner_id, room: b.room_id })),
+    ...((closures.data ?? []) as { starts_at: string; ends_at: string; room_id: string | null }[]).map((b) => ({ start: new Date(b.starts_at).getTime(), end: new Date(b.ends_at).getTime(), who: null, room: b.room_id })),
+  ]
+  remember(rows)
+  return rows
 }
 async function showWeek(monday: Date) {
   const read = ++weekRead
@@ -702,6 +750,12 @@ const weekHasTimes = computed(() => week.value.some((d) => d.slots.some((s) => s
 function pick(at: Date, who: string | null = whoOf(at)) {
   if (props.readOnly || booked.value.length || discharging.value) return
   const key = at.getTime()
+  // A room chosen for it was chosen for that practitioner: untick or move, and it goes.
+  if (key in pickedRoom.value) {
+    const rooms = { ...pickedRoom.value }
+    delete rooms[key]
+    pickedRoom.value = rooms
+  }
   if (isPicked(at, who)) {
     picked.value = picked.value.filter((p) => p.getTime() !== key)
     const rest = { ...pickedWho.value }
@@ -712,11 +766,68 @@ function pick(at: Date, who: string | null = whoOf(at)) {
   pickedWho.value = { ...pickedWho.value, [key]: who }
   if (!isPicked(at)) picked.value = [...picked.value, at].sort((x, y) => x.getTime() - y.getTime())
 }
+// ---- Which room each ticked time goes in ---------------------------------
+// Said under each ticked time, and changeable there (canvas CtDChVYB…,
+// «Sala de la próxima cita», B): today's room with today's practitioner, the
+// room another one works in that day or uses most, else the first free one
+// (utils/nextVisitRoom). Only free rooms are offered, and «Sin asignar».
+const pickedRoom = ref<Record<number, string | null>>({})
+const localDay = (ms: number) => {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+}
+const pickedRooms = computed(() => {
+  void seenVersion.value
+  const rows = [...seenRows.values()]
+  return new Map<number, NextVisitRoomChoice>(
+    picked.value.map((d) => {
+      const who = whoOf(d)
+      const start = d.getTime()
+      return [start, nextVisitRoom({ roomIds: roomIds.value, rows, start, end: start + durationFor(who) * 60000, who, todayWho: a.value.practitioner_id, todayRoomId: a.value.room_id, dayOf: localDay })]
+    }),
+  )
+})
+/** The room a ticked time is booked in: chosen here, else the calendar column it was picked in, else its choice. */
+function roomOf(d: Date): string | null {
+  const ms = d.getTime()
+  if (ms in pickedRoom.value) return pickedRoom.value[ms]!
+  const place = pickedPlaces.get(ms)
+  if (place) return place.roomId
+  return pickedRooms.value.get(ms)?.roomId ?? null
+}
+/** A time picked on the calendar of another clinic keeps that clinic's room. */
+const roomChoosable = (d: Date) => {
+  const place = pickedPlaces.get(d.getTime())
+  return clinicRooms.value.length > 0 && (!place?.clinicId || place.clinicId === (a.value.clinic_id ?? place.clinicId))
+}
+function roomOptions(d: Date) {
+  const free = pickedRooms.value.get(d.getTime())?.freeRoomIds ?? []
+  const current = roomOf(d)
+  return clinicRooms.value.filter((r) => free.includes(r.id) || r.id === current)
+}
+/** Why it is in that room, when it is not where the desk would assume. */
+function roomWhy(d: Date): string {
+  const ms = d.getTime()
+  if (ms in pickedRoom.value || pickedPlaces.has(ms)) return ''
+  const c = pickedRooms.value.get(ms)
+  if (!c) return ''
+  if (c.reason === 'theirs' && whoOf(d) !== a.value.practitioner_id) return t('Their room', 'Su sala')
+  if (c.reason === 'none') return t('No room is free then', 'No hay ninguna sala libre a esa hora')
+  if (c.reason === 'free' && c.takenRoomId) {
+    const name = roomNameOf(c.takenRoomId)
+    return t(`${name} is taken then`, `${name} está ocupada a esa hora`)
+  }
+  return ''
+}
+function chooseRoom(d: Date, id: string) {
+  pickedRoom.value = { ...pickedRoom.value, [d.getTime()]: id || null }
+}
+
 /** "Elegir en el calendario", carrying the times already ticked, and who the next one is with. */
 function bookOnCalendar() {
   emit(
     'book-on-calendar',
-    picked.value.map((d) => ({ ...(pickedPlaces.get(d.getTime()) ?? { at: d.toISOString(), roomId: a.value.room_id, clinicId: a.value.clinic_id ?? null }), practitionerId: whoOf(d) })),
+    picked.value.map((d) => ({ ...(pickedPlaces.get(d.getTime()) ?? { at: d.toISOString(), clinicId: a.value.clinic_id ?? null }), roomId: roomOf(d), practitionerId: whoOf(d) })),
     nextWho.value === ANY ? a.value.practitioner_id : nextWho.value,
   )
 }
@@ -805,8 +916,8 @@ const chargeBlocked = computed(() => !billingOpen.value && !charged.value && !!c
 async function bookNext(start: Date): Promise<string | null> {
   const who = whoOf(start)
   const end = new Date(start.getTime() + durationFor(who) * 60000)
-  // The room of the column it was clicked in, when it is a time picked on
-  // the calendar; any other time keeps this visit's room.
+  // The room said under it: chosen there, the column it was clicked in on
+  // the calendar, or the one nextVisitRoom found (no longer always this visit's).
   const place = pickedPlaces.get(start.getTime())
   const { data: created, error: err } = await supabase
     .from('appointments')
@@ -815,7 +926,7 @@ async function bookNext(start: Date): Promise<string | null> {
       // The clinic of the column picked in, else this visit's own.
       clinic_id: ((place ? place.clinicId : null) ?? a.value.clinic_id ?? store.currentClinicId)!,
       patient_id: a.value.patient_id,
-      room_id: place ? place.roomId : a.value.room_id,
+      room_id: roomOf(start),
       practitioner_id: who,
       appointment_type_id: nextTypeId.value || null,
       starts_at: start.toISOString(),
@@ -1525,8 +1636,22 @@ watch(billingOpen, (open) => {
               <!-- Two lines, as the visits already booked above: when, then what and who with. -->
               <div class="min-w-0 flex-1">
                 <p class="text-[13px] font-normal text-brand-text"><span class="capitalize">{{ slotDay(p) }}</span> · <span class="tabular-nums">{{ formatTime(p) }}</span></p>
-                <p class="truncate text-[12px] text-ink-muted" data-cy="checkout-dialog-new-what">{{ [nextTypeName, showWho ? nameOf(whoOf(p)) : ''].filter(Boolean).join(' · ') }}</p>
+                <p class="truncate text-[12px] text-ink-muted" data-cy="checkout-dialog-new-what">{{ [nextTypeName, showWho ? nameOf(whoOf(p)) : '', roomChoosable(p) ? '' : roomNameOf(roomOf(p))].filter(Boolean).join(' · ') }}</p>
+                <p v-if="roomChoosable(p) && roomWhy(p)" class="truncate text-[12px] text-ink-muted" data-cy="checkout-dialog-new-room-why">{{ roomWhy(p) }}</p>
               </div>
+              <!-- Its room, changeable: the free ones then, and «Sin asignar». -->
+              <select
+                v-if="roomChoosable(p)"
+                class="h-8 w-[5.75rem] shrink-0 rounded-ctl border border-line-control bg-surface px-1.5 text-[12.5px] text-ink-700 touch:h-11"
+                :disabled="readOnly || busy"
+                :aria-label="t(`Room for ${whenLabel(p)}`, `Sala de ${whenLabel(p)}`)"
+                :data-room="roomOf(p) ?? ''"
+                data-cy="checkout-dialog-new-room"
+                @change="chooseRoom(p, ($event.target as HTMLSelectElement).value)"
+              >
+                <option v-for="r in roomOptions(p)" :key="r.id" :value="r.id" :selected="r.id === roomOf(p)">{{ r.name }}</option>
+                <option value="" :selected="!roomOf(p)">{{ t('Unassigned', 'Sin asignar') }}</option>
+              </select>
               <UiPill tone="brand">{{ t('new', 'nueva') }}</UiPill>
               <!-- A time picked on the calendar may be in a week not on screen: untick it here. -->
               <button

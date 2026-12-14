@@ -389,7 +389,7 @@ const planName = computed(() => renewal.name.value.trim() || renewal.maintenance
 // -- Próxima cita and Sus próximas citas -------------------------------------
 // The times follow the plan chosen above (its cadence), else the current plan's.
 const next = useNextVisitProposals({ visit: () => a.value, gapDays: () => (planFollows.value ? carePlanGapDays(renewal.shape.value) : null) })
-const { planLabel, futures, proposals, loading: proposalsLoading, team, who: nextWho, proposalWho } = next
+const { planLabel, futures, proposals, loading: proposalsLoading, team, who: nextWho, proposalWho, rooms: nextRooms } = next
 // Several can be picked at once (8 Dec 2026): each is booked, with one
 // confirmation for them all (useNextVisitProposals bookMany).
 const picked = ref<number[]>([])
@@ -467,6 +467,42 @@ function pick(ms: number) {
   pickedWho.value = { ...pickedWho.value, [ms]: whoFor(ms) }
 }
 const pickedDates = computed(() => [...picked.value].sort((x, y) => x - y).map((ms) => new Date(ms)))
+
+// Which room each picked time goes in, said under the times and changeable
+// (canvas CtDChVYB…, «Sala de la próxima cita», B; the web's checkout does
+// the same). Not chosen here: the one useNextVisitProposals roomFor finds.
+const pickedRoom = ref<Record<number, string | null>>({})
+const roomChoices = computed(() => new Map(pickedDates.value.map((d) => [d.getTime(), next.roomFor(d, pickedWho.value[d.getTime()] ?? next.whoNow.value)])))
+function roomOf(d: Date): string | null {
+  const ms = d.getTime()
+  return ms in pickedRoom.value ? pickedRoom.value[ms]! : (roomChoices.value.get(ms)?.roomId ?? null)
+}
+const roomNameOf = (id: string | null) => nextRooms.value.find((r) => r.id === id)?.name ?? ''
+function roomOptions(d: Date) {
+  const free = roomChoices.value.get(d.getTime())?.freeRoomIds ?? []
+  const current = roomOf(d)
+  return nextRooms.value.filter((r) => free.includes(r.id) || r.id === current)
+}
+function roomWhy(d: Date): string {
+  const ms = d.getTime()
+  const c = roomChoices.value.get(ms)
+  if (ms in pickedRoom.value || !c) return ''
+  if (c.reason === 'theirs' && pickedWho.value[ms] !== a.value.practitioner_id) return t('Their room', 'Su sala')
+  if (c.reason === 'none') return t('No room is free then', 'No hay ninguna sala libre a esa hora')
+  if (c.reason === 'free' && c.takenRoomId) {
+    const name = roomNameOf(c.takenRoomId)
+    return t(`${name} is taken then`, `${name} está ocupada a esa hora`)
+  }
+  return ''
+}
+function chooseRoom(d: Date, id: string) {
+  pickedRoom.value = { ...pickedRoom.value, [d.getTime()]: id || null }
+}
+// A room chosen for a time goes with it when it is unticked.
+watch(picked, (now) => {
+  const kept = Object.fromEntries(Object.entries(pickedRoom.value).filter(([ms]) => now.includes(Number(ms))))
+  if (Object.keys(kept).length !== Object.keys(pickedRoom.value).length) pickedRoom.value = kept
+})
 const whenShort = (d: Date) => `${dayLabel(d).toLowerCase()} · ${timeLabel(d)}`
 
 // «Reservar el resto del plan · 8 visitas, martes 10:30»: the plan's visits
@@ -790,11 +826,17 @@ async function run() {
       emit('changed')
     }
     if (willBook.value) {
-      const res = await next.bookMany(toBook.value, (at) => (at.getTime() in pickedWho.value ? (pickedWho.value[at.getTime()] ?? null) : next.whoNow.value))
+      const res = await next.bookMany(
+        toBook.value,
+        (at) => (at.getTime() in pickedWho.value ? (pickedWho.value[at.getTime()] ?? null) : next.whoNow.value),
+        // A picked time goes in the room said under it; the rest of the plan finds its own.
+        (at) => (picked.value.includes(at.getTime()) ? roomOf(at) : undefined),
+      )
       if (res.booked.length) {
         booked.value = res.booked
         picked.value = []
         pickedWho.value = {}
+        pickedRoom.value = {}
         restOfPlan.value = false
         done.push(res.booked.length === 1 ? t(`booked ${whenShort(res.booked[0]!)}`, `reservada ${whenShort(res.booked[0]!)}`) : t(`${res.booked.length} visits booked`, `${res.booked.length} citas reservadas`))
         emit('changed')
@@ -1201,6 +1243,26 @@ async function run() {
                 </button>
                 <button type="button" class="flex h-12 items-center justify-center rounded-[10px] border border-dashed border-line-control text-[14px] text-ink-700" data-cy="visit-checkout-agenda" @click="agendaOpen = true">{{ t('See the diary', 'Ver agenda') }}</button>
               </div>
+              <!-- Each picked time and the room it goes in: the free ones then, and «Sin asignar». -->
+              <ul v-if="nextRooms.length && pickedDates.length" class="flex flex-col pt-2" data-cy="visit-checkout-rooms">
+                <li v-for="d in pickedDates" :key="d.getTime()" class="flex min-h-12 items-center gap-2.5 border-b border-line py-1.5 last:border-b-0">
+                  <span class="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span class="truncate text-[14px] text-ink-900"><span class="capitalize">{{ whenShort(d) }}</span><template v-if="showWho && pickedWho[d.getTime()]"> · {{ nameOf(pickedWho[d.getTime()]) }}</template></span>
+                    <span v-if="roomWhy(d)" class="truncate text-[12px] text-ink-muted" data-cy="visit-checkout-room-why">{{ roomWhy(d) }}</span>
+                  </span>
+                  <select
+                    :disabled="busy"
+                    class="h-11 max-w-[9rem] shrink-0 rounded-[10px] border border-line-control bg-surface px-2.5 text-[14px] text-ink-900"
+                    :aria-label="t(`Room for ${whenShort(d)}`, `Sala de ${whenShort(d)}`)"
+                    :data-room="roomOf(d) ?? ''"
+                    data-cy="visit-checkout-room"
+                    @change="chooseRoom(d, ($event.target as HTMLSelectElement).value)"
+                  >
+                    <option v-for="r in roomOptions(d)" :key="r.id" :value="r.id" :selected="r.id === roomOf(d)">{{ r.name }}</option>
+                    <option value="" :selected="!roomOf(d)">{{ t('Unassigned', 'Sin asignar') }}</option>
+                  </select>
+                </li>
+              </ul>
               <label v-if="restOffered" class="flex min-h-11 items-center gap-2.5 pt-1.5 text-[14px] text-ink-900" data-cy="visit-checkout-rest-of-plan">
                 <input v-model="restOfPlan" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" />
                 <span class="min-w-0">{{ restLabel }}</span>

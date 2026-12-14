@@ -4,6 +4,7 @@ import { carePlanCadenceLabel, carePlanGapDays, planVisitsPerPeriod } from '../.
 import { seriesStartsInZone } from '../../utils/repeatSeries'
 import { shortPatientName } from '../../utils/appointmentBlock'
 import { bookingWindowsFor, staffDayTimes } from '../../utils/bookingSlots'
+import { everyRoomTaken, nextVisitRoom, type NextVisitRoomChoice, type RoomBusyRow } from '../../utils/nextVisitRoom'
 
 // The checkout sheet's "Próxima cita" (design E3) and "Sus próximas citas".
 //
@@ -93,6 +94,54 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
   /** The practitioner a time is with when nobody chose one: this tab's, else this visit's. */
   const whoNow = computed(() => (who.value === ANY_PRACTITIONER ? (opts.visit()?.practitioner_id ?? null) : who.value))
 
+  // Which room each next visit goes in (canvas CtDChVYB…, «Sala de la
+  // próxima cita», B; utils/nextVisitRoom): today's with today's
+  // practitioner, the one another works in that day or uses most, else the
+  // first free. A time with every room taken is not offered. `seen` keeps
+  // everything read, so a time picked from any day read can say its room.
+  const rooms = ref<{ id: string; name: string }[]>([])
+  const seen = new Map<string, RoomBusyRow>()
+  const seenVersion = ref(0)
+  function remember(rows: RoomBusyRow[]) {
+    for (const r of rows) seen.set(`${r.start}|${r.end}|${r.who}|${r.room}`, r)
+    seenVersion.value++
+  }
+  /** This clinic's bookings and room closures between `from` and `to`. */
+  async function readRoomRows(from: string, to: string): Promise<RoomBusyRow[]> {
+    const clinicId = context.value?.clinicId
+    if (!clinicId || !rooms.value.length) return []
+    const [visits, closures] = await Promise.all([
+      supabase.from('appointments').select('starts_at, ends_at, practitioner_id, room_id').eq('clinic_id', clinicId).neq('status', 'cancelled').is('deleted_at', null).lt('starts_at', to).gt('ends_at', from),
+      supabase.from('availability_blocks').select('starts_at, ends_at, room_id').eq('clinic_id', clinicId).is('practitioner_id', null).not('room_id', 'is', null).lt('starts_at', to).gt('ends_at', from),
+    ])
+    const rows: RoomBusyRow[] = [
+      ...((visits.data as { starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null }[] | null) ?? []).map((r) => ({ start: Date.parse(r.starts_at), end: Date.parse(r.ends_at), who: r.practitioner_id, room: r.room_id })),
+      ...((closures.data as { starts_at: string; ends_at: string; room_id: string | null }[] | null) ?? []).map((r) => ({ start: Date.parse(r.starts_at), end: Date.parse(r.ends_at), who: null, room: r.room_id })),
+    ]
+    remember(rows)
+    return rows
+  }
+  /** When every room is taken at once, as busy ranges for staffDayTimes. */
+  function noRoomLeft(rows: RoomBusyRow[]): BookingBusyRange[] {
+    return everyRoomTaken(rooms.value.map((r) => r.id), rows).map((r) => ({ starts_at: new Date(r.start).toISOString(), ends_at: new Date(r.end).toISOString() }))
+  }
+  /** The room a next visit at `at` with `pid` goes in, from what has been read. */
+  function roomFor(at: Date, pid: string | null): NextVisitRoomChoice {
+    void seenVersion.value
+    const v = opts.visit()
+    const start = at.getTime()
+    return nextVisitRoom({
+      roomIds: rooms.value.map((r) => r.id),
+      rows: [...seen.values()],
+      start,
+      end: start + durationMin.value * 60000,
+      who: pid,
+      todayWho: v?.practitioner_id ?? null,
+      todayRoomId: v?.room_id ?? null,
+      dayOf: (ms) => clinicDateOf(new Date(ms), tz.value),
+    })
+  }
+
   // What the last load read, so the times can be proposed again for another
   // cadence or another practitioner without reading everything again.
   let read: { clinicHours: BusinessHours | null; members: { id: string; business_hours: BusinessHours | null }[]; links: LinkRow[]; days: DayRow[] } | null = null
@@ -115,7 +164,7 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     loading.value = true
     const after = new Date(Math.max(Date.now(), Date.parse(v.ends_at))).toISOString()
     const none = Promise.resolve({ data: null, error: null })
-    const [type, plans, future, clinic, members, links, days, patient] = await Promise.all([
+    const [type, plans, future, clinic, members, links, days, patient, clinicRooms] = await Promise.all([
       v.appointment_type_id ? supabase.from('appointment_types').select('stage').eq('id', v.appointment_type_id).maybeSingle() : none,
       supabase.from('care_plans').select('name, frequency_value, frequency_unit, visits_per_period, total_visits, started_at').eq('patient_id', v.patient_id).order('created_at', { ascending: false }).limit(1),
       supabase
@@ -134,7 +183,12 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
       supabase.from('team_member_clinics').select('team_member_id, clinic_id, business_hours'),
       supabase.from('shift_days').select('team_member_id, day, ranges').gte('day', new Date().toISOString().slice(0, 10)),
       supabase.from('patients').select('is_minor, do_not_contact').eq('id', v.patient_id).maybeSingle(),
+      // In the calendar's order, as online booking picks a free one.
+      supabase.from('calendar_resources').select('id, name').eq('clinic_id', clinicId).order('name'),
     ])
+    rooms.value = (clinicRooms.data as { id: string; name: string }[] | null) ?? []
+    // The last four weeks here: the room each practitioner usually takes.
+    if (rooms.value.length) await readRoomRows(new Date(Date.now() - 28 * 86400000).toISOString(), new Date().toISOString())
     carryType.value = !!v.appointment_type_id && !type.error && !ONE_OFF_STAGES.includes((type.data as { stage?: string } | null)?.stage ?? '')
     plan.value = ((plans.data as Plan[] | null) ?? [])[0] ?? null
     futures.value = (future.data as unknown as FutureVisit[] | null) ?? []
@@ -198,9 +252,12 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     const from = startOfLocalDate(due, tz.value).toISOString()
     const to = startOfLocalDate(addDaysToDate(due, DAYS_AHEAD), tz.value).toISOString()
     const people = who.value === ANY_PRACTITIONER ? team.value.map((m) => m.id) : [whoNow.value]
-    const byPerson = await Promise.all(
-      people.map(async (pid) => ({ pid, hours: hoursFor(pid), busy: await busyBetween(v, from, to, pid) })),
-    )
+    const [byPerson, roomRows] = await Promise.all([
+      Promise.all(people.map(async (pid) => ({ pid, hours: hoursFor(pid), busy: await busyBetween(v, from, to, pid) }))),
+      readRoomRows(from, to),
+    ])
+    const noRoom = noRoomLeft(roomRows)
+    for (const p of byPerson) p.busy.push(...noRoom)
     if (run !== proposing) return
     const own = wallClock(new Date(v.starts_at), tz.value)
     const ownMin = own.hour * 60 + own.minute
@@ -273,7 +330,8 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     const last = starts[starts.length - 1] ?? first
     const from = startOfLocalDate(clinicDateOf(first, tz.value), tz.value).toISOString()
     const to = startOfLocalDate(addDaysToDate(clinicDateOf(last, tz.value), 1), tz.value).toISOString()
-    const busy = await busyBetween(v, from, to)
+    const [own, roomRows] = await Promise.all([busyBetween(v, from, to), readRoomRows(from, to)])
+    const busy = [...own, ...noRoomLeft(roomRows)]
     const out: Date[] = []
     for (const s of starts) {
       const taken = out.map((d) => ({ starts_at: d.toISOString(), ends_at: new Date(d.getTime() + durationMin.value * 60000).toISOString() }))
@@ -294,7 +352,7 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     if (!v || !hours) return null
     const from = startOfLocalDate(date, tz.value).toISOString()
     const to = startOfLocalDate(addDaysToDate(date, 1), tz.value).toISOString()
-    const [busy, booked] = await Promise.all([
+    const [busy, booked, roomRows] = await Promise.all([
       busyBetween(v, from, to),
       whoNow.value
         ? supabase
@@ -307,6 +365,7 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
             .gt('ends_at', from)
             .order('starts_at')
         : Promise.resolve({ data: [] }),
+      readRoomRows(from, to),
     ])
     type Row = { starts_at: string; ends_at: string; patients: { first_name: string; last_name: string | null } | null; appointment_types: { name: string | null } | null }
     const visits = ((booked.data as Row[] | null) ?? []).map((r) => ({
@@ -317,7 +376,7 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     // Visits do not grey a time out (BookVisitSheet: most clinics see several
     // patients an hour); they are drawn beside it instead. Blocks do.
     const blocksOnly = busy.filter((b) => !visits.some((x) => x.start === Date.parse(b.starts_at) && x.end === Date.parse(b.ends_at)))
-    const times = staffDayTimes({ date, timeZone: tz.value, clinicHours: hours.clinic, practitionerHours: hours.practitioner, durationMinutes: durationMin.value, busy: blocksOnly })
+    const times = staffDayTimes({ date, timeZone: tz.value, clinicHours: hours.clinic, practitionerHours: hours.practitioner, durationMinutes: durationMin.value, busy: [...blocksOnly, ...noRoomLeft(roomRows)] })
     return { times, visits }
   }
   /** Whether the practitioner works on `date` at all. */
@@ -327,19 +386,22 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
   }
 
   /** Books the next visit at `start`. Returns its id, or why it failed. */
-  async function book(start: Date, o: { confirm?: boolean; practitionerId?: string | null } = {}): Promise<{ id: string | null; error: string | null }> {
+  // `roomId`: the room it goes in; not given, the one roomFor finds.
+  async function book(start: Date, o: { confirm?: boolean; practitionerId?: string | null; roomId?: string | null } = {}): Promise<{ id: string | null; error: string | null }> {
     const v = opts.visit()
     const ctx = context.value
     if (!v || !ctx?.clinicId) return { id: null, error: t('Could not book the visit.', 'No se ha podido reservar la cita.') }
     const end = new Date(start.getTime() + durationMin.value * 60000)
+    const practitionerId = o.practitionerId !== undefined ? o.practitionerId : v.practitioner_id
+    const roomId = o.roomId !== undefined ? o.roomId : rooms.value.length ? roomFor(start, practitionerId).roomId : v.room_id
     const { data, error } = await supabase
       .from('appointments')
       .insert({
         account_id: ctx.accountId,
         clinic_id: ctx.clinicId,
         patient_id: v.patient_id,
-        practitioner_id: o.practitionerId !== undefined ? o.practitionerId : v.practitioner_id,
-        room_id: v.room_id,
+        practitioner_id: practitionerId,
+        room_id: roomId,
         appointment_type_id: carryType.value ? v.appointment_type_id : null,
         starts_at: start.toISOString(),
         ends_at: end.toISOString(),
@@ -350,6 +412,8 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
       .single()
     if (error || !data) return { id: null, error: error?.message ?? t('Could not book the visit.', 'No se ha podido reservar la cita.') }
     const appointmentId = (data as { id: string }).id
+    // Taken now: the next one of a series does not go in the same room at the same time.
+    remember([{ start: start.getTime(), end: end.getTime(), who: practitionerId, room: roomId }])
     authedFetch('/api/automations/fire', { method: 'POST', body: { triggerEvent: 'appointment.booked', patientId: v.patient_id, appointmentId } }).catch(() => {})
     if (o.confirm !== false && !patientQuiet.value) authedFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId } }).catch(() => {})
     return { id: appointmentId, error: null }
@@ -361,12 +425,20 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
    * the first visit and the list of dates, as the web sends a series
    * (send-series-confirmation) -- not a WhatsApp per visit.
    */
-  async function bookMany(starts: Date[], whoOf: (at: Date) => string | null = () => whoNow.value): Promise<{ booked: Date[]; error: string | null }> {
+  async function bookMany(starts: Date[], whoOf: (at: Date) => string | null = () => whoNow.value, roomOf: (at: Date) => string | null | undefined = () => undefined): Promise<{ booked: Date[]; error: string | null }> {
+    // The rest of a plan reaches weeks nobody looked at: read them first, so
+    // each visit finds a room that is free then.
+    const sorted = [...starts].sort((a, b) => a.getTime() - b.getTime())
+    if (rooms.value.length && sorted.length && sorted.some((s) => roomOf(s) === undefined)) {
+      const first = clinicDateOf(sorted[0]!, tz.value)
+      const last = clinicDateOf(sorted[sorted.length - 1]!, tz.value)
+      await readRoomRows(startOfLocalDate(addDaysToDate(first, -14), tz.value).toISOString(), startOfLocalDate(addDaysToDate(last, 1), tz.value).toISOString())
+    }
     const booked: Date[] = []
     const ids: string[] = []
     let error: string | null = null
-    for (const s of [...starts].sort((a, b) => a.getTime() - b.getTime())) {
-      const res = await book(s, { confirm: false, practitionerId: whoOf(s) })
+    for (const s of sorted) {
+      const res = await book(s, { confirm: false, practitionerId: whoOf(s), roomId: roomOf(s) })
       if (res.error || !res.id) {
         error = res.error
         break
@@ -379,5 +451,5 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     return { booked, error }
   }
 
-  return { loading, plan, planLabel, remaining, futures, proposals, proposalWho, team, who, whoNow, setWho, carryType, durationMin, load, repropose, book, bookMany, planSeries, busyBetween, dayAgenda, worksOn }
+  return { loading, plan, planLabel, remaining, futures, proposals, proposalWho, team, who, whoNow, setWho, rooms, roomFor, carryType, durationMin, load, repropose, book, bookMany, planSeries, busyBetween, dayAgenda, worksOn }
 }

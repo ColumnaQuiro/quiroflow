@@ -16,7 +16,7 @@ import { appointmentReplyIntent } from '~/utils/appointmentReply'
 import { cancellationReasonFromRowId } from '~/utils/cancellationReason'
 import { slotFromRowId } from '~/utils/receptionistConversion'
 import { findLastCancelledVisit, recordCancellationReason } from '~/server/utils/cancellationReasons'
-import { importWhatsAppHistory, storeBusinessAppEcho, type CoexistenceMessage, type HistoryChunk } from '~/server/utils/whatsappCoexistence'
+import { applyReaction, importWhatsAppHistory, storeBusinessAppEcho, type CoexistenceMessage, type HistoryChunk } from '~/server/utils/whatsappCoexistence'
 
 // Meta's ongoing webhook: delivers both outbound message status updates
 // (sent/delivered/read/failed) and inbound replies from patients, in the
@@ -436,15 +436,7 @@ export default defineEventHandler(async (event) => {
         // nothing for the receptionist to answer. One about a message we do
         // not have still becomes the "Ha reaccionado con" line below.
         const reaction = reactionOn(msg)
-        if (reaction) {
-          const { data: reacted } = await supabase
-            .from('whatsapp_messages')
-            .update({ contact_reaction: reaction.emoji })
-            .eq('account_id', account.id)
-            .eq('wamid', reaction.messageId)
-            .select('id')
-          if (reacted?.length) continue
-        }
+        if (reaction && (await applyReaction(supabase, account.id, reaction, 'contact'))) continue
         // A reaction being taken back from a message we do not have: nothing.
         if (skipReaction(msg)) continue
 

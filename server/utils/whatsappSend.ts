@@ -49,6 +49,16 @@ export async function sendWhatsAppTemplate(
   return metaSend(account, { to, type: 'template', template: { name: templateName, language: { code: templateLanguage }, components } })
 }
 
+/**
+ * Reacts to a message (wamid) with an emoji, or takes the reaction back with
+ * an empty one. Free-form like text, so only inside the 24h window; WhatsApp
+ * also refuses a reaction on a message older than 30 days -- that one is
+ * accepted here and reported failed later, by status webhook.
+ */
+export async function sendWhatsAppReaction(account: WhatsAppAccount, to: string, messageId: string, emoji: string) {
+  return metaSend(account, { recipient_type: 'individual', to, type: 'reaction', reaction: { message_id: messageId, emoji } })
+}
+
 export async function sendWhatsAppText(account: WhatsAppAccount, to: string, body: string) {
   return metaSend(account, { to, type: 'text', text: { body, preview_url: false } })
 }

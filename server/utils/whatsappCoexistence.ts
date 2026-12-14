@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
-import { inboundNonTextBody, type InboundNonTextMessage } from '~/utils/whatsappInbound'
+import { inboundNonTextBody, reactionOn, type InboundNonTextMessage } from '~/utils/whatsappInbound'
 import { phoneMatches } from '~/utils/phone'
 import { downloadMetaMedia, extensionForMimeType, type MediaKind } from '~/server/utils/whatsappSend'
 import { findLeadIdByPhone, findPatientIdsByPhone, pickInboundPatientId } from '~/server/utils/whatsappOwner'
@@ -96,13 +96,19 @@ export async function storeBusinessAppEcho(service: Service, account: Coexistenc
   const to = echo.to
   if (!echo.id || !to) return false
 
+  // A reaction from the phone is not a message in the thread: it goes onto the
+  // message it reacts to, as the clinic's reaction (clinic_reaction), drawn
+  // beside the patient's. An empty emoji takes it back. One about a message
+  // QuiroFlow does not have is dropped -- a line saying the clinic reacted to
+  // something nobody can see would only confuse.
+  if (echo.type === 'reaction') {
+    const reaction = reactionOn(echo)
+    if (reaction) await applyReaction(service, account.id, reaction, 'clinic')
+    return false
+  }
+
   const { data: existing } = await service.from('whatsapp_messages').select('id').eq('wamid', echo.id).limit(1).maybeSingle()
   if (existing) return false
-
-  // A reaction from the phone is not a message in the thread. Shown on the
-  // patient's side it would read as the clinic writing "Ha reaccionado con",
-  // and there is no column for the clinic's own reaction to draw it small.
-  if (echo.type === 'reaction') return false
 
   const patientIds = await findPatientIdsByPhone(service, account.id, to)
   const patientId = await pickInboundPatientId(service, account.id, to, patientIds)
@@ -156,6 +162,28 @@ export async function storeBusinessAppEcho(service: Service, account: Coexistenc
 
   if (leadId) await personAnsweredLead(service, account.id, leadId, 'Replied from the WhatsApp Business app')
   return true
+}
+
+/**
+ * Puts a reaction onto the message it is about, by that message's wamid:
+ * the contact's in contact_reaction, the clinic's in clinic_reaction. A null
+ * emoji clears it. Returns whether a message of the account was found.
+ */
+export async function applyReaction(
+  service: Service,
+  accountId: string,
+  reaction: { messageId: string; emoji: string | null },
+  by: 'contact' | 'clinic',
+): Promise<boolean> {
+  const change = by === 'clinic' ? { clinic_reaction: reaction.emoji } : { contact_reaction: reaction.emoji }
+  const { data, error } = await service
+    .from('whatsapp_messages')
+    .update(change)
+    .eq('account_id', accountId)
+    .eq('wamid', reaction.messageId)
+    .select('id')
+  if (error) console.error(`[whatsapp] could not record a ${by} reaction on ${reaction.messageId}: ${error.message}`)
+  return Boolean(data?.length)
 }
 
 /**
@@ -234,8 +262,16 @@ export async function importWhatsAppHistory(service: Service, accountId: string,
     }
 
     const rows: MessageInsert[] = []
+    const reactions: { messageId: string; emoji: string | null; by: 'contact' | 'clinic' }[] = []
     for (const msg of thread.messages ?? []) {
-      if (!msg.id || msg.type === 'reaction') continue
+      if (!msg.id) continue
+      // A reaction goes onto its message once the chunk's rows are in, as it
+      // would have arrived live: whose it is follows the same rule as below.
+      if (msg.type === 'reaction') {
+        const reaction = reactionOn(msg)
+        if (reaction?.emoji) reactions.push({ ...reaction, by: msg.from !== phone ? 'clinic' : 'contact' })
+        continue
+      }
       // The business's own messages are the ones not from the contact. Read
       // that way round because `to` is only promised on the business's side.
       const outbound = msg.from !== phone
@@ -260,9 +296,9 @@ export async function importWhatsAppHistory(service: Service, accountId: string,
         body_preview: media ? (media.media.caption?.slice(0, 2000) ?? '(media not imported)') : textOf(msg),
       })
     }
+    if (rows.length > 0) imported += await insertNew(service, rows)
+    for (const reaction of reactions) await applyReaction(service, accountId, reaction, reaction.by)
     if (rows.length === 0) continue
-
-    imported += await insertNew(service, rows)
 
     const newest = rows.reduce((max, r) => (r.created_at! > max ? r.created_at! : max), rows[0]!.created_at!)
     await markReadForTeam(service, accountId, owner.patientId ?? `lead:${owner.leadId}`, newest)

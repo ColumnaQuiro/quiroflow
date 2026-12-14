@@ -28,6 +28,8 @@ export interface LeadThreadMessage {
   mediaFilename: string | null
   /** The lead's WhatsApp reaction to this message, drawn on it (ReactionBadge). */
   reaction?: string | null
+  /** The clinic's own reaction, from here or from the WhatsApp Business app. */
+  clinicReaction?: string | null
 }
 
 export interface LeadThread {
@@ -192,15 +194,28 @@ export function useGrowthLeadThread() {
     thread.value = { ...current, messages }
   }
 
-  /** The lead reacting to (or taking back a reaction on) a message of the open thread, patched in place. */
-  function patchReaction(leadId: string, messageId: string, reaction: string | null) {
+  /** The lead -- or the clinic -- reacting to (or taking back a reaction on) a message of the open thread, patched in place. */
+  function patchReaction(leadId: string, messageId: string, reaction: string | null, by: 'contact' | 'clinic' = 'contact') {
     const current = thread.value
     if (!current || current.id !== leadId) return
+    const field = by === 'clinic' ? 'clinicReaction' : 'reaction'
     const i = current.messages.findIndex((m) => m.id === messageId)
-    if (i === -1 || (current.messages[i]!.reaction ?? null) === reaction) return
+    if (i === -1 || (current.messages[i]![field] ?? null) === reaction) return
     const messages = current.messages.slice()
-    messages[i] = { ...messages[i]!, reaction }
+    messages[i] = { ...messages[i]!, [field]: reaction }
     thread.value = { ...current, messages }
+  }
+
+  /** The clinic reacting to a message on WhatsApp (an empty emoji takes it back): drawn at once, put back if refused. */
+  async function react(leadId: string, messageId: string, emoji: string) {
+    const before = thread.value?.messages.find((m) => m.id === messageId)?.clinicReaction ?? null
+    patchReaction(leadId, messageId, emoji || null, 'clinic')
+    try {
+      await useStaffFetch('/api/whatsapp/react', { method: 'POST', body: { messageId, emoji } })
+    } catch (e) {
+      patchReaction(leadId, messageId, before, 'clinic')
+      showToast(withServerDetail(t("Couldn't send the reaction.", 'No se ha podido enviar la reacción.'), e, t('Details:', 'Detalle:')), 'error')
+    }
   }
 
   function appendPending(leadId: string, id: string, text: string, media?: { kind: string; filename: string }) {
@@ -326,5 +341,5 @@ export function useGrowthLeadThread() {
     failed.value = false
   }
 
-  return { thread, loading, failed, sending, drafting, load, prefetch, patchStatus, patchReaction, reply, sendMedia, draftReply, discardDraft, approveDraft, close }
+  return { thread, loading, failed, sending, drafting, load, prefetch, patchStatus, patchReaction, react, reply, sendMedia, draftReply, discardDraft, approveDraft, close }
 }

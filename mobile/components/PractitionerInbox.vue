@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { snoozeStateOf, type SnoozeRow } from '../../utils/inboxSnooze'
 import { replyWindowPill } from '../../utils/inboxReplyWindow'
-import { reactionEmoji } from '../../utils/whatsappInbound'
+import { reactableMessage, reactionEmoji } from '../../utils/whatsappInbound'
 import { fetchPatientAiDetails, latestHandoverReason, leadAiState, setPatientAiPaused, type InboxAiState } from '../../utils/inboxAiState'
 
 const props = defineProps<{ accountId: string; teamMemberId: string; openConversationKey?: string | null }>()
@@ -32,6 +32,8 @@ interface Message {
   sent_by_name?: string | null
   /** The patient's WhatsApp reaction to this message, drawn on it (ReactionBadge). */
   contact_reaction?: string | null
+  /** The clinic's own reaction, from here, the web or the WhatsApp Business app. */
+  clinic_reaction?: string | null
   pending?: boolean
 }
 interface Conversation {
@@ -129,7 +131,7 @@ const threadExtra = ref<Message[]>([])
 // placeholder rather than an empty conversation, which would say "they have
 // not written to you yet" about somebody who has.
 const loadedThreads = ref<Set<string>>(new Set())
-const MESSAGE_COLUMNS = 'id, patient_id, phone_number, external_contact_id, lead_id, direction, status, body_preview, template_name, media_type, media_storage_path, media_mime_type, media_filename, channel, created_at, sent_by_ai, contact_reaction, origin'
+const MESSAGE_COLUMNS = 'id, patient_id, phone_number, external_contact_id, lead_id, direction, status, body_preview, template_name, media_type, media_storage_path, media_mime_type, media_filename, channel, created_at, sent_by_ai, contact_reaction, clinic_reaction, origin'
 const SUMMARY_LIMIT = 400
 const patientNames = ref<Record<string, string>>({})
 const loading = ref(true)
@@ -1436,6 +1438,59 @@ async function onTemplateSent() {
 const composerText = ref('')
 const sending = ref(false)
 const sendError = ref('')
+
+// Reacting to a WhatsApp message: a long press on the bubble opens the six
+// emoji (ReactionPicker) -- and Copy, which a long press is otherwise for.
+// Only inside the window, as any reply; drawn at once, put back if refused.
+const reactingId = ref<string | null>(null)
+const canReact = computed(() => replyChannel.value === 'whatsapp' && within24h.value)
+const reactable = (m: Message) => canReact.value && reactableMessage(m)
+let pressTimer: ReturnType<typeof setTimeout> | null = null
+let pressX = 0
+let pressY = 0
+function onBubblePress(e: TouchEvent, m: Message) {
+  if (!reactable(m)) return
+  pressX = e.touches[0]?.clientX ?? 0
+  pressY = e.touches[0]?.clientY ?? 0
+  cancelBubblePress()
+  pressTimer = setTimeout(() => {
+    pressTimer = null
+    reactingId.value = m.id
+  }, 450)
+}
+function onBubbleMove(e: TouchEvent) {
+  const touch = e.touches[0]
+  if (touch && Math.hypot(touch.clientX - pressX, touch.clientY - pressY) > 10) cancelBubblePress()
+}
+// Android's long press arrives as a context menu as well.
+function onBubbleContextMenu(e: Event, m: Message) {
+  if (!reactable(m)) return
+  e.preventDefault()
+  cancelBubblePress()
+  reactingId.value = m.id
+}
+function cancelBubblePress() {
+  if (pressTimer) clearTimeout(pressTimer)
+  pressTimer = null
+}
+function setClinicReaction(id: string, value: string | null) {
+  const i = threadExtra.value.findIndex((x) => x.id === id)
+  if (i === -1) return
+  const copy = threadExtra.value.slice()
+  copy[i] = { ...copy[i]!, clinic_reaction: value }
+  threadExtra.value = copy
+}
+async function reactTo(m: Message, emoji: string) {
+  const before = m.clinic_reaction ?? null
+  setClinicReaction(m.id, emoji || null)
+  sendError.value = ''
+  try {
+    await authedFetch('/api/whatsapp/react', { method: 'POST', body: { messageId: m.id, emoji } })
+  } catch (err: any) {
+    setClinicReaction(m.id, before)
+    sendError.value = err?.data?.statusMessage ?? err?.statusMessage ?? t('The reaction could not be sent.', 'No se ha podido enviar la reacción.')
+  }
+}
 const composerTextarea = ref<HTMLTextAreaElement>()
 const fileInput = ref<HTMLInputElement>()
 const cameraInput = ref<HTMLInputElement>()
@@ -1832,10 +1887,11 @@ function onMessageUpdate(payload: { new: Record<string, unknown> }) {
   // chip on the bubble. Both in place.
   const status = next.status ?? current.status
   const reaction = 'contact_reaction' in next ? (next.contact_reaction ?? null) : (current.contact_reaction ?? null)
-  const updated: Message = { ...withConversationOf(current, next), status, contact_reaction: reaction }
+  const ours = 'clinic_reaction' in next ? (next.clinic_reaction ?? null) : (current.clinic_reaction ?? null)
+  const updated: Message = { ...withConversationOf(current, next), status, contact_reaction: reaction, clinic_reaction: ours }
   const from = keyOf(current)
   const to = keyOf(updated)
-  if (from === to && status === current.status && reaction === (current.contact_reaction ?? null)) return
+  if (from === to && status === current.status && reaction === (current.contact_reaction ?? null) && ours === (current.clinic_reaction ?? null)) return
   const copy = threadExtra.value.slice()
   copy[i] = updated
   threadExtra.value = copy
@@ -2321,14 +2377,21 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         <p v-if="reactionEmoji(m.body_preview) && !m.media_type" class="flex justify-center text-[12px] text-ink-muted" data-testid="reaction-line">
           {{ t(`Reacted with ${reactionEmoji(m.body_preview)} · ${shortTime(m.created_at)}`, `Ha reaccionado con ${reactionEmoji(m.body_preview)} · ${shortTime(m.created_at)}`) }}
         </p>
-        <div v-else class="flex" :class="[m.direction === 'outbound' ? 'justify-end' : 'justify-start', m.contact_reaction && 'pb-3.5']">
+        <div v-else class="flex" :class="[m.direction === 'outbound' ? 'justify-end' : 'justify-start', (m.contact_reaction || m.clinic_reaction) && 'pb-3.5']">
           <div
             class="relative min-w-0 max-w-[80%] rounded-card px-[8px] py-[6px] shadow-card [overflow-wrap:anywhere]"
             :class="[
               m.direction === 'outbound' ? 'bg-brand text-brand-on' : 'border border-line bg-surface text-ink-900',
               m.status === 'failed' && 'cursor-pointer',
+              reactable(m) && 'select-none [-webkit-touch-callout:none]',
             ]"
+            data-cy="inbox-message"
             @click="m.status === 'failed' && retryMessage(m)"
+            @touchstart.passive="onBubblePress($event, m)"
+            @touchmove.passive="onBubbleMove"
+            @touchend="cancelBubblePress"
+            @touchcancel="cancelBubblePress"
+            @contextmenu="onBubbleContextMenu($event, m)"
           >
             <!-- The receptionist answered on its own: said, for the team
             only -- the patient got the message alone. -->
@@ -2385,7 +2448,17 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               <span v-else>{{ shortTime(m.created_at) }}</span>
               <InboxMessageStatus v-if="m.direction === 'outbound'" :status="m.status" />
             </p>
-            <InboxReactionBadge v-if="m.contact_reaction" :emoji="m.contact_reaction" :side="m.direction === 'outbound' ? 'right' : 'left'" />
+            <InboxReactionBadge :contact="m.contact_reaction" :clinic="m.clinic_reaction" :side="m.direction === 'outbound' ? 'right' : 'left'" />
+            <InboxReactionPicker
+              v-if="reactable(m)"
+              :open="reactingId === m.id"
+              :current="m.clinic_reaction"
+              :side="m.direction === 'outbound' ? 'right' : 'left'"
+              :trigger="false"
+              :copy-text="bubbleText(m) || null"
+              @update:open="reactingId = $event ? m.id : reactingId === m.id ? null : reactingId"
+              @pick="reactTo(m, $event)"
+            />
           </div>
         </div>
         </template>

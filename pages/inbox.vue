@@ -7,7 +7,7 @@ import { CHANNEL_LABEL } from '~/composables/useGrowthConversations'
 import { snoozeStateOf, type SnoozeRow } from '~/utils/inboxSnooze'
 import { threadTailSince, mergeThreadTail } from '~/utils/inboxThreadTail'
 import { replyWindowPill, REPLY_WINDOW_MS, REPLY_WINDOW_WARN_MS } from '~/utils/inboxReplyWindow'
-import { reactionEmoji } from '~/utils/whatsappInbound'
+import { reactableMessage, reactionEmoji } from '~/utils/whatsappInbound'
 
 // The Inbox: one row per conversation from the inbox_conversations view
 // (20260924190000), 50 at a time, filtered and searched by the database --
@@ -44,6 +44,8 @@ interface Message {
   created_at: string
   /** The patient's WhatsApp reaction to this message, drawn on it (ReactionBadge). */
   contact_reaction?: string | null
+  /** The clinic's own reaction, from here or from the WhatsApp Business app. */
+  clinic_reaction?: string | null
   pending?: boolean
 }
 interface Conversation {
@@ -472,6 +474,7 @@ const {
   load: loadLeadThread,
   patchStatus: patchLeadMessageStatus,
   patchReaction: patchLeadMessageReaction,
+  react: reactInLeadThread,
   reply: replyToLead,
   sendMedia: sendLeadMedia,
   draftReply: draftLeadReply,
@@ -937,7 +940,7 @@ const threadMessages = ref<Message[]>([])
 const threadKey = ref<string | null>(null)
 const threadLoading = ref(false)
 const threadError = ref(false)
-const THREAD_COLUMNS = 'id, patient_id, phone_number, external_contact_id, direction, status, body_preview, template_name, media_type, media_storage_path, media_mime_type, media_filename, channel, created_at, sent_by_ai, contact_reaction, origin'
+const THREAD_COLUMNS = 'id, patient_id, phone_number, external_contact_id, direction, status, body_preview, template_name, media_type, media_storage_path, media_mime_type, media_filename, channel, created_at, sent_by_ai, contact_reaction, clinic_reaction, origin'
 
 // Each conversation's last-loaded messages, newest-used last, so going back
 // to one is instant. Always refreshed on open; only ever a head start.
@@ -1535,6 +1538,29 @@ const notesAfterLast = computed(() => notesBetween(threadNotes.value, thread.val
 const composerText = ref('')
 const sending = ref(false)
 const sendError = ref('')
+
+// Reacting to a WhatsApp message (ReactionPicker): only inside the window, as
+// any reply. Drawn at once and put back if WhatsApp refuses it.
+const reactingId = ref<string | null>(null)
+const canReact = computed(() => replyChannel.value === 'whatsapp' && within24h.value)
+async function reactTo(m: Message, emoji: string) {
+  const before = m.clinic_reaction ?? null
+  const set = (value: string | null) => {
+    const i = threadMessages.value.findIndex((x) => x.id === m.id)
+    if (i === -1) return
+    const msgs = threadMessages.value.slice()
+    msgs[i] = { ...msgs[i]!, clinic_reaction: value }
+    threadMessages.value = msgs
+  }
+  set(emoji || null)
+  sendError.value = ''
+  try {
+    await useStaffFetch('/api/whatsapp/react', { method: 'POST', body: { messageId: m.id, emoji } })
+  } catch (err: any) {
+    set(before)
+    sendError.value = err?.data?.statusMessage ?? err?.statusMessage ?? t('The reaction could not be sent.', 'No se ha podido enviar la reacción.')
+  }
+}
 const templateModalOpen = ref(false)
 
 // The patient's next visit, in the thread header (useNextVisit).
@@ -1940,6 +1966,9 @@ function onMessageUpdate(payload: { new: Record<string, unknown> }) {
   if (typeof leadId === 'string' && next.id && 'contact_reaction' in next && leadThread.value?.id === leadId) {
     patchLeadMessageReaction(leadId, next.id, next.contact_reaction ?? null)
   }
+  if (typeof leadId === 'string' && next.id && 'clinic_reaction' in next && leadThread.value?.id === leadId) {
+    patchLeadMessageReaction(leadId, next.id, next.clinic_reaction ?? null, 'clinic')
+  }
   // The list shows the last message's ticks too -- including the failed
   // warning, which is the one that matters -- so when this update is for a
   // conversation's newest message, its row takes the new status in place.
@@ -1965,9 +1994,10 @@ function onMessageUpdate(payload: { new: Record<string, unknown> }) {
   // chip on the bubble. Both in place.
   const status = next.status ?? current.status
   const reaction = 'contact_reaction' in next ? (next.contact_reaction ?? null) : (current.contact_reaction ?? null)
-  if (status === current.status && reaction === (current.contact_reaction ?? null)) return
+  const ours = 'clinic_reaction' in next ? (next.clinic_reaction ?? null) : (current.clinic_reaction ?? null)
+  if (status === current.status && reaction === (current.contact_reaction ?? null) && ours === (current.clinic_reaction ?? null)) return
   const msgs = threadMessages.value.slice()
-  msgs[i] = { ...current, status, contact_reaction: reaction }
+  msgs[i] = { ...current, status, contact_reaction: reaction, clinic_reaction: ours }
   threadMessages.value = msgs
 }
 let channel: ReturnType<typeof supabase.channel> | null = null
@@ -2522,6 +2552,7 @@ function avatarInitials(name: string) {
           :note-error="noteError"
           @save-note="saveNote"
           @delete-note="removeNote"
+          @react="(messageId: string, emoji: string) => leadThread && reactInLeadThread(leadThread.id, messageId, emoji)"
           :sending="leadSending"
           :drafting="leadDrafting"
           @back="selectedKey = null; closeLeadThread()"
@@ -2854,7 +2885,7 @@ function avatarInitials(name: string) {
             <p v-if="reactionEmoji(m.body_preview) && !m.media_type" class="flex justify-center text-[12px] text-ink-muted" data-cy="thread-reaction-line">
               {{ t(`Reacted with ${reactionEmoji(m.body_preview)} · ${shortTime(m.created_at)}`, `Ha reaccionado con ${reactionEmoji(m.body_preview)} · ${shortTime(m.created_at)}`) }}
             </p>
-            <div v-else class="flex" :class="[m.direction === 'outbound' ? 'justify-end' : 'justify-start', m.contact_reaction && 'pb-3.5']">
+            <div v-else class="group flex" :class="[m.direction === 'outbound' ? 'justify-end' : 'justify-start', (m.contact_reaction || m.clinic_reaction) && 'pb-3.5']">
               <div
                 data-cy="thread-message"
                 class="relative min-w-0 max-w-[70%] px-3 py-2 leading-[1.45] [overflow-wrap:anywhere]"
@@ -2930,7 +2961,15 @@ function avatarInitials(name: string) {
                   <span v-else>{{ shortTime(m.created_at) }}</span>
                   <InboxMessageStatus v-if="m.direction === 'outbound'" :status="m.status" ink />
                 </p>
-                <InboxReactionBadge v-if="m.contact_reaction" :emoji="m.contact_reaction" :side="m.direction === 'outbound' ? 'right' : 'left'" />
+                <InboxReactionBadge :contact="m.contact_reaction" :clinic="m.clinic_reaction" :side="m.direction === 'outbound' ? 'right' : 'left'" />
+                <InboxReactionPicker
+                  v-if="canReact && reactableMessage(m)"
+                  :open="reactingId === m.id"
+                  :current="m.clinic_reaction"
+                  :side="m.direction === 'outbound' ? 'right' : 'left'"
+                  @update:open="reactingId = $event ? m.id : reactingId === m.id ? null : reactingId"
+                  @pick="reactTo(m, $event)"
+                />
               </div>
             </div>
           </template>

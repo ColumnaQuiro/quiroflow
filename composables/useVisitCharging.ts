@@ -4,6 +4,7 @@ import { bonoNextSessionCents, creditExceedsSpendable, isVisitUpcoming, lineItem
 import { completeVisit } from '../utils/completeVisit'
 import { ledgerDrawCents } from '../utils/owing'
 import { recordBonoSale, type SoldBono } from '../utils/bonoSale'
+import { bonoIsExpired, bonoLocalToday } from '../utils/bonoExpiry'
 
 // Charging one visit: raising its invoice, adding and removing lines, drawing
 // it from a bono, and taking payment for it -- with the factura, the credit
@@ -656,7 +657,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     // 0 + 1, so the bono recorded one session while paying for two.
     const { data: bono } = await supabase
       .from('package_purchases')
-      .select('id, patient_id, package_name, sessions_used, sessions_total, price_cents, is_closed')
+      .select('id, patient_id, package_name, sessions_used, sessions_total, price_cents, is_closed, expires_at')
       .eq('id', pkg.id)
       .maybeSingle()
     if (!bono || bono.sessions_used >= bono.sessions_total) {
@@ -669,6 +670,14 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     // leaves it out -- but its counter still has sessions on it, so the check
     // above would wave it through if a stale copy of the list ever reached this
     // far.
+    // Its date has come (20261214161824). The database refuses the session
+    // too; this says why instead of "someone just used a session".
+    if (bonoIsExpired(bono, bonoLocalToday())) {
+      error.value = t('That bono has expired and cannot be used. Extend its expiry from the patient’s Billing tab.', 'Ese bono ha caducado y no se puede usar. Amplía su caducidad desde la Facturación del paciente.')
+      saving.value = false
+      await refreshSummary()
+      return
+    }
     if (bono.is_closed) {
       error.value = t('That bono is closed and cannot be used.', 'Ese bono está cerrado y no se puede usar.')
       saving.value = false

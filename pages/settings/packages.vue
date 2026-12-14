@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatEur, formatShortDateYear } from '~/utils/billing'
+import { addBonoExpiry, bonoExpiryLengthText, bonoExpiryRuleText, bonoLocalToday, readBonoExpiryRule, type BonoExpiryFrom, type BonoExpiryUnit } from '~/utils/bonoExpiry'
 import { parseEurosToCents } from '~/utils/appointmentTypes'
 import type { BonoOptionDraft } from '~/components/settings/BonoOptionEditor.vue'
 import { optionAmountsText, optionFirstCents, optionIsEven, optionTotalCents, readInstallmentOptions, writeInstallmentOptions, type InstallmentOption } from '~/utils/bonoInstallments'
@@ -24,11 +25,15 @@ interface PackageRow {
   price_cents: number
   installment_options: unknown
   invoice_concept: string | null
+  expires_after_count: number | null
+  expires_after_unit: string | null
+  expires_from: string
 }
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { preference: lang } = useLang()
 const { showToast } = useToast()
 
 const packages = ref<PackageRow[]>([])
@@ -36,7 +41,7 @@ const loading = ref(true)
 const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
 async function load() {
-  const { data } = await supabase.from('packages').select('id, name, session_count, price_cents, installment_options, invoice_concept').order('name')
+  const { data } = await supabase.from('packages').select('id, name, session_count, price_cents, installment_options, invoice_concept, expires_after_count, expires_after_unit, expires_from').order('name')
   packages.value = data ?? []
   loading.value = false
 }
@@ -59,6 +64,8 @@ function rowNote(p: PackageRow) {
   const parts = [t(`${perSession(p)} per session`, `${perSession(p)} por sesión`)]
   const opts = optionsOf(p)
   if (opts.length) parts.push(t(`or in ${opts.map((o) => o.installments).join(' or ')} plazos`, `o en ${opts.map((o) => o.installments).join(' o ')} plazos`))
+  const rule = readBonoExpiryRule(p)
+  if (rule) parts.push(bonoExpiryRuleText(rule, t))
   return parts.join(' · ')
 }
 
@@ -70,6 +77,10 @@ interface Draft {
   sessions: string
   price: string
   concept: string
+  // Bonos that expire (20261214161824): '' is "does not expire".
+  expiryCount: string
+  expiryUnit: BonoExpiryUnit
+  expiryFrom: BonoExpiryFrom
 }
 const draft = ref<Draft | null>(null)
 const current = computed(() => (draft.value?.id ? (packages.value.find((p) => p.id === draft.value!.id) ?? null) : null))
@@ -80,23 +91,68 @@ function open(p: PackageRow | null) {
   formError.value = ''
   optEditing.value = null
   draft.value = p
-    ? { id: p.id, name: p.name, sessions: String(p.session_count), price: centsText(p.price_cents), concept: p.invoice_concept ?? '' }
-    : { id: null, name: '', sessions: '10', price: '', concept: '' }
+    ? { id: p.id, name: p.name, sessions: String(p.session_count), price: centsText(p.price_cents), concept: p.invoice_concept ?? '', ...expiryDraftOf(p) }
+    : { id: null, name: '', sessions: '10', price: '', concept: '', expiryCount: '', expiryUnit: 'month', expiryFrom: 'purchase' }
   if (!p) nextTick(() => document.querySelector<HTMLInputElement>('[data-cy="package-name-input"]')?.focus())
 }
 function closePanel() {
   draft.value = null
 }
 
+function expiryDraftOf(p: PackageRow): Pick<Draft, 'expiryCount' | 'expiryUnit' | 'expiryFrom'> {
+  const rule = readBonoExpiryRule(p)
+  return rule ? { expiryCount: String(rule.count), expiryUnit: rule.unit, expiryFrom: rule.from } : { expiryCount: '', expiryUnit: 'month', expiryFrom: 'purchase' }
+}
+
+// "Caduca" picked with no length yet starts at 12 months: the commonest
+// case, and a number to change rather than a blank to work out.
+const draftExpires = computed({
+  get: () => (draft.value?.expiryCount ?? '') !== '',
+  set: (on: boolean) => {
+    if (!draft.value) return
+    draft.value.expiryCount = on ? '12' : ''
+    save()
+  },
+})
+const draftExpiryCount = computed(() => {
+  const n = Number.parseInt(draft.value?.expiryCount ?? '', 10)
+  return Number.isInteger(n) ? n : 0
+})
+const draftExpiryValid = computed(() => !draftExpires.value || (draftExpiryCount.value >= 1 && draftExpiryCount.value <= 1000))
+// "Vendido hoy, caduca el 14 dic 2027": the rule said as a date.
+const draftExpiryExample = computed(() => {
+  const d = draft.value
+  if (!d || !draftExpires.value || !draftExpiryValid.value) return ''
+  if (d.expiryFrom === 'first_session') {
+    const length = bonoExpiryLengthText(draftExpiryCount.value, d.expiryUnit, t)
+    return t(`It expires ${length} after the first visit that uses it. Until then it has no date.`, `Caduca ${length} después de la primera visita que lo use. Hasta entonces no tiene fecha.`)
+  }
+  const date = formatShortDateYear(`${addBonoExpiry(bonoLocalToday(), draftExpiryCount.value, d.expiryUnit)}T12:00:00`, lang.value)
+  return t(`Sold today, it expires on ${date}. From that day it is no longer offered at checkout.`, `Vendido hoy, caduca el ${date}. Desde ese día deja de ofrecerse en el cobro.`)
+})
+
 const draftSessions = computed(() => Number.parseInt(draft.value?.sessions ?? '', 10))
 // Empty is not zero: a blank price is refused, a typed 0 is a free bono.
 const draftPriceCents = computed(() => parseEurosToCents(draft.value?.price ?? '') ?? Number.NaN)
-const draftValid = computed(() => !!draft.value && draft.value.name.trim() !== '' && draftSessions.value > 0 && Number.isFinite(draftPriceCents.value) && draftPriceCents.value >= 0)
+const draftValid = computed(() => !!draft.value && draft.value.name.trim() !== '' && draftSessions.value > 0 && Number.isFinite(draftPriceCents.value) && draftPriceCents.value >= 0 && draftExpiryValid.value)
 const draftPerSession = computed(() => (draftValid.value ? perSession({ session_count: draftSessions.value, price_cents: draftPriceCents.value }) : ''))
+
+function invalidMessage() {
+  if (!draftExpiryValid.value) return t('How long it lasts is between 1 and 1000.', 'Lo que dura tiene que estar entre 1 y 1000.')
+  return t('A bono needs a name, at least one session and a price.', 'Un bono necesita nombre, al menos una sesión y un precio.')
+}
 
 function draftValues() {
   const d = draft.value!
-  return { name: d.name.trim(), session_count: draftSessions.value, price_cents: draftPriceCents.value, invoice_concept: d.concept.trim() || null }
+  return {
+    name: d.name.trim(),
+    session_count: draftSessions.value,
+    price_cents: draftPriceCents.value,
+    invoice_concept: d.concept.trim() || null,
+    expires_after_count: draftExpires.value ? draftExpiryCount.value : null,
+    expires_after_unit: draftExpires.value ? d.expiryUnit : null,
+    expires_from: d.expiryFrom,
+  }
 }
 
 async function create() {
@@ -104,7 +160,7 @@ async function create() {
   if (!d || d.id) return
   formError.value = ''
   if (!draftValid.value) {
-    formError.value = t('A bono needs a name, at least one session and a price.', 'Un bono necesita nombre, al menos una sesión y un precio.')
+    formError.value = invalidMessage()
     return
   }
   creating.value = true
@@ -146,11 +202,20 @@ async function save() {
   if (!p || !draft.value) return
   formError.value = ''
   if (!draftValid.value) {
-    formError.value = t('A bono needs a name, at least one session and a price.', 'Un bono necesita nombre, al menos una sesión y un precio.')
+    formError.value = invalidMessage()
     return
   }
   const v = draftValues()
-  if (v.name === p.name && v.session_count === p.session_count && v.price_cents === p.price_cents && v.invoice_concept === p.invoice_concept) return
+  if (
+    v.name === p.name &&
+    v.session_count === p.session_count &&
+    v.price_cents === p.price_cents &&
+    v.invoice_concept === p.invoice_concept &&
+    v.expires_after_count === p.expires_after_count &&
+    v.expires_after_unit === p.expires_after_unit &&
+    v.expires_from === p.expires_from
+  )
+    return
   await write(v)
 }
 
@@ -254,8 +319,8 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Bonos', 'Bonos') }}</h2>
               <SettingsHelpIcon
                 :text="t(
-                  'Session bundles you sell to patients. Changing or removing a bono only affects future sales: those already sold keep their sessions, price and plazos.',
-                  'Paquetes de sesiones que vendes a los pacientes. Cambiar o eliminar un bono solo afecta a las ventas futuras: los ya vendidos conservan sesiones, precio y plazos.',
+                  'Session bundles you sell to patients. Changing or removing a bono only affects future sales: those already sold keep their sessions, price, plazos and expiry date.',
+                  'Paquetes de sesiones que vendes a los pacientes. Cambiar o eliminar un bono solo afecta a las ventas futuras: los ya vendidos conservan sesiones, precio, plazos y fecha de caducidad.',
                 )"
               />
             </div>
@@ -330,6 +395,41 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
             <SettingsHelpIcon :text="t('What the factura line says. Empty: the name. Applies to new facturas.', 'Lo que dice la línea de la factura. Vacío: el nombre. Vale para las facturas nuevas.')" />
           </label>
           <input id="package-concept" v-model="draft.concept" data-cy="package-invoice-concept-input" type="text" maxlength="300" :placeholder="draft.name || 'Bono 10 sesiones'" :class="[input, 'min-w-[200px] flex-1']" @change="save" />
+        </div>
+        <!-- Bonos that expire: the rule, and the date it gives a bono sold today. -->
+        <div :class="fieldRow" class="!items-start !py-3" data-cy="package-expiry">
+          <label for="package-expiry" :class="fieldLabel" class="min-h-9">{{ t('Expiry', 'Caducidad') }}</label>
+          <div class="flex min-w-0 flex-1 flex-col gap-3">
+            <select id="package-expiry" v-model="draftExpires" data-cy="package-expiry-select" :class="[input, '!w-auto self-start pr-8']">
+              <option :value="false">{{ t('Does not expire', 'No caduca') }}</option>
+              <option :value="true">{{ t('Expires', 'Caduca') }}</option>
+            </select>
+            <template v-if="draftExpires">
+              <span class="flex flex-wrap items-center gap-2 text-ink-500">
+                {{ t('after', 'a los') }}
+                <input v-model="draft.expiryCount" data-cy="package-expiry-count" type="number" min="1" max="1000" inputmode="numeric" :aria-label="t('How long it lasts', 'Cuánto dura')" :class="[input, '!w-[76px] text-right']" @change="save" />
+                <select v-model="draft.expiryUnit" data-cy="package-expiry-unit" :aria-label="t('Unit', 'Unidad')" :class="[input, '!w-auto pr-8']" @change="save">
+                  <option value="day">{{ t('days', 'días') }}</option>
+                  <option value="week">{{ t('weeks', 'semanas') }}</option>
+                  <option value="month">{{ t('months', 'meses') }}</option>
+                  <option value="year">{{ t('years', 'años') }}</option>
+                </select>
+              </span>
+              <fieldset class="flex flex-col gap-1">
+                <legend class="pb-1 text-[13px] text-ink-500">{{ t('counted from', 'contados desde') }}</legend>
+                <label class="flex min-h-8 cursor-pointer items-center gap-2.5 text-ink-900 touch:min-h-11">
+                  <input v-model="draft.expiryFrom" type="radio" value="purchase" data-cy="package-expiry-from-purchase" class="h-4 w-4 accent-brand" @change="save" />
+                  {{ t('the purchase', 'la compra') }}
+                </label>
+                <label class="flex min-h-8 cursor-pointer items-center gap-2.5 text-ink-900 touch:min-h-11">
+                  <input v-model="draft.expiryFrom" type="radio" value="first_session" data-cy="package-expiry-from-first" class="h-4 w-4 accent-brand" @change="save" />
+                  {{ t('the first session', 'la primera sesión') }}
+                </label>
+              </fieldset>
+              <p v-if="draftExpiryExample" class="text-[13px] leading-snug text-ink-500" data-cy="package-expiry-example">{{ draftExpiryExample }}</p>
+            </template>
+            <p v-else class="text-[13px] text-ink-500">{{ t('It can be used until its sessions are spent.', 'Se puede usar hasta gastar las sesiones.') }}</p>
+          </div>
         </div>
         <div class="border-t border-line-row" />
       </section>

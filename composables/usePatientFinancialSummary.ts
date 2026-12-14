@@ -4,6 +4,7 @@
 // the mobile app, so the only signal was a red cloud build four days later.
 import { bonoOwedCents } from '../utils/bonoOwed'
 import { bonoRemainingValueCents } from '../utils/visitCharging'
+import { bonoIsExpired, bonoLocalToday } from '../utils/bonoExpiry'
 import { bonoDueCents, installmentPlanOf } from '../utils/bonoInstallments'
 import { balanceCreditCentsOf, outstandingCentsOf, sharedBonoBalanceCentsOf, spendableCreditOf } from '../utils/owing'
 import type { SharedBonoDrawRow } from '../utils/owing'
@@ -26,6 +27,9 @@ interface LedgerPackageRow {
   installment_cents: number | null
   installment_amounts?: number[] | null
   is_closed: boolean
+  // The first day it can no longer be used (20261214161824). Optional: a
+  // database not yet migrated leaves it out.
+  expires_at?: string | null
   // The bono's whole price was invoiced when it was sold, so a session from
   // it is charged nothing (utils/visitCharging.bonoVisitChargeCents).
   charged_at_purchase?: boolean
@@ -122,6 +126,7 @@ interface ActivePackage {
   ownerName?: string
   // See LedgerPackageRow -- what the buttons that use a session quote.
   charged_at_purchase?: boolean
+  expires_at?: string | null
 }
 
 interface FinancialState {
@@ -163,6 +168,9 @@ interface FinancialState {
   spendableCreditCents: Ref<number>
   activeMembership: Ref<ActiveMembership | null>
   activePackages: Ref<ActivePackage[]>
+  // Bonos whose date has come with sessions still on them: never offered, but
+  // the checkout says so, with the way to extend one (20261214161824).
+  expiredPackages: Ref<ActivePackage[]>
   // Tracks whether a load has ever completed (or is in flight) for this id --
   // every call site (patient detail page, its sidebar, the Billing tab, the
   // calendar's appointment modal/hover card, mobile) used to trigger its own
@@ -200,6 +208,7 @@ function stateFor(id: string | null | undefined): FinancialState {
       spendableCreditCents: ref(0),
       activeMembership: ref(null),
       activePackages: ref([]),
+      expiredPackages: ref([]),
       loaded: false,
       inFlight: null,
       loadError: ref(false),
@@ -341,6 +350,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
         invoice_id: p.invoice_id,
         owed_cents: p.owed_cents,
         is_closed: p.is_closed,
+        expires_at: p.expires_at ?? null,
         purchased_at: p.purchased_at,
         owedCents,
         dueCents: bonoDueCents(owedCents, installmentPlanOf(p)),
@@ -416,7 +426,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
     // Both arrive in the ledger now: my_shared_packages is that RPC's answer,
     // asked for inside patient_ledger only when the shares table came back
     // empty -- the same condition the second request used to hang on.
-    type ShareRow = { package_purchases: { id: string; package_name: string; sessions_total: number; sessions_used: number; price_cents: number; is_closed: boolean; charged_at_purchase?: boolean; purchased_at?: string; patients: { first_name: string; last_name: string | null } | null } | null }
+    type ShareRow = { package_purchases: { id: string; package_name: string; sessions_total: number; sessions_used: number; price_cents: number; is_closed: boolean; expires_at?: string | null; charged_at_purchase?: boolean; purchased_at?: string; patients: { first_name: string; last_name: string | null } | null } | null }
     let shareRows: ShareRow[] = (ledger.package_shares ?? []).map((s) => ({
       package_purchases: s.package_purchases && {
         id: s.package_purchases.id,
@@ -425,6 +435,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
         sessions_used: s.package_purchases.sessions_used,
         price_cents: s.package_purchases.price_cents,
         is_closed: s.package_purchases.is_closed,
+        expires_at: s.package_purchases.expires_at ?? null,
         charged_at_purchase: s.package_purchases.charged_at_purchase ?? false,
         purchased_at: s.package_purchases.purchased_at,
         patients: s.package_purchases.patients,
@@ -452,9 +463,14 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
     // worth 440 EUR they could draw on. See the is_closed migration.
     // Newest first, own and shared together (utils/bonoOrder.ts): a family
     // bono shared to them no longer trails after their own.
+    // A bono whose date has come is closed by the database, but only at the
+    // next run of close_expired_bonos after midnight: until then it is still
+    // open there and expired here, and it is left out here too.
+    const today = bonoLocalToday()
     state.activePackages.value = sortBonos(
-      [...ownPackages, ...sharedPackages].filter((p) => !p.is_closed && p.sessions_used < p.sessions_total),
+      [...ownPackages, ...sharedPackages].filter((p) => !p.is_closed && !bonoIsExpired(p, today) && p.sessions_used < p.sessions_total),
     )
+    state.expiredPackages.value = [...ownPackages, ...sharedPackages].filter((p) => bonoIsExpired(p, today) && p.sessions_used < p.sessions_total)
 
     // sessions_left x the bono's own per-session rate, with the same rounding
     // useSession() bills a visit at, so this figure and the session it pays for
@@ -542,6 +558,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
     spendableCreditCents: computed(() => stateFor(id.value).spendableCreditCents.value),
     activeMembership: computed(() => stateFor(id.value).activeMembership.value),
     activePackages: computed(() => stateFor(id.value).activePackages.value),
+    expiredPackages: computed(() => stateFor(id.value).expiredPackages.value),
     loadError: computed(() => stateFor(id.value).loadError.value),
     refresh,
     refreshWithDetail,

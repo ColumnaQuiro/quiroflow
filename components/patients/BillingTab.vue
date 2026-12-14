@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatEur, formatShortDateYear } from '~/utils/billing'
+import { bonoExpiryDaysLeft, bonoExpiryLengthText, bonoExpiryState, bonoLocalToday, readBonoExpiryRule } from '~/utils/bonoExpiry'
 import { searchNameFilter } from '~/utils/searchText'
 import { bonoOwedCents } from '~/utils/bonoOwed'
 import { recordBonoPayment, recordBonoSale, specialBonoPriceCents } from '~/utils/bonoSale'
@@ -55,6 +56,13 @@ interface PackagePurchaseRow {
   // history -- but it is not money the patient can draw on and no session
   // comes off it. See the is_closed migration.
   is_closed?: boolean
+  // Bonos that expire (20261214161824): the first day it can no longer be
+  // used, and the rule it was sold with. Past its date the database closes it
+  // (is_closed), and the card says "Caducado" rather than "Cerrado".
+  expires_at?: string | null
+  expires_after_count?: number | null
+  expires_after_unit?: string | null
+  expires_from?: string | null
   // Invoiced in full when it was sold, so a session from it costs nothing
   // more (utils/visitCharging.bonoVisitChargeCents).
   charged_at_purchase?: boolean
@@ -1685,7 +1693,7 @@ const unpaidInvoices = computed(() => invoices.value.filter((i) => i.status === 
 // what it is.
 const committedBonoCents = computed(() =>
   purchases.value
-    .filter((p) => !p.shared && !p.is_closed)
+    .filter((p) => !p.shared && !p.is_closed && !bonoExpired(p))
     .reduce((sum, p) => sum + Math.max(0, packageRemainingValueCents(p) - packageOwedCents(p)), 0),
 )
 
@@ -2586,6 +2594,48 @@ async function onBonoVoided() {
   await Promise.all([loadAll(), loadFacturas()])
 }
 
+// --- Bonos that expire (20261214161824, PatientsBonoExpiryDialog) ---------
+// The card says where a bono stands against its date: grey while it is far,
+// amber in its last 30 days, and "Caducado" once it has come -- then it offers
+// no session, has no value left, and "Ampliar caducidad" is the way back.
+const bonoToday = bonoLocalToday()
+const expiringBono = ref<PackagePurchaseRow | null>(null)
+const bonoDate = (iso: string) => formatShortDateYear(`${iso}T12:00:00`, lang.value)
+function bonoExpired(p: PackagePurchaseRow): boolean {
+  return bonoExpiryState(p, bonoToday) === 'expired'
+}
+function bonoUsable(p: PackagePurchaseRow): boolean {
+  return !p.is_closed && !bonoExpired(p) && p.sessions_used < p.sessions_total
+}
+// The words after the price line: "caduca el 14 dic 2027", "caduca en 12 días,
+// el 26 dic", "caduca 6 meses después de la 1.ª sesión". '' when it does not.
+function bonoExpiryNote(p: PackagePurchaseRow): { text: string; soon: boolean } | null {
+  const state = bonoExpiryState(p, bonoToday)
+  if (state === 'active') return { text: t(`expires on ${bonoDate(p.expires_at!)}`, `caduca el ${bonoDate(p.expires_at!)}`), soon: false }
+  if (state === 'soon') {
+    const days = bonoExpiryDaysLeft(p.expires_at!, bonoToday)
+    const date = bonoDate(p.expires_at!)
+    return {
+      text: days === 1 ? t(`expires tomorrow, ${date}`, `caduca mañana, el ${date}`) : t(`expires in ${days} days, on ${date}`, `caduca en ${days} días, el ${date}`),
+      soon: true,
+    }
+  }
+  if (state === 'waiting') {
+    const rule = readBonoExpiryRule(p)!
+    const length = bonoExpiryLengthText(rule.count, rule.unit, t)
+    return { text: t(`expires ${length} after its first session`, `caduca ${length} después de la 1.ª sesión`), soon: false }
+  }
+  return null
+}
+function bonoExpiryButton(p: PackagePurchaseRow): string {
+  if (bonoExpired(p)) return t('Extend expiry', 'Ampliar caducidad')
+  return p.expires_at ? t('Change expiry', 'Cambiar caducidad') : t('Expiry', 'Caducidad')
+}
+async function onBonoExpiryChanged() {
+  expiringBono.value = null
+  await loadAll()
+}
+
 // --- Package sharing: explicit, staff-managed beneficiaries (not inferred
 // from any family/tutor relationship) -- shared patients can then draw down
 // sessions from this same purchase via usePackageSession/useSession
@@ -3228,7 +3278,8 @@ const fieldId = useId()
             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
               <div class="flex min-w-0 items-center gap-2">
                 <p class="truncate text-[13.5px] font-normal text-ink-800">{{ p.package_name }}</p>
-                <UiPill v-if="p.is_closed" tone="neutral">{{ t('Closed', 'Cerrado') }}</UiPill>
+                <UiPill v-if="bonoExpired(p)" tone="neutral" data-cy="bono-expired">{{ t('Expired', 'Caducado') }}</UiPill>
+                <UiPill v-else-if="p.is_closed" tone="neutral">{{ t('Closed', 'Cerrado') }}</UiPill>
                 <UiPill v-else-if="p.shared" tone="info">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</UiPill>
                 <UiPill v-else-if="packageDueCents(p) > 0" tone="danger" data-cy="bono-owed">{{ money(packageDueCents(p)) }} {{ t('owed', 'pendiente') }}</UiPill>
                 <!-- Sold in plazos, the ones paid so far, the next not due yet. -->
@@ -3239,7 +3290,14 @@ const fieldId = useId()
               bar says what the bono COST, which is a different number -- both
               used to read "11/12 left" followed by an unlabelled euro figure,
               so the two were indistinguishable without reading this file. -->
-              <p class="shrink-0 text-[12px] text-ink-muted2">
+              <p v-if="bonoExpired(p)" class="shrink-0 text-[12px] text-ink-muted2" data-cy="bono-expired-line">
+                {{ t(`Expired on ${bonoDate(p.expires_at!)}`, `Caducado el ${bonoDate(p.expires_at!)}`) }}
+                <template v-if="p.sessions_used < p.sessions_total">
+                  <span class="px-1 text-ink-faint3">&middot;</span>
+                  {{ t(`${p.sessions_total - p.sessions_used} unused`, `${p.sessions_total - p.sessions_used} sin usar`) }}
+                </template>
+              </p>
+              <p v-else class="shrink-0 text-[12px] text-ink-muted2">
                 <span class="font-normal text-ink-700">{{ p.sessions_total - p.sessions_used }}</span>
                 {{ t('of', 'de') }} {{ p.sessions_total }} {{ t('sessions left', 'sesiones restantes') }}
                 <!-- No "worth" figure on a closed bono: the sessions left on
@@ -3256,7 +3314,7 @@ const fieldId = useId()
             </div>
 
             <div class="mt-2.5 h-[6px] w-full overflow-hidden rounded-full bg-line-faint">
-              <div class="h-full rounded-full bg-brand" :style="{ width: `${Math.min(100, Math.round((p.sessions_used / p.sessions_total) * 100))}%` }" />
+              <div class="h-full rounded-full" :class="bonoExpired(p) ? 'bg-ink-faint3' : 'bg-brand'" :style="{ width: `${Math.min(100, Math.round((p.sessions_used / p.sessions_total) * 100))}%` }" />
             </div>
 
             <!-- What the bono cost and how much of it has been paid. The
@@ -3272,9 +3330,17 @@ const fieldId = useId()
                 <span class="px-1 text-ink-faint3">&middot;</span>
                 <span data-cy="bono-installments">{{ packageInstallmentLine(p) }}</span>
               </template>
+              <template v-if="bonoExpiryNote(p)">
+                <span class="px-1 text-ink-faint3">&middot;</span>
+                <span data-cy="bono-expiry-note" :class="bonoExpiryNote(p)!.soon ? 'font-normal text-warning-text' : ''">{{ bonoExpiryNote(p)!.text }}</span>
+              </template>
             </p>
             <p v-else class="mt-2 text-[11.5px] text-ink-muted2">
               {{ p.sessions_used }} {{ t('of', 'de') }} {{ p.sessions_total }} {{ t('used', 'usadas') }}
+              <template v-if="bonoExpiryNote(p)">
+                <span class="px-1 text-ink-faint3">&middot;</span>
+                <span data-cy="bono-expiry-note" :class="bonoExpiryNote(p)!.soon ? 'font-normal text-warning-text' : ''">{{ bonoExpiryNote(p)!.text }}</span>
+              </template>
             </p>
 
             <!-- One button row with a real hierarchy: the everyday action
@@ -3292,7 +3358,7 @@ const fieldId = useId()
                 size="sm"
                 variant="primary"
                 data-cy="log-session-open"
-                :disabled="p.is_closed || p.sessions_used >= p.sessions_total || loggingSessionFor !== null"
+                :disabled="!bonoUsable(p) || loggingSessionFor !== null"
                 @click="openLogSession(p)"
               >
                 {{ loggingSessionFor === p.id ? t('Logging…', 'Registrando…') : t('Log session', 'Registrar sesión') }}…
@@ -3312,6 +3378,7 @@ const fieldId = useId()
                 <UiBtn v-if="canTakePayments" size="sm" variant="secondary" @click="toggleLinkPayment(p.id)">
                   {{ t('Link payment', 'Vincular pago') }}{{ linkedPaymentsFor(p).length ? ` (${linkedPaymentsFor(p).length})` : '' }}…
                 </UiBtn>
+                <UiBtn v-if="canManagePackages" size="sm" variant="secondary" data-cy="bono-expiry-open" @click="expiringBono = p">{{ bonoExpiryButton(p) }}…</UiBtn>
                 <UiBtn v-if="canManagePackages" size="sm" variant="secondary" @click="toggleShares(p.id)">
                   {{ t('Share', 'Compartir') }}{{ shares[p.id]?.length ? ` (${shares[p.id].length})` : '' }}…
                 </UiBtn>
@@ -3324,7 +3391,7 @@ const fieldId = useId()
             session and no receipt for nine days. Said here, on the card the
             fix starts from, rather than left for someone to go looking. -->
             <p
-              v-if="unpaidVisits.length > 0 && !p.is_closed && p.sessions_used < p.sessions_total"
+              v-if="unpaidVisits.length > 0 && bonoUsable(p)"
               data-cy="bono-unlogged-visits"
               class="mt-2.5 rounded-ctl bg-warning-bg px-2.5 py-2 text-[12px] text-warning-text"
             >
@@ -3925,6 +3992,8 @@ const fieldId = useId()
       @done="onBonoVoided"
       @cancel="voidingBono = null"
     />
+
+    <PatientsBonoExpiryDialog v-if="expiringBono" :bono="expiringBono" @done="onBonoExpiryChanged" @cancel="expiringBono = null" />
 
     <PatientsStripeCardModal
       v-if="showCardModal"

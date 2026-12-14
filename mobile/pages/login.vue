@@ -11,17 +11,59 @@ const error = ref('')
 const loading = ref(false)
 const isStaffOnly = useStaffOnlyCheck()
 
+// Logins kept on this phone (composables/useSavedLogins.ts, useAppSavedLogins.ts).
+// Signed out, they are offered above the form on the team side: Face ID, and
+// that login is back with no password. `adding` is Profile's "Añadir otra
+// cuenta": somebody still signed in, here to sign in to one more. Without a
+// session it is a plain sign-in (a kept login refused by the server lands
+// here with its address filled in).
+const route = useRoute()
+const signedInUser = useSupabaseUser()
+const adding = computed(() => route.query.add !== undefined && !!signedInUser.value)
+const { others: savedLogins, busy: switching, refresh: refreshSavedLogins, switchTo, forget } = useAppSavedLogins()
+const push = usePushNotifications()
+onMounted(async () => {
+  await refreshSavedLogins()
+  // A kept login that has to give its password again arrives with its
+  // address (askForPassword in useSavedLogins.ts).
+  try {
+    const remembered = sessionStorage.getItem(SAVED_LOGIN_EMAIL_KEY)
+    if (remembered) {
+      email.value = remembered
+      sessionStorage.removeItem(SAVED_LOGIN_EMAIL_KEY)
+    }
+  } catch {
+    // The form starts empty.
+  }
+})
+async function openSavedLogin(login: { userId: string; email: string; tokens: unknown }) {
+  error.value = ''
+  // Past its thirty days, or refused before: it needs its password, so the
+  // form takes its address and nothing else happens.
+  if (!login.tokens) {
+    email.value = login.email
+    password.value = ''
+    return
+  }
+  // Signed out, the list is the way in for whoever holds the phone, and the
+  // lock's "Usar contraseña" leads straight here: Face ID (or the phone's
+  // code) first, as for the app itself. Adding, the person is already in.
+  if (!adding.value && !(await appLock.verify(t('Open this account', 'Abrir esta cuenta')))) return
+  await switchTo(login.userId)
+}
+
 // One sign-in serves both sides in the app; which one this device is on is
 // whatever /join left behind. Patient unless someone chose the team there:
 // "I'm on the team" marks the gate seen and leaves no clinic code. Read at
 // setup (the app has no SSR), not on mount, so a patient's phone never
 // shows the team side for a frame first.
 const side = ref<'staff' | 'patient'>(
-  localStorage.getItem('clinic_gate_seen') && !localStorage.getItem('clinic_slug') ? 'staff' : 'patient',
+  adding.value || (localStorage.getItem('clinic_gate_seen') && !localStorage.getItem('clinic_slug')) ? 'staff' : 'patient',
 )
 onMounted(async () => {
   clinic.prefill()
-  if (!clinic.code.value) return
+  // Adding a login stays on the team side, whatever code the phone has.
+  if (adding.value || !clinic.code.value) return
   // A ?clinic= link brings a code nothing stored yet.
   side.value = 'patient'
   try {
@@ -78,13 +120,27 @@ async function signInWithFaceId() {
 async function onSubmit() {
   error.value = ''
   loading.value = true
-  const { error: signInError } = await supabase.auth.signInWithPassword({
+  // Adding a login over the one in use: its push token goes with it, as when
+  // changing account (useAppSavedLogins.ts), and comes back if this fails.
+  if (adding.value) await push.unregister()
+  const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
     email: email.value,
     password: password.value,
   })
   loading.value = false
   if (signInError) {
+    if (adding.value) void push.register()
     error.value = authErrorMessage(signInError)
+    return
+  }
+  if (adding.value) {
+    // A full load, so nothing of the first clinic stays in memory under the
+    // second; pages/index.vue asks for the code where one is owed.
+    loading.value = true
+    await appLock.keep(signedIn.session?.refresh_token)
+    await useHomeWidget().clear()
+    markJustSwitched()
+    window.location.assign('/')
     return
   }
   // The patient side is for patients. A staff account signed in here used to
@@ -122,21 +178,53 @@ async function onSubmit() {
     </template>
 
     <template #heading>
-      <AuthDoorSwitch :current="side" buttons class="mb-7" @select="selectSide" />
+      <!-- Not while adding an account: the patient side is another sign-in
+           altogether, and would replace the session being kept. -->
+      <AuthDoorSwitch v-if="!adding" :current="side" buttons class="mb-7" @select="selectSide" />
       <h1 class="text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900">
-        {{ side === 'patient' ? t('Patient sign in', 'Entra como paciente') : t('Sign in', 'Inicia sesión') }}
+        {{ adding ? t('Add another account', 'Añadir otra cuenta') : side === 'patient' ? t('Patient sign in', 'Entra como paciente') : t('Sign in', 'Inicia sesión') }}
       </h1>
       <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted">
-        {{
-          side === 'patient'
-            ? t('Your appointments, invoices and documents.', 'Tus citas, facturas y documentos de la clínica.')
-            : t('Your day, your patients and their visits.', 'Tu día, tus pacientes y sus visitas.')
-        }}
+        <template v-if="adding">
+          {{ t('The account you are in stays signed in on this phone. Change between them from Profile.', 'La cuenta en la que estás sigue abierta en este móvil. Cambia de una a otra desde Perfil.') }}
+          <NuxtLink to="/profile" class="font-normal text-brand-text" data-cy="login-add-back">{{ t('Go back', 'Volver') }}</NuxtLink>
+        </template>
+        <template v-else>
+          {{
+            side === 'patient'
+              ? t('Your appointments, invoices and documents.', 'Tus citas, facturas y documentos de la clínica.')
+              : t('Your day, your patients and their visits.', 'Tu día, tus pacientes y sus visitas.')
+          }}
+        </template>
       </p>
     </template>
 
     <template #form>
-      <form class="mt-5 flex flex-col gap-[18px]" @submit.prevent="onSubmit">
+      <!-- Logins kept on this phone: Face ID, no password. The team side
+           only, since only staff logins are ever kept. -->
+      <div v-if="side === 'staff' && savedLogins.length" class="mt-5" data-cy="saved-logins">
+        <p class="text-[13px] text-ink-muted">{{ t('Accounts on this phone', 'Cuentas en este móvil') }}</p>
+        <ul class="mt-2 divide-y divide-line-divider border-y border-line-divider">
+          <li v-for="login in savedLogins" :key="login.userId" class="flex items-center gap-3">
+            <button
+              type="button"
+              :disabled="switching || loading"
+              data-cy="saved-login"
+              class="flex min-h-12 min-w-0 flex-1 flex-col justify-center py-2 text-left disabled:opacity-60"
+              @click="openSavedLogin(login)"
+            >
+              <span class="w-full truncate text-[14.5px] text-ink-900">{{ login.clinic || login.name || login.email }}</span>
+              <span class="w-full truncate text-[12.5px] text-ink-muted">{{ login.tokens ? login.email : t('Sign in again', 'Vuelve a iniciar sesión') }}</span>
+            </button>
+            <button type="button" class="min-h-11 shrink-0 px-1 text-[13px] font-normal text-ink-muted" data-cy="saved-login-forget" @click="forget(login.userId)">
+              {{ t('Remove', 'Quitar') }}
+            </button>
+          </li>
+        </ul>
+        <p class="mt-4 text-[13px] text-ink-muted">{{ t('Or sign in to another one', 'O entra en otra') }}</p>
+      </div>
+
+      <form class="flex flex-col gap-[18px]" :class="side === 'staff' && savedLogins.length ? 'mt-3' : 'mt-5'" @submit.prevent="onSubmit">
         <div
           v-if="side === 'patient' && clinic.clinicName.value"
           class="flex items-center gap-2.5 rounded-card border border-line bg-surface shadow-card-subtle px-3 py-2.5"
@@ -177,7 +265,7 @@ async function onSubmit() {
         </OnboardingPrimaryButton>
 
         <button
-          v-if="appLock.native() && appLock.enabled.value && appLock.biometry.value"
+          v-if="!adding && appLock.native() && appLock.enabled.value && appLock.biometry.value"
           type="button"
           class="min-h-11 rounded-ctl border border-line-control bg-surface px-4 text-[15px] font-normal text-ink-900"
           :disabled="faceIdBusy"

@@ -1,4 +1,4 @@
-// The "Add block" menu of the form/document template builder. It used to
+// The "Add field" menu of the form/document template builder. It used to
 // float (`absolute`) under its button, and the button is the last thing in an
 // `overflow-hidden` card, so the menu was clipped down to its top edge: on an
 // empty template the first type ("Heading") peeked out above the card's
@@ -18,8 +18,8 @@
 // item to sit wholly inside each one.
 
 const ALL_TYPES = [
-  'Heading', 'Text', 'Short answer', 'Long answer', 'Checkbox', 'Options',
-  'Number scale', 'Rating', 'Date', 'Signature', 'Drawable image',
+  'Title', 'Text', 'Short answer', 'Long answer', 'Checkbox', 'Options',
+  'Scale from 0 to 10', 'Rating (stars)', 'Date', 'Signature', 'Drawing on an image',
 ]
 
 function expectReachable(label: string) {
@@ -63,11 +63,11 @@ describe('Adding blocks to a document template', () => {
         // New Template inserts as the signed-in account, which the page only
         // knows once the account store has loaded.
         cy.contains('No templates yet.', { timeout: 15000 }).should('be.visible')
-        cy.contains('button', 'New Template').click()
+        cy.contains('button', 'New template').click()
         cy.get('input[placeholder="Untitled template"]', { timeout: 15000 }).clear().type('Data protection')
 
         // The case the clinic hit: one block already there, then the menu.
-        addBlock('Heading')
+        addBlock('Title')
         cy.get('input[placeholder="Heading text…"]').should('have.length', 1).type('DATA PROTECTION')
 
         cy.get('[data-cy="doc-add-block"]').scrollIntoView().click()

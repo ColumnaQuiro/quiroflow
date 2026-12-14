@@ -16,7 +16,7 @@ describe('Setup checklist', () => {
       cy.get('[aria-current=step]').should('have.length', 1)
 
       cy.task('db:createAppointmentType', { accountId: account.accountId, name: 'Primera visita' })
-      cy.task('db:setWhatsappPhoneNumberId', { accountId: account.accountId, phoneNumberId: '1234567890' })
+      cy.task('db:setWhatsappPhoneNumberId', { accountId: account.accountId, phoneNumberId: `pnid-${Date.now()}-${Math.floor(Math.random() * 1e9)}` })
       cy.task('db:updateRows', { table: 'accounts', values: { whatsapp_reminder_template_name: 'recordatorio_cita' }, match: { id: account.accountId } })
       // A patient typed in by hand is not a migration; an imported one is.
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'A', lastName: 'Mano' })

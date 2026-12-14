@@ -40,7 +40,9 @@ async function resolveSupabaseClient(event: H3Event) {
 // token is passed explicitly: getClaims() reads a session from storage, and
 // the mobile client has none -- only the header.
 async function verifiedUserId(event: H3Event, supabase: Awaited<ReturnType<typeof resolveSupabaseClient>>) {
-  const { data } = await supabase.auth.getClaims(bearerToken(event) || undefined)
+  // A token that is not a JWT makes getClaims() throw instead of returning an
+  // error; that is a caller who is not signed in, not a server fault.
+  const data = await supabase.auth.getClaims(bearerToken(event) || undefined).then(r => r.data, () => null)
   return data?.claims.sub ?? null
 }
 

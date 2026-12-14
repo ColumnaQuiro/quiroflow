@@ -8,6 +8,7 @@
 const t = useT()
 const lock = useAppLock()
 const supabase = useSupabaseClient()
+const user = useSupabaseUser()
 const failed = ref(false)
 // A patient's lock screen is their clinic's when it has its own look
 // (useClinicBrand); the staff's, and everyone else's, is QuiroFlow's.
@@ -33,6 +34,9 @@ async function usePassword() {
   clearVisitNoteDrafts()
   // A patient's habit reminders are local to the phone (useHabitReminders).
   await useHabitReminders().clear()
+  // Off this phone's kept logins too, as any sign-out. The others stay, and
+  // the sign-in screen asks for Face ID before opening one of them.
+  forgetSavedLoginFor(user.value?.sub)
   await supabase.auth.signOut({ scope: 'local' })
   await navigateTo('/login')
 }

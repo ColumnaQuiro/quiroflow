@@ -84,6 +84,7 @@ export const APP_PAGES = [
   '/reports',
   '/reports/appointment-distribution',
   '/reports/birthdays',
+  '/reports/clinical-content',
   '/reports/bonos',
   '/reports/communications',
   '/reports/data-exports',

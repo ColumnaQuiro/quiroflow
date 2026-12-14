@@ -9,7 +9,7 @@ import { installmentOptionLabel } from '../../utils/bonoInstallments'
 // and now, visits attended and missed, the report) and what comes next: keep
 // coming, or discharge. On the staff app's visit screen; renders nothing when
 // the plan is not ending. What each choice does -- maintenance prefilled, the
-// membership, the bono, the habits pack, Recalls on discharge -- is
+// membership, the bono, Recalls on discharge -- is
 // usePlanRenewal's, which the visit's window (CalendarCheckoutDialog, "Qué
 // sigue") shares.
 //
@@ -34,7 +34,6 @@ const {
   config,
   membership,
   activeMembershipId,
-  habitArticles,
   kind,
   shape,
   name,
@@ -42,7 +41,6 @@ const {
   packageId,
   installments,
   withMembership,
-  withHabits,
   packageOptions,
   busy,
   error,
@@ -60,8 +58,6 @@ const {
   membershipPeriod,
   offerMembership,
   membershipChosen,
-  offerHabits,
-  newHabits,
 } = r
 watch(() => props.patientId, () => r.load(), { immediate: true })
 
@@ -134,22 +130,6 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
             <span class="block text-[12px] text-ink-muted">{{ activeMembershipId ? t('They already have it: the plan is paid by it.', 'Ya la tiene: el plan se paga con ella.') : t("The clinic's membership. Collected as usual, in Money.", 'La membresía de la clínica. Se cobra como siempre, en Dinero.') }}</span>
           </span>
         </label>
-
-        <div v-if="offerHabits" class="mt-2 rounded-ctl border border-brand/40 bg-brand-tint p-3" data-cy="plan-renewal-habits">
-          <label v-if="newHabits.length" class="flex items-start gap-2.5 text-[13.5px] text-ink-900">
-            <input v-model="withHabits" type="checkbox" class="mt-0.5 h-4 w-4 accent-brand" data-cy="plan-renewal-habits-send" />
-            <span>
-              <strong>{{ t('Send the habits pack', 'Enviar el paquete de hábitos') }}</strong> · {{ t(`${newHabits.length} ${newHabits.length === 1 ? 'reading' : 'readings'}`, `${newHabits.length} ${newHabits.length === 1 ? 'lectura' : 'lecturas'}`) }}
-              <span class="block text-[12px] text-ink-muted">{{ t('To their app, with a notification; without the app, by email or as a link.', 'A su app, con un aviso; sin app, por email o con un enlace.') }}</span>
-            </span>
-          </label>
-          <p v-else class="text-[13px] text-ink-muted">{{ t('They already have every reading in the habits pack.', 'Ya tiene todas las lecturas del paquete de hábitos.') }}</p>
-          <ul class="ml-[26px] mt-2 flex flex-col gap-1 text-[12.5px] text-ink-700">
-            <li v-for="a in habitArticles" :key="a.id" :class="a.had ? 'text-ink-muted' : ''" data-cy="plan-renewal-habit">
-              {{ a.title }}<span class="text-ink-muted"> · {{ a.had ? t('already has it, not sent again', 'ya la tiene, no se repite') : a.video_url ? t('video', 'vídeo') : t('reading', 'lectura') }}</span>
-            </li>
-          </ul>
-        </div>
 
         <div v-if="kind === 'continue'" class="mt-3 flex flex-wrap items-end gap-3">
           <label class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Plan name', 'Nombre del plan') }}<input v-model="name" :class="field" class="w-52" data-cy="plan-renewal-name" /></label>

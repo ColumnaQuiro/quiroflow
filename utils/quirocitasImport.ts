@@ -185,7 +185,10 @@ export function quirocitasImporter(ctx: QuirocitasImportContext) {
       }
       if (!found.external_reference) { changes.external_reference = m.ref; diff.push(`reference → ${m.ref}`) }
       if (practitionerId && practitionerId !== found.default_practitioner_id) { changes.default_practitioner_id = practitionerId; diff.push('practitioner') }
-      if (m.fields.notes && !found.notes) { changes.notes = m.fields.notes; diff.push('notes') }
+      // The record's note follows Quirocitas, like the fields above: the clinic
+      // keeps writing it there while it works in both, and only filling an
+      // empty one left every later edit behind after the first import.
+      if (m.fields.notes && m.fields.notes !== found.notes) { changes.notes = m.fields.notes; diff.push('notes') }
       const tags = [...new Set([...(found.tags ?? []), ...m.fields.tags])]
       if (tags.length !== (found.tags ?? []).length) { changes.tags = tags; diff.push(`tags + ${m.fields.tags.join(', ')}`) }
       if (!diff.length && !phones.length) { unchanged++; continue }

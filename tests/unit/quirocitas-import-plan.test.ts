@@ -421,6 +421,48 @@ describe('the Files step', () => {
   })
 })
 
+describe('the patient note, imported again', () => {
+  const withNote = (notes: string): QuirocitasSnapshot => {
+    const s = snapshot()
+    s.patients[101]!.ficha.notes = notes
+    // Quirocitas shows the same note again at the top of the history.
+    s.patients[101]!.history.generalNotes = notes
+    return s
+  }
+  const tables = (notes: string | null): Record<string, Row[]> => ({
+    ...clinic([{ id: 'demo', full_name: 'Dra. Demo Prueba' }], []),
+    patients: [{ id: 'p1', account_id: ACCOUNT, external_reference: 'QC-101', first_name: 'Laura', last_name: 'Demo Prueba', notes, tags: [], default_practitioner_id: 'demo' }],
+    patient_contact_numbers: [],
+  })
+  const run = async (tbl: Record<string, Row[]>, step: 'patients' | 'clinical', s: QuirocitasSnapshot) => {
+    const importer = quirocitasImporter({ supabase: fakeSupabase(tbl) as never, accountId: ACCOUNT, clinicId: 'clinic', t, fetchFile: async () => ({}), compressFile: async () => {} })
+    const plan = await importer.plan(step, s)
+    return { plan, result: await plan.apply(() => {}, () => false) }
+  }
+
+  it('follows an edit made in Quirocitas after the first import', async () => {
+    // It used to fill an empty note only, so the clinic's later edits never arrived.
+    const tbl = tables('3 semanas')
+    const { plan } = await run(tbl, 'patients', withNote('3 semanas\n\n07/12 paga 40 €'))
+    expect(plan.rows).toEqual([expect.objectContaining({ what: 'notes' })])
+    expect(tbl.patients![0]!.notes).toBe('3 semanas\n\n07/12 paga 40 €')
+    expect((await run(tbl, 'patients', withNote('3 semanas\n\n07/12 paga 40 €'))).plan.total).toBe(0)
+  })
+
+  it('keeps the note here when Quirocitas has none', async () => {
+    const tbl = tables('Escrita en QuiroFlow')
+    await run(tbl, 'patients', withNote(''))
+    expect(tbl.patients![0]!.notes).toBe('Escrita en QuiroFlow')
+  })
+
+  it('does not copy the same note into the history as well', async () => {
+    const tbl = tables(null)
+    const { plan } = await run(tbl, 'clinical', withNote('ESTRUCTURAL\n3 setmanes'))
+    expect(plan.rows).toEqual([])
+    expect(tbl.contact_log ?? []).toEqual([])
+  })
+})
+
 describe('the Bonos step, run again', () => {
   // One bono on two records: bought by one, used by both.
   const bono = { id: '900', name: 'Bono 12', remaining: 4, expires: '01-10-2027', owed: 0, paid: 450, status: 'presente' }

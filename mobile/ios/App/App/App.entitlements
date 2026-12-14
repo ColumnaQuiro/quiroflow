@@ -19,6 +19,11 @@
 		<string>$(AppIdentifierPrefix)com.quiroflow.app</string>
 		<string>$(AppIdentifierPrefix)com.quiroflow.shared</string>
 	</array>
+	<!-- Communication Notifications: an Inbox message shows the face of the
+	     person who wrote, with the clinic's logo on a phone that several
+	     logins use (QuiroFlowNotifications/NotificationService.swift). -->
+	<key>com.apple.developer.usernotifications.communication</key>
+	<true/>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>webcredentials:app.quiroflow.com</string>

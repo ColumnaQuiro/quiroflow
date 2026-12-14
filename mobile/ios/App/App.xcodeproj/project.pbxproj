@@ -13,6 +13,7 @@
 		241A1003E557873137B8E6BC /* QuiroFlowWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB239956EC9E6FB3D38660D /* QuiroFlowWidgets.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		336BF06510081AFC910760E2 /* SharedSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B65AFE458422773E802342B5 /* SharedSnapshot.swift */; };
+		484639F34AAB67D5919CD5A8 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 453EDEA8C6BBCA696503313E /* NotificationService.swift */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
@@ -20,16 +21,24 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		504EC3141FED79650016852A /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3151FED79650016852B /* SceneDelegate.swift */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		5B0B9E887B1382E85F5676E4 /* HabitRemindersPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7560E22BD8DA1319FECE0C /* HabitRemindersPlugin.swift */; };
 		5CED60938852F79AD686EBB6 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 70A3605C175F2B2A13354A40 /* Foundation.framework */; };
+		630DD385049D71A05B9DBDC4 /* QuiroFlowNotifications.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E4E9E6FFD17011DA8E0871C3 /* QuiroFlowNotifications.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		6E6FF3072122A33AACC693C1 /* SharedSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B65AFE458422773E802342B5 /* SharedSnapshot.swift */; };
 		80D95199CF98D84C8DBF8B13 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4E010E1B59B8CC0AD41DF3DA /* WidgetKit.framework */; };
 		99AE9064E1E7BE0A96D81CE6 /* HomeWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 482977D6E9A98F079A5AB690 /* HomeWidgetPlugin.swift */; };
-		5B0B9E887B1382E85F5676E4 /* HabitRemindersPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7560E22BD8DA1319FECE0C /* HabitRemindersPlugin.swift */; };
 		A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */; };
 		F53BCE1DDA54FD3C7E811C86 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 9A46EA6E34CDED90F290F4DF /* GoogleService-Info.plist */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		0860D18CF99DF99E8019518B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 54AEE054DB8475162415337F;
+			remoteInfo = QuiroFlowNotifications;
+		};
 		CA199A3D4E181D2AB431065D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
@@ -47,6 +56,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				0768A60FDCA542B47C69ECBD /* QuiroFlowWidgets.appex in Embed Foundation Extensions */,
+				630DD385049D71A05B9DBDC4 /* QuiroFlowNotifications.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -58,8 +68,8 @@
 		1179115ED2EA71F7D02154F2 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		3CB239956EC9E6FB3D38660D /* QuiroFlowWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuiroFlowWidgets.swift; sourceTree = "<group>"; };
+		453EDEA8C6BBCA696503313E /* NotificationService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		482977D6E9A98F079A5AB690 /* HomeWidgetPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetPlugin.swift; sourceTree = "<group>"; };
-		AC7560E22BD8DA1319FECE0C /* HabitRemindersPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HabitRemindersPlugin.swift; sourceTree = "<group>"; };
 		4E010E1B59B8CC0AD41DF3DA /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -73,11 +83,14 @@
 		70A3605C175F2B2A13354A40 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		82AC9D66F5CCB851FD8DE63A /* QuiroFlowWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = QuiroFlowWidgets.entitlements; sourceTree = "<group>"; };
 		9A46EA6E34CDED90F290F4DF /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+		9CF35D1F44639AA0A5460EA7 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AC7560E22BD8DA1319FECE0C /* HabitRemindersPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HabitRemindersPlugin.swift; sourceTree = "<group>"; };
 		AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
 		B65AFE458422773E802342B5 /* SharedSnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SharedSnapshot.swift; sourceTree = "<group>"; };
 		B8EBF5525B65428402DE0F09 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		E145B9F9E6BC5A9B79BAB99F /* MainViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
+		E4E9E6FFD17011DA8E0871C3 /* QuiroFlowNotifications.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = QuiroFlowNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		FC68EB0AF532CFC21C3344DD /* Pods-App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.debug.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.debug.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -97,6 +110,13 @@
 				5CED60938852F79AD686EBB6 /* Foundation.framework in Frameworks */,
 				80D95199CF98D84C8DBF8B13 /* WidgetKit.framework in Frameworks */,
 				0FC928C56B68196624F572F2 /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		60B62FC37E3DEED8FBA30C63 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -123,6 +143,16 @@
 			path = QuiroFlowWidgets;
 			sourceTree = "<group>";
 		};
+		30247339B86176B03F1360E3 /* QuiroFlowNotifications */ = {
+			isa = PBXGroup;
+			children = (
+				453EDEA8C6BBCA696503313E /* NotificationService.swift */,
+				9CF35D1F44639AA0A5460EA7 /* Info.plist */,
+			);
+			name = QuiroFlowNotifications;
+			path = QuiroFlowNotifications;
+			sourceTree = "<group>";
+		};
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
@@ -131,6 +161,7 @@
 				7F8756D8B27F46E3366F6CEA /* Pods */,
 				27E2DDA53C4D2A4D1A88CE4A /* Frameworks */,
 				2BBF54047EA1AE49BC6F11B4 /* QuiroFlowWidgets */,
+				30247339B86176B03F1360E3 /* QuiroFlowNotifications */,
 			);
 			sourceTree = "<group>";
 		};
@@ -139,6 +170,7 @@
 			children = (
 				504EC3041FED79650016851F /* App.app */,
 				032ED1F6202398EB8BFD99F0 /* QuiroFlowWidgets.appex */,
+				E4E9E6FFD17011DA8E0871C3 /* QuiroFlowNotifications.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -201,11 +233,29 @@
 			);
 			dependencies = (
 				1A5BB6DC791037100DF801FD /* PBXTargetDependency */,
+				8A3FD605C59A987D6B97CC3B /* PBXTargetDependency */,
 			);
 			name = App;
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		54AEE054DB8475162415337F /* QuiroFlowNotifications */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D0F4403FB0304EF5C13C3D4E /* Build configuration list for PBXNativeTarget "QuiroFlowNotifications" */;
+			buildPhases = (
+				DD0A80D8761D0BD3EBB297F9 /* Sources */,
+				60B62FC37E3DEED8FBA30C63 /* Frameworks */,
+				10AFAF122687F5099C257BAC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = QuiroFlowNotifications;
+			productName = QuiroFlowNotifications;
+			productReference = E4E9E6FFD17011DA8E0871C3 /* QuiroFlowNotifications.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		64399CC31518C0A25AF944B8 /* QuiroFlowWidgets */ = {
 			isa = PBXNativeTarget;
@@ -255,11 +305,19 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				64399CC31518C0A25AF944B8 /* QuiroFlowWidgets */,
+				54AEE054DB8475162415337F /* QuiroFlowNotifications */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		10AFAF122687F5099C257BAC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3021FED79650016851F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -342,6 +400,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DD0A80D8761D0BD3EBB297F9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				484639F34AAB67D5919CD5A8 /* NotificationService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -350,6 +416,12 @@
 			name = QuiroFlowWidgets;
 			target = 64399CC31518C0A25AF944B8 /* QuiroFlowWidgets */;
 			targetProxy = CA199A3D4E181D2AB431065D /* PBXContainerItemProxy */;
+		};
+		8A3FD605C59A987D6B97CC3B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = QuiroFlowNotifications;
+			target = 54AEE054DB8475162415337F /* QuiroFlowNotifications */;
+			targetProxy = 0860D18CF99DF99E8019518B /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -373,6 +445,28 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		15CDC239F60E6D5685F15E34 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = N5TP24Q7MW;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = QuiroFlowNotifications/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.42;
+				PRODUCT_BUNDLE_IDENTIFIER = com.quiroflow.app.notifications;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		16856004791787AD6BB97F73 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -569,6 +663,27 @@
 			};
 			name = Release;
 		};
+		B0275EE68EB8821D8D32E37E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = N5TP24Q7MW;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = QuiroFlowNotifications/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.42;
+				PRODUCT_BUNDLE_IDENTIFIER = com.quiroflow.app.notifications;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -595,6 +710,15 @@
 			buildConfigurations = (
 				3758D121BD3A25FFBB64F980 /* Release */,
 				16856004791787AD6BB97F73 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D0F4403FB0304EF5C13C3D4E /* Build configuration list for PBXNativeTarget "QuiroFlowNotifications" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				15CDC239F60E6D5685F15E34 /* Release */,
+				B0275EE68EB8821D8D32E37E /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

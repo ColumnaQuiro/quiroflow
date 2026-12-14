@@ -103,5 +103,11 @@
 	     this exact question by hand in App Store Connect. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- What the notification extension donates so an Inbox message shows
+	     as from a person (QuiroFlowNotifications/NotificationService.swift). -->
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INSendMessageIntent</string>
+	</array>
 </dict>
 </plist>

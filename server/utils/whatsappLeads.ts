@@ -126,7 +126,51 @@ export async function leadForWhatsAppSender(
     title: 'Messaged on WhatsApp',
   })
 
+  await adoptEarlierMessages(supabase, accountId, fromNumber, lead.id)
+
   return lead.id
+}
+
+/**
+ * The spellings an earlier, ownerless message to or from this sender can have
+ * in whatsapp_messages.phone_number: Meta's bare digits (what the webhook
+ * stores, and what the Inbox keys a number-only conversation by), or the same
+ * digits behind a "+".
+ */
+export function earlierMessageNumbers(fromNumber: string): string[] {
+  const digits = fromNumber.replace(/\D/g, '')
+  return [...new Set([fromNumber, digits, `+${digits}`])].filter((n) => n && n !== '+')
+}
+
+/**
+ * Files the messages this number already had, and nobody owned, under the
+ * lead just made for it.
+ *
+ * When the clinic writes first to a number that is neither a patient nor a
+ * lead, the message is stored with neither, and the Inbox keys it by the
+ * number. The reply is what creates the lead, and with Growth a lead's
+ * messages are keyed `lead:<id>` (inboxConversationKey) -- so the clinic's
+ * opening message and the answer to it showed as two chats with the same
+ * number (14 Dec 2026). Giving the earlier ones the lead puts them back in
+ * one thread, and lets the receptionist read what it is being answered about.
+ *
+ * Only rows with no patient and no lead: one that belongs to somebody is
+ * theirs. Failing here costs the old split, not the message, so it only logs.
+ */
+async function adoptEarlierMessages(
+  supabase: SupabaseClient<Database>,
+  accountId: string,
+  fromNumber: string,
+  leadId: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from('whatsapp_messages')
+    .update({ lead_id: leadId })
+    .eq('account_id', accountId)
+    .in('phone_number', earlierMessageNumbers(fromNumber))
+    .is('patient_id', null)
+    .is('lead_id', null)
+  if (error) console.error('[whatsapp] could not file earlier messages under the new lead:', error.message)
 }
 
 /**

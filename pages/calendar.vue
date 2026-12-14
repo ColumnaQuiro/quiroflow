@@ -2288,9 +2288,9 @@ const filterItems = computed(() =>
     label: f === 'owes' && rangeCounts.value.owedCents > 0 ? `${filterLabel(f)} · ${formatEur(rangeCounts.value.owedCents)}` : filterLabel(f),
   })),
 )
-// "Ver también", the same way round for all four (on = on screen).
-const filterShow = computed(() => ({ cancelled: settings.showCancelled, noShows: !settings.hideNoShows, rescheduled: !settings.hideRescheduled, deleted: !settings.hideDeleted }))
-function toggleFilterShow(k: 'cancelled' | 'noShows' | 'rescheduled' | 'deleted') {
+// «Qué citas se ven» in the settings panel, the same way round for all four (on = on screen).
+const showVisits = computed(() => ({ cancelled: settings.showCancelled, noShows: !settings.hideNoShows, rescheduled: !settings.hideRescheduled, deleted: !settings.hideDeleted }))
+function toggleShowVisits(k: 'cancelled' | 'noShows' | 'rescheduled' | 'deleted') {
   if (k === 'cancelled') settings.showCancelled = !settings.showCancelled
   else if (k === 'noShows') settings.hideNoShows = !settings.hideNoShows
   else if (k === 'rescheduled') settings.hideRescheduled = !settings.hideRescheduled
@@ -5303,10 +5303,8 @@ function showNowLineOn(day: Date) {
           :total="rangeCounts.total"
           :total-label="countsNoun"
           :active="stageFilterDay ? null : stageFilter"
-          :show="filterShow"
           data-cy="day-counts"
           @pick="pickFilter"
-          @toggle-show="toggleFilterShow"
         />
       </template>
 
@@ -6257,6 +6255,8 @@ function showNowLineOn(day: Date) {
       v-if="settingsPanelOpen"
       :model-value="calendarView"
       :stack-mode="viewMode === 'month' ? null : stackMode"
+      :show="showVisits"
+      @toggle-show="toggleShowVisits"
       @update:model-value="(v) => Object.assign(calendarView, v)"
       @update:stack-mode="(m) => (stackMode = m)"
       @close="settingsPanelOpen = false"

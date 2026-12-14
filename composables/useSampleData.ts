@@ -1,5 +1,5 @@
 // «Probar con datos de ejemplo»: the invented practice a new clinic can load
-// and delete (supabase/migrations/20261213203000_sample_data.sql). Loading and
+// and delete (supabase/migrations/20261214074836_sample_data.sql). Loading and
 // deleting are RPCs that run in one transaction each; this holds what is
 // loaded, for the dashboard's banner and the «Ejemplo» mark beside each
 // sample patient's name.

@@ -1579,7 +1579,7 @@ function tagTone(tag: string) {
                         </NuxtLink>
                         <PatientsSampleMark :patient-id="patient.id" />
                         <UiPill v-if="patient.is_minor" tone="brand" class="shrink-0">{{ t('Minor', 'Menor') }}</UiPill>
-                        <!-- A sample patient is always do-not-contact (20261213203000_sample_data.sql); its mark says so already. -->
+                        <!-- A sample patient is always do-not-contact (20261214074836_sample_data.sql); its mark says so already. -->
                         <UiPill v-if="patient.do_not_contact && !sampleData.isSample(patient.id)" tone="danger" class="shrink-0">{{ t('Do not contact', 'No contactar') }}</UiPill>
                       </p>
                       <p class="w-0 min-w-full truncate text-[11.5px] text-ink-muted2">{{ secondaryLine(patient) || '—' }}</p>

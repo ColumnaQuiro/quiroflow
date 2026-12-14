@@ -165,7 +165,7 @@ const notices = computed<Notice[]>(() => {
     })
   }
   if (pregnancy.value) out.push({ key: 'pregnancy', text: `${t('Pregnant', 'Embarazada')} · ${pregnancyWeeksLabel(pregnancy.value, t)}`, cy: 'banner-pregnancy' })
-  // A sample patient is do-not-contact by construction (20261213203000_sample_data.sql): say why, not alarm.
+  // A sample patient is do-not-contact by construction (20261214074836_sample_data.sql): say why, not alarm.
   if (p.do_not_contact && sampleData.isSample(p.id)) out.push({ key: 'dnc', text: t('Sample patient: never contacted', 'Paciente de ejemplo: nunca se le contacta') })
   else if (p.do_not_contact) out.push({ key: 'dnc', tone: 'danger', text: t('Do not contact', 'No contactar') })
   if (o && !failed.value) {

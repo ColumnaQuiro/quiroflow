@@ -162,7 +162,7 @@ begin
     return NEW;
   end if;
 
-  -- Sample data (20261213203000_sample_data.sql) is invented: a subscriber's
+  -- Sample data (20261214074836_sample_data.sql) is invented: a subscriber's
   -- flow must not book, message or bill anyone because of it. The patient row
   -- says so itself; a visit or a receipt is sample when its patient is.
   -- clear_sample_data deletes the visits before their patients, so the

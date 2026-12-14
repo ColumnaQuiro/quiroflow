@@ -104,3 +104,35 @@ export function bonoExpiryRuleText(rule: BonoExpiryRule, t: Translate): string {
     ? t(`expires ${after} from the first session`, `caduca ${after} de la 1.ª sesión`)
     : t(`expires ${after}`, `caduca ${after}`)
 }
+
+export interface BonoExpiryLine {
+  text: string
+  /** expired: greyed, offers nothing; soon: amber; active: plain. */
+  state: 'expired' | 'soon' | 'active'
+}
+
+/**
+ * The line a bono list prints about its date, the web Billing tab's words:
+ * «Caducado el 3 dic 2026 · 4 sin usar» once it has come, «caduca el 14 dic
+ * 2027» before (amber in its last 30 days). Null when it has no date.
+ * `dateText` turns a YYYY-MM-DD into the screen's own date format.
+ */
+export function bonoExpiryLine(
+  bono: { expires_at?: string | null; sessions_total: number; sessions_used: number },
+  today: string,
+  t: Translate,
+  dateText: (day: string) => string,
+): BonoExpiryLine | null {
+  const at = bono.expires_at ?? null
+  if (!at) return null
+  const date = dateText(at)
+  const left = bonoExpiryDaysLeft(at, today)
+  if (left <= 0) {
+    const unused = Math.max(0, bono.sessions_total - bono.sessions_used)
+    return {
+      state: 'expired',
+      text: unused > 0 ? t(`Expired on ${date} · ${unused} unused`, `Caducado el ${date} · ${unused} sin usar`) : t(`Expired on ${date}`, `Caducado el ${date}`),
+    }
+  }
+  return { state: left <= BONO_EXPIRY_SOON_DAYS ? 'soon' : 'active', text: t(`expires on ${date}`, `caduca el ${date}`) }
+}

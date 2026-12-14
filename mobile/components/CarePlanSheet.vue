@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { readNextPhases } from '../../utils/carePlanPhases'
+import { bonoIsExpired, bonoLocalToday } from '../../utils/bonoExpiry'
 // A care plan from the record: "Añadir plan", or "Editar" the current one --
 // the web's EditCarePlanModal (behind PhaseStats on the Clinical tab), with
 // its write. Like the web, saving INSERTS a plan rather than updating the
@@ -55,13 +56,16 @@ const bonos = ref<{ id: string; label: string }[]>([])
 const memberships = ref<{ id: string; label: string }[]>([])
 onMounted(async () => {
   const [{ data: own }, { data: shared }, { data: mems }] = await Promise.all([
-    supabase.from('package_purchases').select('id, package_name, sessions_total, sessions_used, is_closed').eq('patient_id', props.patientId).eq('is_closed', false),
-    supabase.from('package_purchase_shares').select('package_purchases(id, package_name, sessions_total, sessions_used, is_closed)').eq('patient_id', props.patientId),
+    supabase.from('package_purchases').select('id, package_name, sessions_total, sessions_used, is_closed, expires_at').eq('patient_id', props.patientId).eq('is_closed', false),
+    supabase.from('package_purchase_shares').select('package_purchases(id, package_name, sessions_total, sessions_used, is_closed, expires_at)').eq('patient_id', props.patientId),
     supabase.from('patient_memberships').select('id, membership_name, price_cents, status').eq('patient_id', props.patientId).eq('status', 'active'),
   ])
-  type P = { id: string; package_name: string; sessions_total: number; sessions_used: number; is_closed: boolean }
+  type P = { id: string; package_name: string; sessions_total: number; sessions_used: number; is_closed: boolean; expires_at?: string | null }
+  // An expired bono is closed by the database, but only at the next run of
+  // close_expired_bonos after its date: until then it is left out here too.
+  const today = bonoLocalToday()
   const open = [...((own ?? []) as P[]), ...(((shared ?? []) as unknown as { package_purchases: P | null }[]).map((r) => r.package_purchases).filter((p): p is P => !!p && !p.is_closed))]
-    .filter((p) => p.sessions_total - p.sessions_used > 0)
+    .filter((p) => p.sessions_total - p.sessions_used > 0 && !bonoIsExpired(p, today))
   bonos.value = open.map((p) => ({ id: p.id, label: t(`${p.package_name} · ${p.sessions_total - p.sessions_used} left`, `${p.package_name} · quedan ${p.sessions_total - p.sessions_used}`) }))
   memberships.value = ((mems ?? []) as { id: string; membership_name: string; price_cents: number }[]).map((m) => ({ id: m.id, label: `${m.membership_name} · ${formatEur(m.price_cents)}` }))
 })

@@ -12665,6 +12665,7 @@
   "Everything keeps working until {0}. Add a card before then and nothing is interrupted: the first charge is that day, not today.": "Alles funktioniert bis zum {0}. Fügen Sie vorher eine Karte hinzu, dann wird nichts unterbrochen: Die erste Abbuchung erfolgt an diesem Tag, nicht heute.",
   "Example for variable {0}": "Beispiel für Variable {0}",
   "Expired on {0}": "Abgelaufen am {0}",
+  "Expired on {0} · {1} unused": "Abgelaufen am {0} · {1} ungenutzt",
   "Expires in {0}": "Läuft ab in {0}",
   "Expires in {0} days. Upload the renewed one before then.": "Läuft in {0} Tagen ab. Laden Sie vorher das erneuerte hoch.",
   "Expires {0}/{1}": "Gültig bis {0}/{1}",

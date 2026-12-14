@@ -42,7 +42,9 @@ const { upcoming, past: allPast, loading, loadError, reload, busyId, canChange, 
 const next = computed(() => upcoming.value[0] ?? null)
 const later = computed(() => upcoming.value.slice(1))
 
-const { loading: moneyLoading, outstandingCents, creditLedgerCents, activePackages, activeMembership, refresh: refreshMoney } = usePatientFinancialSummary(() => patientId.value)
+const { loading: moneyLoading, outstandingCents, creditLedgerCents, activePackages, expiredPackages, activeMembership, refresh: refreshMoney } = usePatientFinancialSummary(() => patientId.value)
+// Live bonos, then expired ones with sessions never used, greyed (billing.vue).
+const shownPackages = computed(() => [...activePackages.value, ...expiredPackages.value])
 const { invoices, loading: invoicesLoading, loadError: invoicesError, reload: reloadInvoices, busyId: downloadingId, download } = usePatientInvoices(() => patientId.value)
 const { enabled: canPayOnline, payingId, error: payError, pay } = usePatientPay(() => {
   reloadInvoices()
@@ -180,15 +182,16 @@ function eur(cents: number) {
         <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Sessions and balance', 'Sesiones y saldo') }}</p>
         <div v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-10 w-full rounded-ctl" /></div>
         <template v-else>
-          <div v-if="activePackages.length > 0" class="mt-3 space-y-4">
+          <div v-if="shownPackages.length > 0" class="mt-3 space-y-4">
             <PatientBonoProgress
-              v-for="pkg in activePackages"
+              v-for="pkg in shownPackages"
               :key="pkg.id"
               :name="pkg.package_name"
               :sessions-total="pkg.sessions_total"
               :sessions-used="pkg.sessions_used"
               :shared-by="pkg.shared ? pkg.ownerName : undefined"
               :wallet-id="pkg.shared || !features.wallet ? undefined : pkg.id"
+              :expires-at="pkg.expires_at"
             />
           </div>
           <p v-else class="mt-2 text-[13px] text-ink-faint">{{ t('You have no active package.', 'No tienes ningún bono activo.') }}</p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addBonoExpiry, bonoExpiryRuleText, bonoExpiryState, bonoIsExpired, readBonoExpiryRule } from '../../utils/bonoExpiry'
+import { addBonoExpiry, bonoExpiryLine, bonoExpiryRuleText, bonoExpiryState, bonoIsExpired, readBonoExpiryRule } from '../../utils/bonoExpiry'
 
 const es = (_en: string, es: string) => es
 
@@ -46,5 +46,22 @@ describe('where a sold bono stands', () => {
   it('waits for a first session when it counts from one', () => {
     expect(bonoExpiryState({ expires_at: null, expires_after_count: 6, expires_after_unit: 'month', expires_from: 'first_session' }, today)).toBe('waiting')
     expect(bonoExpiryState({ expires_at: null }, today)).toBe('none')
+  })
+})
+
+describe('the line a bono list prints about its date', () => {
+  const today = '2026-12-14'
+  const day = (d: string) => d
+  const bono = (expires_at: string | null, used = 6) => ({ expires_at, sessions_total: 10, sessions_used: used })
+  it('says nothing without a date', () => {
+    expect(bonoExpiryLine(bono(null), today, es, day)).toBeNull()
+  })
+  it('says when it expired and what was left unused', () => {
+    expect(bonoExpiryLine(bono('2026-12-14'), today, es, day)).toEqual({ state: 'expired', text: 'Caducado el 2026-12-14 · 4 sin usar' })
+    expect(bonoExpiryLine(bono('2026-12-01', 10), today, es, day)).toEqual({ state: 'expired', text: 'Caducado el 2026-12-01' })
+  })
+  it('says when it expires, amber in its last 30 days', () => {
+    expect(bonoExpiryLine(bono('2027-01-13'), today, es, day)).toEqual({ state: 'soon', text: 'caduca el 2027-01-13' })
+    expect(bonoExpiryLine(bono('2027-01-14'), today, es, day)).toEqual({ state: 'active', text: 'caduca el 2027-01-14' })
   })
 })

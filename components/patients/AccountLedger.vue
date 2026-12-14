@@ -77,6 +77,8 @@ const props = defineProps<{
   canChangePaymentMethod: boolean
   canWriteOff: boolean
   canRefund: boolean
+  /** Payments that paid a bono which can still be refunded: their row offers "Refund bono…" (utils/bonoRefund). */
+  bonoRefundPaymentIds?: string[]
   // New Payment and Add Credit both write a `payments` row, which RLS only
   // allows with payments_allocate.
   canTakePayments: boolean
@@ -102,6 +104,8 @@ const emit = defineEmits<{
   changePaymentDate: [payload: { paymentId: string; paidOn: string }]
   writeOffInvoice: [invoiceId: string]
   refundInvoice: [payload: { invoiceId: string | null; paymentId: string | null; amountCents: number; reason: string; method: string; restock: { productId: string; units: number }[] }]
+  /** A bono's payment: the bono is refunded with it, so BillingTab's dialog takes over. */
+  refundBono: [paymentId: string]
   creditsChanged: []
 }>()
 
@@ -794,12 +798,17 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
     // Refunds THIS payment: capped at what came in on it and pre-set to the
     // method it came in on. Removing a payment says it never happened and
     // reopens the receipt; this says it happened and went back.
+    // A payment towards a bono is never refundable on its own -- the bono
+    // would keep sessions paid for by money that went back -- so its row
+    // refunds the bono with it (utils/bonoRefund).
     push({
       key: 'refund',
       actions:
         props.canRefund && (row.paymentRefundableCents ?? 0) > 0
           ? [{ key: 'refund', label: t('Refund…', 'Reembolsar…'), icon: 'refund', amount: money(row.paymentRefundableCents ?? 0), run: () => openPaymentRefundModal(paymentId, row.paymentInvoiceId ?? null, row.paymentRefundableCents ?? 0, row.paymentMethod ?? '') }]
-          : [],
+          : props.canRefund && props.bonoRefundPaymentIds?.includes(paymentId)
+            ? [{ key: 'refund-bono', label: t('Refund bono…', 'Reembolsar bono…'), icon: 'refund', dataCy: 'payment-refund-bono', run: () => { menuOpen.value = false; emit('refundBono', paymentId) } }]
+            : [],
     })
     push({
       key: 'remove',

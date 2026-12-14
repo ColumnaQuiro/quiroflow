@@ -63,18 +63,26 @@ export function isLoosePayment(p: RefundablePayment, creditPaymentIds: ReadonlyS
 /**
  * What has already gone back out against one payment.
  *
- * Read off the refund PAYMENTS, not only the refund invoices' totals. The two
- * are equal for every refund but one kind: a loose payment refunded out of
- * money still sitting on the account, whose refund invoice carries only the
- * part that corrects a charge (see onAccountShareCents). Its total alone would
- * understate what was returned, and let the same euros go back twice.
+ * Read off the refund PAYMENTS, not the refund invoices' totals. The two are
+ * equal for most refunds, but not all of them:
+ *
+ *   * a loose payment refunded out of money still sitting on the account has
+ *     a refund invoice carrying only the part that corrects a charge (see
+ *     onAccountShareCents), so its total understates what went back;
+ *   * a bono refunded in part (utils/bonoRefund) can correct MORE charge than
+ *     it pays out: a bono invoiced in full when it was sold, closed with 276
+ *     EUR unused and 200 of it handed back, takes 276 off the charge and 200
+ *     out of the till. Its total would overstate what went back.
+ *
+ * So the money paid out is what counts. A refund with no payment row at all
+ * (written before refunds carried one) falls back to its total.
  */
 export function refundedAgainstPaymentCents(paymentId: string, invoices: RefundInvoice[], payments: LedgerPayment[]): number {
   return invoices
     .filter((r) => r.is_refund && r.refunds_payment_id === paymentId)
     .reduce((sum, r) => {
       const paidOut = -payments.filter((q) => q.invoice_id === r.id).reduce((s, q) => s + q.amount_cents, 0)
-      return sum + Math.max(Math.abs(r.total_cents), paidOut)
+      return sum + (paidOut > 0 ? paidOut : Math.abs(r.total_cents))
     }, 0)
 }
 

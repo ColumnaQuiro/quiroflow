@@ -10,6 +10,7 @@ import { owedByInvoice } from '~/utils/owing'
 import { validSpanishTaxId } from '~/utils/spanishTaxId'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { onAccountShareCents, paymentRefundableCents } from '~/utils/paymentRefund'
+import { bonoAfterRefund, bonoRefundAmountValid, bonoRefundChargeCorrectionCents, bonoRefundPlan, type BonoRefundMode, type BonoRefundPlan, type BonoRefundUpdate } from '~/utils/bonoRefund'
 import { chargeBonoVisit } from '~/utils/bonoVisitInvoice'
 import type { LedgerPackageSession } from '~/utils/ledgerBonoVisits'
 import type { SharedBonoDrawLedgerRow } from '~/composables/usePatientFinancialSummary'
@@ -1497,29 +1498,139 @@ async function refundablePaymentCentsFor(paymentId: string): Promise<{ cents: nu
   return { cents, loose: !payment.invoice_id }
 }
 
+// --- Refunding a bono (utils/bonoRefund, canvas «Reembolsar bono») --------
+// The same refund as any other -- receipt, negative payment, rectificativa,
+// GoCardless -- plus the bono closing or losing sessions in the same step.
+// Offered from the bono's card and from the payment that paid it.
+const refundingBono = ref<{ bono: PackagePurchaseRow; plan: BonoRefundPlan } | null>(null)
+
+function bonoRefundPlanFor(p: PackagePurchaseRow, preferPaymentId: string | null = null): BonoRefundPlan | null {
+  // A ledger still loading (or failed) has no payments yet: nothing to offer.
+  if (!can('financials_edit_all') || ledgerLoading.value || ledgerError.value) return null
+  return bonoRefundPlan(p, { owedCents: packageOwedCents(p), expired: bonoExpired(p), payments: ledgerPayments.value, invoices: invoices.value, preferPaymentId })
+}
+
+// The payments whose row offers "Refund bono…": each one that paid a bono
+// that can still be refunded and still has money on it.
+const bonoRefundPaymentIds = computed(() =>
+  ledgerPayments.value
+    .filter((pay) => {
+      const b = pay.package_purchase_id ? purchases.value.find((p) => p.id === pay.package_purchase_id) : undefined
+      return !!b && bonoRefundPlanFor(b, pay.id)?.paymentId === pay.id
+    })
+    .map((pay) => pay.id),
+)
+
+function openBonoRefund(p: PackagePurchaseRow, preferPaymentId: string | null = null) {
+  const plan = bonoRefundPlanFor(p, preferPaymentId)
+  if (plan) refundingBono.value = { bono: p, plan }
+}
+function openBonoRefundForPayment(paymentId: string) {
+  const pay = ledgerPayments.value.find((q) => q.id === paymentId)
+  const b = pay?.package_purchase_id ? purchases.value.find((p) => p.id === pay.package_purchase_id) : undefined
+  if (b) openBonoRefund(b, paymentId)
+}
+async function onBonoRefund(payload: { amountCents: number; mode: BonoRefundMode; sessionsRemoved: number; method: string; reason: string }) {
+  const current = refundingBono.value
+  if (!current) return
+  refundingBono.value = null
+  // Named against its receipt too when the payment sits on one (a bono
+  // invoiced when it was sold), so the receipt's own Refund cannot hand the
+  // same money back a second time.
+  const pay = ledgerPayments.value.find((q) => q.id === current.plan.paymentId)
+  const invoiceId = pay?.invoice_id && invoices.value.some((i) => i.id === pay.invoice_id) ? pay.invoice_id : null
+  await createRefund(invoiceId, current.plan.paymentId, payload.amountCents, payload.reason, payload.method, [], {
+    purchaseId: current.bono.id,
+    mode: payload.mode,
+    sessionsRemoved: payload.sessionsRemoved,
+  })
+}
+
+// The refund line names the bono, with reception's reason after it.
+function bonoRefundReason(purchaseId: string, reason: string): string {
+  const name = purchases.value.find((p) => p.id === purchaseId)?.package_name ?? ''
+  const typed = reason.trim()
+  if (!name) return typed
+  return typed ? `${name} · ${typed}` : name
+}
+
+// What createRefund holds the write to, read again from the database rather
+// than trusted from the dialog: the bono's counter and price, and every
+// payment of this patient's, refunds included. The plan must still name the
+// same payment, or the refund was worked out against something that moved.
+async function bonoRefundCheck(purchaseId: string, paymentId: string) {
+  const shown = purchases.value.find((p) => p.id === purchaseId && !p.shared)
+  if (!shown) return null
+  const [{ data: row }, { data: patientPayments }] = await Promise.all([
+    supabase.from('package_purchases').select('id, price_cents, sessions_total, sessions_used, is_closed, charged_at_purchase, expires_at').eq('id', purchaseId).maybeSingle(),
+    supabase.from('payments').select('id, invoice_id, amount_cents, method, purpose, package_purchase_id').eq('patient_id', props.patientId),
+  ])
+  if (!row) return null
+  const plan = bonoRefundPlan(row, {
+    owedCents: packageOwedCents(shown),
+    expired: bonoExpired({ ...shown, ...row }),
+    payments: patientPayments ?? [],
+    invoices: invoices.value,
+    preferPaymentId: paymentId,
+  })
+  return plan && plan.paymentId === paymentId ? { plan, bono: row } : null
+}
+
 // `paymentId` set means this refund names the single payment it gives back --
 // capped at that payment, and able to say exactly which factura it corrects.
 // Null means the older receipt-wide refund, which stays exactly as it was.
-async function createRefund(invoiceId: string | null, paymentId: string | null, amountCents: number, reason: string, method: string, restock: { productId: string; units: number }[] = []) {
+async function createRefund(
+  invoiceId: string | null,
+  paymentId: string | null,
+  amountCents: number,
+  reason: string,
+  method: string,
+  restock: { productId: string; units: number }[] = [],
+  bono: { purchaseId: string; mode: BonoRefundMode; sessionsRemoved: number } | null = null,
+) {
   if (amountCents <= 0) return
   const invoice = invoiceId ? (invoices.value.find((i) => i.id === invoiceId) ?? null) : null
   if (invoiceId && !invoice) return
   if (!invoice && !paymentId) return
 
-  const room = paymentId ? await refundablePaymentCentsFor(paymentId) : { cents: await refundableCentsFor(invoiceId!), loose: false }
-  if (amountCents > room.cents) return
+  // A bono refund (utils/bonoRefund) is capped by the bono, not by the plain
+  // payment rule -- which refuses every bono payment, and must go on refusing
+  // it everywhere else -- and changes the bono in the same step.
+  let bonoChange: { purchaseId: string; update: BonoRefundUpdate; revert: Record<string, unknown>; guard: { sessions_used: number; sessions_total: number; price_cents: number }; chargeCorrectionCents: number } | null = null
+  let chargeCorrectionCents: number
+  if (bono) {
+    const checked = paymentId ? await bonoRefundCheck(bono.purchaseId, paymentId) : null
+    const after = checked ? bonoAfterRefund(checked.bono, bono.mode, bono.sessionsRemoved) : null
+    if (!checked || !after || !bonoRefundAmountValid(checked.plan, bono.mode, amountCents, after.removedValueCents)) {
+      showToast(t('The bono changed since this was opened, so nothing was refunded. Open it again.', 'El bono ha cambiado desde que abriste esto, así que no se ha reembolsado nada. Vuelve a abrirlo.'), 'error', 10000)
+      await loadAll()
+      return
+    }
+    const b = checked.bono
+    bonoChange = {
+      purchaseId: b.id,
+      update: after.update,
+      revert: bono.mode === 'close' ? { is_closed: false } : { sessions_total: b.sessions_total, price_cents: b.price_cents },
+      guard: { sessions_used: b.sessions_used, sessions_total: b.sessions_total, price_cents: b.price_cents },
+      chargeCorrectionCents: bonoRefundChargeCorrectionCents(b, after.removedValueCents),
+    }
+    chargeCorrectionCents = bonoChange.chargeCorrectionCents
+  } else {
+    const room = paymentId ? await refundablePaymentCentsFor(paymentId) : { cents: await refundableCentsFor(invoiceId!), loose: false }
+    if (amountCents > room.cents) return
 
-  // A payment with no receipt may be handing back money that was still on the
-  // account rather than correcting a charge; that share comes off the refund
-  // invoice so the balance -- and the credit offered at the desk -- drops with
-  // it. See onAccountShareCents. The summary is refreshed first so the
-  // surplus is today's, not whatever this tab last loaded.
-  let onAccountCents = 0
-  if (room.loose) {
-    await refreshCreditSummary()
-    onAccountCents = onAccountShareCents(amountCents, balanceCents.value - creditLedgerCents.value - committedBonoCents.value)
+    // A payment with no receipt may be handing back money that was still on the
+    // account rather than correcting a charge; that share comes off the refund
+    // invoice so the balance -- and the credit offered at the desk -- drops with
+    // it. See onAccountShareCents. The summary is refreshed first so the
+    // surplus is today's, not whatever this tab last loaded.
+    let onAccountCents = 0
+    if (room.loose) {
+      await refreshCreditSummary()
+      onAccountCents = onAccountShareCents(amountCents, balanceCents.value - creditLedgerCents.value - committedBonoCents.value)
+    }
+    chargeCorrectionCents = amountCents - onAccountCents
   }
-  const chargeCorrectionCents = amountCents - onAccountCents
 
   // Its own series, so a refund no longer consumes an invoice number.
   // Each step below used to give up, or carry on, without a word: the refund
@@ -1557,7 +1668,7 @@ async function createRefund(invoiceId: string | null, paymentId: string | null, 
   const { error: lineError } = await supabase.from('invoice_line_items').insert({
     account_id: store.accountId!,
     invoice_id: refund.id,
-    description: refundDescription(invoice?.invoice_number ?? null, reason),
+    description: refundDescription(invoice?.invoice_number ?? null, bonoChange ? bonoRefundReason(bonoChange.purchaseId, reason) : reason),
     quantity: 1,
     price_cents: -chargeCorrectionCents,
   })
@@ -1599,6 +1710,28 @@ async function createRefund(invoiceId: string | null, paymentId: string | null, 
     return
   }
 
+  // The bono changes with the money, or neither does. Guarded on the counter
+  // and price this refund was worked out from: a session drawn in the
+  // meantime would make the sessions coming off worth something else.
+  if (bonoChange) {
+    const { data: changed, error: bonoError } = await supabase
+      .from('package_purchases')
+      .update(bonoChange.update)
+      .eq('id', bonoChange.purchaseId)
+      .eq('is_closed', false)
+      .eq('sessions_used', bonoChange.guard.sessions_used)
+      .eq('sessions_total', bonoChange.guard.sessions_total)
+      .eq('price_cents', bonoChange.guard.price_cents)
+      .select('id')
+    if (bonoError || !changed?.length) {
+      await supabase.from('payments').delete().eq('id', refundPayment.id)
+      await supabase.from('invoices').delete().eq('id', refund.id)
+      notRecorded(bonoError ?? { message: t('the bono changed meanwhile', 'el bono ha cambiado mientras tanto') })
+      await loadAll()
+      return
+    }
+  }
+
   // Money GoCardless collected goes back the way it came, before the
   // rectificativa below: that one is chain-signed and cannot be taken back,
   // so it must not exist for a refund GoCardless refused. The route undoes
@@ -1616,6 +1749,8 @@ async function createRefund(invoiceId: string | null, paymentId: string | null, 
           await supabase.from('payments').delete().eq('id', refundPayment.id)
           await supabase.from('invoices').delete().eq('id', refund.id)
         }
+        // The route undoes the receipt and payment itself; the bono is ours.
+        if (bonoChange) await supabase.from('package_purchases').update(bonoChange.revert).eq('id', bonoChange.purchaseId)
         showToast(err?.data?.statusMessage ?? t('GoCardless did not refund it, so nothing was recorded. Try again.', 'GoCardless no lo ha reembolsado, así que no se ha registrado nada. Inténtalo de nuevo.'), 'error', 10000)
         await loadAll()
         return
@@ -3379,6 +3514,7 @@ const fieldId = useId()
                   {{ t('Link payment', 'Vincular pago') }}{{ linkedPaymentsFor(p).length ? ` (${linkedPaymentsFor(p).length})` : '' }}…
                 </UiBtn>
                 <UiBtn v-if="canManagePackages" size="sm" variant="secondary" data-cy="bono-expiry-open" @click="expiringBono = p">{{ bonoExpiryButton(p) }}…</UiBtn>
+                <UiBtn v-if="bonoRefundPlanFor(p)" size="sm" variant="secondary" data-cy="bono-refund-open" @click="openBonoRefund(p)">{{ t('Refund', 'Reembolsar') }}…</UiBtn>
                 <UiBtn v-if="canManagePackages" size="sm" variant="secondary" @click="toggleShares(p.id)">
                   {{ t('Share', 'Compartir') }}{{ shares[p.id]?.length ? ` (${shares[p.id].length})` : '' }}…
                 </UiBtn>
@@ -3777,6 +3913,7 @@ const fieldId = useId()
       :can-change-payment-method="can('financials_edit_all') && can('payments_allocate')"
       :can-write-off="can('financials_edit_all')"
       :can-refund="can('financials_edit_all')"
+      :bono-refund-payment-ids="bonoRefundPaymentIds"
       :can-take-payments="canTakePayments"
       :open-refund-for-invoice-id="props.refundInvoiceId ?? null"
       :contact-blocked="props.contactBlocked ?? false"
@@ -3790,6 +3927,7 @@ const fieldId = useId()
       @correct-payment-amount="(p: { paymentId: string; amountCents: number; reason: string }) => correctPaymentAmount(p.paymentId, p.amountCents, p.reason)"
       @change-payment-date="(p: { paymentId: string; paidOn: string }) => changePaymentDate(p.paymentId, p.paidOn)"
       @refund-invoice="(payload: { invoiceId: string | null; paymentId: string | null; amountCents: number; reason: string; method: string; restock: { productId: string; units: number }[] }) => createRefund(payload.invoiceId, payload.paymentId, payload.amountCents, payload.reason, payload.method, payload.restock)"
+      @refund-bono="openBonoRefundForPayment"
       @credits-changed="onLedgerCreditsChanged"
     />
     </template>
@@ -3994,6 +4132,8 @@ const fieldId = useId()
     />
 
     <PatientsBonoExpiryDialog v-if="expiringBono" :bono="expiringBono" @done="onBonoExpiryChanged" @cancel="expiringBono = null" />
+
+    <PatientsBonoRefundDialog v-if="refundingBono" :bono="refundingBono.bono" :plan="refundingBono.plan" @submit="onBonoRefund" @cancel="refundingBono = null" />
 
     <PatientsStripeCardModal
       v-if="showCardModal"

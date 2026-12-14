@@ -5,7 +5,14 @@
 const t = useT()
 const { showToast } = useToast()
 const sample = useSampleData()
-onMounted(() => sample.ensure())
+// Disabled until mounted and read: the server renders «Load» before anyone
+// knows whether sample data is there, and a click before hydration does
+// nothing at all (the e2e spec clicked it in that gap and waited forever).
+const ready = ref(false)
+onMounted(async () => {
+  await sample.ensure()
+  ready.value = true
+})
 
 const s = computed(() => sample.summary.value)
 const busy = ref(false)
@@ -64,7 +71,7 @@ async function clear() {
         type="button"
         class="h-9 rounded-ctl border border-line-control bg-surface px-4 text-[14px] text-ink-900 hover:bg-surface-subtle disabled:cursor-wait disabled:opacity-60"
         data-cy="sample-data-section-clear"
-        :disabled="busy"
+        :disabled="busy || !ready"
         @click="confirming = true"
       >
         {{ t('Delete sample data', 'Borrar datos de ejemplo') }}
@@ -74,7 +81,7 @@ async function clear() {
         type="button"
         class="h-9 rounded-ctl border border-line-control bg-surface px-4 text-[14px] text-ink-900 hover:bg-surface-subtle disabled:cursor-wait disabled:opacity-60"
         data-cy="sample-data-section-load"
-        :disabled="busy"
+        :disabled="busy || !ready"
         @click="load"
       >
         {{ busy ? t('Loading sample data…', 'Cargando datos de ejemplo…') : t('Load sample data', 'Cargar datos de ejemplo') }}

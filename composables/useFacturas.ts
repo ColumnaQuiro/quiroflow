@@ -103,6 +103,12 @@ export function useFacturas() {
       p_rectifies_factura_id: row.rectifiesFacturaId ?? null,
     })
     const issued = Array.isArray(data) ? data[0] : data
+    if (error?.details === 'sample_patient') {
+      // facturas_refuse_sample_patients: invented patients never enter the
+      // VeriFactu chain, and that is the intended outcome, not a failure.
+      showToast(t('Sample patient: no factura is issued.', 'Paciente de ejemplo: no se emite factura.'), 'info')
+      return null
+    }
     if (error || !issued?.number) {
       // Said out loud. This returned null and every caller dropped it, so a
       // payment with no factura behind it looked exactly like one with.

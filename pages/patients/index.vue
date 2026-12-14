@@ -44,6 +44,9 @@ type Patient = Pick<
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+// The «Ejemplo» mark, and which do-not-contact pills it replaces (useSampleData).
+const sampleData = useSampleData()
+onMounted(() => sampleData.ensure())
 const logAccess = useAccessLog()
 const route = useRoute()
 const router = useRouter()
@@ -1574,8 +1577,10 @@ function tagTone(tag: string) {
                         <NuxtLink :to="`/patients/${patient.id}`" class="truncate outline-none hover:underline focus-visible:shadow-focus max-md:whitespace-normal max-md:break-words">
                           {{ patient.first_name }} {{ patient.last_name }}
                         </NuxtLink>
+                        <PatientsSampleMark :patient-id="patient.id" />
                         <UiPill v-if="patient.is_minor" tone="brand" class="shrink-0">{{ t('Minor', 'Menor') }}</UiPill>
-                        <UiPill v-if="patient.do_not_contact" tone="danger" class="shrink-0">{{ t('Do not contact', 'No contactar') }}</UiPill>
+                        <!-- A sample patient is always do-not-contact (20261214074836_sample_data.sql); its mark says so already. -->
+                        <UiPill v-if="patient.do_not_contact && !sampleData.isSample(patient.id)" tone="danger" class="shrink-0">{{ t('Do not contact', 'No contactar') }}</UiPill>
                       </p>
                       <p class="w-0 min-w-full truncate text-[11.5px] text-ink-muted2">{{ secondaryLine(patient) || '—' }}</p>
                     </div>

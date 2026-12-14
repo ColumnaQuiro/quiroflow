@@ -564,6 +564,25 @@ const IMPORTERS = computed(() => [
   { key: 'quirohiro', title: 'QuiroHiro', body: t('Patients, visits, records, notes and payments', 'Pacientes, citas, fichas, notas y pagos'), to: '/settings/import?source=quirohiro' },
   { key: 'other', title: t('Another program', 'Otro programa'), body: t('Patients from a CSV file', 'Pacientes desde un archivo CSV'), to: '/patients/import' },
 ])
+
+// «Probar con datos de ejemplo»: an invented practice to look around in
+// (useSampleData), deleted again from the dashboard's banner. Nothing is sent
+// to its patients and no factura can be issued for them.
+const sampleData = useSampleData()
+const loadingSample = ref(false)
+const sampleError = ref('')
+async function trySampleData() {
+  loadingSample.value = true
+  sampleError.value = ''
+  try {
+    await sampleData.load()
+    await navigateTo('/dashboard')
+  } catch {
+    sampleError.value = t('The sample data wasn’t loaded. Try again.', 'No se han cargado los datos de ejemplo. Inténtalo de nuevo.')
+  } finally {
+    loadingSample.value = false
+  }
+}
 </script>
 
 <template>
@@ -947,9 +966,20 @@ const IMPORTERS = computed(() => [
           {{ t('Go to the dashboard', 'Ir al panel') }}
         </OnboardingPrimaryButton>
         <p class="mt-3 text-center text-[12.5px] text-ink-muted">
+          <button
+            type="button"
+            class="text-ink-900 underline decoration-line-controlHover underline-offset-[3px] hover:decoration-ink-900 disabled:cursor-wait disabled:text-ink-muted"
+            data-test="launch-sample-data"
+            :disabled="loadingSample"
+            @click="trySampleData"
+          >
+            {{ loadingSample ? t('Loading sample data…', 'Cargando datos de ejemplo…') : t('Try it with sample data', 'Probar con datos de ejemplo') }}
+          </button>
+          <span class="px-1.5 text-line-control" aria-hidden="true">|</span>
           {{ t('Need a hand?', '¿Ayuda?') }}
           <a href="mailto:hola@quiroflow.com" class="text-ink-900 hover:underline">hola@quiroflow.com</a>
         </p>
+        <p v-if="sampleError" role="alert" class="mt-2 text-center text-[12.5px] text-danger-text">{{ sampleError }}</p>
       </div>
     </template>
 

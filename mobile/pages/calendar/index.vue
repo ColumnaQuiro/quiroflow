@@ -37,7 +37,7 @@ import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, defaultCalendarView, loadCale
 import { formatEur } from '../../../utils/billing'
 import { blockKindName } from '../../../utils/blockKinds'
 import { calendarNoteSource, practitionerBadgeLabels, shortPatientName } from '../../../utils/appointmentBlock'
-import { gridLinearTops, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '../../../utils/calendarRows'
+import { gridLinearTops, gridMinuteAt, gridRowHeights, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '../../../utils/calendarRows'
 import type { BlockView, PractitionerBadgeView } from '../../../components/calendar/AppointmentBlock.vue'
 
 const user = useSupabaseUser()
@@ -869,10 +869,17 @@ const shownAppointments = computed<Appointment[]>(() => {
 // A week-list row's first line: the patient, or the class and how full it is
 // (never shortened by privacy mode -- it names nobody).
 const tileLabel = (a: Appointment) => (a._class ? `${a.appointment_types?.name ?? t('Class', 'Clase')} · ${a._class.taken}/${a._class.capacity}` : shown(nameOf(a)))
-// Rows mode: each visit full width, one row, stacked in the hour it starts in.
-function stack(sorted: Appointment[], date: string): Placed[] {
-  const rowTops = gridStackRows(sorted.map((a) => minuteOfDay(a.starts_at, date) - range.value.start), tops.value, ROW.value)
-  return sorted.map((a, i) => ({ a, top: rowTops[i], height: ROW.value, lane: 0, lanes: 1 }))
+// Rows mode: each visit full width, stacked in the hour it starts in, and as
+// long as it lasts down to the next row under it (gridRowHeights), the way
+// the columns view draws it. At the same start the shortest goes first, so
+// the longest is the one nothing stops.
+function stack(list: Appointment[], date: string): Placed[] {
+  const sorted = [...list].sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at) || Date.parse(x.ends_at) - Date.parse(y.ends_at))
+  const starts = sorted.map((a) => minuteOfDay(a.starts_at, date) - range.value.start)
+  const rowTops = gridStackRows(starts, tops.value, ROW.value)
+  const ends = sorted.map((a, i) => gridYAt(tops.value, starts[i] + (Date.parse(a.ends_at) - Date.parse(a.starts_at)) / 60_000))
+  const heights = gridRowHeights(rowTops, ends, rowTops, ROW.value)
+  return sorted.map((a, i) => ({ a, top: rowTops[i], height: heights[i], lane: 0, lanes: 1 }))
 }
 function layout(list: Appointment[], date: string): Placed[] {
   const sorted = [...list].sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at))

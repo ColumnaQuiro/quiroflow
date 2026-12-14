@@ -125,8 +125,9 @@ const DAY_GUTTER_PX = 20
 const WEEK_GUTTER_PX = 10
 const WEEK_MAX_LANES = 4
 const OVERFLOW_CHIP_PX = 20
-// Rows mode (stackMode below): each visit one line, under the compact
-// threshold so a day block reads time, name, stage and money on one row.
+// Rows mode (stackMode below): each visit at least one line, under the
+// compact threshold so a day block reads time, name, stage and money on one
+// row, and as tall as its length where nothing is stacked under it.
 const DAY_ROW_PX = 30
 const WEEK_ROW_PX = 22
 
@@ -2621,11 +2622,14 @@ const columnRows = computed(() => {
   for (const rows of columns.values()) rows.sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   return columns
 })
-// Rows mode: every visit full width, one row each, stacked in the hour it
-// starts in (gridStackRows). Its box is kept here, by row, rather than
-// written onto the row like the lanes: a row switched back to columns would
-// otherwise carry its old box with it.
-function assignRowLayout(sorted: AppointmentRow[], tops: HourTops, rowPx: number, boxes: Map<AppointmentRow, RowBox>): LayoutBlock[] {
+// Rows mode: every visit full width, stacked in the hour it starts in
+// (gridStackRows), then run down to its end (runRowsToTheirEnd). Its box is
+// kept here, by row, rather than written onto the row like the lanes: a row
+// switched back to columns would otherwise carry its old box with it.
+// Visits at the same start go shortest first, so the one that runs longest is
+// the last row there and the one with nothing stacked under it to stop it.
+function assignRowLayout(list: AppointmentRow[], tops: HourTops, rowPx: number, boxes: Map<AppointmentRow, RowBox>): LayoutBlock[] {
+  const sorted = [...list].sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.ends_at.localeCompare(b.ends_at))
   const rowTops = gridStackRows(sorted.map((a) => minuteOfGrid(a.starts_at)), tops, rowPx)
   return sorted.map((a, i) => {
     const raw = toRaw(a) as LaidOutAppointment
@@ -2776,15 +2780,27 @@ const dayPlaceDrawing = computed(() => {
         practitionerId: f.practitionerId,
         typeId: f.typeId,
       })),
-      conts: plan.conts.map((c) => ({
-        key: `${c.start}`,
-        top: rowTop(c.band, c.offset),
-        label: t(`Continues: ${c.label}, until ${slotLabel(c.until)}`, `Sigue ${c.label} · hasta ${slotLabel(c.until)}`),
-      })),
+      // Only where the visit itself does not reach: it runs down to its end
+      // (runRowsToTheirEnd) unless a row under it stops it first.
+      conts: plan.conts
+        .map((c) => ({
+          key: `${c.start}`,
+          top: rowTop(c.band, c.offset),
+          label: t(`Continues: ${c.label}, until ${slotLabel(c.until)}`, `Sigue ${c.label} · hasta ${slotLabel(c.until)}`),
+        }))
+        .filter((c) => !covered(key, c.top)),
     })
   }
   return out
 })
+// Whether a visit's block in this column already runs over a row's top.
+function covered(columnKey: string, top: number) {
+  const { blocks, boxes } = layoutByColumn.value
+  return (blocks.get(columnKey) ?? []).some((a) => {
+    const box = boxes.get(toRaw(a) as AppointmentRow)
+    return !!box && box.top < top && top < box.top + box.height
+  })
+}
 const NO_PLACES: PlaceDrawing = { rails: [], free: [], conts: [] }
 function placesInColumn(roomId: string): PlaceDrawing {
   return dayPlaceDrawing.value.get(roomId) ?? NO_PLACES
@@ -2880,19 +2896,34 @@ const layoutByColumn = computed(() => {
   const boxes = new Map<AppointmentRow, RowBox>()
   const plans = dayPlacePlans.value
   for (const [key, list] of rowsByColumn.value) {
-    const plan = day && rows ? plans.get(key) : undefined
-    if (plan) blocks.set(key, assignPlaceLayout(list, plan, dayTops.value, boxes))
-    else if (rows) blocks.set(key, day ? assignRowLayout(list, dayTops.value, DAY_ROW_PX, boxes) : assignRowLayout(list, weekTops.value, WEEK_ROW_PX, boxes))
-    else
+    if (!rows) {
       blocks.set(
         key,
         day
           ? assignOverlapLayout(list, DAY_MAX_LANES, DAY_HOUR_PX.value, DAY_MIN_BLOCK_PX)
           : assignOverlapLayout(list, weekMaxLanes.value, WEEK_HOUR_PX.value, WEEK_MIN_BLOCK_PX),
       )
+      continue
+    }
+    const plan = day ? plans.get(key) : undefined
+    const tops = day ? dayTops.value : weekTops.value
+    const rowPx = day ? DAY_ROW_PX : WEEK_ROW_PX
+    blocks.set(key, plan ? assignPlaceLayout(list, plan, tops, boxes) : assignRowLayout(list, tops, rowPx, boxes))
+    const free = plan ? plan.free.map((f) => tops[f.band] + f.offset * DAY_ROW_PX) : []
+    runRowsToTheirEnd(list, tops, rowPx, free, boxes)
   }
   return { blocks, boxes }
 })
+// Rows mode: each row as long as its visit, the way the columns view draws it
+// (utils/calendarRows gridRowHeights): down to its end on the same scale,
+// stopping only at the next row or free place stacked under it in the column.
+function runRowsToTheirEnd(list: AppointmentRow[], tops: HourTops, rowPx: number, free: number[], boxes: Map<AppointmentRow, RowBox>) {
+  const rows = list.map((a) => ({ a, box: boxes.get(toRaw(a)) })).filter((r): r is { a: AppointmentRow; box: RowBox } => !!r.box)
+  const rowTops = rows.map((r) => r.box.top)
+  const ends = rows.map((r) => gridYAt(tops, minuteOfGrid(r.a.starts_at) + (Date.parse(r.a.ends_at) - Date.parse(r.a.starts_at)) / 60_000))
+  const heights = gridRowHeights(rowTops, ends, [...rowTops, ...free], rowPx)
+  rows.forEach((r, i) => (r.box.height = heights[i]))
+}
 // Where a visit's block goes: its row in rows mode, else its time and length.
 function apptBox(appt: AppointmentRow, tops: HourTops, minFloor: number): RowBox {
   const box = layoutByColumn.value.boxes.get(toRaw(appt))
@@ -5674,8 +5705,9 @@ function showNowLineOn(day: Date) {
                         :ring="stageFilter === 'unprocessed' && unprocessedOf(appt) && !isDimmed(appt)"
                         :privacy="settings.privacyMode"
                       />
-                      <!-- Rows are one line each whatever the visit's length, so
-                           there is no end to drag in rows mode. -->
+                      <!-- A row can stop short of its end at the row stacked
+                           under it, so its bottom edge is not its end time:
+                           no end to drag in rows mode. -->
                       <div
                         v-if="appt.status === 'booked' && !rowsMode"
                         class="absolute inset-x-0 bottom-0 h-[6px] cursor-ns-resize"

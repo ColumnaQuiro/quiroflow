@@ -48,7 +48,7 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
       supabase.from('payments').select('invoice_id, amount_cents, method, package_purchase_id').eq('patient_id', opts.patientId()),
       // Money paid towards a bono that its sessions have not spent pays no
       // visit (utils/owing bonoMoneyHeldCents).
-      supabase.from('package_purchases').select('id, price_cents, sessions_total, sessions_used, charged_at_purchase').eq('patient_id', opts.patientId()),
+      supabase.from('package_purchases').select('id, price_cents, sessions_total, sessions_used, charged_at_purchase, is_closed').eq('patient_id', opts.patientId()),
     ])
     if (inv.error || pays.error || bonosRead.error) return null
     const invoices = (inv.data as { id: string; invoice_number: string; created_at: string; total_cents: number; status: string; is_refund: boolean }[]) ?? []

@@ -1596,7 +1596,7 @@ async function createRefund(
   // A bono refund (utils/bonoRefund) is capped by the bono, not by the plain
   // payment rule -- which refuses every bono payment, and must go on refusing
   // it everywhere else -- and changes the bono in the same step.
-  let bonoChange: { purchaseId: string; update: BonoRefundUpdate; revert: Record<string, unknown>; guard: { sessions_used: number; sessions_total: number; price_cents: number }; chargeCorrectionCents: number } | null = null
+  let bonoChange: { purchaseId: string; update: BonoRefundUpdate; revert: { is_closed: boolean } | { sessions_total: number; price_cents: number }; guard: { sessions_used: number; sessions_total: number; price_cents: number }; chargeCorrectionCents: number } | null = null
   let chargeCorrectionCents: number
   if (bono) {
     const checked = paymentId ? await bonoRefundCheck(bono.purchaseId, paymentId) : null

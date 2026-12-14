@@ -147,3 +147,36 @@ describe('Money paid towards a bono', () => {
     expect(outstandingCentsOf(owedVisits, [bonoPayment], [invoiced])).toBe(0)
   })
 })
+
+// A 380,00 bono of 10 at 38,00, paid by card, 4 used, and a 45,00 visit
+// unpaid beside it. Then the bono is refunded (utils/bonoRefund): the refund
+// is a payment of its own and the bono's payment stays as it was.
+describe('Money paid towards a bono that was refunded', () => {
+  const bono = { id: 'bono', price_cents: 38000, sessions_total: 10, sessions_used: 4, charged_at_purchase: false, is_closed: false }
+  const visits: OwedInvoice[] = [
+    invoice({ id: 'owed', total_cents: 4500, created_at: '2026-12-07T10:00:00Z' }),
+    ...[1, 2, 3, 4].map((n) => invoice({ id: `s${n}`, status: 'paid', total_cents: 3800, created_at: `2026-11-0${n}T10:00:00Z` })),
+  ]
+  const paid: OwingPayment = { invoice_id: null, amount_cents: 38000, method: 'card', package_purchase_id: 'bono' }
+  const refundInvoice = { ...invoice({ id: 'ref', status: 'paid', total_cents: 0, created_at: '2026-12-14T10:00:00Z' }), is_refund: true }
+
+  it('owes the visit before the refund: the bono money is the bono\'s', () => {
+    expect(outstandingCentsOf(visits, [paid], [bono])).toBe(4500)
+  })
+
+  it('closed with 200,00 handed back, the 28,00 left covers part of the visit', () => {
+    const refund: OwingPayment = { invoice_id: 'ref', amount_cents: -20000, method: 'card', package_purchase_id: null }
+    expect(outstandingCentsOf([...visits, refundInvoice], [paid, refund], [{ ...bono, is_closed: true }])).toBe(1700)
+  })
+
+  it('closed with everything unused handed back, the visit is owed in full', () => {
+    const refund: OwingPayment = { invoice_id: 'ref', amount_cents: -22800, method: 'card', package_purchase_id: null }
+    expect(outstandingCentsOf([...visits, refundInvoice], [paid, refund], [{ ...bono, is_closed: true }])).toBe(4500)
+  })
+
+  it('with two sessions taken off, only the six still to use are held', () => {
+    const refund: OwingPayment = { invoice_id: 'ref', amount_cents: -7600, method: 'card', package_purchase_id: null }
+    const fewer = { ...bono, sessions_total: 8, price_cents: 30400 }
+    expect(outstandingCentsOf([...visits, refundInvoice], [paid, refund], [fewer])).toBe(4500)
+  })
+})

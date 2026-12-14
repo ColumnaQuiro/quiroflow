@@ -271,7 +271,12 @@ const rows = computed<LedgerRow[]>(() => {
     // charge -- same "Ref" lookup already used for a payment's "Applied
     // to" detail line, reused here for the description itself.
     if (inv.is_refund) {
-      const refundedCents = Math.abs(inv.total_cents)
+      // The money that went back, which is the receipt's total for a charge
+      // refunded -- but not for a bono's unused sessions or money on account
+      // (utils/bonoRefund, onAccountShareCents): those correct no charge, so
+      // the receipt is 0,00 and the row showed no amount at all.
+      const paidOutCents = props.payments.filter((p) => p.invoice_id === inv.id && p.amount_cents < 0).reduce((sum, p) => sum - p.amount_cents, 0)
+      const refundedCents = paidOutCents > 0 ? paidOutCents : Math.abs(inv.total_cents)
       // A refund of a payment that never had a receipt -- most imported
       // PracticeHub money -- names the payment instead. Reading
       // refunds_invoice_id alone called every one of those a "deleted receipt".

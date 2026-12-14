@@ -56,6 +56,7 @@ export interface OwingBono {
   sessions_total: number
   sessions_used: number
   charged_at_purchase?: boolean | null
+  is_closed?: boolean | null
 }
 
 /**
@@ -74,6 +75,13 @@ export interface OwingBono {
  * own invoice, which is in the invoices already. What its sessions have spent
  * is its price less what its remaining sessions are worth, last-session
  * remainder included (utils/visitCharging), whoever had the visits.
+ *
+ * And never more than those remaining sessions are worth, nor anything once
+ * the bono is closed: a refund (utils/bonoRefund) takes sessions off or
+ * closes it and hands money back without touching what was paid in, and
+ * whatever was not handed back is credit, as committedBonoCents already
+ * reads it. Counted as still held, a patient refunded 200,00 of a 228,00
+ * bono with a 45,00 visit unpaid read 45,00 owed instead of 17,00.
  */
 export function bonoMoneyHeldCents(payments: OwingPayment[], bonos: OwingBono[]): number {
   if (bonos.length === 0) return 0
@@ -85,12 +93,13 @@ export function bonoMoneyHeldCents(payments: OwingPayment[], bonos: OwingBono[])
   let held = 0
   const seen = new Set<string>()
   for (const b of bonos) {
-    if (seen.has(b.id) || b.charged_at_purchase) continue
+    if (seen.has(b.id) || b.charged_at_purchase || b.is_closed) continue
     seen.add(b.id)
     const paid = paidIn.get(b.id) ?? 0
     if (paid <= 0) continue
-    const spent = b.price_cents - bonoRemainingValueCents(b)
-    held += Math.max(0, paid - spent)
+    const remaining = bonoRemainingValueCents(b)
+    const spent = b.price_cents - remaining
+    held += Math.max(0, Math.min(paid - spent, remaining))
   }
   return held
 }

@@ -431,7 +431,9 @@ export function quirocitasClinicalLogs(r: QuirocitasRecord): QuirocitasLogRow[] 
   // None of these has a date in Quirocitas. Dated to the first visit, they
   // open the patient's history, rather than topping it as "today".
   const at = quirocitasPatientRow(r).firstSeen
-  if (clean(r.history.generalNotes)) out.push({ ref: `QC-history-${r.ficha.id}`, patientRef, at, note: `[Historial Quirocitas]\n${clean(r.history.generalNotes)}` })
+  // The history's note is usually the record's note shown a second time, and
+  // that one already is the patient's note: a copy here would only go stale.
+  if (clean(r.history.generalNotes) && clean(r.history.generalNotes) !== clean(r.ficha.notes)) out.push({ ref: `QC-history-${r.ficha.id}`, patientRef, at, note: `[Historial Quirocitas]\n${clean(r.history.generalNotes)}` })
   if (r.ficha.plans.length) {
     out.push({ ref: `QC-plan-${r.ficha.id}`, patientRef, at, note: `[Plan de tratamiento Quirocitas]\n${r.ficha.plans.map((p) => `${p.times} ${p.per} durante ${p.during}`).join('\n')}` })
   }

@@ -10,7 +10,7 @@
 // the app there is no hover, so the bubble opens it on a long press
 // (`v-model:open`, `trigger` false) and the row also offers Copy, which the
 // long press would otherwise have been for.
-import { QUICK_REACTIONS } from '~/utils/whatsappInbound'
+import { QUICK_REACTIONS } from '../../utils/whatsappInbound'
 
 const props = withDefaults(defineProps<{ current?: string | null; side: 'left' | 'right'; trigger?: boolean; copyText?: string | null }>(), {
   current: null,

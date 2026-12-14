@@ -1693,7 +1693,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       @done="afterCancelled"
       @close="cancelFor = null"
     />
-    <!-- The filter's sheet: the day's counters (one at a time) and "show no-shows". -->
+    <!-- The filter's sheet: the day's counters, one at a time. "No vino" is in the gear's «Qué citas se ven» since 14 Dec, as on the web. -->
     <div v-if="filterOpen" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="agenda-filter-sheet" v-backdrop-close="() => (filterOpen = false)">
       <div class="rounded-t-[22px] bg-surface pb-[max(env(safe-area-inset-bottom),1rem)] pt-2 md:w-[400px] md:rounded-[18px]" role="dialog" :aria-label="t('Filter visits', 'Filtrar citas')">
         <div class="mx-auto mb-1 h-1 w-[38px] rounded-full bg-line-control md:hidden" />
@@ -1715,11 +1715,6 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         >
           <span class="flex-1">{{ c.label }}</span>
           <span class="tabular-nums text-[13px]" :class="counterFilter === c.key ? '' : 'text-ink-muted'">{{ c.n }}</span>
-        </button>
-        <p class="px-4 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Also show', 'Ver también') }}</p>
-        <button type="button" role="switch" :aria-checked="!hideNoShows" class="flex min-h-12 w-full items-center gap-3 px-4 text-left text-[14.5px] text-ink-900" data-cy="agenda-show-noshows" @click="hideNoShows = !hideNoShows">
-          <span class="flex-1">{{ t('No-shows', 'No vino') }}</span>
-          <AppToggleKnob :on="!hideNoShows" />
         </button>
       </div>
     </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur, formatShortDateYear } from '~/utils/billing'
+import { formatEur } from '~/utils/billing'
 import { bonoExpiryDaysLeft, bonoExpiryLengthText, bonoExpiryState, bonoLocalToday, readBonoExpiryRule } from '~/utils/bonoExpiry'
 import { searchNameFilter } from '~/utils/searchText'
 import { bonoOwedCents } from '~/utils/bonoOwed'
@@ -2600,7 +2600,7 @@ async function onBonoVoided() {
 // no session, has no value left, and "Ampliar caducidad" is the way back.
 const bonoToday = bonoLocalToday()
 const expiringBono = ref<PackagePurchaseRow | null>(null)
-const bonoDate = (iso: string) => formatShortDateYear(`${iso}T12:00:00`, lang.value)
+const bonoDate = (iso: string) => formatShortDateYear(`${iso}T12:00:00`)
 function bonoExpired(p: PackagePurchaseRow): boolean {
   return bonoExpiryState(p, bonoToday) === 'expired'
 }

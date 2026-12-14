@@ -381,7 +381,6 @@ const recordActionsProps = computed(() => ({
 const recordActionsOn = {
   message: () => (whatsAppOpen.value = true),
   sendApp: () => (appInviteOpen.value = true),
-  cancelFuture: () => (cancelFutureOpen.value = true),
   book: () => navigateTo({ path: '/calendar', query: { patient: patientId } }),
   charge: () => handleCharge(),
   archive: () => toggleArchived(),
@@ -535,6 +534,8 @@ const recordActionsOn = {
             :last-name="patient.last_name"
             :preferred-language="patient.preferred_language"
             :contact-blocked="!canContact"
+            :can-cancel-all="can('patients_edit')"
+            @cancel-all="cancelFutureOpen = true"
           />
 
           <!-- No wrapper card of account figures above this: they are part
@@ -583,7 +584,7 @@ const recordActionsOn = {
       :patient-id="patient.id"
       :patient-name="patient.first_name"
       @close="cancelFutureOpen = false"
-      @done="(n: number) => { cancelFutureOpen = false; tabsKey++; recordColumn?.reload(); showToast(t(`${n} appointment${n === 1 ? '' : 's'} cancelled`, `${n} cita${n === 1 ? '' : 's'} anulada${n === 1 ? '' : 's'}`)) }"
+      @done="(n: number) => { cancelFutureOpen = false; tabsKey++; recordColumn?.reload(); showToast(t(`${n} appointment${n === 1 ? '' : 's'} cancelled`, `${n} cita${n === 1 ? '' : 's'} cancelada${n === 1 ? '' : 's'}`)) }"
     />
 
     <LazyPatientsMergePatientModal v-if="mergeOpen" :patient="patient" @close="mergeOpen = false" @merged="onMerged" />

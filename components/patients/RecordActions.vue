@@ -21,7 +21,7 @@ const props = defineProps<{
   archiving: boolean
 }>()
 
-defineEmits<{ message: []; sendApp: []; cancelFuture: []; book: []; charge: []; archive: []; merge: []; remove: []; exportData: [] }>()
+defineEmits<{ message: []; sendApp: []; book: []; charge: []; archive: []; merge: []; remove: []; exportData: [] }>()
 
 const t = useT()
 const messageable = computed(() => props.canMessage)
@@ -132,16 +132,9 @@ onBeforeUnmount(() => {
       >
         {{ t('Send the app on WhatsApp', 'Enviar la app por WhatsApp') }}
       </button>
-      <!-- Someone stopping treatment: every visit ahead, in one go. -->
-      <button
-        v-if="canEdit"
-        type="button"
-        class="block w-full px-3 py-3 text-left text-[13px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle lg:py-2"
-        data-cy="patient-cancel-future"
-        @click="closeMenu(false); $emit('cancelFuture')"
-      >
-        {{ t('Cancel future appointments', 'Anular citas futuras') }}
-      </button>
+      <!-- «Anular citas futuras» lived here until 14 Dec 2026; it is now
+           «Cancelar todas» in the ⋯ of the Citas tab's Próximas, beside the
+           visits it cancels (AppointmentsTab). -->
       <button
         v-if="canEdit"
         type="button"

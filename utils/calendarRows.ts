@@ -194,3 +194,29 @@ export function gridStackRows(starts: number[], tops: HourTops, rowPx: number): 
   }
   return out
 }
+
+/**
+ * How tall each row is once it runs for as long as its visit does: from its
+ * own top down to where its end falls on the grid, never less than one row,
+ * and never over the next thing drawn below it in the same column (another
+ * visit's row, or a free place).
+ *
+ * Rows mode used to draw every visit one row tall whatever its length, so a
+ * one-hour first visit at 10:00 was a 30px line and 10:15-11:00 looked free
+ * beside it, while "En columnas" drew the same visit down to 11:00. Measured
+ * on the same scale (gridYAt), a visit alone in its time now spans exactly
+ * the slot lines the columns view would give it; only where another visit is
+ * stacked under it does it stop short, at that visit's row.
+ *
+ * `tops` and `ends` are per row, in px; `below` is the top of everything
+ * drawn in the column (the rows themselves included), in any order.
+ */
+export function gridRowHeights(tops: number[], ends: number[], below: number[], rowPx: number): number[] {
+  const sorted = [...below].sort((a, b) => a - b)
+  return tops.map((top, i) => {
+    // The first thing that starts lower down: rows sit at least a row apart,
+    // so anything within half a pixel is this row itself.
+    const next = sorted.find((y) => y > top + 0.5) ?? Infinity
+    return Math.max(rowPx, Math.min(ends[i], next) - top)
+  })
+}

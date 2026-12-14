@@ -41,8 +41,12 @@ describe('Visits at the same time, in rows', () => {
       cy.contains('+3 more').should('not.exist')
       cy.get('[data-cy=appt-block]').should('have.length', PATIENTS.length)
       for (const name of PATIENTS) cy.contains('[data-cy=appt-block-name]', name).should('exist')
-      // Each row says its time, since rows are not drawn at their exact times.
-      cy.get('[data-cy=appt-block-lead-time]').should('have.length', PATIENTS.length).first().should('have.text', '10:00')
+      // Each row says its time, since rows are not drawn at their exact times:
+      // before the name on a one-row block, on the line under it on the last
+      // row, which runs down to its end and so has room for one.
+      cy.get('[data-cy=appt-block]').each(($el) => {
+        expect($el.find('[data-cy=appt-block-lead-time], [data-cy=appt-block-time]').first().text().trim()).to.eq('10:00')
+      })
 
       cy.get('[data-cal-col]')
         .then(($cols) => $cols.filter((_, el) => !!el.querySelector('[data-cy=appt-block]'))[0].getBoundingClientRect())
@@ -55,6 +59,9 @@ describe('Visits at the same time, in rows', () => {
               // Under the one before, not over it.
               if (i > 0) expect(r.top, `row ${i} top`).to.be.at.least(sorted[i - 1].bottom - 0.5)
             }
+            // The last row is not cut at the next one: it lasts 45 minutes
+            // and is drawn down to 10:45, taller than a row.
+            expect(sorted[sorted.length - 1].height, 'last row height').to.be.greaterThan(sorted[0].height * 1.5)
             // The 10:00 hour grew past its usual height to hold eight rows,
             // so the eleven o'clock line sits below the last of them.
             cy.document().then((doc) => {

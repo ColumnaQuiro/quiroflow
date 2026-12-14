@@ -38,17 +38,20 @@ describe('Settings > Care plans', () => {
       cy.login(account.email, account.password)
       openSettings()
 
-      // Every clinic starts with its maintenance as a template: one a month, no end.
-      cy.get('[data-cy=template-row]').should('have.length', 1)
-      cy.get('[data-cy=template-name]').should('have.text', 'Mantenimiento')
-      cy.get('[data-cy=template-phase-pill]').should('have.length', 1).and('contain', 'no end')
+      // A clinic starts with no templates -- not even a maintenance one: each
+      // makes the ones it wants.
+      cy.get('[data-cy=template-row]').should('not.exist')
+      cy.get('[data-cy=templates-empty]').should('contain', 'No templates yet')
+      cy.get('[data-cy=maintenance-template] option:selected').should('have.text', 'None')
+      cy.task<TemplateRow[]>('db:selectRows', { table: 'care_plan_templates', columns: 'id', match: { account_id: account.accountId } }).should('have.length', 0)
 
       // A set course with a phase after it and a re-exam, saved as it changes.
-      cy.get('[data-cy=template-new]').click()
+      cy.get('[data-cy=template-new-first]').click()
       cy.get('[data-cy=template-panel]').should('contain', 'New template')
       cy.get('[data-cy=template-name-input]').should('have.value', '').type('Fase inicial')
       cy.get('[data-cy=template-save]').click()
-      cy.get('[data-cy=template-row]').should('have.length', 2)
+      cy.get('[data-cy=template-row]').should('have.length', 1)
+      cy.get('[data-cy=templates-empty]').should('not.exist')
       cy.get('[data-cy=template-phase]').first().within(() => {
         cy.get('[data-cy=template-phase-visits]').clear().type('2').blur()
         cy.get('[data-cy=template-phase-every]').clear().type('1').blur()
@@ -84,15 +87,18 @@ describe('Settings > Care plans', () => {
       cy.get('[data-cy=template-phase-open]').should('exist')
       cy.get('[data-cy=side-panel-close]').click()
       cy.contains('[data-cy=template-row]', 'Fase intensiva').should('contain', 'weekly · no end')
-      cy.task<TemplateRow[]>('db:selectRows', { table: 'care_plan_templates', columns: 'id', match: { account_id: account.accountId } }).should('have.length', 2)
+      cy.task<TemplateRow[]>('db:selectRows', { table: 'care_plan_templates', columns: 'id', match: { account_id: account.accountId } }).should('have.length', 1)
 
-      // Deleted, after asking -- the maintenance one too.
+      // Deleted, after asking -- the maintenance one too, which goes back to «None».
+      cy.contains('[data-cy=maintenance-template] option', 'Fase intensiva').then(($o) => {
+        cy.get('[data-cy=maintenance-template]').select(String($o.val()))
+      })
+      cy.get('[data-cy=settings-saved][data-state=saved]')
       cy.contains('[data-cy=template-row]', 'Fase intensiva').find('[data-cy=template-delete]').click()
-      cy.contains('button', 'Delete template').click()
-      cy.get('[data-cy=template-row]').should('have.length', 1)
-      cy.get('[data-cy=template-delete]').should('not.be.disabled').click()
+      cy.contains('[role=dialog]', 'It is the maintenance plan')
       cy.contains('button', 'Delete template').click()
       cy.get('[data-cy=template-row]').should('have.length', 0)
+      cy.get('[data-cy=templates-empty]').should('exist')
       cy.get('[data-cy=maintenance-template] option:selected').should('have.text', 'None')
     })
   })
@@ -107,8 +113,8 @@ describe('Settings > Care plans', () => {
           cy.login(account.email, account.password)
           openSettings()
 
-          // The defaults.
-          cy.get('[data-cy=maintenance-template] option:selected').should('contain', 'Mantenimiento')
+          // The defaults: no maintenance template until one is chosen.
+          cy.get('[data-cy=maintenance-template] option:selected').should('have.text', 'None')
           cy.get('[data-cy=maintenance-recall-months]').should('have.value', '3')
           cy.get('[data-cy=habits-pack]').should('not.exist')
 
@@ -148,6 +154,7 @@ describe('Settings > Care plans', () => {
       }
       const write = (email: string, table: string, op: 'insert' | 'update', values: Record<string, unknown>, match?: Record<string, unknown>) =>
         cy.task<{ changed: number; error: string | null }>('db:settingsWriteAsStaff', { email, password: PASSWORD, table, op, values, match })
+      cy.task('db:insertRows', { table: 'care_plan_templates', rows: [{ account_id: account.accountId, name: 'Fase inicial', total_visits: 12 }] })
       member(false).then((email) => {
         write(email, 'accounts', 'update', { maintenance_discharge_recall_months: 2 }, { id: account.accountId }).its('error').should('match', /needs clinic_config/)
         write(email, 'care_plan_templates', 'insert', { account_id: account.accountId, name: 'No' }).its('error').should('match', /row-level security/)
@@ -184,7 +191,7 @@ describe('Settings > Care plans', () => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=clinical`)
         cy.get('[data-cy="care-plan-edit"]').click()
-        cy.get('[data-cy=plan-template-select] option').should('contain', 'Fase inicial').and('contain', 'Mantenimiento')
+        cy.get('[data-cy=plan-template-select] option').should('contain', 'Fase inicial').and('not.contain', 'Mantenimiento')
         cy.get('[data-cy=plan-template-select]').select('Fase inicial · 2× a week · 12 visits → weekly · 6 visits')
         cy.get('[data-cy=plan-name]').should('have.value', 'Fase inicial')
         cy.get('[data-cy=plan-visits-per-period]').should('have.value', '2')

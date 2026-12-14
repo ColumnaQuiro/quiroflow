@@ -13,6 +13,8 @@
 -- they are the clinic's now, and some have been edited or chosen as the
 -- maintenance plan. Removing them is a separate decision.
 
+-- compat-ok: seed_maintenance_template and its trigger function are only
+-- called by the trigger dropped here; no application code calls them.
 drop trigger if exists accounts_seed_maintenance_template on public.accounts;
 drop function if exists public.seed_maintenance_template_for_new_account();
 drop function if exists public.seed_maintenance_template(uuid);

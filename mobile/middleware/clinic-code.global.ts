@@ -9,6 +9,9 @@
 // (not just clinic_slug) is what stops that skip from looping back to /join.
 export default defineNuxtRouteMiddleware((to) => {
   if (!['/login', '/signup'].includes(to.path)) return
+  // Profile's "Añadir otra cuenta" (useSavedLogins.ts): someone already on
+  // the team side, adding a login to it, with no door left to choose.
+  if (to.path === '/login' && to.query.add !== undefined) return
   if (import.meta.client && (localStorage.getItem('clinic_slug') || localStorage.getItem('clinic_gate_seen'))) return
   return navigateTo('/join')
 })

@@ -5,7 +5,7 @@ import { myDayVisit, openMyDayVisit } from '../../support/myday'
 // flags the visit on My Day ("Review"), and the visit's last one asks what
 // comes next in its window (CalendarCheckoutDialog, "Qué sigue", shared logic
 // in usePlanRenewal): the clinic's maintenance (Settings > Care plans), with
-// its membership and its habits pack; a new plan from the clinic's templates
+// its membership; a new plan from the clinic's templates
 // (the same plan again for a clinic with none); or discharge, back into
 // Recalls after the clinic's months. From My Day's "Terminar visita"
 // maintenance is already chosen; from the calendar nothing is
@@ -68,9 +68,8 @@ describe('Plan renewal at the review', () => {
         cy.get('[data-cy=checkout-plan-every]').should('have.value', '1')
         cy.get('[data-cy=checkout-plan-unit]').should('have.value', 'month')
         cy.get('[data-cy=checkout-plan-no-end]').should('be.checked')
-        // Nothing configured, so neither a membership nor a habits pack is offered.
+        // Nothing configured, so no membership is offered.
         cy.get('[data-cy=checkout-plan-membership]').should('not.exist')
-        cy.get('[data-cy=checkout-plan-habits]').should('not.exist')
         cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('match', /start Mantenimiento/i)
         process()
       })
@@ -82,7 +81,7 @@ describe('Plan renewal at the review', () => {
     })
   })
 
-  it("uses the clinic's maintenance; with no other templates a new plan is the same plan again, paid by the membership, and sends only the new readings", () => {
+  it("uses the clinic's maintenance; with no other templates a new plan is the same plan again, paid by the membership, and sends no readings", () => {
     endingPlan().then(({ account, patient }) => {
       cy.task<{ id: string }[]>('db:insertRows', { table: 'memberships', rows: [{ account_id: account.accountId, name: 'Cuota de mantenimiento', price_cents: 3500 }] }).then(([membership]) => {
         cy.task<{ id: string; title: string }[]>('db:insertRows', {
@@ -94,10 +93,10 @@ describe('Plan renewal at the review', () => {
           ],
         }).then((articles) => {
           const [desk, sleep, lifting] = articles
-          // The third was sent before: it is not sent again.
           cy.task('db:insertRows', { table: 'learn_sends', rows: [{ account_id: account.accountId, patient_id: patient.id, article_id: lifting!.id, sent_by: account.teamMemberId }] })
-          // The cadence is the maintenance template's; the membership and the
-          // habits pack stay on the account.
+          // The cadence is the maintenance template's; the membership stays on
+          // the account. A habits pack left there from before canvas «Ajustes
+          // 8» is no longer offered: readings are sent from the record.
           cy.task('db:updateRows', {
             table: 'care_plan_templates',
             match: { account_id: account.accountId, is_maintenance: true },
@@ -121,7 +120,7 @@ describe('Plan renewal at the review', () => {
             // Enrolling in a paid membership is asked for, never assumed, in a
             // window whose one button also charges.
             cy.get('[data-cy=checkout-plan-membership]').should('not.be.checked')
-            cy.get('[data-cy=checkout-plan-habits]').should('be.checked').closest('label').should('contain', 'Send the habits pack').and('contain', '2 readings')
+            cy.get('[data-cy=checkout-plan-habits]').should('not.exist')
 
             // No template but the maintenance: "Nuevo plan" is the plan ending, again.
             cy.get('[data-cy=checkout-plan-next-new_plan]').click().should('have.attr', 'aria-checked', 'true')
@@ -147,7 +146,7 @@ describe('Plan renewal at the review', () => {
             })
           })
           cy.task<{ article_id: string }[]>('db:selectRows', { table: 'learn_sends', columns: 'article_id', match: { patient_id: patient.id } }).then((sends) => {
-            expect(sends.map((s) => s.article_id).sort()).to.deep.equal([desk!.id, sleep!.id, lifting!.id].sort())
+            expect(sends.map((s) => s.article_id)).to.deep.equal([lifting!.id])
           })
         })
       })

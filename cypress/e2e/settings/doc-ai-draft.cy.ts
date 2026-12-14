@@ -49,7 +49,7 @@ describe('Drafting a form with AI', () => {
       cy.reload()
       cy.get('[data-cy=doc-row]', { timeout: 15000 }).should('have.length', 1)
       cy.get('[data-cy=doc-title]').should('have.text', 'Anamnesis inicial')
-      cy.contains('4 blocks').should('be.visible')
+      cy.get('[data-cy=doc-category]').should('have.text', 'Consent')
       cy.get('[data-cy=doc-title]').click()
       cy.get('input[placeholder="Question / label…"]').eq(1).should('have.value', '¿Dónde te duele?')
     })
@@ -68,7 +68,7 @@ describe('Drafting a form with AI', () => {
       cy.wait('@draft')
 
       // Leaving an unsaved draft asks first, like any unsaved edit.
-      cy.contains('button', 'Templates').click()
+      cy.get('[data-cy=doc-editor-back]').click()
       cy.contains('Leave without saving?').should('be.visible')
       cy.contains('button', 'Leave without saving').click()
       cy.contains('No templates yet.').should('be.visible')

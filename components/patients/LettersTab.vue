@@ -88,12 +88,12 @@ async function newLetter(templateId: string | null) {
       body: { templateId, clinicId: store.currentClinicId },
     })
     editing.value = { id: null, templateId, clinicId: draft.clinicId }
-    title.value = draft.title || t('Letter', 'Carta')
+    title.value = draft.title || t('Clinical report', 'Informe clínico')
     body.value = draft.body
     showLogo.value = draft.showLogo
     clinicalOmitted.value = draft.clinicalOmitted
   } catch (e: any) {
-    showToast(e?.data?.statusMessage ?? t('Could not start the letter.', 'No se pudo empezar la carta.'), 'error')
+    showToast(e?.data?.statusMessage ?? t('Could not start the report.', 'No se pudo empezar el informe.'), 'error')
   } finally {
     drafting.value = false
   }
@@ -117,7 +117,7 @@ async function save() {
   if (!current) return
   saving.value = true
   const values = {
-    title: title.value.trim() || t('Letter', 'Carta'),
+    title: title.value.trim() || t('Clinical report', 'Informe clínico'),
     body: sanitizeLetterHtml(body.value),
     show_logo: showLogo.value,
     updated_by: store.teamMember?.id ?? null,
@@ -134,10 +134,10 @@ async function save() {
       })
   saving.value = false
   if (error) {
-    showToast(`${t('The letter was not saved.', 'No se ha guardado la carta.')} (${error.message})`, 'error')
+    showToast(`${t('The report was not saved.', 'No se ha guardado el informe.')} (${error.message})`, 'error')
     return
   }
-  showToast(t('Letter saved', 'Carta guardada'))
+  showToast(t('Report saved', 'Informe guardado'))
   editing.value = null
   load()
 }
@@ -196,7 +196,7 @@ async function confirmDelete() {
   if (!letter) return
   const { error } = await supabase.from('patient_letters').delete().eq('id', letter.id)
   if (error) {
-    showToast(`${t('The letter was not deleted.', 'No se ha eliminado la carta.')} (${error.message})`, 'error')
+    showToast(`${t('The report was not deleted.', 'No se ha eliminado el informe.')} (${error.message})`, 'error')
     return
   }
   deleting.value = null
@@ -214,11 +214,11 @@ function metaFor(letter: Letter) {
     <template v-if="!editing">
       <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
         <p class="text-[13.5px] font-semibold text-ink-700">
-          {{ t('Letters', 'Cartas') }}
+          {{ t('Clinical reports', 'Informes clínicos') }}
           <span v-if="!loading" class="ml-1 font-normal text-ink-faint" data-cy="letters-count">{{ letters.length }}</span>
         </p>
         <div v-if="can('patients_edit')" ref="newMenuRoot" class="relative">
-          <UiBtn size="sm" :disabled="drafting" :aria-expanded="showNewMenu" data-cy="letter-new" @click="showNewMenu = !showNewMenu">{{ drafting ? t('Preparing…', 'Preparando…') : t('New letter', 'Nueva carta') }}</UiBtn>
+          <UiBtn size="sm" :disabled="drafting" :aria-expanded="showNewMenu" data-cy="letter-new" @click="showNewMenu = !showNewMenu">{{ drafting ? t('Preparing…', 'Preparando…') : t('New report', 'Nuevo informe') }}</UiBtn>
           <div v-if="showNewMenu" class="absolute right-0 z-10 mt-1 w-64 rounded-ctl border border-line bg-surface py-1 shadow-popover" data-cy="letter-new-menu">
             <template v-if="templates.length > 0">
               <p class="px-3 pt-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('From template', 'Desde plantilla') }}</p>
@@ -227,7 +227,7 @@ function metaFor(letter: Letter) {
               </button>
             </template>
             <button type="button" class="mt-1 block w-full border-t border-line-divider px-3 py-1.5 text-left text-[13px] text-ink-600 hover:bg-surface-subtle" @click="newLetter(null)">
-              {{ t('Blank letter', 'Carta en blanco') }}
+              {{ t('Blank report', 'Informe en blanco') }}
             </button>
           </div>
         </div>
@@ -242,7 +242,7 @@ function metaFor(letter: Letter) {
         </div>
       </div>
       <div v-else-if="letters.length === 0" class="p-8 text-center text-[13px] text-ink-faint">
-        {{ t('No letters yet. A letter is, for example, a report for their GP or a certificate of treatment.', 'Aún no hay cartas. Una carta es, por ejemplo, un informe para su médico o un certificado de tratamiento.') }}
+        {{ t('No clinical reports yet. One is, for example, a report for their GP or a certificate of treatment.', 'Aún no hay informes clínicos. Uno es, por ejemplo, un informe para su médico o un certificado de tratamiento.') }}
       </div>
       <ul v-else class="divide-y divide-line-row">
         <li v-for="letter in letters" :key="letter.id" data-cy="letter-row" class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
@@ -269,8 +269,8 @@ function metaFor(letter: Letter) {
 
     <template v-else>
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line-divider px-4 py-3">
-        <button type="button" class="-ml-1 inline-flex h-8 items-center gap-1 rounded-ctlSm pl-0.5 pr-1.5 text-[13px] text-ink-muted outline-none hover:text-ink-700 focus-visible:shadow-focus touch:h-11" @click="closeEditor"><UiChevron />{{ t('Letters', 'Cartas') }}</button>
-        <UiBtn v-if="!readOnly" variant="primary" size="sm" :disabled="saving" data-cy="letter-save" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save letter', 'Guardar carta') }}</UiBtn>
+        <button type="button" class="-ml-1 inline-flex h-8 items-center gap-1 rounded-ctlSm pl-0.5 pr-1.5 text-[13px] text-ink-muted outline-none hover:text-ink-700 focus-visible:shadow-focus touch:h-11" @click="closeEditor"><UiChevron />{{ t('Clinical reports', 'Informes clínicos') }}</button>
+        <UiBtn v-if="!readOnly" variant="primary" size="sm" :disabled="saving" data-cy="letter-save" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save report', 'Guardar informe') }}</UiBtn>
       </div>
       <div class="flex flex-col gap-3 p-4" data-cy="letter-editor">
         <p v-if="clinicalOmitted" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[13px] leading-snug text-warning-text" data-cy="letter-clinical-omitted">
@@ -283,7 +283,7 @@ function metaFor(letter: Letter) {
           :readonly="readOnly"
           data-cy="letter-title-input"
           :aria-label="t('Title', 'Título')"
-          :placeholder="t('Letter', 'Carta')"
+          :placeholder="t('Clinical report', 'Informe clínico')"
           class="w-full border-none bg-transparent text-[20px] font-semibold text-ink-900 placeholder-ink-faint2 focus:outline-none focus:ring-0"
         />
         <LettersEditor v-model="body" :readonly="readOnly" />
@@ -298,7 +298,7 @@ function metaFor(letter: Letter) {
       v-if="deleting"
       tone="danger"
       :title="t(`Delete “${deleting.title}”?`, `¿Eliminar «${deleting.title}»?`)"
-      :confirm-label="t('Delete letter', 'Eliminar carta')"
+      :confirm-label="t('Delete report', 'Eliminar informe')"
       :cancel-label="t('Cancel', 'Cancelar')"
       @confirm="confirmDelete"
       @cancel="deleting = null"

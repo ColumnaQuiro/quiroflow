@@ -4,7 +4,7 @@ import { learnLanguagesOf } from '~/utils/learnContent'
 import { docLanguageName } from '~/utils/docTranslations'
 import { LEARN_STARTER } from '~/utils/learnStarter'
 
-// Ajustes › Educación: the clinic's library of articles and videos that
+// Ajustes › Lecturas (called «Educación» until canvas «Ajustes 8»): the clinic's library of articles and videos that
 // practitioners send from a patient's record ("Lecturas",
 // components/learn/StaffSend.vue). It can start from QuiroFlow's twelve
 // (utils/learnStarter.ts), copied in once and the clinic's to edit from then
@@ -62,10 +62,23 @@ async function load() {
 }
 watch(() => store.accountId, load, { immediate: true })
 
-// '' = every article; 'visible' = the ones patients see; else a tag.
+// Search, a tag, and who sees it (canvas «Ajustes 8»: two dropdowns instead
+// of a row of filter buttons). How often each was sent is in Reports ›
+// Documents and readings; here it only decides archive or delete.
+const query = ref('')
 const tag = ref('')
+const audience = ref<'' | 'sent' | 'all'>('')
 const tags = computed(() => learnTagsInUse(articles.value.filter((a) => !a.archived_at)))
-const active = computed(() => articles.value.filter((a) => !a.archived_at && (!tag.value || (tag.value === 'visible' ? a.visible_to_patients : a.tags.includes(tag.value)))))
+const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const active = computed(() =>
+  articles.value.filter(
+    (a) =>
+      !a.archived_at &&
+      (!tag.value || a.tags.includes(tag.value)) &&
+      (!audience.value || (audience.value === 'all') === a.visible_to_patients) &&
+      (!query.value.trim() || fold(a.title).includes(fold(query.value.trim()))),
+  ),
+)
 const archived = computed(() => articles.value.filter((a) => a.archived_at))
 const missingStarters = computed(() => LEARN_STARTER.filter((s) => !articles.value.some((a) => a.starter_key === s.key)))
 
@@ -93,72 +106,97 @@ async function remove(a: Article) {
   await load()
 }
 const kindOf = (a: Article) => (a.video_url || a.media_path ? t('Video', 'Vídeo') : t('Reading', 'Lectura'))
-const chip = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700')
+const subtitleOf = (a: Article) => [kindOf(a), a.minutes ? `${a.minutes} min` : null, ...a.tags.map((x) => learnTagLabel(x)), a.starter_key ? 'QuiroFlow' : null].filter(Boolean).join(' · ')
+const select = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
+const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Education', 'Educación')">
-      <UiBtn variant="primary" data-cy="learn-new" @click="navigateTo('/settings/education/new')">{{ t('New article', 'Nueva lectura') }}</UiBtn>
-    </PageHeader>
-    <div class="flex-1 overflow-y-auto">
+    <PageHeader :title="t('Readings', 'Lecturas')" />
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="learn-library" :data-ready="loading ? undefined : 'true'">
-          <p class="text-[13.5px] text-ink-muted">
-            {{ t("Articles and videos for your patients, with formatted text, images and other languages. Practitioners send them from the patient's record (Clinical › Reading); they arrive in the patient's app, or by email or a link without it. The ones you make visible to all are in every patient's app and portal, under Habits and advice.", 'Lecturas y vídeos para tus pacientes, con texto con formato, imágenes y otros idiomas. Se envían desde la ficha (Clínico › Lecturas) y llegan a su app o, si no la tiene, por email o con un enlace. Las que hagas visibles para todos salen en la app y el portal de cada paciente, en «Hábitos y consejos».') }}
-          </p>
+        <div class="flex min-w-0 max-w-[920px] flex-1 flex-col" data-cy="learn-library" :data-ready="loading ? undefined : 'true'">
+          <header class="flex items-center gap-3">
+            <div class="flex flex-1 items-center gap-1">
+              <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Readings', 'Lecturas') }}</h2>
+              <SettingsHelpIcon
+                :text="
+                  t(
+                    'Readings and videos for your patients, with formatted text, images and other languages. Practitioners send them from the patient\'s record (Clinical › Reading); they arrive in the patient\'s app, or by email or a link without it. The ones everyone sees are in every patient\'s app and portal, under Habits and advice.',
+                    'Lecturas y vídeos para tus pacientes, con texto con formato, imágenes y otros idiomas. Se envían desde la ficha (Clínico › Lecturas) y llegan a su app o, si no la tiene, por email o con un enlace. Las que ven todos salen en la app y el portal de cada paciente, en «Hábitos y consejos».',
+                  )
+                "
+              />
+            </div>
+            <UiBtn variant="primary" data-cy="learn-new" @click="navigateTo('/settings/education/new')">{{ t('New reading', 'Nueva lectura') }}</UiBtn>
+          </header>
 
-          <section v-if="!loading && missingStarters.length" class="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface-subtle p-4" data-cy="learn-starters">
+          <div v-if="!loading && missingStarters.length" class="mt-5 flex flex-wrap items-center gap-3 border-y border-line-row py-3" data-cy="learn-starters">
             <p class="min-w-0 flex-1 text-[13.5px] text-ink-700">
               {{ t(`Start from QuiroFlow's ${missingStarters.length} articles in Spanish: first visit, low back, neck, headache, work posture, pregnancy… Yours to edit.`, `Empieza con ${missingStarters.length} lecturas de QuiroFlow: primera visita, lumbar, cuello, cefalea, postura en el trabajo, embarazo… Luego son tuyas para editar.`) }}
             </p>
             <UiBtn :disabled="addingStarters" data-cy="learn-add-starters" @click="addStarters">{{ addingStarters ? t('Adding…', 'Añadiendo…') : t(`Add the ${missingStarters.length}`, `Añadir las ${missingStarters.length}`) }}</UiBtn>
-          </section>
-
-          <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Filter by tag', 'Filtrar por etiqueta')">
-            <button type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(!tag)" :aria-pressed="!tag" data-cy="learn-filter-all" @click="tag = ''">{{ t('All', 'Todas') }}</button>
-            <button type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(tag === 'visible')" :aria-pressed="tag === 'visible'" data-cy="learn-filter-visible" @click="tag = 'visible'">{{ t('Visible to all', 'Visibles para todos') }}</button>
-            <button v-for="key in tags" :key="key" type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(tag === key)" :aria-pressed="tag === key" :data-cy="`learn-filter-${key}`" @click="tag = key">{{ learnTagLabel(key) }}</button>
           </div>
 
-          <section class="overflow-hidden rounded-card border border-line bg-surface">
-            <div class="px-[18px] pb-2 pt-4"><h2 class="text-[16px] font-semibold text-ink-900">{{ t(`In the library · ${active.length}`, `En la biblioteca · ${active.length}`) }}</h2></div>
-            <div v-if="loading" class="divide-y divide-line-row border-t border-line-row" aria-hidden="true">
-              <div v-for="i in 3" :key="i" class="flex items-center gap-3 px-[18px] py-3.5"><UiSkeleton class="h-4 w-48 rounded-ctlSm" /><UiSkeleton class="ml-auto h-4 w-20 rounded-ctlSm" /></div>
+          <div class="mt-5 flex flex-wrap items-center gap-2">
+            <input v-model="query" type="search" :placeholder="t('Search', 'Buscar')" :aria-label="t('Search readings', 'Buscar lecturas')" :class="select" class="min-w-[200px] flex-1" data-cy="learn-search" />
+            <select v-model="tag" :class="select" :aria-label="t('Tag', 'Etiqueta')" data-cy="learn-filter-tag">
+              <option value="">{{ t('Every tag', 'Todas las etiquetas') }}</option>
+              <option v-for="key in tags" :key="key" :value="key">{{ learnTagLabel(key) }}</option>
+            </select>
+            <select v-model="audience" :class="select" :aria-label="t('Who sees it', 'Quién la ve')" data-cy="learn-filter-audience">
+              <option value="">{{ t('Who sees it: anyone', 'Quién la ve: cualquiera') }}</option>
+              <option value="sent">{{ t('Whoever you send it to', 'A quien se la envíes') }}</option>
+              <option value="all">{{ t('Everyone', 'Todos') }}</option>
+            </select>
+          </div>
+
+          <section class="mt-5" :aria-label="t('Library', 'Biblioteca')">
+            <div v-if="active.length" class="grid grid-cols-[1fr_auto] gap-3 pb-2 text-[13px] text-ink-500 sm:grid-cols-[1fr_170px_110px]" aria-hidden="true">
+              <span>{{ t('Name', 'Nombre') }}</span>
+              <span class="max-sm:hidden">{{ t('Who sees it', 'Quién la ve') }}</span>
+              <span />
             </div>
-            <p v-else-if="!active.length" class="px-[18px] pb-4 text-[13.5px] text-ink-muted">{{ t('No articles here yet.', 'Aún no hay lecturas aquí.') }}</p>
-            <ul class="divide-y divide-line-row">
-              <li v-for="a in active" :key="a.id" class="flex items-start gap-3 px-[18px] py-3" data-cy="learn-row">
-                <NuxtLink :to="`/settings/education/${a.id}`" class="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-ctl border border-line bg-surface-subtle text-ink-faint" tabindex="-1" aria-hidden="true">
-                  <img v-if="a.cover_path && covers[a.cover_path]" :src="covers[a.cover_path]" alt="" class="h-full w-full object-cover" />
-                  <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z" /><path d="M8 9h8M8 13h8M8 17h5" /></svg>
-                </NuxtLink>
-                <div class="min-w-0 flex-1">
-                  <NuxtLink :to="`/settings/education/${a.id}`" class="text-[14.5px] font-normal text-ink-900 hover:underline">{{ a.title }}</NuxtLink>
-                  <p class="text-[12.5px] text-ink-muted">
-                    {{ [kindOf(a), a.minutes ? `${a.minutes} min` : null, a.starter_key ? 'QuiroFlow' : null, programs.find((p) => p.id === a.exercise_program_id)?.name].filter(Boolean).join(' · ') }}
+            <div v-if="loading" aria-hidden="true">
+              <div v-for="i in 3" :key="i" class="flex min-h-[60px] items-center border-t border-line-row"><UiSkeleton class="h-4 w-48 rounded-ctlSm" /></div>
+            </div>
+            <p v-else-if="!active.length" class="border-t border-line-row py-4 text-[13.5px] text-ink-muted">{{ t('No readings here yet.', 'Aún no hay lecturas aquí.') }}</p>
+            <ul>
+              <li v-for="a in active" :key="a.id" class="grid min-h-[60px] grid-cols-[1fr_auto] items-center gap-3 border-t border-line-row py-2 sm:grid-cols-[1fr_170px_110px]" data-cy="learn-row">
+                <div class="min-w-0">
+                  <NuxtLink :to="`/settings/education/${a.id}`" class="block truncate text-[14.5px] text-ink-900 hover:underline">{{ a.title }}</NuxtLink>
+                  <p class="truncate text-[12.5px] text-ink-muted">
+                    {{ subtitleOf(a) }}<template v-for="code in learnLanguagesOf(a.translations)" :key="code"> · <span data-cy="learn-row-language">{{ docLanguageName(code, t) }}</span></template>
                   </p>
-                  <div v-if="a.tags.length || learnLanguagesOf(a.translations).length" class="mt-1 flex flex-wrap gap-1">
-                    <UiPill v-for="x in a.tags" :key="x">{{ learnTagLabel(x) }}</UiPill>
-                    <UiPill v-for="code in learnLanguagesOf(a.translations)" :key="code" tone="brand" data-cy="learn-row-language">{{ docLanguageName(code, t) }}</UiPill>
-                  </div>
                 </div>
-                <UiPill v-if="a.visible_to_patients" tone="success" class="shrink-0" data-cy="learn-row-visible">{{ t('Visible to all', 'Visible para todos') }}</UiPill>
-                <span class="shrink-0 text-[12.5px] text-ink-muted">{{ t(`sent ${sentCounts[a.id] ?? 0} times`, `enviada ${sentCounts[a.id] ?? 0} veces`) }}</span>
-                <NuxtLink :to="`/settings/education/${a.id}`" class="shrink-0 text-[12.5px] font-normal text-brand-text" :data-cy="`learn-edit-${a.id}`">{{ t('Edit', 'Editar') }}</NuxtLink>
-                <button v-if="sentCounts[a.id]" type="button" class="shrink-0 text-[12.5px] font-normal text-ink-muted" data-cy="learn-archive" @click="setArchived(a, true)">{{ t('Archive', 'Archivar') }}</button>
-                <button v-else type="button" class="shrink-0 text-[12.5px] font-normal text-ink-muted" data-cy="learn-delete" @click="remove(a)">{{ t('Delete', 'Eliminar') }}</button>
+                <span class="text-[14px] text-ink-700 max-sm:hidden">
+                  <span v-if="a.visible_to_patients" data-cy="learn-row-visible">{{ t('Everyone', 'Todos') }}</span>
+                  <span v-else>{{ t('Whoever you send it to', 'A quien se la envíes') }}</span>
+                </span>
+                <span class="flex justify-end">
+                  <NuxtLink :to="`/settings/education/${a.id}`" :class="iconBtn" :aria-label="t(`Edit ${a.title}`, `Editar ${a.title}`)" :title="t('Edit', 'Editar')" :data-cy="`learn-edit-${a.id}`">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
+                  </NuxtLink>
+                  <button v-if="sentCounts[a.id]" type="button" :class="iconBtn" :aria-label="t(`Archive ${a.title}`, `Archivar ${a.title}`)" :title="t('Archive: it was sent, so patients keep it', 'Archivar: se envió, así que los pacientes la conservan')" data-cy="learn-archive" @click="setArchived(a, true)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4" /></svg>
+                  </button>
+                  <button v-else type="button" :class="iconBtn" :aria-label="t(`Delete ${a.title}`, `Eliminar ${a.title}`)" :title="t('Delete', 'Eliminar')" data-cy="learn-delete" @click="remove(a)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                  </button>
+                </span>
               </li>
             </ul>
+            <div class="border-t border-line-row" />
           </section>
 
-          <details v-if="archived.length" class="rounded-card border border-line bg-surface px-[18px] py-3">
-            <summary class="cursor-pointer text-[13.5px] font-semibold text-ink-700">{{ t(`Archived · ${archived.length}`, `Archivadas · ${archived.length}`) }}</summary>
-            <ul class="mt-2 divide-y divide-line-row">
-              <li v-for="a in archived" :key="a.id" class="flex items-center gap-3 py-2">
-                <span class="flex-1 text-[13.5px] text-ink-700">{{ a.title }}</span>
-                <button type="button" class="text-[12.5px] font-normal text-brand-text" @click="setArchived(a, false)">{{ t('Restore', 'Recuperar') }}</button>
+          <details v-if="archived.length" class="mt-6">
+            <summary class="cursor-pointer text-[14px] text-ink-700">{{ t(`Archived · ${archived.length}`, `Archivadas · ${archived.length}`) }}</summary>
+            <ul class="mt-2">
+              <li v-for="a in archived" :key="a.id" class="flex min-h-[48px] items-center gap-3 border-t border-line-row">
+                <span class="flex-1 text-[14px] text-ink-700">{{ a.title }}</span>
+                <button type="button" class="text-[13px] text-ink-700 underline" @click="setArchived(a, false)">{{ t('Restore', 'Recuperar') }}</button>
               </li>
             </ul>
           </details>

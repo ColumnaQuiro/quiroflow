@@ -15,6 +15,8 @@ import { blindSpotIncluded } from '../../utils/blindSpotPlan'
 export interface PractitionerContext {
   teamMemberId: string
   accountId: string
+  /** The account's name (accounts.name): how the list of kept logins names it. */
+  accountName: string
   isOwner: boolean
   fullName: string
   clinicId: string | null
@@ -173,6 +175,7 @@ export function usePractitionerContext() {
     context.value = {
       teamMemberId: teamMember.id,
       accountId: teamMember.account_id,
+      accountName: (boot as { account?: { name?: string | null } | null } | null)?.account?.name ?? '',
       isOwner: teamMember.is_owner,
       fullName: teamMember.full_name,
       clinicId: chosen?.id ?? null,

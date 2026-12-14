@@ -30,7 +30,7 @@ describe('Dashboard first steps', () => {
       cy.location('search').should('eq', '')
 
       cy.task('db:createAppointmentType', { accountId: account.accountId, name: 'Primera visita', durationMinutes: 45, defaultPriceCents: 4000 })
-      cy.task('db:setWhatsappPhoneNumberId', { accountId: account.accountId, phoneNumberId: '1234567890' })
+      cy.task('db:setWhatsappPhoneNumberId', { accountId: account.accountId, phoneNumberId: `pnid-${Date.now()}-${Math.floor(Math.random() * 1e9)}` })
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Lucía', lastName: 'Prueba' }).then((patient) => {
         cy.visit('/dashboard')
         cy.get('[data-cy=first-steps-type]', { timeout: 20000 }).should('have.attr', 'data-done', 'true')

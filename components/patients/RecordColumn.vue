@@ -90,7 +90,7 @@ const balanceSettled = computed(() => props.outstandingCents <= 0 && props.avail
 
 // -- The record's summary, once ----------------------------------------------
 interface ApptRow { id: string; starts_at: string; confirmation_status?: string | null; appointment_types: { name: string } | null }
-interface PlanRow { id: string; name: string; total_visits: number | null; frequency_value: number; frequency_unit: string; visits_per_period: number | null; started_at: string | null; payment_kind: string | null; package_purchase_id: string | null; patient_membership_id: string | null }
+interface PlanRow { id: string; name: string; total_visits: number | null; frequency_value: number; frequency_unit: string; visits_per_period: number | null; started_at: string | null; payment_kind: string | null; package_purchase_id: string | null; patient_membership_id: string | null; ended_at?: string | null }
 type BonoRow = { id: string; package_name: string; sessions_total: number; sessions_used: number; is_closed: boolean; patients?: { first_name: string; last_name: string | null } | null }
 interface OverviewData {
   next_appointment: ApptRow | null
@@ -197,7 +197,10 @@ const planPercent = computed(() => {
   const total = plan.value?.total_visits
   return total && total > 0 ? Math.min(100, Math.round((planCompleted.value / total) * 100)) : 0
 })
-const planToBook = computed(() => (plan.value ? planVisitsToBook(plan.value, planCompleted.value, overview.value?.plan_scheduled ?? 0) : 0))
+// Closed (care_plans.ended_at: they left it, «Cancelar todas»): it says so, and
+// nothing asks for their next visit or offers to book the rest.
+const planEnded = computed(() => !!plan.value?.ended_at)
+const planToBook = computed(() => (plan.value && !planEnded.value ? planVisitsToBook(plan.value, planCompleted.value, overview.value?.plan_scheduled ?? 0) : 0))
 const planBookLabel = computed(() => {
   const n = planToBook.value
   if (plan.value?.total_visits === null) return n === 1 ? t('Book the next visit', 'Reservar la próxima visita') : t(`Book the next ${n} visits`, `Reservar las próximas ${n} visitas`)
@@ -214,6 +217,7 @@ const planLine = computed(() => {
   const pos = p.total_visits === null
     ? (p.started_at ? openEndedPlanLabel(planCompleted.value, p.started_at, t) : t(`maintenance visit ${planCompleted.value}`, `visita ${planCompleted.value} de mantenimiento`))
     : t(`${Math.min(planCompleted.value, p.total_visits)} of ${p.total_visits}`, `${Math.min(planCompleted.value, p.total_visits)} de ${p.total_visits}`)
+  if (p.ended_at) return [pos, t(`closed on ${formatLongDate(p.ended_at)}`, `cerrado el ${formatLongDate(p.ended_at)}`)].join(' · ')
   const since = p.total_visits === null || !p.started_at ? null : t(`since ${formatLongDate(p.started_at)}`, `desde el ${formatLongDate(p.started_at)}`)
   return [pos, carePlanCadenceLabel(p, t), since].filter(Boolean).join(' · ')
 })
@@ -351,7 +355,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
       <template v-else-if="plan">
         <p class="mt-3 text-[13.5px]" :data-cy="plan.total_visits === null ? 'overview-plan-open-ended' : undefined"><span class="text-ink-900">{{ plan.name }}</span><span class="text-ink-muted2"> · {{ planLine }}</span></p>
         <div v-if="plan.total_visits" class="mt-2 h-[3px] rounded-[2px] bg-line-divider" aria-hidden="true"><div class="h-[3px] rounded-[2px] bg-ink-900" :style="{ width: `${planPercent}%` }" /></div>
-        <p v-if="plan.total_visits === null && (overview?.plan_upcoming ?? 0) === 0" class="mt-2 text-[13.5px] text-warning-text" data-cy="overview-plan-no-next">
+        <p v-if="plan.total_visits === null && !planEnded && (overview?.plan_upcoming ?? 0) === 0" class="mt-2 text-[13.5px] text-warning-text" data-cy="overview-plan-no-next">
           {{ t('No next visit booked.', 'No tiene la próxima visita reservada.') }}
         </p>
         <PatientsPlanPayment :plan="plan" :visits-left="plan.total_visits === null ? 0 : Math.max(0, plan.total_visits - planCompleted)" :preloaded="planPaymentPreload" />

@@ -7,7 +7,8 @@ import { carePlanGapDays } from './carePlanCadence'
 // in member and the automation engine runs as the service role, where it
 // returns nothing at all.
 //
-//   * their LATEST plan (by created_at);
+//   * their LATEST plan (by created_at), unless it was closed (ended_at:
+//     they left it) -- nobody is behind on a plan they have left;
 //   * visits completed since it started: at least one, and fewer than its total
 //     (a plan with no end, total_visits null, is never complete);
 //   * nothing ahead that is not cancelled;
@@ -22,6 +23,8 @@ export interface OverduePlan {
   frequency_value: number
   frequency_unit: string
   visits_per_period: number | null
+  /** The day it was closed; null or absent while open. */
+  ended_at?: string | null
 }
 export interface OverdueVisit { starts_at: string; status: string }
 
@@ -31,6 +34,7 @@ const dayNumber = (d: Date) => Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCM
 export function carePlanOverdueDays(plans: OverduePlan[], visits: OverdueVisit[], now: Date): number | null {
   if (plans.length === 0) return null
   const plan = plans.reduce((a, b) => (b.created_at > a.created_at ? b : a))
+  if (plan.ended_at) return null
   const started = Date.parse(plan.started_at.length === 10 ? `${plan.started_at}T00:00:00Z` : plan.started_at)
   let completed = 0
   let last: number | null = null

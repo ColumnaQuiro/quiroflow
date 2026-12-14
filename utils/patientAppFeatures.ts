@@ -17,6 +17,10 @@ export const PATIENT_APP_FEATURE_KEYS = [
   // Citas
   'past_cancelled',
   'check_in',
+  // Not a switch of its own on this screen: false only when the clinic has
+  // switched "Pain on arrival" off under Settings › Clinic type, which
+  // get_patient_app_extras folds in (20261214081530_clinic_type_modules.sql).
+  'pain',
   // Su ficha y pagos
   'bonos',
   'wallet',

@@ -367,7 +367,9 @@ function clinicTime(iso: string | Date) {
 const todayLabel = computed(() => new Intl.DateTimeFormat(locale.value, { timeZone: timeZone.value, weekday: 'long', day: 'numeric' }).format(now.value))
 const roomOf = (a: Appointment) => (a.room_id ? (roomNames.value.get(a.room_id) ?? null) : null)
 // This visit's own listing, else the patient's last one.
-const listingOf = (a: Appointment) => (canReadFlags.value ? a.listing || lastListings.value.get(a.patient_id) || '' : '')
+// Not at all when the clinic switched listings off (Settings › Clinic type).
+const clinicType = useClinicType()
+const listingOf = (a: Appointment) => (canReadFlags.value && clinicType.on('listings') ? a.listing || lastListings.value.get(a.patient_id) || '' : '')
 function formsOf(a: Appointment) {
   return pendingFormsFlag(appointmentStage(a), a.starts_at, a.patients?.pending_forms)
 }

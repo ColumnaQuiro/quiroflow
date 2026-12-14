@@ -32,6 +32,7 @@ const emit = defineEmits<{ saved: [fileId: string] }>()
 
 const supabase = useSupabaseClient()
 const t = useT()
+const clinicType = useClinicType()
 const { showToast } = useToast()
 
 type Stage = 'closed' | 'pick' | 'draw' | 'save'
@@ -57,7 +58,8 @@ const choices = computed<Choice[]>(() => {
     background: async () => ({ src: whiteboardTemplateDataUrl(tpl.key), width: tpl.width, height: tpl.height }),
   }))
   const p = posture.value
-  if (p) {
+  // Not offered when the clinic switched posture off (Settings › Clinic type).
+  if (p && clinicType.on('posture')) {
     list.push({
       key: 'posture',
       label: `${t('Last posture photo', 'Última foto de postura')} · ${new Date(p.takenAt).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })}`,

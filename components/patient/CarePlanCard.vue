@@ -24,6 +24,9 @@ const props = defineProps<{
 }>()
 
 const t = useT()
+// "Tu plan de cuidados" at a chiropractor's, "Tu plan de tratamiento" anywhere else.
+const { words } = usePatientAppExtras()
+const carePlanWord = computed(() => words.value.plan.en === 'Care plan')
 const supabase = useSupabaseClient()
 const { settings, zoneOf } = usePatientAppInfo()
 const { draft } = usePatientMessageDraft()
@@ -115,7 +118,7 @@ function askToBook() {
       <UiSkeleton class="h-[6px] w-full rounded-full" />
     </div>
     <template v-else-if="plan && progress">
-      <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Your care plan', 'Tu plan de cuidados') }}</p>
+      <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ carePlanWord ? t('Your care plan', 'Tu plan de cuidados') : t('Your treatment plan', 'Tu plan de tratamiento') }}</p>
       <div class="mt-1.5 flex items-baseline justify-between gap-3">
         <p class="min-w-0 truncate text-[15px] font-normal text-ink-900">{{ plan.name }}</p>
         <p class="shrink-0 text-[13px] text-ink-muted" data-cy="patient-plan-count">

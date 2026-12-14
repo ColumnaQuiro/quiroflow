@@ -10,6 +10,8 @@ import { remindersOn } from '../../utils/habits'
 export function useCareProgress(patientId: () => string) {
   const supabase = useSupabaseClient()
   const { habits } = useHabits(patientId)
+  // No pain achievement when the clinic switched "Pain on arrival" off.
+  const { features } = usePatientAppExtras()
   const active = ref<Set<Day>>(new Set())
   const habitTicks = ref<{ habit: string; day: Day }[]>([])
   const learn = ref({ videosWatched: 0, sentTotal: 0, sentRead: 0 })
@@ -73,8 +75,8 @@ export function useCareProgress(patientId: () => string) {
       active: active.value,
       today: today.value,
       ...learn.value,
-      painFirst: pain.value.first,
-      painLatest: pain.value.latest,
+      painFirst: features.value.pain ? pain.value.first : null,
+      painLatest: features.value.pain ? pain.value.latest : null,
       painLatestOn: pain.value.latestOn,
       fullHabitDays: fullHabitDays.value,
     }),

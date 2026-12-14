@@ -82,7 +82,9 @@ const parts = computed<{ key: Section | 'Note'; text: string }[]>(() => {
   if (!parsed.structured) return [{ key: 'Note', text: body.trim() }]
   return SECTIONS.map((k) => ({ key: k, text: parsed.sections.find((s) => s.label === k)?.text?.trim() ?? '' })).filter((p) => p.text)
 })
-const summary = computed(() => listingSummary(found.value?.listings, (l) => l, sideLettersFor(t)))
+// Nothing of the listing when the clinic switched listings off (Settings › Clinic type).
+const clinicType = useClinicType()
+const summary = computed(() => (clinicType.on('listings') ? listingSummary(found.value?.listings, (l) => l, sideLettersFor(t)) : ''))
 const heading = computed(() => {
   const f = found.value
   if (!f) return ''

@@ -38,6 +38,7 @@ const router = useRouter()
 const DETAILS = computed<Record<string, { description: string; words?: string }>>(() => ({
   '/settings/integrations': { description: t('WhatsApp, Instagram, Stripe and Meta', 'WhatsApp, Instagram, Stripe y Meta'), words: 'google conectar connect numero number facebook messenger dm' },
   '/settings/clinics': { description: t('Locations, hours and holidays', 'Sedes, horarios y festivos'), words: 'horario hours festivo holiday direccion address' },
+  '/settings/clinic-type': { description: t('Your profession, its words and what you use', 'Tu profesión, sus palabras y lo que usas'), words: 'fisioterapia physio osteopatia podologia psicologia nutricion quiropractica modulo module listados postura ejercicios dolor' },
   '/settings/team': { description: t('Who signs in and what they do', 'Quién entra y qué hace'), words: 'usuario user profesional practitioner invitar invite' },
   '/settings/roles': { description: t('What each role can see and do', 'Qué puede ver y hacer cada rol'), words: 'permiso permission' },
   '/settings/appointment-types': { description: t('Duration, colour and price', 'Duración, color y precio'), words: 'visita visit servicio duracion' },

@@ -12,6 +12,8 @@ import { formatPhoneDisplay } from '../../utils/phone'
 
 definePageMeta({ layout: 'practitioner' })
 
+const clinicType = useClinicType()
+
 const user = useSupabaseUser()
 watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 
@@ -79,7 +81,8 @@ async function load(silent = false) {
   }
   const [{ data, error }, { data: exercises }] = await Promise.all([q, eq])
   if (mine !== run) return
-  exerciseRows.value = (exercises as ExerciseAlert[] | null) ?? []
+  // None when the clinic switched home exercises off (Settings › Clinic type).
+  exerciseRows.value = clinicType.on('exercises') ? ((exercises as ExerciseAlert[] | null) ?? []) : []
   if (error) {
     loadError.value = t('Could not load the plans.', 'No se han podido cargar los planes.')
     loading.value = false

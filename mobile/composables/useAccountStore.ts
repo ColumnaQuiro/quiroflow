@@ -23,5 +23,8 @@ export function useAccountStore() {
     // the Blind Spot tab and test (components/blindspot/).
     permissions: computed(() => context.value?.permissions ?? {}),
     hasBlindSpot: computed(() => context.value?.hasBlindSpot ?? false),
+    // The clinic's kind and the modules it switched off: useClinicType().
+    clinicTypes: computed(() => context.value?.clinicTypes ?? null),
+    hiddenModules: computed(() => context.value?.hiddenModules ?? []),
   })
 }

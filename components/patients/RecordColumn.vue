@@ -51,6 +51,8 @@ const emit = defineEmits<{
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+// "Plan de cuidados" for chiropractors, "Plan de tratamiento" for the rest (Settings › Clinic type).
+const clinicType = useClinicType()
 const { formatLongDate, formatWeekdayDate } = useDates()
 const { can } = usePermission()
 
@@ -332,7 +334,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
     <!-- Plan de cuidados -->
     <section class="border-t border-line-divider py-[18px]" data-cy="record-plan" aria-labelledby="rc-plan">
       <div class="flex items-center">
-        <h2 id="rc-plan" :class="H3" class="flex-1">{{ t('Care plan', 'Plan de cuidados') }}</h2>
+        <h2 id="rc-plan" :class="H3" class="flex-1">{{ clinicType.planWord.value }}</h2>
         <NuxtLink :to="`/patients/${patient.id}?tab=clinical`" :class="ICON_BTN" :title="t('Open the care plan', 'Abrir el plan de cuidados')" :aria-label="t('Open the care plan', 'Abrir el plan de cuidados')">
           <UiChevron dir="right" />
         </NuxtLink>

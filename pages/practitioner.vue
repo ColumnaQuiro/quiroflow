@@ -54,6 +54,8 @@ interface AppointmentRow {
 const supabase = useSupabaseClient()
 const logAccess = useAccessLog()
 const store = useAccountStore()
+// Listings the clinic switched off (Settings › Clinic type) are not shown under the visits.
+const clinicType = useClinicType()
 const { timeZone: accountTimeZone } = useAccountTimeZone()
 const { scope, can, restricted } = usePermission()
 const t = useT()
@@ -606,7 +608,7 @@ onMounted(() => warmChunks(() => [
             :visit="a"
             dense
             :marks-arrival="marksArrival && isToday"
-            :listing="listingById[a.id] ?? ''"
+            :listing="clinicType.on('listings') ? (listingById[a.id] ?? '') : ''"
             :forms-pending="formsById[a.id] ?? 0"
             :renewal="renewalPatients.has(a.patient_id)"
             :privacy-mode="privacyMode"
@@ -715,7 +717,7 @@ onMounted(() => warmChunks(() => [
               :marks-arrival="marksArrival && isToday"
               :now-id="nowVisit?.id ?? null"
               :waiting-ids="waitingIds"
-              :listings="listingById"
+              :listings="clinicType.on('listings') ? listingById : {}"
               :forms="formsById"
               :risks="riskByPatient"
               :renewals="renewalPatients"

@@ -1907,6 +1907,7 @@ export type Database = {
           google_rating: number | null
           google_review_count: number | null
           google_review_url: string | null
+          hidden_modules: string[]
           google_reviews_synced_at: string | null
           hide_account_balance: boolean
           hide_invoice_balance: boolean
@@ -2051,6 +2052,7 @@ export type Database = {
           google_rating?: number | null
           google_review_count?: number | null
           google_review_url?: string | null
+          hidden_modules?: string[]
           google_reviews_synced_at?: string | null
           hide_account_balance?: boolean
           hide_invoice_balance?: boolean
@@ -2196,6 +2198,7 @@ export type Database = {
           google_rating?: number | null
           google_review_count?: number | null
           google_review_url?: string | null
+          hidden_modules?: string[]
           google_reviews_synced_at?: string | null
           hide_account_balance?: boolean
           hide_invoice_balance?: boolean

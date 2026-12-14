@@ -4,6 +4,12 @@
 definePageMeta({ layout: 'portal' })
 
 const t = useT()
+// Posture the clinic does not show (Settings › App de pacientes, or switched
+// off under Settings › Clinic type): back to the home page.
+const { features, loaded } = usePatientAppExtras()
+watchEffect(() => {
+  if (loaded.value && !features.value.posture) void navigateTo('/portal', { replace: true })
+})
 </script>
 
 <template>

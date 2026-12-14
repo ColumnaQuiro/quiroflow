@@ -23,6 +23,8 @@ const next = computed(() => upcoming.value[0] ?? null)
 // The waitlist card's clinic: the next visit's, or the only one with nothing
 // booked. It and the clinic card are shared with the app (components/patient).
 const { clinics } = usePatientClinics()
+// Home exercises the clinic does not show: no card for them.
+const { features: appFeatures } = usePatientAppExtras()
 const waitlistClinicId = computed(() => next.value?.clinic_id ?? (clinics.value.length === 1 ? clinics.value[0]!.id : null))
 // What is unpaid, not the balance, as the staff record shows it
 // (components/patient/BalanceCard.vue, utils/owing.ts): a family bono's
@@ -129,6 +131,7 @@ function eur(cents: number) {
         <!-- Exercises: off the phone's tab bar (layouts/portal.vue), so reached
              from here. Documents have a tab of their own. -->
         <NuxtLink
+          v-if="appFeatures.exercises"
           to="/portal/exercises"
           class="flex items-center justify-between rounded-card border border-line bg-surface px-4 py-3.5 shadow-card hover:border-line-controlHover"
           data-cy="portal-home-exercises"

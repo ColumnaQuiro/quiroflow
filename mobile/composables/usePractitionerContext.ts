@@ -46,6 +46,9 @@ export interface PractitionerContext {
    * and lets a test be taken. The database asks the same question.
    */
   hasBlindSpot: boolean
+  /** accounts.clinic_types and hidden_modules, through get_my_bootstrap: what useClinicType() reads. */
+  clinicTypes: string[] | null
+  hiddenModules: string[]
   /**
    * The account has not paid (an ended trial past its grace week, or a
    * cancelled plan): every screen reads, and the database refuses any change
@@ -186,6 +189,8 @@ export function usePractitionerContext() {
       hasGrowth: growthFrom((boot as { subscription?: BootstrapSubscription | null } | null)?.subscription),
       hasStaffSection: staffSectionIncluded((boot as { subscription?: BootstrapSubscription | null } | null)?.subscription ?? null),
       hasBlindSpot: blindSpotIncluded((boot as { subscription?: BootstrapSubscription | null } | null)?.subscription ?? null),
+      clinicTypes: (boot as { account?: { clinic_types?: string[] | null } | null } | null)?.account?.clinic_types ?? null,
+      hiddenModules: (boot as { account?: { hidden_modules?: string[] | null } | null } | null)?.account?.hidden_modules ?? [],
       ...billingStateFrom((boot as { subscription?: BootstrapSubscription | null } | null)?.subscription),
     }
     loading.value = false

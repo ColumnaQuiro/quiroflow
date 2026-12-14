@@ -87,6 +87,11 @@ export const useAccountStore = defineStore('account', {
     planId: null as string | null,
     comped: false,
     hasStripeSubscription: false,
+    // What kind of clinic this is and what it has switched off
+    // (accounts.clinic_types / hidden_modules, utils/clinicTypes.ts). Read
+    // through useClinicType(), which turns them into words and switches.
+    clinicTypes: null as string[] | null,
+    hiddenModules: [] as string[],
     loaded: false,
     loading: false,
   }),
@@ -199,7 +204,7 @@ export const useAccountStore = defineStore('account', {
       const bootstrap = (boot ?? {}) as unknown as {
         two_factor?: 'ok' | 'verify' | 'enroll'
         team_member: TeamMember | null
-        account: { name: string; slug: string; whatsapp_confirmation_template_name: string | null; whatsapp_recall_template_name: string | null; scheduling_policy_fee_cents: number | null; default_phone_country: string | null; require_two_factor?: boolean; product?: AccountProduct } | null
+        account: { name: string; slug: string; whatsapp_confirmation_template_name: string | null; whatsapp_recall_template_name: string | null; scheduling_policy_fee_cents: number | null; default_phone_country: string | null; require_two_factor?: boolean; product?: AccountProduct; clinic_types?: string[] | null; hidden_modules?: string[] | null } | null
         clinics: Clinic[]
         permissions: Record<string, PermissionValue>
         subscription: { status: string; trial_ends_at: string | null; growth_addon?: boolean; receptionist_addon?: boolean; blind_spot_addon?: boolean; plan_id?: string | null; comped?: boolean; has_stripe_subscription?: boolean } | null
@@ -256,6 +261,8 @@ export const useAccountStore = defineStore('account', {
       this.planId = subscription?.plan_id ?? null
       this.comped = subscription?.comped ?? false
       this.hasStripeSubscription = subscription?.has_stripe_subscription ?? false
+      this.clinicTypes = account?.clinic_types ?? null
+      this.hiddenModules = account?.hidden_modules ?? []
       if (!this.currentClinicId && this.clinics.length > 0) {
         const stored = clinicCookie.value || (import.meta.server ? null : localStorage.getItem(CURRENT_CLINIC_STORAGE_KEY))
         this.currentClinicId = (stored && this.clinics.some((c) => c.id === stored)) ? stored : this.clinics[0].id
@@ -294,6 +301,8 @@ export const useAccountStore = defineStore('account', {
       this.planId = null
       this.comped = false
       this.hasStripeSubscription = false
+      this.clinicTypes = null
+      this.hiddenModules = []
       this.loaded = false
       this.loading = false
     },

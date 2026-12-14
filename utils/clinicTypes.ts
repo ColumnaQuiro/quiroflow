@@ -145,7 +145,10 @@ export interface ClinicTypeModule {
 const MODULES: (ClinicTypeModule & { for: readonly ClinicTypeKey[] | 'all' })[] = [
   { key: 'billing', label: { en: 'Bonos, payments and invoices', es: 'Bonos, cobros y facturas' }, for: 'all' },
   { key: 'forms', label: { en: 'Forms and consents', es: 'Formularios y consentimientos' }, for: 'all' },
-  { key: 'plan', label: { en: 'Treatment plan', es: 'Plan de tratamiento' }, for: ['chiropractic', 'physiotherapy', 'osteopathy', 'podiatry', 'psychology', 'nutrition'] },
+  // The canvas leaves the plan off for "Otra"; it cannot be switched off yet
+  // (phase 1 switches only the four below), so it is listed for everyone
+  // rather than promised away.
+  { key: 'plan', label: { en: 'Treatment plan', es: 'Plan de tratamiento' }, for: 'all' },
   { key: 'pain', label: { en: 'Pain on arrival (0 to 10)', es: 'Dolor al llegar (0 a 10)' }, for: ['chiropractic', 'physiotherapy', 'osteopathy', 'podiatry'] },
   { key: 'exercises', label: { en: 'Home exercises', es: 'Ejercicios para casa' }, for: ['chiropractic', 'physiotherapy', 'osteopathy', 'podiatry'] },
   { key: 'posture', label: { en: 'Posture analysis', es: 'Análisis postural' }, for: ['chiropractic', 'physiotherapy', 'osteopathy'] },
@@ -167,4 +170,98 @@ export function clinicTypeModules(picked: readonly string[]): ClinicTypeModule[]
   return MODULES.filter((m) => m.for === 'all' || m.for.some((k) => keys.includes(k))).map(({ for: _for, ...m }) =>
     m.key === 'plan' && keys.includes('chiropractic') ? { ...m, label: { en: 'Care plan', es: 'Plan de cuidados' } } : m,
   )
+}
+
+// ---- Modules a clinic can switch off (accounts.hidden_modules) ----
+//
+// Phase 1 of the canvas: listings, pain on arrival, posture and exercises.
+// Switching one off hides it on the web, in the staff app and in the patient
+// app; nothing is deleted. The keys are the same as MODULES' above and as the
+// database's accounts_hidden_modules_check.
+
+export const CLINIC_MODULE_KEYS = ['pain', 'exercises', 'posture', 'listings'] as const
+export type ClinicModuleKey = (typeof CLINIC_MODULE_KEYS)[number]
+
+export const CLINIC_MODULE_TEXT: Record<ClinicModuleKey, { label: Words; body: Words }> = {
+  pain: {
+    label: { en: 'Pain on arrival (0 to 10)', es: 'Dolor al llegar (0 a 10)' },
+    body: { en: 'Asks patients how much it hurts when they check in.', es: 'Pregunta al paciente cuánto le duele al registrarse.' },
+  },
+  exercises: {
+    label: { en: 'Home exercises', es: 'Ejercicios para casa' },
+    body: { en: 'The exercise library, and routines in the patient app.', es: 'Biblioteca de ejercicios y rutinas en la app del paciente.' },
+  },
+  posture: {
+    label: { en: 'Posture analysis', es: 'Análisis postural' },
+    body: { en: 'Photos, body points and the compared report.', es: 'Fotos, puntos del cuerpo e informe comparado.' },
+  },
+  listings: {
+    label: { en: 'Spinal listings', es: 'Listados vertebrales' },
+    body: { en: 'The vertebra grid under each note.', es: 'Cuadrícula de vértebras bajo cada nota.' },
+  },
+}
+
+/**
+ * The modules a clinic of these kinds starts with switched off: those none
+ * of the kinds uses. With several kinds ticked, what any of them uses is on.
+ * NULL or nothing ticked is an account from before the question, which is
+ * chiropractic and has everything on.
+ */
+export function defaultHiddenModules(picked: readonly string[] | null | undefined): ClinicModuleKey[] {
+  const keys = effectiveClinicTypes(picked)
+  const on = new Set(clinicTypeModules(keys).map((m) => m.key))
+  return CLINIC_MODULE_KEYS.filter((k) => !on.has(k))
+}
+
+/** The kinds an account is, reading "never asked" as chiropractic (20261214081530_clinic_type_modules.sql). */
+export function effectiveClinicTypes(picked: readonly string[] | null | undefined): ClinicTypeKey[] {
+  const keys = orderedClinicTypes(picked ?? [])
+  return keys.length ? keys : ['chiropractic']
+}
+
+/** Whether a module is on, given accounts.hidden_modules. Anything unknown is on. */
+export function clinicModuleOn(hidden: readonly string[] | null | undefined, key: ClinicModuleKey): boolean {
+  return !(hidden ?? []).includes(key)
+}
+
+// ---- The words that change with the kind ----
+
+export interface ClinicWords {
+  /** "Ajuste", "Sesión", "Consulta", "Visita": the usual visit. */
+  visit: Words
+  /** "quiropráctico", "fisioterapeuta"...: the person treating, in lower case. */
+  professional: Words
+  /** "Plan de cuidados" for chiropractors, "Plan de tratamiento" for everyone else. */
+  plan: Words
+  /** The plural, for a list or a settings page: "Planes de cuidados". */
+  plans: Words
+  /** What the clinic does, for a line like "management software for …": "clínicas de quiropráctica". */
+  clinics: Words
+}
+
+const CLINICS_OF: Record<ClinicTypeKey, Words> = {
+  chiropractic: { en: 'chiropractic clinics', es: 'clínicas de quiropráctica' },
+  physiotherapy: { en: 'physiotherapy clinics', es: 'clínicas de fisioterapia' },
+  osteopathy: { en: 'osteopathy clinics', es: 'clínicas de osteopatía' },
+  podiatry: { en: 'podiatry clinics', es: 'clínicas de podología' },
+  psychology: { en: 'psychology practices', es: 'consultas de psicología' },
+  nutrition: { en: 'nutrition practices', es: 'consultas de nutrición' },
+  other: { en: 'health clinics', es: 'centros de salud' },
+}
+
+/**
+ * The words for an account: the first of its kinds in list order decides
+ * (the canvas's preview), and "never asked" is chiropractic -- the words the
+ * app has always used.
+ */
+export function clinicWords(picked: readonly string[] | null | undefined): ClinicWords {
+  const keys = effectiveClinicTypes(picked)
+  const first = CLINIC_TYPE_PROFILES[keys[0]!]
+  return {
+    visit: first.visit,
+    professional: first.professional,
+    plan: keys.includes('chiropractic') ? { en: 'Care plan', es: 'Plan de cuidados' } : { en: 'Treatment plan', es: 'Plan de tratamiento' },
+    plans: keys.includes('chiropractic') ? { en: 'Care plans', es: 'Planes de cuidados' } : { en: 'Treatment plans', es: 'Planes de tratamiento' },
+    clinics: keys.length > 1 ? { en: 'health clinics', es: 'centros de salud' } : CLINICS_OF[first.key],
+  }
 }

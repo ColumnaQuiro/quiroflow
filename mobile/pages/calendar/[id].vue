@@ -73,6 +73,8 @@ interface Appointment {
 
 const supabase = useSupabaseClient()
 const { context, loading: contextLoading, can, restricted } = usePractitionerContext()
+// Listings and exercises the clinic switched off (Settings › Clinic type) are not offered.
+const clinicType = useClinicType()
 const { fire } = useAutomations()
 const { keyboardHeight } = useKeyboardInset()
 const { showToast } = useToast()
@@ -623,13 +625,13 @@ watch(
 
               <SoapNoteFields v-if="noteMode === 'soap'" ref="soapRef" v-model="noteDraft" :previous="previousForNote" @input="note.onInput()" @blur="note.save()">
                 <template #head-Action>
-                  <button v-if="listingsRef?.canCopyPrevious" type="button" class="ml-auto min-h-9 text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
+                  <button v-if="clinicType.on('listings') && listingsRef?.canCopyPrevious" type="button" class="ml-auto min-h-9 text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
                 </template>
                 <template #after-Action>
-                  <AppointmentsSpinalListings v-if="context" ref="listingsRef" inline scroll class="mt-1" :appointment-id="appointment.id" :account-id="context.accountId" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @change="onListingsChange" />
+                  <AppointmentsSpinalListings v-if="context && clinicType.on('listings')" ref="listingsRef" inline scroll class="mt-1" :appointment-id="appointment.id" :account-id="context.accountId" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @change="onListingsChange" />
                 </template>
                 <template #after-Plan>
-                  <PractitionerVisitExercises v-if="context" :account-id="context.accountId" :patient-id="appointment.patient_id" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @plan="openHistory('exercise')" />
+                  <PractitionerVisitExercises v-if="context && clinicType.on('exercises')" :account-id="context.accountId" :patient-id="appointment.patient_id" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @plan="openHistory('exercise')" />
                 </template>
               </SoapNoteFields>
               <template v-else>
@@ -648,14 +650,14 @@ watch(
                   ></textarea>
                   <p v-if="previousFree" class="line-clamp-3 text-[13px] leading-[1.45] text-ink-muted2"><span class="tabular-nums">{{ previousForNote?.day }}</span> · {{ previousFree }}</p>
                 </div>
-                <div class="flex flex-col gap-1.5 border-b border-line py-3.5">
+                <div v-if="clinicType.on('listings')" class="flex flex-col gap-1.5 border-b border-line py-3.5">
                   <div class="flex items-baseline">
                     <span class="text-[13px] font-medium text-ink-700">{{ t('Listings', 'Listados') }}</span>
                     <button v-if="listingsRef?.canCopyPrevious" type="button" class="ml-auto min-h-9 text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
                   </div>
                   <AppointmentsSpinalListings v-if="context" ref="listingsRef" inline scroll :appointment-id="appointment.id" :account-id="context.accountId" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @change="onListingsChange" />
                 </div>
-                <div class="py-3.5">
+                <div v-if="clinicType.on('exercises')" class="py-3.5">
                   <PractitionerVisitExercises v-if="context" :account-id="context.accountId" :patient-id="appointment.patient_id" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @plan="openHistory('exercise')" />
                 </div>
               </template>

@@ -3,6 +3,7 @@ import { createAnthropicClient } from '~/server/utils/anthropicClient'
 import { requireGrowth } from '~/server/utils/requireGrowth'
 import { modelFailureMessage } from '~/utils/modelFailure'
 import { toConfig, toneWording } from '~/server/utils/receptionist'
+import { clinicWords } from '~/utils/clinicTypes'
 
 // Drafts a public reply to a review.
 //
@@ -48,6 +49,10 @@ export default defineEventHandler(async (event) => {
     .eq('account_id', teamMember.account_id)
     .maybeSingle()
   const persona = toConfig(configRow)
+  // What kind of clinic it is (Settings › Clinic type): a physiotherapy
+  // clinic's reply should not call it a chiropractic one.
+  const { data: account } = await supabase.from('accounts').select('clinic_types').eq('id', teamMember.account_id).maybeSingle()
+  const kind = clinicWords((account as { clinic_types: string[] | null } | null)?.clinic_types).clinics.en.replace(/s$/, '')
 
   const client = await createAnthropicClient(apiKey, { feature: 'review_reply', accountId: teamMember.account_id })
   try {
@@ -57,7 +62,7 @@ export default defineEventHandler(async (event) => {
       thinking: { type: 'adaptive' },
       output_config: { effort: 'low' },
       system: [
-        `You write short public replies to patient reviews for a chiropractic clinic, in the clinic's voice.`,
+        `You write short public replies to patient reviews for a ${kind}, in the clinic's voice.`,
         `Reply in the same language as the review. Two to four sentences.`,
         `Thank them specifically for what they mentioned. If they raised a problem, acknowledge it plainly, say what has changed, and offer to put it right -- never argue and never explain it away.`,
         // The rule that matters most in public.

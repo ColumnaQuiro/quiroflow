@@ -660,7 +660,10 @@ async function reactivate() {
 }
 
 // --- Display ----------------------------------------------------------------------
-const STAGES = computed(() => [{ value: '', label: t('Not set', 'Sin indicar') }, ...TYPE_STAGES.map((s) => ({ value: s.value, label: t(s.en, s.es) }))])
+// "Ajuste" is the chiropractor's word for the usual visit: a physio sees
+// "Sesión", a podiatrist "Consulta" (Settings › Clinic type).
+const { visitWord } = useClinicType()
+const STAGES = computed(() => [{ value: '', label: t('Not set', 'Sin indicar') }, ...TYPE_STAGES.map((s) => ({ value: s.value, label: s.value === 'adjustment' ? visitWord.value : t(s.en, s.es) }))])
 const WHO = computed(() => [
   { value: 'all', label: t('Everyone', 'Todos') },
   { value: 'new_patients', label: t('New patients', 'Pacientes nuevos') },

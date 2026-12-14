@@ -27,6 +27,10 @@ const emit = defineEmits<{ close: []; bring: [section: 'Subjective', text: strin
 const t = useT()
 const store = useAccountStore()
 const { can } = usePermission()
+// Exercises and posture the clinic switched off (Settings › Clinic type) are
+// neither a filter nor an entry in the list.
+const clinicType = useClinicType()
+const moduleOfKind = (kind: string) => (kind === 'exercise' ? clinicType.on('exercises') : kind === 'posture' ? clinicType.on('posture') : true)
 
 const filter = ref<MyDayHistoryFilter>(props.initial)
 watch(() => props.initial, (k) => (filter.value = k))
@@ -39,7 +43,7 @@ const FILTERS = computed<{ key: MyDayHistoryFilter; label: string }[]>(() => [
   { key: 'file', label: t('Files', 'Archivos') },
   { key: 'exercise', label: t('Exercises', 'Ejercicios') },
   { key: 'posture', label: t('Posture', 'Postura') },
-])
+].filter((f) => moduleOfKind(f.key)))
 const ACTION: Record<MyDayHistoryKind, () => string> = {
   note: () => t('See the note', 'Ver la nota'),
   form: () => t('See it all', 'Ver entero'),
@@ -52,6 +56,7 @@ const searching = computed(() => !!query.value.trim())
 const shown = computed(() => {
   const q = normalizeSearchTerm(query.value.trim())
   return props.items.filter((i) => {
+    if (!moduleOfKind(i.kind)) return false
     if (filter.value !== 'all' && i.kind !== filter.value) return false
     if (!q) return true
     return normalizeSearchTerm([i.title, i.meta, ...i.lines.flatMap((l) => [l.k, l.v])].join(' ')).includes(q)
@@ -163,8 +168,8 @@ const searchId = useId()
         <PatientsDocsTab :patient-id="patientId" />
       </div>
       <PatientsFilesTab v-else-if="filter === 'file'" :patient-id="patientId" />
-      <ExercisesStaff v-else-if="filter === 'exercise' && store.accountId" :account-id="store.accountId" :patient-id="patientId" :team-member-id="store.teamMember?.id ?? null" />
-      <PostureSection v-else-if="filter === 'posture'" :patient-id="patientId" :can="can" />
+      <ExercisesStaff v-else-if="filter === 'exercise' && store.accountId && clinicType.on('exercises')" :account-id="store.accountId" :patient-id="patientId" :team-member-id="store.teamMember?.id ?? null" />
+      <PostureSection v-else-if="filter === 'posture' && clinicType.on('posture')" :patient-id="patientId" :can="can" />
     </div>
   </div>
 </template>

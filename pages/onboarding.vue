@@ -5,7 +5,7 @@ import { previewSlug } from '~/components/onboarding/previewFixtures'
 import { hasBusinessHoursConfigured, type BusinessHours } from '~/utils/businessHours'
 import { fullWeek, hoursProblems, normalizeHours } from '~/utils/clinicHours'
 import { clinicZoneForCountry, countryForZone, utcOffsetLabel, zoneFromId, zoneInCountry } from '~/utils/timeZones'
-import { CLINIC_TYPE_KEYS, CLINIC_TYPE_PROFILES, orderedClinicTypes, startingAppointmentTypes, type ClinicTypeKey } from '~/utils/clinicTypes'
+import { CLINIC_TYPE_KEYS, CLINIC_TYPE_PROFILES, defaultHiddenModules, orderedClinicTypes, startingAppointmentTypes, type ClinicTypeKey } from '~/utils/clinicTypes'
 
 definePageMeta({ layout: false })
 
@@ -355,8 +355,9 @@ async function onSubmit() {
 // with physiotherapy and nutrition under one roof ticks both. What it changes
 // today is what the clinic starts with: the appointment types of its kind
 // ("Primera visita" and "Ajuste", "Primera sesión" and "Sesión"...), so the
-// calendar can be booked from the first minute. The words used across the
-// app and switching modules off read the same column later (utils/clinicTypes.ts).
+// calendar can be booked from the first minute, and the modules its kind does
+// not use start switched off (accounts.hidden_modules). The words across the
+// app follow the same column (utils/clinicTypes.ts, useClinicType).
 const clinicTypes = ref<ClinicTypeKey[]>([])
 const typeError = ref('')
 const savingType = ref(false)
@@ -422,7 +423,12 @@ async function saveClinicType() {
   }
   savingType.value = true
   try {
-    const { error: accountError } = await supabase.from('accounts').update({ clinic_types: picked }).eq('id', store.accountId!)
+    // The type's starting set of modules comes with it: a psychologist starts
+    // without listings, posture, exercises or pain on arrival.
+    const { error: accountError } = await supabase
+      .from('accounts')
+      .update({ clinic_types: picked, hidden_modules: defaultHiddenModules(picked) })
+      .eq('id', store.accountId!)
     if (accountError) throw accountError
     await seedAppointmentTypes(picked)
     step.value = 'hours'

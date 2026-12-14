@@ -51,8 +51,8 @@ const t = useT()
         <p class="text-[11.5px] leading-[1.5] text-ink-muted">
           {{
             t(
-              'QuiroFlow · Practice management for chiropractic clinics · Data processed in the EU',
-              'QuiroFlow · Gestión para clínicas de quiropráctica · Datos tratados en la UE',
+              'QuiroFlow · Practice management for health clinics · Data processed in the EU',
+              'QuiroFlow · Gestión para clínicas de salud · Datos tratados en la UE',
             )
           }}
         </p>

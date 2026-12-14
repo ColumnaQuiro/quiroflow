@@ -21,11 +21,14 @@ function justStarted(): string {
   return new Date(Math.max(startOfToday.getTime(), Date.now() - 5 * 60000)).toISOString()
 }
 
-function openSalida(name: string) {
+// `practitionerId`: the calendar's tab, where the clinic has more than one
+// practitioner (it shows one at a time, and may open on the other one).
+function openSalida(name: string, practitionerId?: string) {
   cy.visit('/calendar', {
     onBeforeLoad: (win) => {
       win.localStorage.setItem('quiroflow-calendar-view-mode', 'day')
       win.localStorage.setItem('quiroflow-calendar-click-opens-panel', '0')
+      if (practitionerId) win.localStorage.setItem('quiroflow-calendar-practitioner', practitionerId)
     },
   })
   cy.contains('[data-cy=appt-block]', name, { timeout: 20000 }).click()
@@ -328,7 +331,7 @@ describe('The one-screen checkout', () => {
           const startsAt = tenMinutesAgo()
           seedVisit(account, null, 'Otro', 'Profesional', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(({ patientId, appointmentId }) => {
             cy.login(account.email, account.password)
-            openSalida('Otro Profesional')
+            openSalida('Otro Profesional', account.teamMemberId)
             cy.get('[data-cy=checkout-dialog]').within(() => {
               // Opens on this visit's practitioner.
               cy.get(`[data-cy=checkout-next-who-${account.teamMemberId}]`, { timeout: 15000 }).should('have.attr', 'aria-selected', 'true')

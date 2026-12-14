@@ -1,7 +1,7 @@
 import { formatEur } from '../../utils/billing'
 import { checkoutDefaultChoice } from '../../utils/bonoOrder'
 import { specialBonoPriceCents } from '../../utils/bonoSale'
-import { openingPaymentRows } from '../../utils/visitCharging'
+import { openingPaymentRows, splitPaymentCents, type SplitPart } from '../../utils/visitCharging'
 
 // Charging a visit in the app: how it is paid, already chosen, and one press.
 //
@@ -162,6 +162,31 @@ export function useVisitCheckout(opts: {
   const creditCents = computed(() => (creditOffered.value && useCredit.value ? Math.min(spendableCreditCents.value, moneyCents.value) : 0))
   const restCents = computed(() => moneyCents.value - creditCents.value)
 
+  // «Dividir el pago» (canvas CtDChVYB…, option A), as on the web's quick
+  // checkout: what is left after credit split between methods -- 20 € cash,
+  // the rest by card. Empty: not split, `checkoutMethod` takes it all. Split:
+  // every part but the last is typed, the last is the rest
+  // (utils/visitCharging splitPaymentCents).
+  const splitParts = ref<SplitPart[]>([])
+  const splitting = computed(() => splitParts.value.length > 1)
+  const split = computed(() => splitPaymentCents(restCents.value, splitParts.value))
+  const splitOk = computed(() => !splitting.value || !split.value.error)
+  function addPart() {
+    const parts = splitting.value ? splitParts.value : [{ method: checkoutMethod.value, amount: '' }]
+    const taken = parts.map((p) => p.method)
+    const next = paymentMethods.value.find((m) => !taken.includes(m.key))?.key ?? paymentMethods.value[0]?.key ?? 'cash'
+    splitParts.value = [...parts, { method: next, amount: '' }]
+  }
+  function removePart(index: number) {
+    const left = splitParts.value.filter((_, i) => i !== index)
+    if (left.length > 1) {
+      splitParts.value = left
+      return
+    }
+    if (left[0]) checkoutMethod.value = left[0].method
+    splitParts.value = []
+  }
+
   // A visit that costs nothing and is not done yet. It is offered a checkout
   // only when the clinic has something to sell at it; a visit with no type
   // costs nothing too, and at a clinic with neither it stays "nothing to charge".
@@ -266,6 +291,8 @@ export function useVisitCheckout(opts: {
   function pickMethod(method: string) {
     pickCheckout('money')
     checkoutMethod.value = method
+    // A method tile is the whole amount by that method: no longer split.
+    splitParts.value = []
   }
 
   // Selling a bono with this visit as its first session -- the web checkout's
@@ -305,13 +332,22 @@ export function useVisitCheckout(opts: {
   const canProcess = computed(() => {
     if (checkoutChoice.value === '') return false
     if (checkoutChoice.value === 'sell') return !ahead.value && !!sellTemplate.value && !sellSpecialInvalid.value
-    return !!checkoutPackage.value || canTakeMoney.value
+    if (checkoutPackage.value) return true
+    return canTakeMoney.value && splitOk.value
   })
   /** How it is paid, in a few words for a button: "con bono", "45,00 €". */
   const summary = computed(() => {
     if (checkoutPackage.value) return t('with the bono', 'con bono')
     if (checkoutChoice.value === 'sell') return sellTemplate.value ? t(`by selling ${sellTemplate.value.name}`, `vendiendo ${sellTemplate.value.name}`) : ''
     if (checkoutChoice.value === '') return ''
+    // Split: each part and its method, "20,00 € en efectivo + 30,00 € en tarjeta".
+    if (splitting.value) {
+      const name = (key: string) => (paymentMethods.value.find((m) => m.key === key)?.name ?? key).toLowerCase()
+      return [
+        ...(creditCents.value > 0 ? [t(`${formatEur(creditCents.value)} from credit`, `${formatEur(creditCents.value)} del saldo`)] : []),
+        ...split.value.rows.map((r) => t(`${formatEur(r.cents)} by ${name(r.method)}`, `${formatEur(r.cents)} en ${name(r.method)}`)),
+      ].join(' + ')
+    }
     // The method is the one ticked in the list just above; the button says the amount.
     if (creditCents.value > 0 && restCents.value === 0) return t(`${formatEur(creditCents.value)} from credit`, `${formatEur(creditCents.value)} con saldo a favor`)
     if (creditCents.value > 0) {
@@ -334,6 +370,7 @@ export function useVisitCheckout(opts: {
         : t('Process · choose a bono', 'Procesar · elige un bono')
     }
     if (moneyCents.value === 0) return t('Process · add a service', 'Procesar · añade un servicio')
+    if (!splitOk.value) return t('Process · check the amounts', 'Procesar · revisa los importes')
     if (creditCents.value > 0 && restCents.value === 0) return t(`Process · ${formatEur(creditCents.value)} from credit`, `Procesar · ${formatEur(creditCents.value)} del saldo`)
     if (creditCents.value > 0) return t(`Process · ${formatEur(creditCents.value)} credit, charge ${formatEur(restCents.value)}`, `Procesar · ${formatEur(creditCents.value)} de saldo, cobrar ${formatEur(restCents.value)}`)
     return t(`Process · charge ${formatEur(moneyCents.value)}`, `Procesar · cobrar ${formatEur(moneyCents.value)}`)
@@ -377,11 +414,21 @@ export function useVisitCheckout(opts: {
       // Credit first, the rest by the method: from what the receipt now says
       // is due, so a service just added is charged too.
       const fromCreditCents = creditOffered.value && useCredit.value ? spendableCreditCents.value : 0
-      paymentRows.value = openingPaymentRows(balanceDueCents.value, fromCreditCents, checkoutMethod.value).map((r) => ({
-        method: r.method,
-        amount: (r.cents / 100).toFixed(2),
-      }))
+      let rows = openingPaymentRows(balanceDueCents.value, fromCreditCents, checkoutMethod.value)
+      if (splitting.value) {
+        // The parts as typed, the last taking what the receipt now says is
+        // left after credit -- a service just added included.
+        const credit = rows.filter((r) => r.method === 'credit')
+        const parts = splitPaymentCents(balanceDueCents.value - credit.reduce((n, r) => n + r.cents, 0), splitParts.value)
+        if (parts.error) {
+          error.value = parts.error === 'over' ? t('The parts add up to more than is due.', 'Las partes suman más de lo que se debe.') : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.')
+          return false
+        }
+        rows = [...credit, ...parts.rows]
+      }
+      paymentRows.value = rows.map((r) => ({ method: r.method, amount: (r.cents / 100).toFixed(2) }))
       await charging.recordPayment()
+      if (!error.value) splitParts.value = []
       return !error.value
     } finally {
       processing.value = false
@@ -411,6 +458,12 @@ export function useVisitCheckout(opts: {
     creditOffered,
     creditCents,
     restCents,
+    splitParts,
+    splitting,
+    split,
+    splitOk,
+    addPart,
+    removePart,
     checkoutOffered,
     ahead,
     aheadOffered,

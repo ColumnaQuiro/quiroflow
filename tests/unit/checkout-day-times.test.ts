@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { checkoutDayTimes, fitsWorkingWindows } from '../../utils/freeSlots'
+import { checkoutDayTimes, checkoutDayTimesAny, fitsWorkingWindows } from '../../utils/freeSlots'
 
 // The times the checkout's "Próxima cita" offers on a day
 // (components/calendar/CheckoutDialog.vue). It used to search the calendar's
@@ -52,6 +52,16 @@ describe('checkout next-visit times', () => {
     expect(hhmm(checkoutDayTimes({ ...base, windows: [], anchorMin: 600, picked: at(18) }))).toEqual(['18:00'])
   })
 
+  it('keeps every time picked on the day, even more than fit, and never swaps one out', () => {
+    const picked = [at(18), at(19), at(12)]
+    const times = hhmm(checkoutDayTimes({ ...base, windows: split, anchorMin: 600, max: 2, picked, plan: at(17) }))
+    expect(times).toEqual(expect.arrayContaining(['12:00', '18:00', '19:00']))
+    // Another day's picks are not this day's.
+    const other = new Date(at(18))
+    other.setDate(other.getDate() + 1)
+    expect(checkoutDayTimes({ ...base, windows: [], anchorMin: 600, picked: [other] })).toEqual([])
+  })
+
   it("drops the plan's time when it is outside the hours, keeps it inside", () => {
     expect(hhmm(checkoutDayTimes({ ...base, windows: split, anchorMin: 600, max: 1, plan: at(15) }))).toEqual(['10:00'])
     expect(hhmm(checkoutDayTimes({ ...base, windows: split, anchorMin: 600, max: 1, plan: at(17) }))).toEqual(['17:00'])
@@ -61,5 +71,50 @@ describe('checkout next-visit times', () => {
     const busy = [{ start: at(10).getTime(), end: at(11).getTime() }]
     const times = hhmm(checkoutDayTimes({ ...base, windows: split, anchorMin: 600, busy, max: 3 }))
     expect(times).toEqual(['10:00', '11:00', '11:30'])
+  })
+})
+
+// «Cualquiera» in the checkout's "Próxima cita": everyone's free times
+// together, each with who has it (canvas "Profesional de la próxima cita", B).
+describe('checkout next-visit times with anyone', () => {
+  const day = new Date(2027, 0, 11)
+  const at = (h: number, m = 0) => new Date(2027, 0, 11, h, m)
+  const base = { day, stepMin: 30, dayStartHour: 8, dayEndHour: 21, now: new Date(2026, 0, 1).getTime(), max: 5 }
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+
+  it('joins the free times of everyone, with who is free at each', () => {
+    const out = checkoutDayTimesAny({
+      ...base,
+      anchorMin: 10 * 60,
+      people: [
+        { id: 'sara', windows: [['09:00', '11:00']], busy: [{ start: at(10).getTime(), end: at(10, 30).getTime() }], durationMin: 30 },
+        { id: 'alex', windows: [['10:00', '12:00']], busy: [], durationMin: 30 },
+      ],
+    })
+    expect(out.map((o) => `${hhmm(o.min)} ${o.who.join('+')}`)).toEqual(['09:00 sara', '09:30 sara', '10:00 alex', '10:30 sara+alex', '11:00 alex'])
+  })
+
+  it('skips someone not working that day', () => {
+    const out = checkoutDayTimesAny({
+      ...base,
+      anchorMin: 10 * 60,
+      max: 3,
+      people: [
+        { id: 'sara', windows: [], busy: [], durationMin: 30 },
+        { id: 'alex', windows: [['10:00', '12:00']], busy: [], durationMin: 30 },
+      ],
+    })
+    expect(out.every((o) => o.who.join() === 'alex')).toBe(true)
+  })
+
+  it('keeps a ticked time with the practitioner it was ticked with', () => {
+    const out = checkoutDayTimesAny({
+      ...base,
+      anchorMin: 10 * 60,
+      max: 2,
+      people: [{ id: 'alex', windows: [['10:00', '12:00']], busy: [], durationMin: 30 }],
+      picked: [{ at: at(18), who: 'sara' }],
+    })
+    expect(out.map((o) => `${hhmm(o.min)} ${o.who.join('+')}`)).toEqual(['10:00 alex', '18:00 sara'])
   })
 })

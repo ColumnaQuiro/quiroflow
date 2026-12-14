@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatEur, formatShortDateYear } from '~/utils/billing'
-import { bonoVisitChargeCents, openingPaymentRows } from '../../utils/visitCharging'
+import { bonoVisitChargeCents, openingPaymentRows, splitPaymentCents, type SplitPart } from '../../utils/visitCharging'
 import { optionTotalCents, readInstallmentOptions } from '../../utils/bonoInstallments'
 import { bonoSaleDefaultCents, specialBonoPriceCents } from '../../utils/bonoSale'
 
@@ -165,6 +165,35 @@ const useCredit = ref(true)
 const creditOffered = computed(() => !ahead.value && spendableCreditCents.value > 0 && moneyCents.value > 0)
 const creditCents = computed(() => (creditOffered.value && useCredit.value ? Math.min(spendableCreditCents.value, moneyCents.value) : 0))
 const restCents = computed(() => moneyCents.value - creditCents.value)
+
+// «Dividir el pago» (canvas CtDChVYB…, option A): what is left after credit,
+// split between methods in the same card -- 20 € cash, the rest by card --
+// instead of opening the detailed charge for it. Empty: not split, the one
+// `method` takes it all. Split: every part but the last is typed, the last is
+// the rest (utils/visitCharging splitPaymentCents).
+const splitParts = ref<SplitPart[]>([])
+const splitting = computed(() => splitParts.value.length > 1)
+const split = computed(() => splitPaymentCents(restCents.value, splitParts.value))
+const splitOk = computed(() => !splitting.value || !split.value.error)
+const canSplit = computed(() => restCents.value > 0 && paymentMethods.value.length > 1)
+// The next method nobody has picked yet: cash, then card, then bizum…
+function unusedMethod(taken: string[]) {
+  return paymentMethods.value.find((m) => !taken.includes(m.key))?.key ?? paymentMethods.value[0]?.key ?? 'cash'
+}
+function addPart() {
+  const parts = splitting.value ? splitParts.value : [{ method: method.value, amount: '' }]
+  splitParts.value = [...parts, { method: unusedMethod(parts.map((p) => p.method)), amount: '' }]
+}
+function removePart(index: number) {
+  const left = splitParts.value.filter((_, i) => i !== index)
+  if (left.length > 1) {
+    splitParts.value = left
+    return
+  }
+  method.value = left[0]?.method ?? method.value
+  splitParts.value = []
+}
+const methodName = (key: string) => (paymentMethods.value.find((m) => m.key === key)?.name ?? key).toLowerCase()
 
 // A visit that costs nothing -- a report visit, a free first session -- had no
 // checkout at all, so whatever was sold at it (a bono, an adjustment there and
@@ -338,6 +367,7 @@ const buttonLabel = computed(() => {
       : t('Process · choose a bono', 'Procesar · elige un bono')
   }
   if (moneyCents.value === 0) return t('Process · add a service', 'Procesar · añade un servicio')
+  if (!splitOk.value) return t('Process · check the amounts', 'Procesar · revisa los importes')
   if (creditCents.value > 0 && restCents.value === 0) return t(`Process · ${formatEur(creditCents.value)} from credit`, `Procesar · ${formatEur(creditCents.value)} del saldo`)
   if (creditCents.value > 0) return t(`Process · ${formatEur(creditCents.value)} credit, charge ${formatEur(restCents.value)}`, `Procesar · ${formatEur(creditCents.value)} de saldo, cobrar ${formatEur(restCents.value)}`)
   return t(`Process · charge ${formatEur(moneyCents.value)}`, `Procesar · cobrar ${formatEur(moneyCents.value)}`)
@@ -350,6 +380,7 @@ async function process(): Promise<boolean> {
   // Nothing picked: without this the press fell through to charging in money.
   if (choice.value === '') return false
   if (choice.value === 'sell' && !sellTemplate.value) return false
+  if (choice.value === 'money' && !splitOk.value) return false
   if (choice.value !== 'sell' && !selectedPackage.value && !canTakeMoney.value) {
     emit('details')
     return false
@@ -368,20 +399,28 @@ async function process(): Promise<boolean> {
 
 // What the one-screen checkout's button says this part will do: "con bono",
 // "45,00 € en tarjeta", "vender Bono 10". Empty while nothing is picked.
-const canProcess = computed(() => offered.value && !saving.value && !processing.value && choice.value !== '' && !(choice.value === 'sell' && !sellTemplate.value) && (choice.value === 'sell' || !!selectedPackage.value || canTakeMoney.value))
+const canProcess = computed(
+  () =>
+    offered.value &&
+    !saving.value &&
+    !processing.value &&
+    choice.value !== '' &&
+    !(choice.value === 'sell' && !sellTemplate.value) &&
+    !(choice.value === 'money' && !splitOk.value) &&
+    (choice.value === 'sell' || !!selectedPackage.value || canTakeMoney.value),
+)
 const summary = computed(() => {
   if (!canProcess.value) return ''
   if (selectedPackage.value) return t('with the bono', 'con bono')
   if (choice.value === 'sell') return sellTemplate.value ? t(`selling ${sellTemplate.value.name}`, `vendiendo ${sellTemplate.value.name}`) : ''
-  const methodName = (paymentMethods.value.find((m) => m.key === method.value)?.name ?? method.value).toLowerCase()
-  if (creditCents.value > 0 && restCents.value === 0) return t(`${formatEur(creditCents.value)} from credit`, `${formatEur(creditCents.value)} del saldo`)
-  if (creditCents.value > 0) {
-    return t(
-      `${formatEur(creditCents.value)} from credit + ${formatEur(restCents.value)} by ${methodName}`,
-      `${formatEur(creditCents.value)} del saldo + ${formatEur(restCents.value)} en ${methodName}`,
-    )
-  }
-  return t(`${formatEur(moneyCents.value)} by ${methodName}`, `${formatEur(moneyCents.value)} en ${methodName}`)
+  // "10,00 € del saldo + 20,00 € en efectivo + 20,00 € en tarjeta"
+  const parts = [
+    ...(creditCents.value > 0 ? [t(`${formatEur(creditCents.value)} from credit`, `${formatEur(creditCents.value)} del saldo`)] : []),
+    ...(splitting.value ? split.value.rows : restCents.value > 0 ? [{ method: method.value, cents: restCents.value }] : []).map((r) =>
+      t(`${formatEur(r.cents)} by ${methodName(r.method)}`, `${formatEur(r.cents)} en ${methodName(r.method)}`),
+    ),
+  ]
+  return parts.join(' + ')
 })
 // A free visit -- a report, a talk, a review -- has a checkout only for what
 // might be sold at it. With nothing picked, closing the visit is all that is
@@ -402,7 +441,10 @@ const freeToClose = computed(
     choice.value !== 'sell' &&
     extraIds.value.length === 0,
 )
-defineExpose({ process, offered, canProcess, summary, paidAhead, finishable: computed(() => finishable.value || freeToClose.value), finish, busy: computed(() => saving.value || processing.value || finishing.value) })
+// A split whose parts do not add up: the one-screen checkout's button must
+// not close (or only book) as if nothing were left to charge.
+const blocked = computed(() => offered.value && choice.value === 'money' && !splitOk.value)
+defineExpose({ process, offered, canProcess, summary, paidAhead, finishable: computed(() => finishable.value || freeToClose.value), finish, busy: computed(() => saving.value || processing.value || finishing.value), blocked })
 async function charge() {
   if (choice.value === 'sell') {
     if (!sellTemplate.value) return
@@ -432,11 +474,22 @@ async function charge() {
   // Credit first, the rest by the method: from what the receipt now says is
   // due, so a service just added is charged too.
   const fromCreditCents = creditOffered.value && useCredit.value ? spendableCreditCents.value : 0
-  paymentRows.value = openingPaymentRows(balanceDueCents.value, fromCreditCents, method.value).map((r) => ({
-    method: r.method,
-    amount: (r.cents / 100).toFixed(2),
-  }))
+  let rows = openingPaymentRows(balanceDueCents.value, fromCreditCents, method.value)
+  if (splitting.value) {
+    // The parts as typed, with the last taking what the receipt now says is
+    // left after credit -- not what the card showed, in case a service just
+    // added changed it.
+    const credit = rows.filter((r) => r.method === 'credit')
+    const parts = splitPaymentCents(balanceDueCents.value - credit.reduce((n, r) => n + r.cents, 0), splitParts.value)
+    if (parts.error) {
+      error.value = parts.error === 'over' ? t('The parts add up to more than is due.', 'Las partes suman más de lo que se debe.') : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.')
+      return
+    }
+    rows = [...credit, ...parts.rows]
+  }
+  paymentRows.value = rows.map((r) => ({ method: r.method, amount: (r.cents / 100).toFixed(2) }))
   await recordPayment()
+  if (!error.value) splitParts.value = []
 }
 </script>
 
@@ -511,12 +564,46 @@ async function charge() {
               <span class="text-ink-muted">({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</span>
             </span>
           </label>
-          <label v-if="restCents > 0" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600">
-            {{ creditCents > 0 ? t(`The other ${formatEur(restCents)} by`, `Los otros ${formatEur(restCents)} en`) : t('Method', 'Método') }}
-            <select v-model="method" data-cy="checkout-method" :disabled="saving || processing" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
-              <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-            </select>
-          </label>
+          <template v-if="restCents > 0">
+            <label v-if="!splitting" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600">
+              {{ creditCents > 0 ? t(`The other ${formatEur(restCents)} by`, `Los otros ${formatEur(restCents)} en`) : t('Method', 'Método') }}
+              <select v-model="method" data-cy="checkout-method" :disabled="saving || processing" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+                <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
+              </select>
+            </label>
+            <div v-else class="flex flex-col gap-1.5" data-cy="checkout-split">
+              <span v-if="creditCents > 0" class="text-[12.5px] text-ink-600">{{ t(`The other ${formatEur(restCents)}:`, `Los otros ${formatEur(restCents)}:`) }}</span>
+              <div v-for="(p, i) in splitParts" :key="i" class="grid grid-cols-[6.5rem_minmax(0,1fr)_1.75rem] items-center gap-2" data-cy="checkout-split-part">
+                <input
+                  v-if="i < splitParts.length - 1"
+                  v-model="p.amount"
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="0,00"
+                  data-cy="checkout-split-amount"
+                  :disabled="saving || processing"
+                  :aria-label="t(`Amount by ${methodName(p.method)}`, `Importe en ${methodName(p.method)}`)"
+                  class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-right text-[13px] tabular-nums text-ink-700 focus:border-brand focus:outline-none"
+                />
+                <span v-else data-cy="checkout-split-rest" class="flex h-9 touch:h-11 items-center justify-end border-b border-line px-2 text-[13px] tabular-nums" :class="split.restCents > 0 ? 'text-ink-700' : 'text-ink-faint'">
+                  {{ formatEur(Math.max(0, split.restCents)) }}
+                </span>
+                <select v-model="p.method" data-cy="checkout-split-method" :disabled="saving || processing" :aria-label="t('Method', 'Método')" class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+                  <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
+                </select>
+                <button type="button" data-cy="checkout-split-remove" :disabled="saving || processing" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" :aria-label="t(`Take off ${methodName(p.method)}`, `Quitar ${methodName(p.method)}`)" @click="removePart(i)">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                </button>
+              </div>
+              <p v-if="split.error" role="alert" class="text-[12px] text-danger-text" data-cy="checkout-split-error">
+                {{ split.error === 'over' ? t(`The parts add up to more than ${formatEur(restCents)}.`, `Las partes suman más de ${formatEur(restCents)}.`) : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.') }}
+              </p>
+              <p v-else class="text-[12px] text-ink-muted">{{ t('The last part is always the rest: no adding up.', 'La última parte es siempre el resto: no hay que sumar.') }}</p>
+            </div>
+            <button v-if="canSplit" type="button" data-cy="checkout-split-add" :disabled="saving || processing" class="self-start text-[12.5px] font-normal text-ink-muted underline-offset-2 hover:underline" @click="addPart">
+              {{ splitting ? t('+ Another method', '+ Otro método') : t('Split between methods', 'Dividir entre métodos') }}
+            </button>
+          </template>
         </div>
       </div>
 
@@ -572,7 +659,7 @@ async function charge() {
         {{ buttonLabel }}
       </button>
       <button type="button" data-cy="checkout-details" class="h-9 touch:h-11 text-[12.5px] font-normal text-ink-muted underline-offset-2 hover:underline" @click="emit('details')">
-        {{ t('Split the payment or change a price', 'Dividir el pago o cambiar un precio') }}
+        {{ t('Change a price or see the detail', 'Cambiar un precio o ver el detalle') }}
       </button>
     </div>
     <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text" data-cy="checkout-error">{{ error }}</p>

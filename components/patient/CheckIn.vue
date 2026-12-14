@@ -11,6 +11,9 @@ const props = defineProps<{ appt: { id: string; starts_at: string; ends_at: stri
 const emit = defineEmits<{ 'checked-in': [at: string] }>()
 
 const t = useT()
+// No pain question when the clinic switched "Pain on arrival" off
+// (Settings › Clinic type), which get_patient_app_extras folds in.
+const { features } = usePatientAppExtras()
 const authedFetch = useAuthedFetch()
 const busy = ref(false)
 const error = ref('')
@@ -43,7 +46,7 @@ async function checkIn() {
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
       {{ t("You're checked in. Take a seat, we'll call you.", 'Llegada registrada. Toma asiento, te llamamos.') }}
     </div>
-    <PatientPainAsk class="mt-3" :appointment-id="appt.id" />
+    <PatientPainAsk v-if="features.pain" class="mt-3" :appointment-id="appt.id" />
   </div>
   <div v-else-if="open">
     <button type="button" class="flex min-h-11 w-full items-center justify-center gap-2 rounded-ctl bg-brand px-4 text-[15px] font-normal text-brand-on disabled:opacity-60" :disabled="busy" data-cy="patient-check-in" @click="checkIn">

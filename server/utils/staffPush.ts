@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import { wholeWeek, withDayHours, type BusinessHours, type DayHoursRow } from '~/utils/businessHours'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, localDay, startOfLocalDate, nextDate } from '~/utils/clinicClock'
 import { outsideHoursInZone } from '~/utils/staffQuietHours'
+import { clinicModuleOn } from '~/utils/clinicTypes'
 import { sendPushToUsers } from './pushNotifications'
 import { patientActionRecipients } from './patientActionRecipients'
 
@@ -248,6 +249,14 @@ export async function sendStaffMorningSummaries(service: Service, now = new Date
       const m = localDay(now, c.timezone || DEFAULT_CLINIC_TIMEZONE).minutesSinceMidnight
       return m >= SUMMARY_HOUR * 60 && m < SUMMARY_HOUR * 60 + SUMMARY_WINDOW_MINUTES
     })
+    // Whose clinics switched home exercises off (Settings › Clinic type): no
+    // line about them in the summary.
+    const noExercises = new Set<string>()
+    const dueAccounts = [...new Set(due.map((c) => c.account_id))]
+    if (dueAccounts.length) {
+      const { data: accts } = await service.from('accounts').select('id, hidden_modules').in('id', dueAccounts)
+      for (const a of (accts as { id: string; hidden_modules: string[] | null }[] | null) ?? []) if (!clinicModuleOn(a.hidden_modules, 'exercises')) noExercises.add(a.id)
+    }
     for (const clinic of due) {
       const tz = clinic.timezone || DEFAULT_CLINIC_TIMEZONE
       const today = clinicDateOf(now, tz)
@@ -285,7 +294,7 @@ export async function sendStaffMorningSummaries(service: Service, now = new Date
         // Their own patients who have stopped doing their home exercises
         // (exercise_adherence_alerts), as one more line: a nudge to ask at
         // today's visit, not a push of its own.
-        const { count: lapsed } = await service
+        const { count: lapsed } = noExercises.has(clinic.account_id) ? { count: 0 } : await service
           .from('exercise_adherence_alerts')
           .select('patient_id', { count: 'exact', head: true })
           .eq('account_id', clinic.account_id)

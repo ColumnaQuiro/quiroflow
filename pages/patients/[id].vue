@@ -168,6 +168,7 @@ const canMessage = computed(() => !!patient.value && !patient.value.is_minor)
 
 // An account that bought only Blind Spot has the record and its tests,
 // nothing of the clinic-management product it did not buy.
+const clinicType = useClinicType()
 const tabs = computed(() => store.isBlindSpotOnly ? [
   { key: 'overview', label: t('Overview', 'Resumen') },
   { key: 'blind-spot', label: t('Blind spot', 'Punto ciego') },
@@ -176,7 +177,8 @@ const tabs = computed(() => store.isBlindSpotOnly ? [
   { key: 'clinical', label: t('Clinical', 'Clínico') },
   // Pain visit by visit, what was adjusted, posture: "See progress"
   // (progress_access), which "See visit notes" includes.
-  ...(can('progress_access') || can('visit_notes_access') ? [{ key: 'progress', label: t('Assessments', 'Valoraciones') }] : []),
+  // Left out when the clinic has switched off all three (Settings › Clinic type).
+  ...((can('progress_access') || can('visit_notes_access')) && (clinicType.on('pain') || clinicType.on('posture')) ? [{ key: 'progress', label: t('Assessments', 'Valoraciones') }] : []),
   // Blind Spot (punto ciego): with the add-on or the Blind Spot plan, under
   // the same permission as Progress. An account that bought only Blind Spot
   // sees just this and the overview (utils/blindSpotPlan.ts).

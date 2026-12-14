@@ -149,6 +149,8 @@ function onTemplatedSaved() {
   emit('charted')
 }
 const { can, restricted } = usePermission()
+// Listings and exercises the clinic switched off (Settings › Clinic type) are not offered.
+const clinicType = useClinicType()
 const canEditNotes = computed(() => can('visit_notes_edit'))
 // A read-only calendar changes no appointment, its own visits included: the
 // "staff update appointments" policy refuses it outright. So for that role the
@@ -317,14 +319,14 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
           />
           <!-- A note on a template has no Action line: the listing and the
           exercises follow it, in the same style. -->
-          <div v-if="store.accountId" class="flex flex-col gap-2 border-b border-line py-4">
+          <div v-if="store.accountId && clinicType.on('listings')" class="flex flex-col gap-2 border-b border-line py-4">
             <div class="flex items-baseline">
               <span class="text-[12.5px] font-medium text-ink-700">{{ t('Listings', 'Listados') }}</span>
               <button v-if="listingsRef?.canCopyPrevious" type="button" class="ml-auto text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
             </div>
             <AppointmentsSpinalListings ref="listingsRef" inline :appointment-id="appointment.id" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @change="onListingsChange" />
           </div>
-          <div v-if="store.accountId" class="flex flex-col gap-2 py-4">
+          <div v-if="store.accountId && clinicType.on('exercises')" class="flex flex-col gap-2 py-4">
             <PractitionerVisitExercises :account-id="store.accountId" :patient-id="appointment.patient_id" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @plan="historyRef?.openPanel('exercise')" />
           </div>
         </template>
@@ -333,13 +335,13 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
             <button v-if="canEditNotes && examRef?.canCopyLast" type="button" :class="['ml-auto', copyLinkClass]" :title="previousForNote ? t(`What the ${previousForNote.day} visit said, in every section`, `Lo que dice la visita del ${previousForNote.day}, en cada apartado`) : undefined" data-cy="myday-copy-last-note" @click="copyLastNote">{{ t('Copy last note', 'Copiar última nota') }}</button>
           </template>
           <template #head-Action>
-            <button v-if="listingsRef?.canCopyPrevious" type="button" class="ml-auto text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
+            <button v-if="clinicType.on('listings') && listingsRef?.canCopyPrevious" type="button" class="ml-auto text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
           </template>
           <template #after-Action>
-            <AppointmentsSpinalListings v-if="store.accountId" ref="listingsRef" inline class="mt-1" :appointment-id="appointment.id" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @change="onListingsChange" />
+            <AppointmentsSpinalListings v-if="store.accountId && clinicType.on('listings')" ref="listingsRef" inline class="mt-1" :appointment-id="appointment.id" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @change="onListingsChange" />
           </template>
           <template #after-Plan>
-            <PractitionerVisitExercises v-if="store.accountId" :account-id="store.accountId" :patient-id="appointment.patient_id" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @plan="historyRef?.openPanel('exercise')" />
+            <PractitionerVisitExercises v-if="store.accountId && clinicType.on('exercises')" :account-id="store.accountId" :patient-id="appointment.patient_id" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @plan="historyRef?.openPanel('exercise')" />
           </template>
         </PatientsExamAutofill>
         <!-- Drawings made in this visit, and the button for a new one. -->

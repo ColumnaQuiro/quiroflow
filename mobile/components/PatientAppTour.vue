@@ -15,6 +15,8 @@
 // The tour stays on Inicio and does not navigate: taps outside the card do
 // nothing, so the patient is not carried off to another tab mid-tour.
 const t = useT()
+const { words } = usePatientAppExtras()
+const carePlanWord = computed(() => words.value.plan.en === 'Care plan')
 const route = useRoute()
 const tour = usePatientAppTour()
 const homeReady = usePatientHomeReady()
@@ -51,7 +53,7 @@ const STEPS = computed<Step[]>(() => {
     {
       key: 'visits',
       title: t('Your visits', 'Tus citas'),
-      body: t('Plan has all your visits: the ones coming up, the ones you have had, and your care plan.', 'En Plan están todas tus citas: las próximas, las que ya has tenido y tu plan de tratamiento.') + change,
+      body: (carePlanWord.value ? t('Plan has all your visits: the ones coming up, the ones you have had, and your care plan.', 'En Plan están todas tus citas: las próximas, las que ya has tenido y tu plan de cuidados.') : t('Plan has all your visits: the ones coming up, the ones you have had, and your treatment plan.', 'En Plan están todas tus citas: las próximas, las que ya has tenido y tu plan de tratamiento.')) + change,
     },
     {
       key: 'money',

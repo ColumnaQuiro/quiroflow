@@ -24,7 +24,9 @@ const familyOpen = ref(false)
 const locale = computed(() => t('en-GB', 'es-ES'))
 const { settings } = usePatientAppInfo()
 // What the clinic shows in the app (Settings › App de pacientes › Visibilidad).
-const { features } = usePatientAppExtras()
+const { features, words } = usePatientAppExtras()
+// "Tu plan de cuidados" at a chiropractor's, "Tu plan de tratamiento" anywhere else.
+const carePlanWord = computed(() => words.value.plan.en === 'Care plan')
 
 const { upcoming, loading: apptLoading, confirmAttendance, confirmingId, canChange } = usePatientAppointments(
   () => props.patientId,
@@ -249,7 +251,7 @@ function eur(cents: number) {
             />
           </div>
           <div class="flex min-w-0 flex-1 flex-col">
-            <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Your care plan', 'Tu plan de tratamiento') }}</p>
+            <p class="text-[13.5px] font-semibold text-ink-muted">{{ carePlanWord ? t('Your care plan', 'Tu plan de cuidados') : t('Your treatment plan', 'Tu plan de tratamiento') }}</p>
             <p v-if="carePlan.total_visits === null" class="qf-figure mt-1 text-[30px] text-ink-900">{{ planProgress.done }}<span class="text-[16px] font-normal tracking-normal text-ink-muted"> {{ planProgress.done === 1 ? t('visit', 'visita') : t('visits', 'visitas') }}</span></p>
             <p v-else class="qf-figure mt-1 text-[30px] text-ink-900">{{ planProgress.done }}<span class="text-[16px] font-normal tracking-normal text-ink-muted"> {{ t('of', 'de') }} {{ carePlan.total_visits }} {{ t('visits', 'visitas') }}</span></p>
             <p v-if="carePlan.total_visits !== null" class="mt-1 text-[14px] text-ink-muted">

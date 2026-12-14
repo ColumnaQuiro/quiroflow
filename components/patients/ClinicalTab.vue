@@ -18,6 +18,8 @@ import type { Tables } from '~/types/database.types'
 const props = defineProps<{ patientId: string }>()
 // Home exercises (components/exercises/Staff.vue): assigned as the signed-in member.
 const exercisesStore = useAccountStore()
+// Home exercises the clinic switched off (Settings › Clinic type) are not shown.
+const clinicType = useClinicType()
 const exercisesAccountId = computed(() => exercisesStore.teamMember?.account_id ?? null)
 const exercisesTeamMemberId = computed(() => exercisesStore.teamMember?.id ?? null)
 
@@ -292,7 +294,7 @@ function closeNotes() {
     <!-- Home exercises, full width so each one shows with its picture and
          its week. Patients only see them in the app, so whether this one
          has it -- and the invite if not -- sits in the same place. -->
-    <ExercisesStaff v-if="exercisesAccountId" :account-id="exercisesAccountId" :patient-id="patientId" :team-member-id="exercisesTeamMemberId">
+    <ExercisesStaff v-if="exercisesAccountId && clinicType.on('exercises')" :account-id="exercisesAccountId" :patient-id="patientId" :team-member-id="exercisesTeamMemberId">
       <template v-if="patient" #app>
         <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5" data-cy="exercises-app">
           <PatientsAppStatus :patient-id="patientId" :user-id="patient.user_id" :first-name="patient.first_name" :preferred-language="patient.preferred_language" :can-contact="!patient.is_minor && !patient.do_not_contact" />

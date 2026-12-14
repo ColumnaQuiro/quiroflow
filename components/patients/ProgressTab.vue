@@ -23,6 +23,12 @@ const props = defineProps<{ patientId: string; patient: { first_name: string | n
 
 const t = useT()
 const supabase = useSupabaseClient()
+// Modules the clinic switched off (Settings › Clinic type) are left out:
+// pain on arrival, the listing column, posture. useClinicType reads the
+// staff app's shim of the store there, not the web's store.
+const { on: moduleOn } = useClinicType()
+const painOn = computed(() => moduleOn('pain'))
+const listingsOn = computed(() => moduleOn('listings'))
 
 interface Row { id: string; startsAt: string; type: string | null; practitioner: string | null; score: number | null; byPatient: boolean; listing: string }
 const rows = ref<Row[]>([])
@@ -101,10 +107,12 @@ const labelEvery = computed(() => Math.max(1, Math.ceil(points.value.length / (c
       </p>
       <span class="flex-1" />
       <!-- The web's "Informe de revisión" (ProgressReportButton.vue) -->
-      <slot name="report" :root="root" :plan="plan" :disabled="loading || !scored.length" />
+      <slot v-if="painOn" name="report" :root="root" :plan="plan" :disabled="loading || !scored.length" />
     </div>
 
     <div v-if="loading" class="space-y-3"><UiSkeleton class="h-20 w-full rounded-card" /><UiSkeleton class="h-56 w-full rounded-card" /></div>
+
+    <template v-else-if="!painOn" />
 
     <UiEmptyState
       v-else-if="!scored.length"
@@ -164,7 +172,7 @@ const labelEvery = computed(() => Math.max(1, Math.ceil(points.value.length / (c
               <th class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Date', 'Fecha') }}</th>
               <th class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Visit', 'Visita') }}</th>
               <th class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Pain', 'Dolor') }}</th>
-              <th class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Adjusted', 'Ajustado') }}</th>
+              <th v-if="listingsOn" class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Listing', 'Listado') }}</th>
               <th class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Scored by', 'Marcado por') }}</th>
             </tr>
           </thead>
@@ -173,7 +181,7 @@ const labelEvery = computed(() => Math.max(1, Math.ceil(points.value.length / (c
               <td class="px-3 py-2 text-[13px] text-ink-700">{{ day(r.startsAt) }}</td>
               <td class="px-3 py-2 text-[13px] text-ink-700">{{ r.type ?? '—' }}</td>
               <td class="px-3 py-2 tabular-nums text-[13px] font-normal text-ink-900">{{ r.score }}</td>
-              <td class="px-3 py-2 text-[13px] text-ink-700">{{ r.listing || '—' }}</td>
+              <td v-if="listingsOn" class="px-3 py-2 text-[13px] text-ink-700">{{ r.listing || '—' }}</td>
               <td class="px-3 py-2 text-[12.5px] text-ink-muted">{{ r.byPatient ? t('Patient, on arrival', 'Paciente, al llegar') : (r.practitioner ?? t('Practitioner', 'Profesional')) }}</td>
             </tr>
           </tbody>
@@ -181,6 +189,6 @@ const labelEvery = computed(() => Math.max(1, Math.ceil(points.value.length / (c
       </section>
     </template>
 
-    <PostureSection v-if="!loading" :patient-id="patientId" :can="can" class="mt-2" />
+    <PostureSection v-if="!loading && moduleOn('posture')" :patient-id="patientId" :can="can" class="mt-2" />
   </div>
 </template>

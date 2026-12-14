@@ -38,6 +38,8 @@ interface ExtrasState {
   features: Record<string, unknown>
   review: PatientAppReview
   banners: PatientAppBanner[]
+  /** accounts.clinic_types, for the words (utils/clinicTypes.ts). null: not read yet, or an older database. */
+  clinicTypes: string[] | null
 }
 
 const EMPTY_REVIEW: PatientAppReview = { enabled: false, afterVisit: 3, minStars: 5, url: null, completedVisits: 0 }
@@ -45,7 +47,7 @@ const EMPTY_REVIEW: PatientAppReview = { enabled: false, afterVisit: 3, minStars
 export function usePatientAppExtras() {
   const supabase = useSupabaseClient()
   const { active } = useFamily()
-  const state = useState<ExtrasState>('patient-app-extras', () => ({ key: null, loaded: false, features: {}, review: { ...EMPTY_REVIEW }, banners: [] }))
+  const state = useState<ExtrasState>('patient-app-extras', () => ({ key: null, loaded: false, features: {}, review: { ...EMPTY_REVIEW }, banners: [], clinicTypes: null }))
   const inFlight = useState<string | null>('patient-app-extras-loading', () => null)
 
   const personKey = computed(() => active.value?.patientId ?? 'me')
@@ -58,10 +60,10 @@ export function usePatientAppExtras() {
     if (inFlight.value === key) inFlight.value = null
     if (personKey.value !== key) return
     if (error || !data) {
-      state.value = { key, loaded: true, features: {}, review: { ...EMPTY_REVIEW }, banners: state.value.key === key ? state.value.banners : [] }
+      state.value = { key, loaded: true, features: {}, review: { ...EMPTY_REVIEW }, banners: state.value.key === key ? state.value.banners : [], clinicTypes: state.value.key === key ? state.value.clinicTypes : null }
       return
     }
-    const raw = data as { features?: Record<string, unknown>; review?: Record<string, unknown>; banners?: PatientAppBanner[] }
+    const raw = data as { features?: Record<string, unknown>; review?: Record<string, unknown>; banners?: PatientAppBanner[]; clinic_types?: string[] | null }
     const r = raw.review ?? {}
     state.value = {
       key,
@@ -75,6 +77,7 @@ export function usePatientAppExtras() {
         completedVisits: typeof r.completed_visits === 'number' ? r.completed_visits : 0,
       },
       banners: Array.isArray(raw.banners) ? raw.banners : [],
+      clinicTypes: Array.isArray(raw.clinic_types) ? raw.clinic_types : null,
     }
   }
 
@@ -87,6 +90,9 @@ export function usePatientAppExtras() {
   const review = computed(() => state.value.review)
   const banners = computed(() => state.value.banners)
   const loaded = computed(() => state.value.loaded && state.value.key === personKey.value)
+  // The clinic's words for the patient: "Tu plan de cuidados" at a
+  // chiropractor's, "Tu plan de tratamiento" anywhere else.
+  const words = computed(() => clinicWords(state.value.clinicTypes))
 
-  return { features, review, banners, loaded, reload: () => load(true) }
+  return { features, review, banners, loaded, words, reload: () => load(true) }
 }

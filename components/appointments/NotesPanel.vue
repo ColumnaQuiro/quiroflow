@@ -12,6 +12,8 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const { can } = usePermission()
 const t = useT()
+// Listings the clinic switched off (Settings › Clinic type) are not offered.
+const clinicType = useClinicType()
 
 const notes = ref<VisitNote[]>([])
 const newNote = ref('')
@@ -112,7 +114,7 @@ async function removeNote(id: string) {
 
 <template>
   <div>
-    <AppointmentsSpinalListings v-if="listings && store.accountId" class="mb-3" :appointment-id="appointmentId" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="can('visit_notes_edit')" />
+    <AppointmentsSpinalListings v-if="listings && clinicType.on('listings') && store.accountId" class="mb-3" :appointment-id="appointmentId" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="can('visit_notes_edit')" />
     <div v-if="loading" class="space-y-2">
       <UiSkeleton v-for="i in 2" :key="i" class="h-16 w-full rounded-ctl" />
     </div>

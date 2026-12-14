@@ -6,6 +6,12 @@ definePageMeta({ layout: 'portal' })
 const t = useT()
 const { patient } = usePortalPatient()
 const patientId = computed(() => patient.value?.id ?? '')
+// Home exercises the clinic does not show (Settings › App de pacientes, or
+// switched off under Settings › Clinic type): back to the home page.
+const { features, loaded } = usePatientAppExtras()
+watchEffect(() => {
+  if (loaded.value && !features.value.exercises) void navigateTo('/portal', { replace: true })
+})
 </script>
 
 <template>

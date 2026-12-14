@@ -42,6 +42,7 @@ interface ContactLogRow {
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { planWord } = useClinicType()
 const { formatShortDate } = useDates()
 const logAccess = useAccessLog()
 const { preference: language } = useLang()
@@ -439,7 +440,7 @@ function subParts(r: Recall): SubPart[] {
   const parts: SubPart[] = []
   if (r.default_practitioner_id) parts.push({ kind: 'text', text: practitionerName(r.default_practitioner_id), cy: 'recall-practitioner' })
   if (r.recall_priority) parts.push({ kind: 'priority', text: t('Priority', 'Prioridad'), cy: 'recall-priority' })
-  if (onPlan.value.has(r.patient_id!)) parts.push({ kind: 'plan', text: t('Care plan', 'Plan de cuidados') })
+  if (onPlan.value.has(r.patient_id!)) parts.push({ kind: 'plan', text: planWord.value })
   for (const tag of r.tags ?? []) parts.push({ kind: 'text', text: tag })
   return parts
 }

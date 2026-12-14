@@ -1,5 +1,6 @@
 import type { NavBadge } from './useNavBadges'
 import { isRouteAllowed } from '../utils/routePermissions'
+import { clinicModuleOn } from '../utils/clinicTypes'
 
 // The staff app's pages, grouped as the sidebar shows them. One definition,
 // read by the sidebar (components/AppSidebar.vue) and by the "Go to" list of
@@ -81,7 +82,7 @@ export function useSidebarNavItems() {
         // from every non-owner account until then.
         { label: t('Waitlist', 'Lista de espera'), to: '/waitlist', perm: () => can('recalls_access'), icon: 'M6.5 3.5h11M6.5 20.5h11M8 3.5v2.8a4 4 0 0 0 1.6 3.2L12 12l2.4-2.5A4 4 0 0 0 16 6.3V3.5M8 20.5v-2.8a4 4 0 0 1 1.6-3.2L12 12l2.4 2.5a4 4 0 0 1 1.6 3.2v2.8' },
         // Everyone's home exercises in one place, and assigning them to many at once.
-        { label: t('Exercises', 'Ejercicios'), to: '/exercises', perm: () => can('exercises_manage'), icon: 'M6.3 6.5h0.4a1.3 1.3 0 0 1 1.3 1.3v8.4a1.3 1.3 0 0 1 -1.3 1.3h-0.4a1.3 1.3 0 0 1 -1.3 -1.3v-8.4a1.3 1.3 0 0 1 1.3 -1.3zM17.3 6.5h0.4a1.3 1.3 0 0 1 1.3 1.3v8.4a1.3 1.3 0 0 1 -1.3 1.3h-0.4a1.3 1.3 0 0 1 -1.3 -1.3v-8.4a1.3 1.3 0 0 1 1.3 -1.3zM2.5 10v4M21.5 10v4M8 12h8' },
+        { label: t('Exercises', 'Ejercicios'), to: '/exercises', perm: () => can('exercises_manage') && clinicModuleOn(store.hiddenModules, 'exercises'), icon: 'M6.3 6.5h0.4a1.3 1.3 0 0 1 1.3 1.3v8.4a1.3 1.3 0 0 1 -1.3 1.3h-0.4a1.3 1.3 0 0 1 -1.3 -1.3v-8.4a1.3 1.3 0 0 1 1.3 -1.3zM17.3 6.5h0.4a1.3 1.3 0 0 1 1.3 1.3v8.4a1.3 1.3 0 0 1 -1.3 1.3h-0.4a1.3 1.3 0 0 1 -1.3 -1.3v-8.4a1.3 1.3 0 0 1 1.3 -1.3zM2.5 10v4M21.5 10v4M8 12h8' },
         // Campaigns and Growth > Automations, as one: every automation, patient
         // or lead, lives here. In every plan -- lead automations inside it are
         // what needs Growth, and they say so. Campaigns became Automations;

@@ -344,12 +344,14 @@ function goBack() {
 // unchanged). ?tab= opens one directly and is kept in the address, so going
 // back to the record lands on the same tab.
 type RecordTab = 'summary' | 'clinical' | 'progress' | 'blind-spot' | 'money' | 'files'
+const clinicType = useClinicType()
 const tabs = computed(() => {
   const list: { key: RecordTab; label: string }[] = [
     { key: 'summary', label: t('Summary', 'Resumen') },
     { key: 'clinical', label: t('Clinical', 'Clínico') },
   ]
-  if (can('progress_access') || can('visit_notes_access')) list.push({ key: 'progress', label: t('Progress', 'Progreso') })
+  // Left out when the clinic has switched off pain and posture (Settings › Clinic type).
+  if ((can('progress_access') || can('visit_notes_access')) && (clinicType.on('pain') || clinicType.on('posture'))) list.push({ key: 'progress', label: t('Progress', 'Progreso') })
   // The web record's rule: the account has Blind Spot, the role sees progress.
   if ((can('progress_access') || can('visit_notes_access')) && context.value?.hasBlindSpot) list.push({ key: 'blind-spot', label: t('Blind spot', 'Punto ciego') })
   if (showMoney.value) list.push({ key: 'money', label: t('Payments', 'Pagos') })
@@ -484,7 +486,7 @@ onMounted(() => {
             <p v-else-if="planError" class="text-[13px] text-danger-text">{{ planError }}</p>
             <template v-else>
               <div class="flex items-center justify-between gap-2">
-                <h2 class="text-[13px] font-normal text-ink-muted">{{ plan ? t('Care plan', 'Plan de cuidados') : t('Next visit', 'Próxima visita') }}</h2>
+                <h2 class="text-[13px] font-normal text-ink-muted">{{ plan ? clinicType.planWord.value : t('Next visit', 'Próxima visita') }}</h2>
                 <span class="flex items-center gap-2">
                   <span v-if="plan" class="text-[12.5px] text-ink-muted2">{{ cadenceLabel(plan, t) }}</span>
                   <button type="button" class="-my-2 flex h-9 items-center px-1 text-[13px] font-normal text-ink-900 underline decoration-line-control underline-offset-4" data-cy="patient-plan-edit" @click="planSheetOpen = true">{{ plan ? t('Edit', 'Editar') : t('+ Add plan', '+ Añadir plan') }}</button>
@@ -612,7 +614,7 @@ onMounted(() => {
           <StaffPatientVisits v-if="!contextLoading && can('visit_notes_access')" :patient-id="patientId" :time-zone="timeZone" :show-money="showMoney" />
 
           <!-- Home exercises given to this patient, and how their week has gone -->
-          <ExercisesStaff v-if="context && patient" :account-id="context.accountId" :patient-id="patient.id" :team-member-id="context.teamMemberId" />
+          <ExercisesStaff v-if="context && patient && clinicType.on('exercises')" :account-id="context.accountId" :patient-id="patient.id" :team-member-id="context.teamMemberId" />
           <LearnStaffSend v-if="context && patient" :account-id="context.accountId" :patient-id="patient.id" :complaint="patient.chief_complaint" :diagnosis="patient.diagnosis" />
         </template>
 

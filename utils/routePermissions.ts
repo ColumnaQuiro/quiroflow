@@ -1,5 +1,6 @@
 import type { useAccountStore } from '~/stores/account'
 import { blindSpotOnlyAllows } from './blindSpotPlan'
+import { clinicModuleOn } from './clinicTypes'
 
 type Store = ReturnType<typeof useAccountStore>
 
@@ -49,6 +50,10 @@ const rules: Rule[] = [
   // Owners only, whatever the role: whether the clinic's records go to the
   // AEAT, and under whose certificate, is the company's own decision.
   { test: (p) => p === '/settings/verifactu', check: (s) => s.isOwner },
+  // Owners only: what kind of clinic this is, and which modules it switches
+  // off for everyone. accounts.clinic_types / hidden_modules are not in
+  // accounts_settings_permission, so the database agrees.
+  { test: (p) => p === '/settings/clinic-type', check: (s) => s.isOwner },
   // Owners only, for the same kind of reason: who opened which patient's
   // record, and every version of a clinical note, are questions for the
   // clinic as data controller. The database refuses anyone else too
@@ -96,7 +101,9 @@ const rules: Rule[] = [
   { test: (p) => p.startsWith('/settings'), check: (s) => can(s, 'settings_access') },
   // The Exercises section, and the old Settings address of its library, which
   // now redirects there.
-  { test: (p) => p === '/exercises' || p.startsWith('/exercises/'), check: (s) => can(s, 'exercises_manage') },
+  // A module the clinic switched off (Settings › Clinic type) is closed by
+  // address too, not only left out of the menu.
+  { test: (p) => p === '/exercises' || p.startsWith('/exercises/'), check: (s) => can(s, 'exercises_manage') && clinicModuleOn(s.hiddenModules, 'exercises') },
   { test: (p) => p.startsWith('/dashboard'), check: (s) => scopeNotNone(s, 'dashboard_scope') },
   { test: (p) => p.startsWith('/calendar'), check: (s) => scopeNotNone(s, 'calendar_scope') },
   { test: (p) => p.startsWith('/practitioner'), check: (s) => scopeNotNone(s, 'calendar_scope') },
@@ -105,6 +112,7 @@ const rules: Rule[] = [
   // Importing into a list creates patient records in bulk, as Settings >
   // Import does, so it needs what that page needs besides seeing patients.
   { test: (p) => p === '/patients/import', check: (s) => scopeNotNone(s, 'patients_scope') && can(s, 'data_admin') },
+  { test: (p) => p.startsWith('/patients/posture/'), check: (s) => scopeNotNone(s, 'patients_scope') && clinicModuleOn(s.hiddenModules, 'posture') },
   { test: (p) => p.startsWith('/patients'), check: (s) => scopeNotNone(s, 'patients_scope') },
   // The sidebar already hides this link without inbox_access, but hiding a
   // link is not a guard: /inbox was still reachable by typing the URL, by a

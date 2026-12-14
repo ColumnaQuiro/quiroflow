@@ -44,6 +44,8 @@ type Patient = Pick<
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+// Home exercises the clinic switched off (Settings › Clinic type) cannot be assigned in bulk.
+const clinicType = useClinicType()
 // The «Ejemplo» mark, and which do-not-contact pills it replaces (useSampleData).
 const sampleData = useSampleData()
 onMounted(() => sampleData.ensure())
@@ -1417,7 +1419,7 @@ function tagTone(tag: string) {
             <UiBtn variant="secondary" size="sm" data-cy="bulk-tags" :disabled="bulkBusy" @click="bulkDialog = 'tags'">{{ t('Tags', 'Etiquetas') }}</UiBtn>
           </template>
           <UiBtn v-if="can('patients_edit') && patientTypes.active.value.length" variant="secondary" size="sm" data-cy="bulk-patient-type" :disabled="bulkBusy" @click="bulkDialog = 'type'">{{ t('Patient type', 'Tipo de paciente') }}</UiBtn>
-          <UiBtn v-if="can('exercises_manage')" variant="secondary" size="sm" data-cy="bulk-assign-exercises" :disabled="bulkBusy" @click="bulkDialog = 'exercises'">{{ t('Assign exercises', 'Asignar ejercicios') }}</UiBtn>
+          <UiBtn v-if="can('exercises_manage') && clinicType.on('exercises')" variant="secondary" size="sm" data-cy="bulk-assign-exercises" :disabled="bulkBusy" @click="bulkDialog = 'exercises'">{{ t('Assign exercises', 'Asignar ejercicios') }}</UiBtn>
           <UiBtn variant="secondary" size="sm" data-cy="bulk-add-to-list" :disabled="bulkBusy" @click="addingToList = true">{{ t('Add to list', 'Añadir a lista') }}</UiBtn>
           <UiBtn v-if="can('communication_config')" variant="secondary" size="sm" data-cy="bulk-send" :disabled="bulkBusy" @click="sendToSelection">{{ t('Send a message', 'Enviar un mensaje') }}</UiBtn>
           <UiBtn v-if="activeList && canManageList(activeList)" variant="secondary" size="sm" data-cy="bulk-remove-from-list" :disabled="bulkBusy" @click="removeSelectionFromList">

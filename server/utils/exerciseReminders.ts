@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { exerciseReminderDue } from '~/utils/exerciseReminderDue'
 import { readPatientAppFeatures } from '~/utils/patientAppFeatures'
+import { clinicModuleOn } from '~/utils/clinicTypes'
 import { sendPushToPatients } from './pushNotifications'
 
 // The patient app's daily "¿Has hecho tus ejercicios hoy?", for patients who
@@ -25,14 +26,15 @@ export async function sendExerciseReminders(service: Service, now = new Date()):
       .not('exercise_reminder_hour', 'is', null)
       .not('user_id', 'is', null)
     // Not for a clinic that turned the reminder, or Cuidarme, off in the app
-    // (Settings › App de pacientes › Visibilidad).
+    // (Settings › App de pacientes › Visibilidad), or switched home exercises
+    // off altogether (Settings › Clinic type).
     const accountIds = [...new Set(((patients as { account_id: string }[] | null) ?? []).map((p) => p.account_id))]
     const off = new Set<string>()
     if (accountIds.length) {
-      const { data: accounts } = await service.from('accounts').select('id, patient_app_features').in('id', accountIds)
-      for (const a of (accounts as unknown as { id: string; patient_app_features: unknown }[] | null) ?? []) {
+      const { data: accounts } = await service.from('accounts').select('id, patient_app_features, hidden_modules').in('id', accountIds)
+      for (const a of (accounts as unknown as { id: string; patient_app_features: unknown; hidden_modules: string[] | null }[] | null) ?? []) {
         const f = readPatientAppFeatures(a.patient_app_features)
-        if (!f.exercise_reminder || !f.exercises) off.add(a.id)
+        if (!f.exercise_reminder || !f.exercises || !clinicModuleOn(a.hidden_modules, 'exercises')) off.add(a.id)
       }
     }
     for (const p of (patients as unknown as { id: string; account_id: string; exercise_reminder_hour: number | null; exercise_reminded_on: string | null; clinics: { timezone: string | null } | null }[] | null) ?? []) {
@@ -73,6 +75,11 @@ export async function notifyExerciseAssigned(service: Service, patientExerciseId
     const rows = (data as unknown as { account_id: string; patient_id: string; sets: number | null; reps: string | null; frequency: string | null; progressive: boolean; exercises: { name: string } | null }[] | null) ?? []
     const pe = rows[0]
     if (!pe) return
+    // Nothing about exercises reaches the patient once the clinic has switched
+    // them off (Settings › Clinic type): an automation or a patient type can
+    // still assign one, and it waits there until they are switched back on.
+    const { data: acct } = await service.from('accounts').select('hidden_modules').eq('id', pe.account_id).maybeSingle()
+    if (!clinicModuleOn((acct as { hidden_modules: string[] | null } | null)?.hidden_modules, 'exercises')) return
     let title = 'Nuevo ejercicio para casa'
     let body: string
     if (rows.length === 1) {

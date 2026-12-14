@@ -102,8 +102,10 @@ describe('Signup and onboarding', () => {
     cy.get('[data-test=hours-continue]').click()
 
     cy.contains('h1', 'Who sees patients at the clinic?', { timeout: 15000 }).should('be.visible')
-    cy.task<{ clinicTypes: string[]; appointmentTypes: { name: string; stage: string }[] }>('db:ownerClinicTypes', { email }).then((stored) => {
+    cy.task<{ clinicTypes: string[]; hiddenModules: string[]; appointmentTypes: { name: string; stage: string }[] }>('db:ownerClinicTypes', { email }).then((stored) => {
       expect(stored.clinicTypes).to.deep.eq(['physiotherapy', 'nutrition'])
+      // Neither uses spinal listings, so they start switched off.
+      expect(stored.hiddenModules).to.deep.eq(['listings'])
       expect(stored.appointmentTypes.map((a) => a.name)).to.deep.eq(['First session', 'First consultation', 'Session', 'Consultation'])
       expect(stored.appointmentTypes.map((a) => a.stage)).to.deep.eq(['first_visit', 'first_visit', 'adjustment', 'adjustment'])
     })
@@ -226,8 +228,9 @@ describe('Signup and onboarding', () => {
     cy.get('[data-test=clinic-type-chiropractic]').click()
     cy.get('[data-test=type-continue]').click()
     cy.get('[data-cy=onboarding-hours]', { timeout: 15000 }).should('be.visible')
-    cy.task<{ clinicTypes: string[]; appointmentTypes: { name: string; duration_minutes: number; stage: string }[] }>('db:ownerClinicTypes', { email }).then((stored) => {
+    cy.task<{ clinicTypes: string[]; hiddenModules: string[]; appointmentTypes: { name: string; duration_minutes: number; stage: string }[] }>('db:ownerClinicTypes', { email }).then((stored) => {
       expect(stored.clinicTypes).to.deep.eq(['chiropractic'])
+      expect(stored.hiddenModules).to.deep.eq([])
       expect(stored.appointmentTypes).to.deep.eq([
         { name: 'First visit', duration_minutes: 45, stage: 'first_visit' },
         { name: 'Adjustment', duration_minutes: 15, stage: 'adjustment' },

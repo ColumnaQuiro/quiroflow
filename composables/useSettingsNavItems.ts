@@ -28,6 +28,7 @@ export function useSettingsNavItems() {
   const { can } = usePermission()
   const store = useAccountStore()
   const t = useT()
+  const { plansWord } = useClinicType()
 
   const allGroups = computed<SettingsNavGroup[]>(() => [
     // Eleven short groups where there were seven long ones: Communication and
@@ -44,6 +45,7 @@ export function useSettingsNavItems() {
       label: t('Clinic', 'Clínica'),
       items: [
         { label: t('Clinics', 'Clínicas'), to: '/settings/clinics', perm: 'clinic_config' },
+        { label: t('Clinic type', 'Tipo de clínica'), to: '/settings/clinic-type', ownerOnly: true },
         { label: t('Team', 'Equipo'), to: '/settings/team', perm: 'team_admin' },
         { label: t('Roles & Permissions', 'Roles y permisos'), to: '/settings/roles', perm: 'roles_admin' },
       ],
@@ -86,7 +88,7 @@ export function useSettingsNavItems() {
       key: 'clinical',
       label: t('Clinical content', 'Contenido clínico'),
       items: [
-        { label: t('Care plans', 'Planes de cuidados'), to: '/settings/care-plans', perm: 'clinic_config' },
+        { label: plansWord.value, to: '/settings/care-plans', perm: 'clinic_config' },
         { label: t('Note templates', 'Plantillas de nota'), to: '/settings/note-templates', perm: 'clinic_config' },
         { label: t('Docs', 'Documentos'), to: '/settings/docs', perm: 'communication_config' },
         { label: t('Clinical reports', 'Informes clínicos'), to: '/settings/letters', perm: 'communication_config' },

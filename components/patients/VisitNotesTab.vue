@@ -130,7 +130,10 @@ async function load() {
   loading.value = false
 }
 const listingByAppt = ref<Map<string, Listings>>(new Map())
+// Nothing of the listing when the clinic switched listings off (Settings › Clinic type).
+const clinicType = useClinicType()
 function listingLine(note: VisitNoteRow) {
+  if (!clinicType.on('listings')) return ''
   const summary = listingSummary(listingByAppt.value.get(note.appointment_id), (x) => x, sideLettersFor(t))
   return summary && !note.body.includes(summary) ? summary : ''
 }

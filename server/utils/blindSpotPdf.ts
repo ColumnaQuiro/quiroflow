@@ -12,6 +12,7 @@ import {
   type BlindSpotTestRow,
 } from '~/utils/blindSpot'
 import { loadPostureLogo } from '~/server/utils/posturePdf'
+import { clinicWords } from '~/utils/clinicTypes'
 
 // The Blind Spot report for the patient, two A4 pages:
 //   1. the result -- both eyes' maps before and after the adjustment, the
@@ -48,6 +49,8 @@ export interface BlindSpotReportData {
   history: Array<{ testedAt: string; asymmetry: number | null }>
   clinic: { name: string; address: string | null; phone: string | null } | null
   practitionerName: string | null
+  /** "quiropráctico", "fisioterapeuta"...: the clinic's kind (utils/clinicTypes.ts). Chiropractic when missing. */
+  professional?: { es: string; en: string }
   logo: Buffer | null
 }
 
@@ -74,12 +77,13 @@ export async function loadBlindSpotReportData(supabase: SupabaseClient<Database>
   const after = post ?? single ?? pre!
   const session: BlindSpotSessionTests = { before: post ? pre : null, after }
 
-  const [{ data: patient }, { data: clinic }, { data: earlier }, { data: practitioner }] = await Promise.all([
+  const [{ data: patient }, { data: clinic }, { data: earlier }, { data: practitioner }, { data: account }] = await Promise.all([
     supabase.from('patients').select('first_name, last_name, preferred_language').eq('id', after.patient_id).maybeSingle(),
     supabase.from('clinics').select('name, address, phone, timezone, logo_storage_path').eq('account_id', accountId).order('created_at').limit(1).maybeSingle(),
     // Up to this session, not after it: a report printed again later says what it said then.
     supabase.from('blind_spot_tests').select('session_id, phase, right_area, left_area, tested_at').eq('patient_id', after.patient_id).lte('tested_at', after.tested_at).order('tested_at'),
     after.created_by ? supabase.from('team_members').select('full_name').eq('id', after.created_by).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from('accounts').select('clinic_types').eq('id', accountId).maybeSingle(),
   ])
   if (!patient) return null
 
@@ -105,6 +109,7 @@ export async function loadBlindSpotReportData(supabase: SupabaseClient<Database>
     history,
     clinic: clinic ? { name: clinic.name, address: clinic.address, phone: clinic.phone } : null,
     practitionerName: (practitioner as { full_name?: string } | null)?.full_name ?? null,
+    professional: clinicWords((account as { clinic_types: string[] | null } | null)?.clinic_types).professional,
     logo: await loadPostureLogo(supabase, clinic?.logo_storage_path ?? null),
   }
 }
@@ -275,7 +280,7 @@ export async function generateBlindSpotReportPdf(data: BlindSpotReportData): Pro
     if (note) {
       const h = doc.font('Helvetica').fontSize(10.5).heightOfString(note, { width: W - 32 }) + 40
       doc.roundedRect(M, y, W, h, 8).fill('#F7F8FA')
-      doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(L('Comentario de tu quiropráctico', 'From your chiropractor'), M + 16, y + 12)
+      doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(L(`Comentario de tu ${(data.professional ?? { es: 'quiropráctico' }).es}`, `From your ${(data.professional ?? { en: 'chiropractor' }).en}`), M + 16, y + 12)
       doc.font('Helvetica').fontSize(10.5).fillColor(INK_SOFT).text(note, M + 16, y + 28, { width: W - 32 })
       y += h + 14
     }

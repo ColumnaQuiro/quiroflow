@@ -31,6 +31,8 @@ import { formatEur } from '~/utils/billing'
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+// "Planes de cuidados" for chiropractors, "Planes de tratamiento" for the rest.
+const { plansWord } = useClinicType()
 const { showToast } = useToast()
 
 const loading = ref(true)
@@ -167,14 +169,14 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Care plans', 'Planes de cuidados')" />
+    <PageHeader :title="plansWord" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
         <div class="flex min-w-0 max-w-[920px] flex-1 flex-col" data-cy="care-plan-settings" :data-ready="loading ? undefined : 'true'">
           <header class="flex items-center gap-3">
             <div class="flex flex-1 items-center gap-1">
-              <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Care plans', 'Planes de cuidados') }}</h2>
+              <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ plansWord }}</h2>
               <SettingsHelpIcon :text="t('The clinic\'s plans, ready to start from a patient\'s record: the initial phase, a corrective plan, maintenance. Each patient\'s plan can still be changed.', 'Los planes de la clínica, listos para empezar desde la ficha del paciente: la fase inicial, un plan correctivo, el mantenimiento. El de cada paciente se puede cambiar igualmente.')" />
             </div>
             <UiBtn variant="primary" data-cy="template-new" @click="openPanel(null)">{{ t('New template', 'Nueva plantilla') }}</UiBtn>

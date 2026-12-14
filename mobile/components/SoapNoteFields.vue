@@ -107,6 +107,8 @@ defineExpose({ setListingLine, bringSection })
 
 // -- Quick findings ---------------------------------------------------------------
 const LEVELS = ['OCC', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12', 'L1', 'L2', 'L3', 'L4', 'L5', 'S1', 'SI']
+const clinicType = useClinicType()
+const listingsOn = computed(() => clinicType.on('listings'))
 const level = ref('')
 const side = ref<'L' | 'R' | ''>('')
 const FINDINGS = computed(() => [
@@ -166,12 +168,13 @@ const linkClass = 'self-start text-[13px] text-ink-700 underline decoration-line
         </button>
         <div v-if="findingsOpen" class="flex flex-col gap-1.5 py-1" data-cy="soap-findings">
           <div class="flex items-center gap-1.5">
-            <select v-model="level" class="h-11 rounded-[10px] border border-line-control bg-surface px-2 text-[14px] text-ink-900" :aria-label="t('Spine level', 'Nivel vertebral')" data-cy="soap-level">
+            <!-- The spine level and side are the listings module (Settings › Clinic type). -->
+            <select v-if="listingsOn" v-model="level" class="h-11 rounded-[10px] border border-line-control bg-surface px-2 text-[14px] text-ink-900" :aria-label="t('Spine level', 'Nivel vertebral')" data-cy="soap-level">
               <option value="">{{ t('Level', 'Nivel') }}</option>
               <option v-for="l in LEVELS" :key="l" :value="l">{{ l }}</option>
             </select>
             <!-- L / R as written into the note, the codes the web charts with -->
-            <button v-for="s in (['L', 'R'] as const)" :key="s" type="button" class="h-11 w-11 rounded-[10px] text-[14px]" :class="side === s ? 'bg-brand-tint text-brand-text ring-1 ring-inset ring-brand-tintBorder' : 'bg-surface-subtle text-ink-700'" :aria-pressed="side === s" :aria-label="s === 'L' ? t('Left', 'Izquierda') : t('Right', 'Derecha')" @click="side = side === s ? '' : s">
+            <button v-for="s in (listingsOn ? (['L', 'R'] as const) : [])" :key="s" type="button" class="h-11 w-11 rounded-[10px] text-[14px]" :class="side === s ? 'bg-brand-tint text-brand-text ring-1 ring-inset ring-brand-tintBorder' : 'bg-surface-subtle text-ink-700'" :aria-pressed="side === s" :aria-label="s === 'L' ? t('Left', 'Izquierda') : t('Right', 'Derecha')" @click="side = side === s ? '' : s">
               {{ s }}
             </button>
             <button type="button" class="ml-auto h-11 px-2 text-[13px] text-ink-muted disabled:opacity-40" :disabled="!fields.Objective.trim()" @click="undoFinding">{{ t('Undo line', 'Deshacer línea') }}</button>

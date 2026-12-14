@@ -21,7 +21,6 @@ const route = useRoute()
 const signedInUser = useSupabaseUser()
 const adding = computed(() => route.query.add !== undefined && !!signedInUser.value)
 const { others: savedLogins, busy: switching, refresh: refreshSavedLogins, switchTo, forget } = useAppSavedLogins()
-const push = usePushNotifications()
 onMounted(async () => {
   await refreshSavedLogins()
   // A kept login that has to give its password again arrives with its
@@ -120,16 +119,14 @@ async function signInWithFaceId() {
 async function onSubmit() {
   error.value = ''
   loading.value = true
-  // Adding a login over the one in use: its push token goes with it, as when
-  // changing account (useAppSavedLogins.ts), and comes back if this fails.
-  if (adding.value) await push.unregister()
+  // Adding a login over the one in use keeps the first one notified on this
+  // phone (useSavedLoginPush.ts): both are.
   const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
     email: email.value,
     password: password.value,
   })
   loading.value = false
   if (signInError) {
-    if (adding.value) void push.register()
     error.value = authErrorMessage(signInError)
     return
   }

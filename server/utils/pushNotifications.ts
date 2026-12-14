@@ -6,6 +6,7 @@ import type { BusinessHours } from '~/utils/businessHours'
 import { wantingPush } from './staffPush'
 import { isUnregisteredPushToken } from './pushTokenFailure'
 import { familyPushReach, familyPushTitle, guardianLinkStands } from '~/utils/familyPush'
+import { initialOf, pushMessageFor, pushSends, sharedPushTokens, type PushAccountLine, type PushNotificationContent, type PushSender } from './pushMessage'
 
 // Push notification for a new inbound message (WhatsApp or in-app), to
 // every team member who can see the Inbox -- the owner (bypasses all
@@ -61,7 +62,82 @@ export async function notifyInboxTeamMembers(
     ),
   )
 
-  await sendPushToUsers(supabase, userIds.filter((u) => wanted.has(u)), { title: senderName, body: preview, data })
+  const recipients = userIds.filter((u) => wanted.has(u))
+  if (recipients.length === 0) return
+  const sender = await inboxSender(supabase, accountId, data.key)
+  await sendPushToUsers(supabase, recipients, { title: senderName, body: preview, data, sender })
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// The face on an Inbox notification: the patient or lead the conversation is
+// with, by its key (a patient's id, or lead:<id>). Nothing for a conversation
+// with nobody on record (an unknown number, the web chat): the notification
+// then keeps the app's own icon rather than a letter that names no one.
+async function inboxSender(
+  supabase: ReturnType<typeof serverSupabaseServiceRole<Database>>,
+  accountId: string,
+  key: string | undefined,
+): Promise<PushSender | null> {
+  if (!key) return null
+  try {
+    if (UUID.test(key)) {
+      const { data: patient } = await supabase
+        .from('patients')
+        .select('first_name, photo_storage_path')
+        .eq('id', key)
+        .eq('account_id', accountId)
+        .maybeSingle()
+      if (!patient) return null
+      const photoUrl = patient.photo_storage_path ? supabase.storage.from('patient-photos').getPublicUrl(patient.photo_storage_path).data.publicUrl : null
+      const initial = initialOf(patient.first_name)
+      return initial ? { initial, photoUrl } : null
+    }
+    const leadId = key.startsWith('lead:') ? key.slice(5) : null
+    if (leadId && UUID.test(leadId)) {
+      const { data: lead } = await supabase.from('leads').select('full_name').eq('id', leadId).eq('account_id', accountId).maybeSingle()
+      const initial = initialOf(lead?.full_name)
+      return initial ? { initial } : null
+    }
+  } catch (err) {
+    // The push goes without a face rather than not at all.
+    console.error('[push] could not read who the message is from', err)
+  }
+  return null
+}
+
+// What a shared phone shows of each login's account: its name, and a clinic
+// logo (Settings > Clinic, the one the invoices carry) -- the first of its
+// clinics by name that has one. Only read for logins on a device another
+// login uses too.
+async function accountLines(
+  supabase: ReturnType<typeof serverSupabaseServiceRole<Database>>,
+  userIds: string[],
+): Promise<Map<string, PushAccountLine>> {
+  const lines = new Map<string, PushAccountLine>()
+  if (userIds.length === 0) return lines
+  try {
+    const { data: members } = await supabase.from('team_members').select('user_id, account_id, accounts(name)').in('user_id', userIds)
+    const accountIds = [...new Set((members ?? []).map((m) => m.account_id))]
+    const { data: clinics } = accountIds.length
+      ? await supabase.from('clinics').select('account_id, logo_storage_path').in('account_id', accountIds).is('archived_at', null).order('name')
+      : { data: [] }
+    const logoByAccount = new Map<string, string>()
+    for (const c of clinics ?? []) {
+      if (!logoByAccount.has(c.account_id) && c.logo_storage_path) {
+        logoByAccount.set(c.account_id, supabase.storage.from('clinic-logos').getPublicUrl(c.logo_storage_path).data.publicUrl)
+      }
+    }
+    for (const m of members ?? []) {
+      const name = (m.accounts as { name: string } | null)?.name
+      if (!m.user_id || !name || lines.has(m.user_id)) continue
+      lines.set(m.user_id, { name, logoUrl: logoByAccount.get(m.account_id) ?? null })
+    }
+  } catch (err) {
+    // The notification goes without the account line.
+    console.error('[push] could not read the accounts of a shared device', err)
+  }
+  return lines
 }
 
 // FCM v1 needs an OAuth access token minted from the Firebase service
@@ -124,7 +200,7 @@ export interface PushSendResult {
 export async function sendPushToUsers(
   supabase: ReturnType<typeof serverSupabaseServiceRole<Database>>,
   userIds: string[],
-  notification: { title: string; body: string; data?: Record<string, string> },
+  notification: PushNotificationContent,
 ): Promise<PushSendResult> {
   if (userIds.length === 0) return { attempted: 0, delivered: 0 }
 
@@ -155,8 +231,18 @@ export async function sendPushToUsers(
     account = raw as unknown as ServiceAccount
   }
 
-  const { data: tokens } = await supabase.from('device_push_tokens').select('fcm_token').in('user_id', userIds)
+  const { data: tokens } = await supabase.from('device_push_tokens').select('user_id, fcm_token').in('user_id', userIds)
   if (!tokens || tokens.length === 0) return { attempted: 0, delivered: 0 }
+
+  // Which of these devices other logins use as well, and what each login's
+  // account is called there (server/utils/pushMessage.ts).
+  const { data: sameDevices } = await supabase
+    .from('device_push_tokens')
+    .select('user_id, fcm_token')
+    .in('fcm_token', [...new Set(tokens.map((t) => t.fcm_token))])
+  const shared = sharedPushTokens(sameDevices ?? [])
+  const lines = await accountLines(supabase, [...new Set(tokens.filter((t) => shared.has(t.fcm_token)).map((t) => t.user_id))])
+  const sends = pushSends(tokens, shared, lines)
 
   let accessToken: string
   try {
@@ -171,17 +257,11 @@ export async function sendPushToUsers(
   }
 
   const results = await Promise.all(
-    tokens.map((t) =>
+    sends.map((t) =>
       $fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}` },
-        body: {
-          message: {
-            token: t.fcm_token,
-            notification: { title: notification.title, body: notification.body },
-            data: notification.data,
-          },
-        },
+        body: { message: pushMessageFor(t, notification) },
       })
         .then(() => ({ ok: true as const, token: t.fcm_token }))
         // One token failing shouldn't block the others.
@@ -203,8 +283,8 @@ export async function sendPushToUsers(
   // reports as {error:{error:{code,message,status}}}, three levels deep --
   // logging as "[Object]" with no way to tell why a send failed. Stringify
   // explicitly so the real reason survives into the log.
-  if (failed.length > 0) console.error(`[push] send failed for ${failed.length} of ${tokens.length} device(s)`, JSON.stringify(failed, null, 2))
-  return { attempted: tokens.length, delivered: results.filter((r) => r.ok).length }
+  if (failed.length > 0) console.error(`[push] send failed for ${failed.length} of ${sends.length} device(s)`, JSON.stringify(failed, null, 2))
+  return { attempted: sends.length, delivered: results.filter((r) => r.ok).length }
 }
 
 /**

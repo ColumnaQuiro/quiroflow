@@ -1,5 +1,6 @@
 import { FirebaseMessaging } from '@capacitor-firebase/messaging'
 import { Capacitor } from '@capacitor/core'
+import { readSavedLogins } from './useSavedLoginPush'
 
 // Requests permission and registers this device for push -- called once the
 // practitioner Inbox is open, since v1 only sends pushes for new WhatsApp
@@ -28,6 +29,51 @@ let lastToken: string | null = null
 // component's setup where injecting page state isn't available.
 export const pendingConversationKey = ref<string | null>(null)
 
+// The account a tapped notification is changing to, by name, while the app
+// changes login (app.vue covers the screen with it until the page reloads).
+export const pushSwitchingTo = ref<string | null>(null)
+
+// A tap for another login kept on this phone changes to it first; the page
+// is loaded again from scratch, so what the tap was for waits here until
+// that login's screens mount. Only for that login, and not for long: a tap
+// whose switch asked for a password and was abandoned must not fire on some
+// later visit.
+const PENDING_TAP_KEY = 'quiroflow-push-pending-tap'
+const PENDING_TAP_MINUTES = 10
+// The login a tap changed away from, for "Volver a …" (PushSwitchedBar.vue).
+export const PUSH_SWITCHED_FROM_KEY = 'quiroflow-push-switched-from'
+
+interface PendingTap {
+  forUserId: string
+  fromUserId: string | null
+  at: number
+  data: Record<string, string>
+}
+
+function forUsersOf(data: Record<string, string> | undefined): string[] {
+  return (data?.forUserId ?? '').split(',').filter(Boolean)
+}
+
+function takePendingTap(currentUserId: string | null): Record<string, string> | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_TAP_KEY)
+    if (!raw) return null
+    const pending = JSON.parse(raw) as PendingTap
+    // Left for the login it is for, which may be about to sign in.
+    if (!currentUserId || pending.forUserId !== currentUserId) return null
+    sessionStorage.removeItem(PENDING_TAP_KEY)
+    if (Date.now() - pending.at > PENDING_TAP_MINUTES * 60_000) return null
+    if (pending.fromUserId) sessionStorage.setItem(PUSH_SWITCHED_FROM_KEY, pending.fromUserId)
+    return pending.data
+  } catch {
+    return null
+  }
+}
+
+// Set from the setup of usePushNotifications, where the saved logins and
+// the session can be reached; routeTap runs from a native listener.
+let switchForTap: ((userIds: string[], data: Record<string, string>) => Promise<boolean>) | null = null
+
 // Listeners are attached once per app run, and before anything that can
 // fail: register() runs every time a layout mounts (staff and patient), and
 // attaching on each run stacked a copy per sign-in, so one tap navigated N
@@ -48,7 +94,17 @@ let showFamilyMember: ((patientId: string) => void) | null = null
 // (sendPushToPatients) carry appointment_<purpose> with the appointment id,
 // patient_app_message with no key (the clinic replied), or
 // clinic_announcement -- and open their side of the app.
-function routeTap(data: Record<string, string> | undefined) {
+async function routeTap(data: Record<string, string> | undefined) {
+  // For another login kept here (server/utils/pushMessage.ts): change to it,
+  // and open this once its screens are up.
+  const forUsers = forUsersOf(data)
+  if (forUsers.length && switchForTap) {
+    try {
+      if (await switchForTap(forUsers, data ?? {})) return
+    } catch {
+      // Opened under the login in use, as before.
+    }
+  }
   const type = data?.type ?? ''
   if (data?.forPatientId) showFamilyMember?.(data.forPatientId)
   if (type === 'appointment' && data?.appointmentId) return navigateTo(`/calendar/${data.appointmentId}`)
@@ -91,6 +147,22 @@ export function usePushNotifications() {
   const { gate } = useTwoFactor()
   const family = useFamily()
   showFamilyMember = (id) => family.preferActive(id)
+  const loginPush = useSavedLoginPush()
+  const savedLogins = useAppSavedLogins()
+  switchForTap = async (userIds, data) => {
+    const current = await loginPush.currentUserId()
+    if (current && userIds.includes(current)) return false
+    const target = readSavedLogins().find((l) => userIds.includes(l.userId))
+    // Not kept here any more: whatever is in use opens.
+    if (!target) return false
+    const pending: PendingTap = { forUserId: target.userId, fromUserId: current, at: Date.now(), data: { ...data, forUserId: target.userId } }
+    sessionStorage.setItem(PENDING_TAP_KEY, JSON.stringify(pending))
+    pushSwitchingTo.value = target.clinic || data.accountName || target.name || target.email
+    // Loads the app again as that login, or, where it has to give its
+    // password again, opens the sign-in for it: a reload either way.
+    await savedLogins.switchTo(target.userId)
+    return true
+  }
 
   async function send(token: string) {
     await authedFetch('/api/mobile/register-push-token', { method: 'POST', body: { token, platform: Capacitor.getPlatform() } })
@@ -113,25 +185,36 @@ export function usePushNotifications() {
           lastToken = event.token
           try {
             await send(event.token)
+            await loginPush.registerOthers(event.token)
           } catch {
             // Best-effort -- the app still works without push.
           }
         })
         FirebaseMessaging.addListener('notificationActionPerformed', (event) => {
-          routeTap(event.notification.data as Record<string, string> | undefined)
+          void routeTap(event.notification.data as Record<string, string> | undefined)
         })
+      }
+
+      // A tap that changed login to this one: what it was for, now.
+      const pending = takePendingTap(await loginPush.currentUserId())
+      if (pending) {
+        // Without forUserId: this is that login now, so it only opens.
+        delete pending.forUserId
+        void routeTap(pending)
       }
 
       const { token } = await FirebaseMessaging.getToken()
       lastToken = token
       await send(token)
+      await loginPush.registerOthers(token)
     } catch {
       // Best-effort -- the app still works without push.
     }
   }
 
   // Every sign-out calls this, so the next person on the phone does not get
-  // the previous one's pushes. The token is asked of the plugin when this
+  // the previous one's pushes. Only the login signing out: the others kept
+  // on this phone are still notified (useSavedLoginPush.ts). The token is asked of the plugin when this
   // run never registered (a patient's sign-out from Account, say).
   async function unregister() {
     if (!Capacitor.isNativePlatform()) return
@@ -139,6 +222,7 @@ export function usePushNotifications() {
       const token = lastToken ?? (await FirebaseMessaging.getToken()).token
       if (!token) return
       await authedFetch('/api/mobile/unregister-push-token', { method: 'POST', body: { token } })
+      loginPush.forgetRegistered(await loginPush.currentUserId())
       lastToken = null
     } catch {
       // Best-effort -- signing out should never get stuck on this.

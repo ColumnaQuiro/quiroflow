@@ -112,6 +112,8 @@ onUnmounted(() => {
     <!-- Face ID: the one-time offer after signing in, and the lock over everything -->
     <AppFaceIdOffer />
     <AppLockScreen />
+    <!-- A notification tap changing to another login kept on this phone -->
+    <AppPushSwitching />
   </div>
 </template>
 

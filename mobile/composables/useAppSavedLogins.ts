@@ -1,11 +1,9 @@
 // The logins kept on this phone (composables/useSavedLogins.ts, shared with
 // the web), with what changing account means on a phone as well:
 //
-//   - Push follows the account in use. The token is taken off the login being
-//     left and registered for the new one when its screens mount
-//     (layouts/practitioner.vue). A notification for a clinic the app is not
-//     showing would open a visit or a patient that, under the other login,
-//     is not there.
+//   - Push no longer follows the account in use: every kept login is
+//     notified here (useSavedLoginPush.ts), so changing account leaves the
+//     one being left registered. Forgetting a login takes it off.
 //   - Face ID keeps the new session (useAppLock's Keychain copy), so
 //     "Entrar con Face ID" after iOS clears the WebView restores the account
 //     that was in use, not the one before it.
@@ -27,18 +25,24 @@ export function markJustSwitched() {
 }
 
 export function useAppSavedLogins() {
-  const push = usePushNotifications()
+  const push = useSavedLoginPush()
   const appLock = useAppLock()
-  return useSavedLogins({
+  const logins = useSavedLogins({
     // pages/index.vue sends staff on to My Day, and owes the code step first
     // where two-factor is pending.
     home: '/',
-    beforeSwitch: () => push.unregister(),
-    switchRefused: () => push.register(),
     afterSwitch: async (session) => {
       await appLock.keep(session.refresh_token)
       await useHomeWidget().clear()
       markJustSwitched()
     },
   })
+
+  async function forget(userId: string) {
+    const login = readSavedLogins().find((l) => l.userId === userId)
+    if (login && login.userId !== (await push.currentUserId())) await push.unregister(login)
+    await logins.forget(userId)
+  }
+
+  return { ...logins, forget }
 }

@@ -401,8 +401,8 @@ describe('The one-screen checkout', () => {
     })
   })
   // The care plan ends with this visit: "Qué sigue" in Próxima cita, done by
-  // the one button -- maintenance (the clinic's template: one a month, no
-  // end) proposes times a month on and books one; discharge books nothing
+  // the one button -- maintenance (with no template, the account's cadence:
+  // one a month, no end) proposes times a month on and books one; discharge books nothing
   // and brings the patient back into Recalls. From the calendar nothing is
   // chosen to start with, so the button leaves the plan alone unless the desk
   // picks (from My Day's "Finish visit" maintenance is: plan-renewal.cy.ts).
@@ -443,19 +443,19 @@ describe('The one-screen checkout', () => {
         cy.get('[data-cy=checkout-plan-next-maintenance]').click().should('have.attr', 'aria-checked', 'true')
         cy.get('[data-cy=checkout-plan-none]').should('not.exist')
         // The type selector gives way to the plan chosen and its cadence.
-        cy.get('[data-cy=checkout-plan-summary]').should('contain', 'Mantenimiento').and('contain', 'in 1 month')
+        cy.get('[data-cy=checkout-plan-summary]').should('contain', 'Maintenance').and('contain', 'in 1 month')
         cy.get('[data-cy=checkout-next-type]').should('not.exist')
         cy.get('[data-cy=checkout-plan-change]').click()
         cy.get('[data-cy=checkout-next-type]').should('exist')
         cy.get('[data-cy=checkout-plan-change]').click()
         cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').first().click()
-        cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'start Mantenimiento').and('contain', 'book')
+        cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'start Maintenance').and('contain', 'book')
         cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
       })
       cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
       cy.task<{ name: string; frequency_unit: string; total_visits: number | null }[]>('db:selectRows', { table: 'care_plans', columns: 'name, frequency_unit, total_visits', match: { patient_id: patientId } }).then((plans) => {
-        expect(plans.map((p) => p.name).sort()).to.deep.equal(['Mantenimiento', 'Plan lumbar'])
-        const next = plans.find((p) => p.name === 'Mantenimiento')!
+        expect(plans.map((p) => p.name).sort()).to.deep.equal(['Maintenance', 'Plan lumbar'])
+        const next = plans.find((p) => p.name === 'Maintenance')!
         expect(next.frequency_unit).to.eq('month')
         expect(next.total_visits).to.eq(null)
       })

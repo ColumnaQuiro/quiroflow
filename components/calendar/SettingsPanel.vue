@@ -5,6 +5,8 @@ import { CALENDAR_PALETTE } from '../../utils/calendarPalette'
 import { SETTINGS_ICON_PATH } from '../../utils/navIcons'
 import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type CalendarColor, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
 
+export type ShowKey = 'cancelled' | 'noShows' | 'rescheduled' | 'deleted'
+
 // "Ajustes del calendario": the calendar's gear, as one panel over the grid.
 //
 // Two columns, after the approved canvas ("Ajustes del calendario: versión
@@ -18,9 +20,15 @@ import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type Calendar
 //      owners and whoever has the permission, De la clínica
 //      (CalendarClinicSettingsFields), shared by everyone.
 //
+// Under Calendario, «Qué citas se ven»: cancelled, no-show, moved and deleted
+// visits, each on or off (on = on screen). They went to the toolbar's filter on
+// 6 Dec and nobody found them there -- an icon with no word, absent in Mes and
+// Lista -- so they came back on 14 Dec (canvas «Opciones del calendario:
+// canceladas, no vino y movidas», option A). They are a preference set once,
+// not a filter of the moment; the filter keeps only the day's counts.
+//
 // What used to be here and is not: the privacy mode (an eye in the toolbar),
-// the day's counts and "show cancelled / no-shows / …" (the toolbar's
-// filter), the now-line, the blocked times and marking the patient's days
+// the day's counts (the toolbar's filter), the now-line, the blocked times and marking the patient's days
 // (always on), "opening hours only" (the grid starts at 08:00), and the
 // reset link. Everything saves as it changes.
 
@@ -29,10 +37,13 @@ const props = defineProps<{
   modelValue: CalendarViewPrefs
   /** Side by side or one under the other; null where it does not apply (month). */
   stackMode: 'columns' | 'rows' | null
+  /** Which visits are on screen, all read the same way round (on = shown). */
+  show: Record<ShowKey, boolean>
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: CalendarViewPrefs]
   'update:stackMode': [mode: 'columns' | 'rows']
+  toggleShow: [key: ShowKey]
   close: []
 }>()
 
@@ -62,6 +73,13 @@ const colors = computed<{ key: CalendarColor; label: string }[]>(() => [
 const stackModes = computed(() => [
   { key: 'columns' as const, label: t('Columns', 'Columnas') },
   { key: 'rows' as const, label: t('Rows', 'Filas') },
+])
+
+const showRows = computed<{ key: ShowKey; label: string; hint: string }[]>(() => [
+  { key: 'cancelled', label: t('Cancelled', 'Canceladas'), hint: t('Struck through, in the slot they left', 'Tachadas, en el hueco que dejaron') },
+  { key: 'noShows', label: t('No-shows', 'No vino'), hint: t('Dimmed, with their flag', 'Apagadas, con su aviso') },
+  { key: 'rescheduled', label: t('Moved', 'Movidas'), hint: t('The grey mark where the visit used to be', 'La marca gris donde estaba antes la cita') },
+  { key: 'deleted', label: t('Deleted', 'Eliminadas'), hint: t('Only to check what was deleted', 'Solo para revisar lo que se borró') },
 ])
 
 const avisoLabel = computed<Record<CalendarAviso, string>>(() => ({
@@ -272,6 +290,29 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
             {{ t("Practitioner's initial on the visit", 'Inicial del profesional en la cita') }}
             <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="modelValue.practitionerBadge ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="modelValue.practitionerBadge ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
           </button>
+
+          <!-- Qué citas se ven: which visits are on screen at all. -->
+          <div class="mt-4 border-t border-line pt-4" data-cy="calendar-show">
+            <h4 class="mb-1 text-[13px] font-normal text-ink-muted">{{ t('Which visits show', 'Qué citas se ven') }}</h4>
+            <ul class="flex flex-col">
+              <li v-for="(r, i) in showRows" :key="r.key" :class="i < showRows.length - 1 ? 'border-b border-line-divider' : ''">
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="show[r.key]"
+                  class="flex min-h-12 w-full items-center gap-3 py-1.5 text-left touch:min-h-14"
+                  :data-cy="`calendar-show-${r.key}`"
+                  @click="emit('toggleShow', r.key)"
+                >
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-[13.5px] text-ink-800">{{ r.label }}</span>
+                    <span class="block text-[12px] leading-snug text-ink-muted">{{ r.hint }}</span>
+                  </span>
+                  <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="show[r.key] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="show[r.key] ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
+                </button>
+              </li>
+            </ul>
+          </div>
 
           <!-- De la clínica: shared by everyone, for those who may change it. -->
           <div v-if="showClinic" class="mt-4 border-t border-line pt-4" data-cy="calendar-clinic-settings">

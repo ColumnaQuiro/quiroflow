@@ -18,11 +18,15 @@ interface CarePlan {
   started_at: string
   visit_markers?: CarePlanVisitMarker[] | null
   next_phases?: unknown
+  /** The day it was closed (they left it); null while open. */
+  ended_at?: string | null
 }
 
 const supabase = useSupabaseClient()
 const t = useT()
 const clinicType = useClinicType()
+const { formatLongDate } = useDates()
+const { showToast } = useToast()
 
 const loading = ref(true)
 const plan = ref<CarePlan | null>(null)
@@ -61,7 +65,7 @@ async function load() {
     supabase.from('appointments').select('status, starts_at').eq('patient_id', props.patientId).is('deleted_at', null),
     supabase
       .from('care_plans')
-      .select('id, name, frequency_value, frequency_unit, visits_per_period, total_visits, started_at, payment_kind, package_purchase_id, patient_membership_id, visit_markers, next_phases')
+      .select('id, name, frequency_value, frequency_unit, visits_per_period, total_visits, started_at, payment_kind, package_purchase_id, patient_membership_id, visit_markers, next_phases, ended_at')
       .eq('patient_id', props.patientId)
       .order('created_at', { ascending: false })
       .limit(1),
@@ -89,7 +93,8 @@ watch(() => props.patientId, load)
 
 // Visits the plan still needs that have no appointment yet -- what
 // "Reservar las visitas del plan" books (the calendar panel's own count).
-const toBook = computed(() => (plan.value ? planVisitsToBook(plan.value, completedInPlan.value, scheduledInPlan.value) : 0))
+const ended = computed(() => !!plan.value?.ended_at)
+const toBook = computed(() => (plan.value && !ended.value ? planVisitsToBook(plan.value, completedInPlan.value, scheduledInPlan.value) : 0))
 // Just saved a plan: offer to book it, the step after creating one.
 const justSaved = ref(false)
 
@@ -98,6 +103,18 @@ async function onPlanSaved() {
   await load()
   justSaved.value = true
 }
+// Closed by mistake, or they came back: the plan is open again, and asks for
+// the next visit as before.
+const reopening = ref(false)
+async function reopen() {
+  if (!plan.value) return
+  reopening.value = true
+  const { error } = await supabase.from('care_plans').update({ ended_at: null }).eq('id', plan.value.id)
+  reopening.value = false
+  if (error) showToast(t('The plan could not be reopened.', 'No se ha podido reabrir el plan.'), 'error')
+  else await load()
+}
+
 function bookPlan() {
   navigateTo({ path: '/calendar', query: { patient: props.patientId, repeat: 'plan' } })
 }
@@ -135,7 +152,11 @@ function bookPlan() {
             <span class="font-normal text-ink-600">{{ t(`${completedInPlan} completed`, `${completedInPlan} completadas`) }}</span> / {{ t(`${remaining} remaining`, `${remaining} restantes`) }}
           </p>
         </template>
-        <p v-if="openEnded && upcomingInPlan === 0" class="mt-2 rounded-ctl bg-warning-bg px-2.5 py-1.5 text-[12px] font-normal text-warning-text" data-cy="care-plan-no-next">
+        <p v-if="ended && plan.ended_at" class="mt-2 flex items-center gap-2 text-[12px] text-ink-muted2" data-cy="care-plan-ended">
+          <span class="flex-1">{{ t(`Closed on ${formatLongDate(plan.ended_at)}`, `Cerrado el ${formatLongDate(plan.ended_at)}`) }}</span>
+          <button v-if="editable" type="button" class="shrink-0 text-[12px] font-normal text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700 disabled:opacity-50" :disabled="reopening" data-cy="care-plan-reopen" @click="reopen">{{ t('Reopen', 'Reabrir') }}</button>
+        </p>
+        <p v-if="openEnded && !ended && upcomingInPlan === 0" class="mt-2 rounded-ctl bg-warning-bg px-2.5 py-1.5 text-[12px] font-normal text-warning-text" data-cy="care-plan-no-next">
           {{ t('No next visit booked.', 'No tiene la próxima visita reservada.') }}
         </p>
         <p v-for="(line, i) in markerLines" :key="i" class="mt-1 flex items-center gap-1.5 text-[12px] text-ink-muted2" data-cy="care-plan-marker">

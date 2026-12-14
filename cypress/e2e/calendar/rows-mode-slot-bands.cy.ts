@@ -3,7 +3,9 @@
 // lines stayed at its quarters, so seven visits at 17:00 and six at 17:30 put
 // four of the 17:00 rows under the 17:30 line, and nobody could count them
 // (reported by a clinic on 4 Dec 2026). Each slot band now grows to hold its
-// own rows.
+// own rows. A row STARTS inside its own slot; the last row of a slot then runs
+// down to where the visit ends, as it does in columns, so a 30-minute visit at
+// 10:00 crosses the empty 10:15 slot and stops at 10:30.
 import { todayAt } from '../../support/calendar'
 
 const AT_TEN = ['Ana Ruiz', 'Bruno Vidal', 'Clara Soler', 'Diego Mora', 'Elena Paz']
@@ -44,21 +46,27 @@ describe('Rows mode, by slot', () => {
             expect(el, `${label} line`).to.exist
             return el!.getBoundingClientRect().top
           }
+          // A one-row block says its time before the name; the tall last row
+          // of a slot says it on the line under the name.
           const rowsAt = (time: string) =>
             [...col.querySelectorAll('[data-cy=appt-block]')]
-              .filter((el) => el.querySelector('[data-cy=appt-block-lead-time]')?.textContent?.trim() === time)
+              .filter((el) => el.querySelector('[data-cy=appt-block-lead-time], [data-cy=appt-block-time]')?.textContent?.trim() === time)
               .map((el) => el.getBoundingClientRect())
-          const within = (time: string, count: number, from: string, to: string) => {
+              .sort((a, b) => a.top - b.top)
+          const within = (time: string, count: number, from: string, to: string, end: string) => {
             const rows = rowsAt(time)
             expect(rows, `rows at ${time}`).to.have.length(count)
             for (const [i, r] of rows.entries()) {
               expect(r.top, `${time} row ${i} top`).to.be.at.least(line(from) - 0.5)
-              expect(r.bottom, `${time} row ${i} bottom`).to.be.at.most(line(to) + 0.5)
+              expect(r.top, `${time} row ${i} top`).to.be.lessThan(line(to))
+              expect(r.bottom, `${time} row ${i} bottom`).to.be.at.most(line(end) + 0.5)
             }
+            // The last one is not cut at its slot's line: it runs to its end.
+            expect(rows[rows.length - 1].bottom, `${time} last row bottom`).to.be.greaterThan(line(to) + 0.5)
           }
-          within('10:00', AT_TEN.length, '10:00', '10:15')
-          within('10:30', AT_HALF.length, '10:30', '10:45')
-          within('11:00', AT_ELEVEN.length, '11:00', '11:15')
+          within('10:00', AT_TEN.length, '10:00', '10:15', '10:30')
+          within('10:30', AT_HALF.length, '10:30', '10:45', '11:00')
+          within('11:00', AT_ELEVEN.length, '11:00', '11:15', '11:30')
           // An empty slot keeps its share of the hour, no more.
           expect(line('10:30') - line('10:15')).to.be.lessThan(line('10:15') - line('10:00'))
         })

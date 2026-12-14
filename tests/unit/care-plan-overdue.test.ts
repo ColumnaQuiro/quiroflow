@@ -33,4 +33,11 @@ describe('carePlanOverdueDays', () => {
   it('is never finished for a plan with no end', () => {
     expect(carePlanOverdueDays([{ ...plan, total_visits: null }], [v('2026-09-12T09:00:00Z')], now)).toBe(23)
   })
+
+  it('is not behind on a plan that was closed (they left it)', () => {
+    expect(carePlanOverdueDays([{ ...plan, total_visits: null, ended_at: '2026-09-20' }], [v('2026-09-12T09:00:00Z')], now)).toBeNull()
+    // Only the latest plan counts: an older closed one does not stop a newer open one.
+    const newer = { ...plan, created_at: '2026-09-01T00:00:00Z', started_at: '2026-09-01' }
+    expect(carePlanOverdueDays([{ ...plan, ended_at: '2026-08-30' }, newer], [v('2026-09-12T09:00:00Z')], now)).toBe(23)
+  })
 })

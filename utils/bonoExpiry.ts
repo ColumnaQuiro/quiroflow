@@ -1,0 +1,106 @@
+// Bonos that expire (20261214161824_bonos_that_expire.sql).
+//
+// A template in Settings › Bonos may say a bono lasts N days, weeks, months or
+// years, counted from the sale or from its first session. The sale copies the
+// rule and, counted from the sale, the date: `expires_at`, the first day the
+// bono can NOT be used. The database closes a bono once its date comes, so the
+// screens that offer bonos (which all skip closed ones) stop offering it; what
+// is here is only how to say it, and how to tell "expired" from PracticeHub's
+// "closed".
+
+export type BonoExpiryUnit = 'day' | 'week' | 'month' | 'year'
+export type BonoExpiryFrom = 'purchase' | 'first_session'
+
+export interface BonoExpiryRule {
+  count: number
+  unit: BonoExpiryUnit
+  from: BonoExpiryFrom
+}
+
+type Translate = (en: string, es: string) => string
+
+const UNITS: readonly BonoExpiryUnit[] = ['day', 'week', 'month', 'year']
+
+/** The rule a template or a sold bono carries, or null when it does not expire. */
+export function readBonoExpiryRule(row: { expires_after_count?: number | null; expires_after_unit?: string | null; expires_from?: string | null }): BonoExpiryRule | null {
+  const count = row.expires_after_count ?? null
+  const unit = row.expires_after_unit ?? null
+  if (!count || count < 1 || !unit || !UNITS.includes(unit as BonoExpiryUnit)) return null
+  return { count, unit: unit as BonoExpiryUnit, from: row.expires_from === 'first_session' ? 'first_session' : 'purchase' }
+}
+
+/**
+ * `day` (YYYY-MM-DD) plus the rule's length, the way Postgres adds an
+ * interval to a date: a month from 31 Jan is 28 (or 29) Feb, not 3 Mar.
+ */
+export function addBonoExpiry(day: string, count: number, unit: BonoExpiryUnit): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+  if (unit === 'day' || unit === 'week') {
+    const date = new Date(Date.UTC(y, m - 1, d + (unit === 'week' ? 7 * count : count)))
+    return date.toISOString().slice(0, 10)
+  }
+  const months = unit === 'year' ? 12 * count : count
+  const total = m - 1 + months
+  const year = y + Math.floor(total / 12)
+  const month = total % 12
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month, Math.min(d, lastDay))).toISOString().slice(0, 10)
+}
+
+/** Today on this device's calendar, YYYY-MM-DD: the clinic's, for its staff. */
+export function bonoLocalToday(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+/** Whole days from `today` to `day`, both YYYY-MM-DD. */
+export function bonoExpiryDaysLeft(day: string, today: string): number {
+  return Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
+}
+
+/** Days before its date when a bono starts saying so in amber. */
+export const BONO_EXPIRY_SOON_DAYS = 30
+
+export type BonoExpiryState = 'none' | 'waiting' | 'active' | 'soon' | 'expired'
+
+/**
+ * - none: it does not expire.
+ * - waiting: it expires, counted from a first session not taken yet.
+ * - active / soon: it has a date still to come (soon: within 30 days).
+ * - expired: the date has come. The database closes it; between midnight and
+ *   the next run of close_expired_bonos it is expired here and still open there.
+ */
+export function bonoExpiryState(
+  bono: { expires_at?: string | null; expires_after_count?: number | null; expires_after_unit?: string | null; expires_from?: string | null },
+  today: string,
+): BonoExpiryState {
+  const at = bono.expires_at ?? null
+  if (at) {
+    const left = bonoExpiryDaysLeft(at, today)
+    if (left <= 0) return 'expired'
+    return left <= BONO_EXPIRY_SOON_DAYS ? 'soon' : 'active'
+  }
+  const rule = readBonoExpiryRule(bono)
+  return rule?.from === 'first_session' ? 'waiting' : 'none'
+}
+
+export function bonoIsExpired(bono: { expires_at?: string | null }, today: string): boolean {
+  return !!bono.expires_at && bonoExpiryDaysLeft(bono.expires_at, today) <= 0
+}
+
+/** "12 months", "1 week": the rule's length in words. */
+export function bonoExpiryLengthText(count: number, unit: BonoExpiryUnit, t: Translate): string {
+  if (unit === 'day') return count === 1 ? t('1 day', '1 día') : t(`${count} days`, `${count} días`)
+  if (unit === 'week') return count === 1 ? t('1 week', '1 semana') : t(`${count} weeks`, `${count} semanas`)
+  if (unit === 'month') return count === 1 ? t('1 month', '1 mes') : t(`${count} months`, `${count} meses`)
+  return count === 1 ? t('1 year', '1 año') : t(`${count} years`, `${count} años`)
+}
+
+/** "expires after 12 months", for the list in Settings › Bonos. */
+export function bonoExpiryRuleText(rule: BonoExpiryRule, t: Translate): string {
+  const length = bonoExpiryLengthText(rule.count, rule.unit, t)
+  // "a los 12 meses", but "al año": Spanish does not say "a los 1 año".
+  const after = rule.count === 1 ? t(`after ${length}`, { day: 'al día', week: 'a la semana', month: 'al mes', year: 'al año' }[rule.unit]) : t(`after ${length}`, `a los ${length}`)
+  return rule.from === 'first_session'
+    ? t(`expires ${after} from the first session`, `caduca ${after} de la 1.ª sesión`)
+    : t(`expires ${after}`, `caduca ${after}`)
+}

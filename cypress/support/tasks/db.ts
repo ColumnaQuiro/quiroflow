@@ -1670,8 +1670,11 @@ async function createPackagePurchase(opts: {
   // Its whole price was invoiced when it was sold (an Elevate-style PracticeHub
   // import): a session from it is charged nothing.
   chargedAtPurchase?: boolean
+  // The first day it can no longer be used (YYYY-MM-DD); one already come
+  // makes the database close it on insert (20261214161824).
+  expiresAt?: string
 }) {
-  const { accountId, patientId, packageName, sessionsTotal, sessionsUsed, priceCents, owedCents, isClosed, installments, installmentCents, chargedAtPurchase } = opts
+  const { accountId, patientId, packageName, sessionsTotal, sessionsUsed, priceCents, owedCents, isClosed, installments, installmentCents, chargedAtPurchase, expiresAt } = opts
   const row = unwrap(
     await admin
       .from('package_purchases')
@@ -1687,6 +1690,7 @@ async function createPackagePurchase(opts: {
         ...(isClosed === undefined ? {} : { is_closed: isClosed }),
         ...(installments === undefined ? {} : { installments, installment_cents: installmentCents ?? null }),
         ...(chargedAtPurchase === undefined ? {} : { charged_at_purchase: chargedAtPurchase }),
+        ...(expiresAt === undefined ? {} : { expires_at: expiresAt }),
       })
       .select('id, package_name, sessions_total, sessions_used, price_cents')
       .single(),

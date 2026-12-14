@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatEur, formatShortDateYear } from '~/utils/billing'
 import { bonoVisitChargeCents, openingPaymentRows, splitPaymentCents, type SplitPart } from '../../utils/visitCharging'
 import { optionTotalCents, readInstallmentOptions } from '../../utils/bonoInstallments'
 import { bonoSaleDefaultCents, specialBonoPriceCents } from '../../utils/bonoSale'
@@ -40,9 +40,12 @@ const emit = defineEmits<{ completed: []; details: []; offered: [value: boolean]
 const store = useAccountStore()
 const { can } = usePermission()
 const t = useT()
+const { preference: lang } = useLang()
+const expiredDate = (iso: string) => formatShortDateYear(`${iso}T12:00:00`, lang.value)
 
 const {
   activePackages,
+  expiredPackages,
   spendableCreditCents,
   invoice,
   appointmentIsUpcoming,
@@ -603,6 +606,21 @@ async function charge() {
           </template>
         </div>
       </div>
+
+      <!-- Bonos that expire (20261214161824): one whose date has come is not
+      offered above, and is said here so nobody looks for it. Extending it is
+      done from its card in the patient's Billing tab. -->
+      <p v-for="p in expiredPackages" :key="`expired-${p.id}`" class="flex items-start gap-2 px-1 pt-1 text-[12.5px] leading-snug text-ink-muted" data-cy="checkout-expired-bono">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="mt-px shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+        <span>
+          {{
+            t(
+              `${p.package_name} expired on ${expiredDate(p.expires_at!)} with ${p.sessions_total - p.sessions_used} unused, so it is not offered. Extend it from the Billing tab.`,
+              `${p.package_name} caducó el ${expiredDate(p.expires_at!)} con ${p.sessions_total - p.sessions_used} sin usar, así que no se ofrece. Se amplía desde Facturación.`,
+            )
+          }}
+        </span>
+      </p>
 
       <div v-if="canSellBono && (!freeVisit || bonoTemplates.length > 0)" class="rounded-ctl border" :class="choice === 'sell' ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'">
         <button type="button" role="radio" :aria-checked="choice === 'sell'" data-cy="checkout-sell-bono" :disabled="saving || processing" class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="pick('sell')">

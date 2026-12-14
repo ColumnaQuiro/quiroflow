@@ -6612,6 +6612,10 @@ export type Database = {
           account_id: string
           charged_at_purchase: boolean
           created_by: string | null
+          expires_after_count: number | null
+          expires_after_unit: string | null
+          expires_at: string | null
+          expires_from: string | null
           external_reference: string | null
           id: string
           installment_amounts: number[] | null
@@ -6632,6 +6636,10 @@ export type Database = {
           account_id: string
           charged_at_purchase?: boolean
           created_by?: string | null
+          expires_after_count?: number | null
+          expires_after_unit?: string | null
+          expires_at?: string | null
+          expires_from?: string | null
           external_reference?: string | null
           id?: string
           installment_amounts?: number[] | null
@@ -6652,6 +6660,10 @@ export type Database = {
           account_id?: string
           charged_at_purchase?: boolean
           created_by?: string | null
+          expires_after_count?: number | null
+          expires_after_unit?: string | null
+          expires_at?: string | null
+          expires_from?: string | null
           external_reference?: string | null
           id?: string
           installment_amounts?: number[] | null
@@ -6817,6 +6829,10 @@ export type Database = {
         Row: {
           account_id: string
           created_at: string
+          expires_after_count: number | null
+          expires_after_unit: string | null
+          expires_from: string
+          expiry_since: string | null
           external_reference: string | null
           id: string
           installment_options: Json
@@ -6828,6 +6844,10 @@ export type Database = {
         Insert: {
           account_id: string
           created_at?: string
+          expires_after_count?: number | null
+          expires_after_unit?: string | null
+          expires_from?: string
+          expiry_since?: string | null
           external_reference?: string | null
           id?: string
           installment_options?: Json
@@ -6839,6 +6859,10 @@ export type Database = {
         Update: {
           account_id?: string
           created_at?: string
+          expires_after_count?: number | null
+          expires_after_unit?: string | null
+          expires_from?: string
+          expiry_since?: string | null
           external_reference?: string | null
           id?: string
           installment_options?: Json

@@ -36,14 +36,14 @@ const filter = ref<MyDayHistoryFilter>(props.initial)
 watch(() => props.initial, (k) => (filter.value = k))
 const query = ref('')
 
-const FILTERS = computed<{ key: MyDayHistoryFilter; label: string }[]>(() => [
+const FILTERS = computed(() => ([
   { key: 'all', label: t('All', 'Todo') },
   { key: 'note', label: t('Notes', 'Notas') },
   { key: 'form', label: t('Forms', 'Formularios') },
   { key: 'file', label: t('Files', 'Archivos') },
   { key: 'exercise', label: t('Exercises', 'Ejercicios') },
   { key: 'posture', label: t('Posture', 'Postura') },
-].filter((f) => moduleOfKind(f.key)))
+] satisfies { key: MyDayHistoryFilter; label: string }[]).filter((f) => moduleOfKind(f.key)))
 const ACTION: Record<MyDayHistoryKind, () => string> = {
   note: () => t('See the note', 'Ver la nota'),
   form: () => t('See it all', 'Ver entero'),

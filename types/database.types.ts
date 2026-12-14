@@ -11746,6 +11746,7 @@ export type Database = {
           appointment_id: string | null
           body_preview: string | null
           channel: string
+          clinic_reaction: string | null
           contact_reaction: string | null
           created_at: string
           direction: string
@@ -11775,6 +11776,7 @@ export type Database = {
           appointment_id?: string | null
           body_preview?: string | null
           channel?: string
+          clinic_reaction?: string | null
           contact_reaction?: string | null
           created_at?: string
           direction?: string
@@ -11804,6 +11806,7 @@ export type Database = {
           appointment_id?: string | null
           body_preview?: string | null
           channel?: string
+          clinic_reaction?: string | null
           contact_reaction?: string | null
           created_at?: string
           direction?: string

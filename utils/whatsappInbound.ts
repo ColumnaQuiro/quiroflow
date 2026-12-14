@@ -110,3 +110,30 @@ export function adFromReferral(referral: InboundReferral | null | undefined): st
   const label = (referral.headline ?? '').replace(/\s+/g, ' ').trim() || (referral.source_id ?? '').trim()
   return (label || 'Meta Ads').slice(0, 255)
 }
+
+/** The reactions offered on a message in the Inbox, as WhatsApp offers them. */
+export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const
+
+/**
+ * Whether a string is one emoji the clinic may react with: a pictograph and
+ * its modifiers (skin tone, variation selector, joined sequences), nothing
+ * else. An empty string is a reaction being taken back, checked by the caller.
+ */
+export function isReactionEmoji(value: string): boolean {
+  if (!value || value.length > 16) return false
+  return /^\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|️|‍\p{Extended_Pictographic})*️?$/u.test(value)
+}
+
+/**
+ * Whether the clinic can react to a stored message from the Inbox: a
+ * WhatsApp message Meta knows (it has a wamid, so it was sent or received),
+ * not a reaction line of its own, not refused, and younger than the 30 days
+ * WhatsApp allows a reaction on. The 24h window is the thread's, checked
+ * beside this.
+ */
+export function reactableMessage(m: { channel?: string | null; status?: string | null; body_preview?: string | null; media_type?: string | null; created_at: string; pending?: boolean }, now = Date.now()): boolean {
+  if ((m.channel ?? 'whatsapp') !== 'whatsapp' || m.pending) return false
+  if (m.status === 'failed' || m.status === 'pending') return false
+  if (isReactionBody(m.body_preview) && !m.media_type) return false
+  return now - new Date(m.created_at).getTime() < 30 * 24 * 60 * 60 * 1000
+}

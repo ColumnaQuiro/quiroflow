@@ -2,7 +2,7 @@
 import type { LeadThread } from '~/composables/useGrowthLeadThread'
 import { latestHandoverReason } from '~/utils/inboxAiState'
 import { notesBetween, type InboxNote } from '~/utils/inboxNotes'
-import { reactionEmoji } from '~/utils/whatsappInbound'
+import { reactableMessage, reactionEmoji } from '~/utils/whatsappInbound'
 import type { ReceptionistQuiet } from '~/composables/useReceptionistQuiet'
 
 const props = defineProps<{
@@ -33,6 +33,7 @@ const emit = defineEmits<{
   draftReply: []
   approveDraft: [text: string]
   discardDraft: []
+  react: [messageId: string, emoji: string]
 }>()
 
 const t = useT()
@@ -57,6 +58,11 @@ const canDraft = computed(
 const aiIsAnswering = computed(() => props.thread.aiState === 'handling')
 const channelBlocked = computed(() => props.thread.aiState === 'blocked')
 const canReply = computed(() => !aiIsAnswering.value && !channelBlocked.value)
+
+// Reacting on WhatsApp (ReactionPicker): inside the window, like a reply. One
+// open at a time.
+const canReact = computed(() => props.thread.channel === 'whatsapp' && props.thread.canReplyFreeText)
+const reactingId = ref<string | null>(null)
 
 function time(at: string) {
   return new Date(at).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -196,7 +202,7 @@ watch(
       </p>
       <div
         v-else
-        class="flex flex-col gap-1"
+        class="group flex flex-col gap-1"
         :class="message.from === 'lead' ? 'items-start' : 'items-end'"
       >
         <p
@@ -217,9 +223,17 @@ watch(
           sent instead of drawing an empty bubble. -->
           <span v-if="!message.text && message.templateName" class="italic opacity-80" data-test="lead-template-message">{{ t('Template', 'Plantilla') }} «{{ message.templateName }}»</span>
           <template v-else>{{ message.text }}</template>
-          <InboxReactionBadge v-if="message.reaction" :emoji="message.reaction" :side="message.from === 'lead' ? 'left' : 'right'" />
+          <InboxReactionBadge :contact="message.reaction" :clinic="message.clinicReaction" :side="message.from === 'lead' ? 'left' : 'right'" />
+          <InboxReactionPicker
+            v-if="canReact && !isDryRun(message.status) && reactableMessage({ channel: message.channel, status: message.status, body_preview: message.text, media_type: message.mediaType, created_at: message.at, pending: message.id.startsWith('pending:') })"
+            :open="reactingId === message.id"
+            :current="message.clinicReaction"
+            :side="message.from === 'lead' ? 'left' : 'right'"
+            @update:open="reactingId = $event ? message.id : reactingId === message.id ? null : reactingId"
+            @pick="emit('react', message.id, $event)"
+          />
         </p>
-        <span v-if="message.reaction" class="h-2.5" aria-hidden="true" />
+        <span v-if="message.reaction || message.clinicReaction" class="h-2.5" aria-hidden="true" />
         <!-- Status comes off the row Meta acknowledged, so "delivered" here
         means delivered. A reply the AI receptionist sent on its own says so
         -- for the team; the lead got the message alone. -->

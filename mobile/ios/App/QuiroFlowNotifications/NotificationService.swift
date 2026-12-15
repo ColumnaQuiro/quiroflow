@@ -170,7 +170,10 @@ enum AvatarRenderer {
         UIBezierPath(roundedRect: rect.insetBy(dx: -5, dy: -5), cornerRadius: radius + 5).fill()
         let square = UIBezierPath(roundedRect: rect, cornerRadius: radius)
         if let logo = account.logo {
-            UIColor.white.setFill()
+            // The square takes the logo's own background, so a logo drawn on
+            // a colour (a dark green square) fills it edge to edge instead of
+            // sitting in a white frame. White when the logo is transparent.
+            (LogoBackground.colour(of: logo) ?? UIColor.white).setFill()
             square.fill()
             UIGraphicsGetCurrentContext()?.saveGState()
             square.addClip()
@@ -204,5 +207,53 @@ enum AvatarRenderer {
         let scale = min(rect.width / image.width, rect.height / image.height)
         let w = image.width * scale, h = image.height * scale
         return CGRect(x: rect.midX - w / 2, y: rect.midY - h / 2, width: w, height: h)
+    }
+}
+
+// The colour a logo is drawn on, read from its four corners: the logo is
+// shrunk to a small bitmap and each corner pixel read. Only when all four are
+// opaque and nearly the same colour is that the background; a transparent
+// logo, or one whose corners disagree (artwork reaching the edge), has none,
+// and the caller keeps white.
+enum LogoBackground {
+    private static let side = 24
+    private static let tolerance = 24 // of 255, per channel
+
+    static func colour(of image: UIImage) -> UIColor? {
+        guard let rgba = cornerPixels(of: image) else { return nil }
+        guard rgba.allSatisfy({ $0[3] >= 250 }) else { return nil }
+        for channel in 0..<3 {
+            let values = rgba.map { Int($0[channel]) }
+            guard let low = values.min(), let high = values.max(), high - low <= tolerance else { return nil }
+        }
+        func mean(_ channel: Int) -> CGFloat {
+            CGFloat(rgba.reduce(0) { $0 + Int($1[channel]) }) / CGFloat(rgba.count) / 255
+        }
+        return UIColor(red: mean(0), green: mean(1), blue: mean(2), alpha: 1)
+    }
+
+    static func cornerPixels(of image: UIImage) -> [[UInt8]]? {
+        guard let cg = image.cgImage else { return nil }
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress,
+                width: side,
+                height: side,
+                bitsPerComponent: 8,
+                bytesPerRow: side * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return nil }
+        let last = side - 1
+        return [(0, 0), (last, 0), (0, last), (last, last)].map { x, y in
+            let i = (y * side + x) * 4
+            return Array(pixels[i..<(i + 4)])
+        }
     }
 }

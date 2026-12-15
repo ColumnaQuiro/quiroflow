@@ -3,6 +3,7 @@ import { WhatsAppTemplatesError, fetchWhatsAppTemplates } from '~/server/utils/w
 import { templateMediaFiles } from '~/server/utils/whatsappTemplateMedia'
 import { templateForms } from '~/server/utils/whatsappTemplateForms'
 import { allTemplateSendValues } from '~/server/utils/whatsappTemplateFill'
+import { isFormSendTemplate } from '~/utils/whatsappFormTemplate'
 
 // The account's APPROVED WhatsApp templates, for the pickers (the automation
 // builder among them). The Meta call itself lives in
@@ -40,7 +41,10 @@ export default defineEventHandler(async (event) => {
     templateForms(admin, teamMember.account_id),
     allTemplateSendValues(admin, teamMember.account_id),
   ])
-  const withMedia = all.map((t) => {
+  // QuiroFlow's own form template is filled with a patient's copy of a form
+  // only by the record's "send a form" (formTemplateSend). Chosen here, from
+  // the Inbox or an automation, it would go out with Meta's sample link.
+  const withMedia = all.filter((t) => !isFormSendTemplate(t.name)).map((t) => {
     const file = t.mediaHeaderFormat ? media.get(`${t.name}.${t.language}`) : undefined
     const formId = forms.get(`${t.name}.${t.language}`)
     const values = sendValues.get(`${t.name}.${t.language}`)

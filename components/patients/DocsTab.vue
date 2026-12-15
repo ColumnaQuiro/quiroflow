@@ -170,21 +170,42 @@ async function sendDoc() {
       // send-email writes the "Hola <name>," itself, above the body.
       await useStaffFetch(`/api/patients/${props.patientId}/send-email`, { method: 'POST', body: { subject, body } })
     } else {
-      await useStaffFetch('/api/whatsapp/inbox-send', { method: 'POST', body: { patientId: props.patientId, text } })
+      // As a message in their chat when they wrote in the last 24 hours, in
+      // QuiroFlow's form template when not (server/api/docs/[id]/send-whatsapp):
+      // free text is refused past that window, and most first visits are past it.
+      await useStaffFetch(`/api/docs/${doc.id}/send-whatsapp`, { method: 'POST', body: { text } })
     }
     showToast(channel === 'email' ? t(`Form sent by email to ${recipient.value?.email}`, `Formulario enviado por email a ${recipient.value?.email}`) : t('Form sent by WhatsApp', 'Formulario enviado por WhatsApp'))
     recordRefresh.changed()
     sendAsk.value = null
   } catch (err: any) {
-    // Most often WhatsApp's 24-hour window: free text only goes to someone
-    // who wrote in the last day. The error says so; the fallbacks are below it.
-    sendError.value = err?.data?.statusMessage ?? t('The form could not be sent.', 'No se ha podido enviar el formulario.')
+    sendError.value = sendErrorMessage(err)
   } finally {
     sendBusy.value = false
   }
 }
-// The fallback when the clinic's WhatsApp cannot send (outside the 24-hour
-// window, or no WhatsApp connected): WhatsApp on this computer, message ready.
+// The first form sent past the 24-hour window submits QuiroFlow's form
+// template to WhatsApp, which reviews it before it can be used: those two
+// refusals are said here, in the interface's language. Anything else is the
+// server's own words. The fallbacks are under the message either way.
+function sendErrorMessage(err: any): string {
+  const reason = err?.data?.data?.reason
+  if (reason === 'template_pending') {
+    return t(
+      'WhatsApp is reviewing the message forms are sent in, because this patient has not written in the last 24 hours. It usually takes a few minutes: try again shortly, or send it by email.',
+      'WhatsApp está revisando el mensaje con el que se envían los formularios, porque este paciente no os ha escrito en las últimas 24 horas. Suele tardar unos minutos: vuelve a probar en un rato, o envíalo por email.',
+    )
+  }
+  if (reason === 'template_rejected') {
+    return t(
+      'WhatsApp did not approve the message forms are sent in to patients who have not written lately. Send it by email, or open it in WhatsApp on this computer.',
+      'WhatsApp no ha aprobado el mensaje con el que se envían los formularios a quien no os ha escrito últimamente. Envíalo por email, o ábrelo en WhatsApp en este ordenador.',
+    )
+  }
+  return err?.data?.statusMessage ?? t('The form could not be sent.', 'No se ha podido enviar el formulario.')
+}
+// The fallback when the clinic's WhatsApp cannot send (the template still in
+// review, or no WhatsApp connected): WhatsApp on this computer, message ready.
 function waMeLink(doc: Doc) {
   return `https://wa.me/${patientPhoneDigits.value}?text=${encodeURIComponent(patientMessage(doc).text)}`
 }

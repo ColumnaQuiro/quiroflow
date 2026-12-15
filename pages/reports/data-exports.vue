@@ -432,7 +432,7 @@ const fieldId = useId()
                   <span class="shrink-0 text-ink-faint2">–</span>
                   <input v-model="customTo" type="date" :min="customFrom || undefined" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[12px] text-ink-600 touch:h-11" />
                 </div>
-                <UiBtn variant="primary" size="sm" class="mt-2 w-full" :disabled="!customFrom || !customTo" @click="applyCustomRange">
+                <UiBtn variant="primary" size="sm" class="mt-2 w-full" :disabled="!customFrom || !customTo" data-cy="data-export-range-apply" @click="applyCustomRange">
                   {{ t('Apply', 'Aplicar') }}
                 </UiBtn>
                 <UiBtn variant="ghost" size="sm" class="mt-1 w-full" @click="clearDateRange">
@@ -491,7 +491,7 @@ const fieldId = useId()
           <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line-divider pt-4">
             <p v-if="exportError" role="alert" class="text-[12.5px] text-danger-text">{{ exportError }}</p>
             <p v-else-if="dataType === 'appointments'" class="text-[12.5px] text-ink-muted2">{{ dateRange ? t('Each row: date, patient, DNI/NIE, practitioner and what was charged.', 'Cada fila: fecha, paciente, DNI/NIE, profesional y lo cobrado.') : t('Choose the period first.', 'Elige primero el periodo.') }}</p>
-            <p v-else class="text-[12.5px] text-ink-muted2">{{ t(`${matchingPatients.length} patient${matchingPatients.length === 1 ? '' : 's'} match${matchingPatients.length === 1 ? 'es' : ''} right now`, `${matchingPatients.length} paciente${matchingPatients.length === 1 ? '' : 's'} coincide${matchingPatients.length === 1 ? '' : 'n'} ahora mismo`) }}</p>
+            <p v-else class="text-[12.5px] text-ink-muted2" data-cy="data-export-count" :data-count="matchingPatients.length">{{ t(`${matchingPatients.length} patient${matchingPatients.length === 1 ? '' : 's'} match${matchingPatients.length === 1 ? 'es' : ''} right now`, `${matchingPatients.length} paciente${matchingPatients.length === 1 ? '' : 's'} coincide${matchingPatients.length === 1 ? '' : 'n'} ahora mismo`) }}</p>
             <UiBtn variant="primary" :disabled="!EXPORTABLE.includes(dataType) || (dataType === 'appointments' && !dateRange) || generating" data-cy="data-export-generate" @click="generateExport">{{ generating ? t('Generating…', 'Generando…') : t('Generate Export', 'Generar exportación') }}</UiBtn>
           </div>
         </div>

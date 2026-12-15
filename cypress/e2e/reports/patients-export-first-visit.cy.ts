@@ -30,8 +30,8 @@ describe('Patients export by first visit', () => {
           cy.get('[data-cy=data-export-range]').click()
           cy.get('input[type=date]').first().type(day(-10))
           cy.get('input[type=date]').last().type(day(0))
-          cy.contains('button', 'Aplicar').click()
-          cy.contains('1 paciente coincide ahora mismo')
+          cy.get('[data-cy=data-export-range-apply]').click()
+          cy.get('[data-cy=data-export-count]').should('have.attr', 'data-count', '1')
 
           cy.window().then((win) => cy.spy(win.URL, 'createObjectURL').as('blob'))
           cy.get('[data-cy=data-export-generate]').click()
@@ -40,7 +40,8 @@ describe('Patients export by first visit', () => {
             return cy.wrap(blob.text())
           }).then((csv) => {
             const [header, ...rows] = String(csv).trim().split('\n')
-            expect(header).to.contain('Origen').and.contain('Recomendado por').and.contain('Primera visita')
+            // In the interface's language: English for the seeded account.
+            expect(header).to.match(/Origin|Origen/).and.to.match(/Referred by|Recomendado por/).and.to.match(/First visit|Primera visita/)
             expect(rows).to.have.length(1)
             expect(rows[0]).to.contain('Nora').and.contain('Otro paciente').and.contain('Marta Antigua').and.contain(day(-3))
           })

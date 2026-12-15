@@ -18,7 +18,7 @@ export interface ExerciseText {
 
 export type ExerciseTranslations = Record<string, ExerciseText>
 
-export type ExerciseRegion = 'neck' | 'shoulder' | 'back' | 'hip' | 'leg' | 'breathing' | 'sleep'
+export type ExerciseRegion = 'neck' | 'shoulder' | 'back' | 'hip' | 'leg' | 'breathing' | 'reflexes' | 'sleep'
 export type ExerciseEquipment = 'none' | 'mat' | 'band' | 'ball' | 'chair' | 'weights' | 'roller'
 export type ExerciseLevel = 'easy' | 'medium' | 'hard'
 
@@ -30,6 +30,7 @@ export const EXERCISE_REGION_OPTIONS: { key: ExerciseRegion; label: [string, str
   { key: 'hip', label: ['Hip', 'Cadera'] },
   { key: 'leg', label: ['Knee, ankle and balance', 'Rodilla, tobillo y equilibrio'] },
   { key: 'breathing', label: ['Breathing and relaxation', 'Respiración y relajación'] },
+  { key: 'reflexes', label: ['Primitive reflexes', 'Reflejos primitivos'] },
   { key: 'sleep', label: ['Sleep and rest', 'Sueño y descanso'] },
 ]
 

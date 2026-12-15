@@ -2,14 +2,19 @@
 
 Each entry:
   slug     the file name, and the key utils/exerciseCatalog.ts uses
-  view     'side' (default) or 'front'
+  view     'side' (default), 'front', or 'top': lying on the floor seen
+           from above, the spine along x with the head at +x; _a is the
+           side at -y. pose['face'] = 0 is face down (no face, the nose
+           shows on the side pose['turn'] points to)
   props    what is drawn around the figure: ('mat', x0, x1), ('wall', x),
            ('door', x), ('roller', x, r), ('ball', x, y, r),
            ('box', x0, x1, h), ('stool' | 'chair' | 'table', x0, x1, h),
            ('towel', x0, x1, h) rolled lengthwise under the spine,
            ('breath', x, y, r) a circle that fills with pose['breath'],
            ('band' | 'strap' | 'stick', joint, joint-or-point) and
-           ('weight', joint) drawn over the figure
+           ('weight', joint) drawn over the figure, ('grip', joint) a soft
+           ball in the hand squashed by pose['breath'], and from above
+           ('mat_top', x0, y0, x1, y1)
   start    the rest pose
   seq      [(pose, seconds moving, seconds holding), ...] from the start,
            normally ending back at it
@@ -65,6 +70,34 @@ SIDE_LYING = pose(pelvis=(0.0, 0.19), lo=180.0, hi=180.0, neck=190.0, head=200.0
 MAT_SIDE = ('mat', -1.1, 0.95)
 
 p = pose  # shorthand below
+
+# ---- primitive reflexes: base poses ---------------------------------------------
+# Starfish, front view: curled in (arms crossed, ankles crossed, chin down)
+# and open (a star).
+REFLEX_CURL = p(STAND_F, nod=-0.8, arm_a={'t': (-0.11, 1.27), 'bend': -1}, arm_b={'t': (0.11, 1.22), 'bend': 1},
+                leg_a={'t': (-0.05, 0.07), 'bend': 1, 'foot': -25.0, 'foot_len': 0.5},
+                leg_b={'t': (0.03, 0.07), 'bend': -1, 'foot': -155.0, 'foot_len': 0.5})
+REFLEX_STAR = p(STAND_F, pelvis=(0.0, 0.89), nod=0.6, arm_a={'t': (0.58, 1.90), 'bend': -1}, arm_b={'t': (-0.58, 1.90), 'bend': 1},
+                leg_a={'t': (0.34, 0.07), 'bend': 1, 'foot': -25.0, 'foot_len': 0.5},
+                leg_b={'t': (-0.34, 0.07), 'bend': -1, 'foot': -155.0, 'foot_len': 0.5})
+CHAIR_FRONT = ('chair', 0.40, 0.82, 0.46)
+
+# Lying on the floor seen from above ('top' view): head at +x, _a at -y.
+TOP_FOOT = {'foot': 180.0, 'foot_len': 0.35}
+LYING_TOP = pose(pelvis=(0.0, 0.0), lo=0.0, hi=0.0, neck=0.0, head=0.0,
+                 leg_a=dict({'a': (182.0, 180.0)}, **TOP_FOOT), leg_b=dict({'a': (178.0, 180.0)}, **TOP_FOOT))
+MAT_TOP = ('mat_top', -1.05, -0.62, 0.95, 0.62)
+# Snow angel: on the back, arms by the sides and legs together, then out.
+ANGEL_IN = p(LYING_TOP, arm_a={'a': (-168.0, -172.0)}, arm_b={'a': (168.0, 172.0)})
+ANGEL_OUT = p(LYING_TOP, arm_a={'a': (-42.0, -38.0)}, arm_b={'a': (42.0, 38.0)},
+              leg_a=dict({'a': (206.0, 204.0)}, **TOP_FOOT), leg_b=dict({'a': (154.0, 156.0)}, **TOP_FOOT))
+# Lizard: face down, hands by the shoulders; one side's elbow and knee draw
+# together as the head turns to it.
+LIZARD = p(LYING_TOP, face=0.0, arm_a={'a': (-110.0, 14.0)}, arm_b={'a': (110.0, -14.0)})
+LIZARD_A = p(LIZARD, turn=0.9, head=-14.0, arm_a={'a': (-48.0, 70.0)}, arm_b={'a': (170.0, 174.0)},
+             leg_a=dict({'a': (238.0, 190.0)}, **TOP_FOOT))
+LIZARD_B = p(LIZARD, turn=-0.9, head=14.0, arm_b={'a': (48.0, -70.0)}, arm_a={'a': (-170.0, -174.0)},
+             leg_b=dict({'a': (122.0, 170.0)}, **TOP_FOOT))
 
 EXERCISES = [
     # ---- neck ----------------------------------------------------------------
@@ -524,6 +557,74 @@ EXERCISES += [
          start=_nerve0,
          seq=[(_nerve((0.85, 0.47), -20.0, 104.0, 118.0), 1.4, 0.3), (_nerve((0.30, 0.09), 30.0, 66.0, 62.0), 1.6, 0.3),
               (_nerve0, 0.8, 0.4)], poster=0),
+    # ---- primitive reflexes ------------------------------------------------------
+    dict(slug='reflex-starfish', view='front',
+         start=REFLEX_CURL,
+         seq=[(REFLEX_STAR, 1.8, 1.2), (REFLEX_CURL, 1.8, 1.0)]),
+    dict(slug='reflex-hug-and-open', view='front', props=[('breath', 1.0, 1.30, 0.15)],
+         start=p(STAND_F, arm_a={'t': (0.20, 0.835), 'bend': 1}, arm_b={'t': (-0.20, 0.835), 'bend': -1}),
+         seq=[(p(STAND_F, nod=0.6, breath=1.0, arm_a={'t': (0.70, 1.55), 'bend': 1}, arm_b={'t': (-0.70, 1.55), 'bend': -1}), 2.4, 0.5),
+              (p(STAND_F, nod=-0.7, breath=0.0, arm_a={'t': (-0.13, 1.25), 'bend': -1}, arm_b={'t': (0.13, 1.20), 'bend': 1}), 3.2, 0.8)],
+         poster=0),
+    dict(slug='reflex-superman', props=[MAT],
+         start=p(PRONE, arm_a={'a': (-8.0, -4.0)}, arm_b={'a': (-8.0, -4.0)}),
+         seq=[(p(PRONE, hi=12.0, neck=24.0, head=14.0, arm_a={'a': (10.0, 10.0)}, arm_b={'a': (9.0, 9.0)},
+                 leg_a={'a': (171.0, 171.0), 'foot': 176.0}, leg_b={'a': (172.0, 172.0), 'foot': 177.0}), 1.4, 2.5),
+              (p(PRONE, arm_a={'a': (-8.0, -4.0)}, arm_b={'a': (-8.0, -4.0)}), 1.4, 0.8)]),
+    dict(slug='reflex-curl-up-ball', props=[MAT],
+         start=SUPINE_ANG,
+         seq=[(p(SUPINE_ANG, hi=162.0, neck=128.0, head=112.0,
+                 leg_a={'a': (118.0, -22.0), 'foot': -40.0}, leg_b={'a': (120.0, -20.0), 'foot': -38.0},
+                 arm_a={'a': (62.0, -8.0)}, arm_b={'a': (64.0, -6.0)}), 1.6, 2.5),
+              (SUPINE_ANG, 1.6, 0.8)]),
+    dict(slug='reflex-lizard', view='top', props=[MAT_TOP],
+         start=LIZARD,
+         seq=[(LIZARD_A, 1.6, 1.2), (LIZARD, 1.3, 0.3), (LIZARD_B, 1.6, 1.2), (LIZARD, 1.3, 0.3)], repeat=1),
+    dict(slug='reflex-cross-crawl',
+         start=p(STAND, arm_a={'t': (0.02, 0.84), 'bend': -1}, arm_b={'t': (0.00, 0.84), 'bend': -1},
+                 leg_a={'t': (0.02, 0.07), 'bend': 1}, leg_b={'t': (-0.02, 0.07), 'bend': 1}),
+         seq=[(p(STAND, arm_a={'t': (0.36, 0.98), 'bend': -1}, arm_b={'t': (-0.12, 0.86), 'bend': -1},
+                 leg_a={'t': (0.02, 0.07), 'bend': 1}, leg_b={'t': (0.34, 0.52), 'bend': 1}), 0.9, 0.5),
+              (p(STAND, arm_a={'t': (0.02, 0.84), 'bend': -1}, arm_b={'t': (0.00, 0.84), 'bend': -1},
+                 leg_a={'t': (0.02, 0.07), 'bend': 1}, leg_b={'t': (-0.02, 0.07), 'bend': 1}), 0.8, 0.2),
+              (p(STAND, arm_b={'t': (0.36, 0.98), 'bend': -1}, arm_a={'t': (-0.12, 0.86), 'bend': -1},
+                 leg_b={'t': (-0.02, 0.07), 'bend': 1}, leg_a={'t': (0.34, 0.52), 'bend': 1}), 0.9, 0.5),
+              (p(STAND, arm_a={'t': (0.02, 0.84), 'bend': -1}, arm_b={'t': (0.00, 0.84), 'bend': -1},
+                 leg_a={'t': (0.02, 0.07), 'bend': 1}, leg_b={'t': (-0.02, 0.07), 'bend': 1}), 0.8, 0.2)]),
+    dict(slug='reflex-rocking-on-all-fours', props=[MAT_QUAD],
+         start=QUAD_IK,
+         seq=[(p(QUAD_IK, pelvis=(-0.18, 0.457), lo=14.0, hi=16.0, neck=58.0, head=50.0,
+                 leg_a={'a': (-63.0, -180.0), 'foot': -180.0}, leg_b={'a': (-65.0, -180.0), 'foot': -180.0}), 1.8, 0.8),
+              (p(QUAD_IK, pelvis=(0.07, 0.493), lo=8.0, hi=10.0, neck=-30.0, head=-58.0,
+                 leg_a={'a': (-103.0, -180.0), 'foot': -180.0}, leg_b={'a': (-105.0, -180.0), 'foot': -180.0}), 2.4, 0.8),
+              (QUAD_IK, 1.4, 0.3)]),
+    dict(slug='reflex-slow-crawl', props=[MAT_QUAD],
+         start=QUAD_IK,
+         seq=[(p(QUAD_IK, pelvis=(0.04, 0.495), arm_a={'t': (0.66, 0.035), 'bend': -1},
+                 leg_b={'a': (-74.0, -180.0), 'foot': -180.0}), 1.0, 0.3),
+              (QUAD_IK, 0.9, 0.1),
+              (p(QUAD_IK, pelvis=(0.04, 0.495), arm_b={'t': (0.64, 0.035), 'bend': -1},
+                 leg_a={'a': (-74.0, -180.0), 'foot': -180.0}), 1.0, 0.3),
+              (QUAD_IK, 0.9, 0.1)]),
+    dict(slug='reflex-snow-angel', view='top', props=[MAT_TOP],
+         start=ANGEL_IN,
+         seq=[(ANGEL_OUT, 1.8, 0.6), (ANGEL_IN, 1.8, 0.4)]),
+    dict(slug='reflex-ball-squeeze', props=[STOOL, ('grip', 'hand_a')],
+         start=p(SIT, arm_a={'a': (-80.0, 4.0)}, breath=0.0),
+         seq=[(p(SIT, arm_a={'a': (-80.0, 4.0)}, breath=1.0), 0.5, 2.5), (p(SIT, arm_a={'a': (-80.0, 4.0)}, breath=0.0), 0.5, 0.9)], repeat=3),
+    dict(slug='reflex-heels-and-tiptoes', props=[CHAIR_FRONT],
+         start=p(STAND, arm_a={'t': (0.42, 0.95), 'bend': -1}, leg_a={'t': (0.02, 0.07), 'bend': 1, 'foot': 0.0}, leg_b={'t': (-0.02, 0.07), 'bend': 1, 'foot': 0.0}),
+         seq=[(p(STAND, pelvis=(0.0, 1.00), arm_a={'t': (0.42, 0.95), 'bend': -1},
+                 leg_a={'t': (0.02, 0.15), 'bend': 1, 'foot': -36.0}, leg_b={'t': (-0.02, 0.15), 'bend': 1, 'foot': -36.0}), 1.1, 1.6),
+              (p(STAND, arm_a={'t': (0.42, 0.95), 'bend': -1}, leg_a={'t': (0.02, 0.07), 'bend': 1, 'foot': 0.0}, leg_b={'t': (-0.02, 0.07), 'bend': 1, 'foot': 0.0}), 0.9, 0.2),
+              (p(STAND, pelvis=(-0.04, 0.91), lo=93.0, arm_a={'t': (0.42, 0.95), 'bend': -1},
+                 leg_a={'t': (0.0, 0.07), 'bend': 1, 'foot': 34.0}, leg_b={'t': (-0.04, 0.07), 'bend': 1, 'foot': 34.0}), 1.0, 1.6),
+              (p(STAND, arm_a={'t': (0.42, 0.95), 'bend': -1}, leg_a={'t': (0.02, 0.07), 'bend': 1, 'foot': 0.0}, leg_b={'t': (-0.02, 0.07), 'bend': 1, 'foot': 0.0}), 0.9, 0.4)],
+         repeat=1),
+    dict(slug='reflex-gentle-rocking', props=[MAT],
+         start=p(SUPINE, leg_a=STRAIGHT, leg_b=STRAIGHT),
+         seq=[(p(SUPINE, pelvis=(-0.08, 0.10), leg_a=STRAIGHT, leg_b=STRAIGHT), 0.5, 0.0),
+              (p(SUPINE, leg_a=STRAIGHT, leg_b=STRAIGHT), 0.5, 0.0)], repeat=6),
 ]
 
 _rs = EXERCISES[[e['slug'] for e in EXERCISES].index('rhythmic-stabilization')]

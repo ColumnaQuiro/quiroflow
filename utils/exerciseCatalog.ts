@@ -17,7 +17,7 @@ export interface CatalogText {
   es: string
 }
 
-export type CatalogRegion = 'neck' | 'shoulder' | 'back' | 'hip' | 'leg' | 'breathing'
+export type CatalogRegion = 'neck' | 'shoulder' | 'back' | 'hip' | 'leg' | 'breathing' | 'reflexes'
 
 export interface CatalogExercise {
   slug: string
@@ -44,6 +44,7 @@ export const EXERCISE_CATALOG_REGIONS: { key: CatalogRegion; label: CatalogText 
   { key: 'hip', label: { en: 'Hip', es: 'Cadera' } },
   { key: 'leg', label: { en: 'Knee, ankle and balance', es: 'Rodilla, tobillo y equilibrio' } },
   { key: 'breathing', label: { en: 'Breathing and relaxation', es: 'Respiración y relajación' } },
+  { key: 'reflexes', label: { en: 'Primitive reflexes', es: 'Reflejos primitivos' } },
 ]
 
 const DAILY = { en: 'Daily', es: 'A diario' }
@@ -865,6 +866,155 @@ export const EXERCISE_CATALOG: CatalogExercise[] = [
     reps: { en: '4 breaths', es: '4 respiraciones' },
     frequency: TWICE_DAILY,
   },
+  // ---- primitive reflexes ------------------------------------------------------
+  // Integration exercises for the primitive reflexes, for children and adults
+  // alike. The movement is the same for both; the last line of each, "With
+  // children", is for the adult doing it with a child. Written to describe
+  // the movement, not to promise what it treats.
+  {
+    slug: 'reflex-starfish',
+    region: 'reflexes',
+    name: { en: 'Starfish', es: 'Estrella de mar' },
+    instructions: {
+      en: 'Sit on a chair or stand. Curl in: cross your arms over your chest, cross one ankle over the other and tuck your chin.\nBreathe in slowly and open out like a star: arms up and wide, legs apart, head gently back. Hold for a moment.\nBreathe out as you curl back in, this time with the other arm and leg on top.\nWith children: do it with them, as a starfish closing and opening. Slow and calm, not a jump.',
+      es: 'Siéntate en una silla o ponte de pie. Recógete: cruza los brazos sobre el pecho, cruza un tobillo sobre el otro y baja la barbilla.\nCoge aire despacio y ábrete como una estrella: brazos arriba y abiertos, piernas separadas y la cabeza un poco hacia atrás. Mantén un momento.\nSuelta el aire mientras vuelves a recogerte, ahora con el otro brazo y la otra pierna por encima.\nCon niños: hacedlo juntos, como una estrella de mar que se cierra y se abre. Despacio y tranquilos, sin saltar.',
+    },
+    sets: 1,
+    reps: { en: '5 slow', es: '5 lentas' },
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-hug-and-open',
+    region: 'reflexes',
+    name: { en: 'Hug and open', es: 'Abrazo y apertura' },
+    instructions: {
+      en: 'Stand or sit tall. Breathe in slowly through your nose as you open your arms wide and lift your gaze.\nBreathe out through your mouth as you wrap your arms around yourself in a hug and lower your chin.\nKeep the movement soft and in time with your breath, with the breath out a little longer than the breath in.\nWith children: they can hug a soft toy as they close, and breathe out as if blowing on hot soup.',
+      es: 'De pie o sentado, con la espalda recta. Coge aire despacio por la nariz mientras abres los brazos y levantas la mirada.\nSuelta el aire por la boca mientras te abrazas y bajas la barbilla.\nQue el movimiento sea suave y siga a la respiración, con la salida del aire algo más larga que la entrada.\nCon niños: pueden abrazar un peluche al cerrar y soltar el aire como si soplaran una sopa caliente.',
+    },
+    sets: 1,
+    reps: { en: '6 breaths', es: '6 respiraciones' },
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-superman',
+    region: 'reflexes',
+    name: { en: 'Superman', es: 'Superman' },
+    instructions: {
+      en: 'Lie face down with your arms stretched out in front of you.\nLift your head, arms and legs a little off the floor at the same time, looking at the floor just ahead of your hands. Hold, breathing normally.\nLower slowly and rest.\nWith children: they fly like a superhero for as long as they can without straining. Start with 5 seconds.',
+      es: 'Túmbate boca abajo con los brazos estirados por delante.\nLevanta a la vez un poco la cabeza, los brazos y las piernas, mirando al suelo justo delante de las manos. Mantén respirando con normalidad.\nBaja despacio y descansa.\nCon niños: que vuelen como un superhéroe mientras aguanten sin forzar. Empezad por 5 segundos.',
+    },
+    sets: 1,
+    reps: { en: '5 holds of 5–10 s', es: '5 veces, 5–10 s' },
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-curl-up-ball',
+    region: 'reflexes',
+    name: { en: 'Curl up into a ball', es: 'Bolita' },
+    instructions: {
+      en: 'Lie on your back. Bring both knees to your chest and hug them.\nLift your head and bring your forehead towards your knees, making yourself into a ball. Hold, breathing normally.\nUncurl slowly: head down first, then the legs.\nWith children: a hedgehog rolling into a ball. If they cannot keep the head up, they can rest it and just hug the knees.',
+      es: 'Túmbate boca arriba. Lleva las dos rodillas al pecho y abrázalas.\nLevanta la cabeza y acerca la frente a las rodillas, haciéndote una bola. Mantén respirando con normalidad.\nDesenróscate despacio: primero baja la cabeza y después las piernas.\nCon niños: un erizo que se hace una bola. Si no aguantan la cabeza arriba, pueden apoyarla y solo abrazar las rodillas.',
+    },
+    sets: 1,
+    reps: { en: '5 holds of 5–10 s', es: '5 veces, 5–10 s' },
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-lizard',
+    region: 'reflexes',
+    name: { en: 'Lizard', es: 'Lagartija' },
+    instructions: {
+      en: 'Lie face down with your forehead on the floor and your arms bent at your sides, hands near your shoulders.\nTurn your head to one side. As you do, slide the arm and the knee on that side up towards each other along the floor. The other arm and leg stay long.\nTurn your head to the other side and switch, slowly, like a lizard crawling.\nWith children: on their tummy on the floor or a bed. You can guide the arm and leg the first few times.',
+      es: 'Túmbate boca abajo con la frente en el suelo y los brazos doblados a los lados, con las manos cerca de los hombros.\nGira la cabeza hacia un lado y, a la vez, desliza por el suelo el brazo y la rodilla de ese lado para acercarlos. El otro brazo y la otra pierna se quedan estirados.\nGira la cabeza al otro lado y cambia, despacio, como una lagartija que avanza.\nCon niños: boca abajo en el suelo o en la cama. Las primeras veces puedes guiarles el brazo y la pierna.',
+    },
+    sets: 1,
+    reps: repsEach(6),
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-cross-crawl',
+    region: 'reflexes',
+    name: { en: 'Cross crawl', es: 'Marcha cruzada' },
+    instructions: {
+      en: 'Stand tall. Lift one knee and touch it with the opposite hand.\nLower it and do the same with the other knee and hand, like a slow march.\nKeep a steady rhythm and stay upright. Touching the knee with the opposite elbow is harder.\nWith children: march to a song or a count, and let them hold on to something if they wobble.',
+      es: 'De pie, con la espalda recta. Levanta una rodilla y tócala con la mano contraria.\nBájala y haz lo mismo con la otra rodilla y la otra mano, como una marcha lenta.\nMantén un ritmo regular y el tronco recto. Tocar la rodilla con el codo contrario es más difícil.\nCon niños: marchad al ritmo de una canción o contando, y que se apoyen en algo si se desequilibran.',
+    },
+    sets: 1,
+    reps: repsEach(10),
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-rocking-on-all-fours',
+    region: 'reflexes',
+    name: { en: 'Rocking on all fours', es: 'Balanceo a cuatro patas' },
+    instructions: {
+      en: 'Start on hands and knees, hands under your shoulders and elbows straight.\nLift your head to look up and, at the same time, sit back towards your heels without moving your hands.\nTuck your chin to your chest and rock forward over your hands. Move slowly, with your head leading.\nWith children: a cat looking up at a bird and down at a mouse. Their hands stay flat on the floor.',
+      es: 'Colócate a cuatro patas, con las manos debajo de los hombros y los codos estirados.\nLevanta la cabeza para mirar arriba y, a la vez, échate hacia atrás hacia los talones sin mover las manos.\nLleva la barbilla al pecho y balancéate hacia delante por encima de las manos. Despacio, con la cabeza guiando el movimiento.\nCon niños: un gato que mira arriba a un pájaro y abajo a un ratón. Las manos se quedan planas en el suelo.',
+    },
+    sets: 1,
+    reps: reps(10),
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-slow-crawl',
+    region: 'reflexes',
+    name: { en: 'Slow crawling', es: 'Gateo lento' },
+    instructions: {
+      en: 'On hands and knees, crawl slowly forwards, moving one hand and the opposite knee together.\nLook at the hand that moves forward and keep your back level.\nCrawl a few metres, turn round and come back.\nWith children: crawl alongside them, through a tunnel or over cushions.',
+      es: 'A cuatro patas, gatea despacio hacia delante moviendo a la vez una mano y la rodilla contraria.\nMira la mano que avanza y mantén la espalda recta.\nGatea unos metros, da la vuelta y vuelve.\nCon niños: gatead juntos, por un túnel o por encima de cojines.',
+    },
+    sets: 1,
+    reps: { en: '2 minutes', es: '2 minutos' },
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-snow-angel',
+    region: 'reflexes',
+    name: { en: 'Snow angel', es: 'Ángel en la nieve' },
+    instructions: {
+      en: 'Lie on your back with your arms by your sides and your legs together.\nSlide your arms out and up along the floor towards your head while you open your legs wide, as if making an angel in the snow.\nBring them back together slowly, keeping everything on the floor.\nWith children: first both sides together, then only the right arm and leg, then only the left, then opposite arm and leg.',
+      es: 'Túmbate boca arriba con los brazos a los lados y las piernas juntas.\nDesliza los brazos por el suelo hacia la cabeza mientras abres bien las piernas, como haciendo un ángel en la nieve.\nVuelve a juntarlos despacio, sin despegar nada del suelo.\nCon niños: primero todo a la vez, luego solo el brazo y la pierna derechos, luego los izquierdos y después brazo y pierna contrarios.',
+    },
+    sets: 1,
+    reps: reps(10),
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-ball-squeeze',
+    region: 'reflexes',
+    name: { en: 'Ball squeeze', es: 'Apretar la pelota' },
+    instructions: {
+      en: 'Sit comfortably with a soft ball or a piece of modelling clay in one hand.\nSqueeze it as hard as is comfortable for 3 seconds, then open your fingers wide and stretch them.\nDo the same with the other hand.\nWith children: make little balls of play dough, or squeeze a sponge in the bath.',
+      es: 'Siéntate cómodo con una pelota blanda o un trozo de plastilina en una mano.\nAprieta todo lo que puedas sin molestias durante 3 segundos y luego abre bien los dedos y estíralos.\nHaz lo mismo con la otra mano.\nCon niños: haced bolitas de plastilina o que aprieten una esponja en el baño.',
+    },
+    sets: 1,
+    reps: repsEach(10),
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-heels-and-tiptoes',
+    region: 'reflexes',
+    name: { en: 'Heels and tiptoes', es: 'Talones y puntillas' },
+    instructions: {
+      en: 'Stand barefoot, holding on to a chair or a wall if you need to.\nRise slowly onto your tiptoes and hold for 2 seconds.\nCome down and rock back onto your heels, lifting your toes off the floor, and hold for 2 seconds.\nWith children: walk on tiptoes like a mouse and on heels like a penguin, and let them walk barefoot on different surfaces: grass, sand, a towel.',
+      es: 'De pie y descalzo, apoyándote en una silla o en la pared si lo necesitas.\nSube despacio de puntillas y mantén 2 segundos.\nBaja y échate sobre los talones, levantando los dedos del suelo, y mantén 2 segundos.\nCon niños: caminad de puntillas como un ratón y de talones como un pingüino, y que anden descalzos por superficies distintas: césped, arena, una toalla.',
+    },
+    sets: 1,
+    reps: reps(10),
+    frequency: DAILY,
+  },
+  {
+    slug: 'reflex-gentle-rocking',
+    region: 'reflexes',
+    name: { en: 'Gentle rocking', es: 'Balanceo suave' },
+    instructions: {
+      en: 'Lie on your back, arms relaxed and legs straight. Someone kneels at your feet and holds them gently around the ankles.\nThey push your feet softly towards your head and let them come back, in a steady rhythm of about one push a second, so your whole body rocks a little.\nRelax and let the movement pass through you. Stop if it becomes uncomfortable.\nWith children: the adult does the rocking. Keep it gentle and even, and stop if they tense up or ask to stop.',
+      es: 'Túmbate boca arriba, con los brazos relajados y las piernas estiradas. Otra persona se arrodilla a tus pies y te sujeta suavemente por los tobillos.\nEmpuja con suavidad tus pies hacia la cabeza y los deja volver, con un ritmo constante de un empujón por segundo, de modo que todo el cuerpo se balancee un poco.\nRelájate y deja que el movimiento te recorra. Para si resulta incómodo.\nCon niños: el balanceo lo hace el adulto. Suave y regular, y parad si se tensa o pide parar.',
+    },
+    sets: 1,
+    reps: { en: '2–3 minutes', es: '2–3 minutos' },
+    frequency: DAILY,
+  },
 ]
 
 export const EXERCISE_CATALOG_PROGRAMS: CatalogProgram[] = [
@@ -945,6 +1095,48 @@ export const EXERCISE_CATALOG_PROGRAMS: CatalogProgram[] = [
     name: { en: 'Shoulder: areas that affect it', es: 'Hombro: zonas que influyen' },
     description: { en: 'Thoracic mobility and rib breathing.', es: 'Movilidad torácica y respiración costal.' },
     items: ['thoracic-extension-roller', 'towel-spine-chest-opener', 'lateral-costal-breathing'],
+  },
+  {
+    slug: 'reflexes-children-daily',
+    name: { en: 'Primitive reflexes: daily routine for children', es: 'Reflejos primitivos: rutina diaria para niños' },
+    description: { en: 'About ten minutes a day, done with an adult. Start with the rocking.', es: 'Unos diez minutos al día, con un adulto. Empezad por el balanceo.' },
+    items: ['reflex-gentle-rocking', 'reflex-starfish', 'reflex-superman', 'reflex-curl-up-ball', 'reflex-lizard', 'reflex-rocking-on-all-fours', 'reflex-snow-angel'],
+  },
+  {
+    slug: 'reflexes-adults-daily',
+    name: { en: 'Primitive reflexes: daily routine for adults', es: 'Reflejos primitivos: rutina diaria para adultos' },
+    description: { en: 'About ten minutes a day, slowly and in time with the breath.', es: 'Unos diez minutos al día, despacio y siguiendo la respiración.' },
+    items: ['reflex-hug-and-open', 'reflex-starfish', 'reflex-superman', 'reflex-curl-up-ball', 'reflex-rocking-on-all-fours', 'reflex-cross-crawl'],
+  },
+  {
+    slug: 'reflexes-moro',
+    name: { en: 'Moro reflex', es: 'Reflejo de Moro' },
+    description: { en: 'Opening and closing the whole body with the breath.', es: 'Abrir y cerrar todo el cuerpo siguiendo la respiración.' },
+    items: ['reflex-hug-and-open', 'reflex-starfish'],
+  },
+  {
+    slug: 'reflexes-tonic-labyrinthine',
+    name: { en: 'Tonic labyrinthine reflex', es: 'Reflejo tónico laberíntico' },
+    description: { en: 'Whole-body extension face down and flexion on the back.', es: 'Extensión de todo el cuerpo boca abajo y flexión boca arriba.' },
+    items: ['reflex-superman', 'reflex-curl-up-ball'],
+  },
+  {
+    slug: 'reflexes-asymmetrical-tonic-neck',
+    name: { en: 'Asymmetrical tonic neck reflex', es: 'Reflejo tónico asimétrico del cuello' },
+    description: { en: 'Turning the head with one side of the body, then crossing the midline.', es: 'Girar la cabeza con un lado del cuerpo y después cruzar la línea media.' },
+    items: ['reflex-lizard', 'reflex-cross-crawl'],
+  },
+  {
+    slug: 'reflexes-symmetrical-tonic-neck',
+    name: { en: 'Symmetrical tonic neck reflex', es: 'Reflejo tónico simétrico del cuello' },
+    description: { en: 'On all fours: the head moves up and down apart from the arms and legs.', es: 'A cuatro patas: la cabeza sube y baja sin arrastrar brazos y piernas.' },
+    items: ['reflex-rocking-on-all-fours', 'reflex-slow-crawl'],
+  },
+  {
+    slug: 'reflexes-galant-hands-feet',
+    name: { en: 'Spinal Galant, hands and feet', es: 'Galant espinal, manos y pies' },
+    description: { en: 'Snow angels, the grip of the hand and the soles of the feet.', es: 'Ángel en la nieve, la prensión de la mano y la planta del pie.' },
+    items: ['reflex-snow-angel', 'reflex-ball-squeeze', 'reflex-heels-and-tiptoes'],
   },
 ]
 

@@ -126,12 +126,7 @@ describe('Permissions that are enforced', () => {
 
           cy.task('db:setRolePermissions', { accountId: account.accountId, roleName: 'Front Desk', patch: { packages_edit: true } })
           cy.reload()
-          // By value: the label's price carries formatEur's non-breaking space.
-          cy.get('[data-cy=sell-package-form] select', { timeout: 20000 })
-            .first()
-            .contains('option', 'Bono 5')
-            .invoke('attr', 'value')
-            .then((value) => cy.get('[data-cy=sell-package-form] select').first().select(value!))
+          cy.pickBonoToSell('Bono 5', { timeout: 20000 })
           cy.get('[data-cy=sell-package-form]').contains('button', /^Sell$/).click()
           cy.contains('button', 'Selling…').should('not.exist')
           cy.task('db:packagePurchasesFor', { patientId: p.id }).then((rows: any) => {

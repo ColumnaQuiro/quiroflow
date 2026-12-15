@@ -139,6 +139,16 @@ export function useGrowthLeadThread() {
   // slower answer land under B's name.
   let wanted: string | null = null
 
+  // Leads whose draft has been approved and is on its way. The server still
+  // holds the draft until the send is through (approveDraft), so any read in
+  // between would bring the card back over the message it already became.
+  const approving = new Set<string>()
+  function withoutApproved(t: LeadThread): LeadThread
+  function withoutApproved(t: LeadThread | null): LeadThread | null
+  function withoutApproved(t: LeadThread | null) {
+    return t && approving.has(t.id) && t.draft ? { ...t, draft: null, draftAt: null } : t
+  }
+
   /**
    * Opens a lead's thread, or with `silent` re-reads the one already open.
    *
@@ -158,12 +168,12 @@ export function useGrowthLeadThread() {
     }
     wanted = leadId
     failed.value = false
-    if (thread.value?.id !== leadId) thread.value = cache.get(leadId) ?? null
+    if (thread.value?.id !== leadId) thread.value = withoutApproved(cache.get(leadId) ?? null)
     if (!thread.value) loading.value = true
     try {
       const next = await fetchThread(leadId, !!opts.silent)
       if (wanted !== leadId) return
-      thread.value = next
+      thread.value = withoutApproved(next)
     } catch {
       if (wanted !== leadId) return
       // A failed background refresh keeps what is on screen; only with
@@ -328,10 +338,27 @@ export function useGrowthLeadThread() {
    * somebody sends twice, and /api/whatsapp/inbox-send is the same route the
    * composer uses to type a reply by hand -- it should know nothing about
    * drafts.
+   *
+   * The card leaves the moment it is approved, though: the message it became
+   * is already in the thread with its clock, and a card still asking for
+   * approval under it (until the first tick, when the send and the re-read
+   * were done) read as not sent yet. A send that fails puts it back, with
+   * the text that was approved, to be sent again.
    */
   async function approveDraft(leadId: string, text: string) {
-    const sent = await reply(leadId, text)
-    if (sent) await discardDraft(leadId)
+    const current = thread.value?.id === leadId ? thread.value : null
+    const draftAt = current?.draftAt ?? null
+    approving.add(leadId)
+    if (current) thread.value = withoutApproved(current)
+    let sent = false
+    try {
+      sent = await reply(leadId, text)
+      if (sent) await discardDraft(leadId)
+    } finally {
+      approving.delete(leadId)
+      const now = thread.value
+      if (!sent && now?.id === leadId && !now.draft) thread.value = { ...now, draft: text, draftAt }
+    }
     return sent
   }
 

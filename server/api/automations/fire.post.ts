@@ -27,6 +27,14 @@ interface FireBody {
   tag?: string
   /** patient.type_added / patient.type_removed: which type. Raised by /api/patient-types/assign itself; accepted here too. */
   typeId?: string
+  /**
+   * appointment.booked only: the desk unticked "Enviar confirmación por
+   * WhatsApp", which means nothing goes to the patient because of this
+   * booking -- so no "Reserva una cita" rule starts. Runs already in flight
+   * still hear the event (a drip that stops once they book must stop).
+   * The box used to hold back only the confirmation itself.
+   */
+  quiet?: boolean
 }
 
 export default defineEventHandler(async (event) => {
@@ -61,6 +69,8 @@ export default defineEventHandler(async (event) => {
   if (inAccount && body.triggerEvent === 'appointment.completed' && body.appointmentId) {
     await fireReferredVisitTrigger(service, accountId, body.appointmentId, origin)
   }
+
+  if (body.quiet === true && body.triggerEvent === 'appointment.booked') return { fired: 0 }
 
   const rules = await rulesForRaisedEvent(supabase, accountId, body.triggerEvent)
 

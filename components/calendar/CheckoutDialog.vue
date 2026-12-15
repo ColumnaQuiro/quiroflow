@@ -332,6 +332,20 @@ const nextTypeTouched = ref(false)
 const nextTypes = computed(() => props.panel?.appointmentTypes ?? [])
 const nextType = computed(() => nextTypes.value.find((x) => x.id === nextTypeId.value) ?? null)
 const nextTypeName = computed(() => nextType.value?.name ?? (nextTypeId.value && nextTypeId.value === a.value.appointment_type_id ? (a.value.appointment_types?.name ?? '') : ''))
+// The "Reserva una cita" automations the next visit would start, named under
+// "Enviar confirmación" and held back with it (fire's `quiet`): the first time
+// ticked, else a week from now, which is all the filters need of the time.
+const bookedAutomations = useBookedAutomationsPreview(() => {
+  const first = [...picked.value].sort((x, y) => x.getTime() - y.getTime())[0] ?? null
+  return {
+    patientId: a.value.patient_id,
+    appointmentTypeId: nextTypeId.value || null,
+    practitionerId: first ? whoOf(first) : a.value.practitioner_id,
+    clinicId: a.value.clinic_id ?? null,
+    startsAt: first ?? new Date(Date.now() + 7 * 86_400_000),
+  }
+})
+const bookedAutomationList = computed(() => bookedAutomations.value.join(', '))
 /** The next visit's length with this practitioner: their override of the type, if any. */
 function durationFor(who: string | null): number {
   const type = nextType.value
@@ -939,7 +953,7 @@ async function bookNext(start: Date): Promise<string | null> {
     error.value = err?.message ?? t('Could not book the next visit.', 'No se ha podido reservar la próxima cita.')
     return null
   }
-  fire('appointment.booked', { patientId: a.value.patient_id, appointmentId: created.id })
+  fire('appointment.booked', { patientId: a.value.patient_id, appointmentId: created.id, quiet: !sendConfirmation.value })
   return created.id
 }
 
@@ -1611,10 +1625,16 @@ watch(billingOpen, (open) => {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
             {{ t('Pick on the calendar', 'Elegir en el calendario') }}
           </button>
-          <label v-if="!readOnly && !booked.length" class="flex items-center gap-3 text-[12.5px] text-ink-muted">
-            <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>
-            <SettingsToggle v-model="sendConfirmation" :aria-label="t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp')" data-cy="checkout-send-confirmation" />
-          </label>
+          <div v-if="!readOnly && !booked.length" class="flex flex-col gap-1">
+            <label class="flex items-center gap-3 text-[12.5px] text-ink-muted">
+              <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>
+              <SettingsToggle v-model="sendConfirmation" :aria-label="t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp')" data-cy="checkout-send-confirmation" />
+            </label>
+            <!-- The clinic's own "booked" automations go with the switch, on or off. -->
+            <p v-if="bookedAutomationList" class="text-[12px] leading-snug text-ink-muted" data-cy="checkout-booked-automations">
+              {{ sendConfirmation ? t(`Also sent: ${bookedAutomationList}`, `También se envía: ${bookedAutomationList}`) : t(`Not sent either: ${bookedAutomationList}`, `Tampoco se enviará: ${bookedAutomationList}`) }}
+            </p>
+          </div>
           </template>
           <p v-if="booked.length === 1" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`Booked ${whenLabel(booked[0]!)}`, `Reservada ${whenLabel(booked[0]!)}`) }}</p>
           <p v-else-if="booked.length" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`${booked.length} visits booked`, `${booked.length} citas reservadas`) }}</p>

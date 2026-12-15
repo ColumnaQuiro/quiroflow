@@ -446,6 +446,21 @@ function clearPatient() {
 }
 const initials = (p: PatientOption) => `${p.first_name?.[0] ?? ''}${p.last_name?.[0] ?? ''}`.toUpperCase()
 
+// The "Reserva una cita" automations this visit would start: named under
+// "Enviar confirmación", and held back with it when it is unticked (fire's
+// `quiet`). A new patient is asked about as someone with no history yet.
+const bookedAutomations = useBookedAutomationsPreview(() => {
+  if (patientMode.value === 'existing' && !selectedPatient.value) return null
+  return {
+    patientId: patientMode.value === 'existing' ? (selectedPatient.value?.id ?? null) : null,
+    appointmentTypeId: appointmentTypeId.value || null,
+    practitionerId: practitionerId.value || null,
+    clinicId: clinicId.value ?? null,
+    startsAt: validTime.value ? startsAt.value : null,
+  }
+})
+const bookedAutomationList = computed(() => bookedAutomations.value.join(', '))
+
 const newPatientFirstName = ref('')
 const newPatientLastName = ref('')
 const newPatientEmail = ref('')
@@ -853,7 +868,7 @@ async function book(requested: Date[]) {
     if (i === 0) firstAppointmentId = created.id
     createdIds.push(created.id)
     bookedHere.set(bookedKey(patientId, occStart), created.id)
-    fire('appointment.booked', { patientId, appointmentId: created.id })
+    fire('appointment.booked', { patientId, appointmentId: created.id, quiet: !sendConfirmation.value })
   }
   // One booking, one confirmation. A series -- a care plan's visits -- is one
   // message too: the first visit's confirmation and the list of every date,
@@ -1196,10 +1211,16 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       </div>
 
       <div class="create-footer flex shrink-0 flex-col gap-3 border-t border-line bg-surface px-5 py-3 sm:px-6">
-        <label class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
-          <input v-model="sendConfirmation" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-send-confirmation" />
-          {{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}
-        </label>
+        <div class="flex flex-col">
+          <label class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
+            <input v-model="sendConfirmation" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-send-confirmation" />
+            {{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}
+          </label>
+          <!-- What else the box decides: the clinic's own "booked" automations go with it, ticked or not. -->
+          <p v-if="bookedAutomationList" class="pl-6 text-[12.5px] leading-snug text-ink-muted" data-cy="create-booked-automations">
+            {{ sendConfirmation ? t(`Also sent: ${bookedAutomationList}`, `También se envía: ${bookedAutomationList}`) : t(`Not sent either: ${bookedAutomationList}`, `Tampoco se enviará: ${bookedAutomationList}`) }}
+          </p>
+        </div>
         <label v-if="typeDeposit && !collectPayment && repeat === 'none'" class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
           <input v-model="askDeposit" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-ask-deposit" />
           <span>

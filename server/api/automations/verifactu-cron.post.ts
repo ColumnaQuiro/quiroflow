@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import { sendPendingRecords } from '~/server/utils/verifactuSender'
 import { syncVerifactuFees } from '~/server/utils/verifactuFee'
 import { sendVerifactuAlerts } from '~/server/utils/verifactuAlerts'
+import { isVerifactuHousekeepingTick, verifactuTransmittingAccountIds } from '~/utils/verifactuTick'
 
 // Sends registros de facturación to the AEAT.
 //
@@ -52,9 +53,21 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const owing = (summary ?? [])
-    .filter((row) => Number(row.outstanding) > 0)
-    .slice(0, MAX_ACCOUNTS_PER_TICK)
+  const owingAll = (summary ?? []).filter((row) => Number(row.outstanding) > 0)
+
+  // Only the clinics with VeriFactu on: one read for all of them, instead of
+  // sendPendingRecords and the record alerts each reading the clinic's mode
+  // to find it off (verifactuTransmittingAccountIds). Should that read fail,
+  // every owing clinic goes through as before -- each still checks its own
+  // mode -- so a failure costs queries, never a record left unsent.
+  const { data: modes, error: modesError } = owingAll.length
+    ? await supabase.from('accounts').select('id, verifactu_mode').in('id', owingAll.map((row) => row.account_id))
+    : { data: [], error: null }
+  if (modesError) console.error('[verifactu-cron] could not read which clinics have VeriFactu on:', modesError.message)
+  const transmitting = modesError
+    ? owingAll.map((row) => row.account_id)
+    : verifactuTransmittingAccountIds(owingAll, modes ?? [])
+  const owing = transmitting.slice(0, MAX_ACCOUNTS_PER_TICK)
 
   const results: Record<string, unknown>[] = []
 
@@ -62,37 +75,40 @@ export default defineEventHandler(async (event) => {
   // each clinic is its own envelope anyway -- and the AEAT's pace is per
   // sender, so firing them in parallel would spend the whole allowance in one
   // tick and get the next one refused.
-  for (const row of owing) {
+  for (const accountId of owing) {
     try {
-      const r = await sendPendingRecords(supabase, row.account_id, secretKey)
-      results.push({ account: row.account_id, ...r })
+      const r = await sendPendingRecords(supabase, accountId, secretKey)
+      results.push({ account: accountId, ...r })
     } catch (err) {
       // One clinic's failure must not stop the others. The records stay owed
       // and the next tick tries again; nothing is lost by moving on. Logged,
       // which also reaches Sentry: a tick's response is read by nobody.
-      console.error(`[verifactu-cron] sending for account ${row.account_id} failed:`, err instanceof Error ? err.message : String(err))
+      console.error(`[verifactu-cron] sending for account ${accountId} failed:`, err instanceof Error ? err.message : String(err))
       results.push({
-        account: row.account_id,
+        account: accountId,
         error: err instanceof Error ? err.message : String(err),
       })
     }
   }
 
+  // The day-scale checks (certificates, documents awaiting review, the fee)
+  // only every quarter hour: isVerifactuHousekeepingTick.
+  const housekeeping = isVerifactuHousekeepingTick(new Date())
+
   // Someone is told: owners by email, and Sentry, once per record still not
   // accepted fifteen minutes after it was generated, and once per certificate
   // at 30 and 7 days from expiry (server/utils/verifactuAlerts.ts). Every
-  // clinic that owes something, not only the ones this tick got round to.
-  // After the sends, so a record this tick got accepted is not reported.
-  const alerts = await sendVerifactuAlerts(
-    supabase,
-    (summary ?? []).filter((row) => Number(row.outstanding) > 0).map((row) => row.account_id),
-    secretKey,
-  )
+  // clinic that transmits and owes something, not only the ones this tick got
+  // round to. After the sends, so a record this tick got accepted is not
+  // reported.
+  const alerts = await sendVerifactuAlerts(supabase, transmitting, secretKey, { housekeeping })
 
-  // Also on every tick's response, as before. A certificate that expires
+  // On the response too, whenever it is checked. A certificate that expires
   // stops transmission, and under VERI*FACTU that failure looks identical to
   // a quiet week.
-  const { data: expiring } = await supabase.rpc('verifactu_certificates_expiring', { p_within_days: 30 })
+  const { data: expiring } = housekeeping
+    ? await supabase.rpc('verifactu_certificates_expiring', { p_within_days: 30 })
+    : { data: null }
 
   // Parked records, on every tick, beside the expiring certificate and for the
   // same reason: under VERI*FACTU a record nobody is sending looks exactly
@@ -101,15 +117,18 @@ export default defineEventHandler(async (event) => {
   const parked = (summary ?? []).reduce((n, row) => n + Number(row.parked ?? 0), 0)
 
   // The VeriFactu fee, in step with who is live and how many locations they
-  // have. Here because this already runs every minute; a tick where nothing
-  // changed is one query and no Stripe call. Never allowed to fail the tick:
-  // billing is not a reason to stop sending records.
+  // have. Here because this cron already runs all day; on the housekeeping
+  // ticks only, since a fee a quarter hour late changes no invoice. A tick
+  // where nothing changed is one query and no Stripe call. Never allowed to
+  // fail the tick: billing is not a reason to stop sending records.
   let fee: unknown
-  try {
-    fee = await syncVerifactuFees(supabase)
-  } catch (err) {
-    console.error('[verifactu-cron] fee sync failed:', err instanceof Error ? err.message : String(err))
-    fee = { error: err instanceof Error ? err.message : String(err) }
+  if (housekeeping) {
+    try {
+      fee = await syncVerifactuFees(supabase)
+    } catch (err) {
+      console.error('[verifactu-cron] fee sync failed:', err instanceof Error ? err.message : String(err))
+      fee = { error: err instanceof Error ? err.message : String(err) }
+    }
   }
 
   // No platform-wide environment to report any more: each clinic's mode is

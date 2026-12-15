@@ -179,14 +179,19 @@ export async function draftLeadReply(
 
   // Nothing to answer. Better than drafting a greeting nobody asked for and
   // presenting it as a reply to something.
-  if (history.length === 0 || history[history.length - 1]!.role !== 'user') {
-    return { status: 'nothing_to_answer' }
-  }
-
   // The newest inbound message this draft answers. Recorded with the draft so
   // the tick knows it has already read this far, and does not write another
   // one the moment somebody discards this.
   const newestInboundAt = [...ordered].reverse().find((m: { direction: string }) => m.direction === 'inbound')?.created_at ?? null
+
+  if (history.length === 0 || history[history.length - 1]!.role !== 'user') {
+    // Someone answered after them, so nothing to answer -- recorded, or the
+    // tick sends this lead here again every minute while their message is in
+    // WhatsApp's 24-hour window (as patientReplyDraft.ts did until 15 Dec
+    // 2026). Only the mark moves: a draft already waiting stays.
+    if (newestInboundAt) await supabase.from('leads').update({ ai_drafted_through_at: newestInboundAt }).eq('id', leadId).eq('account_id', accountId)
+    return { status: 'nothing_to_answer' }
+  }
 
   // Read as answered, with nothing sent or drafted: the tick moves past it.
   const leaveAlone = async (): Promise<DraftOutcome> => {

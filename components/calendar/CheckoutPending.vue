@@ -39,7 +39,6 @@ const props = defineProps<{
 const shows = (part: 'forms' | 'bono' | 'note') => !props.parts || props.parts.includes(part)
 
 const t = useT()
-const supabase = useSupabaseClient()
 const store = useAccountStore()
 const { can } = usePermission()
 const { formatShortDate } = useDates()
@@ -60,16 +59,15 @@ const sentIds = ref<string[]>([])
 const sendingId = ref<string | null>(null)
 const sendError = ref<{ id: string; message: string } | null>(null)
 
+// The forms, whether they are a minor and their number come with everything
+// else the visit's window reads on opening (useAppointmentOpen).
+const open = useAppointmentOpen()
 onMounted(async () => {
   if (!shows('forms')) return
-  const [docRows, patient, number] = await Promise.all([
-    supabase.from('patient_docs').select('id, title, language, public_token, created_at, fields').eq('patient_id', props.patientId).is('completed_at', null).order('created_at', { ascending: false }).limit(10),
-    supabase.from('patients').select('is_minor').eq('id', props.patientId).maybeSingle<{ is_minor: boolean | null }>(),
-    supabase.from('patient_contact_numbers').select('country_code, number').eq('patient_id', props.patientId).order('created_at').limit(1).maybeSingle<{ country_code: string; number: string }>(),
-  ])
-  docs.value = ((docRows.data ?? []) as (PendingDoc & { fields: unknown })[]).filter((d) => docAsksSomething(d.fields)).map((d) => ({ id: d.id, title: d.title, language: d.language, public_token: d.public_token, created_at: d.created_at }))
-  isMinor.value = !!patient.data?.is_minor
-  phone.value = number.data ? toE164(number.data.number, number.data.country_code) : null
+  const patient = (await open.load(props.appointmentId).catch(() => null))?.patient ?? null
+  docs.value = (patient?.pending_docs ?? []).filter((d) => docAsksSomething(d.fields)).map((d) => ({ id: d.id, title: d.title, language: d.language, public_token: d.public_token, created_at: d.created_at }))
+  isMinor.value = !!patient?.is_minor
+  phone.value = patient?.phone ? toE164(patient.phone.number, patient.phone.country_code) : null
 })
 
 // Both senders refuse a minor (inboxSend), so the button is not offered for one.

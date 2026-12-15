@@ -361,54 +361,36 @@ function chooseNextType(id: string) {
 const planLabel = computed(() => (plan.value ? carePlanCadenceLabel(plan.value, t) : ''))
 const hasNext = computed(() => futures.value.length > 0)
 
+// The type's stage, the room, the plan, where this visit sits on it and the
+// visits after it: read with everything else this window reads on opening
+// (useAppointmentOpen), one request where there were five. A failed read
+// leaves them empty, as each of the five did on its own.
+const open = useAppointmentOpen()
+// Closed, it forgets what it read: opened again, it shows what is true then.
+onBeforeUnmount(() => open.forget(a.value.id))
 onMounted(async () => {
   const typeId = a.value.appointment_type_id
-  const [type, plans, future, room] = await Promise.all([
-    typeId ? supabase.from('appointment_types').select('stage').eq('id', typeId).maybeSingle() : Promise.resolve({ data: null, error: null }),
-    supabase
-      .from('care_plans')
-      .select('id, name, frequency_value, frequency_unit, visits_per_period, total_visits, started_at, visit_markers, next_phases')
-      .eq('patient_id', a.value.patient_id)
-      .order('created_at', { ascending: false })
-      .limit(1),
-    supabase
-      .from('appointments')
-      .select('id, starts_at, ends_at, appointment_types(name, color), team_members(full_name)')
-      .eq('patient_id', a.value.patient_id)
-      .eq('status', 'booked')
-      .is('deleted_at', null)
-      .gt('starts_at', new Date(Math.max(Date.now(), new Date(a.value.ends_at).getTime())).toISOString())
-      .order('starts_at')
-      .limit(6),
-    a.value.room_id ? supabase.from('calendar_resources').select('name').eq('id', a.value.room_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
-  ])
-  carryType.value = !!typeId && !type.error && !ONE_OFF_STAGES.includes((type.data as { stage?: string } | null)?.stage ?? '')
+  const data = await open.load(a.value.id).catch(() => null)
+  carryType.value = !!typeId && !!data && !ONE_OFF_STAGES.includes(data.appointment?.stage ?? '')
   // The next visit is of this one's type unless the desk picks another; a
   // one-off (a first visit, a report) is not repeated, so it starts empty.
   if (!nextTypeTouched.value) nextTypeId.value = carryType.value ? (typeId ?? '') : ''
-  plan.value = ((plans.data ?? [])[0] as unknown as Plan | undefined) ?? null
-  futures.value = (future.data ?? []) as typeof futures.value
-  roomName.value = (room.data as { name?: string | null } | null)?.name ?? null
-  await Promise.all([proposeSlots(), readPlanPosition()])
+  plan.value = (data?.plan?.care_plan as unknown as Plan | null | undefined) ?? null
+  futures.value = (data?.plan?.future ?? []) as typeof futures.value
+  roomName.value = data?.appointment?.room_name ?? null
+  await Promise.all([proposeSlots(), readPlanPosition(data?.plan?.visit_number ?? 0)])
 })
 
 /**
  * Where this visit sits on the plan: the Nth since it started that was not
  * cancelled, missed or deleted -- the rule care_plan_marked_visits numbers
- * visits by -- and the next marked visit after it ("Re-exam on visit 18").
+ * visits by, counted by appointment_open -- and the next marked visit after
+ * it ("Re-exam on visit 18").
  */
-async function readPlanPosition() {
+async function readPlanPosition(count: number) {
   const p = plan.value
   if (!p || new Date(p.started_at).getTime() > new Date(a.value.starts_at).getTime()) return
-  const { count } = await supabase
-    .from('appointments')
-    .select('id', { count: 'exact', head: true })
-    .eq('patient_id', a.value.patient_id)
-    .is('deleted_at', null)
-    .not('status', 'in', '(cancelled,no_show)')
-    .gte('starts_at', p.started_at)
-    .lte('starts_at', a.value.starts_at)
-  visitNumber.value = count ?? 0
+  visitNumber.value = count
   if (!visitNumber.value) return
   void readPlanEnding(p)
   const markers = Array.isArray(p.visit_markers) ? p.visit_markers : []
@@ -1189,8 +1171,11 @@ function onBillingCompleted() {
   charged.value = true
   emit('changed')
 }
-watch(billingOpen, (open) => {
-  if (!open) checkoutKey.value++
+watch(billingOpen, (isOpen) => {
+  if (isOpen) return
+  // Not from what the window read when it opened (useAppointmentOpen).
+  open.forget(a.value.id)
+  checkoutKey.value++
 })
 </script>
 

@@ -131,7 +131,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 // Whether this patient is getting our WhatsApps at all (useWhatsappReach): a
 // reminder that never arrived is the likeliest reason a visit is missed.
-const { unreachableSince } = useWhatsappReach(() => ({ accountId: store.accountId, patientId: props.appointment.patient_id }))
+const { unreachableSince } = useWhatsappReach(() => ({ accountId: store.accountId, patientId: props.appointment.patient_id, appointmentId: props.appointment.id }))
 const unreachableText = computed(() => (unreachableSince.value ? whatsappUnreachableText(unreachableSince.value, t) : null))
 const { fire } = useAutomations()
 const t = useT()
@@ -605,17 +605,21 @@ watch(
     if (rows) activity.value = rows
   },
 )
+// On opening it comes with everything else the visit's window reads
+// (useAppointmentOpen); after a change to the same visit, the trail alone is
+// read again.
+const open = useAppointmentOpen()
+// Closed, it forgets what it read: opened again, it shows what is true then.
+onBeforeUnmount(() => open.forget(props.appointment.id))
+let activityReadFor: string | null = null
 async function loadActivity() {
   if (props.activity) return
   const id = props.appointment.id
-  const { data } = await supabase
-    .from('audit_logs')
-    .select('summary, created_at, actor, team_members(full_name)')
-    .eq('entity_type', 'appointment')
-    .eq('entity_id', id)
-    .order('created_at', { ascending: true })
+  const again = activityReadFor === id
+  activityReadFor = id
+  const data = await open.load(id, again ? { parts: ['activity'], fresh: true } : {}).catch(() => null)
   if (props.appointment.id !== id) return
-  activity.value = (data as unknown as ActivityRow[]) ?? []
+  activity.value = (data?.activity as ActivityRow[] | null | undefined) ?? []
 }
 // Every write in this panel comes back as a new appointment prop, so a change
 // to any logged field reloads the trail.

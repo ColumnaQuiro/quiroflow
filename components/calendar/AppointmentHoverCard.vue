@@ -49,7 +49,7 @@ const t = useT()
 const { formatShortDate } = useDates()
 const { can } = usePermission()
 const { stageLine } = useStageLabels()
-const { facts } = useAppointmentFacts(() => props.appointment)
+const { facts } = useAppointmentFacts(() => props.appointment, { parts: ['facts'] })
 const { availableCents, activePackages } = usePatientFinancialSummary(() => props.appointment.patient_id)
 // The one bono this visit names, when it is someone else's shared with the
 // patient (a family bono): whose it is. The calendar's own range read counts

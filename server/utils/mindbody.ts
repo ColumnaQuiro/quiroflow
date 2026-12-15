@@ -212,7 +212,7 @@ export async function mindbodyCheckConnection(conn: MindbodyConnection): Promise
   if (site?.Id !== undefined && String(site.Id) !== conn.siteId) {
     throw new MindbodyError(`Mindbody answered for site ${site.Id}, not ${conn.siteId}: QuiroFlow cannot read that site yet. Check the site id.`, 400)
   }
-  const page = await mindbodyGet<{ PaginationResponse?: { TotalResults?: number } }>(conn, '/client/clients', { limit: 1 })
+  const page = await mindbodyGet<{ PaginationResponse?: { TotalResults?: number } }>(conn, '/client/clients', { limit: 1, includeInactive: true })
   const clients = { total: Number(page.PaginationResponse?.TotalResults ?? 0) }
   if (!clients.total) {
     throw new MindbodyError('That staff login sees no clients in Mindbody. Use the login of a staff member who can view and edit clients (the owner\'s, or a manager\'s).', 400)

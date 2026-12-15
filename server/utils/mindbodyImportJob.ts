@@ -188,14 +188,17 @@ export async function dropMindbodySnapshot(admin: Admin, accountId: string) {
 // --- reading Mindbody ----------------------------------------------------------------
 
 /** The paged site-wide lists: where each is, and what its rows are called in the answer. */
-const PAGED: Partial<Record<MindbodyListName, { path: string; key: string; keep: readonly string[] }>> = {
+const PAGED: Partial<Record<MindbodyListName, { path: string; key: string; keep: readonly string[]; params?: Record<string, string | boolean> }>> = {
   site: { path: '/site/sites', key: 'Sites', keep: KEEP.site },
   locations: { path: '/site/locations', key: 'Locations', keep: KEEP.locations },
   programs: { path: '/site/programs', key: 'Programs', keep: KEEP.programs },
   sessiontypes: { path: '/site/sessiontypes', key: 'SessionTypes', keep: KEEP.sessiontypes },
   staff: { path: '/staff/staff', key: 'StaffMembers', keep: KEEP.staff },
   services: { path: '/sale/services', key: 'Services', keep: KEEP.services },
-  clients: { path: '/client/clients', key: 'Clients', keep: KEEP.clients },
+  // Inactive clients are left out unless asked for, and they are most of a
+  // site's history: the sandbox lists 4,538 clients without it and 15,451
+  // with it, and 26,021 of its 36,010 appointments are with the others.
+  clients: { path: '/client/clients', key: 'Clients', keep: KEEP.clients, params: { includeInactive: true } },
 }
 
 const yearOf = (now: Date) => now.getUTCFullYear()
@@ -236,7 +239,7 @@ export async function mindbodyReadInto(
       // The site list is not the user's: it needs no staff login.
       const res = list === 'site'
         ? { rows: (await mindbodyGet<{ Sites?: Row[] }>(conn, paged.path, {}, { staff: false })).Sites ?? [], total: 1 }
-        : await mindbodyPage<Row>(conn, paged.path, paged.key, (page - 1) * 200)
+        : await mindbodyPage<Row>(conn, paged.path, paged.key, (page - 1) * 200, paged.params)
       await saved(list, page, res.rows.map((r) => pick(r, paged.keep)))
       if (page === 1) p.pageCount = Math.max(1, Math.ceil(res.total / 200))
       p.done = (p.done ?? 0) + 1

@@ -168,6 +168,8 @@ describe('reading a site', () => {
     const s = await mindbodySnapshotFrom(store, { readAt: now.toISOString(), siteId: '-99', pass: (progress as { pass: string }).pass }, MINDBODY_LISTS)
     expect(s.site).toEqual({ Id: -99, Name: 'Test site', TimeZone: 'America/Los_Angeles', CurrencyIsoCode: 'USD' })
     expect(s.clients).toHaveLength(3)
+    // Inactive clients are asked for too: Mindbody leaves them out otherwise.
+    expect(calls.find((c) => c.url.pathname.endsWith('/client/clients'))!.url.searchParams.get('includeInactive')).toBe('true')
     expect(s.appointments).toHaveLength(1)
     expect(s.sales).toHaveLength(1)
     expect(s.sales[0]!.PurchasedItems![0]).toEqual({ Id: 1500, TotalAmount: 400 })

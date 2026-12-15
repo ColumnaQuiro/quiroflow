@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
-import { methodLabelEs, visitChargedCents, type PeriodVisit } from '~/utils/visitsExport'
+import { methodLabelEs, visitChargedCents, visitMoneyInCents, visitPrepaidCents, type PeriodVisit } from '~/utils/visitsExport'
 import { mapWithConcurrency } from './concurrency'
 
 // Every appointment of a period with what the visits list needs beside it
@@ -81,10 +81,10 @@ export async function loadPeriodVisits(supabase: SupabaseClient<Database>, accou
   const sessions = perChunk.flatMap((c) => c.sessions)
 
   // How each receipt was paid, and the facturas issued for those payments.
-  type Payment = { id: string; invoice_id: string | null; method: string }
+  type Payment = { id: string; invoice_id: string | null; method: string; amount_cents: number }
   const payments = (
     await mapWithConcurrency(chunks(invoices.map((i) => i.id)), 4, async (ids) => {
-      const { data, error } = await supabase.from('payments').select('id, invoice_id, method').in('invoice_id', ids)
+      const { data, error } = await supabase.from('payments').select('id, invoice_id, method, amount_cents').in('invoice_id', ids)
       if (error) throw createError({ statusCode: 500, statusMessage: error.message })
       return (data ?? []) as Payment[]
     })
@@ -111,6 +111,7 @@ export async function loadPeriodVisits(supabase: SupabaseClient<Database>, accou
     const session = sessionByAppt.get(a.id)
     const paid = receipts.flatMap((r) => paymentsByInvoice.get(r.id) ?? [])
     const charged = visitChargedCents(receipts.map((r) => r.total_cents), session ? session.amount_cents : null)
+    const receiptsAllPaid = receipts.length > 0 && receipts.every((r) => r.status === 'paid')
     return {
       id: a.id,
       starts_at: a.starts_at,
@@ -127,7 +128,9 @@ export async function loadPeriodVisits(supabase: SupabaseClient<Database>, accou
       type: a.appointment_types?.name ?? '',
       clinic: a.clinics?.name ?? '',
       charged_cents: charged,
-      paid: receipts.length ? receipts.every((r) => r.status === 'paid') : null,
+      money_in_cents: visitMoneyInCents(paid),
+      prepaid_cents: visitPrepaidCents({ chargedCents: charged, hasSession: !!session, receiptsAllPaid, paymentMethods: paid.map((p) => p.method) }),
+      paid: receipts.length ? receiptsAllPaid : null,
       receipt_numbers: receipts.map((r) => r.invoice_number),
       methods: [...new Set(paid.map((p) => methodLabelEs(p.method, methodName.get(p.method))))],
       bono: session ? session.package_purchases?.package_name || 'Bono' : null,

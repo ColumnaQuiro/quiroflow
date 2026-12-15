@@ -89,7 +89,7 @@ describe('Gestoría export', () => {
 
           cy.request({ method: 'POST', url: '/api/reports/visits-export', body: { from, to } }).then((res) => {
             expect(res.body.count).to.eq(2)
-            expect(res.body.csv).to.contain('DNI/NIE').and.contain('12345678Z').and.contain('Importe').and.not.contain('Reservada')
+            expect(res.body.csv).to.contain('DNI/NIE').and.contain('12345678Z').and.contain('Importe cobrado').and.contain('Pagado con bono o saldo').and.not.contain('Reservada')
           })
           cy.request({ method: 'POST', url: '/api/reports/visits-export', body: { from, to, allStatuses: true } }).then((res) => {
             expect(res.body.count).to.eq(4)

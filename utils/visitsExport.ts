@@ -36,6 +36,19 @@ export interface PeriodVisit {
   clinic: string
   /** What the visit was charged (visitChargedCents): its receipts' total, or the bono session's value when it has no receipt. Null when nothing was charged. */
   charged_cents: number | null
+  /**
+   * Money that came in for this visit: the payments on its receipts, in cash,
+   * card, transfer or any method that brings money. Credit on account and
+   * write-offs are not money arriving (20260924095218), so they are left out,
+   * which is what Informes > Ingresos counts as takings too.
+   */
+  money_in_cents: number
+  /**
+   * The value of the visit when it was paid out of something bought before
+   * (visitPrepaidCents): its bono session, credit on account, or a receipt
+   * imported already paid with no payment behind it. Null otherwise.
+   */
+  prepaid_cents: number | null
   /** Every receipt paid; false while one is still open; null with no receipt. */
   paid: boolean | null
   receipt_numbers: string[]
@@ -127,8 +140,31 @@ export interface VisitRowsOptions {
   money?: boolean
 }
 
+/**
+ * A visit paid out of something bought before: a bono session here, a
+ * receipt settled from credit on account, or a receipt already paid when it
+ * arrived that no payment ever settled -- the shape of a session another
+ * program drew from a bono, imported. The money for it came in on the day the
+ * bono (or the credit) was paid, so the visit itself brought none. A
+ * write-off is not that: nobody paid it, before or since.
+ */
+export function visitPrepaidCents(input: { chargedCents: number | null; hasSession: boolean; receiptsAllPaid: boolean; paymentMethods: readonly string[] }): number | null {
+  if (input.chargedCents === null) return null
+  if (input.hasSession) return input.chargedCents
+  if (input.receiptsAllPaid && input.chargedCents > 0 && input.paymentMethods.every((m) => m === 'credit')) return input.chargedCents
+  return null
+}
+
+/** Methods that settle a receipt without any money arriving. */
+const NO_MONEY_METHODS = new Set(['credit', 'write_off'])
+
+export function visitMoneyInCents(payments: readonly { method: string; amount_cents: number }[]): number {
+  return payments.reduce((sum, p) => (NO_MONEY_METHODS.has(p.method) ? sum : sum + p.amount_cents), 0)
+}
+
 function chargeLabel(v: PeriodVisit): string {
   if (v.bono) return 'Bono'
+  if (v.prepaid_cents !== null && v.money_in_cents === 0) return 'Bono o saldo previo'
   if (v.paid === true) return 'Pagado'
   if (v.paid === false) return 'Pendiente'
   return 'Sin cobrar'
@@ -157,7 +193,13 @@ export function visitRows(visits: PeriodVisit[], opts: VisitRowsOptions): Record
       }
       if (opts.allStatuses) row.Estado = visitAttended(v) ? 'Completada' : (STATUS_ES[v.status] ?? v.status)
       if (opts.money) {
-        row.Importe = v.charged_cents === null ? '' : eurPlain(v.charged_cents)
+        // What came in for this visit, never what a bono session is worth: a
+        // bono is income on the day it is paid, and an accountant summing a
+        // column of session values counts it a second time (15 Dec 2026, a
+        // clinic's gestoría reading 32,00 / 24,50 bono sessions as takings).
+        // What the visit drew from a bono or a balance has its own column.
+        row['Importe cobrado'] = v.charged_cents === null && v.money_in_cents === 0 ? '' : eurPlain(v.money_in_cents)
+        row['Pagado con bono o saldo'] = v.prepaid_cents === null ? '' : eurPlain(v.prepaid_cents)
         row.Cobro = chargeLabel(v)
         row['Forma de pago'] = v.methods.join(', ')
         row.Bono = v.bono ?? ''

@@ -122,6 +122,21 @@ watch(hideNoShows, (v) => {
     localStorage.setItem(HIDE_NOSHOWS_KEY, v ? '1' : '0')
   } catch {}
 })
+// Processed visits (charged and closed, drawn struck through) off the agenda,
+// so what is left is what still has to be done: the web calendar's
+// «Procesadas» switch (15 Dec 2026). Shown by default. This phone's.
+const HIDE_PROCESSED_KEY = 'quiroflow_agenda_hide_processed'
+const hideProcessed = ref(false)
+onMounted(() => {
+  try {
+    hideProcessed.value = localStorage.getItem(HIDE_PROCESSED_KEY) === '1'
+  } catch {}
+})
+watch(hideProcessed, (v) => {
+  try {
+    localStorage.setItem(HIDE_PROCESSED_KEY, v ? '1' : '0')
+  } catch {}
+})
 
 const today = () => clinicDateOf(new Date(), tz.value)
 const day = ref(typeof route.query.day === 'string' ? route.query.day : '')
@@ -844,7 +859,7 @@ const shownAppointments = computed<Appointment[]>(() => {
   const taken = new Map<string, number>()
   for (const a of appointments.value) if (a.class_session_id) taken.set(a.class_session_id, (taken.get(a.class_session_id) ?? 0) + 1)
   return [
-    ...appointments.value.filter((a) => !a.class_session_id && !(hideNoShows.value && a.status === 'no_show')),
+    ...appointments.value.filter((a) => !a.class_session_id && !(hideNoShows.value && a.status === 'no_show') && !(hideProcessed.value && isProcessedVisit(stageOf(a), chargedOf(a)))),
     ...classSessions.value.map((c) => ({
       id: `class:${c.id}`,
       patient_id: '',
@@ -1778,6 +1793,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :room-columns="rooms.length ? roomColumnsOn : null"
       :work-week="workWeek"
       :hide-no-shows="hideNoShows"
+      :hide-processed="hideProcessed"
       :start-view="activeView"
       :view-options="[...viewOptions]"
       :who="showWhoTabs ? who : null"
@@ -1788,6 +1804,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       @update:room-columns="(v) => (roomColumnsOn = v)"
       @update:work-week="(v) => (workWeek = v)"
       @update:hide-no-shows="(v) => (hideNoShows = v)"
+      @update:hide-processed="(v) => (hideProcessed = v)"
       @update:start-view="(v) => (view = v)"
       @update:who="setWho"
       @close="settingsOpen = false"

@@ -21,6 +21,7 @@ import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/ut
 import { hasPlaceTypes, placeBandMinutes, placesOf, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
 import type { MoveClash } from '~/utils/moveClash'
 import type { BlockView, VisitMarkerView } from '~/components/calendar/AppointmentBlock.vue'
+import type { ShowKey } from '~/components/calendar/SettingsPanel.vue'
 import type { FlowRow } from '~/components/calendar/FlowTracker.vue'
 import { isRouteAllowed } from '~/utils/routePermissions'
 import type { Database } from '~/types/database.types'
@@ -705,12 +706,17 @@ const blockPrefill = ref<{ date: string; time: string; endTime?: string; roomId:
 // No-shows stay by default: the visit happened on paper and the team wants to
 // see who did not come. hideNoShows takes them off for a clinic that would
 // rather read the slot as free, the way a cancellation is.
+// hideProcessed (canvas «Calendario · Diseño actual», 15 Dec 2026) takes the
+// processed visits -- charged and closed, drawn struck through -- off the
+// grid, so what is left is what still has to be done. Off by default: the
+// struck visits are how most desks read the day back.
 const settings = reactive({
   privacyMode: false,
   showCancelled: false,
   hideNoShows: false,
   hideRescheduled: false,
   hideDeleted: true,
+  hideProcessed: false,
   // «Solo horario de apertura» (CalendarSettingsPanel): fit the grid to the
   // hours anyone on screen works. Remembered with the rest below.
   openHoursOnly: false,
@@ -721,6 +727,7 @@ const displayToggles = computed<{ key: keyof typeof settings; label: string }[]>
   { key: 'hideNoShows', label: t('Hide no-shows', 'Ocultar no presentadas') },
   { key: 'hideRescheduled', label: t('Hide rescheduled', 'Ocultar reprogramadas') },
   { key: 'hideDeleted', label: t('Hide deleted', 'Ocultar eliminadas') },
+  { key: 'hideProcessed', label: t('Hide processed', 'Ocultar procesadas') },
 ])
 // The switches above are remembered per browser, like the view and the
 // rows/columns choice. They used to reset on every reload, so a clinic that
@@ -1844,17 +1851,24 @@ function refreshAfterAbsence() {
   loadRange()
 }
 
-function isApptVisible(appt: AppointmentRow) {
+// Whether the visit holds its time on the diary at all. A processed visit
+// hidden by «Procesadas» still does, so the cell under it is not offered as
+// free (isApptVisible says whether it is drawn).
+function isApptOnDiary(appt: AppointmentRow): boolean {
   if (appt.status === 'cancelled' && !settings.showCancelled) return false
   if (appt.status === 'no_show' && settings.hideNoShows) return false
   // A moved visit is a real visit wherever it now sits, so it always shows.
   // What "Hide rescheduled" hides is the marker left at its old slot.
   if (appt._movedFrom) {
     if (settings.hideRescheduled) return false
-    return isApptVisible(appt._movedFrom)
+    return isApptOnDiary(appt._movedFrom)
   }
   if (appt.deleted_at && settings.hideDeleted) return false
   return true
+}
+function isApptVisible(appt: AppointmentRow): boolean {
+  if (!isApptOnDiary(appt)) return false
+  return !(settings.hideProcessed && !appt._movedFrom && processedOf(appt))
 }
 
 // The loaded range grouped by calendar day, once per change to it. Every
@@ -2180,6 +2194,11 @@ function chargedOf(appt: AppointmentRow): boolean | null {
   if (!payment) return null
   return payment.kind !== 'none' && payment.kind !== 'void'
 }
+// Charged and closed: what the grid draws struck through (buildBlockView's
+// `processed`). Not a class, whose block stands for all its places.
+function processedOf(appt: AppointmentRow): boolean {
+  return !appt.deleted_at && !appt._class && isProcessedVisit(stageOf(appt), chargedOf(appt), freeVisitOf(appt))
+}
 function unprocessedOf(appt: AppointmentRow): boolean {
   return !appt.deleted_at && !appt._class && isUnprocessedVisit(stageOf(appt), appt.ends_at, chargedOf(appt), now.value, freeVisitOf(appt))
 }
@@ -2311,12 +2330,13 @@ const filterItems = computed(() =>
     label: f === 'owes' && rangeCounts.value.owedCents > 0 ? `${filterLabel(f)} · ${formatEur(rangeCounts.value.owedCents)}` : filterLabel(f),
   })),
 )
-// «Qué citas se ven» in the settings panel, the same way round for all four (on = on screen).
-const showVisits = computed(() => ({ cancelled: settings.showCancelled, noShows: !settings.hideNoShows, rescheduled: !settings.hideRescheduled, deleted: !settings.hideDeleted }))
-function toggleShowVisits(k: 'cancelled' | 'noShows' | 'rescheduled' | 'deleted') {
+// «Qué citas se ven» in the settings panel, the same way round for all five (on = on screen).
+const showVisits = computed(() => ({ cancelled: settings.showCancelled, noShows: !settings.hideNoShows, rescheduled: !settings.hideRescheduled, deleted: !settings.hideDeleted, processed: !settings.hideProcessed }))
+function toggleShowVisits(k: ShowKey) {
   if (k === 'cancelled') settings.showCancelled = !settings.showCancelled
   else if (k === 'noShows') settings.hideNoShows = !settings.hideNoShows
   else if (k === 'rescheduled') settings.hideRescheduled = !settings.hideRescheduled
+  else if (k === 'processed') settings.hideProcessed = !settings.hideProcessed
   else settings.hideDeleted = !settings.hideDeleted
 }
 function pickFilter(f: StageFilter | null) {
@@ -4161,7 +4181,7 @@ function appointmentAtCell(cell: Cell): AppointmentRow | null {
   return (
     appointments.value.find(
       (a) =>
-        isApptVisible(a) &&
+        isApptOnDiary(a) &&
         a.status !== 'cancelled' &&
         colIdOf(a.room_id, a.clinic_id) === c.roomId &&
         toDateKey(new Date(a.starts_at)) === c.dayKey &&
@@ -4179,7 +4199,7 @@ function cellIsFree(cell: Cell): boolean {
   const start = cellStart(cell).getTime()
   const end = start + SLOT_MIN.value * 60000
   const overlaps = (s: string, e: string) => new Date(s).getTime() < end && new Date(e).getTime() > start
-  if (appointments.value.some((a) => isApptVisible(a) && a.status !== 'cancelled' && colIdOf(a.room_id, a.clinic_id) === c.roomId && overlaps(a.starts_at, a.ends_at))) return false
+  if (appointments.value.some((a) => isApptOnDiary(a) && a.status !== 'cancelled' && colIdOf(a.room_id, a.clinic_id) === c.roomId && overlaps(a.starts_at, a.ends_at))) return false
   if (blocksForRoomOnDay(c.day, c.roomId).some((b) => overlaps(b.starts_at, b.ends_at))) return false
   if (freedSlotsFor(c.dayKey, c.roomId).some((f) => overlaps(f.offered_starts_at, f.offered_ends_at ?? f.offered_starts_at))) return false
   return isWorkingTime(new Date(start), c.clinicId)

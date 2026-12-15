@@ -5,7 +5,7 @@ import { CALENDAR_PALETTE } from '../../utils/calendarPalette'
 import { SETTINGS_ICON_PATH } from '../../utils/navIcons'
 import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type CalendarColor, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
 
-export type ShowKey = 'cancelled' | 'noShows' | 'rescheduled' | 'deleted'
+export type ShowKey = 'cancelled' | 'noShows' | 'rescheduled' | 'deleted' | 'processed'
 
 // "Ajustes del calendario": the calendar's gear, as one panel over the grid.
 //
@@ -13,16 +13,20 @@ export type ShowKey = 'cancelled' | 'noShows' | 'rescheduled' | 'deleted'
 // simple", 6 Dec 2026 -- clinics said the old three columns had too much
 // nobody understood):
 //   1. Qué se ve en la cita (tu vista): a visit drawn at the chosen size and
-//      one fixed list of what a visit may say, each with its icon and switch.
+//      one fixed list of what a visit may say, each with its icon and switch,
+//      the practitioner's initial last (moved here on 15 Dec 2026, canvas
+//      «Calendario · Diseño actual»: it is one more thing a visit shows).
 //   2. Calendario (tu vista): the size, the colour (Suave / Intenso, 11 Dec
-//      2026), side by side or in rows, the practitioner's initial and
+//      2026), side by side or in rows and
 //      «Solo horario de apertura» (out on 6 Dec, back on 15 Dec 2026: a
 //      clinic opening at 17:00 faced nine grey hours); under it, for
 //      owners and whoever has the permission, De la clínica
 //      (CalendarClinicSettingsFields), shared by everyone.
 //
-// Under Calendario, «Qué citas se ven»: cancelled, no-show, moved and deleted
-// visits, each on or off (on = on screen). They went to the toolbar's filter on
+// Under Calendario, «Qué citas se ven»: cancelled, no-show, moved, deleted
+// and processed visits (the last added on 15 Dec 2026), each on or off (on =
+// on screen). What each one does is in its «i», not in grey text under it:
+// the same canvas asked for the panel to read as its settings. They went to the toolbar's filter on
 // 6 Dec and nobody found them there -- an icon with no word, absent in Mes and
 // Lista -- so they came back on 14 Dec (canvas «Opciones del calendario:
 // canceladas, no vino y movidas», option A). They are a preference set once,
@@ -73,6 +77,7 @@ const colors = computed<{ key: CalendarColor; label: string }[]>(() => [
   { key: 'soft', label: t('Soft', 'Suave') },
   { key: 'solid', label: t('Strong', 'Intenso') },
 ])
+const colorInfo = computed(() => t("Soft: a light tint and a bar in the type's colour. Strong: the type's colour fills the whole visit.", 'Suave: un tinte claro y una barra del color del tipo. Intenso: el color del tipo llena toda la cita.'))
 const stackModes = computed(() => [
   { key: 'columns' as const, label: t('Columns', 'Columnas') },
   { key: 'rows' as const, label: t('Rows', 'Filas') },
@@ -83,6 +88,7 @@ const showRows = computed<{ key: ShowKey; label: string; hint: string }[]>(() =>
   { key: 'noShows', label: t('No-shows', 'No vino'), hint: t('Dimmed, with their flag', 'Apagadas, con su aviso') },
   { key: 'rescheduled', label: t('Moved', 'Movidas'), hint: t('The grey mark where the visit used to be', 'La marca gris donde estaba antes la cita') },
   { key: 'deleted', label: t('Deleted', 'Eliminadas'), hint: t('Only to check what was deleted', 'Solo para revisar lo que se borró') },
+  { key: 'processed', label: t('Processed', 'Procesadas'), hint: t('Charged and closed, struck through. Switch it off to see only what is left to do.', 'Cobradas y cerradas, tachadas. Apágalo para ver solo lo que queda por hacer.') },
 ])
 
 const avisoLabel = computed<Record<CalendarAviso, string>>(() => ({
@@ -204,7 +210,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
           </div>
 
           <ul class="flex flex-col" :aria-label="t('What a visit shows', 'Qué se ve en la cita')" data-cy="calendar-avisos">
-            <li v-for="(a, i) in avisos" :key="a.key" :class="i < avisos.length - 1 ? 'border-b border-line-divider' : ''">
+            <li v-for="a in avisos" :key="a.key" class="border-b border-line-divider">
               <button
                 type="button"
                 role="switch"
@@ -216,6 +222,21 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
                 <span class="flex w-7 shrink-0 justify-center text-ink-700"><CalendarFlagIcon :kind="a.icon" :size="18" /></span>
                 <span class="flex-1">{{ a.label }}</span>
                 <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="a.on ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="a.on ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="modelValue.practitionerBadge"
+                class="flex min-h-10 w-full items-center gap-3 text-left text-[13.5px] text-ink-800 touch:min-h-12"
+                data-cy="calendar-practitioner-badge"
+                @click="set({ practitionerBadge: !modelValue.practitionerBadge })"
+              >
+                <!-- The initial in its ring, as the block draws it. -->
+                <span class="flex w-7 shrink-0 justify-center text-ink-700" aria-hidden="true"><span class="flex h-[17px] w-[17px] items-center justify-center rounded-full border-[1.25px] border-current text-[9.5px] font-semibold leading-none">M</span></span>
+                <span class="flex-1">{{ t("Practitioner's initial on the visit", 'Inicial del profesional en la cita') }}</span>
+                <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="modelValue.practitionerBadge ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="modelValue.practitionerBadge ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
               </button>
             </li>
           </ul>
@@ -244,7 +265,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
           </div>
 
           <div class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span class="flex-1 text-[13.5px] text-ink-800">{{ t('Visit colour', 'Color de las citas') }}</span>
+            <span class="flex flex-1 items-center gap-1 text-[13.5px] text-ink-800">{{ t('Visit colour', 'Color de las citas') }}<SettingsInfoTip :text="colorInfo" /></span>
             <div role="group" :aria-label="t('Visit colour', 'Color de las citas')" class="inline-flex rounded-ctl bg-chip-bg p-0.5" data-cy="calendar-color">
               <button
                 v-for="c in colors"
@@ -260,7 +281,6 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
               </button>
             </div>
           </div>
-          <p class="-mt-1 mb-1 text-[12px] leading-snug text-ink-muted">{{ t("Soft: a light tint and a bar in the type's colour. Strong: the type's colour fills the whole visit.", 'Suave: un tinte claro y una barra del color del tipo. Intenso: el color del tipo llena toda la cita.') }}</p>
 
           <div v-if="stackMode" class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1.5">
             <span class="flex-1 text-[13.5px] text-ink-800">{{ t('Visits at the same time', 'Citas a la misma hora') }}</span>
@@ -285,17 +305,6 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
           <button
             type="button"
             role="switch"
-            :aria-checked="modelValue.practitionerBadge"
-            class="flex min-h-10 w-full items-center justify-between gap-3 text-left text-[13.5px] text-ink-800 touch:min-h-12"
-            data-cy="calendar-practitioner-badge"
-            @click="set({ practitionerBadge: !modelValue.practitionerBadge })"
-          >
-            {{ t("Practitioner's initial on the visit", 'Inicial del profesional en la cita') }}
-            <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="modelValue.practitionerBadge ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="modelValue.practitionerBadge ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
-          </button>
-          <button
-            type="button"
-            role="switch"
             :aria-checked="openHoursOnly"
             class="flex min-h-10 w-full items-center justify-between gap-3 text-left text-[13.5px] text-ink-800 touch:min-h-12"
             data-cy="display-openHoursOnly"
@@ -307,21 +316,23 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
 
           <!-- Qué citas se ven: which visits are on screen at all. -->
           <div class="mt-4 border-t border-line pt-4" data-cy="calendar-show">
-            <h4 class="mb-1 text-[13px] font-normal text-ink-muted">{{ t('Which visits show', 'Qué citas se ven') }}</h4>
+            <h3 class="mb-1 text-[14.5px] font-semibold text-ink-900">{{ t('Which visits show', 'Qué citas se ven') }}</h3>
             <ul class="flex flex-col">
-              <li v-for="(r, i) in showRows" :key="r.key" :class="i < showRows.length - 1 ? 'border-b border-line-divider' : ''">
+              <!-- The name is the switch's label (click it to flip), its «i» says what it does. -->
+              <li v-for="(r, i) in showRows" :key="r.key" class="flex min-h-10 items-center gap-1 touch:min-h-12" :class="i < showRows.length - 1 ? 'border-b border-line-divider' : ''">
+                <label :for="`calendar-show-${r.key}`" class="cursor-pointer text-[13.5px] text-ink-800">{{ r.label }}</label>
+                <SettingsInfoTip :text="r.hint" />
+                <span class="flex-1" />
                 <button
+                  :id="`calendar-show-${r.key}`"
                   type="button"
                   role="switch"
                   :aria-checked="show[r.key]"
-                  class="flex min-h-12 w-full items-center gap-3 py-1.5 text-left touch:min-h-14"
+                  :aria-description="r.hint"
+                  class="flex h-10 shrink-0 items-center pl-3 touch:h-12"
                   :data-cy="`calendar-show-${r.key}`"
                   @click="emit('toggleShow', r.key)"
                 >
-                  <span class="min-w-0 flex-1">
-                    <span class="block text-[13.5px] text-ink-800">{{ r.label }}</span>
-                    <span class="block text-[12px] leading-snug text-ink-muted">{{ r.hint }}</span>
-                  </span>
                   <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="show[r.key] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="show[r.key] ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
                 </button>
               </li>

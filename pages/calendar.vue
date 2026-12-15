@@ -15,7 +15,7 @@ import { CALENDAR_RETURN_DAY_KEY, calendarDayFromQuery } from '~/utils/patientBa
 import { effectivePriceCents } from '~/utils/appointmentOverrides'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
-import { gridBandMinutes, gridEndHour, gridLinearTops, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
+import { gridBandMinutes, gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/utils/bookingSlots'
 import { hasPlaceTypes, placeBandMinutes, placesOf, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
@@ -715,6 +715,9 @@ const settings = reactive({
   hideNoShows: false,
   hideRescheduled: false,
   hideDeleted: true,
+  // «Solo horario de apertura» (CalendarSettingsPanel): fit the grid to the
+  // hours anyone on screen works. Remembered with the rest below.
+  openHoursOnly: false,
 })
 const displayToggles = computed<{ key: keyof typeof settings; label: string }[]>(() => [
   { key: 'privacyMode', label: t('Privacy mode', 'Modo privacidad') },
@@ -944,6 +947,7 @@ const clinicTeamMembers = computed(() => {
 // whichever is later. It was a fixed 20:00, and a clinic open until 20:30
 // had its last half hour, and every visit booked in it, off the bottom.
 const endHour = computed(() => {
+  if (openHourRange.value) return openHourRange.value.end
   const closing = shownClinicIds.value
     .flatMap((id) => [clinicHoursOf(id), ...clinicTeamMembersAt(id).map((m) => m.business_hours)])
     .flatMap((hours) => Object.values(hours ?? {}).flat().map((w) => w[1]))
@@ -959,11 +963,34 @@ function visitSpanMinutes(v: { starts_at: string; ends_at: string }): [number, n
   if (e <= s) return [startMin, startMin]
   return [startMin, startOfDay(e).getTime() === startOfDay(s).getTime() ? e.getHours() * 60 + e.getMinutes() : 24 * 60]
 }
-// The grid always starts at 08:00. "Solo horario de apertura", which fitted it
-// to the hours anyone on screen works, was taken out of the settings on
-// 6 Dec 2026 to keep them few: the grey hours are also where a visit squeezed
-// in before opening gets booked.
-const startHour = computed(() => DEFAULT_START_HOUR)
+// "Solo horario de apertura": the grid runs from the first hour anyone on
+// screen works to the last, over the days on screen (and, under «Todas las
+// clínicas», every clinic shown), and never cuts off a visit booked outside
+// them (utils/calendarRows gridOpenHourRange). Off, it is 08:00 to closing --
+// a switch, not the default, because the grey hours are also where a visit
+// squeezed in before opening gets booked. Nobody's hours set for one of those
+// days means there is nothing to fit to, and the usual range stands.
+//
+// Taken out on 6 Dec 2026 to keep the settings few, and back on 15 Dec: a
+// clinic whose Tuesdays start at 17:00 faced nine grey hours and asked for it.
+const openHourRange = computed(() => {
+  if (!settings.openHoursOnly || viewMode.value === 'month') return null
+  const days = viewMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value
+  const windows: [string, string][] = []
+  for (const d of days) {
+    for (const clinicId of shownClinicIds.value) {
+      const w = workingWindowsFor(d, clinicId)
+      if (w === null) return null
+      windows.push(...w)
+    }
+  }
+  // Only what is drawn: a cancelled visit left hidden must not stretch it.
+  const keys = new Set(days.map(toDateKey))
+  const drawn = days.flatMap((d) => appointmentsByDay.value.get(toDateKey(d)) ?? []).filter(isApptVisible)
+  const classes = classSessions.value.filter((c) => keys.has(toDateKey(new Date(c.starts_at))))
+  return gridOpenHourRange(windows, [...drawn, ...classes].map(visitSpanMinutes))
+})
+const startHour = computed(() => openHourRange.value?.start ?? DEFAULT_START_HOUR)
 const gridHours = computed(() => endHour.value - startHour.value)
 const totalMin = computed(() => gridHours.value * 60)
 
@@ -6273,7 +6300,9 @@ function showNowLineOn(day: Date) {
       :model-value="calendarView"
       :stack-mode="viewMode === 'month' ? null : stackMode"
       :show="showVisits"
+      :open-hours-only="settings.openHoursOnly"
       @toggle-show="toggleShowVisits"
+      @toggle-open-hours="settings.openHoursOnly = !settings.openHoursOnly"
       @update:model-value="(v) => Object.assign(calendarView, v)"
       @update:stack-mode="(m) => (stackMode = m)"
       @close="settingsPanelOpen = false"

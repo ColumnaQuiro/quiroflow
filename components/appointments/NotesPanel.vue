@@ -105,8 +105,9 @@ async function addNote() {
   draft.reset()
 }
 
+const { ask } = useConfirm()
 async function removeNote(id: string) {
-  if (!confirm(t('Delete this note?', '¿Eliminar esta nota?'))) return
+  if (!(await ask({ title: t('Delete this note?', '¿Eliminar esta nota?'), confirmLabel: t('Delete', 'Eliminar'), danger: true }))) return
   await supabase.from('visit_notes').delete().eq('id', id)
   notes.value = notes.value.filter((n) => n.id !== id)
 }

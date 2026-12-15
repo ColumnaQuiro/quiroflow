@@ -38,6 +38,7 @@ const SELECT = 'id, clinic_id, starts_at, ends_at, status, confirmation_status, 
 export function usePatientAppointments(patientId: () => string, settings: () => PatientAppSettings) {
   const supabase = useSupabaseClient()
   const t = useT()
+  const { ask } = useConfirm()
   const { showToast } = useToast()
   const authedFetch = useAuthedFetch()
 
@@ -77,7 +78,14 @@ export function usePatientAppointments(patientId: () => string, settings: () => 
   }
 
   async function cancel(appt: PatientAppointmentRow, whenLabel: string) {
-    if (!confirm(t(`Cancel your appointment on ${whenLabel}? If you change your mind, you'll need to book again.`, `¿Cancelar tu cita del ${whenLabel}? Si cambias de idea, tendrás que reservarla de nuevo.`))) return
+    const sure = await ask({
+      title: t(`Cancel your appointment on ${whenLabel}?`, `¿Cancelar tu cita del ${whenLabel}?`),
+      body: t("If you change your mind, you'll need to book again.", 'Si cambias de idea, tendrás que reservarla de nuevo.'),
+      confirmLabel: t('Cancel appointment', 'Cancelar cita'),
+      cancelLabel: t('Keep it', 'Mantenerla'),
+      danger: true,
+    })
+    if (!sure) return
     busyId.value = appt.id
     // Through the server, which cancels as the patient (the same RPC) and
     // then tells the clinic: the practitioner's push, the clinic's

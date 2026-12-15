@@ -161,13 +161,14 @@ function duplicate(index: number) {
   emit('update:fields', next)
 }
 
-function remove(index: number) {
+const { ask } = useConfirm()
+async function remove(index: number) {
   // Only asks once the block has something in it. Confirming the removal of
   // an empty block someone just added by mistake is noise; losing a written
   // question with its options to a mis-click is not.
   const field = props.fields[index]
   const hasContent = field.label.trim() !== '' || (field.options ?? []).length > 0
-  if (hasContent && !confirm(t('Remove this block?', '¿Eliminar este bloque?'))) return
+  if (hasContent && !(await ask({ title: t('Remove this block?', '¿Eliminar este bloque?'), confirmLabel: t('Remove', 'Eliminar'), danger: true }))) return
   emit(
     'update:fields',
     props.fields.filter((_, i) => i !== index),

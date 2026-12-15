@@ -46,10 +46,20 @@ function exec(command: string) {
   document.execCommand(command)
   onInput()
 }
-function insertLink() {
-  const url = prompt(t('Link URL', 'URL del enlace'))
+// The dialog takes focus, and with it the editor's selection: kept here and
+// put back before createLink, which links whatever is selected.
+const { prompt: askText } = useConfirm()
+async function insertLink() {
+  const sel = window.getSelection()
+  const range = sel && sel.rangeCount && editorRef.value?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null
+  const url = await askText({ title: t('Link URL', 'URL del enlace'), confirmLabel: t('Add link', 'Añadir enlace'), input: { type: 'url', placeholder: 'https://' } })
   if (!url) return
   editorRef.value?.focus()
+  if (range) {
+    const now = window.getSelection()
+    now?.removeAllRanges()
+    now?.addRange(range)
+  }
   document.execCommand('createLink', false, withScheme(url))
   onInput()
 }

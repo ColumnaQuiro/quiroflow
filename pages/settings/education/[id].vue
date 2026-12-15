@@ -415,9 +415,10 @@ async function save() {
 }
 
 // Leaving with changes: ask. Leaving at all: what was uploaded and never saved goes.
-onBeforeRouteLeave((to) => {
+const { ask } = useConfirm()
+onBeforeRouteLeave(async (to) => {
   if (articleId.value && to.path === `/settings/education/${articleId.value}`) return true
-  if (dirty.value && !window.confirm(t('Leave without saving your changes?', '¿Salir sin guardar los cambios?'))) return false
+  if (dirty.value && !(await ask({ title: t('Leave without saving your changes?', '¿Salir sin guardar los cambios?'), confirmLabel: t('Leave', 'Salir'), cancelLabel: t('Stay', 'Quedarme'), danger: true }))) return false
   const kept = new Set(savedAssets.value)
   learnMedia.remove([...uploadedHere].filter((p) => !kept.has(p)))
   return true

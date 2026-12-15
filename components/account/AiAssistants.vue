@@ -6,6 +6,7 @@
 // so its next call gets a 401 and it has to be approved again.
 const supabase = useSupabaseClient()
 const t = useT()
+const { formatShortDate } = useDates()
 const { can } = usePermission()
 
 interface Assistant {

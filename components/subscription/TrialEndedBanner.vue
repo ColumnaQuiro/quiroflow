@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { daysUntil, formatLongDate } from '~/utils/billing'
+import { daysUntil } from '~/utils/billing'
 
 // The trial banner's sequel, on Subscription: the trial has ended with no
 // card. 'grace' -- everything still works until the date shown; 'read_only'
@@ -9,6 +9,8 @@ import { daysUntil, formatLongDate } from '~/utils/billing'
 const props = defineProps<{ mode: 'grace' | 'read_only'; trialEndsAt: string | null; graceEndsAt: Date | null }>()
 
 const t = useT()
+// In the reader's language: billing's own formatLongDate defaults to Spanish.
+const { formatLongDate } = useDates()
 const endedOn = computed(() => (props.trialEndsAt ? formatLongDate(props.trialEndsAt) : null))
 const graceEndsOn = computed(() => (props.graceEndsAt ? formatLongDate(props.graceEndsAt) : null))
 const daysLeft = computed(() => (props.graceEndsAt ? Math.max(0, daysUntil(props.graceEndsAt)) : null))

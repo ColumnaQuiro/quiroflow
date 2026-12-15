@@ -113,9 +113,6 @@ function addDays(d: Date, n: number) {
   c.setDate(c.getDate() + n)
   return c
 }
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
 
 const teamDirectory = useTeamDirectory()
 async function loadReferenceData() {
@@ -592,12 +589,12 @@ onMounted(() => warmChunks(() => [
               { 'line-through': a.status === 'no_show' },
             ]"
             :aria-current="selectedAppointment?.id === a.id || undefined"
-            :aria-label="`${formatTime(a.starts_at)} ${privacyMode ? '' : patientName(a)}`"
-            :title="privacyMode ? formatTime(a.starts_at) : `${formatTime(a.starts_at)} · ${patientName(a)}`"
+            :aria-label="`${clockTime(a.starts_at)} ${privacyMode ? '' : patientName(a)}`"
+            :title="privacyMode ? clockTime(a.starts_at) : `${clockTime(a.starts_at)} · ${patientName(a)}`"
             :data-state="a.status"
             data-cy="myday-strip-visit"
             @click="selectAppointment(a)"
-          >{{ formatTime(a.starts_at) }}</button>
+          >{{ clockTime(a.starts_at) }}</button>
         </div>
 
         <!-- The whole day, beside the open visit: one line each. -->

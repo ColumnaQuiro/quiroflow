@@ -25,9 +25,9 @@ onMounted(() => void ensure(true))
 
 const canSteps = computed(() => can('settings_access') && can('clinic_config'))
 
-const switches = computed<{ key: CalendarFlowStep; label: string }[]>(() => [
+const switches = computed<{ key: CalendarFlowStep; label: string; info?: string }[]>(() => [
   { key: 'arrived', label: t('Mark arrival', 'Marcar la llegada') },
-  { key: 'withp', label: t('Mark "In session"', 'Marcar «En consulta»') },
+  { key: 'withp', label: t('Mark "In session"', 'Marcar «En consulta»'), info: t('"In session" also gives Reports › Patient flow its waits and session times.', '«En consulta» da además las esperas y la duración de la consulta en Informes › Flujo de pacientes.') },
 ])
 
 const saving = ref(false)
@@ -46,24 +46,28 @@ async function toggle(step: CalendarFlowStep) {
 
 <template>
   <div class="text-[13px]" :aria-busy="!loaded">
-    <button
-      v-for="sw in switches"
-      :key="sw.key"
-      type="button"
-      role="switch"
-      :aria-checked="settings.flowSteps.includes(sw.key)"
-      :disabled="!canSteps || saving"
-      :title="canSteps ? undefined : t('Only owners or whoever can change the clinic settings.', 'Solo dueños o quien pueda cambiar los ajustes de la clínica.')"
-      class="flex min-h-9 w-full items-center justify-between gap-3 text-left text-ink-700 disabled:opacity-60 touch:min-h-11"
-      :data-cy="`clinic-step-${sw.key}`"
-      @click="toggle(sw.key)"
-    >
-      {{ sw.label }}
-      <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="settings.flowSteps.includes(sw.key) ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
-        <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="settings.flowSteps.includes(sw.key) ? 'translate-x-[14px]' : 'translate-x-0.5'" />
-      </span>
-    </button>
-    <p class="mt-0.5 text-[12px] leading-snug text-ink-muted">{{ t('"In session" also gives Reports › Patient flow its waits and session times.', '«En consulta» da además las esperas y la duración de la consulta en Informes › Flujo de pacientes.') }}</p>
+    <!-- The name is the switch's label; «En consulta» says what else it gives in its «i». -->
+    <div v-for="sw in switches" :key="sw.key" class="flex min-h-9 items-center gap-1 touch:min-h-11" :class="!canSteps || saving ? 'opacity-60' : ''">
+      <label :for="`clinic-step-${sw.key}`" class="text-ink-700" :class="canSteps ? 'cursor-pointer' : ''">{{ sw.label }}</label>
+      <SettingsInfoTip v-if="sw.info" :text="sw.info" />
+      <span class="flex-1" />
+      <button
+        :id="`clinic-step-${sw.key}`"
+        type="button"
+        role="switch"
+        :aria-checked="settings.flowSteps.includes(sw.key)"
+        :aria-description="sw.info || undefined"
+        :disabled="!canSteps || saving"
+        :title="canSteps ? undefined : t('Only owners or whoever can change the clinic settings.', 'Solo dueños o quien pueda cambiar los ajustes de la clínica.')"
+        class="flex h-9 shrink-0 items-center pl-3 touch:h-11"
+        :data-cy="`clinic-step-${sw.key}`"
+        @click="toggle(sw.key)"
+      >
+        <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="settings.flowSteps.includes(sw.key) ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
+          <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="settings.flowSteps.includes(sw.key) ? 'translate-x-[14px]' : 'translate-x-0.5'" />
+        </span>
+      </button>
+    </div>
     <p v-if="error" role="alert" class="mt-2 rounded-ctl bg-danger-bg px-3 py-2 text-[13px] text-danger-text">{{ error }}</p>
   </div>
 </template>

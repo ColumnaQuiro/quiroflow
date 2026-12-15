@@ -6,8 +6,9 @@
 // through the grid's own block; which flags a visit carries (one fixed list,
 // since the simpler gear of 6 Dec 2026); and how the agenda behaves -- the
 // view it opens on, whose diary, the working week and visits at the same time
-// in rows; and «Qué citas se ven» (no-shows; back in the gear on 14 Dec, as on
-// the web). Privacy mode and the filter (the day's counters) are the agenda
+// in rows; and «Qué citas se ven» (no-shows, back in the gear on 14 Dec, and
+// processed visits from 15 Dec, as on the web). The practitioner's initial is
+// the last thing a visit shows, in that list, as on the web since 15 Dec. Privacy mode and the filter (the day's counters) are the agenda
 // bar's own buttons, as on the web. The now line is always on, and every counter of the
 // day is shown, as on the web.
 //
@@ -32,6 +33,7 @@ const props = defineProps<{
   roomColumns?: boolean | null
   workWeek: boolean
   hideNoShows: boolean
+  hideProcessed: boolean
   startView: AgendaView
   viewOptions: AgendaView[]
   /** Whose diary is open; null when this person sees only their own. */
@@ -46,6 +48,7 @@ const emit = defineEmits<{
   'update:roomColumns': [on: boolean]
   'update:workWeek': [on: boolean]
   'update:hideNoShows': [on: boolean]
+  'update:hideProcessed': [on: boolean]
   'update:startView': [view: AgendaView]
   'update:who': [who: string]
   close: []
@@ -212,16 +215,25 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
                 <AppToggleKnob :on="a.on" />
               </button>
             </li>
+            <li>
+              <button type="button" role="switch" :aria-checked="view.practitionerBadge" :class="row" data-cy="agenda-settings-practitioner-badge" @click="set({ practitionerBadge: !view.practitionerBadge })">
+                <!-- The initial in its ring, as the block draws it. -->
+                <span class="flex w-6 shrink-0 justify-center text-ink-700" aria-hidden="true"><span class="flex h-[17px] w-[17px] items-center justify-center rounded-full border-[1.25px] border-current text-[9.5px] font-semibold leading-none">M</span></span>
+                <span class="flex-1">{{ t('Practitioner initial on the visit', 'Inicial del profesional en la cita') }}</span>
+                <AppToggleKnob :on="view.practitionerBadge" />
+              </button>
+            </li>
           </ul>
 
           <!-- Qué citas se ven -->
           <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Which visits show', 'Qué citas se ven') }}</p>
           <button type="button" role="switch" :aria-checked="!hideNoShows" :class="row" data-cy="agenda-settings-show-noshows" @click="emit('update:hideNoShows', !hideNoShows)">
-            <span class="min-w-0 flex-1">
-              <span class="block">{{ t('No-shows', 'No vino') }}</span>
-              <span class="block text-[12px] leading-snug text-ink-muted">{{ t('Dimmed, with their flag', 'Apagadas, con su aviso') }}</span>
-            </span>
+            <span class="flex-1">{{ t('No-shows', 'No vino') }}</span>
             <AppToggleKnob :on="!hideNoShows" />
+          </button>
+          <button type="button" role="switch" :aria-checked="!hideProcessed" :class="row" data-cy="agenda-settings-show-processed" @click="emit('update:hideProcessed', !hideProcessed)">
+            <span class="flex-1">{{ t('Processed', 'Procesadas') }}</span>
+            <AppToggleKnob :on="!hideProcessed" />
           </button>
 
           <!-- Calendario · tu vista -->
@@ -243,10 +255,6 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
           <button type="button" role="switch" :aria-checked="workWeek" :class="row" data-cy="agenda-settings-workweek" @click="emit('update:workWeek', !workWeek)">
             <span class="flex-1">{{ t('Working week only', 'Semana laboral (lun–vie)') }}</span>
             <AppToggleKnob :on="workWeek" />
-          </button>
-          <button type="button" role="switch" :aria-checked="view.practitionerBadge" :class="row" data-cy="agenda-settings-practitioner-badge" @click="set({ practitionerBadge: !view.practitionerBadge })">
-            <span class="flex-1">{{ t('Practitioner initial on the visit', 'Inicial del profesional en la cita') }}</span>
-            <AppToggleKnob :on="view.practitionerBadge" />
           </button>
           <button type="button" role="switch" :aria-checked="rowsMode" :class="row" data-cy="agenda-stack-rows" @click="emit('update:rowsMode', !rowsMode)">
             <span class="flex-1">{{ t('Visits at the same time one under the other', 'Citas a la misma hora, en filas') }}</span>

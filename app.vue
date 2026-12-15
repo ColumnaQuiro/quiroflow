@@ -19,5 +19,6 @@ useHead({
       <NuxtPage />
     </NuxtLayout>
     <UiToastContainer />
+    <UiConfirmHost />
   </div>
 </template>

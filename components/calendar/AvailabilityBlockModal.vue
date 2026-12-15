@@ -41,6 +41,7 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { ask } = useConfirm()
 
 // A modal dialog: focus stays inside it, Escape closes it, and focus goes
 // back to whatever opened it (useFocusTrap).
@@ -361,7 +362,7 @@ async function remove() {
     : isBand.value
       ? t('Remove this band?', '¿Eliminar esta franja?')
       : t('Remove this block?', '¿Eliminar este bloqueo?')
-  if (!confirm(question)) return
+  if (!(await ask({ title: question, confirmLabel: t('Remove', 'Eliminar'), danger: true }))) return
   saving.value = true
   const { error: deleteError } = all
     ? await from(originalTable).delete().eq('series_id', seriesId!)

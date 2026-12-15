@@ -111,10 +111,11 @@ describe('Block colour and repeat rules', () => {
         for (const r of rows) expect(new Date(r.ends_at).getTime() - new Date(r.starts_at).getTime()).to.eq(2 * 3600_000)
       })
 
-      // Only this one: the other four stay. (Cypress accepts the confirm.)
+      // Only this one: the other four stay.
       cy.get('[data-cy=cal-blocked]').first().click()
       cy.get('[data-cy=block-scope-one]').should('be.checked')
       cy.get('[data-cy=block-remove]').should('have.text', 'Remove block').click()
+      cy.get('[data-cy=confirm-dialog-confirm]').click()
       cy.get('.fixed.inset-0.z-50').should('not.exist')
       cy.task<any[]>('db:selectRows', { table: 'availability_blocks', columns: 'id', match: { account_id: account.accountId } }).should('have.length', 4)
 
@@ -123,6 +124,7 @@ describe('Block colour and repeat rules', () => {
       cy.get('[data-cy=block-series-scope]').should('contain', 'one of 4')
       cy.get('[data-cy=block-scope-all]').check()
       cy.get('[data-cy=block-remove]').should('have.text', 'Remove series').click()
+      cy.get('[data-cy=confirm-dialog-confirm]').click()
       cy.get('.fixed.inset-0.z-50').should('not.exist')
       cy.task<any[]>('db:selectRows', { table: 'availability_blocks', columns: 'id', match: { account_id: account.accountId } }).should('have.length', 0)
       cy.get('[data-cy=cal-blocked]').should('not.exist')

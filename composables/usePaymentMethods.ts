@@ -28,10 +28,14 @@ export interface PaymentMethodOption {
 const methods = ref<PaymentMethodOption[] | null>(null)
 let pending: Promise<void> | null = null
 
-async function ensureLoaded() {
+// Takes the client rather than calling useSupabaseClient() itself: callers
+// reach this after an await (Informes › Facturas loads its facturas first),
+// and by then, during SSR, the Nuxt instance is gone -- useSupabaseClient()
+// threw [NUXT_E1001] and the report rendered as failed (Sentry
+// JAVASCRIPT-NUXT-3S). usePaymentMethods() runs in setup, where it is there.
+async function ensureLoaded(supabase: ReturnType<typeof useSupabaseClient>) {
   if (methods.value) return
   if (!pending) {
-    const supabase = useSupabaseClient()
     pending = Promise.resolve(
       supabase
         .from('payment_methods')
@@ -77,6 +81,7 @@ const SEEDED_LABELS: Record<string, { name: string; es: string }> = {
 
 export function usePaymentMethods() {
   const t = useT()
+  const supabase = useSupabaseClient()
   /**
    * The label for a row, translated when it is still a seeded built-in.
    *
@@ -93,7 +98,7 @@ export function usePaymentMethods() {
 
   return {
     methods: computed(() => (methods.value ?? []).map((m) => ({ key: m.key, name: display(m) }))),
-    ensureLoaded,
+    ensureLoaded: () => ensureLoaded(supabase),
     /**
      * What to preselect: the first method the clinic configured, so somewhere
      * working mostly in cash gets cash and somewhere on card gets card,

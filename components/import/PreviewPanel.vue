@@ -102,17 +102,12 @@ const hiddenCount = computed(() => Math.max(0, (props.rowCount ?? props.rows.len
     <slot name="note" />
 
     <div class="flex gap-3">
-      <button
-        type="button"
-        :disabled="applyDisabled || (rows.length === 0 && !allowEmptyApply)"
-        class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
-        @click="emit('apply')"
-      >
+      <UiBtn variant="primary" :disabled="applyDisabled || (rows.length === 0 && !allowEmptyApply)" @click="emit('apply')">
         {{ applyLabel }}
-      </button>
-      <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="emit('cancel')">
+      </UiBtn>
+      <UiBtn variant="ghost" @click="emit('cancel')">
         {{ t('Cancel', 'Cancelar') }}
-      </button>
+      </UiBtn>
     </div>
   </div>
 </template>

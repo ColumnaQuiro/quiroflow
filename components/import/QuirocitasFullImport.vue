@@ -58,9 +58,9 @@ async function go() {
         <span>{{ t('Quirocitas is still sending reminders: do not send them from QuiroFlow for the upcoming visits imported now.', 'Quirocitas aún envía los recordatorios: no enviarlos desde QuiroFlow para las próximas visitas que se importan ahora.') }}</span>
       </label>
       <div>
-        <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="qc-full-start" @click="confirming = true">
+        <UiBtn variant="primary" :disabled="starting" data-cy="qc-full-start" @click="confirming = true">
           {{ imported ? t('Import everything again (sync)', 'Volver a importar todo (sincronizar)') : t('Import everything', 'Importar todo') }}
-        </button>
+        </UiBtn>
       </div>
       <p v-if="error" class="text-sm text-danger-text">{{ error }}</p>
     </template>

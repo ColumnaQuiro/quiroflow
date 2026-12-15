@@ -59,8 +59,10 @@ const hasText = computed(() => text.value.trim().length > 0)
 
 // The box grows a line at a time with what is in it -- typed, pasted, a saved
 // reply, cleared on send -- up to ten lines (max-h below), and scrolls inside
-// itself after that, as WhatsApp's does. It was one row tall whatever it
-// held, so a pasted paragraph was edited through a one-line slot.
+// itself after that, as WhatsApp's does -- or a fifth of the window, if that
+// is less, so with a drafted reply above it the conversation still shows.
+// It was one row tall whatever it held, so a pasted paragraph was edited
+// through a one-line slot.
 watch(
   [text, textarea],
   () => {
@@ -302,7 +304,7 @@ function recordingLabel(secs: number) {
         :aria-label="t('Message', 'Mensaje')"
         :aria-invalid="overBy > 0 || undefined"
         :aria-describedby="showCount ? 'composer-count' : undefined"
-        class="block max-h-[222px] min-h-10 min-w-0 flex-1 touch:min-h-11 resize-none overflow-y-auto rounded-[20px] border bg-surface px-3.5 py-[9px] text-[15px] leading-5 text-ink-900 focus:outline-none"
+        class="block max-h-[min(222px,20dvh)] min-h-10 min-w-0 flex-1 touch:min-h-11 resize-none overflow-y-auto rounded-[20px] border bg-surface px-3.5 py-[9px] text-[15px] leading-5 text-ink-900 focus:outline-none"
         :class="overBy > 0 ? 'border-danger-text focus:border-danger-text' : 'border-line-control focus:border-brand'"
         @keydown.enter.exact="onEnter"
       />

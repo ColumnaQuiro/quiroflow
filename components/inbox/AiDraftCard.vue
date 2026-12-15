@@ -36,6 +36,8 @@ watch(() => props.draft, (draft) => {
 })
 
 // Grows with the text, as the message box does; long drafts scroll inside.
+// The cap is a share of the window as well as 20rem: with the message box
+// under it, a fixed 320px left a laptop's conversation no room at all.
 watch(
   [edited, box],
   () => {
@@ -74,7 +76,7 @@ function time(at: string) {
       ref="box"
       v-model="edited"
       rows="1"
-      class="block max-h-80 w-full resize-none overflow-y-auto rounded-ctl border border-brand-tintBorder bg-surface px-3 py-2.5 leading-[1.5] text-ink-900 [overflow-wrap:anywhere] hover:border-brand/40 focus:border-brand focus:shadow-focus focus:outline-none"
+      class="block max-h-[min(20rem,25dvh)] w-full resize-none overflow-y-auto rounded-ctl border border-brand-tintBorder bg-surface px-3 py-2.5 leading-[1.5] text-ink-900 [overflow-wrap:anywhere] hover:border-brand/40 focus:border-brand focus:shadow-focus focus:outline-none"
       :class="size === 'lg' ? 'text-[15px]' : 'text-[13px]'"
       :aria-label="t('Draft reply, editable', 'Borrador de la respuesta, editable')"
       :disabled="sending"

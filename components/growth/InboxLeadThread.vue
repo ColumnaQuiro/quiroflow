@@ -188,7 +188,7 @@ watch(
       @mark-handled="emit('markHandled')"
     />
 
-    <div ref="scroller" class="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6" data-test="lead-messages">
+    <div ref="scroller" class="min-h-24 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6" data-test="lead-messages">
       <p v-if="!thread.messages.length" class="py-8 text-center text-[12px] text-ink-faint">
         {{ t('No messages yet.', 'Aún no hay mensajes.') }}
       </p>
@@ -271,8 +271,10 @@ watch(
 
     <!-- The receptionist's draft, waiting on a person: the same card a
     patient's draft waits in (InboxAiDraftCard). The model writes, a human
-    decides, and nothing reaches anyone unread. -->
-    <div v-if="thread.draft && !noteMode" class="shrink-0 border-t border-brand-tintBorder bg-brand-tint p-3" data-test="lead-draft">
+    decides, and nothing reaches anyone unread. It is the one part of the
+    bottom that gives way when the window is short: it scrolls rather than
+    pushing the message box off the screen, and the messages keep min-h-24. -->
+    <div v-if="thread.draft && !noteMode" class="min-h-0 overflow-y-auto border-t border-brand-tintBorder bg-brand-tint p-3" data-test="lead-draft">
       <InboxAiDraftCard :draft="thread.draft" :at="thread.draftAt" :sending="sending" @approve="(text) => emit('approveDraft', text)" @discard="emit('discardDraft')" />
     </div>
 

@@ -924,6 +924,7 @@ const { quiet: receptionistQuiet } = useReceptionistQuiet(hasReceptionist, () =>
 // client as the web reads the thread (utils/leadThread.ts). The list route's
 // Growth check is what let the lead be opened at all.
 const leadDraft = ref<{ leadId: string; body: string; at: string | null } | null>(null)
+const approvingLeads = new Set<string>()
 watch(selectedKey, () => {
   leadDraft.value = null
   // Another conversation: the last one's failed send is not this one's.
@@ -939,6 +940,9 @@ async function loadLeadDraft(leadId: string) {
   const row = data as { ai_state: string | null; ai_draft_body: string | null; ai_draft_created_at: string | null; team_members: { full_name: string } | null }
   leadAi.value = { ...leadAi.value, [leadId]: { aiState: (row.ai_state ?? 'none') as LeadAiFullState, takenOverBy: row.team_members?.full_name ?? null, hasDraft: !!row.ai_draft_body } }
   if (selectedLeadId.value !== leadId) return
+  // Approved and on its way: the row keeps the draft until the send is
+  // through, and a refresh in between must not put the card back.
+  if (approvingLeads.has(leadId)) return
   leadDraft.value = row.ai_draft_body ? { leadId, body: row.ai_draft_body, at: row.ai_draft_created_at } : null
 }
 
@@ -1001,9 +1005,23 @@ async function discardLeadDraft() {
     showNotice(t('Could not discard that draft.', 'No se ha podido descartar el borrador.'))
   }
 }
+// The card leaves as soon as it is approved -- the message is already in the
+// thread with its clock -- and comes back, with the approved text, only if
+// the send fails.
 async function approveLeadDraft(text: string) {
-  if (!selectedLeadId.value) return
-  if (await sendTextMessage(text)) await discardLeadDraft()
+  const leadId = selectedLeadId.value
+  if (!leadId) return
+  const held = leadDraft.value?.leadId === leadId ? leadDraft.value : null
+  leadDraft.value = null
+  approvingLeads.add(leadId)
+  let sent = false
+  try {
+    sent = await sendTextMessage(text)
+    if (sent) await discardLeadDraft()
+  } finally {
+    approvingLeads.delete(leadId)
+  }
+  if (!sent && held && selectedLeadId.value === leadId && !leadDraft.value) leadDraft.value = { ...held, body: text }
 }
 
 // A reply the receptionist wrote for a patient without being asked

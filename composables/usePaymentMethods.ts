@@ -20,6 +20,8 @@
 // on store.accountId was the first attempt and it silently returned nothing --
 // the store has no account yet when a Billing tab mounts, so every picker
 // rendered empty.
+import type { Database } from '../types/database.types'
+
 export interface PaymentMethodOption {
   key: string
   name: string
@@ -33,7 +35,7 @@ let pending: Promise<void> | null = null
 // and by then, during SSR, the Nuxt instance is gone -- useSupabaseClient()
 // threw [NUXT_E1001] and the report rendered as failed (Sentry
 // JAVASCRIPT-NUXT-3S). usePaymentMethods() runs in setup, where it is there.
-async function ensureLoaded(supabase: ReturnType<typeof useSupabaseClient>) {
+async function ensureLoaded(supabase: ReturnType<typeof useSupabaseClient<Database>>) {
   if (methods.value) return
   if (!pending) {
     pending = Promise.resolve(
@@ -81,7 +83,7 @@ const SEEDED_LABELS: Record<string, { name: string; es: string }> = {
 
 export function usePaymentMethods() {
   const t = useT()
-  const supabase = useSupabaseClient()
+  const supabase = useSupabaseClient<Database>()
   /**
    * The label for a row, translated when it is still a seeded built-in.
    *

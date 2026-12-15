@@ -18,7 +18,7 @@ describe('usePaymentMethods().ensureLoaded', () => {
 
   it('takes the client in setup', () => {
     const fn = src.slice(src.indexOf('export function usePaymentMethods'))
-    expect(fn).toMatch(/const supabase = useSupabaseClient\(\)/)
+    expect(fn).toMatch(/const supabase = useSupabaseClient<Database>\(\)/)
     expect(fn).toMatch(/ensureLoaded: \(\) => ensureLoaded\(supabase\)/)
   })
 })

@@ -93,6 +93,53 @@ jobs:
       # is not an option: `nuxi prepare` and `nuxt build` both rewrite .nuxt/,
       # which vue-tsc is reading at the time.
 
+  # The mobile app (mobile/, Capacitor) is its own Nuxt project, and it
+  # auto-imports the root's components/, composables/ and utils/. Nothing
+  # else in CI compiles it -- preflight and the build are the web app -- so a
+  # change to shared code that breaks it passed every check and surfaced only
+  # in Xcode Cloud, which builds on pushes to main, days and a dozen merges
+  # later (build 69, 17 Sep 2026). This builds it the way
+  # mobile/ios/App/ci_scripts/ci_post_clone.sh does, against mobile's own
+  # node_modules only: a root-only dependency reached from shared code fails
+  # here exactly as it would in the cloud.
+  #
+  # `nuxt generate` alone: the bundle is thrown away, so no Sentry upload and
+  # no `cap sync`. The public env only has to be present for the build; the
+  # values are placeholders and nothing here talks to Supabase.
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore mobile/node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: mobile/node_modules
+          key: mobile-modules-${{ runner.os }}-node22-${{ hashFiles('mobile/package-lock.json') }}
+
+      - run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+        working-directory: mobile
+
+      # The root tsconfig.json extends .nuxt/tsconfig.json, which only the web
+      # app's prepare writes. Shared files resolve the root tsconfig, so an
+      # empty one stands in for it, as ci_post_clone.sh does.
+      - name: Stand in for the web app's .nuxt/tsconfig.json
+        run: mkdir -p .nuxt && echo '{}' > .nuxt/tsconfig.json
+
+      - name: Build the mobile app
+        run: npx nuxt generate
+        working-directory: mobile
+        env:
+          NUXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NUXT_PUBLIC_SUPABASE_KEY: sb_publishable_placeholder
+
   # The app every Cypress shard runs against, built once. Each shard used to
   # build it for itself -- the same ~60-90s on eight runners, every one of
   # them competing with its own `supabase start` for the runner's two cores.
@@ -636,15 +683,16 @@ jobs:
     # always(), or a failed dependency would skip this job rather than fail
     # it, and a skipped required check reads as "not failed" to some tooling.
     if: always()
-    needs: [typecheck, build, cypress]
+    needs: [typecheck, build, mobile, cypress]
     runs-on: ubuntu-latest
     steps:
       - name: Report whether every job passed
         run: |
           echo "typecheck: ${{ needs.typecheck.result }}"
           echo "build:     ${{ needs.build.result }}"
+          echo "mobile:    ${{ needs.mobile.result }}"
           echo "cypress:   ${{ needs.cypress.result }}"
-          if [ "${{ needs.typecheck.result }}" != "success" ] || [ "${{ needs.build.result }}" != "success" ] || [ "${{ needs.cypress.result }}" != "success" ]; then
+          if [ "${{ needs.typecheck.result }}" != "success" ] || [ "${{ needs.build.result }}" != "success" ] || [ "${{ needs.mobile.result }}" != "success" ] || [ "${{ needs.cypress.result }}" != "success" ]; then
             echo "::error::CI did not pass"
             exit 1
           fi

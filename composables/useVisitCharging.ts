@@ -641,6 +641,15 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       error.value = t('This visit has already been billed.', 'Esta visita ya ha sido facturada.')
       return
     }
+    // Drawing a session writes package_purchases, which RLS only lets
+    // packages_edit or billing_config do. Without either the compare-and-set
+    // below updates nothing and raises nothing, which read as "someone just
+    // used a session" -- a practitioner was told that about a bono nobody
+    // had touched. Say what it really is.
+    if (!canDrawOnBono(ctx.can)) {
+      error.value = noBonoPermissionMessage(t)
+      return
+    }
     saving.value = true
 
     // Has this visit already taken a session? The compare-and-set below does
@@ -716,7 +725,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       .select('id')
       .maybeSingle()
     if (!claimed) {
-      error.value = t('Someone just used a session from this bono. Try again.', 'Alguien acaba de usar una sesión de este bono. Inténtalo de nuevo.')
+      error.value = await bonoClaimMissedMessage(supabase, bono.id, bono.sessions_used, t)
       saving.value = false
       await refreshSummary()
       return

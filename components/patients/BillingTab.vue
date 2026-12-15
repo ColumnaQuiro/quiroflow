@@ -2529,7 +2529,8 @@ async function useSession(purchase: PackagePurchaseRow, choice: LogSessionChoice
       .select('id')
       .maybeSingle()
     if (!claimed) {
-      showToast(t('Someone just used a session from this bono. Try again.', 'Alguien acaba de usar una sesión de este bono. Inténtalo de nuevo.'), 'error', 10000)
+      // A refused write looks exactly like a lost race: utils/bonoClaim tells them apart.
+      showToast(await bonoClaimMissedMessage(supabase, purchase.id, purchase.sessions_used, t), 'error', 10000)
       await loadAll()
       return
     }

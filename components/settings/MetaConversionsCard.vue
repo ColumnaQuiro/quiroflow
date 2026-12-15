@@ -108,14 +108,14 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           <label for="capi-dataset" class="text-[14.5px] font-semibold text-ink-900">{{ t('Dataset (pixel) ID', 'ID del conjunto de datos (píxel)') }}</label>
           <span class="text-[13px] text-ink-500">{{ t('Events Manager › Data sources: the number under its name.', 'Administrador de eventos › Orígenes de datos: el número bajo su nombre.') }}</span>
         </div>
-        <input id="capi-dataset" v-model="datasetId" type="text" inputmode="numeric" placeholder="1234567890123456" data-test="meta-capi-dataset" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[300px]']" />
+        <input id="capi-dataset" v-model="datasetId" type="text" inputmode="numeric" name="capi-dataset" autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="1234567890123456" data-test="meta-capi-dataset" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[300px]']" />
       </div>
       <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
         <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
           <label for="capi-token" class="text-[14.5px] font-semibold text-ink-900">{{ t('Access token', 'Token de acceso') }}</label>
           <span class="text-[13px] text-ink-500">{{ t('In the dataset: Settings › Conversions API › Generate access token.', 'En el conjunto de datos: Configuración › API de conversiones › Generar token de acceso.') }}</span>
         </div>
-        <input id="capi-token" v-model="token" type="password" autocomplete="off" :placeholder="status?.hasToken ? '••••••••••••••••••••' : 'EAA…'" data-test="meta-capi-token" :class="[inputClass, 'w-full sm:w-[300px]']" />
+        <input id="capi-token" v-model="token" type="password" name="capi-token" autocomplete="new-password" data-1p-ignore data-lpignore="true" :placeholder="status?.hasToken ? '••••••••••••••••••••' : 'EAA…'" data-test="meta-capi-token" :class="[inputClass, 'w-full sm:w-[300px]']" />
       </div>
       <div class="flex justify-end border-t border-line-row px-[18px] py-3">
         <UiBtn variant="primary" :disabled="saving || !datasetId.trim()" data-test="meta-capi-save" @click="save">{{ saving ? t('Checking with Meta…', 'Comprobando con Meta…') : t('Save', 'Guardar') }}</UiBtn>

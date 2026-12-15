@@ -16,10 +16,19 @@ const loading = ref(true)
 const editing = ref(!!props.startEditing)
 const saving = ref(false)
 const saveError = ref('')
+// A read that failed is not "no note". Showing it as empty and letting the
+// pen open would save '' over the note the patient really has, on the first
+// blur. So a failed read says so and the note stays read-only until it loads.
+const loadError = ref(false)
 
 async function load() {
   loading.value = true
-  const { data } = await supabase.from('patients').select('sticky_note').eq('id', props.patientId).maybeSingle()
+  loadError.value = false
+  const { data, error } = await supabase.from('patients').select('sticky_note').eq('id', props.patientId).maybeSingle()
+  if (error) {
+    loadError.value = true
+    editing.value = false
+  }
   stickyNote.value = data?.sticky_note ?? ''
   loading.value = false
 }
@@ -29,6 +38,7 @@ watch(() => props.patientId, load, { immediate: true })
 // without it RLS updates nothing rather than failing -- so the rows updated
 // are read back. The note used to read as saved and be gone on reload.
 async function save() {
+  if (loadError.value) return
   saving.value = true
   saveError.value = ''
   const { data, error } = await supabase.from('patients').update({ sticky_note: stickyNote.value.trim() || null }).eq('id', props.patientId).select('id')
@@ -56,7 +66,7 @@ async function toggleEditing() {
     <div class="flex items-center">
       <h2 class="flex-1 text-[14px] font-medium text-ink-900">{{ t('Pinned note', 'Nota fija') }}</h2>
       <button
-        v-if="can('patients_edit') && !editing"
+        v-if="can('patients_edit') && !editing && !loadError"
         type="button"
         class="-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-muted2 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-10 touch:w-10"
         :title="t('Edit the pinned note', 'Editar la nota fija')"
@@ -78,7 +88,8 @@ async function toggleEditing() {
       </button>
     </div>
 
-    <template v-if="!editing">
+    <p v-if="loadError" role="alert" class="mt-3 text-[13.5px] text-danger-text" data-cy="sticky-note-load-error">{{ t('The note could not be loaded. Reload the page before editing it.', 'No se ha podido cargar la nota. Recarga la página antes de editarla.') }}</p>
+    <template v-else-if="!editing">
       <p v-if="stickyNote" class="mt-3 whitespace-pre-wrap break-words text-[13.5px] leading-[1.55] text-ink-900">{{ stickyNote }}</p>
       <p v-else class="mt-3 text-[13.5px] text-ink-muted2">{{ t('No note.', 'Sin nota.') }}</p>
     </template>

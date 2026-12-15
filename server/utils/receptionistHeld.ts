@@ -193,7 +193,13 @@ async function resumeOne(
     if (draft?.handed_over_at && draft.handed_over_at > since) return (await settle('person')) ? 'person' : null
     // Taken off the receptionist ("Tomar el control"): a person has it.
     if (await isAiPaused(supabase, row.account_id, patientId)) return (await settle('person')) ? 'person' : null
-    const { data: patient } = await supabase.from('patients').select('first_name').eq('id', patientId).eq('account_id', row.account_id).maybeSingle()
+    const { data: patient, error: patientError } = await supabase.from('patients').select('first_name').eq('id', patientId).eq('account_id', row.account_id).maybeSingle()
+    // Deleted (or merged into another record) since the reply was held:
+    // there is nobody left to answer here, and the handover task's
+    // patient_id would fail its foreign key (Sentry JAVASCRIPT-NUXT-3W,
+    // 14 Dec 2026). A merge moves the messages to the survivor, whose own
+    // conversation is answered there.
+    if (!patient && !patientError) return (await settle('patient_gone')) ? 'patient_gone' : null
     name = patient?.first_name ?? name
     const [{ data: wa }, { data: app }] = await Promise.all([
       supabase.from('whatsapp_messages').select('created_at').eq('patient_id', patientId).eq('direction', 'inbound').order('created_at', { ascending: false }).limit(1).maybeSingle(),

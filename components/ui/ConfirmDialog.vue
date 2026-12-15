@@ -14,6 +14,10 @@
 //
 // Focus is trapped inside while open and Escape cancels (useFocusTrap), and
 // the safe button takes focus first, so Enter on arrival does nothing harmful.
+//
+// It sits one layer above UiModal and UiSheet (z-[60] against z-50): those
+// are teleported to the end of <body>, so a confirm a page renders beside an
+// open modal would otherwise land under it.
 
 const props = withDefaults(
   defineProps<{
@@ -46,7 +50,7 @@ function confirm() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 p-4 sm:items-center" v-backdrop-close="() => emit('cancel')">
+  <div class="fixed inset-0 z-[60] flex items-end justify-center bg-scrim/40 p-4 sm:items-center" v-backdrop-close="() => emit('cancel')">
     <div
       ref="panel"
       role="dialog"

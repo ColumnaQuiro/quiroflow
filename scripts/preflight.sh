@@ -34,7 +34,7 @@ tree_before=$(scripts/preflight-stamp.sh tree)
 # The same scripts as the `check:*` entries in package.json; a new check goes
 # in both places.
 for script in check-migration-versions check-migration-compatibility \
-              check-e2e-shards check-theme-tokens check-rls-initplan \
+              check-e2e-shards check-theme-tokens check-ui-primitives check-rls-initplan \
               check-rls-two-factor i18n-extract check-table-grants \
               check-function-restatements; do
   echo "> $script"

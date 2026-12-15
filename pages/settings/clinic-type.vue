@@ -34,8 +34,15 @@ const hidden = ref<string[]>([])
 const loading = ref(true)
 const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
+// A read that failed must not render as "no kinds, every module on": the
+// first click would then save that over the clinic's real settings. The
+// controls stay behind the skeleton until the row has actually been read.
+const loadError = ref(false)
+
 async function load() {
-  const { data } = await supabase.from('accounts').select('clinic_types, hidden_modules').eq('id', store.accountId!).maybeSingle()
+  const { data, error } = await supabase.from('accounts').select('clinic_types, hidden_modules').eq('id', store.accountId!).maybeSingle()
+  loadError.value = !!error
+  if (error) return
   kinds.value = effectiveClinicTypes(data?.clinic_types)
   hidden.value = data?.hidden_modules ?? []
   loading.value = false
@@ -43,6 +50,7 @@ async function load() {
 onMounted(load)
 
 async function save(patch: { clinic_types?: string[]; hidden_modules?: string[] }) {
+  if (loading.value || loadError.value) return
   saveState.value = 'saving'
   const { error } = await supabase.from('accounts').update(patch).eq('id', store.accountId!)
   if (error) {
@@ -90,6 +98,10 @@ const kindLabel = (key: ClinicTypeKey) => t(CLINIC_TYPE_PROFILES[key].label.en, 
         <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-7" data-cy="clinic-type-settings" :data-ready="loading ? undefined : 'true'">
           <p class="text-[14px] leading-relaxed text-ink-muted">
             {{ t('The kind decides what starts switched on and which words are used. Each module can be switched on or off on its own.', 'El tipo decide qué viene encendido y qué palabras se usan. Cada módulo se puede encender o apagar aparte.') }}
+          </p>
+
+          <p v-if="loadError" role="alert" class="text-[14px] text-danger-text" data-cy="clinic-type-load-error">
+            {{ t('These settings could not be loaded. Reload the page before changing them.', 'No se han podido cargar estos ajustes. Recarga la página antes de cambiarlos.') }}
           </p>
 
           <section aria-labelledby="h-kind" class="flex flex-col gap-2">

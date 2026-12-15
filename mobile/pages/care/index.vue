@@ -88,7 +88,7 @@ async function tickHabit(h: (typeof habits.value)[number]) {
             <span
               class="flex h-[30px] w-[30px] items-center justify-center rounded-full"
               :class="{
-                'bg-brand text-white': d.state === 'done',
+                'bg-brand text-brand-on': d.state === 'done',
                 'border-2 border-dashed border-brand/50': d.state === 'free',
                 'border-2 border-brand': d.state === 'today',
                 'bg-surface-subtle': d.state === 'missed' || d.state === 'future',
@@ -112,7 +112,7 @@ async function tickHabit(h: (typeof habits.value)[number]) {
         <button
           type="button"
           class="min-h-9 shrink-0 rounded-ctl px-3 text-[12.5px] font-normal"
-          :class="exerciseDone(e) ? 'bg-success-bg text-success-text' : 'bg-brand text-white'"
+          :class="exerciseDone(e) ? 'bg-success-bg text-success-text' : 'bg-brand text-brand-on'"
           :aria-pressed="exerciseDone(e)"
           :disabled="busyId === e.id"
           data-cy="care-exercise-done"

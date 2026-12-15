@@ -254,7 +254,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                   :disabled="!!takenBy(type.id)"
                   :title="takenBy(type.id) ? t(`Already opens “${takenBy(type.id)}”`, `Ya abre «${takenBy(type.id)}»`) : undefined"
                   class="inline-flex h-7 items-center rounded-full border px-3 text-[13px] disabled:cursor-not-allowed disabled:opacity-40 touch:h-10"
-                  :class="typeIds.includes(type.id) ? 'border-ink-900 bg-ink-900 text-white' : 'border-line bg-surface text-ink-700 hover:border-line-controlHover'"
+                  :class="typeIds.includes(type.id) ? 'border-ink-900 bg-ink-900 text-surface' : 'border-line bg-surface text-ink-700 hover:border-line-controlHover'"
                   data-cy="note-template-type"
                   @click="toggleType(type.id)"
                 >

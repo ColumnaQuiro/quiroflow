@@ -67,7 +67,7 @@ const ICONS: Record<HabitKind, { path: string; tone: string }> = {
           data-cy="habit-toggle"
           @click="toggle(h.id)"
         >
-          <span class="absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white transition-all" :class="h.enabled ? 'right-[3px]' : 'left-[3px]'" />
+          <span class="absolute top-[3px] h-[22px] w-[22px] rounded-full transition-all" :class="h.enabled ? 'right-[3px] bg-surface' : 'left-[3px] bg-white'" />
         </button>
       </article>
 

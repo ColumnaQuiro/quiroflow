@@ -45,7 +45,7 @@ const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(t('en-GB
             class="mx-auto flex h-[34px] w-[34px] items-center justify-center rounded-full tabular-nums text-[12px]"
             :class="{
               invisible: !c.day,
-              'bg-brand text-white': c.state === 'done',
+              'bg-brand text-brand-on': c.state === 'done',
               'border-2 border-dashed border-brand/50 text-brand-text': c.state === 'free',
               'bg-surface-subtle text-ink-700': c.state === 'missed',
               'border-2 border-brand font-semibold text-ink-900': c.state === 'today',
@@ -64,7 +64,7 @@ const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(t('en-GB
       <div class="mt-2 flex items-baseline"><h2 class="flex-1 text-[16px] font-semibold text-ink-900">{{ t('Achievements', 'Logros') }}</h2><span class="text-[12.5px] text-ink-muted">{{ t(`${earned} of ${achievements.length}`, `${earned} de ${achievements.length}`) }}</span></div>
       <ul class="grid grid-cols-2 gap-2.5">
         <li v-for="a in achievements" :key="a.key" class="flex flex-col gap-1.5 rounded-card border border-line bg-surface p-3" :data-cy="`care-achievement-${a.key}`" :data-done="a.done">
-          <span class="flex h-11 w-11 items-center justify-center rounded-full" :class="a.done ? 'bg-brand text-white' : 'bg-surface-subtle text-ink-muted'" aria-hidden="true">
+          <span class="flex h-11 w-11 items-center justify-center rounded-full" :class="a.done ? 'bg-brand text-brand-on' : 'bg-surface-subtle text-ink-muted'" aria-hidden="true">
             <svg v-if="a.done" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5L20 7" /></svg>
             <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="9" r="6" /><path d="M8.5 14l-1.5 8 5-3 5 3-1.5-8" /></svg>
           </span>

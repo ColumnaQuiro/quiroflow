@@ -276,7 +276,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
               <figure class="flex flex-col gap-2" data-cy="letter-template-preview">
                 <figcaption class="text-[13px] text-ink-500">{{ t('Preview with a sample patient', 'Vista previa con un paciente de ejemplo') }}</figcaption>
                 <!-- An A4 sheet: 210 × 297. -->
-                <div class="aspect-[210/297] w-full overflow-hidden rounded-[3px] border border-line bg-white px-[9%] py-[8%] shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+                <div class="aspect-[210/297] w-full overflow-hidden rounded-[3px] border border-line bg-white px-[9%] py-[8%] shadow-[0_1px_3px_rgba(0,0,0,0.06)]" data-theme="light">
                   <div class="flex items-start gap-3 border-b border-line-row pb-3">
                     <template v-if="showLogo">
                       <img v-if="sampleLogo" :src="sampleLogo" alt="" class="h-9 w-auto max-w-[96px] object-contain" />

@@ -49,6 +49,12 @@ def ffmpeg_exe():
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
+def solve_view(view):
+    """'top' is someone lying on the floor seen from above: drawn as a front
+    view whose spine runs along x, so it solves like one."""
+    return 'front' if view == 'top' else view
+
+
 def timeline(ex):
     """Every frame's pose: rest, then each step (move, hold), repeated."""
     start = ex['start']
@@ -67,9 +73,10 @@ def timeline(ex):
 
 def camera(ex, poses):
     view = ex.get('view', 'side')
-    xs, ys = [], [0.0]
+    top = view == 'top'
+    xs, ys = [], [] if top else [0.0]
     for p in poses[:: max(1, len(poses) // 60)] + [poses[-1]]:
-        j = solve(p, view)
+        j = solve(p, solve_view(view))
         for x, y in j.values():
             xs.append(x)
             ys.append(y)
@@ -80,6 +87,9 @@ def camera(ex, poses):
         elif kind == 'breath':
             xs += [prop[1] - prop[3], prop[1] + prop[3]]
             ys.append(prop[2] + prop[3])
+        elif kind == 'mat_top':
+            xs += [prop[1], prop[3]]
+            ys += [prop[2], prop[4]]
         elif kind in ('mat', 'box', 'towel', 'table', 'chair', 'stool'):
             xs += [prop[1], prop[2]]
             ys.append(prop[3] if len(prop) > 3 else 0)
@@ -89,8 +99,9 @@ def camera(ex, poses):
     scale = min(W * SS / (x1 - x0), H * SS / (y1 - y0))
     scale = min(scale, H * SS / 1.0)  # never closer than a metre of height
     cx = (x0 + x1) / 2
-    # The floor sits near the bottom of the frame whatever the pose.
-    cy = y0 + (H * SS / scale) / 2 - 0.04
+    # The floor sits near the bottom of the frame whatever the pose; seen
+    # from above there is no floor, so the figure is centred.
+    cy = (y0 + y1) / 2 if top else y0 + (H * SS / scale) / 2 - 0.04
     return lambda pt: ((pt[0] - cx) * scale + W * SS / 2, H * SS / 2 - (pt[1] - cy) * scale), scale
 
 
@@ -123,7 +134,9 @@ class Painter:
 def draw_props(pt, props, behind=True):
     for prop in props:
         kind = prop[0]
-        if kind == 'mat' and behind:
+        if kind == 'mat_top' and behind:
+            pt.rect(prop[1], prop[2], prop[3], prop[4], MAT, 0.03)
+        elif kind == 'mat' and behind:
             pt.rect(prop[1], -0.005, prop[2], 0.025, MAT, 0.012)
         elif kind == 'wall' and behind:
             x = prop[1]
@@ -164,7 +177,7 @@ def draw_breath(pt, props, p):
             pt.dot(c, r * (0.25 + 0.69 * p['breath']), FAR)
 
 
-def draw_bands(pt, props, j):
+def draw_bands(pt, props, j, p):
     for prop in props:
         if prop[0] in ('band', 'strap', 'stick'):
             a = j[prop[1]] if isinstance(prop[1], str) else prop[1]
@@ -173,6 +186,9 @@ def draw_bands(pt, props, j):
                 pt.seg(a, b, 0.028, PROP_DARK)
             else:
                 pt.seg(a, b, 0.022 if prop[0] == 'band' else 0.03, BAND)
+        elif prop[0] == 'grip':
+            # A soft ball in the hand that squashes as pose['breath'] goes to 1.
+            pt.dot(j[prop[1]], 0.062 - 0.024 * p['breath'], BAND)
         elif prop[0] == 'weight':
             # A light dumbbell in the hand, end on.
             pt.dot(j[prop[1]], 0.048, WEIGHT)
@@ -215,6 +231,12 @@ def draw_figure(pt, j, p, view, near=NEAR, far=FAR, face=FACE):
             ex = C[0] + r * 0.5 * math.cos(fwd) + r * 0.22 * math.cos(up)
             ey = C[1] + r * 0.5 * math.sin(fwd) + r * 0.22 * math.sin(up)
             pt.dot((ex, ey), 0.013, face)
+        elif p.get('face', 1.0) < 0.5:
+            # Face down, seen from above: the back of the head, and the nose
+            # showing past it on the side the head is turned to.
+            side = up - math.pi / 2
+            if abs(p['turn']) > 0.05:
+                pt.dot((C[0] + r * 0.95 * p['turn'] * math.cos(side), C[1] + r * 0.95 * p['turn'] * math.sin(side)), 0.022, color)
         else:
             side = up - math.pi / 2
             def on_face(o, lift):
@@ -251,20 +273,21 @@ def render_frame(ex, p, to_px, scale, ghost=None):
     img = Image.new('RGB', (W * SS, H * SS), BG)
     pt = Painter(img, to_px, scale)
     d = pt.d
-    fy = to_px((0, 0))[1]
-    d.rectangle([0, fy, W * SS, H * SS], fill=(240, 241, 247))
-    d.line([(0, fy), (W * SS, fy)], fill=FLOOR, width=3 * SS)
+    if view != 'top':
+        fy = to_px((0, 0))[1]
+        d.rectangle([0, fy, W * SS, H * SS], fill=(240, 241, 247))
+        d.line([(0, fy), (W * SS, fy)], fill=FLOOR, width=3 * SS)
     draw_props(pt, ex.get('props', []))
     draw_breath(pt, ex.get('props', []), p)
     if ghost is not None:
         layer = img.copy()
-        gj = solve(ghost, view)
-        draw_figure(Painter(layer, to_px, scale), gj, ghost, view)
+        gj = solve(ghost, solve_view(view))
+        draw_figure(Painter(layer, to_px, scale), gj, ghost, solve_view(view))
         img = Image.blend(img, layer, 0.22)
         pt = Painter(img, to_px, scale)
-    j = solve(p, view)
-    draw_figure(pt, j, p, view)
-    draw_bands(pt, ex.get('props', []), j)
+    j = solve(p, solve_view(view))
+    draw_figure(pt, j, p, solve_view(view))
+    draw_bands(pt, ex.get('props', []), j, p)
     return img.resize((W, H), Image.LANCZOS)
 
 
@@ -272,9 +295,9 @@ def render(ex, sheet_dir=None):
     view = ex.get('view', 'side')
     frames = timeline(ex)
     to_px, scale = camera(ex, frames)
-    low = min(lowest_point(solve(p, view), view) for p in frames)
+    low = min(lowest_point(solve(p, solve_view(view)), view) for p in frames)
     floor_ok = ex.get('floor', 0.0)
-    if low < floor_ok - 0.03:
+    if view != 'top' and low < floor_ok - 0.03:
         print(f"  ! {ex['slug']}: something reaches {low:.3f} m, below the floor", file=sys.stderr)
     key = ex['seq'][ex.get('poster', 0)][0]
     if sheet_dir:

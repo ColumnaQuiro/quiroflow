@@ -20,7 +20,7 @@ import { choiceLanguage } from '~/utils/cancellationReason'
 import { matchChild, movesWithAnyone, patientAudience, typesAfterFirstVisit, typesForAudience, typesForMinor, typesForSomeoneTheyBring } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
 import { carePlanCadenceLabel } from '~/utils/carePlanCadence'
-import { bodyImageReply, bodyImageSent, BODY_IMAGE_REASON, conditionNotTreated, introducedAsSomeoneElse, answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, handedOverReply, isUnheardVoiceNote, saysNothing, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
+import { bodyImageReply, bodyImageSent, BODY_IMAGE_REASON, conditionNotTreated, introducedAsSomeoneElse, answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, handedOverReply, isUnheardVoiceNote, newestInboundOf, saysNothing, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
 import { theirLanguage } from '~/utils/receptionistLanguageCheck'
 import { oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { buildPatientReplyPrompt, type PatientAppFacts, openBono, summariseVisitHistory, type PastVisit, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
@@ -158,7 +158,18 @@ export async function draftPatientReply(
   // The newest thing they said, which a stored draft answers: the tick writes
   // another only once they have said something after it.
   const newestInboundAt = [...turns].reverse().find((m) => m.direction === 'inbound')?.created_at ?? null
-  if (history.length === 0 || history[history.length - 1]!.role !== 'user') return { status: 'nothing_to_answer' }
+  if (history.length === 0 || history[history.length - 1]!.role !== 'user') {
+    // Someone answered after their last message (a person at the desk, the
+    // app, an automation), so there is nothing to answer -- and the tick has
+    // to be told, or it finds the same message unanswered-by-a-draft next
+    // minute and sends the conversation here again. Until 15 Dec 2026 it did,
+    // every minute for the whole 24 hours the message stays in its window:
+    // ~4,300 calls a day, each reading the conversation, for ~110 replies.
+    // Only drafted_through_at moves (markReadThrough): a draft already
+    // waiting stays exactly as the Inbox shows it.
+    if (opts.store || opts.send) await markReadThrough(service, accountId, patientId, newestInboundOf([...(wa ?? []), ...(app ?? [])]))
+    return { status: 'nothing_to_answer' }
+  }
 
   const apiKey = useRuntimeConfig().anthropicApiKey
   if (!apiKey) return { status: 'unavailable' }
@@ -781,4 +792,33 @@ export async function draftPatientReply(
     else await record('drafted', run)
   }
   return { status: 'drafted', draft }
+}
+
+/**
+ * "Read up to here, nothing to answer", for the tick (patientsDue in
+ * receptionist-draft-cron.post.ts compares it with their newest message).
+ * Moves only drafted_through_at, and only forward: a draft already waiting
+ * keeps its words and stays where the Inbox shows it. With no row yet, the
+ * same dismissed '-' mark leaveAlone writes.
+ */
+async function markReadThrough(service: any, accountId: string, conversationKey: string, at: string | null): Promise<void> {
+  if (!at) return
+  const { data: moved, error } = await service
+    .from('inbox_reply_drafts')
+    .update({ drafted_through_at: at })
+    .eq('account_id', accountId)
+    .eq('conversation_key', conversationKey)
+    .lt('drafted_through_at', at)
+    .select('conversation_key')
+  if (error) {
+    console.error(`[receptionist] could not mark ${conversationKey} as read:`, error.message)
+    return
+  }
+  if (moved?.length) return
+  const now = new Date().toISOString()
+  // ignoreDuplicates: a row already at or past `at` is left as it is.
+  const { error: insertError } = await service
+    .from('inbox_reply_drafts')
+    .upsert({ account_id: accountId, conversation_key: conversationKey, body: '-', drafted_through_at: at, dismissed_at: now, created_at: now }, { onConflict: 'account_id,conversation_key', ignoreDuplicates: true })
+  if (insertError) console.error(`[receptionist] could not mark ${conversationKey} as read:`, insertError.message)
 }

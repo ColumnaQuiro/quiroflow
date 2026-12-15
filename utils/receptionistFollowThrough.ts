@@ -567,3 +567,16 @@ export function conditionNotTreated(knowledge: { title: string; lines: string[] 
   }
   return null
 }
+
+/**
+ * When they last wrote, over every message read -- including the ones with no
+ * words (a sticker, a reaction), which the history leaves out but the tick
+ * counts when it decides a conversation is waiting. What a "read, nothing to
+ * answer" mark has to reach, or the tick sends the conversation back next
+ * minute.
+ */
+export function newestInboundOf(messages: { direction: string; created_at: string }[]): string | null {
+  let newest: string | null = null
+  for (const m of messages) if (m.direction === 'inbound' && (!newest || m.created_at > newest)) newest = m.created_at
+  return newest
+}

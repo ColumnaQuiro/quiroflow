@@ -251,12 +251,17 @@ async function alertDelegations(supabase: Service, now: Date, errors: string[]):
  * Everything worth telling someone about, for every clinic that owes the AEAT
  * something. Never throws: an alert that fails must not fail the tick that
  * sends the records.
+ *
+ * Records are checked on every tick (fifteen minutes unaccepted is the
+ * threshold, so a minute matters). Certificates and colaboración social
+ * documents are measured in days, and are checked only when `housekeeping`
+ * says so (isVerifactuHousekeepingTick: every quarter hour).
  */
 export async function sendVerifactuAlerts(
   supabase: Service,
   owingAccountIds: string[],
   secretKey: string,
-  now = new Date(),
+  { now = new Date(), housekeeping = true }: { now?: Date; housekeeping?: boolean } = {},
 ): Promise<{ records: number; certificates: number; delegations: number; errors?: string[] }> {
   const errors: string[] = []
   let records = 0
@@ -269,6 +274,7 @@ export async function sendVerifactuAlerts(
       errors.push(`${accountId}: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
+  if (!housekeeping) return { records, certificates, delegations, ...(errors.length ? { errors } : {}) }
   try {
     certificates = await alertCertificates(supabase, errors)
   } catch (err) {

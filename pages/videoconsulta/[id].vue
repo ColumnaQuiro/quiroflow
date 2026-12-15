@@ -5,12 +5,14 @@
 // "Empezar" here opens the call; "Terminar" signs the note as Mi día does,
 // closes the call for both, and opens the visit's window in the calendar to
 // charge it and give the next appointment.
-import { formatTime, formatWeekdayDate } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
 
 const route = useRoute()
 const id = String(route.params.id ?? '')
 const supabase = useSupabaseClient()
 const t = useT()
+// In the reader's language: billing's own formatWeekdayDate defaults to Spanish.
+const { formatWeekdayDate } = useDates()
 const { showToast } = useToast()
 
 interface VideoRow { join_code: string; started_at: string | null; patient_joined_at: string | null; ended_at: string | null }

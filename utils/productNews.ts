@@ -170,8 +170,8 @@ const ENTRIES: NewsEntry[] = [
     area: 'calendar',
     title: ['Calendar: opening hours only', 'Calendario: solo horario de apertura'],
     body: ['The grid starts and ends with the clinic’s day, and remembers your display switches.', 'La rejilla empieza y acaba con el día de la clínica, y recuerda tus interruptores de vista.'],
-    where: { label: ['Calendar › Display and key', 'Calendario › Visualización y leyenda'], to: '/calendar' },
-    steps: [['Open “Display and key” in the calendar and switch on “Opening hours only”.', 'Abre «Visualización y leyenda» en el calendario y activa «Solo horario de apertura».']],
+    where: { label: ['Calendar › Calendar settings', 'Calendario › Ajustes del calendario'], to: '/calendar' },
+    steps: [['Open the calendar’s settings (the gear) and switch on “Opening hours only”.', 'Abre los ajustes del calendario (la rueda) y activa «Solo horario de apertura».']],
   },
   {
     id: 'invoice-by-whatsapp',

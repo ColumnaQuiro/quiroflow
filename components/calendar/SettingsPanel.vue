@@ -15,8 +15,9 @@ export type ShowKey = 'cancelled' | 'noShows' | 'rescheduled' | 'deleted'
 //   1. Qué se ve en la cita (tu vista): a visit drawn at the chosen size and
 //      one fixed list of what a visit may say, each with its icon and switch.
 //   2. Calendario (tu vista): the size, the colour (Suave / Intenso, 11 Dec
-//      2026), side by side or in rows and the
-//      practitioner's initial; under it, for
+//      2026), side by side or in rows, the practitioner's initial and
+//      «Solo horario de apertura» (out on 6 Dec, back on 15 Dec 2026: a
+//      clinic opening at 17:00 faced nine grey hours); under it, for
 //      owners and whoever has the permission, De la clínica
 //      (CalendarClinicSettingsFields), shared by everyone.
 //
@@ -29,8 +30,7 @@ export type ShowKey = 'cancelled' | 'noShows' | 'rescheduled' | 'deleted'
 //
 // What used to be here and is not: the privacy mode (an eye in the toolbar),
 // the day's counts (the toolbar's filter), the now-line, the blocked times and marking the patient's days
-// (always on), "opening hours only" (the grid starts at 08:00), and the
-// reset link. Everything saves as it changes.
+// (always on), and the reset link. Everything saves as it changes.
 
 const props = defineProps<{
   /** The person's view (utils/calendarView). */
@@ -39,11 +39,14 @@ const props = defineProps<{
   stackMode: 'columns' | 'rows' | null
   /** Which visits are on screen, all read the same way round (on = shown). */
   show: Record<ShowKey, boolean>
+  /** Fit the grid to the hours anyone on screen works. */
+  openHoursOnly: boolean
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: CalendarViewPrefs]
   'update:stackMode': [mode: 'columns' | 'rows']
   toggleShow: [key: ShowKey]
+  toggleOpenHours: []
   close: []
 }>()
 
@@ -289,6 +292,17 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
           >
             {{ t("Practitioner's initial on the visit", 'Inicial del profesional en la cita') }}
             <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="modelValue.practitionerBadge ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="modelValue.practitionerBadge ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
+          </button>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="openHoursOnly"
+            class="flex min-h-10 w-full items-center justify-between gap-3 text-left text-[13.5px] text-ink-800 touch:min-h-12"
+            data-cy="display-openHoursOnly"
+            @click="emit('toggleOpenHours')"
+          >
+            {{ t('Opening hours only', 'Solo horario de apertura') }}
+            <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="openHoursOnly ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="openHoursOnly ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
           </button>
 
           <!-- Qué citas se ven: which visits are on screen at all. -->

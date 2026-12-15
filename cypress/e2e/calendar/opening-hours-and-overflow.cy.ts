@@ -6,8 +6,9 @@
 // - The display switches are remembered. "Hide rescheduled" reset on every
 //   reload, so the moved-visit markers came back each morning and read as
 //   the visits still being there.
-// - Day view's "+N more" opens the visits it folds in. It was a label: the
-//   seventh visit at 18:00 could only be reached by switching to rows.
+// - Every visit at a crowded time is on the grid. Day view used to fold the
+//   seventh one on into a "+N more" chip (and week view the fifth), which
+//   read as visits missing from the diary (15 Dec 2026).
 
 /** Today at hh:mm, local -- the grid ranges from local midnight. */
 function todayAt(h: number, m = 0) {
@@ -20,7 +21,7 @@ const everyDay = (from: string, to: string) => Object.fromEntries(['mon', 'tue',
 
 const hourMark = (label: string) => cy.get('[data-cy=grid-scroller]').contains('span', new RegExp(`^${label}$`))
 
-describe('Calendar: opening hours, remembered switches, Day view overflow', () => {
+describe('Calendar: opening hours, remembered switches, every visit at a crowded time', () => {
   it('fits the grid to the opening hours when asked, and remembers the switches', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:setTeamMemberHours', { teamMemberId: account.teamMemberId, hours: everyDay('16:00', '20:30') })
@@ -66,12 +67,11 @@ describe('Calendar: opening hours, remembered switches, Day view overflow', () =
     })
   })
 
-  it('lists the visits behind Day view\'s "+N more" and opens the one picked', () => {
+  it('draws all seven visits at the same time side by side, in day and week view, with no "+N" chip', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:setTeamMemberHours', { teamMemberId: account.teamMemberId, hours: everyDay('09:00', '19:00') })
       cy.task<{ id: string }>('db:createRoom', { accountId: account.accountId, clinicId: account.clinicId, name: 'Sala 1' }).then((room) => {
-        // Seven at 10:00 in one room: Day view draws six lanes, five visits
-        // and the chip for the other two.
+        // Seven at 10:00 in one room: seven lanes, one visit each.
         for (const name of ['Ana', 'Bea', 'Carla', 'Dani', 'Eva', 'Fran', 'Gema']) {
           cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: name, lastName: 'Diez' }).then((patient) =>
             cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: account.teamMemberId, roomId: room.id, startsAt: todayAt(10) }),
@@ -84,24 +84,19 @@ describe('Calendar: opening hours, remembered switches, Day view overflow', () =
       cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
-      cy.get('[data-cy=appt-block]').should('have.length', 5)
-      cy.get('[data-cy=day-overflow-chip]').should('contain.text', '+2').and('have.attr', 'aria-expanded', 'false').click()
-      cy.get('[data-cy=day-overflow-list] [data-cy=day-overflow-entry]').should('have.length', 2).and('contain.text', '10:00')
+      cy.get('[data-cy=appt-block]').should('have.length', 7)
+      cy.get('[data-cy=grid-scroller]').contains(/^\+\d/).should('not.exist')
+      // Side by side and not on top of each other: seven different lefts.
+      cy.get('[data-cy=appt-block]').then(($els) => {
+        const lefts = new Set([...$els].map((el) => Math.round(el.getBoundingClientRect().left)))
+        expect(lefts.size, 'distinct lanes').to.eq(7)
+      })
 
-      // A click elsewhere closes it; the chip opens it again.
-      cy.get('body').click(0, 0)
-      cy.get('[data-cy=day-overflow-list]').should('not.exist')
-      cy.get('[data-cy=day-overflow-chip]').click()
-
-      cy.get('[data-cy=day-overflow-entry]')
-        .first()
-        .invoke('text')
-        .then((text) => {
-          const name = text.replace('10:00', '').trim()
-          cy.get('[data-cy=day-overflow-entry]').first().click()
-          cy.get('[data-cy=day-overflow-list]').should('not.exist')
-          cy.get('[data-cy=appt-sheet]').should('contain.text', name)
-        })
+      // The week, whose cap was four: all seven there too.
+      cy.calendarView('week')
+      cy.get('[data-cy=grid-scroller][data-view=week]').should('exist')
+      cy.get('[data-cy=appt-block]').should('have.length', 7)
+      cy.get('[data-cy=grid-scroller]').contains(/^\+\d/).should('not.exist')
     })
   })
 })

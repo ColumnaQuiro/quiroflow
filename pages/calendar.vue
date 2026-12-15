@@ -56,14 +56,11 @@ const WEEK_ROOM_COL_PX = 128 // min width per room sub-column, when there is roo
 // sub-columns a day.
 const WEEK_ROOM_COL_MIN_PX = 18
 // Narrower than this, a room sub-column gives up the double-booking strip
-// down its right (its few pixels are the name's) and splits overlapping
-// visits into fewer lanes: past these, the rest are a "+N" chip. 70 is where
-// a block beside the strip falls under WEEK_NARROW_BELOW_PX (56 + the 10px
-// strip + 2px a side), so the strip goes when the block turns narrow and not
-// before; every width the old 76px floor allowed is untouched.
+// down its right (its few pixels are the name's). 70 is where a block beside
+// the strip falls under WEEK_NARROW_BELOW_PX (56 + the 10px strip + 2px a
+// side), so the strip goes when the block turns narrow and not before; every
+// width the old 76px floor allowed is untouched.
 const WEEK_NARROW_COL_PX = 70
-const WEEK_NARROW_MAX_LANES = 2
-const WEEK_SLIVER_COL_PX = 36
 
 const scrollAreaRef = ref<HTMLElement | null>(null)
 // The panels and dialogs load when first opened (Lazy*): the new- and
@@ -109,13 +106,14 @@ const DAY_MIN_AVAILABILITY_PX = 20
 const WEEK_MIN_AVAILABILITY_PX = 16
 
 // Overlapping appointments split into equal-width side-by-side columns --
-// every appointment stays fully visible (nothing layered behind another),
-// at the cost of each one getting narrower as more pile up at the same
-// time. Past maxLanes, the remaining appointments in that cluster collapse
-// into a single "+N more" chip in the last lane rather than splitting into
-// slivers too narrow to read at all. Day view's room columns are wider
-// than week view's, so it tolerates a couple more lanes before that kicks in.
-const DAY_MAX_LANES = 6
+// every appointment stays on the calendar (nothing layered behind another,
+// nothing folded away), at the cost of each one getting narrower as more pile
+// up at the same time. There is no cap: from 21 Aug to 15 Dec 2026 a crowded
+// hour showed six (day) or four (week, fewer in narrow columns) and folded
+// the rest into a "+N" chip, and a clinic read the chip as something missing
+// from its diary -- "deberían verse todas las citas, con el espacio que sea".
+// A lane too narrow for a name still shows the visit's colour, opens it on a
+// click and names it in the hover card; Rows mode gives each one a full row.
 // A strip down the right of every column that no visit is drawn over, the way
 // Google Calendar and PracticeHub keep one: a card used to fill the column
 // from edge to edge, so a taken time had no bare grid left to click, and a
@@ -123,8 +121,6 @@ const DAY_MAX_LANES = 6
 // button. Narrower in the week views, whose columns go down to 76px.
 const DAY_GUTTER_PX = 20
 const WEEK_GUTTER_PX = 10
-const WEEK_MAX_LANES = 4
-const OVERFLOW_CHIP_PX = 20
 // Rows mode (stackMode below): each visit at least one line, under the
 // compact threshold so a day block reads time, name, stage and money on one
 // row, and as tall as its length where nothing is stacked under it.
@@ -2516,29 +2512,14 @@ interface LaidOutAppointment extends AppointmentRow {
   _col: number
   _totalCols: number
 }
-interface OverflowBlock {
-  _overflow: true
-  _col: number
-  _totalCols: number
-  starts_at: string
-  count: number
-  /** The visits folded into the chip, in start order: Day view lists them
-   *  when the chip is clicked. */
-  hidden: AppointmentRow[]
-}
-type LayoutBlock = LaidOutAppointment | OverflowBlock
-
-function isOverflowBlock(b: LayoutBlock): b is OverflowBlock {
-  return (b as OverflowBlock)._overflow === true
-}
+type LayoutBlock = LaidOutAppointment
 
 // Assigns each appointment in a pre-sorted (by start time) list a lane via
 // a greedy sweep (grouped into clusters of transitively overlapping
 // appointments). The lane index (_col) and cluster size (_totalCols) drive
 // an equal-width column split in the template, so every appointment in a
-// cluster stays fully visible instead of any of them being hidden behind
-// another. Past maxLanes, the remaining appointments in that cluster
-// collapse into a single "+N more" marker in the last lane.
+// cluster stays on the calendar instead of any of them being hidden behind
+// another, however many there are.
 //
 // "Overlapping" is judged by each block's RENDERED end, not its real
 // ends_at: durationToPx enforces a minimum block height so short
@@ -2548,7 +2529,7 @@ function isOverflowBlock(b: LayoutBlock): b is OverflowBlock {
 // this function while visually overlapping on screen the moment they
 // render -- effMs converts that same minFloorPx into minutes so the
 // clustering sees exactly the collision the render will actually produce.
-function assignOverlapLayout(sorted: AppointmentRow[], maxLanes: number, hourPx: number, minFloorPx: number): LayoutBlock[] {
+function assignOverlapLayout(sorted: AppointmentRow[], hourPx: number, minFloorPx: number): LayoutBlock[] {
   const minDurationMs = (minFloorPx / hourPx) * 3600000
   const effEndMs = (appt: AppointmentRow) => {
     const start = new Date(appt.starts_at).getTime()
@@ -2567,7 +2548,6 @@ function assignOverlapLayout(sorted: AppointmentRow[], maxLanes: number, hourPx:
   function flush() {
     if (cluster.length === 0) return
     const colEnds: number[] = []
-    const lanes: number[] = []
     for (const appt of cluster) {
       const start = new Date(appt.starts_at).getTime()
       let col = colEnds.findIndex((end) => end <= start)
@@ -2576,27 +2556,11 @@ function assignOverlapLayout(sorted: AppointmentRow[], maxLanes: number, hourPx:
         colEnds.push(0)
       }
       colEnds[col] = effEndMs(appt)
-      lanes.push(col)
       toRaw(appt)._col = col
     }
     const totalCols = colEnds.length
-    if (totalCols <= maxLanes) {
-      for (const appt of cluster) toRaw(appt)._totalCols = totalCols
-      result.push(...cluster)
-    } else {
-      const visible = cluster.filter((_, i) => lanes[i] < maxLanes - 1)
-      const hidden = cluster.filter((_, i) => lanes[i] >= maxLanes - 1)
-      for (const a of visible) toRaw(a)._totalCols = maxLanes
-      result.push(...visible)
-      result.push({
-        _overflow: true,
-        _col: maxLanes - 1,
-        _totalCols: maxLanes,
-        starts_at: hidden.reduce((min, a) => (a.starts_at < min ? a.starts_at : min), hidden[0].starts_at),
-        count: hidden.length,
-        hidden,
-      })
-    }
+    for (const appt of cluster) toRaw(appt)._totalCols = totalCols
+    result.push(...cluster)
     cluster = []
     clusterEnd = -Infinity
   }
@@ -2666,10 +2630,6 @@ function assignRowLayout(list: AppointmentRow[], tops: HourTops, rowPx: number, 
     return a as LaidOutAppointment
   })
 }
-// Two visits side by side in a 40px column are 18px each, which still holds
-// two initials; in a sliver of one, a second lane would hold nothing, so the
-// second visit is the "+1" chip that opens the day.
-const weekMaxLanes = computed(() => (weekColPx.value >= WEEK_NARROW_COL_PX ? WEEK_MAX_LANES : weekColPx.value >= WEEK_SLIVER_COL_PX ? WEEK_NARROW_MAX_LANES : 1))
 
 // Rows mode in the day view, one row per place (utils/calendarPlaces): a type
 // that takes several people at the same start gets a row per place there,
@@ -2765,7 +2725,7 @@ const dayPlacePlans = computed(() => {
         typeId: a.appointment_type_id,
         practitionerId: a.practitioner_id,
         counts: takesPlace(a),
-        label: overflowEntryName(a),
+        label: placeRowLabel(a),
       }
     })
     plans.set(key, planPlaces(visits, key === offersKey ? dayPlaceOffers.value : [], placeTypes.value, dayPlaceBands.value, dayPlaceBand.value))
@@ -2927,8 +2887,8 @@ const layoutByColumn = computed(() => {
       blocks.set(
         key,
         day
-          ? assignOverlapLayout(list, DAY_MAX_LANES, DAY_HOUR_PX.value, DAY_MIN_BLOCK_PX)
-          : assignOverlapLayout(list, weekMaxLanes.value, WEEK_HOUR_PX.value, WEEK_MIN_BLOCK_PX),
+          ? assignOverlapLayout(list, DAY_HOUR_PX.value, DAY_MIN_BLOCK_PX)
+          : assignOverlapLayout(list, WEEK_HOUR_PX.value, WEEK_MIN_BLOCK_PX),
       )
       continue
     }
@@ -3062,35 +3022,15 @@ function openCreateModalForDay(day: Date) {
   }
   openCreateAt(day, '09:00', null)
 }
-function showOverflowDay(day: Date) {
+function openDayView(day: Date) {
   anchorDate.value = day
   viewMode.value = 'day'
 }
-// Day view's "+N más" chip lists the visits it folds in. The week chip sends
-// you to Day view, but Day view had nowhere further to go: its chip was a
-// label, so a seventh visit at 18:00 could only be reached by switching to
-// rows. One list open at a time, keyed by column and chip; any other click
-// closes it (the chip and the list stop their own clicks).
-const openOverflowKey = ref<string | null>(null)
-function toggleOverflowList(key: string) {
-  openOverflowKey.value = openOverflowKey.value === key ? null : key
-}
-function closeOverflowList() {
-  openOverflowKey.value = null
-}
-onMounted(() => document.addEventListener('click', closeOverflowList))
-onUnmounted(() => document.removeEventListener('click', closeOverflowList))
-watch([anchorDate, viewMode, stackMode], closeOverflowList)
-function overflowEntryName(a: AppointmentRow): string {
+// A visit's name on its own, for a place row's label (planPlaces).
+function placeRowLabel(a: AppointmentRow): string {
   if (a._class) return a.appointment_types?.name ?? t('Group session', 'Sesión en grupo')
   if (a._movedFrom) return `${movedMarkerName(a)} · ${movedMarkerLabel(a)}`
   return `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim() || t('No patient', 'Sin paciente')
-}
-function openOverflowEntry(a: AppointmentRow, e: MouseEvent) {
-  closeOverflowList()
-  if (a._class) classPanelId.value = a._class.sessionId
-  else if (a._movedFrom) openEditModal(a._movedFrom)
-  else handleAppointmentClick(a, e)
 }
 function openEditModal(appointment: AppointmentRow, tab: 'summary' | 'billing' = 'summary') {
   closeHoverCardNow()
@@ -4312,8 +4252,8 @@ const gutterHoverMin = computed(() => {
   if (gridHasFocus.value && focusCell.value && !focusByTouch.value) return focusCell.value.min
   return pointerGutterMin.value
 })
-// The start of whatever is under the pointer -- a visit, a class, a "+N"
-// chip or one of its entries, a moved visit's marker, a start with places --
+// The start of whatever is under the pointer -- a visit, a class,
+// a moved visit's marker, a start with places --
 // in grid minutes; null over the bare column. Each carries its own start in
 // data-starts-at: going by data-appt-id alone covered plain visits only, and a
 // moved visit's marker read the time it went TO rather than the one it is at.
@@ -5335,7 +5275,7 @@ function showNowLineOn(day: Date) {
         :total="stripTotal"
         :privacy="settings.privacyMode"
         :closes="stripCloses"
-        @pick="showOverflowDay"
+        @pick="openDayView"
         @shift="shiftStripMonth"
       />
       <template v-if="!showList && !stripPatient">
@@ -5649,46 +5589,9 @@ function showNowLineOn(day: Date) {
                     <span class="truncate text-ink-muted">· {{ freedSlotUntil(o) }}</span>
                   </div>
 
-                  <template v-for="(appt, i) in layoutForRoomOnDay(anchorDate, col.id)" :key="isOverflowBlock(appt) ? `overflow-${col.id}-${i}` : appt.id">
-                    <div
-                      v-if="isOverflowBlock(appt)"
-                      class="absolute"
-                      :data-starts-at="appt.starts_at"
-                      :style="{ ...columnStyle(appt, timeToPx(appt.starts_at, dayTops), OVERFLOW_CHIP_PX), zIndex: openOverflowKey === `${col.id}-${i}` ? '40' : '10' }"
-                    >
-                      <button
-                        type="button"
-                        data-cy="day-overflow-chip"
-                        class="flex h-full w-full items-center justify-center overflow-hidden rounded-tile border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
-                        :aria-expanded="openOverflowKey === `${col.id}-${i}`"
-                        :title="appt.count === 1 ? t('1 more appointment at this time. Click to see it.', '1 cita más a esta hora. Haz clic para verla.') : t(`${appt.count} more appointments at this time. Click to see them.`, `${appt.count} citas más a esta hora. Haz clic para verlas.`)"
-                        @click.stop="toggleOverflowList(`${col.id}-${i}`)"
-                      >
-                        +{{ appt.count }} {{ t('more', 'más') }}
-                      </button>
-                      <ul
-                        v-if="openOverflowKey === `${col.id}-${i}`"
-                        data-cy="day-overflow-list"
-                        class="absolute right-0 top-full mt-1 w-56 max-w-[70vw] overflow-hidden rounded-ctl border border-line bg-surface py-1 shadow-pop"
-                        @click.stop
-                      >
-                        <li v-for="h in appt.hidden" :key="h.id">
-                          <button
-                            type="button"
-                            data-cy="day-overflow-entry"
-                            :data-appt-id="h._movedFrom?.id ?? h.id"
-                            :data-starts-at="h.starts_at"
-                            class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-900 hover:bg-surface-subtle"
-                            @click="openOverflowEntry(h, $event)"
-                          >
-                            <span class="shrink-0 tabular-nums text-[11.5px] text-ink-muted">{{ formatTime(h.starts_at) }}</span>
-                            <span class="truncate" :class="settings.privacyMode && !h._class ? 'select-none blur-sm' : ''">{{ overflowEntryName(h) }}</span>
-                          </button>
-                        </li>
-                      </ul>
-                    </div>
+                  <template v-for="appt in layoutForRoomOnDay(anchorDate, col.id)" :key="appt.id">
                     <button
-                      v-else-if="appt._class"
+                      v-if="appt._class"
                       type="button"
                       data-cy="class-block"
                       :data-session-id="appt._class.sessionId"
@@ -5899,7 +5802,7 @@ function showNowLineOn(day: Date) {
                     class="flex h-8 w-full items-center gap-1.5 pl-3 pr-7 hover:bg-surface-subtle"
                     :title="t('Open this day', 'Ver este día')"
                     data-cy="week-day-open"
-                    @click="showOverflowDay(day)"
+                    @click="openDayView(day)"
                   >
                     <span class="text-[11px] font-medium uppercase tracking-[.06em] text-ink-muted2">{{ formatWeekdayDate(day).split(' ')[0] }}</span>
                     <span
@@ -6001,20 +5904,9 @@ function showNowLineOn(day: Date) {
                       <span class="truncate">{{ freedSlotLabel(o) }}</span>
                     </div>
 
-                    <template v-for="(appt, i) in layoutForRoomOnDay(day, col.id)" :key="isOverflowBlock(appt) ? `overflow-${toDateKey(day)}-${col.id}-${i}` : appt.id">
+                    <template v-for="appt in layoutForRoomOnDay(day, col.id)" :key="appt.id">
                       <button
-                        v-if="isOverflowBlock(appt)"
-                        type="button"
-                        :data-starts-at="appt.starts_at"
-                        class="absolute flex items-center justify-center overflow-hidden rounded-tile border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
-                        :title="appt.count === 1 ? t('1 more appointment at this time. Click to see it in Day view.', '1 cita más a esta hora. Haz clic para verla en la vista Día.') : t(`${appt.count} more appointments at this time. Click to see them all in Day view.`, `${appt.count} citas más a esta hora. Haz clic para verlas todas en la vista Día.`)"
-                        :style="columnStyle(appt, timeToPx(appt.starts_at, weekTops), OVERFLOW_CHIP_PX)"
-                        @click.stop="showOverflowDay(day)"
-                      >
-                        +{{ appt.count }}
-                      </button>
-                      <button
-                        v-else-if="appt._class"
+                        v-if="appt._class"
                         type="button"
                         data-cy="class-block"
                         :data-session-id="appt._class.sessionId"
@@ -6038,7 +5930,7 @@ function showNowLineOn(day: Date) {
                         :class="appt._places.tone === 'over' ? 'border-warning-accent' : 'border-line'"
                         :style="apptStyle(appt, weekTops, WEEK_MIN_BLOCK_PX, 0, 2)"
                         :title="[formatTime(appt.starts_at), t(`${appt._places.booked} of ${appt._places.places} places taken`, `${appt._places.booked} de ${appt._places.places} plazas ocupadas`), appt._places.typeName].join(' · ')"
-                        @click.stop="showOverflowDay(day)"
+                        @click.stop="openDayView(day)"
                       >
                         <!-- The count first: in a room's sliver of a day it is
                              all that fits, and the time is on the grid beside it. -->

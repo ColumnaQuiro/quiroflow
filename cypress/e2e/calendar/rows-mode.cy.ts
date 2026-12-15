@@ -2,14 +2,22 @@ import { todayAt } from '../../support/calendar'
 
 // An open treatment room: one room, several tables, many visits at the same
 // time. Side by side ("columns", the default) they split the column into
-// lanes, and past six the rest collapse into "+N more". Rows mode stacks them
-// one under the other at full width, the hour growing to fit, and the choice
-// is remembered across a reload.
+// lanes, one per visit however many there are (until 15 Dec 2026 the seventh
+// on folded into a "+N more" chip). Rows mode stacks them one under the other
+// at full width, the hour growing to fit, and the choice is remembered across
+// a reload.
 
 const PATIENTS = ['Ana Ruiz', 'Bruno Vidal', 'Clara Soler', 'Diego Mora', 'Elena Paz', 'Félix Gil', 'Gloria Sanz', 'Hugo León']
 
 function boxes() {
   return cy.get('[data-cy=appt-block]').then(($els) => [...$els].map((el) => el.getBoundingClientRect()))
+}
+
+/** Columns: every visit on the grid, each in a lane of its own, no "+N" chip. */
+function expectLanes() {
+  cy.get('[data-cy=appt-block]').should('have.length', PATIENTS.length)
+  cy.get('[data-cy=grid-scroller]').contains(/^\+\d/).should('not.exist')
+  boxes().then((rects) => expect(new Set(rects.map((r) => Math.round(r.left))).size, 'distinct lanes').to.eq(PATIENTS.length))
 }
 
 describe('Visits at the same time, in rows', () => {
@@ -29,16 +37,14 @@ describe('Visits at the same time, in rows', () => {
       cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
-      // Columns: six lanes, the last of them the "+3 more" chip. The switch
-      // is in the toolbar's display popover.
+      // Columns: eight lanes, one per visit. The switch is in the toolbar's
+      // display popover.
       cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
       cy.get('[data-cy=stack-mode-columns]').should('have.attr', 'aria-pressed', 'true')
-      cy.get('[data-cy=appt-block]').should('have.length', 5)
-      cy.contains('+3 more').should('exist')
+      expectLanes()
 
       cy.get('[data-cy=stack-mode-rows]').click()
       cy.get('[data-cy=stack-mode-rows]').should('have.attr', 'aria-pressed', 'true')
-      cy.contains('+3 more').should('not.exist')
       cy.get('[data-cy=appt-block]').should('have.length', PATIENTS.length)
       for (const name of PATIENTS) cy.contains('[data-cy=appt-block-name]', name).should('exist')
       // Each row says its time, since rows are not drawn at their exact times:
@@ -80,11 +86,11 @@ describe('Visits at the same time, in rows', () => {
 
       // And back.
       cy.get('[data-cy=stack-mode-columns]').click()
-      cy.contains('+3 more').should('exist')
+      expectLanes()
       cy.reload()
       cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
       cy.get('[data-cy=stack-mode-columns]').should('have.attr', 'aria-pressed', 'true')
-      cy.contains('+3 more').should('exist')
+      expectLanes()
     })
   })
 })

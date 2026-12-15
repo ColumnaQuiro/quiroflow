@@ -221,7 +221,7 @@ describe('Growth in the shared Inbox', () => {
       cy.contains('[data-test="lead-row"]', 'Draft Waiting').click()
 
       cy.get('[data-test="lead-draft"]').within(() => {
-        cy.contains('Hola, tenemos hueco el jueves a las 10:00.').should('be.visible')
+        cy.get('[data-test="ai-draft-textarea"]').should('be.visible').and('have.value', 'Hola, tenemos hueco el jueves a las 10:00.')
         cy.contains('Nothing sends without your approval').should('be.visible')
       })
 
@@ -927,7 +927,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
 
       cy.get('[data-test="ai-draft"]').within(() => {
         cy.contains('Drafted by the receptionist · needs your approval').should('be.visible')
-        cy.contains('Sí, el jueves a las 17:00 tenemos hueco.').should('be.visible')
+        cy.get('[data-test="ai-draft-textarea"]').should('be.visible').and('have.value', 'Sí, el jueves a las 17:00 tenemos hueco.')
         cy.contains('Nothing sends without your approval').should('be.visible')
       })
     })

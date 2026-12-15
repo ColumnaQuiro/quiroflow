@@ -6,6 +6,8 @@
 // balance or debt. These are the sums over third_party_charges and the
 // payments allocated to them.
 
+import { parseEurosToCents } from './appointmentTypes'
+
 export type ThirdPartyKind = 'insurer' | 'medico_legal' | 'company'
 
 export const THIRD_PARTY_KINDS: ThirdPartyKind[] = ['insurer', 'medico_legal', 'company']
@@ -128,10 +130,18 @@ export function coverWarningText(w: CoverWarning, t: (en: string, es: string) =>
   return t(`Authorisation expired on ${d}.`, `La autorización caducó el ${d}.`)
 }
 
-/** Euros typed into a field, as cents. Blank or nonsense is null. */
+/**
+ * Euros typed into a field, as cents. Blank or nonsense is null.
+ *
+ * Text goes through parseEurosToCents, the reading every other money field
+ * uses, so a point is a thousands separator here too: "1.234" is 1234 €,
+ * not 12,34 €, and "1.234,50" is read at all. This used to swap the first
+ * comma for a point and call Number(), which read "1.234" as 1,23 € and
+ * refused "1.234,50" -- in the fields that record what an insurer paid.
+ */
 export function eurosToCents(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null
-  const n = typeof value === 'number' ? value : Number(String(value).replace(',', '.'))
-  if (!Number.isFinite(n)) return null
-  return Math.round(n * 100)
+  if (typeof value === 'number') return Number.isFinite(value) ? Math.round(value * 100) : null
+  const cents = parseEurosToCents(value)
+  return cents === null || Number.isNaN(cents) ? null : cents
 }

@@ -53,4 +53,14 @@ describe('third parties', () => {
     expect(eurosToCents('')).toBeNull()
     expect(eurosToCents('abc')).toBeNull()
   })
+
+  it('reads a point as thousands, as every other money field does', () => {
+    // These two used to come out as 1,23 € and null.
+    expect(eurosToCents('1.234')).toBe(123400)
+    expect(eurosToCents('1.234,50')).toBe(123450)
+    expect(eurosToCents('35.50')).toBe(3550)
+    expect(eurosToCents('35,5 €')).toBe(3550)
+    expect(eurosToCents(12.5)).toBe(1250)
+    expect(eurosToCents('12,345')).toBeNull()
+  })
 })

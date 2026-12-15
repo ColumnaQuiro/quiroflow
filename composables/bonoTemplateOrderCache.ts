@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
-import { BONO_TEMPLATE_SALES_DAYS, bonoTemplateSales, isBonoTemplateSort, sortBonoTemplates, type BonoTemplateSale, type BonoTemplateSort, type OrderableBonoTemplate } from '~/utils/bonoTemplateOrder'
+// Relative, not ~/utils: the mobile app imports this file too, and inside
+// mobile/ ~ is mobile/, where utils/bonoTemplateOrder does not exist.
+import { BONO_TEMPLATE_SALES_DAYS, bonoTemplateSales, isBonoTemplateSort, sortBonoTemplates, type BonoTemplateSale, type BonoTemplateSort, type OrderableBonoTemplate } from '../utils/bonoTemplateOrder'
 
 // The clinic's order of bonos (Ajustes › Bonos › Orden), for every list a bono
 // is sold from: Dinero › Vender bono (useBillingTemplates), the checkout

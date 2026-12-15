@@ -490,23 +490,10 @@ let weekRead = 0
 // online booking picks a free one). Each ticked time says which it goes in
 // (canvas CtDChVYB…, «Sala de la próxima cita», B).
 const clinicRooms = ref<{ id: string; name: string }[]>([])
-let roomsRead: Promise<void> | null = null
+// Read with the first diary read, once: the clinic's rooms, and the last four
+// weeks here -- the room each practitioner usually takes.
+let roomsAsked = false
 const ROOM_HABIT_DAYS = 28
-function readRooms(): Promise<void> {
-  const clinicId = a.value.clinic_id ?? store.currentClinicId
-  roomsRead ??= (async () => {
-    if (!clinicId) return
-    // And the last four weeks here: the room each practitioner usually takes.
-    const since = new Date(Date.now() - ROOM_HABIT_DAYS * 86400000).toISOString()
-    const [{ data }, habit] = await Promise.all([
-      supabase.from('calendar_resources').select('id, name').eq('clinic_id', clinicId).order('name'),
-      supabase.from('appointments').select('starts_at, ends_at, practitioner_id, room_id').eq('clinic_id', clinicId).neq('status', 'cancelled').is('deleted_at', null).not('room_id', 'is', null).gte('starts_at', since).lte('starts_at', new Date().toISOString()),
-    ])
-    clinicRooms.value = (data as { id: string; name: string }[] | null) ?? []
-    remember(((habit.data ?? []) as { starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null }[]).map((b) => ({ start: new Date(b.starts_at).getTime(), end: new Date(b.ends_at).getTime(), who: b.practitioner_id, room: b.room_id })))
-  })()
-  return roomsRead
-}
 const roomIds = computed(() => clinicRooms.value.map((r) => r.id))
 const roomNameOf = (id: string | null) => clinicRooms.value.find((r) => r.id === id)?.name ?? ''
 /**
@@ -532,40 +519,57 @@ function mondayOf(d: Date): Date {
   m.setDate(m.getDate() - ((m.getDay() + 6) % 7))
   return m
 }
-// Read once for every practitioner on the tabs and every room, so changing tab reads nothing.
+interface SlotRow { starts_at: string; ends_at: string; practitioner_id?: string | null; room_id: string | null }
+interface SlotReads { rooms: { id: string; name: string }[] | null; habit: SlotRow[] | null; visits: SlotRow[] | null; closures: SlotRow[] | null }
+const busyRow = (b: SlotRow): BusyRow => ({ start: new Date(b.starts_at).getTime(), end: new Date(b.ends_at).getTime(), who: b.practitioner_id ?? null, room: b.room_id })
+/**
+ * What is booked from `from` to `to`, for every practitioner on the tabs and in
+ * every room, so changing tab reads nothing: their visits, and the rooms'
+ * closures (a room closed for the afternoon is taken, whoever would see the
+ * patient). The first read also brings the rooms and their last four weeks.
+ * One request, checkout_slot_reads, where there were up to four.
+ */
 async function readBusy(from: Date, to: Date): Promise<BusyRow[]> {
-  await readRooms()
+  const clinicId = a.value.clinic_id ?? store.currentClinicId ?? null
   const ids = [...new Set([a.value.practitioner_id, ...whoOptions.value.map((m) => m.id)].filter((x): x is string => !!x))]
+  // The clinic's rooms are added by the function; these are any it would not know.
   const rooms = [...new Set([...roomIds.value, a.value.room_id].filter((x): x is string => !!x))]
-  const who = [ids.length ? `practitioner_id.in.(${ids.join(',')})` : null, rooms.length ? `room_id.in.(${rooms.join(',')})` : null].filter(Boolean).join(',')
-  if (!who) return []
-  const [visits, closures] = await Promise.all([
-    supabase
-      .from('appointments')
-      .select('starts_at, ends_at, practitioner_id, room_id')
-      .neq('status', 'cancelled')
-      .is('deleted_at', null)
-      .gte('ends_at', from.toISOString())
-      .lte('starts_at', to.toISOString())
-      .or(who),
-    // A room closed for the afternoon is taken, whoever would see the patient.
-    rooms.length
-      ? supabase.from('availability_blocks').select('starts_at, ends_at, room_id').is('practitioner_id', null).in('room_id', rooms).lt('starts_at', to.toISOString()).gt('ends_at', from.toISOString())
-      : Promise.resolve({ data: [] }),
-  ])
-  const rows: BusyRow[] = [
-    ...((visits.data ?? []) as { starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null }[]).map((b) => ({ start: new Date(b.starts_at).getTime(), end: new Date(b.ends_at).getTime(), who: b.practitioner_id, room: b.room_id })),
-    ...((closures.data ?? []) as { starts_at: string; ends_at: string; room_id: string | null }[]).map((b) => ({ start: new Date(b.starts_at).getTime(), end: new Date(b.ends_at).getTime(), who: null, room: b.room_id })),
-  ]
+  const withRooms = !roomsAsked
+  if (!withRooms && !ids.length && !rooms.length) return []
+  roomsAsked = true
+  const { data, error } = await supabase.rpc('checkout_slot_reads' as never, {
+    p_clinic_id: clinicId,
+    p_practitioner_ids: ids,
+    p_room_ids: rooms,
+    p_from: from.toISOString(),
+    p_to: to.toISOString(),
+    p_habit_since: withRooms && clinicId ? new Date(Date.now() - ROOM_HABIT_DAYS * 86400000).toISOString() : null,
+  } as never)
+  if (error || !data) {
+    if (withRooms) roomsAsked = false
+    return []
+  }
+  const read = data as SlotReads
+  if (withRooms) {
+    clinicRooms.value = read.rooms ?? []
+    remember((read.habit ?? []).map(busyRow))
+  }
+  const rows = [...(read.visits ?? []), ...(read.closures ?? [])].map(busyRow)
   remember(rows)
   return rows
 }
-async function showWeek(monday: Date) {
+/** What a wider read already holds of [from, to]: the rows overlapping it, as reading it would return. */
+interface BusyRead { from: Date; to: Date; rows: BusyRow[] }
+function busyWithin(read: BusyRead | undefined, from: Date, to: Date): BusyRow[] | null {
+  if (!read || read.from.getTime() > from.getTime() || read.to.getTime() < to.getTime()) return null
+  return read.rows.filter((r) => r.end >= from.getTime() && r.start <= to.getTime())
+}
+async function showWeek(monday: Date, already?: BusyRead) {
   const read = ++weekRead
   weekStart.value = monday
   const end = new Date(monday)
   end.setDate(end.getDate() + 7)
-  const rows = await readBusy(monday, end)
+  const rows = busyWithin(already, monday, end) ?? (await readBusy(monday, end))
   if (read === weekRead) weekRows.value = rows
 }
 function moveWeek(by: number) {
@@ -596,11 +600,23 @@ async function proposeSlots() {
       proposed.setTime(Date.now())
       proposed.setMinutes(Math.ceil(proposed.getMinutes() / props.stepMin) * props.stepMin, 0, 0)
     }
-    const from = new Date(proposed)
-    from.setHours(0, 0, 0, 0)
+    // One read for the two weeks searched and the week then shown -- the first
+    // free time's (inside the three weeks from the proposal's Monday), or the
+    // one picked on the calendar when it is near -- so showing it reads nothing.
+    const fromCalendar = !props.readOnly ? (props.initialPicks ?? []).map((p) => new Date(p.at)) : []
+    const from = mondayOf(proposed)
     const to = new Date(from)
-    to.setDate(to.getDate() + 14)
-    const busy = busyOf(await readBusy(from, to), a.value.practitioner_id)
+    to.setDate(to.getDate() + 21)
+    const pick = fromCalendar[fromCalendar.length - 1] ?? picked.value[0]
+    const pickWeek = pick ? mondayOf(pick) : null
+    if (pickWeek && Math.abs(pickWeek.getTime() - from.getTime()) <= 8 * 7 * 86400000) {
+      const pickEnd = new Date(pickWeek)
+      pickEnd.setDate(pickEnd.getDate() + 7)
+      if (pickWeek.getTime() < from.getTime()) from.setTime(pickWeek.getTime())
+      if (pickEnd.getTime() > to.getTime()) to.setTime(pickEnd.getTime())
+    }
+    const rows = await readBusy(from, to)
+    const busy = busyOf(rows, a.value.practitioner_id)
     // A later proposal (the plan chosen after this changed) wins.
     if (run !== proposeRun) return
     const first = findFreeSlots({
@@ -625,10 +641,9 @@ async function proposeSlots() {
     // ticked time was booked by a press meant only to charge). The plan's time
     // is drawn dashed as the suggestion. Proposed again (another plan chosen
     // below), a time already ticked stays ticked.
-    const fromCalendar = !props.readOnly ? (props.initialPicks ?? []).map((p) => new Date(p.at)) : []
     if (!picked.value.length) picked.value = [...fromCalendar].sort((x, y) => x.getTime() - y.getTime())
     // The week of the time just picked on the calendar (the last one).
-    await showWeek(mondayOf(fromCalendar[fromCalendar.length - 1] ?? picked.value[0] ?? first ?? proposed))
+    await showWeek(mondayOf(fromCalendar[fromCalendar.length - 1] ?? picked.value[0] ?? first ?? proposed), { from, to, rows })
   } finally {
     if (run === proposeRun) slotsLoading.value = false
   }

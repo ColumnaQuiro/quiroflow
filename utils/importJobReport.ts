@@ -107,17 +107,17 @@ export interface PracticeHubLocationResult {
   how: 'chosen' | 'name' | 'default'
 }
 
-export type ImportSource = 'quirocitas' | 'practicehub' | 'quirohiro'
+export type ImportSource = 'quirocitas' | 'practicehub' | 'quirohiro' | 'mindbody'
 
 export function importSourceName(source: string | undefined): string {
-  return source === 'practicehub' ? 'PracticeHub' : source === 'quirohiro' ? 'QuiroHiro' : 'Quirocitas'
+  return source === 'practicehub' ? 'PracticeHub' : source === 'quirohiro' ? 'QuiroHiro' : source === 'mindbody' ? 'Mindbody' : 'Quirocitas'
 }
 
 type T = (en: string, es: string) => string
 
 export function importJobStepLabel(step: string, t: T, source?: string): string {
   switch (step) {
-    case 'read': return source === 'practicehub' ? t('Read PracticeHub', 'Leer PracticeHub') : source === 'quirohiro' ? t('Read QuiroHiro', 'Leer QuiroHiro') : t('Read Quirocitas', 'Leer Quirocitas')
+    case 'read': return source === 'practicehub' ? t('Read PracticeHub', 'Leer PracticeHub') : source === 'quirohiro' ? t('Read QuiroHiro', 'Leer QuiroHiro') : source === 'mindbody' ? t('Read Mindbody', 'Leer Mindbody') : t('Read Quirocitas', 'Leer Quirocitas')
     case 'patients': return t('Patients', 'Pacientes')
     case 'appointments': return t('Appointments', 'Citas')
     case 'appointment_types': return t('Appointment types', 'Tipos de cita')
@@ -132,7 +132,7 @@ export function importJobStepLabel(step: string, t: T, source?: string): string 
     case 'file_attachments': return t('Files', 'Archivos')
     case 'clinical': return source === 'quirohiro' ? t('Clinical records and notes', 'Fichas y notas clínicas') : t('Clinical history and calls', 'Historial clínico y llamadas')
     case 'files': return t('Files and photos', 'Archivos y fotos')
-    case 'bonos': return 'Bonos'
+    case 'bonos': return source === 'mindbody' ? t('Packages and memberships', 'Bonos y membresías') : 'Bonos'
     case 'ledger': return t('Payments and invoices', 'Pagos y facturas')
     default: return step
   }
@@ -200,7 +200,7 @@ export function importJobEmail(input: {
     const what = !r
       ? t('Not run', 'Sin hacer')
       : step === 'read'
-        ? input.source === 'practicehub'
+        ? input.source === 'practicehub' || input.source === 'mindbody'
           ? t(`${nf.format(r.written)} records read`, `${nf.format(r.written)} registros leídos`)
           : t(`${nf.format(r.written)} patients read`, `${nf.format(r.written)} pacientes leídos`)
         : r.dryRun

@@ -386,6 +386,11 @@ export default defineNuxtConfig({
     // NUXT_DAILY_API_KEY. Empty means online visits cannot be started: the
     // call screens say so instead of failing.
     dailyApiKey: '',
+    // Mindbody imports (server/utils/mindbody.ts): QuiroFlow's own developer
+    // API key, NUXT_MINDBODY_API_KEY, one for every clinic. Each clinic saves
+    // only its site id and a staff login. Empty means Settings > Import >
+    // Mindbody refuses to connect and says so.
+    mindbodyApiKey: '',
     // Fallback provider for when Resend's free daily quota runs out (see
     // server/utils/resend.ts). Optional: unset means Resend only, as before.
     // Must be QuiroFlow's own Brevo account (hola@quiroflow.com) with

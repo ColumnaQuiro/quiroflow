@@ -2,7 +2,7 @@
 import type { Tables } from '~/types/database.types'
 
 // Settings > Saved Replies: answers the team inserts in the Inbox
-// (SavedRepliesPicker) instead of retyping them. Shared by everyone.
+// (InboxSavedRepliesList, in the message bar's + menu) instead of retyping them. Shared by everyone.
 //
 // The list and the editor sit side by side, where the list used to turn
 // into the editor and back. A reply saves itself a moment after typing

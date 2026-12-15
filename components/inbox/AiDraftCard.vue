@@ -22,27 +22,35 @@ const t = useT()
 
 // Editing happens in the card, not in the composer: they are two different
 // messages, and sharing one box is how an edit silently becomes the thing
-// you typed earlier.
-const editing = ref(false)
-const edited = ref('')
+// you typed earlier. The draft's text IS the box -- a click puts the cursor
+// where it lands. It used to be a paragraph behind an "Edit" button, so
+// changing one word took three clicks.
+const edited = ref(props.draft)
+const box = ref<HTMLTextAreaElement>()
+const changed = computed(() => edited.value !== props.draft)
 
 // Another draft arrived (another conversation, or the tick rewrote it):
 // whatever was being edited belonged to the last one.
-watch(() => props.draft, () => {
-  editing.value = false
-  edited.value = ''
+watch(() => props.draft, (draft) => {
+  edited.value = draft
 })
 
-function startEditing() {
-  edited.value = props.draft
-  editing.value = true
-}
+// Grows with the text, as the message box does; long drafts scroll inside.
+watch(
+  [edited, box],
+  () => {
+    const el = box.value
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+  },
+  { flush: 'post' },
+)
 
 function approve() {
-  const text = (editing.value ? edited.value : props.draft).trim()
+  const text = edited.value.trim()
   if (!text || props.sending) return
   emit('approve', text)
-  editing.value = false
 }
 
 const btnH = computed(() => (props.size === 'lg' ? 'h-10' : 'h-8 touch:h-10'))
@@ -63,34 +71,26 @@ function time(at: string) {
     </div>
 
     <textarea
-      v-if="editing"
+      ref="box"
       v-model="edited"
-      rows="4"
-      class="w-full resize-none rounded-ctl border border-brand-tintBorder bg-surface px-3 py-2.5 text-[13px] leading-[1.5] text-ink-900 focus:border-brand focus:outline-none"
-      :aria-label="t('Edit the draft', 'Editar el borrador')"
+      rows="1"
+      class="block max-h-80 w-full resize-none overflow-y-auto rounded-ctl border border-brand-tintBorder bg-surface px-3 py-2.5 leading-[1.5] text-ink-900 [overflow-wrap:anywhere] hover:border-brand/40 focus:border-brand focus:shadow-focus focus:outline-none"
+      :class="size === 'lg' ? 'text-[15px]' : 'text-[13px]'"
+      :aria-label="t('Draft reply, editable', 'Borrador de la respuesta, editable')"
+      :disabled="sending"
       data-test="ai-draft-textarea"
+      data-cy="reply-draft-text"
     />
-    <p v-else class="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-ctl [overflow-wrap:anywhere] border border-brand-tintBorder bg-surface px-3 py-2.5 text-[13px] leading-[1.5] text-ink-900" data-test="ai-draft-text" data-cy="reply-draft-text">
-      {{ draft }}
-    </p>
 
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
         class="flex items-center rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
         :class="btnH"
-        :disabled="sending || (editing && !edited.trim())"
+        :disabled="sending || !edited.trim()"
         data-test="ai-draft-approve"
         @click="approve"
       >{{ sending ? t('Sending…', 'Enviando…') : t('Approve and send', 'Aprobar y enviar') }}</button>
-      <button
-        v-if="!editing"
-        type="button"
-        class="flex items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle"
-        :class="btnH"
-        data-test="ai-draft-edit"
-        @click="startEditing"
-      >{{ t('Edit', 'Editar') }}</button>
       <button
         type="button"
         class="flex items-center px-2 text-[13px] text-ink-muted hover:text-danger-text disabled:opacity-50"
@@ -99,7 +99,11 @@ function time(at: string) {
         data-test="ai-draft-discard"
         @click="emit('discard')"
       >{{ t('Discard', 'Descartar') }}</button>
-      <span class="ml-auto text-[11px] text-ink-muted">
+      <span v-if="changed" class="ml-auto flex items-center gap-2 text-[11px] text-ink-muted" data-test="ai-draft-edited">
+        {{ t('Edited', 'Editado') }}
+        <button type="button" class="text-[12px] text-brand-text underline underline-offset-2 hover:text-brand-hover" data-test="ai-draft-undo" @click="edited = draft">{{ t('Undo changes', 'Deshacer cambios') }}</button>
+      </span>
+      <span v-else class="ml-auto text-[11px] text-ink-muted">
         {{ t('Nothing sends without your approval', 'No se envía nada sin tu aprobación') }}
       </span>
     </div>

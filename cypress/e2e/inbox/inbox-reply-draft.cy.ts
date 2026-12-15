@@ -17,10 +17,12 @@ describe('Inbox: reply drafts for patients', () => {
 
         cy.get('[data-cy=reply-draft-ask]').click()
         cy.wait('@draft')
-        cy.get('[data-cy=reply-draft-text]').should('have.text', suggestion)
-        // Edit in the card, as a lead's draft is edited: the composer stays
-        // for a new message. Discarding the edit leaves nothing behind.
-        cy.get('[data-test="ai-draft-edit"]').click()
+        cy.get('[data-cy=reply-draft-text]').should('have.value', suggestion)
+        // Edited in the card itself, as a lead's draft is: the composer stays
+        // for a new message. Undo puts the receptionist's words back, and
+        // discarding leaves nothing behind.
+        cy.get('[data-test="ai-draft-textarea"]').type(' ¡Te esperamos!')
+        cy.get('[data-test="ai-draft-undo"]').click()
         cy.get('[data-test="ai-draft-textarea"]').should('have.value', suggestion)
         cy.get('[data-test="ai-draft-discard"]').click()
         cy.get('[data-cy=reply-draft-text]').should('not.exist')
@@ -66,7 +68,7 @@ describe('Inbox: reply drafts for patients', () => {
         cy.login(account.email, account.password)
         cy.visit('/inbox')
         cy.contains('Iris Esperando').click()
-        cy.get('[data-cy=reply-draft-text]').should('have.text', waiting)
+        cy.get('[data-cy=reply-draft-text]').should('have.value', waiting)
 
         cy.get('[data-test="ai-draft-discard"]').click()
         cy.get('[data-cy=reply-draft-text]').should('not.exist')

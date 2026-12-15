@@ -321,32 +321,22 @@ watch(
     </div>
 
     <!-- The patient thread's own message bar (InboxComposer), so the two
-    cannot drift apart again. -->
+    cannot drift apart again. "Draft a reply" is in its + menu: useful even
+    with a person holding the thread, as a starting point beats a blank box
+    and they still edit and send it themselves. -->
     <div v-else-if="canReply" class="shrink-0 border-t border-line bg-surface p-3" data-test="lead-composer">
       <InboxComposer
         v-model="draft"
         :sending="sending"
         :media="isWhatsApp"
         :channel="thread.channel"
+        :draftable="canDraft && !thread.draft"
+        :drafting="drafting"
         @send="submit"
         @media="(media) => emit('sendMedia', media)"
         @error="(message) => showToast(message, 'error')"
-      >
-        <!-- Useful even with a person holding the thread: a starting point
-        beats a blank box, and they still edit and send it themselves. -->
-        <template #actions>
-          <button
-            v-if="canDraft && !thread.draft"
-            type="button"
-            class="h-9 touch:h-11 shrink-0 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50"
-            :disabled="drafting || sending"
-            data-test="draft-lead-reply"
-            @click="emit('draftReply')"
-          >
-            {{ drafting ? t('Drafting…', 'Redactando…') : t('Draft a reply', 'Redactar respuesta') }}
-          </button>
-        </template>
-      </InboxComposer>
+        @draft="emit('draftReply')"
+      />
     </div>
   </div>
 </template>

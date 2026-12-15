@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The message bar under a thread: attach, voice note, saved replies, the box
-// and Send. One component for a patient's thread and a lead's, because they
+// The message bar under a thread: the + menu (attach, saved replies, a
+// lead's draft), the box, and the voice note that turns into Send. One component for a patient's thread and a lead's, because they
 // were two -- the lead thread grew its own bar from the Growth designs and
 // drifted (a different box, different sizes, no attach, no voice note, no
 // saved replies) on what is, to the person typing, the same WhatsApp chat.
@@ -30,8 +30,12 @@ const props = withDefaults(
     media?: boolean
     /** The channel the reply goes out on; it decides how long a message may be. */
     channel?: string
+    /** Offer "Draft a reply" in the + menu (a lead's thread, receptionist on). */
+    draftable?: boolean
+    /** A draft is being written: the menu item says so and waits. */
+    drafting?: boolean
   }>(),
-  { disabled: false, media: true, channel: 'whatsapp' },
+  { disabled: false, media: true, channel: 'whatsapp', draftable: false, drafting: false },
 )
 
 const emit = defineEmits<{
@@ -40,6 +44,8 @@ const emit = defineEmits<{
   media: [media: ComposerMedia]
   /** Something to tell the person: too big, no microphone, unreadable. */
   error: [message: string]
+  /** "Draft a reply" from the + menu. */
+  draft: []
 }>()
 
 const t = useT()
@@ -49,6 +55,54 @@ const text = computed({
   get: () => props.modelValue,
   set: (value: string) => emit('update:modelValue', value),
 })
+const hasText = computed(() => text.value.trim().length > 0)
+
+// The box grows a line at a time with what is in it -- typed, pasted, a saved
+// reply, cleared on send -- up to ten lines (max-h below), and scrolls inside
+// itself after that, as WhatsApp's does. It was one row tall whatever it
+// held, so a pasted paragraph was edited through a one-line slot.
+watch(
+  [text, textarea],
+  () => {
+    const el = textarea.value
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+  },
+  { flush: 'post' },
+)
+
+// The + menu: everything that is not typing or a voice note. Attach and saved
+// replies used to be squares of their own beside the box, in a different
+// order from the app's.
+const menuOpen = ref(false)
+const menuView = ref<'main' | 'saved'>('main')
+const menuRoot = ref<HTMLElement | null>(null)
+useDismissOnOutside(menuRoot, menuOpen)
+watch(menuOpen, (open) => {
+  if (!open) menuView.value = 'main'
+})
+
+const ACCEPT_ALL = 'image/*,video/*,audio/*,.pdf,.doc,.docx'
+function chooseFile(accept: string) {
+  menuOpen.value = false
+  const el = fileInput.value
+  if (!el) return
+  // Narrowed for this pick; the next one sets its own. (Reset straight
+  // after click() it can reach the browser before the dialog reads it.)
+  el.accept = accept
+  el.click()
+}
+
+function pickSaved(body: string) {
+  menuOpen.value = false
+  insertReply(body)
+}
+
+function askForDraft() {
+  menuOpen.value = false
+  emit('draft')
+}
 
 // Inserts at the cursor rather than replacing the text outright, so picking
 // a saved reply doesn't clobber anything already typed.
@@ -157,6 +211,14 @@ async function toggleRecording() {
   }
 }
 
+const menuItem = 'flex h-10 w-full items-center gap-3 rounded-ctl px-2.5 text-left text-[14px] font-normal text-ink-900 hover:bg-surface-subtle disabled:opacity-50 [&>svg]:shrink-0 [&>svg]:text-ink-500'
+
+// The voice note turns into Send (and back) in place: one shrinks and turns
+// away while the other grows in. Reduced motion just swaps them.
+const swap = 'absolute inset-0 flex items-center justify-center transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(.2,.9,.25,1.2)] motion-reduce:transition-none'
+const swapIn = 'scale-100 rotate-0 opacity-100'
+const swapOut = 'pointer-events-none scale-[.3] -rotate-[60deg] opacity-0'
+
 function recordingLabel(secs: number) {
   const m = Math.floor(secs / 60)
   const s = secs % 60
@@ -171,67 +233,121 @@ function recordingLabel(secs: number) {
     <button type="button" class="shrink-0 text-[12.5px] text-ink-faint hover:text-ink-muted" @click="cancelRecording">{{ t('Cancel', 'Cancelar') }}</button>
     <UiBtn variant="primary" size="sm" @click="toggleRecording">{{ t('Send', 'Enviar') }}</UiBtn>
   </div>
-  <!-- On a phone the message box takes the full width on a row of its own,
-  with attach, voice, saved replies and Send under it: inline it was left
-  about 130px between them. -->
-  <div v-else class="flex flex-wrap items-end gap-2" :class="showCount ? '' : 'sm:flex-nowrap'">
-    <button
-      v-if="media"
-      type="button"
-      data-cy="composer-attach"
-      class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-500 hover:bg-surface-subtle"
-      :disabled="sending || disabled"
-      :aria-label="t('Attach a file', 'Adjuntar archivo')"
-      @click="fileInput?.click()"
-    >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
-        <path d="M11.5 5.5L6.4 10.6a2 2 0 002.8 2.8l5.1-5.1a3.5 3.5 0 00-4.95-4.95L4.25 8.45a5 5 0 007.07 7.07" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-    </button>
-    <input v-if="media" ref="fileInput" type="file" class="hidden" accept="image/*,video/*,audio/*,.pdf,.doc,.docx" data-cy="composer-file" @change="onFileChosen" />
-    <button
-      v-if="media"
-      type="button"
-      data-cy="composer-voice"
-      class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-500 hover:bg-surface-subtle disabled:opacity-50"
-      :disabled="sending || disabled"
-      :title="t('Record a voice note', 'Grabar una nota de voz')"
-      :aria-label="t('Record a voice note', 'Grabar una nota de voz')"
-      @click="toggleRecording"
-    >
-      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
-        <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
-        <path d="M3 8a5 5 0 0 0 10 0M8 13v1.5" stroke-linecap="round" />
-      </svg>
-    </button>
-    <InboxSavedRepliesPicker @insert="insertReply" />
-    <textarea
-      ref="textarea"
-      v-model="text"
-      rows="1"
-      :placeholder="t('Type a message…', 'Escribe un mensaje…')"
-      :aria-label="t('Message', 'Mensaje')"
-      :aria-invalid="overBy > 0 || undefined"
-      :aria-describedby="showCount ? 'composer-count' : undefined"
-      class="order-first max-h-32 min-h-9 w-full touch:min-h-11 resize-none rounded-ctl border bg-surface px-3 py-[10px] text-[15px] text-ink-900 focus:outline-none sm:order-none sm:w-auto sm:flex-1"
-      :class="overBy > 0 ? 'border-danger-text focus:border-danger-text' : 'border-line-control focus:border-brand'"
-      @keydown.enter.exact="onEnter"
-    />
-    <!-- Anything a thread adds beside Send: a lead's "Draft a reply". -->
-    <slot name="actions" />
-    <button
-      type="button"
-      data-cy="thread-send"
-      class="ml-auto h-9 touch:h-11 shrink-0 rounded-ctl bg-brand sm:ml-0 px-4 text-[14px] font-semibold text-surface hover:bg-brand-hover disabled:opacity-50"
-      :disabled="sending || !text.trim() || disabled || overBy > 0"
-      :aria-label="sending ? t('Sending…', 'Enviando…') : undefined"
-      @click="submit"
-    >{{ sending ? '…' : t('Send', 'Enviar') }}</button>
+  <!-- Same bar as the app's (PractitionerInbox): + on the left, the box, and
+  the voice note on the right, which turns into Send the moment there is
+  something to send -- as in WhatsApp. -->
+  <div v-else class="flex flex-col gap-1.5">
+    <div class="flex items-end gap-1.5">
+      <div ref="menuRoot" class="relative shrink-0">
+        <button
+          type="button"
+          data-cy="composer-attach"
+          class="flex h-10 w-10 touch:h-11 touch:w-11 items-center justify-center rounded-full text-ink-500 hover:bg-surface-subtle focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-50"
+          :disabled="sending || disabled"
+          :aria-label="t('Attach', 'Adjuntar')"
+          :title="t('Attach', 'Adjuntar')"
+          :aria-expanded="menuOpen"
+          aria-haspopup="menu"
+          @click="menuOpen = !menuOpen"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+        <div
+          v-if="menuOpen"
+          class="absolute bottom-full left-0 z-20 mb-2 rounded-[12px] border border-line bg-surface p-1.5 shadow-popover"
+          :class="menuView === 'saved' ? 'w-80' : 'w-64'"
+          role="menu"
+          data-cy="composer-menu"
+          @keydown.esc="menuOpen = false"
+        >
+          <template v-if="menuView === 'main'">
+            <template v-if="media">
+              <button type="button" role="menuitem" :class="menuItem" data-cy="composer-menu-media" @click="chooseFile('image/*,video/*')">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="8.5" cy="9.5" r="1.6" /><path d="m21 16-5-5-9 9" /></svg>
+                {{ t('Photos and videos', 'Fotos y vídeos') }}
+              </button>
+              <button type="button" role="menuitem" :class="menuItem" data-cy="composer-menu-file" @click="chooseFile('audio/*,.pdf,.doc,.docx')">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5" /></svg>
+                {{ t('Document or audio', 'Documento o audio') }}
+              </button>
+            </template>
+            <button type="button" role="menuitem" :class="menuItem" data-cy="composer-menu-saved" @click="menuView = 'saved'">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M17.6 3.3c1.1.1 1.9 1.1 1.9 2.2V21L12 17.3 4.5 21V5.5c0-1.1.8-2.1 1.9-2.2a48.5 48.5 0 0 1 11.2 0Z" /></svg>
+              {{ t('Saved replies', 'Respuestas guardadas') }}
+            </button>
+            <button v-if="draftable" type="button" role="menuitem" :class="menuItem" :disabled="drafting" data-test="draft-lead-reply" @click="askForDraft">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.5L12 15l-1.8-4.5L5.5 9l4.7-1.4L12 3Z" /></svg>
+              {{ drafting ? t('Drafting…', 'Redactando…') : t('Draft a reply', 'Redactar respuesta') }}
+            </button>
+          </template>
+          <template v-else>
+            <button type="button" class="mb-1 flex items-center gap-1.5 px-2 py-1 text-[12.5px] text-ink-muted hover:text-ink-700" @click="menuView = 'main'">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+              {{ t('Saved replies', 'Respuestas guardadas') }}
+            </button>
+            <div class="max-h-72 overflow-y-auto">
+              <InboxSavedRepliesList @pick="pickSaved" />
+            </div>
+          </template>
+        </div>
+      </div>
+      <input v-if="media" ref="fileInput" type="file" class="hidden" :accept="ACCEPT_ALL" data-cy="composer-file" @change="onFileChosen" />
+      <textarea
+        ref="textarea"
+        v-model="text"
+        rows="1"
+        :placeholder="t('Type a message…', 'Escribe un mensaje…')"
+        :aria-label="t('Message', 'Mensaje')"
+        :aria-invalid="overBy > 0 || undefined"
+        :aria-describedby="showCount ? 'composer-count' : undefined"
+        class="block max-h-[222px] min-h-10 min-w-0 flex-1 touch:min-h-11 resize-none overflow-y-auto rounded-[20px] border bg-surface px-3.5 py-[9px] text-[15px] leading-5 text-ink-900 focus:outline-none"
+        :class="overBy > 0 ? 'border-danger-text focus:border-danger-text' : 'border-line-control focus:border-brand'"
+        @keydown.enter.exact="onEnter"
+      />
+      <!-- The voice note and Send share one place. Send stays in the page
+      while there is nothing to send -- disabled, and out of sight -- so
+      what it is and why it can't be pressed is always one query away. -->
+      <div class="relative h-10 w-10 touch:h-11 touch:w-11 shrink-0">
+        <button
+          v-if="media"
+          type="button"
+          data-cy="composer-voice"
+          :class="[swap, hasText ? swapOut : swapIn, 'rounded-full text-ink-500 hover:bg-surface-subtle focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-50']"
+          :disabled="sending || disabled || hasText"
+          :tabindex="hasText ? -1 : undefined"
+          :title="t('Record a voice note', 'Grabar una nota de voz')"
+          :aria-label="t('Record a voice note', 'Grabar una nota de voz')"
+          @click="toggleRecording"
+        >
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          data-cy="thread-send"
+          :class="[swap, hasText || !media ? swapIn : swapOut, 'group focus-visible:outline-none']"
+          :disabled="sending || !hasText || disabled || overBy > 0"
+          :tabindex="hasText || !media ? undefined : -1"
+          :aria-label="sending ? t('Sending…', 'Enviando…') : t('Send', 'Enviar')"
+          :title="t('Send', 'Enviar')"
+          @click="submit"
+        >
+          <span class="flex h-10 w-10 touch:h-11 touch:w-11 items-center justify-center rounded-full bg-brand text-brand-on group-hover:bg-brand-hover group-focus-visible:shadow-focus group-disabled:opacity-40 group-disabled:group-hover:bg-brand">
+            <svg v-if="sending" class="animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 1-9 9" /></svg>
+            <svg v-else class="ml-0.5" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.5 12 3.4 3.6l-.01 6.53L16 12 3.39 13.87z" /></svg>
+          </span>
+        </button>
+      </div>
+    </div>
     <!-- Under the row, full width, so it never squeezes the box. -->
     <p
       v-if="showCount"
       id="composer-count"
-      class="w-full text-[12px]"
+      class="pl-12 text-[12px]"
       :class="overBy > 0 ? 'text-danger-text' : 'text-ink-muted'"
       aria-live="polite"
       data-cy="composer-count"

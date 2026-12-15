@@ -1495,8 +1495,30 @@ const composerTextarea = ref<HTMLTextAreaElement>()
 const fileInput = ref<HTMLInputElement>()
 const cameraInput = ref<HTMLInputElement>()
 
-// The composer grows a line at a time with what is typed, up to its
-// max-h-24 (about four lines), and scrolls inside itself after that. It was
+// The + sheet: its list, or the saved replies one of its rows opens.
+const attachSheet = ref<'main' | 'saved' | null>(null)
+const attachItem = 'flex h-[52px] w-full items-center gap-3.5 rounded-[10px] px-3 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle [&>svg]:shrink-0 [&>svg]:text-ink-500'
+// Files, camera and voice notes go through whatsapp/inbox-send; Instagram,
+// Messenger and the web chat take text alone.
+const mediaChannel = computed(() => !['instagram', 'messenger', 'webchat'].includes(replyChannel.value))
+
+function chooseComposerFile(accept: string) {
+  attachSheet.value = null
+  const el = fileInput.value
+  if (!el) return
+  // Narrowed for this pick; the next one sets its own.
+  el.accept = accept
+  el.click()
+}
+
+// The microphone turns into Send (and back) in place, as on the web
+// (InboxComposer): one shrinks and turns away while the other grows in.
+const composerSwap = 'absolute inset-0 flex items-center justify-center transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(.2,.9,.25,1.2)] motion-reduce:transition-none'
+const composerSwapIn = 'scale-100 rotate-0 opacity-100'
+const composerSwapOut = 'pointer-events-none scale-[.3] -rotate-[60deg] opacity-0'
+
+// The composer grows a line at a time with what is typed, up to six lines
+// (its max-h, as WhatsApp's), and scrolls inside itself after that. It was
 // one row tall whatever it held, so a longer reply scrolled out of sight
 // inside a one-line box while it was being written. Whatever sets the text
 // -- typing, a chip, a draft, clearing it on send -- resizes it, and
@@ -2547,31 +2569,30 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <button type="button" class="shrink-0 px-1.5 text-[12.5px] text-ink-faint" @click="cancelAudioRecording">{{ t('Cancel', 'Cancelar') }}</button>
           <UiBtn variant="primary" size="sm" @click="toggleAudioRecording">{{ t('Send', 'Enviar') }}</UiBtn>
         </div>
-        <div v-else class="flex items-end gap-2">
-          <InboxSavedRepliesPicker size="lg" @insert="insertReply" />
+        <!-- The same bar as the web's (InboxComposer), in WhatsApp's order:
+             + on the left (photos, camera, files, saved replies), the box,
+             then camera and microphone. Once there is text the microphone
+             turns into Send and the camera folds away. Enter on a hardware
+             keyboard sends (see the handler below), and enterkeyhint labels
+             the virtual keyboard's own key "Send"; some Android keyboards
+             show a newline key on a textarea anyway, hence the button.
+             Attachments, camera and voice notes are WhatsApp-only: all
+             upload through whatsapp/inbox-send, and instagram/send posts
+             text alone. -->
+        <div v-else class="flex items-end gap-1">
           <input ref="fileInput" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx" class="hidden" @change="onFileChosen" />
-          <!-- Attachments, camera and voice notes are WhatsApp-only: all three
-               upload through whatsapp/inbox-send, and instagram/send posts
-               text alone. On an Instagram thread they would take a file,
-               upload it, and fail at the very last step. Same reasoning as
-               the web Inbox. -->
+          <input ref="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" @change="onFileChosen" />
           <button
-            v-if="!['instagram', 'messenger', 'webchat'].includes(replyChannel)"
             type="button"
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-muted disabled:opacity-50"
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-500 disabled:opacity-50"
             :disabled="sending"
-            :title="t('Attach a file', 'Adjuntar archivo')" :aria-label="t('Attach a file', 'Adjuntar archivo')"
-            @click="fileInput?.click()"
+            :title="t('Attach', 'Adjuntar')" :aria-label="t('Attach', 'Adjuntar')"
+            aria-haspopup="dialog"
+            data-cy="inbox-composer-plus"
+            @click="attachSheet = 'main'"
           >
-            <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-              <path d="M8 2.5v11M2.5 8h11" />
-            </svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           </button>
-          <!-- Enter on a hardware keyboard sends (see the handler below), and
-               enterkeyhint labels the virtual keyboard's own key "Send". Some
-               Android keyboards show a newline key on a textarea anyway, so
-               once there is text the camera and microphone give way to a Send
-               button, as in WhatsApp. -->
           <!-- The placeholder is drawn here rather than by the textarea. The
                buttons beside it swap (camera and microphone, or Send) the
                moment the text is cleared, and iOS's WebKit repainted the
@@ -2585,58 +2606,96 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               rows="1"
               enterkeyhint="send"
               :aria-label="t('Message', 'Mensaje')"
-              class="block max-h-24 min-h-11 w-full resize-none rounded-ctl border border-line-control bg-surface px-3 py-2.5 text-[14px] text-ink-700 focus:border-brand focus:outline-none"
+              class="block max-h-[146px] min-h-11 w-full resize-none overflow-y-auto rounded-[22px] border border-line-control bg-surface px-3.5 py-[11px] text-[15px] leading-5 text-ink-900 focus:border-brand focus:outline-none"
               data-cy="inbox-composer"
               @keydown.enter.exact.prevent="sendText"
               @focus="scrollThreadToBottom"
             />
-            <span v-if="!composerText" aria-hidden="true" class="pointer-events-none absolute inset-x-3 top-2.5 truncate text-[14px] text-ink-faint" data-cy="inbox-composer-placeholder">
+            <span v-if="!composerText" aria-hidden="true" class="pointer-events-none absolute inset-x-3.5 top-[11px] truncate text-[15px] leading-5 text-ink-faint" data-cy="inbox-composer-placeholder">
               {{ t('Type a message…', 'Mensaje…') }}
             </span>
           </div>
-          <input ref="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" @change="onFileChosen" />
-          <button
-            v-if="composerText.trim()"
-            type="button"
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl bg-brand text-brand-on disabled:opacity-50"
-            :disabled="sending"
-            :aria-label="t('Send', 'Enviar')"
-            data-cy="inbox-send"
-            @click="sendText"
+          <div
+            v-if="mediaChannel"
+            class="shrink-0 overflow-hidden transition-[width,margin,opacity] duration-[220ms] ease-out motion-reduce:transition-none"
+            :class="composerText.trim() ? '-ml-1 w-0 opacity-0' : 'w-11 opacity-100'"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
-          </button>
-          <template v-else>
-          <button
-            v-if="!['instagram', 'messenger', 'webchat'].includes(replyChannel)"
-            type="button"
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-muted disabled:opacity-50"
-            :disabled="sending"
-            :title="t('Take a photo', 'Hacer una foto')" :aria-label="t('Take a photo', 'Hacer una foto')"
-            @click="cameraInput?.click()"
-          >
-            <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
-              <path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h1.2l.5-1h5.6l.5 1h1.2A1.5 1.5 0 0 1 14 5.5v6A1.5 1.5 0 0 1 12.5 13h-9A1.5 1.5 0 0 1 2 11.5v-6Z" stroke-linejoin="round" />
-              <circle cx="8" cy="8.2" r="2.3" />
-            </svg>
-          </button>
-          <button
-            v-if="!['instagram', 'messenger', 'webchat'].includes(replyChannel)"
-            type="button"
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-muted disabled:opacity-50"
-            :disabled="sending"
-            :title="t('Record a voice note', 'Grabar una nota de voz')" :aria-label="t('Record a voice note', 'Grabar una nota de voz')"
-            @click="toggleAudioRecording"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
-              <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
-              <path d="M3 8a5 5 0 0 0 10 0M8 13v1.5" stroke-linecap="round" />
-            </svg>
-          </button>
-          </template>
+            <button
+              type="button"
+              class="flex h-11 w-11 items-center justify-center rounded-full text-ink-500 disabled:opacity-50"
+              :disabled="sending || !!composerText.trim()"
+              :tabindex="composerText.trim() ? -1 : undefined"
+              :title="t('Take a photo', 'Hacer una foto')" :aria-label="t('Take a photo', 'Hacer una foto')"
+              @click="cameraInput?.click()"
+            >
+              <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2 2 0 0 1 5 6.5h1.8l1.2-2h8l1.2 2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8.5Z" /><circle cx="12" cy="13" r="3.6" /></svg>
+            </button>
+          </div>
+          <div class="relative h-11 w-11 shrink-0">
+            <button
+              v-if="mediaChannel"
+              type="button"
+              :class="[composerSwap, composerText.trim() ? composerSwapOut : composerSwapIn, 'rounded-full text-ink-500 disabled:opacity-50']"
+              :disabled="sending || !!composerText.trim()"
+              :tabindex="composerText.trim() ? -1 : undefined"
+              :title="t('Record a voice note', 'Grabar una nota de voz')" :aria-label="t('Record a voice note', 'Grabar una nota de voz')"
+              @click="toggleAudioRecording"
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" /></svg>
+            </button>
+            <button
+              type="button"
+              :class="[composerSwap, composerText.trim() || !mediaChannel ? composerSwapIn : composerSwapOut]"
+              :disabled="sending || !composerText.trim()"
+              :tabindex="composerText.trim() || !mediaChannel ? undefined : -1"
+              :aria-label="t('Send', 'Enviar')"
+              data-cy="inbox-send"
+              @click="sendText"
+            >
+              <span class="flex h-11 w-11 items-center justify-center rounded-full bg-brand text-brand-on" :class="!composerText.trim() ? 'opacity-40' : ''">
+                <svg class="ml-0.5" width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.5 12 3.4 3.6l-.01 6.53L16 12 3.39 13.87z" /></svg>
+              </span>
+            </button>
+          </div>
         </div>
       </div>
       </template>
+    </div>
+
+    <!-- What the composer's + holds: everything that is not typing or a
+         voice note, as in WhatsApp. Same list as the web's + menu, plus the
+         camera, which the web has no use for. -->
+    <div v-if="attachSheet" class="absolute inset-0 z-40 flex flex-col justify-end bg-black/30 md:items-center md:justify-center" data-cy="inbox-attach-sheet" v-backdrop-close="() => { attachSheet = null }">
+      <div v-sheet-drag="() => (attachSheet = null)" role="dialog" aria-modal="true" :aria-label="attachSheet === 'saved' ? t('Saved replies', 'Respuestas guardadas') : t('Attach', 'Adjuntar')" class="flex max-h-[80%] w-full flex-col gap-1 overflow-y-auto rounded-t-[22px] bg-surface px-3 pt-2.5 shadow-popover md:max-w-[440px] md:rounded-[18px] md:pt-4" style="padding-bottom: max(env(safe-area-inset-bottom), 1rem)">
+        <div class="mx-auto mb-1.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
+        <template v-if="attachSheet === 'main'">
+          <template v-if="mediaChannel">
+            <button type="button" :class="attachItem" data-cy="inbox-attach-media" @click="chooseComposerFile('image/*,video/*')">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="8.5" cy="9.5" r="1.6" /><path d="m21 16-5-5-9 9" /></svg>
+              {{ t('Photos and videos', 'Fotos y vídeos') }}
+            </button>
+            <button type="button" :class="attachItem" data-cy="inbox-attach-camera" @click="attachSheet = null; cameraInput?.click()">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2 2 0 0 1 5 6.5h1.8l1.2-2h8l1.2 2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8.5Z" /><circle cx="12" cy="13" r="3.6" /></svg>
+              {{ t('Camera', 'Cámara') }}
+            </button>
+            <button type="button" :class="attachItem" data-cy="inbox-attach-file" @click="chooseComposerFile('audio/*,.pdf,.doc,.docx')">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5" /></svg>
+              {{ t('Document or audio', 'Documento o audio') }}
+            </button>
+          </template>
+          <button type="button" :class="attachItem" data-cy="inbox-attach-saved" @click="attachSheet = 'saved'">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M17.6 3.3c1.1.1 1.9 1.1 1.9 2.2V21L12 17.3 4.5 21V5.5c0-1.1.8-2.1 1.9-2.2a48.5 48.5 0 0 1 11.2 0Z" /></svg>
+            {{ t('Saved replies', 'Respuestas guardadas') }}
+          </button>
+        </template>
+        <template v-else>
+          <button type="button" class="-mt-1 mb-1 flex h-10 items-center gap-1.5 self-start px-1 text-[14px] text-ink-muted" @click="attachSheet = 'main'">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            {{ t('Saved replies', 'Respuestas guardadas') }}
+          </button>
+          <InboxSavedRepliesList size="lg" @pick="(body: string) => { attachSheet = null; insertReply(body) }" />
+        </template>
+      </div>
     </div>
 
     <!-- The filters behind the Filters button: who it is assigned to, who is

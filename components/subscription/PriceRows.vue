@@ -36,7 +36,7 @@ const t = useT()
     <div class="flex flex-wrap items-center gap-2 pb-2">
       <h3 class="inline-flex flex-1 items-center gap-1 text-[13px] font-normal text-ink-muted">
         {{ title }}
-        <SettingsHelpIcon v-if="help" :text="help" />
+        <UiHelpIcon v-if="help" :text="help" />
       </h3>
       <div v-if="annualLabel" class="inline-flex rounded-[9px] bg-chip-bg p-[3px]" role="group" :aria-label="t('Billing cycle', 'Forma de pago')">
         <button

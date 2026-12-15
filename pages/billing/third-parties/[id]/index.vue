@@ -191,12 +191,12 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2 text-[
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="thirdParty?.name ?? t('Third party', 'Tercero')" :meta="thirdParty ? thirdPartyKindLabel(thirdParty.kind, t) + (thirdParty.tax_id ? ` · ${thirdParty.tax_id}` : '') : ''">
+    <UiPageHeader :title="thirdParty?.name ?? t('Third party', 'Tercero')" :meta="thirdParty ? thirdPartyKindLabel(thirdParty.kind, t) + (thirdParty.tax_id ? ` · ${thirdParty.tax_id}` : '') : ''">
       <div class="flex items-center gap-3">
         <NuxtLink to="/billing/third-parties" class="inline-flex h-9 items-center gap-1 text-[13px] text-ink-muted2 hover:text-ink-600 touch:h-11"><UiChevron />{{ t('Third parties', 'Terceros') }}</NuxtLink>
         <UiBtn v-if="can('payments_allocate')" variant="primary" data-cy="tp-record-payment" @click="startPayment">{{ t('Record payment', 'Registrar cobro') }}</UiBtn>
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 space-y-4 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="tp-detail" :data-ready="loading ? undefined : 'true'">
       <!-- Skeletons until loaded: every tile read "0,00 €" while the charges

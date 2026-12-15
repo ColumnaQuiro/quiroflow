@@ -344,7 +344,7 @@ const fieldId = useId()
 <template>
   <div class="flex h-full flex-col">
     <div class="print:hidden">
-      <PageHeader :title="invoice ? invoice.invoice_number : t('Receipt', 'Recibo')" :meta="invoice ? `${invoice.patients?.first_name ?? ''} ${invoice.patients?.last_name ?? ''}`.trim() : undefined">
+      <UiPageHeader :title="invoice ? invoice.invoice_number : t('Receipt', 'Recibo')" :meta="invoice ? `${invoice.patients?.first_name ?? ''} ${invoice.patients?.last_name ?? ''}`.trim() : undefined">
         <template v-if="invoice">
           <!-- Disabled rather than hidden when the invoice has payments: the
           action still needs to be findable, and the tooltip is what tells
@@ -364,7 +364,7 @@ const fieldId = useId()
           </UiBtn>
           <UiBtn variant="secondary" @click="backToBilling"><UiChevron />{{ t('Back to billing', 'Volver a facturación') }}</UiBtn>
         </template>
-      </PageHeader>
+      </UiPageHeader>
     </div>
 
     <div class="flex-1 overflow-y-auto bg-surface-page p-4 sm:p-6">

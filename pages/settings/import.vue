@@ -423,7 +423,7 @@ onBeforeUnmount(() => panelObserver?.disconnect())
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Import', 'Importar')" />
+    <UiPageHeader :title="t('Import', 'Importar')" />
     <div ref="scroller" class="flex-1 overflow-y-auto">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

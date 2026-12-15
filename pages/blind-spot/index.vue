@@ -106,9 +106,9 @@ async function useWholeProduct() {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Tests', 'Pruebas')" :meta="t('Blind spot', 'Punto ciego')">
+    <UiPageHeader :title="t('Tests', 'Pruebas')" :meta="t('Blind spot', 'Punto ciego')">
       <UiBtn variant="primary" data-cy="blind-spot-home-new" @click="picking = true">{{ t('New test', 'Nueva prueba') }}</UiBtn>
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-4 sm:px-6">
       <div class="mx-auto flex max-w-[1160px] flex-col gap-4">

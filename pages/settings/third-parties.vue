@@ -227,9 +227,9 @@ const th = 'py-2 pr-3 text-left text-[13px] font-normal text-ink-500'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Third parties', 'Terceros')">
+    <UiPageHeader :title="t('Third parties', 'Terceros')">
       <UiBtn variant="primary" data-cy="tp-new" @click="open(null)">{{ t('New third party', 'Nuevo tercero') }}</UiBtn>
-    </PageHeader>
+    </UiPageHeader>
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

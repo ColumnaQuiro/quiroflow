@@ -231,7 +231,7 @@ const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Changes & cancellations', 'Cambios y cancelaciones')" />
+    <UiPageHeader :title="t('Changes & cancellations', 'Cambios y cancelaciones')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

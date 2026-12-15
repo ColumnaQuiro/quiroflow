@@ -24,7 +24,7 @@ const visitOptions = computed(() => [...new Set([...VISITS, afterVisit.value])].
   <div class="flex max-w-[820px] flex-col gap-6" data-cy="app-reviews">
     <h2 :class="h1">
       {{ t('Reviews', 'Reseñas') }}
-      <SettingsInfoTip :text="t('After a visit, the app asks how it went with stars. With a good score it takes them to your review page; with less, their comment reaches you and stays inside the clinic.', 'Tras una visita, la app pregunta qué tal con estrellas. Con buena nota le lleva a tu página de reseñas; con menos, su comentario te llega a ti y no sale de la clínica.')" />
+      <UiInfoTip :text="t('After a visit, the app asks how it went with stars. With a good score it takes them to your review page; with less, their comment reaches you and stays inside the clinic.', 'Tras una visita, la app pregunta qué tal con estrellas. Con buena nota le lleva a tu página de reseñas; con menos, su comentario te llega a ti y no sale de la clínica.')" />
     </h2>
 
     <section>
@@ -40,7 +40,7 @@ const visitOptions = computed(() => [...new Set([...VISITS, afterVisit.value])].
         />
       </div>
       <div :class="row">
-        <div :class="labelCol"><span class="flex items-center gap-1"><label for="app-review-after">{{ t('From visit', 'A partir de la visita') }}</label> <SettingsInfoTip :text="t('Asked once per patient. If they close it without answering, it asks again at the next visit, three times at most.', 'Se pregunta una sola vez por paciente. Si cierra sin contestar, se vuelve a preguntar a la siguiente visita, como mucho tres veces.')" /></span></div>
+        <div :class="labelCol"><span class="flex items-center gap-1"><label for="app-review-after">{{ t('From visit', 'A partir de la visita') }}</label> <UiInfoTip :text="t('Asked once per patient. If they close it without answering, it asks again at the next visit, three times at most.', 'Se pregunta una sola vez por paciente. Si cierra sin contestar, se vuelve a preguntar a la siguiente visita, como mucho tres veces.')" /></span></div>
         <select
           id="app-review-after"
           :value="String(afterVisit)"
@@ -65,7 +65,7 @@ const visitOptions = computed(() => [...new Set([...VISITS, afterVisit.value])].
         </select>
       </div>
       <div :class="row">
-        <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Your review page', 'Tu página de reseñas') }} <SettingsInfoTip :text="t('The same link as Settings › Reviews, the one the review messages use.', 'Es el mismo enlace de Ajustes › Reseñas, el que usan los mensajes de reseña.')" /></span></div>
+        <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Your review page', 'Tu página de reseñas') }} <UiInfoTip :text="t('The same link as Settings › Reviews, the one the review messages use.', 'Es el mismo enlace de Ajustes › Reseñas, el que usan los mensajes de reseña.')" /></span></div>
         <span v-if="reviewUrl" class="min-w-0 max-w-[340px] truncate text-[13.5px] text-ink-500" data-cy="app-review-url">{{ shownUrl }}</span>
         <span v-else class="text-[13.5px] text-ink-500" data-cy="app-review-url-missing">{{ t('Not set yet: the app does not ask without it.', 'Aún no está: sin ella la app no pregunta.') }}</span>
         <NuxtLink to="/settings/reviews" class="text-[14px] text-ink-900 underline-offset-[3px] hover:underline" data-cy="app-review-url-change">{{ reviewUrl ? t('Change', 'Cambiar') : t('Add', 'Añadir') }}</NuxtLink>

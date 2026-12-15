@@ -342,7 +342,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Products & stock', 'Productos y stock')" />
+    <UiPageHeader :title="t('Products & stock', 'Productos y stock')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -350,7 +350,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
           <header class="flex flex-wrap items-center gap-3">
             <div class="flex flex-1 items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Products & stock', 'Productos y stock') }}</h2>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="t(
                   'What you sell over the counter. Sold from the patient\'s Money tab: it takes it from stock and issues the factura at each product\'s IVA.',
                   'Lo que vendes en mostrador. Se vende desde la pestaña Dinero del paciente: descuenta el stock y factura con el IVA de cada producto.',
@@ -411,7 +411,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
     <!-- One product, saved as it changes -->
     <SettingsSidePanel v-if="draft" :title="draft.id ? (current?.name ?? draft.name) : t('New product', 'Nuevo producto')" cy="product-form" @close="closePanel">
       <template v-if="current" #actions>
-        <SettingsRowMenu :name="current.name" cy="product-more" :items="[{ label: t('See its stock movements', 'Ver sus movimientos de stock'), to: `/reports/stock?product=${current.id}`, cy: 'product-movements' }]" />
+        <UiMenu :name="current.name" cy="product-more" :items="[{ label: t('See its stock movements', 'Ver sus movimientos de stock'), to: `/reports/stock?product=${current.id}`, cy: 'product-movements' }]" />
       </template>
 
       <section aria-labelledby="h-product">
@@ -435,7 +435,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         <div :class="fieldRow">
           <label for="product-cost" :class="fieldLabel">
             {{ t('Cost per unit', 'Coste por unidad') }}
-            <SettingsHelpIcon :text="t('For the margin. Each delivery received with a cost updates it.', 'Para calcular el margen. Se actualiza con el coste de cada entrega.')" />
+            <UiHelpIcon :text="t('For the margin. Each delivery received with a cost updates it.', 'Para calcular el margen. Se actualiza con el coste de cada entrega.')" />
           </label>
           <span class="flex items-center gap-2 text-[13px] text-ink-500">
             <input id="product-cost" v-model="draft.cost" data-cy="product-cost" inputmode="decimal" :class="[input, '!w-[110px] text-right']" @change="save" />
@@ -466,7 +466,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         <div v-if="draft.counted" :class="fieldRow">
           <label for="product-min" :class="fieldLabel">
             {{ t('Minimum', 'Mínimo') }}
-            <SettingsHelpIcon :text="t('At or under this, the list says the stock is low.', 'Por debajo de esto sale «stock bajo» en esta lista.')" />
+            <UiHelpIcon :text="t('At or under this, the list says the stock is low.', 'Por debajo de esto sale «stock bajo» en esta lista.')" />
           </label>
           <input id="product-min" v-model="draft.minStock" data-cy="product-min" inputmode="numeric" :class="[input, '!w-[110px] text-right']" @change="save" />
         </div>

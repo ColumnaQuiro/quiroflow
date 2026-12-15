@@ -80,7 +80,7 @@ const info = computed(() =>
     <div class="flex min-h-[40px] flex-wrap items-center gap-x-4 gap-y-2">
       <span class="flex min-w-0 flex-1 items-center gap-1 text-[14.5px] text-ink-900">
         {{ t('Close on the official holidays', 'Cerrar en los festivos oficiales') }}
-        <SettingsInfoTip :text="info" />
+        <UiInfoTip :text="info" />
       </span>
       <select
         :value="region"

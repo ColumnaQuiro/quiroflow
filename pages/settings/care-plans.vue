@@ -169,7 +169,7 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="plansWord" />
+    <UiPageHeader :title="plansWord" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -177,7 +177,7 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
           <header class="flex items-center gap-3">
             <div class="flex flex-1 items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ plansWord }}</h2>
-              <SettingsHelpIcon :text="t('The clinic\'s plans, ready to start from a patient\'s record: the initial phase, a corrective plan, maintenance. Each patient\'s plan can still be changed.', 'Los planes de la clínica, listos para empezar desde la ficha del paciente: la fase inicial, un plan correctivo, el mantenimiento. El de cada paciente se puede cambiar igualmente.')" />
+              <UiHelpIcon :text="t('The clinic\'s plans, ready to start from a patient\'s record: the initial phase, a corrective plan, maintenance. Each patient\'s plan can still be changed.', 'Los planes de la clínica, listos para empezar desde la ficha del paciente: la fase inicial, un plan correctivo, el mantenimiento. El de cada paciente se puede cambiar igualmente.')" />
             </div>
             <UiBtn variant="primary" data-cy="template-new" @click="openPanel(null)">{{ t('New template', 'Nueva plantilla') }}</UiBtn>
           </header>
@@ -185,7 +185,7 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
           <section aria-labelledby="h-templates" class="mt-6" data-cy="care-plan-templates">
             <div class="flex items-center gap-1 pb-2.5">
               <h3 id="h-templates" class="text-[15px] font-medium text-ink-900">{{ t('Templates', 'Plantillas') }}</h3>
-              <SettingsHelpIcon :text="t('Drag to put them in order: it is the order they appear in «New care plan».', 'Arrastra para ordenarlas: es el orden en que salen en «Nuevo plan de cuidados».')" />
+              <UiHelpIcon :text="t('Drag to put them in order: it is the order they appear in «New care plan».', 'Arrastra para ordenarlas: es el orden en que salen en «Nuevo plan de cuidados».')" />
             </div>
             <template v-if="loading">
               <div v-for="i in 3" :key="i" class="flex min-h-[56px] items-center border-t border-line-row" aria-hidden="true"><UiSkeleton class="ml-10 h-4 w-64 rounded-ctlSm" /></div>
@@ -244,7 +244,7 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
             <div :class="fieldRow">
               <label for="maintenance-template" :class="fieldLabel">
                 {{ t('Maintenance plan', 'Plan de mantenimiento') }}
-                <SettingsHelpIcon :text="maintenanceInfo" />
+                <UiHelpIcon :text="maintenanceInfo" />
               </label>
               <select id="maintenance-template" v-model="maintenanceTemplateId" :class="[input, 'w-[300px]']" data-cy="maintenance-template" @change="setMaintenance(maintenanceTemplateId)">
                 <option value="">{{ t('None', 'Ninguno') }}</option>
@@ -254,7 +254,7 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
             <div :class="fieldRow">
               <label for="maintenance-membership" :class="fieldLabel">
                 {{ t('Offer the membership', 'Ofrecer la membresía') }}
-                <SettingsHelpIcon :text="t('Offered with the maintenance plan when a plan ends. If the patient accepts, they are signed up to it.', 'Se ofrece junto al plan de mantenimiento al terminar un plan. Si el paciente la acepta, se le da de alta en ella.')" />
+                <UiHelpIcon :text="t('Offered with the maintenance plan when a plan ends. If the patient accepts, they are signed up to it.', 'Se ofrece junto al plan de mantenimiento al terminar un plan. Si el paciente la acepta, se le da de alta en ella.')" />
               </label>
               <select id="maintenance-membership" v-model="membershipId" :class="[input, 'w-[300px]']" data-cy="maintenance-membership" @change="saveMembership">
                 <option value="">{{ t('None', 'Ninguna') }}</option>
@@ -264,7 +264,7 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
             <div :class="fieldRow">
               <label for="maintenance-recall" :class="fieldLabel">
                 {{ t('At discharge, back in Recalls', 'Al dar el alta, volver a Recuperaciones') }}
-                <SettingsHelpIcon :text="t('A discharged patient leaves Recalls until then, and comes back on their own.', 'Un paciente dado de alta sale de Recuperaciones hasta entonces, y vuelve solo.')" />
+                <UiHelpIcon :text="t('A discharged patient leaves Recalls until then, and comes back on their own.', 'Un paciente dado de alta sale de Recuperaciones hasta entonces, y vuelve solo.')" />
               </label>
               <span class="flex items-center gap-2 text-[14px] text-ink-900">
                 {{ t('After', 'A los') }}

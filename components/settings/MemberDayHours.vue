@@ -95,7 +95,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
     <div class="flex min-h-[40px] flex-wrap items-center gap-x-4 gap-y-2">
       <span class="flex items-center gap-1 text-[14.5px] text-ink-900 sm:w-[260px] sm:shrink-0">
         {{ t('Days with different hours', 'Días con horario especial') }}
-        <SettingsInfoTip :text="t('A day they work outside their usual hours, or one they do not work. Only that date changes: the calendar, online booking and the receptionist offer it as set here.', 'Un día que trabaja fuera de su horario, o uno que no trabaja. Solo cambia esa fecha: la agenda, la reserva online y la recepcionista lo ofrecen tal como lo pongas aquí.')" />
+        <UiInfoTip :text="t('A day they work outside their usual hours, or one they do not work. Only that date changes: the calendar, online booking and the receptionist offer it as set here.', 'Un día que trabaja fuera de su horario, o uno que no trabaja. Solo cambia esa fecha: la agenda, la reserva online y la recepcionista lo ofrecen tal como lo pongas aquí.')" />
       </span>
       <span class="flex-1 text-[14px] text-ink-500">{{ days.length ? '' : t('None', 'Ninguno') }}</span>
       <button v-if="!adding" type="button" :class="button" :disabled="!loaded" data-cy="member-day-hours-add" @click="startAdding">{{ t('Add a day', 'Añadir un día') }}</button>

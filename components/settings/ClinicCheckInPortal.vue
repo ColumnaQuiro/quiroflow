@@ -116,7 +116,7 @@ const WORDING_INFO = computed(() =>
     <div class="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2">
       <span class="flex items-center gap-1 text-[14.5px] text-ink-900 sm:w-[260px] sm:shrink-0">
         {{ t('Check-in portal', 'Portal de llegada') }}
-        <SettingsInfoTip :text="t('A tablet at the front desk where patients type their date of birth or DNI/NIE, or show the QR code in their app, to say they have arrived. They show as arrived on the calendar and My Day, and their practitioner is told.', 'Una tablet en recepción donde los pacientes escriben su fecha de nacimiento o su DNI/NIE, o enseñan el código QR de su app, para avisar de que han llegado. Aparecen como llegados en el calendario y en Mi día, y se avisa a su profesional.')" />
+        <UiInfoTip :text="t('A tablet at the front desk where patients type their date of birth or DNI/NIE, or show the QR code in their app, to say they have arrived. They show as arrived on the calendar and My Day, and their practitioner is told.', 'Una tablet en recepción donde los pacientes escriben su fecha de nacimiento o su DNI/NIE, o enseñan el código QR de su app, para avisar de que han llegado. Aparecen como llegados en el calendario y en Mi día, y se avisa a su profesional.')" />
       </span>
       <span class="flex flex-1 items-center gap-3">
         <SettingsToggle
@@ -135,7 +135,7 @@ const WORDING_INFO = computed(() =>
       <div :class="row">
         <span :class="labelCol">
           {{ t('Link for the tablet', 'Enlace para la tablet') }}
-          <SettingsInfoTip :text="t('Open it on the tablet and leave it there, plugged in. It needs no login: the link is the key, so keep it to the tablet. It only finds patients with a visit here starting within 90 minutes. A USB or Bluetooth QR scanner works plugged into the tablet; without one, the tablet uses its own camera.', 'Ábrelo en la tablet y déjalo ahí, enchufada. No necesita iniciar sesión: el enlace es la llave, así que no lo compartas fuera de la tablet. Solo encuentra a pacientes con una cita aquí en los próximos 90 minutos. Un lector de QR USB o Bluetooth funciona conectado a la tablet; sin lector, la tablet usa su propia cámara.')" />
+          <UiInfoTip :text="t('Open it on the tablet and leave it there, plugged in. It needs no login: the link is the key, so keep it to the tablet. It only finds patients with a visit here starting within 90 minutes. A USB or Bluetooth QR scanner works plugged into the tablet; without one, the tablet uses its own camera.', 'Ábrelo en la tablet y déjalo ahí, enchufada. No necesita iniciar sesión: el enlace es la llave, así que no lo compartas fuera de la tablet. Solo encuentra a pacientes con una cita aquí en los próximos 90 minutos. Un lector de QR USB o Bluetooth funciona conectado a la tablet; sin lector, la tablet usa su propia cámara.')" />
         </span>
         <code class="min-w-0 flex-1 truncate font-mono text-[13px] text-ink-500" data-cy="clinic-check-in-portal-url">{{ url }}</code>
         <span class="flex items-center gap-1">
@@ -147,7 +147,7 @@ const WORDING_INFO = computed(() =>
       <div :class="row">
         <span :id="`identify-${clinicId}`" :class="labelCol">
           {{ t('Patients identify themselves with', 'Los pacientes se identifican con') }}
-          <SettingsInfoTip
+          <UiInfoTip
             :text="form.identifyBy === 'national_id'
               ? t('Matched against the DNI/NIE in their record, so patients without one are not found: they can use the QR code or tell the front desk. Harder to guess than a date of birth.', 'Se compara con el DNI/NIE de su ficha, así que no encuentra a quien no lo tenga: pueden usar el código QR o avisar en recepción. Más difícil de adivinar que una fecha de nacimiento.')
               : t('Typed as six digits, DDMMYY, matched against the date of birth in their record. Two patients due at once with the same birthday pick theirs from their initials.', 'Se escribe con seis cifras, DDMMAA, y se compara con la fecha de nacimiento de su ficha. Si dos pacientes con cita a la vez cumplen el mismo día, eligen el suyo por las iniciales.')"
@@ -172,7 +172,7 @@ const WORDING_INFO = computed(() =>
       <label :class="row">
         <span :class="labelCol">
           {{ t("Tablet's language", 'Idioma de la tablet') }}
-          <SettingsInfoTip :text="t('Patients can switch it on the tablet; it goes back to this one after each of them.', 'Los pacientes pueden cambiarlo en la tablet; vuelve a este después de cada uno.')" />
+          <UiInfoTip :text="t('Patients can switch it on the tablet; it goes back to this one after each of them.', 'Los pacientes pueden cambiarlo en la tablet; vuelve a este después de cada uno.')" />
         </span>
         <select v-model="form.language" class="h-9 max-w-[240px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11" data-cy="clinic-check-in-portal-language" @change="saveWording">
           <option v-for="l in PORTAL_LANGUAGES" :key="l" :value="l">{{ PORTAL_LANGUAGE_NAMES[l] }}</option>
@@ -189,7 +189,7 @@ const WORDING_INFO = computed(() =>
       >
         <span :class="[labelCol, 'pt-2']">
           {{ w.label }}
-          <SettingsInfoTip v-if="w.key === 'welcomeMessage'" :text="WORDING_INFO" />
+          <UiInfoTip v-if="w.key === 'welcomeMessage'" :text="WORDING_INFO" />
         </span>
         <textarea v-model="form[w.key]" maxlength="300" rows="2" :placeholder="w.placeholder" :class="[textareaClass, 'flex-1']" :data-cy="w.cy" @change="saveWording" />
       </label>

@@ -342,7 +342,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Invoicing', 'Facturación')" />
+    <UiPageHeader :title="t('Invoicing', 'Facturación')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -395,7 +395,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                 </p>
                 <div v-else class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
                   <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
-                    <span class="inline-flex items-center gap-1">{{ t('Legal name', 'Razón social') }}<SettingsInfoTip :text="t('Every factura carries this legal name and NIF, whichever location it is issued from.', 'Todas las facturas llevan esta razón social y este NIF, sea cual sea la sede que la emite.')" /></span>
+                    <span class="inline-flex items-center gap-1">{{ t('Legal name', 'Razón social') }}<UiInfoTip :text="t('Every factura carries this legal name and NIF, whichever location it is issued from.', 'Todas las facturas llevan esta razón social y este NIF, sea cual sea la sede que la emite.')" /></span>
                     <input v-model="fiscalDraft.legal_name" data-cy="clinic-legal-name" type="text" :disabled="!canEditFiscal" :class="[inputClass, 'w-full disabled:bg-surface-subtle']" @input="queueFiscal('legal_name')" @change="queueFiscal('legal_name', true)" @blur="queueFiscal('legal_name', true)" />
                   </label>
                   <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
@@ -405,7 +405,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                   </label>
                 </div>
                 <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
-                  <span class="inline-flex items-center gap-1">{{ t('Invoice footer', 'Pie de factura') }}<SettingsInfoTip :text="t('Printed at the foot of facturas and receipts. Changes apply to new facturas; ones already issued keep what they were issued with.', 'Se imprime al pie de facturas y recibos. Los cambios valen para las facturas nuevas; las ya emitidas conservan lo que tenían.')" /></span>
+                  <span class="inline-flex items-center gap-1">{{ t('Invoice footer', 'Pie de factura') }}<UiInfoTip :text="t('Printed at the foot of facturas and receipts. Changes apply to new facturas; ones already issued keep what they were issued with.', 'Se imprime al pie de facturas y recibos. Los cambios valen para las facturas nuevas; las ya emitidas conservan lo que tenían.')" /></span>
                   <textarea v-model="fiscalDraft.invoice_footer_text" data-cy="clinic-footer" rows="2" :disabled="!canEditFiscal" :class="[inputClass, 'h-[72px] w-full resize-y py-2.5 leading-snug disabled:bg-surface-subtle']" @input="queueFiscal('invoice_footer_text')" @change="queueFiscal('invoice_footer_text', true)" @blur="queueFiscal('invoice_footer_text', true)" />
                 </label>
                 <p class="text-[13.5px] text-ink-500">

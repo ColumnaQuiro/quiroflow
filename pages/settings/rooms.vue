@@ -124,7 +124,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Rooms', 'Salas')" />
+    <UiPageHeader :title="t('Rooms', 'Salas')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

@@ -170,7 +170,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Origin', 'Origen')" />
+    <UiPageHeader :title="t('Origin', 'Origen')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -178,7 +178,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
           <header class="flex items-center gap-3">
             <div class="flex flex-1 items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Origin', 'Origen') }}</h2>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="t(
                   'The options of a patient’s «Origin» field, and what reports group new patients by. Switching an option off takes it out of Add patient and the record; whoever already has it keeps it, and reports still add up. Inactive ones sit at the end and come back with the eye. The order of the list is the order of the record’s dropdown: drag to change it.',
                   'Las opciones del campo «Origen» de un paciente, y por lo que los informes agrupan a los pacientes nuevos. Desactivar una opción la quita del alta y de la ficha; quien ya la tiene la conserva y los informes siguen cuadrando. Las inactivas quedan al final y se vuelven a activar con el ojo. El orden de la lista es el del desplegable de la ficha: se cambia arrastrando.',

@@ -88,16 +88,16 @@ const td = 'px-3 py-2.5 text-[13.5px] text-ink-700 tabular-nums'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Bonos', 'Bonos')">
+    <UiPageHeader :title="t('Bonos', 'Bonos')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Bonos', 'Bonos')" :range="range" :practitioner-id="null" :clinic-id="null" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="bonos-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
-        <ReportsDateRangeSelect v-model="range" />
+        <UiDateRangeSelect v-model="range" />
       </div>
 
       <p v-if="failed" role="alert" class="mt-4 text-[13.5px] text-danger-text">

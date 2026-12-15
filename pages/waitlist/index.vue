@@ -273,7 +273,7 @@ const SHOW_OPTIONS = computed(() => [
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Waitlist', 'Lista de espera')" />
+    <UiPageHeader :title="t('Waitlist', 'Lista de espera')" />
 
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-5 sm:px-10 sm:pt-7">
       <div class="flex min-h-[34px] items-center">

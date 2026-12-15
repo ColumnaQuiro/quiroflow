@@ -243,7 +243,7 @@ Until December 2026 the face was Instrument Sans, mostly at 600, with JetBrains 
 
 ## Layout
 
-The staff app is a fixed left sidebar beside a scrolling content column. The sidebar is 236px (60px collapsed, 68px on touch) from `lg` (1024px) up; below that it becomes a 260px drawer over a 40% scrim. Each page opens with a 56px white header bar (`PageHeader`) ruled off by a hairline: title and meta on the left, actions on the right, wrapping onto two lines on a phone.
+The staff app is a fixed left sidebar beside a scrolling content column. The sidebar is 236px (60px collapsed, 68px on touch) from `lg` (1024px) up; below that it becomes a 260px drawer over a 40% scrim. Each page opens with a 56px white header bar (`UiPageHeader`) ruled off by a hairline: title and meta on the left, actions on the right, wrapping onto two lines on a phone.
 
 Content sits in white cards on the cool page with 16px padding (24px for settings forms and roomy panels), gaps of 8 to 16px, and the 4px Tailwind spacing scale throughout. Density is high: controls are 36px, compact chips and segments 32px, rows tight.
 

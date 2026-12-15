@@ -296,10 +296,10 @@ const emptyState = computed(() => {
   <div class="flex h-full flex-col">
     <!-- No purple button here: a new receipt is the + in the top bar
          (AppNewMenu › New receipt), and /billing/new still works. -->
-    <PageHeader :title="t('Billing', 'Facturación')">
+    <UiPageHeader :title="t('Billing', 'Facturación')">
       <UiBtn variant="ghost" @click="navigateTo('/settings/services')">{{ t('Services & products', 'Servicios y productos') }}</UiBtn>
       <UiBtn variant="ghost" data-cy="billing-third-parties" @click="navigateTo('/billing/third-parties')">{{ t('Third parties', 'Terceros') }}</UiBtn>
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-4 sm:px-8 sm:pt-6">
       <!-- The active patient filter, as a removable chip. Shown above the

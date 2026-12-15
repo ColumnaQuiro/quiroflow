@@ -87,12 +87,12 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Commissions', 'Comisiones')">
+    <UiPageHeader :title="t('Commissions', 'Comisiones')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <UiBtn :disabled="loading" data-cy="commissions-csv" @click="exportCsv">{{ t('Export CSV', 'Exportar CSV') }}</UiBtn>
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="commissions" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-3">

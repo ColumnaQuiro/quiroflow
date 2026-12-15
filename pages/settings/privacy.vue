@@ -149,7 +149,7 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Privacy', 'Privacidad')" :meta="t('Owners only', 'Solo propietarios')" />
+    <UiPageHeader :title="t('Privacy', 'Privacidad')" :meta="t('Owners only', 'Solo propietarios')" />
     <div class="flex-1 overflow-y-auto">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

@@ -113,7 +113,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Readings', 'Lecturas')" />
+    <UiPageHeader :title="t('Readings', 'Lecturas')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -121,7 +121,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
           <header class="flex items-center gap-3">
             <div class="flex flex-1 items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Readings', 'Lecturas') }}</h2>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="
                   t(
                     'Readings and videos for your patients, with formatted text, images and other languages. Practitioners send them from the patient\'s record (Clinical › Reading); they arrive in the patient\'s app, or by email or a link without it. The ones everyone sees are in every patient\'s app and portal, under Habits and advice.',

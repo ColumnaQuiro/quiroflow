@@ -115,9 +115,9 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Profitability by practitioner', 'Rentabilidad por profesional')">
+    <UiPageHeader :title="t('Profitability by practitioner', 'Rentabilidad por profesional')">
       <ReportsBackLink />
-    </PageHeader>
+    </UiPageHeader>
 
     <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="profitability" :data-ready="loading ? undefined : 'true'">
       <StaffPlanGate v-if="!store.hasStaffSection" class="mt-8" />

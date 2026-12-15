@@ -307,7 +307,7 @@ async function confirm() {
               <input v-model="closePlan" type="checkbox" class="rounded border-line-control text-ink-900 focus:ring-ink-900" data-cy="cancel-future-close-plan" />
               <span>{{ planLine }}</span>
             </label>
-            <SettingsInfoTip :text="t('It stops asking for their next visit. The plan and what was done stay on their record, and it can be reopened.', 'Deja de pedir la próxima visita. El plan y lo hecho siguen en su ficha, y se puede reabrir.')" />
+            <UiInfoTip :text="t('It stops asking for their next visit. The plan and what was done stay on their record, and it can be reopened.', 'Deja de pedir la próxima visita. El plan y lo hecho siguen en su ficha, y se puede reabrir.')" />
           </div>
 
           <div v-if="hasCancelRule" class="flex items-center gap-1">
@@ -315,7 +315,7 @@ async function confirm() {
               <input v-model="notify" type="checkbox" class="rounded border-line-control text-ink-900 focus:ring-ink-900" data-cy="cancel-future-notify" />
               <span>{{ t('Let the patient know', 'Avisar al paciente') }}</span>
             </label>
-            <SettingsInfoTip :text="t('One message, from your “appointment cancelled” automation, for the soonest visit: not one per visit.', 'Un solo mensaje, con tu automatización «Cita cancelada», sobre la cita más próxima: no uno por cita.')" />
+            <UiInfoTip :text="t('One message, from your “appointment cancelled” automation, for the soonest visit: not one per visit.', 'Un solo mensaje, con tu automatización «Cita cancelada», sobre la cita más próxima: no uno por cita.')" />
           </div>
         </div>
       </template>

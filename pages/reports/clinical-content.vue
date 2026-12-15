@@ -60,9 +60,9 @@ const td = 'px-3 py-2.5 text-[13.5px] text-ink-700 tabular-nums'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Documents and readings', 'Documentos y lecturas')">
+    <UiPageHeader :title="t('Documents and readings', 'Documentos y lecturas')">
       <ReportsBackLink />
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="clinical-content-report" :data-ready="loading ? undefined : 'true'">
       <p v-if="failed" role="alert" class="text-[13.5px] text-danger-text">

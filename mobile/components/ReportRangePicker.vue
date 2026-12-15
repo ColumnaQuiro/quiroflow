@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The report period, as the web's components/reports/DateRangeSelect.vue
+// The report period, as the web's components/ui/DateRangeSelect.vue
 // offers it -- the same presets (STANDARD_PRESETS unless a report passes its
 // own) and a custom range -- but as a chip that opens a sheet, since a
 // dropdown 320px wide does not fit beside anything on a phone.

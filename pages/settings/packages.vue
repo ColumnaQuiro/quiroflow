@@ -423,7 +423,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Bonos', 'Bonos')" />
+    <UiPageHeader :title="t('Bonos', 'Bonos')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -431,7 +431,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
           <header class="flex items-center gap-3">
             <div class="flex flex-1 items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Bonos', 'Bonos') }}</h2>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="t(
                   'Session bundles you sell to patients. Changing or removing a bono only affects future sales: those already sold keep their sessions, price, plazos and expiry date.',
                   'Paquetes de sesiones que vendes a los pacientes. Cambiar o eliminar un bono solo afecta a las ventas futuras: los ya vendidos conservan sesiones, precio, plazos y fecha de caducidad.',
@@ -544,7 +544,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
     <!-- One bono, saved as it changes -->
     <SettingsSidePanel v-if="draft" :title="draft.id ? (current?.name ?? draft.name) : t('New bono', 'Nuevo bono')" cy="package-form" @close="closePanel">
       <template v-if="current" #actions>
-        <SettingsRowMenu :name="current.name" cy="package-more" :items="[{ label: t('Remove bono', 'Eliminar bono'), action: remove, danger: true, cy: 'package-remove' }]" />
+        <UiMenu :name="current.name" cy="package-more" :items="[{ label: t('Remove bono', 'Eliminar bono'), action: remove, danger: true, cy: 'package-remove' }]" />
       </template>
 
       <section aria-labelledby="h-bono">
@@ -567,7 +567,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
         <div :class="fieldRow">
           <label for="package-concept" :class="fieldLabel">
             {{ t('Concept on the factura', 'Concepto en la factura') }}
-            <SettingsHelpIcon :text="t('What the factura line says. Empty: the name. Applies to new facturas.', 'Lo que dice la línea de la factura. Vacío: el nombre. Vale para las facturas nuevas.')" />
+            <UiHelpIcon :text="t('What the factura line says. Empty: the name. Applies to new facturas.', 'Lo que dice la línea de la factura. Vacío: el nombre. Vale para las facturas nuevas.')" />
           </label>
           <input id="package-concept" v-model="draft.concept" data-cy="package-invoice-concept-input" type="text" maxlength="300" :placeholder="draft.name || 'Bono 10 sesiones'" :class="[input, 'min-w-[200px] flex-1']" @change="save" />
         </div>
@@ -613,7 +613,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
         <div class="flex items-center gap-1 pb-2">
           <h3 id="h-plazos" :class="h3">
             {{ t('Paying in plazos', 'Pago en plazos') }}
-            <SettingsHelpIcon :text="t('Optional. Each option has its own price, which can add up to more than paying at once.', 'Opcional. Cada opción tiene su precio, que puede sumar más que pagar de una vez.')" />
+            <UiHelpIcon :text="t('Optional. Each option has its own price, which can add up to more than paying at once.', 'Opcional. Cada opción tiene su precio, que puede sumar más que pagar de una vez.')" />
           </h3>
           <button type="button" :class="ghostBtn" data-cy="package-option-add" :disabled="optionsOf(current).length >= 12 || optEditing !== null" @click="startAddOption">{{ t('Add option', 'Añadir opción') }}</button>
         </div>

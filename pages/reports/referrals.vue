@@ -88,12 +88,12 @@ const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07e
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Referrals', 'Recomendaciones')">
+    <UiPageHeader :title="t('Referrals', 'Recomendaciones')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <NuxtLink to="/settings/online-booking#referrals" class="text-[13px] font-normal text-brand-text">{{ t('Programme settings', 'Ajustes del programa') }}</NuxtLink>
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="referrals" :data-ready="loading ? undefined : 'true'">
       <div class="grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">

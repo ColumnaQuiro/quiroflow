@@ -57,8 +57,8 @@ describe('Removing an availability block', () => {
       cy.contains('Blocked').first().click()
       cy.contains('h2', 'Edit block').should('be.visible')
 
-      // Cypress auto-accepts the window.confirm in remove().
       cy.contains('button', 'Remove block').click()
+      cy.get('[data-cy=confirm-dialog-confirm]').click()
       cy.get('.fixed.inset-0.z-50').should('not.exist')
       cy.contains('Blocked').should('not.exist')
     })

@@ -169,6 +169,9 @@ export async function sendInboxMessage(event: H3Event, { supabase, teamMember }:
     throw createError({
       statusCode: 400,
       statusMessage: 'More than 24h since this patient last messaged you -- send a template instead (WhatsApp blocks free-form replies outside that window).',
+      // So a caller with a template to fall back on (a form: formTemplateSend)
+      // can tell this refusal from every other one without reading the words.
+      data: { reason: 'outside_window' },
     })
   }
 

@@ -13,6 +13,7 @@ import { visitMarkerLabel } from '~/utils/carePlanVisitMarkers'
 import { raiseInvoice } from '~/utils/raiseInvoice'
 import { creditExceedsSpendable } from '~/utils/visitCharging'
 import { planVisitsToBook } from '~/utils/planRenewal'
+import { usualAppointmentTypeId } from '~/utils/usualAppointmentType'
 
 // A new appointment, from a slot or from "+ Nueva cita". Laid out in the
 // order the desk answers the questions on the phone -- the canvas's Create
@@ -129,13 +130,23 @@ function choosePractitioner(id: string) {
 // practitioner" is picked on purpose, the question stays open.
 const practitionerAnswered = computed(() => !!practitionerId.value || practitionerChosen.value)
 
-const appointmentTypeId = ref((props.appointmentTypes.find((x) => x.id === props.prefillAppointmentTypeId) ?? props.appointmentTypes[0])?.id ?? '')
+const prefilledType = props.appointmentTypes.find((x) => x.id === props.prefillAppointmentTypeId)
+const appointmentTypeId = ref((prefilledType ?? props.appointmentTypes[0])?.id ?? '')
+// Whether the type was answered by someone rather than defaulted: picked on a
+// card, taken from the plan's marker, or handed in ("Book next appointment",
+// a place of one type). Choosing the patient only moves the type while it is
+// still the default (applyUsualType).
+const typeChosen = ref(!!prefilledType)
+function chooseType(id: string) {
+  appointmentTypeId.value = id
+  typeChosen.value = true
+}
 // A free place clicked on the grid while this is open (rows mode, one row per
 // place) is a place of one type, so the booking moves to that type as well.
 watch(
   () => props.prefillAppointmentTypeId,
   (id) => {
-    if (id && props.appointmentTypes.some((x) => x.id === id)) appointmentTypeId.value = id
+    if (id && props.appointmentTypes.some((x) => x.id === id)) chooseType(id)
   },
 )
 const note = ref('')
@@ -429,6 +440,31 @@ function selectPatient(p: PatientResult) {
   patientQuery.value = ''
   searchResults.value = []
   loadCarePlan(p.id)
+  applyUsualType(p.id)
+}
+// Start the booking on the type this patient is usually booked as, so a
+// patient on "Ajuste 60" is not re-picked by hand on every booking
+// (utils/usualAppointmentType.ts). Never over a type someone chose.
+async function applyUsualType(patientId: string) {
+  if (typeChosen.value) return
+  const { data } = await supabase
+    .from('appointments')
+    .select('appointment_type_id, appointment_types(stage)')
+    .eq('patient_id', patientId)
+    .in('status', ['completed', 'booked'])
+    .is('deleted_at', null)
+    .not('appointment_type_id', 'is', null)
+    .order('starts_at', { ascending: false })
+    .limit(20)
+  if (typeChosen.value || selectedPatient.value?.id !== patientId) return
+  const visits = ((data ?? []) as { appointment_type_id: string | null; appointment_types: { stage: string | null } | null }[]).map((v) => ({
+    appointment_type_id: v.appointment_type_id,
+    stage: v.appointment_types?.stage ?? null,
+  }))
+  const usual = usualAppointmentTypeId(visits, props.appointmentTypes.map((x) => x.id))
+  // Another patient chosen after the first: back to the default when this
+  // one has no usual type, rather than keeping the previous patient's.
+  appointmentTypeId.value = usual ?? props.appointmentTypes[0]?.id ?? ''
 }
 // From a patient's page the patient is already known: choose them at once,
 // exactly as picking them from the search would.
@@ -1053,7 +1089,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               :aria-checked="appointmentTypeId === ty.id"
               class="flex min-h-14 items-center gap-2.5 rounded-ctl px-3 py-2 text-left text-ink-900"
               :class="appointmentTypeId === ty.id ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface hover:border-line-controlHover'"
-              @click="appointmentTypeId = ty.id"
+              @click="chooseType(ty.id)"
             >
               <span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" :style="{ background: ty.color || 'rgb(var(--color-brand))' }" aria-hidden="true" />
               <span class="flex min-w-0 flex-col">
@@ -1075,7 +1111,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           <span class="font-normal">{{ t(`Visit ${singleMarker.visit_number} of the plan · ${visitMarkerLabel(singleMarker, t)}`, `Visita ${singleMarker.visit_number} del plan · ${visitMarkerLabel(singleMarker, t)}`) }}</span>
           <template v-if="singleMarkerMismatch">
             <span class="w-full">{{ t(`The plan books it as ${singleMarker.expected_type_name}.`, `El plan la reserva como ${singleMarker.expected_type_name}.`) }}</span>
-            <button v-if="markerTypeBookable" type="button" class="font-normal underline hover:no-underline" data-cy="create-marker-fix" @click="appointmentTypeId = singleMarker.expected_appointment_type_id!">
+            <button v-if="markerTypeBookable" type="button" class="font-normal underline hover:no-underline" data-cy="create-marker-fix" @click="chooseType(singleMarker.expected_appointment_type_id!)">
               {{ t(`Use ${singleMarker.expected_type_name}`, `Usar ${singleMarker.expected_type_name}`) }}
             </button>
           </template>

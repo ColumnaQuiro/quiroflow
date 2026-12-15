@@ -802,8 +802,12 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   // most visits are paid by a bono the patient already holds, or in money.
   const bonoTemplates = ref<VisitBonoTemplate[]>([])
   async function loadBonoTemplates() {
-    const { data } = await supabase.from('packages').select('id, name, session_count, price_cents, installment_options').order('name')
-    bonoTemplates.value = (data ?? []) as VisitBonoTemplate[]
+    const [{ data }] = await Promise.all([
+      supabase.from('packages').select('id, name, session_count, price_cents, position, installment_options').order('name'),
+      // The order the clinic sells its bonos in (Ajustes › Bonos › Orden).
+      loadBonoTemplateOrder(supabase, accountId()),
+    ])
+    bonoTemplates.value = orderBonoTemplates((data ?? []) as VisitBonoTemplate[])
   }
   /** Selling a bono needs what the patient record's sale needs, plus taking money. */
   const canSellBono = computed(() => (ctx.can('packages_edit') || ctx.can('billing_config')) && ctx.can('payments_allocate'))

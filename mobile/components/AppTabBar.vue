@@ -31,7 +31,7 @@ const t = useT()
              beside the icon it was drawn under it). Pinned by its LEFT edge
              7px inside the icon (9 Dec 2026): pinned by the right, every
              digit more grew leftwards and "99+" covered the icon whole. -->
-        <span v-if="tab.badge" class="absolute left-[15px] -top-1.5 z-10 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-brand px-1 text-[10.5px] font-semibold leading-none tabular-nums text-white ring-2 ring-surface-page" data-cy="nav-badge">{{ tab.badge > 99 ? '99+' : tab.badge }}</span>
+        <span v-if="tab.badge" class="absolute left-[15px] -top-1.5 z-10 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-brand px-1 text-[10.5px] font-semibold leading-none tabular-nums text-brand-on ring-2 ring-surface-page" data-cy="nav-badge">{{ tab.badge > 99 ? '99+' : tab.badge }}</span>
       </span>
       <span class="max-w-full truncate px-0.5">{{ tab.label }}</span><span v-if="tab.badge" class="sr-only">, {{ tab.badge }} {{ t('unread', 'sin leer') }}</span>
     </NuxtLink>

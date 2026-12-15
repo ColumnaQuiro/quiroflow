@@ -199,7 +199,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
       </div>
 
       <p v-if="error" role="alert" class="text-[13px] font-normal text-danger-text">{{ error }}</p>
-      <button type="submit" class="h-12 rounded-card bg-brand text-[15px] font-semibold text-white disabled:opacity-60" :disabled="saving" data-cy="habit-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</button>
+      <button type="submit" class="h-12 rounded-card bg-brand text-[15px] font-semibold text-brand-on disabled:opacity-60" :disabled="saving" data-cy="habit-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</button>
       <button v-if="!isNew" type="button" class="h-11 text-[14px] font-normal text-danger-text" data-cy="habit-delete" @click="remove">{{ t('Delete this habit', 'Borrar este hábito') }}</button>
     </form>
   </PatientScreen>

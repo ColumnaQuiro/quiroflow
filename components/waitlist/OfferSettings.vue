@@ -93,7 +93,7 @@ const MODES = computed(() => [
         :class="auto ? 'bg-ink-900' : 'bg-toggle-off'"
         @click="setAuto(!auto)"
       >
-        <span class="absolute left-[3px] top-[3px] h-[14px] w-[14px] rounded-full bg-white transition-transform" :class="auto ? 'translate-x-[14px]' : 'translate-x-0'" />
+        <span class="absolute left-[3px] top-[3px] h-[14px] w-[14px] rounded-full transition-transform" :class="auto ? 'translate-x-[14px] bg-surface' : 'translate-x-0 bg-white'" />
       </button>
     </div>
 

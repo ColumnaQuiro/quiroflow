@@ -246,7 +246,7 @@ const titleId = `default-draft-${props.template.key}`
         <!-- What a patient sees, with example values in the blanks. -->
         <div class="flex flex-col items-center gap-2.5 border-line-row bg-surface-subtle px-5 py-5 max-md:border-t md:border-l">
           <span class="self-start text-[13px] text-ink-muted">{{ t('Preview, with example data', 'Vista previa, con datos de ejemplo') }}</span>
-          <div class="w-full max-w-[260px] rounded-[18px] bg-[#E9E3DA] p-3">
+          <div class="w-full max-w-[260px] rounded-[18px] bg-[#E9E3DA] p-3" data-theme="light">
             <div class="flex flex-col gap-2 rounded-[10px] rounded-tl-none bg-white px-3 py-2.5 shadow-sm">
               <div v-if="template.header === 'document'" class="flex items-center gap-2 rounded-ctlSm bg-surface-subtle px-2.5 py-2 text-[12.5px] text-ink-700">
                 <span class="text-[11px] font-semibold text-ink-muted">PDF</span>

@@ -138,9 +138,16 @@ body strong {
    (rgb(var(--x) / <alpha-value>)). Light is the default/original palette;
    dark is a new palette designed to keep the same brand hue and relative
    contrast relationships rather than a naive inversion. Applied via
-   [data-theme] on <html>, set by useTheme() (composables/useTheme.ts). */
+   [data-theme] on <html>, set by useTheme() (composables/useTheme.ts).
 
-:root {
+   data-theme="light" on any element inside the app brings the light palette
+   back for that element and everything in it, whatever the theme: for what
+   pictures paper or a phone (a receipt, a letter, a WhatsApp bubble), which
+   is white in both themes and was otherwise drawn with dark-theme text on
+   it -- near-white on white. */
+
+:root,
+[data-theme='light'] {
   --color-brand: 79 70 229;
   --color-brand-hover: 67 57 206;
   --color-brand-text: 59 50 201;

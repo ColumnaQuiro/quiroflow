@@ -395,7 +395,7 @@ const meta = computed(() => {
                 data-pdf-skip
                 data-cy="report-resize-outline"
               >
-                <span class="absolute bottom-2 right-2 rounded-ctlSm bg-brand px-1.5 py-0.5 tabular-nums text-[11px] font-normal text-white">
+                <span class="absolute bottom-2 right-2 rounded-ctlSm bg-brand px-1.5 py-0.5 tabular-nums text-[11px] font-normal text-brand-on">
                   {{ resizing.span }}/12<template v-if="resizing.axis !== 'x'"> · {{ resizing.rows }} {{ t('rows', 'filas') }}</template>
                 </span>
               </div>

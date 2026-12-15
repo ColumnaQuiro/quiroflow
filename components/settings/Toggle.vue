@@ -14,8 +14,8 @@ const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
     @click="emit('update:modelValue', !modelValue)"
   >
     <span
-      class="absolute left-[2px] top-[2px] h-4 w-4 rounded-full bg-white shadow transition-transform"
-      :class="modelValue ? 'translate-x-[14px]' : 'translate-x-0'"
+      class="absolute left-[2px] top-[2px] h-4 w-4 rounded-full shadow transition-transform"
+      :class="[modelValue ? 'translate-x-[14px]' : 'translate-x-0', modelValue && tone === 'ink' ? 'bg-surface' : 'bg-white']"
     />
   </button>
 </template>

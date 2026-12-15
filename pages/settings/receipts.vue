@@ -234,7 +234,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                      template: it follows each switch as it changes. -->
                 <figure class="flex w-full shrink-0 flex-col gap-2 pt-4 md:w-[300px]" aria-hidden="true">
                   <figcaption class="text-[13px] text-ink-500">{{ t('Preview', 'Vista previa') }}</figcaption>
-                  <div class="flex flex-col gap-3 rounded-ctl border border-line bg-white p-5 text-[12px] text-ink-900">
+                  <div class="flex flex-col gap-3 rounded-ctl border border-line bg-white p-5 text-[12px] text-ink-900" data-theme="light">
                     <div class="flex items-start justify-between">
                       <span v-if="!hideLogo" class="flex h-10 w-10 items-center justify-center rounded-ctl border border-line text-[10px] text-ink-500">LOGO</span>
                       <span v-else />

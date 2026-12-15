@@ -57,7 +57,7 @@ async function answer(id: string) {
       <button
         v-if="a.sender_id !== me"
         type="button"
-        class="h-11 shrink-0 rounded-ctl bg-white px-4 text-[14px] font-semibold text-danger-text active:opacity-80 disabled:opacity-60"
+        class="h-11 shrink-0 rounded-ctl bg-danger-on px-4 text-[14px] font-semibold text-danger-text active:opacity-80 disabled:opacity-60"
         :disabled="busy === a.id"
         data-cy="team-alert-answer"
         @click="answer(a.id)"

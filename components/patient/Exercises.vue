@@ -102,7 +102,7 @@ async function toggleUpload(pe: { id: string; exercises: { media_path?: string |
           <button v-else type="button" class="relative mt-2.5 block w-full overflow-hidden rounded-ctl bg-surface-subtle" :aria-label="t(`Watch how to do ${pe.exercises.name}`, `Ver cómo se hace ${pe.exercises.name}`)" data-cy="exercise-catalog-toggle" @click="playingId = pe.id">
             <img :src="catalog.media(pe.exercises.starter_key).poster" alt="" loading="lazy" class="aspect-video w-full object-contain" />
             <span class="absolute inset-0 flex items-center justify-center">
-              <span class="flex h-12 w-12 items-center justify-center rounded-full bg-brand/90 text-white shadow-card">
+              <span class="flex h-12 w-12 items-center justify-center rounded-full bg-brand/90 text-brand-on shadow-card">
                 <svg viewBox="0 0 16 16" aria-hidden="true" class="ml-0.5 h-5 w-5 fill-current"><path d="M4 2.5v11l9-5.5z" /></svg>
               </span>
             </span>

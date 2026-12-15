@@ -50,7 +50,7 @@ async function add() {
         :key="k"
         type="button"
         class="inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[14px]"
-        :class="already.has(k) || picked.includes(k) ? 'border-ink-900 bg-ink-900 text-white' : 'border-line bg-surface text-ink-700'"
+        :class="already.has(k) || picked.includes(k) ? 'border-ink-900 bg-ink-900 text-surface' : 'border-line bg-surface text-ink-700'"
         :aria-pressed="already.has(k) || picked.includes(k)"
         :disabled="already.has(k)"
         :data-cy="`reading-habit-${k}`"

@@ -5,6 +5,7 @@ import { completeVisit } from '../utils/completeVisit'
 import { ledgerDrawCents } from '../utils/owing'
 import { recordBonoSale, type SoldBono } from '../utils/bonoSale'
 import { bonoIsExpired, bonoLocalToday } from '../utils/bonoExpiry'
+import type { AppointmentOpenData } from './useAppointmentOpen'
 
 // Charging one visit: raising its invoice, adding and removing lines, drawing
 // it from a bono, and taking payment for it -- with the factura, the credit
@@ -53,8 +54,9 @@ export interface VisitLineItem {
   list_price_cents?: number | null
   price_change_reason?: string | null
 }
-// What the panel reads of a line. One string, so the three reads and inserts
-// cannot come back with different shapes.
+// What the panel reads of a line. One string, so the reads and inserts cannot
+// come back with different shapes -- appointment_open's 'charging' lists the
+// same columns.
 const LINE_COLUMNS = 'id, description, quantity, price_cents, service_id, package_purchase_id, list_price_cents, price_change_reason'
 export interface VisitPaymentRow { id: string; amount_cents: number; method: string; paid_at: string }
 export interface VisitServiceOption { id: string; name: string; price_cents: number }
@@ -73,6 +75,7 @@ export interface VisitBonoOption { id: string; package_name: string; sessions_us
 
 export function useVisitCharging(ctx: VisitChargingContext) {
   const supabase = useSupabaseClient()
+  const open = useAppointmentOpen()
   const { fire } = useAutomations()
   const { issueFactura } = useFacturas()
   const t = useT()
@@ -169,10 +172,15 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   // the slot. Early arrivals are routine -- in at 10:16 for 10:30, treated, and
   // at the desk by 10:25 -- and going by starts_at alone told reception "no
   // receipt until it happens" and refused to charge a visit that had happened.
-  async function loadAppointmentTiming() {
-    const { data } = await supabase.from('appointments').select('starts_at, checked_in_at').eq('id', appointmentId()).maybeSingle()
-    appointmentIsUpcoming.value = isVisitUpcoming(data)
+  //
+  // On opening it comes with everything else the visit's window reads
+  // (useAppointmentOpen, `shared`); read again after a check-in or a move, it
+  // is read on its own.
+  async function readAppointmentTiming(shared: boolean) {
+    const data = await open.load(appointmentId(), shared ? {} : { parts: ['appointment'], fresh: true }).catch(() => null)
+    appointmentIsUpcoming.value = isVisitUpcoming(data?.appointment ?? null)
   }
+  const loadAppointmentTiming = () => readAppointmentTiming(false)
 
   // Paying a visit in full completes it -- PracticeHub's "Process" -- because
   // paying is what says the patient came. Not one paid AHEAD: nobody has come
@@ -232,7 +240,11 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       otherReceipts.value = []
       return null
     }
-    const candidates = (data ?? []).filter((i) => i.status !== 'void' && !i.is_refund)
+    return pickInvoice(data ?? [])
+  }
+  /** Which of the visit's receipts the panel shows, and the rest named beside it (findInvoice). */
+  function pickInvoice<R extends { id: string; invoice_number: string; status: string; total_cents: number; is_refund: boolean }>(rows: R[]): VisitInvoice | null {
+    const candidates = rows.filter((i) => i.status !== 'void' && !i.is_refund)
     const chosen = candidates.find((i) => i.status !== 'paid') ?? candidates[0] ?? null
     otherReceipts.value = chosen
       ? candidates
@@ -247,16 +259,6 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   // shows in place of invoice lines -- otherwise a covered visit renders an
   // empty billing panel, since there is no invoice left to display.
   const packageCoverage = ref<{ packageName: string; amountCents: number } | null>(null)
-
-  async function loadPackageCoverage() {
-    const { data } = await supabase
-      .from('package_sessions')
-      .select('amount_cents, package_purchases(package_name)')
-      .eq('appointment_id', appointmentId())
-      .maybeSingle()
-    const row = data as unknown as { amount_cents: number; package_purchases: { package_name: string } | null } | null
-    packageCoverage.value = row ? { packageName: row.package_purchases?.package_name ?? '', amountCents: row.amount_cents } : null
-  }
 
   // Creates the invoice on demand. Called only from an actual billing action --
   // today that is chargeVisit(), reached by pressing "Charge" on a visit nobody
@@ -296,7 +298,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     // paid for it when they bought the bono. The panel hides the Charge button
     // once a session has been spent, so this is the backstop for a screen that
     // was already open when the bono was used somewhere else.
-    // loadPackageCoverage() runs first, so this reads an already-fetched value
+    // loadInvoice() reads it with the receipts, so this reads an already-fetched value
     // rather than querying again.
     if (packageCoverage.value) return null
 
@@ -343,12 +345,31 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   // copago, 0 € when the insurer covers it all. See visitLineMissing.
   const chargedToThirdParty = ref(false)
 
-  async function loadInvoice() {
+  // The bono session, the receipts, and the shown receipt's lines, payments
+  // and pending third-party charges, in one request (appointment_open's
+  // 'charging'), where it was five, three of them one after the other. On
+  // opening it is shared with the rest of the visit's window (`shared`); every
+  // reload after a write -- a payment, an added service, a bono session --
+  // reads it again.
+  async function readInvoice(shared: boolean) {
     loadingInvoice.value = true
     error.value = ''
 
-    await loadPackageCoverage()
-    const inv = await findInvoice()
+    let charging: AppointmentOpenData['charging'] = null
+    let readError = ''
+    try {
+      charging = (await open.load(appointmentId(), shared ? {} : { parts: ['charging'], fresh: true }))?.charging ?? null
+    } catch (e) {
+      readError = (e as { message?: string } | null)?.message || String(e)
+    }
+
+    const session = charging?.package_session ?? null
+    packageCoverage.value = session ? { packageName: session.package_purchases?.package_name ?? '', amountCents: session.amount_cents } : null
+    let inv: VisitInvoice | null = null
+    if (readError) {
+      error.value = readError
+      otherReceipts.value = []
+    } else inv = pickInvoice(charging?.invoices ?? [])
 
     // Everything is read first and assigned together. Emptying the lines
     // before the reads returned showed a reload (after every payment or added
@@ -358,17 +379,13 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     let pays: VisitPaymentRow[] = []
     let thirdParty = false
     if (inv) {
-      const [{ data: lineRows }, { data: payRows }, { count: tpCharges, error: tpError }] = await Promise.all([
-        supabase.from('invoice_line_items').select(LINE_COLUMNS).eq('invoice_id', inv.id),
-        supabase.from('payments').select('id, amount_cents, method, paid_at').eq('invoice_id', inv.id).order('paid_at', { ascending: false }),
-        supabase.from('third_party_charges').select('id', { count: 'exact', head: true }).eq('invoice_id', inv.id).eq('status', 'pending'),
-      ])
-      lines = lineRows ?? []
-      pays = payRows ?? []
-      // A failed read counts as charged: offering the full price on a visit an
-      // insurer covers is the mistake to avoid, and the add-the-visit control
-      // missing for one load is not.
-      thirdParty = !!tpError || (tpCharges ?? 0) > 0
+      const shown = charging?.invoices.find((i) => i.id === inv!.id)
+      lines = shown?.lines ?? []
+      pays = shown?.payments ?? []
+      // An unknown count counts as charged: offering the full price on a visit
+      // an insurer covers is the mistake to avoid, and the add-the-visit
+      // control missing for one load is not.
+      thirdParty = shown?.pending_third_party == null || shown.pending_third_party > 0
     }
     invoice.value = inv
     lineItems.value = lines
@@ -377,6 +394,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     if (inv) openPaymentRows()
     loadingInvoice.value = false
   }
+  const loadInvoice = () => readInvoice(false)
 
   // The form as it opens on what is due: credit first when the patient has
   // some (utils/visitCharging openingPaymentRows). Remembered, so the credit
@@ -395,14 +413,16 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   })
 
   // Everything the billing panel needs before it can render. A read: nothing
-  // here writes, whatever state the visit is in.
+  // here writes, whatever state the visit is in. The services, the visit's
+  // times and its receipts are one request, shared with the rest of the
+  // visit's window (useAppointmentOpen), where they were three in a row.
   async function init() {
     await ensurePaymentMethodsLoaded()
     for (const row of paymentRows.value) if (row.method !== 'credit') row.method = visitDefaultMethod.value
-    const { data: svc } = await supabase.from('services_products').select('id, name, price_cents').order('name')
-    services.value = svc ?? []
-    await loadAppointmentTiming()
-    await loadInvoice()
+    const shared = await open.load(appointmentId()).catch(() => null)
+    services.value = shared?.services ?? []
+    await readAppointmentTiming(true)
+    await readInvoice(true)
   }
 
   async function recalcInvoiceTotal() {

@@ -5,8 +5,10 @@
 // there is no hover card, and nothing it says may be lost.
 //
 // Cached per appointment for the page's life, so hovering a block and then
-// opening it does not load the same four queries twice. refresh() after a
+// opening it does not load them twice. refresh() after a
 // write that changes any of them.
+
+import type { AppointmentOpenPart } from './useAppointmentOpen'
 
 export interface UnpaidVisit {
   invoiceId: string
@@ -30,8 +32,13 @@ export interface AppointmentFacts {
 
 const cache = new Map<string, Ref<AppointmentFacts | null>>()
 
-export function useAppointmentFacts(appointment: MaybeRefOrGetter<{ id: string; patient_id: string } | null>) {
-  const supabase = useSupabaseClient()
+export function useAppointmentFacts(
+  appointment: MaybeRefOrGetter<{ id: string; patient_id: string } | null>,
+  // The hover card asks for the facts alone: hovering is not opening, and the
+  // rest of what a visit's window reads would be wasted on it.
+  opts: { parts?: AppointmentOpenPart[] } = {},
+) {
+  const open = useAppointmentOpen()
   const facts = ref<AppointmentFacts | null>(null)
 
   async function load(force = false) {
@@ -45,50 +52,34 @@ export function useAppointmentFacts(appointment: MaybeRefOrGetter<{ id: string; 
       facts.value = cached.value
       return
     }
-    const [{ count }, { data: next }, { data: invoices }, { data: moves }, { data: phone }] = await Promise.all([
-      supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('patient_id', a.patient_id).eq('status', 'completed').is('deleted_at', null),
-      supabase
-        .from('appointments')
-        .select('starts_at')
-        .eq('patient_id', a.patient_id)
-        .eq('status', 'booked')
-        .is('deleted_at', null)
-        .neq('id', a.id)
-        .gt('starts_at', new Date().toISOString())
-        .order('starts_at')
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from('invoices')
-        .select('id, total_cents, created_at, appointments(starts_at, appointment_types(name))')
-        .eq('patient_id', a.patient_id)
-        .eq('status', 'unpaid')
-        .eq('is_refund', false)
-        .order('created_at'),
-      supabase.from('appointment_reschedules').select('from_starts_at, to_starts_at, created_at').eq('appointment_id', a.id).order('created_at', { ascending: false }),
-      supabase.from('patient_contact_numbers').select('number').eq('patient_id', a.patient_id).order('created_at').limit(1).maybeSingle(),
-    ])
+    // One request with everything else the visit's window reads
+    // (useAppointmentOpen); a refresh after a write reads the facts alone. A
+    // failed read states nothing, as the five requests it replaced did.
+    const data = await open.load(a.id, force ? { parts: ['facts'], fresh: true } : { parts: opts.parts }).catch(() => null)
+    const f = data?.facts ?? null
     // The appointment may have changed while those were in flight.
     if (toValue(appointment)?.id !== a.id) return
     const value: AppointmentFacts = {
-      visits: count ?? 0,
-      nextVisitAt: next?.starts_at ?? null,
-      unpaid: ((invoices as unknown as { id: string; total_cents: number; created_at: string; appointments: { starts_at: string; appointment_types: { name: string } | null } | null }[]) ?? []).map((i) => ({
+      visits: f?.visits ?? 0,
+      nextVisitAt: f?.next_visit_at ?? null,
+      unpaid: (f?.unpaid ?? []).map((i) => ({
         invoiceId: i.id,
         totalCents: i.total_cents,
         at: i.appointments?.starts_at ?? i.created_at,
         typeName: i.appointments?.appointment_types?.name ?? null,
       })),
-      reschedules: (moves ?? []).map((m) => ({ from: m.from_starts_at, to: m.to_starts_at, at: m.created_at })),
-      phone: phone?.number ?? null,
+      reschedules: (f?.reschedules ?? []).map((m) => ({ from: m.from_starts_at, to: m.to_starts_at, at: m.created_at })),
+      phone: data?.patient?.phone?.number ?? null,
     }
+    facts.value = value
+    // Kept only when it was read: a failed read is asked again next time.
+    if (!data) return
     let slot = cache.get(a.id)
     if (!slot) {
       slot = ref(null)
       cache.set(a.id, slot)
     }
     slot.value = value
-    facts.value = value
   }
 
   watch(() => toValue(appointment)?.id, () => load(), { immediate: true })

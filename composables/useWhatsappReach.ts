@@ -7,24 +7,31 @@
 //
 // A patient is asked by id, through the computed field on patients, so the
 // number checked is the one we last wrote to them on; a conversation with
-// somebody who is not a patient is asked by its number.
+// somebody who is not a patient is asked by its number. A visit's window
+// passes the visit too (`appointmentId`): the answer then comes with
+// everything else it reads on opening (useAppointmentOpen), not as a request
+// of its own.
 //
 // Shared by web and the staff app (mobile/ auto-imports this directory), so
 // no `~/` imports here: `~` is mobile/ over there.
-export function useWhatsappReach(target: () => { accountId: string | null | undefined; patientId?: string | null; phone?: string | null }) {
+export function useWhatsappReach(target: () => { accountId: string | null | undefined; patientId?: string | null; phone?: string | null; appointmentId?: string | null }) {
   const supabase = useSupabaseClient()
+  const open = useAppointmentOpen()
   const unreachableSince = ref<string | null>(null)
   let seq = 0
 
   async function load() {
-    const { accountId, patientId, phone } = target()
+    const { accountId, patientId, phone, appointmentId } = target()
     const mine = ++seq
     if (!accountId || (!patientId && !phone)) {
       unreachableSince.value = null
       return
     }
     let since: string | null = null
-    if (patientId) {
+    if (patientId && appointmentId) {
+      const data = await open.load(appointmentId).catch(() => null)
+      since = data?.patient?.whatsapp_unreachable_since ?? null
+    } else if (patientId) {
       const { data } = await supabase.from('patients').select('whatsapp_unreachable_since').eq('id', patientId).maybeSingle()
       since = (data as { whatsapp_unreachable_since?: string | null } | null)?.whatsapp_unreachable_since ?? null
     } else if (phone) {
@@ -38,7 +45,7 @@ export function useWhatsappReach(target: () => { accountId: string | null | unde
   watch(
     () => {
       const v = target()
-      return `${v.accountId ?? ''}|${v.patientId ?? ''}|${v.phone ?? ''}`
+      return `${v.accountId ?? ''}|${v.patientId ?? ''}|${v.phone ?? ''}|${v.appointmentId ?? ''}`
     },
     () => load().catch((e) => console.error('whatsapp reach: check failed', e)),
     { immediate: true },

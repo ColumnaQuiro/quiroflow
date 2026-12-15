@@ -59,7 +59,9 @@ describe('An appointment covered by a bono', () => {
           cy.contains('[data-cy=visit-money]', 'Bono mantenimiento').should('contain.text', '4 of 12 left')
           cy.contains('[data-cy=visit-money]', 'uses 1 session at 40,00 €').should('be.visible')
           // And what she is holding, which this screen never said at all.
-          cy.contains('[data-cy=patient-balance]', '160,00 € available').should('be.visible')
+          // Below the quick checkout, so it can sit under the panel's footer
+          // until scrolled to.
+          cy.contains('[data-cy=patient-balance]', '160,00 € available').scrollIntoView().should('be.visible')
           // Her only booking is the one open, so she is about to fall out of
           // the schedule: the header says so, beside her visit count.
           cy.contains('[data-cy=appt-sheet-facts]', 'no next visit').should('be.visible')

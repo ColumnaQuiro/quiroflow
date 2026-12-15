@@ -75,7 +75,7 @@ describe('Issuing a factura', () => {
 
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=billing`)
-        cy.contains('select', 'Sell a bono').should('exist').select('Bono 12 (12, 528,00 €)')
+        cy.pickBonoToSell('Bono 12')
         cy.get('input[type="number"]').last().clear().type('264')
         cy.contains('button', /^Sell$/).click()
         cy.wait('@numbering')

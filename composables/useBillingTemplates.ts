@@ -2,7 +2,7 @@ import type { Tables } from '~/types/database.types'
 
 // installment_options as unknown, not the generated Json: Json is recursive, and
 // carried through a computed it costs TS2589. utils/bonoInstallments reads it.
-type PackageTemplate = Pick<Tables<'packages'>, 'id' | 'name' | 'session_count' | 'price_cents'> & { installment_options: unknown }
+type PackageTemplate = Pick<Tables<'packages'>, 'id' | 'name' | 'session_count' | 'price_cents' | 'position'> & { installment_options: unknown }
 type MembershipTemplate = Pick<Tables<'memberships'>, 'id' | 'name' | 'price_cents'>
 
 // Account-wide reference data (the package/membership templates staff sell
@@ -31,8 +31,10 @@ async function ensureLoaded() {
   if (!pending) {
     const supabase = useSupabaseClient()
     pending = Promise.all([
-      supabase.from('packages').select('id, name, session_count, price_cents, installment_options').order('name'),
+      supabase.from('packages').select('id, name, session_count, price_cents, position, installment_options').order('name'),
       supabase.from('memberships').select('id, name, price_cents').order('name'),
+      // The order the clinic sells its bonos in (Ajustes › Bonos › Orden).
+      loadBonoTemplateOrder(supabase, accountId),
     ])
       .then(([pkg, mem]) => {
         // A failed read is not cached as "none": [] is truthy, so it used to
@@ -52,10 +54,11 @@ async function ensureLoaded() {
 
 export function useBillingTemplates() {
   return {
-    packageTemplates: computed(() => packages.value ?? []),
+    packageTemplates: computed(() => orderBonoTemplates(packages.value ?? [])),
     membershipTemplates: computed(() => memberships.value ?? []),
     ensureLoaded,
     invalidate: () => {
+      invalidateBonoTemplateOrder()
       packages.value = null
       memberships.value = null
       pending = null

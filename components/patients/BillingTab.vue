@@ -340,14 +340,15 @@ async function loadHasProducts() {
 }
 
 // "Sell bono" beside Cobrar: the sale form is the first thing in the Bonos
-// card below, so this takes the eye there and opens the choice.
-const sellSelect = ref<HTMLSelectElement | null>(null)
+// card below, so this takes the eye there and opens the choice, with the
+// cursor in its search.
+const sellPicker = ref<{ openPicker: () => Promise<void>; el: HTMLElement | null } | null>(null)
 function openSellBono() {
   activePanel.value = null
-  const el = sellSelect.value
-  if (!el) return
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  el.focus({ preventScroll: true })
+  const picker = sellPicker.value
+  if (!picker) return
+  picker.el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  void picker.openPicker()
 }
 // A gift voucher redeemed here (PatientsRedeemGiftVoucher) is a payment, a
 // credit row or a bono, and a factura: everything this tab shows moves.
@@ -3349,10 +3350,8 @@ const fieldId = useId()
         Vender producto instead (19 Nov). "Vender bono" beside Cobrar brings
         the eye here too. -->
         <form v-if="canManagePackages" class="mt-3 flex flex-wrap items-end gap-2" data-cy="sell-package-form" @submit.prevent="sellPackage">
-          <select ref="sellSelect" v-model="sellPackageId" data-cy="sell-package-select" class="bg-surface w-full flex-1 rounded-ctl border border-line-control px-2.5 py-1.5 text-[12.5px] sm:max-w-xs">
-            <option value="" disabled>{{ t('Sell a bono…', 'Vender un bono…') }}</option>
-            <option v-for="t in packageTemplates" :key="t.id" :value="t.id">{{ t.name }} ({{ t.session_count }}, {{ money(t.price_cents) }})</option>
-          </select>
+          <!-- In the clinic's order (Ajustes › Bonos › Orden), with a search. -->
+          <PatientsBonoPicker ref="sellPicker" v-model="sellPackageId" :templates="packageTemplates" :money="money" />
           <div v-if="sellPackageId && sellOptions.length">
             <label :for="`${fieldId}-sellInstallments`" class="block text-[11px] text-ink-muted">{{ t('How it is paid', 'Forma de pago') }}</label>
             <select :id="`${fieldId}-sellInstallments`" v-model.number="sellInstallments" data-cy="sell-package-installments" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]">

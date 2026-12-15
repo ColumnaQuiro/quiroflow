@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { formatEur, formatShortDateYear } from '~/utils/billing'
 import { addBonoExpiry, bonoExpiryLengthText, bonoExpiryRuleText, bonoLocalToday, readBonoExpiryRule, type BonoExpiryFrom, type BonoExpiryUnit } from '~/utils/bonoExpiry'
-import { parseEurosToCents } from '~/utils/appointmentTypes'
+import { moveItem, parseEurosToCents } from '~/utils/appointmentTypes'
 import type { BonoOptionDraft } from '~/components/settings/BonoOptionEditor.vue'
 import { optionAmountsText, optionFirstCents, optionIsEven, optionTotalCents, readInstallmentOptions, writeInstallmentOptions, type InstallmentOption } from '~/utils/bonoInstallments'
+import { BONO_TEMPLATE_SALES_DAYS, BONO_TEMPLATE_SORTS, bonoTemplateSales, bonoTemplateSortLabel, isBonoTemplateSort, sortBonoTemplates, type BonoTemplateSale, type BonoTemplateSort } from '~/utils/bonoTemplateOrder'
 
 // Bono templates. A sale copies the name, session count and price into
 // package_purchases, so editing or removing a template here changes what is
@@ -28,6 +29,7 @@ interface PackageRow {
   expires_after_count: number | null
   expires_after_unit: string | null
   expires_from: string
+  position: number | null
 }
 
 const supabase = useSupabaseClient()
@@ -41,11 +43,120 @@ const loading = ref(true)
 const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
 async function load() {
-  const { data } = await supabase.from('packages').select('id, name, session_count, price_cents, installment_options, invoice_concept, expires_after_count, expires_after_unit, expires_from').order('name')
+  const [{ data }, account] = await Promise.all([
+    supabase.from('packages').select('id, name, session_count, price_cents, installment_options, invoice_concept, expires_after_count, expires_after_unit, expires_from, position').order('name'),
+    supabase.from('accounts').select('bono_sort').eq('id', store.accountId!).maybeSingle(),
+  ])
   packages.value = data ?? []
+  bonoSort.value = isBonoTemplateSort(account.data?.bono_sort) ? account.data.bono_sort : 'name'
+  if (bonoSort.value === 'sold') await loadSales()
   loading.value = false
 }
 onMounted(load)
+
+// --- the order they are sold in (canvas «Ordenar bonos», 15 Dec 2026) ----------
+// One choice for the whole clinic, kept on the account: every list a bono is
+// sold from shows them so (utils/bonoTemplateOrder). This list shows them in
+// the same order, so what is set here is what the front desk sees.
+
+const bonoSort = ref<BonoTemplateSort>('name')
+const sales = ref<BonoTemplateSale[] | null>(null)
+async function loadSales() {
+  if (sales.value) return
+  const since = new Date(Date.now() - BONO_TEMPLATE_SALES_DAYS * 24 * 60 * 60 * 1000).toISOString()
+  const { data } = await supabase.from('package_purchases').select('package_id, package_name').gte('purchased_at', since)
+  sales.value = data ?? []
+}
+const ordered = computed(() => sortBonoTemplates(packages.value, bonoSort.value, bonoSort.value === 'sold' ? bonoTemplateSales(packages.value, sales.value ?? []) : undefined))
+const byHand = computed(() => bonoSort.value === 'custom')
+const sortOptions = computed(() => BONO_TEMPLATE_SORTS.map((key) => ({ key, ...bonoTemplateSortLabel(key, t) })))
+const sortLabel = computed(() => bonoTemplateSortLabel(bonoSort.value, t).label)
+
+const sortMenuOpen = ref(false)
+const sortMenuRoot = ref<HTMLElement | null>(null)
+const sortTrigger = ref<HTMLButtonElement | null>(null)
+function closeSortMenu(restoreFocus = true) {
+  if (!sortMenuOpen.value) return
+  sortMenuOpen.value = false
+  if (restoreFocus) sortTrigger.value?.focus()
+}
+function onSortPointerDown(event: PointerEvent) {
+  if (sortMenuOpen.value && !sortMenuRoot.value?.contains(event.target as Node)) closeSortMenu(false)
+}
+function onSortKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeSortMenu()
+}
+onMounted(() => {
+  document.addEventListener('pointerdown', onSortPointerDown)
+  document.addEventListener('keydown', onSortKeydown)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onSortPointerDown)
+  document.removeEventListener('keydown', onSortKeydown)
+})
+
+function bonoOrderChanged() {
+  invalidateBonoTemplateOrder()
+  useBillingTemplates().invalidate()
+}
+
+async function chooseSort(next: BonoTemplateSort) {
+  closeSortMenu()
+  const before = bonoSort.value
+  if (next === before) return
+  // The first time it goes by hand, it starts from the order on screen, so
+  // "Más vendidos" then "Personalizado" is a starting point to adjust, not a
+  // jump back to A-Z.
+  if (next === 'custom' && packages.value.every((p) => p.position === null)) {
+    if (!(await savePositions(ordered.value))) return
+  }
+  if (next === 'sold') await loadSales()
+  bonoSort.value = next
+  saveState.value = 'saving'
+  const { error } = await supabase.from('accounts').update({ bono_sort: next }).eq('id', store.accountId!)
+  if (error) {
+    bonoSort.value = before
+    saveState.value = 'error'
+    showToast(error.message, 'error')
+    return
+  }
+  bonoOrderChanged()
+  saveState.value = 'saved'
+}
+
+// Every row whose place changed is written; saves go one after another, so
+// two quick moves cannot land out of order (as in Settings › Fields).
+let positionSaves: Promise<unknown> = Promise.resolve()
+async function savePositions(list: PackageRow[]) {
+  const changed = list.map((p, i) => ({ p, position: i })).filter(({ p, position }) => p.position !== position)
+  if (!changed.length) return true
+  for (const { p, position } of changed) p.position = position
+  saveState.value = 'saving'
+  const save = positionSaves.then(() => Promise.all(changed.map(({ p, position }) => supabase.from('packages').update({ position }).eq('id', p.id))))
+  positionSaves = save.catch(() => undefined)
+  const results = await save
+  const error = results.find((r) => r.error)?.error
+  if (error) {
+    saveState.value = 'error'
+    showToast(error.message, 'error')
+    await load()
+    return false
+  }
+  bonoOrderChanged()
+  saveState.value = 'saved'
+  return true
+}
+const drag = useDragReorder({
+  onMove: (from, to) => {
+    const id = ordered.value[from]?.id
+    // Moved with ↑ / ↓: the row is re-inserted where it now goes, which takes
+    // the focus off its handle, so the next arrow would do nothing.
+    const byKeyboard = !!id && (document.activeElement as HTMLElement | null)?.dataset.handleId === id
+    void savePositions(moveItem(ordered.value, from, to))
+    if (byKeyboard) nextTick(() => document.querySelector<HTMLElement>(`[data-handle-id="${id}"]`)?.focus())
+  },
+  canMove: () => byHand.value,
+})
 
 const centsText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
 function perSession(p: { session_count: number; price_cents: number }) {
@@ -327,11 +438,51 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
                 )"
               />
             </div>
+            <div v-if="packages.length > 1" ref="sortMenuRoot" class="relative">
+              <button
+                ref="sortTrigger"
+                type="button"
+                data-cy="package-sort"
+                aria-haspopup="menu"
+                :aria-expanded="sortMenuOpen"
+                class="inline-flex h-9 items-center gap-2 rounded-ctl border border-line bg-surface px-3 text-[13.5px] text-ink-900 hover:bg-surface-subtle touch:h-11"
+                @click.stop="sortMenuOpen = !sortMenuOpen"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" /></svg>
+                <span><span class="text-ink-muted">{{ t('Order:', 'Orden:') }}</span> {{ sortLabel }}</span>
+              </button>
+              <div v-if="sortMenuOpen" role="menu" :aria-label="t('Order of the bonos', 'Orden de los bonos')" data-cy="package-sort-menu" class="absolute right-0 top-full z-20 mt-1 w-[290px] rounded-card border border-line bg-surface p-1.5 shadow-popover">
+                <button
+                  v-for="o in sortOptions"
+                  :key="o.key"
+                  type="button"
+                  role="menuitemradio"
+                  :aria-checked="o.key === bonoSort"
+                  :data-cy="`package-sort-${o.key}`"
+                  class="flex w-full items-start gap-2.5 rounded-ctl px-2.5 py-2 text-left outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle touch:py-3"
+                  @click="chooseSort(o.key)"
+                >
+                  <span class="flex h-[18px] w-4 shrink-0 items-center">
+                    <svg v-if="o.key === bonoSort" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-ink-900" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+                  </span>
+                  <span class="flex flex-col gap-0.5">
+                    <span class="text-[13.5px] text-ink-900">{{ o.label }}</span>
+                    <span v-if="o.hint" class="text-[12px] text-ink-muted">{{ o.hint }}</span>
+                  </span>
+                </button>
+                <p class="mx-1 mt-1.5 border-t border-line-row px-1.5 pb-1 pt-2.5 text-[12px] leading-snug text-ink-muted">
+                  {{ t('The order they are offered in when selling a bono, for the whole team.', 'Es el orden en que salen al vender un bono, para todo el equipo.') }}
+                </p>
+              </div>
+            </div>
             <UiBtn variant="primary" data-cy="package-add" @click="open(null)">{{ t('New bono', 'Nuevo bono') }}</UiBtn>
           </header>
+          <p v-if="byHand && packages.length > 1" class="mt-1.5 text-[13px] text-ink-muted" data-cy="package-sort-hint">
+            {{ t('Drag a row by its handle to move it. ↑ and ↓ on the handle work too.', 'Arrastra una fila por el asa para moverla. Con el asa seleccionada, ↑ y ↓ también la mueven.') }}
+          </p>
 
           <section :aria-label="t('Bonos', 'Bonos')" class="mt-6">
-            <div :class="grid" class="pb-2.5 text-[13px] text-ink-500 max-sm:hidden">
+            <div :class="[grid, byHand ? 'pl-9' : '']" class="pb-2.5 text-[13px] text-ink-500 max-sm:hidden">
               <span>{{ t('Name', 'Nombre') }}</span>
               <span>{{ t('Sessions and price', 'Sesiones y precio') }}</span>
               <span />
@@ -344,24 +495,45 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
               {{ t('No bonos yet. Create the first one to sell it from a patient\'s Billing tab.', 'Todavía no hay bonos. Crea el primero para venderlo desde la pestaña Facturación del paciente.') }}
             </p>
             <div
-              v-for="p in loading ? [] : packages"
+              v-for="(p, i) in loading ? [] : ordered"
               :key="p.id"
-              role="button"
-              tabindex="0"
-              :class="[grid, draft?.id === p.id ? 'bg-surface-subtle' : '']"
-              class="min-h-[56px] cursor-pointer border-t border-line-row py-1.5 text-[14.5px] hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none"
-              data-cy="package-row"
-              :aria-label="t(`Open ${p.name}`, `Abrir ${p.name}`)"
-              @click="open(p)"
-              @keydown.enter="open(p)"
+              class="relative flex items-stretch border-t border-line-row"
+              :class="drag.dragIndex.value === i ? 'opacity-40' : ''"
+              data-cy="package-item"
+              v-bind="byHand ? drag.rowBindings(p.id, i) : {}"
             >
-              <span class="flex min-w-0 flex-col">
-                <span class="truncate text-ink-900" data-cy="package-name">{{ p.name }}</span>
-                <span class="text-[13px] text-ink-500 sm:hidden">{{ sessionsLabel(p.session_count) }} · {{ formatEur(p.price_cents) }}</span>
-              </span>
-              <span class="tabular-nums text-ink-900 max-sm:hidden" data-cy="package-price">{{ sessionsLabel(p.session_count) }} · {{ formatEur(p.price_cents) }}</span>
-              <span class="text-[13.5px] text-ink-500 max-sm:hidden" data-cy="package-note">{{ rowNote(p) }}</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="justify-self-end text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              <span v-if="byHand && drag.dropLine(i)" class="pointer-events-none absolute inset-x-0 h-0.5 bg-ink-900" :class="drag.dropLine(i) === 'below' ? '-bottom-px' : '-top-px'" aria-hidden="true" />
+              <button
+                v-if="byHand"
+                type="button"
+                data-cy="package-drag-handle"
+                :data-handle-id="p.id"
+                class="flex w-9 shrink-0 cursor-grab items-center justify-center text-ink-faint active:cursor-grabbing hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-900"
+                :title="t('Drag to reorder', 'Arrastra para cambiar el orden')"
+                :aria-label="t(`Move ${p.name} (↑ ↓)`, `Mover ${p.name} (↑ ↓)`)"
+                v-bind="drag.handleBindings(p.id, i, ordered.length)"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
+              </button>
+              <div
+                role="button"
+                tabindex="0"
+                :class="[grid, draft?.id === p.id ? 'bg-surface-subtle' : '']"
+                class="min-h-[56px] min-w-0 flex-1 cursor-pointer py-1.5 text-[14.5px] hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none"
+                draggable="false"
+                data-cy="package-row"
+                :aria-label="t(`Open ${p.name}`, `Abrir ${p.name}`)"
+                @click="open(p)"
+                @keydown.enter="open(p)"
+              >
+                <span class="flex min-w-0 flex-col">
+                  <span class="truncate text-ink-900" data-cy="package-name">{{ p.name }}</span>
+                  <span class="text-[13px] text-ink-500 sm:hidden">{{ sessionsLabel(p.session_count) }} · {{ formatEur(p.price_cents) }}</span>
+                </span>
+                <span class="tabular-nums text-ink-900 max-sm:hidden" data-cy="package-price">{{ sessionsLabel(p.session_count) }} · {{ formatEur(p.price_cents) }}</span>
+                <span class="text-[13.5px] text-ink-500 max-sm:hidden" data-cy="package-note">{{ rowNote(p) }}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="justify-self-end text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </div>
             </div>
             <div class="border-t border-line-row" />
           </section>

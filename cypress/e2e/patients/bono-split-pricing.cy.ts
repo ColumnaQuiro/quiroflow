@@ -71,7 +71,8 @@ describe('Bonos priced by plazos', () => {
 
         // Amounts are formatted with a non-breaking space before the euro sign,
         // which select() and should('contain') match literally.
-        cy.get('[data-cy="sell-package-select"]').should('exist').select('Bono 10 (10, 500,00\u00a0€)')
+        cy.get('[data-cy="sell-package-select"]').should('exist').click()
+        cy.contains('[data-cy="sell-package-option"]', 'Bono 10').click()
         cy.get('[data-cy="sell-package-installments"]').select('3 plazos of 180,00\u00a0€ · 540,00\u00a0€')
         // What is taken now is the first plazo, not the whole price.
         cy.contains('label', 'Paid now (€)').parent().find('input').should('have.value', '180.00')
@@ -198,7 +199,8 @@ describe('Bonos priced by plazos', () => {
         })
 
         cy.visit(`/patients/${patient.id}?tab=billing`)
-        cy.get('[data-cy="sell-package-select"]').should('exist').select('Bono 8 (8, 280,00\u00a0€)')
+        cy.get('[data-cy="sell-package-select"]').should('exist').click()
+        cy.contains('[data-cy="sell-package-option"]', 'Bono 8').click()
         cy.get('[data-cy="sell-package-installments"]').select('2 plazos: 160,00\u00a0€ + 140,00\u00a0€ · 300,00\u00a0€')
         // What is taken now is the first plazo.
         cy.contains('label', 'Paid now (€)').parent().find('input').should('have.value', '160.00')

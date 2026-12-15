@@ -116,11 +116,13 @@ export function usePlanRenewal(o: {
       templateId.value = (templates.value.find((x) => x.name.trim().toLowerCase() === ending) ?? templates.value[0])?.id ?? ''
       const canSell = o.canSellBono()
       const [pk, mem, active] = await Promise.all([
-        canSell ? supabase.from('packages').select('id, name, price_cents, session_count, installment_options').order('name') : Promise.resolve({ data: [] }),
+        canSell ? supabase.from('packages').select('id, name, price_cents, session_count, position, installment_options').order('name') : Promise.resolve({ data: [] }),
         canSell && config.value.membershipId ? supabase.from('memberships').select('id, name, price_cents, billing_interval, billing_interval_count').eq('id', config.value.membershipId).maybeSingle() : Promise.resolve({ data: null }),
         canSell && config.value.membershipId ? supabase.from('patient_memberships').select('id').eq('patient_id', o.patientId()).eq('membership_id', config.value.membershipId).eq('status', 'active').limit(1) : Promise.resolve({ data: [] }),
+        canSell ? loadBonoTemplateOrder(supabase, o.accountId()) : Promise.resolve(),
       ])
-      packages.value = (pk.data as typeof packages.value | null) ?? []
+      // In the order the clinic sells its bonos in (Ajustes › Bonos › Orden).
+      packages.value = orderBonoTemplates((pk.data as typeof packages.value | null) ?? [])
       // A membership deleted since it was chosen in Settings is simply not offered.
       membership.value = (mem.data as PlanRenewalMembership | null) ?? null
       activeMembershipId.value = ((active.data as { id: string }[] | null) ?? [])[0]?.id ?? null

@@ -1880,6 +1880,7 @@ export type Database = {
           appointment_reminder_enabled: boolean
           appointment_reminder_days_before: number
           appointment_reminder_hours_before: number
+          bono_sort: string
           calendar_flow_steps: string[]
           cancellation_fee_cents: number | null
           cash_close_count_cash: boolean
@@ -2026,6 +2027,7 @@ export type Database = {
           appointment_reminder_enabled?: boolean
           appointment_reminder_days_before?: number
           appointment_reminder_hours_before?: number
+          bono_sort?: string
           calendar_flow_steps?: string[]
           cancellation_fee_cents?: number | null
           cash_close_count_cash?: boolean
@@ -2171,6 +2173,7 @@ export type Database = {
           appointment_reminder_enabled?: boolean
           appointment_reminder_days_before?: number
           appointment_reminder_hours_before?: number
+          bono_sort?: string
           calendar_flow_steps?: string[]
           cancellation_fee_cents?: number | null
           cash_close_count_cash?: boolean
@@ -6838,6 +6841,7 @@ export type Database = {
           installment_options: Json
           invoice_concept: string | null
           name: string
+          position: number | null
           price_cents: number
           session_count: number
         }
@@ -6853,6 +6857,7 @@ export type Database = {
           installment_options?: Json
           invoice_concept?: string | null
           name: string
+          position?: number | null
           price_cents?: number
           session_count: number
         }
@@ -6868,6 +6873,7 @@ export type Database = {
           installment_options?: Json
           invoice_concept?: string | null
           name?: string
+          position?: number | null
           price_cents?: number
           session_count?: number
         }

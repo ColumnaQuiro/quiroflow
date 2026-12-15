@@ -26,8 +26,11 @@ describe('Selling a bono from the Money tab', () => {
         })
 
         cy.get('[data-cy=sell-bono-open]').click()
-        cy.focused().should('have.attr', 'data-cy', 'sell-package-select')
-        cy.get('[data-cy=sell-package-select] option').contains('Bono 12').should('exist')
+        // The choice opens with the cursor in its search: typing finds the bono.
+        cy.focused().should('have.attr', 'data-cy', 'sell-package-search')
+        cy.get('[data-cy=sell-package-option]').contains('Bono 12').should('exist')
+        cy.focused().type('12{enter}')
+        cy.get('[data-cy=sell-package-chosen]').should('contain.text', 'Bono 12')
       })
     })
   })

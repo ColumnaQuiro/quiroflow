@@ -17,7 +17,8 @@ describe('Selling a bono at a special price', () => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=billing`)
 
-        cy.get('[data-cy="sell-package-select"]').should('exist').select('Bono 10 (10, 500,00 €)')
+        cy.get('[data-cy="sell-package-select"]').should('exist').click()
+        cy.contains('[data-cy="sell-package-option"]', 'Bono 10').click()
         cy.get('[data-cy="sell-package-price"]').should('not.exist')
         cy.get('[data-cy="sell-package-discount-toggle"]').should('contain', 'Apply a discount').click()
         cy.get('[data-cy="sell-package-price"]').should('have.value', '500.00')
@@ -60,7 +61,8 @@ describe('Selling a bono at a special price', () => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=billing`)
 
-        cy.get('[data-cy="sell-package-select"]').should('exist').select('Bono 10 (10, 500,00 €)')
+        cy.get('[data-cy="sell-package-select"]').should('exist').click()
+        cy.contains('[data-cy="sell-package-option"]', 'Bono 10').click()
         cy.contains('label', 'Paid now (€)').parent().find('input').clear().type('250')
         cy.get('[data-cy="sell-package-discount-note"]').should('not.exist')
         cy.contains('button', /^Sell$/).click()
@@ -89,7 +91,8 @@ describe('Selling a bono at a special price', () => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=billing`)
 
-        cy.get('[data-cy="sell-package-select"]').should('exist').select('Bono 10 (10, 500,00 €)')
+        cy.get('[data-cy="sell-package-select"]').should('exist').click()
+        cy.contains('[data-cy="sell-package-option"]', 'Bono 10').click()
         cy.get('[data-cy="sell-package-discount-toggle"]').click()
         cy.get('[data-cy="sell-package-price"]').should('be.visible')
         cy.get('[data-cy="sell-package-installments"]').select('2 plazos of 260,00 € · 520,00 €')

@@ -165,7 +165,7 @@ async function disconnect() {
         </div>
       </div>
       <div class="mt-3 flex items-start gap-3">
-        <SettingsToggle :model-value="page.form_submission_is_consent" data-cy="facebook-lead-page-consent" @update:model-value="(v: boolean) => setConsent(page, v)" />
+        <UiSwitch :model-value="page.form_submission_is_consent" data-cy="facebook-lead-page-consent" @update:model-value="(v: boolean) => setConsent(page, v)" />
         <p class="text-[13px] leading-snug text-ink-500">
           {{
             t(

@@ -78,15 +78,15 @@ const careRows = computed<Row[]>(() => [
       <h3 id="h-vis-visits" :class="group">{{ t('Visits', 'Citas') }}</h3>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Book a new visit', 'Pedir una cita nueva') }} <SettingsInfoTip :text="t('Only the clinics, visit types and practitioners booked online are offered.', 'Solo se ofrecen las clínicas, tipos de cita y profesionales que se reservan online.')" /></span></div>
-        <SettingsToggle tone="ink" :model-value="col('patient_app_booking_enabled')" :aria-label="t('Book a new visit', 'Pedir una cita nueva')" data-cy="app-booking" @update:model-value="setColumn('patient_app_booking_enabled', $event)" />
+        <UiSwitch tone="ink" :model-value="col('patient_app_booking_enabled')" :aria-label="t('Book a new visit', 'Pedir una cita nueva')" data-cy="app-booking" @update:model-value="setColumn('patient_app_booking_enabled', $event)" />
       </div>
       <div :class="row">
         <div :class="labelCol">{{ t('Cancel a visit', 'Cancelar una cita') }}</div>
-        <SettingsToggle tone="ink" :model-value="col('patient_app_cancel_enabled')" :aria-label="t('Cancel a visit', 'Cancelar una cita')" data-cy="app-cancel" @update:model-value="setColumn('patient_app_cancel_enabled', $event)" />
+        <UiSwitch tone="ink" :model-value="col('patient_app_cancel_enabled')" :aria-label="t('Cancel a visit', 'Cancelar una cita')" data-cy="app-cancel" @update:model-value="setColumn('patient_app_cancel_enabled', $event)" />
       </div>
       <div :class="row">
         <div :class="labelCol">{{ t('Move a visit to another time', 'Cambiar la hora de una cita') }}</div>
-        <SettingsToggle tone="ink" :model-value="col('patient_app_reschedule_enabled')" :aria-label="t('Move a visit to another time', 'Cambiar la hora de una cita')" data-cy="app-reschedule" @update:model-value="setColumn('patient_app_reschedule_enabled', $event)" />
+        <UiSwitch tone="ink" :model-value="col('patient_app_reschedule_enabled')" :aria-label="t('Move a visit to another time', 'Cambiar la hora de una cita')" data-cy="app-reschedule" @update:model-value="setColumn('patient_app_reschedule_enabled', $event)" />
       </div>
       <div v-if="col('patient_app_cancel_enabled') || col('patient_app_reschedule_enabled')" :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1"><label for="app-notice">{{ t('Notice to cancel or move', 'Antelación para cancelar o cambiar') }}</label> <SettingsInfoTip :text="t('Inside this window the app asks the patient to call you, and moves no visit into it.', 'Dentro de este margen la app le pide al paciente que te llame, y no mueve ninguna cita a ese hueco.')" /></span></div>
@@ -102,11 +102,11 @@ const careRows = computed<Row[]>(() => [
       </div>
       <div :class="row">
         <div :class="labelCol">{{ t('See their cancelled and missed visits', 'Ver sus citas canceladas y las que perdió') }}</div>
-        <SettingsToggle tone="ink" :model-value="on('past_cancelled')" :aria-label="t('See their cancelled and missed visits', 'Ver sus citas canceladas y las que perdió')" data-cy="app-feature-past_cancelled" @update:model-value="setFeature('past_cancelled', $event)" />
+        <UiSwitch tone="ink" :model-value="on('past_cancelled')" :aria-label="t('See their cancelled and missed visits', 'Ver sus citas canceladas y las que perdió')" data-cy="app-feature-past_cancelled" @update:model-value="setFeature('past_cancelled', $event)" />
       </div>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Say they have arrived («I\'m here»)', 'Avisar de que ha llegado («Ya estoy aquí»)') }} <SettingsInfoTip :text="t('Shows from 90 minutes before the visit until it ends.', 'Sale desde 90 minutos antes de la cita hasta que termina.')" /></span></div>
-        <SettingsToggle tone="ink" :model-value="on('check_in')" :aria-label="t('Say they have arrived', 'Avisar de que ha llegado')" data-cy="app-feature-check_in" @update:model-value="setFeature('check_in', $event)" />
+        <UiSwitch tone="ink" :model-value="on('check_in')" :aria-label="t('Say they have arrived', 'Avisar de que ha llegado')" data-cy="app-feature-check_in" @update:model-value="setFeature('check_in', $event)" />
       </div>
     </section>
 
@@ -115,18 +115,18 @@ const careRows = computed<Row[]>(() => [
       <h3 id="h-vis-money" :class="group">{{ t('Their record and payments', 'Su ficha y pagos') }}</h3>
       <div :class="row">
         <div :class="labelCol">{{ t('See their packages and what they owe', 'Ver sus bonos y lo que tiene pendiente') }}</div>
-        <SettingsToggle tone="ink" :model-value="on('bonos')" :aria-label="t('See their packages and what they owe', 'Ver sus bonos y lo que tiene pendiente')" data-cy="app-feature-bonos" @update:model-value="setFeature('bonos', $event)" />
+        <UiSwitch tone="ink" :model-value="on('bonos')" :aria-label="t('See their packages and what they owe', 'Ver sus bonos y lo que tiene pendiente')" data-cy="app-feature-bonos" @update:model-value="setFeature('bonos', $event)" />
       </div>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Carry their package in Apple Wallet or Google Wallet', 'Llevar su bono en Apple Wallet o Google Wallet') }} <SettingsInfoTip :text="t('The pass shows the sessions they have left and updates itself.', 'El pase muestra las sesiones que le quedan y se actualiza solo.')" /></span></div>
-        <SettingsToggle tone="ink" :model-value="on('wallet') && on('bonos')" :disabled="!on('bonos')" :aria-label="t('Carry their package in Wallet', 'Llevar su bono en Wallet')" data-cy="app-feature-wallet" @update:model-value="setFeature('wallet', $event)" />
+        <UiSwitch tone="ink" :model-value="on('wallet') && on('bonos')" :disabled="!on('bonos')" :aria-label="t('Carry their package in Wallet', 'Llevar su bono en Wallet')" data-cy="app-feature-wallet" @update:model-value="setFeature('wallet', $event)" />
       </div>
       <div :class="row">
         <div :class="labelCol">
           <span class="flex items-center gap-1">{{ t('Pay from the app', 'Pagar desde la app') }} <SettingsInfoTip :text="t('Needs card payments connected in Settings › Payments.', 'Necesita los pagos con tarjeta conectados en Ajustes › Pagos.')" /></span>
           <NuxtLink v-if="!paymentsConnected" to="/settings/payments" class="w-fit text-[13px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900" data-cy="app-payments-connect">{{ t('Connect card payments', 'Conectar los pagos con tarjeta') }}</NuxtLink>
         </div>
-        <SettingsToggle
+        <UiSwitch
           tone="ink"
           :model-value="col('stripe_app_payments_enabled')"
           :disabled="!paymentsConnected || !canPayments"
@@ -138,7 +138,7 @@ const careRows = computed<Row[]>(() => [
       </div>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Recommend the clinic', 'Recomendar la clínica') }} <SettingsInfoTip :text="t('Their referral link. The same switch as the referral programme in Online Booking.', 'Su enlace de recomendación. Es el mismo interruptor que el programa de recomendación de Reserva online.')" /></span></div>
-        <SettingsToggle tone="ink" :model-value="col('referral_program_enabled')" :aria-label="t('Recommend the clinic', 'Recomendar la clínica')" data-cy="app-referrals" @update:model-value="setColumn('referral_program_enabled', $event)" />
+        <UiSwitch tone="ink" :model-value="col('referral_program_enabled')" :aria-label="t('Recommend the clinic', 'Recomendar la clínica')" data-cy="app-referrals" @update:model-value="setColumn('referral_program_enabled', $event)" />
       </div>
     </section>
 
@@ -147,11 +147,11 @@ const careRows = computed<Row[]>(() => [
       <h3 id="h-vis-care" :class="group">{{ t('Self-care', 'Cuidarme') }}</h3>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1">{{ t('«Self-care» tab', 'Pestaña «Cuidarme»') }} <SettingsInfoTip :text="t('What the patient does at home: today, their streak and what you sent them. Off, neither the tab nor anything below shows.', 'Lo que el paciente hace en casa: lo de hoy, su racha y lo que le has mandado. Apagada, no sale la pestaña ni nada de lo de abajo.')" /></span></div>
-        <SettingsToggle tone="ink" :model-value="on('care')" :aria-label="t('Self-care tab', 'Pestaña Cuidarme')" data-cy="app-feature-care" @update:model-value="setFeature('care', $event)" />
+        <UiSwitch tone="ink" :model-value="on('care')" :aria-label="t('Self-care tab', 'Pestaña Cuidarme')" data-cy="app-feature-care" @update:model-value="setFeature('care', $event)" />
       </div>
       <div v-for="r in careRows" :key="r.key" :class="row">
         <div :class="[labelCol, 'pl-5', on('care') ? '' : 'text-ink-faint']"><span class="flex items-center gap-1">{{ r.label }} <SettingsInfoTip v-if="r.tip" :text="r.tip" /></span></div>
-        <SettingsToggle tone="ink" :model-value="on('care') && on(r.key)" :disabled="!on('care')" :aria-label="r.label" :data-cy="`app-feature-${r.key}`" @update:model-value="setFeature(r.key, $event)" />
+        <UiSwitch tone="ink" :model-value="on('care') && on(r.key)" :disabled="!on('care')" :aria-label="r.label" :data-cy="`app-feature-${r.key}`" @update:model-value="setFeature(r.key, $event)" />
       </div>
     </section>
 
@@ -160,11 +160,11 @@ const careRows = computed<Row[]>(() => [
       <h3 id="h-vis-progress" :class="group">{{ t('Their progress', 'Su progreso') }}</h3>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1">{{ t('See their care plan', 'Ver su plan de cuidado') }} <SettingsInfoTip :text="t('How many visits they have left and how often, as you set it on their record.', 'Cuántas visitas le quedan y cada cuánto, como lo pones en su ficha.')" /></span></div>
-        <SettingsToggle tone="ink" :model-value="on('care_plan')" :aria-label="t('See their care plan', 'Ver su plan de cuidado')" data-cy="app-feature-care_plan" @update:model-value="setFeature('care_plan', $event)" />
+        <UiSwitch tone="ink" :model-value="on('care_plan')" :aria-label="t('See their care plan', 'Ver su plan de cuidado')" data-cy="app-feature-care_plan" @update:model-value="setFeature('care_plan', $event)" />
       </div>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1">{{ t('See their posture', 'Ver su postura') }} <SettingsInfoTip :text="t('Only the posture assessments you share with them.', 'Solo las valoraciones de postura que compartes con él.')" /></span></div>
-        <SettingsToggle tone="ink" :model-value="on('posture')" :aria-label="t('See their posture', 'Ver su postura')" data-cy="app-feature-posture" @update:model-value="setFeature('posture', $event)" />
+        <UiSwitch tone="ink" :model-value="on('posture')" :aria-label="t('See their posture', 'Ver su postura')" data-cy="app-feature-posture" @update:model-value="setFeature('posture', $event)" />
       </div>
     </section>
 
@@ -173,7 +173,7 @@ const careRows = computed<Row[]>(() => [
       <h3 id="h-vis-docs" :class="group">{{ t('Documents', 'Documentos') }}</h3>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1">{{ t('See their documents', 'Ver sus documentos') }} <SettingsInfoTip :text="t('Only the ones you mark as visible to the patient on their record.', 'Solo los que marcas como visibles para el paciente en su ficha.')" /></span></div>
-        <SettingsToggle tone="ink" :model-value="on('documents')" :aria-label="t('See their documents', 'Ver sus documentos')" data-cy="app-feature-documents" @update:model-value="setFeature('documents', $event)" />
+        <UiSwitch tone="ink" :model-value="on('documents')" :aria-label="t('See their documents', 'Ver sus documentos')" data-cy="app-feature-documents" @update:model-value="setFeature('documents', $event)" />
       </div>
     </section>
 
@@ -182,7 +182,7 @@ const careRows = computed<Row[]>(() => [
       <h3 id="h-vis-family" :class="group">{{ t('Family', 'Familia') }}</h3>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Manage their family', 'Llevar la cuenta de su familia') }} <SettingsInfoTip :text="t('Book and see the visits of the family members you link on their record (Family › «Access in the app»). Under-16s are linked to their parent on their own.', 'Pedir y ver citas de los familiares que enlazas en su ficha (Familia › «Acceso en la app»). Los menores de 16 se enlazan solos a su padre o madre.')" /></span></div>
-        <SettingsToggle tone="ink" :model-value="on('family')" :aria-label="t('Manage their family', 'Llevar la cuenta de su familia')" data-cy="app-feature-family" @update:model-value="setFeature('family', $event)" />
+        <UiSwitch tone="ink" :model-value="on('family')" :aria-label="t('Manage their family', 'Llevar la cuenta de su familia')" data-cy="app-feature-family" @update:model-value="setFeature('family', $event)" />
       </div>
     </section>
 
@@ -191,7 +191,7 @@ const careRows = computed<Row[]>(() => [
       <h3 id="h-vis-contact" :class="group">{{ t('Contact', 'Contacto') }}</h3>
       <div :class="row">
         <div :class="labelCol">{{ t('Write to you by message', 'Escribirte por mensajes') }}</div>
-        <SettingsToggle tone="ink" :model-value="on('messages')" :aria-label="t('Write to you by message', 'Escribirte por mensajes')" data-cy="app-feature-messages" @update:model-value="setFeature('messages', $event)" />
+        <UiSwitch tone="ink" :model-value="on('messages')" :aria-label="t('Write to you by message', 'Escribirte por mensajes')" data-cy="app-feature-messages" @update:model-value="setFeature('messages', $event)" />
       </div>
     </section>
   </div>

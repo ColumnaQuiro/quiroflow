@@ -130,7 +130,7 @@ async function disconnect() {
 }
 
 const itemClass = 'block w-full px-3 py-2 text-left text-[13.5px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle touch:py-3'
-const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
+const inputClass = `${UI_CONTROL_CLASS} w-full`
 </script>
 
 <template>

@@ -146,7 +146,7 @@ async function toggleLog(w: Webhook) {
   deliveries.value[w.id] = data ?? []
 }
 
-const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+const inputClass = `${UI_CONTROL_CLASS} w-full`
 // Constant-time, as the developer portal insists: a plain !== leaks through
 // its timing how much of a forged signature was right.
 const verifyExample = `const expected = Buffer.from(crypto.createHmac('sha256', secret).update(rawBody).digest('hex'))

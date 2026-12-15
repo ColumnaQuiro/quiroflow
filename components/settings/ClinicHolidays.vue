@@ -93,7 +93,7 @@ const info = computed(() =>
         <option value="">{{ t('Choose your comunidad…', 'Elige tu comunidad…') }}</option>
         <option v-for="(name, code) in HOLIDAY_REGIONS" :key="code" :value="code">{{ name }}</option>
       </select>
-      <SettingsToggle
+      <UiSwitch
         :model-value="auto"
         tone="ink"
         :disabled="saving || !region"

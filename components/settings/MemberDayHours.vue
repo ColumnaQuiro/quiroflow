@@ -87,7 +87,7 @@ async function remove(day: string) {
 }
 
 const button = 'h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-muted2 hover:bg-surface-subtle disabled:opacity-50'
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>

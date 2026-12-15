@@ -1628,7 +1628,7 @@ watch(billingOpen, (isOpen) => {
           <div v-if="!readOnly && !booked.length" class="flex flex-col gap-1">
             <label class="flex items-center gap-3 text-[12.5px] text-ink-muted">
               <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>
-              <SettingsToggle v-model="sendConfirmation" :aria-label="t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp')" data-cy="checkout-send-confirmation" />
+              <UiSwitch v-model="sendConfirmation" :aria-label="t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp')" data-cy="checkout-send-confirmation" />
             </label>
             <!-- The clinic's own "booked" automations go with the switch, on or off. -->
             <p v-if="bookedAutomationList" class="text-[12px] leading-snug text-ink-muted" data-cy="checkout-booked-automations">

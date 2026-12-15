@@ -68,7 +68,6 @@ async function create() {
   emit('created', raw)
 }
 
-const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
@@ -89,19 +88,17 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
         </button>
       </div>
       <div class="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
-        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-          {{ t('Name', 'Nombre') }}
-          <input v-model="name" type="text" data-autofocus data-cy="token-name" :placeholder="t('e.g. Booking widget', 'p. ej. Widget de reservas')" :class="inputClass" />
-        </label>
-        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-          {{ t('Expires', 'Caduca') }}
-          <select v-model="expiresInDays" data-cy="token-expires" :class="inputClass">
+        <UiField :label="t('Name', 'Nombre')">
+          <UiInput v-model="name" type="text" data-autofocus data-cy="token-name" :placeholder="t('e.g. Booking widget', 'p. ej. Widget de reservas')" />
+        </UiField>
+        <UiField :label="t('Expires', 'Caduca')">
+          <UiSelect v-model="expiresInDays" data-cy="token-expires">
             <option value="">{{ t('Never', 'Nunca') }}</option>
             <option value="30">{{ t('In 30 days', 'En 30 días') }}</option>
             <option value="90">{{ t('In 90 days', 'En 90 días') }}</option>
             <option value="365">{{ t('In a year', 'En un año') }}</option>
-          </select>
-        </label>
+          </UiSelect>
+        </UiField>
         <fieldset class="flex flex-col gap-2.5">
           <legend class="mb-1 text-[13px] font-semibold text-ink-700">{{ t('What it can do', 'Qué puede hacer') }}</legend>
           <p class="-mt-1 text-[12.5px] leading-snug text-ink-muted">{{ t('Only what the integration needs. A token that cannot read receipts cannot leak them.', 'Solo lo que necesite la integración. Un token que no puede leer recibos no puede filtrarlos.') }}</p>
@@ -116,8 +113,8 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
         <details>
           <summary class="cursor-pointer text-[13px] font-semibold text-ink-muted">{{ t('Who built it (optional)', 'Quién lo ha hecho (opcional)') }}</summary>
           <div class="mt-2.5 flex flex-col gap-2.5">
-            <input v-model="appName" type="text" :placeholder="t('Integration name', 'Nombre de la integración')" :aria-label="t('Integration name', 'Nombre de la integración')" :class="inputClass" />
-            <input v-model="appContact" type="email" :placeholder="t('Developer contact', 'Contacto del desarrollador')" :aria-label="t('Developer contact', 'Contacto del desarrollador')" :class="inputClass" />
+            <UiInput v-model="appName" type="text" :placeholder="t('Integration name', 'Nombre de la integración')" :aria-label="t('Integration name', 'Nombre de la integración')" />
+            <UiInput v-model="appContact" type="email" :placeholder="t('Developer contact', 'Contacto del desarrollador')" :aria-label="t('Developer contact', 'Contacto del desarrollador')" />
           </div>
         </details>
         <p v-if="error" class="text-[13px] text-danger-text" data-cy="token-error">{{ error }}</p>

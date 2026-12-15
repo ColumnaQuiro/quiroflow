@@ -1299,7 +1299,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 </template>
                 <span v-else role="cell" class="text-[13px] text-ink-500" :class="classType ? 'col-span-2' : 'col-span-3'">{{ t('Does not do it', 'No lo hace') }}</span>
                 <span role="cell" class="flex justify-end">
-                  <SettingsToggle
+                  <UiSwitch
                     tone="ink"
                     data-cy="type-practitioner"
                     :data-member-id="p.id"

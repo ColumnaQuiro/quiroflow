@@ -135,7 +135,7 @@ function openReturn(a: Absence) {
 }
 
 const button = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50'
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>

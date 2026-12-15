@@ -240,7 +240,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <div :class="row">
                 <span id="gift-custom-label" class="w-[150px] shrink-0 text-ink-900">{{ t('Another amount', 'Otro importe') }}</span>
                 <span class="flex items-center gap-3">
-                  <SettingsToggle tone="ink" :model-value="settings.allow_custom_amount" aria-labelledby="gift-custom-label" data-cy="gift-custom" @update:model-value="setCustom" />
+                  <UiSwitch tone="ink" :model-value="settings.allow_custom_amount" aria-labelledby="gift-custom-label" data-cy="gift-custom" @update:model-value="setCustom" />
                   <span class="text-[13px] text-ink-500">{{ t('From 20 to 300 €', 'De 20 a 300 €') }}</span>
                 </span>
               </div>
@@ -262,7 +262,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                 <span :id="`gift-${g.key}`" class="min-w-0 flex-1 text-ink-900">
                   {{ g.name }} <span class="text-[13px] text-ink-500">· {{ g.noPrice ? t('no price', 'sin precio') : formatEur(g.cents) }}</span>
                 </span>
-                <SettingsToggle
+                <UiSwitch
                   tone="ink"
                   :model-value="settings[g.list].includes(g.id)"
                   :disabled="g.noPrice"

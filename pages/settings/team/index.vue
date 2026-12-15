@@ -490,7 +490,7 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-5
                 {{ t('Require two-factor authentication', 'Exigir verificación en dos pasos') }}
                 <SettingsInfoTip :text="t('Everyone on the team signs in with their password and a 6-digit code from an authenticator app. Anyone who has not set it up is asked to the next time they open QuiroFlow.', 'Todo el equipo inicia sesión con su contraseña y un código de 6 dígitos de una app de autenticación. A quien no lo tenga configurado se le pedirá la próxima vez que abra QuiroFlow.')" />
               </span>
-              <SettingsToggle
+              <UiSwitch
                 :model-value="requireTwoFactor"
                 tone="ink"
                 :disabled="loading || savingRequirement || (!requireTwoFactor && !myTwoFactorVerified)"

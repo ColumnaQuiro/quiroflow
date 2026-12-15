@@ -12272,6 +12272,10 @@ export type Database = {
         Args: { p_clinic_id: string; p_filters: Json }
         Returns: Json
       }
+      patient_first_visits: {
+        Args: never
+        Returns: { first_visit_at: string; patient_id: string }[]
+      }
       patient_exercise_schedule_visits: {
         Args: { p_id: string }
         Returns: number

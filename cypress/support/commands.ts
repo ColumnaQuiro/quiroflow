@@ -191,6 +191,16 @@ Cypress.Commands.add('setExtraProfessionals', (accountId: string, extraProfessio
 // alone is still a mouse, so a spec asserting a touch target has to ask for
 // this. Chrome's touch emulation is what flips the media query; the command
 // checks it did rather than trusting it. Pass false to switch it back off.
+// Dinero › Bonos: choose the bono to sell. It was a native select until the
+// clinic's order and search (components/patients/BonoPicker.vue); `name` is
+// the bono's name, matched as text within its option. The card renders
+// skeletons until its own fetch lands, hence the timeout a spec can raise.
+Cypress.Commands.add('pickBonoToSell', (name: string, options: Partial<Cypress.Timeoutable> = {}) => {
+  cy.get('[data-cy="sell-package-select"]', options).should('exist').click()
+  cy.contains('[data-cy="sell-package-option"]', name).click()
+  cy.get('[data-cy="sell-package-chosen"]').should('contain', name)
+})
+
 Cypress.Commands.add('useTouchScreen', (enabled = true) => {
   cy.wrap(
     Cypress.automation('remote:debugger:protocol', {
@@ -237,6 +247,7 @@ declare global {
       setComped(accountId: string, comped: boolean): Chainable<void>
       setExtraProfessionals(accountId: string, extraProfessionals: number): Chainable<void>
       useTouchScreen(enabled?: boolean): Chainable<void>
+      pickBonoToSell(name: string, options?: Partial<Cypress.Timeoutable>): Chainable<void>
     }
   }
 }

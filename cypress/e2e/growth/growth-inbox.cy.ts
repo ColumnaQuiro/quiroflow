@@ -221,7 +221,7 @@ describe('Growth in the shared Inbox', () => {
       cy.contains('[data-test="lead-row"]', 'Draft Waiting').click()
 
       cy.get('[data-test="lead-draft"]').within(() => {
-        cy.contains('Hola, tenemos hueco el jueves a las 10:00.').should('be.visible')
+        cy.get('[data-test="ai-draft-textarea"]').should('be.visible').and('have.value', 'Hola, tenemos hueco el jueves a las 10:00.')
         cy.contains('Nothing sends without your approval').should('be.visible')
       })
 
@@ -243,8 +243,9 @@ describe('Growth in the shared Inbox', () => {
       cy.intercept('DELETE', '**/draft-reply').as('clearDraft')
       cy.contains('[data-test="lead-row"]', 'Edit Before Send').click()
 
-      cy.get('[data-test="ai-draft-edit"]').click()
+      // The draft is the box: no Edit button to press first.
       cy.get('[data-test="ai-draft-textarea"]').clear().type('Te escribimos mañana por la mañana.')
+      cy.get('[data-test="ai-draft-edited"]').should('be.visible')
       cy.get('[data-test="ai-draft-approve"]').click()
 
       cy.wait('@send').its('request.body').should('deep.equal', {
@@ -488,8 +489,11 @@ describe('Growth in the shared Inbox', () => {
 
       cy.get('[data-test="lead-composer"]').within(() => {
         cy.get('[data-cy="composer-voice"]').should('be.visible')
-        cy.get('button[title="Saved replies"]').should('be.visible')
-        cy.get('[data-cy="composer-attach"]').should('be.visible')
+        // Saved replies and the attachments live behind the +, as in WhatsApp.
+        cy.get('[data-cy="composer-attach"]').should('be.visible').click()
+        cy.get('[data-cy="composer-menu-saved"]').should('be.visible')
+        cy.get('[data-cy="composer-menu-media"]').should('be.visible')
+        cy.get('[data-cy="composer-attach"]').click()
         // The patient thread's bar, not a look-alike.
         cy.get('textarea[placeholder="Type a message…"]').should('be.visible')
         cy.get('[data-cy="composer-file"]').selectFile(
@@ -923,7 +927,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
 
       cy.get('[data-test="ai-draft"]').within(() => {
         cy.contains('Drafted by the receptionist · needs your approval').should('be.visible')
-        cy.contains('Sí, el jueves a las 17:00 tenemos hueco.').should('be.visible')
+        cy.get('[data-test="ai-draft-textarea"]').should('be.visible').and('have.value', 'Sí, el jueves a las 17:00 tenemos hueco.')
         cy.contains('Nothing sends without your approval').should('be.visible')
       })
     })

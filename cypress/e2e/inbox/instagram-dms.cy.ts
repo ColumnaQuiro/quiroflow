@@ -282,7 +282,7 @@ describe('Instagram DMs in the Inbox', () => {
     // shipped without a single caller.
     cy.intercept('POST', '/api/instagram/send', { statusCode: 200, body: { ok: true, messageId: 'ig.stub' } }).as('igSend')
     cy.get('textarea').last().type('Buenas, sí que hacemos')
-    cy.contains('button', 'Send').click()
+    cy.get('[data-cy="thread-send"]').click()
     cy.wait('@igSend').its('request.body').should((body: any) => {
       expect(body.leadId, 'addressed by the lead it was written in').to.be.a('string')
       expect(body.text).to.eq('Buenas, sí que hacemos')

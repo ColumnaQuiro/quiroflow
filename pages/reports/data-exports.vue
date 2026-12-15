@@ -16,6 +16,8 @@ interface PatientRow {
   created_at: string
   status: string
   tags: string[]
+  referral_source: string | null
+  referred_by_patient_id: string | null
 }
 interface TeamMemberRow { id: string; full_name: string }
 interface GeneratedExport {
@@ -58,6 +60,9 @@ const phoneByPatient = ref<Map<string, string>>(new Map())
 const patientIdsWithDataProtection = ref<Set<string>>(new Set())
 const patientIdsWithConsent = ref<Set<string>>(new Set())
 const patientIdsWithFutureAppointment = ref<Set<string>>(new Set())
+// The day each patient first came (patient_first_visits: their earliest
+// completed visit), as YYYY-MM-DD on this device's clock.
+const firstVisitByPatient = ref<Map<string, string>>(new Map())
 const balanceByPatient = ref<Map<string, number>>(new Map())
 // patient_live_balances computes 3 correlated subqueries per patient row --
 // fine for one patient (usePatientFinancialSummary) but 15-20s+ for an
@@ -85,20 +90,42 @@ async function fetchAllRows<T>(table: TableOrView, select: string, filter?: (q: 
   return rows
 }
 
+/** An instant as YYYY-MM-DD on this device's clock, which is how the date
+ *  range below is written. */
+function localDay(iso: string) {
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// One row per patient who has ever completed a visit; paged like
+// fetchAllRows, because PostgREST caps an RPC's rows the same way.
+async function fetchFirstVisits() {
+  const PAGE_SIZE = 1000
+  const rows: { patient_id: string; first_visit_at: string }[] = []
+  for (let page = 0; ; page++) {
+    const { data } = await supabase.rpc('patient_first_visits').range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+    rows.push(...(data ?? []))
+    if (!data || data.length < PAGE_SIZE) break
+  }
+  return rows
+}
+
 async function load() {
   loading.value = true
 
-  const [patientRows, memberRows, contactRows, futureAppts] = await Promise.all([
-    fetchAllRows<PatientRow>('patients', 'id, first_name, last_name, email, default_practitioner_id, date_of_birth, created_at, status, tags'),
+  const [patientRows, memberRows, contactRows, futureAppts, firstVisits] = await Promise.all([
+    fetchAllRows<PatientRow>('patients', 'id, first_name, last_name, email, default_practitioner_id, date_of_birth, created_at, status, tags, referral_source, referred_by_patient_id'),
     supabase.from('team_members').select('id, full_name').then((r) => r.data ?? []),
     fetchAllRows<{ patient_id: string; number: string; country_code: string }>('patient_contact_numbers', 'patient_id, number, country_code'),
     fetchAllRows<{ patient_id: string }>('appointments', 'patient_id', (q) => q.neq('status', 'cancelled').gt('starts_at', new Date().toISOString())),
+    fetchFirstVisits(),
   ])
   patients.value = patientRows
   teamMembers.value = memberRows
   patientIdsWithPhone.value = new Set(contactRows.map((r) => r.patient_id))
   phoneByPatient.value = new Map(contactRows.map((r) => [r.patient_id, r.number]))
   patientIdsWithFutureAppointment.value = new Set(futureAppts.map((r) => r.patient_id))
+  firstVisitByPatient.value = new Map(firstVisits.map((r) => [r.patient_id, localDay(r.first_visit_at)]))
 
   const { data: categoryTemplates } = await supabase.from('doc_templates').select('id, category').not('category', 'is', null)
   const dataProtectionTemplateIds = new Set((categoryTemplates ?? []).filter((t) => t.category === 'data_protection').map((t) => t.id))
@@ -130,10 +157,16 @@ function label(p: PatientRow) {
 }
 const ageOf = (p: PatientRow) => patientAge(p.date_of_birth)
 const memberById = computed(() => new Map(teamMembers.value.map((m) => [m.id, m.full_name])))
+const nameById = computed(() => new Map(patients.value.map((p) => [p.id, label(p)])))
 
 // -- Generate New Export -----------------------------------------------
 const dataType = ref('patients')
 const dateRange = ref<DateRange | null>(null)
+// What the patients' date range reads: the day the record was created, or the
+// day the patient first came. A clinic that imported its history has every
+// old patient "created" on the import's day, so "new patients last month" is
+// the first visit, not the created date.
+const dateBasis = ref<'created' | 'first_visit'>('created')
 const dateRangeOpen = ref(false)
 const dateRangeRoot = ref<HTMLElement | null>(null)
 useDismissOnOutside(dateRangeRoot, dateRangeOpen)
@@ -177,7 +210,13 @@ watch(filterNeedsToPay, (on) => {
 
 const matchingPatients = computed(() => {
   let rows = patients.value
-  if (dateRange.value) {
+  if (dateRange.value && dateBasis.value === 'first_visit') {
+    const { from, to } = dateRange.value
+    rows = rows.filter((p) => {
+      const day = firstVisitByPatient.value.get(p.id)
+      return !!day && day >= from && day <= to
+    })
+  } else if (dateRange.value) {
     const from = `${dateRange.value.from}T00:00:00`
     const to = `${dateRange.value.to}T23:59:59.999`
     rows = rows.filter((p) => p.created_at >= from && p.created_at <= to)
@@ -279,6 +318,10 @@ async function generateExport() {
       [t('Date of birth', 'Fecha de nacimiento')]: p.date_of_birth ?? '',
       [t('Age', 'Edad')]: ageOf(p) ?? '',
       [t('Practitioner', 'Profesional')]: p.default_practitioner_id ? (memberById.value.get(p.default_practitioner_id) ?? '') : t('Unassigned', 'Sin asignar'),
+      [t('Origin', 'Origen')]: p.referral_source ?? '',
+      [t('Referred by', 'Recomendado por')]: p.referred_by_patient_id ? (nameById.value.get(p.referred_by_patient_id) ?? '') : '',
+      [t('First visit', 'Primera visita')]: firstVisitByPatient.value.get(p.id) ?? '',
+      [t('Created', 'Fecha de alta')]: localDay(p.created_at),
       [t('Balance (€)', 'Saldo (€)')]: ((balanceByPatient.value.get(p.id) ?? 0) / 100).toFixed(2),
       [t('Has next appointment', 'Tiene próxima cita')]: patientIdsWithFutureAppointment.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
       [t('Data protection form signed', 'Formulario de protección de datos firmado')]: patientIdsWithDataProtection.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
@@ -293,7 +336,7 @@ async function generateExport() {
     csv,
     `patients-export-${new Date().toISOString().slice(0, 10)}-${generatedExports.value.length + 1}.csv`,
     rows.length,
-    [dateRange.value ? dateRangeLabel.value : null, ...activeFilterLabels.value].filter(Boolean).join(' · ') || t('All patients', 'Todos los pacientes'),
+    [dateRange.value ? `${dateBasis.value === 'first_visit' ? t('First visit', 'Primera visita') : t('Created', 'Fecha de alta')}: ${dateRangeLabel.value}` : null, ...activeFilterLabels.value].filter(Boolean).join(' · ') || t('All patients', 'Todos los pacientes'),
   )
   generating.value = false
 }
@@ -349,8 +392,12 @@ const fieldId = useId()
               <p class="mt-0.5 text-[11.5px] text-ink-faint2">{{ t('Required: the appointments on these days, up to a year', 'Obligatorio: las citas de esos días, hasta un año') }}</p>
             </template>
             <template v-else>
-              <label class="block text-[12.5px] font-normal text-ink-600">{{ t('Created Date Range', 'Periodo de creación') }}</label>
-              <p class="mt-0.5 text-[11.5px] text-ink-faint2">{{ t('Filters by the created date of each patient', 'Filtra por la fecha de creación de cada paciente') }}</p>
+              <label :for="`${fieldId}-dateBasis`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Date Range', 'Periodo') }}</label>
+              <select :id="`${fieldId}-dateBasis`" v-model="dateBasis" data-cy="data-export-date-basis" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
+                <option value="created">{{ t('By the date the patient was created', 'Por la fecha de alta del paciente') }}</option>
+                <option value="first_visit">{{ t('By the date of their first visit', 'Por la fecha de su primera visita') }}</option>
+              </select>
+              <p class="mt-1 text-[11.5px] text-ink-faint2">{{ dateBasis === 'first_visit' ? t('New patients: whose first completed visit falls in the period', 'Pacientes nuevos: su primera visita realizada cae en el periodo') : t('Imported patients are created on the day of the import', 'Los pacientes importados tienen de alta el día de la importación') }}</p>
             </template>
             <button
               data-cy="data-export-range"

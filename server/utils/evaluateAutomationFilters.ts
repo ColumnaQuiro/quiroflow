@@ -150,19 +150,36 @@ export interface AutomationFilters {
   days_overdue?: number
 }
 
+/**
+ * A visit the desk is about to book, asked about before it exists: which
+ * "Reserva una cita" automations it would start (booked-preview.post.ts, the
+ * line under "Enviar confirmación"). Stands in for the appointment row every
+ * appointment filter below would otherwise read by id, so the preview and the
+ * real send are decided by the same code.
+ */
+export interface DraftAppointment {
+  appointment_type_id: string | null
+  practitioner_id: string | null
+  clinic_id: string | null
+  starts_at: string
+  status: string
+  source: string
+}
+
 export async function ruleFiltersMatch(
   supabase: any,
   patientId: string,
   filters: AutomationFilters | null | undefined,
   appointmentId?: string,
+  draft?: DraftAppointment,
 ): Promise<boolean> {
   if (!filters || Object.keys(filters).length === 0) return true
 
   const typeIds = filters.appointment_type_ids?.length ? filters.appointment_type_ids : filters.appointment_type_id ? [filters.appointment_type_id] : null
   const practitionerIds = filters.practitioner_ids?.length ? filters.practitioner_ids : null
   if (typeIds || practitionerIds) {
-    if (!appointmentId) return false
-    const { data: appt } = await supabase.from('appointments').select('appointment_type_id, practitioner_id').eq('id', appointmentId).maybeSingle()
+    if (!appointmentId && !draft) return false
+    const appt = draft ?? (await supabase.from('appointments').select('appointment_type_id, practitioner_id').eq('id', appointmentId).maybeSingle()).data
     if (!appt) return false
     if (typeIds && !typeIds.includes(appt.appointment_type_id)) return false
     if (practitionerIds && !practitionerIds.includes(appt.practitioner_id)) return false
@@ -213,7 +230,9 @@ export async function ruleFiltersMatch(
       // A deleted appointment keeps status 'booked'; it is not a future visit.
       .is('deleted_at', null)
       .gt('starts_at', new Date().toISOString())
-    const hasFuture = (count ?? 0) > 0
+    // The draft is a booked visit too, once it is saved -- which is when the
+    // real send asks.
+    const hasFuture = (count ?? 0) > 0 || (!!draft && new Date(draft.starts_at).getTime() > Date.now())
     if (hasFuture !== filters.has_future_appointment) return false
   }
 
@@ -273,7 +292,7 @@ export async function ruleFiltersMatch(
     if (!audienceFilterMatches(filters, memberOf)) return false
   }
 
-  if (!(await atomFiltersMatch(supabase, patientId, filters, appointmentId))) return false
+  if (!(await atomFiltersMatch(supabase, patientId, filters, appointmentId, draft))) return false
 
   if (filters.membership_active || filters.membership_ids?.length) {
     let query = supabase.from('patient_memberships').select('id', { count: 'exact', head: true }).eq('patient_id', patientId).eq('status', 'active')
@@ -301,24 +320,29 @@ export async function ruleFiltersMatch(
 }
 
 /** The filters the trigger atoms added. */
-async function atomFiltersMatch(supabase: any, patientId: string, filters: AutomationFilters, appointmentId?: string): Promise<boolean> {
+async function atomFiltersMatch(supabase: any, patientId: string, filters: AutomationFilters, appointmentId?: string, draft?: DraftAppointment): Promise<boolean> {
   const statuses = filters.appointment_statuses?.length ? filters.appointment_statuses : null
   const sources = filters.appointment_sources?.length ? filters.appointment_sources : null
   const apptClinics = filters.appointment_clinic_ids?.length ? filters.appointment_clinic_ids : null
   const vn = filters.visit_number && typeof filters.visit_number === 'object' ? filters.visit_number : null
   if (statuses || sources || apptClinics || filters.reminder_unanswered === true || vn) {
     // Each of these is about the appointment the moment brought: without one, nothing matches.
-    if (!appointmentId) return false
-    const { data: appt } = await supabase
-      .from('appointments')
-      .select('id, status, source, clinic_id, starts_at, confirmation_status, confirmation_answered_at, reminder_sent_at')
-      .eq('id', appointmentId)
-      .maybeSingle()
+    if (!appointmentId && !draft) return false
+    const appt = draft
+      ? { id: null, ...draft }
+      : (
+          await supabase
+            .from('appointments')
+            .select('id, status, source, clinic_id, starts_at, confirmation_status, confirmation_answered_at, reminder_sent_at')
+            .eq('id', appointmentId)
+            .maybeSingle()
+        ).data
     if (!appt) return false
     if (statuses && !statuses.includes(appt.status)) return false
     if (sources && !sources.includes(appt.source ?? 'staff')) return false
     if (apptClinics && (!appt.clinic_id || !apptClinics.includes(appt.clinic_id))) return false
-    if (filters.reminder_unanswered === true && (await answeredAReminderAmong(supabase, [appt])).has(appt.id)) return false
+    // A visit not booked yet has had no reminder to answer.
+    if (filters.reminder_unanswered === true && appt.id && (await answeredAReminderAmong(supabase, [appt])).has(appt.id)) return false
     if (vn) {
       // Their completed visits up to and including this one.
       const { count } = await supabase

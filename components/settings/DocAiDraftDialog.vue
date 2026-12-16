@@ -58,13 +58,14 @@ type DraftResponse =
 const PARTS_AT_ONCE = 4
 const progress = ref<{ done: number; total: number } | null>(null)
 
-async function requestPart(body: Record<string, unknown>): Promise<DraftResponse> {
+async function requestPart(body: Record<string, unknown>, retry: boolean): Promise<DraftResponse> {
   try {
     return await $fetch<DraftResponse>('/api/docs/draft-form', { method: 'POST', body })
   } catch (err) {
     // Once more for a part that ran out of time or never arrived: one slow
-    // answer should not throw away the parts that came back.
-    if (!aiDraftRetryable(err)) throw err
+    // answer should not throw away the parts that came back. Not for a
+    // whole form, which would only wait another half minute to fail again.
+    if (!retry || !aiDraftRetryable(err)) throw err
     return await $fetch<DraftResponse>('/api/docs/draft-form', { method: 'POST', body })
   }
 }
@@ -89,7 +90,7 @@ async function draft() {
           source: parts[index] ?? '',
           language: preference.value,
           ...(total > 1 ? { part: { index, total } } : {}),
-        }).catch((err) => {
+        }, total > 1).catch((err) => {
           stop = true
           throw err
         })

@@ -31,6 +31,9 @@ import { readDbPressure, type DbPressure } from '~/server/utils/importPressure'
 import { alertOps } from '~/server/utils/opsAlert'
 import type { QuirohiroStepKind } from '~/utils/quirohiroImport'
 import type { QuirohiroWho } from '~/utils/quirohiroRows'
+import { MindbodyError } from '~/server/utils/mindbody'
+import { mindbodyApplySlice, mindbodyReadSlice } from '~/server/utils/mindbodyImportJob'
+import type { MindbodyStepKind } from '~/utils/mindbodyImport'
 
 // Runs an import job (import_jobs) one slice at a time.
 //
@@ -58,7 +61,7 @@ export interface ImportJobOptions {
   fromScratch?: boolean
   /** PracticeHub and QuiroHiro: plan every step and write nothing; each result says what would have been written. */
   dryRun?: boolean
-  /** QuiroHiro: only the clinic's patients, or every contact, leads included. */
+  /** QuiroHiro and Mindbody: only the clinic's patients, or every contact (client), leads and prospects included. */
   who?: QuirohiroWho
   /** PracticeHub: which clinic each PracticeHub location's appointments go into, by location id (utils/practicehubImport/locations.ts). */
   locationClinics?: Record<string, string>
@@ -228,6 +231,11 @@ export async function runImportSlice(admin: Admin, jobId: string): Promise<{ cla
           ? await quirohiroReadSlice(admin, job, options, progress, deadline, beat, t)
           : await quirohiroApplySlice(admin, job, step as QuirohiroStepKind, options, progress, beat, t,
             (plan, p) => writePlan(plan, step, p, deadline, beat, t))
+      } else if (job.source === 'mindbody') {
+        outcome = step === 'read'
+          ? await mindbodyReadSlice(admin, job, options, progress, deadline, beat, t)
+          : await mindbodyApplySlice(admin, job, step as MindbodyStepKind, options, progress, beat, t,
+            (plan, p) => writePlan(plan, step, p, deadline, beat, t))
       } else {
         const login = await quirocitasLogin(admin, job.account_id)
         if (!login) throw new QuirocitasError('The Quirocitas connection is not saved any more.', 400)
@@ -253,7 +261,7 @@ export async function runImportSlice(admin: Admin, jobId: string): Promise<{ cla
     // address, or QuiroHiro refusing the token or a scope, will not fix
     // itself by trying again. A rate limit will.
     const httpStatus = (e as { statusCode?: unknown })?.statusCode
-    const permanent = e instanceof QuirocitasError || e instanceof QuirohiroError
+    const permanent = e instanceof QuirocitasError || e instanceof QuirohiroError || e instanceof MindbodyError
       ? e.statusCode >= 400 && e.statusCode < 500
       : job.source === 'practicehub' && typeof httpStatus === 'number' && httpStatus >= 400 && httpStatus < 500 && httpStatus !== 429
     if (permanent || failures >= MAX_FAILURES) {

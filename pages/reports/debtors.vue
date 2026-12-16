@@ -102,12 +102,12 @@ function invoiceStatusLabel(status: string | undefined) {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Debtors', 'Deudores')">
+    <UiPageHeader :title="t('Debtors', 'Deudores')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Debtors', 'Deudores')" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <p class="text-[13px] text-ink-muted2">{{ t('Includes any Stripe autopay charge that failed.', 'Incluye cualquier cobro automático de Stripe que haya fallado.') }}</p>

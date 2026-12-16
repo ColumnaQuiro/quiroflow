@@ -45,7 +45,7 @@ const allowed = computed(() => can('communication_config'))
 </script>
 
 <template>
-  <PageHeader :title="t('Growth dashboard', 'Panel de crecimiento')" />
+  <UiPageHeader :title="t('Growth dashboard', 'Panel de crecimiento')" />
 
   <div class="flex-1 overflow-y-auto bg-surface">
     <div class="px-4 pb-10 pt-4 sm:px-6 lg:px-10 lg:pt-7">

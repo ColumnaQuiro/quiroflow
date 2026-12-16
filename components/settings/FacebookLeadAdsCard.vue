@@ -137,8 +137,11 @@ async function disconnect() {
           }}
         </p>
       </div>
-      <UiBtn v-if="available" variant="primary" :disabled="connecting" data-cy="facebook-lead-ads-connect" @click="connect">
-        {{ connecting ? t('Connecting…', 'Conectando…') : pages.length ? t('Add a Page', 'Añadir página') : t('Connect', 'Conectar') }}
+      <!-- Only while nothing is connected: a primary "Add a Page" beside a
+           connected Page read as "your Page is not added yet". Adding a
+           second one lives under the list instead. -->
+      <UiBtn v-if="available && !loading && !pages.length" variant="primary" :disabled="connecting" data-cy="facebook-lead-ads-connect" @click="connect">
+        {{ connecting ? t('Connecting…', 'Conectando…') : t('Connect', 'Conectar') }}
       </UiBtn>
     </div>
 
@@ -165,7 +168,7 @@ async function disconnect() {
         </div>
       </div>
       <div class="mt-3 flex items-start gap-3">
-        <SettingsToggle :model-value="page.form_submission_is_consent" data-cy="facebook-lead-page-consent" @update:model-value="(v: boolean) => setConsent(page, v)" />
+        <UiSwitch :model-value="page.form_submission_is_consent" data-cy="facebook-lead-page-consent" @update:model-value="(v: boolean) => setConsent(page, v)" />
         <p class="text-[13px] leading-snug text-ink-500">
           {{
             t(
@@ -175,6 +178,12 @@ async function disconnect() {
           }}
         </p>
       </div>
+    </div>
+
+    <div v-if="available && pages.length" class="border-t border-line-row px-[18px] py-2.5">
+      <UiBtn size="sm" variant="ghost" :disabled="connecting" data-cy="facebook-lead-ads-connect" @click="connect">
+        {{ connecting ? t('Connecting…', 'Conectando…') : t('Connect another Page', 'Conectar otra página') }}
+      </UiBtn>
     </div>
 
     <UiConfirmDialog

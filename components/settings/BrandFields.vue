@@ -84,7 +84,7 @@ function saveTypedColor() {
 <template>
   <div>
     <div :class="row">
-      <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Logo', 'Logo') }} <SettingsInfoTip :text="t('Square works best. A PNG also goes on the Apple Wallet pass. With none, your patients see your initials.', 'Mejor cuadrado. Un PNG va también al pase de Apple Wallet. Sin logo, tus pacientes ven tus iniciales.')" /></span></div>
+      <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Logo', 'Logo') }} <UiInfoTip :text="t('Square works best. A PNG also goes on the Apple Wallet pass. With none, your patients see your initials.', 'Mejor cuadrado. Un PNG va también al pase de Apple Wallet. Sin logo, tus pacientes ven tus iniciales.')" /></span></div>
       <div class="flex flex-[2_1_260px] items-center gap-2">
         <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-ctl border border-line bg-surface">
           <img v-if="logoUrl" :src="logoUrl" class="h-full w-full object-contain" :alt="t('Clinic logo', 'Logo de la clínica')" :data-cy="cy('logo')" />
@@ -102,12 +102,12 @@ function saveTypedColor() {
     </div>
 
     <div v-if="withName" :class="row">
-      <div :class="labelCol"><span class="flex items-center gap-1"><label :for="cy('name')">{{ t('Name in the app', 'Nombre en la app') }}</label> <SettingsInfoTip :text="t('With Your own brand or Your own app. Empty: your clinic\'s name.', 'Con Marca propia o App propia. Vacío: el nombre de tu clínica.')" /></span></div>
+      <div :class="labelCol"><span class="flex items-center gap-1"><label :for="cy('name')">{{ t('Name in the app', 'Nombre en la app') }}</label> <UiInfoTip :text="t('With Your own brand or Your own app. Empty: your clinic\'s name.', 'Con Marca propia o App propia. Vacío: el nombre de tu clínica.')" /></span></div>
       <input :id="cy('name')" v-model="nameText" maxlength="40" :placeholder="store.accountName" :class="[inputClass, 'flex-[2_1_260px]']" :data-cy="cy('name')" @blur="saveName" @keydown.enter="saveName" />
     </div>
 
     <div :class="row">
-      <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Colour', 'Color') }} <SettingsInfoTip :text="t('One colour is enough: buttons, links and highlights come from it, in the light and the dark theme, adjusted so the text can always be read.', 'Basta un color: botones, enlaces y resaltados salen de él, en tema claro y oscuro, y se ajustan para que el texto siempre se lea.')" /></span></div>
+      <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Colour', 'Color') }} <UiInfoTip :text="t('One colour is enough: buttons, links and highlights come from it, in the light and the dark theme, adjusted so the text can always be read.', 'Basta un color: botones, enlaces y resaltados salen de él, en tema claro y oscuro, y se ajustan para que el texto siempre se lea.')" /></span></div>
       <div class="flex flex-[2_1_260px] flex-wrap items-center gap-2" role="group" :aria-label="t('Colour', 'Color')">
         <button
           v-for="preset in CLINIC_BRAND_PRESETS"

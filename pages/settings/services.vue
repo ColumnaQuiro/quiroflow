@@ -162,14 +162,14 @@ async function removeService(s: ServiceRow) {
   await load()
 }
 
-const inputClass = 'h-9 touch:h-11 w-full min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
+const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
 const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_120px_160px_76px] sm:gap-x-4'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Services', 'Servicios')" />
+    <UiPageHeader :title="t('Services', 'Servicios')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -177,7 +177,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
           <header class="flex items-center gap-3">
             <div class="flex flex-1 items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Services', 'Servicios') }}</h2>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="t(
                   'What you charge for beyond appointment types: offered on quick receipts and when charging an appointment. A new price applies from now on; a service already charged can be renamed, not deleted.',
                   'Lo que cobras además de los tipos de cita: se ofrece en los recibos rápidos y al cobrar una cita. Un precio nuevo vale desde ahora; un servicio ya cobrado se puede renombrar, no eliminar.',

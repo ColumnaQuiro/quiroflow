@@ -265,7 +265,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
           </div>
 
           <div class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span class="flex flex-1 items-center gap-1 text-[13.5px] text-ink-800">{{ t('Visit colour', 'Color de las citas') }}<SettingsInfoTip :text="colorInfo" /></span>
+            <span class="flex flex-1 items-center gap-1 text-[13.5px] text-ink-800">{{ t('Visit colour', 'Color de las citas') }}<UiInfoTip :text="colorInfo" /></span>
             <div role="group" :aria-label="t('Visit colour', 'Color de las citas')" class="inline-flex rounded-ctl bg-chip-bg p-0.5" data-cy="calendar-color">
               <button
                 v-for="c in colors"
@@ -321,7 +321,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
               <!-- The name is the switch's label (click it to flip), its «i» says what it does. -->
               <li v-for="(r, i) in showRows" :key="r.key" class="flex min-h-10 items-center gap-1 touch:min-h-12" :class="i < showRows.length - 1 ? 'border-b border-line-divider' : ''">
                 <label :for="`calendar-show-${r.key}`" class="cursor-pointer text-[13.5px] text-ink-800">{{ r.label }}</label>
-                <SettingsInfoTip :text="r.hint" />
+                <UiInfoTip :text="r.hint" />
                 <span class="flex-1" />
                 <button
                   :id="`calendar-show-${r.key}`"

@@ -16,7 +16,7 @@ import type { LedgerPackageSession } from '~/utils/ledgerBonoVisits'
 import type { SharedBonoDrawLedgerRow } from '~/composables/usePatientFinancialSummary'
 import { backdatedPaidAt, isFuturePaymentDate, todayPaymentDate } from '~/utils/paymentDate'
 import { bonoNextSessionCents, bonoRemainingValueCents, bonoVisitChargeCents } from '~/utils/visitCharging'
-import { loadUnloggedVisits, localDateStr, type BookedVisit, type CoveredVisit, type LogSessionChoice, type UnloggedVisit } from '~/utils/unloggedVisits'
+import { loadUnloggedVisits, type BookedVisit, type CoveredVisit, type LogSessionChoice, type UnloggedVisit } from '~/utils/unloggedVisits'
 
 const props = defineProps<{ patientId: string; openPaymentTrigger?: boolean; refundInvoiceId?: string | null; contactBlocked?: boolean }>()
 const emit = defineEmits<{ paymentTriggerConsumed: [] }>()
@@ -144,6 +144,7 @@ function paymentRefusedMessage(error: { message?: string } | null) {
 }
 const { fire } = useAutomations()
 const t = useT()
+const today = useClinicToday()
 const { formatShortDate, formatShortDateYear } = useDates()
 const { preference: lang } = useLang()
 
@@ -2512,8 +2513,8 @@ async function useSession(purchase: PackagePurchaseRow, choice: LogSessionChoice
   // sessions are left afterwards and what is charged. A visit from the
   // calendar is used as it stands; only "not on the calendar" invents one.
   const visit = choice.kind === 'visit' ? choice.visit : null
-  const dateStr = choice.kind === 'new' ? choice.dateStr : localDateStr(new Date(choice.visit.starts_at))
-  const isToday = dateStr === localDateStr()
+  const dateStr = choice.kind === 'new' ? choice.dateStr : calendarDateKey(new Date(choice.visit.starts_at))
+  const isToday = dateStr === calendarDateKey(new Date())
 
   loggingSessionFor.value = purchase.id
   try {
@@ -2897,12 +2898,14 @@ function paymentsFor(membershipId: string) {
 }
 
 async function logPayment(m: PatientMembershipRow, status: 'paid' | 'failed') {
-  const periodStart = new Date()
-  periodStart.setDate(1)
+  // The 1st of this month at the clinic. A local Date set to the 1st and read
+  // back with toISOString() was the last day of the previous month for the
+  // first hour of every month.
+  const periodStart = `${today.value.slice(0, 7)}-01`
   const { error } = await supabase.from('membership_payments').insert({
     account_id: store.accountId!,
     patient_membership_id: m.id,
-    period_start: periodStart.toISOString().slice(0, 10),
+    period_start: periodStart,
     amount_cents: m.price_cents,
     status,
   })

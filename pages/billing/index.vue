@@ -17,6 +17,7 @@ type StatusFilter = 'all' | 'unpaid' | 'paid' | 'void'
 const supabase = useSupabaseClient()
 const route = useRoute()
 const t = useT()
+const today = useClinicToday()
 const { can } = usePermission()
 const toast = useToast()
 
@@ -258,7 +259,7 @@ async function exportCsv() {
       statusLabel(r.status),
       (r.total_cents / 100).toFixed(2).replace('.', ','),
     ])
-    saveSheetFile(sheetCsv([header, ...body]), `${t('receipts', 'recibos')}-${new Date().toISOString().slice(0, 10)}.csv`)
+    saveSheetFile(sheetCsv([header, ...body]), `${t('receipts', 'recibos')}-${today.value}.csv`)
   } catch (e) {
     toast.showToast(t('The receipts could not be exported: ', 'No se han podido exportar los recibos: ') + (e instanceof Error ? e.message : String(e)), 'error')
   } finally {
@@ -296,10 +297,10 @@ const emptyState = computed(() => {
   <div class="flex h-full flex-col">
     <!-- No purple button here: a new receipt is the + in the top bar
          (AppNewMenu › New receipt), and /billing/new still works. -->
-    <PageHeader :title="t('Billing', 'Facturación')">
+    <UiPageHeader :title="t('Billing', 'Facturación')">
       <UiBtn variant="ghost" @click="navigateTo('/settings/services')">{{ t('Services & products', 'Servicios y productos') }}</UiBtn>
       <UiBtn variant="ghost" data-cy="billing-third-parties" @click="navigateTo('/billing/third-parties')">{{ t('Third parties', 'Terceros') }}</UiBtn>
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-4 sm:px-8 sm:pt-6">
       <!-- The active patient filter, as a removable chip. Shown above the

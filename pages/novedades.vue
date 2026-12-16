@@ -64,7 +64,7 @@ function dayLabel(date: string) {
   return new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
 }
 
-const thisWeek = newsWeekStart(new Date().toISOString().slice(0, 10))
+const thisWeek = newsWeekStart(clinicToday())
 const lastWeek = (() => {
   const d = new Date(`${thisWeek}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() - 7)
@@ -123,7 +123,7 @@ function kindLabel(kind: NewsKind) {
 
 <template>
   <div class="flex h-full flex-col" data-cy="news-page">
-    <PageHeader :title="t('What’s new', 'Novedades')" :meta="t('What changes in QuiroFlow, week by week', 'Lo que cambia en QuiroFlow, semana a semana')">
+    <UiPageHeader :title="t('What’s new', 'Novedades')" :meta="t('What changes in QuiroFlow, week by week', 'Lo que cambia en QuiroFlow, semana a semana')">
       <div role="group" :aria-label="t('Filter by type', 'Filtrar por tipo')" class="flex flex-wrap gap-1.5">
         <button
           v-for="f in FILTERS"
@@ -139,7 +139,7 @@ function kindLabel(kind: NewsKind) {
           <span class="tabular-nums text-[11px]" :class="filter === f.id ? '' : 'text-ink-muted'">{{ counts[f.id] }}</span>
         </button>
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-24 pt-5 sm:px-6 lg:pb-10">
       <div class="mx-auto flex max-w-[1120px] flex-wrap items-start gap-6">

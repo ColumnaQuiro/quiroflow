@@ -188,7 +188,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Clinical reports', 'Informes clínicos')" />
+    <UiPageHeader :title="t('Clinical reports', 'Informes clínicos')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -197,7 +197,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
             <header class="flex items-center gap-3">
               <div class="flex flex-1 items-center gap-1">
                 <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Clinical reports', 'Informes clínicos') }}</h2>
-                <SettingsHelpIcon
+                <UiHelpIcon
                   :text="
                     t(
                       'What the clinic writes about a patient: a report for their GP, a referral, a certificate of treatment. Start one from the patient’s record, under Attachments; it opens filled in with their details, ready to edit, and prints on your letterhead.',
@@ -256,13 +256,13 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
             <div :class="fieldRow">
               <label for="letter-template-logo" :class="fieldLabel">
                 {{ t('Print the logo', 'Imprimir el logotipo') }}
-                <SettingsHelpIcon :text="t('The clinic’s name, NIF and address head every report, from Settings › Clinics, as on receipts.', 'El nombre, el NIF y la dirección de la clínica encabezan cada informe, desde Ajustes › Clínicas, como en los recibos.')" />
+                <UiHelpIcon :text="t('The clinic’s name, NIF and address head every report, from Settings › Clinics, as on receipts.', 'El nombre, el NIF y la dirección de la clínica encabezan cada informe, desde Ajustes › Clínicas, como en los recibos.')" />
               </label>
-              <SettingsToggle id="letter-template-logo" v-model="showLogo" tone="ink" data-cy="letter-template-logo" :aria-label="t('Print the logo', 'Imprimir el logotipo')" />
+              <UiSwitch id="letter-template-logo" v-model="showLogo" tone="ink" data-cy="letter-template-logo" :aria-label="t('Print the logo', 'Imprimir el logotipo')" />
             </div>
             <div class="mt-6 flex items-center gap-1 pb-2.5">
               <h3 class="text-[15px] font-medium text-ink-900">{{ t('Text', 'Texto') }}</h3>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="
                   t(
                     'Details are filled in with the patient’s and the clinic’s data when a report is started from this template. Chief complaint and diagnosis are filled in only for someone allowed to see clinical notes.',

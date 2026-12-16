@@ -7,6 +7,7 @@ import { formatTime } from '~/utils/billing'
 const props = defineProps<{ patientId: string }>()
 const supabase = useSupabaseClient()
 const t = useT()
+const today = useClinicToday()
 const { formatShortDate } = useDates()
 
 const { outstandingCents, availableCents, activePackages } = usePatientFinancialSummary(() => props.patientId)
@@ -49,7 +50,7 @@ function when(v: Visit) {
 const recallText = computed(() => {
   if (next.value) return t('Up to date: has a visit booked.', 'Al día: tiene cita reservada.')
   if (recall.value.status === 'dismissed') return t('Dismissed from recalls.', 'Descartado de recordatorios.')
-  if (recall.value.snoozedUntil && recall.value.snoozedUntil > new Date().toISOString().slice(0, 10)) {
+  if (recall.value.snoozedUntil && recall.value.snoozedUntil > today.value) {
     return t(`Snoozed until ${formatShortDate(recall.value.snoozedUntil)}.`, `Pospuesto hasta el ${formatShortDate(recall.value.snoozedUntil)}.`)
   }
   if (recall.value.days !== null) {

@@ -2045,7 +2045,7 @@ function avatarInitials(name: string) {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Inbox', 'Bandeja de entrada')">
+    <UiPageHeader :title="t('Inbox', 'Bandeja de entrada')">
       <!-- The page's one action, as an icon named on hover like every page
       action in the «lujo y simplicidad» screens. -->
       <div v-if="view === 'active'" ref="composeEl" class="relative shrink-0">
@@ -2084,7 +2084,7 @@ function avatarInitials(name: string) {
           </ul>
         </div>
       </div>
-    </PageHeader>
+    </UiPageHeader>
     <div class="flex flex-1 overflow-hidden bg-surface">
       <!-- Conversation list. Full-width on mobile (there's no room for a
       list alongside a thread), swapped for the thread panel once a

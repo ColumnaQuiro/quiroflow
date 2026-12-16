@@ -29,7 +29,7 @@ const savedYears = ref(5)
 const rows = ref<Row[]>([])
 const expiring = ref<Expiring[]>([])
 const loading = ref(true)
-const today = new Date().toISOString().slice(0, 10)
+const today = useClinicToday()
 
 async function load() {
   if (!store.accountId) return
@@ -84,8 +84,8 @@ async function saveYears() {
   await load()
 }
 
-const due = computed(() => rows.value.filter((r) => !r.kept_until || r.kept_until < today))
-const kept = computed(() => rows.value.filter((r) => r.kept_until && r.kept_until >= today))
+const due = computed(() => rows.value.filter((r) => !r.kept_until || r.kept_until < today.value))
+const kept = computed(() => rows.value.filter((r) => r.kept_until && r.kept_until >= today.value))
 const selected = ref<string[]>([])
 const allSelected = computed(() => due.value.length > 0 && selected.value.length === due.value.length)
 function toggleAll() {
@@ -98,10 +98,11 @@ const keepYears = ref(2)
 const keepReason = ref('')
 async function keep() {
   if (!keeping.value || !keepReason.value.trim()) return
-  const until = new Date()
-  until.setFullYear(until.getFullYear() + keepYears.value)
+  // N years from today at the clinic; 29 Feb rolls over to 1 Mar, as it did.
+  const [y, m, d] = today.value.split('-').map(Number)
+  const until = new Date(Date.UTC(y! + keepYears.value, m! - 1, d!)).toISOString().slice(0, 10)
   for (const id of keeping.value) {
-    const { error } = await supabase.rpc('keep_patient_record', { p_patient_id: id, p_until: until.toISOString().slice(0, 10), p_reason: keepReason.value.trim() })
+    const { error } = await supabase.rpc('keep_patient_record', { p_patient_id: id, p_until: until, p_reason: keepReason.value.trim() })
     if (error) return showToast(error.message, 'error')
   }
   keeping.value = null
@@ -149,7 +150,7 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Privacy', 'Privacidad')" :meta="t('Owners only', 'Solo propietarios')" />
+    <UiPageHeader :title="t('Privacy', 'Privacidad')" :meta="t('Owners only', 'Solo propietarios')" />
     <div class="flex-1 overflow-y-auto">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -195,7 +196,7 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
             <div v-if="selected.length" class="flex flex-wrap items-center gap-2 border-t border-line-row bg-surface-subtle px-[18px] py-3">
               <span class="flex-1 text-[13px] text-ink-muted">{{ t(`${selected.length} selected`, `${selected.length} elegidas`) }}</span>
               <UiBtn size="sm" data-cy="retention-keep" @click="keeping = [...selected]">{{ t(`Keep ${selected.length}`, `Conservar ${selected.length}`) }}</UiBtn>
-              <button type="button" class="h-8 rounded-ctl bg-danger-text px-3 text-[12.5px] font-normal text-danger-on hover:opacity-90 touch:h-10" data-cy="retention-anonymize" @click="anonymizing = true">{{ t(`Anonymise ${selected.length}`, `Anonimizar ${selected.length}`) }}</button>
+              <UiBtn variant="danger" size="sm" data-cy="retention-anonymize" @click="anonymizing = true">{{ t(`Anonymise ${selected.length}`, `Anonimizar ${selected.length}`) }}</UiBtn>
             </div>
           </section>
 

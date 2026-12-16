@@ -72,7 +72,7 @@ function defaultEnd() {
   return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`
 }
 const endsOn = ref(defaultEnd())
-const todayIso = new Date().toISOString().slice(0, 10)
+const todayIso = useClinicToday()
 const alsoPush = ref(false)
 
 const imagePath = ref<string | null>(null)
@@ -197,7 +197,7 @@ const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-i
       <div v-else class="flex flex-wrap gap-8">
         <div class="flex min-w-[300px] flex-[1_1_420px] flex-col gap-4">
           <div class="flex flex-col gap-1.5">
-            <span :class="fieldLabel"><span class="flex items-center gap-1">{{ t('Shape', 'Forma') }} <SettingsInfoTip :text="t('Card: on the home screen, under the next visit. Window: over everything when the app opens, closed with the X. Strip at the top: a thin line along the top.', 'Tarjeta: en la pantalla de inicio, bajo la próxima cita. Ventana: encima de todo al abrir la app, se cierra con la X. Franja arriba: una línea fina en lo alto.')" /></span></span>
+            <span :class="fieldLabel"><span class="flex items-center gap-1">{{ t('Shape', 'Forma') }} <UiInfoTip :text="t('Card: on the home screen, under the next visit. Window: over everything when the app opens, closed with the X. Strip at the top: a thin line along the top.', 'Tarjeta: en la pantalla de inicio, bajo la próxima cita. Ventana: encima de todo al abrir la app, se cierra con la X. Franja arriba: una línea fina en lo alto.')" /></span></span>
             <div :class="seg" class="w-full" role="group" :aria-label="t('Shape', 'Forma')">
               <button v-for="s in SHAPES" :key="s.id" type="button" :class="segBtn(shape === s.id)" :aria-pressed="shape === s.id" :data-cy="`app-banner-shape-${s.id}`" @click="shape = s.id">{{ s.label }}</button>
             </div>

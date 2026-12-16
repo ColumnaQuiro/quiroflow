@@ -59,8 +59,8 @@ async function load() {
 }
 onMounted(load)
 
-const today = new Date().toISOString().slice(0, 10)
-const live = (i: Item) => i.kind === 'banner' && !i.removed && (!i.endsOn || i.endsOn >= today)
+const today = useClinicToday()
+const live = (i: Item) => i.kind === 'banner' && !i.removed && (!i.endsOn || i.endsOn >= today.value)
 const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
 
 function kindLine(i: Item) {
@@ -95,7 +95,7 @@ const sending = ref(false)
     <div class="flex flex-wrap items-center gap-3">
       <h2 :class="[h1, 'mr-auto']">
         {{ t('Notices', 'Avisos') }}
-        <SettingsInfoTip :text="t('Notifications and banners sent to the patients with the app. A notification cannot be taken back; a banner can.', 'Notificaciones y banners enviados a los pacientes con la app. Una notificación no se puede retirar; un banner, sí.')" />
+        <UiInfoTip :text="t('Notifications and banners sent to the patients with the app. A notification cannot be taken back; a banner can.', 'Notificaciones y banners enviados a los pacientes con la app. Una notificación no se puede retirar; un banner, sí.')" />
       </h2>
       <UiBtn variant="primary" data-cy="app-notice-new" @click="sending = true">{{ t('Send a notice', 'Enviar un aviso') }}</UiBtn>
     </div>

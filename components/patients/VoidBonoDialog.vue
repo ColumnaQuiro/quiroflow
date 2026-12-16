@@ -74,7 +74,11 @@ onMounted(async () => {
     loading.value = false
     return
   }
-  plan.value = planBonoVoid(props.bono.id, { payments: payments ?? [], sessionCount: sessionCount ?? 0 }, [...props.candidates, ...family], {
+  const rows = sessionCount ?? 0
+  // Counter-only sessions (imported from PracticeHub) have no row; they are
+  // carried as a count (void_bono, 20261216063014).
+  const importedSessions = Math.max(props.bono.sessions_used - rows, 0)
+  plan.value = planBonoVoid(props.bono.id, { payments: payments ?? [], sessionCount: rows, importedSessions }, [...props.candidates, ...family], {
     canChangePayments: props.canChangePayments,
     canDeletePayments: props.canDeletePayments,
   })
@@ -83,8 +87,6 @@ onMounted(async () => {
 })
 
 const ready = computed(() => !!plan.value && bonoVoidArgs(props.bono.id, plan.value, choice.value).ok)
-// Counter-only sessions (imported from PracticeHub) have no row to move.
-const uncountedSessions = computed(() => (plan.value ? Math.max(props.bono.sessions_used - plan.value.sessionCount, 0) : 0))
 
 function bonoLabel(b: BonoVoidCandidate) {
   const left = Math.max(b.sessions_total - b.sessions_used, 0)
@@ -173,14 +175,21 @@ async function confirm() {
           </label>
         </fieldset>
 
-        <fieldset v-if="plan.sessionCount > 0" data-cy="void-bono-sessions" class="flex flex-col gap-1.5">
+        <fieldset v-if="plan.sessionTotal > 0" data-cy="void-bono-sessions" class="flex flex-col gap-1.5">
           <legend class="mb-1 font-normal text-ink-900">
             {{
-              plan.sessionCount === 1
+              plan.sessionTotal === 1
                 ? t('1 session was used from this bono. What happens to it?', 'Se ha usado 1 sesión de este bono. ¿Qué hacemos con ella?')
-                : t(`${plan.sessionCount} sessions were used from this bono. What happens to them?`, `Se han usado ${plan.sessionCount} sesiones de este bono. ¿Qué hacemos con ellas?`)
+                : t(`${plan.sessionTotal} sessions were used from this bono. What happens to them?`, `Se han usado ${plan.sessionTotal} sesiones de este bono. ¿Qué hacemos con ellas?`)
             }}
           </legend>
+          <p v-if="plan.importedSessions > 0" data-cy="void-bono-imported" class="-mt-0.5 mb-0.5 text-[12px] text-ink-muted2">
+            {{
+              plan.importedSessions === plan.sessionTotal
+                ? t('They were imported with the bono, with no visit behind them. Counted on another bono, they add to its used sessions.', 'Vienen importadas con el bono, sin visita. Si las cuentas en otro bono, se suman a sus sesiones usadas.')
+                : t(`${plan.importedSessions} of them were imported with the bono, with no visit behind them. Counted on another bono, they add to its used sessions.`, `${plan.importedSessions} vienen importadas con el bono, sin visita. Si las cuentas en otro bono, se suman a sus sesiones usadas.`)
+            }}
+          </p>
           <label v-if="plan.sessionOptions.includes('move')" class="flex items-start gap-2">
             <input v-model="choice.sessions" type="radio" name="void-bono-sessions" value="move" data-cy="void-bono-sessions-move" class="mt-0.5" />
             <span class="flex flex-1 flex-col gap-1">
@@ -200,14 +209,12 @@ async function confirm() {
             <input v-model="choice.sessions" type="radio" name="void-bono-sessions" value="drop" data-cy="void-bono-sessions-drop" class="mt-0.5" />
             <span>
               {{ t('Take off any bono', 'Quitar de cualquier bono') }}
-              <span class="block text-[12px] text-ink-muted2">{{ t('The visits keep their charge and can be logged on another bono later.', 'Las visitas conservan su cargo y se pueden registrar en otro bono más tarde.') }}</span>
+              <span v-if="plan.sessionCount > 0" class="block text-[12px] text-ink-muted2">{{ t('The visits keep their charge and can be logged on another bono later.', 'Las visitas conservan su cargo y se pueden registrar en otro bono más tarde.') }}</span>
+              <span v-else class="block text-[12px] text-ink-muted2">{{ t('They are not counted on any bono.', 'No se cuentan en ningún bono.') }}</span>
             </span>
           </label>
         </fieldset>
 
-        <p v-if="uncountedSessions > 0" class="text-[12px] text-ink-muted2">
-          {{ t(`Imported sessions with no visit on its counter: ${uncountedSessions}. They go with the bono.`, `Sesiones importadas sin visita en su contador: ${uncountedSessions}. Se van con el bono.`) }}
-        </p>
       </template>
 
       <p v-if="error" data-cy="void-bono-error" class="rounded-ctl bg-danger-bg px-3 py-2 text-[12.5px] text-danger-text">{{ error }}</p>

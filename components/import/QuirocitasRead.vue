@@ -58,9 +58,9 @@ async function forget() {
     </p>
 
     <div v-else-if="!running" class="flex flex-wrap items-center gap-3">
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="qc-read-start" @click="read(false)">
+      <UiBtn variant="primary" :disabled="starting" data-cy="qc-read-start" @click="read(false)">
         {{ copy ? (copy.state.finished ? t('Read again for changes', 'Volver a leer los cambios') : t('Carry on reading', 'Seguir leyendo')) : t('Read Quirocitas', 'Leer Quirocitas') }}
-      </button>
+      </UiBtn>
       <button v-if="copy" type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="starting" @click="read(true)">
         {{ t('Read everything from scratch', 'Leer todo desde cero') }}
       </button>

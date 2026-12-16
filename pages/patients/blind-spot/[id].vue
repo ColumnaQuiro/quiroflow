@@ -16,7 +16,7 @@ onMounted(async () => {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader
+    <UiPageHeader
       :title="patientName ? t(`Blind spot · ${patientName}`, `Punto ciego · ${patientName}`) : t('Blind spot', 'Punto ciego')"
       :meta="t('A functional measure for follow-up. Not a diagnostic test.', 'Medición funcional para el seguimiento. No es una prueba diagnóstica.')"
     >
@@ -26,7 +26,7 @@ onMounted(async () => {
       >
         {{ t('Cancel', 'Cancelar') }}
       </NuxtLink>
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-4 sm:px-6">
       <BlindspotTest :patient-id="patientId" />

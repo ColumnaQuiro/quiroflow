@@ -10,7 +10,7 @@ import { recentImages, withImages, type StoredImage } from '~/server/utils/recep
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
 import { historyLine, standingClockTimes, withDayMarks, withoutStaleCorrection } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { addressedToTeamMember, onlySaysItWasAMistake, autoReplyHeldBack, sentBySystem, campaignNeedsNoAnswer, campaignReplyIsPlainBooking, writesFromTheTeam, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
+import { addressedToTeamMember, answersTimesAPersonProposed, teamPersonalChat, onlySaysItWasAMistake, autoReplyHeldBack, sentBySystem, campaignNeedsNoAnswer, campaignReplyIsPlainBooking, writesFromTheTeam, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
@@ -478,6 +478,14 @@ export async function draftPatientReply(
         await service.from('inbox_reply_drafts').update({ handed_over_at: null }).eq('account_id', accountId).eq('conversation_key', patientId)
         await service.from('staff_tasks').update({ done_at: now }).eq('account_id', accountId).eq('patient_id', patientId).eq('receptionist_handover', true).is('done_at', null).gte('created_at', new Date(Date.parse(handedOverAt) - 60_000).toISOString())
       }
+      await record('no_reply', null)
+      return leaveAlone()
+    }
+    // A personal chat of somebody in the team, or an answer to times a
+    // person proposed that is not going out on its own: a person's, and no
+    // draft or task (teamPersonalChat, answersTimesAPersonProposed).
+    const worded = turns.map((m) => ({ direction: m.direction, body: m.body, sentByAi: m.sent_by_ai === true, automated: m.automated === true, createdAt: m.created_at }))
+    if (!handoverOpen && (teamPersonalChat(worded) || (!sends && answersTimesAPersonProposed(worded)))) {
       await record('no_reply', null)
       return leaveAlone()
     }

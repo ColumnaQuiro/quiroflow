@@ -67,7 +67,7 @@ const options = computed(() => [
     text: t('Everyone new goes to the same person, say reception.', 'Todos los nuevos van a la misma persona, por ejemplo recepción.'),
   },
 ])
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>

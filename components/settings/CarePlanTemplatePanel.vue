@@ -181,7 +181,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
 <template>
   <SettingsSidePanel :title="id ? name || t('Template', 'Plantilla') : t('New template', 'Nueva plantilla')" cy="template-panel" @close="emit('close')">
     <template v-if="current" #actions>
-      <SettingsRowMenu :name="current.name" cy="template-more" :items="[{ label: t('Delete template', 'Eliminar plantilla'), action: () => emit('remove', current!), danger: true, cy: 'template-panel-delete' }]" />
+      <UiMenu :name="current.name" cy="template-more" :items="[{ label: t('Delete template', 'Eliminar plantilla'), action: () => emit('remove', current!), danger: true, cy: 'template-panel-delete' }]" />
     </template>
 
     <section>
@@ -196,7 +196,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
       <div class="flex items-center pb-2">
         <h3 id="h-rhythm" :class="h3">
           {{ t('Rhythm', 'Ritmo') }}
-          <SettingsHelpIcon :text="t('Each row is a phase. When one ends, the next starts on its own. Re-exams are counted within each phase.', 'Cada fila es una fase. Cuando termina una, empieza la siguiente sola. Las revisiones se cuentan dentro de cada fase.')" />
+          <UiHelpIcon :text="t('Each row is a phase. When one ends, the next starts on its own. Re-exams are counted within each phase.', 'Cada fila es una fase. Cuando termina una, empieza la siguiente sola. Las revisiones se cuentan dentro de cada fase.')" />
         </h3>
       </div>
       <div v-for="(p, i) in phases" :key="i" :class="fieldRow" class="!gap-x-2" data-cy="template-phase">
@@ -236,7 +236,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
       <div class="flex items-center pb-2">
         <h3 id="h-reexams" :class="h3">
           {{ t('Re-exams', 'Revisiones') }}
-          <SettingsHelpIcon :text="t('Counted from the start of the plan, booked visits included. With a type, booking that visit as anything else is flagged.', 'Contadas desde el inicio del plan, incluidas las reservadas. Con un tipo, se avisa si esa visita se reserva como otra cosa.')" />
+          <UiHelpIcon :text="t('Counted from the start of the plan, booked visits included. With a type, booking that visit as anything else is flagged.', 'Contadas desde el inicio del plan, incluidas las reservadas. Con un tipo, se avisa si esa visita se reserva como otra cosa.')" />
         </h3>
       </div>
       <div v-for="(m, i) in markers" :key="i" :class="fieldRow" class="!gap-x-2" data-cy="template-marker">

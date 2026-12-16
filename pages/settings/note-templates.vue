@@ -176,7 +176,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Note templates', 'Plantillas de nota')" />
+    <UiPageHeader :title="t('Note templates', 'Plantillas de nota')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -186,7 +186,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
             <header class="flex items-center gap-3">
               <div class="flex flex-1 items-center gap-1">
                 <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Note templates', 'Plantillas de nota') }}</h2>
-                <SettingsHelpIcon
+                <UiHelpIcon
                   :text="
                     t(
                       'The shape of the visit note for each kind of visit. A visit whose appointment type has a template opens on it in My Day; every other visit keeps the SOAP note. Editing or deleting a template changes the notes written from now on: a note already written keeps its questions.',
@@ -243,7 +243,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
             <div :class="fieldRow">
               <span :class="fieldLabel">
                 {{ t('Opens on its own in', 'Se abre sola en') }}
-                <SettingsHelpIcon :text="t('Appointment types whose visit opens with this template. On any other visit it can still be picked by hand in My Day. Each type opens one template at most.', 'Tipos de cita cuya visita se abre con esta plantilla. En cualquier otra visita se puede elegir a mano en Mi Día. Cada tipo abre una plantilla como mucho.')" />
+                <UiHelpIcon :text="t('Appointment types whose visit opens with this template. On any other visit it can still be picked by hand in My Day. Each type opens one template at most.', 'Tipos de cita cuya visita se abre con esta plantilla. En cualquier otra visita se puede elegir a mano en Mi Día. Cada tipo abre una plantilla como mucho.')" />
               </span>
               <span class="flex max-w-[460px] flex-wrap justify-end gap-1.5">
                 <button
@@ -266,7 +266,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
 
             <div class="mt-8 flex items-center gap-1 pb-2.5">
               <h3 class="text-[15px] font-medium text-ink-900">{{ t('Fields', 'Campos') }}</h3>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="
                   t(
                     'A title starts a section. Drag a row to move it; click it for its settings. A field linked with a form answer stays marked as the patient’s until the practitioner changes it.',

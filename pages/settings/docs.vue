@@ -303,7 +303,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Docs', 'Documentos')" />
+    <UiPageHeader :title="t('Docs', 'Documentos')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -313,7 +313,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
             <header class="flex max-w-[920px] items-center gap-3">
               <div class="flex flex-1 items-center gap-1">
                 <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Docs', 'Documentos') }}</h2>
-                <SettingsHelpIcon
+                <UiHelpIcon
                   :text="
                     t(
                       'Forms you build once (consent, data protection, intake) and send to each patient to fill in and sign. A category lets Reports list the patients still missing that form. Editing a template changes what is sent from now on; forms already sent keep their questions.',
@@ -442,7 +442,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                 <div :class="fieldRow">
                   <label for="doc-category" :class="fieldLabel">
                     {{ t('Category', 'Categoría') }}
-                    <SettingsHelpIcon :text="t('Lets Reports track who is missing this form.', 'Permite que Informes registre a quién le falta este formulario.')" />
+                    <UiHelpIcon :text="t('Lets Reports track who is missing this form.', 'Permite que Informes registre a quién le falta este formulario.')" />
                   </label>
                   <select id="doc-category" v-model="category" :class="[input, 'w-[220px]']">
                     <option value="">{{ t('None', 'Ninguna') }}</option>
@@ -453,7 +453,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                 <div :class="fieldRow">
                   <label for="doc-valid-months" :class="fieldLabel">
                     {{ t('Valid for (months)', 'Válido durante (meses)') }}
-                    <SettingsHelpIcon :text="t('Signed copies about to expire are listed in Settings › Privacy. Empty: it does not expire.', 'Las copias firmadas a punto de caducar salen en Ajustes › Privacidad. Vacío: no caduca.')" />
+                    <UiHelpIcon :text="t('Signed copies about to expire are listed in Settings › Privacy. Empty: it does not expire.', 'Las copias firmadas a punto de caducar salen en Ajustes › Privacidad. Vacío: no caduca.')" />
                   </label>
                   <input id="doc-valid-months" v-model="validMonths" type="number" min="1" max="120" :placeholder="t('No expiry', 'Sin caducidad')" :class="[input, 'w-[130px]']" data-cy="doc-valid-months" />
                 </div>

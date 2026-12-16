@@ -109,9 +109,9 @@ onMounted(() => {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Team chat', 'Chat de equipo')">
+    <UiPageHeader :title="t('Team chat', 'Chat de equipo')">
       <InboxTeamSwitch current="team" />
-    </PageHeader>
+    </UiPageHeader>
     <div class="flex flex-1 overflow-hidden">
       <div class="w-full flex-col border-r border-line bg-surface md:flex md:w-[300px] md:shrink-0" :class="selected ? 'hidden md:flex' : 'flex'" data-cy="team-threads">
         <!-- Until the first load answers there is only "Whole team" to list,

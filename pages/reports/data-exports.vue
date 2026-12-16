@@ -32,6 +32,7 @@ interface GeneratedExport {
 
 const supabase = useSupabaseClient()
 const t = useT()
+const today = useClinicToday()
 const logAccess = useAccessLog()
 
 // "Patients" and "Appointments" generate a file; the other data types mirror
@@ -334,7 +335,7 @@ async function generateExport() {
   logAccess('export', null, { export: 'data_exports', rows: rows.length })
   pushExport(
     csv,
-    `patients-export-${new Date().toISOString().slice(0, 10)}-${generatedExports.value.length + 1}.csv`,
+    `patients-export-${today.value}-${generatedExports.value.length + 1}.csv`,
     rows.length,
     [dateRange.value ? `${dateBasis.value === 'first_visit' ? t('First visit', 'Primera visita') : t('Created', 'Fecha de alta')}: ${dateRangeLabel.value}` : null, ...activeFilterLabels.value].filter(Boolean).join(' · ') || t('All patients', 'Todos los pacientes'),
   )
@@ -359,12 +360,12 @@ const fieldId = useId()
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Data Exports', 'Exportaciones de datos')">
+    <UiPageHeader :title="t('Data Exports', 'Exportaciones de datos')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Data Exports', 'Exportaciones de datos')" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <div v-if="loading" class="mx-auto max-w-3xl space-y-3 border-t border-line-divider pt-4">

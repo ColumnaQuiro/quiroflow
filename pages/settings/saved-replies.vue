@@ -156,13 +156,13 @@ async function confirmDelete() {
   }
 }
 
-const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-500 focus:outline-none'
+const inputClass = `${UI_CONTROL_CLASS} w-full`
 const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Saved Replies', 'Respuestas guardadas')" />
+    <UiPageHeader :title="t('Saved Replies', 'Respuestas guardadas')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

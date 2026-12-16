@@ -9,7 +9,7 @@ import { recentImages, withImages } from '~/server/utils/receptionistImages'
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
 import { historyLine, standingClockTimes, withDayMarks, withoutStaleCorrection } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { autoReplyHeldBack, sentBySystem, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
+import { autoReplyHeldBack, sentBySystem, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed, vendorPitch } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
@@ -206,6 +206,9 @@ export async function draftLeadReply(
   const ours = lastOutbound >= 0 ? ordered[lastOutbound] : null
   const ourLast = ours ? { body: ours.body_preview ?? '', automated: sentBySystem(ours) } : null
   if (isNoReplyMessage(sinceOurs, config.noReplyPhrases, ourLast)) return leaveAlone()
+  // Somebody selling to the clinic (vendorPitch): the owner's, and no draft
+  // or task -- a "colaboración" is not a lead.
+  if (vendorPitch(ordered.filter((m: { direction: string }) => m.direction === 'inbound').map(lineOf))) return leaveAlone()
 
   const apiKey = useRuntimeConfig().anthropicApiKey
   if (!apiKey) return { status: 'unavailable' }

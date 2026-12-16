@@ -63,7 +63,7 @@ const chosen = computed<{ label: string; cents: number } | null>(() => {
   const it = items.value.find((i) => i.key === itemKey.value)
   return it ? { label: it.name, cents: it.priceCents } : null
 })
-const today = new Date().toISOString().slice(0, 10)
+const today = clinicToday()
 
 // The clinic's colour, every shade worked out from it (utils/clinicBrandPalette.ts).
 const palette = computed(() => clinicBrandPalette(options.value?.brandColor))

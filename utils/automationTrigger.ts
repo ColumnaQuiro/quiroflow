@@ -249,9 +249,6 @@ export function isBulkAtom(a: TriggerAtom | null | undefined): boolean {
 
 // ------------------------------------------------------------------ legacy
 
-/** The "only if" keys the old timed triggers decided by themselves, which their atoms now say as filters. */
-export const IMPLIED_FILTER_KEYS = ['appointment_statuses', 'reminder_unanswered', 'visit_number', 'not_rated_days', 'invoice_unpaid'] as const
-
 /** The keys of the old trigger settings inside filters: kept written for the old code, never read as filters. */
 export const LEGACY_TRIGGER_KEYS = [
   'hours_before',

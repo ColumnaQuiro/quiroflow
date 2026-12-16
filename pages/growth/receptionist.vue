@@ -119,7 +119,7 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
 </script>
 
 <template>
-  <PageHeader :title="t('AI receptionist', 'Recepcionista IA')" />
+  <UiPageHeader :title="t('AI receptionist', 'Recepcionista IA')" />
 
   <div class="flex-1 overflow-y-auto bg-surface">
     <div class="px-4 pb-10 pt-4 sm:px-6 lg:px-10 lg:pt-7">

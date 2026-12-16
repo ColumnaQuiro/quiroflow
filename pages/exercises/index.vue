@@ -38,7 +38,7 @@ function onTabKey(e: KeyboardEvent) {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Exercises', 'Ejercicios')" />
+    <UiPageHeader :title="t('Exercises', 'Ejercicios')" />
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-24 pt-3 sm:px-6 lg:px-10 lg:pb-10 lg:pt-7">
       <div role="tablist" :aria-label="t('Exercises sections', 'Secciones de ejercicios')" class="mb-[18px] flex gap-[22px] overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" @keydown="onTabKey">
         <button

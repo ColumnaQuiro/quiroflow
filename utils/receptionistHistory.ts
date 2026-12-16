@@ -292,7 +292,13 @@ export function standingClockTimes(visits: { startsAt: string }[], timeZone: str
 }
 
 /** What is said to the model when its reply states a booking it did not make. */
-export function unbookedClaimNote(sentence: string, opts: { noVisits?: boolean } = {}): string {
+export function unbookedClaimNote(sentence: string, opts: { noVisits?: boolean; held?: { date: string; time: string } | null; chosenFromOffer?: boolean } = {}): string {
+  // A lead who tapped an offered time and has no record yet has no visit to
+  // see: "no veo ninguna cita", the note below, went to one who had just
+  // tapped Thursday 17 at 17:00 (12 Dec 2026), and the time was booked seven
+  // minutes later once she gave her name. The time they chose is held.
+  if (opts.held) return `[Note from the clinic system, not from the patient] Your reply says "${sentence.slice(0, 200)}", but nothing is booked yet. They chose ${opts.held.date} at ${opts.held.time}, and it is held for them. Book it now with book_appointment; if the booking still needs something from them (their full name), ask only for that, saying the time is kept for them meanwhile. Never say you see no visit of theirs, and never say it is booked before the tool confirms it. Write only the message.`
+  if (opts.chosenFromOffer) return `[Note from the clinic system, not from the patient] Your reply says "${sentence.slice(0, 200)}", but nothing is booked yet: that is a time you offered them, not a visit they have. Book it now with book_appointment; if the booking still needs something from them (their full name), ask only for that. Never say you see no visit of theirs, and never say it is booked before the tool confirms it. Write only the message.`
   // Told "mañana no podré asistir" by someone with nothing booked, it said
   // "no la dejo reservada entonces" (11 Nov 2026): nothing was cancelled
   // because there was nothing to cancel, and they were never told.

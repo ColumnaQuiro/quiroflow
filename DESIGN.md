@@ -243,7 +243,7 @@ Until December 2026 the face was Instrument Sans, mostly at 600, with JetBrains 
 
 ## Layout
 
-The staff app is a fixed left sidebar beside a scrolling content column. The sidebar is 236px (60px collapsed, 68px on touch) from `lg` (1024px) up; below that it becomes a 260px drawer over a 40% scrim. Each page opens with a 56px white header bar (`PageHeader`) ruled off by a hairline: title and meta on the left, actions on the right, wrapping onto two lines on a phone.
+The staff app is a fixed left sidebar beside a scrolling content column. The sidebar is 236px (60px collapsed, 68px on touch) from `lg` (1024px) up; below that it becomes a 260px drawer over a 40% scrim. Each page opens with a 56px white header bar (`UiPageHeader`) ruled off by a hairline: title and meta on the left, actions on the right, wrapping onto two lines on a phone.
 
 Content sits in white cards on the cool page with 16px padding (24px for settings forms and roomy panels), gaps of 8 to 16px, and the 4px Tailwind spacing scale throughout. Density is high: controls are 36px, compact chips and segments 32px, rows tight.
 
@@ -299,9 +299,10 @@ Restrained and exact: a solid indigo for the one main action, outlined paper for
 - **Internal Padding:** 16px, or 24px for settings sections. Table cards drop the padding and clip their rows (`overflow-hidden`).
 
 ### Inputs / Fields
+- **Components:** `UiField` (label, the control, a hint or an error under it), `UiInput`, `UiSelect` and `UiSwitch`. Inside a `UiField` the control takes its id, hint and error from the field, so the label is always its accessible name. A native control styled by hand uses `UI_CONTROL_CLASS` (`utils/uiControl.ts`), never a local `inputClass`.
 - **Style:** white fill, 1px `line-control` border, 8px corners, 36px tall (44px on touch), 12px side padding, 14px `ink-900` text, `ink-faint2` placeholder. Native selects draw one shared chevron inset 12px from the right edge.
-- **Focus:** the border turns indigo with a 1px indigo ring (or the soft 3px Focus shadow in onboarding).
-- **Error / Disabled:** red border with the `focusDanger` ring; disabled controls fade and lose the pointer.
+- **Focus:** the border turns dark ink (`ink-500`), with no coloured ring. Indigo is kept for the primary button and the current place (decided 15 Dec 2026; until then most fields used an indigo border and ring). Onboarding keeps its soft 3px Focus shadow.
+- **Error / Disabled:** red border that stays red on focus (`UI_CONTROL_INVALID_CLASS`); disabled controls take the Paper Shade fill and lose the pointer.
 
 ### Navigation
 - **Sidebar:** Sidebar Paper column with a hairline on its right. The brand row has a 24px indigo tile with the white mark and "QuiroFlow" in 14.5px. Below it is a clinic switcher (white control with a tinted initials square).
@@ -334,7 +335,7 @@ The app in `mobile/` (staff and patients, iOS and Android) keeps every role, tok
 - **Do** set money, counts, times and document numbers with `tabular-nums`; keep `font-mono` for code.
 - **Do** put `text-brand-on` (or the matching `-on`) on solid fills, and `bg-scrim/40` behind modals.
 - **Do** show status as a `UiPill` (tinted fill, strong text, optional 6px dot).
-- **Do** use the shared primitives (`UiBtn`, `UiIconBtn`, `UiPill`, `UiEmptyState`, `PageHeader`, `UiConfirmDialog`) before writing a new one.
+- **Do** use the shared primitives (`UiBtn`, `UiIconBtn`, `UiPill`, `UiEmptyState`, `PageHeader`, `UiConfirmDialog`, `UiField`, `UiInput`, `UiSelect`, `UiSwitch`) before writing a new one.
 - **Do** separate surfaces with 1px hairlines and keep shadows for menus, dialogs and drawers.
 
 ### Don't:

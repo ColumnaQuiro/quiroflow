@@ -61,10 +61,6 @@ function formatDate(iso: string | null | undefined) {
   if (!iso) return '—'
   return new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
-function formatTime(iso: string | null) {
-  if (!iso) return ''
-  return new Date(iso).toLocaleTimeString(t('en-GB', 'es-ES'), { hour: '2-digit', minute: '2-digit' })
-}
 
 const removing = ref<Row | null>(null)
 const removeBusy = ref(false)

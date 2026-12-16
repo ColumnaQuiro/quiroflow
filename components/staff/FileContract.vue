@@ -135,7 +135,7 @@ async function remove() {
   await load()
 }
 
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+const inputClass = UI_CONTROL_CLASS
 const label = 'flex flex-col gap-1 text-[13px] font-normal text-ink-700'
 </script>
 

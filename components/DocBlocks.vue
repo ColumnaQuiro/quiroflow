@@ -391,7 +391,7 @@ const fieldId = useId()
             <div v-if="field.type !== 'drawable_image'" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <span class="flex items-center gap-1">
                 {{ t('Link with a form answer', 'Vincular con respuesta del formulario') }}
-                <SettingsHelpIcon :text="FILL_FROM_HELP" />
+                <UiHelpIcon :text="FILL_FROM_HELP" />
               </span>
               <select
                 :value="field.fillFrom ?? ''"
@@ -407,7 +407,7 @@ const fieldId = useId()
             <label class="flex items-center gap-2">
               <input type="checkbox" :checked="field.remember" class="h-4 w-4 accent-ink-900" data-cy="note-field-remember" @change="update(i, { remember: ($event.target as HTMLInputElement).checked || undefined })" />
               {{ t('Start from the last note', 'Recordar de la última nota') }}
-              <SettingsHelpIcon :text="t('The field starts with what was written in it on the patient\'s last note, to change only what is different today.', 'El campo sale con lo que se escribió en él en la última nota del paciente, para cambiar solo lo que hoy es distinto.')" />
+              <UiHelpIcon :text="t('The field starts with what was written in it on the patient\'s last note, to change only what is different today.', 'El campo sale con lo que se escribió en él en la última nota del paciente, para cambiar solo lo que hoy es distinto.')" />
             </label>
           </template>
 

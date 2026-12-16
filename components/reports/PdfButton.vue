@@ -18,6 +18,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ busy: [on: boolean] }>()
 const t = useT()
+const today = useClinicToday()
 const store = useAccountStore()
 const toast = useToast()
 const { reportsPractitionerId } = useOwnScope()
@@ -65,7 +66,7 @@ async function download() {
   busy.value = true
   emit('busy', true)
   try {
-    const stamp = props.day ?? (props.range ? props.range.to.slice(0, 7) : new Date().toISOString().slice(0, 10))
+    const stamp = props.day ?? (props.range ? props.range.to.slice(0, 7) : today.value)
     // utils/reportPdf pulls in pdf-lib and html-to-image, ~245 KB gzipped, so it
     // is fetched when the button is pressed, not with the page.
     const { downloadReportPdf, pdfFileName } = await import('~/utils/reportPdf')

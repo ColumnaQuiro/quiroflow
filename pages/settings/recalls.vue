@@ -119,13 +119,13 @@ async function confirmDelete() {
   await load()
 }
 
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+const inputClass = UI_CONTROL_CLASS
 const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-700 disabled:opacity-30'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Recalls', 'Recuperaciones')" />
+    <UiPageHeader :title="t('Recalls', 'Recuperaciones')" />
     <div class="flex-1 overflow-y-auto">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

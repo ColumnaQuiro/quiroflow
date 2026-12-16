@@ -154,7 +154,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Gift vouchers', 'Bonos regalo')" />
+    <UiPageHeader :title="t('Gift vouchers', 'Bonos regalo')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -162,7 +162,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
           <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div class="mr-auto flex items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Gift vouchers', 'Bonos regalo') }}</h2>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="t(
                   'Sold on your public gift page, paid by card through your Stripe and emailed with a code. Redeemed when the person books online, or from their Money tab.',
                   'Se venden en tu página pública de regalos, se pagan con tarjeta a través de tu Stripe y se envían por correo con un código. Se canjean al reservar online o desde la pestaña Dinero del paciente.',
@@ -209,9 +209,9 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <NuxtLink v-if="status === 'no-stripe'" to="/settings/integrations" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 touch:h-11" data-cy="gift-connect-stripe">
                 {{ t('Connect Stripe', 'Conectar Stripe') }}
               </NuxtLink>
-              <button v-else-if="status === 'closed'" type="button" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 touch:h-11" data-cy="gift-open" @click="setEnabled(true)">
+              <UiBtn v-else-if="status === 'closed'" variant="strong" size="sm" data-cy="gift-open" @click="setEnabled(true)">
                 {{ t('Enable', 'Habilitar') }}
-              </button>
+              </UiBtn>
               <button v-else type="button" class="inline-flex h-8 items-center rounded-ctl px-3 text-[13.5px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11" data-cy="gift-close" @click="setEnabled(false)">
                 {{ t('Close', 'Cerrar') }}
               </button>
@@ -220,7 +220,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
             <section aria-labelledby="h-amounts">
               <h3 id="h-amounts" :class="[h2, 'pb-2']">
                 {{ t('Amounts', 'Importes') }}
-                <SettingsHelpIcon :text="t('Become credit on the patient’s account when redeemed.', 'Se convierten en saldo a favor del paciente al canjearlos.')" />
+                <UiHelpIcon :text="t('Become credit on the patient’s account when redeemed.', 'Se convierten en saldo a favor del paciente al canjearlos.')" />
               </h3>
               <div :class="row">
                 <span class="w-[150px] shrink-0 text-ink-900">{{ t('Fixed amounts', 'Importes fijos') }}</span>
@@ -240,7 +240,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <div :class="row">
                 <span id="gift-custom-label" class="w-[150px] shrink-0 text-ink-900">{{ t('Another amount', 'Otro importe') }}</span>
                 <span class="flex items-center gap-3">
-                  <SettingsToggle tone="ink" :model-value="settings.allow_custom_amount" aria-labelledby="gift-custom-label" data-cy="gift-custom" @update:model-value="setCustom" />
+                  <UiSwitch tone="ink" :model-value="settings.allow_custom_amount" aria-labelledby="gift-custom-label" data-cy="gift-custom" @update:model-value="setCustom" />
                   <span class="text-[13px] text-ink-500">{{ t('From 20 to 300 €', 'De 20 a 300 €') }}</span>
                 </span>
               </div>
@@ -251,7 +251,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <div class="flex items-center gap-3 pb-2">
                 <h3 id="h-items" :class="[h2, 'flex-1']">
                   {{ t('Services and bonos', 'Servicios y bonos') }}
-                  <SettingsHelpIcon :text="t('A service becomes credit for its price; a bono becomes that bono.', 'Un servicio se convierte en saldo por su precio; un bono, en ese bono.')" />
+                  <UiHelpIcon :text="t('A service becomes credit for its price; a bono becomes that bono.', 'Un servicio se convierte en saldo por su precio; un bono, en ese bono.')" />
                 </h3>
                 <button v-if="giftables.length > 6" type="button" class="text-[13px] text-ink-500 hover:text-ink-900" data-cy="gift-items-all" @click="showAll = !showAll">
                   {{ showAll ? t('Show fewer', 'Ver menos') : t(`See all ${giftables.length}`, `Ver los ${giftables.length}`) }}
@@ -262,7 +262,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                 <span :id="`gift-${g.key}`" class="min-w-0 flex-1 text-ink-900">
                   {{ g.name }} <span class="text-[13px] text-ink-500">· {{ g.noPrice ? t('no price', 'sin precio') : formatEur(g.cents) }}</span>
                 </span>
-                <SettingsToggle
+                <UiSwitch
                   tone="ink"
                   :model-value="settings[g.list].includes(g.id)"
                   :disabled="g.noPrice"
@@ -279,7 +279,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <div :class="row">
                 <label for="gift-valid" class="flex w-[150px] shrink-0 items-center gap-1 text-ink-900">
                   {{ t('Expires after', 'Caduca a los') }}
-                  <SettingsHelpIcon :text="t('The factura is issued when it is redeemed, as an amount on account or as the bono. Check it with your accountant.', 'La factura se emite al canjearlo, como saldo a cuenta o como el bono. Confírmalo con tu gestoría.')" />
+                  <UiHelpIcon :text="t('The factura is issued when it is redeemed, as an amount on account or as the bono. Check it with your accountant.', 'La factura se emite al canjearlo, como saldo a cuenta o como el bono. Confírmalo con tu gestoría.')" />
                 </label>
                 <select id="gift-valid" v-model.number="settings.valid_months" :class="[input, 'w-[150px]']" data-cy="gift-valid" @change="save">
                   <option v-for="m in [6, 12, 18, 24]" :key="m" :value="m">{{ t(`${m} months`, `${m} meses`) }}</option>

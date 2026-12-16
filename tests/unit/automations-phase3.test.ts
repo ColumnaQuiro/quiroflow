@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { isBirthdayOn, localDateString } from '../../utils/birthday'
+import { isBirthdayOn } from '../../utils/birthday'
+import { clinicDateOf } from '../../utils/clinicClock'
 import { automationEmailHtml, unsubscribeFooterHtml, unsubscribeHeaders } from '../../utils/automationEmail'
 import { deriveUnsubscribeKey, signUnsubscribeToken, verifyUnsubscribeToken } from '../../server/utils/unsubscribeToken'
 
@@ -12,14 +13,14 @@ describe('birthday: today is the clinic’s date', () => {
   const lateUtc = new Date('2026-09-26T23:30:00Z')
 
   it('reads the date in the clinic’s zone, not UTC', () => {
-    expect(localDateString(lateUtc, 'Europe/Madrid')).toBe('2026-09-27')
-    expect(localDateString(lateUtc, 'UTC')).toBe('2026-09-26')
-    expect(localDateString(lateUtc, 'Atlantic/Canary')).toBe('2026-09-27') // 00:30 WEST
-    expect(localDateString(new Date('2026-09-26T22:30:00Z'), 'Atlantic/Canary')).toBe('2026-09-26') // 23:30 WEST
+    expect(clinicDateOf(lateUtc, 'Europe/Madrid')).toBe('2026-09-27')
+    expect(clinicDateOf(lateUtc, 'UTC')).toBe('2026-09-26')
+    expect(clinicDateOf(lateUtc, 'Atlantic/Canary')).toBe('2026-09-27') // 00:30 WEST
+    expect(clinicDateOf(new Date('2026-09-26T22:30:00Z'), 'Atlantic/Canary')).toBe('2026-09-26') // 23:30 WEST
   })
 
   it('greets a Madrid patient born on the 27th at 23:30 UTC on the 26th, and not one born on the 26th', () => {
-    const today = localDateString(lateUtc, 'Europe/Madrid')
+    const today = clinicDateOf(lateUtc, 'Europe/Madrid')
     expect(isBirthdayOn('1990-09-27', today)).toBe(true)
     // What the UTC clock used to say was "today".
     expect(isBirthdayOn('1990-09-26', today)).toBe(false)

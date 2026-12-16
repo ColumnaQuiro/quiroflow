@@ -34,6 +34,35 @@ export const EARLIER_VISIT_SETTLE_HOURS = 24
 /** How long after an offer lapses the receptionist still reads a message as an answer to it. */
 export const EARLIER_VISIT_ANSWER_HOURS = 48
 
+/**
+ * The time a "Sí, adelantar" can still have after its offer lapsed, or null.
+ *
+ * An offer lapses after EARLIER_VISIT_REPLY_MINUTES so the time can go to
+ * somebody else, and a yes after that used to be told "Ese hueco ya no está
+ * disponible" whether or not it was: on 14 Dec 2026 a patient tapped it at
+ * 10:56, the offer had lapsed at 9:49, and the same Monday 17:45 was offered
+ * to someone else at 15:15. The time last offered is kept on the row
+ * (last_offered_starts_at, beside the visit it was offered against), so a
+ * late yes tries it again -- under the booking lock, which refuses it if it
+ * has gone -- as long as nothing else has happened since: still waiting
+ * (not declined, closed or moved by another offer), the visit still where it
+ * was when offered, and the time still far enough ahead to get there.
+ */
+export function lateAcceptTime(
+  row: { status: string; last_offered_starts_at: string | null; last_offered_visit_at: string | null },
+  visit: { status: string; starts_at: string; ends_at: string | null },
+  now: Date,
+): { startsAt: string; endsAt: string } | null {
+  if (row.status !== 'waiting' || visit.status !== 'booked') return null
+  if (!row.last_offered_starts_at || !row.last_offered_visit_at) return null
+  if (new Date(row.last_offered_visit_at).getTime() !== new Date(visit.starts_at).getTime()) return null
+  const start = new Date(row.last_offered_starts_at).getTime()
+  if (start - now.getTime() < EARLIER_VISIT_MIN_NOTICE_HOURS * 3600_000) return null
+  if (start >= new Date(visit.starts_at).getTime()) return null
+  const minutes = visit.ends_at ? Math.max(15, Math.round((new Date(visit.ends_at).getTime() - new Date(visit.starts_at).getTime()) / 60_000)) : 60
+  return { startsAt: new Date(start).toISOString(), endsAt: new Date(start + minutes * 60_000).toISOString() }
+}
+
 /** Whether the visit has kept its day long enough to be offered another. */
 export function visitSettled(visitChangedAt: string | Date | null | undefined, now: Date): boolean {
   if (!visitChangedAt) return true

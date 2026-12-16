@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatEur, formatTime } from '~/utils/billing'
-import { localDateStr, type BookedVisit, type CoveredVisit, type LogSessionChoice, type UnloggedVisit } from '~/utils/unloggedVisits'
+import type { BookedVisit, CoveredVisit, LogSessionChoice, UnloggedVisit } from '~/utils/unloggedVisits'
 
 // Logging a bono session: which visit it pays for, and what that does to the
 // bono, before anything is written.
@@ -42,10 +42,10 @@ const emit = defineEmits<{ confirm: [choice: LogSessionChoice]; cancel: [] }>()
 const t = useT()
 const { formatWeekdayDate } = useDates()
 
-const today = localDateStr()
+const today = calendarDateKey(new Date())
 const NEW = '__new__'
 
-const isToday = (v: UnloggedVisit) => localDateStr(new Date(v.starts_at)) === today
+const isToday = (v: UnloggedVisit) => calendarDateKey(new Date(v.starts_at)) === today
 // Never picked for anyone: a visit already paid at the walk-in price moves
 // that money onto the bono, which is a decision, not a default.
 const todaysVisit = computed(() => props.visits.find((v) => isToday(v) && !v.paidInvoice) ?? null)
@@ -55,8 +55,8 @@ const selected = ref<string | null>(null)
 const newDate = ref(today)
 
 // Visits already paid for on the day "not on the calendar" would record one.
-const coveredOnNewDate = computed(() => props.coveredVisits.filter((v) => localDateStr(new Date(v.starts_at)) === newDate.value))
-const coveredToday = computed(() => props.coveredVisits.some((v) => localDateStr(new Date(v.starts_at)) === today))
+const coveredOnNewDate = computed(() => props.coveredVisits.filter((v) => calendarDateKey(new Date(v.starts_at)) === newDate.value))
+const coveredToday = computed(() => props.coveredVisits.some((v) => calendarDateKey(new Date(v.starts_at)) === today))
 // Only today has bookings to warn about (loadUnloggedVisits).
 const bookedOnNewDate = computed(() => (newDate.value === today ? props.bookedToday : []))
 

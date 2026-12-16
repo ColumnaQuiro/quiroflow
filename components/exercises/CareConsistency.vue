@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { addDays, careStreak, dayOf } from '../../utils/careStreak'
+import { careStreak, dayOf } from '../../utils/careStreak'
+import { addDaysToDate } from '../../utils/clinicClock'
 
 // How the patient is doing at home, on the record under "Ejercicios en
 // casa": the streak their app shows them (Cuidarme, utils/careStreak.ts),
@@ -13,7 +14,7 @@ const supabase = useSupabaseClient()
 const active = ref<Set<string>>(new Set())
 const habitsThisWeek = ref(0)
 async function load() {
-  const since = addDays(dayOf(new Date()), -400)
+  const since = addDaysToDate(dayOf(new Date()), -400)
   const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString()
   const [ex, hb] = await Promise.all([
     supabase.from('patient_exercise_logs').select('done_on, patient_exercises!inner(patient_id)').eq('patient_exercises.patient_id', props.patientId).gte('done_on', since),

@@ -9,6 +9,7 @@ type RequestLog = Tables<'api_request_logs'>
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const today = useClinicToday()
 const { showToast } = useToast()
 
 // Revoked tokens too, so the log can still name what made an old call; the
@@ -86,7 +87,7 @@ async function exportLogs() {
       r.error_message,
     ])
     const { sheetCsv, saveSheetFile } = await import('~/utils/spreadsheetFile')
-    saveSheetFile(sheetCsv([header, ...body]), `api-requests-${new Date().toISOString().slice(0, 10)}.csv`)
+    saveSheetFile(sheetCsv([header, ...body]), `api-requests-${today.value}.csv`)
   } catch {
     showToast(t('Could not export the requests. Try again.', 'No se han podido exportar las solicitudes. Inténtalo de nuevo.'), 'error')
   } finally {
@@ -232,12 +233,12 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('API & Tokens', 'API y tokens')">
+    <UiPageHeader :title="t('API & Tokens', 'API y tokens')">
       <a :href="DEV_PORTAL_ORIGIN" target="_blank" rel="noopener" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">
         {{ t('API docs', 'Documentación') }} ↗
       </a>
       <UiBtn variant="primary" data-cy="token-new" @click="panelOpen = true">{{ t('New token', 'Nuevo token') }}</UiBtn>
-    </PageHeader>
+    </UiPageHeader>
     <div class="flex-1 overflow-y-auto">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

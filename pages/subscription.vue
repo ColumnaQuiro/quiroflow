@@ -749,7 +749,7 @@ async function addPaymentMethod() {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Subscription', 'Suscripción')" />
+    <UiPageHeader :title="t('Subscription', 'Suscripción')" />
 
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-16 pt-5 sm:px-6 lg:px-10 lg:pt-7">
       <div class="flex max-w-[1080px] flex-col gap-8">
@@ -769,7 +769,7 @@ async function addPaymentMethod() {
             <div class="min-w-0 flex-1">
               <div class="hidden items-center gap-1 lg:flex">
                 <h2 class="text-[22px] font-semibold tracking-tightTitle text-ink-900">{{ t('Subscription', 'Suscripción') }}</h2>
-                <SettingsHelpIcon :text="t('Your plan with QuiroFlow, what you pay and when. Only the account owner sees it.', 'Tu plan con QuiroFlow, lo que pagas y cuándo. Solo la ve el propietario de la cuenta.')" />
+                <UiHelpIcon :text="t('Your plan with QuiroFlow, what you pay and when. Only the account owner sees it.', 'Tu plan con QuiroFlow, lo que pagas y cuándo. Solo la ve el propietario de la cuenta.')" />
               </div>
               <p class="mt-1 text-[14px] text-ink-muted">
                 {{ store.accountName }}<template v-if="subscription.created_at"> · {{ t(`customer since ${formatLongDate(subscription.created_at)}`, `cliente desde el ${formatLongDate(subscription.created_at)}`) }}</template>

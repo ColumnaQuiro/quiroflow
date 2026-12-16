@@ -7,7 +7,7 @@ import { PRACTICEHUB_LISTS } from '~/utils/practicehubImport/types'
 // across every step it does, where the current step stands, and what each
 // finished step wrote. The tab can be closed at any point -- the job carries
 // on, and whoever started it gets an email when it ends. Every source uses it:
-// Quirocitas, PracticeHub and QuiroHiro (job.source).
+// Quirocitas, PracticeHub, QuiroHiro and Mindbody (job.source).
 const props = defineProps<{ job: ImportJobRow }>()
 const emit = defineEmits<{ cancel: [] }>()
 
@@ -54,6 +54,15 @@ function quirohiroListName(index: number): string {
   ][index] ?? ''
 }
 
+// The lists a Mindbody read walks, in order (MINDBODY_LISTS on the server).
+function mindbodyListName(index: number): string {
+  return [
+    t('site', 'centro'), t('locations', 'ubicaciones'), t('programs', 'programas'), t('session types', 'tipos de sesión'), t('staff', 'equipo'),
+    t('pricing options', 'opciones de precio'), t('contracts', 'contratos'), t('clients', 'clientes'), t('appointments', 'citas'), t('sales', 'ventas'),
+    t('class visits', 'visitas a clases'), t('packages and memberships', 'bonos y membresías'),
+  ][index] ?? ''
+}
+
 const now = computed(() => {
   const p = progress.value
   if (props.job.status === 'queued') return t('Starting…', 'Empezando…')
@@ -68,6 +77,12 @@ const now = computed(() => {
     return p.pageCount && (p.page ?? 1) > 1
       ? t(`Reading QuiroHiro: ${list}, ${nf.format(Math.min(p.page ?? 1, p.pageCount))} of ${nf.format(p.pageCount)}`, `Leyendo QuiroHiro: ${list}, ${nf.format(Math.min(p.page ?? 1, p.pageCount))} de ${nf.format(p.pageCount)}`)
       : t(`Reading QuiroHiro: ${list}…`, `Leyendo QuiroHiro: ${list}…`)
+  }
+  if (current.value === 'read' && source.value === 'mindbody') {
+    const list = mindbodyListName(p.listIndex ?? 0)
+    return p.pageCount && (p.page ?? 1) > 1
+      ? t(`Reading Mindbody: ${list}, ${nf.format(Math.min(p.page ?? 1, p.pageCount))} of ${nf.format(p.pageCount)}`, `Leyendo Mindbody: ${list}, ${nf.format(Math.min(p.page ?? 1, p.pageCount))} de ${nf.format(p.pageCount)}`)
+      : t(`Reading Mindbody: ${list}…`, `Leyendo Mindbody: ${list}…`)
   }
   if (current.value === 'read') {
     if (p.phase === 'patients' && p.total) return t(`Reading patients: ${nf.format(p.done ?? 0)} of ${nf.format(p.total)}`, `Leyendo pacientes: ${nf.format(p.done ?? 0)} de ${nf.format(p.total)}`) + (p.failed ? t(` · ${p.failed} could not be read`, ` · ${p.failed} sin leer`) : '')

@@ -440,13 +440,13 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Leads', 'Leads')">
+    <UiPageHeader :title="t('Leads', 'Leads')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <UiBtn v-if="hasGrowth" variant="secondary" size="sm" :disabled="loading || !listed.length" data-pdf-skip data-cy="leads-report-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
         <ReportsPdfButton v-if="hasGrowth" :target="pdfRoot" :title="t('Leads', 'Leads')" :range="range" :practitioner-id="null" :clinic-id="filters.clinicId || null" :extra="pdfExtra" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="leads-report" :data-ready="loading || !resolved ? undefined : 'true'">
       <div v-if="resolved && !hasGrowth" class="py-2" data-cy="leads-report-locked">
@@ -457,7 +457,7 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
 
       <template v-else>
         <div class="flex flex-wrap items-center gap-2" data-pdf-skip>
-          <ReportsDateRangeSelect v-model="range" />
+          <UiDateRangeSelect v-model="range" />
           <select v-model="filters.channel" :aria-label="t('Channel', 'Canal')" :class="dropdown(!!filters.channel)" data-cy="leads-report-channel">
             <option value="">{{ t('All channels', 'Todos los canales') }}</option>
             <option v-for="c in report.options.channels" :key="c" :value="c">{{ c }}</option>

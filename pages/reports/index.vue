@@ -164,13 +164,13 @@ async function createPage() {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Reports', 'Informes')">
+    <UiPageHeader :title="t('Reports', 'Informes')">
       <!-- A plain text button: the page-with-a-plus icon alone was too faint
         to be found. -->
       <UiBtn data-cy="report-page-new" class="outline-none focus-visible:shadow-focus" @click="openCreate()">
         {{ t('New report page', 'Nueva página de informes') }}
       </UiBtn>
-    </PageHeader>
+    </UiPageHeader>
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="mx-auto max-w-[1180px] px-4 pb-16 pt-6 sm:px-8 sm:pt-8">
         <p v-if="reportsPractitionerId" class="mb-5 flex items-center gap-2 text-[13px] text-ink-700" data-cy="reports-own-only-note">

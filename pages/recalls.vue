@@ -42,6 +42,7 @@ interface ContactLogRow {
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const today = useClinicToday()
 const { planWord } = useClinicType()
 const { formatShortDate } = useDates()
 const logAccess = useAccessLog()
@@ -724,7 +725,7 @@ async function exportCsv() {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
   const a = document.createElement('a')
   a.href = url
-  a.download = `recordatorios-${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = `recordatorios-${today.value}.csv`
   a.click()
   URL.revokeObjectURL(url)
   logAccess('export', null, { export: 'recalls', rows: rows.length })
@@ -758,7 +759,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
 
 <template>
   <div class="flex h-full flex-col" data-cy="recalls-page" :data-ready="ready ? 'true' : 'false'">
-    <PageHeader :title="t('Recalls', 'Recuperaciones')" />
+    <UiPageHeader :title="t('Recalls', 'Recuperaciones')" />
 
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-24 pt-5 sm:px-10 sm:pt-7">
       <!-- Tabs, an ink underline; the page's one action at the end of the row. -->

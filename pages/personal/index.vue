@@ -27,7 +27,7 @@ const tabs = computed(() => [
 
 <template>
   <div class="flex h-full flex-col" data-cy="staff-page">
-    <PageHeader :title="t('Staff', 'Personal')" :meta="t('Who is in, who is away, and what is waiting for you', 'Quién está, quién falta y qué te espera')" />
+    <UiPageHeader :title="t('Staff', 'Personal')" :meta="t('Who is in, who is away, and what is waiting for you', 'Quién está, quién falta y qué te espera')" />
 
     <div role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-4 sm:px-6">
       <button

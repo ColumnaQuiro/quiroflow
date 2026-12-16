@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A setting that is on or off, said in words: a title, what it does, and a
 // 44x26 switch -- the full-size one the redesigned settings pages use, where
-// SettingsToggle's 34x20 is under the 44px touch target. The whole row's text
+// UiSwitch's 34x20 is under the 44px touch target. The whole row's text
 // is the switch's label, so a screen reader hears what it turns on.
 
 // data-cy and the like belong on the switch, not the row around it.
@@ -34,7 +34,7 @@ function flip() {
     <div class="flex flex-1 flex-col gap-0.5">
       <span class="flex items-center gap-1">
         <strong :id="`${id}-title`" class="text-[14.5px] text-ink-900" :class="info ? 'font-normal' : ''">{{ title }}</strong>
-        <SettingsInfoTip v-if="info" :text="info" />
+        <UiInfoTip v-if="info" :text="info" />
       </span>
       <span v-if="description || $slots.default" :id="`${id}-desc`" class="text-[13px] leading-snug text-ink-500">
         <slot>{{ description }}</slot>

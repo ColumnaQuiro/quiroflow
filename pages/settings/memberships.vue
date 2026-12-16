@@ -154,7 +154,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-4 sm:g
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Memberships', 'Membresías')" />
+    <UiPageHeader :title="t('Memberships', 'Membresías')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -162,7 +162,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-4 sm:g
           <header class="flex items-center gap-3">
             <div class="flex flex-1 items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Memberships', 'Membresías') }}</h2>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="t(
                   'Recurring plans patients sign up to. Changing or removing a plan only affects those who join from now on; those already on it keep their price.',
                   'Planes recurrentes a los que se apuntan los pacientes. Cambiar o eliminar un plan solo afecta a quienes se apunten desde ahora; quienes ya lo tienen conservan su precio.',
@@ -207,7 +207,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-4 sm:g
     <!-- One plan, saved as it changes -->
     <SettingsSidePanel v-if="draft" :title="draft.id ? (current?.name ?? draft.name) : t('New plan', 'Nuevo plan')" cy="membership-form" @close="closePanel">
       <template v-if="current" #actions>
-        <SettingsRowMenu :name="current.name" cy="membership-more" :items="[{ label: t('Stop offering', 'Dejar de ofrecer'), action: remove, danger: true, cy: 'membership-remove' }]" />
+        <UiMenu :name="current.name" cy="membership-more" :items="[{ label: t('Stop offering', 'Dejar de ofrecer'), action: remove, danger: true, cy: 'membership-remove' }]" />
       </template>
 
       <section aria-labelledby="h-plan">

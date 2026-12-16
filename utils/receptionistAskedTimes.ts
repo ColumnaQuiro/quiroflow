@@ -79,6 +79,10 @@ const NOT_A_REQUEST = /\b(?:ya\s+)?tengo\s+(?:ya\s+)?(?:cita|consulta|hora)\b|\b
 // "entre las 16 y las 18", "16-18", "a partir de las 13", "antes de las 14".
 const BOUND = /\b(?:desde|hasta|antes\s+de|despues\s+de|a\s+partir\s+de|entre)\s+(?:las?\s+)?\d{1,2}(?:[:.h]\d{2})?(?:\s*h\b)?(?:\s+y\s+(?:las?\s+)?\d{1,2}(?:[:.h]\d{2})?)?|\b\d{1,2}(?:[:.]\d{2})?\s*(?:-|–|a)\s*\d{1,2}(?:[:.]\d{2})?\s*h?\b(?!\s*de\s)/g
 const WORK = /\b(?:entro|empiezo|comienzo|trabajo|curro|turno|salgo|estar\s+en\s+el\s+trabajo)\b/
+// The time of something else they have, said as the reason: "a las 3:30 tengo
+// una reunión en el colegio de la niña" was read as asking for 3:30 when she
+// wanted her Wednesday visit moved to "a eso de las 6" (14 Dec 2026).
+const OTHER_ENGAGEMENT = /\ba\s+las\s+\d{1,2}(?:[:.]\d{2})?\s+(?:tengo|me\s+toca|estoy|he\s+de|debo)\b[^.!?\n]*|\b(?:tengo|me\s+toca)\s+(?:una?\s+)?(?:reunion|clase|medico|examen|dentista|colegio|recoger|entrevista|cita\s+medica)\b[^.!?\n]{0,40}?\ba\s+las\s+\d{1,2}(?:[:.]\d{2})?/g
 
 /**
  * The exact days and times their messages ask for, or none: "¿el viernes 11
@@ -88,18 +92,21 @@ const WORK = /\b(?:entro|empiezo|comienzo|trabajo|curro|turno|salgo|estar\s+en\s
  * de las 13"), a visit they already have ("tengo cita el lunes a las 17:45")
  * and the hour they start or leave work ask for nothing.
  */
-export function askedTimes(words: string[], today: string): AskedTime[] {
+export function askedTimes(words: string[], today: string, opts: { sameTimeAs?: string | null } = {}): AskedTime[] {
   const out: AskedTime[] = []
   for (const message of words) {
     for (const sentence of fold(message).split(/(?<=[.!?\n])\s+/)) {
       if (NOT_A_REQUEST.test(sentence) || WORK.test(sentence)) continue
-      const s = sentence.replace(BOUND, ' ')
+      const s = sentence.replace(OTHER_ENGAGEMENT, ' ').replace(BOUND, ' ')
       const afternoon = /\bde\s+la\s+tarde\b|\bpor\s+la\s+tarde\b/.test(s)
       const times = new Set<string>()
-      for (const m of s.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b|\b([01]?\d|2[0-3])\s*hs?\b|\b(?:a|sobre|para|por)\s+las\s+([01]?\d|2[0-3])\b(?![:.]\d)|\bo\s+(?:a\s+)?las\s+([01]?\d|2[0-3])\b(?![:.]\d)/g)) {
+      for (const m of s.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b|\b([01]?\d|2[0-3])\s*hs?\b|\b(?:a|sobre|para|por|hacia|eso\s+de)\s+las\s+([01]?\d|2[0-3])\b(?![:.]\d)|\bo\s+(?:a\s+)?las\s+([01]?\d|2[0-3])\b(?![:.]\d)/g)) {
         if (m[1] !== undefined) times.add(pad(Number(m[1]), Number(m[2])))
         else times.add(pad(hourOfDay(Number(m[3] ?? m[4] ?? m[5]), afternoon), 0))
       }
+      // "El viernes a la misma hora": the time of the visit being moved
+      // (14 Dec 2026: offered two Tuesdays and nothing about the Friday).
+      if (opts.sameTimeAs && /\b(?:a\s+)?la\s+misma\s+hora\b/.test(s)) times.add(opts.sameTimeAs)
       if (!times.size) continue
       out.push({ dates: daysNamed(s, today), times: [...times].sort() })
     }
@@ -282,4 +289,26 @@ export function ownVisitsNote(stamps: string[]): string {
   if (!stamps.length) return ''
   const label = (stamp: string) => `${pairLabel({ date: stamp.slice(0, 10), time: stamp.slice(11, 16) })}`
   return `They already have ${stamps.length === 1 ? 'a visit' : 'visits'} in these days: ${stamps.map(label).join('; ')}. A time they hold is theirs, never "not free" to them. Never offer a time on a day they already have a visit. If they asked for times in days where they already have ${stamps.length === 1 ? 'one' : 'some'}, say so first ("ya tienes cita el …") and ask whether they want another as well.`
+}
+
+/**
+ * They say no because of the distance or the money: "me pilla muy lejos",
+ * "no me lo puedo permitir económicamente". A lead from an ad who said the
+ * first was sent the address, the parking and "¿qué días te vendrían
+ * mejor?", and a patient who said the second got a draft with the first
+ * visit's price (14 Dec 2026) -- insisting on a no, which Haiku did in its
+ * first trial too. Not when the same words also ask for a time or a price.
+ */
+export function declinesForDistanceOrMoney(text: string | null | undefined): 'distance' | 'money' | null {
+  const s = fold(text ?? '')
+  if (!s) return null
+  if (/\?|\b(?:cuanto|precio|hueco|cita\s+para|reservar|podria\s+ir|puedo\s+ir)\b/.test(s)) return null
+  if (/\b(?:me\s+(?:pilla|queda|coge)|esta|estais|queda)\s+(?:muy\s+|un\s+poco\s+|demasiado\s+|bastante\s+)?lejos\b|\bvivo\s+(?:muy\s+)?lejos\b|\b(?:too\s+far|far\s+away)\b/.test(s)) return 'distance'
+  if (/\bno\s+(?:me\s+lo\s+)?(?:puedo|podemos)\s+(?:permitir|pagar|asumir)\b|\b(?:economicamente|de\s+dinero)\s+no\s+(?:puedo|me\s+llega)\b|\bno\s+me\s+llega\s+(?:el\s+dinero|para)\b|\bcan(?:no|['’]?t)\s+afford\b/.test(s)) return 'money'
+  return null
+}
+
+/** What a reply that still offers times or a price is told after declinesForDistanceOrMoney. */
+export function declinedNote(why: 'distance' | 'money'): string {
+  return `They said no because ${why === 'distance' ? 'the clinic is too far for them' : 'they cannot afford it'}. Do not offer times, prices, the address or the parking, and ask nothing. Thank them in a few words${why === 'money' ? ', with understanding,' : ''} and leave the door open in one sentence.`
 }

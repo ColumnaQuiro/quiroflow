@@ -61,7 +61,7 @@ export function useStaffExercises(opts: { accountId: () => string | null | undef
 
   async function load() {
     loading.value = true
-    const weekAgo = new Date(Date.now() - 8 * 86_400_000).toISOString().slice(0, 10)
+    const weekAgo = clinicDaysAgo(8)
     const [{ data, error: readError }, { data: lib }] = await Promise.all([
       supabase
         .from('patient_exercises')

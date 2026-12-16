@@ -80,7 +80,7 @@ const meta = computed(() => {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="doc?.title ?? t('Form', 'Formulario')" :meta="meta">
+    <UiPageHeader :title="doc?.title ?? t('Form', 'Formulario')" :meta="meta">
       <UiBtn v-if="original" variant="secondary" data-cy="doc-signed-original" @click="openOriginal">
         {{ t('Signed original (PDF)', 'Original firmado (PDF)') }}
       </UiBtn>
@@ -93,7 +93,7 @@ const meta = computed(() => {
       >
         <UiChevron />{{ t('Patient record', 'Ficha del paciente') }}
       </NuxtLink>
-    </PageHeader>
+    </UiPageHeader>
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-4 sm:px-6">
       <UiEmptyState
         v-if="!loading && !doc"

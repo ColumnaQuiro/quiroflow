@@ -6,6 +6,11 @@
 // side is void_bono (20261201085241_void_bono.sql), which applies the choice in
 // one transaction; this decides what may be chosen, what is chosen by default,
 // and turns the choice into that function's arguments.
+//
+// A bono imported from PracticeHub has used sessions on its counter and no
+// session rows behind them ("imported sessions"). They count like any other:
+// "Count on another bono" carries them to the other bono's counter
+// (20261216063014_void_bono_carries_imported_sessions.sql).
 
 export type BonoVoidPayments = 'move' | 'keep' | 'delete'
 export type BonoVoidSessions = 'move' | 'drop'
@@ -22,6 +27,8 @@ export interface BonoVoidCandidate {
 export interface BonoVoidLinked {
   payments: { amount_cents: number; invoice_id: string | null }[]
   sessionCount: number
+  // Used sessions on the bono's counter with no row behind them.
+  importedSessions?: number
 }
 
 export interface BonoVoidPermissions {
@@ -34,7 +41,12 @@ export interface BonoVoidPermissions {
 export interface BonoVoidPlan {
   paymentCount: number
   paymentCents: number
+  // Session rows (sessions drawn on a visit).
   sessionCount: number
+  // Imported sessions: on the counter, no visit behind them.
+  importedSessions: number
+  // Both: what a target bono needs room for.
+  sessionTotal: number
   paymentOptions: BonoVoidPayments[]
   sessionOptions: BonoVoidSessions[]
   paymentTargets: BonoVoidCandidate[]
@@ -75,8 +87,10 @@ export function planBonoVoid(bonoId: string, linked: BonoVoidLinked, candidates:
   const paymentCount = linked.payments.length
   const paymentCents = linked.payments.reduce((sum, p) => sum + p.amount_cents, 0)
   const sessionCount = Math.max(linked.sessionCount, 0)
+  const importedSessions = Math.max(linked.importedSessions ?? 0, 0)
+  const sessionTotal = sessionCount + importedSessions
   // Room for every session at once: the function moves them together.
-  const sessionTargets = sessionCount > 0 ? open.filter((c) => sessionsLeft(c) >= sessionCount) : []
+  const sessionTargets = sessionTotal > 0 ? open.filter((c) => sessionsLeft(c) >= sessionTotal) : []
 
   const paymentOptions: BonoVoidPayments[] = []
   let blocked: BonoVoidPlan['blocked'] = null
@@ -92,7 +106,7 @@ export function planBonoVoid(bonoId: string, linked: BonoVoidLinked, candidates:
   }
 
   const sessionOptions: BonoVoidSessions[] = []
-  if (sessionCount > 0) {
+  if (sessionTotal > 0) {
     if (sessionTargets.length > 0) sessionOptions.push('move')
     sessionOptions.push('drop')
   }
@@ -101,6 +115,8 @@ export function planBonoVoid(bonoId: string, linked: BonoVoidLinked, candidates:
     paymentCount,
     paymentCents,
     sessionCount,
+    importedSessions,
+    sessionTotal,
     paymentOptions,
     sessionOptions,
     paymentTargets: paymentCount > 0 ? open : [],
@@ -140,7 +156,7 @@ export function bonoVoidArgs(bonoId: string, plan: BonoVoidPlan, choice: BonoVoi
 
   let sessions: BonoVoidSessions | null = null
   let sessionsTo: string | null = null
-  if (plan.sessionCount > 0) {
+  if (plan.sessionTotal > 0) {
     if (!choice.sessions || !plan.sessionOptions.includes(choice.sessions)) return { ok: false, reason: 'sessions' }
     sessions = choice.sessions
     if (sessions === 'move') {

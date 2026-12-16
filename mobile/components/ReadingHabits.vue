@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { HABIT_KINDS, kindLabel, newHabit, type HabitKind } from '../../utils/habits'
+import { HABIT_KINDS, habitKindLabel, newHabit, type HabitKind } from '../../utils/habits'
 
 // «Añadir a mis hábitos» under a reading the clinic sent: the habits the
 // clinic linked to it (learn_articles.habits, Ajustes › Lecturas) come
@@ -56,7 +56,7 @@ async function add() {
         :data-cy="`reading-habit-${k}`"
         @click="toggle(k)"
       >
-        <span v-if="already.has(k)" aria-hidden="true">✓</span>{{ kindLabel(k, lang) }}
+        <span v-if="already.has(k)" aria-hidden="true">✓</span>{{ habitKindLabel(k, lang) }}
       </button>
     </div>
     <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>

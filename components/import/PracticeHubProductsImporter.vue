@@ -46,12 +46,12 @@ async function go(dryRun: boolean) {
 
     <template v-else-if="!running">
       <div class="flex flex-wrap gap-2">
-        <button type="button" class="rounded-md border border-line-control bg-surface px-4 py-2 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="starting" data-cy="ph-products-preview" @click="go(true)">
+        <UiBtn :disabled="starting" data-cy="ph-products-preview" @click="go(true)">
           {{ t('Preview (writes nothing)', 'Vista previa (no escribe nada)') }}
-        </button>
-        <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="ph-products-start" @click="go(false)">
+        </UiBtn>
+        <UiBtn variant="primary" :disabled="starting" data-cy="ph-products-start" @click="go(false)">
           {{ t('Import products', 'Importar productos') }}
-        </button>
+        </UiBtn>
       </div>
       <p class="text-[12.5px] text-ink-muted">
         {{ t('It reads PracticeHub again first, which takes a few minutes on a large clinic. You can close this page.', 'Primero vuelve a leer PracticeHub, que en una clínica grande tarda unos minutos. Puedes cerrar esta página.') }}

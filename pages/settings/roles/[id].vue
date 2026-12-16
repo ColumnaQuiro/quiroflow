@@ -263,7 +263,7 @@ const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] 
 
 <template>
   <div class="relative flex h-full flex-col">
-    <PageHeader :title="t('Roles and permissions', 'Roles y permisos')" />
+    <UiPageHeader :title="t('Roles and permissions', 'Roles y permisos')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-32 sm:px-6 sm:pt-6">
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This role does not exist, or is not yours.', 'Este rol no existe o no es tuyo.')" data-cy="role-missing">
@@ -290,17 +290,17 @@ const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] 
               <span v-if="isSystem">· {{ t('Fixed', 'Fijo') }}</span>
             </template>
             <template v-if="!isSystem" #actions>
-              <SettingsMoreMenu :label="t('More actions: duplicate or delete', 'Más acciones: duplicar o eliminar')" cy="role-more">
-                <SettingsMoreMenuItem data-cy="role-duplicate" :disabled="duplicating" :note="t('A new role with the same permissions, to adjust.', 'Un rol nuevo con los mismos permisos, para ajustarlo.')" @select="duplicate">{{ t('Duplicate', 'Duplicar') }}</SettingsMoreMenuItem>
-                <SettingsMoreMenuItem
+              <UiMenu :label="t('More actions: duplicate or delete', 'Más acciones: duplicar o eliminar')" cy="role-more">
+                <UiMenuItem data-cy="role-duplicate" :disabled="duplicating" :note="t('A new role with the same permissions, to adjust.', 'Un rol nuevo con los mismos permisos, para ajustarlo.')" @select="duplicate">{{ t('Duplicate', 'Duplicar') }}</UiMenuItem>
+                <UiMenuItem
                   data-cy="role-delete"
                   danger
                   :note="hasHolders ? t('Whoever has it moves to another role first, so nobody is left without permissions.', 'Antes se pasa a otro rol a quien lo tiene, para que nadie se quede sin permisos.') : t('Nobody has it, so it can be deleted straight away.', 'Nadie lo tiene, así que se puede eliminar directamente.')"
                   @select="openDelete"
                 >
                   {{ t('Delete', 'Eliminar') }}
-                </SettingsMoreMenuItem>
-              </SettingsMoreMenu>
+                </UiMenuItem>
+              </UiMenu>
             </template>
           </SettingsDetailHeader>
 
@@ -331,7 +331,7 @@ const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] 
               </span>
             </label>
             <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
-              <span class="inline-flex items-center gap-1">{{ t('Description', 'Descripción') }}<SettingsInfoTip :text="t('Shown on the roles list and when choosing someone\'s role.', 'Se ve en la lista de roles y al elegir el rol de alguien.')" /></span>
+              <span class="inline-flex items-center gap-1">{{ t('Description', 'Descripción') }}<UiInfoTip :text="t('Shown on the roles list and when choosing someone\'s role.', 'Se ve en la lista de roles y al elegir el rol de alguien.')" /></span>
               <input v-model="description" data-cy="role-description" type="text" maxlength="300" :placeholder="descriptionPlaceholder" :disabled="isSystem" :class="[inputClass, 'border-line-control']" @change="saveDescription" />
             </label>
           </section>

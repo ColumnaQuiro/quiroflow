@@ -88,7 +88,7 @@ async function save(update: Record<string, unknown>): Promise<boolean> {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Patient app', 'App de pacientes')" />
+    <UiPageHeader :title="t('Patient app', 'App de pacientes')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

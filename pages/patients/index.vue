@@ -44,6 +44,7 @@ type Patient = Pick<
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const today = useClinicToday()
 // Home exercises the clinic switched off (Settings › Clinic type) cannot be assigned in bulk.
 const clinicType = useClinicType()
 // The «Ejemplo» mark, and which do-not-contact pills it replaces (useSampleData).
@@ -841,7 +842,7 @@ async function exportCsv() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `patients-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = `patients-${today.value}.csv`
     a.click()
     URL.revokeObjectURL(url)
     logAccess('export', null, { export: 'patient_list', rows: rows.length })
@@ -1059,7 +1060,7 @@ function tagTone(tag: string) {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader
+    <UiPageHeader
       :title="t('Patients', 'Pacientes')"
       :meta="loadedOnce ? (totalCount === 1 ? t('1 patient', '1 paciente') : t(`${totalCount} patients · ${patients.length} shown`, `${totalCount} pacientes · ${patients.length} en pantalla`)) : undefined"
     >
@@ -1093,7 +1094,7 @@ function tagTone(tag: string) {
           <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
         </svg>
       </button>
-    </PageHeader>
+    </UiPageHeader>
 
     <PatientsAddPatientModal
       v-if="showAddPatient"

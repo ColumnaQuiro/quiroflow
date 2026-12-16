@@ -47,25 +47,25 @@ onMounted(async () => {
   loading.value = false
 })
 
-const today = new Date().toISOString().slice(0, 10)
+const today = useClinicToday()
 
 const rows = computed(() =>
   thirdParties.value
-    .map((tp) => ({ ...tp, aged: agedOutstanding(charges.value.filter((c) => c.third_party_id === tp.id), today) }))
+    .map((tp) => ({ ...tp, aged: agedOutstanding(charges.value.filter((c) => c.third_party_id === tp.id), today.value) }))
     .filter((r) => r.active || r.aged.total > 0)
     .sort((a, b) => b.aged.total - a.aged.total || a.name.localeCompare(b.name)),
 )
-const totals = computed<AgedTotals>(() => agedOutstanding(charges.value, today))
+const totals = computed<AgedTotals>(() => agedOutstanding(charges.value, today.value))
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Third parties', 'Terceros')" :meta="t('What insurers, mutuas and companies owe', 'Lo que deben aseguradoras, mutuas y empresas')">
+    <UiPageHeader :title="t('Third parties', 'Terceros')" :meta="t('What insurers, mutuas and companies owe', 'Lo que deben aseguradoras, mutuas y empresas')">
       <div class="flex items-center gap-3">
         <NuxtLink to="/billing" class="inline-flex h-9 items-center gap-1 text-[13px] text-ink-muted2 hover:text-ink-600 touch:h-11"><UiChevron />{{ t('Billing', 'Facturación') }}</NuxtLink>
         <UiBtn @click="navigateTo('/settings/third-parties')">{{ t('Manage', 'Gestionar') }}</UiBtn>
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="tp-aged" :data-ready="loading ? undefined : 'true'">
       <p v-if="loadError" role="alert" class="mb-4 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13px] text-danger-text">{{ loadError }}</p>

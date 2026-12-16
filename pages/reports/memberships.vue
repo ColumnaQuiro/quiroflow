@@ -101,12 +101,12 @@ function membershipStatusLabel(status: string) {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Memberships', 'Membresías')">
+    <UiPageHeader :title="t('Memberships', 'Membresías')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Memberships', 'Membresías')" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <p class="text-[13px] text-ink-muted2">{{ t('Manual and Stripe autopay combined.', 'Combina pagos manuales y cobro automático de Stripe.') }}</p>

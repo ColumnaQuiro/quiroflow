@@ -463,11 +463,11 @@ const languageName = (code: string) => docLanguageName(code, t)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="articleId ? t('Edit reading', 'Editar lectura') : t('New reading', 'Nueva lectura')" :meta="dirty ? t('Unsaved changes', 'Cambios sin guardar') : undefined">
+    <UiPageHeader :title="articleId ? t('Edit reading', 'Editar lectura') : t('New reading', 'Nueva lectura')" :meta="dirty ? t('Unsaved changes', 'Cambios sin guardar') : undefined">
       <NuxtLink to="/settings/education" class="text-[13px] font-normal text-ink-500 hover:text-ink-800" data-cy="learn-back">‹ {{ t('Education', 'Educación') }}</NuxtLink>
       <UiBtn :aria-pressed="preview" data-cy="learn-preview" @click="preview = !preview">{{ preview ? t('Edit', 'Editar') : t('Preview', 'Vista previa') }}</UiBtn>
       <UiBtn variant="primary" :disabled="saving || phase !== 'ready'" data-cy="learn-save" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 overflow-y-auto">
       <p v-if="phase === 'missing'" class="p-6 text-[14px] text-ink-700">{{ t('This article no longer exists.', 'Esta lectura ya no existe.') }}</p>
@@ -586,7 +586,7 @@ const languageName = (code: string) => docLanguageName(code, t)
           <div class="flex flex-col gap-2 pb-3" data-cy="learn-visibility">
             <span class="flex items-center gap-1 text-[14px] text-ink-900">
               {{ t('Who sees it', 'Quién la ve') }}
-              <SettingsHelpIcon :text="t('Whoever you send it to, from their record; or every patient, in their app and portal under Habits and advice.', 'A quien se la envíes, desde su ficha; o todos los pacientes, en su app y su portal, en «Hábitos y consejos».')" />
+              <UiHelpIcon :text="t('Whoever you send it to, from their record; or every patient, in their app and portal under Habits and advice.', 'A quien se la envíes, desde su ficha; o todos los pacientes, en su app y su portal, en «Hábitos y consejos».')" />
             </span>
             <div class="grid grid-cols-2 rounded-ctl border border-line-control p-0.5" role="group" :aria-label="t('Who sees it', 'Quién la ve')">
               <button type="button" :aria-pressed="!form.visible_to_patients" class="h-8 rounded-[6px] text-[13px] touch:h-10" :class="!form.visible_to_patients ? 'bg-ink-900 text-surface' : 'text-ink-700 hover:bg-surface-subtle'" data-cy="learn-visible-sent" @click="form.visible_to_patients = false">{{ t('Whoever you send it to', 'A quien se la envíes') }}</button>
@@ -595,7 +595,7 @@ const languageName = (code: string) => docLanguageName(code, t)
             <label v-if="canAnnounce" class="flex items-center gap-2 text-[13.5px] text-ink-900" data-cy="learn-announce">
               <input v-model="form.announce" type="checkbox" class="h-4 w-4 accent-ink-900" data-cy="learn-announce-check" />
               {{ t('Tell them when it is published', 'Avisar al publicar') }} · {{ t(`${appPatients} patients with the app`, `${appPatients} pacientes con la app`) }}
-              <SettingsHelpIcon :text="t('One notification, when you save. Editing it later never sends another.', 'Un solo aviso, al guardar. Si la editas después, no se repite.')" />
+              <UiHelpIcon :text="t('One notification, when you save. Editing it later never sends another.', 'Un solo aviso, al guardar. Si la editas después, no se repite.')" />
             </label>
             <p v-else-if="form.visible_to_patients && announcedAt" class="text-[12.5px] text-ink-muted" data-cy="learn-announced">{{ t(`Patients were told on ${new Date(announcedAt).toLocaleDateString('en-GB')}.`, `Se avisó a los pacientes el ${new Date(announcedAt).toLocaleDateString('es-ES')}.`) }}</p>
           </div>
@@ -604,7 +604,7 @@ const languageName = (code: string) => docLanguageName(code, t)
           <section class="flex flex-col gap-2 border-t border-line-row py-3" data-cy="learn-tags">
             <span class="flex items-center gap-1 text-[14px] text-ink-900">
               {{ t('Tags', 'Etiquetas') }}
-              <SettingsHelpIcon :text="t(`The ${Object.keys(LEARN_TAGS).length} that come with QuiroFlow also suggest readings from the reason for visit; yours group and filter the library.`, `Las ${Object.keys(LEARN_TAGS).length} de QuiroFlow además sugieren lecturas según el motivo de consulta; las vuestras agrupan y filtran la biblioteca.`)" />
+              <UiHelpIcon :text="t(`The ${Object.keys(LEARN_TAGS).length} that come with QuiroFlow also suggest readings from the reason for visit; yours group and filter the library.`, `Las ${Object.keys(LEARN_TAGS).length} de QuiroFlow además sugieren lecturas según el motivo de consulta; las vuestras agrupan y filtran la biblioteca.`)" />
             </span>
             <div class="flex flex-wrap items-center gap-1.5">
               <button v-for="key in form.tags" :key="key" type="button" aria-pressed="true" :class="pill" :title="t('Remove', 'Quitar')" :data-cy="`learn-tag-${key}`" @click="toggleTag(key)">{{ learnTagLabel(key) }} <span aria-hidden="true" class="ml-1 text-ink-faint">✕</span></button>
@@ -637,7 +637,7 @@ const languageName = (code: string) => docLanguageName(code, t)
           <section class="flex flex-col gap-2 border-t border-line-row py-3" data-cy="learn-habits">
             <span class="flex items-center gap-1 text-[14px] text-ink-900">
               {{ t('Habits', 'Hábitos') }}
-              <SettingsHelpIcon :text="t('The app’s habits this reading goes with. Under the reading, the patient sees «Add to my habits»; in My habits, each one links back to it.', 'Los hábitos de la app con los que va esta lectura. Debajo de la lectura, el paciente ve «Añadir a mis hábitos»; en Mis hábitos, cada uno enlaza con ella.')" />
+              <UiHelpIcon :text="t('The app’s habits this reading goes with. Under the reading, the patient sees «Add to my habits»; in My habits, each one links back to it.', 'Los hábitos de la app con los que va esta lectura. Debajo de la lectura, el paciente ve «Añadir a mis hábitos»; en Mis hábitos, cada uno enlaza con ella.')" />
             </span>
             <div class="flex flex-wrap items-center gap-1.5">
               <button v-for="h in form.habits" :key="h" type="button" :class="pill" :title="t('Remove', 'Quitar')" :data-cy="`learn-habit-${h}`" @click="form.habits = form.habits.filter((x) => x !== h)">{{ HABIT_LABELS[h] ?? h }} <span aria-hidden="true" class="ml-1 text-ink-faint">✕</span></button>
@@ -652,7 +652,7 @@ const languageName = (code: string) => docLanguageName(code, t)
           <div class="flex items-center justify-between border-t border-line-row py-3 text-[14px]">
             <span class="flex items-center gap-1 text-ink-900">
               {{ t('Reading time', 'Tiempo de lectura') }}
-              <SettingsHelpIcon :text="t('Worked out from the text, at about 200 words a minute. It is what the patient sees beside the title.', 'Se calcula con el texto, a unas 200 palabras por minuto. Es lo que ve el paciente junto al título.')" />
+              <UiHelpIcon :text="t('Worked out from the text, at about 200 words a minute. It is what the patient sees beside the title.', 'Se calcula con el texto, a unas 200 palabras por minuto. Es lo que ve el paciente junto al título.')" />
             </span>
             <span class="tabular-nums text-ink-700" data-cy="learn-minutes">{{ estimated ? `${estimated} min` : '—' }}</span>
           </div>

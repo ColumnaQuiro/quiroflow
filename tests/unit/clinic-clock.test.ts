@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { clinicDateOf, localDay, nextDate, startOfLocalDate, wallClock, zoneOffsetMinutes } from '../../utils/clinicClock'
+import { clinicDateOf, clinicDaysAgo, clinicToday, localDay, nextDate, startOfLocalDate, wallClock, zoneOffsetMinutes } from '../../utils/clinicClock'
 
 // The same-day automation runs at 9:00 where each clinic is, over that
 // clinic's own day (server/api/automations/same-day-cron.post.ts).
@@ -78,5 +78,27 @@ describe('Kept formatters', () => {
     for (let i = 0; i < 10_000; i++) clinicDateOf(new Date(1_700_000_000_000 + i * 3_600_000), 'Europe/Madrid')
     // Rebuilt per call this was ~0.9 s on a laptop; kept, ~0.03 s.
     expect(performance.now() - started).toBeLessThan(400)
+  })
+})
+
+// toISOString() is today in UTC: in Spain that is still yesterday until 01:00
+// (02:00 in summer), which is the hour these exist for.
+describe('Today at the clinic', () => {
+  const justAfterMidnight = new Date('2026-12-01T23:30:00Z') // 00:30 on 2 Dec in Madrid
+
+  it('is the clinic\'s date, not UTC\'s', () => {
+    expect(justAfterMidnight.toISOString().slice(0, 10)).toBe('2026-12-01')
+    expect(clinicToday('Europe/Madrid', justAfterMidnight)).toBe('2026-12-02')
+    expect(clinicToday('Atlantic/Canary', justAfterMidnight)).toBe('2026-12-01')
+  })
+
+  it('reads Madrid when no zone is given', () => {
+    expect(clinicToday(undefined, justAfterMidnight)).toBe('2026-12-02')
+  })
+
+  it('counts days back from the clinic\'s today, across a month', () => {
+    expect(clinicDaysAgo(8, 'Europe/Madrid', justAfterMidnight)).toBe('2026-11-24')
+    expect(clinicDaysAgo(2, 'Europe/Madrid', justAfterMidnight)).toBe('2026-11-30')
+    expect(clinicDaysAgo(-30, 'Europe/Madrid', justAfterMidnight)).toBe('2027-01-01')
   })
 })

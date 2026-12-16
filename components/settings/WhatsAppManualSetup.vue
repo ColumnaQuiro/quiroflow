@@ -85,7 +85,7 @@ async function save() {
   }
 }
 
-const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-500 focus:outline-none'
+const inputClass = `${UI_CONTROL_CLASS} w-full`
 const row = 'flex flex-col gap-1.5 border-t border-line-row py-3.5'
 </script>
 

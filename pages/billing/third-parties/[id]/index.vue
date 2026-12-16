@@ -75,8 +75,8 @@ async function load() {
 }
 onMounted(load)
 
-const today = new Date().toISOString().slice(0, 10)
-const aged = computed(() => agedOutstanding(charges.value, today))
+const today = useClinicToday()
+const aged = computed(() => agedOutstanding(charges.value, today.value))
 const visibleCharges = computed(() => (show.value === 'open' ? charges.value.filter((c) => chargeOutstandingCents(c) > 0) : charges.value))
 const openChargesOldestFirst = computed(() =>
   charges.value.filter((c) => chargeOutstandingCents(c) > 0).sort((a, b) => a.service_date.localeCompare(b.service_date) || a.id.localeCompare(b.id)),
@@ -92,7 +92,7 @@ const methodLabel = (m: string) =>
 
 const paying = ref(false)
 const payAmount = ref('')
-const payDate = ref(today)
+const payDate = ref(today.value)
 const payMethod = ref('transfer')
 const payReference = ref('')
 const payNotes = ref('')
@@ -112,7 +112,7 @@ function startPayment() {
   payAmount.value = ''
   payReference.value = ''
   payNotes.value = ''
-  payDate.value = today
+  payDate.value = today.value
   payMethod.value = 'transfer'
   paying.value = true
   spread()
@@ -145,7 +145,7 @@ async function savePayment() {
   const { error } = await supabase.rpc('record_third_party_payment', {
     p_third_party_id: id.value,
     p_amount_cents: payCents.value,
-    p_received_on: payDate.value || today,
+    p_received_on: payDate.value || today.value,
     p_method: payMethod.value,
     p_reference: payReference.value,
     p_notes: payNotes.value,
@@ -191,12 +191,12 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2 text-[
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="thirdParty?.name ?? t('Third party', 'Tercero')" :meta="thirdParty ? thirdPartyKindLabel(thirdParty.kind, t) + (thirdParty.tax_id ? ` · ${thirdParty.tax_id}` : '') : ''">
+    <UiPageHeader :title="thirdParty?.name ?? t('Third party', 'Tercero')" :meta="thirdParty ? thirdPartyKindLabel(thirdParty.kind, t) + (thirdParty.tax_id ? ` · ${thirdParty.tax_id}` : '') : ''">
       <div class="flex items-center gap-3">
         <NuxtLink to="/billing/third-parties" class="inline-flex h-9 items-center gap-1 text-[13px] text-ink-muted2 hover:text-ink-600 touch:h-11"><UiChevron />{{ t('Third parties', 'Terceros') }}</NuxtLink>
         <UiBtn v-if="can('payments_allocate')" variant="primary" data-cy="tp-record-payment" @click="startPayment">{{ t('Record payment', 'Registrar cobro') }}</UiBtn>
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 space-y-4 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="tp-detail" :data-ready="loading ? undefined : 'true'">
       <!-- Skeletons until loaded: every tile read "0,00 €" while the charges

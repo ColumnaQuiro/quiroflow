@@ -158,7 +158,7 @@ const hint = 'text-[13px] leading-snug text-ink-500'
             <span class="h-[7px] w-[7px] shrink-0 rounded-full" :class="dot(r)" aria-hidden="true" />
             {{ statusWords(r) }}
           </span>
-          <SettingsRowMenu v-if="menu(r).length" :items="menu(r)" :name="humanTemplateName(r.name)" cy="whatsapp-template-menu" />
+          <UiMenu v-if="menu(r).length" :items="menu(r)" :name="humanTemplateName(r.name)" cy="whatsapp-template-menu" />
           <span v-else class="w-[34px] shrink-0" />
         </li>
       </ul>

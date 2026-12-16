@@ -458,12 +458,12 @@ const labelCol = 'flex min-w-[200px] flex-1 flex-col gap-0.5 text-[14.5px] text-
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'pb-1.5 text-[17px] font-medium tracking-tightTitle text-ink-900'
 const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
+const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Online Booking', 'Reserva online')" />
+    <UiPageHeader :title="t('Online Booking', 'Reserva online')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -493,9 +493,9 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               <NuxtLink v-if="status === 'no-types'" to="/settings/appointment-types" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 touch:h-11" data-cy="booking-choose-types">
                 {{ t('Choose types', 'Elegir tipos') }}
               </NuxtLink>
-              <button v-else-if="status === 'closed'" type="button" :disabled="savingClinics || bookingClinics.length === 0" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 disabled:opacity-50 touch:h-11" data-cy="booking-open" @click="openBooking">
+              <UiBtn v-else-if="status === 'closed'" variant="strong" size="sm" :disabled="savingClinics || bookingClinics.length === 0" data-cy="booking-open" @click="openBooking">
                 {{ t('Enable', 'Habilitar') }}
-              </button>
+              </UiBtn>
               <button v-else type="button" :disabled="savingClinics" class="inline-flex h-8 items-center rounded-ctl px-3 text-[13.5px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11" data-cy="booking-close" @click="closing = true">
                 {{ t('Close', 'Cerrar') }}
               </button>
@@ -537,7 +537,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                     </NuxtLink>
                     <!-- One clinic opens and closes from the box at the top; with
                          several, each can be open or not on its own. -->
-                    <SettingsToggle
+                    <UiSwitch
                       v-if="multiClinic"
                       tone="ink"
                       data-cy="booking-clinic-toggle"
@@ -642,7 +642,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                       <span :id="`${s.key}-label`">{{ s.label }}</span>
                       <span v-if="s.hint" :class="hint">{{ s.hint }}</span>
                     </div>
-                    <SettingsToggle tone="ink" :data-cy="`booking-show-${s.key}`" :model-value="s.shown" :aria-labelledby="`${s.key}-label`" @update:model-value="s.set" />
+                    <UiSwitch tone="ink" :data-cy="`booking-show-${s.key}`" :model-value="s.shown" :aria-labelledby="`${s.key}-label`" @update:model-value="s.set" />
                   </div>
                 </section>
 
@@ -678,7 +678,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                       {{ codeOff(c) }}
                       <span :class="hint">{{ codeMeta(c) }}</span>
                     </div>
-                    <SettingsToggle tone="ink" :model-value="c.active" :aria-label="t(`${c.code} active`, `${c.code} activo`)" @update:model-value="toggleCodeActive(c)" />
+                    <UiSwitch tone="ink" :model-value="c.active" :aria-label="t(`${c.code} active`, `${c.code} activo`)" @update:model-value="toggleCodeActive(c)" />
                     <button type="button" :class="iconBtn" :aria-label="t(`Delete ${c.code}`, `Eliminar ${c.code}`)" data-cy="code-delete" @click="deletingCode = c">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
                     </button>
@@ -701,7 +701,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                       <span id="referrals-label">{{ t('Each patient gets their own link', 'Cada paciente tiene su propio enlace') }}</span>
                       <span :class="hint">{{ t('In the app and the portal. Someone new who books through it is saved as referred by them, and the "patient referred" automations run.', 'En la app y el portal. Quien reserve por primera vez con él queda guardado como recomendado por esa persona, y se lanzan las automatizaciones de «paciente recomendado».') }}</span>
                     </div>
-                    <SettingsToggle v-model="referralsOn" tone="ink" aria-labelledby="referrals-label" data-cy="settings-referrals-toggle" />
+                    <UiSwitch v-model="referralsOn" tone="ink" aria-labelledby="referrals-label" data-cy="settings-referrals-toggle" />
                   </div>
                   <div v-if="referralsOn" :class="row">
                     <label for="referral-reward" :class="labelCol">

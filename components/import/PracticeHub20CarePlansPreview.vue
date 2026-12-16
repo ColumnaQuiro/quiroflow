@@ -111,9 +111,9 @@ function becomes(o: CarePlanOutcome): string {
       {{ t('For a clinic on PracticeHub 2.0, its bonos and memberships are care plans there. This reads them through the PracticeHub API and shows what each would become in QuiroFlow. It is read-only: nothing is written yet.', 'En una clínica que ya está en PracticeHub 2.0, sus bonos y membresías son planes de cuidados. Esto los lee con la PracticeHub API y muestra en qué se convertiría cada uno en QuiroFlow. Solo lectura: todavía no escribe nada.') }}
     </p>
     <div class="flex flex-wrap items-center gap-3">
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="running || !hydrated" data-cy="ph20-read" @click="run">
+      <UiBtn variant="primary" :disabled="running || !hydrated" data-cy="ph20-read" @click="run">
         {{ running ? progress || t('Reading…', 'Leyendo…') : t('Read 2.0 care plans', 'Leer planes 2.0') }}
-      </button>
+      </UiBtn>
       <label class="flex items-center gap-2 text-sm text-ink-700">
         <input v-model="includeFinished" type="checkbox" :disabled="running" />
         {{ t('Include finished and cancelled', 'Incluir terminados y cancelados') }}

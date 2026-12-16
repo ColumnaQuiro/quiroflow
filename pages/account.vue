@@ -372,7 +372,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
 
 <template>
   <div class="flex h-full flex-col" data-cy="account-page" :data-ready="ready ? 'true' : 'false'">
-    <PageHeader :title="t('My account', 'Mi cuenta')" />
+    <UiPageHeader :title="t('My account', 'Mi cuenta')" />
     <div class="flex-1 overflow-y-auto bg-surface-page">
       <div class="mx-auto flex max-w-[1000px] gap-10 px-4 pb-32 pt-5 sm:px-6 lg:pt-8">
         <!-- Section index: a column of anchors on a wide screen -->

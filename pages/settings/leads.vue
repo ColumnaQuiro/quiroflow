@@ -96,9 +96,9 @@ const STAGES = computed(() => [
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Leads', 'Leads')">
+    <UiPageHeader :title="t('Leads', 'Leads')">
       <UiBtn variant="primary" :disabled="saving || loading" data-test="save-lead-settings" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save changes', 'Guardar cambios') }}</UiBtn>
-    </PageHeader>
+    </UiPageHeader>
     <div class="flex-1 overflow-y-auto">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

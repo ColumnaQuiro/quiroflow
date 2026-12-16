@@ -343,7 +343,7 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-5
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Team', 'Equipo')" />
+    <UiPageHeader :title="t('Team', 'Equipo')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -361,7 +361,7 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-5
               <span role="progressbar" :aria-label="t('Seats used', 'Plazas usadas')" :aria-valuenow="practitionersInUse" aria-valuemin="0" :aria-valuemax="seatAllowance" class="h-1 w-24 overflow-hidden rounded-full bg-line-row">
                 <span class="block h-full bg-ink-900" :style="{ width: `${Math.min(100, (practitionersInUse / Math.max(1, seatAllowance)) * 100)}%` }" />
               </span>
-              <SettingsInfoTip :text="t('Staff who do not see patients take no seat.', 'El personal que no atiende pacientes no ocupa plaza.')" />
+              <UiInfoTip :text="t('Staff who do not see patients take no seat.', 'El personal que no atiende pacientes no ocupa plaza.')" />
               <NuxtLink to="/subscription" class="text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('Add seats', 'Añadir plazas') }}</NuxtLink>
             </p>
           </header>
@@ -438,7 +438,7 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-5
           <section v-if="invites.length" aria-labelledby="h-invites" data-cy="team-invites">
             <h2 id="h-invites" class="flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900">
               {{ t('Pending invites', 'Invitaciones pendientes') }}
-              <SettingsInfoTip :text="t('Whoever opens the link joins with that role. Invites do not expire: revoke the ones you no longer want.', 'Quien abra el enlace entra con ese rol. Las invitaciones no caducan: revoca las que ya no quieras.')" />
+              <UiInfoTip :text="t('Whoever opens the link joins with that role. Invites do not expire: revoke the ones you no longer want.', 'Quien abra el enlace entra con ese rol. Las invitaciones no caducan: revoca las que ya no quieras.')" />
             </h2>
             <div v-for="(inv, n) in invites" :key="inv.id" class="flex min-h-[60px] flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-row py-2.5" :class="n === invites.length - 1 ? 'border-b' : ''" data-cy="team-invite-row">
               <span class="flex min-w-[220px] flex-1 flex-col gap-0.5">
@@ -461,7 +461,7 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-5
           <section v-if="importedNames.length" id="importados" aria-labelledby="h-imported" class="scroll-mt-4" data-cy="team-imported">
             <h2 id="h-imported" class="flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900">
               {{ t('Imported names not linked', 'Nombres importados sin vincular') }}
-              <SettingsInfoTip :text="t('Appointments imported from PracticeHub that only carry the practitioner\'s name. Link them to someone on the team, or invite that person so they become theirs when they join.', 'Citas importadas de PracticeHub que solo traen el nombre del profesional. Vincúlalas a alguien del equipo, o invítale para que sean suyas al entrar.')" />
+              <UiInfoTip :text="t('Appointments imported from PracticeHub that only carry the practitioner\'s name. Link them to someone on the team, or invite that person so they become theirs when they join.', 'Citas importadas de PracticeHub que solo traen el nombre del profesional. Vincúlalas a alguien del equipo, o invítale para que sean suyas al entrar.')" />
             </h2>
             <div v-for="(n, k) in importedNames" :key="n.name" class="flex min-h-[60px] flex-wrap items-center gap-2.5 border-t border-line-row py-2.5" :class="k === importedNames.length - 1 ? 'border-b' : ''" data-cy="team-imported-row" :data-name="n.name">
               <span class="flex min-w-[180px] flex-1 flex-col gap-0.5">
@@ -488,9 +488,9 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-5
             <div class="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-1 border-y border-line-row py-2">
               <span class="flex min-w-0 flex-1 items-center gap-1 text-[14.5px] text-ink-900">
                 {{ t('Require two-factor authentication', 'Exigir verificación en dos pasos') }}
-                <SettingsInfoTip :text="t('Everyone on the team signs in with their password and a 6-digit code from an authenticator app. Anyone who has not set it up is asked to the next time they open QuiroFlow.', 'Todo el equipo inicia sesión con su contraseña y un código de 6 dígitos de una app de autenticación. A quien no lo tenga configurado se le pedirá la próxima vez que abra QuiroFlow.')" />
+                <UiInfoTip :text="t('Everyone on the team signs in with their password and a 6-digit code from an authenticator app. Anyone who has not set it up is asked to the next time they open QuiroFlow.', 'Todo el equipo inicia sesión con su contraseña y un código de 6 dígitos de una app de autenticación. A quien no lo tenga configurado se le pedirá la próxima vez que abra QuiroFlow.')" />
               </span>
-              <SettingsToggle
+              <UiSwitch
                 :model-value="requireTwoFactor"
                 tone="ink"
                 :disabled="loading || savingRequirement || (!requireTwoFactor && !myTwoFactorVerified)"

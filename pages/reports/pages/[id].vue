@@ -370,7 +370,7 @@ const meta = computed(() => {
       <div class="flex min-h-0 flex-1">
         <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
           <div class="flex flex-wrap items-center gap-2">
-            <ReportsDateRangeSelect v-model="range" :presets="PERIODS.map((p) => p.preset)" />
+            <UiDateRangeSelect v-model="range" :presets="PERIODS.map((p) => p.preset)" />
             <select v-model="compare" data-cy="report-page-compare" class="h-8 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-500 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11" :aria-label="t('Compare with', 'Comparar con')">
               <option value="previous_period">{{ t('Compare: previous period', 'Comparar: periodo anterior') }}</option>
               <option value="previous_year">{{ t('Compare: a year before', 'Comparar: un año antes') }}</option>

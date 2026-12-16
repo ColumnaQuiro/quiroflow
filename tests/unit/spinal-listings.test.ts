@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasSide, listingActionLine, listingSummary, sideLettersFor, splitListingLine, syncListingLine, toggleListing } from '../../utils/spinalListings'
+import { hasSide, listingActionLine, listingSummary, sideLettersFor, noteWithListingLine, splitListingLine, syncListingLine, toggleListing } from '../../utils/spinalListings'
 
 describe('spinal listings', () => {
   it('toggles a side on and off, and to both', () => {
@@ -39,6 +39,20 @@ describe('the listing in the note', () => {
     expect(syncListingLine('Ajustado: C5 D\nMovilización de cadera.', '')).toBe('Movilización de cadera.')
     expect(syncListingLine('', '')).toBe('')
     expect(syncListingLine('', line)).toBe('Ajustado: C5 D')
+  })
+
+  it('sets the listing line in a whole note: in Action when it has sections, on top when it is free text', () => {
+    const line = 'Ajustado: C1 I · L5 D'
+    // Free text (the record's note box): the first line.
+    expect(noteWithListingLine('Check sacro L', line)).toBe('Ajustado: C1 I · L5 D\nCheck sacro L')
+    expect(noteWithListingLine('', line)).toBe(line)
+    expect(noteWithListingLine('Ajustado: C1 I\nCheck sacro L', '')).toBe('Check sacro L')
+    // In sections (My Day's note): Action's first line, the rest untouched.
+    const soap = 'Subjective: Dolor lumbar.\n\nObjective: \n\nAction: Movilización.\n\nPlan: Volver en una semana.'
+    expect(noteWithListingLine(soap, line)).toBe('Subjective: Dolor lumbar.\n\nObjective: \n\nAction: Ajustado: C1 I · L5 D\nMovilización.\n\nPlan: Volver en una semana.')
+    expect(noteWithListingLine(noteWithListingLine(soap, line), 'Ajustado: C1 I')).toContain('Action: Ajustado: C1 I\nMovilización.')
+    // Nothing to change: the same text back, not a rewritten one.
+    expect(noteWithListingLine(soap, '')).toBe(soap)
   })
 
   it('splits the listing line off free text, and leaves other text whole', () => {

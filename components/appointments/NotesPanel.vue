@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { listingActionLine, listingSummary, noteWithListingLine, sideLettersFor, type Listings } from '~/utils/spinalListings'
+
 interface VisitNote {
   id: string
   body: string
@@ -12,6 +14,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const { can } = usePermission()
 const t = useT()
+const { showToast } = useToast()
 // Listings the clinic switched off (Settings › Clinic type) are not offered.
 const clinicType = useClinicType()
 
@@ -105,6 +108,42 @@ async function addNote() {
   draft.reset()
 }
 
+// The listing writes itself into the note as one line ("Ajustado: …"), the
+// way it does on My Day and in the app. It only saved to visit_listings
+// here, so a practitioner charting from the record found the segments in the
+// card and not in the note (reported 16 Dec 2026). Which note: the one being
+// written in the box, else the newest one already listed (in Action when it
+// is in sections), else the box itself, where the line starts a new note.
+let listedWrites: Promise<void> = Promise.resolve()
+function onListingsChange(l: Listings) {
+  if (!can('visit_notes_edit')) return
+  const line = listingActionLine(listingSummary(l, (x) => x, sideLettersFor(t)), t)
+  const newest = listed.value[0]
+  if (newNote.value.trim() || draftId.value || !newest) {
+    const next = noteWithListingLine(newNote.value, line)
+    if (next === newNote.value) return
+    newNote.value = next
+    onNewNoteInput()
+    return
+  }
+  if (editingId.value === newest.id) {
+    const next = noteWithListingLine(editDraft.value, line)
+    if (next === editDraft.value) return
+    editDraft.value = next
+    onEditInput()
+    return
+  }
+  const next = noteWithListingLine(newest.body, line)
+  // A note that was only the line is left as it was rather than emptied.
+  if (next === newest.body || !next.trim()) return
+  newest.body = next
+  const id = newest.id
+  listedWrites = listedWrites.then(async () => {
+    const { error } = await supabase.from('visit_notes').update({ body: next }).eq('id', id)
+    if (error) showToast(t("Couldn't add the listing to the note. Try again.", 'No se ha podido añadir el listado a la nota. Inténtalo de nuevo.'), 'error')
+  })
+}
+
 const { ask } = useConfirm()
 async function removeNote(id: string) {
   if (!(await ask({ title: t('Delete this note?', '¿Eliminar esta nota?'), confirmLabel: t('Delete', 'Eliminar'), danger: true }))) return
@@ -115,7 +154,7 @@ async function removeNote(id: string) {
 
 <template>
   <div>
-    <AppointmentsSpinalListings v-if="listings && clinicType.on('listings') && store.accountId" class="mb-3" :appointment-id="appointmentId" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="can('visit_notes_edit')" />
+    <AppointmentsSpinalListings v-if="listings && clinicType.on('listings') && store.accountId" class="mb-3" :appointment-id="appointmentId" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="can('visit_notes_edit')" @change="onListingsChange" />
     <div v-if="loading" class="space-y-2">
       <UiSkeleton v-for="i in 2" :key="i" class="h-16 w-full rounded-ctl" />
     </div>

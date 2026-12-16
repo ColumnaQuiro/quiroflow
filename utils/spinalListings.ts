@@ -1,3 +1,5 @@
+import { composeVisitNote, parseVisitNote, visitNoteEditSections } from './visitNote'
+
 // Spinal listings (visit_listings.listings): which segments were adjusted
 // on a visit and on which side. A map from level to "L", "R" or "B" (both);
 // a level that is not in the map was not listed.
@@ -83,4 +85,19 @@ export function syncListingLine(action: string, line: string): string {
     lines.unshift(line)
   }
   return lines.join('\n')
+}
+
+/**
+ * A whole visit note with its listing line set to `line`: in Action when the
+ * note is written in sections (My Day's SOAP note), on the first line when it
+ * is free text (the record's note box, the app's free text). The patient
+ * record's listing card writes through this, so a listing tapped there lands
+ * in the note the way it does on My Day.
+ */
+export function noteWithListingLine(body: string, line: string): string {
+  if (!parseVisitNote(body).structured) return syncListingLine(body, line)
+  const sections = visitNoteEditSections(body)
+  const action = syncListingLine(sections.Action, line)
+  if (action === sections.Action) return body
+  return composeVisitNote({ ...sections, Action: action })
 }

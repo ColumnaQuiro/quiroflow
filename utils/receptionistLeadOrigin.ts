@@ -34,6 +34,15 @@ export function cameFromAd(origin: LeadOrigin): boolean {
 }
 
 /**
+ * Whether the receptionist answers this lead on its own: always, unless the
+ * clinic has it answer only leads from ads (receptionist_config.ad_leads_only),
+ * when somebody who simply wrote to the number is the team's.
+ */
+export function answersLeadOnItsOwn(adLeadsOnly: boolean, origin: LeadOrigin): boolean {
+  return !adLeadsOnly || cameFromAd(origin)
+}
+
+/**
  * The prompt section stating what is already known about how this person
  * found the clinic. Deliberately does not name the campaign: its name is
  * internal ("27/01/24 - Open - Valencia +8Km ...") and a model given it will

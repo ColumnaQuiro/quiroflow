@@ -71,6 +71,8 @@ export interface ReceptionistConfig {
   answerDuringHours: boolean
   /** False: it answers leads only, and patients' messages are the team's (20261216085929). */
   answersPatients: boolean
+  /** True: on its own it answers only leads that came from an ad (cameFromAd). */
+  adLeadsOnly: boolean
   /** Whole messages it leaves alone -- "Confirmar", "Gracias" (isNoReplyMessage). */
   noReplyPhrases: string[]
   /** Replies a month after which it writes no more; null for no ceiling. */
@@ -142,6 +144,7 @@ export function toConfig(row: Row | null): ReceptionistConfig {
     missedCallTextBack: row?.missed_call_text_back ?? true,
     answerDuringHours: row?.answer_during_hours ?? false,
     answersPatients: row?.answers_patients ?? true,
+    adLeadsOnly: row?.ad_leads_only ?? false,
     noReplyPhrases: row?.no_reply_phrases ?? [],
     monthlyReplyLimit: row?.monthly_reply_limit ?? null,
     reactivationAppointmentTypeId: row?.reactivation_appointment_type_id ?? null,

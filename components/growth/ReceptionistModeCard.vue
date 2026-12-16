@@ -73,7 +73,8 @@ function statusLabel(channel: ReceptionistChannel) {
 // Who it answers: everyone, or leads only (answers_patients). A clinic coming
 // from an agency receptionist is used to one that talks to new enquiries and
 // leaves its patients to the front desk.
-const AUDIENCES: { key: 'all' | 'leads'; label: string; detail: string; test: string }[] = [
+type Audience = 'all' | 'leads' | 'ads'
+const AUDIENCES: { key: Audience; label: string; detail: string; test: string }[] = [
   { key: 'all', label: t('Leads and patients', 'Leads y pacientes'), detail: t('It answers new enquiries and the messages of your patients.', 'Contesta a las consultas nuevas y a los mensajes de tus pacientes.'), test: 'audience-all' },
   {
     key: 'leads',
@@ -81,11 +82,17 @@ const AUDIENCES: { key: 'all' | 'leads'; label: string; detail: string; test: st
     detail: t('It answers only people who are not patients yet. Messages from patients are left to the team; you can still ask it for a draft in the Inbox.', 'Solo contesta a quien aún no es paciente. Los mensajes de pacientes quedan para el equipo; en la Bandeja puedes seguir pidiéndole un borrador.'),
     test: 'audience-leads',
   },
+  {
+    key: 'ads',
+    label: t('Leads from ads only', 'Solo leads de anuncios'),
+    detail: t('It answers only people who came from a Facebook or Instagram ad. Anyone else who writes, patient or not, is left to the team.', 'Solo contesta a quien llega de un anuncio de Facebook o Instagram. Cualquier otra persona que escriba, paciente o no, queda para el equipo.'),
+    test: 'audience-ads',
+  },
 ]
-const audience = computed(() => (props.config.answersPatients === false ? 'leads' : 'all'))
-function chooseAudience(next: 'all' | 'leads') {
+const audience = computed<Audience>(() => (props.config.adLeadsOnly ? 'ads' : props.config.answersPatients === false ? 'leads' : 'all'))
+function chooseAudience(next: Audience) {
   if (next === audience.value || props.saving) return
-  void props.save({ answersPatients: next === 'all' })
+  void props.save({ answersPatients: next === 'all', adLeadsOnly: next === 'ads' })
 }
 
 const noLiveChannel = computed(() => props.config.enabled && !props.channels.some((c) => c.status === 'connected'))

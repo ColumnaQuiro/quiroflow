@@ -27,6 +27,7 @@ interface Body {
   missedCallTextBack?: unknown
   answerDuringHours?: unknown
   answersPatients?: unknown
+  adLeadsOnly?: unknown
   noReplyPhrases?: unknown
   monthlyReplyLimit?: unknown
   reactivationAppointmentTypeId?: unknown
@@ -136,6 +137,7 @@ export default defineEventHandler(async (event) => {
   if (body.missedCallTextBack !== undefined) patch.missed_call_text_back = Boolean(body.missedCallTextBack)
   if (body.answerDuringHours !== undefined) patch.answer_during_hours = Boolean(body.answerDuringHours)
   if (body.answersPatients !== undefined) patch.answers_patients = Boolean(body.answersPatients)
+  if (body.adLeadsOnly !== undefined) patch.ad_leads_only = Boolean(body.adLeadsOnly)
   if (body.noReplyPhrases !== undefined) {
     if (!Array.isArray(body.noReplyPhrases)) throw createError({ statusCode: 400, statusMessage: 'noReplyPhrases must be a list' })
     patch.no_reply_phrases = [...new Set(body.noReplyPhrases.filter((p): p is string => typeof p === 'string').map((p) => p.trim().slice(0, 60)).filter(Boolean))].slice(0, 40) as never

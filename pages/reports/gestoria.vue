@@ -23,15 +23,21 @@ const now = new Date()
 const year = ref(now.getFullYear())
 const quarter = ref<number | null>(Math.floor(now.getMonth() / 3) + 1)
 const month = ref('')
+// Only a whole YYYY-MM counts. A browser without a month picker (Safari on a
+// Mac) shows a plain text box, and whatever is typed there arrives as is:
+// something like "12/2026" made Date.UTC NaN and toISOString threw (Sentry
+// JAVASCRIPT-NUXT-3Z), taking the page down. Until it reads as a month, the
+// quarter stays the period.
+const pickedMonth = computed(() => (/^\d{4}-(0[1-9]|1[0-2])$/.test(month.value) ? month.value : ''))
 
 const range = computed(() => {
-  if (month.value) {
-    const [y, m] = month.value.split('-').map(Number)
-    return { from: `${month.value}-01`, to: new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10) }
+  if (pickedMonth.value) {
+    const [y, m] = pickedMonth.value.split('-').map(Number)
+    return { from: `${pickedMonth.value}-01`, to: new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10) }
   }
   return quarterBounds(year.value, quarter.value ?? 1)
 })
-const periodLabel = computed(() => (month.value ? new Date(`${month.value}-15T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${t('Q', 'T')}${quarter.value} ${year.value}`))
+const periodLabel = computed(() => (pickedMonth.value ? new Date(`${pickedMonth.value}-15T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${t('Q', 'T')}${quarter.value} ${year.value}`))
 
 interface VisitsPreview { attended: number; unmarked: number; missingDniCount: number; missingDni: { patientId: string; name: string; visits: number }[] }
 interface Preview { count: number; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number; visits: VisitsPreview }
@@ -101,7 +107,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
           <select v-model.number="year" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Year', 'Año')" data-cy="gestoria-year">
             <option v-for="y in [now.getFullYear() - 1, now.getFullYear()]" :key="y" :value="y">{{ y }}</option>
           </select>
-          <UiBtn v-for="q in [1, 2, 3, 4]" :key="q" size="sm" :variant="!month && quarter === q ? 'primary' : 'secondary'" :data-cy="`gestoria-q${q}`" @click="pickQuarter(q)">{{ t('Q', 'T') }}{{ q }}</UiBtn>
+          <UiBtn v-for="q in [1, 2, 3, 4]" :key="q" size="sm" :variant="!pickedMonth && quarter === q ? 'primary' : 'secondary'" :data-cy="`gestoria-q${q}`" @click="pickQuarter(q)">{{ t('Q', 'T') }}{{ q }}</UiBtn>
           <span class="text-[13px] text-ink-muted">{{ t('or a month', 'o un mes') }}</span>
           <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="gestoria-month" />
         </div>

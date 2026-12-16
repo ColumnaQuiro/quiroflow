@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { DocField, DocFieldType } from '../utils/docFields'
+import type { DocAnswerFormat, DocField, DocFieldType } from '../utils/docFields'
+import { clearHiddenDocAnswers, docFieldVisibility, docShowIfControllers, dropDocShowIf, followDocOptionChange } from '../utils/docVisibility'
 import { patientAttributeMergeToken } from '../utils/patientAttributes'
 
 // `kind: 'note'` is a visit note template (Settings > Note templates) and the
@@ -116,11 +117,60 @@ function subtitle(field: DocField): string {
     const label = LINKABLE_FIELD_LABELS.value[field.patientField] ?? field.patientField
     parts.push(t(`linked with «${label}»`, `vinculado con «${label}»`))
   }
+  if (field.type === 'short_text' && field.format) parts.push(FORMAT_LABELS.value[field.format])
+  const controller = controllerOf(field)
+  if (controller && !isNote.value) {
+    const label = shortLabel(controller.label)
+    parts.push(t(`shown if «${label}»`, `se muestra si «${label}»`))
+  }
   return parts.join(' · ')
 }
 
+const FORMAT_LABELS = computed<Record<DocAnswerFormat, string>>(() => ({
+  number: t('Number', 'Número'),
+  email: t('Email', 'Correo electrónico'),
+  phone: t('Phone', 'Teléfono'),
+}))
+
+function shortLabel(label: string): string {
+  const one = label.replace(/\s+/g, ' ').trim()
+  return one.length > 48 ? `${one.slice(0, 47).trimEnd()}…` : one || t('untitled question', 'pregunta sin título')
+}
+
+// "If yes, how many times a week?" (utils/docVisibility.ts). Filling in, a
+// block whose condition is not met is not on the page, and every change
+// clears the answers of whatever it hid -- so a patient who said Yes, wrote
+// "3", then changed to No does not send the 3.
+const shown = computed(() => (props.mode === 'fill' ? docFieldVisibility(props.fields) : null))
+
+function controllerOf(field: DocField): DocField | undefined {
+  const id = field.showIf?.field
+  return id ? props.fields.find((f) => f.id === id) : undefined
+}
+
+function setShowIf(index: number, controllerId: string) {
+  const field = props.fields[index]
+  if (!controllerId) {
+    const { showIf: _gone, ...rest } = field
+    emit('update:fields', props.fields.map((f, i) => (i === index ? rest : f)))
+    return
+  }
+  const controller = props.fields.find((f) => f.id === controllerId)
+  // The first option is the usual case ("Yes"), and a choice with nothing
+  // ticked would read as "any answer".
+  update(index, { showIf: { field: controllerId, options: controller?.type === 'choice' ? (controller.options ?? []).slice(0, 1) : [] } })
+}
+
+function toggleShowIfOption(index: number, option: string) {
+  const rule = props.fields[index].showIf
+  if (!rule) return
+  const options = rule.options ?? []
+  update(index, { showIf: { ...rule, options: options.includes(option) ? options.filter((o) => o !== option) : [...options, option] } })
+}
+
 function update(index: number, patch: Partial<DocField>) {
-  const next = props.fields.map((f, i) => (i === index ? { ...f, ...patch } : f))
+  let next = props.fields.map((f, i) => (i === index ? { ...f, ...patch } : f))
+  if (props.mode === 'fill') next = clearHiddenDocAnswers(next)
   emit('update:fields', next)
 }
 
@@ -171,7 +221,10 @@ async function remove(index: number) {
   if (hasContent && !(await ask({ title: t('Remove this block?', '¿Eliminar este bloque?'), confirmLabel: t('Remove', 'Eliminar'), danger: true }))) return
   emit(
     'update:fields',
-    props.fields.filter((_, i) => i !== index),
+    dropDocShowIf(
+      props.fields.filter((_, i) => i !== index),
+      field.id,
+    ),
   )
 }
 
@@ -191,15 +244,23 @@ function addOption(index: number) {
   update(index, { options })
 }
 
+// A block shown "if «this» is Yes" names the option by its words, so
+// renaming or removing the option takes the condition with it.
 function updateOption(index: number, optIndex: number, value: string) {
-  const options = [...(props.fields[index].options ?? [])]
+  const field = props.fields[index]
+  const options = [...(field.options ?? [])]
+  const from = options[optIndex]
   options[optIndex] = value
-  update(index, { options })
+  const next = props.fields.map((f, i) => (i === index ? { ...f, options } : f))
+  emit('update:fields', followDocOptionChange(next, field.id, from, value))
 }
 
 function removeOption(index: number, optIndex: number) {
-  const options = (props.fields[index].options ?? []).filter((_, i) => i !== optIndex)
-  update(index, { options })
+  const field = props.fields[index]
+  const from = (field.options ?? [])[optIndex]
+  const options = (field.options ?? []).filter((_, i) => i !== optIndex)
+  const next = props.fields.map((f, i) => (i === index ? { ...f, options } : f))
+  emit('update:fields', followDocOptionChange(next, field.id, from, null))
 }
 
 function selectChoice(index: number, option: string) {
@@ -279,313 +340,356 @@ const fieldId = useId()
 
 <template>
   <div :class="mode === 'build' ? 'flex flex-col' : 'space-y-4'">
-    <div v-for="(field, i) in fields" :key="field.id">
-      <!-- Build mode (canvas «Ajustes 8»): one row per field -- a grey tile
-           with its type, its name, a line saying what it is and where it is
-           linked -- and the rest of its settings under it when opened. -->
-      <div
-        v-if="mode === 'build'"
-        class="border-t border-line-row"
-        :class="{ 'opacity-40': draggedIndex === i }"
-        data-cy="doc-field-row"
-        :data-type="field.type"
-        @dragover.prevent="onDragOver(i)"
-        @drop.prevent
-      >
-        <div class="flex min-h-[56px] items-center gap-3 py-2">
-          <span
-            draggable="true"
-            class="flex h-[34px] w-5 shrink-0 cursor-grab select-none items-center justify-center text-ink-faint hover:text-ink-700 active:cursor-grabbing"
-            :title="t('Drag to reorder', 'Arrastrar para reordenar')"
-            @dragstart="onDragStart(i)"
-            @dragend="onDragEnd"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
-          </span>
-          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl bg-surface-subtle text-ink-muted" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path :d="TYPE_ICONS[field.type]" /></svg>
-          </span>
-          <span class="flex min-w-0 flex-1 flex-col">
-            <textarea
-              v-if="field.type === 'text'"
-              :value="field.label"
-              rows="2"
-              :placeholder="t('Text content…', 'Contenido de texto…')"
-              :aria-label="FIELD_TYPE_LABELS[field.type]"
-              class="w-full resize-y rounded-ctl border border-transparent bg-transparent px-1.5 py-1 text-[14.5px] text-ink-900 hover:border-line-control focus:border-ink-500 focus:outline-none"
-              @input="update(i, { label: ($event.target as HTMLTextAreaElement).value })"
-            ></textarea>
-            <input
-              v-else
-              :value="field.label"
-              type="text"
-              :placeholder="field.type === 'heading' ? t('Heading text…', 'Texto del título…') : t('Question / label…', 'Pregunta / etiqueta…')"
-              :aria-label="FIELD_TYPE_LABELS[field.type]"
-              class="h-8 w-full rounded-ctl border border-transparent bg-transparent px-1.5 text-[14.5px] text-ink-900 hover:border-line-control focus:border-ink-500 focus:outline-none"
-              :class="field.type === 'heading' ? 'font-medium' : ''"
-              @input="update(i, { label: ($event.target as HTMLInputElement).value })"
-            />
-            <button type="button" class="self-start px-1.5 text-left text-[12.5px] text-ink-muted hover:text-ink-700" data-cy="doc-field-subtitle" @click="toggleOpen(field.id)">{{ subtitle(field) }}</button>
-          </span>
-          <span class="flex shrink-0 items-center">
-            <button type="button" :class="rowIconBtn" :aria-expanded="openId === field.id" :aria-label="t('Field settings', 'Ajustes del campo')" :title="t('Field settings', 'Ajustes del campo')" data-cy="doc-field-open" @click="toggleOpen(field.id)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" :class="openId === field.id ? 'rotate-180' : ''"><path d="M6 9l6 6 6-6" /></svg>
-            </button>
-            <button type="button" :class="rowIconBtn" :aria-label="t('Duplicate block', 'Duplicar bloque')" :title="t('Duplicate', 'Duplicar')" data-cy="doc-field-duplicate" @click="duplicate(i)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10" /></svg>
-            </button>
-            <button type="button" :class="rowIconBtn" :aria-label="t('Remove block', 'Eliminar bloque')" :title="t('Delete', 'Eliminar')" data-cy="doc-field-remove" @click="remove(i)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-            </button>
-          </span>
-        </div>
-
-        <div v-if="openId === field.id" class="mb-3 ml-[68px] flex flex-col gap-2.5 text-[13.5px] text-ink-700" data-cy="doc-field-settings">
-          <div v-if="field.type === 'choice'" class="flex flex-col gap-1.5">
-            <div v-for="(opt, oi) in field.options ?? []" :key="oi" class="flex items-center gap-1.5">
-              <input
-                :value="opt"
-                type="text"
-                class="h-8 w-full max-w-[360px] rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] focus:border-ink-500 focus:outline-none"
-                @input="updateOption(i, oi, ($event.target as HTMLInputElement).value)"
-              />
-              <button type="button" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-faint hover:bg-surface-subtle hover:text-ink-900" :aria-label="t('Remove option', 'Quitar opción')" @click="removeOption(i, oi)">✕</button>
-            </div>
-            <button type="button" class="self-start text-[13px] text-ink-700 hover:text-ink-900" @click="addOption(i)">+ {{ t('Add option', 'Añadir opción') }}</button>
-            <label class="flex items-center gap-2">
-              <input type="checkbox" :checked="field.multiple" class="h-4 w-4 accent-ink-900" @change="update(i, { multiple: ($event.target as HTMLInputElement).checked, value: ($event.target as HTMLInputElement).checked ? [] : null })" />
-              {{ t('Allow multiple selections', 'Permitir varias selecciones') }}
-            </label>
-            <label class="flex items-center gap-2">
-              <input type="checkbox" :checked="field.allowOther" class="h-4 w-4 accent-ink-900" @change="update(i, { allowOther: ($event.target as HTMLInputElement).checked })" />
-              {{ t('Allow "Other" (free text)', 'Permitir "Otro" (texto libre)') }}
-            </label>
-          </div>
-
-          <DocImagePicker v-if="field.type === 'drawable_image'" :image-path="field.imagePath ?? null" @update:image-path="(p) => update(i, { imagePath: p ?? undefined })" />
-
-          <select
-            v-if="STATIC_BLOCK_TYPES.includes(field.type) && !isNote"
-            class="h-8 max-w-[300px] rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700"
-            data-cy="doc-field-merge"
-            @change="
-              (e) => {
-                const v = (e.target as HTMLSelectElement).value
-                if (v) insertMergeField(i, v)
-                ;(e.target as HTMLSelectElement).value = ''
-              }
-            "
-          >
-            <option value="">+ {{ t('Insert field', 'Insertar campo') }}</option>
-            <option v-for="f in DOC_MERGE_FIELDS" :key="f.key" :value="f.key">{{ MERGE_FIELD_LABELS[f.key] }}</option>
-            <optgroup v-if="customMergeFields.length" :label="t('Custom fields', 'Campos personalizados')">
-              <option v-for="f in customMergeFields" :key="f.key" :value="f.key">{{ f.label }}</option>
-            </optgroup>
-          </select>
-          <label v-else-if="!STATIC_BLOCK_TYPES.includes(field.type) && !isNote" class="flex items-center gap-2">
-            <input type="checkbox" :checked="field.required" class="h-4 w-4 accent-ink-900" data-cy="doc-field-required" @change="update(i, { required: ($event.target as HTMLInputElement).checked })" />
-            {{ t('Required', 'Obligatorio') }}
-          </label>
-
-          <template v-if="isNote && !STATIC_BLOCK_TYPES.includes(field.type) && field.type !== 'signature'">
-            <div v-if="field.type !== 'drawable_image'" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span class="flex items-center gap-1">
-                {{ t('Link with a form answer', 'Vincular con respuesta del formulario') }}
-                <UiHelpIcon :text="FILL_FROM_HELP" />
-              </span>
-              <select
-                :value="field.fillFrom ?? ''"
-                :aria-label="t('Link with a form answer', 'Vincular con respuesta del formulario')"
-                class="h-8 max-w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
-                data-cy="note-field-fill-from"
-                @change="update(i, { fillFrom: ($event.target as HTMLSelectElement).value || undefined })"
-              >
-                <option value="">{{ t('Not linked', 'Sin vincular') }}</option>
-                <option v-for="source in answerSources ?? []" :key="source.key" :value="source.key">{{ source.form }} › {{ source.label }}</option>
-              </select>
-            </div>
-            <label class="flex items-center gap-2">
-              <input type="checkbox" :checked="field.remember" class="h-4 w-4 accent-ink-900" data-cy="note-field-remember" @change="update(i, { remember: ($event.target as HTMLInputElement).checked || undefined })" />
-              {{ t('Start from the last note', 'Recordar de la última nota') }}
-              <UiHelpIcon :text="t('The field starts with what was written in it on the patient\'s last note, to change only what is different today.', 'El campo sale con lo que se escribió en él en la última nota del paciente, para cambiar solo lo que hoy es distinto.')" />
-            </label>
-          </template>
-
-          <div v-if="LINKABLE_FIELD_TYPES.includes(field.type) && !isNote">
-            <select
-              :value="field.patientField ?? ''"
-              class="h-8 max-w-[300px] rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
-              data-cy="doc-field-patient-link"
-              @change="update(i, { patientField: ($event.target as HTMLSelectElement).value || undefined })"
-            >
-              <option value="">{{ t("Don't link to a patient field", 'No vincular a un campo del paciente') }}</option>
-              <option v-for="f in LINKABLE_PATIENT_FIELDS" :key="f.key" :value="f.key">{{ t('Link to', 'Vincular a') }}: {{ LINKABLE_FIELD_LABELS[f.key] }}</option>
-            </select>
-          </div>
-
-          <span class="flex gap-1">
-            <button type="button" class="h-7 rounded-ctl px-2 text-[12.5px] text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-30" :disabled="i === 0" @click="move(i, -1)">↑ {{ t('Move up', 'Subir') }}</button>
-            <button type="button" class="h-7 rounded-ctl px-2 text-[12.5px] text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-30" :disabled="i === fields.length - 1" @click="move(i, 1)">↓ {{ t('Move down', 'Bajar') }}</button>
-          </span>
-        </div>
-      </div>
-
-      <!-- Fill mode: answer the block -->
-      <div v-else>
-        <p
-          v-if="field.origin"
-          class="mb-1 inline-flex items-center rounded-pill px-2 py-0.5 text-[11.5px] font-normal"
-          :class="field.origin === 'patient' ? 'bg-warning-bg text-warning-text' : 'bg-chip-bg text-ink-muted'"
-          data-cy="note-field-origin"
-          :data-origin="field.origin"
+    <template v-for="(field, i) in fields" :key="field.id">
+      <div v-if="mode === 'build' || shown?.get(field.id) !== false" :data-doc-field="field.id">
+        <!-- Build mode (canvas «Ajustes 8»): one row per field -- a grey tile
+             with its type, its name, a line saying what it is and where it is
+             linked -- and the rest of its settings under it when opened. -->
+        <div
+          v-if="mode === 'build'"
+          class="border-t border-line-row"
+          :class="{ 'opacity-40': draggedIndex === i }"
+          data-cy="doc-field-row"
+          :data-type="field.type"
+          @dragover.prevent="onDragOver(i)"
+          @drop.prevent
         >
-          {{ field.origin === 'patient' ? t('From the patient', 'Del paciente') : t('From the last note', 'De la última nota') }}
-        </p>
-        <h2 v-if="field.type === 'heading'" class="text-lg font-semibold text-ink-900">{{ field.label }}</h2>
-        <p v-else-if="field.type === 'text'" class="whitespace-pre-wrap text-sm text-ink-700">{{ field.label }}</p>
-
-        <div v-else-if="field.type === 'checkbox'">
-          <label class="flex items-start gap-2 text-sm text-ink-700">
-            <input
-              type="checkbox"
-              :checked="!!field.value"
-              class="mt-0.5 rounded border-line-control text-brand-text focus:ring-brand"
-              @change="update(i, { value: ($event.target as HTMLInputElement).checked })"
-            />
-            {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
-          </label>
-        </div>
-
-        <div v-else-if="field.type === 'choice'">
-          <label class="block text-sm font-normal text-ink-700">
-            {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
-          </label>
-          <div class="mt-1.5 space-y-1.5">
-            <label v-for="(opt, oi) in field.options ?? []" :key="oi" class="flex items-center gap-2 text-sm text-ink-700">
-              <input
-                v-if="field.multiple"
-                type="checkbox"
-                :checked="Array.isArray(field.value) && (field.value as string[]).includes(opt)"
-                class="rounded border-line-control text-brand-text focus:ring-brand"
-                @change="toggleChoiceOption(i, opt)"
-              />
+          <div class="flex min-h-[56px] items-center gap-3 py-2">
+            <span
+              draggable="true"
+              class="flex h-[34px] w-5 shrink-0 cursor-grab select-none items-center justify-center text-ink-faint hover:text-ink-700 active:cursor-grabbing"
+              :title="t('Drag to reorder', 'Arrastrar para reordenar')"
+              @dragstart="onDragStart(i)"
+              @dragend="onDragEnd"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
+            </span>
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl bg-surface-subtle text-ink-muted" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path :d="TYPE_ICONS[field.type]" /></svg>
+            </span>
+            <span class="flex min-w-0 flex-1 flex-col">
+              <textarea
+                v-if="field.type === 'text'"
+                :value="field.label"
+                rows="2"
+                :placeholder="t('Text content…', 'Contenido de texto…')"
+                :aria-label="FIELD_TYPE_LABELS[field.type]"
+                class="w-full resize-y rounded-ctl border border-transparent bg-transparent px-1.5 py-1 text-[14.5px] text-ink-900 hover:border-line-control focus:border-ink-500 focus:outline-none"
+                @input="update(i, { label: ($event.target as HTMLTextAreaElement).value })"
+              ></textarea>
               <input
                 v-else
-                type="radio"
-                :name="field.id"
-                :checked="field.value === opt"
-                class="border-line-control text-brand-text focus:ring-brand"
-                @change="selectChoice(i, opt)"
+                :value="field.label"
+                type="text"
+                :placeholder="field.type === 'heading' ? t('Heading text…', 'Texto del título…') : t('Question / label…', 'Pregunta / etiqueta…')"
+                :aria-label="FIELD_TYPE_LABELS[field.type]"
+                class="h-8 w-full rounded-ctl border border-transparent bg-transparent px-1.5 text-[14.5px] text-ink-900 hover:border-line-control focus:border-ink-500 focus:outline-none"
+                :class="field.type === 'heading' ? 'font-medium' : ''"
+                @input="update(i, { label: ($event.target as HTMLInputElement).value })"
               />
-              {{ opt }}
+              <button type="button" class="self-start px-1.5 text-left text-[12.5px] text-ink-muted hover:text-ink-700" data-cy="doc-field-subtitle" @click="toggleOpen(field.id)">{{ subtitle(field) }}</button>
+            </span>
+            <span class="flex shrink-0 items-center">
+              <button type="button" :class="rowIconBtn" :aria-expanded="openId === field.id" :aria-label="t('Field settings', 'Ajustes del campo')" :title="t('Field settings', 'Ajustes del campo')" data-cy="doc-field-open" @click="toggleOpen(field.id)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" :class="openId === field.id ? 'rotate-180' : ''"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+              <button type="button" :class="rowIconBtn" :aria-label="t('Duplicate block', 'Duplicar bloque')" :title="t('Duplicate', 'Duplicar')" data-cy="doc-field-duplicate" @click="duplicate(i)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10" /></svg>
+              </button>
+              <button type="button" :class="rowIconBtn" :aria-label="t('Remove block', 'Eliminar bloque')" :title="t('Delete', 'Eliminar')" data-cy="doc-field-remove" @click="remove(i)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+              </button>
+            </span>
+          </div>
+
+          <div v-if="openId === field.id" class="mb-3 ml-[68px] flex flex-col gap-2.5 text-[13.5px] text-ink-700" data-cy="doc-field-settings">
+            <div v-if="field.type === 'choice'" class="flex flex-col gap-1.5">
+              <div v-for="(opt, oi) in field.options ?? []" :key="oi" class="flex items-center gap-1.5">
+                <input
+                  :value="opt"
+                  type="text"
+                  class="h-8 w-full max-w-[360px] rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] focus:border-ink-500 focus:outline-none"
+                  @input="updateOption(i, oi, ($event.target as HTMLInputElement).value)"
+                />
+                <button type="button" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-faint hover:bg-surface-subtle hover:text-ink-900" :aria-label="t('Remove option', 'Quitar opción')" @click="removeOption(i, oi)">✕</button>
+              </div>
+              <button type="button" class="self-start text-[13px] text-ink-700 hover:text-ink-900" @click="addOption(i)">+ {{ t('Add option', 'Añadir opción') }}</button>
+              <label class="flex items-center gap-2">
+                <input type="checkbox" :checked="field.multiple" class="h-4 w-4 accent-ink-900" @change="update(i, { multiple: ($event.target as HTMLInputElement).checked, value: ($event.target as HTMLInputElement).checked ? [] : null })" />
+                {{ t('Allow multiple selections', 'Permitir varias selecciones') }}
+              </label>
+              <label class="flex items-center gap-2">
+                <input type="checkbox" :checked="field.allowOther" class="h-4 w-4 accent-ink-900" @change="update(i, { allowOther: ($event.target as HTMLInputElement).checked })" />
+                {{ t('Allow "Other" (free text)', 'Permitir "Otro" (texto libre)') }}
+              </label>
+            </div>
+
+            <DocImagePicker v-if="field.type === 'drawable_image'" :image-path="field.imagePath ?? null" @update:image-path="(p) => update(i, { imagePath: p ?? undefined })" />
+
+            <select
+              v-if="STATIC_BLOCK_TYPES.includes(field.type) && !isNote"
+              class="h-8 max-w-[300px] rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700"
+              data-cy="doc-field-merge"
+              @change="
+                (e) => {
+                  const v = (e.target as HTMLSelectElement).value
+                  if (v) insertMergeField(i, v)
+                  ;(e.target as HTMLSelectElement).value = ''
+                }
+              "
+            >
+              <option value="">+ {{ t('Insert field', 'Insertar campo') }}</option>
+              <option v-for="f in DOC_MERGE_FIELDS" :key="f.key" :value="f.key">{{ MERGE_FIELD_LABELS[f.key] }}</option>
+              <optgroup v-if="customMergeFields.length" :label="t('Custom fields', 'Campos personalizados')">
+                <option v-for="f in customMergeFields" :key="f.key" :value="f.key">{{ f.label }}</option>
+              </optgroup>
+            </select>
+            <label v-else-if="!STATIC_BLOCK_TYPES.includes(field.type) && !isNote" class="flex items-center gap-2">
+              <input type="checkbox" :checked="field.required" class="h-4 w-4 accent-ink-900" data-cy="doc-field-required" @change="update(i, { required: ($event.target as HTMLInputElement).checked })" />
+              {{ t('Required', 'Obligatorio') }}
             </label>
-            <div v-if="field.allowOther">
-              <label class="flex items-center gap-2 text-sm text-ink-700">
+
+            <template v-if="isNote && !STATIC_BLOCK_TYPES.includes(field.type) && field.type !== 'signature'">
+              <div v-if="field.type !== 'drawable_image'" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <span class="flex items-center gap-1">
+                  {{ t('Link with a form answer', 'Vincular con respuesta del formulario') }}
+                  <UiHelpIcon :text="FILL_FROM_HELP" />
+                </span>
+                <select
+                  :value="field.fillFrom ?? ''"
+                  :aria-label="t('Link with a form answer', 'Vincular con respuesta del formulario')"
+                  class="h-8 max-w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
+                  data-cy="note-field-fill-from"
+                  @change="update(i, { fillFrom: ($event.target as HTMLSelectElement).value || undefined })"
+                >
+                  <option value="">{{ t('Not linked', 'Sin vincular') }}</option>
+                  <option v-for="source in answerSources ?? []" :key="source.key" :value="source.key">{{ source.form }} › {{ source.label }}</option>
+                </select>
+              </div>
+              <label class="flex items-center gap-2">
+                <input type="checkbox" :checked="field.remember" class="h-4 w-4 accent-ink-900" data-cy="note-field-remember" @change="update(i, { remember: ($event.target as HTMLInputElement).checked || undefined })" />
+                {{ t('Start from the last note', 'Recordar de la última nota') }}
+                <UiHelpIcon :text="t('The field starts with what was written in it on the patient\'s last note, to change only what is different today.', 'El campo sale con lo que se escribió en él en la última nota del paciente, para cambiar solo lo que hoy es distinto.')" />
+              </label>
+            </template>
+
+            <div v-if="LINKABLE_FIELD_TYPES.includes(field.type) && !isNote">
+              <select
+                :value="field.patientField ?? ''"
+                class="h-8 max-w-[300px] rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
+                data-cy="doc-field-patient-link"
+                @change="update(i, { patientField: ($event.target as HTMLSelectElement).value || undefined })"
+              >
+                <option value="">{{ t("Don't link to a patient field", 'No vincular a un campo del paciente') }}</option>
+                <option v-for="f in LINKABLE_PATIENT_FIELDS" :key="f.key" :value="f.key">{{ t('Link to', 'Vincular a') }}: {{ LINKABLE_FIELD_LABELS[f.key] }}</option>
+              </select>
+            </div>
+
+            <label v-if="field.type === 'short_text' && !isNote" class="flex flex-wrap items-center gap-2">
+              {{ t('Answer is', 'La respuesta es') }}
+              <select
+                :value="field.format ?? ''"
+                class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
+                data-cy="doc-field-format"
+                @change="update(i, { format: (($event.target as HTMLSelectElement).value || undefined) as DocAnswerFormat | undefined })"
+              >
+                <option value="">{{ t('any text', 'texto libre') }}</option>
+                <option value="number">{{ t('a number', 'un número') }}</option>
+                <option value="email">{{ t('an email', 'un correo electrónico') }}</option>
+                <option value="phone">{{ t('a phone number', 'un teléfono') }}</option>
+              </select>
+            </label>
+
+            <div v-if="!isNote && docShowIfControllers(fields, i).length" class="flex flex-col gap-1.5" data-cy="doc-field-show-if">
+              <label class="flex flex-wrap items-center gap-2">
+                {{ t('Show', 'Mostrar') }}
+                <select
+                  :value="field.showIf?.field ?? ''"
+                  class="h-8 max-w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
+                  data-cy="doc-field-show-if-question"
+                  @change="setShowIf(i, ($event.target as HTMLSelectElement).value)"
+                >
+                  <option value="">{{ t('always', 'siempre') }}</option>
+                  <option v-for="c in docShowIfControllers(fields, i)" :key="c.id" :value="c.id">{{ t(`only if «${shortLabel(c.label)}»`, `solo si «${shortLabel(c.label)}»`) }}</option>
+                </select>
+              </label>
+              <div v-if="controllerOf(field)?.type === 'choice'" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <span class="text-ink-muted">{{ t('is answered', 'se responde') }}</span>
+                <label v-for="opt in controllerOf(field)?.options ?? []" :key="opt" class="flex items-center gap-1.5">
+                  <input type="checkbox" :checked="field.showIf?.options?.includes(opt)" class="h-4 w-4 accent-ink-900" data-cy="doc-field-show-if-option" @change="toggleShowIfOption(i, opt)" />
+                  {{ opt }}
+                </label>
+                <span v-if="!field.showIf?.options?.length" class="text-ink-muted">({{ t('any answer', 'cualquier respuesta') }})</span>
+              </div>
+              <p v-else-if="controllerOf(field)?.type === 'checkbox'" class="text-ink-muted">{{ t('is ticked', 'está marcada') }}</p>
+            </div>
+
+            <span class="flex gap-1">
+              <button type="button" class="h-7 rounded-ctl px-2 text-[12.5px] text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-30" :disabled="i === 0" @click="move(i, -1)">↑ {{ t('Move up', 'Subir') }}</button>
+              <button type="button" class="h-7 rounded-ctl px-2 text-[12.5px] text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-30" :disabled="i === fields.length - 1" @click="move(i, 1)">↓ {{ t('Move down', 'Bajar') }}</button>
+            </span>
+          </div>
+        </div>
+
+        <!-- Fill mode: answer the block -->
+        <div v-else>
+          <p
+            v-if="field.origin"
+            class="mb-1 inline-flex items-center rounded-pill px-2 py-0.5 text-[11.5px] font-normal"
+            :class="field.origin === 'patient' ? 'bg-warning-bg text-warning-text' : 'bg-chip-bg text-ink-muted'"
+            data-cy="note-field-origin"
+            :data-origin="field.origin"
+          >
+            {{ field.origin === 'patient' ? t('From the patient', 'Del paciente') : t('From the last note', 'De la última nota') }}
+          </p>
+          <h2 v-if="field.type === 'heading'" class="text-lg font-semibold text-ink-900">{{ field.label }}</h2>
+          <p v-else-if="field.type === 'text'" class="whitespace-pre-wrap text-sm text-ink-700">{{ field.label }}</p>
+
+          <div v-else-if="field.type === 'checkbox'">
+            <label class="flex items-start gap-2 text-sm text-ink-700">
+              <input
+                type="checkbox"
+                :checked="!!field.value"
+                class="mt-0.5 rounded border-line-control text-brand-text focus:ring-brand"
+                @change="update(i, { value: ($event.target as HTMLInputElement).checked })"
+              />
+              {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
+            </label>
+          </div>
+
+          <div v-else-if="field.type === 'choice'">
+            <label class="block text-sm font-normal text-ink-700">
+              {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
+            </label>
+            <div class="mt-1.5 space-y-1.5">
+              <label v-for="(opt, oi) in field.options ?? []" :key="oi" class="flex items-center gap-2 text-sm text-ink-700">
                 <input
                   v-if="field.multiple"
                   type="checkbox"
-                  :checked="isOtherActive(field)"
+                  :checked="Array.isArray(field.value) && (field.value as string[]).includes(opt)"
                   class="rounded border-line-control text-brand-text focus:ring-brand"
-                  @change="toggleOther(i)"
+                  @change="toggleChoiceOption(i, opt)"
                 />
                 <input
                   v-else
                   type="radio"
                   :name="field.id"
-                  :checked="isOtherActive(field)"
+                  :checked="field.value === opt"
                   class="border-line-control text-brand-text focus:ring-brand"
-                  @change="toggleOther(i)"
+                  @change="selectChoice(i, opt)"
                 />
-                {{ t('Other', 'Otro') }}
+                {{ opt }}
               </label>
-              <input
-                v-if="isOtherActive(field)"
-                type="text"
-                :value="otherText(field)"
-                :placeholder="t('Please specify…', 'Por favor, especifica…')"
-                class="mt-1 w-full rounded-md border border-line-control px-2 py-1 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-                @input="updateOtherText(i, ($event.target as HTMLInputElement).value)"
-              />
+              <div v-if="field.allowOther">
+                <label class="flex items-center gap-2 text-sm text-ink-700">
+                  <input
+                    v-if="field.multiple"
+                    type="checkbox"
+                    :checked="isOtherActive(field)"
+                    class="rounded border-line-control text-brand-text focus:ring-brand"
+                    @change="toggleOther(i)"
+                  />
+                  <input
+                    v-else
+                    type="radio"
+                    :name="field.id"
+                    :checked="isOtherActive(field)"
+                    class="border-line-control text-brand-text focus:ring-brand"
+                    @change="toggleOther(i)"
+                  />
+                  {{ t('Other', 'Otro') }}
+                </label>
+                <input
+                  v-if="isOtherActive(field)"
+                  type="text"
+                  :value="otherText(field)"
+                  :placeholder="t('Please specify…', 'Por favor, especifica…')"
+                  class="mt-1 w-full rounded-md border border-line-control px-2 py-1 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                  @input="updateOtherText(i, ($event.target as HTMLInputElement).value)"
+                />
+              </div>
             </div>
           </div>
-        </div>
 
-        <div v-else-if="field.type === 'scale'">
-          <label class="block text-sm font-normal text-ink-700">
-            {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
-          </label>
-          <div class="mt-1.5 flex flex-wrap gap-1.5">
-            <button
-              v-for="n in 11"
-              :key="n"
-              type="button"
-              class="h-8 w-8 rounded-md border text-sm font-normal touch:h-10 touch:w-10"
-              :class="field.value === n - 1 ? 'border-brand bg-brand text-brand-on' : 'border-line-control text-ink-700 hover:border-brand'"
-              @click="update(i, { value: n - 1 })"
-            >
-              {{ n - 1 }}
-            </button>
+          <div v-else-if="field.type === 'scale'">
+            <label class="block text-sm font-normal text-ink-700">
+              {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
+            </label>
+            <div class="mt-1.5 flex flex-wrap gap-1.5">
+              <button
+                v-for="n in 11"
+                :key="n"
+                type="button"
+                class="h-8 w-8 rounded-md border text-sm font-normal touch:h-10 touch:w-10"
+                :class="field.value === n - 1 ? 'border-brand bg-brand text-brand-on' : 'border-line-control text-ink-700 hover:border-brand'"
+                @click="update(i, { value: n - 1 })"
+              >
+                {{ n - 1 }}
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div v-else-if="field.type === 'rating'">
-          <label class="block text-sm font-normal text-ink-700">
-            {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
-          </label>
-          <div class="mt-1.5 flex gap-1">
-            <button
-              v-for="n in 5"
-              :key="n"
-              type="button"
-              class="text-2xl leading-none"
-              :class="typeof field.value === 'number' && field.value >= n ? 'text-amber-400' : 'text-ink-faint hover:text-amber-300'"
-              @click="update(i, { value: n })"
-            >
-              ★
-            </button>
+          <div v-else-if="field.type === 'rating'">
+            <label class="block text-sm font-normal text-ink-700">
+              {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
+            </label>
+            <div class="mt-1.5 flex gap-1">
+              <button
+                v-for="n in 5"
+                :key="n"
+                type="button"
+                class="text-2xl leading-none"
+                :class="typeof field.value === 'number' && field.value >= n ? 'text-amber-400' : 'text-ink-faint hover:text-amber-300'"
+                @click="update(i, { value: n })"
+              >
+                ★
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div v-else>
-          <label :for="`${fieldId}-field-${field.id}`" class="block text-sm font-normal text-ink-700">
-            {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
-          </label>
-          <textarea :id="`${fieldId}-field-${field.id}`"
-            v-if="field.type === 'long_text'"
-            :value="field.value as string"
-            rows="3"
-            class="mt-1 w-full rounded-md border border-line-control px-3 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-            @input="update(i, { value: ($event.target as HTMLTextAreaElement).value })"
-          ></textarea>
-          <DocDateInput
-            v-else-if="field.type === 'date'"
-            :model-value="field.value as string | null"
-            @update:model-value="(v) => update(i, { value: v })"
-          />
-          <SignaturePad
-            v-else-if="field.type === 'signature'"
-            :model-value="field.value as string | null"
-            class="mt-1"
-            @update:model-value="(v) => update(i, { value: v })"
-          />
-          <DocImageDraw
-            v-else-if="field.type === 'drawable_image'"
-            :model-value="field.value as string | null"
-            :image-path="field.imagePath ?? null"
-            class="mt-1"
-            @update:model-value="(v) => update(i, { value: v })"
-          />
-          <input
-            :id="`${fieldId}-field-${field.id}`"
-            v-else
-            type="text"
-            :value="field.value as string"
-            class="mt-1 w-full rounded-md border border-line-control px-3 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-            @input="update(i, { value: ($event.target as HTMLInputElement).value })"
-          />
+          <div v-else>
+            <label :for="`${fieldId}-field-${field.id}`" class="block text-sm font-normal text-ink-700">
+              {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
+            </label>
+            <textarea :id="`${fieldId}-field-${field.id}`"
+              v-if="field.type === 'long_text'"
+              :value="field.value as string"
+              rows="3"
+              class="mt-1 w-full rounded-md border border-line-control px-3 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+              @input="update(i, { value: ($event.target as HTMLTextAreaElement).value })"
+            ></textarea>
+            <DocDateInput
+              v-else-if="field.type === 'date'"
+              :model-value="field.value as string | null"
+              @update:model-value="(v) => update(i, { value: v })"
+            />
+            <SignaturePad
+              v-else-if="field.type === 'signature'"
+              :model-value="field.value as string | null"
+              class="mt-1"
+              @update:model-value="(v) => update(i, { value: v })"
+            />
+            <DocImageDraw
+              v-else-if="field.type === 'drawable_image'"
+              :model-value="field.value as string | null"
+              :image-path="field.imagePath ?? null"
+              class="mt-1"
+              @update:model-value="(v) => update(i, { value: v })"
+            />
+            <input
+              :id="`${fieldId}-field-${field.id}`"
+              v-else
+              :type="field.format === 'email' ? 'email' : field.format === 'phone' ? 'tel' : 'text'"
+              :inputmode="field.format === 'number' ? 'decimal' : field.format === 'email' ? 'email' : field.format === 'phone' ? 'tel' : undefined"
+              :autocomplete="field.format === 'email' ? 'email' : field.format === 'phone' ? 'tel' : undefined"
+              :value="field.value as string"
+              class="mt-1 w-full rounded-md border border-line-control px-3 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+              @input="update(i, { value: ($event.target as HTMLInputElement).value })"
+            />
+          </div>
         </div>
       </div>
-    </div>
+    </template>
 
     <div v-if="mode === 'build'" ref="addMenuRoot" class="border-t border-line-row pt-3">
       <button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-ctl px-2 text-[14px] text-ink-700 hover:bg-surface-subtle hover:text-ink-900 touch:h-11" :aria-expanded="showAddMenu" data-cy="doc-add-block" @click="toggleAddMenu">

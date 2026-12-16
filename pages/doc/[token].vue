@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DocField } from '~/utils/docFields'
+import { clearHiddenDocAnswers, firstDocAnswerProblem, type DocAnswerProblem } from '~/utils/docVisibility'
 
 definePageMeta({ layout: false })
 
@@ -47,12 +48,36 @@ onMounted(async () => {
   phase.value = parsed.completed_at ? 'done' : 'fill'
 })
 
+// What a patient is told when the form cannot go yet: the first question
+// still unanswered or answered in the wrong shape, brought into view.
+// Required questions used to be marked with * and never checked here (only
+// the reception iPad did), so a form came back with them empty.
+function answerProblemMessage(problem: DocAnswerProblem): string {
+  const label = problem.field.label.trim()
+  switch (problem.problem) {
+    case 'number':
+      return t(`Write a number in «${label}».`, `Escribe un número en «${label}».`)
+    case 'email':
+      return t(`«${label}» needs an email address, like name@example.com.`, `«${label}» necesita un correo electrónico, como nombre@ejemplo.com.`)
+    case 'phone':
+      return t(`«${label}» needs a phone number.`, `«${label}» necesita un número de teléfono.`)
+    default:
+      return label ? t(`Please answer «${label}».`, `Responde a «${label}».`) : t('Please sign the form.', 'Firma el formulario.')
+  }
+}
+
 async function submit() {
   error.value = ''
+  const problem = firstDocAnswerProblem(fields.value)
+  if (problem) {
+    error.value = answerProblemMessage(problem)
+    document.querySelector(`[data-doc-field="${problem.field.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    return
+  }
   saving.value = true
   const { error: rpcError } = await supabase.rpc('save_public_patient_doc', {
     p_token: token,
-    p_fields: fields.value as any,
+    p_fields: clearHiddenDocAnswers(fields.value) as any,
     p_complete: true,
   })
   saving.value = false

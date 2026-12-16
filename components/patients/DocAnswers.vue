@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DocField } from '~/utils/docFields'
+import { visibleDocFields } from '~/utils/docVisibility'
 
 // A completed form as a practitioner reads it: each question with its answer,
 // nothing to click. DocBlocks' fill mode is the form itself, every answer an
@@ -8,7 +9,11 @@ import type { DocField } from '~/utils/docFields'
 //
 // 'text' blocks are left out: they are the form's instructions and consent
 // wording, the same on every copy, and they buried the answers between them.
-defineProps<{ fields: DocField[] }>()
+//
+// A question that was not showing for this patient ("If yes, …" after a No)
+// is left out too: it was never asked, so "—" under it would say otherwise.
+const props = defineProps<{ fields: DocField[] }>()
+const asked = computed(() => visibleDocFields(props.fields))
 
 const t = useT()
 const { formatLongDate } = useDates()
@@ -49,7 +54,7 @@ function answer(field: DocField): string | null {
 
 <template>
   <dl class="space-y-3" data-cy="doc-answers">
-    <template v-for="field in fields" :key="field.id">
+    <template v-for="field in asked" :key="field.id">
       <h3 v-if="field.type === 'heading'" class="pt-2 text-[14px] font-semibold text-ink-900 first:pt-0">{{ field.label }}</h3>
       <div v-else-if="field.type !== 'text'">
         <dt class="text-[12px] font-normal text-ink-muted2">{{ field.label }}</dt>

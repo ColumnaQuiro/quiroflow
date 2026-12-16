@@ -52,6 +52,16 @@ export interface DocField {
   // diagram leaves the old object exactly where the signed documents that
   // already point at it expect to find it.
   imagePath?: string
+  // Patient forms only: the block shows only while an earlier question has
+  // one of `options` as its answer ("If yes, how many times a week?"), or,
+  // when that question is a tick box, while it is ticked. `options` are the
+  // ORIGINAL form's wording, so a copy sent in another language is checked
+  // through its sourceOptions. While hidden, a block's answer is cleared and
+  // a required one is not asked for (utils/docVisibility.ts).
+  showIf?: DocShowIf
+  // 'short_text' only: what kind of answer it takes -- the keyboard a phone
+  // opens, and the check before the form is sent.
+  format?: DocAnswerFormat
   // The three below are only set on a note template's blocks and on the notes
   // written from one (utils/noteTemplates.ts); a patient form never has them.
   //
@@ -67,6 +77,16 @@ export interface DocField {
   // practitioner has not changed it.
   origin?: 'patient' | 'last'
 }
+
+export interface DocShowIf {
+  /** The id of the block whose answer decides. */
+  field: string
+  /** For a choice question: the answers that show this block. Empty: any answer. */
+  options?: string[]
+}
+
+export type DocAnswerFormat = 'number' | 'email' | 'phone'
+export const DOC_ANSWER_FORMATS: DocAnswerFormat[] = ['number', 'email', 'phone']
 
 // Only fields a plain text/date patient column can sensibly hold both ends
 // of. Still excludes phone: patient_contact_numbers is a separate multi-row

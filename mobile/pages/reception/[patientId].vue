@@ -9,6 +9,7 @@
 // The route is the only one reachable while the lock is on
 // (middleware/reception.global.ts). Leaving is ReceptionExit's job.
 import type { DocField } from '../../../utils/docFields'
+import { clearHiddenDocAnswers, firstDocAnswerProblem } from '../../../utils/docVisibility'
 
 definePageMeta({ layout: false })
 
@@ -62,16 +63,24 @@ async function loadCurrent() {
 }
 onMounted(loadCurrent)
 
-const empty = (v: DocField['value']) => v === null || v === undefined || v === '' || v === false || (Array.isArray(v) && v.length === 0)
 async function submit() {
-  const missing = fields.value.find((f) => f.required && !['heading', 'text'].includes(f.type) && empty(f.value))
-  if (missing) {
-    error.value = t(`Still missing: ${missing.label}`, `Falta: ${missing.label}`)
+  // Only the questions showing: one behind an answer the patient did not
+  // give ("If yes, …") is not asked for (utils/docVisibility.ts).
+  const problem = firstDocAnswerProblem(fields.value)
+  if (problem) {
+    const label = problem.field.label
+    error.value = problem.problem === 'missing'
+      ? t(`Still missing: ${label}`, `Falta: ${label}`)
+      : problem.problem === 'number'
+        ? t(`Write a number in: ${label}`, `Escribe un número en: ${label}`)
+        : problem.problem === 'email'
+          ? t(`Check the email in: ${label}`, `Revisa el correo en: ${label}`)
+          : t(`Check the phone number in: ${label}`, `Revisa el teléfono en: ${label}`)
     return
   }
   saving.value = true
   error.value = ''
-  const { error: e } = await supabase.rpc('save_public_patient_doc' as never, { p_token: lock.value!.tokens[index.value], p_fields: fields.value, p_complete: true } as never)
+  const { error: e } = await supabase.rpc('save_public_patient_doc' as never, { p_token: lock.value!.tokens[index.value], p_fields: clearHiddenDocAnswers(fields.value), p_complete: true } as never)
   saving.value = false
   if (e) {
     error.value = e.message

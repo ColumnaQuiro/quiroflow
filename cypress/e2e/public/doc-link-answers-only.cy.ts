@@ -158,6 +158,11 @@ describe('A public document link', () => {
       cy.visit(`/doc/${publicToken}`)
       cy.contains(CONSENT).should('be.visible')
       cy.contains('¿Dónde le duele?').parent().find('input').type('Cervical')
+      // «Acepto» is required, and the link checks required answers before
+      // sending (utils/docVisibility.ts); it used to send without it.
+      cy.contains('button', 'Submit').click()
+      cy.contains('Please answer «Acepto».').should('be.visible')
+      cy.contains('label', 'Acepto').find('input').check()
       cy.contains('button', 'Submit').click()
       cy.contains('This document has been completed.').should('be.visible')
 

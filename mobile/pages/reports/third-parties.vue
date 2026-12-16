@@ -88,7 +88,7 @@ async function load() {
 // empty and read as "nobody owes anything".
 watch(() => !!context.value && canOpen(PATH), (ok) => { if (ok) load() }, { immediate: true })
 
-const today = new Date().toISOString().slice(0, 10)
+const today = useClinicToday()
 
 const paymentsByParty = computed(() => {
   const out = new Map<string, PaymentRow[]>()
@@ -101,11 +101,11 @@ const paymentsByParty = computed(() => {
 })
 const rows = computed(() =>
   thirdParties.value
-    .map((tp) => ({ ...tp, aged: agedOutstanding(charges.value.filter((c) => c.third_party_id === tp.id), today), payments: paymentsByParty.value.get(tp.id) ?? [] }))
+    .map((tp) => ({ ...tp, aged: agedOutstanding(charges.value.filter((c) => c.third_party_id === tp.id), today.value), payments: paymentsByParty.value.get(tp.id) ?? [] }))
     .filter((r) => r.active || r.aged.total > 0)
     .sort((a, b) => b.aged.total - a.aged.total || a.name.localeCompare(b.name)),
 )
-const totals = computed<AgedTotals>(() => agedOutstanding(charges.value, today))
+const totals = computed<AgedTotals>(() => agedOutstanding(charges.value, today.value))
 
 // Which party's payments are open, and how many of them are shown.
 const open = ref<string | null>(null)

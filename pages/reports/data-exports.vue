@@ -32,6 +32,7 @@ interface GeneratedExport {
 
 const supabase = useSupabaseClient()
 const t = useT()
+const today = useClinicToday()
 const logAccess = useAccessLog()
 
 // "Patients" and "Appointments" generate a file; the other data types mirror
@@ -334,7 +335,7 @@ async function generateExport() {
   logAccess('export', null, { export: 'data_exports', rows: rows.length })
   pushExport(
     csv,
-    `patients-export-${new Date().toISOString().slice(0, 10)}-${generatedExports.value.length + 1}.csv`,
+    `patients-export-${today.value}-${generatedExports.value.length + 1}.csv`,
     rows.length,
     [dateRange.value ? `${dateBasis.value === 'first_visit' ? t('First visit', 'Primera visita') : t('Created', 'Fecha de alta')}: ${dateRangeLabel.value}` : null, ...activeFilterLabels.value].filter(Boolean).join(' · ') || t('All patients', 'Todos los pacientes'),
   )

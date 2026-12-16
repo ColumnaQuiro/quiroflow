@@ -144,6 +144,7 @@ function paymentRefusedMessage(error: { message?: string } | null) {
 }
 const { fire } = useAutomations()
 const t = useT()
+const today = useClinicToday()
 const { formatShortDate, formatShortDateYear } = useDates()
 const { preference: lang } = useLang()
 
@@ -2897,12 +2898,14 @@ function paymentsFor(membershipId: string) {
 }
 
 async function logPayment(m: PatientMembershipRow, status: 'paid' | 'failed') {
-  const periodStart = new Date()
-  periodStart.setDate(1)
+  // The 1st of this month at the clinic. A local Date set to the 1st and read
+  // back with toISOString() was the last day of the previous month for the
+  // first hour of every month.
+  const periodStart = `${today.value.slice(0, 7)}-01`
   const { error } = await supabase.from('membership_payments').insert({
     account_id: store.accountId!,
     patient_membership_id: m.id,
-    period_start: periodStart.toISOString().slice(0, 10),
+    period_start: periodStart,
     amount_cents: m.price_cents,
     status,
   })

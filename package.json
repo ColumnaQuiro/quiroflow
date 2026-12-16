@@ -24,6 +24,7 @@
     "i18n:sort": "./scripts/with-node.sh node scripts/i18n-sort.mjs",
     "check:table-grants": "./scripts/with-node.sh node scripts/check-table-grants.mjs",
     "check:function-restatements": "./scripts/with-node.sh node scripts/check-function-restatements.mjs",
+    "check:utc-today": "./scripts/with-node.sh node scripts/check-utc-today.mjs",
     "preflight": "./scripts/preflight.sh",
     "postinstall": "./scripts/with-node.sh nuxt prepare",
     "test:e2e": "start-server-and-test dev http://localhost:3000 'cypress run'",

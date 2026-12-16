@@ -29,7 +29,7 @@ const savedYears = ref(5)
 const rows = ref<Row[]>([])
 const expiring = ref<Expiring[]>([])
 const loading = ref(true)
-const today = new Date().toISOString().slice(0, 10)
+const today = useClinicToday()
 
 async function load() {
   if (!store.accountId) return
@@ -84,8 +84,8 @@ async function saveYears() {
   await load()
 }
 
-const due = computed(() => rows.value.filter((r) => !r.kept_until || r.kept_until < today))
-const kept = computed(() => rows.value.filter((r) => r.kept_until && r.kept_until >= today))
+const due = computed(() => rows.value.filter((r) => !r.kept_until || r.kept_until < today.value))
+const kept = computed(() => rows.value.filter((r) => r.kept_until && r.kept_until >= today.value))
 const selected = ref<string[]>([])
 const allSelected = computed(() => due.value.length > 0 && selected.value.length === due.value.length)
 function toggleAll() {
@@ -98,10 +98,11 @@ const keepYears = ref(2)
 const keepReason = ref('')
 async function keep() {
   if (!keeping.value || !keepReason.value.trim()) return
-  const until = new Date()
-  until.setFullYear(until.getFullYear() + keepYears.value)
+  // N years from today at the clinic; 29 Feb rolls over to 1 Mar, as it did.
+  const [y, m, d] = today.value.split('-').map(Number)
+  const until = new Date(Date.UTC(y! + keepYears.value, m! - 1, d!)).toISOString().slice(0, 10)
   for (const id of keeping.value) {
-    const { error } = await supabase.rpc('keep_patient_record', { p_patient_id: id, p_until: until.toISOString().slice(0, 10), p_reason: keepReason.value.trim() })
+    const { error } = await supabase.rpc('keep_patient_record', { p_patient_id: id, p_until: until, p_reason: keepReason.value.trim() })
     if (error) return showToast(error.message, 'error')
   }
   keeping.value = null

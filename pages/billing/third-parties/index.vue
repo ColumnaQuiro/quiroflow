@@ -47,15 +47,15 @@ onMounted(async () => {
   loading.value = false
 })
 
-const today = new Date().toISOString().slice(0, 10)
+const today = useClinicToday()
 
 const rows = computed(() =>
   thirdParties.value
-    .map((tp) => ({ ...tp, aged: agedOutstanding(charges.value.filter((c) => c.third_party_id === tp.id), today) }))
+    .map((tp) => ({ ...tp, aged: agedOutstanding(charges.value.filter((c) => c.third_party_id === tp.id), today.value) }))
     .filter((r) => r.active || r.aged.total > 0)
     .sort((a, b) => b.aged.total - a.aged.total || a.name.localeCompare(b.name)),
 )
-const totals = computed<AgedTotals>(() => agedOutstanding(charges.value, today))
+const totals = computed<AgedTotals>(() => agedOutstanding(charges.value, today.value))
 </script>
 
 <template>

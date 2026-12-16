@@ -181,7 +181,7 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
       // Every practitioner, for the tabs: the next visit can be with someone else.
       supabase.from('team_members').select('id, full_name, business_hours').is('deleted_at', null).eq('is_practitioner', true).order('full_name'),
       supabase.from('team_member_clinics').select('team_member_id, clinic_id, business_hours'),
-      supabase.from('shift_days').select('team_member_id, day, ranges').gte('day', new Date().toISOString().slice(0, 10)),
+      supabase.from('shift_days').select('team_member_id, day, ranges').gte('day', clinicToday(tz.value)),
       supabase.from('patients').select('is_minor, do_not_contact').eq('id', v.patient_id).maybeSingle(),
       // In the calendar's order, as online booking picks a free one.
       supabase.from('calendar_resources').select('id, name').eq('clinic_id', clinicId).order('name'),

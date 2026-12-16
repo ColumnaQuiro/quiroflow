@@ -1,6 +1,7 @@
 // A care plan's cadence: visits_per_period visits every frequency_value weeks
 // or months (utils/carePlanCadence.ts, shared with the web, says why both).
 import { carePlanCadenceLabel, carePlanGapDays, planVisitsPerPeriod, type PlanCadence } from '../../utils/carePlanCadence'
+import { addDaysToDate, addMonthsToDate } from '../../utils/clinicClock'
 
 export type CarePlanCadence = PlanCadence
 
@@ -9,18 +10,7 @@ export function cadenceLabel(plan: CarePlanCadence, t: (en: string, es: string) 
   return carePlanCadenceLabel(plan, t)
 }
 
-/** YYYY-MM-DD plus whole days. */
-export function addDaysToDate(date: string, days: number): string {
-  const [y, m, d] = date.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
-}
 
-/** YYYY-MM-DD plus calendar months, clamped to the month's end (31 Jan + 1 = 28 Feb). */
-export function addMonthsToDate(date: string, months: number): string {
-  const [y, m, d] = date.split('-').map(Number)
-  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate()
-  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10)
-}
 
 /** The date the plan says the visit after `from` (YYYY-MM-DD) is due. */
 export function nextDueDate(plan: CarePlanCadence, from: string): string {

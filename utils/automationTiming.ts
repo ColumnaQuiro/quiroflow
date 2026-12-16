@@ -1,4 +1,4 @@
-import { DEFAULT_CLINIC_TIMEZONE, wallClockToUtc } from './clinicClock'
+import { DEFAULT_CLINIC_TIMEZONE, addDaysToDate, wallClockToUtc } from './clinicClock'
 
 // When an automation may act: a rule's quiet hours ("only send between 10:00
 // and 20:00, Monday to Saturday") and a segment rule's schedule ("every Monday
@@ -57,12 +57,6 @@ export function localParts(at: Date, timeZone: string) {
   }
 }
 
-function addDays(date: string, days: number) {
-  const [y, m, d] = date.split('-').map(Number)
-  const next = new Date(Date.UTC(y!, m! - 1, d! + days))
-  return next.toISOString().slice(0, 10)
-}
-
 const isoWeekday = (day: number) => (day === 0 ? 7 : day)
 
 /**
@@ -102,7 +96,7 @@ export function nextAllowedSendTime(at: Date, quiet: QuietHours | null | undefin
   if (allowedDay(here.weekday) && here.minutes >= from && here.minutes < to) return at
 
   for (let offset = 0; offset <= 7; offset++) {
-    const date = addDays(here.date, offset)
+    const date = addDaysToDate(here.date, offset)
     const weekday = ((here.weekday - 1 + offset) % 7) + 1
     if (!allowedDay(weekday)) continue
     const start = atLocal(date, from, timeZone)
@@ -128,7 +122,7 @@ export function lastScheduledOccurrence(schedule: SegmentSchedule | null | undef
   const time = minutesOf(schedule.time) ?? 9 * 60
   const here = localParts(now, timeZone)
   for (let back = 0; back <= 7; back++) {
-    const date = addDays(here.date, -back)
+    const date = addDaysToDate(here.date, -back)
     const weekday = ((here.weekday - 1 - back + 7 * 2) % 7) + 1
     if (schedule.kind === 'weekly' && weekday !== isoWeekday(schedule.weekday ?? 1)) continue
     const at = atLocal(date, time, timeZone)

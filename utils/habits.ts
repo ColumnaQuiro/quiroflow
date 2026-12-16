@@ -70,8 +70,8 @@ export function newHabit(kind: HabitKind, id: string): Habit {
   return { id, kind, label: '', message: '', timesPerDay: kind === 'agua' || kind === 'respirar' ? 5 : 2, from: '09:00', to: kind === 'respirar' ? '21:00' : '19:00', days: 'all', enabled: true, placeIds: [] }
 }
 
-export const kindLabel = (kind: HabitKind, lang: Lang = 'es') => pick(HABIT_KINDS[kind].label, lang)
-export const habitLabel = (h: Habit, lang: Lang = 'es') => h.label.trim() || kindLabel(h.kind, lang)
+export const habitKindLabel = (kind: HabitKind, lang: Lang = 'es') => pick(HABIT_KINDS[kind].label, lang)
+export const habitLabel = (h: Habit, lang: Lang = 'es') => h.label.trim() || habitKindLabel(h.kind, lang)
 export const habitMessage = (h: Habit, lang: Lang = 'es') => h.message.trim() || pick(HABIT_KINDS[h.kind].message, lang)
 
 const toMin = (hhmm: string) => {

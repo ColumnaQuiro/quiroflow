@@ -364,8 +364,6 @@ export const EMAIL_TEMPLATES: AutomationTemplate[] = CAMPAIGN_TEMPLATES.map((c) 
   steps: [{ type: 'email', config: { subject: c.subject, body: c.body } }],
 }))
 
-export const AUTOMATION_TEMPLATES = [...FLOW_TEMPLATES, ...EMAIL_TEMPLATES]
-
 /**
  * A template as a rule and steps ready to POST: fresh ids, the clinic's name
  * and address written in, and the email copy in the clinic's language.

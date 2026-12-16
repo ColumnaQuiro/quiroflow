@@ -66,9 +66,26 @@ export function startOfLocalDate(date: string, timeZone: string): Date {
 
 /** The next calendar date after `date`, as YYYY-MM-DD. */
 export function nextDate(date: string): string {
+  return addDaysToDate(date, 1)
+}
+
+// Arithmetic on calendar dates ('YYYY-MM-DD'), done in UTC so no zone or
+// summer-time change can move the day. There were six private copies of the
+// first (careStreak, carePlanPeriods, automationTiming, receptionistHandover,
+// the app's carePlan), one of them exported as a bare `addDays` that every
+// component writing its own Date-based `addDays` then shadowed.
+
+/** YYYY-MM-DD plus whole days (negative goes back). */
+export function addDaysToDate(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number)
-  const next = new Date(Date.UTC(y, m - 1, d + 1))
-  return next.toISOString().slice(0, 10)
+  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10)
+}
+
+/** YYYY-MM-DD plus calendar months, clamped to the month's end (31 Jan + 1 = 28 Feb). */
+export function addMonthsToDate(date: string, months: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const last = new Date(Date.UTC(y!, m! - 1 + months + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(y!, m! - 1 + months, Math.min(d!, last))).toISOString().slice(0, 10)
 }
 
 /**

@@ -50,11 +50,6 @@ export function appLinksText(): string {
   return [ios ? `App Store: ${ios}` : null, `Google Play: ${playStoreUrl()}`].filter(Boolean).join(' · ')
 }
 
-/** False only while the App Store ID is still missing, i.e. iOS is hidden everywhere. */
-export function hasBothStores(): boolean {
-  return appStoreUrl() !== null
-}
-
 /**
  * The WhatsApp template a patient's profile sends from "Enviar la app por
  * WhatsApp": the store links, and how to join with the clinic code. Created by

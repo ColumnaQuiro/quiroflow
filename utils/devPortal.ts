@@ -53,7 +53,6 @@
 
 
 export type DevPortalLang = 'en' | 'es'
-export const DEV_PORTAL_LANGS: DevPortalLang[] = ['en', 'es']
 
 export interface DevPortalPage {
   slug: string

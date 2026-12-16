@@ -25,10 +25,6 @@ export const WHITEBOARD_TEMPLATES: WhiteboardTemplate[] = [
   { key: 'back', label: ['Body, back', 'Figura de espalda'], width: 600, height: 1000 },
 ]
 
-export function whiteboardTemplate(key: WhiteboardTemplateKey): WhiteboardTemplate {
-  return WHITEBOARD_TEMPLATES.find((tpl) => tpl.key === key) ?? WHITEBOARD_TEMPLATES[0]
-}
-
 const LINE = '#9A9EAC'
 const FILL = '#F7F7F9'
 const FAINT = '#C5C9D1'

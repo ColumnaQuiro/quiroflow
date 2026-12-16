@@ -186,10 +186,15 @@ describe('Calendar: today at a glance and the flow tracker', () => {
             checkedInAt: today(9, 55),
           }).then((appt) => {
             cy.login(account.email, account.password)
-            cy.visit('/calendar')
-            cy.calendarView('day')
+            // A click on the visit opens its checkout, not the side panel.
+            cy.visit('/calendar', {
+              onBeforeLoad: (win) => {
+                win.localStorage.setItem('quiroflow-calendar-view-mode', 'day')
+                win.localStorage.setItem('quiroflow-calendar-click-opens-panel', '0')
+              },
+            })
             cy.contains('[data-cy=appt-block]', 'Pagó Llegando', { timeout: 20000 }).click()
-            cy.get('[data-cy=checkout-dialog]').within(() => {
+            cy.get('[data-cy=checkout-dialog]', { timeout: 15000 }).within(() => {
               cy.get('[data-cy=checkout-money]', { timeout: 15000 }).should('have.attr', 'aria-checked', 'true')
               cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
             })

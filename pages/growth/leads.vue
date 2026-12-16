@@ -241,7 +241,7 @@ async function onMovePicked(key: string) {
 
   <!-- The view, the filters and "Add lead" sit in the row above the board
   (canvas MxDXfys64T6RGM8rmFAVMe); the totals are on each column. -->
-  <PageHeader v-else :title="t('Leads', 'Leads')" />
+  <UiPageHeader v-else :title="t('Leads', 'Leads')" />
 
   <div class="flex flex-1 flex-col overflow-hidden">
     <GrowthPageNotice v-if="!allowed" kind="no-access" />

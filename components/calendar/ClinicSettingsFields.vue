@@ -49,7 +49,7 @@ async function toggle(step: CalendarFlowStep) {
     <!-- The name is the switch's label; «En consulta» says what else it gives in its «i». -->
     <div v-for="sw in switches" :key="sw.key" class="flex min-h-9 items-center gap-1 touch:min-h-11" :class="!canSteps || saving ? 'opacity-60' : ''">
       <label :for="`clinic-step-${sw.key}`" class="text-ink-700" :class="canSteps ? 'cursor-pointer' : ''">{{ sw.label }}</label>
-      <SettingsInfoTip v-if="sw.info" :text="sw.info" />
+      <UiInfoTip v-if="sw.info" :text="sw.info" />
       <span class="flex-1" />
       <button
         :id="`clinic-step-${sw.key}`"

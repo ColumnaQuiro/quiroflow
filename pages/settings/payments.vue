@@ -266,7 +266,7 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Payments', 'Pagos')" />
+    <UiPageHeader :title="t('Payments', 'Pagos')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

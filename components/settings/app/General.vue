@@ -44,13 +44,13 @@ async function downloadQr() {
   <div class="flex max-w-[820px] flex-col gap-8" data-cy="app-general">
     <h2 :class="h1">
       {{ t('Patient app', 'App de pacientes') }}
-      <SettingsInfoTip :text="t('How your patients get into the QuiroFlow app. Someone booking from your website without an account is set up in Online Booking. The usage numbers are in Reports › App.', 'Cómo entran tus pacientes en la app de QuiroFlow. Quien reserva desde tu web, sin cuenta, se configura en Reserva online. Los números de uso están en Informes › App.')" />
+      <UiInfoTip :text="t('How your patients get into the QuiroFlow app. Someone booking from your website without an account is set up in Online Booking. The usage numbers are in Reports › App.', 'Cómo entran tus pacientes en la app de QuiroFlow. Quien reserva desde tu web, sin cuenta, se configura en Reserva online. Los números de uso están en Informes › App.')" />
     </h2>
 
     <section aria-labelledby="h-app-enter">
       <h3 id="h-app-enter" :class="h2">
         {{ t('Getting in', 'Para entrar') }}
-        <SettingsInfoTip :text="t('Patients install QuiroFlow, tap «Join your clinic» and type this code once. Signing in from the web asks for the same code.', 'Los pacientes instalan QuiroFlow, tocan «Unirse a tu clínica» y escriben este código una vez. El acceso desde la web pide el mismo código.')" />
+        <UiInfoTip :text="t('Patients install QuiroFlow, tap «Join your clinic» and type this code once. Signing in from the web asks for the same code.', 'Los pacientes instalan QuiroFlow, tocan «Unirse a tu clínica» y escriben este código una vez. El acceso desde la web pide el mismo código.')" />
       </h3>
 
       <div :class="row">
@@ -69,7 +69,7 @@ async function downloadQr() {
 
       <div v-for="link in [{ key: 'ios', label: 'App Store', url: iosUrl }, { key: 'android', label: 'Google Play', url: androidUrl }]" :key="link.key" :class="row" :data-cy="`app-store-${link.key}`">
         <div :class="labelCol">
-          <span class="flex items-center gap-1">{{ link.label }} <SettingsInfoTip :text="t('To send to a patient.', 'Para enviárselo a un paciente.')" /></span>
+          <span class="flex items-center gap-1">{{ link.label }} <UiInfoTip :text="t('To send to a patient.', 'Para enviárselo a un paciente.')" /></span>
         </div>
         <template v-if="link.url">
           <code class="min-w-0 flex-[2_1_260px] truncate font-mono text-[13px] text-ink-700">{{ shortUrl(link.url) }}</code>
@@ -83,7 +83,7 @@ async function downloadQr() {
 
       <div :class="row">
         <div :class="labelCol">
-          <span class="flex items-center gap-1">{{ t('Signs for the desk', 'Carteles para recepción') }} <SettingsInfoTip :text="t('The check-in one is scanned on arrival: the patient says they are here.', 'El de llegada se escanea al entrar: el paciente avisa de que ya está aquí.')" /></span>
+          <span class="flex items-center gap-1">{{ t('Signs for the desk', 'Carteles para recepción') }} <UiInfoTip :text="t('The check-in one is scanned on arrival: the patient says they are here.', 'El de llegada se escanea al entrar: el paciente avisa de que ya está aquí.')" /></span>
         </div>
         <div class="flex flex-[2_1_260px] flex-wrap gap-x-6 gap-y-2">
           <NuxtLink to="/print/desk-sign" target="_blank" class="inline-flex items-center gap-1.5 text-[14px] text-ink-500 hover:text-ink-900" data-cy="app-desk-sign">

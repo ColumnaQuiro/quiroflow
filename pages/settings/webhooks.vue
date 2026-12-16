@@ -156,9 +156,9 @@ if (received.length !== expected.length || !crypto.timingSafeEqual(received, exp
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Webhooks', 'Webhooks')">
+    <UiPageHeader :title="t('Webhooks', 'Webhooks')">
       <UiBtn variant="primary" data-cy="webhook-new" :disabled="editing === 'new'" @click="openNew">{{ t('Add endpoint', 'Añadir endpoint') }}</UiBtn>
-    </PageHeader>
+    </UiPageHeader>
     <div class="flex-1 overflow-y-auto">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

@@ -12,7 +12,7 @@ const t = useT()
 </script>
 
 <template>
-  <SettingsInfoTip
+  <UiInfoTip
     v-if="store.exportsBlocked"
     :text="t('Data cannot be exported during the free trial. Exports turn on when you subscribe.', 'Durante la prueba gratuita no se pueden exportar datos. Se activan al suscribirte.')"
     data-cy="export-trial-tip"

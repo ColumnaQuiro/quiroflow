@@ -42,7 +42,7 @@ function onKey(e: KeyboardEvent, index: number) {
   <div v-if="row.kind === 'toggle'" class="flex min-h-[56px] items-center gap-4 border-t border-line-row py-2" data-cy="role-perm" :data-key="row.key">
     <span class="flex min-w-0 flex-1 items-center gap-1">
       <label :for="uid" class="cursor-pointer text-[14.5px] text-ink-900" :class="disabled ? 'cursor-default' : ''">{{ row.label }}</label>
-      <SettingsInfoTip v-if="row.description" :text="row.description" />
+      <UiInfoTip v-if="row.description" :text="row.description" />
     </span>
     <button
       :id="uid"
@@ -63,7 +63,7 @@ function onKey(e: KeyboardEvent, index: number) {
   <div v-else class="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2" data-cy="role-perm" :data-key="row.key">
     <span class="flex min-w-0 flex-1 items-center gap-1">
       <span :id="`${uid}-l`" class="text-[14.5px] text-ink-900">{{ row.label }}</span>
-      <SettingsInfoTip v-if="row.description" :text="row.description" />
+      <UiInfoTip v-if="row.description" :text="row.description" />
     </span>
     <div
       role="radiogroup"

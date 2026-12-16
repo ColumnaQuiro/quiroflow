@@ -249,12 +249,12 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Daily Transactions', 'Transacciones del día')">
+    <UiPageHeader :title="t('Daily Transactions', 'Transacciones del día')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton v-if="!moneyLocked" :target="pdfRoot" :title="t('Daily Transactions', 'Transacciones del día')" :day="dateStr" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div v-if="moneyLocked" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <ReportsNoPermission :reason="moneyLockReason" />

@@ -23,9 +23,9 @@ const reason = computed(() => {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Reports', 'Informes')">
+    <UiPageHeader :title="t('Reports', 'Informes')">
       <ReportsBackLink />
-    </PageHeader>
+    </UiPageHeader>
     <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <ReportsNoPermission :reason="reason" :owner-only="ownerOnly" />
     </div>

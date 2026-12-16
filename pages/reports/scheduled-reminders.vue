@@ -142,12 +142,12 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Scheduled Reminders', 'Recordatorios programados')">
+    <UiPageHeader :title="t('Scheduled Reminders', 'Recordatorios programados')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Scheduled Reminders', 'Recordatorios programados')" :range="range" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <p class="text-[13px] text-ink-muted2">{{ t('Did every WhatsApp actually send, and who has confirmed, is pending, or asked to reschedule.', 'Si todos los WhatsApp se enviaron realmente, y quién ha confirmado, está pendiente o ha pedido reprogramar.') }}</p>
@@ -157,7 +157,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
       </p>
 
       <div v-else class="mt-4">
-        <ReportsDateRangeSelect v-model="range" />
+        <UiDateRangeSelect v-model="range" />
       </div>
 
       <ReportsModule class="mt-4" :title="t('WhatsApp delivery status', 'Estado de entrega de WhatsApp')" :loading="messagesLoading">

@@ -19,10 +19,10 @@ async function save() {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Quick receipt', 'Recibo rápido')">
+    <UiPageHeader :title="t('Quick receipt', 'Recibo rápido')">
       <UiBtn variant="secondary" @click="navigateTo('/billing')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
       <UiBtn variant="primary" :disabled="saving" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Create receipt', 'Crear recibo') }}</UiBtn>
-    </PageHeader>
+    </UiPageHeader>
 
     <div class="flex-1 overflow-y-auto bg-surface-page p-4 sm:p-6">
       <div class="mx-auto max-w-2xl">

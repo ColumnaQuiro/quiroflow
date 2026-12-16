@@ -153,7 +153,7 @@ function submit() {
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center gap-1">
           <label for="bono-refund-amount" class="text-[13px] text-ink-500">{{ t('Amount to refund (€)', 'Importe a devolver (€)') }}</label>
-          <SettingsInfoTip v-if="mode === 'fewer'" :text="amountTip" />
+          <UiInfoTip v-if="mode === 'fewer'" :text="amountTip" />
         </div>
         <input
           id="bono-refund-amount"

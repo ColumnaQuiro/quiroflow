@@ -154,7 +154,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Gift vouchers', 'Bonos regalo')" />
+    <UiPageHeader :title="t('Gift vouchers', 'Bonos regalo')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -162,7 +162,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
           <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div class="mr-auto flex items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Gift vouchers', 'Bonos regalo') }}</h2>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="t(
                   'Sold on your public gift page, paid by card through your Stripe and emailed with a code. Redeemed when the person books online, or from their Money tab.',
                   'Se venden en tu página pública de regalos, se pagan con tarjeta a través de tu Stripe y se envían por correo con un código. Se canjean al reservar online o desde la pestaña Dinero del paciente.',
@@ -220,7 +220,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
             <section aria-labelledby="h-amounts">
               <h3 id="h-amounts" :class="[h2, 'pb-2']">
                 {{ t('Amounts', 'Importes') }}
-                <SettingsHelpIcon :text="t('Become credit on the patient’s account when redeemed.', 'Se convierten en saldo a favor del paciente al canjearlos.')" />
+                <UiHelpIcon :text="t('Become credit on the patient’s account when redeemed.', 'Se convierten en saldo a favor del paciente al canjearlos.')" />
               </h3>
               <div :class="row">
                 <span class="w-[150px] shrink-0 text-ink-900">{{ t('Fixed amounts', 'Importes fijos') }}</span>
@@ -251,7 +251,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <div class="flex items-center gap-3 pb-2">
                 <h3 id="h-items" :class="[h2, 'flex-1']">
                   {{ t('Services and bonos', 'Servicios y bonos') }}
-                  <SettingsHelpIcon :text="t('A service becomes credit for its price; a bono becomes that bono.', 'Un servicio se convierte en saldo por su precio; un bono, en ese bono.')" />
+                  <UiHelpIcon :text="t('A service becomes credit for its price; a bono becomes that bono.', 'Un servicio se convierte en saldo por su precio; un bono, en ese bono.')" />
                 </h3>
                 <button v-if="giftables.length > 6" type="button" class="text-[13px] text-ink-500 hover:text-ink-900" data-cy="gift-items-all" @click="showAll = !showAll">
                   {{ showAll ? t('Show fewer', 'Ver menos') : t(`See all ${giftables.length}`, `Ver los ${giftables.length}`) }}
@@ -279,7 +279,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <div :class="row">
                 <label for="gift-valid" class="flex w-[150px] shrink-0 items-center gap-1 text-ink-900">
                   {{ t('Expires after', 'Caduca a los') }}
-                  <SettingsHelpIcon :text="t('The factura is issued when it is redeemed, as an amount on account or as the bono. Check it with your accountant.', 'La factura se emite al canjearlo, como saldo a cuenta o como el bono. Confírmalo con tu gestoría.')" />
+                  <UiHelpIcon :text="t('The factura is issued when it is redeemed, as an amount on account or as the bono. Check it with your accountant.', 'La factura se emite al canjearlo, como saldo a cuenta o como el bono. Confírmalo con tu gestoría.')" />
                 </label>
                 <select id="gift-valid" v-model.number="settings.valid_months" :class="[input, 'w-[150px]']" data-cy="gift-valid" @change="save">
                   <option v-for="m in [6, 12, 18, 24]" :key="m" :value="m">{{ t(`${m} months`, `${m} meses`) }}</option>

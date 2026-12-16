@@ -307,12 +307,12 @@ const selectCls = 'h-8 rounded-ctl border border-line-control bg-surface px-2 te
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Birthdays', 'Cumpleaños')">
+    <UiPageHeader :title="t('Birthdays', 'Cumpleaños')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton v-if="seesPatients" :target="pdfRoot" :title="t('Birthdays', 'Cumpleaños')" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" :extra="pdfExtra" @busy="onPdfBusy" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div v-if="!seesPatients" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <ReportsNoPermission :reason="t('This report lists patients, and your role does not see patients.', 'Este informe lista pacientes y tu rol no ve pacientes.')" />

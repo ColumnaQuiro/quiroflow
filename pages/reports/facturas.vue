@@ -202,16 +202,16 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Issued facturas', 'Facturas emitidas')">
+    <UiPageHeader :title="t('Issued facturas', 'Facturas emitidas')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Issued facturas', 'Facturas emitidas')" :range="range" :practitioner-id="null" :clinic-id="null" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="facturas-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
-        <ReportsDateRangeSelect v-model="range" />
+        <UiDateRangeSelect v-model="range" />
         <UiBtn variant="secondary" size="sm" :disabled="loading || !filtered.length || exportsBlocked" data-pdf-skip data-cy="facturas-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
         <ExportTrialTip data-pdf-skip />
       </div>

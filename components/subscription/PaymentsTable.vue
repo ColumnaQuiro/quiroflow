@@ -37,7 +37,7 @@ function statusLabel(p: PaymentEntry) {
     <div class="flex items-center gap-1 pb-2">
       <h3 class="inline-flex flex-1 items-center gap-1 text-[13px] font-normal text-ink-muted">
         {{ t('Payments', 'Pagos') }}
-        <SettingsHelpIcon :text="t('Every charge, with its invoice. Amounts include IVA.', 'Todos los cargos, con su factura. Los importes incluyen IVA.')" />
+        <UiHelpIcon :text="t('Every charge, with its invoice. Amounts include IVA.', 'Todos los cargos, con su factura. Los importes incluyen IVA.')" />
       </h3>
       <SubscriptionOutboundLink v-if="payments.length" as="button" @click="$emit('downloadAll')">{{ t('Download all', 'Descargar todas') }}</SubscriptionOutboundLink>
     </div>

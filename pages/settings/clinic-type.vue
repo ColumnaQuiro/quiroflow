@@ -91,7 +91,7 @@ const kindLabel = (key: ClinicTypeKey) => t(CLINIC_TYPE_PROFILES[key].label.en, 
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Clinic type', 'Tipo de clínica')" />
+    <UiPageHeader :title="t('Clinic type', 'Tipo de clínica')" />
     <div class="flex-1 overflow-y-auto">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

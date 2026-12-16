@@ -57,10 +57,10 @@ async function save() {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Reviews', 'Reseñas')">
+    <UiPageHeader :title="t('Reviews', 'Reseñas')">
       <span v-if="dirty" class="text-[13px] text-ink-muted">{{ t('Unsaved changes', 'Cambios sin guardar') }}</span>
       <UiBtn variant="primary" data-cy="reviews-save" :disabled="saving || loading || !dirty" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save changes', 'Guardar cambios') }}</UiBtn>
-    </PageHeader>
+    </UiPageHeader>
     <div class="flex-1 overflow-y-auto">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />

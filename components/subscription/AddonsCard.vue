@@ -221,7 +221,7 @@ defineExpose({ start })
     <section v-for="group in groups" :key="group.key">
       <h3 class="inline-flex items-center gap-1 pb-2 text-[13px] font-normal text-ink-muted">
         {{ group.title }}
-        <SettingsHelpIcon
+        <UiHelpIcon
           v-if="group.key === 'can-add' && !comped"
           :text="t('Added to the next invoice, prorated for the days left. Remove one and what you have not used is credited.', 'Se suman a la próxima factura, prorrateados por los días que quedan. Al quitarlos, se descuenta lo que no uses.')"
         />

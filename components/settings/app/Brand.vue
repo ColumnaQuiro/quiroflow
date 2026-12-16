@@ -69,7 +69,7 @@ const euros = (cents: number) => formatEur(cents).replace(/[,.]00(?=\s?€)/, ''
   <div class="flex max-w-[1040px] flex-col gap-7" data-cy="app-brand" :data-active="active === null ? undefined : String(active)">
     <h2 :class="h1">
       {{ t('Brand', 'Marca') }}
-      <SettingsInfoTip :text="t('Your logo, your name and your colours in the patient app. A change reaches each phone the next time the app is opened.', 'Tu logo, tu nombre y tus colores en la app de pacientes. Un cambio llega a cada teléfono la próxima vez que se abre la app.')" />
+      <UiInfoTip :text="t('Your logo, your name and your colours in the patient app. A change reaches each phone the next time the app is opened.', 'Tu logo, tu nombre y tus colores en la app de pacientes. Un cambio llega a cada teléfono la próxima vez que se abre la app.')" />
       <SettingsAppAddonTag />
     </h2>
 

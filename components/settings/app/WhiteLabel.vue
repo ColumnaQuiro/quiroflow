@@ -25,7 +25,7 @@ const requestedAt = computed(() => (props.account.patient_app_white_label_reques
   <div class="flex max-w-[1040px] flex-col gap-7" data-cy="app-white-label">
     <h2 :class="h1">
       {{ t('White label', 'White label') }}
-      <SettingsInfoTip :text="t('With Your own app we publish an app that is only yours in the stores. You need your Apple developer account (€99 a year) and your Google one ($25, about €23, once; Google charges it in dollars); we take care of the rest.', 'Con App propia publicamos una app solo tuya en las tiendas. Necesitas tu cuenta de desarrollador de Apple (99 € al año) y de Google (25 $, unos 23 €, una vez; Google lo cobra en dólares); nosotros nos ocupamos del resto.')" />
+      <UiInfoTip :text="t('With Your own app we publish an app that is only yours in the stores. You need your Apple developer account (€99 a year) and your Google one ($25, about €23, once; Google charges it in dollars); we take care of the rest.', 'Con App propia publicamos una app solo tuya en las tiendas. Necesitas tu cuenta de desarrollador de Apple (99 € al año) y de Google (25 $, unos 23 €, una vez; Google lo cobra en dólares); nosotros nos ocupamos del resto.')" />
       <SettingsAppAddonTag />
     </h2>
     <SettingsAppPlans :branding-active="brandingActive" :requested-at="requestedAt" @add-branding="adding = true" @request-app="requesting = true" />

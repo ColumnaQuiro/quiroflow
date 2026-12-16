@@ -180,7 +180,7 @@ function openFirst() {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Settings', 'Ajustes')" />
+    <UiPageHeader :title="t('Settings', 'Ajustes')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="mx-auto max-w-[1240px] px-4 pb-16 pt-6 sm:px-8 sm:pt-9">
         <label class="flex h-9 w-full items-center gap-2 rounded-ctl border border-line px-3 text-ink-muted focus-within:border-ink-500 sm:w-[340px] touch:h-11">

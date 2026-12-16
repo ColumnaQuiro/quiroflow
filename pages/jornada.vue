@@ -24,14 +24,14 @@ const exportUrl = (format: 'csv' | 'pdf') => `/api/time-records/export?month=${m
 
 <template>
   <div class="flex h-full flex-col" data-cy="jornada-page">
-    <PageHeader :title="t('Working time', 'Registro de jornada')" :meta="store.isOwner ? t('The team, month by month', 'El equipo, mes a mes') : t('Your days and hours', 'Tus días y tus horas')">
+    <UiPageHeader :title="t('Working time', 'Registro de jornada')" :meta="store.isOwner ? t('The team, month by month', 'El equipo, mes a mes') : t('Your days and hours', 'Tus días y tus horas')">
       <template v-if="store.isOwner && tab === 'team'">
         <input v-model="month" type="month" :aria-label="t('Month', 'Mes')" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11" data-cy="jornada-month" />
         <a :href="exportsBlocked ? undefined : exportUrl('csv')" :aria-disabled="exportsBlocked || undefined" :class="{ 'pointer-events-none opacity-50': exportsBlocked }" class="inline-flex h-9 items-center whitespace-nowrap rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11" data-cy="jornada-export-csv">{{ t('Export CSV', 'Exportar CSV') }}</a>
         <a :href="exportsBlocked ? undefined : exportUrl('pdf')" :aria-disabled="exportsBlocked || undefined" :class="{ 'pointer-events-none opacity-50': exportsBlocked }" class="inline-flex h-9 items-center whitespace-nowrap rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-cy="jornada-export-pdf">{{ t('PDF to sign', 'PDF para firmar') }}</a>
         <ExportTrialTip />
       </template>
-    </PageHeader>
+    </UiPageHeader>
 
     <div v-if="store.isOwner" role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-4 sm:px-6">
       <button

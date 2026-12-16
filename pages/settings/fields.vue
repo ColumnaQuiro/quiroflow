@@ -374,7 +374,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Fields', 'Campos')" />
+    <UiPageHeader :title="t('Fields', 'Campos')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -382,7 +382,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
           <header class="flex items-center gap-3">
             <div class="flex flex-1 items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Fields', 'Campos') }}</h2>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="t(
                   'What each patient’s record holds, and what the front desk is asked for when adding one. Everything can be filled in later on the record.',
                   'Lo que tiene la ficha de cada paciente, y lo que se pide en recepción al darlo de alta. Todo se puede completar después en la ficha.',
@@ -396,7 +396,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
           <section aria-labelledby="h-built-in">
             <h3 id="h-built-in" :class="[h2, 'pb-3']">
               {{ t('The standard ones', 'Los de siempre') }}
-              <SettingsHelpIcon :text="t('They come with QuiroFlow. Only whether Add patient asks for them is chosen.', 'Vienen con QuiroFlow. Solo se elige si se piden al dar de alta.')" />
+              <UiHelpIcon :text="t('They come with QuiroFlow. Only whether Add patient asks for them is chosen.', 'Vienen con QuiroFlow. Solo se elige si se piden al dar de alta.')" />
             </h3>
             <div :class="builtInGrid" class="pb-2.5 text-[13px] text-ink-500">
               <span>{{ t('Field', 'Campo') }}</span>
@@ -418,7 +418,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
             <div v-for="f in loading ? [] : BUILT_IN" :key="f.key" :class="builtInGrid" class="min-h-[52px] border-t border-line-row py-1.5" data-cy="field-row" :data-field="f.key">
               <span :id="`field-${f.key}`" class="flex min-w-0 items-center gap-1 text-[14.5px] text-ink-900">
                 {{ f.label }}
-                <SettingsHelpIcon v-if="f.hint" :text="f.hint" />
+                <UiHelpIcon v-if="f.hint" :text="f.hint" />
               </span>
               <select :value="stateOf(f.key)" :aria-label="t(`${f.label} when adding`, `${f.label} al dar de alta`)" :class="input" data-cy="field-on-add" @change="setState(f.key, ($event.target as HTMLSelectElement).value as State)">
                 <option v-for="s in STATES" :key="s.value" :value="s.value" :disabled="s.value === 'required' && !f.canRequire">{{ s.label }}</option>
@@ -431,7 +431,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
           <section aria-labelledby="h-own">
             <h3 id="h-own" :class="[h2, 'pb-3']">
               {{ t('Your own', 'Los tuyos') }}
-              <SettingsHelpIcon :text="t('Your clinic’s own fields. Clinical ones are only seen by roles with clinical access, like visit notes.', 'Campos propios de tu clínica. Los clínicos solo los ven los roles con acceso clínico, como las notas de visita.')" />
+              <UiHelpIcon :text="t('Your clinic’s own fields. Clinical ones are only seen by roles with clinical access, like visit notes.', 'Campos propios de tu clínica. Los clínicos solo los ven los roles con acceso clínico, como las notas de visita.')" />
             </h3>
             <div :class="ownGrid" class="pb-2.5 text-[13px] text-ink-500">
               <span />
@@ -527,7 +527,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
             <div class="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2">
               <label for="phone-country" class="flex min-w-[180px] flex-1 items-center gap-1 text-[14.5px] text-ink-900">
                 {{ t('Default country', 'País por defecto') }}
-                <SettingsHelpIcon :text="t('For a number typed without a prefix: at the desk, for a new patient, on the booking page, or in an import.', 'Para un número escrito sin prefijo: en recepción, para un paciente nuevo, en la página de reservas o en una importación.')" />
+                <UiHelpIcon :text="t('For a number typed without a prefix: at the desk, for a new patient, on the booking page, or in an import.', 'Para un número escrito sin prefijo: en recepción, para un paciente nuevo, en la página de reservas o en una importación.')" />
               </label>
               <UiSkeleton v-if="loading" class="h-9 w-full rounded-ctl sm:w-[280px]" />
               <select v-else id="phone-country" v-model="phoneCountry" data-cy="default-phone-country" :class="[input, 'sm:!w-[280px]']" @change="setPhoneCountry">
@@ -543,7 +543,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
     <!-- One field of the clinic's: an existing one saves as it changes. -->
     <SettingsSidePanel v-if="draft" :title="draft.id ? (current?.label ?? draft.label) : t('New field', 'Nuevo campo')" cy="attr-form" @close="closePanel">
       <template v-if="current" #actions>
-        <SettingsRowMenu :name="current.label" cy="attr-more" :items="moreItems" />
+        <UiMenu :name="current.label" cy="attr-more" :items="moreItems" />
       </template>
 
       <section aria-labelledby="h-field">
@@ -565,7 +565,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
         <div :class="fieldRow">
           <label for="attr-section" :class="fieldLabel">
             {{ t('Section', 'Sección') }}
-            <SettingsHelpIcon :text="t('Clinical: on the Clinical tab, only for roles with clinical access. Admin: in the patient’s details, for everyone.', 'Clínico: en la pestaña Clínico, solo para roles con acceso clínico. Administrativo: en los datos del paciente, para todos.')" />
+            <UiHelpIcon :text="t('Clinical: on the Clinical tab, only for roles with clinical access. Admin: in the patient’s details, for everyone.', 'Clínico: en la pestaña Clínico, solo para roles con acceso clínico. Administrativo: en los datos del paciente, para todos.')" />
           </label>
           <select id="attr-section" v-model="draft.section" data-cy="attr-form-section" :class="[input, 'flex-1']" @change="saveDraft">
             <option v-for="s in SECTIONS" :key="s.value" :value="s.value">{{ s.label }}</option>
@@ -574,7 +574,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
         <div :class="fieldRow">
           <label for="attr-kind" :class="fieldLabel">
             {{ t('Type', 'Tipo') }}
-            <SettingsHelpIcon v-if="kindLocked" :text="t('Patients have answers in it, so its type stays.', 'Hay pacientes con respuestas, así que el tipo no cambia.')" />
+            <UiHelpIcon v-if="kindLocked" :text="t('Patients have answers in it, so its type stays.', 'Hay pacientes con respuestas, así que el tipo no cambia.')" />
           </label>
           <select id="attr-kind" v-model="draft.kind" :disabled="kindLocked" data-cy="attr-form-kind" :class="[input, 'flex-1']" @change="setKind">
             <option v-for="k in PATIENT_ATTRIBUTE_KINDS" :key="k" :value="k">{{ patientAttributeKindLabel(k, t) }}</option>
@@ -583,7 +583,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
         <div :class="fieldRow">
           <label for="attr-on-add" :class="fieldLabel">
             {{ t('When adding', 'Al dar de alta') }}
-            <SettingsHelpIcon v-if="draft.section === 'clinical'" :text="t('A clinical field is only asked for when the person adding the patient has clinical access.', 'Un campo clínico solo se pide si quien da de alta tiene acceso clínico.')" />
+            <UiHelpIcon v-if="draft.section === 'clinical'" :text="t('A clinical field is only asked for when the person adding the patient has clinical access.', 'Un campo clínico solo se pide si quien da de alta tiene acceso clínico.')" />
           </label>
           <select id="attr-on-add" v-model="draft.onAdd" data-cy="attr-form-on-add" :class="[input, 'flex-1']" @change="setDraftOnAdd">
             <option v-for="s in STATES" :key="s.value" :value="s.value">{{ s.label }}</option>
@@ -592,7 +592,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
         <div v-if="current" :class="fieldRow">
           <span :class="fieldLabel">
             {{ t('In messages', 'En mensajes') }}
-            <SettingsHelpIcon :text="t('To use it in message and document templates.', 'Para usarlo en plantillas de mensajes y documentos.')" />
+            <UiHelpIcon :text="t('To use it in message and document templates.', 'Para usarlo en plantillas de mensajes y documentos.')" />
           </span>
           <span class="flex min-w-0 flex-1 items-center gap-1">
             <code class="truncate font-mono text-[13px] text-ink-500" data-cy="attr-merge-token">{{ mergeField(current.key) }}</code>
@@ -608,7 +608,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
         <div class="flex items-center pb-2">
           <h3 id="h-options" :class="h3">
             {{ t('Options', 'Opciones') }}
-            <SettingsHelpIcon v-if="draft.id" :text="t('Rewording an option leaves answers already given as they were.', 'Cambiar una opción no modifica las respuestas ya dadas.')" />
+            <UiHelpIcon v-if="draft.id" :text="t('Rewording an option leaves answers already given as they were.', 'Cambiar una opción no modifica las respuestas ya dadas.')" />
           </h3>
         </div>
         <ol :aria-label="t('Options, in order', 'Opciones, en orden')">

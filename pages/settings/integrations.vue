@@ -28,7 +28,7 @@
 // that page's permission, so nobody sees here what they could not see there.
 
 import type { IntegrationBrand } from '~/components/settings/IntegrationLogo.vue'
-import type { RowMenuItem } from '~/components/settings/RowMenu.vue'
+import type { UiMenuItemDef } from '~/components/ui/Menu.vue'
 
 type Tone = 'success' | 'warning' | 'neutral'
 
@@ -76,7 +76,7 @@ interface Integration {
   /** Whether this deployment can connect it at all. One that is already connected is shown regardless. */
   offered: boolean
   /** Its ⋯ once connected. Stripe and GoCardless bring their own (PaymentConnectionMenu). */
-  menu?: (status: Status) => RowMenuItem[]
+  menu?: (status: Status) => UiMenuItemDef[]
   /** Whether it is connected, from what is stored: what the page waits for. */
   load: (reads: SharedReads) => Promise<Status>
   /**
@@ -513,7 +513,7 @@ const hint = 'text-[13px] leading-snug text-ink-500'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Integrations', 'Integraciones')" />
+    <UiPageHeader :title="t('Integrations', 'Integraciones')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -581,7 +581,7 @@ const hint = 'text-[13px] leading-snug text-ink-500'
                 :connected="Boolean(row.status?.connected && !row.status?.viaKeys)"
                 @changed="load"
               />
-              <SettingsRowMenu v-else-if="row.status?.connected && row.menu" :items="row.menu(row.status)" :name="row.name" :cy="`integration-menu-${row.key}`" />
+              <UiMenu v-else-if="row.status?.connected && row.menu" :items="row.menu(row.status)" :name="row.name" :cy="`integration-menu-${row.key}`" />
             </div>
           </section>
         </div>

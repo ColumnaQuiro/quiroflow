@@ -136,7 +136,7 @@ const colourName = (c: PatientTypeColor) =>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Patient types', 'Tipos de paciente')" />
+    <UiPageHeader :title="t('Patient types', 'Tipos de paciente')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
@@ -144,7 +144,7 @@ const colourName = (c: PatientTypeColor) =>
           <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div class="flex flex-1 items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Patient types', 'Tipos de paciente') }}</h2>
-              <SettingsHelpIcon
+              <UiHelpIcon
                 :text="t(
                   'Groups you put patients in, such as Young, Over 65 or Athlete. A patient can have several. Each type can bring exercises with it and start automations.',
                   'Grupos en los que pones a tus pacientes, como Joven, Mayor de 65 o Deportista. Un paciente puede tener varios. Cada tipo puede traer ejercicios y disparar automatizaciones.',

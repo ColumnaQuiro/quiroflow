@@ -25,7 +25,7 @@ const currentPath = computed(() => router.currentRoute.value.path)
 // The screen's name at the left of the top bar, as the sidebar names it.
 const topBarTitle = computed(() => screenName(currentPath.value, t) ?? '')
 // The page's own name when it is narrower than the section's ("Salas" in
-// Ajustes): PageHeader publishes it, the top bar shows "Ajustes / Salas".
+// Ajustes): UiPageHeader publishes it, the top bar shows "Ajustes / Salas".
 // It is the only place a wide screen shows the page's name (7 Dec 2026).
 const pageHeading = usePageHeading()
 const pageHeadingMeta = usePageHeadingMeta()
@@ -214,7 +214,7 @@ watch(supabaseFailure, (f) => {
     <div class="flex flex-1 overflow-hidden">
       <AppSidebar />
       <div class="flex flex-1 flex-col overflow-hidden">
-        <!-- Persistent across every page (unlike each page's own PageHeader,
+        <!-- Persistent across every page (unlike each page's own UiPageHeader,
         which not every page even has) so the account menu has one home
         instead of living in the sidebar, where it permanently cost a row of
         vertical space on every screen. -->

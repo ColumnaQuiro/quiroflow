@@ -63,7 +63,6 @@
   "components/practitioner/PatientRail.vue": 2,
   "components/recalls/LatePlans.vue": 2,
   "components/reports/Block.vue": 1,
-  "components/reports/DateRangeSelect.vue": 1,
   "components/reports/PayPlanEditor.vue": 1,
   "components/reports/PdfButton.vue": 1,
   "components/settings/app/Brand.vue": 2,
@@ -82,7 +81,8 @@
   "components/staff/People.vue": 2,
   "components/subscription/ReceptionistCard.vue": 1,
   "components/subscription/TrialBanner.vue": 1,
-  "components/waitlist/EarlierFirstVisits.vue": 3,
+  "components/ui/DateRangeSelect.vue": 1,
+  "components/waitlist/EarlierFirstVisits.vue": 2,
   "mobile/components/InboxLinkSheet.vue": 1,
   "mobile/components/NewVisitSheet.vue": 2,
   "mobile/components/NextVisitAgendaSheet.vue": 1,
@@ -153,5 +153,5 @@
   "pages/setup.vue": 1,
   "pages/team-chat.vue": 1,
   "pages/videoconsulta/[id].vue": 1,
-  "pages/waitlist/index.vue": 4
+  "pages/waitlist/index.vue": 3
 }

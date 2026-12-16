@@ -21,6 +21,7 @@ import { emptyAudienceRules, rulesAreEmpty, sanitizeAudienceRules, segmentCondit
 const props = withDefaults(defineProps<{ section?: 'when' | 'who'; hideGroup?: boolean }>(), { section: 'who', hideGroup: false })
 const b = useBuilder()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const stage = useBuilderStage()
 
 const rule = computed(() => b.draft.value.rule)
@@ -475,7 +476,10 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
           <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="segment-load" @click="loadSaved">{{ t('Load a segment', 'Cargar segmento') }}</button>
           <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 touch:h-11" :disabled="!preview?.count" data-test="segment-see-list" @click="showSample = !showSample">{{ showSample ? t('Hide patients', 'Ocultar pacientes') : t('See patients', 'Ver pacientes') }}</button>
           <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-view" @click="audienceTools?.open('table')">{{ t('See all', 'Ver todos') }}</button>
-          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-export-open" @click="audienceTools?.open('export')">{{ t('Export', 'Exportar') }}</button>
+          <span class="flex items-center gap-1">
+            <button type="button" class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 touch:h-11" :disabled="exportsBlocked" data-test="audience-export-open" @click="audienceTools?.open('export')">{{ t('Export', 'Exportar') }}</button>
+            <ExportTrialTip />
+          </span>
           <button v-if="who === 'filters'" type="button" class="col-span-2 h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-save" @click="audienceTools?.open('save')">{{ t('Save as segment', 'Guardar como segmento') }}</button>
         </div>
         <AutomationsAudienceTools ref="audienceTools" bare :segment="segment" :is-marketing="rule.is_marketing" :count="preview?.count ?? null" :channels="flowChannels(b.draft.value.steps)" @update="applyAudience" />

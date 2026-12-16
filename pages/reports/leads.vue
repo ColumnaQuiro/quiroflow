@@ -25,6 +25,7 @@ const store = useAccountStore()
 const teamDirectory = useTeamDirectory()
 const { hasGrowth, resolved } = useGrowthTier()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const logAccess = useAccessLog()
 
 const range = ref<DateRange>(computePresetRange({ lastMonth: true }))
@@ -443,7 +444,8 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
     <UiPageHeader :title="t('Leads', 'Leads')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
-        <UiBtn v-if="hasGrowth" variant="secondary" size="sm" :disabled="loading || !listed.length" data-pdf-skip data-cy="leads-report-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
+        <UiBtn v-if="hasGrowth" variant="secondary" size="sm" :disabled="loading || !listed.length || exportsBlocked" data-pdf-skip data-cy="leads-report-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
+        <ExportTrialTip v-if="hasGrowth" data-pdf-skip />
         <ReportsPdfButton v-if="hasGrowth" :target="pdfRoot" :title="t('Leads', 'Leads')" :range="range" :practitioner-id="null" :clinic-id="filters.clinicId || null" :extra="pdfExtra" />
       </div>
     </UiPageHeader>

@@ -4,6 +4,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import { clinicMcpHandle } from '~/server/utils/clinicMcp'
 import { mcpCaller, mcpUnauthorized } from '~/server/utils/clinicMcpAuth'
 import type { JsonRpcRequest } from '~/server/utils/devPortalAi'
+import { dataExportBlocked } from '~/utils/billing'
 
 // The clinic MCP server: Claude, ChatGPT, Cursor or any MCP client, connected
 // by somebody on the team, reading QuiroFlow as them. The tools are in
@@ -68,6 +69,14 @@ export default defineEventHandler(async (event) => {
     .is('deleted_at', null)
     .maybeSingle()
   if (!member) return forbidden(event, 'This account is not on the team of a QuiroFlow clinic.')
+  // A free trial cannot take its data out (dataExportBlocked). Checked on
+  // every call, as the role is, so an assistant connected before the rule, or
+  // before a paid account lapsed back, stops at once.
+  const { data: subscription } = await user.from('subscriptions').select('status, comped, stripe_subscription_id').eq('account_id', member.account_id).maybeSingle()
+  const sub = subscription as { status: string; comped: boolean | null; stripe_subscription_id: string | null } | null
+  if (sub && dataExportBlocked({ status: sub.status, comped: sub.comped, has_stripe_subscription: !!sub.stripe_subscription_id })) {
+    return forbidden(event, 'AI assistants work once the clinic subscribes to QuiroFlow, not during the free trial (Settings > Subscription).')
+  }
   const permissions = (member.account_roles as { permissions?: Record<string, unknown> } | null)?.permissions ?? {}
   if (!member.is_owner && permissions.ai_assistants !== true) {
     return forbidden(event, "Your role in QuiroFlow does not allow connecting AI assistants. An owner can turn on 'Connect AI assistants' for it under Settings > Roles.")

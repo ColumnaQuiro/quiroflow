@@ -44,6 +44,7 @@ type Patient = Pick<
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 // Home exercises the clinic switched off (Settings › Clinic type) cannot be assigned in bulk.
 const clinicType = useClinicType()
@@ -1070,7 +1071,7 @@ function tagTone(tag: string) {
       <button
         type="button"
         data-cy="patients-export"
-        :disabled="exporting"
+        :disabled="exporting || exportsBlocked"
         :aria-label="exporting ? t('Exporting…', 'Exportando…') : t('Export patients', 'Exportar pacientes')"
         :data-tip="exporting ? t('Exporting…', 'Exportando…') : t('Export patients', 'Exportar pacientes')"
         class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
@@ -1081,6 +1082,7 @@ function tagTone(tag: string) {
           <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
         </svg>
       </button>
+      <ExportTrialTip />
       <button
         type="button"
         data-cy="patients-import"

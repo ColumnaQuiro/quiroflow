@@ -28,7 +28,7 @@ describe('The public API and the waitlist obey the calendar', () => {
   const password = 'Test1234!'
 
   beforeEach(() => {
-    cy.seedStaffAccount().as('acct')
+    cy.seedStaffAccount({ comped: true }).as('acct')
   })
 
   function patient(account: any, firstName: string) {

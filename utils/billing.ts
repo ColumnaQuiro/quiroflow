@@ -455,6 +455,44 @@ export function readOnlyAllowsRequest(method: string, path: string): boolean {
   return READ_ONLY_ALLOWED_PATHS.some((re) => re.test(path))
 }
 
+// ------------------------------------------------- data leaving QuiroFlow
+//
+// A free trial cannot take its data out: no exports, no public API, no AI
+// assistant connection. The trial is for trying QuiroFlow, and without this
+// rule it doubles as a free migration bridge -- import from a system that
+// will not let a clinic go (our importers do exactly that), then export or
+// pull it all through the API into a third one, without ever paying.
+
+/**
+ * Why an export, an API call or an assistant was refused: the server's
+ * `data.reason` and the public API's error `code`, so the app can tell it
+ * from every other refusal.
+ */
+export const TRIAL_NO_DATA_EXPORT = 'trial_no_data_export'
+
+/**
+ * Whether this account may not take its data out of QuiroFlow.
+ *
+ * True for a free trial (still 'trialing', card or not: nothing has been paid
+ * yet) and for a trial that ended without ever paying and turned read-only
+ * ('locked' or 'canceled' with no Stripe subscription ever made). Without the
+ * second, the bridge is only delayed: wait out the trial and the grace week,
+ * then export from the read-only account.
+ *
+ * Never a comped account, and never one that has paid: 'locked' from a failed
+ * renewal and 'canceled' after paying keep their exports, which is what
+ * read-only promises a clinic that was a customer.
+ *
+ * No row at all fails open, as requireActiveAccount does.
+ */
+export function dataExportBlocked(
+  row: { status?: string | null; comped?: boolean | null; has_stripe_subscription?: boolean | null } | null | undefined,
+): boolean {
+  if (!row || row.comped) return false
+  if (row.status === 'trialing') return true
+  return (row.status === 'locked' || row.status === 'canceled') && !row.has_stripe_subscription
+}
+
 /**
  * Whether the plan's practitioner and location caps are lifted: a comped
  * account, or a free trial nobody has put a card on yet. The same rule as

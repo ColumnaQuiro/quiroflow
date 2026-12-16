@@ -3,7 +3,7 @@ import { serverSupabaseClient } from '#supabase/server'
 import type { H3Event } from 'h3'
 import type { Database } from '~/types/database.types'
 import { attachAuditActor } from '~/server/utils/auditActor'
-import { ACCOUNT_READ_ONLY, READ_ONLY_MESSAGE_ES, isReadOnlyAccount, readOnlyAllowsRequest } from '~/utils/billing'
+import { ACCOUNT_READ_ONLY, READ_ONLY_MESSAGE_ES, TRIAL_NO_DATA_EXPORT, dataExportBlocked, isReadOnlyAccount, readOnlyAllowsRequest } from '~/utils/billing'
 
 // The web app authenticates via a cookie (handled by serverSupabaseClient).
 // The mobile app has no cookie -- Capacitor's WebView origin can't reliably
@@ -122,7 +122,7 @@ export async function requireActiveAccount(event: H3Event) {
   // do not spend a round trip reading it again.
   const { data: row } = await supabase
     .from('team_members')
-    .select('id, account_id, is_owner, role_id, accounts(subscriptions(status, plan_id, growth_addon, receptionist_addon, blind_spot_addon, comped))')
+    .select('id, account_id, is_owner, role_id, accounts(subscriptions(status, plan_id, growth_addon, receptionist_addon, blind_spot_addon, comped, stripe_subscription_id))')
     .eq('user_id', userId)
     .is('deleted_at', null)
     .maybeSingle()
@@ -158,6 +158,34 @@ export interface AccountSubscription {
   receptionist_addon: boolean | null
   blind_spot_addon?: boolean | null
   comped: boolean | null
+  stripe_subscription_id?: string | null
+}
+
+/** What a refused export says. Spanish, as READ_ONLY_MESSAGE_ES. */
+export const TRIAL_NO_EXPORT_MESSAGE_ES = 'Durante la prueba gratuita no se pueden exportar datos. Se activa al suscribirte.'
+
+/**
+ * Refuses an export for an account that may not take its data out
+ * (dataExportBlocked: a free trial, or a trial that ended without paying).
+ * Every route that hands over data in bulk -- a CSV, a ZIP, a whole record --
+ * calls it with the subscription its guard returned. The buttons are disabled
+ * on screen too; this is what holds when somebody calls the route directly.
+ */
+export function assertDataExportAllowed(subscription: AccountSubscription | null) {
+  if (!subscription) return
+  const blocked = dataExportBlocked({
+    status: subscription.status,
+    comped: subscription.comped,
+    has_stripe_subscription: !!subscription.stripe_subscription_id,
+  })
+  if (blocked) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: TRIAL_NO_EXPORT_MESSAGE_ES,
+      message: TRIAL_NO_EXPORT_MESSAGE_ES,
+      data: { reason: TRIAL_NO_DATA_EXPORT },
+    })
+  }
 }
 
 async function checkPermissions(event: H3Event, permKeys: string[]) {

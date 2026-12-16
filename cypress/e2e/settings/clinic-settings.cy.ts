@@ -32,7 +32,7 @@ function withPatient(account: StaffAccount) {
 
 describe('A clinic\'s settings page', () => {
   it('saves each change to a location as it is made, and online booking reads the same hours', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/clinics')
       cy.get('[data-cy=clinics-page]').should('have.attr', 'data-ready', 'true')
@@ -142,7 +142,7 @@ describe('A clinic\'s settings page', () => {
   })
 
   it('says whose hours these are, since a practitioner\'s own hours win', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       const stamp = Date.now()
       cy.task<{ teamMemberId: string }>('db:createTeamMemberWithRole', {
         accountId: account.accountId, clinicId: account.clinicId, roleName: 'Practitioner', isPractitioner: true,
@@ -164,7 +164,7 @@ describe('A clinic\'s settings page', () => {
   })
 
   it('keeps a change when the page is left straight after it', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.login(account.email, account.password)
       openClinic(account.clinicId)
       cy.get('[data-cy=clinic-phone]').type('600 123 456').blur()
@@ -175,7 +175,7 @@ describe('A clinic\'s settings page', () => {
   })
 
   it('archives a location only once nothing is booked ahead, keeps its history, and brings it back', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task<{ id: string }>('db:addClinic', { accountId: account.accountId, name: 'Sede Norte' }).then((north) => {
         cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: north.id, firstName: 'Nora', lastName: 'Norte' }).then((p) => {
           cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: north.id, patientId: p.id, practitionerId: account.teamMemberId, startsAt: daysFromNow(-20), status: 'completed' })
@@ -221,7 +221,7 @@ describe('A clinic\'s settings page', () => {
   })
 
   it('deletes only a location with no appointments, by typing its name', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       withPatient(account).then((p) => {
         cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, practitionerId: account.teamMemberId, startsAt: daysFromNow(-5), status: 'completed' })
       })
@@ -248,7 +248,7 @@ describe('A clinic\'s settings page', () => {
   })
 
   it('closes the whole location for whole days, in its own time zone', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:updateClinic', { clinicId: account.clinicId, timezone: 'Atlantic/Canary' })
       withPatient(account).then((p) => {
         cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, practitionerId: account.teamMemberId, startsAt: '2027-12-24T10:00:00Z', status: 'booked' })
@@ -279,7 +279,7 @@ describe('A clinic\'s settings page', () => {
   })
 
   it('lists active clinics in the public API, with their contact details', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:updateClinic', { clinicId: account.clinicId, phone: '+34 963 12 34 56' })
       cy.task<{ id: string }>('db:addClinic', { accountId: account.accountId, name: 'Closed Branch' }).then((closed) => {
         cy.task('db:updateClinic', { clinicId: closed.id, archivedAt: new Date().toISOString() })

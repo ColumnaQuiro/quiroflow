@@ -9,6 +9,7 @@ import { EMPTY_PAY_FACTS, PAY_LINE_LABELS, loadPayMonth, type PayMonthMember } f
 // rule and pay_plans' RLS both say so. The figures come from loadPayMonth
 // (composables/usePayMonth.ts), shared with a person's file in Personal.
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const supabase = useSupabaseClient()
 const tz = DEFAULT_CLINIC_TIMEZONE
 
@@ -90,7 +91,8 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
     <UiPageHeader :title="t('Commissions', 'Comisiones')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
-        <UiBtn :disabled="loading" data-cy="commissions-csv" @click="exportCsv">{{ t('Export CSV', 'Exportar CSV') }}</UiBtn>
+        <UiBtn :disabled="loading || exportsBlocked" data-cy="commissions-csv" @click="exportCsv">{{ t('Export CSV', 'Exportar CSV') }}</UiBtn>
+        <ExportTrialTip />
       </div>
     </UiPageHeader>
 

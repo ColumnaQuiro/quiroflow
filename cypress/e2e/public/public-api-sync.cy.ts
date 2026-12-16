@@ -5,7 +5,7 @@ const HOUR = 3600 * 1000
 
 describe('Public API: deleted feed, metadata filters, Postman, log export', () => {
   beforeEach(() => {
-    cy.seedStaffAccount().as('acct')
+    cy.seedStaffAccount({ comped: true }).as('acct')
   })
 
   function headers(account: any, scopes: string[]) {

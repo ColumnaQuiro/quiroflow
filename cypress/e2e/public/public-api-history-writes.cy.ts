@@ -10,7 +10,7 @@ const API = '/api/public/v1'
 
 describe('Public API: migrating history', () => {
   beforeEach(() => {
-    cy.seedStaffAccount().as('acct')
+    cy.seedStaffAccount({ comped: true }).as('acct')
   })
 
   function auth(account: any, scopes: string[], createdBy?: string) {

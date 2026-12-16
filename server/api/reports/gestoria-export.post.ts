@@ -31,8 +31,10 @@ const PDF_PART = 80
 const MISSING_DNI_SHOWN = 50
 
 export default defineEventHandler(async (event) => {
-  const { supabase, teamMember } = await requireAllPermissions(event, ['reports_access', 'billing_access'])
+  const { supabase, teamMember, subscription } = await requireAllPermissions(event, ['reports_access', 'billing_access'])
   const body = await readBody<{ from?: string; to?: string; pdfPart?: number; preview?: boolean }>(event)
+  // The preview is the page's own figures; the ZIP is the export.
+  if (!body?.preview) assertDataExportAllowed(subscription)
   const iso = /^\d{4}-\d{2}-\d{2}$/
   if (!body?.from || !body.to || !iso.test(body.from) || !iso.test(body.to) || body.to < body.from) {
     throw createError({ statusCode: 400, statusMessage: 'from and to are required (YYYY-MM-DD)' })

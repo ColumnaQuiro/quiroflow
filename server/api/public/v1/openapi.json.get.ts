@@ -574,7 +574,7 @@ function schemas() {
           required: ['status', 'code', 'message', 'request_id'],
           properties: {
             status: { type: 'integer' },
-            code: { type: 'string', enum: ['unauthorized', 'forbidden', 'not_found', 'invalid_request', 'rate_limited', 'conflict', 'bad_gateway', 'server_error'] },
+            code: { type: 'string', enum: ['unauthorized', 'forbidden', 'trial_account', 'not_found', 'invalid_request', 'rate_limited', 'conflict', 'bad_gateway', 'server_error'] },
             message: { type: 'string', description: 'Human-readable and safe to show to whoever is debugging.' },
             field: { type: 'string', description: 'Present on validation errors — names the field at fault.' },
             request_id: uuid('Matches the X-QuiroFlow-Request-Id header and the clinic’s usage log.'),

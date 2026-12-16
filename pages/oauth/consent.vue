@@ -15,6 +15,7 @@ interface Details {
   client: { name: string; uri: string | null; logo_uri: string | null }
   redirect_uri: string
   can_connect: boolean
+  trial_account?: boolean
 }
 
 const route = useRoute()
@@ -117,7 +118,10 @@ async function decide(approve: boolean) {
             </p>
           </div>
 
-          <p v-if="!details.can_connect" class="text-[14.5px] leading-[1.55] text-ink-700" data-cy="consent-not-allowed">
+          <p v-if="details.trial_account" class="text-[14.5px] leading-[1.55] text-ink-700" data-cy="consent-trial">
+            {{ t('AI assistants can be connected once your clinic subscribes. During the free trial no data leaves QuiroFlow.', 'Los asistentes de IA se pueden conectar en cuanto tu clínica se suscriba. Durante la prueba gratuita ningún dato sale de QuiroFlow.') }}
+          </p>
+          <p v-else-if="!details.can_connect" class="text-[14.5px] leading-[1.55] text-ink-700" data-cy="consent-not-allowed">
             {{ t("Your role doesn't allow connecting AI assistants. An owner can turn on «Connect AI assistants» for it in Settings › Roles.", 'Tu rol no permite conectar asistentes de IA. Un propietario puede activar «Conectar asistentes de IA» en Ajustes › Roles.') }}
           </p>
 

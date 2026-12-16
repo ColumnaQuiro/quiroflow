@@ -18,6 +18,11 @@ const route = useRoute()
 const store = useAccountStore()
 const { others: savedLogins, busy: switching, refresh: refreshSavedLogins, keepCurrent, switchTo, forget } = useSavedLogins()
 const adding = computed(() => route.query.add !== undefined)
+// Signed out by plugins/automation-guard.client.ts: a free trial driven by an
+// automated browser.
+if (route.query.automated !== undefined) {
+  error.value = t('QuiroFlow cannot be used from an automated browser during the free trial.', 'Durante la prueba gratuita QuiroFlow no se puede usar desde un navegador automatizado.')
+}
 onMounted(async () => {
   await refreshSavedLogins()
   // Reached by typing the address rather than from the menu: the account in

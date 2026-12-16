@@ -26,6 +26,8 @@ export default defineEventHandler(async (event) => {
   const month = String(query.month ?? '')
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw createError({ statusCode: 400, statusMessage: 'month must be YYYY-MM' })
   const format = query.format === 'pdf' ? 'pdf' : query.format === 'csv' ? 'csv' : 'json'
+  // json is the page's own table; the CSV and the PDF are the export.
+  if (format !== 'json') assertDataExportAllowed(subscription)
   const accountId = teamMember.account_id
   const { first, last } = monthDays(month)
   const year = month.slice(0, 4)

@@ -4,7 +4,7 @@
 // short-lived link because a record with photos is too big to answer with.
 describe('GDPR export of a patient', () => {
   it('gives an owner a ZIP of the record, and logs that it was exported', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Olga', lastName: 'Datos' }).then((patient) => {
         cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: account.teamMemberId, startsAt: new Date(Date.now() - 86400000).toISOString(), status: 'completed' }).then((appt) => {
           cy.task('db:addVisitNote', { accountId: account.accountId, appointmentId: appt.id, body: 'Subjective: Dolor lumbar 5/10.' })
@@ -35,7 +35,7 @@ describe('GDPR export of a patient', () => {
   })
 
   it('is refused to anyone who is not an owner', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Olga', lastName: 'Privada' }).then((patient) => {
         const email = `desk-${Date.now()}@example.test`
         const password = 'valencia2026'

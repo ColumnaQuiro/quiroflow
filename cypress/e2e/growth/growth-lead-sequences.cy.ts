@@ -33,7 +33,7 @@ describe('Lead welcome sequences', () => {
   let token: string
 
   beforeEach(() => {
-    cy.seedStaffAccount().then((seeded) => {
+    cy.seedStaffAccount({ comped: true }).then((seeded) => {
       account = seeded as SeededAccount
       cy.task<{ token: string }>('db:createApiToken', { accountId: account.accountId, scopes: ['leads:write'] }).then((t) => {
         token = t.token

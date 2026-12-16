@@ -17,7 +17,7 @@ const HOUR = 3600 * 1000
 
 describe('Public API contract', () => {
   beforeEach(() => {
-    cy.seedStaffAccount().as('acct')
+    cy.seedStaffAccount({ comped: true }).as('acct')
   })
 
   function headers(account: any, scopes: string[]) {
@@ -117,7 +117,7 @@ describe('Public API contract', () => {
   })
 
   it('refuses a WhatsApp send for another account’s patient', () => {
-    cy.seedStaffAccount().then((other: any) => {
+    cy.seedStaffAccount({ comped: true }).then((other: any) => {
       cy.task<{ id: string }>('db:createPatient', { accountId: other.accountId, clinicId: other.clinicId, firstName: 'Ajeno', lastName: 'Otra' }).then((foreign) => {
         cy.get('@acct').then((account: any) => {
           headers(account, ['whatsapp:send']).then((auth) => {

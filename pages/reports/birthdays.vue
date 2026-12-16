@@ -35,6 +35,7 @@ interface VisitSummary {
 
 const supabase = useSupabaseClient()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const { can, scope } = usePermission()
 const logAccess = useAccessLog()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
@@ -334,7 +335,8 @@ const selectCls = 'h-8 rounded-ctl border border-line-control bg-surface px-2 te
           </button>
         </div>
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" v-model:clinic-id="clinicFilter" :locked-to="reportsPractitionerId" :practitioners="practitioners" :clinics="clinics" />
-        <UiBtn variant="secondary" size="sm" class="sm:ml-auto" :disabled="loading || !rows.length" data-cy="birthdays-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
+        <UiBtn variant="secondary" size="sm" class="sm:ml-auto" :disabled="loading || !rows.length || exportsBlocked" data-cy="birthdays-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
+        <ExportTrialTip />
       </div>
 
       <div v-if="period === 'custom'" class="mt-2 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-500" data-pdf-skip data-cy="birthdays-custom">

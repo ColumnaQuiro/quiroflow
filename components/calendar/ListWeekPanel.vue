@@ -46,6 +46,7 @@ const emit = defineEmits<{
   close: []
 }>()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const { labelFor } = usePaymentMethods()
 
 const locale = computed(() => t('en-GB', 'es-ES'))
@@ -200,7 +201,8 @@ const unclosedNames = computed(() => {
 
     <div class="flex-1" />
     <div class="sticky bottom-0 flex gap-2 border-t border-line-divider bg-surface px-[22px] py-3.5">
-      <UiBtn data-cy="list-week-export" :disabled="loading" @click="emit('export')">{{ t('Export week', 'Exportar semana') }}</UiBtn>
+      <UiBtn data-cy="list-week-export" :disabled="loading || exportsBlocked" @click="emit('export')">{{ t('Export week', 'Exportar semana') }}</UiBtn>
+      <ExportTrialTip />
       <UiBtn variant="primary" class="flex-1" data-cy="list-week-open-cash" @click="emit('openCash')">{{ t("Open today's close", 'Abrir cierre de hoy') }}</UiBtn>
     </div>
   </aside>

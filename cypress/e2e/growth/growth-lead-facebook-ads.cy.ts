@@ -84,7 +84,7 @@ describe('Facebook lead ads', () => {
     pageId = freshId()
     formId = freshId()
     leadgenId = freshId()
-    cy.seedStaffAccount().then((seeded) => {
+    cy.seedStaffAccount({ comped: true }).then((seeded) => {
       account = seeded as SeededAccount
       cy.task('db:connectLeadAdPage', { accountId: account.accountId, pageId })
     })
@@ -244,7 +244,7 @@ describe('Facebook lead ads', () => {
     })
 
     it('will not sweep another clinic’s Page', () => {
-      cy.seedStaffAccount().then((other: any) => {
+      cy.seedStaffAccount({ comped: true }).then((other: any) => {
         const theirs = freshId()
         cy.task('db:connectLeadAdPage', { accountId: other.accountId, pageId: theirs })
         cy.request({ method: 'POST', url: `/api/meta/lead-pages/${theirs}/sync`, failOnStatusCode: false }).its('status').should('eq', 404)
@@ -272,7 +272,7 @@ describe('Facebook lead ads', () => {
     })
 
     it('refuses a Page another clinic already has', () => {
-      cy.seedStaffAccount().then((other: any) => {
+      cy.seedStaffAccount({ comped: true }).then((other: any) => {
         const theirs = freshId()
         cy.task('db:connectLeadAdPage', { accountId: other.accountId, pageId: theirs })
         cy.task('db:startMetaGraphStub', { pages: [{ id: theirs, name: 'Otra clínica', access_token: 'STUB-PAGE-TOKEN-3' }] })

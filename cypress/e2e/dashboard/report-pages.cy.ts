@@ -50,7 +50,7 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 describe('Report pages', () => {
   it('starts a page from a template, and every block on it draws', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/reports')
       cy.clickUntil('[data-cy="report-template-monthly"]', '[data-cy="report-page-create"]')
@@ -69,7 +69,7 @@ describe('Report pages', () => {
   })
 
   it('builds a block from the catalogue, keeps it, and saves it for other pages', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       createPage(account, 'Mine', []).then((id) => {
         cy.intercept('PATCH', '**/rest/v1/report_pages*').as('savePage')
         cy.login(account.email, account.password)
@@ -101,7 +101,7 @@ describe('Report pages', () => {
   it('splits a block two ways: each practitioner down the side, a column per stage', () => {
     // What a clinic asked for on 6 Oct 2026: how many first visits with the
     // offer, reports, adjustments and maintenance visits each practitioner saw.
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       const earlier = new Date(Date.now() - 5 * 60 * 1000).toISOString()
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Oferta primera visita', stage: 'first_visit_offer' }).then((offer) =>
         cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', stage: 'adjustment' }).then((adjustment) =>
@@ -144,7 +144,7 @@ describe('Report pages', () => {
   })
 
   it('offers a report saved by the old Custom Reports page, and counts every patient', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:seedManyPatients', { accountId: account.accountId, clinicId: account.clinicId, count: 1052 }, { timeout: 120000 })
       cy.task('db:settingsWriteAsStaff', {
         email: account.email,
@@ -172,7 +172,7 @@ describe('Report pages', () => {
   })
 
   it('shows the same numbers as the standard reports it comes from', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:seedReportDataset', { accountId: account.accountId, clinicId: account.clinicId, ownerTeamMemberId: account.teamMemberId, nowIso: NOW.toISOString() }, { timeout: 120000 })
       createPage(account, 'Same numbers', [
         { title: 'Total charged', metric: 'total_charged' },
@@ -245,7 +245,7 @@ describe('Report pages', () => {
   })
 
   it("shows someone who sees only their own figures their own, and nothing about the whole clinic", () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       const email = `own-${Date.now()}@example.test`
       // A practitioner: someone pinned to their own figures who sees no patients
       // gets the "no permission" lock on money blocks instead (useReportMoneyLock).
@@ -281,7 +281,7 @@ describe('Report pages', () => {
   })
 
   it('downloads a report page, and a standard report, as a PDF', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       createPage(account, 'Monthly PDF', [
         { title: 'Income paid', metric: 'income_paid' },
         { title: 'Completed visits', metric: 'visits_completed' },
@@ -325,7 +325,7 @@ describe('Report pages', () => {
   })
 
   it('sends the retired Custom Reports page to Reports', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/reports/custom')
       cy.location('pathname').should('eq', '/reports')

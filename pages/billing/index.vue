@@ -17,6 +17,7 @@ type StatusFilter = 'all' | 'unpaid' | 'paid' | 'void'
 const supabase = useSupabaseClient()
 const route = useRoute()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 const { can } = usePermission()
 const toast = useToast()
@@ -401,7 +402,7 @@ const emptyState = computed(() => {
           <button
             type="button"
             data-cy="billing-export"
-            :disabled="exporting"
+            :disabled="exporting || exportsBlocked"
             :aria-label="exporting ? t('Exporting…', 'Exportando…') : t('Export receipts', 'Exportar recibos')"
             :data-tip="exporting ? t('Exporting…', 'Exportando…') : t('Export receipts', 'Exportar recibos')"
             class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
@@ -412,6 +413,7 @@ const emptyState = computed(() => {
               <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
             </svg>
           </button>
+          <ExportTrialTip />
         </div>
       </div>
 

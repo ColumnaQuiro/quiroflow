@@ -24,5 +24,6 @@ export default defineEventHandler(async (event) => {
     client: { name: data.client.name, uri: data.client.uri ?? null, logo_uri: data.client.logo_uri ?? null },
     redirect_uri: data.redirect_uri,
     can_connect: caller.canConnect,
+    trial_account: caller.trialAccount,
   }
 })

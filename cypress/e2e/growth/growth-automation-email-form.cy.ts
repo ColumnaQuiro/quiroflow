@@ -39,7 +39,7 @@ describe('Email step with a form', () => {
   let formId: string
 
   beforeEach(() => {
-    cy.seedStaffAccount().then((seeded) => {
+    cy.seedStaffAccount({ comped: true }).then((seeded) => {
       account = seeded as unknown as SeededAccount
       cy.task<{ id: string }[]>('db:insertRows', {
         table: 'doc_templates',

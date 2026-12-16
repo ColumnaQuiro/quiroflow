@@ -7,7 +7,8 @@ import { loadTimeRecords, timeRecordsCsv, timeRecordsPdf } from '~/server/utils/
 // else gets their own month. Read with the caller's own client, so RLS
 // would narrow it the same way if this did not.
 export default defineEventHandler(async (event) => {
-  const { supabase, teamMember } = await requireActiveAccount(event)
+  const { supabase, teamMember, subscription } = await requireActiveAccount(event)
+  assertDataExportAllowed(subscription)
   const query = getQuery(event)
   const month = String(query.month ?? '')
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {

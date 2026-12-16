@@ -6,7 +6,7 @@ import { computePresetRange } from '../../../composables/useDateRangePresets'
 // (utils/gestoriaExport.ts).
 describe('Issued facturas report', () => {
   it('lists the period’s facturas with their totals, filters them and exports the CSV', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       const factura = (first: string, number: string, cents: number, kind = 'simplified', method = 'card') =>
         cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: first, lastName: 'Factura' }).then((patient) =>
           cy.task<{ id: string }>('db:createPayment', { accountId: account.accountId, patientId: patient.id, amountCents: cents, method }).then((payment) =>

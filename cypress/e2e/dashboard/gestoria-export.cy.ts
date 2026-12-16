@@ -4,7 +4,7 @@
 // facturas' PDFs. Only for someone with billing and reports access -- not the Front Desk role.
 describe('Gestoría export', () => {
   it('sums the period by IVA rate and hands over one ZIP with the book and the PDFs', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task<{ id: string }[]>('db:insertRows', {
         table: 'services_products',
         rows: [
@@ -55,7 +55,7 @@ describe('Gestoría export', () => {
   // Most visits raise no factura, so the accountant also gets the visits:
   // visitas.csv in the ZIP, and the same rows as Exportaciones de datos > Citas.
   it('lists the visits with their DNI, says what the file is missing, and exports them as Citas', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ana', lastName: 'Visitas' }).then((ana) => {
         cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Bea', lastName: 'Sindni' }).then((bea) => {
           cy.task('db:updateRows', { table: 'patients', values: { national_id: '12345678Z' }, match: { id: ana.id } })
@@ -106,7 +106,7 @@ describe('Gestoría export', () => {
   })
 
   it('is refused to a role without reports access (Front Desk)', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       const email = `gestoria-${Date.now()}@example.test`
       const password = 'valencia2026'
       cy.task('db:createTeamMemberWithRole', { accountId: account.accountId, clinicId: account.clinicId, roleName: 'Front Desk', email, password, fullName: 'Recepción' })

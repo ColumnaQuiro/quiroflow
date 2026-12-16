@@ -258,7 +258,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                 {{ t('Print the logo', 'Imprimir el logotipo') }}
                 <UiHelpIcon :text="t('The clinic’s name, NIF and address head every report, from Settings › Clinics, as on receipts.', 'El nombre, el NIF y la dirección de la clínica encabezan cada informe, desde Ajustes › Clínicas, como en los recibos.')" />
               </label>
-              <SettingsToggle id="letter-template-logo" v-model="showLogo" tone="ink" data-cy="letter-template-logo" :aria-label="t('Print the logo', 'Imprimir el logotipo')" />
+              <UiSwitch id="letter-template-logo" v-model="showLogo" tone="ink" data-cy="letter-template-logo" :aria-label="t('Print the logo', 'Imprimir el logotipo')" />
             </div>
             <div class="mt-6 flex items-center gap-1 pb-2.5">
               <h3 class="text-[15px] font-medium text-ink-900">{{ t('Text', 'Texto') }}</h3>

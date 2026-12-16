@@ -1,5 +1,11 @@
 <script setup lang="ts">
-withDefaults(defineProps<{ modelValue: boolean; disabled?: boolean; tone?: 'brand' | 'ink' }>(), { tone: 'brand' })
+// An on/off switch. It was UiSwitch, used outside Settings too, while
+// 22 other files drew role="switch" with 60 hand-animated knobs between
+// them. `tone="ink"` is the black one of the «lujo y simplicidad» screens.
+//
+// It has no visible label of its own: put it in a <label> beside its text,
+// or give it an aria-label.
+withDefaults(defineProps<{ modelValue: boolean; disabled?: boolean; tone?: 'brand' | 'ink' }>(), { disabled: false, tone: 'brand' })
 const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
 </script>
 

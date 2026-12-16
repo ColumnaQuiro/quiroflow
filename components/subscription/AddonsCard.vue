@@ -247,7 +247,7 @@ defineExpose({ start })
             </span>
             <template v-else>
               <span v-if="row.price !== null" class="text-[14px] tabular-nums text-ink-900">{{ formatEur(row.price) }}{{ t('/mo', '/mes') }}</span>
-              <SettingsToggle
+              <UiSwitch
                 v-if="canManage"
                 tone="ink"
                 :model-value="row.state === 'on'"

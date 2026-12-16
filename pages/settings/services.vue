@@ -162,7 +162,7 @@ async function removeService(s: ServiceRow) {
   await load()
 }
 
-const inputClass = 'h-9 touch:h-11 w-full min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
+const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
 const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_120px_160px_76px] sm:gap-x-4'
 </script>

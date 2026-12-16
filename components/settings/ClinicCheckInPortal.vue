@@ -119,7 +119,7 @@ const WORDING_INFO = computed(() =>
         <UiInfoTip :text="t('A tablet at the front desk where patients type their date of birth or DNI/NIE, or show the QR code in their app, to say they have arrived. They show as arrived on the calendar and My Day, and their practitioner is told.', 'Una tablet en recepción donde los pacientes escriben su fecha de nacimiento o su DNI/NIE, o enseñan el código QR de su app, para avisar de que han llegado. Aparecen como llegados en el calendario y en Mi día, y se avisa a su profesional.')" />
       </span>
       <span class="flex flex-1 items-center gap-3">
-        <SettingsToggle
+        <UiSwitch
           v-if="loaded"
           :model-value="!!token"
           tone="ink"

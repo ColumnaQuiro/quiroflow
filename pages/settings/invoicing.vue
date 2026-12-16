@@ -334,7 +334,7 @@ const verifactuLine = computed(() => {
   return v.productionFrom && new Date(v.productionFrom).getTime() > Date.now() ? t(`VeriFactu live from ${day}`, `VeriFactu en producción desde el ${day}`) : t(`VeriFactu live since ${day}`, `VeriFactu en producción desde el ${day}`)
 })
 
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
+const inputClass = UI_CONTROL_CLASS
 const row = 'flex min-h-[56px] items-center gap-4 border-t border-line-row py-2'
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'text-[16px] font-medium text-ink-900'

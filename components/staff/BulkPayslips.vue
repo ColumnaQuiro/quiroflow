@@ -49,7 +49,7 @@ async function save() {
   await announce(ids)
   if (rows.value.every((r) => r.state === 'done')) emit('done', ids.length)
 }
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>

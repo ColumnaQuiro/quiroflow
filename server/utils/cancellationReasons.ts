@@ -12,11 +12,22 @@ export function isFirstVisitStage(stage: string | null | undefined): boolean {
 }
 
 /**
+ * A visit whose cancellation is asked about and answered with two times:
+ * a first visit, or the report visit after it, where the chiropractor
+ * explains the plan. A report visit cancelled with "volveré yo a pedir cita"
+ * was closed with "escríbenos" and no time or question (13 Dec 2026): a
+ * patient who misses that one rarely starts the plan.
+ */
+export function asksWhyCancelledStage(stage: string | null | undefined): boolean {
+  return isFirstVisitStage(stage) || stage === 'report'
+}
+
+/**
  * The patient's visit cancelled most recently, by anyone, in the last
  * fortnight -- with whether it was a first visit -- or null. Read from the
  * audit trail, the only record of WHEN a visit was cancelled.
  */
-export async function findLastCancelledVisit(client: any, accountId: string, patientId: string): Promise<{ id: string; firstVisit: boolean } | null> {
+export async function findLastCancelledVisit(client: any, accountId: string, patientId: string): Promise<{ id: string; firstVisit: boolean; asksWhy: boolean } | null> {
   const since = new Date(Date.now() - 14 * 86_400_000).toISOString()
   const { data: logs } = await client
     .from('audit_logs')
@@ -37,7 +48,7 @@ export async function findLastCancelledVisit(client: any, accountId: string, pat
     .maybeSingle()
   const found = appt as { id: string; status: string; appointment_types: { stage: string | null } | null } | null
   if (!found || found.status !== 'cancelled') return null
-  return { id: found.id, firstVisit: isFirstVisitStage(found.appointment_types?.stage) }
+  return { id: found.id, firstVisit: isFirstVisitStage(found.appointment_types?.stage), asksWhy: asksWhyCancelledStage(found.appointment_types?.stage) }
 }
 
 /**

@@ -16,10 +16,10 @@ import { applyPatientLeft } from '~/server/utils/recallReplies'
 import { earlierVisitEnrolled, stopEarlierVisitOffers } from '~/server/utils/earlierVisitOffers'
 import { clinicDateOf, clinicStamp, startOfLocalDate, wallClockToUtc } from '~/utils/clinicClock'
 import { CANCELLATION_REASONS, isCancellationReason, type CancellationReason } from '~/utils/cancellationReason'
-import { deferFirstVisit, findLastCancelledVisit, isFirstVisitStage, recordCancellationReason } from '~/server/utils/cancellationReasons'
+import { asksWhyCancelledStage, deferFirstVisit, findLastCancelledVisit, isFirstVisitStage, recordCancellationReason } from '~/server/utils/cancellationReasons'
 import { leadPhoneAsContactNumber, phoneMatches, toE164Loose, whatsappDigits } from '~/utils/phone'
 import { inverseRelation, type FamilyRelation } from '~/utils/familyRelations'
-import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDueAt, cleanSlots, changeNoticeNote, changeNoticeStaffNote, isNoticeWorthStating, noticeHours, priorChangeNotices, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
+import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDayOutsideWindow, agreedDueAt, cleanSlots, changeNoticeNote, changeNoticeStaffNote, isNoticeWorthStating, noticeHours, priorChangeNotices, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
 import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, movesWithAnyone, newPatientDetails, pastVisitMoveRefusal, typePrice, visitHasStarted } from '~/utils/receptionistTypes'
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
 import { waitlistTimeFromReceptionist } from '~/utils/waitlistOffer'
@@ -166,7 +166,7 @@ export const CANCEL_APPOINTMENT: Anthropic.Tool = {
 export const ASK_WHY_CANCELLED: Anthropic.Tool = {
   name: 'ask_why_cancelled',
   description:
-    'Sends your reply with a list of reasons to tap ("Prefiero otro día u hora", "Reservaré más adelante", "Ya me encuentro mejor", "Un imprevisto", "Por el precio", "Otro motivo"). Call it right after cancelling their FIRST visit when they did not say why. Then write the reply: that it is cancelled, with the day and time, and one short friendly question asking why -- do not write the reasons out, they go with it. Never for any other visit, and never when they already said why.',
+    'Sends your reply with a list of reasons to tap ("Prefiero otro día u hora", "Reservaré más adelante", "Ya me encuentro mejor", "Un imprevisto", "Por el precio", "Otro motivo"). Call it right after cancelling their FIRST visit, or their REPORT visit (the one after it, where the plan is explained), when they did not say why. Then write the reply: that it is cancelled, with the day and time, and one short friendly question asking why -- do not write the reasons out, they go with it. Never for any other visit, and never when they already said why.',
   input_schema: { type: 'object', properties: {}, additionalProperties: false },
 }
 
@@ -350,7 +350,7 @@ export interface BookingContext {
    * ask_why_cancelled and record_cancellation_reason to find without asking
    * the database which one it was.
    */
-  cancelledInThisReply?: { id: string; firstVisit: boolean; keeps?: string | null }
+  cancelledInThisReply?: { id: string; firstVisit: boolean; asksWhy?: boolean; keeps?: string | null }
   /**
    * What they wrote since the clinic last wrote, one entry per message: read
    * by book_appointment so their own visit is never moved or booked while
@@ -1394,7 +1394,8 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
       .filter((a) => a.id !== visit.id && new Date(a.startsAt).getTime() > Date.now() && Math.abs(new Date(a.startsAt).getTime() - cancelledAt) <= KEPT_VISIT_WINDOW_MS)
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
     const keeps = kept ? new Date(kept.startsAt).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone }) : null
-    ctx.cancelledInThisReply = { id: visit.id, firstVisit, keeps }
+    const asksWhy = asksWhyCancelledStage(type?.stage)
+    ctx.cancelledInThisReply = { id: visit.id, firstVisit, asksWhy, keeps }
     // A change of theirs from now on: book_appointment and offer_times read
     // the count again in this same reply.
     ctx.changesWithoutComing = countWithChangeToday(ctx.changesWithoutComing ?? 0, ctx.changedToday === true)
@@ -1429,7 +1430,7 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
           ? keptVisitNote(keeps)
           : atLimit
             ? repeatChangeAfterCancelNote(ctx.changesWithoutComing)
-            : afterCancellingNote(firstVisit, reason, Boolean(ctx.asksWhyCancelled), { today: clinicDateOf(new Date(visit.startsAt), ctx.timeZone) === clinicDateOf(new Date(), ctx.timeZone), canWriteBack: Boolean(ctx.conversation) }),
+            : afterCancellingNote(firstVisit ? 'first' : asksWhy ? 'report' : null, reason, Boolean(ctx.asksWhyCancelled), { today: clinicDateOf(new Date(visit.startsAt), ctx.timeZone) === clinicDateOf(new Date(), ctx.timeZone), canWriteBack: Boolean(ctx.conversation) }),
         remaining.length ? `They still have ${remaining.length === 1 ? 'a visit' : 'visits'} on ${remaining.join(' and ')}, which ${remaining.length === 1 ? 'stands' : 'stand'}.` : '',
       ].filter(Boolean).join(' '),
       isError: false,
@@ -1451,7 +1452,9 @@ export function keptVisitNote(keeps: string): string {
  * the receptionist cancelled by 15 Nov 2026, one had booked again, and
  * nearly every reply ended "escríbenos cuando quieras" -- which nobody did.
  */
-function afterCancellingNote(firstVisit: boolean, reason: CancellationReason | null, asksWhy: boolean, opts: { today: boolean; canWriteBack: boolean }): string {
+function afterCancellingNote(stage: 'first' | 'report' | null, reason: CancellationReason | null, asksWhy: boolean, opts: { today: boolean; canWriteBack: boolean }): string {
+  const firstVisit = stage !== null
+  const which = stage === 'report' ? 'REPORT visit (where the chiropractor explains the results and the plan)' : 'FIRST visit'
   // What a cancellation is answered with unless they have said they want no
   // time now: two real times in the same message. "Escríbenos cuando quieras"
   // was the answer to 34 of 48, and 5 of those people booked again.
@@ -1464,8 +1467,8 @@ function afterCancellingNote(firstVisit: boolean, reason: CancellationReason | n
     if (reason === 'later') return later.replace('If they have said they are away, ill or busy with no date to come back to, do not offer times: ', 'They will book later, so do not offer times now: ')
     return `${offer} ${later}`
   }
-  if (!reason && !asksWhy) return 'This was their FIRST visit and they did not say why: ask them, in one short friendly sentence, why they cannot come. Do not offer times yet.'
-  if (!reason) return 'This was their FIRST visit and they did not say why: call ask_why_cancelled now, then write the reply -- cancelled, with the day and time, and one short friendly question asking why. Do not list reasons yourself and do not offer times yet.'
+  if (!reason && !asksWhy) return `This was their ${which} and they did not say why: ask them, in one short friendly sentence, why they cannot come. Do not offer times yet, and never close with "escríbenos cuando quieras".`
+  if (!reason) return `This was their ${which} and they did not say why: call ask_why_cancelled now, then write the reply -- cancelled, with the day and time, and one short friendly question asking why. Do not list reasons yourself and do not offer times yet.`
   if (reason === 'another_time' || reason === 'unforeseen' || reason === 'other') return `${offer} ${later}`
   if (reason === 'later') return 'They will book later: tell them the clinic will write to them in a few weeks to find a time. Do not offer times now.'
   return 'Thank them briefly, and say they can write whenever they want to come.'
@@ -1475,7 +1478,7 @@ function afterCancellingNote(firstVisit: boolean, reason: CancellationReason | n
  * The visit of theirs cancelled most recently -- in this reply, or by anyone
  * in the last fortnight (lastCancelledVisit, cancellationReasons.ts).
  */
-async function lastCancelledVisit(ctx: BookingContext): Promise<{ id: string; firstVisit: boolean } | null> {
+async function lastCancelledVisit(ctx: BookingContext): Promise<{ id: string; firstVisit: boolean; asksWhy?: boolean } | null> {
   if (ctx.cancelledInThisReply) return ctx.cancelledInThisReply
   return ctx.person.patientId ? findLastCancelledVisit(ctx.service, ctx.accountId, ctx.person.patientId) : null
 }
@@ -1488,7 +1491,7 @@ async function lastCancelledVisit(ctx: BookingContext): Promise<{ id: string; fi
 export function askWhyCancelledTool(ctx: BookingContext): (input: unknown) => Promise<ToolResult> {
   return async () => {
     const last = await lastCancelledVisit(ctx)
-    if (!last?.firstVisit) return { content: 'There is no cancelled first visit of theirs to ask about. Do not ask why; just answer them.', isError: true }
+    if (!last?.firstVisit && !last?.asksWhy) return { content: 'There is no cancelled first or report visit of theirs to ask about. Do not ask why; just answer them.', isError: true }
     return { content: 'The reasons will go with your reply as a list they can tap. Write the reply: that it is cancelled, with the day and time, and one short friendly question asking why. Do not write the reasons out.', isError: false }
   }
 }
@@ -1699,7 +1702,7 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         // about the 11th, and the desk gave them the 11th at 19:00, which was
         // free (4 Dec 2026); "a las 18h" was answered with 18:30 and 19:00
         // and nothing about 18:00 (6 Dec).
-        const pairs = askedPairs(askedTimes(theirWords, today), free.map((slot) => slot.date))
+        const pairs = askedPairs(askedTimes(theirWords, today, { sameTimeAs: moveOn ? moveOn.slice(11, 16) : null }), free.map((slot) => slot.date))
           .filter((pair) => wallClockToUtc(pair.date, pair.time, ctx.timeZone) > Date.now() && (!workAt || endsBeforeWork(pair.time, type.durationMinutes || 30, workAt)))
         if (pairs.length) {
           const isOffered = (pair: { date: string; time: string }) => free.some((slot) => slot.date === pair.date && slot.time === pair.time)
@@ -1771,6 +1774,12 @@ export function writeBackTool(ctx: BookingContext): (input: unknown) => Promise<
     const partOfDay = (input as { part_of_day?: unknown } | null)?.part_of_day === 'afternoon' ? 'afternoon' : 'morning'
     const due = agreedDueAt((input as { date?: unknown } | null)?.date, new Date(), ctx.timeZone, 120, partOfDay)
     if (!due) return { content: 'date must be a day after today, within the next four months, as YYYY-MM-DD. Agree a day with them first, then call it again; do not promise to write yet.', isError: true }
+    // Past WhatsApp's window the receptionist cannot write that day itself: a
+    // colleague does, with a template, from the task the day brings
+    // (agreedDayOutsideWindow). So that is what they are told, and what the
+    // desk is told now, rather than "te escribo" from a receptionist that
+    // then cannot.
+    const byAPerson = agreedDayOutsideWindow(due, new Date(), ctx.conversation.channel)
     const writer = receptionistServiceClient(ctx.event) as any
     const key = { account_id: ctx.accountId, conversation_key: ctx.conversation.key, kind: 'agreed' }
     // One agreed day per conversation: a new one replaces the old.
@@ -1782,10 +1791,14 @@ export function writeBackTool(ctx: BookingContext): (input: unknown) => Promise<
     }
     const when = due.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: ctx.timeZone })
     try {
-      await ctx.onBooked(`Le escribiré el ${due.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: ctx.timeZone })} por la ${partOfDay === 'afternoon' ? 'tarde' : 'mañana'} para buscarle cita, como hemos quedado.`)
+      const day = `${due.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: ctx.timeZone })} por la ${partOfDay === 'afternoon' ? 'tarde' : 'mañana'}`
+      await ctx.onBooked(byAPerson
+        ? `Hemos quedado en escribirle el ${day} para buscarle cita. Ese día ya habrán pasado las 24 h de WhatsApp: te saldrá una tarea para escribirle tú, con una plantilla.`
+        : `Le escribiré el ${day} para buscarle cita, como hemos quedado.`)
     } catch (err) {
       console.error('[receptionist] after agreeing a day to write:', (err as Error)?.message ?? err)
     }
+    if (byAPerson) return { content: `Done: a colleague will write to them on ${when}, in the ${partOfDay}. Tell them so in one sentence -- "mi compañera te escribirá el …", with the day in words, never "te escribo yo" -- and that they can also write before if they know sooner. Do not offer times now.`, isError: false }
     return { content: `Done: the clinic will write to them on ${when}, in the ${partOfDay}. Tell them so in one sentence, with the day in words, and that they can also write before if they know sooner. Do not offer times now.`, isError: false }
   }
 }

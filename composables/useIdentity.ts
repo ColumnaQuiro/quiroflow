@@ -40,10 +40,12 @@ export function useIdentity() {
   const loading = ref(true)
   // Why claim_patient_profile() did not link this login, when it did not:
   // 'shared' when several records at the clinic have its email (the clinic
-  // has to say which), 'unmatched' when none does. The screen for an
-  // unlinked account says which, and with what email, instead of a bare
-  // "not linked" the front desk hears as "account not created".
-  const claimError = ref<'shared' | 'unmatched' | null>(null)
+  // has to say which), 'minor' when the only record with it is under 18 by
+  // its date of birth (a child's, or an adult's with the year mistyped),
+  // 'unmatched' when none does. The screen for an unlinked account says
+  // which, and with what email, instead of a bare "not linked" the front
+  // desk hears as "account not created".
+  const claimError = ref<'shared' | 'minor' | 'unmatched' | null>(null)
   const { gate } = useTwoFactor()
 
   async function queryIdentity(userId: string) {
@@ -107,7 +109,8 @@ export function useIdentity() {
       const accountSlug = import.meta.client ? (localStorage.getItem('clinic_slug') ?? undefined) : undefined
       const { error } = await supabase.rpc('claim_patient_profile', { p_account_slug: accountSlug })
       if (!error) ({ p, tm } = await queryIdentity(user.value.sub))
-      claimError.value = error ? (/share this email|Multiple clinics/.test(error.message) ? 'shared' : 'unmatched') : null
+      const kind = error ? claimErrorKind(error.message) : null
+      claimError.value = kind === 'several-clinics' ? 'shared' : kind
     }
     if (p) await family.load()
     me.value = p

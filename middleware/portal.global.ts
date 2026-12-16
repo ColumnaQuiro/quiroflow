@@ -34,8 +34,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
       // Several records at the clinic share this email -- a family's, often
       // (claim_patient_profile, 20261106053857). Which one is theirs is the
       // clinic's to say, so the page says to ask rather than "not found".
-      const shared = /share this email/.test(error.message)
-      return navigateTo(shared ? { path: '/portal/not-found', query: { why: 'shared' } } : '/portal/not-found')
+      // Likewise when the only record with it is under 18: the clinic has to
+      // check its date of birth, or give a parent access from Familia.
+      const kind = claimErrorKind(error.message)
+      return navigateTo(kind === 'shared' || kind === 'minor' ? { path: '/portal/not-found', query: { why: kind } } : '/portal/not-found')
     }
   }
 })

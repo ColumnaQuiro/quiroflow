@@ -211,6 +211,7 @@ const dateOfBirth = ref(props.patient.date_of_birth ?? '')
 // Worked out as the date is typed, so nobody does the sum in their head, and
 // so the "under age" box can be suggested when the two disagree.
 const typedAge = computed(() => patientAge(dateOfBirth.value))
+const birthDateCheck = computed(() => birthDateToCheck(dateOfBirth.value))
 const ageText = (age: number) => t(`${age} years old`, `${age} años`)
 const email = ref(props.patient.email ?? '')
 const address = ref(props.patient.address ?? '')
@@ -608,7 +609,8 @@ const fieldId = useId()
           <div>
             <label :for="`${fieldId}-dateOfBirth`" :class="labelClass">{{ t('Date of birth', 'Fecha de nacimiento') }}</label>
             <input :id="`${fieldId}-dateOfBirth`" v-model="dateOfBirth" type="date" :class="inputClass" />
-            <p v-if="typedAge !== null" class="mt-1 text-[12px] text-ink-muted2" data-cy="patient-age">{{ ageText(typedAge) }}</p>
+            <p v-if="birthDateCheck" class="mt-1 text-[12px] text-warning-text" data-cy="patient-birth-date-check">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</p>
+            <p v-else-if="typedAge !== null" class="mt-1 text-[12px] text-ink-muted2" data-cy="patient-age">{{ ageText(typedAge) }}</p>
           </div>
           <div>
             <label :for="`${fieldId}-email`" :class="labelClass">{{ t('Email', 'Correo electrónico') }}</label>

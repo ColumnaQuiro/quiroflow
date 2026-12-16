@@ -32,6 +32,7 @@ const lastName = ref(words.slice(1).map(capital).join(' '))
 const phone = ref('')
 const email = ref('')
 const dateOfBirth = ref('')
+const birthDateCheck = computed(() => birthDateToCheck(dateOfBirth.value))
 const phoneCountry = ref('ES')
 const error = ref('')
 // Set when the patient was created but their number was refused: the sheet
@@ -148,6 +149,7 @@ async function save() {
       <label v-if="visible('date_of_birth')" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Date of birth', 'Fecha de nacimiento') }}
         <input v-model="dateOfBirth" type="date" :required="required('date_of_birth')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" />
+        <span v-if="birthDateCheck" class="text-[12px] text-warning-text" data-cy="new-patient-birth-date-check">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</span>
       </label>
       <p class="text-[12px] leading-snug text-ink-faint">{{ t('The rest of the record can be filled in later.', 'El resto de la ficha se puede completar después.') }}</p>
 

@@ -25,6 +25,7 @@ const firstName = ref('')
 const lastName = ref('')
 const dateOfBirth = ref('')
 const typedAge = computed(() => patientAge(dateOfBirth.value))
+const birthDateCheck = computed(() => birthDateToCheck(dateOfBirth.value))
 const email = ref('')
 const phoneCountry = ref(store.defaultPhoneCountry)
 const phoneNumber = ref('')
@@ -283,7 +284,8 @@ async function onSubmit() {
             :required="isRequired('date_of_birth')"
             class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
           />
-          <p v-if="typedAge !== null" class="mt-1 text-[12px] text-ink-muted2" data-cy="new-patient-age">{{ t(`${typedAge} years old`, `${typedAge} años`) }}</p>
+          <p v-if="birthDateCheck" class="mt-1 text-[12px] text-warning-text" data-cy="new-patient-birth-date-check">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</p>
+          <p v-else-if="typedAge !== null" class="mt-1 text-[12px] text-ink-muted2" data-cy="new-patient-age">{{ t(`${typedAge} years old`, `${typedAge} años`) }}</p>
         </div>
 
         <!-- One column on a phone: half of 390px left the number field

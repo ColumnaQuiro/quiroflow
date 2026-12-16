@@ -4,8 +4,10 @@ definePageMeta({ layout: false })
 const supabase = useSupabaseClient()
 const t = useT()
 // ?why=shared: the email is on more than one record at the clinic (a family's).
+// ?why=minor: the only record with it is under 18 by its date of birth.
 const route = useRoute()
 const shared = computed(() => route.query.why === 'shared')
+const minor = computed(() => route.query.why === 'minor')
 
 async function signOut() {
   await supabase.auth.signOut({ scope: 'local' })
@@ -25,8 +27,17 @@ async function signOut() {
           ) }}
         </p>
       </template>
-      <h1 v-if="!shared" class="text-lg font-semibold text-ink-900">{{ t("We couldn't find your patient record", 'No encontramos tu ficha de paciente') }}</h1>
-      <p v-if="!shared" class="mt-2 text-sm text-ink-500" data-cy="portal-record-not-found">
+      <template v-else-if="minor">
+        <h1 class="text-lg font-semibold text-ink-900">{{ t('Your clinic needs to check your record', 'Tu clínica tiene que revisar tu ficha') }}</h1>
+        <p class="mt-2 text-sm text-ink-500" data-cy="portal-record-under-age">
+          {{ t(
+            "Your clinic has this email on a record that is under 18 by its date of birth, so we can't link it to your account. If it's your record, ask the clinic to check your date of birth. If it's your child's, ask them to give you access from Family.",
+            'Tu clínica tiene este correo en una ficha de menor de edad según su fecha de nacimiento, así que no podemos vincularla a tu cuenta. Si es tu ficha, pide que revisen tu fecha de nacimiento. Si es la de tu hijo o hija, pide que te den acceso desde Familia.',
+          ) }}
+        </p>
+      </template>
+      <h1 v-if="!shared && !minor" class="text-lg font-semibold text-ink-900">{{ t("We couldn't find your patient record", 'No encontramos tu ficha de paciente') }}</h1>
+      <p v-if="!shared && !minor" class="mt-2 text-sm text-ink-500" data-cy="portal-record-not-found">
         {{ t(
           "The email on this account doesn't match a patient record at your clinic. Sign out and sign in with the email your clinic has for you, adding your clinic's code. If it still doesn't work, ask the clinic to check the email on your record.",
           'El correo de esta cuenta no coincide con ninguna ficha de tu clínica. Cierra sesión y entra con el correo que tiene tu clínica, añadiendo el código de la clínica. Si sigue sin funcionar, pide en la clínica que revisen el correo de tu ficha.',

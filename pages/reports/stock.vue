@@ -71,7 +71,7 @@ const productName = (id: string) => products.value.find((p) => p.id === id)?.nam
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString(uiLocaleTag(lang.value), { day: 'numeric', month: 'short', year: 'numeric' })
 const personOf = (m: Movement) => {
   const p = m.invoices?.patients
-  return p ? `${p.first_name} ${p.last_name ?? ''}`.trimEnd() : ''
+  return p ? fullNameOf(p).trimEnd() : ''
 }
 function kindLabel(kind: string) {
   if (kind === 'sale') return t('Sale', 'Venta')

@@ -103,7 +103,7 @@ async function loadAppointment() {
 }
 
 const timeZone = computed(() => appointment.value?.clinics?.timezone || DEFAULT_CLINIC_TIMEZONE)
-const fullName = computed(() => [appointment.value?.patients?.first_name, appointment.value?.patients?.last_name].filter(Boolean).join(' '))
+const fullName = computed(() => fullNameOf(appointment.value?.patients))
 const typeName = computed(() => appointment.value?.appointment_types?.name ?? t('Appointment', 'Cita'))
 /** "Ajuste · Sala 2", under the name in the patient sheet. */
 const visitMeta = computed(() => [typeName.value, roomName.value].filter(Boolean).join(' · '))

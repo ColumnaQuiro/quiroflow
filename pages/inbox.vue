@@ -166,7 +166,7 @@ function toConversation(r: InboxRow): Conversation {
     phoneNumber: r.phone_number,
     externalContactId: r.external_contact_id,
     name:
-      (r.patient_id && `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim()) ||
+      (r.patient_id && fullNameOf(r)) ||
       r.phone_number ||
       // An Instagram account with no patient: there is no number to show, and
       // "Unknown" read as if the message had come from nowhere.
@@ -232,7 +232,7 @@ function memberInitials(id: string | null | undefined) {
   if (!id) return ''
   if (id === myId.value) return t('Me', 'Tú')
   const name = team.value.find((m) => m.id === id)?.full_name ?? '?'
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('')
+  return nameInitials(name)
 }
 
 // --- The list -----------------------------------------------------------------
@@ -1038,7 +1038,7 @@ async function fetchThreadUncached(c: Conversation, since?: string): Promise<Mes
   const senders = new Map<string, string>()
   if (senderIds.length) {
     const { data: people } = await supabase.from('patients').select('id, first_name, last_name').in('id', senderIds)
-    for (const p of people ?? []) senders.set(p.id, `${p.first_name} ${p.last_name ?? ''}`.trim())
+    for (const p of people ?? []) senders.set(p.id, fullNameOf(p))
   }
   // In-app messages are normalized into the same Message shape so the thread
   // (ticks, media, retry) doesn't need to know two tables exist.
@@ -1178,7 +1178,7 @@ function startConversationWith(p: PatientOption) {
     selectedKey.value = existing.key
     return
   }
-  const name = `${p.first_name} ${p.last_name ?? ''}`.trim()
+  const name = fullNameOf(p)
   draftConversation.value = { key: p.id, patientId: p.id, phoneNumber: null, name, channel: 'whatsapp', lastMessage: null, unread: false }
   selectedKey.value = p.id
 }

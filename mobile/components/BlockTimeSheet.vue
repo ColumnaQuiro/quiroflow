@@ -102,7 +102,7 @@ watch([day, wholeDay, from, to, who, () => context.value?.accountId], () => {
   timer = setTimeout(checkClashes, 250)
 }, { immediate: true })
 onBeforeUnmount(() => clearTimeout(timer))
-const clashName = (v: UnderBlock) => `${v.patients?.first_name ?? ''} ${v.patients?.last_name ?? ''}`.trim() || t('Patient', 'Paciente')
+const clashName = (v: UnderBlock) => fullNameOf(v.patients) || t('Patient', 'Paciente')
 
 async function save() {
   if (!context.value || saving.value) return

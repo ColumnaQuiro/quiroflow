@@ -18,7 +18,7 @@ onMounted(async () => {
 const totalOwed = computed(() => debtors.value.reduce((sum, p) => sum + p.owedCents, 0))
 
 function patientName(p: UnpaidBono) {
-  return p.patients ? `${p.patients.first_name} ${p.patients.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido')
+  return p.patients ? fullNameOf(p.patients) : t('Unknown patient', 'Paciente desconocido')
 }
 function euros(cents: number) {
   return `${formatEur(cents)}`

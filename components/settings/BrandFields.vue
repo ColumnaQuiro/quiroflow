@@ -33,7 +33,7 @@ const logoUrl = computed(() => {
   return p ? supabase.storage.from('clinic-logos').getPublicUrl(p).data.publicUrl : null
 })
 const shownName = computed(() => props.name?.trim() || store.accountName || '')
-const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase())
+const initials = computed(() => nameInitials(shownName.value))
 
 // --- logo ---
 const uploading = ref(false)

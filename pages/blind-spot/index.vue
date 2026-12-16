@@ -51,7 +51,7 @@ const sessions = computed(() => {
       return {
         id: last.session_id,
         patientId: last.patient_id,
-        name: [last.patients?.first_name, last.patients?.last_name].filter(Boolean).join(' ') || t('Patient', 'Paciente'),
+        name: fullNameOf(last.patients) || t('Patient', 'Paciente'),
         testedAt: last.tested_at,
         left: formatBlindSpotArea(last.left_area, lang.value),
         right: formatBlindSpotArea(last.right_area, lang.value),
@@ -123,7 +123,7 @@ async function useWholeProduct() {
           <ul v-if="found.length" class="flex flex-col divide-y divide-line-row overflow-hidden rounded-card border border-line">
             <li v-for="p in found" :key="p.id">
               <button type="button" class="flex h-11 w-full items-center px-3.5 text-left text-[13.5px] text-ink-900 hover:bg-surface-subtle" @click="startFor(p.id)">
-                {{ [p.first_name, p.last_name].filter(Boolean).join(' ') }}
+                {{ fullNameOf(p) }}
               </button>
             </li>
           </ul>

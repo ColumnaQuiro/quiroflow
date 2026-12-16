@@ -108,7 +108,7 @@ async function load() {
   const fitting = ((waiting as WaitingRow[] | null) ?? []).filter((w) => waitlistEntryMatches(w, slot))
   const ids = fitting.slice(0, 2).map((w) => w.id)
   const { data: named } = ids.length ? await supabase.from('waitlist_entries').select('id, patients(first_name, last_name)').in('id', ids) : { data: [] }
-  const nameById = new Map(((named as unknown as { id: string; patients: { first_name: string; last_name: string | null } | null }[] | null) ?? []).map((n) => [n.id, `${n.patients?.first_name ?? ''} ${n.patients?.last_name ?? ''}`.trim()]))
+  const nameById = new Map(((named as unknown as { id: string; patients: { first_name: string; last_name: string | null } | null }[] | null) ?? []).map((n) => [n.id, fullNameOf(n.patients)]))
   matches.value = fitting.map((w) => ({ id: w.id, name: nameById.get(w.id) || t('someone on the waitlist', 'alguien de la lista de espera') }))
   offer.value = matches.value.length > 0 && !!deadline
   loading.value = false

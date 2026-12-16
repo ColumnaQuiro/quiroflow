@@ -21,7 +21,7 @@ const busy = ref(false)
 // What the last file held, for the e2e spec (as components/reports/PdfButton).
 const lastResult = ref('')
 
-const patientName = computed(() => `${props.patient.first_name ?? ''} ${props.patient.last_name ?? ''}`.trim())
+const patientName = computed(() => fullNameOf(props.patient))
 async function report() {
   if (!props.root || busy.value) return
   busy.value = true

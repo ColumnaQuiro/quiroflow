@@ -168,7 +168,7 @@ const { can } = usePermission()
 const a = computed(() => props.appointment)
 // An online visit opens its videoconsulta from here (pages/videoconsulta).
 const videoVisit = useVideoVisit(() => props.appointment?.id)
-const patientName = computed(() => `${a.value.patients?.first_name ?? ''} ${a.value.patients?.last_name ?? ''}`.trim())
+const patientName = computed(() => fullNameOf(a.value.patients))
 const durationMin = computed(() => Math.max(5, Math.round((new Date(a.value.ends_at).getTime() - new Date(a.value.starts_at).getTime()) / 60000)))
 
 function sameDay(x: Date, y: Date) {

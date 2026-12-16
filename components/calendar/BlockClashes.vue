@@ -82,7 +82,7 @@ watch(
 )
 onBeforeUnmount(() => clearTimeout(timer))
 
-const name = (v: UnderBlockRow) => `${v.patients?.first_name ?? ''} ${v.patients?.last_name ?? ''}`.trim() || t('Patient', 'Paciente')
+const name = (v: UnderBlockRow) => fullNameOf(v.patients) || t('Patient', 'Paciente')
 </script>
 
 <template>

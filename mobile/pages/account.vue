@@ -26,9 +26,9 @@ const { me: patient, teamMember } = useIdentity()
 // The guided tour of Inicio (components/PatientAppTour.vue), again on request.
 const tour = usePatientAppTour()
 
-const fullName = computed(() => [patient.value?.first_name, patient.value?.last_name].filter(Boolean).join(' '))
+const fullName = computed(() => fullNameOf(patient.value))
 const initials = computed(() =>
-  [patient.value?.first_name?.[0], patient.value?.last_name?.[0]].filter(Boolean).join('').toUpperCase(),
+  nameInitials(patient.value),
 )
 
 async function signOut() {

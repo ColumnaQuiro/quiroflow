@@ -104,7 +104,7 @@ async function load(silent = false) {
 }
 watch([() => context.value?.teamMemberId, scope, allowed], () => load(), { immediate: true })
 
-const nameOf = (r: { first_name: string; last_name: string | null }) => `${r.first_name} ${r.last_name ?? ''}`.trim()
+const nameOf = (r: { first_name: string; last_name: string | null }) => fullNameOf(r)
 const initialsOf = (r: { first_name: string; last_name: string | null }) => ((r.first_name?.[0] ?? '') + (r.last_name?.[0] ?? '')).toUpperCase() || '?'
 const shortDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', timeZone: iso.length === 10 ? 'UTC' : tz.value })
 const cadence = (r: Alert) => cadenceLabel({ frequency_value: r.frequency_value, frequency_unit: r.frequency_unit, visits_per_period: r.visits_per_period }, t)

@@ -47,7 +47,7 @@ function timeLabel(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 function patientName(r: ApptRow) {
-  return r.patients ? `${r.patients.first_name} ${r.patients.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido')
+  return r.patients ? fullNameOf(r.patients) : t('Unknown patient', 'Paciente desconocido')
 }
 </script>
 

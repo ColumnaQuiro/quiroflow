@@ -119,7 +119,7 @@ function statusLabel(r: RunRow) {
   if (r.status === 'failed') return t(`Failed · ${r.attempts} attempts`, `Falló · ${r.attempts} intentos`)
   return r.stoppedReason ? say(t, STOP_REASONS[r.stoppedReason] ?? [r.stoppedReason, r.stoppedReason]) : t('Left', 'Salió')
 }
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')
+const initials = (name: string) => nameInitials(name)
 const personLink = (s: RunRow['subject']) => (s.kind === 'patient' ? `/patients/${s.id}` : `/growth/leads?lead=${s.id}`)
 
 // ---- one person's journey

@@ -329,7 +329,7 @@ function onArchiveInstead() {
   toggleArchived()
 }
 
-const fullName = computed(() => [patient.value?.first_name, patient.value?.last_name].filter(Boolean).join(' '))
+const fullName = computed(() => fullNameOf(patient.value))
 
 // -- Roving focus across the tabs -----------------------------------------
 // One tab stop for the whole set: Tab reaches the selected tab and then

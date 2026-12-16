@@ -206,7 +206,7 @@ function itemName(item: SidebarNavItem) {
 
 const clinicInitials = computed(() => {
   const name = store.currentClinic?.name ?? ''
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'CL'
+  return nameInitials(name) || 'CL'
 })
 
 function onDocumentClick(e: MouseEvent) {

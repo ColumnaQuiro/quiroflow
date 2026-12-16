@@ -54,7 +54,7 @@ const when = computed(() => {
 })
 const started = computed(() => !!session.value && new Date(session.value.starts_at).getTime() <= Date.now())
 const pending = computed(() => places.value.filter((p) => p.status === 'booked'))
-const name = (p: Place) => shown([p.patients?.first_name, p.patients?.last_name].filter(Boolean).join(' '))
+const name = (p: Place) => shown(fullNameOf(p.patients))
 
 async function came(p: Place) {
   busy.value = true

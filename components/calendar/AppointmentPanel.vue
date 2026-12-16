@@ -188,7 +188,7 @@ const stage = computed(() => props.view.stage)
 const roomName = computed(() => props.rooms.find((r) => r.id === props.appointment.room_id)?.name ?? t('No room', 'Sin sala'))
 const initials = computed(() => {
   const p = props.appointment.patients
-  return `${p?.first_name?.[0] ?? ''}${p?.last_name?.[0] ?? ''}`.toUpperCase() || '?'
+  return nameInitials(p) || '?'
 })
 const headerSub = computed(() => {
   const f = facts.value

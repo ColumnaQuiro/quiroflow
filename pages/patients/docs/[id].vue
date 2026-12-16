@@ -31,7 +31,7 @@ interface DocRow {
 const doc = ref<DocRow | null>(null)
 const loading = ref(true)
 
-const patientName = computed(() => `${doc.value?.patients?.first_name ?? ''} ${doc.value?.patients?.last_name ?? ''}`.trim())
+const patientName = computed(() => fullNameOf(doc.value?.patients))
 // The tab's own title is how it is found again among the others.
 useHead({ title: computed(() => (doc.value ? `${doc.value.title} · ${patientName.value}` : t('Form', 'Formulario'))) })
 

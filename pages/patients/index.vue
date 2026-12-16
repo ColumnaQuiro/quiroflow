@@ -282,7 +282,7 @@ async function loadPatients() {
       if (!pp || pp.is_closed || pp.patient_id === s.patient_id) continue
       const left = pp.sessions_total - pp.sessions_used
       if (left <= 0) continue
-      const owner = pp.patients ? `${pp.patients.first_name} ${pp.patients.last_name ?? ''}`.trim() : ''
+      const owner = pp.patients ? fullNameOf(pp.patients) : ''
       const line = owner
         ? t(`${pp.package_name} shared by ${owner} · ${left} of ${pp.sessions_total} left`, `${pp.package_name} de ${owner} · quedan ${left} de ${pp.sessions_total}`)
         : t(`${pp.package_name} · ${left} of ${pp.sessions_total} left`, `${pp.package_name} · quedan ${left} de ${pp.sessions_total}`)
@@ -1705,7 +1705,7 @@ function tagTone(tag: string) {
                 <td class="px-3 py-2.5 text-right">
                   <PatientsRowActions
                     :patient-id="patient.id"
-                    :patient-name="`${patient.first_name} ${patient.last_name}`"
+                    :patient-name="fullNameOf(patient)"
                     :can-contact="!patient.is_minor"
                   />
                 </td>

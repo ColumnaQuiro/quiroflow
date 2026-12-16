@@ -109,7 +109,7 @@ const totals = computed(() => {
   }
 })
 
-const pct = (share: number) => `${Math.round(share * 100)} %`
+const pct = (share: number) => formatPercent(share, 1)
 // Full is a fact, not a warning: amber from three quarters, red when there is
 // under half an hour left in a working day.
 function tone(d: { share: number | null; freeMin: number | null; capacityMin: number | null }) {

@@ -445,7 +445,7 @@ async function computeDiff() {
       skippedDuplicate.value++
       return
     }
-    updates.push({ id: existing.id, label: `${patient.first_name} ${patient.last_name ?? ''}`.trim(), updates: fieldUpdates, diff, numbers, sourceRow: lineOf(index) })
+    updates.push({ id: existing.id, label: fullNameOf(patient), updates: fieldUpdates, diff, numbers, sourceRow: lineOf(index) })
   })
 
   // Contact numbers are additive-only on an update, same as the PracticeHub
@@ -524,7 +524,7 @@ function rowError(what: 'imported' | 'chunk' | 'updated' | 'phones', rows: strin
 }
 const rowName = (n: number) => t(`Row ${n}`, `La fila ${n}`)
 const rowsName = (from: number, to: number) => t(`Rows ${from}-${to}`, `Las filas ${from}-${to}`)
-const patientName = (p: TablesInsert<'patients'>) => `${p.first_name} ${p.last_name ?? ''}`.trim()
+const patientName = (p: TablesInsert<'patients'>) => fullNameOf(p)
 // A bad value in one row (class 22, data exception) or a clash with another
 // patient (class 23, integrity) fails only that row: worth saving the rest
 // one by one. Anything else -- no connection, no permission -- would fail

@@ -51,7 +51,7 @@ const existing = computed(() =>
 )
 const free = computed(() => dirs.value.filter((d) => !existing.value.some((e) => e.dir === d)))
 
-const nameOf = (p: Person) => `${p.first_name} ${p.last_name ?? ''}`.trim()
+const nameOf = (p: Person) => fullNameOf(p)
 
 // The form
 const open = ref(false)

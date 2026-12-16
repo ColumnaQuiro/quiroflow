@@ -77,7 +77,7 @@ function when(iso: string) {
   return `${d.toLocaleDateString(tag, { weekday: 'short', day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit' })}`
 }
 function name(r: Row) {
-  return `${r.patients?.first_name ?? ''} ${r.patients?.last_name ?? ''}`.trim()
+  return fullNameOf(r.patients)
 }
 function pick(r: Row) {
   open.value = false

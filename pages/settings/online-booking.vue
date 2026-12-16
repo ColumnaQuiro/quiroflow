@@ -338,7 +338,7 @@ async function saveBrand(update: Record<string, unknown>) {
   }
   return ok
 }
-const initials = computed(() => (store.accountName ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'Q')
+const initials = computed(() => nameInitials(store.accountName ?? '') || 'Q')
 const previewTypes = computed(() => (onlineTypes.value.length ? onlineTypes.value : types.value).slice(0, 2))
 const PREVIEW_DAYS = [
   { d: 'LU', n: 14 }, { d: 'MA', n: 15 }, { d: 'MI', n: 16 }, { d: 'JU', n: 17 }, { d: 'VI', n: 18 }, { d: 'SA', n: 19 },

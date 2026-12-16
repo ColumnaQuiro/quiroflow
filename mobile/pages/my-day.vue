@@ -68,7 +68,7 @@ const supabase = useSupabaseClient()
 const { context, loading: contextLoading, can, restricted, ownDiaryOnly } = usePractitionerContext()
 const { showToast } = useToast()
 // The avatar in the header, which is where Profile lives on a phone now.
-const profileInitials = computed(() => (context.value?.fullName ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?')
+const profileInitials = computed(() => nameInitials(context.value?.fullName ?? '?') || '?')
 const profilePhotoUrl = computed(() => (context.value?.photoStoragePath ? supabase.storage.from('team-member-photos').getPublicUrl(context.value.photoStoragePath).data.publicUrl : null))
 
 const appointments = ref<Appointment[]>([])
@@ -359,7 +359,7 @@ const dense = computed(() => myDayIsDense(appointments.value))
 const restRows = computed(() => board.value.rest)
 
 function patientName(a: { patients: { first_name: string; last_name: string | null } | null }) {
-  return a.patients ? `${a.patients.first_name} ${a.patients.last_name ?? ''}`.trim() : t('Patient', 'Paciente')
+  return a.patients ? fullNameOf(a.patients) : t('Patient', 'Paciente')
 }
 function clinicTime(iso: string | Date) {
   return clinicTimeLabel(new Date(iso), timeZone.value)
@@ -486,7 +486,7 @@ const seenNoNext = computed(() => {
 const showNoNext = ref(false)
 const showTasks = ref(true)
 const openTasks = computed(() => tasks.value.filter((x) => !x.done_at).length)
-const birthdayNames = computed(() => birthdays.value.map((p) => shown(`${p.first_name} ${p.last_name ?? ''}`.trim())).join(', '))
+const birthdayNames = computed(() => birthdays.value.map((p) => shown(fullNameOf(p))).join(', '))
 
 const iconBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle'
 const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-row text-left text-[15px] text-ink-900'
@@ -701,7 +701,7 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
               <div class="min-w-0 flex-1 py-2.5">
                 <p class="text-[15px]" :class="task.done_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ task.title }}</p>
                 <p class="mt-0.5 text-[13px] text-ink-muted2">
-                  <NuxtLink v-if="task.patient_id && task.patients" :to="`/patients/${task.patient_id}`" class="text-ink-700 underline decoration-line-control underline-offset-[3px]">{{ shown(`${task.patients.first_name} ${task.patients.last_name ?? ''}`.trim()) }}</NuxtLink>
+                  <NuxtLink v-if="task.patient_id && task.patients" :to="`/patients/${task.patient_id}`" class="text-ink-700 underline decoration-line-control underline-offset-[3px]">{{ shown(fullNameOf(task.patients)) }}</NuxtLink>
                   <span v-if="task.automation_rules"> · {{ t('Automation', 'Automatización') }} «{{ task.automation_rules.name }}»</span>
                 </p>
               </div>

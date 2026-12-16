@@ -17,7 +17,7 @@ const saving = computed(() => !!form.value?.saving)
 async function save() {
   const created = await form.value?.save()
   if (!created) return
-  const name = `${created.patient.first_name} ${created.patient.last_name ?? ''}`.trim()
+  const name = fullNameOf(created.patient)
   showToast(
     t(`Receipt ${created.invoiceNumber} created for ${name}.`, `Recibo ${created.invoiceNumber} creado para ${name}.`),
     'success',

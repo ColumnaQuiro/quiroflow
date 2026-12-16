@@ -204,7 +204,7 @@ async function loadFacturas() {
   facturas.value = found.facturas ?? []
   // Whoever the facturas in a tutor's name are addressed to: their name for
   // the list, their NIF for the warning below.
-  addresseeById.value = new Map((found.addressees ?? []).map((p) => [p.id, { name: `${p.first_name} ${p.last_name ?? ''}`.trim(), nif: p.national_id }]))
+  addresseeById.value = new Map((found.addressees ?? []).map((p) => [p.id, { name: fullNameOf(p), nif: p.national_id }]))
 }
 
 // What a factura still documents once its rectificativas are taken off. A
@@ -1021,7 +1021,7 @@ async function fetchLedger(): Promise<() => void> {
       .map(({ patients: owner, ...p }) => ({
         ...p,
         shared: true,
-        ownerName: owner ? `${owner.first_name} ${owner.last_name ?? ''}`.trim() : undefined,
+        ownerName: owner ? fullNameOf(owner) : undefined,
       }))
     const scheduleRows = ledger.payment_schedules ?? []
     // In use first, then the rest, own and shared together (utils/bonoOrder.ts).
@@ -2360,7 +2360,7 @@ function linkedPaymentsFor(purchase: PackagePurchaseRow): (LedgerPaymentRow | Ot
 
 function paidByOtherPatient(pay: LedgerPaymentRow | OtherBonoPaymentRow): string | null {
   if (!('patient_id' in pay) || !pay.patients) return null
-  return `${pay.patients.first_name} ${pay.patients.last_name ?? ''}`.trim()
+  return fullNameOf(pay.patients)
 }
 
 function invoiceNumberFor(invoiceId: string | null): string {

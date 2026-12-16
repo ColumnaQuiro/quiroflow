@@ -67,7 +67,7 @@ async function loadExpiring() {
     const tpl = valid.get(d.template_id)!
     const exp = new Date(d.completed_at)
     exp.setMonth(exp.getMonth() + tpl.valid_months)
-    latest.set(key, { docId: d.id, patientId: d.patient_id, name: `${d.patients?.first_name ?? ''} ${d.patients?.last_name ?? ''}`.trim(), title: tpl.title, signedAt: d.completed_at, expiresAt: exp.toISOString() })
+    latest.set(key, { docId: d.id, patientId: d.patient_id, name: fullNameOf(d.patients), title: tpl.title, signedAt: d.completed_at, expiresAt: exp.toISOString() })
   }
   expiring.value = [...latest.values()].filter((e) => e.expiresAt <= soon && e.expiresAt >= since).sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))
 }
@@ -182,7 +182,7 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
                 <thead><tr><th :class="th" class="w-9"><span class="sr-only">{{ t('Select', 'Elegir') }}</span></th><th :class="th">{{ t('Patient', 'Paciente') }}</th><th :class="th">{{ t('Last activity', 'Último movimiento') }}</th><th :class="th">{{ t('Holds', 'Contiene') }}</th><th :class="th">{{ t('Facturas', 'Facturas') }}</th><th :class="th"></th></tr></thead>
                 <tbody>
                   <tr v-for="r in due" :key="r.patient_id" data-cy="retention-row" :data-id="r.patient_id">
-                    <td :class="td"><input v-model="selected" type="checkbox" :value="r.patient_id" :aria-label="`${r.first_name} ${r.last_name}`" data-cy="retention-select" /></td>
+                    <td :class="td"><input v-model="selected" type="checkbox" :value="r.patient_id" :aria-label="fullNameOf(r)" data-cy="retention-select" /></td>
                     <td :class="td"><NuxtLink :to="`/patients/${r.patient_id}`" class="font-normal hover:underline">{{ r.first_name }} {{ r.last_name }}</NuxtLink></td>
                     <td :class="td">{{ day(r.last_activity) }} <span class="text-ink-muted">· {{ t(`${yearsAgo(r.last_activity)} years`, `${yearsAgo(r.last_activity)} años`) }}</span></td>
                     <td :class="td" class="text-ink-muted">{{ t(`${r.notes} notes · ${r.files} files`, `${r.notes} notas · ${r.files} archivos`) }}</td>

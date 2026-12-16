@@ -155,7 +155,7 @@ async function loadStats() {
     patient?: { first_name: string; last_name: string | null } | null
   }
   counts.value = { all: stats.counts?.all ?? 0, unpaid: stats.counts?.unpaid ?? 0, paid: stats.counts?.paid ?? 0, void: stats.counts?.void ?? 0 }
-  patientName.value = stats.patient ? [stats.patient.first_name, stats.patient.last_name].filter(Boolean).join(' ') : ''
+  patientName.value = stats.patient ? fullNameOf(stats.patient) : ''
 }
 
 onMounted(() => {
@@ -254,7 +254,7 @@ async function exportCsv() {
     const body = rows.map((r) => [
       r.invoice_number,
       r.created_at.slice(0, 10),
-      [r.patients?.first_name, r.patients?.last_name].filter(Boolean).join(' '),
+      fullNameOf(r.patients),
       statusLabel(r.status),
       (r.total_cents / 100).toFixed(2).replace('.', ','),
     ])

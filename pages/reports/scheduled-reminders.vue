@@ -50,7 +50,7 @@ function addPatientNames(rows: { patient_id: string | null; patients: PatientNam
   let added = false
   for (const row of rows) {
     if (!row.patient_id || !row.patients || next.has(row.patient_id)) continue
-    next.set(row.patient_id, `${row.patients.first_name} ${row.patients.last_name ?? ''}`.trim())
+    next.set(row.patient_id, fullNameOf(row.patients))
     added = true
   }
   if (added) patientById.value = next

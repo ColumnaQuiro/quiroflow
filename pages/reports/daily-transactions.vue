@@ -174,7 +174,7 @@ const filteredPayments = computed(() =>
 // most of them.
 function patientName(patientId: string) {
   const p = patientById.value.get(patientId)
-  return p ? `${p.first_name} ${p.last_name ?? ''}`.trim() : t('Unknown', 'Desconocido')
+  return p ? fullNameOf(p) : t('Unknown', 'Desconocido')
 }
 // Whose money this is, by the same chain Income answers with: the visit when
 // there is one, the patient's own practitioner when there is not.

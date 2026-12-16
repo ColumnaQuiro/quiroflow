@@ -95,7 +95,7 @@ const a = computed(() => props.appointment)
 const readOnly = computed(() => restricted('calendar_read_only'))
 const canBook = computed(() => !!context.value && !readOnly.value && (context.value.isOwner || context.value.permissions.calendar_scope !== 'none'))
 
-const name = computed(() => `${a.value.patients?.first_name ?? ''} ${a.value.patients?.last_name ?? ''}`.trim())
+const name = computed(() => fullNameOf(a.value.patients))
 const timeLabel = (iso: string | Date) => clinicTimeLabel(new Date(iso), tz.value)
 const dayLabel = (d: Date | string) => new Date(d).toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', timeZone: tz.value }).replace('.', '')
 const isToday = computed(() => clinicDateOf(new Date(a.value.starts_at), tz.value) === clinicDateOf(new Date(), tz.value))

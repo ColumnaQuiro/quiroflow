@@ -105,7 +105,7 @@ function formatBytes(bytes: number) {
 
 const nf = new Intl.NumberFormat('es-ES')
 function patientName(f: MissingFile) {
-  return f.patient ? `${f.patient.first_name} ${f.patient.last_name ?? ''}`.trim() : '—'
+  return f.patient ? fullNameOf(f.patient) : '—'
 }
 </script>
 

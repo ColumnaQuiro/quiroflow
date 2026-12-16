@@ -63,7 +63,7 @@ async function run() {
     const ourByNumber = new Map<string, { id: string; name: string }>()
     for (let i = 0; i < numbers.length; i += 200) {
       const { data } = await supabase.from('patients').select('id, first_name, last_name, external_reference').in('external_reference', numbers.slice(i, i + 200))
-      for (const p of data ?? []) if (p.external_reference) ourByNumber.set(p.external_reference, { id: p.id, name: [p.first_name, p.last_name].filter(Boolean).join(' ') })
+      for (const p of data ?? []) if (p.external_reference) ourByNumber.set(p.external_reference, { id: p.id, name: fullNameOf(p) })
     }
 
     rows.value = plans.map((p) => {

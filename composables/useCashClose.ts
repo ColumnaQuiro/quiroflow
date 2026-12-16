@@ -156,7 +156,7 @@ export function useCashClose(day?: Ref<Date | null>) {
     return {
       appointmentId: a.id,
       patientId: a.patient_id,
-      patientName: patient ? `${patient.first_name} ${patient.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'),
+      patientName: patient ? fullNameOf(patient) : t('Unknown patient', 'Paciente desconocido'),
       startsAt: a.starts_at,
     }
   }

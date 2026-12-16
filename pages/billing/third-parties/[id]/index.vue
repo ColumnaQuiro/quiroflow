@@ -82,7 +82,7 @@ const openChargesOldestFirst = computed(() =>
   charges.value.filter((c) => chargeOutstandingCents(c) > 0).sort((a, b) => a.service_date.localeCompare(b.service_date) || a.id.localeCompare(b.id)),
 )
 
-const patientName = (c: ChargeRow) => (c.patients ? `${c.patients.first_name} ${c.patients.last_name ?? ''}`.trim() : '—')
+const patientName = (c: ChargeRow) => (c.patients ? fullNameOf(c.patients) : '—')
 // In the interface language, as the receipts are, not the browser's.
 const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(t('en-GB', 'es-ES'), { day: '2-digit', month: '2-digit', year: 'numeric' })
 const methodLabel = (m: string) =>

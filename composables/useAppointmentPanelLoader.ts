@@ -84,7 +84,7 @@ export function useAppointmentPanelLoader() {
 
     const view: BlockView = {
       id: a.id,
-      name: `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim(),
+      name: fullNameOf(a.patients),
       shortName: shortPatientName(a.patients?.first_name, a.patients?.last_name),
       firstName: a.patients?.first_name?.trim(),
       lastName: a.patients?.last_name?.trim(),

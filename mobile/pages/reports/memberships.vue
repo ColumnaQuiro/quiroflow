@@ -86,7 +86,7 @@ watch(() => !!context.value && canOpen(PATH), (ok) => { if (ok) load() }, { imme
 
 function patientName(id: string) {
   const p = patientsById.value.get(id)
-  return p ? `${p.first_name} ${p.last_name}` : '—'
+  return p ? fullNameOf(p) : '—'
 }
 
 const active = computed(() => memberships.value.filter((m) => m.status === 'active'))

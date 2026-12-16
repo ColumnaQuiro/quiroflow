@@ -175,7 +175,7 @@ async function loadContext(ids: string[], mine: number) {
 }
 
 // -- How a row reads -------------------------------------------------------------
-const nameOf = (r: Recall) => `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim()
+const nameOf = (r: Recall) => fullNameOf(r)
 const initialsOf = (r: Recall) => ((r.first_name?.[0] ?? '') + (r.last_name?.[0] ?? '')).toUpperCase() || '?'
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', timeZone: tz.value })
 function overdue(r: Recall) {
@@ -340,7 +340,7 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
           <div v-else class="mx-auto flex max-w-[760px] flex-col gap-2">
             <article v-for="r in parked" :key="r.patient_id" class="flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-3 shadow-card" data-cy="recall-parked-row">
               <NuxtLink :to="`/patients/${r.patient_id}`" class="min-w-0 flex-1">
-                <span class="block truncate text-[15px] font-normal text-ink-900">{{ `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim() }}</span>
+                <span class="block truncate text-[15px] font-normal text-ink-900">{{ fullNameOf(r) }}</span>
                 <span class="block truncate text-[12.5px] text-ink-muted">
                   <template v-if="view === 'snoozed' && r.recall_snoozed_until">{{ t('Snoozed until', 'Pospuesto hasta el') }} {{ shortDate(`${r.recall_snoozed_until.slice(0, 10)}T12:00:00Z`) }}</template>
                   <template v-else-if="r.recall_dismissed_at">{{ t('Dismissed on', 'Descartado el') }} {{ shortDate(r.recall_dismissed_at) }}</template>

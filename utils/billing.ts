@@ -42,8 +42,24 @@ export function withIva(cents: number): number {
 // cy.contains() normalises that to a plain space before matching, while
 // .should('contain', …) compares the raw text and does not -- so the two
 // assertion styles need different strings for the same amount.
-export function formatEur(cents: number): string {
+export function formatEur(cents: number, opts: { whole?: boolean } = {}): string {
+  // `whole`: rounded to the euro, no decimals -- for a total in a tile or a
+  // chart axis, where "1274 €" reads and "1274,00 €" crowds. Three screens
+  // did this by cutting ",00" off the string, each its own way.
+  if (opts.whole) return Math.round(cents / 100).toLocaleString(LOCALE, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, minimumFractionDigits: 0 })
   return (cents / 100).toLocaleString(LOCALE, { style: 'currency', currency: 'EUR' })
+}
+
+/**
+ * A share as a whole percentage, "42%", or "—" when there is nothing to take
+ * a share of. `part` of `whole` (default 100, for a value that already is a
+ * percentage); pass whole = 1 for a ratio. 27 screens wrote their own, with
+ * "42%" and "42 %" and two different dashes; the reports' "42%" is the one
+ * most of them used.
+ */
+export function formatPercent(part: number | null | undefined, whole = 100): string {
+  if (part == null || Number.isNaN(part) || !(whole > 0)) return '—'
+  return `${Math.round((part / whole) * 100)}%`
 }
 
 /**

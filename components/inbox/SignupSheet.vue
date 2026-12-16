@@ -77,7 +77,7 @@ onMounted(async () => {
   ])
   defaultCountry.value = (acct.data as { default_phone_country: string | null } | null)?.default_phone_country || 'ES'
   const found = ((sugg.data as unknown as { patients: { id: string; first_name: string; last_name: string | null } | null }[]) ?? []).map((r) => r.patients).filter(Boolean) as { id: string; first_name: string; last_name: string | null }[]
-  candidates.value = found.map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name ?? ''}`.trim(), reason: t('Same phone number', 'Mismo número de teléfono') }))
+  candidates.value = found.map((p) => ({ id: p.id, name: fullNameOf(p), reason: t('Same phone number', 'Mismo número de teléfono') }))
 })
 
 interface ConvertResult { patientId: string }

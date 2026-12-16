@@ -30,7 +30,7 @@ const visitOptions = computed(() => [...new Set([...VISITS, afterVisit.value])].
     <section>
       <div :class="row">
         <div :class="labelCol">{{ t('Ask for a review in the app', 'Pedir una reseña en la app') }}</div>
-        <SettingsToggle
+        <UiSwitch
           tone="ink"
           :model-value="enabled"
           :disabled="!reviewUrl && !enabled"

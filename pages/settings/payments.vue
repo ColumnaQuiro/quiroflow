@@ -258,7 +258,7 @@ async function removeMethod(method: Tables<'payment_methods'>) {
 }
 
 const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
+const inputClass = UI_CONTROL_CLASS
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'text-[16px] font-medium text-ink-900'
 const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'

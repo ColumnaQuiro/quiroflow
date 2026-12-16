@@ -308,14 +308,14 @@ const receiver = computed(() => (isAlert.value ? t('the team', 'el equipo') : 'L
 const hint = 'text-[13px] leading-snug text-ink-500'
 const label = 'text-[14.5px] text-ink-900'
 const row = 'flex flex-col gap-2 border-t border-line-row pt-4'
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-500 focus:outline-none'
+const inputClass = UI_CONTROL_CLASS
 const textBtn = 'inline-flex h-[34px] items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[14px] text-ink-900 hover:border-line-controlHover disabled:opacity-60 touch:h-11'
 </script>
 
 <template>
   <SettingsSidePanel :title="t(d.title.en, d.title.es)" cy="message-panel" @close="emit('close')">
     <template v-if="isAppointment" #actions>
-      <SettingsToggle :model-value="enabled" tone="ink" :aria-label="t('Send this message', 'Enviar este mensaje')" data-cy="messages-enabled" @update:model-value="setEnabled" />
+      <UiSwitch :model-value="enabled" tone="ink" :aria-label="t('Send this message', 'Enviar este mensaje')" data-cy="messages-enabled" @update:model-value="setEnabled" />
     </template>
 
     <div :class="row" :data-default-key="d.key">

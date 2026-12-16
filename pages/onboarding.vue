@@ -892,7 +892,7 @@ async function trySampleData() {
             </span>
             <label class="flex shrink-0 items-center gap-2 text-[13px] text-ink-700">
               {{ t('I see patients too', 'Yo también atiendo') }}
-              <SettingsToggle v-model="ownerTreats" tone="ink" data-test="owner-treats" />
+              <UiSwitch v-model="ownerTreats" tone="ink" data-test="owner-treats" />
             </label>
           </li>
           <li v-for="(c, i) in colleagues" :key="`${c.name}-${i}`" class="flex items-center gap-3 py-3" data-cy="onboarding-colleague">

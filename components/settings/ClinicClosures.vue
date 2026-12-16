@@ -118,7 +118,7 @@ function startAdding() {
 }
 defineExpose({ startAdding })
 
-const inputClass = 'h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11'
+const inputClass = UI_CONTROL_CLASS
 
 // Asked first: removing reopens those days for booking at once.
 const removing = ref<Closure | null>(null)

@@ -454,7 +454,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         </div>
         <div :class="fieldRow">
           <span :id="'product-counted-label'" :class="fieldLabel">{{ t('Count stock', 'Contar stock') }}</span>
-          <SettingsToggle tone="ink" :model-value="draft.counted" aria-labelledby="product-counted-label" data-cy="product-counted" @update:model-value="setCounted" />
+          <UiSwitch tone="ink" :model-value="draft.counted" aria-labelledby="product-counted-label" data-cy="product-counted" @update:model-value="setCounted" />
         </div>
         <div v-if="current && current.stock_units !== null" :class="fieldRow">
           <span :class="fieldLabel">{{ t('Left', 'Quedan') }}</span>

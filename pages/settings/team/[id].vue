@@ -596,7 +596,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
               <div :class="row">
                 <span :class="rowLabel">{{ t('Owner', 'Propietario') }}<SettingsInfoTip :text="t('Owners can do everything whatever their role, manage the subscription, and make others owners. There is always at least one.', 'Los propietarios pueden hacerlo todo sea cual sea su rol, gestionan la suscripción y nombran a otros propietarios. Siempre hay al menos uno.')" /></span>
                 <span class="flex flex-1 items-center gap-3">
-                  <SettingsToggle data-cy="member-owner" tone="ink" :model-value="isOwner" :disabled="!store.isOwner || ownerBusy || !!deletedAt" :aria-label="t('Owner', 'Propietario')" @update:model-value="ownerConfirm = true" />
+                  <UiSwitch data-cy="member-owner" tone="ink" :model-value="isOwner" :disabled="!store.isOwner || ownerBusy || !!deletedAt" :aria-label="t('Owner', 'Propietario')" @update:model-value="ownerConfirm = true" />
                   <span v-if="!store.isOwner" class="text-[13.5px] text-ink-500" data-cy="member-owner-only">{{ t('Only an owner can change this.', 'Solo un propietario puede cambiarlo.') }}</span>
                 </span>
               </div>
@@ -628,7 +628,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
               <h2 id="h-agenda" :class="h2">{{ t('On the calendar', 'En la agenda') }}</h2>
               <div :class="row">
                 <span :class="rowLabel">{{ t('Sees patients', 'Atiende pacientes') }}<SettingsInfoTip :text="t('Shows in the calendar as a practitioner and takes a practitioner seat on your plan. Reception and admin staff do not.', 'Aparece en el calendario como profesional y ocupa una plaza de profesional en tu plan. Recepción y administración no.')" /></span>
-                <SettingsToggle :model-value="form.is_practitioner" tone="ink" data-cy="member-practitioner" :aria-label="t('Sees patients', 'Atiende pacientes')" @update:model-value="setPractitioner" />
+                <UiSwitch :model-value="form.is_practitioner" tone="ink" data-cy="member-practitioner" :aria-label="t('Sees patients', 'Atiende pacientes')" @update:model-value="setPractitioner" />
                 <p v-if="seatRefused" class="w-full text-[13.5px] text-warning-text" data-cy="member-seat-refused">
                   {{ seatRefused }}
                   <NuxtLink to="/subscription" class="underline">{{ t('Add a seat', 'Añadir una plaza') }}</NuxtLink>
@@ -638,7 +638,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
                 <div :class="row">
                   <span :class="rowLabel">{{ t('Bookable online', 'Se puede reservar online') }}<SettingsInfoTip :text="t('Patients can pick them on your booking page.', 'Los pacientes pueden elegirle en tu página de reservas.')" /></span>
                   <span v-if="deletedAt" class="flex-1 text-[13.5px] text-ink-500" data-cy="member-online-departed">{{ t('Not while they are deactivated: nobody who has left is offered for booking. Reactivate them first.', 'No mientras esté desactivado: a quien ya no está no se le ofrece para reservar. Reactívalo primero.') }}</span>
-                  <SettingsToggle v-else :model-value="form.online_booking_enabled" tone="ink" data-cy="member-online" :aria-label="t('Bookable online', 'Se puede reservar online')" @update:model-value="saveField('online_booking_enabled', $event)" />
+                  <UiSwitch v-else :model-value="form.online_booking_enabled" tone="ink" data-cy="member-online" :aria-label="t('Bookable online', 'Se puede reservar online')" @update:model-value="saveField('online_booking_enabled', $event)" />
                 </div>
                 <div v-if="activeClinics.length > 1 || noClinic" :class="[row, '!items-start py-3']">
                   <span :class="rowLabel">{{ t('Clinics', 'Sedes') }}<SettingsInfoTip :text="t('They can work at several, each with its own hours.', 'Puede trabajar en varias; en cada una con su horario.')" /></span>

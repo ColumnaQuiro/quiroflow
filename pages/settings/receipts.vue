@@ -172,7 +172,7 @@ async function setOption(o: ReceiptOption, on: boolean) {
 const CLINIC_VAR = '{{clinic_name}}'
 const PATIENT_VAR = '{{patient_name}}'
 
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
+const inputClass = UI_CONTROL_CLASS
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'text-[16px] font-medium text-ink-900'
 </script>

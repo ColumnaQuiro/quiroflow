@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A setting that is on or off, said in words: a title, what it does, and a
 // 44x26 switch -- the full-size one the redesigned settings pages use, where
-// SettingsToggle's 34x20 is under the 44px touch target. The whole row's text
+// UiSwitch's 34x20 is under the 44px touch target. The whole row's text
 // is the switch's label, so a screen reader hears what it turns on.
 
 // data-cy and the like belong on the switch, not the row around it.

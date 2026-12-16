@@ -54,7 +54,7 @@ export default defineEventHandler(async (event) => {
   // it is the answer least likely to change within a tick.
   const { data: enabledConfigs } = await supabase
     .from('receptionist_config')
-    .select('account_id, monthly_reply_limit, answers_patients')
+    .select('account_id, monthly_reply_limit, answers_patients, ad_leads_only')
     .eq('enabled', true)
 
   const accountIds = (enabledConfigs ?? []).map((c) => c.account_id)
@@ -190,7 +190,7 @@ export default defineEventHandler(async (event) => {
   // balance, since anyone with Inbox access reads it.
   // Unless the clinic has it answer leads only (answers_patients): then its
   // patients' messages are the team's, and nothing is drafted or sent there.
-  const answersPatients = new Set((enabledConfigs ?? []).filter((c) => c.answers_patients !== false).map((c) => c.account_id))
+  const answersPatients = new Set((enabledConfigs ?? []).filter((c) => c.answers_patients !== false && c.ad_leads_only !== true).map((c) => c.account_id))
   const duePatients = await patientsDue(supabase, Array.from(entitled).filter((id) => answersPatients.has(id)), since, pause)
 
   // Each conversation in its own call (/api/automations/receptionist-reply),

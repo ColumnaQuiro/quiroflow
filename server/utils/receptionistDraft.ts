@@ -14,7 +14,7 @@ import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace
 import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
-import { cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers, oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
+import { answersLeadOnItsOwn, cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers, oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { leadNameIsTheirs, movesWithAnyone, typesForAudience, typesAfterFirstVisit, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
 import { bodyImageReply, bodyImageSent, BODY_IMAGE_REASON, conditionNotTreated, chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, saysNothing, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
@@ -223,6 +223,11 @@ export async function draftLeadReply(
     campaign: attribution?.campaign ?? null,
     ad: attribution?.ad ?? null,
   }
+
+  // "Solo leads de anuncios" (ad_leads_only): the tick answers only somebody
+  // who came from an ad. A stranger writing to the number is the team's, read
+  // in the Inbox; a person pressing "Draft a reply" in Growth still gets one.
+  if (opts.fromTick && !answersLeadOnItsOwn(config.adLeadsOnly, leadOrigin)) return leaveAlone()
 
   // Which appointment this person is after: a first visit -- the ad's offer
   // when they came from the ad -- unless the lead is somebody who has been

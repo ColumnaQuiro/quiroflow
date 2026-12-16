@@ -105,6 +105,7 @@ const leadConfig = {
   missedCallTextBack: false,
   answerDuringHours: true,
   answersPatients: true,
+  adLeadsOnly: false,
   noReplyPhrases: [],
   monthlyReplyLimit: null,
   reactivationAppointmentTypeId: null,

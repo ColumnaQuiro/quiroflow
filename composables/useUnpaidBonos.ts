@@ -40,6 +40,7 @@ export function useUnpaidBonos() {
         invoiceId: p.invoice_id,
         priceCents: p.price_cents,
         owedCents: p.owed_cents,
+        bonoExternalReference: p.external_reference ?? null,
         invoice: inv ? { status: inv.status, total_cents: inv.total_cents } : null,
         payments,
         plan: installmentPlanOf(p),

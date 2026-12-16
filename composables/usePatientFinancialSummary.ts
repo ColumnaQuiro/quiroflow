@@ -23,6 +23,8 @@ interface LedgerPackageRow {
   purchased_at: string
   invoice_id: string | null
   owed_cents: number | null
+  // Imported bono (PracticeHub id); utils/bonoOwed reads it.
+  external_reference?: string | null
   installments: number | null
   installment_cents: number | null
   installment_amounts?: number[] | null
@@ -334,6 +336,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
         invoiceId: p.invoice_id ?? null,
         priceCents: p.price_cents,
         owedCents: p.owed_cents ?? null,
+        bonoExternalReference: p.external_reference ?? null,
         invoice: saleInvoice ? { status: saleInvoice.status, total_cents: saleInvoice.total_cents } : null,
         payments: bonoPayments,
       })

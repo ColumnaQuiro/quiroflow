@@ -16,9 +16,13 @@
 //    payment as well would clear a debt that is real.
 //
 //  - SOLD here. owed_cents is the full price and every payment against the
-//    bono comes off it. There is no sale invoice: raising one would charge
-//    the patient a second time, because each visit drawn from the bono is
-//    charged as it happens.
+//    bono comes off it -- one imported from PracticeHub too: nothing was
+//    netted from this bono's figure, so a PracticeHub payment linked to it
+//    (a patient's money on account, carried over to the bono that replaced an
+//    imported one) pays it like any other. Until 16 Dec 2026 imported
+//    payments were left out on every bono, and linking one did nothing.
+//    There is no sale invoice: raising one would charge the patient a second
+//    time, because each visit drawn from the bono is charged as it happens.
 //
 // A bono with neither owed_cents nor a valid invoice owes nothing. That is
 // deliberate: "we have no record of a charge" and "they have not paid" are
@@ -54,6 +58,11 @@ export interface BonoOwedInput {
   invoiceId: string | null
   priceCents: number
   owedCents: number | null
+  /**
+   * The bono's own external_reference: set when it was imported from
+   * PracticeHub. Only then are imported payments already in owedCents.
+   */
+  bonoExternalReference: string | null
   /** The bono's own sale invoice, where one exists. Void counts as none. */
   invoice: { status: string; total_cents: number } | null
   /**
@@ -87,6 +96,7 @@ export function wasImportedFromPracticeHub(payment: { external_reference: string
 export function bonoOwedCents(input: BonoOwedInput): number {
   const invoiceIsValid = !!input.invoice && input.invoice.status !== 'void'
 
+  const importedBono = !!input.bonoExternalReference
   let paidCents = 0
   let paidHereCents = 0
   let hasAnyLinkedPayment = false
@@ -97,7 +107,7 @@ export function bonoOwedCents(input: BonoOwedInput): number {
     if (!countsViaInvoice && !countsViaBono) continue
     paidCents += p.amount_cents
     hasAnyLinkedPayment = true
-    if (!wasImportedFromPracticeHub(p)) paidHereCents += p.amount_cents
+    if (!importedBono || !wasImportedFromPracticeHub(p)) paidHereCents += p.amount_cents
   }
 
   if (input.owedCents !== null && input.owedCents !== undefined) {

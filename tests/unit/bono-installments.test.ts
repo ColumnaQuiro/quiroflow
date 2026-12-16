@@ -53,6 +53,7 @@ describe('bonoDueNowCents', () => {
       invoiceId: null,
       priceCents: 54000,
       owedCents: 54000,
+      bonoExternalReference: null,
       invoice: null,
       payments: [{ amount_cents: 18000, invoice_id: null, package_purchase_id: 'b1', external_reference: null, purpose: 'bono' }],
     }

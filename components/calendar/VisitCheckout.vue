@@ -548,11 +548,11 @@ async function charge() {
         data-cy="checkout-bono"
         :disabled="saving || processing"
         class="flex items-center gap-3 rounded-ctl border px-3.5 py-2.5 text-left"
-        :class="choice === p.id ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'"
+        :class="choice === p.id ? 'border-ink-900 bg-surface' : 'border-line-control hover:bg-surface-subtle'"
         @click="pick(p.id)"
       >
-        <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="choice === p.id ? 'border-brand' : 'border-line-control'" aria-hidden="true">
-          <span v-if="choice === p.id" class="h-2 w-2 rounded-full bg-brand" />
+        <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="choice === p.id ? 'border-ink-900' : 'border-line-control'" aria-hidden="true">
+          <span v-if="choice === p.id" class="h-2 w-2 rounded-full bg-ink-900" />
         </span>
         <span class="flex min-w-0 flex-1 flex-col">
           <span class="text-[14px] font-normal text-ink-900">
@@ -573,10 +573,10 @@ async function charge() {
         </span>
       </button>
 
-      <div v-if="canTakeMoney || canAddService" class="rounded-ctl border" :class="choice === 'money' ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'">
+      <div v-if="canTakeMoney || canAddService" class="rounded-ctl border" :class="choice === 'money' ? 'border-ink-900 bg-surface' : 'border-line-control hover:bg-surface-subtle'">
         <button type="button" role="radio" :aria-checked="choice === 'money'" data-cy="checkout-money" :disabled="saving || processing" class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="pick('money')">
-          <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="choice === 'money' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
-            <span v-if="choice === 'money'" class="h-2 w-2 rounded-full bg-brand" />
+          <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="choice === 'money' ? 'border-ink-900' : 'border-line-control'" aria-hidden="true">
+            <span v-if="choice === 'money'" class="h-2 w-2 rounded-full bg-ink-900" />
           </span>
           <span class="text-[14px] font-normal text-ink-900">
             <template v-if="moneyCents === 0">{{ t('Charge a service', 'Cobrar un servicio') }}</template>
@@ -694,10 +694,10 @@ async function charge() {
         </span>
       </p>
 
-      <div v-if="canSellBono && (!freeVisit || bonoTemplates.length > 0)" class="rounded-ctl border" :class="choice === 'sell' ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'">
+      <div v-if="canSellBono && (!freeVisit || bonoTemplates.length > 0)" class="rounded-ctl border" :class="choice === 'sell' ? 'border-ink-900 bg-surface' : 'border-line-control hover:bg-surface-subtle'">
         <button type="button" role="radio" :aria-checked="choice === 'sell'" data-cy="checkout-sell-bono" :disabled="saving || processing" class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="pick('sell')">
-          <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="choice === 'sell' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
-            <span v-if="choice === 'sell'" class="h-2 w-2 rounded-full bg-brand" />
+          <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="choice === 'sell' ? 'border-ink-900' : 'border-line-control'" aria-hidden="true">
+            <span v-if="choice === 'sell'" class="h-2 w-2 rounded-full bg-ink-900" />
           </span>
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="text-[14px] font-normal text-ink-900">{{ activePackages.length > 0 ? t('Sell a new bono', 'Vender un bono nuevo') : t('Sell a bono', 'Vender un bono') }}</span>

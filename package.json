@@ -15,6 +15,7 @@
     "check:page-manifest": "./scripts/with-node.sh node scripts/check-page-manifest.mjs",
     "e2e:timings": "./scripts/with-node.sh node scripts/e2e-timings.mjs",
     "check:theme-tokens": "./scripts/with-node.sh node scripts/check-theme-tokens.mjs",
+    "check:ui-primitives": "./scripts/with-node.sh node scripts/check-ui-primitives.mjs",
     "check:rls-initplan": "./scripts/with-node.sh node scripts/check-rls-initplan.mjs",
     "check:rls-two-factor": "./scripts/with-node.sh node scripts/check-rls-two-factor.mjs",
     "check:i18n": "./scripts/with-node.sh node scripts/i18n-extract.mjs",

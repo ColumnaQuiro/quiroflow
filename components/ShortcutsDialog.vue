@@ -50,41 +50,31 @@ const sections = computed(() => [
   },
 ])
 
-const panel = ref<HTMLElement | null>(null)
-useFocusTrap(panel, () => emit('close'))
 const kbd = 'inline-flex h-6 min-w-6 items-center justify-center rounded border border-line-control bg-surface-subtle px-1.5 tabular-nums text-[12px] text-ink-700'
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim/40 px-4 py-[8vh]" v-backdrop-close="() => emit('close')">
-    <div ref="panel" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" tabindex="-1" class="w-full max-w-2xl rounded-card border border-line bg-surface shadow-popover outline-none" data-cy="shortcuts-dialog">
-      <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-        <h2 id="shortcuts-title" class="text-[15px] font-semibold text-ink-900">{{ t('Keyboard shortcuts', 'Atajos de teclado') }}</h2>
-        <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Close', 'Cerrar')" @click="emit('close')">
-          <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
-        </button>
-      </div>
-      <div class="grid gap-x-8 gap-y-5 px-5 py-4 sm:grid-cols-2">
-        <section v-for="s in sections" :key="s.title">
-          <h3 class="mb-1.5 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">{{ s.title }}</h3>
-          <dl>
-            <div v-for="r in s.rows" :key="r.label" class="flex items-center justify-between gap-3 py-1">
-              <dt class="text-[13.5px] text-ink-700">{{ r.label }}</dt>
-              <dd class="flex shrink-0 items-center gap-1 text-[12px] text-ink-muted">
-                <template v-for="(k, i) in r.keys" :key="k">
-                  <span v-if="i > 0" aria-hidden="true">{{ t('then', 'y') }}</span>
-                  <kbd :class="kbd">{{ k }}</kbd>
-                </template>
-                <template v-if="r.alt">
-                  <span>{{ t('or', 'o') }}</span>
-                  <kbd :class="kbd">{{ r.alt }}</kbd>
-                </template>
-              </dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-      <p class="border-t border-line px-5 py-3 text-[12.5px] text-ink-muted">{{ t('Shortcuts do nothing while you are typing in a field.', 'Los atajos no actúan mientras escribes en un campo.') }}</p>
+  <UiModal :title="t('Keyboard shortcuts', 'Atajos de teclado')" size="lg" align="top" cy="shortcuts-dialog" @close="emit('close')">
+    <div class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+      <section v-for="s in sections" :key="s.title">
+        <h3 class="mb-1.5 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">{{ s.title }}</h3>
+        <dl>
+          <div v-for="r in s.rows" :key="r.label" class="flex items-center justify-between gap-3 py-1">
+            <dt class="text-[13.5px] text-ink-700">{{ r.label }}</dt>
+            <dd class="flex shrink-0 items-center gap-1 text-[12px] text-ink-muted">
+              <template v-for="(k, i) in r.keys" :key="k">
+                <span v-if="i > 0" aria-hidden="true">{{ t('then', 'y') }}</span>
+                <kbd :class="kbd">{{ k }}</kbd>
+              </template>
+              <template v-if="r.alt">
+                <span>{{ t('or', 'o') }}</span>
+                <kbd :class="kbd">{{ r.alt }}</kbd>
+              </template>
+            </dd>
+          </div>
+        </dl>
+      </section>
     </div>
-  </div>
+    <p class="mt-5 border-t border-line pt-3 text-[12.5px] text-ink-muted">{{ t('Shortcuts do nothing while you are typing in a field.', 'Los atajos no actúan mientras escribes en un campo.') }}</p>
+  </UiModal>
 </template>

@@ -87,7 +87,7 @@ watch(() => props.patient.id, () => {
   if (props.preloaded === undefined) load()
 })
 
-const nameOf = (p: Person | null) => `${p?.first_name ?? ''} ${p?.last_name ?? ''}`.trim() || t('Patient', 'Paciente')
+const nameOf = (p: Person | null) => fullNameOf(p) || t('Patient', 'Paciente')
 
 // Adding: find the person, say what they are to this patient.
 const adding = ref(false)

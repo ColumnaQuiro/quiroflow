@@ -321,7 +321,7 @@ const everyLabel = (unit: string, n: number) => {
                   type="button"
                   class="rounded-ctlSm px-2 py-1.5 text-left text-[13px] hover:bg-surface-subtle"
                   data-cy="gocardless-patient-option"
-                  @click="confirm(m, p.id, 'manual').then(() => { m.patient = { id: p.id, name: `${p.first_name} ${p.last_name ?? ''}`.trim() }; m.suggestedBy = 'manual' })"
+                  @click="confirm(m, p.id, 'manual').then(() => { m.patient = { id: p.id, name: fullNameOf(p) }; m.suggestedBy = 'manual' })"
                 >
                   {{ p.first_name }} {{ p.last_name }} <span class="text-ink-muted">{{ p.email }}</span>
                 </button>

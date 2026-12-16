@@ -101,7 +101,7 @@ function toggle(id: string, on: boolean) {
   picked.value = next
 }
 
-const name = (v: Visit) => [v.patients?.first_name, v.patients?.last_name].filter(Boolean).join(' ')
+const name = (v: Visit) => fullNameOf(v.patients)
 const when = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 async function apply() {

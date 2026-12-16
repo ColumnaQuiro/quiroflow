@@ -40,6 +40,9 @@ for script in check-migration-versions check-migration-compatibility \
   echo "> $script"
   node "scripts/$script.mjs" || { echo "preflight: $script failed" >&2; exit 1; }
 done
+# Its own line, not the loop's list, only so that PRs adding checks in
+# parallel do not all edit the same line.
+node scripts/check-local-formatters.mjs || { echo "preflight: check-local-formatters failed" >&2; exit 1; }
 
 # --- The three slow ones, in parallel. ---------------------------------------
 cache_dir=node_modules/.cache/quiroflow-preflight

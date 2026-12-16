@@ -318,7 +318,7 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
                   type="button"
                   class="rounded-ctlSm px-2 py-1.5 text-left text-[13px] hover:bg-surface-subtle"
                   data-cy="stripe-patient-option"
-                  @click="choose(s, { id: p.id, name: `${p.first_name} ${p.last_name ?? ''}`.trim() })"
+                  @click="choose(s, { id: p.id, name: fullNameOf(p) })"
                 >
                   {{ p.first_name }} {{ p.last_name }} <span class="text-ink-muted">{{ p.email }}</span>
                 </button>

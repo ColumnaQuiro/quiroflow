@@ -76,7 +76,7 @@ async function load() {
 }
 watch([() => context.value?.accountId, onlyActive, allowed], load, { immediate: true })
 
-const nameOf = (r: Row) => (r.patients ? `${r.patients.first_name} ${r.patients.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'))
+const nameOf = (r: Row) => (r.patients ? fullNameOf(r.patients) : t('Unknown patient', 'Paciente desconocido'))
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: tz.value }) : '—')
 const since = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', timeZone: tz.value })
 

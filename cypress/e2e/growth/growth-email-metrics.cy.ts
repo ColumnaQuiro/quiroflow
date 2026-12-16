@@ -183,8 +183,8 @@ describe("Email delivery metrics", () => {
         cy.get('[data-test="rule-email-stats"]').within(() => {
           cy.get('[data-test="rule-email-stats-Sent"]').should("contain.text", "4");
           // Three opens happened; two patients opened.
-          cy.get('[data-test="rule-email-stats-Opened"]').should("contain.text", "2").and("contain.text", "67 %");
-          cy.get('[data-test="rule-email-stats-Clicked"]').should("contain.text", "1").and("contain.text", "33 %");
+          cy.get('[data-test="rule-email-stats-Opened"]').should("contain.text", "2").and("contain.text", "67%");
+          cy.get('[data-test="rule-email-stats-Clicked"]').should("contain.text", "1").and("contain.text", "33%");
           cy.get('[data-test="rule-email-stats-Bounced / failed"]').should("contain.text", "1");
         });
       });

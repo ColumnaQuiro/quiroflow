@@ -87,7 +87,7 @@ function pickPatient(p: ReceiptPatient) {
 }
 const selectedPatientLabel = computed(() => {
   const p = selectedPatient.value
-  return p ? `${p.first_name} ${p.last_name ?? ''}`.trim() : ''
+  return p ? fullNameOf(p) : ''
 })
 
 function onServiceChange(line: LineItem) {

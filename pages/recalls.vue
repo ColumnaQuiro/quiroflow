@@ -409,7 +409,7 @@ function initials(r: { first_name: string | null; last_name: string | null }) {
   return ((r.first_name?.[0] ?? '') + (r.last_name?.[0] ?? '')).toUpperCase() || '?'
 }
 function fullName(r: { first_name: string | null; last_name: string | null }) {
-  return `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim()
+  return fullNameOf(r)
 }
 function longDate(iso: string | null) {
   if (!iso) return t('N/A', 'N/D')

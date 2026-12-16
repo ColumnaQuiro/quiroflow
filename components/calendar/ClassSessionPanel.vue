@@ -69,7 +69,7 @@ async function load() {
 onMounted(load)
 watch(() => props.sessionId, load)
 
-const name = (p: Place) => [p.patients?.first_name, p.patients?.last_name].filter(Boolean).join(' ')
+const name = (p: Place) => fullNameOf(p.patients)
 const when = computed(() => {
   const s = session.value
   if (!s) return ''
@@ -144,7 +144,7 @@ async function add(patientId: string) {
 }
 
 // ---- the waitlist
-const waitingName = (w: Waiting) => [w.patients?.first_name, w.patients?.last_name].filter(Boolean).join(' ')
+const waitingName = (w: Waiting) => fullNameOf(w.patients)
 async function addToWaitlist(patientId: string) {
   const s = session.value
   if (!s) return

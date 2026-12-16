@@ -238,10 +238,10 @@ async function cancelEntry() {
 }
 
 function patientOptionName(p: PatientOption) {
-  return `${p.first_name} ${p.last_name ?? ''}`.trim()
+  return fullNameOf(p)
 }
 function patientName(row: WaitlistRow) {
-  return row.patients ? `${row.patients.first_name} ${row.patients.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido')
+  return row.patients ? fullNameOf(row.patients) : t('Unknown patient', 'Paciente desconocido')
 }
 function formatDate(iso: string | null) {
   if (!iso) return '—'

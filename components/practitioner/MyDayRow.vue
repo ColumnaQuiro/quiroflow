@@ -55,7 +55,7 @@ const t = useT()
 function hhmm(iso: string) {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
-const name = computed(() => `${props.visit.patients?.first_name ?? ''} ${props.visit.patients?.last_name ?? ''}`.trim())
+const name = computed(() => fullNameOf(props.visit.patients))
 const typeName = computed(() => props.visit.appointment_types?.name ?? t('No type', 'Sin tipo'))
 const redFlags = computed(() => props.visit.patients?.red_flags?.trim() ?? '')
 const flagTitle = computed(() => (props.canReadFlags ? `${t('Red flags', 'Señales rojas')}: ${redFlags.value}` : t('Red flags on the record', 'Señales rojas en la ficha')))

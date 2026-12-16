@@ -13,7 +13,7 @@ const what = kind === 'squat' ? { en: 'Squat', es: 'Sentadilla' } : { en: 'Postu
 const patientName = ref('')
 onMounted(async () => {
   const { data: p } = await supabase.from('patients').select('first_name, last_name').eq('id', patientId).maybeSingle()
-  patientName.value = `${p?.first_name ?? ''} ${p?.last_name ?? ''}`.trim()
+  patientName.value = fullNameOf(p)
 })
 </script>
 

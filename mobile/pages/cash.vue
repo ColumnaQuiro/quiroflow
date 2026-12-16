@@ -233,11 +233,11 @@ async function load() {
   const owed = new Set(unpaidForClose(ended, visitPayments))
   unpaid.value = ended
     .filter((a) => owed.has(a.id))
-    .map((a) => ({ appointmentId: a.id, patientId: a.patient_id, name: a.patients ? `${a.patients.first_name} ${a.patients.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'), startsAt: a.starts_at }))
+    .map((a) => ({ appointmentId: a.id, patientId: a.patient_id, name: a.patients ? fullNameOf(a.patients) : t('Unknown patient', 'Paciente desconocido'), startsAt: a.starts_at }))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   unprocessed.value = ended
     .filter((a) => pending.has(a.id))
-    .map((a) => ({ appointmentId: a.id, patientId: a.patient_id, name: a.patients ? `${a.patients.first_name} ${a.patients.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'), startsAt: a.starts_at }))
+    .map((a) => ({ appointmentId: a.id, patientId: a.patient_id, name: a.patients ? fullNameOf(a.patients) : t('Unknown patient', 'Paciente desconocido'), startsAt: a.starts_at }))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   loading.value = false
 }

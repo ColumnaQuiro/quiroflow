@@ -14,7 +14,7 @@ const t = useT()
 const supabase = useSupabaseClient()
 
 type Row = { id: string; first_name: string; last_name: string | null }
-const fullName = (p: Row) => `${p.first_name} ${p.last_name ?? ''}`.trim()
+const fullName = (p: Row) => fullNameOf(p)
 
 // Names of the people already chosen. A long selection (from the Patients
 // page) is shown as its first names and a count, not a wall of rows.

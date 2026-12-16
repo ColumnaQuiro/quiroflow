@@ -480,7 +480,7 @@ function clearPatient() {
   patientMode.value = 'existing'
   nextTick(() => document.querySelector<HTMLInputElement>('[data-cy=create-patient-search]')?.focus())
 }
-const initials = (p: PatientOption) => `${p.first_name?.[0] ?? ''}${p.last_name?.[0] ?? ''}`.toUpperCase()
+const initials = (p: PatientOption) => nameInitials(p)
 
 // The "Reserva una cita" automations this visit would start: named under
 // "Enviar confirmación", and held back with it when it is unticked (fire's

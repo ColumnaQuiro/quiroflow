@@ -248,7 +248,7 @@ function summaryConversation(o: { key: string; patientId: string | null; phone: 
 const SUMMARY_COLUMNS = 'conversation_key, patient_id, phone_number, external_contact_id, first_name, last_name, last_channel, last_direction, last_status, last_body, last_template_name, last_media_type, last_at'
 type SummaryRow = { conversation_key: string; patient_id: string | null; phone_number: string | null; external_contact_id: string | null; first_name: string | null; last_name: string | null; last_channel: string | null; last_direction: string | null; last_status: string | null; last_body: string | null; last_template_name: string | null; last_media_type: string | null; last_at: string }
 function fromSummaryRow(row: SummaryRow): Conversation {
-  const name = row.first_name ? `${row.first_name} ${row.last_name ?? ''}`.trim() : row.phone_number || (row.external_contact_id ? t('Instagram user', 'Usuario de Instagram') : t('Unknown', 'Desconocido'))
+  const name = row.first_name ? fullNameOf(row) : row.phone_number || (row.external_contact_id ? t('Instagram user', 'Usuario de Instagram') : t('Unknown', 'Desconocido'))
   return summaryConversation({ key: row.conversation_key, patientId: row.patient_id, phone: row.phone_number, externalId: row.external_contact_id, leadId: null, name, channel: row.last_channel ?? 'whatsapp', direction: row.last_direction ?? 'inbound', status: row.last_status ?? 'sent', body: row.last_body, template: row.last_template_name, media: row.last_media_type, at: row.last_at })
 }
 /** Adds conversations to the summaries, keeping one per key. */
@@ -316,7 +316,7 @@ function applySummaries({ size, rows: page, leads }: Awaited<ReturnType<typeof f
   // The list carries each patient's name, so the window's messages need no
   // lookup of their own for anyone in it.
   const names = { ...patientNames.value }
-  for (const row of page) if (row.patient_id && row.first_name) names[row.patient_id] = `${row.first_name} ${row.last_name ?? ''}`.trim()
+  for (const row of page) if (row.patient_id && row.first_name) names[row.patient_id] = fullNameOf(row)
   patientNames.value = names
   hasMoreSummaries.value = page.length > size
   summaryCount.value = Math.min(page.length, size)
@@ -438,7 +438,7 @@ async function loadThreadFor(key: string) {
   const senders = new Map<string, string>()
   if (senderIds.length) {
     const { data: people } = await supabase.from('patients').select('id, first_name, last_name').in('id', senderIds)
-    for (const p of people ?? []) senders.set(p.id, `${p.first_name} ${p.last_name ?? ''}`.trim())
+    for (const p of people ?? []) senders.set(p.id, fullNameOf(p))
   }
   const fetched: Message[] = [
     ...((wa ?? []) as Message[]),
@@ -717,7 +717,7 @@ function initialsOf(name: string) {
 }
 const memberInitials = (id: string | undefined) => {
   const name = teamNames.value.find((m) => m.id === id)?.full_name ?? ''
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
+  return nameInitials(name)
 }
 
 const filteredConversations = computed(() => {
@@ -806,7 +806,7 @@ async function prepareDraftConversation(patientId: string) {
     phoneNumber: null,
     externalContactId: null,
     leadId: null,
-    name: `${data.first_name} ${data.last_name ?? ''}`.trim(),
+    name: fullNameOf(data),
     channel: 'whatsapp',
     // Never listed, so never read as a preview; present only because a
     // conversation always has one.

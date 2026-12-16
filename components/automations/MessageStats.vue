@@ -21,7 +21,7 @@ const props = defineProps<{
   testId?: string
 }>()
 const t = useT()
-const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)} %` : '—')
+const pct = (part: number, whole: number) => formatPercent(part, whole)
 const cells = computed(() => {
   const s = props.stats
   if (props.channel === 'whatsapp') {

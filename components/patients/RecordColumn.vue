@@ -59,9 +59,9 @@ const sampleData = useSampleData()
 onMounted(() => sampleData.ensure())
 
 // -- Who -------------------------------------------------------------------
-const fullName = computed(() => [props.patient.first_name, props.patient.last_name].filter(Boolean).join(' '))
+const fullName = computed(() => fullNameOf(props.patient))
 const preferredName = computed(() => distinctPreferredName(props.patient.first_name, props.patient.last_name, props.patient.preferred_name))
-const initials = computed(() => [props.patient.first_name?.[0], props.patient.last_name?.[0]].filter(Boolean).join('').toUpperCase() || '?')
+const initials = computed(() => nameInitials(props.patient) || '?')
 const age = computed(() => patientAge(props.patient.date_of_birth))
 const GENDER: Record<string, () => string> = {
   male: () => t('Male', 'Hombre'),
@@ -307,7 +307,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
         </li>
         <li v-if="patient.is_minor && tutor" class="text-ink-900">
           {{ t('Messages go to', 'Los mensajes van a') }}
-          <NuxtLink :to="`/patients/${tutor.id}`" class="underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700">{{ [tutor.first_name, tutor.last_name].filter(Boolean).join(' ') }}</NuxtLink>
+          <NuxtLink :to="`/patients/${tutor.id}`" class="underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700">{{ fullNameOf(tutor) }}</NuxtLink>
         </li>
         <li v-else-if="patient.is_minor" class="text-danger-text">{{ t('No tutor linked: their messages reach nobody', 'Sin tutor vinculado: sus mensajes no llegan a nadie') }}</li>
         <template v-if="failed">

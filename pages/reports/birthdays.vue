@@ -176,7 +176,7 @@ const rows = computed<Row[]>(() =>
     const next = v?.next_visit_at ?? null
     return {
       id: patient.id,
-      name: `${patient.first_name} ${patient.last_name ?? ''}`.trim(),
+      name: fullNameOf(patient),
       date,
       turns,
       phone: phones.value.get(patient.id) ?? '',

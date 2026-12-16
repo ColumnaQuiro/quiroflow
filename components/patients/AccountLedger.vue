@@ -229,7 +229,7 @@ function bonoSessionDetail(ps: PackageSessionRow, ref: string): { label: string;
 }
 
 function personName(p: { first_name: string; last_name: string | null } | null): string | null {
-  return p ? `${p.first_name} ${p.last_name ?? ''}`.trim() : null
+  return p ? fullNameOf(p) : null
 }
 
 const rows = computed<LedgerRow[]>(() => {
@@ -1354,7 +1354,7 @@ async function submitTransferCredit() {
     return
   }
   transferring.value = true
-  const targetName = `${transferTarget.value.first_name} ${transferTarget.value.last_name ?? ''}`.trim()
+  const targetName = fullNameOf(transferTarget.value)
   await supabase.from('account_credits').insert({
     account_id: store.accountId!,
     patient_id: props.patientId,

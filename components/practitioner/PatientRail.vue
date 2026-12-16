@@ -102,7 +102,7 @@ async function load() {
 }
 watch(() => [props.patientId, props.status], load, { immediate: true })
 
-const fullName = computed(() => `${patient.value?.first_name ?? ''} ${patient.value?.last_name ?? ''}`.trim())
+const fullName = computed(() => fullNameOf(patient.value))
 const initials = computed(() => ((patient.value?.first_name?.[0] ?? '') + (patient.value?.last_name?.[0] ?? '')).toUpperCase() || '?')
 const photoUrl = computed(() => (patient.value?.photo_storage_path ? supabase.storage.from('patient-photos').getPublicUrl(patient.value.photo_storage_path).data.publicUrl : null))
 const meta = computed(() => {

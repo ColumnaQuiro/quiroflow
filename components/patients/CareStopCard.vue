@@ -69,7 +69,7 @@ function onSaved() {
   load()
 }
 const when = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
-const name = computed(() => `${props.patient.first_name} ${props.patient.last_name ?? ''}`.trim())
+const name = computed(() => fullNameOf(props.patient))
 </script>
 
 <template>

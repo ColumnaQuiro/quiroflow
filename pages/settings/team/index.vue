@@ -97,7 +97,7 @@ function roleIsOwner(id: string | null) {
   return roles.value.find((r) => r.id === id)?.name === 'Owner'
 }
 function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·'
+  return nameInitials(name) || '·'
 }
 function clinicsText(id: string) {
   const ids = clinicLinks.value[id] ?? []

@@ -286,7 +286,7 @@ const listOpen = ref(false)
 const listFolded = computed(() => !!selectedAppointment.value && !listOpen.value)
 
 function patientName(a: AppointmentRow) {
-  return `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim()
+  return fullNameOf(a.patients)
 }
 function roomOf(a: AppointmentRow) {
   return rooms.value.find((r) => r.id === a.room_id)?.name ?? null

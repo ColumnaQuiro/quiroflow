@@ -55,7 +55,7 @@ onMounted(async () => {
 
 function patientName(row: Row) {
   const p = row.appointments?.patients
-  return p ? `${p.first_name} ${p.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido')
+  return p ? fullNameOf(p) : t('Unknown patient', 'Paciente desconocido')
 }
 function formatDate(iso: string | null | undefined) {
   if (!iso) return '—'

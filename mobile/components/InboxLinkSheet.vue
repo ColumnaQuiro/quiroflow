@@ -105,7 +105,7 @@ async function createAndLink() {
   }
   await link(id)
 }
-const nameOf = (c: Candidate) => `${c.first_name} ${c.last_name ?? ''}`.trim()
+const nameOf = (c: Candidate) => fullNameOf(c)
 const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none'
 </script>
 

@@ -28,7 +28,7 @@ const teamCount = computed(() => (teamChatHere.value ? teamUnread.value : 0))
 
 const initials = computed(() => {
   const name = store.teamMember?.full_name ?? ''
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?'
+  return nameInitials(name) || '?'
 })
 const photoUrl = computed(() => {
   const path = store.teamMember?.photo_storage_path

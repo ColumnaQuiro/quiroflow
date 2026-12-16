@@ -57,7 +57,7 @@ onMounted(async () => {
 const total = computed(() => charges.value.reduce((s, c) => s + c.amount_cents, 0))
 const clinic = computed(() => store.currentClinic)
 const fmtDate = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('es-ES') : '')
-const patientName = (c: ChargeRow) => (c.patients ? `${c.patients.first_name} ${c.patients.last_name ?? ''}`.trim() : '—')
+const patientName = (c: ChargeRow) => (c.patients ? fullNameOf(c.patients) : '—')
 
 function printPage() {
   window.print()

@@ -65,7 +65,7 @@ function eurCents(cents: number): string {
   return `${formatEur(cents)}`
 }
 function nameOf(p: PHPatient): string {
-  return `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() || p.patient_number
+  return fullNameOf(p) || p.patient_number
 }
 function ownerAndSharers(pkg: PHPackage): number[] {
   const ids = new Set<number>()
@@ -194,7 +194,7 @@ async function loadOurs() {
 
   ours.value = {
     patientId: row.id,
-    name: `${row.first_name} ${row.last_name ?? ''}`.trim(),
+    name: fullNameOf(row),
     reference: row.external_reference,
     bonos: (bonos ?? []).map((b) => ({
       ref: b.external_reference,

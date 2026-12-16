@@ -155,7 +155,7 @@ async function ensureBalancesLoaded() {
 }
 
 function label(p: PatientRow) {
-  return `${p.first_name} ${p.last_name ?? ''}`.trim()
+  return fullNameOf(p)
 }
 const ageOf = (p: PatientRow) => patientAge(p.date_of_birth)
 const memberById = computed(() => new Map(teamMembers.value.map((m) => [m.id, m.full_name])))

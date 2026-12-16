@@ -133,7 +133,7 @@ onMounted(load)
 function roleLabel(name: string) {
   return name === 'Owner' ? t('Owner', 'Propietario') : name === 'Practitioner' ? t('Practitioner', 'Profesional') : name === 'Front Desk' ? t('Front Desk', 'Recepción') : name
 }
-const initials = computed(() => (form.value?.full_name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·')
+const initials = computed(() => nameInitials(form.value?.full_name ?? '') || '·')
 const colorName = computed(() => {
   const c = CALENDAR_PALETTE.find((p) => p.hex.toLowerCase() === (form.value?.color ?? '').toLowerCase())
   return c ? t(c.en, c.es) : t('Custom', 'Personalizado')

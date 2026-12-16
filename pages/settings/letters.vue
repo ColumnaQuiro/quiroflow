@@ -178,7 +178,7 @@ const sampleVars = computed<Record<string, string>>(() => {
   }
 })
 const previewHtml = computed(() => fillLetterBody(body.value, sampleVars.value))
-const clinicInitials = computed(() => (sampleClinic.value?.name || store.accountName).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join(''))
+const clinicInitials = computed(() => nameInitials(sampleClinic.value?.name || store.accountName))
 
 const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14.5px]'

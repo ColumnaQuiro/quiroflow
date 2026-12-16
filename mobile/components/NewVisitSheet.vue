@@ -67,8 +67,8 @@ watch(term, () => {
   timer = setTimeout(search, 250)
 })
 
-const nameOf = (p: { first_name: string; last_name: string | null }) => `${p.first_name} ${p.last_name ?? ''}`.trim()
-const initials = (p: Found) => `${p.first_name[0] ?? ''}${p.last_name?.[0] ?? ''}`.toUpperCase()
+const nameOf = (p: { first_name: string; last_name: string | null }) => fullNameOf(p)
+const initials = (p: Found) => nameInitials(p)
 const phoneOf = (p: Found) => {
   const n = p.patient_contact_numbers?.[0]
   return n ? formatPhoneDisplay(n.number, n.country_code) : ''

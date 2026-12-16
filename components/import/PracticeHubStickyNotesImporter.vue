@@ -66,7 +66,7 @@ async function run(conn: { baseUrl: string; apiKey: string; appDetails: string }
         if (!p.external_reference) continue
         ourPatients.set(p.external_reference, {
           id: p.id,
-          label: `${p.first_name} ${p.last_name ?? ''}`.trim(),
+          label: fullNameOf(p),
           sticky: p.sticky_note,
         })
       }

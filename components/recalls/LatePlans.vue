@@ -50,7 +50,7 @@ async function load(opts: { silent?: boolean } = {}) {
 onMounted(() => load())
 
 function patientName(row: AlertRow) {
-  return `${row.first_name} ${row.last_name ?? ''}`.trim()
+  return fullNameOf(row)
 }
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })

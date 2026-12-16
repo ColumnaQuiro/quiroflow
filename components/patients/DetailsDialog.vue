@@ -116,7 +116,7 @@ function pickTutor(t: TutorOption) {
   tutorResults.value = []
 }
 function tutorName(t: TutorOption) {
-  return `${t.first_name} ${t.last_name ?? ''}`.trim()
+  return fullNameOf(t)
 }
 function removeTutor() {
   selectedTutor.value = null

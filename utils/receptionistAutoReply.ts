@@ -216,6 +216,79 @@ export function answersWhatAPersonAsked(messages: WordedMessage[]): boolean {
   return before.body.includes('?') || /(?<!\d)(?:[01]?\d|2[0-3])[:.h][0-5]\d(?!\d)|(?<!\p{L})(?:a las|at)\s+\d{1,2}(?!\d)|\d{1,2}\s*(?:pm|am|h)(?!\p{L})/iu.test(before.body)
 }
 
+/** A plain yes, on top of COURTESY: "Sii", "Sí claro", "That works!", "Of course". */
+const YES = new Set(['si', 'sip', 'claro', 'vale', 'yes', 'yep', 'yeah', 'sure', 'that', 'works', 'sounds', 'good', 'of', 'course', 'ok', 'okay', 'perfect', 'fine', 'hecho', 'listo', 'ya', 'esta', 'lo', 'hago'])
+
+/**
+ * Whether all they wrote since a person from the clinic last wrote is a plain
+ * yes or a thanks, to a message of that person's that named no time: "Sii"
+ * to "¿Podrías completar el formulario?" needs nobody to answer it, and made
+ * a "nadie le ha contestado" task all the same (14 Dec 2026). A yes to a
+ * time ("¿Te va bien el jueves a las 17:00?") is not this: somebody has to
+ * book it.
+ */
+export function onlyAcknowledgesAPerson(messages: WordedMessage[]): boolean {
+  const sorted = [...messages].sort((x, y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime())
+  const since: string[] = []
+  let i = sorted.length - 1
+  for (; i >= 0 && sorted[i]!.direction === 'inbound'; i--) since.unshift(sorted[i]!.body)
+  const before = i >= 0 ? sorted[i]! : null
+  if (!since.length || !before || !byAPerson(before)) return false
+  if (/(?<!\d)(?:[01]?\d|2[0-3])[:.h][0-5]\d(?!\d)|(?<!\p{L})(?:a las|at)\s+\d{1,2}(?!\d)|\d{1,2}\s*(?:pm|am|h)(?!\p{L})/iu.test(before.body)) return false
+  const squeeze = (word: string) => word.replace(/(\p{L})\1+/gu, '$1')
+  return since.every((text) => {
+    if (isReactionBody(text)) return true
+    const words = normalized(text).split(' ').filter(Boolean)
+    return words.length > 0 && words.every((word) => COURTESY.has(word) || YES.has(squeeze(word)) || COURTESY.has(squeeze(word)) || /^\p{Extended_Pictographic}+$/u.test(word))
+  })
+}
+
+const PROPOSED_TIME = /(?<!\d)(?:[01]?\d|2[0-3])[:.h][0-5]\d(?!\d)|(?<!\p{L})(?:a las|at)\s+\d{1,2}(?!\d)|\d{1,2}\s*(?:pm|am|h)(?!\p{L})/iu
+
+/**
+ * Whether they are answering times a person from the clinic proposed: the
+ * clinic's last message before theirs is that person's, it names a time, and
+ * it is less than a day old. Theirs to book, not a draft's: "esta tarde a las
+ * 18h?" answered "Vale, gracias" got a draft saying the 11:00 visit "queda
+ * cancelada" and that a colleague would book 18:00, which the owner already
+ * had (14 Dec 2026).
+ */
+export function answersTimesAPersonProposed(messages: WordedMessage[]): boolean {
+  if (!answersWhatAPersonAsked(messages)) return false
+  const sorted = [...messages].sort((x, y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime())
+  let i = sorted.length - 1
+  while (i >= 0 && sorted[i]!.direction === 'inbound') i--
+  return i >= 0 && PROPOSED_TIME.test(sorted[i]!.body)
+}
+
+// What only somebody's partner, family or friend writes: a kiss, "cariño".
+const AFFECTION = /😘|😍|🥰|❤️|♥️|💕|💋|(?<!\p{L})(?:cari[nñ]o|amor|mi\s+vida|guap[oa]|besit?os?|te\s+quiero|bonic[oa])(?!\p{L})/iu
+
+/**
+ * Whether this is a personal chat of somebody in the team rather than a
+ * patient's: a person from the clinic wrote in it with a kiss or "cariño".
+ * A draft ("No puedo abrir enlaces desde aquí…") and a task were left in the
+ * owner's chat with his partner on 13 and 14 Dec 2026.
+ */
+export function teamPersonalChat(messages: WordedMessage[]): boolean {
+  return messages.some((m) => byAPerson(m) && AFFECTION.test(m.body))
+}
+
+// Somebody selling to the clinic: an agency, a supplier, a "colaboración".
+const PITCH = /(?<!\p{L})(?:colaboraci[oó]n|colaborar\s+con\s+(?:vosotros|ustedes|tu\s+cl[ií]nica|vuestra\s+cl[ií]nica)|propuesta\s+(?:comercial|de\s+colaboraci[oó]n)|nuestros\s+servicios|agencia|marketing|posicionamiento|seo|captaci[oó]n\s+de\s+pacientes|m[aá]s\s+pacientes|proveedor|distribuidor|te\s+escribo\s+de\s+parte\s+de|somos\s+una\s+empresa|partnership|collab(?:oration)?|influencer|patrocinio|sponsor)(?!\p{L})/iu
+// Anything about their own health or a visit: then it is a patient after all.
+const CARE = /(?<!\p{L})(?:dolor|duele|espalda|cuello|lumbar|cervical|ci[aá]tica|cita|consulta|primera\s+visita|ajuste|precio\s+de\s+la\s+(?:visita|consulta)|me\s+pasa|molestia|hernia|pain|appointment)(?!\p{L})/iu
+
+/**
+ * Whether what they wrote is somebody selling to the clinic, with nothing
+ * about their own health or a visit. Two vendors writing to the owner on
+ * Instagram each got a draft and a task (12 and 13 Dec 2026).
+ */
+export function vendorPitch(texts: string[]): boolean {
+  const all = texts.join('\n')
+  return PITCH.test(all) && !CARE.test(all)
+}
+
 /**
  * Whether everything they said is only that the last thing was a mistake --
  * "Ostras perdón, me he equivocado", "me he equivocado de nombre", "sorry,

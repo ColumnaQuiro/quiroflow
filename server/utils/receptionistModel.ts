@@ -11,16 +11,16 @@ import { FIXED_IN_CODE, draftBookingClaim, draftClaimNote, fixStyle, styleNote, 
 import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt } from '~/utils/receptionistPrompt'
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
-import { confirmationInWords, confirmationIsPlain, depositWords, offerInWords, slotClock, withOfferLead, withoutRestartedParagraphs, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
+import { confirmationInWords, confirmationIsPlain, depositWords, offerInWords, slotClock, withOfferLead, withoutRestartedParagraphs, withoutSelfCorrection, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
 import { depositOfferNote, mentionsDeposit } from '~/utils/depositRelease'
 import { findTypeByName, movesWithAnyone, namedByThem, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
 import { claimEndOnClosedDay, contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
 import { languageNote, languageProblem, theirLanguage } from '~/utils/receptionistLanguageCheck'
-import { REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, reasonAsksForTimes, sameTimesAsLastOffer } from '~/utils/receptionistRepeatOffer'
+import { NO_TIME_SUITS_NOTE, REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, closesWithWriteToUs, noTimeSuits, reasonAsksForTimes, rejectedTimesNote, rejectedTimesOfferedAgain, sameTimesAsLastOffer } from '~/utils/receptionistRepeatOffer'
 import { shiftDate } from '~/utils/automationTriggerMatch'
-import { callsTimeInvalid, impossibleTime, impossibleTimeNote, ownVisitsIn, ownVisitsNote } from '~/utils/receptionistAskedTimes'
+import { callsTimeInvalid, declinedNote, declinesForDistanceOrMoney, impossibleTime, impossibleTimeNote, ownVisitsIn, ownVisitsNote } from '~/utils/receptionistAskedTimes'
 import { teamBackOnNote, withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
 
 // How the receptionist talks to the model, for all three of its callers --
@@ -656,6 +656,12 @@ async function runOnce(
   // A cancellation reason recorded whose instruction is to offer two times
   // (reasonAsksForTimes), and whether a reply offering none went back once.
   let reasonWantsTimes = false
+  // Whether a "none suits me" closed with "escríbenos" went back once.
+  let noTimeRewritten = false
+  // Whether a reply insisting after a no for the distance or money went back once.
+  let declineRewritten = false
+  // write_back_on arranged a day a colleague writes on (past WhatsApp's window).
+  let colleagueWritesOnTheDay = false
   let reasonRewritten = false
   for (let round = 0; ; round++) {
     const message = await client.messages.create({
@@ -710,6 +716,15 @@ async function runOnce(
           checks.push('offer_lead_kept')
         }
       }
+      // "Corrijo lo anterior" in front of times the diary was checked for
+      // (withoutSelfCorrection): the sentence goes.
+      if (text && offering) {
+        const plain = withoutSelfCorrection(text)
+        if (plain !== text) {
+          text = plain
+          checks.push('self_correction_dropped')
+        }
+      }
       if (!text && bookedDetails && confirmationIsPlain(bookedDetails)) {
         text = confirmationInWords(bookedDetails, language)
         checks.push('empty_confirmation_in_code')
@@ -749,7 +764,7 @@ async function runOnce(
         claimRewritten = true
         checks.push('claim_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: unsent(unbookedClaimNote(claim, { noVisits: (opts.standingTimes?.size ?? 0) === 0 })) })
+        messages.push({ role: 'user', content: unsent(unbookedClaimNote(claim, { noVisits: (opts.standingTimes?.size ?? 0) === 0, held: opts.heldTime ?? null, chosenFromOffer: Boolean(lastClinicMessage) && [...clockTimes(claim)].some((t) => clockTimes(lastClinicMessage!).has(t)) })) })
         continue
       }
       // Without book_appointment -- a draft, or a clinic that does not let
@@ -863,6 +878,39 @@ async function runOnce(
         messages.push({ role: 'user', content: unsent(REPEATED_OFFER_NOTE) })
         continue
       }
+      // A time they turned down in their last message, offered again
+      // (rejectedTimesOfferedAgain): back once to look for others.
+      const turnedDown = text && offering && !repeatRewritten && !isNoReply(text) ? rejectedTimesOfferedAgain(offeredSlots, lastClinicMessage, styleContext.lastInbound) : []
+      if (turnedDown.length) {
+        repeatRewritten = true
+        checks.push('rejected_offer_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: unsent(rejectedTimesNote(turnedDown)) })
+        continue
+      }
+      // None of the times can suit them, answered with "escríbenos cuando
+      // quieras" (noTimeSuits): back once to ask which days, or the list.
+      if (text && !offering && !booked && !noTimeRewritten && !isNoReply(text) && noTimeSuits(styleContext.lastInbound) && closesWithWriteToUs(text)) {
+        noTimeRewritten = true
+        checks.push('no_time_suits_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: unsent(NO_TIME_SUITS_NOTE) })
+        continue
+      }
+      // A no for the distance or the money, answered with times, a price or
+      // the address anyway (declinesForDistanceOrMoney): back once.
+      const declined = text && !declineRewritten && !booked && !isNoReply(text) ? declinesForDistanceOrMoney(styleContext.lastInbound) : null
+      if (declined && (offering || /\d\s*(?:€|euros?\b)/i.test(text) || clockTimes(text).size > 0)) {
+        declineRewritten = true
+        checks.push('declined_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: unsent(declinedNote(declined)) })
+        // No buttons under the reply it writes instead.
+        offeredSlots = []
+        offer = null
+        choices = null
+        continue
+      }
       // A first visit cancelled "por motivos míos", recorded as "other" --
       // offer two times in the same reply -- and closed with "escríbenos"
       // instead (30 Nov 2026): back once; a second attempt goes as it is.
@@ -914,7 +962,7 @@ async function runOnce(
       }
       // A promise that a colleague will do something is kept by telling one:
       // the reply goes with a handover whether or not the model called it.
-      const promise = opts.handOver && !handedOver && reply && !isNoReply(reply) ? colleaguePromise(reply) : null
+      const promise = opts.handOver && !handedOver && !colleagueWritesOnTheDay && reply && !isNoReply(reply) ? colleaguePromise(reply) : null
       if (promise) {
         handedOver = colleaguePromiseReason(promise)
         checks.push('promise_handed_over')
@@ -994,6 +1042,9 @@ async function runOnce(
             console.error('[receptionist] write_back_on failed:', (err as Error)?.message ?? err)
             return { content: 'It could not be arranged. Do not promise to write: tell them they can write whenever they know.', isError: true }
           })
+          // "Mi compañera te escribirá el lunes" is that day's task already:
+          // not a promise to hand over now.
+          if (!result.isError && /^Done: a colleague will write/.test(result.content)) colleagueWritesOnTheDay = true
         } else if (use.name === 'record_cancellation_reason' && opts.cancellationReason) {
           result = await opts.cancellationReason(use.input).catch((err) => {
             console.error('[receptionist] record_cancellation_reason failed:', (err as Error)?.message ?? err)

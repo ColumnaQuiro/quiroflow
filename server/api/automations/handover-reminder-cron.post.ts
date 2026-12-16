@@ -6,6 +6,7 @@ import { handoverReminderBody, handoverReminderDecision, isRedFlagHandover, RED_
 import type { BusinessHours } from '~/utils/businessHours'
 import { handOverUnansweredCancelQuestions } from '~/server/utils/receptionistPendingCancel'
 import { resumeHeldReplies } from '~/server/utils/receptionistHeld'
+import { handOverUnansweredPaused } from '~/server/utils/receptionistPausedUnanswered'
 import { runDueFollowUps } from '~/server/utils/receptionistFollowUps'
 import { handOverAcceptedUnbooked } from '~/server/utils/receptionistOffers'
 import { runDueDeposits } from '~/server/utils/depositRelease'
@@ -60,6 +61,13 @@ export default defineEventHandler(async (event) => {
     return [] as { key: string; outcome: string }[]
   })
 
+  // A message in a conversation taken off the receptionist that nobody has
+  // answered in an hour: a person is told (receptionistPausedUnanswered.ts).
+  const pausedUnanswered = await handOverUnansweredPaused(supabase, now).catch((err) => {
+    console.error('[handover-reminder-cron] could not check paused conversations:', (err as Error)?.message ?? err)
+    return [] as string[]
+  })
+
   // A time somebody accepted from the receptionist's offer that the diary
   // does not have, with nobody having answered them: a person is told
   // (receptionistOffers.ts).
@@ -106,7 +114,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: 'Could not read handover tasks' })
   }
   const rows = tasks ?? []
-  if (rows.length === 0) return { reminded: [] as string[], answered: [] as string[], tickedOff, cancelQuestions, heldReplies, followUps, acceptedUnbooked, deposits }
+  if (rows.length === 0) return { reminded: [] as string[], answered: [] as string[], tickedOff, cancelQuestions, heldReplies, pausedUnanswered, followUps, acceptedUnbooked, deposits }
 
   const accountIds = [...new Set(rows.map((t) => t.account_id))]
   const since = rows.reduce((min, t) => (t.created_at < min ? t.created_at : min), rows[0]!.created_at)
@@ -162,7 +170,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // The ids, not just counts: a background job nobody watches.
-  return { reminded, answered, tickedOff, cancelQuestions, heldReplies, followUps, acceptedUnbooked, deposits }
+  return { reminded, answered, tickedOff, cancelQuestions, heldReplies, pausedUnanswered, followUps, acceptedUnbooked, deposits }
 })
 
 /** A push to the account's owners directly (sendPushToUsers), past their Avisos. */

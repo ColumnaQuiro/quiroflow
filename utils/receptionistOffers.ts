@@ -341,10 +341,26 @@ export function withOfferLead(lead: string, reply: string): string {
     // "Ambas citas son con Matteo…", no greeting and no word of the offer
     // (3 Dec 2026).
     const own = sentencesOf(before).filter((s) => !clockTimes(s).size && !/:\s*$/.test(s) && !WEEKDAY_WORD.test(fold(s)))
-    const kept = own.filter((s) => !fold(after).includes(fold(s))).join(' ')
+    const kept = own.filter((s) => !fold(after).includes(fold(s)) && !samePrice(s, after)).join(' ')
     return kept ? `${kept}\n\n${after}` : after
   }
-  return `${before}\n\n${after}`
+  // The price said in both: "Tenemos huecos esta semana para tu primera
+  // visita, que es la oferta de 50 €." in front of "Tu primera visita, con la
+  // oferta de 50 €, puede ser…" went out to a lead from an ad (14 Dec 2026).
+  // The lead's sentence naming it again goes; the rest of the lead stays.
+  const sentences = sentencesOf(before)
+  if (!sentences.some((s) => samePrice(s, after))) return `${before}\n\n${after}`
+  const kept = sentences.filter((s) => !samePrice(s, after)).join(' ')
+  return kept ? `${kept}\n\n${after}` : after
+}
+
+const PRICE = /(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?\b)/giu
+
+/** Whether a sentence names a price the reply already names. */
+function samePrice(sentence: string, reply: string): boolean {
+  const amounts = (text: string) => new Set([...text.matchAll(PRICE)].map((m) => m[1]!.replace(',', '.')))
+  const theirs = amounts(reply)
+  return [...amounts(sentence)].some((amount) => theirs.has(amount))
 }
 
 const WEEKDAY_WORD = /\b(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/
@@ -522,4 +538,24 @@ export function acceptedHeldReason(slot: OfferedSlot): string {
 /** What a person is told when a time was accepted and the diary does not have it. */
 export function acceptedUnbookedReason(slot: OfferedSlot): string {
   return `Aceptó la hora que le ofrecí, el ${slotInWords(slot, 'es')}, y esa cita no está en la agenda. Resérvasela o contéstale.`
+}
+
+// An offer that opens by taking back the one before it: "Corrijo lo
+// anterior: los dos huecos son con Natacha, no con Jordana" and "Corrijo lo
+// que te puse antes" to a lead (13 Dec 2026), "Disculpa, la oferta anterior no
+// era correcta: el lunes 21 ya tienes cita…" (14 Dec). The times under an
+// offer are checked against the diary before they go out (offerTimesTool),
+// so the earlier ones were not wrong; saying so makes the clinic look as if
+// it does not know its own diary. The sentence goes, the offer stays.
+const SELF_CORRECTION = /^(?:corrijo\b|correcci[oó]n\s*:|perd[oó]n,?\s+me\s+he\s+equivocado\b|disculpa,?\s+(?:la|mi|el)\s+(?:oferta|respuesta|mensaje|propuesta)\s+anterior\b|(?:me\s+)?(?:he\s+de|tengo\s+que)\s+corregir\b|i\s+(?:also\s+)?(?:need|have)\s+to\s+correct\b|correction\s*:|sorry,?\s+my\s+(?:last|previous|earlier)\s+(?:offer|reply|message)\b)/iu
+
+/** The offer without an opening sentence that takes back an earlier one (SELF_CORRECTION). */
+export function withoutSelfCorrection(text: string): string {
+  const trimmed = text.trim()
+  if (!SELF_CORRECTION.test(trimmed)) return text
+  const firstBreak = trimmed.search(/(?<=[.!?])\s+|\n/)
+  if (firstBreak < 0) return text
+  const rest = trimmed.slice(firstBreak).trim()
+  if (!rest) return text
+  return rest.charAt(0).toUpperCase() + rest.slice(1)
 }

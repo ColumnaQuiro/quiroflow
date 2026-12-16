@@ -257,7 +257,7 @@ interface Piece { text: string; sep: string }
 
 const BULLET = /^\s*(?:[-•*]|\d+[.)])\s+/u
 /** "¿Cuál te viene mejor?", "¿Cuál prefieres, el lunes … o el martes …?", "Dime cuál prefieres: …". */
-const WHICH = /^(?:y\s+)?(?:¿\s*)?(?:cu[aá]l|qu[eé]\s+(?:hora|opci[oó]n|d[ií]a))\s+(?:de\s+(?:las\s+dos|los\s+dos|ellas|ellos|estas|estos)\s+)?(?:te\s+(?:viene|va|encaja|cuadra)\s+mejor|prefieres|eliges)(?!\p{L})[^?]*\?$|^dime\s+cu[aá]l\s+(?:prefieres|te\s+viene\s+mejor)(?!\p{L})|^which\b[^?]*\?$|^(?:lequel|laquelle)\b[^?]*\?$/iu
+const WHICH = /^(?:y\s+)?(?:¿\s*)?(?:cu[aá]l|qu[eé]\s+(?:hora|opci[oó]n|d[ií]a))\s+(?:de\s+(?:las\s+dos|los\s+dos|ellas|ellos|estas|estos)\s+)?(?:te\s+(?:viene|va|encaja|cuadra)\s+mejor|prefieres|eliges)(?!\p{L})[^?]*\?$|^(?:dime|cu[eé]ntame|av[ií]same|ind[ií]came)\s+cu[aá]l\s+(?:prefieres|te\s+viene\s+mejor)(?!\p{L})|^which\b[^?]*\?$|^(?:lequel|laquelle)\b[^?]*\?$/iu
 /** "Para reservarla necesito tu nombre y apellidos y tu email." */
 const DETAILS_WHAT = /(?<!\p{L})(?:nombre\s+y\s+apellidos?|tu\s+(?:e-?mail|correo)|tu\s+(?:n[uú]mero\s+de\s+)?m[oó]vil)(?!\p{L})/iu
 const DETAILS_ASK = /(?<!\p{L})(?:necesito|dime|d[ií]me|ind[ií]came|p[aá]same|env[ií]ame|me\s+(?:das|dices|pasas|indicas))(?!\p{L})/iu

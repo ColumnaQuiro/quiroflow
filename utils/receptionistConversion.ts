@@ -243,6 +243,21 @@ export function agreedDueAt(date: unknown, now: Date, timeZone: string, maxDays 
   return new Date(due)
 }
 
+/** How long after their last message WhatsApp lets the clinic write without a template. */
+export const WHATSAPP_WINDOW_HOURS = 24
+
+/**
+ * Whether a day agreed to write on falls outside WhatsApp's 24-hour window,
+ * counted from now -- they have just written. The receptionist cannot write
+ * then, so a person was asked to on the day ("Quedé en escribirle hoy… y no
+ * puedo: han pasado más de 24 h"), two such tasks at 9:38 on 14 Dec 2026.
+ * Instagram and Messenger have the same window; only the app's chat has none.
+ */
+export function agreedDayOutsideWindow(due: Date, now: Date, channel: string | null | undefined): boolean {
+  if (channel === 'app') return false
+  return due.getTime() - now.getTime() > (WHATSAPP_WINDOW_HOURS - 1) * 3600_000
+}
+
 /**
  * Names a lead is filed under until somebody knows theirs (server/utils/webchat.ts,
  * whatsappLeads.ts, instagramLeads.ts): "Visitante web 4E2B", "WhatsApp 1234",

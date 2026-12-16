@@ -74,6 +74,7 @@ describe('A bono instalment paid through Stripe autopay', () => {
                 invoiceId: null,
                 priceCents: 52800,
                 owedCents: 26400,
+                bonoExternalReference: null,
                 invoice: null,
                 payments: payments.map((p) => ({ ...p, external_reference: null })),
               }),

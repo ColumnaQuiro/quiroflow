@@ -45,6 +45,10 @@ interface PackagePurchaseRow {
   // imported (0174). Null on a bono created here, where the invoice is the
   // record of what is owed.
   owed_cents: number | null
+  // Set when the bono was imported (PracticeHub's id); null on one sold here.
+  // utils/bonoOwed needs it: only an imported bono's owed_cents is already
+  // net of the payments imported with it.
+  external_reference?: string | null
   // Sold in plazos under one of its template's split options: how many, and
   // what each costs -- installment_cents when they are all the same,
   // installment_amounts when they differ. price_cents is their sum. Null:
@@ -2239,6 +2243,7 @@ function packageOwedCents(purchase: PackagePurchaseRow): number {
     invoiceId: purchase.invoice_id,
     priceCents: purchase.price_cents,
     owedCents: purchase.owed_cents,
+    bonoExternalReference: purchase.external_reference ?? null,
     invoice: packageInvoice(purchase) ?? null,
     payments: [...ledgerPayments.value, ...otherBonoPayments.value],
   })

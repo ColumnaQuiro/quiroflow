@@ -1,7 +1,8 @@
 import type { Ref } from 'vue'
 import type { Tables } from '~/types/database.types'
 import { isReceipt } from '~/utils/paymentReceipts'
-import { cashDifferenceCents, expectedCashCents, freeForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '~/utils/cashClose'
+import { cashDifferenceCents, expectedCashCents, freeForClose, paidOpenForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '~/utils/cashClose'
+import { completeVisit } from '~/utils/completeVisit'
 
 // Today's cash shift: the open shift, what came in during it, which of its
 // visits are still to process, and closing it. Shared by the cash-shift
@@ -49,6 +50,8 @@ export function useCashClose(day?: Ref<Date | null>) {
   const unprocessed = ref<CashCloseVisit[]>([])
   // Charged and still owed: listed apart, not in the way of the close.
   const unpaid = ref<CashCloseVisit[]>([])
+  // Paid on arrival, still open: the close completes them (paidOpenForClose).
+  const closesWithShift = ref<CashCloseVisit[]>([])
   /** Bono sessions drawn this shift: visits paid for, with no money today. null when unreadable. */
   const bonoSessions = ref<number | null>(null)
 
@@ -188,7 +191,7 @@ export function useCashClose(day?: Ref<Date | null>) {
       // touched is the likeliest to be forgotten (utils/cashClose).
       supabase
         .from('appointments')
-        .select('id, starts_at, ends_at, status, class_session_id, deleted_at, patient_id, appointment_type_id, appointment_types(default_price_cents), patients(first_name, last_name)')
+        .select('id, starts_at, ends_at, status, class_session_id, deleted_at, checked_in_at, patient_id, appointment_type_id, appointment_types(default_price_cents), patients(first_name, last_name)')
         .eq('account_id', store.accountId!)
         .in('status', ['booked', 'completed'])
         .is('deleted_at', null)
@@ -228,6 +231,8 @@ export function useCashClose(day?: Ref<Date | null>) {
     const byTime = (a: CashCloseVisit, b: CashCloseVisit) => a.startsAt.localeCompare(b.startsAt)
     unpaid.value = rows.filter((a) => owed.has(a.id)).map(toVisit).sort(byTime)
     unprocessed.value = rows.filter((a) => pending.has(a.id)).map(toVisit).sort(byTime)
+    const paidOpen = new Set(paidOpenForClose(rows, visitPayments))
+    closesWithShift.value = rows.filter((a) => paidOpen.has(a.id)).map(toVisit).sort(byTime)
 
     movements.value = moves ?? []
     loading.value = false
@@ -257,6 +262,22 @@ export function useCashClose(day?: Ref<Date | null>) {
     await load()
   }
 
+  // The visits paid on arrival and never finished: completed before the shift
+  // closes, as «Terminar» would have, so the day ends with nothing open. A
+  // failure stops the close and says so.
+  const { fire } = useAutomations()
+  async function completePaidOpen(): Promise<boolean> {
+    for (const v of closesWithShift.value) {
+      const { completedNow, error: e } = await completeVisit(supabase, v.appointmentId)
+      if (e) {
+        error.value = e
+        return false
+      }
+      if (completedNow) fire('appointment.completed', { patientId: v.patientId, appointmentId: v.appointmentId })
+    }
+    return true
+  }
+
   /** Close the open shift -- or, for a past day, close that day late. Returns true when it closed. */
   async function closeShift(): Promise<boolean> {
     error.value = ''
@@ -270,6 +291,10 @@ export function useCashClose(day?: Ref<Date | null>) {
       return false
     }
     closing.value = true
+    if (!(await completePaidOpen())) {
+      closing.value = false
+      return false
+    }
     const closedAt = new Date().toISOString()
     const { error: e } = await supabase
       .from('cash_shifts')
@@ -302,6 +327,10 @@ export function useCashClose(day?: Ref<Date | null>) {
       return false
     }
     closing.value = true
+    if (!(await completePaidOpen())) {
+      closing.value = false
+      return false
+    }
     const now = new Date().toISOString()
     const values = {
       late_closed_at: now,
@@ -358,6 +387,7 @@ export function useCashClose(day?: Ref<Date | null>) {
     settledWithoutMoney,
     unprocessed,
     unpaid,
+    closesWithShift,
     bonoSessions,
     cashPaymentsCents,
     movements,

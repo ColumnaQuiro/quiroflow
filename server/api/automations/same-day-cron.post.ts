@@ -9,6 +9,7 @@ import { pushChangedWalletPasses } from '~/server/utils/walletPush'
 import { syncChangedGoogleWalletPasses } from '~/server/utils/googleWallet'
 import { closeNewPublicHolidays } from '~/server/utils/publicHolidays'
 import { dispatchDueReceptionistSuggestions } from '~/server/utils/receptionistSuggestions'
+import { finishPaidOpenVisits } from '~/server/utils/finishPaidOpenVisits'
 
 // Fires the automations timed from an appointment's start at a time of day
 // (the morning of it, the evening before...), for accounts with one -- same reasoning/auth
@@ -58,6 +59,10 @@ export default defineEventHandler(async (event) => {
   // there: each clinic's in a function call of its own, so a model call
   // holds up nothing here (server/utils/receptionistSuggestions.ts).
   await dispatchDueReceptionistSuggestions(supabase, { url: `${getRequestURL(event).origin}/api/automations/receptionist-suggestions`, secret: runtimeConfig.cronSecret, now })
+
+  // And the visits charged on arrival that nobody finished, an hour after
+  // their end (server/utils/finishPaidOpenVisits.ts).
+  await finishPaidOpenVisits(supabase, getRequestURL(event).origin, now)
 
   // The automations timed from an appointment's start at a time of day --
   // "the day of the appointment, at 9:00" (what appointment.same_day was),

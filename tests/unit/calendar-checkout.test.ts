@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { applyCalendarAvisos, CALENDAR_AVISOS, defaultCalendarView, parseCalendarView } from '../../utils/calendarView'
 import { blockLadder } from '../../utils/appointmentBlock'
-import { cashDifferenceCents, expectedCashCents, freeForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
+import { cashDifferenceCents, expectedCashCents, freeForClose, paidOpenForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
 import { nextStepWithin, salidaLeadsWith, stageTrackFor, trackIndex } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 
@@ -149,6 +149,22 @@ describe('closing the cash (utils/cashClose)', () => {
     // Charged and still owed: not in the way, but listed apart.
     const owed = { ...payments, 'done-no-charge': { kind: 'unpaid', invoiceNumber: 'R-3', totalCents: 4500 } }
     expect(unpaidForClose(rows, owed as never)).toEqual(['done-no-charge'])
+  })
+
+  it('finishes the visits paid on arrival itself, and still waits on one paid ahead that nobody checked in', () => {
+    const rows = [
+      { id: 'paid-on-arrival', status: 'booked', ends_at: ended, checked_in_at: ended },
+      { id: 'bono-on-arrival', status: 'booked', ends_at: ended, checked_in_at: ended },
+      { id: 'paid-ahead-never-came', status: 'booked', ends_at: ended, checked_in_at: null },
+      { id: 'arrived-not-paid', status: 'booked', ends_at: ended, checked_in_at: ended },
+    ]
+    const payments = {
+      'paid-on-arrival': { kind: 'settled', methods: ['cash'], facturaNumber: null, invoiceNumber: 'R-1' },
+      'bono-on-arrival': { kind: 'bono', packageName: 'Bono 10', remaining: 4, total: 10, reference: null },
+      'paid-ahead-never-came': { kind: 'settled', methods: ['card'], facturaNumber: null, invoiceNumber: 'R-2' },
+    } as const
+    expect(paidOpenForClose(rows, payments as never)).toEqual(['paid-on-arrival', 'bono-on-arrival'])
+    expect(unprocessedForClose(rows, payments as never, now)).toEqual(['paid-ahead-never-came', 'arrived-not-paid'])
   })
 
   it('does not wait on a free visit once it is closed', () => {

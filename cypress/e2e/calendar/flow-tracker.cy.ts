@@ -166,4 +166,46 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.get('[data-cy=flow-tracker]').should('not.exist')
     })
   })
+
+  // A clinic that marks «En consulta» charges people as they arrive and sends
+  // them back to the waiting room: charging keeps the visit open, in its
+  // place, paid, and «Terminar» closes it after the session.
+  it('keeps a visit charged on arrival in the queue until it is finished', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:updateRows', { table: 'accounts', values: { calendar_flow_steps: ['arrived', 'withp'] }, match: { id: account.accountId } })
+      cy.task('db:setTeamMemberHours', { teamMemberId: account.teamMemberId, hours: EVERY_DAY_9_TO_7 })
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+        cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Pagó', lastName: 'Llegando' }).then((patient) => {
+          cy.task<{ id: string }>('db:createAppointment', {
+            accountId: account.accountId,
+            clinicId: account.clinicId,
+            patientId: patient.id,
+            practitionerId: account.teamMemberId,
+            appointmentTypeId: type.id,
+            startsAt: today(10),
+            checkedInAt: today(9, 55),
+          }).then((appt) => {
+            cy.login(account.email, account.password)
+            cy.visit('/calendar')
+            cy.calendarView('day')
+            cy.contains('[data-cy=appt-block]', 'Pagó Llegando', { timeout: 20000 }).click()
+            cy.get('[data-cy=checkout-dialog]').within(() => {
+              cy.get('[data-cy=checkout-money]', { timeout: 15000 }).should('have.attr', 'aria-checked', 'true')
+              cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
+            })
+            cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+            cy.task<{ status: string }[]>('db:selectRows', { table: 'invoices', columns: 'status', match: { appointment_id: appt.id } }).its('0.status').should('eq', 'paid')
+            cy.task<{ status: string }[]>('db:selectRows', { table: 'appointments', columns: 'status', match: { id: appt.id } }).its('0.status').should('eq', 'booked')
+
+            cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
+            rowIn('arrived', 'Pagó Llegando').should('contain.text', 'paid')
+            rowIn('arrived', 'Pagó Llegando').find('[data-cy=flow-advance]').click()
+            rowIn('withp', 'Pagó Llegando').find('[data-cy=flow-advance]').should('contain.text', 'Finish').click()
+            cy.task<{ status: string }[]>('db:selectRows', { table: 'appointments', columns: 'status', match: { id: appt.id } }).its('0.status').should('eq', 'completed')
+            cy.get('[data-cy=flow-tracker]').should('not.contain.text', 'Pagó Llegando')
+          })
+        })
+      })
+    })
+  })
 })

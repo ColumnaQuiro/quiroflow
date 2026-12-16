@@ -652,7 +652,13 @@ async function proposeSlots() {
 type SlotState = 'free' | 'busy' | 'picked' | 'plan'
 /** `who`: who a tick books it with; `initials`, under «Cualquiera», everyone free then. */
 interface DaySlots { day: Date; slots: { at: Date; state: SlotState; who: string | null; initials: string }[] }
+// Three times a day open, five with «Más horas»: five on every day stacked a
+// column taller than the dialog, and pushed «Sus próximas citas» -- the
+// visits the desk most needs to see before booking another -- below the fold
+// (16 Dec 2026).
+const FEW_PER_DAY = 3
 const MAX_PER_DAY = 5
+const moreTimes = ref(false)
 /**
  * Each open day of the week, with up to five times: the visit's own time of
  * day (struck through when it is taken) and the free times nearest to it, at
@@ -661,10 +667,15 @@ const MAX_PER_DAY = 5
  * (utils/freeSlots checkoutDayTimes); the time picked on the calendar is in
  * whatever it is, the plan's only when it is inside them.
  */
-const week = computed<DaySlots[]>(() => {
+const weekAll = computed(() => weekWith(MAX_PER_DAY))
+const weekFew = computed(() => weekWith(FEW_PER_DAY))
+const week = computed<DaySlots[]>(() => (moreTimes.value ? weekAll.value : weekFew.value))
+const slotCount = (w: DaySlots[]) => w.reduce((n, d) => n + d.slots.length, 0)
+const hasMoreTimes = computed(() => slotCount(weekAll.value) > slotCount(weekFew.value))
+function weekWith(max: number): DaySlots[] {
   const monday = weekStart.value
   if (!monday) return []
-  if (nextWho.value === ANY && showWho.value) return weekForAnyone(monday)
+  if (nextWho.value === ANY && showWho.value) return weekForAnyone(monday, max)
   const who = nextWho.value === ANY ? a.value.practitioner_id : nextWho.value
   const busy = busyOf(weekRows.value, who)
   const now = Date.now()
@@ -698,7 +709,7 @@ const week = computed<DaySlots[]>(() => {
       anchorMin: anchor,
       busy,
       now,
-      max: MAX_PER_DAY,
+      max,
       picked: mine,
       // The plan's time is this visit's practitioner's.
       plan: who === a.value.practitioner_id ? target.value : null,
@@ -710,9 +721,9 @@ const week = computed<DaySlots[]>(() => {
     out.push({ day, slots })
   }
   return out
-})
+}
 /** «Cualquiera»: every practitioner's free times together, with who has each. */
-function weekForAnyone(monday: Date): DaySlots[] {
+function weekForAnyone(monday: Date, max: number): DaySlots[] {
   const now = Date.now()
   const own = new Date(a.value.starts_at)
   const today = new Date()
@@ -733,7 +744,7 @@ function weekForAnyone(monday: Date): DaySlots[] {
       dayEndHour: props.dayEndHour,
       anchorMin: own.getHours() * 60 + own.getMinutes(),
       now,
-      max: MAX_PER_DAY,
+      max,
       picked: pickedHere.map((p) => ({ at: p, who: whoOf(p) })),
     })
     const slots = times.map(({ min, who: free }) => {
@@ -1606,7 +1617,17 @@ watch(billingOpen, (isOpen) => {
                 </button>
               </div>
             </div>
-            <p v-else class="text-[13px] text-ink-muted" data-cy="checkout-week-empty">{{ nextWho === ANY && showWho ? t('Nobody has free time this week.', 'Nadie tiene huecos libres esta semana.') : t('No free time this week for this practitioner.', 'No hay huecos libres esta semana para este profesional.') }}</p>
+            <button
+              v-if="weekHasTimes && (hasMoreTimes || moreTimes)"
+              type="button"
+              class="-mt-0.5 self-start rounded-ctlSm px-1 text-[12px] text-ink-muted underline-offset-2 hover:text-ink-900 hover:underline"
+              :aria-expanded="moreTimes"
+              data-cy="checkout-more-times"
+              @click="moreTimes = !moreTimes"
+            >
+              {{ moreTimes ? t('Fewer times', 'Menos horas') : t('More times', 'Más horas') }}
+            </button>
+            <p v-if="!weekHasTimes" class="text-[13px] text-ink-muted" data-cy="checkout-week-empty">{{ nextWho === ANY && showWho ? t('Nobody has free time this week.', 'Nadie tiene huecos libres esta semana.') : t('No free time this week for this practitioner.', 'No hay huecos libres esta semana para este profesional.') }}</p>
           </template>
           <p v-if="!readOnly && !booked.length && !picked.length" class="text-[12px] text-ink-muted" data-cy="checkout-pick-hint">
             {{ hasNext ? t('They already have a visit booked; tick a time to book another.', 'Ya tiene próxima cita; marca una hora para reservar otra.') : t('No time ticked: tick one to book it.', 'Ninguna hora marcada: marca una para reservarla.') }}
@@ -1614,11 +1635,13 @@ watch(billingOpen, (isOpen) => {
           <p v-else-if="!readOnly && !booked.length" class="text-[12px] text-ink-muted" data-cy="checkout-pick-more">
             {{ t('Tick more times to book several.', 'Marca más horas para reservar varias.') }}
           </p>
-          <!-- As used as the week's times, so a full-width button, not a link (14 Dec 2026). -->
+          <!-- As used as the week's times, so a full-width button, not a link
+          (14 Dec 2026) -- but drawn like the times above it, in a hairline:
+          the black outline outweighed the window's own primary button. -->
           <button
             v-if="!readOnly && !booked.length"
             type="button"
-            class="flex h-10 w-full items-center justify-center gap-2 rounded-ctl border border-ink-900 bg-surface text-[13px] font-medium text-ink-900 hover:bg-surface-subtle touch:h-11"
+            class="flex h-9 w-full items-center justify-center gap-2 rounded-ctl border border-line-control bg-surface text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle hover:text-ink-900 touch:h-11"
             data-cy="checkout-book-on-calendar"
             @click="bookOnCalendar"
           >

@@ -71,6 +71,9 @@ const {
   sellBonoForVisit,
   sellNextBono,
   recordPayment,
+  lineItems,
+  canChangeLinePrice,
+  changeLinePrice,
   services,
   addService,
 } = useVisitCharging({
@@ -194,6 +197,43 @@ function removePart(index: number) {
   splitParts.value = []
 }
 const methodName = (key: string) => (paymentMethods.value.find((m) => m.key === key)?.name ?? key).toLowerCase()
+
+// «Cambiar precio» in the card itself (canvas CtDChVYB…, option A, drawn
+// beside «Fisioterapia · 50,00 €»). The 14 Dec build took the split from that
+// drawing and left the price behind the link underneath, which leaves the
+// quick charge for the detailed receipt view -- the one thing the canvas was
+// drawn to avoid. Same editor and same writes as the Cobro tab
+// (AppointmentBillingTab saveUnbilledPrice / savePrice): a visit not charged
+// yet has its receipt raised at the type's price first, then its line
+// repriced with change_invoice_line_price, 0 € included.
+//
+// Inside the money option only: a bono session does not charge the price, and
+// raising a receipt in money while a bono is picked would leave one owed.
+const visitLine = computed(() => lineItems.value.find((l) => canChangeLinePrice(l)) ?? null)
+const normalVisitCents = computed(() => {
+  const line = visitLine.value
+  return line ? (line.list_price_cents ?? line.price_cents * line.quantity) : visitPriceCents.value
+})
+const specialVisitCents = computed(() => (visitLine.value?.list_price_cents != null ? visitLine.value.price_cents * visitLine.value.quantity : null))
+const canChangePrice = computed(
+  () => can('billing_access') && !packageCoverage.value && (invoice.value ? !!visitLine.value && !visitMissing.value : visitPriceCents.value > 0),
+)
+const priceOpen = ref(false)
+async function saveVisitPrice(cents: number, reason: string | null) {
+  if (!invoice.value) {
+    // A visit still to come is raised only on a press (ensureInvoice); this is one.
+    if (appointmentIsUpcoming.value) chargeAhead.value = true
+    await chargeVisit()
+  }
+  const line = visitLine.value
+  if (!line) return
+  if (await changeLinePrice(line, cents, reason)) priceOpen.value = false
+}
+async function restoreVisitPrice() {
+  const line = visitLine.value
+  if (!line || line.list_price_cents == null) return
+  if (await changeLinePrice(line, line.list_price_cents, null)) priceOpen.value = false
+}
 
 // A visit that costs nothing -- a report visit, a free first session -- had no
 // checkout at all, so whatever was sold at it (a bono, an adjustment there and
@@ -544,6 +584,36 @@ async function charge() {
           </span>
         </button>
         <div v-if="choice === 'money'" class="flex flex-col gap-2 px-3.5 pb-3 pl-[2.85rem]">
+          <div v-if="canChangePrice" class="flex flex-col gap-1.5" data-cy="checkout-visit-price">
+            <div class="flex items-center justify-between gap-2 text-[13px] text-ink-600">
+              <span class="min-w-0 truncate">
+                {{ appointmentTypeName || t('Visit', 'Visita') }} ·
+                <s v-if="specialVisitCents != null" class="tabular-nums text-ink-faint" :title="t('Normal price', 'Precio normal')">{{ formatEur(normalVisitCents) }}</s>
+                <span class="tabular-nums">{{ formatEur(specialVisitCents ?? normalVisitCents) }}</span>
+                <template v-if="specialVisitCents != null && visitLine?.price_change_reason"> · {{ visitLine.price_change_reason }}</template>
+              </span>
+              <button
+                v-if="!priceOpen"
+                type="button"
+                data-cy="checkout-change-price"
+                :disabled="saving || processing"
+                class="-my-1 flex h-7 shrink-0 items-center rounded-ctlSm px-1.5 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
+                @click="priceOpen = true"
+              >
+                {{ t('Change price', 'Cambiar precio') }}
+              </button>
+            </div>
+            <CalendarSpecialPriceEditor
+              v-if="priceOpen"
+              :normal-cents="normalVisitCents"
+              :current-cents="specialVisitCents"
+              :current-reason="visitLine?.price_change_reason"
+              :saving="saving"
+              @save="saveVisitPrice"
+              @cancel="priceOpen = false"
+              @restore="restoreVisitPrice"
+            />
+          </div>
           <ul v-if="extras.length" class="flex flex-col gap-1" data-cy="checkout-extras">
             <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex items-center gap-2 text-[13px] text-ink-700">
               <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
@@ -659,7 +729,7 @@ async function charge() {
         {{ buttonLabel }}
       </button>
       <button type="button" data-cy="checkout-details" class="h-9 touch:h-11 text-[12.5px] font-normal text-ink-muted underline-offset-2 hover:underline" @click="emit('details')">
-        {{ t('Change a price or see the detail', 'Cambiar un precio o ver el detalle') }}
+        {{ t('See the detail', 'Ver el detalle') }}
       </button>
     </div>
     <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text" data-cy="checkout-error">{{ error }}</p>

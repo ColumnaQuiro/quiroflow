@@ -38,6 +38,8 @@ import type { PlanNextChoice } from '../../composables/usePlanRenewal'
 import { shareReportFile, shareReportMessage } from '../utils/shareReportFile'
 import type { VisitBono } from '../../utils/visitPayment'
 import { ANY_PRACTITIONER } from '../composables/useNextVisitProposals'
+import { SPECIAL_PRICE_REASONS } from '../../utils/visitCharging'
+import { parseEurosToCents } from '../../utils/appointmentTypes'
 
 export interface CheckoutSheetVisit {
   id: string
@@ -307,6 +309,43 @@ function onAddPick(e: Event) {
   addExtra(el.value)
   el.value = ''
 }
+// «Cambiar precio» above the methods (useVisitCheckout saveVisitPrice), as
+// the web's quick charge has it: a special price with the reason it prints on
+// the receipt under, 0 € included, or back to the normal price.
+const { visitLine, normalVisitCents, specialVisitCents, canChangePrice } = co
+const priceOpen = ref(false)
+const priceInput = ref('')
+const priceReason = ref('')
+const priceReasonOther = ref('')
+function openPrice() {
+  const current = specialVisitCents.value
+  priceInput.value = current != null ? (current / 100).toFixed(2).replace('.', ',') : ''
+  const reason = visitLine.value?.price_change_reason ?? ''
+  const known = SPECIAL_PRICE_REASONS.some((r) => r.value === reason)
+  priceReason.value = reason ? (known ? reason : 'other') : ''
+  priceReasonOther.value = reason && !known ? reason : ''
+  priceOpen.value = true
+}
+const newPriceCents = computed(() => {
+  const cents = parseEurosToCents(priceInput.value)
+  return cents != null && Number.isFinite(cents) && cents >= 0 ? cents : null
+})
+const priceReasonText = computed(() => (priceReason.value === 'other' ? priceReasonOther.value.trim() : priceReason.value))
+// Back to the normal price undoes a special one and needs no reason.
+const priceReverting = computed(() => specialVisitCents.value != null && newPriceCents.value === normalVisitCents.value)
+const priceChanges = computed(() => newPriceCents.value != null && (specialVisitCents.value != null || newPriceCents.value !== normalVisitCents.value))
+const priceReady = computed(() => priceChanges.value && (priceReverting.value || priceReasonText.value.length > 0))
+const priceNeedsReason = computed(() => priceChanges.value && !priceReverting.value && priceReasonText.value.length === 0)
+async function savePrice() {
+  if (!priceReady.value || newPriceCents.value == null) return
+  if (await co.saveVisitPrice(newPriceCents.value, priceReverting.value ? null : priceReasonText.value)) priceOpen.value = false
+}
+async function restorePrice() {
+  if (await co.restoreVisitPrice()) priceOpen.value = false
+}
+const chipClass = (on: boolean) =>
+  `h-9 rounded-[10px] border px-3 text-[13.5px] ${on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-600'}`
+
 const optClass = (on: boolean) =>
   `flex min-h-[52px] w-full items-center gap-3 rounded-[12px] border px-3.5 py-2 text-left disabled:opacity-60 ${on ? 'border-brand ring-[3px] ring-brand-tint' : 'border-line-control'}`
 const radioClass = (on: boolean) => (on ? 'border-[6px] border-brand' : 'border-[1.5px] border-line-control')
@@ -992,6 +1031,59 @@ async function run() {
               </span>
               <span class="shrink-0 text-right text-[12.5px] leading-tight tabular-nums text-ink-muted">{{ bonoLeftLabel(p) }}</span>
             </button>
+            <!-- The visit's price, changeable here (web: VisitCheckout). -->
+            <div v-if="canChangePrice && canTakeMoney && checkoutChoice === 'money'" class="flex flex-col gap-2" data-cy="checkout-visit-price">
+              <div class="flex min-h-11 items-center justify-between gap-2 text-[14px] text-ink-600">
+                <span class="min-w-0 truncate">
+                  {{ a.appointment_types?.name || t('Visit', 'Visita') }} ·
+                  <s v-if="specialVisitCents != null" class="tabular-nums text-ink-faint">{{ formatEur(normalVisitCents) }}</s>
+                  <span class="tabular-nums">{{ formatEur(specialVisitCents ?? normalVisitCents) }}</span>
+                  <template v-if="specialVisitCents != null && visitLine?.price_change_reason"> · {{ visitLine.price_change_reason }}</template>
+                </span>
+                <button v-if="!priceOpen" type="button" :disabled="busy" class="h-11 shrink-0 px-1 text-[14px] text-brand-text disabled:opacity-60" data-cy="checkout-change-price" @click="openPrice">
+                  {{ t('Change price', 'Cambiar precio') }}
+                </button>
+              </div>
+              <form v-if="priceOpen" class="flex flex-col gap-2.5 rounded-[12px] border border-line-control p-3" data-cy="appt-line-price-editor" @submit.prevent="savePrice">
+                <label class="flex items-center gap-3 text-[14px] text-ink-600">
+                  <span class="flex-1">{{ t('Special price (€)', 'Precio especial (€)') }}</span>
+                  <input
+                    v-model="priceInput"
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    :placeholder="(normalVisitCents / 100).toFixed(2).replace('.', ',')"
+                    class="h-11 w-28 rounded-[12px] border border-line-control bg-surface px-3 text-right text-[15px] tabular-nums text-ink-900"
+                    data-cy="appt-special-price-input"
+                  />
+                </label>
+                <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Reason', 'Motivo')">
+                  <button v-for="r in SPECIAL_PRICE_REASONS" :key="r.value" type="button" :aria-pressed="priceReason === r.value" :class="chipClass(priceReason === r.value)" :data-cy="`appt-special-price-reason-${r.value}`" @click="priceReason = r.value">
+                    {{ t(r.en, r.es) }}
+                  </button>
+                  <button type="button" :aria-pressed="priceReason === 'other'" :class="chipClass(priceReason === 'other')" @click="priceReason = 'other'">{{ t('Other', 'Otro') }}</button>
+                </div>
+                <input
+                  v-if="priceReason === 'other'"
+                  v-model="priceReasonOther"
+                  type="text"
+                  maxlength="80"
+                  :aria-label="t('Reason for the special price', 'Motivo del precio especial')"
+                  :placeholder="t('Why this price? It shows on the receipt', '¿Por qué este precio? Sale en el recibo')"
+                  class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[15px] text-ink-900"
+                />
+                <p v-if="priceNeedsReason" class="text-[13px] text-ink-muted">{{ t('Pick a reason to save it: it shows on the receipt.', 'Elige un motivo para guardarlo: sale en el recibo.') }}</p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="submit" :disabled="busy || !priceReady" class="h-11 rounded-[12px] bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-50" data-cy="appt-special-price-save">
+                    {{ saving ? t('Saving…', 'Guardando…') : t('Save price', 'Guardar precio') }}
+                  </button>
+                  <button type="button" class="h-11 px-3 text-[15px] text-ink-600" @click="priceOpen = false">{{ t('Cancel', 'Cancelar') }}</button>
+                  <button v-if="specialVisitCents != null" type="button" :disabled="busy" class="ml-auto h-11 px-1 text-[14px] text-ink-muted disabled:opacity-50" @click="restorePrice">
+                    {{ t('Back to the normal price', 'Volver al precio normal') }}
+                  </button>
+                </div>
+              </form>
+            </div>
             <!-- Money: one option per method, two to a row -->
             <div v-if="canTakeMoney && !(splitting && checkoutChoice === 'money')" class="grid grid-cols-2 gap-2">
               <button

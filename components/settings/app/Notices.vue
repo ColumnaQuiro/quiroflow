@@ -59,8 +59,8 @@ async function load() {
 }
 onMounted(load)
 
-const today = new Date().toISOString().slice(0, 10)
-const live = (i: Item) => i.kind === 'banner' && !i.removed && (!i.endsOn || i.endsOn >= today)
+const today = useClinicToday()
+const live = (i: Item) => i.kind === 'banner' && !i.removed && (!i.endsOn || i.endsOn >= today.value)
 const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
 
 function kindLine(i: Item) {

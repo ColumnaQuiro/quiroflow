@@ -66,9 +66,26 @@ export function startOfLocalDate(date: string, timeZone: string): Date {
 
 /** The next calendar date after `date`, as YYYY-MM-DD. */
 export function nextDate(date: string): string {
+  return addDaysToDate(date, 1)
+}
+
+// Arithmetic on calendar dates ('YYYY-MM-DD'), done in UTC so no zone or
+// summer-time change can move the day. There were six private copies of the
+// first (careStreak, carePlanPeriods, automationTiming, receptionistHandover,
+// the app's carePlan), one of them exported as a bare `addDays` that every
+// component writing its own Date-based `addDays` then shadowed.
+
+/** YYYY-MM-DD plus whole days (negative goes back). */
+export function addDaysToDate(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number)
-  const next = new Date(Date.UTC(y, m - 1, d + 1))
-  return next.toISOString().slice(0, 10)
+  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10)
+}
+
+/** YYYY-MM-DD plus calendar months, clamped to the month's end (31 Jan + 1 = 28 Feb). */
+export function addMonthsToDate(date: string, months: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const last = new Date(Date.UTC(y!, m! - 1 + months + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(y!, m! - 1 + months, Math.min(d!, last))).toISOString().slice(0, 10)
 }
 
 /**
@@ -98,6 +115,24 @@ export function clinicDateOf(at: Date, timeZone: string): string {
       .map((p) => [p.type, p.value]),
   )
   return `${parts.year}-${parts.month}-${parts.day}`
+}
+
+/**
+ * Today at the clinic, as YYYY-MM-DD. Use this, never
+ * `new Date().toISOString().slice(0, 10)`: that is today in UTC, which in
+ * Spain is still yesterday until 01:00 (02:00 in summer), so anything
+ * stamped, filtered or defaulted to "today" in that hour lands a day early.
+ * Without a time zone it reads Madrid's, the zone every clinic had until the
+ * first one elsewhere; a screen that knows the clinic's passes it.
+ */
+export function clinicToday(timeZone: string = DEFAULT_CLINIC_TIMEZONE, now: Date = new Date()): string {
+  return clinicDateOf(now, timeZone)
+}
+
+/** The calendar date `days` before (or, negative, after) today at the clinic. */
+export function clinicDaysAgo(days: number, timeZone: string = DEFAULT_CLINIC_TIMEZONE, now: Date = new Date()): string {
+  const [y, m, d] = clinicDateOf(now, timeZone).split('-').map(Number)
+  return new Date(Date.UTC(y!, m! - 1, d! - days)).toISOString().slice(0, 10)
 }
 
 /** "YYYY-MM-DD HH:MM" on the clinic's clock: how the receptionist's tools name a visit. */

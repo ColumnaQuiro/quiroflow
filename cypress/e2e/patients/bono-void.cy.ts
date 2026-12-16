@@ -77,6 +77,39 @@ describe('Deleting a bono with payments and sessions on it', () => {
     })
   })
 
+  // An imported bono: its counter says 2 used, with no session row and no
+  // payment behind it. Replacing it used to leave the new bono at 0 used.
+  it('counts the imported sessions of an imported bono on the replacement', () => {
+    const seed = { email: '', password: '', owner: '', family: '' }
+    cy.seedStaffAccount().then((account) => {
+      const a = account.accountId
+      seed.email = account.email
+      seed.password = account.password
+      cy.task<{ id: string }>('db:createPatient', { accountId: a, clinicId: account.clinicId, firstName: 'Olga', lastName: 'Importada' }).then((owner) => {
+        seed.owner = owner.id
+        cy.task('db:createPackagePurchase', { accountId: a, patientId: owner.id, packageName: 'Bono 12 personal', sessionsTotal: 12, sessionsUsed: 2, priceCents: 48000 })
+        cy.task<{ id: string }>('db:createPackagePurchase', { accountId: a, patientId: owner.id, packageName: 'Bono familiar 12', sessionsTotal: 12, sessionsUsed: 0, priceCents: 42000 }).then((right) => {
+          seed.family = right.id
+        })
+      })
+    })
+    cy.then(() => {
+      openDelete(seed.email, seed.password, seed.owner)
+
+      cy.get('[data-cy="void-bono-sessions"]').should('contain', '2')
+      cy.get('[data-cy="void-bono-imported"]').should('be.visible')
+      cy.get('[data-cy="void-bono-sessions-move"]').should('be.checked')
+      cy.get('[data-cy="void-bono-sessions-to"]').should('contain', 'Bono familiar 12')
+
+      cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
+      cy.get('[data-cy="void-bono-dialog"]').should('not.exist')
+      cy.contains('[data-cy="bono-card"]', 'Bono 12 personal').should('not.exist')
+
+      cy.task<{ sessions_used: number }[]>('db:selectRows', { table: 'package_purchases', columns: 'sessions_used', match: { id: seed.family } })
+        .should('deep.equal', [{ sessions_used: 2 }])
+    })
+  })
+
   it('keeps the money as credit and drops the session when there is no other bono', () => {
     seedPaidBono(false).then((seed) => {
       openDelete(seed.email, seed.password, seed.owner)

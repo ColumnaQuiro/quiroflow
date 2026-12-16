@@ -75,8 +75,8 @@ async function load() {
 }
 onMounted(load)
 
-const today = new Date().toISOString().slice(0, 10)
-const aged = computed(() => agedOutstanding(charges.value, today))
+const today = useClinicToday()
+const aged = computed(() => agedOutstanding(charges.value, today.value))
 const visibleCharges = computed(() => (show.value === 'open' ? charges.value.filter((c) => chargeOutstandingCents(c) > 0) : charges.value))
 const openChargesOldestFirst = computed(() =>
   charges.value.filter((c) => chargeOutstandingCents(c) > 0).sort((a, b) => a.service_date.localeCompare(b.service_date) || a.id.localeCompare(b.id)),
@@ -92,7 +92,7 @@ const methodLabel = (m: string) =>
 
 const paying = ref(false)
 const payAmount = ref('')
-const payDate = ref(today)
+const payDate = ref(today.value)
 const payMethod = ref('transfer')
 const payReference = ref('')
 const payNotes = ref('')
@@ -112,7 +112,7 @@ function startPayment() {
   payAmount.value = ''
   payReference.value = ''
   payNotes.value = ''
-  payDate.value = today
+  payDate.value = today.value
   payMethod.value = 'transfer'
   paying.value = true
   spread()
@@ -145,7 +145,7 @@ async function savePayment() {
   const { error } = await supabase.rpc('record_third_party_payment', {
     p_third_party_id: id.value,
     p_amount_cents: payCents.value,
-    p_received_on: payDate.value || today,
+    p_received_on: payDate.value || today.value,
     p_method: payMethod.value,
     p_reference: payReference.value,
     p_notes: payNotes.value,

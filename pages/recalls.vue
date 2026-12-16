@@ -42,6 +42,7 @@ interface ContactLogRow {
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const today = useClinicToday()
 const { planWord } = useClinicType()
 const { formatShortDate } = useDates()
 const logAccess = useAccessLog()
@@ -724,7 +725,7 @@ async function exportCsv() {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
   const a = document.createElement('a')
   a.href = url
-  a.download = `recordatorios-${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = `recordatorios-${today.value}.csv`
   a.click()
   URL.revokeObjectURL(url)
   logAccess('export', null, { export: 'recalls', rows: rows.length })

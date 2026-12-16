@@ -46,6 +46,7 @@ interface GeneratedExport {
 
 const supabase = useSupabaseClient()
 const t = useT()
+const today = useClinicToday()
 const { canOpen, context } = useReportAccess()
 
 const loading = ref(true)
@@ -278,7 +279,7 @@ async function generateExport() {
     })),
   )
   const blob = new Blob([csv], { type: 'text/csv' })
-  const filename = `patients-export-${new Date().toISOString().slice(0, 10)}-${generatedExports.value.length + 1}.csv`
+  const filename = `patients-export-${today.value}-${generatedExports.value.length + 1}.csv`
 
   generatedExports.value.unshift({
     id: crypto.randomUUID(),

@@ -44,6 +44,7 @@ type Patient = Pick<
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const today = useClinicToday()
 // Home exercises the clinic switched off (Settings › Clinic type) cannot be assigned in bulk.
 const clinicType = useClinicType()
 // The «Ejemplo» mark, and which do-not-contact pills it replaces (useSampleData).
@@ -841,7 +842,7 @@ async function exportCsv() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `patients-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = `patients-${today.value}.csv`
     a.click()
     URL.revokeObjectURL(url)
     logAccess('export', null, { export: 'patient_list', rows: rows.length })

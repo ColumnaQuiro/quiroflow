@@ -20,6 +20,7 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [] }>()
 
 const t = useT()
+const today = useClinicToday()
 const supabase = useSupabaseClient()
 const authedFetch = useAuthedFetch()
 const { schedule, attended, loading, load, save, end } = usePatientExerciseSchedule({ accountId: () => props.accountId, patientId: () => props.patientId })
@@ -52,7 +53,7 @@ const confirmEnd = ref(false)
 /** The start of their current care plan, or today: where visits are counted from. */
 async function planStart(): Promise<string> {
   const { data } = await supabase.from('care_plans').select('started_at').eq('patient_id', props.patientId).order('created_at', { ascending: false }).limit(1).maybeSingle()
-  return (data as { started_at: string } | null)?.started_at ?? new Date().toISOString().slice(0, 10)
+  return (data as { started_at: string } | null)?.started_at ?? today.value
 }
 
 async function openNew() {

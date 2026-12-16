@@ -100,8 +100,9 @@ export function formatShortDate(iso: string | Date, lang: DateLanguage = 'es'): 
 // times whenever its appointments change.
 const TIME_FORMAT = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false })
 
-/** "10:06". 24-hour, because Spain writes it that way. */
-export function formatTime(iso: string | Date): string {
+/** "10:06". 24-hour, because Spain writes it that way. "" for no time. */
+export function formatTime(iso: string | Date | null | undefined): string {
+  if (!iso) return ''
   const date = typeof iso === 'string' ? new Date(iso) : iso
   // format() throws on an invalid date where toLocaleTimeString said
   // "Invalid Date" -- and a half-typed time in the booking form is one.
@@ -508,12 +509,6 @@ export function clinicAllowance(
   if (waived || !plan) return null
   if (plan.included_clinics === null) return null
   return plan.included_clinics + (plan.extra_clinic_price_cents === null ? 0 : extraClinics)
-}
-
-const GB = 1024 ** 3
-
-export function bytesToGb(bytes: number): number {
-  return bytes / GB
 }
 
 /** "19,8 GB" -- two decimals below 10 GB, one above, so small numbers stay legible. */

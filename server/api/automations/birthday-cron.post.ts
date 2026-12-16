@@ -2,8 +2,8 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { ruleFiltersMatch, type AutomationFilters } from '~/server/utils/evaluateAutomationFilters'
 import { dispatchPatientRule } from '~/server/utils/automationEngine'
-import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
-import { isBirthdayOn, localDateString } from '~/utils/birthday'
+import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf } from '~/utils/clinicClock'
+import { isBirthdayOn } from '~/utils/birthday'
 import { runInvoiceReminders } from '~/server/utils/invoiceReminders'
 import { rulesOnMoment } from '~/server/utils/automationAtomRules'
 import { shiftDate } from '~/utils/automationTriggerMatch'
@@ -82,7 +82,7 @@ export default defineEventHandler(async (event) => {
   // Whatever zone a clinic is in, its "today" is UTC's yesterday, today or
   // tomorrow -- so only those birthdays need a clinic looked up at all.
   const now = new Date()
-  const nearby = [-1, 0, 1].flatMap((d) => shifts.map((shift) => shiftDate(localDateString(new Date(now.getTime() + d * 24 * 3600 * 1000), 'UTC'), shift)))
+  const nearby = [-1, 0, 1].flatMap((d) => shifts.map((shift) => shiftDate(clinicDateOf(new Date(now.getTime() + d * 24 * 3600 * 1000), 'UTC'), shift)))
   const candidates = all.filter((p) => nearby.some((date) => isBirthdayOn(p.date_of_birth, date)))
   if (candidates.length === 0) return { fired: 0, invoiceReminders }
 
@@ -104,7 +104,7 @@ export default defineEventHandler(async (event) => {
     (p.clinic_id ? zoneByClinic.get(p.clinic_id) : undefined) || zoneByAccount.get(p.account_id) || DEFAULT_CLINIC_TIMEZONE
 
   const birthdayPatients = candidates
-    .map((patient) => ({ patient, localDate: localDateString(now, zoneOf(patient)) }))
+    .map((patient) => ({ patient, localDate: clinicDateOf(now, zoneOf(patient)) }))
     .filter(({ patient, localDate }) => shifts.some((shift) => isBirthdayOn(patient.date_of_birth, shiftDate(localDate, shift))))
   if (birthdayPatients.length === 0) return { fired: 0, invoiceReminders }
 

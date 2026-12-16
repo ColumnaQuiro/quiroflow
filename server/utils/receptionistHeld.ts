@@ -1,6 +1,6 @@
 import { announceHandover, type ReceptionistTarget } from '~/server/utils/receptionistSend'
 import { receptionistHandlesNewLeads } from '~/server/utils/receptionist'
-import { answersWhatAPersonAsked, autoReplyNow, campaignNeedsNoAnswer, clinicOpenAt, onlySaysItWasAMistake, sentBySystem, UNSENT_DRAFT_MINUTES, UNSENT_DRAFT_OUTCOMES, type WordedMessage } from '~/utils/receptionistAutoReply'
+import { answersWhatAPersonAsked, autoReplyNow, campaignNeedsNoAnswer, clinicOpenAt, onlyAcknowledgesAPerson, onlySaysItWasAMistake, sentBySystem, UNSENT_DRAFT_MINUTES, UNSENT_DRAFT_OUTCOMES, type WordedMessage } from '~/utils/receptionistAutoReply'
 import type { BusinessHours } from '~/utils/businessHours'
 import { isAiPaused } from '~/server/utils/receptionistPause'
 
@@ -174,6 +174,14 @@ async function resumeOne(
     theyWrote.push(inbound(supabase.from('patient_app_messages').select('id')).eq('patient_id', patientId))
   }
   if ((await Promise.all(wrote)).some(({ data }) => (data ?? []).length > 0)) return (await settle('answered')) ? 'answered' : null
+  // Their visits changed since, by anyone: what they agreed with a person was
+  // done, and the confirmation that followed is a template, which the check
+  // above does not count. Three "nadie le ha contestado" tasks were opened
+  // after the owner had booked exactly what each had accepted (14 Dec 2026).
+  if (patientId) {
+    const { data: changed } = await supabase.from('audit_logs').select('id').eq('account_id', row.account_id).eq('entity_type', 'appointment').eq('patient_id', patientId).gt('created_at', inboundAfter).limit(1)
+    if ((changed ?? []).length > 0) return (await settle('answered')) ? 'answered' : null
+  }
   // Their newer message is the tick's: it is due there, and answered whole.
   if ((await Promise.all(theyWrote)).some(({ data }) => (data ?? []).length > 0)) return (await settle('superseded')) ? 'superseded' : null
 
@@ -216,7 +224,7 @@ async function resumeOne(
   // held for "Pues me he equivocado de nombre", written after a colleague's
   // message: it became a task saying nobody had answered her (11 Dec 2026).
   const messages = await recentMessages(supabase, row.account_id, leadId, patientId)
-  if (nothingToAnswer(messages)) {
+  if (nothingToAnswer(messages) || onlyAcknowledgesAPerson(messages)) {
     return (await settle('dismissed')) ? 'dismissed' : null
   }
 

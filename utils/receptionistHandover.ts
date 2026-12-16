@@ -16,7 +16,7 @@
 // Pure, with no `~` imports: the app auto-imports this directory too, and in
 // its build `~` resolves to mobile/.
 import { hasBusinessHoursConfigured, type BusinessHours } from './businessHours'
-import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, wallClock } from './clinicClock'
+import { DEFAULT_CLINIC_TIMEZONE, addDaysToDate, clinicDateOf, wallClock } from './clinicClock'
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
 const WEEKDAYS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
@@ -41,12 +41,6 @@ function weekdayOf(date: string): number {
   return new Date(`${date}T12:00:00Z`).getUTCDay()
 }
 
-function addDays(date: string, days: number): string {
-  const at = new Date(`${date}T12:00:00Z`)
-  at.setUTCDate(at.getUTCDate() + days)
-  return at.toISOString().slice(0, 10)
-}
-
 /**
  * The next day the clinic opens, when it will not open again today -- so a
  * person handed a conversation now cannot answer it before then. Null while
@@ -61,7 +55,7 @@ export function teamAnswersOn(now: Date, timeZone: string | null | undefined, ho
   const mins = hour * 60 + minute
   if ((hours[DAY_KEYS[weekdayOf(today)]!] ?? []).some(([, end]) => mins < minutesOf(end))) return null
   for (let ahead = 1; ahead <= 7; ahead++) {
-    const date = addDays(today, ahead)
+    const date = addDaysToDate(today, ahead)
     const weekday = weekdayOf(date)
     if (!(hours[DAY_KEYS[weekday]!] ?? []).length) continue
     return ahead === 1

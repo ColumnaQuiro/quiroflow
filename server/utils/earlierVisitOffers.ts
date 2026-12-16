@@ -19,6 +19,7 @@ import {
   earlierCandidates,
   earlierVisitWhen,
   earliestWithTeam,
+  lateAcceptTime,
   mayOfferToday,
   patientOfferTurn,
   visitSettled,
@@ -319,7 +320,7 @@ export async function answerEarlierVisitTap(event: H3Event, service: any, accoun
   if (!appointmentId) return false
 
   const [{ data: row }, { data: appt }, { data: writer }] = await Promise.all([
-    service.from('earlier_visit_offers').select('id, status, offered_starts_at, offered_ends_at, offered_practitioner_id, offer_expires_at').eq('account_id', accountId).eq('appointment_id', appointmentId).maybeSingle(),
+    service.from('earlier_visit_offers').select('id, status, offered_starts_at, offered_ends_at, offered_practitioner_id, offer_expires_at, last_offered_starts_at, last_offered_visit_at').eq('account_id', accountId).eq('appointment_id', appointmentId).maybeSingle(),
     service.from('appointments').select('id, patient_id, practitioner_id, starts_at, ends_at, status, clinics(timezone)').eq('id', appointmentId).maybeSingle(),
     service.from('patients').select('preferred_language').eq('id', writerId).maybeSingle(),
   ])
@@ -348,20 +349,27 @@ export async function answerEarlierVisitTap(event: H3Event, service: any, accoun
   }
 
   const open = row.status === 'offered' && row.offered_starts_at && row.offered_ends_at && (!row.offer_expires_at || new Date(row.offer_expires_at).getTime() > Date.now())
-  if (!open || appt.status !== 'booked') {
+  // Lapsed, but nothing has happened since: the time it offered is tried
+  // again rather than called gone (lateAcceptTime).
+  const late = !open ? lateAcceptTime(row, appt, new Date()) : null
+  if ((!open && !late) || appt.status !== 'booked') {
     // Already moved by this offer: the tap was a second one. Say nothing new.
     if (row.status !== 'accepted') await reply(earlierVisitReplyText('gone', language, { kept }))
     return true
   }
+  const slot = open
+    ? { startsAt: row.offered_starts_at as string, endsAt: row.offered_ends_at as string, practitionerId: (row.offered_practitioner_id as string | null) ?? null }
+    : { startsAt: late!.startsAt, endsAt: late!.endsAt, practitionerId: null }
 
   // Taken before it is written, so a double tap moves the visit once.
-  const { data: claimed } = await service.from('earlier_visit_offers').update({ status: 'accepted', offer_expires_at: null, updated_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'offered').select('id').maybeSingle()
+  const { data: claimed } = await service.from('earlier_visit_offers').update({ status: 'accepted', offer_expires_at: null, updated_at: new Date().toISOString() }).eq('id', row.id).eq('status', open ? 'offered' : 'waiting').select('id').maybeSingle()
   if (!claimed) return true
 
   // The time may be with someone other than the visit's practitioner: a first
   // visit goes to whoever of the team was free first (earliestWithTeam).
   // practitioner_name is the denormalised copy every booking path writes.
-  const offeredTo = row.offered_practitioner_id && row.offered_practitioner_id !== appt.practitioner_id ? (row.offered_practitioner_id as string) : null
+  // A late yes keeps the visit's own: who the lapsed time was with is not kept.
+  const offeredTo = slot.practitionerId && slot.practitionerId !== appt.practitioner_id ? slot.practitionerId : null
   let newPractitionerName: string | null = null
   if (offeredTo) {
     const { data: member } = await service.from('team_members').select('full_name').eq('id', offeredTo).maybeSingle()
@@ -376,8 +384,8 @@ export async function answerEarlierVisitTap(event: H3Event, service: any, accoun
     p_account_id: accountId,
     p_appointment_id: appt.id,
     p_values: {
-      starts_at: row.offered_starts_at,
-      ends_at: row.offered_ends_at,
+      starts_at: slot.startsAt,
+      ends_at: slot.endsAt,
       rescheduled: true,
       ...(offeredTo ? { practitioner_id: offeredTo, practitioner_name: newPractitionerName } : {}),
     },
@@ -392,10 +400,10 @@ export async function answerEarlierVisitTap(event: H3Event, service: any, accoun
     return true
   }
 
-  const moved = earlierVisitWhen(row.offered_starts_at, timeZone, language)
+  const moved = earlierVisitWhen(slot.startsAt, timeZone, language)
   try {
     await pushAppointmentEvent(service, appt.id, 'rescheduled')
-    await noteInConversation(service, accountId, target, `He adelantado su primera visita del ${earlierVisitWhen(appt.starts_at, timeZone, 'es')} al ${earlierVisitWhen(row.offered_starts_at, timeZone, 'es')}${newPractitionerName ? `, con ${newPractitionerName}` : ''}: ha aceptado el hueco que le ofrecimos por WhatsApp.`)
+    await noteInConversation(service, accountId, target, `He adelantado su primera visita del ${earlierVisitWhen(appt.starts_at, timeZone, 'es')} al ${earlierVisitWhen(slot.startsAt, timeZone, 'es')}${newPractitionerName ? `, con ${newPractitionerName}` : ''}: ha aceptado el hueco que le ofrecimos por WhatsApp.`)
   } catch (err) {
     console.error('[earlier-visit] after moving:', (err as Error)?.message ?? err)
   }

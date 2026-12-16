@@ -9,6 +9,7 @@ type RequestLog = Tables<'api_request_logs'>
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const today = useClinicToday()
 const { showToast } = useToast()
 
 // Revoked tokens too, so the log can still name what made an old call; the
@@ -86,7 +87,7 @@ async function exportLogs() {
       r.error_message,
     ])
     const { sheetCsv, saveSheetFile } = await import('~/utils/spreadsheetFile')
-    saveSheetFile(sheetCsv([header, ...body]), `api-requests-${new Date().toISOString().slice(0, 10)}.csv`)
+    saveSheetFile(sheetCsv([header, ...body]), `api-requests-${today.value}.csv`)
   } catch {
     showToast(t('Could not export the requests. Try again.', 'No se han podido exportar las solicitudes. Inténtalo de nuevo.'), 'error')
   } finally {

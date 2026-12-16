@@ -78,6 +78,36 @@ describe('planBonoVoid', () => {
   })
 })
 
+// A bono imported from PracticeHub: 2 of 12 used on its counter, no session
+// rows and no payments linked. Replaced by the right bono, its 2 sessions
+// must follow it (they used to stay behind and the new bono started at 0).
+describe('imported sessions (on the counter, no visit behind them)', () => {
+  const imported = { payments: [], sessionCount: 0, importedSessions: 2 }
+
+  it('asks what happens to them, and offers counting them on another bono', () => {
+    const plan = planBonoVoid(WRONG, imported, [family], allPerms)
+    expect(plan.sessionCount).toBe(0)
+    expect(plan.importedSessions).toBe(2)
+    expect(plan.sessionTotal).toBe(2)
+    expect(plan.sessionOptions).toEqual(['move', 'drop'])
+    expect(bonoVoidArgs(WRONG, plan, defaultBonoVoidChoice(plan))).toEqual({
+      ok: true,
+      args: { p_package_purchase_id: WRONG, p_payments: null, p_payments_to: null, p_sessions: 'move', p_sessions_to: 'family-bono' },
+    })
+  })
+
+  it('needs room on the other bono for the rows and the imported ones together', () => {
+    const tight = { ...family, sessions_used: 21 } // 3 left
+    expect(planBonoVoid(WRONG, { payments: [], sessionCount: 1, importedSessions: 2 }, [tight], allPerms).sessionTargets.map((b) => b.id)).toEqual(['family-bono'])
+    expect(planBonoVoid(WRONG, { payments: [], sessionCount: 2, importedSessions: 2 }, [tight], allPerms).sessionOptions).toEqual(['drop'])
+  })
+
+  it('requires a choice for them', () => {
+    const plan = planBonoVoid(WRONG, imported, [family], allPerms)
+    expect(bonoVoidArgs(WRONG, plan, { payments: null, paymentsTo: null, sessions: null, sessionsTo: null })).toEqual({ ok: false, reason: 'sessions' })
+  })
+})
+
 describe('defaultBonoVoidChoice', () => {
   it('moves both onto the first other bono when there is one', () => {
     const plan = planBonoVoid(WRONG, paidAndUsed, [family], allPerms)

@@ -14,6 +14,7 @@ const store = useAccountStore()
 if (!store.loaded && !store.loading) store.load()
 
 const t = useT()
+const { timeZone: accountTimeZone } = useAccountTimeZone()
 const route = useRoute()
 const router = useRouter()
 const showDenied = ref(route.query.denied === '1')
@@ -150,7 +151,7 @@ function maybeDailyPrompt() {
   if (!store.loaded || !store.isOwner || !store.accountId) return
   if (!store.trialEnded && !store.isReadOnly) return
   if (currentPath.value === '/subscription' || addCardDialog.value) return
-  const today = new Date().toISOString().slice(0, 10)
+  const today = clinicToday(accountTimeZone.value)
   const key = `${DAILY_PROMPT_KEY}:${store.accountId}`
   try {
     if (localStorage.getItem(key) === today) return

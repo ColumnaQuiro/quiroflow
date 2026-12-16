@@ -14,6 +14,7 @@
 // Pure (tests/unit/care-plan-periods.test.ts). Dates are clinic days,
 // "YYYY-MM-DD", so the caller decides the zone; visits carry their own day.
 import { planVisitsPerPeriod, type PlanCadence } from './carePlanCadence'
+import { addDaysToDate, addMonthsToDate } from './clinicClock'
 
 export type PeriodStatus = 'completed' | 'scheduled' | 'behind' | 'current' | 'unscheduled'
 
@@ -34,20 +35,11 @@ export interface PeriodPlan extends PlanCadence {
   total_visits: number | null
 }
 
-function addDays(day: string, n: number): string {
-  const [y, m, d] = day.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
-}
-function addMonths(day: string, n: number): string {
-  const [y, m, d] = day.split('-').map(Number)
-  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate()
-  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10)
-}
 
 export function carePlanPeriods(plan: PeriodPlan, visits: { day: string; status: string }[], today: string): PlanPeriod[] {
   const perPeriod = planVisitsPerPeriod(plan)
   const every = Math.max(1, plan.frequency_value)
-  const startOf = (i: number) => (plan.frequency_unit === 'month' ? addMonths(plan.started_at, i * every) : addDays(plan.started_at, i * 7 * every))
+  const startOf = (i: number) => (plan.frequency_unit === 'month' ? addMonthsToDate(plan.started_at, i * every) : addDaysToDate(plan.started_at, i * 7 * every))
   let count: number
   if (plan.total_visits === null) {
     let current = 0
@@ -59,7 +51,7 @@ export function carePlanPeriods(plan: PeriodPlan, visits: { day: string; status:
   const out: PlanPeriod[] = []
   for (let i = 0; i < count; i++) {
     const start = startOf(i)
-    const end = addDays(startOf(i + 1), -1)
+    const end = addDaysToDate(startOf(i + 1), -1)
     // The last period may hold fewer than a full period's visits.
     const expected = plan.total_visits !== null && i === count - 1 ? plan.total_visits - perPeriod * (count - 1) : perPeriod
     const inside = visits.filter((v) => v.day >= start && v.day <= end)

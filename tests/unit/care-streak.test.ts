@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { achievements, addDays, careStreak, dayState, isoWeekday, thisWeek } from '../../utils/careStreak'
+import { achievements, careStreak, dayState, isoWeekday, thisWeek } from '../../utils/careStreak'
+import { addDaysToDate } from '../../utils/clinicClock'
 
 // Cuidarme's streak: one missed day a week is a "día libre" and does not
 // break it; a second one in the same week does; today is not a miss while it
 // is still today.
 
-const days = (from: string, n: number, skip: string[] = []) => new Set(Array.from({ length: n }, (_, i) => addDays(from, i)).filter((d) => !skip.includes(d)))
+const days = (from: string, n: number, skip: string[] = []) => new Set(Array.from({ length: n }, (_, i) => addDaysToDate(from, i)).filter((d) => !skip.includes(d)))
 
 describe('care streak', () => {
   it('knows Monday from Sunday', () => {

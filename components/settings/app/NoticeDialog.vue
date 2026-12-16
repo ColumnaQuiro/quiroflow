@@ -72,7 +72,7 @@ function defaultEnd() {
   return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`
 }
 const endsOn = ref(defaultEnd())
-const todayIso = new Date().toISOString().slice(0, 10)
+const todayIso = useClinicToday()
 const alsoPush = ref(false)
 
 const imagePath = ref<string | null>(null)

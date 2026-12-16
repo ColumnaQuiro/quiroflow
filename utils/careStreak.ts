@@ -3,19 +3,17 @@
 // something for themselves -- any home exercise ticked (patient_exercise_logs)
 // or any habit ticked (habit_checkins). Days are 'YYYY-MM-DD' in the
 // patient's own time zone; the caller turns timestamps into days. Shared by
-// the patient app and the staff record, so it imports nothing.
+// the patient app and the staff record, so it imports only the pure date
+// helpers of clinicClock.
 //
 // The rule that makes it humane: one missed day per week (Monday to Sunday)
 // does not break the streak. It is a "día libre", shown as such. A second
 // one in the same week does. Today does not count against anyone while it
 // is still today.
 
-export type Day = string
+import { addDaysToDate } from './clinicClock'
 
-export function addDays(day: Day, n: number): Day {
-  const [y, m, d] = day.split('-').map(Number)
-  return new Date(Date.UTC(y!, m! - 1, d! + n)).toISOString().slice(0, 10)
-}
+export type Day = string
 
 /** 1 = Monday ... 7 = Sunday. */
 export function isoWeekday(day: Day): number {
@@ -25,7 +23,7 @@ export function isoWeekday(day: Day): number {
 
 /** The Monday of the day's week: what makes two days "the same week". */
 export function weekStart(day: Day): Day {
-  return addDays(day, 1 - isoWeekday(day))
+  return addDaysToDate(day, 1 - isoWeekday(day))
 }
 
 /** A Date's calendar day where it is read (the phone's own clock). */
@@ -48,7 +46,7 @@ function runEndingAt(active: Set<Day>, end: Day, earliest: Day): { count: number
   let oldestDone: Day | null = null
   const free: Day[] = []
   const usedWeeks = new Set<Day>()
-  for (let d = end; d >= earliest; d = addDays(d, -1)) {
+  for (let d = end; d >= earliest; d = addDaysToDate(d, -1)) {
     if (active.has(d)) {
       count++
       oldestDone = d
@@ -73,7 +71,7 @@ function runs(active: Set<Day>, today: Day): { length: number; reached: Map<numb
   let reached = new Map<number, Day>()
   let usedWeeks = new Set<Day>()
   let pendingMiss = false
-  for (let d = days[0]!; d <= today; d = addDays(d, 1)) {
+  for (let d = days[0]!; d <= today; d = addDaysToDate(d, 1)) {
     if (active.has(d)) {
       length++
       reached.set(length, d)
@@ -102,7 +100,7 @@ export function careStreak(active: Set<Day>, today: Day): Streak {
   const best = Math.max(0, ...all.map((r) => r.length))
   if (!active.size) return { current: 0, free: [], best: 0 }
   const earliest = [...active].sort()[0]!
-  const end = active.has(today) ? today : addDays(today, -1)
+  const end = active.has(today) ? today : addDaysToDate(today, -1)
   const { count, free } = runEndingAt(active, end, earliest)
   return { current: count, free, best: Math.max(best, count) }
 }
@@ -120,7 +118,7 @@ export function dayState(day: Day, today: Day, active: Set<Day>, free: Day[]): D
 /** Monday to Sunday of today's week. */
 export function thisWeek(today: Day): Day[] {
   const monday = weekStart(today)
-  return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+  return Array.from({ length: 7 }, (_, i) => addDaysToDate(monday, i))
 }
 
 export interface AchievementInput {
@@ -160,12 +158,12 @@ function consecutive(days: Set<Day>, today: Day, n: number): { best: number; cur
   let prev: Day | null = null
   let reachedOn: Day | null = null
   for (const d of sorted) {
-    run = prev && addDays(prev, 1) === d ? run + 1 : 1
+    run = prev && addDaysToDate(prev, 1) === d ? run + 1 : 1
     if (run > best) best = run
     if (run === n && !reachedOn) reachedOn = d
     prev = d
   }
-  const current = prev && (prev === today || addDays(prev, 1) === today) ? run : 0
+  const current = prev && (prev === today || addDaysToDate(prev, 1) === today) ? run : 0
   return { best, current, reachedOn }
 }
 
@@ -197,6 +195,6 @@ export function achievements(input: AchievementInput): Achievement[] {
   add('habitos_semana', ['A week with all your habits', 'Una semana con todos tus hábitos'], habitRun.best >= 7, habitRun.reachedOn, habitRun.current, 7)
   if (input.sentTotal > 0) add('todo_leido', ['Everything your practitioner sent, read', 'Todo lo de tu profesional, leído'], input.sentRead >= input.sentTotal, null, input.sentRead, input.sentTotal)
   add('cien_dias', ['100 days looking after yourself', '100 días cuidándote'], doneDays.length >= 100, doneDays[99] ?? null, doneDays.length, 100)
-  add('un_ano', ['A year looking after yourself', 'Un año cuidándote'], sinceFirst >= 365 && active.size > 0, first ? addDays(first, 365) : null, sinceFirst, 365)
+  add('un_ano', ['A year looking after yourself', 'Un año cuidándote'], sinceFirst >= 365 && active.size > 0, first ? addDaysToDate(first, 365) : null, sinceFirst, 365)
   return list
 }

@@ -17,6 +17,7 @@ type ColumnKey = 'name' | 'phone' | 'email' | 'lastVisit' | 'nextVisit' | 'pract
 const props = defineProps<{ source: AudienceSource; counts?: { receive: number; left_out: number } | null }>()
 const emit = defineEmits<{ close: [] }>()
 const t = useT()
+const today = useClinicToday()
 const say = (p: Pair) => t(p[0], p[1])
 const { can } = usePermission()
 const logAccess = useAccessLog()
@@ -112,7 +113,7 @@ async function download() {
     const rows = await fetchForExport(who.value)
     const columns = COLUMNS.filter((c) => chosen.value.has(c.key))
     const table: SheetCell[][] = [columns.map((c) => say(c.label)), ...rows.map((r) => columns.map((c) => cell(r, c.key)))]
-    const stamp = new Date().toISOString().slice(0, 10)
+    const stamp = today.value
     const name = t('automation-patients', 'pacientes-automatizacion')
     const blob = format.value === 'xlsx' ? await sheetXlsx(table, t('Patients', 'Pacientes')) : sheetCsv(table)
     saveSheetFile(blob, `${name}-${stamp}.${format.value}`)

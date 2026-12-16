@@ -230,8 +230,8 @@ async function loadLocationHours(parsed: BookingInfo) {
 async function loadDayHours(parsed: BookingInfo) {
   const ids = parsed.team_members.map((m) => m.id)
   if (!ids.length) return
-  const from = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
-  const to = new Date(Date.now() + 400 * 86400000).toISOString().slice(0, 10)
+  const from = clinicDaysAgo(1)
+  const to = clinicDaysAgo(-400)
   const { data } = await supabase.rpc('get_practitioner_day_hours' as never, { p_team_member_ids: ids, p_from: from, p_to: to } as never)
   dayHours.value = (data as unknown as typeof dayHours.value | null) ?? []
 }

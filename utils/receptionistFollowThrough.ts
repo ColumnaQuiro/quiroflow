@@ -180,10 +180,30 @@ const PROMISE = new RegExp(String.raw`(?<![\p{L}])(?:${COLLEAGUE})(?![\p{L}])[^.
 export function colleaguePromise(text: string): string | null {
   for (const sentence of text.split(/(?<=[.!?;])\s+|\n+/)) {
     const s = sentence.trim()
-    if (s && PROMISE.test(s)) return s
+    if (!s || (AT_THE_VISIT.test(s) && !ACTS_NOW.test(s))) continue
+    if (PROMISE.test(s) || PASSED_ON.test(s)) return s
   }
   return null
 }
+
+// What the chiropractor will do at the visit itself is not a promise for
+// somebody to keep now: "Mi compañera la quiropráctica verá en la visita lo
+// que te pasa con la espalda" put a lead from an ad, who had just been
+// offered two times, on a person's task list (14 Dec 2026), and the desk
+// wrote to ask which time suited her.
+const AT_THE_VISIT = /(?<![\p{L}])(?:en|durante)\s+(?:la|tu)\s+(?:primera\s+)?(?:visita|consulta|sesi[oó]n|cita)(?![\p{L}])|(?<![\p{L}])at\s+(?:the|your)\s+(?:first\s+)?(?:visit|appointment|session)(?![\p{L}])/iu
+
+// Something a person does before the visit, even in a sentence about it.
+const ACTS_NOW = /(?<![\p{L}])(?:escribir|escribe|contestar|contesta|responder|responde|llamar|llama|confirmar|confirma|a[nñ]adir|a[nñ]ade|pasar|paso|reservar|reserva|cambiar|mover|write|call|confirm|add|book|move)\p{L}*/iu
+
+// Said as already done, and in English: "I have passed your request for a
+// later time that day to her, and she will write to you shortly" went out
+// with no task behind it; the owner saw it by chance 34 minutes later
+// (14 Dec 2026). "He pasado tu propuesta a mi compañera" is the same in
+// Spanish.
+const PASSED_ON = new RegExp(String.raw`(?<![\p{L}])(?:i(?:['’]ve|\s+have)?\s+)?(?:passed|forwarded|sent)\s+(?:it|this|that|your\s+\p{L}+)(?:[^.!?
+]{0,60}?)\s+(?:on\s+)?to\s+(?:her|him|them|${COLLEAGUE})(?![\p{L}])|(?<![\p{L}])(?:she|he|they)\s+will\s+(?:write|reply|answer|get\s+back|contact|call|message|be\s+in\s+touch)(?![\p{L}])|(?<![\p{L}])(?:he|hemos)\s+pasado\s+[^.!?
+]{0,60}?\s+a\s+(?:${COLLEAGUE})(?![\p{L}])|(?<![\p{L}])(?:se\s+lo|te\s+lo|lo|la|se\s+la)\s+(?:he|hemos)\s+pasado(?![\p{L}])`, 'iu')
 
 /** The handover note for a promise the reply made (colleaguePromise). */
 export function colleaguePromiseReason(sentence: string): string {

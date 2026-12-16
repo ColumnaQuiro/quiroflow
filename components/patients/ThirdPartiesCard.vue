@@ -70,7 +70,7 @@ watch(() => props.patientId, load)
 const canEdit = computed(() => can('billing_access') || can('patients_edit'))
 const visible = computed(() => loaded.value && (covers.value.length > 0 || thirdParties.value.some((tp) => tp.active)))
 const tpName = (id: string) => thirdParties.value.find((tp) => tp.id === id)?.name ?? '—'
-const today = computed(() => new Date().toISOString().slice(0, 10))
+const today = useClinicToday()
 
 const usedBy = (coverId: string) => charges.value.filter((c) => c.patient_third_party_id === coverId).length
 const warningsFor = (c: Cover) => (c.active ? coverWarnings(c, usedBy(c.id), today.value).map((w) => coverWarningText(w, t)) : [])

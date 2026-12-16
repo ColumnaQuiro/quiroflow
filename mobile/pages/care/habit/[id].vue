@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEFAULT_PLACE_RADIUS, HABIT_KINDS, habitTimes, kindLabel, newHabit, type Habit, type HabitDays, type HabitKind, type HabitPlace } from '../../../../utils/habits'
+import { DEFAULT_PLACE_RADIUS, HABIT_KINDS, habitTimes, habitKindLabel, newHabit, type Habit, type HabitDays, type HabitKind, type HabitPlace } from '../../../../utils/habits'
 
 // Creating or changing one of "Mis hábitos": which habit, how many times a
 // day, between which hours, which days -- and optionally only while the
@@ -125,12 +125,12 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
 </script>
 
 <template>
-  <PatientScreen :title="isNew ? t('New habit', 'Nuevo hábito') : kindLabel(form.kind, lang)" back="/care/habits" :back-label="t('My habits', 'Mis hábitos')">
+  <PatientScreen :title="isNew ? t('New habit', 'Nuevo hábito') : habitKindLabel(form.kind, lang)" back="/care/habits" :back-label="t('My habits', 'Mis hábitos')">
     <form class="flex flex-col gap-5" data-cy="habit-form" @submit.prevent="submit">
       <fieldset>
         <legend class="mb-2 text-[10.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Habit', 'Hábito') }}</legend>
         <div class="flex flex-wrap gap-1.5">
-          <button v-for="k in kinds" :key="k" type="button" class="h-9 rounded-ctl border px-3 text-[13px] font-normal" :class="chip(form.kind === k)" :aria-pressed="form.kind === k" :data-cy="`habit-kind-${k}`" @click="pickKind(k)">{{ kindLabel(k, lang) }}</button>
+          <button v-for="k in kinds" :key="k" type="button" class="h-9 rounded-ctl border px-3 text-[13px] font-normal" :class="chip(form.kind === k)" :aria-pressed="form.kind === k" :data-cy="`habit-kind-${k}`" @click="pickKind(k)">{{ habitKindLabel(k, lang) }}</button>
         </div>
         <input v-if="form.kind === 'otro'" v-model="form.label" type="text" :placeholder="t('What is it?', '¿Qué es?')" class="mt-2 h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[15px]" data-cy="habit-label" />
       </fieldset>

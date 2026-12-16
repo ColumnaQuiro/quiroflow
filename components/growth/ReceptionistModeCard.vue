@@ -70,6 +70,24 @@ function statusLabel(channel: ReceptionistChannel) {
   return channel.statusLabel
 }
 
+// Who it answers: everyone, or leads only (answers_patients). A clinic coming
+// from an agency receptionist is used to one that talks to new enquiries and
+// leaves its patients to the front desk.
+const AUDIENCES: { key: 'all' | 'leads'; label: string; detail: string; test: string }[] = [
+  { key: 'all', label: t('Leads and patients', 'Leads y pacientes'), detail: t('It answers new enquiries and the messages of your patients.', 'Contesta a las consultas nuevas y a los mensajes de tus pacientes.'), test: 'audience-all' },
+  {
+    key: 'leads',
+    label: t('Leads only', 'Solo leads'),
+    detail: t('It answers only people who are not patients yet. Messages from patients are left to the team; you can still ask it for a draft in the Inbox.', 'Solo contesta a quien aún no es paciente. Los mensajes de pacientes quedan para el equipo; en la Bandeja puedes seguir pidiéndole un borrador.'),
+    test: 'audience-leads',
+  },
+]
+const audience = computed(() => (props.config.answersPatients === false ? 'leads' : 'all'))
+function chooseAudience(next: 'all' | 'leads') {
+  if (next === audience.value || props.saving) return
+  void props.save({ answersPatients: next === 'all' })
+}
+
 const noLiveChannel = computed(() => props.config.enabled && !props.channels.some((c) => c.status === 'connected'))
 </script>
 
@@ -123,6 +141,22 @@ const noLiveChannel = computed(() => props.config.enabled && !props.channels.som
           'Aun así, se calla en una conversación en la que alguien de la clínica ha escrito en la última hora, envía como mucho 8 mensajes al día por conversación y pasa a una persona lo que cubre una regla de escalado, con una nota en la conversación.',
         ) }}
       </p>
+    </div>
+
+    <div v-if="mode !== 'off'" role="radiogroup" :aria-label="t('Who it answers', 'A quién contesta')" class="flex flex-col border-t border-line-divider pt-3" data-test="answering-audience">
+      <span class="mb-1 text-[13px] font-semibold text-ink-900">{{ t('Who it answers', 'A quién contesta') }}</span>
+      <label
+        v-for="a in AUDIENCES"
+        :key="a.key"
+        class="flex cursor-pointer items-start gap-2.5 border-b border-line-row py-2.5 last:border-b-0"
+        :data-test="a.test"
+      >
+        <input type="radio" name="answering-audience" :value="a.key" :checked="audience === a.key" :disabled="saving" class="mt-0.5 accent-ink-900" @change="chooseAudience(a.key)">
+        <span class="flex min-w-0 flex-col gap-0.5">
+          <span class="text-[13.5px] text-ink-900" :class="audience === a.key ? 'font-medium' : 'font-normal'">{{ a.label }}</span>
+          <span class="text-[12.5px] leading-[1.45] text-ink-muted">{{ a.detail }}</span>
+        </span>
+      </label>
     </div>
 
     <div class="flex flex-col pt-3">

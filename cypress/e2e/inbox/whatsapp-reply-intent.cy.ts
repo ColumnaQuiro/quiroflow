@@ -87,7 +87,7 @@ function seed(confirmationStatus: 'pending' | 'confirmed' | null, then: (appoint
   phone = `6${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`
   appSecret = Array.from({ length: APP_SECRET_LENGTH }, () => Math.floor(Math.random() * 16).toString(16)).join('')
 
-  cy.seedStaffAccount().then((account) => {
+  cy.seedStaffAccount({ comped: true }).then((account) => {
     cy.task('db:createPatient', {
       accountId: account.accountId,
       clinicId: account.clinicId,
@@ -185,7 +185,7 @@ describe('Who may post to the WhatsApp webhook', () => {
     // cannot act for a clinic other than its own even though the body names
     // one -- the flaw the old code had, where the body decided everything.
     seed(null, (appointmentId) => {
-      cy.seedStaffAccount().then((other) => {
+      cy.seedStaffAccount({ comped: true }).then((other) => {
         cy.task<{ token: string }>('db:createApiToken', { accountId: other.accountId, scopes: ['whatsapp:webhook'] }).then((tok) => {
           // 401, not a quiet 200: a forwarder pointed at the wrong clinic is
           // misconfigured, and answering "fine" is how that goes unnoticed.

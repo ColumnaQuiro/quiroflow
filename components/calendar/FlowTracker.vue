@@ -14,6 +14,9 @@ export interface FlowRow {
   stage: AppointmentStage
   /** "llegó 17:36 · cita 18:00 · debe 40,00 €". */
   sub: string
+  /** Charged already, still open (utils/visitCharging chargeLeavesVisitOpen):
+   *  in session, the step left is to finish it, not to charge. */
+  paid?: boolean
 }
 
 // loading: today's visits have not arrived yet -- the columns keep their
@@ -31,6 +34,8 @@ const columns = computed(() => {
   if (!props.marksSession && !inSession.length) return [arrived]
   return [arrived, { key: 'withp' as const, dot: 'bg-info-accent', title: t('In session', 'En consulta'), rows: inSession, action: t('Charge', 'Cobrar'), arrow: false }]
 })
+// «En consulta» charges -- unless they paid on arrival, when it finishes.
+const actionOf = (col: { key: string; action: string }, r: FlowRow) => (col.key === 'withp' && r.paid ? t('Finish', 'Terminar') : col.action)
 </script>
 
 <template>
@@ -52,14 +57,14 @@ const columns = computed(() => {
           <button
             type="button"
             data-cy="flow-advance"
-            :aria-label="`${col.action}: ${privacy ? '' : r.name}`"
-            :title="col.action"
+            :aria-label="`${actionOf(col, r)}: ${privacy ? '' : r.name}`"
+            :title="actionOf(col, r)"
             class="flex min-h-9 touch:min-h-11 min-w-9 touch:min-w-11 shrink-0 items-center justify-center border-l border-line-row px-2 text-[12.5px] font-normal hover:bg-surface-subtle"
             :class="col.arrow ? 'text-brand-text' : 'text-success-text'"
             @click="emit('advance', r.id)"
           >
             <svg v-if="col.arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6" /></svg>
-            <template v-else>{{ col.action }}</template>
+            <template v-else>{{ actionOf(col, r) }}</template>
           </button>
         </li>
       </ul>

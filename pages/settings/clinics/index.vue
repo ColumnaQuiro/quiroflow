@@ -80,7 +80,7 @@ onMounted(async () => {
 })
 
 function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·'
+  return nameInitials(name) || '·'
 }
 
 function metaLine(c: ClinicRow) {

@@ -4,7 +4,7 @@
 
 describe('Data and developer settings', () => {
   it('lists Import and Files under Data, Webhooks under Developers, and sends the old pages to Files', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/files')
       cy.get('[data-cy="files-settings"][data-ready="true"]')
@@ -22,7 +22,7 @@ describe('Data and developer settings', () => {
   })
 
   it('counts the files that came across without content, and links to the importer that fetches them', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Pedro', lastName: 'Sanz' }).then((p) => {
         const base = { accountId: account.accountId, patientId: p.id }
         cy.task('db:createPatientFile', { ...base, fileName: 'Radiografia.pdf', storagePath: null, externalReference: '4411' })
@@ -52,7 +52,7 @@ describe('Data and developer settings', () => {
   })
 
   it('says under each import step how many records it has brought across', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ana', externalReference: 'PH-100' })
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Luis', externalReference: 'PH-101' })
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Typed by hand' })
@@ -79,7 +79,7 @@ describe('Data and developer settings', () => {
   })
 
   it('makes a token in a side panel, shows it once, and revokes it through a dialog', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/developers')
       cy.get('[data-cy="developers-settings"][data-ready="true"]')
@@ -103,7 +103,7 @@ describe('Data and developer settings', () => {
   })
 
   it('rotates a token: the new one shown once, the old one kept for the grace period', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task<{ token: string }>('db:createApiToken', { accountId: account.accountId, scopes: ['patients:read'] }).then(({ token: oldRaw }) => {
         const call = (raw: string) => cy.request({ url: '/api/public/v1/patients', headers: { Authorization: `Bearer ${raw}` }, failOnStatusCode: false }).its('status')
 
@@ -141,7 +141,7 @@ describe('Data and developer settings', () => {
   })
 
   it('adds an endpoint, logs what the database sends it, and deletes it through a dialog', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/webhooks')
       cy.get('[data-cy="webhooks-settings"][data-ready="true"]')
@@ -176,7 +176,7 @@ describe('Data and developer settings', () => {
   })
 
   it('keeps Webhooks for whoever can see API & Tokens, not whoever can import', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setRolePermissions', { accountId: account.accountId, roleName: 'Front Desk', patch: { settings_access: true, data_admin: true, developers_access: false } })
       const email = `datanodev-${Date.now()}@example.test`
       const password = 'Test1234!'

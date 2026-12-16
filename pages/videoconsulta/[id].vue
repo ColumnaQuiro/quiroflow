@@ -67,7 +67,7 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => clearInterval(timer))
 
-const patientName = computed(() => [visit.value?.patients?.first_name, visit.value?.patients?.last_name].filter(Boolean).join(' '))
+const patientName = computed(() => fullNameOf(visit.value?.patients))
 const when = computed(() => (visit.value ? `${formatWeekdayDate(visit.value.starts_at)} · ${formatTime(visit.value.starts_at)}–${formatTime(visit.value.ends_at)}` : ''))
 const visitMeta = computed(() => [visit.value?.appointment_types?.name, t('Video call', 'Videoconsulta')].filter(Boolean).join(' · '))
 const patientLink = computed(() => (video.value && import.meta.client ? `${window.location.origin}/v/${video.value.join_code}` : ''))

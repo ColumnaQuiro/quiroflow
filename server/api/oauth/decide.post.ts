@@ -15,6 +15,9 @@ export default defineEventHandler(async (event) => {
     return { redirect_url: data.redirect_url }
   }
 
+  if (caller.trialAccount) {
+    throw createError({ statusCode: 403, statusMessage: 'AI assistants can be connected once the clinic subscribes, not during the free trial.' })
+  }
   if (!caller.canConnect) {
     throw createError({ statusCode: 403, statusMessage: 'Your role does not allow connecting AI assistants.' })
   }

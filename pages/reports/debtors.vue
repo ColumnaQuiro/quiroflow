@@ -84,7 +84,7 @@ const totalOwed = computed(() => debtors.value.reduce((sum, p) => sum + owedCent
 
 function patientName(id: string) {
   const p = patientsById.value.get(id)
-  return p ? `${p.first_name} ${p.last_name}` : '—'
+  return p ? fullNameOf(p) : '—'
 }
 
 // What "Download PDF" reads: the sections below marked data-pdf-block,

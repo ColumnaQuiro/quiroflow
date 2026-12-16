@@ -44,6 +44,7 @@ type Patient = Pick<
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 // Home exercises the clinic switched off (Settings › Clinic type) cannot be assigned in bulk.
 const clinicType = useClinicType()
@@ -283,7 +284,7 @@ async function loadPatients() {
       if (!pp || pp.is_closed || pp.patient_id === s.patient_id) continue
       const left = pp.sessions_total - pp.sessions_used
       if (left <= 0) continue
-      const owner = pp.patients ? `${pp.patients.first_name} ${pp.patients.last_name ?? ''}`.trim() : ''
+      const owner = pp.patients ? fullNameOf(pp.patients) : ''
       const line = owner
         ? t(`${pp.package_name} shared by ${owner} · ${left} of ${pp.sessions_total} left`, `${pp.package_name} de ${owner} · quedan ${left} de ${pp.sessions_total}`)
         : t(`${pp.package_name} · ${left} of ${pp.sessions_total} left`, `${pp.package_name} · quedan ${left} de ${pp.sessions_total}`)
@@ -1070,7 +1071,7 @@ function tagTone(tag: string) {
       <button
         type="button"
         data-cy="patients-export"
-        :disabled="exporting"
+        :disabled="exporting || exportsBlocked"
         :aria-label="exporting ? t('Exporting…', 'Exportando…') : t('Export patients', 'Exportar pacientes')"
         :data-tip="exporting ? t('Exporting…', 'Exportando…') : t('Export patients', 'Exportar pacientes')"
         class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
@@ -1081,6 +1082,7 @@ function tagTone(tag: string) {
           <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
         </svg>
       </button>
+      <ExportTrialTip />
       <button
         type="button"
         data-cy="patients-import"
@@ -1706,7 +1708,7 @@ function tagTone(tag: string) {
                 <td class="px-3 py-2.5 text-right">
                   <PatientsRowActions
                     :patient-id="patient.id"
-                    :patient-name="`${patient.first_name} ${patient.last_name}`"
+                    :patient-name="fullNameOf(patient)"
                     :can-contact="!patient.is_minor"
                   />
                 </td>

@@ -31,7 +31,7 @@ function send(body: Record<string, unknown>) {
 
 function setup(then: (account: Account, local: string) => void) {
   const local = `6${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`
-  cy.seedStaffAccount().then((account) => {
+  cy.seedStaffAccount({ comped: true }).then((account) => {
     cy.task('db:setWhatsappPhoneNumberId', { accountId: account.accountId, phoneNumberId: `pnid-${Date.now()}-${Math.floor(Math.random() * 1e9)}` })
     cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'wa-test-token' })
     cy.task<{ token: string }>('db:createApiToken', { accountId: account.accountId, scopes: ['whatsapp:send'] }).then((tok) => {

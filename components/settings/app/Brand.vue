@@ -61,7 +61,7 @@ const previewLogo = computed(() => {
   return p ? supabase.storage.from('clinic-logos').getPublicUrl(p).data.publicUrl : null
 })
 const shownName = computed(() => name.value?.trim() || store.accountName || t('Your clinic', 'Tu clínica'))
-const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase())
+const initials = computed(() => nameInitials(shownName.value))
 const euros = (cents: number) => formatEur(cents).replace(/[,.]00(?=\s?€)/, '')
 </script>
 

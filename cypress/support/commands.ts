@@ -155,6 +155,7 @@ Cypress.Commands.add('seedStaffAccount', (overrides: Partial<{
   accountName: string
   clinicName: string
   ownerName: string
+  comped: boolean
 }> = {}) => {
   const stamp = Date.now() + '-' + Math.floor(Math.random() * 100000)
   const payload = {
@@ -169,8 +170,18 @@ Cypress.Commands.add('seedStaffAccount', (overrides: Partial<{
   // would 402 -- and a suite that has to opt in to the product it is testing
   // is one bad default away from testing nothing. Specs that care about NOT
   // having it turn it off explicitly with db:setGrowthAddon.
+  //
+  // A seeded account is a free trial, and a free trial cannot take its data
+  // out: no exports, no public API, no AI assistant (dataExportBlocked in
+  // utils/billing.ts). A spec that exercises one of those asks for
+  // `{ comped: true }`, which is what lifts it in production too; a spec that
+  // then needs the account NOT to have something sets comped back to false
+  // alongside the status it wants.
   return cy.task<StaffAccount>('db:createStaffAccount', payload).then((account) => {
-    return cy.task('db:setGrowthAddon', { accountId: account.accountId, enabled: true }).then(() => account)
+    return cy
+      .task('db:setGrowthAddon', { accountId: account.accountId, enabled: true })
+      .then(() => (overrides.comped ? cy.task('db:setComped', { accountId: account.accountId, comped: true }) : null))
+      .then(() => account)
   })
 })
 
@@ -241,6 +252,7 @@ declare global {
           accountName: string
           clinicName: string
           ownerName: string
+          comped: boolean
         }>,
       ): Chainable<StaffAccount>
       setSubscriptionStatus(accountId: string, status: 'trialing' | 'active' | 'past_due' | 'locked' | 'canceled'): Chainable<void>

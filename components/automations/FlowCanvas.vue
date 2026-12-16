@@ -104,7 +104,7 @@ function onWheel(e: WheelEvent) {
 
 // ---- what each node says
 const problemSteps = computed(() => new Set(b.problems.value.map((p) => p.stepId).filter(Boolean)))
-const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)} %` : '—')
+const pct = (part: number, whole: number) => formatPercent(part, whole)
 
 function statsLine(stepId: string, type: string): string {
   const s = b.stats.value.steps[stepId]

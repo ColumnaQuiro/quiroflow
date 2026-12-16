@@ -46,7 +46,7 @@ const t = useT()
 function hhmm(iso: string) {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
-const nameOf = (v: Visit) => `${v.patients?.first_name ?? ''} ${v.patients?.last_name ?? ''}`.trim()
+const nameOf = (v: Visit) => fullNameOf(v.patients)
 const shortNameOf = (v: Visit) => `${v.patients?.first_name ?? ''} ${(v.patients?.last_name ?? '').split(' ')[0] ?? ''}`.trim()
 
 const kicker = computed(() =>

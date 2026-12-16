@@ -32,6 +32,7 @@ interface GeneratedExport {
 
 const supabase = useSupabaseClient()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 const logAccess = useAccessLog()
 
@@ -154,7 +155,7 @@ async function ensureBalancesLoaded() {
 }
 
 function label(p: PatientRow) {
-  return `${p.first_name} ${p.last_name ?? ''}`.trim()
+  return fullNameOf(p)
 }
 const ageOf = (p: PatientRow) => patientAge(p.date_of_birth)
 const memberById = computed(() => new Map(teamMembers.value.map((m) => [m.id, m.full_name])))
@@ -493,7 +494,8 @@ const fieldId = useId()
             <p v-if="exportError" role="alert" class="text-[12.5px] text-danger-text">{{ exportError }}</p>
             <p v-else-if="dataType === 'appointments'" class="text-[12.5px] text-ink-muted2">{{ dateRange ? t('Each row: date, patient, DNI/NIE, practitioner and what was charged.', 'Cada fila: fecha, paciente, DNI/NIE, profesional y lo cobrado.') : t('Choose the period first.', 'Elige primero el periodo.') }}</p>
             <p v-else class="text-[12.5px] text-ink-muted2" data-cy="data-export-count" :data-count="matchingPatients.length">{{ t(`${matchingPatients.length} patient${matchingPatients.length === 1 ? '' : 's'} match${matchingPatients.length === 1 ? 'es' : ''} right now`, `${matchingPatients.length} paciente${matchingPatients.length === 1 ? '' : 's'} coincide${matchingPatients.length === 1 ? '' : 'n'} ahora mismo`) }}</p>
-            <UiBtn variant="primary" :disabled="!EXPORTABLE.includes(dataType) || (dataType === 'appointments' && !dateRange) || generating" data-cy="data-export-generate" @click="generateExport">{{ generating ? t('Generating…', 'Generando…') : t('Generate Export', 'Generar exportación') }}</UiBtn>
+            <UiBtn variant="primary" :disabled="!EXPORTABLE.includes(dataType) || (dataType === 'appointments' && !dateRange) || generating || exportsBlocked" data-cy="data-export-generate" @click="generateExport">{{ generating ? t('Generating…', 'Generando…') : t('Generate Export', 'Generar exportación') }}</UiBtn>
+            <ExportTrialTip />
           </div>
         </div>
 
@@ -520,7 +522,7 @@ const fieldId = useId()
                 <p class="truncate text-[13px] font-normal text-ink-900">{{ exp.dataTypeLabel }} — {{ t(`${exp.rowCount} row${exp.rowCount === 1 ? '' : 's'}`, `${exp.rowCount} fila${exp.rowCount === 1 ? '' : 's'}`) }}</p>
                 <p class="truncate text-[12px] text-ink-muted2">{{ exp.filterSummary }} · {{ new Date(exp.generatedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }}</p>
               </div>
-              <UiBtn variant="ghost" size="sm" class="shrink-0" data-pdf-skip @click="redownload(exp)">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
+              <UiBtn variant="ghost" size="sm" class="shrink-0" data-pdf-skip :disabled="exportsBlocked" @click="redownload(exp)">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
             </li>
           </ul>
         </div>

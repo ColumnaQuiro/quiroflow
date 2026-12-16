@@ -62,7 +62,7 @@ onBeforeUnmount(() => timer && clearInterval(timer))
 function hhmm(d: Date | string) {
   return new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
-const nameOf = (v: Visit) => `${v.patients?.first_name ?? ''} ${v.patients?.last_name ?? ''}`.trim()
+const nameOf = (v: Visit) => fullNameOf(v.patients)
 
 // --- Antes -------------------------------------------------------------------
 const beforeOpen = ref(false)

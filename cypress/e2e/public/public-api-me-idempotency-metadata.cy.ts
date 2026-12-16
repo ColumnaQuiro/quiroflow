@@ -7,7 +7,7 @@ const HOUR = 3600 * 1000
 
 describe('Public API: /me, Idempotency-Key and metadata', () => {
   beforeEach(() => {
-    cy.seedStaffAccount().as('acct')
+    cy.seedStaffAccount({ comped: true }).as('acct')
   })
 
   function headers(account: any, scopes: string[]) {

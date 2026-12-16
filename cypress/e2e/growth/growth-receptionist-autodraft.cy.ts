@@ -29,7 +29,7 @@ describe('Who the receptionist drafts for without being asked', () => {
   let account: SeededAccount
 
   beforeEach(() => {
-    cy.seedStaffAccount().then((seeded) => {
+    cy.seedStaffAccount({ comped: true }).then((seeded) => {
       account = seeded as SeededAccount
       // Logged in because the ai-state route below is a staff route. Without
       // this it 401s, no lead ever reaches 'handling', and every assertion
@@ -259,7 +259,7 @@ describe('The receptionist drafts for leads who write in on WhatsApp', () => {
   beforeEach(() => {
     phoneNumberId = `pnid-${Date.now()}-${Math.floor(Math.random() * 1e9)}`
     appSecret = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('')
-    cy.seedStaffAccount().then((seeded) => {
+    cy.seedStaffAccount({ comped: true }).then((seeded) => {
       account = seeded as SeededAccount
       cy.task('db:setWhatsappAppSecret', { accountId: account.accountId, appSecret })
       cy.task('db:setWhatsappPhoneNumberId', { accountId: account.accountId, phoneNumberId })
@@ -352,7 +352,7 @@ describe('The receptionist answers one conversation per call', () => {
   let account: SeededAccount
 
   beforeEach(() => {
-    cy.seedStaffAccount().then((a) => {
+    cy.seedStaffAccount({ comped: true }).then((a) => {
       account = a
       cy.task('db:setReceptionistEnabled', { accountId: a.accountId, enabled: true })
     })

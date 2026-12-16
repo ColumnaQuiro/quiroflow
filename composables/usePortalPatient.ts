@@ -51,7 +51,7 @@ export function usePortalPatient() {
     const m = family.me.value
     return m ? { id: m.patientId, first_name: m.firstName, last_name: m.lastName } : null
   })
-  const fullName = computed(() => [patient.value?.first_name, patient.value?.last_name].filter(Boolean).join(' '))
+  const fullName = computed(() => fullNameOf(patient.value))
   const initials = computed(() =>
     [patient.value?.first_name?.[0], patient.value?.last_name?.[0]].filter(Boolean).join('').toUpperCase(),
   )

@@ -104,6 +104,7 @@ const leadConfig = {
   afterHours: true,
   missedCallTextBack: false,
   answerDuringHours: true,
+  answersPatients: true,
   noReplyPhrases: [],
   monthlyReplyLimit: null,
   reactivationAppointmentTypeId: null,

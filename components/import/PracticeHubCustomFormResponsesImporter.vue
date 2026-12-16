@@ -111,7 +111,7 @@ async function run(conn: { baseUrl: string; apiKey: string; appDetails: string }
         .order('id').range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
       for (const p of data ?? [])
         if (p.external_reference)
-          ourPatientByRef.set(p.external_reference, { id: p.id, label: `${p.first_name} ${p.last_name ?? ''}`.trim() })
+          ourPatientByRef.set(p.external_reference, { id: p.id, label: fullNameOf(p) })
       if (!data || data.length < PAGE_SIZE) break
     }
 

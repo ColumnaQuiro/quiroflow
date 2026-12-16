@@ -118,7 +118,7 @@ async function toggle(task: TaskRow) {
 }
 
 function who(task: TaskRow) {
-  if (task.patients) return `${task.patients.first_name} ${task.patients.last_name ?? ''}`.trim()
+  if (task.patients) return fullNameOf(task.patients)
   if (task.leads) return task.leads.full_name
   return ''
 }

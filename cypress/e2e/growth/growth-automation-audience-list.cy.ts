@@ -26,7 +26,7 @@ describe('Automation audience list and export', () => {
   let account: SeededAccount
 
   beforeEach(() => {
-    cy.seedStaffAccount().then((seeded) => {
+    cy.seedStaffAccount({ comped: true }).then((seeded) => {
       account = seeded as unknown as SeededAccount
       cy.login(account.email, account.password)
     })

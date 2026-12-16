@@ -26,6 +26,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ update: [patch: AudienceSegmentDraft] }>()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 
 const source = computed(() => ({ segment: props.segment, isMarketing: props.isMarketing, channels: props.channels }))
 const { asSegmentFilters } = useAudiencePatients(source)
@@ -73,7 +74,7 @@ const BTN = 'text-[12.5px] font-normal text-brand-text underline-offset-2 hover:
   <div class="flex flex-col gap-1.5" data-test="audience-tools">
     <div v-if="!bare" class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <button type="button" :class="BTN" data-test="audience-view" @click="open = 'table'">{{ t('See the patients', 'Ver los pacientes') }}</button>
-      <button type="button" :class="BTN" data-test="audience-export-open" @click="openExport(false)">{{ t('Export', 'Exportar') }}</button>
+      <span class="inline-flex items-center"><button type="button" :class="BTN" class="disabled:pointer-events-none disabled:opacity-50" :disabled="exportsBlocked" data-test="audience-export-open" @click="openExport(false)">{{ t('Export', 'Exportar') }}</button><ExportTrialTip /></span>
       <button v-if="byFilters" type="button" :class="BTN" data-test="audience-save" @click="startSave">{{ t('Save as segment', 'Guardar como segmento') }}</button>
       <button type="button" :class="BTN" data-test="audience-load-open" @click="open = 'load'">{{ t('Load a segment', 'Cargar un segmento') }}</button>
     </div>

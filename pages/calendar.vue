@@ -5,6 +5,7 @@ import { dateKeyFor, dayHoursOn, dayKeyFor, hasBusinessHoursConfigured, hoursKno
 import type { AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { isBirthdayOn } from '~/utils/birthday'
 import { appointmentStage, isProcessedVisit, isUnprocessedVisit, matchesFilter, needsNextBookingFlag, nextStepWithin, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
+import { completeVisit } from '~/utils/completeVisit'
 import { calendarNoteSource, practitionerBadgeLabels, shortPatientName } from '~/utils/appointmentBlock'
 import { bonoForVisit, type VisitPayment } from '~/utils/visitPayment'
 import { listDayCloseState, listPaymentTotals, type ListAction, type ListDayClose, type ListVisit } from '~/utils/calendarList'
@@ -438,7 +439,7 @@ function toListVisit(a: AppointmentRow): ListVisit {
   return {
     id: a.id,
     patientId: a.patient_id,
-    patientName: `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim(),
+    patientName: fullNameOf(a.patients),
     startsAt: a.starts_at,
     endsAt: a.ends_at,
     typeName: a.appointment_types?.name ?? null,
@@ -664,7 +665,7 @@ watch(
     if (route.query.patient !== id) return
     // &repeat=plan: "Reservar las visitas del plan" -- the panel starts
     // repeating by the patient's care plan.
-    bookingFor.value = data ? { id: data.id, name: `${data.first_name} ${data.last_name ?? ''}`.trim(), followPlan: route.query.repeat === 'plan' } : null
+    bookingFor.value = data ? { id: data.id, name: fullNameOf(data), followPlan: route.query.repeat === 'plan' } : null
   },
   { immediate: true },
 )
@@ -1455,18 +1456,23 @@ const flowRows = computed<FlowRow[]>(() =>
     .map((a) => ({ a, stage: stageOf(a) }))
     .filter(({ stage }) => stage === 'arrived' || stage === 'withp')
     .map(({ a, stage }) => {
-      const name = `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim()
+      const name = fullNameOf(a.patients)
       // In at the check-in, or -- marked under a later step only -- at the
       // first of those it has.
       const inAt = a.checked_in_at ?? a.flow_with_practitioner_at ?? a.flow_checkout_at
       const booked = formatTime(a.starts_at)
       const owed = todayOwedByPatient.value[a.patient_id] ?? 0
+      // Charged on arrival and still here (chargeLeavesVisitOpen): known
+      // where the visit's payment was read with the grid; otherwise «Cobrar»
+      // opens the checkout, which offers «Cerrar la visita» for a paid one.
+      const paid = chargedOf(a) === true
       const parts =
         stage === 'withp' && a.flow_with_practitioner_at
           ? [t(`since ${formatTime(a.flow_with_practitioner_at)} · booked ${booked}`, `desde las ${formatTime(a.flow_with_practitioner_at)} · cita ${booked}`)]
           : [inAt ? t(`arrived ${formatTime(inAt)} · booked ${booked}`, `llegó ${formatTime(inAt)} · cita ${booked}`) : t(`booked ${booked}`, `cita ${booked}`)]
-      if (owed > 0) parts.push(t(`owes ${formatEur(owed)}`, `debe ${formatEur(owed)}`))
-      return { id: a.id, name, stage, sub: parts.join(' · ') }
+      if (paid) parts.push(t('paid', 'pagada'))
+      else if (owed > 0) parts.push(t(`owes ${formatEur(owed)}`, `debe ${formatEur(owed)}`))
+      return { id: a.id, name, stage, sub: parts.join(' · '), paid }
     }),
 )
 
@@ -1486,6 +1492,19 @@ async function advanceFromFlow(id: string) {
   // A clinic that marks «En consulta»: a patient waiting goes in first.
   if (nextStepWithin(stageOf(appt), clinicCal.settings.value.flowSteps) === 'withp') {
     await listWrite(id, { flow_with_practitioner_at: new Date().toISOString() })
+    return
+  }
+  // In session and paid on arrival: «Terminar» closes it, as the app's
+  // "Finish visit" does -- nothing is left to charge.
+  if (stageOf(appt) === 'withp' && chargedOf(appt) === true) {
+    const { completedNow, error } = await completeVisit(supabase, id)
+    if (error) {
+      console.error('calendar flow: finish failed', error)
+      openCheckout(appt)
+      return
+    }
+    if (completedNow) fire('appointment.completed', { patientId: appt.patient_id, appointmentId: id })
+    await reloadAfterChange({ money: false })
     return
   }
   if (can('billing_access')) openCheckout(appt)
@@ -2255,7 +2274,7 @@ function buildBlockView(appt: AppointmentRow): BlockView {
   // text stays the hover card's and the panel's.
   return applyCalendarAvisos({
     id: appt.id,
-    name: `${appt.patients?.first_name ?? ''} ${appt.patients?.last_name ?? ''}`.trim(),
+    name: fullNameOf(appt.patients),
     shortName: shortPatientName(appt.patients?.first_name, appt.patients?.last_name),
     firstName: appt.patients?.first_name?.trim(),
     lastName: appt.patients?.last_name?.trim(),
@@ -3050,7 +3069,7 @@ function openDayView(day: Date) {
 function placeRowLabel(a: AppointmentRow): string {
   if (a._class) return a.appointment_types?.name ?? t('Group session', 'Sesión en grupo')
   if (a._movedFrom) return `${movedMarkerName(a)} · ${movedMarkerLabel(a)}`
-  return `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim() || t('No patient', 'Sin paciente')
+  return fullNameOf(a.patients) || t('No patient', 'Sin paciente')
 }
 function openEditModal(appointment: AppointmentRow, tab: 'summary' | 'billing' = 'summary') {
   closeHoverCardNow()
@@ -3081,7 +3100,7 @@ async function onCreated(booked?: { patientId: string; practitionerId: string; a
   if (!pinned || !booked?.patientId || readOnly.value) return
   const { data } = await supabase.from('patients').select('first_name, last_name').eq('id', booked.patientId).maybeSingle()
   if (!data) return
-  bookAgain.value = { ...booked, name: `${data.first_name} ${data.last_name ?? ''}`.trim() }
+  bookAgain.value = { ...booked, name: fullNameOf(data) }
 }
 
 // --- Drag-to-move / drag-to-resize ---
@@ -3535,7 +3554,7 @@ function startReschedule(appt: {
   reschedulingAppointment.value = {
     id: appt.id,
     patientId: appt.patient_id,
-    patientName: appt.patients ? `${appt.patients.first_name} ${appt.patients.last_name ?? ''}`.trim() : '',
+    patientName: appt.patients ? fullNameOf(appt.patients) : '',
     appointmentTypeName: appt.appointment_types?.name ?? null,
     startsAt: appt.starts_at,
     endsAt: appt.ends_at,
@@ -4596,14 +4615,14 @@ function freedSlotsFor(dayKey: string, roomId: string) {
   )
 }
 function freedSlotLabel(o: WaitlistOffer) {
-  const who = `${o.patients?.first_name ?? ''} ${o.patients?.last_name ?? ''}`.trim() || t('the waitlist', 'la lista de espera')
+  const who = fullNameOf(o.patients) || t('the waitlist', 'la lista de espera')
   return t(`Slot offered to ${who}`, `Hueco ofrecido a ${who}`)
 }
 // "Moved to Thu 1 Oct 10:00" on the marker left at a visit's old slot --
 // same day reads as just the time.
 function movedMarkerName(m: AppointmentRow) {
   if (settings.privacyMode) return t('Moved', 'Movida')
-  return `${m.patients?.first_name ?? ''} ${m.patients?.last_name ?? ''}`.trim()
+  return fullNameOf(m.patients)
 }
 function movedMarkerLabel(m: AppointmentRow) {
   const to = new Date(m._movedTo!)
@@ -5240,7 +5259,7 @@ function showNowLineOn(day: Date) {
     <div v-else-if="pickingNextFor" class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-line bg-brand-tint px-6" data-cy="pick-next-banner">
       <p class="truncate text-[13px] text-brand-text">
         <span class="font-normal">{{ t('Next visit', 'Próxima cita') }}</span>
-        {{ pickingNextFor.patients ? `${pickingNextFor.patients.first_name} ${pickingNextFor.patients.last_name ?? ''}`.trim() : '' }}<template v-if="pickingNextFor.appointment_types?.name"> · {{ pickingNextFor.appointment_types.name }}</template> —
+        {{ pickingNextFor.patients ? fullNameOf(pickingNextFor.patients) : '' }}<template v-if="pickingNextFor.appointment_types?.name"> · {{ pickingNextFor.appointment_types.name }}</template> —
         {{ t('go to any day and click a free slot to pick its time.', 've a cualquier día y haz clic en un hueco libre para elegir la hora.') }}
       </p>
       <button type="button" class="shrink-0 rounded-ctlSm border border-brand/30 px-2.5 py-1 text-[12.5px] font-normal text-brand-text hover:bg-surface" data-cy="pick-next-cancel" @click="cancelPickNext">

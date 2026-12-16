@@ -13,7 +13,7 @@ useDismissOnOutside(root, open)
 const many = computed(() => store.clinics.length > 1)
 const name = computed(() => store.currentClinic?.name ?? t('Clinic', 'Clínica'))
 const initials = computed(() =>
-  (store.currentClinic?.name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'CL',
+  nameInitials(store.currentClinic?.name ?? '') || 'CL',
 )
 
 function select(id: string) {

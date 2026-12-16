@@ -43,8 +43,12 @@ describe('Settings list pages', () => {
           expect([...$rows].map((r) => `${r.getAttribute('data-name')}:${r.getAttribute('data-status')}`)).to.deep.equal(names)
         })
 
+      // Every account starts with its fixed patient option, at the top: it
+      // can be renamed and moved, never switched off.
       // Status in words; no counts and no bin, whether or not anybody has it.
-      expectOrder(['Cartel del barrio:active', 'Radio local:active'])
+      expectOrder(['Paciente:active', 'Cartel del barrio:active', 'Radio local:active'])
+      cy.get('[data-cy="source-row"][data-name="Paciente"] [data-cy="source-status"]').should('have.text', 'Always on')
+      cy.get('[data-cy="source-row"][data-name="Paciente"] [data-cy="source-toggle"]').should('not.exist')
       cy.get('[data-cy="source-row"][data-name="Cartel del barrio"] [data-cy="source-status"]').should('have.text', 'Active')
       cy.get('[data-cy="settings-list"]').should('not.contain', 'patient')
       cy.get('[data-cy="source-delete"]').should('not.exist')
@@ -52,11 +56,11 @@ describe('Settings list pages', () => {
       // A new option goes last, and is moved up with its handle.
       cy.get('[data-cy="source-add"]').click()
       cy.get('[data-cy="source-new-name"]').type('Folleto{enter}')
-      expectOrder(['Cartel del barrio:active', 'Radio local:active', 'Folleto:active'])
+      expectOrder(['Paciente:active', 'Cartel del barrio:active', 'Radio local:active', 'Folleto:active'])
       cy.get('[data-cy="source-row"][data-name="Folleto"] [data-cy="source-drag-handle"]').trigger('keydown', { key: 'ArrowUp' })
-      expectOrder(['Cartel del barrio:active', 'Folleto:active', 'Radio local:active'])
+      expectOrder(['Paciente:active', 'Cartel del barrio:active', 'Folleto:active', 'Radio local:active'])
       cy.get('[data-cy="source-row"][data-name="Folleto"] [data-cy="source-drag-handle"]').trigger('keydown', { key: 'ArrowUp' })
-      expectOrder(['Folleto:active', 'Cartel del barrio:active', 'Radio local:active'])
+      expectOrder(['Paciente:active', 'Folleto:active', 'Cartel del barrio:active', 'Radio local:active'])
       // How many saves that took is not fixed: the seeded options have no
       // order, so adding one renumbers the list first. cy.task does not retry,
       // so read the table until the last save has landed.
@@ -71,7 +75,7 @@ describe('Settings list pages', () => {
           }
         })
       }
-      savedOrder(['Folleto', 'Cartel del barrio', 'Radio local'])
+      savedOrder(['Paciente', 'Folleto', 'Cartel del barrio', 'Radio local'])
 
       // Renaming takes the patients who have it along.
       cy.get('button[aria-label="Rename Cartel del barrio"]').click()
@@ -84,7 +88,7 @@ describe('Settings list pages', () => {
 
       // Off with the eye: to the end, inactive, and still on the patient.
       cy.get('[data-cy="source-row"][data-name="Cartel"] [data-cy="source-toggle"]').click()
-      expectOrder(['Folleto:active', 'Radio local:active', 'Cartel:inactive'])
+      expectOrder(['Paciente:active', 'Folleto:active', 'Radio local:active', 'Cartel:inactive'])
       cy.get('[data-cy="source-row"][data-name="Cartel"] [data-cy="source-status"]').should('have.text', 'Inactive')
       cy.get('[data-cy="source-row"][data-name="Cartel"] [data-cy="source-drag-handle"]').should('not.exist')
 
@@ -93,14 +97,14 @@ describe('Settings list pages', () => {
       cy.clickUntil('[data-cy=new-menu]', '[data-cy=new-menu-patient]')
       cy.get('[data-cy=new-menu-patient]').click()
       cy.get('#referral-source option').should(($o) => {
-        expect([...$o].map((o) => (o as HTMLOptionElement).value)).to.deep.equal(['', 'Folleto', 'Radio local'])
+        expect([...$o].map((o) => (o as HTMLOptionElement).value)).to.deep.equal(['', 'Paciente', 'Folleto', 'Radio local'])
       })
 
       // The same eye brings it back, at the end of the active ones.
       cy.visit('/settings/referral-sources')
       cy.get('[data-cy="settings-list"][data-ready="true"]')
       cy.get('[data-cy="source-row"][data-name="Cartel"] [data-cy="source-toggle"]').click()
-      expectOrder(['Folleto:active', 'Radio local:active', 'Cartel:active'])
+      expectOrder(['Paciente:active', 'Folleto:active', 'Radio local:active', 'Cartel:active'])
     })
   })
 

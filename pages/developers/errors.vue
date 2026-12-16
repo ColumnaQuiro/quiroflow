@@ -43,6 +43,14 @@ const CODES = computed(() => [
     ),
   },
   {
+    status: '403',
+    code: 'trial_account',
+    when: tr(
+      'The clinic is on its free trial. The API — like exports — turns on as soon as it subscribes; no new token is needed.',
+      'La clínica está en su prueba gratuita. La API, como las exportaciones, se activa en cuanto se suscribe; no hace falta un token nuevo.',
+    ),
+  },
+  {
     status: '404',
     code: 'not_found',
     when: tr(

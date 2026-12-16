@@ -154,7 +154,7 @@ async function send() {
 }
 
 const clinicName = computed(() => store.accountName || t('Your clinic', 'Tu clínica'))
-const initials = computed(() => clinicName.value.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase())
+const initials = computed(() => nameInitials(clinicName.value))
 const seg = 'inline-flex rounded-ctl bg-surface-subtle p-[3px]'
 const segBtn = (on: boolean) => ['h-8 rounded-[6px] px-3.5 text-[14px] touch:h-10', on ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-900']
 const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-ink-500'

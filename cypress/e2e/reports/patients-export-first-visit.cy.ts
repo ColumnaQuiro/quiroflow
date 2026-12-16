@@ -11,7 +11,7 @@ const at = (offset: number) => new Date(`${day(offset)}T10:00:00`).toISOString()
 
 describe('Patients export by first visit', () => {
   it('lists only the patients whose first visit falls in the period, with origin and who referred them', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       const base = { accountId: account.accountId, clinicId: account.clinicId }
       cy.task<{ id: string }>('db:createPatient', { ...base, firstName: 'Marta', lastName: 'Antigua' }).then((old) => {
         cy.task<{ id: string }>('db:createPatient', { ...base, firstName: 'Nora', lastName: 'Nueva', referralSource: 'Otro paciente' }).then((fresh) => {

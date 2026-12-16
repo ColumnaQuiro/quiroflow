@@ -27,7 +27,7 @@ const at = (date: string, hhmm: string) => new Date(wallClockToUtc(date, hhmm, M
 
 describe('Online booking: the other clinic, and staff who have left', () => {
   beforeEach(() => {
-    cy.seedStaffAccount().as('acct')
+    cy.seedStaffAccount({ comped: true }).as('acct')
     cy.get('@acct').then((account: any) => {
       // Monday to Friday, 08:00-19:00.
       cy.task('db:enableOnlineBooking', { clinicId: account.clinicId })
@@ -87,7 +87,7 @@ describe('Online booking: the other clinic, and staff who have left', () => {
   it("does not read another account's practitioner through a clinic that takes bookings", () => {
     const tue = nextDay('tue')
     cy.get('@acct').then((account: any) => {
-      cy.seedStaffAccount().then((stranger: any) => {
+      cy.seedStaffAccount({ comped: true }).then((stranger: any) => {
         cy.task<{ id: string }>('db:createPatient', { accountId: stranger.accountId, clinicId: stranger.clinicId, firstName: 'Ajeno' }).then((p) => {
           cy.task('db:createAppointment', { accountId: stranger.accountId, clinicId: stranger.clinicId, patientId: p.id, practitionerId: stranger.teamMemberId, startsAt: at(tue, '10:00') })
         })

@@ -42,6 +42,7 @@ interface ContactLogRow {
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 const { planWord } = useClinicType()
 const { formatShortDate } = useDates()
@@ -408,7 +409,7 @@ function initials(r: { first_name: string | null; last_name: string | null }) {
   return ((r.first_name?.[0] ?? '') + (r.last_name?.[0] ?? '')).toUpperCase() || '?'
 }
 function fullName(r: { first_name: string | null; last_name: string | null }) {
-  return `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim()
+  return fullNameOf(r)
 }
 function longDate(iso: string | null) {
   if (!iso) return t('N/A', 'N/D')
@@ -785,13 +786,14 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
           type="button"
           data-cy="recalls-export"
           :class="ICON_BTN"
-          :disabled="exporting"
+          :disabled="exporting || exportsBlocked"
           :aria-label="t('Export CSV', 'Exportar CSV')"
           :data-tip="exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV')"
           @click="exportCsv"
         >
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="h-4 w-4"><path d="M8 10V2.25M4.75 5.25L8 2.25l3.25 3" /><path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" /></svg>
         </button>
+        <ExportTrialTip v-if="tab === 'queue'" />
       </div>
 
       <RecallsLatePlans v-if="tab === 'late'" class="mt-5" @count="lateCount = $event" />

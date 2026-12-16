@@ -59,7 +59,7 @@ async function change() {
     <span
       aria-hidden="true"
       class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[12.5px] font-semibold text-brand-on"
-    >{{ clinic.clinicName.value.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() }}</span>
+    >{{ nameInitials(clinic.clinicName.value) }}</span>
     <div class="min-w-0 flex-1">
       <p class="truncate text-[14px] font-normal text-ink-900">{{ clinic.clinicName.value }}</p>
       <p class="truncate text-[12px] text-ink-muted">{{ t('Clinic code', 'Código') }}: {{ clinic.code.value }}</p>

@@ -1,11 +1,12 @@
 import { invoiceDueCents, settleInvoiceIfCovered } from '../utils/settleInvoice'
 import { chargeBonoVisit } from '../utils/bonoVisitInvoice'
-import { bonoNextSessionCents, creditExceedsSpendable, isVisitUpcoming, lineItemsTotalCents, linePriceChangeable, newVisitReceiptStatus, openingPaymentRows, receiptStatusAfterLinesChange, visitLineMissing, visitReceiptEditable } from '../utils/visitCharging'
+import { bonoNextSessionCents, chargeLeavesVisitOpen, creditExceedsSpendable, isVisitUpcoming, lineItemsTotalCents, linePriceChangeable, newVisitReceiptStatus, openingPaymentRows, receiptStatusAfterLinesChange, visitLineMissing, visitReceiptEditable } from '../utils/visitCharging'
 import { completeVisit } from '../utils/completeVisit'
 import { ledgerDrawCents } from '../utils/owing'
 import { recordBonoSale, type SoldBono } from '../utils/bonoSale'
 import { bonoIsExpired, bonoLocalToday } from '../utils/bonoExpiry'
 import type { AppointmentOpenData } from './useAppointmentOpen'
+import { useCalendarClinicSettings } from './useCalendarClinicSettings'
 
 // Charging one visit: raising its invoice, adding and removing lines, drawing
 // it from a bono, and taking payment for it -- with the factura, the credit
@@ -76,6 +77,8 @@ export interface VisitBonoOption { id: string; package_name: string; sessions_us
 export function useVisitCharging(ctx: VisitChargingContext) {
   const supabase = useSupabaseClient()
   const open = useAppointmentOpen()
+  // Whether the clinic marks «En consulta», for completeUnlessAhead. Cached per account.
+  const clinicCalendar = useCalendarClinicSettings(computed(() => toValue(ctx.accountId)))
   const { fire } = useAutomations()
   const { issueFactura } = useFacturas()
   const t = useT()
@@ -191,11 +194,20 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   // A read that fails says nothing about whether it happened, and
   // isVisitUpcoming(null) is false -- so a failure is not taken as "it did":
   // it stays open, and the checkout offers to close it later.
+  //
+  // Nor one charged on arrival in a clinic that marks «En consulta», before
+  // they have gone in (utils/visitCharging chargeLeavesVisitOpen): it stays
+  // in «Hoy en la clínica» in the order they came, paid, and is closed with
+  // «Terminar» after the session -- or by the cash close.
   async function completeUnlessAhead(): Promise<{ completedNow: boolean }> {
-    const { data, error: readError } = await supabase.from('appointments').select('starts_at, checked_in_at').eq('id', appointmentId()).maybeSingle()
+    const [{ data, error: readError }, steps] = await Promise.all([
+      supabase.from('appointments').select('starts_at, checked_in_at, flow_with_practitioner_at').eq('id', appointmentId()).maybeSingle(),
+      clinicCalendar.ensure().then((s) => s.flowSteps).catch(() => [] as string[]),
+    ])
     if (readError || !data) return { completedNow: false }
     appointmentIsUpcoming.value = isVisitUpcoming(data)
     if (appointmentIsUpcoming.value) return { completedNow: false }
+    if (chargeLeavesVisitOpen(steps, data)) return { completedNow: false }
     return completeVisit(supabase, appointmentId())
   }
 

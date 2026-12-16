@@ -14,7 +14,8 @@ import { visitAttended, visitRows } from '~/utils/visitsExport'
 const MAX_DAYS = 366
 
 export default defineEventHandler(async (event) => {
-  const { supabase, teamMember } = await requirePermission(event, 'reports_access')
+  const { supabase, teamMember, subscription } = await requirePermission(event, 'reports_access')
+  assertDataExportAllowed(subscription)
   const body = await readBody<{ from?: string; to?: string; allStatuses?: boolean }>(event)
   const iso = /^\d{4}-\d{2}-\d{2}$/
   if (!body?.from || !body.to || !iso.test(body.from) || !iso.test(body.to) || body.to < body.from) {

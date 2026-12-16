@@ -17,6 +17,7 @@ type StatusFilter = 'all' | 'unpaid' | 'paid' | 'void'
 const supabase = useSupabaseClient()
 const route = useRoute()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 const { can } = usePermission()
 const toast = useToast()
@@ -156,7 +157,7 @@ async function loadStats() {
     patient?: { first_name: string; last_name: string | null } | null
   }
   counts.value = { all: stats.counts?.all ?? 0, unpaid: stats.counts?.unpaid ?? 0, paid: stats.counts?.paid ?? 0, void: stats.counts?.void ?? 0 }
-  patientName.value = stats.patient ? [stats.patient.first_name, stats.patient.last_name].filter(Boolean).join(' ') : ''
+  patientName.value = stats.patient ? fullNameOf(stats.patient) : ''
 }
 
 onMounted(() => {
@@ -255,7 +256,7 @@ async function exportCsv() {
     const body = rows.map((r) => [
       r.invoice_number,
       r.created_at.slice(0, 10),
-      [r.patients?.first_name, r.patients?.last_name].filter(Boolean).join(' '),
+      fullNameOf(r.patients),
       statusLabel(r.status),
       (r.total_cents / 100).toFixed(2).replace('.', ','),
     ])
@@ -401,7 +402,7 @@ const emptyState = computed(() => {
           <button
             type="button"
             data-cy="billing-export"
-            :disabled="exporting"
+            :disabled="exporting || exportsBlocked"
             :aria-label="exporting ? t('Exporting…', 'Exportando…') : t('Export receipts', 'Exportar recibos')"
             :data-tip="exporting ? t('Exporting…', 'Exportando…') : t('Export receipts', 'Exportar recibos')"
             class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
@@ -412,6 +413,7 @@ const emptyState = computed(() => {
               <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
             </svg>
           </button>
+          <ExportTrialTip />
         </div>
       </div>
 

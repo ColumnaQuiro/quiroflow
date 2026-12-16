@@ -78,7 +78,7 @@ watch([tab, person], async () => {
 }, { immediate: true })
 const month = ref(clinicDateOf(new Date(), timeZone.value).slice(0, 7))
 
-const initials = computed(() => (person.value?.full_name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·')
+const initials = computed(() => nameInitials(person.value?.full_name ?? '') || '·')
 function roleLabel(name: string) {
   return name === 'Owner' ? t('Owner', 'Propietario') : name === 'Practitioner' ? t('Practitioner', 'Profesional') : name === 'Front Desk' ? t('Front Desk', 'Recepción') : name
 }

@@ -7,7 +7,7 @@ const madridDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Eu
 
 describe('Registro de jornada', () => {
   function clinicWithFisio() {
-    return cy.seedStaffAccount().then((account) => {
+    return cy.seedStaffAccount({ comped: true }).then((account) => {
       const email = `jornada-${Date.now()}@example.test`
       const password = 'valencia2026'
       return cy

@@ -70,7 +70,7 @@ describe('Automatic confirmations and reminders', () => {
   })
 
   it('confirms a booking from the public page once, however many times it is asked', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setAutomaticMessages', { accountId: account.accountId })
       templates()
       patient(account).then((p) =>
@@ -86,7 +86,7 @@ describe('Automatic confirmations and reminders', () => {
   })
 
   it('records nothing as sent when nothing could be sent', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setAutomaticMessages', { accountId: account.accountId })
       templates()
       // No number to send to.
@@ -104,7 +104,7 @@ describe('Automatic confirmations and reminders', () => {
   })
 
   it('records nothing as sent when Meta refuses the send', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setAutomaticMessages', { accountId: account.accountId })
       cy.task('db:startMetaGraphStub', { failSends: true, templates: [{ name: 'confirmacion_cita', language: 'es', status: 'APPROVED', body: 'Hola {{1}}.' }] })
       patient(account).then((p) =>
@@ -118,7 +118,7 @@ describe('Automatic confirmations and reminders', () => {
   })
 
   it('sends the approved language of a template, never a rejected one', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setAutomaticMessages', { accountId: account.accountId, templateLanguage: 'en' })
       templates([
         { name: 'confirmacion_cita', language: 'es', status: 'REJECTED', body: 'Hola {{1}}.' },
@@ -134,7 +134,7 @@ describe('Automatic confirmations and reminders', () => {
   })
 
   it('confirms a booking made through the API', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setAutomaticMessages', { accountId: account.accountId })
       templates()
       patient(account).then((p) =>
@@ -155,7 +155,7 @@ describe('Automatic confirmations and reminders', () => {
   })
 
   it('confirms a booking from the patient app, which calls nothing afterwards, from the cron', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setAutomaticMessages', { accountId: account.accountId })
       templates()
       patient(account).then((p) =>
@@ -173,7 +173,7 @@ describe('Automatic confirmations and reminders', () => {
   })
 
   it('reminds a visit booked inside its reminder window, unless its confirmation went out', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setAutomaticMessages', { accountId: account.accountId, confirmation: false, reminder: true, reminderDaysBefore: 1 })
       templates()
       patient(account).then((p) =>
@@ -194,7 +194,7 @@ describe('Automatic confirmations and reminders', () => {
   })
 
   it("reminds each patient at their own number of hours, falling back to the clinic's day before at 10:00, once", () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setAutomaticMessages', { accountId: account.accountId, confirmation: false, reminder: true, reminderDaysBefore: 1 })
       templates()
       // Booked a week ago, so none of these is "booked inside its reminder time".
@@ -245,7 +245,7 @@ describe('Automatic confirmations and reminders', () => {
   })
 
   it('neither confirms nor reminds an appointment the clinic deleted', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setAutomaticMessages', { accountId: account.accountId, confirmation: true, reminder: true, reminderDaysBefore: 1 })
       templates()
       patient(account).then((p) =>

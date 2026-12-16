@@ -35,7 +35,7 @@ onMounted(async () => {
     supabase.from('appointments').select(visitCols).eq('patient_id', props.patientId).is('deleted_at', null).not('status', 'in', '(cancelled,no_show)').lt('starts_at', now).order('starts_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('recall_candidates').select('days_since_last_appointment').eq('patient_id', props.patientId).maybeSingle(),
   ])
-  name.value = p.data ? `${p.data.first_name} ${p.data.last_name ?? ''}`.trim() : ''
+  name.value = p.data ? fullNameOf(p.data) : ''
   const n = (numbers.data ?? []).find((x) => x.is_whatsapp) ?? numbers.data?.[0]
   phone.value = n?.number ?? null
   next.value = (upcoming.data as unknown as Visit) ?? null

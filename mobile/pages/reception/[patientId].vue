@@ -81,7 +81,7 @@ async function submit() {
   await loadCurrent()
 }
 
-const initials = computed(() => (lock.value?.clinicName ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase())
+const initials = computed(() => nameInitials(lock.value?.clinicName ?? ''))
 </script>
 
 <template>

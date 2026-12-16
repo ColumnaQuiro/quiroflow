@@ -452,7 +452,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
       .map(({ patients: owner, ...p }) => ({
         ...p,
         shared: true,
-        ownerName: owner ? `${owner.first_name} ${owner.last_name ?? ''}`.trim() : undefined,
+        ownerName: owner ? fullNameOf(owner) : undefined,
       }))
     // Sessions left is not the only thing that makes a bono live: a bono
     // PracticeHub has closed keeps whatever was on its counter when it was

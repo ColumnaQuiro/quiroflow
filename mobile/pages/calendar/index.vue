@@ -996,7 +996,7 @@ watch([loading, day, view], async ([l]) => {
 
 const timeLabel = (iso: string) => clinicTimeLabel(new Date(iso), tz.value)
 const { privacy, shown, togglePrivacy } = usePrivacyMode()
-const nameOf = (a: Appointment) => `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim()
+const nameOf = (a: Appointment) => fullNameOf(a.patients)
 const practitionerName = (id: string | null) => practitioners.value.find((p) => p.id === id)?.full_name ?? null
 // On the whole clinic each tile carries its practitioner's initials in their
 // colour, and each tab carries the same badge, so the tab row is the legend,

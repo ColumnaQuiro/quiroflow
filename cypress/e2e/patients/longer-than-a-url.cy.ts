@@ -27,7 +27,7 @@ describe('A patient list longer than one request can name', () => {
   }
 
   it('exports the right balance for a debtor among 320 others', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:seedManyPatients', { accountId: account.accountId, clinicId: account.clinicId, count: 320 })
       // First by name, so first in the export -- inside the first chunk of
       // ids, which is the one a 300-id chunk lost whole.
@@ -55,7 +55,7 @@ describe('A patient list longer than one request can name', () => {
   })
 
   it('filters to 230 patients in credit', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:seedManyPatients', { accountId: account.accountId, clinicId: account.clinicId, count: 260, creditCount: 230 })
 
       cy.login(account.email, account.password)
@@ -75,7 +75,7 @@ describe('A patient list longer than one request can name', () => {
   })
 
   it('finds every patient whose phone matches, when that is hundreds', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       // Numbers 600000000..600000249: "600" is in every one of them and in
       // none of the names, so each match below came through the phone.
       cy.task('db:seedManyPatients', { accountId: account.accountId, clinicId: account.clinicId, count: 250 })
@@ -102,7 +102,7 @@ describe('A patient list longer than one request can name', () => {
   // with the numbers. A patient created first and given a second number after
   // is the path a seeded-in-one-go list never takes.
   it('finds a patient by a number added after the patient was created', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Tarde', lastName: 'Telefono', phone: '611000001' }).then(
         (patient: any) => {
           cy.task('db:addPatientContactNumber', { accountId: account.accountId, patientId: patient.id, number: '622987654' })

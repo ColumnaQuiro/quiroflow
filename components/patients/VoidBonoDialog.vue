@@ -59,7 +59,7 @@ async function familyBonos(): Promise<BonoVoidCandidate[]> {
     .order('purchased_at', { ascending: false })
   return (data ?? []).map(({ patients: owner, ...b }) => ({
     ...b,
-    ownerName: owner ? `${owner.first_name} ${owner.last_name ?? ''}`.trim() : undefined,
+    ownerName: owner ? fullNameOf(owner) : undefined,
   }))
 }
 

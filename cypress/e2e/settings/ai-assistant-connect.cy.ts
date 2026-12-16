@@ -42,7 +42,7 @@ function mcp(token: string, body: Record<string, unknown>) {
 
 describe('Connecting an AI assistant', () => {
   it('lets an owner connect one that reads the clinic, read-only, until they disconnect it', () => {
-    cy.seedStaffAccount({ clinicName: 'Centro Asistente' }).then((account) => {
+    cy.seedStaffAccount({ comped: true, clinicName: 'Centro Asistente' }).then((account) => {
       cy.login(account.email, account.password)
       startAuthorization('Cypress assistant').then((auth) => {
         cy.intercept('POST', '/api/oauth/decide').as('decide')
@@ -94,7 +94,7 @@ describe('Connecting an AI assistant', () => {
   it('refuses an assistant approved around the consent page', () => {
     // supabase-js can approve an authorization by itself; nothing then records
     // it, so the session it makes is not one /api/mcp accepts.
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       startAuthorization('Unrecorded assistant').then((auth) => {
         cy.task<string>('oauth:approveDirectly', { email: account.email, password: account.password, authorizationId: auth.authorizationId }).then((redirectUrl) => {
           exchange(auth, redirectUrl).then((token) => {
@@ -109,7 +109,7 @@ describe('Connecting an AI assistant', () => {
   })
 
   it("does not offer Allow to someone whose role doesn't include it", () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       const email = `ai-front-desk-${Date.now()}@example.test`
       const password = 'Test-password-123'
       cy.task('db:createTeamMemberWithRole', {

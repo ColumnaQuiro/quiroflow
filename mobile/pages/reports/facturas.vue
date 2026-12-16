@@ -95,7 +95,7 @@ async function load() {
 const allowed = computed(() => !!context.value && canOpen('/reports/facturas'))
 watch([allowed, range], ([ok]) => { if (ok) load() }, { immediate: true })
 
-const recipientOf = (r: FacturaRow) => r.recipient_name || `${r.patients?.first_name ?? ''} ${r.patients?.last_name ?? ''}`.trim()
+const recipientOf = (r: FacturaRow) => r.recipient_name || fullNameOf(r.patients)
 const nifOf = (r: FacturaRow) => r.recipient_nif || (r.kind === 'full' ? (r.patients?.national_id ?? '') : '')
 
 function asGestoria(r: FacturaRow): GestoriaFactura {

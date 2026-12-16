@@ -22,6 +22,7 @@ import { facturaBookRows, ivaSummary, KIND_ES, type GestoriaFactura } from '~/ut
 
 const supabase = useSupabaseClient()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const { labelFor, ensureLoaded } = usePaymentMethods()
 const logAccess = useAccessLog()
 const tz = DEFAULT_CLINIC_TIMEZONE
@@ -121,7 +122,7 @@ async function load() {
 }
 watch(range, load, { immediate: true })
 
-const recipientOf = (r: FacturaRow) => r.recipient_name || `${r.patients?.first_name ?? ''} ${r.patients?.last_name ?? ''}`.trim()
+const recipientOf = (r: FacturaRow) => r.recipient_name || fullNameOf(r.patients)
 const nifOf = (r: FacturaRow) => r.recipient_nif || (r.kind === 'full' ? (r.patients?.national_id ?? '') : '')
 
 function asGestoria(r: FacturaRow): GestoriaFactura {
@@ -211,7 +212,8 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="facturas-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
         <UiDateRangeSelect v-model="range" />
-        <UiBtn variant="secondary" size="sm" :disabled="loading || !filtered.length" data-pdf-skip data-cy="facturas-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
+        <UiBtn variant="secondary" size="sm" :disabled="loading || !filtered.length || exportsBlocked" data-pdf-skip data-cy="facturas-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
+        <ExportTrialTip data-pdf-skip />
       </div>
 
       <p v-if="failed" class="mt-4 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13.5px] text-danger-text">

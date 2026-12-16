@@ -157,7 +157,7 @@ onMounted(async () => {
   loading.value = false
 })
 
-const nameOf = (p: { first_name: string; last_name: string | null } | null) => `${p?.first_name ?? ''} ${p?.last_name ?? ''}`.trim()
+const nameOf = (p: { first_name: string; last_name: string | null } | null) => fullNameOf(p)
 // A waitlist entry whose patient this person cannot see still holds its place
 // in the queue; it is just not named.
 const waitingName = (p: WaitingEntry['patients']) => nameOf(p) || t('someone on the waitlist', 'alguien de la lista de espera')

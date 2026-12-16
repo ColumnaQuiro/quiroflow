@@ -17,6 +17,7 @@ type Pair = readonly [string, string]
 const props = withDefaults(defineProps<{ source: AudienceSource; title?: string; canExport?: boolean }>(), { title: undefined, canExport: true })
 const emit = defineEmits<{ close: []; export: [] }>()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const say = (p: Pair) => t(p[0], p[1])
 const { preference } = useLang()
 const locale = computed(() => uiLocaleTag(preference.value))
@@ -157,7 +158,8 @@ const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
           </p>
         </div>
         <div class="flex shrink-0 items-center gap-2">
-          <UiBtn v-if="canExport" size="sm" data-test="audience-table-export" @click="emit('export')">
+          <ExportTrialTip v-if="canExport" />
+          <UiBtn v-if="canExport" size="sm" :disabled="exportsBlocked" data-test="audience-table-export" @click="emit('export')">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>
             {{ t('Export', 'Exportar') }}
           </UiBtn>

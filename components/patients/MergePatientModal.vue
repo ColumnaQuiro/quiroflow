@@ -55,7 +55,7 @@ const error = ref('')
 const mine = ref<Holdings | null>(null)
 const theirs = ref<Holdings | null>(null)
 
-const fullName = (p: { first_name: string; last_name: string | null }) => `${p.first_name} ${p.last_name ?? ''}`.trim()
+const fullName = (p: { first_name: string; last_name: string | null }) => fullNameOf(p)
 
 const survivor = computed(() => (keep.value === 'current' ? props.patient : selected.value))
 const duplicate = computed(() => (keep.value === 'current' ? selected.value : props.patient))

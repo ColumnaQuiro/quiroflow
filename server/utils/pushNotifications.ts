@@ -8,6 +8,30 @@ import { isUnregisteredPushToken } from './pushTokenFailure'
 import { familyPushReach, familyPushTitle, guardianLinkStands } from '~/utils/familyPush'
 import { initialOf, pushMessageFor, pushSends, sharedPushTokens, type PushAccountLine, type PushNotificationContent, type PushSender } from './pushMessage'
 
+// A read filtered by `.in(...)` carries its whole list in the URL, and past a
+// few kilobytes PostgREST's gateway answers 414 (Sentry JAVASCRIPT-NUXT-41,
+// 15 Dec 2026, on device_push_tokens). supabase-js returns that as
+// `{ data: null, error }`, so a push to that many people read no tokens and
+// quietly reached none of them. Read long lists in slices instead.
+// FCM tokens are ~160 characters, so they go in smaller slices than uuids.
+const IN_SLICE_UUIDS = 150
+const IN_SLICE_TOKENS = 30
+
+async function readIn<T>(
+  values: string[],
+  size: number,
+  read: (slice: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  what: string,
+): Promise<T[]> {
+  const out: T[] = []
+  for (let i = 0; i < values.length; i += size) {
+    const { data, error } = await read(values.slice(i, i + size))
+    if (error) console.error(`[push] could not read ${what}`, error.message)
+    out.push(...(data ?? []))
+  }
+  return out
+}
+
 // Push notification for a new inbound message (WhatsApp or in-app), to
 // every team member who can see the Inbox -- the owner (bypasses all
 // permission checks, see has_permission()) plus anyone whose role has
@@ -117,8 +141,8 @@ async function accountLines(
   const lines = new Map<string, PushAccountLine>()
   if (userIds.length === 0) return lines
   try {
-    const { data: members } = await supabase.from('team_members').select('user_id, account_id, accounts(name)').in('user_id', userIds)
-    const accountIds = [...new Set((members ?? []).map((m) => m.account_id))]
+    const members = await readIn(userIds, IN_SLICE_UUIDS, (ids) => supabase.from('team_members').select('user_id, account_id, accounts(name)').in('user_id', ids), 'account names')
+    const accountIds = [...new Set(members.map((m) => m.account_id))]
     const { data: clinics } = accountIds.length
       ? await supabase.from('clinics').select('account_id, logo_storage_path').in('account_id', accountIds).is('archived_at', null).order('name')
       : { data: [] }
@@ -128,7 +152,7 @@ async function accountLines(
         logoByAccount.set(c.account_id, supabase.storage.from('clinic-logos').getPublicUrl(c.logo_storage_path).data.publicUrl)
       }
     }
-    for (const m of members ?? []) {
+    for (const m of members) {
       const name = (m.accounts as { name: string } | null)?.name
       if (!m.user_id || !name || lines.has(m.user_id)) continue
       lines.set(m.user_id, { name, logoUrl: logoByAccount.get(m.account_id) ?? null })
@@ -231,16 +255,13 @@ export async function sendPushToUsers(
     account = raw as unknown as ServiceAccount
   }
 
-  const { data: tokens } = await supabase.from('device_push_tokens').select('user_id, fcm_token').in('user_id', userIds)
-  if (!tokens || tokens.length === 0) return { attempted: 0, delivered: 0 }
+  const tokens = await readIn([...new Set(userIds)], IN_SLICE_UUIDS, (ids) => supabase.from('device_push_tokens').select('user_id, fcm_token').in('user_id', ids), 'device tokens')
+  if (tokens.length === 0) return { attempted: 0, delivered: 0 }
 
   // Which of these devices other logins use as well, and what each login's
   // account is called there (server/utils/pushMessage.ts).
-  const { data: sameDevices } = await supabase
-    .from('device_push_tokens')
-    .select('user_id, fcm_token')
-    .in('fcm_token', [...new Set(tokens.map((t) => t.fcm_token))])
-  const shared = sharedPushTokens(sameDevices ?? [])
+  const sameDevices = await readIn([...new Set(tokens.map((t) => t.fcm_token))], IN_SLICE_TOKENS, (slice) => supabase.from('device_push_tokens').select('user_id, fcm_token').in('fcm_token', slice), 'shared devices')
+  const shared = sharedPushTokens(sameDevices)
   const lines = await accountLines(supabase, [...new Set(tokens.filter((t) => shared.has(t.fcm_token)).map((t) => t.user_id))])
   const sends = pushSends(tokens, shared, lines)
 
@@ -273,8 +294,10 @@ export async function sendPushToUsers(
   // The app registers a fresh one when it is next opened. Best-effort.
   const gone = results.filter((r) => !r.ok && isUnregisteredPushToken(r.error)).map((r) => r.token)
   if (gone.length > 0) {
-    const { error } = await supabase.from('device_push_tokens').delete().in('fcm_token', gone)
-    if (error) console.error('[push] could not remove unregistered device tokens', error.message)
+    for (let i = 0; i < gone.length; i += IN_SLICE_TOKENS) {
+      const { error } = await supabase.from('device_push_tokens').delete().in('fcm_token', gone.slice(i, i + IN_SLICE_TOKENS))
+      if (error) console.error('[push] could not remove unregistered device tokens', error.message)
+    }
   }
   // Anything else is unexpected and stays visible.
   const failed = results.filter((r) => !r.ok && !gone.includes(r.token)).map((r) => ({ ok: false, error: (r as { error?: unknown }).error }))
@@ -313,20 +336,20 @@ export async function sendPushToPatients(
   patientIds: string[] | null,
   notification: { title: string; body: string; data?: Record<string, string> },
 ): Promise<PushSendResult & { recipients: number }> {
-  let query = supabase
-    .from('patients')
-    .select('id, user_id')
-    .eq('account_id', accountId)
-    .not('user_id', 'is', null)
-    .eq('do_not_contact', false)
-    .eq('app_push_opted_out', false)
-  if (patientIds !== null) {
-    if (patientIds.length === 0) return { attempted: 0, delivered: 0, recipients: 0 }
-    query = query.in('id', patientIds)
-  }
-
-  const { data: recipients } = await query
-  const userIds = [...new Set((recipients ?? []).map((r) => r.user_id as string))]
+  const reachable = () =>
+    supabase
+      .from('patients')
+      .select('id, user_id')
+      .eq('account_id', accountId)
+      .not('user_id', 'is', null)
+      .eq('do_not_contact', false)
+      .eq('app_push_opted_out', false)
+  if (patientIds !== null && patientIds.length === 0) return { attempted: 0, delivered: 0, recipients: 0 }
+  const recipients =
+    patientIds === null
+      ? ((await reachable()).data ?? [])
+      : await readIn(patientIds, IN_SLICE_UUIDS, (ids) => reachable().in('id', ids), 'patients to push to')
+  const userIds = [...new Set(recipients.map((r) => r.user_id as string))]
   const result = await sendPushToUsers(supabase, userIds, notification)
   // Family accounts: the people who manage these patients in the app hear
   // about their visits too (and, on a full link, the clinic's replies and
@@ -340,7 +363,7 @@ export async function sendPushToPatients(
   // Reports > Communications: one row per patient it went to. A broadcast
   // (patientIds null) is recorded once, in patient_push_broadcasts, by its
   // caller. Best-effort: the push has already gone either way.
-  const sentTo = patientIds !== null ? (recipients ?? []).map((r) => r.id as string) : []
+  const sentTo = patientIds !== null ? recipients.map((r) => r.id as string) : []
   if (sentTo.length) {
     const { error } = await supabase.from('patient_push_log').insert(
       sentTo.map((patientId) => ({
@@ -365,19 +388,12 @@ async function pushToFamilyManagers(
 ): Promise<PushSendResult> {
   const reach = familyPushReach(notification.data?.type)
   if (!reach || patientIds.length === 0) return { attempted: 0, delivered: 0 }
-  const { data: links } = await supabase
-    .from('patient_managers')
-    .select('patient_id, manager_patient_id, basis, access')
-    .eq('account_id', accountId)
-    .in('patient_id', patientIds)
-  const usable = (links ?? []).filter((l) => reach === 'any' || l.access === 'full')
+  const links = await readIn(patientIds, IN_SLICE_UUIDS, (ids) => supabase.from('patient_managers').select('patient_id, manager_patient_id, basis, access').eq('account_id', accountId).in('patient_id', ids), 'family links')
+  const usable = links.filter((l) => reach === 'any' || l.access === 'full')
   if (usable.length === 0) return { attempted: 0, delivered: 0 }
   const ids = [...new Set(usable.flatMap((l) => [l.patient_id, l.manager_patient_id]))]
-  const { data: people } = await supabase
-    .from('patients')
-    .select('id, first_name, user_id, date_of_birth, is_minor, do_not_contact, app_push_opted_out, anonymized_at')
-    .in('id', ids)
-  const byId = new Map((people ?? []).map((p) => [p.id, p]))
+  const people = await readIn(ids, IN_SLICE_UUIDS, (slice) => supabase.from('patients').select('id, first_name, user_id, date_of_birth, is_minor, do_not_contact, app_push_opted_out, anonymized_at').in('id', slice), 'family members')
+  const byId = new Map(people.map((p) => [p.id, p]))
   const total: PushSendResult = { attempted: 0, delivered: 0 }
   for (const link of usable) {
     const patient = byId.get(link.patient_id)

@@ -3,6 +3,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { H3Event } from 'h3'
 import type { Database } from '~/types/database.types'
 import { hashApiToken } from '~/server/utils/apiTokens'
+import { dataExportBlocked } from '~/utils/billing'
 import { claimIdempotencyKey } from '~/server/utils/publicApiIdempotency'
 // Imported as well as re-exported below: `export … from` creates no local
 // binding, so the values this module uses itself have to be imported.
@@ -36,6 +37,7 @@ export type { ApiScope } from '~/utils/apiContract'
 export type ApiErrorCode =
   | 'unauthorized'
   | 'forbidden'
+  | 'trial_account'
   | 'not_found'
   | 'invalid_request'
   | 'rate_limited'
@@ -46,6 +48,10 @@ export type ApiErrorCode =
 const STATUS_FOR_CODE: Record<ApiErrorCode, number> = {
   unauthorized: 401,
   forbidden: 403,
+  // The clinic is on its free trial (dataExportBlocked): the API turns on
+  // when it subscribes. Its own code, not 'forbidden', so an integration can
+  // tell "your token lacks a scope" from "this clinic has not paid yet".
+  trial_account: 403,
   not_found: 404,
   invalid_request: 400,
   rate_limited: 429,
@@ -136,6 +142,12 @@ export function defineApiHandler<T>(options: HandlerOptions, handler: (ctx: ApiC
       accountId = auth.accountId
       tokenId = auth.tokenId
 
+      // Refused once the account is known, so the refusal reaches the
+      // clinic's own usage log in Settings > Developers.
+      if (auth.trialAccount) {
+        throw new ApiError('trial_account', 'The QuiroFlow API is not available during the free trial. It turns on as soon as the clinic subscribes, in QuiroFlow under Settings > Subscription.')
+      }
+
       if (options.scope) requireScopeOrThrow(auth.scopes, options.scope)
       await enforceRateLimit(event, supabase, auth.tokenId)
 
@@ -198,7 +210,7 @@ async function authenticate(event: H3Event, supabase: ApiContext['supabase']) {
 
   const { data: token } = await supabase
     .from('api_tokens')
-    .select('id, account_id, scopes, revoked_at, expires_at')
+    .select('id, account_id, scopes, revoked_at, expires_at, accounts(subscriptions(status, comped, stripe_subscription_id))')
     .eq('token_hash', hashApiToken(raw))
     .maybeSingle()
 
@@ -208,11 +220,20 @@ async function authenticate(event: H3Event, supabase: ApiContext['supabase']) {
     throw new ApiError('unauthorized', 'This API token has expired.')
   }
 
+  // A free trial cannot take its data out (dataExportBlocked), and the API is
+  // the widest way out there is. Checked on every request, not when the token
+  // is made: a token created on a paid plan stops working if the account
+  // never paid, and one made in a trial starts working the day it subscribes.
+  // Embedded in the token read so it costs no round trip of its own.
+  const subscriptions = (token.accounts as { subscriptions: { status: string; comped: boolean | null; stripe_subscription_id: string | null }[] } | null)?.subscriptions ?? []
+  const subscription = subscriptions.length === 1 ? subscriptions[0]! : null
+  const trialAccount = !!subscription && dataExportBlocked({ status: subscription.status, comped: subscription.comped, has_stripe_subscription: !!subscription.stripe_subscription_id })
+
   // Best-effort: a failed last_used_at write shouldn't fail the request it
   // was only meant to annotate.
   await supabase.from('api_tokens').update({ last_used_at: new Date().toISOString() }).eq('id', token.id)
 
-  return { accountId: token.account_id, tokenId: token.id, scopes: (token.scopes as string[]) ?? [] }
+  return { accountId: token.account_id, tokenId: token.id, scopes: (token.scopes as string[]) ?? [], trialAccount }
 }
 
 function requireScopeOrThrow(scopes: string[], needed: ApiScope) {

@@ -150,6 +150,10 @@ export const useAccountStore = defineStore('account', {
     // 'locked' (an ended trial past its grace week) or 'canceled': every
     // screen reads, nothing changes (20261120184541_trial_grace_then_read_only).
     isReadOnly: (state) => isReadOnlyAccount(state.subscriptionStatus, state.comped),
+    // A free trial, or a trial that ended without paying: no exports, no API,
+    // no AI assistants (dataExportBlocked; the server refuses the same).
+    exportsBlocked: (state) =>
+      dataExportBlocked({ status: state.subscriptionStatus, comped: state.comped, has_stripe_subscription: state.hasStripeSubscription }),
     // Still trialing AND nothing will be charged when it ends. An owner who
     // added a card mid-trial is also 'trialing' -- the trial carries over into
     // Stripe -- but asking them to "upgrade now" is asking for what they have

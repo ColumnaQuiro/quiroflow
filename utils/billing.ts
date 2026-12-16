@@ -42,8 +42,24 @@ export function withIva(cents: number): number {
 // cy.contains() normalises that to a plain space before matching, while
 // .should('contain', …) compares the raw text and does not -- so the two
 // assertion styles need different strings for the same amount.
-export function formatEur(cents: number): string {
+export function formatEur(cents: number, opts: { whole?: boolean } = {}): string {
+  // `whole`: rounded to the euro, no decimals -- for a total in a tile or a
+  // chart axis, where "1274 €" reads and "1274,00 €" crowds. Three screens
+  // did this by cutting ",00" off the string, each its own way.
+  if (opts.whole) return Math.round(cents / 100).toLocaleString(LOCALE, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, minimumFractionDigits: 0 })
   return (cents / 100).toLocaleString(LOCALE, { style: 'currency', currency: 'EUR' })
+}
+
+/**
+ * A share as a whole percentage, "42%", or "—" when there is nothing to take
+ * a share of. `part` of `whole` (default 100, for a value that already is a
+ * percentage); pass whole = 1 for a ratio. 27 screens wrote their own, with
+ * "42%" and "42 %" and two different dashes; the reports' "42%" is the one
+ * most of them used.
+ */
+export function formatPercent(part: number | null | undefined, whole = 100): string {
+  if (part == null || Number.isNaN(part) || !(whole > 0)) return '—'
+  return `${Math.round((part / whole) * 100)}%`
 }
 
 /**
@@ -453,6 +469,44 @@ export function readOnlyAllowsRequest(method: string, path: string): boolean {
   const m = method.toUpperCase()
   if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return true
   return READ_ONLY_ALLOWED_PATHS.some((re) => re.test(path))
+}
+
+// ------------------------------------------------- data leaving QuiroFlow
+//
+// A free trial cannot take its data out: no exports, no public API, no AI
+// assistant connection. The trial is for trying QuiroFlow, and without this
+// rule it doubles as a free migration bridge -- import from a system that
+// will not let a clinic go (our importers do exactly that), then export or
+// pull it all through the API into a third one, without ever paying.
+
+/**
+ * Why an export, an API call or an assistant was refused: the server's
+ * `data.reason` and the public API's error `code`, so the app can tell it
+ * from every other refusal.
+ */
+export const TRIAL_NO_DATA_EXPORT = 'trial_no_data_export'
+
+/**
+ * Whether this account may not take its data out of QuiroFlow.
+ *
+ * True for a free trial (still 'trialing', card or not: nothing has been paid
+ * yet) and for a trial that ended without ever paying and turned read-only
+ * ('locked' or 'canceled' with no Stripe subscription ever made). Without the
+ * second, the bridge is only delayed: wait out the trial and the grace week,
+ * then export from the read-only account.
+ *
+ * Never a comped account, and never one that has paid: 'locked' from a failed
+ * renewal and 'canceled' after paying keep their exports, which is what
+ * read-only promises a clinic that was a customer.
+ *
+ * No row at all fails open, as requireActiveAccount does.
+ */
+export function dataExportBlocked(
+  row: { status?: string | null; comped?: boolean | null; has_stripe_subscription?: boolean | null } | null | undefined,
+): boolean {
+  if (!row || row.comped) return false
+  if (row.status === 'trialing') return true
+  return (row.status === 'locked' || row.status === 'canceled') && !row.has_stripe_subscription
 }
 
 /**

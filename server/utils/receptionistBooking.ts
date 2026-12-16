@@ -1093,6 +1093,7 @@ async function isWritersOwnNumber(ctx: BookingContext, e164: string): Promise<bo
  */
 async function createBroughtPerson(writer: Supa, ctx: BookingContext, writerId: string, person: BroughtPerson, at: { practitionerId: string | null; clinicId: string }): Promise<string | null> {
   const id = randomUUID()
+  const source = await patientReferralSource(writer, ctx.accountId)
   // Not read back in the same statement: see createChild.
   const { error } = await writer.from('patients').insert({
     id,
@@ -1101,7 +1102,7 @@ async function createBroughtPerson(writer: Supa, ctx: BookingContext, writerId: 
     first_name: person.firstName,
     last_name: person.lastName,
     default_practitioner_id: at.practitionerId,
-    referral_source: 'Patient',
+    referral_source: source,
     referred_by_patient_id: writerId,
   } as never)
   if (error) {
@@ -1152,12 +1153,25 @@ async function findReferrer(ctx: BookingContext, name: string): Promise<{ id: st
   return hit && typeof hit === 'object' ? { id: hit.id } : hit
 }
 
-/** Origen: Paciente, Referido por: that patient -- unless the record already names who referred them. */
+/**
+ * The name of the account's fixed patient option of Origen
+ * (referral_sources.is_patient_referral), which is what a patient's
+ * referral_source has to say for the record to show who referred them.
+ * "Patient" was written here before every account had one, and still is if
+ * it cannot be read.
+ */
+async function patientReferralSource(writer: Supa, accountId: string): Promise<string> {
+  const { data } = await writer.from('referral_sources').select('name').eq('account_id', accountId).eq('is_patient_referral', true).maybeSingle()
+  return (data as { name?: string } | null)?.name ?? 'Patient'
+}
+
+/** Origen: the patient option, Referido por: that patient -- unless the record already names who referred them. */
 async function recordReferral(writer: Supa, accountId: string, patientId: string, referrerId: string): Promise<void> {
   if (patientId === referrerId) return
+  const source = await patientReferralSource(writer, accountId)
   const { error } = await writer
     .from('patients')
-    .update({ referral_source: 'Patient', referred_by_patient_id: referrerId } as never)
+    .update({ referral_source: source, referred_by_patient_id: referrerId } as never)
     .eq('id', patientId)
     .eq('account_id', accountId)
     .is('referred_by_patient_id', null)

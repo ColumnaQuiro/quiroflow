@@ -37,7 +37,7 @@ function apply(own: Row[], shared: { package_purchases: Row | null }[]) {
   const sharedRows = shared.map((r) => r.package_purchases).filter((p): p is Row => !!p && !p.is_closed)
   bonos.value = [
     ...own.map((p) => ({ ...p, owner: null })),
-    ...sharedRows.map((p) => ({ ...p, owner: p.patients ? `${p.patients.first_name} ${p.patients.last_name ?? ''}`.trim() : null })),
+    ...sharedRows.map((p) => ({ ...p, owner: p.patients ? fullNameOf(p.patients) : null })),
   ]
     // The calendar's rule for a live bono: not closed and not used up.
     .filter((p) => p.sessions_used < p.sessions_total)

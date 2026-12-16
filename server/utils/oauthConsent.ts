@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
 import { serverSupabaseServiceRole } from '#supabase/server'
 import { requireTeamMember } from '~/server/utils/requirePermission'
+import { dataExportBlocked } from '~/utils/billing'
 
 // The server half of pages/oauth/consent.vue, where somebody on the team
 // approves an AI assistant (an MCP client) that asked Supabase Auth's OAuth
@@ -18,20 +19,28 @@ import { requireTeamMember } from '~/server/utils/requirePermission'
 export async function consentCaller(event: H3Event) {
   const { supabase, teamMember } = await requireTeamMember(event)
   const user = supabase as unknown as SupabaseClient
-  const [{ data: claims }, { data: gate }, { data: allowed }] = await Promise.all([
+  const [{ data: claims }, { data: gate }, { data: allowed }, { data: subscription }] = await Promise.all([
     user.auth.getClaims(),
     user.rpc('get_my_two_factor_gate'),
     user.rpc('has_permission', { target_account_id: teamMember.account_id, perm_key: 'ai_assistants' }),
+    user.from('subscriptions').select('status, comped, stripe_subscription_id').eq('account_id', teamMember.account_id).maybeSingle(),
   ])
   if (gate !== 'ok') throw createError({ statusCode: 403, statusMessage: 'Enter your two-factor code first.' })
   // A person approves, in the app; an assistant's own session never does.
   if (claims?.claims.client_id) throw createError({ statusCode: 403, statusMessage: 'Approve assistants from QuiroFlow itself.' })
+  const sub = subscription as { status: string; comped: boolean | null; stripe_subscription_id: string | null } | null
+  const trialAccount = !!sub && dataExportBlocked({ status: sub.status, comped: sub.comped, has_stripe_subscription: !!sub.stripe_subscription_id })
   return {
     user,
     teamMember,
     userId: claims?.claims.sub as string,
     secondFactor: claims?.claims.aal === 'aal2',
-    canConnect: allowed === true,
+    // A free trial cannot take its data out (dataExportBlocked), and an
+    // assistant reading the clinic is a way out: not connected until it
+    // subscribes. server/api/mcp.ts refuses on every call as well, for an
+    // assistant connected before the rule.
+    trialAccount,
+    canConnect: allowed === true && !trialAccount,
   }
 }
 

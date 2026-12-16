@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { aiDraftServerMessage, aiDraftTimedOut } from '~/utils/aiDraftFailure'
 import type { AiAutomationDraft } from '~/utils/aiAutomationDraft'
 import { AI_AUTOMATION_MAX_DESCRIPTION } from '~/utils/aiAutomationDraft'
 
@@ -64,8 +65,10 @@ async function draft() {
       handOver.value = res.draft
       await router.push('/automations/new?from=ai')
     }
-  } catch (err: any) {
-    error.value = err?.data?.statusMessage ?? t('Could not draft the automation. Try again.', 'No se ha podido crear la automatización. Vuelve a intentarlo.')
+  } catch (err: unknown) {
+    error.value = aiDraftTimedOut(err)
+      ? t('That took too long to draft. Describe a simpler automation, or try again.', 'Ha tardado demasiado en crearse. Describe una automatización más sencilla, o vuelve a intentarlo.')
+      : aiDraftServerMessage(err) ?? t('Could not draft the automation. Try again.', 'No se ha podido crear la automatización. Vuelve a intentarlo.')
   } finally {
     busy.value = false
   }
@@ -113,7 +116,7 @@ async function draft() {
       <p class="text-[12.5px] leading-snug text-ink-muted">
         {{ t('It uses your approved WhatsApp templates and writes emails. Appointment types, forms and lists are for you to choose afterwards.', 'Usa tus plantillas de WhatsApp aprobadas y escribe emails. Los tipos de cita, formularios y listas los eliges tú después.') }}
       </p>
-      <p v-if="busy" class="text-[13px] text-ink-muted" role="status">{{ t('This can take up to a minute.', 'Puede tardar hasta un minuto.') }}</p>
+      <p v-if="busy" class="text-[13px] text-ink-muted" role="status">{{ t('This can take up to half a minute.', 'Puede tardar hasta medio minuto.') }}</p>
       <p v-if="error" class="text-[13.5px] text-danger-text" role="alert" data-test="automation-ai-error">{{ error }}</p>
     </div>
   </UiConfirmDialog>

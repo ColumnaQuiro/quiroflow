@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AiFormDraft } from '~/utils/aiFormDraft'
-import { AI_FORM_MAX_DESCRIPTION, AI_FORM_MAX_SOURCE } from '~/utils/aiFormDraft'
+import { AI_FORM_MAX_DESCRIPTION, AI_FORM_MAX_SOURCE, mergeAiFormDrafts, splitAiFormSource } from '~/utils/aiFormDraft'
+import { aiDraftRetryable, aiDraftServerMessage, aiDraftTimedOut } from '~/utils/aiDraftFailure'
 
 // Settings > Docs > "Create with AI": describe a form, or paste the one the
 // clinic used before, and get it back as a draft in the editor
@@ -44,38 +45,89 @@ const EXAMPLES = computed(() => [
 
 const ready = computed(() => description.value.trim() !== '' || source.value.trim() !== '')
 
+type DraftResponse =
+  | { available: false }
+  | { available: true; limit: 'hour' | 'day' }
+  | { available: true; refused: true }
+  | { available: true; empty: true }
+  | { available: true; draft: AiFormDraft }
+
+// A long pasted form is drafted in parts, each its own request, because one
+// request cannot outlast Netlify's ~30 s (splitAiFormSource explains). Four
+// at a time: a 30k-character paste is ~10 parts, ~15 s each.
+const PARTS_AT_ONCE = 4
+const progress = ref<{ done: number; total: number } | null>(null)
+
+async function requestPart(body: Record<string, unknown>): Promise<DraftResponse> {
+  try {
+    return await $fetch<DraftResponse>('/api/docs/draft-form', { method: 'POST', body })
+  } catch (err) {
+    // Once more for a part that ran out of time or never arrived: one slow
+    // answer should not throw away the parts that came back.
+    if (!aiDraftRetryable(err)) throw err
+    return await $fetch<DraftResponse>('/api/docs/draft-form', { method: 'POST', body })
+  }
+}
+
 async function draft() {
   if (!ready.value || busy.value) return
   busy.value = true
   error.value = ''
+  const pasted = pasting.value ? source.value : ''
+  const parts = splitAiFormSource(pasted)
+  const total = Math.max(parts.length, 1)
+  progress.value = total > 1 ? { done: 0, total } : null
   try {
-    const res = await $fetch<
-      | { available: false }
-      | { available: true; limit: 'hour' | 'day' }
-      | { available: true; refused: true }
-      | { available: true; empty: true }
-      | { available: true; draft: AiFormDraft }
-    >('/api/docs/draft-form', {
-      method: 'POST',
-      body: { description: description.value, source: pasting.value ? source.value : '', language: preference.value },
-    })
-    if (!res.available) {
+    const responses: DraftResponse[] = new Array(total)
+    let next = 0
+    let stop = false
+    const worker = async () => {
+      while (!stop && next < total) {
+        const index = next++
+        const res = await requestPart({
+          description: description.value,
+          source: parts[index] ?? '',
+          language: preference.value,
+          ...(total > 1 ? { part: { index, total } } : {}),
+        }).catch((err) => {
+          stop = true
+          throw err
+        })
+        responses[index] = res
+        // Nothing can come of the rest once one part has none.
+        if (!res.available || !('draft' in res || 'empty' in res)) stop = true
+        if (progress.value) progress.value = { ...progress.value, done: progress.value.done + 1 }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(PARTS_AT_ONCE, total) }, worker))
+
+    const answered = responses.filter(Boolean)
+    const failed = answered.find((res) => !res.available || !('draft' in res || 'empty' in res))
+    const drafts = answered.flatMap((res) => ('draft' in res ? [res.draft] : []))
+    if (failed && !failed.available) {
       error.value = t('Drafting with AI is not available right now.', 'Crear con IA no está disponible ahora mismo.')
-    } else if ('limit' in res) {
-      error.value = res.limit === 'hour'
+    } else if (failed && 'limit' in failed) {
+      error.value = failed.limit === 'hour'
         ? t('Your clinic has drafted a lot of forms this hour. Try again in a while.', 'Tu clínica ha creado muchos formularios en esta hora. Vuelve a intentarlo dentro de un rato.')
         : t('Your clinic has reached today\'s limit of AI drafts. Try again tomorrow.', 'Tu clínica ha llegado al límite de borradores con IA de hoy. Vuelve a intentarlo mañana.')
-    } else if ('refused' in res) {
+    } else if (failed) {
       error.value = t('The AI would not draft this form. Try describing it differently.', 'La IA no ha querido crear este formulario. Prueba a describirlo de otra forma.')
-    } else if ('empty' in res) {
+    } else if (!drafts.length) {
       error.value = t('No form came out of that. Say what the form is for and what it should ask.', 'No ha salido ningún formulario. Di para qué es el formulario y qué debe preguntar.')
     } else {
-      emit('drafted', res.draft)
+      emit('drafted', mergeAiFormDrafts(drafts))
     }
-  } catch (err: any) {
-    error.value = err?.data?.statusMessage ?? t('Could not draft the form. Try again.', 'No se ha podido crear el formulario. Vuelve a intentarlo.')
+  } catch (err: unknown) {
+    if (aiDraftTimedOut(err)) {
+      error.value = pasted
+        ? t('That took too long to draft. Try again in a moment.', 'Ha tardado demasiado en crearse. Vuelve a intentarlo en un momento.')
+        : t('That form is too long to draft from a description. Ask for a shorter one, or paste the form you have: a pasted form is drafted in parts, however long.', 'Ese formulario es demasiado largo para crearlo a partir de una descripción. Pide uno más corto, o pega el formulario que tienes: uno pegado se crea por partes, sea lo largo que sea.')
+    } else {
+      error.value = aiDraftServerMessage(err) ?? t('Could not draft the form. Try again.', 'No se ha podido crear el formulario. Vuelve a intentarlo.')
+    }
   } finally {
     busy.value = false
+    progress.value = null
   }
 }
 </script>
@@ -141,7 +193,8 @@ async function draft() {
         />
         <span class="text-[12.5px] font-normal text-ink-muted">{{ t('Paste a blank form, never one a patient has filled in.', 'Pega un formulario en blanco, nunca uno que haya rellenado un paciente.') }}</span>
       </label>
-      <p v-if="busy" class="text-[13px] text-ink-muted" role="status">{{ t('This can take up to a minute.', 'Puede tardar hasta un minuto.') }}</p>
+      <p v-if="busy && progress" class="text-[13px] text-ink-muted" role="status" data-cy="doc-ai-progress">{{ t(`A long form is drafted in parts: ${progress.done} of ${progress.total} done.`, `Un formulario largo se crea por partes: ${progress.done} de ${progress.total} hechas.`) }}</p>
+      <p v-else-if="busy" class="text-[13px] text-ink-muted" role="status">{{ t('This can take up to half a minute.', 'Puede tardar hasta medio minuto.') }}</p>
       <p v-if="error" class="text-[13.5px] text-danger-text" role="alert" data-cy="doc-ai-error">{{ error }}</p>
     </div>
   </UiConfirmDialog>

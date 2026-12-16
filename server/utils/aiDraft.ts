@@ -14,14 +14,25 @@ import type { Database } from '~/types/database.types'
 
 // Opus: what these drafts become is read by patients, so quality is worth
 // more than the cents between models, and nobody is waiting on a chat
-// bubble. Effort stays low to stay well inside Netlify's 60-second limit on a
-// function; see AI_DRAFT_TIMEOUT_MS.
+// bubble. Effort stays low to stay well inside the time a request gets; see
+// AI_DRAFT_TIMEOUT_MS.
 export const AI_DRAFT_MODEL = 'claude-opus-5-5'
-// Netlify stops a function at 60 s and answers 502 with no body, which a
-// dialog could only report as "something went wrong". Giving up first, with
-// no retries (the SDK would retry a timeout from the start), means the
-// person is told it took too long and can ask for something shorter.
-export const AI_DRAFT_TIMEOUT_MS = 50_000
+// Netlify's docs give a synchronous function 60 s, but its proxy does not
+// wait that long: on 16 Dec 2026 every long form drafted on app.quiroflow.com
+// was answered 504 by the edge after ~30 s, while the function only gave up
+// at 50 s (the site sets no functions timeout of its own; support's figure
+// for what the proxy reliably holds open is 26 s). A 504 from the edge has
+// no body, so a dialog could only say "something went wrong", and the
+// function went on paying for an answer nobody would receive.
+//
+// So the model gets 27 s, with no retries (the SDK would retry a timeout from
+// the start): the route answers 504 itself just before the proxy would, and
+// stops paying for the answer. Not much less, because a draft cut short here
+// is one that might have arrived: the model writes ~110-270 tokens a second
+// depending on the hour, so a 40-block form from a description takes 15-25 s.
+// A long pasted form is drafted in parts (splitAiFormSource in
+// utils/aiFormDraft.ts), each ~5-15 s.
+export const AI_DRAFT_TIMEOUT_MS = 27_000
 
 export type AiDraftResult =
   | { outcome: 'answered'; value: unknown; message: Anthropic.Beta.BetaMessage }

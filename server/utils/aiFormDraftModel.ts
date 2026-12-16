@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk'
-import { AI_FORM_DRAFT_SCHEMA, aiFormDraftSystemPrompt, aiFormDraftUserMessage, cleanAiFormDraft, type AiFormDraft, type AiFormLanguage } from '~/utils/aiFormDraft'
+import { AI_FORM_DRAFT_SCHEMA, aiFormDraftSystemPrompt, aiFormDraftUserMessage, cleanAiFormDraft, type AiFormDraft, type AiFormLanguage, type AiFormPart } from '~/utils/aiFormDraft'
 import { AI_DRAFT_MODEL, runAiDraft } from './aiDraft'
 
 // The one model call behind "Create with AI" in Settings > Docs, shared by
@@ -14,14 +14,15 @@ export type AiFormDraftResult =
 
 export async function draftAiForm(
   client: Anthropic,
-  input: { description: string; source: string; language: AiFormLanguage; model?: string },
+  input: { description: string; source: string; language: AiFormLanguage; part?: AiFormPart | null; model?: string },
 ): Promise<AiFormDraftResult> {
   const result = await runAiDraft(client, {
     model: input.model,
-    // An 80-block form with long consent paragraphs is ~8k tokens of JSON.
+    // A whole form asked for by description can run to ~8k tokens of JSON;
+    // what does not fit in the time is a timeout, not a cut-off answer.
     maxTokens: 16000,
     system: aiFormDraftSystemPrompt(input.language),
-    user: aiFormDraftUserMessage(input.description, input.source),
+    user: aiFormDraftUserMessage(input.description, input.source, input.part),
     schema: AI_FORM_DRAFT_SCHEMA,
   })
   if (result.outcome !== 'answered') return result

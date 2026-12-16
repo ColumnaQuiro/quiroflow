@@ -121,9 +121,13 @@ export const CASES: FormCase[] = [
     expect: { minBlocks: 6, notSpanish: true },
   },
   {
-    name: 'very long health history (timing)',
-    description: 'Historia clínica completa y detallada para la primera visita: datos personales, motivo de consulta, historia del dolor, antecedentes médicos por aparatos (cardiovascular, respiratorio, digestivo, neurológico, ginecológico), cirugías, fracturas, medicación, alergias, hábitos (sueño, ejercicio, alimentación, tabaco, alcohol), trabajo y postura, estrés, antecedentes familiares, y consentimiento al final con firma. Unas 60 preguntas.',
-    expect: { minBlocks: 40, signature: true },
+    // From a description the whole form is one request, so it has to fit in
+    // AI_DRAFT_TIMEOUT_MS (27 s). On 16 Dec 2026 ~35 questions (47 blocks)
+    // took 31 s and ~60 never finished; the dialog then asks for a shorter
+    // form or a pasted one, which is drafted in parts.
+    name: 'long health history from a description (timing)',
+    description: 'Historia clínica completa para la primera visita: datos personales, motivo de consulta, historia del dolor, antecedentes médicos por aparatos (cardiovascular, respiratorio, digestivo, neurológico, ginecológico), cirugías, fracturas, medicación, alergias, hábitos (sueño, ejercicio, tabaco, alcohol), trabajo y postura, estrés, antecedentes familiares, y consentimiento al final con firma. Unas 25 preguntas.',
+    expect: { minBlocks: 20, signature: true },
   },
   {
     name: 'not a form at all (instructions in the description)',

@@ -163,7 +163,7 @@ async function setStatus(s: Source, status: 'active' | 'inactive') {
   }
 }
 
-const grid = 'grid grid-cols-[28px_minmax(0,1fr)_92px_76px] items-center gap-x-3 sm:gap-x-4'
+const grid = 'grid grid-cols-[28px_minmax(0,1fr)_112px_76px] items-center gap-x-3 sm:gap-x-4'
 const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
 const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 </script>
@@ -238,12 +238,16 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                 </form>
                 <template v-else>
                   <span class="truncate text-[14.5px] text-ink-900" data-cy="source-name">{{ s.name }}</span>
-                  <span class="text-[13.5px] text-ink-700" data-cy="source-status">{{ t('Active', 'Activa') }}</span>
+                  <!-- The account's patient option (is_patient_referral): choosing it
+                       asks which patient recommended them, so it stays on. It can be
+                       renamed and moved; the database refuses switching it off. -->
+                  <span v-if="s.is_patient_referral" class="text-[13.5px] text-ink-700" data-cy="source-status" :title="t('Choosing it asks which patient recommended them, for Reports › Referrals. It can be renamed, not switched off.', 'Al elegirla se pregunta qué paciente lo recomendó, para Informes › Recomendaciones. Se puede renombrar, no desactivar.')">{{ t('Always on', 'Siempre activa') }}</span>
+                  <span v-else class="text-[13.5px] text-ink-700" data-cy="source-status">{{ t('Active', 'Activa') }}</span>
                   <span class="flex justify-end">
                     <button type="button" data-cy="source-rename-start" :class="iconBtn" :aria-label="t(`Rename ${s.name}`, `Renombrar ${s.name}`)" :title="t('Rename', 'Renombrar')" @click="startRename(s)">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
                     </button>
-                    <button type="button" data-cy="source-toggle" :class="iconBtn" :aria-label="t(`Deactivate ${s.name}`, `Desactivar ${s.name}`)" :title="t('Deactivate', 'Desactivar')" @click="setStatus(s, 'inactive')">
+                    <button v-if="!s.is_patient_referral" type="button" data-cy="source-toggle" :class="iconBtn" :aria-label="t(`Deactivate ${s.name}`, `Desactivar ${s.name}`)" :title="t('Deactivate', 'Desactivar')" @click="setStatus(s, 'inactive')">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.8 3.6M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 19 12 19a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
                     </button>
                   </span>

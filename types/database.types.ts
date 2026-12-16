@@ -9183,6 +9183,7 @@ export type Database = {
           account_id: string
           created_at: string
           id: string
+          is_patient_referral: boolean
           name: string
           sort_order: number | null
           status: string
@@ -9192,6 +9193,7 @@ export type Database = {
           account_id: string
           created_at?: string
           id?: string
+          is_patient_referral?: boolean
           name: string
           sort_order?: number | null
           status?: string
@@ -9201,6 +9203,7 @@ export type Database = {
           account_id?: string
           created_at?: string
           id?: string
+          is_patient_referral?: boolean
           name?: string
           sort_order?: number | null
           status?: string

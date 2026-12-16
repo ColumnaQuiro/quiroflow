@@ -2,6 +2,7 @@
 import type { Tables } from '~/types/database.types'
 import { splitDialPrefix } from '~/utils/phone'
 import { patientAge } from '~/utils/patientAge'
+import { searchNameFilter } from '~/utils/searchText'
 import { PATIENT_ATTRIBUTE_COLUMNS, normalizePatientAttributeValue, patientAttributeNewPatientKey, type PatientAttribute } from '~/utils/patientAttributes'
 
 const emit = defineEmits<{ close: []; created: [id: string] }>()
@@ -18,6 +19,7 @@ useFocusTrap(dialogPanel, requestClose)
 const { phoneProblem } = usePhoneValidation()
 const { can, scope } = usePermission()
 const { showToast } = useToast()
+const { fire } = useAutomations()
 
 const firstName = ref('')
 const lastName = ref('')
@@ -35,6 +37,14 @@ const postalCode = ref('')
 const city = ref('')
 const country = ref('')
 const referralSource = ref('')
+// Who sent them, asked when the source is the account's patient option
+// (referral_sources.is_patient_referral) -- what Informes › Recomendaciones
+// lists. Asked here too, not only on the record afterwards: it is the desk
+// taking the new patient's details that knows.
+interface ReferrerOption { id: string; first_name: string; last_name: string | null }
+const referredBySearch = ref('')
+const referredByResults = ref<ReferrerOption[]>([])
+const referredBy = ref<ReferrerOption | null>(null)
 const occupation = ref('')
 const preferredLanguage = ref('es')
 const notes = ref('')
@@ -51,7 +61,7 @@ const formState = () =>
   JSON.stringify([
     firstName.value, lastName.value, dateOfBirth.value, email.value, phoneCountry.value, phoneNumber.value, phoneIsWhatsapp.value,
     clinicId.value, tagsInput.value, gender.value, address.value, postalCode.value, city.value, country.value,
-    referralSource.value, occupation.value, preferredLanguage.value, notes.value,
+    referralSource.value, referredBy.value?.id ?? null, occupation.value, preferredLanguage.value, notes.value,
   ])
 const pristine = formState()
 const dirty = computed(() => formState() !== pristine || Object.values(attributeValues.value).some((v) => v !== null && v !== undefined && v !== ''))
@@ -101,6 +111,26 @@ onMounted(async () => {
   attributes.value = (attrs as PatientAttribute[] | null) ?? []
 })
 
+const asksReferrer = computed(() => isPatientReferral(referralSource.value, referralSources.value))
+let referredByDebounce: ReturnType<typeof setTimeout> | undefined
+watch(referredBySearch, (value) => {
+  clearTimeout(referredByDebounce)
+  if (!value.trim()) {
+    referredByResults.value = []
+    return
+  }
+  referredByDebounce = setTimeout(async () => {
+    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(value.trim())).limit(8)
+    referredByResults.value = data ?? []
+  }, 250)
+})
+function pickReferredBy(p: ReferrerOption) {
+  referredBy.value = p
+  referredBySearch.value = ''
+  referredByResults.value = []
+}
+const referrerName = (p: ReferrerOption) => `${p.first_name} ${p.last_name ?? ''}`.trim()
+
 async function onSubmit() {
   error.value = ''
   // Before the patient row is written, not after: the number is inserted in
@@ -144,6 +174,7 @@ async function onSubmit() {
       city: city.value || null,
       country: country.value || null,
       referral_source: referralSource.value || null,
+      referred_by_patient_id: asksReferrer.value ? (referredBy.value?.id ?? null) : null,
       occupation: occupation.value || null,
       preferred_language: preferredLanguage.value,
       notes: notes.value || null,
@@ -194,6 +225,9 @@ async function onSubmit() {
       showToast(`${t('Patient created, but the clinic fields were not saved. Fill them in from their record.', 'Paciente creado, pero los campos de la clínica no se han guardado. Rellénalos desde su ficha.')} (${answersError.message})`, 'error', 8000)
     }
   }
+
+  // The thank-you automation is the REFERRER's, as on the record.
+  if (asksReferrer.value && referredBy.value) fire('patient.referred', { patientId: referredBy.value.id })
 
   saving.value = false
   emit('created', patientId)
@@ -319,6 +353,32 @@ async function onSubmit() {
               <option value="">{{ t('Not set', 'Sin especificar') }}</option>
               <option v-for="s in referralSources" :key="s.id" :value="s.name">{{ s.name }}</option>
             </select>
+          </div>
+          <div v-if="isVisible('referral_source') && asksReferrer" class="col-span-2" data-cy="add-referred-by-picker">
+            <label class="block text-sm font-normal text-ink-700" for="add-referred-by">{{ t('Recommended by', 'Recomendado por') }}</label>
+            <div v-if="referredBy" class="mt-1 flex h-9 items-center gap-2 touch:h-11">
+              <span class="text-[14px] text-ink-900" data-cy="add-referred-by-name">{{ referrerName(referredBy) }}</span>
+              <button type="button" class="text-[12px] text-danger-text hover:underline" data-cy="add-referred-by-remove" @click="referredBy = null">{{ t('Remove', 'Quitar') }}</button>
+            </div>
+            <div v-else class="relative mt-1">
+              <input
+                id="add-referred-by"
+                v-model="referredBySearch"
+                type="search"
+                autocomplete="off"
+                name="search"
+                data-1p-ignore
+                data-lpignore="true"
+                data-cy="add-referred-by-search"
+                :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')"
+                class="w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+              />
+              <ul v-if="referredByResults.length > 0" class="absolute z-10 mt-1 w-full rounded-ctl border border-line bg-surface py-1 shadow-popover">
+                <li v-for="p in referredByResults" :key="p.id">
+                  <button type="button" class="block w-full px-3 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle touch:py-2.5" @click="pickReferredBy(p)">{{ referrerName(p) }}</button>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
 

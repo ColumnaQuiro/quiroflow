@@ -51,10 +51,9 @@ const tutorChanged = ref(false)
 const referredByChanged = ref(false)
 
 // "Referred by" a specific patient -- same self-search pattern as tutor,
-// shown when the referral source means a referral: "Patient" (seeded per
-// account by migration 0095), "Referral", or a Spanish name for either
-// (utils/referralSource.ts). Still a match on the source's name, not a
-// schema flag, so a source renamed to something else entirely shows none.
+// shown when the source is the account's fixed patient option
+// (referral_sources.is_patient_referral), whatever the clinic calls it, or an
+// older value whose name means it (utils/referralSource.ts).
 type ReferrerOption = TutorOption
 const referredBySearch = ref('')
 const referredByResults = ref<ReferrerOption[]>([])
@@ -383,7 +382,7 @@ async function save() {
   const links: { tutor_patient_id?: string | null; referred_by_patient_id?: string | null } = {}
   if (!isMinor.value) links.tutor_patient_id = null
   else if (tutorChanged.value) links.tutor_patient_id = selectedTutor.value?.id ?? null
-  if (!isPatientReferralSource(referralSource.value)) links.referred_by_patient_id = null
+  if (!isPatientReferral(referralSource.value, referralSources.value)) links.referred_by_patient_id = null
   else if (referredByChanged.value) links.referred_by_patient_id = selectedReferredBy.value?.id ?? null
   const newReferredById = links.referred_by_patient_id === undefined ? props.patient.referred_by_patient_id : links.referred_by_patient_id
 
@@ -532,7 +531,7 @@ const fieldId = useId()
           <dt class="text-[11.5px] text-ink-muted2">{{ t('Referral source', 'Fuente de referencia') }}</dt>
           <dd class="mt-0.5 text-[13.5px] text-ink-700">
             {{ patient.referral_source ?? t('Not recorded', 'Sin registrar') }}
-            <template v-if="isPatientReferralSource(patient.referral_source)">
+            <template v-if="isPatientReferral(patient.referral_source, referralSources)">
               &middot;
               <NuxtLink v-if="patient.referred_by_patient_id" :to="`/patients/${patient.referred_by_patient_id}`" class="text-brand-text hover:underline">
                 {{ selectedReferredBy ? tutorName(selectedReferredBy) : t('View patient', 'Ver paciente') }}
@@ -654,7 +653,7 @@ const fieldId = useId()
               <!-- Preserves legacy freeform data that doesn't match a configured source. -->
               <option v-if="referralSource && !referralSources.some((s) => s.name === referralSource)" :value="referralSource">{{ referralSource }}</option>
             </select>
-            <div v-if="isPatientReferralSource(referralSource)" class="mt-2" data-cy="referred-by-picker">
+            <div v-if="isPatientReferral(referralSource, referralSources)" class="mt-2" data-cy="referred-by-picker">
               <label :class="labelClass">{{ t('Referred by (existing patient)', 'Referido por (paciente existente)') }}</label>
               <div v-if="selectedReferredBy || referredByUnresolved" class="mt-1 flex items-center gap-2">
                 <span class="text-[13px] text-ink-700">{{ selectedReferredBy ? tutorName(selectedReferredBy) : t('Linked patient', 'Paciente vinculado') }}</span>

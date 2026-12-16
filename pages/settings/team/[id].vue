@@ -488,7 +488,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
 
 <template>
   <div class="relative flex h-full flex-col">
-    <PageHeader :title="t('Team', 'Equipo')" />
+    <UiPageHeader :title="t('Team', 'Equipo')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-32 sm:px-6 sm:pt-6">
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This person is not on your team.', 'Esta persona no está en tu equipo.')" data-cy="member-missing">
@@ -519,10 +519,10 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
               <NuxtLink v-if="store.isOwner" :to="`/personal/${memberId}`" class="text-ink-900 underline decoration-line-control underline-offset-[3px]" data-cy="member-staff-file">{{ t('Staff file', 'Ficha en Personal') }}</NuxtLink>
             </template>
             <template v-if="!deletedAt && (store.isOwner || !isMe)" #actions>
-              <SettingsMoreMenu :label="t('More actions', 'Más acciones')" cy="member-more">
-                <SettingsMoreMenuItem v-if="store.isOwner" data-cy="member-absence-add" @select="markAway">{{ t('Mark as away', 'Poner en ausencia') }}</SettingsMoreMenuItem>
-                <SettingsMoreMenuItem v-if="!isMe" data-cy="member-reset-password" :note="email ?? undefined" @select="resetPasswordOpen = true">{{ t('Send a password reset email', 'Enviar correo para cambiar la contraseña') }}</SettingsMoreMenuItem>
-                <SettingsMoreMenuItem
+              <UiMenu :label="t('More actions', 'Más acciones')" cy="member-more">
+                <UiMenuItem v-if="store.isOwner" data-cy="member-absence-add" @select="markAway">{{ t('Mark as away', 'Poner en ausencia') }}</UiMenuItem>
+                <UiMenuItem v-if="!isMe" data-cy="member-reset-password" :note="email ?? undefined" @select="resetPasswordOpen = true">{{ t('Send a password reset email', 'Enviar correo para cambiar la contraseña') }}</UiMenuItem>
+                <UiMenuItem
                   v-if="!isMe"
                   data-cy="member-deactivate"
                   danger
@@ -531,8 +531,8 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
                   @select="deactivateOpen = true"
                 >
                   {{ t(`Deactivate ${saved.full_name}`, `Desactivar a ${saved.full_name}`) }}
-                </SettingsMoreMenuItem>
-              </SettingsMoreMenu>
+                </UiMenuItem>
+              </UiMenu>
             </template>
           </SettingsDetailHeader>
 
@@ -554,14 +554,14 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
                 </span>
               </div>
               <label :class="row">
-                <span :class="rowLabel">{{ t('Name', 'Nombre') }}<SettingsInfoTip :text="t('Shown on the calendar, to patients booking online, and on appointment messages.', 'Se ve en el calendario, al reservar online y en los mensajes de las citas.')" /></span>
+                <span :class="rowLabel">{{ t('Name', 'Nombre') }}<UiInfoTip :text="t('Shown on the calendar, to patients booking online, and on appointment messages.', 'Se ve en el calendario, al reservar online y en los mensajes de las citas.')" /></span>
                 <span class="flex min-w-[220px] flex-1 flex-col gap-1">
                   <input v-model="form.full_name" data-cy="member-name" type="text" :class="[inputClass, 'max-w-[360px]', nameMissing ? 'border-danger-text' : 'border-line-control']" @change="saveName" />
                   <span v-if="nameMissing" class="text-[13px] text-danger-text">{{ t('A name is needed.', 'Hace falta un nombre.') }}</span>
                 </span>
               </label>
               <div :class="row">
-                <span :class="rowLabel">{{ t('Email', 'Correo') }}<SettingsInfoTip :text="t('Their sign-in. Only they can change it, from Account Settings.', 'Su acceso. Solo esa persona puede cambiarlo, desde Ajustes de la Cuenta.')" /></span>
+                <span :class="rowLabel">{{ t('Email', 'Correo') }}<UiInfoTip :text="t('Their sign-in. Only they can change it, from Account Settings.', 'Su acceso. Solo esa persona puede cambiarlo, desde Ajustes de la Cuenta.')" /></span>
                 <span class="flex-1 text-[14.5px] text-ink-900" data-cy="member-email">{{ email ?? '—' }}</span>
               </div>
               <div :class="[row, 'border-b']">
@@ -582,7 +582,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
               <div :class="row">
                 <span :class="rowLabel">
                   {{ t('Role', 'Rol') }}
-                  <SettingsInfoTip :text="isMe ? t('What they can see and do. You cannot change your own role; another admin can.', 'Qué puede ver y hacer. No puedes cambiar tu propio rol; otro administrador sí.') : t('What they can see and do.', 'Qué puede ver y hacer.')" />
+                  <UiInfoTip :text="isMe ? t('What they can see and do. You cannot change your own role; another admin can.', 'Qué puede ver y hacer. No puedes cambiar tu propio rol; otro administrador sí.') : t('What they can see and do.', 'Qué puede ver y hacer.')" />
                 </span>
                 <span class="flex flex-1 items-center gap-1">
                   <select :value="form.role_id" data-cy="member-role" :disabled="isMe" :class="[inputClass, 'max-w-[280px] border-line-control disabled:opacity-60']" @change="saveField('role_id', ($event.target as HTMLSelectElement).value || null)">
@@ -594,7 +594,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
                 </span>
               </div>
               <div :class="row">
-                <span :class="rowLabel">{{ t('Owner', 'Propietario') }}<SettingsInfoTip :text="t('Owners can do everything whatever their role, manage the subscription, and make others owners. There is always at least one.', 'Los propietarios pueden hacerlo todo sea cual sea su rol, gestionan la suscripción y nombran a otros propietarios. Siempre hay al menos uno.')" /></span>
+                <span :class="rowLabel">{{ t('Owner', 'Propietario') }}<UiInfoTip :text="t('Owners can do everything whatever their role, manage the subscription, and make others owners. There is always at least one.', 'Los propietarios pueden hacerlo todo sea cual sea su rol, gestionan la suscripción y nombran a otros propietarios. Siempre hay al menos uno.')" /></span>
                 <span class="flex flex-1 items-center gap-3">
                   <UiSwitch data-cy="member-owner" tone="ink" :model-value="isOwner" :disabled="!store.isOwner || ownerBusy || !!deletedAt" :aria-label="t('Owner', 'Propietario')" @update:model-value="ownerConfirm = true" />
                   <span v-if="!store.isOwner" class="text-[13.5px] text-ink-500" data-cy="member-owner-only">{{ t('Only an owner can change this.', 'Solo un propietario puede cambiarlo.') }}</span>
@@ -627,7 +627,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
             <section id="pacientes" aria-labelledby="h-agenda">
               <h2 id="h-agenda" :class="h2">{{ t('On the calendar', 'En la agenda') }}</h2>
               <div :class="row">
-                <span :class="rowLabel">{{ t('Sees patients', 'Atiende pacientes') }}<SettingsInfoTip :text="t('Shows in the calendar as a practitioner and takes a practitioner seat on your plan. Reception and admin staff do not.', 'Aparece en el calendario como profesional y ocupa una plaza de profesional en tu plan. Recepción y administración no.')" /></span>
+                <span :class="rowLabel">{{ t('Sees patients', 'Atiende pacientes') }}<UiInfoTip :text="t('Shows in the calendar as a practitioner and takes a practitioner seat on your plan. Reception and admin staff do not.', 'Aparece en el calendario como profesional y ocupa una plaza de profesional en tu plan. Recepción y administración no.')" /></span>
                 <UiSwitch :model-value="form.is_practitioner" tone="ink" data-cy="member-practitioner" :aria-label="t('Sees patients', 'Atiende pacientes')" @update:model-value="setPractitioner" />
                 <p v-if="seatRefused" class="w-full text-[13.5px] text-warning-text" data-cy="member-seat-refused">
                   {{ seatRefused }}
@@ -636,12 +636,12 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
               </div>
               <template v-if="form.is_practitioner">
                 <div :class="row">
-                  <span :class="rowLabel">{{ t('Bookable online', 'Se puede reservar online') }}<SettingsInfoTip :text="t('Patients can pick them on your booking page.', 'Los pacientes pueden elegirle en tu página de reservas.')" /></span>
+                  <span :class="rowLabel">{{ t('Bookable online', 'Se puede reservar online') }}<UiInfoTip :text="t('Patients can pick them on your booking page.', 'Los pacientes pueden elegirle en tu página de reservas.')" /></span>
                   <span v-if="deletedAt" class="flex-1 text-[13.5px] text-ink-500" data-cy="member-online-departed">{{ t('Not while they are deactivated: nobody who has left is offered for booking. Reactivate them first.', 'No mientras esté desactivado: a quien ya no está no se le ofrece para reservar. Reactívalo primero.') }}</span>
                   <UiSwitch v-else :model-value="form.online_booking_enabled" tone="ink" data-cy="member-online" :aria-label="t('Bookable online', 'Se puede reservar online')" @update:model-value="saveField('online_booking_enabled', $event)" />
                 </div>
                 <div v-if="activeClinics.length > 1 || noClinic" :class="[row, '!items-start py-3']">
-                  <span :class="rowLabel">{{ t('Clinics', 'Sedes') }}<SettingsInfoTip :text="t('They can work at several, each with its own hours.', 'Puede trabajar en varias; en cada una con su horario.')" /></span>
+                  <span :class="rowLabel">{{ t('Clinics', 'Sedes') }}<UiInfoTip :text="t('They can work at several, each with its own hours.', 'Puede trabajar en varias; en cada una con su horario.')" /></span>
                   <span class="flex flex-1 flex-col gap-2">
                     <label v-for="c in activeClinics" :key="c.id" data-cy="member-clinic" class="inline-flex items-center gap-2.5 text-[14.5px] text-ink-900">
                       <input type="checkbox" class="h-[18px] w-[18px] accent-ink-900" :checked="clinicIds.includes(c.id)" @change="toggleClinic(c.id)" />{{ c.name }}
@@ -652,7 +652,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
                 <label :class="[row, 'border-b']">
                   <span :class="rowLabel">
                     {{ t('First visit at the end of another visit', 'Primera visita al final de otra cita') }}
-                    <SettingsInfoTip :text="t('First visits and first-visit offers (as the appointment type’s “Which visit it is” says) can start in the last minutes of any other visit of theirs. Online booking and the AI receptionist offer those times too.', 'Las primeras visitas y las ofertas de primera visita (según «Qué visita es» del tipo de cita) pueden empezar en los últimos minutos de cualquier otra cita suya. La reserva online y la recepcionista IA también ofrecen esas horas.')" />
+                    <UiInfoTip :text="t('First visits and first-visit offers (as the appointment type’s “Which visit it is” says) can start in the last minutes of any other visit of theirs. Online booking and the AI receptionist offer those times too.', 'Las primeras visitas y las ofertas de primera visita (según «Qué visita es» del tipo de cita) pueden empezar en los últimos minutos de cualquier otra cita suya. La reserva online y la recepcionista IA también ofrecen esas horas.')" />
                   </span>
                   <select :value="form.first_visit_overlap_minutes" data-cy="member-first-visit-overlap" :class="[inputClass, '!w-auto border-line-control']" @change="saveField('first_visit_overlap_minutes', Number(($event.target as HTMLSelectElement).value))">
                     <option :value="0">{{ t('Never', 'Nunca') }}</option>
@@ -666,7 +666,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
             <section v-if="form.is_practitioner" id="horario" aria-labelledby="h-horario" data-cy="member-hours">
               <h2 id="h-horario" :class="h2">
                 {{ t('Their hours', 'Su horario') }}
-                <SettingsInfoTip :text="t('At each location, the location’s opening hours or their own. Online booking only offers them at a location during their hours there.', 'En cada sede, el de la sede o uno propio. La reserva online solo le ofrece en una sede las horas de su horario allí.')" />
+                <UiInfoTip :text="t('At each location, the location’s opening hours or their own. Online booking only offers them at a location during their hours there.', 'En cada sede, el de la sede o uno propio. La reserva online solo le ofrece en una sede las horas de su horario allí.')" />
               </h2>
               <nav v-if="multi" :aria-label="t('Clinics', 'Sedes')" class="mb-1 flex gap-6 overflow-x-auto" data-cy="member-location-hours">
                 <button
@@ -713,7 +713,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
             <section v-else id="turno" aria-labelledby="h-turno" data-cy="member-shift">
               <h2 id="h-turno" :class="h2">
                 {{ t('Their shift', 'Su turno') }}
-                <SettingsInfoTip :text="t('Shown on the Turnos tab of the staff time record, and compared with their clocking.', 'Se ve en la pestaña Turnos del registro de jornada y se compara con su fichaje.')" />
+                <UiInfoTip :text="t('Shown on the Turnos tab of the staff time record, and compared with their clocking.', 'Se ve en la pestaña Turnos del registro de jornada y se compara con su fichaje.')" />
               </h2>
               <div :class="row">
                 <span role="radiogroup" :aria-label="t('Their shift', 'Su turno')" class="inline-flex rounded-[9px] bg-chip-bg p-[3px]">
@@ -729,7 +729,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
               <h2 id="h-excepciones" class="sr-only">{{ t('Days with different hours', 'Días con horario especial') }}</h2>
               <SettingsMemberDayHours v-if="!deletedAt" :member-id="memberId" :name="saved.full_name" />
               <div :class="[row, 'border-b']" data-cy="member-overrides">
-                <span :class="rowLabel">{{ t('Their own durations and prices', 'Sus duraciones y precios propios') }}<SettingsInfoTip :text="t('Edited on each appointment type, under «By practitioner».', 'Se editan en cada tipo de cita, en «Por profesional».')" /></span>
+                <span :class="rowLabel">{{ t('Their own durations and prices', 'Sus duraciones y precios propios') }}<UiInfoTip :text="t('Edited on each appointment type, under «By practitioner».', 'Se editan en cada tipo de cita, en «Por profesional».')" /></span>
                 <span class="min-w-0 flex-1 text-[14px]" :class="overrides.length ? 'text-ink-900' : 'text-ink-500'">{{ overrides.length ? overridesLine : t('None: they use every appointment type as it is.', 'Ninguno: usa cada tipo de cita tal cual.') }}</span>
                 <NuxtLink
                   :to="overrides.length === 1 ? `/settings/appointment-types/${overrides[0]!.type!.id}#profesionales` : '/settings/appointment-types'"

@@ -1060,7 +1060,7 @@ function tagTone(tag: string) {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader
+    <UiPageHeader
       :title="t('Patients', 'Pacientes')"
       :meta="loadedOnce ? (totalCount === 1 ? t('1 patient', '1 paciente') : t(`${totalCount} patients · ${patients.length} shown`, `${totalCount} pacientes · ${patients.length} en pantalla`)) : undefined"
     >
@@ -1094,7 +1094,7 @@ function tagTone(tag: string) {
           <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
         </svg>
       </button>
-    </PageHeader>
+    </UiPageHeader>
 
     <PatientsAddPatientModal
       v-if="showAddPatient"

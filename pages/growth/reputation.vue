@@ -94,7 +94,7 @@ function platformName(platform: string) {
 </script>
 
 <template>
-  <PageHeader
+  <UiPageHeader
     :title="t('Reputation', 'Reputación')"
     :meta="t('Reviews, and the requests that ask for them', 'Reseñas y las solicitudes que las piden')"
   />

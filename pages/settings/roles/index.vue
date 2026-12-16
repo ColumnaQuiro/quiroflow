@@ -108,7 +108,7 @@ function describe(r: RoleRow) {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Roles and permissions', 'Roles y permisos')" />
+    <UiPageHeader :title="t('Roles and permissions', 'Roles y permisos')" />
 
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
@@ -145,7 +145,7 @@ function describe(r: RoleRow) {
             >
               <span class="flex min-w-0 flex-1 items-center gap-1">
                 <span class="text-[14.5px] text-ink-900" data-cy="role-card-name">{{ displayRoleName(r.name, t) }}</span>
-                <SettingsInfoTip v-if="describe(r)" :text="describe(r)" @click.prevent />
+                <UiInfoTip v-if="describe(r)" :text="describe(r)" @click.prevent />
               </span>
               <span class="flex items-center gap-2" data-cy="role-card-people">
                 <span class="flex -space-x-1.5">

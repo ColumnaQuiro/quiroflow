@@ -99,16 +99,16 @@ const td = 'px-3 py-2.5 text-[13.5px] text-ink-700'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Stock', 'Stock')">
+    <UiPageHeader :title="t('Stock', 'Stock')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Stock', 'Stock')" :range="range" :practitioner-id="null" :clinic-id="null" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="stock-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
-        <ReportsDateRangeSelect v-model="range" />
+        <UiDateRangeSelect v-model="range" />
         <select v-model="product" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11" :aria-label="t('Product', 'Producto')" data-pdf-skip data-cy="stock-product">
           <option value="">{{ t('All products', 'Todos los productos') }}</option>
           <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>

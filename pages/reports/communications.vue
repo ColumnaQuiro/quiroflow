@@ -123,14 +123,14 @@ const dropdown = (on: boolean) => ['h-8 cursor-pointer rounded-ctl border-0 px-2
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Communications', 'Comunicaciones')">
+    <UiPageHeader :title="t('Communications', 'Comunicaciones')">
       <ReportsBackLink />
-    </PageHeader>
+    </UiPageHeader>
 
     <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="communications-log" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
         <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search by name, recipient or message', 'Buscar por nombre, destinatario o mensaje')" :class="[select, 'w-full sm:w-72']" data-cy="comms-search" />
-        <ReportsDateRangeSelect v-model="range" />
+        <UiDateRangeSelect v-model="range" />
         <select v-model="channel" :class="dropdown(!!channel)" :aria-label="t('Channel', 'Canal')" data-cy="comms-channel">
           <option value="">{{ t('All channels', 'Todos los canales') }}</option>
           <option v-for="c in CHANNELS" :key="c.value" :value="c.value">{{ c.label }}</option>

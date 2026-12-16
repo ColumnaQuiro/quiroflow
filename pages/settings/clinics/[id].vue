@@ -344,7 +344,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
 
 <template>
   <div class="relative flex h-full flex-col">
-    <PageHeader :title="t('Clinics', 'Clínicas')" />
+    <UiPageHeader :title="t('Clinics', 'Clínicas')" />
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-32 sm:px-6 sm:pt-6">
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This clinic does not exist, or is not yours.', 'Esta clínica no existe o no es tuya.')" data-cy="clinic-missing">
@@ -373,14 +373,14 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
               </NuxtLink>
             </template>
             <template v-if="!archivedAt" #actions>
-              <SettingsMoreMenu :label="t('More actions: archive or delete', 'Más acciones: archivar o eliminar')" cy="clinic-more">
-                <SettingsMoreMenuItem data-cy="clinic-archive" :note="t('Leaves the clinic switcher, the calendar and online booking. Its appointments, patients and facturas are kept, and you can reactivate it whenever you like.', 'Desaparece del selector de clínica, del calendario y de la reserva online. Sus citas, pacientes y facturas se conservan, y puedes reactivarla cuando quieras.')" @select="archiveOpen = true">
+              <UiMenu :label="t('More actions: archive or delete', 'Más acciones: archivar o eliminar')" cy="clinic-more">
+                <UiMenuItem data-cy="clinic-archive" :note="t('Leaves the clinic switcher, the calendar and online booking. Its appointments, patients and facturas are kept, and you can reactivate it whenever you like.', 'Desaparece del selector de clínica, del calendario y de la reserva online. Sus citas, pacientes y facturas se conservan, y puedes reactivarla cuando quieras.')" @select="archiveOpen = true">
                   {{ t('Archive', 'Archivar') }}
-                </SettingsMoreMenuItem>
-                <SettingsMoreMenuItem data-cy="clinic-delete" danger :disabled="!!deleteUnavailable" :note="deleteUnavailable || t('It has no appointments, so it can be removed entirely.', 'No tiene citas, así que se puede eliminar del todo.')" :note-cy="deleteUnavailable ? 'clinic-delete-unavailable' : undefined" @select="deleteOpen = true">
+                </UiMenuItem>
+                <UiMenuItem data-cy="clinic-delete" danger :disabled="!!deleteUnavailable" :note="deleteUnavailable || t('It has no appointments, so it can be removed entirely.', 'No tiene citas, así que se puede eliminar del todo.')" :note-cy="deleteUnavailable ? 'clinic-delete-unavailable' : undefined" @select="deleteOpen = true">
                   {{ t('Delete', 'Eliminar') }}
-                </SettingsMoreMenuItem>
-              </SettingsMoreMenu>
+                </UiMenuItem>
+              </UiMenu>
             </template>
           </SettingsDetailHeader>
 
@@ -395,16 +395,16 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
               <h2 id="h-sede" :class="h2">{{ t('The location', 'La sede') }}</h2>
               <div class="grid grid-cols-1 gap-x-6 gap-y-5 border-t border-line-row pt-4 sm:grid-cols-2">
                 <label :class="field">
-                  <span :class="fieldLabel">{{ t('Name', 'Nombre') }}<SettingsInfoTip :text="t('Your team sees it in the clinic switcher, and patients in online booking.', 'Lo ve tu equipo en el selector de clínica y los pacientes en la reserva online.')" /></span>
+                  <span :class="fieldLabel">{{ t('Name', 'Nombre') }}<UiInfoTip :text="t('Your team sees it in the clinic switcher, and patients in online booking.', 'Lo ve tu equipo en el selector de clínica y los pacientes en la reserva online.')" /></span>
                   <input v-model="form.name" data-cy="clinic-name" type="text" :class="[inputClass, nameMissing ? 'border-danger-text' : 'border-line-control']" @change="saveText('name')" />
                   <span v-if="nameMissing" :class="errorText">{{ t('A location needs a name.', 'La sede necesita un nombre.') }}</span>
                 </label>
                 <label :class="field">
-                  <span :class="fieldLabel">{{ t('Address', 'Dirección') }}<SettingsInfoTip :text="t('Printed on your facturas and receipts, and shown in online booking.', 'Aparece en tus facturas y recibos, y en la reserva online.')" /></span>
+                  <span :class="fieldLabel">{{ t('Address', 'Dirección') }}<UiInfoTip :text="t('Printed on your facturas and receipts, and shown in online booking.', 'Aparece en tus facturas y recibos, y en la reserva online.')" /></span>
                   <input v-model="form.address" data-cy="clinic-address" type="text" autocomplete="street-address" :class="[inputClass, 'border-line-control']" @change="saveText('address')" />
                 </label>
                 <label :class="field">
-                  <span :class="fieldLabel">{{ t('Phone', 'Teléfono') }}<SettingsInfoTip :text="t('Shown to patients once they have booked online and at the foot of confirmation and reminder emails; templates can use it as “Clinic phone”. Empty shows nothing.', 'Se muestra al paciente cuando reserva online y al pie de los emails de confirmación y recordatorio; las plantillas pueden usarlo como «Teléfono de la clínica». Vacío no muestra nada.')" /></span>
+                  <span :class="fieldLabel">{{ t('Phone', 'Teléfono') }}<UiInfoTip :text="t('Shown to patients once they have booked online and at the foot of confirmation and reminder emails; templates can use it as “Clinic phone”. Empty shows nothing.', 'Se muestra al paciente cuando reserva online y al pie de los emails de confirmación y recordatorio; las plantillas pueden usarlo como «Teléfono de la clínica». Vacío no muestra nada.')" /></span>
                   <input v-model="form.phone" data-cy="clinic-phone" type="tel" autocomplete="tel" :class="[inputClass, phoneBad ? 'border-danger-text' : 'border-line-control']" @change="saveText('phone')" />
                   <span v-if="phoneBad" :class="errorText">{{ t('That does not look like a phone number.', 'Eso no parece un número de teléfono.') }}</span>
                 </label>
@@ -414,7 +414,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
                   <span v-if="emailBad" :class="errorText">{{ t('That does not look like an email address.', 'Eso no parece un email.') }}</span>
                 </label>
                 <label :class="field">
-                  <span :class="fieldLabel">{{ t('Country', 'País') }}<SettingsInfoTip :text="t('Where this location is. The dial code a number gets when it has none is set in Settings → Messages.', 'Dónde está esta sede. El prefijo que recibe un número sin él se elige en Ajustes → Mensajes.')" /></span>
+                  <span :class="fieldLabel">{{ t('Country', 'País') }}<UiInfoTip :text="t('Where this location is. The dial code a number gets when it has none is set in Settings → Messages.', 'Dónde está esta sede. El prefijo que recibe un número sin él se elige en Ajustes → Mensajes.')" /></span>
                   <select :value="form.country" data-cy="clinic-country" :class="[inputClass, 'border-line-control']" @change="saveChoice('country', ($event.target as HTMLSelectElement).value)">
                     <!-- A stored code this list does not know still shows, rather than reading as blank. -->
                     <option v-if="!countryByCode(form.country).dial" :value="form.country">{{ form.country }}</option>
@@ -427,7 +427,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
             <section aria-labelledby="h-recepcion">
               <h2 id="h-recepcion" :class="h2">{{ t('Invoices and front desk', 'Facturas y recepción') }}</h2>
               <div :class="row" data-cy="clinic-fiscal-line">
-                <span :class="rowLabel">{{ t('Fiscal data', 'Datos fiscales') }}<SettingsInfoTip :text="t('Edited in Invoicing, one row per location. Every factura carries the legal name and NIF of the first location, whichever one issues it.', 'Se editan en Facturación, una fila por sede. Todas las facturas llevan la razón social y el NIF de la primera sede, sea cual sea la que la emite.')" /></span>
+                <span :class="rowLabel">{{ t('Fiscal data', 'Datos fiscales') }}<UiInfoTip :text="t('Edited in Invoicing, one row per location. Every factura carries the legal name and NIF of the first location, whichever one issues it.', 'Se editan en Facturación, una fila por sede. Todas las facturas llevan la razón social y el NIF de la primera sede, sea cual sea la que la emite.')" /></span>
                 <span class="flex min-w-0 flex-1 items-center gap-2">
                   <span class="min-w-0 truncate text-[14.5px]" :class="fiscalIncomplete ? 'text-warning-text' : 'text-ink-900'" data-cy="clinic-fiscal-summary">{{ fiscalLine }}</span>
                   <NuxtLink
@@ -443,7 +443,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
                 </span>
               </div>
               <div :class="row">
-                <span :class="rowLabel">{{ t('Logo', 'Logo') }}<SettingsInfoTip :text="t('On this location’s facturas and receipts. Online booking shows the one in Brand when there is one, and this one otherwise.', 'En las facturas y recibos de esta sede. La reserva online muestra el de Marca si lo hay, y si no, este.')" /></span>
+                <span :class="rowLabel">{{ t('Logo', 'Logo') }}<UiInfoTip :text="t('On this location’s facturas and receipts. Online booking shows the one in Brand when there is one, and this one otherwise.', 'En las facturas y recibos de esta sede. La reserva online muestra el de Marca si lo hay, y si no, este.')" /></span>
                 <SettingsClinicLogoUpload :clinic-id="clinicId" :logo-storage-path="logoPath" @uploaded="onLogoUploaded" @remove="removeLogo" />
               </div>
               <div v-if="!archivedAt" id="llegada" class="border-b border-line-row">
@@ -457,7 +457,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
             <section id="horario" aria-labelledby="h-horario">
               <h2 id="h-horario" :class="h2">
                 {{ t('Opening hours', 'Horario de apertura') }}
-                <SettingsInfoTip :text="t('Used by the calendar, by online booking with “any practitioner”, by the API, and by any practitioner without hours of their own.', 'Lo usan el calendario, la reserva online con «cualquier profesional», la API y quien no tenga horario propio.')" />
+                <UiInfoTip :text="t('Used by the calendar, by online booking with “any practitioner”, by the API, and by any practitioner without hours of their own.', 'Lo usan el calendario, la reserva online con «cualquier profesional», la API y quien no tenga horario propio.')" />
               </h2>
               <SettingsWeekHours
                 :model-value="editorHours"
@@ -480,7 +480,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
               <div class="flex items-center gap-3 pb-3">
                 <h2 id="h-cierres" :class="[h2, 'flex-1 !pb-0']">
                   {{ t('Holidays and closures', 'Cierres y festivos') }}
-                  <SettingsInfoTip :text="t('Whole days the location is shut, for everyone. Shown in the calendar and taken out of online booking. Saved as soon as it is added.', 'Días enteros en que la sede cierra, para todo el equipo. Se ven en el calendario y salen de la reserva online. Se guarda al añadirlo.')" />
+                  <UiInfoTip :text="t('Whole days the location is shut, for everyone. Shown in the calendar and taken out of online booking. Saved as soon as it is added.', 'Días enteros en que la sede cierra, para todo el equipo. Se ven en el calendario y salen de la reserva online. Se guarda al añadirlo.')" />
                 </h2>
                 <UiBtn data-cy="closure-add" @click="closures?.startAdding()">{{ t('Add closure', 'Añadir cierre') }}</UiBtn>
               </div>
@@ -491,13 +491,13 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
             <section id="zona" aria-labelledby="h-calendario">
               <h2 id="h-calendario" :class="h2">{{ t('Calendar', 'Calendario') }}</h2>
               <div :class="[row, '!items-start']">
-                <span :class="[rowLabel, 'pt-2']">{{ t('Time zone', 'Zona horaria') }}<SettingsInfoTip :text="t('The location’s local time. Changing it moves no appointment: each keeps its exact moment. It sets the hours online booking offers and the time in confirmation and reminder emails.', 'La hora de la sede. Cambiarla no mueve ninguna cita: cada una conserva su momento exacto. Decide las horas que ofrece la reserva online y la hora de los emails de confirmación y recordatorio.')" /></span>
+                <span :class="[rowLabel, 'pt-2']">{{ t('Time zone', 'Zona horaria') }}<UiInfoTip :text="t('The location’s local time. Changing it moves no appointment: each keeps its exact moment. It sets the hours online booking offers and the time in confirmation and reminder emails.', 'La hora de la sede. Cambiarla no mueve ninguna cita: cada una conserva su momento exacto. Decide las horas que ofrece la reserva online y la hora de los emails de confirmación y recordatorio.')" /></span>
                 <div class="min-w-[240px] flex-1">
                   <SettingsTimeZonePicker :model-value="form.timezone" @update:model-value="saveChoice('timezone', $event)" />
                 </div>
               </div>
               <div :class="[row, 'border-b']">
-                <span id="slot-label" :class="rowLabel">{{ t('Calendar slot', 'Franja del calendario') }}<SettingsInfoTip :text="t('How finely the calendar grid is divided, and the steps when picking a time. It does not change how long an appointment lasts: appointment types decide that.', 'Cada cuánto se divide la cuadrícula del calendario y los pasos al elegir hora. No cambia lo que dura una cita: eso lo deciden los tipos de cita.')" /></span>
+                <span id="slot-label" :class="rowLabel">{{ t('Calendar slot', 'Franja del calendario') }}<UiInfoTip :text="t('How finely the calendar grid is divided, and the steps when picking a time. It does not change how long an appointment lasts: appointment types decide that.', 'Cada cuánto se divide la cuadrícula del calendario y los pasos al elegir hora. No cambia lo que dura una cita: eso lo deciden los tipos de cita.')" /></span>
                 <span role="radiogroup" aria-labelledby="slot-label" class="inline-flex flex-wrap rounded-[9px] bg-chip-bg p-[3px]">
                   <button
                     v-for="m in SLOTS"

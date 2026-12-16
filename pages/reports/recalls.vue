@@ -140,16 +140,16 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Recalls', 'Recuperaciones')">
+    <UiPageHeader :title="t('Recalls', 'Recuperaciones')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Recalls', 'Recuperaciones')" :range="range" :practitioner-id="null" :clinic-id="null" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="recalls-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
-        <ReportsDateRangeSelect v-model="range" />
+        <UiDateRangeSelect v-model="range" />
         <span class="text-[12.5px] text-ink-muted">{{ t(`Messages sent in the period; replies and bookings up to ${RECALL_WINDOW_DAYS} days after each.`, `Mensajes enviados en el periodo; respuestas y reservas hasta ${RECALL_WINDOW_DAYS} días después de cada uno.`) }}</span>
       </div>
 

@@ -360,12 +360,12 @@ const fieldId = useId()
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Data Exports', 'Exportaciones de datos')">
+    <UiPageHeader :title="t('Data Exports', 'Exportaciones de datos')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Data Exports', 'Exportaciones de datos')" />
       </div>
-    </PageHeader>
+    </UiPageHeader>
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <div v-if="loading" class="mx-auto max-w-3xl space-y-3 border-t border-line-divider pt-4">

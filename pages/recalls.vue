@@ -759,7 +759,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
 
 <template>
   <div class="flex h-full flex-col" data-cy="recalls-page" :data-ready="ready ? 'true' : 'false'">
-    <PageHeader :title="t('Recalls', 'Recuperaciones')" />
+    <UiPageHeader :title="t('Recalls', 'Recuperaciones')" />
 
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-24 pt-5 sm:px-10 sm:pt-7">
       <!-- Tabs, an ink underline; the page's one action at the end of the row. -->

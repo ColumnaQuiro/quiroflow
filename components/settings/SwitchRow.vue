@@ -34,7 +34,7 @@ function flip() {
     <div class="flex flex-1 flex-col gap-0.5">
       <span class="flex items-center gap-1">
         <strong :id="`${id}-title`" class="text-[14.5px] text-ink-900" :class="info ? 'font-normal' : ''">{{ title }}</strong>
-        <SettingsInfoTip v-if="info" :text="info" />
+        <UiInfoTip v-if="info" :text="info" />
       </span>
       <span v-if="description || $slots.default" :id="`${id}-desc`" class="text-[13px] leading-snug text-ink-500">
         <slot>{{ description }}</slot>

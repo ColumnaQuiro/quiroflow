@@ -5,6 +5,7 @@ import { dateKeyFor, dayHoursOn, dayKeyFor, hasBusinessHoursConfigured, hoursKno
 import type { AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { isBirthdayOn } from '~/utils/birthday'
 import { appointmentStage, isProcessedVisit, isUnprocessedVisit, matchesFilter, needsNextBookingFlag, nextStepWithin, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
+import { completeVisit } from '~/utils/completeVisit'
 import { calendarNoteSource, practitionerBadgeLabels, shortPatientName } from '~/utils/appointmentBlock'
 import { bonoForVisit, type VisitPayment } from '~/utils/visitPayment'
 import { listDayCloseState, listPaymentTotals, type ListAction, type ListDayClose, type ListVisit } from '~/utils/calendarList'
@@ -1461,12 +1462,17 @@ const flowRows = computed<FlowRow[]>(() =>
       const inAt = a.checked_in_at ?? a.flow_with_practitioner_at ?? a.flow_checkout_at
       const booked = formatTime(a.starts_at)
       const owed = todayOwedByPatient.value[a.patient_id] ?? 0
+      // Charged on arrival and still here (chargeLeavesVisitOpen): known
+      // where the visit's payment was read with the grid; otherwise «Cobrar»
+      // opens the checkout, which offers «Cerrar la visita» for a paid one.
+      const paid = chargedOf(a) === true
       const parts =
         stage === 'withp' && a.flow_with_practitioner_at
           ? [t(`since ${formatTime(a.flow_with_practitioner_at)} · booked ${booked}`, `desde las ${formatTime(a.flow_with_practitioner_at)} · cita ${booked}`)]
           : [inAt ? t(`arrived ${formatTime(inAt)} · booked ${booked}`, `llegó ${formatTime(inAt)} · cita ${booked}`) : t(`booked ${booked}`, `cita ${booked}`)]
-      if (owed > 0) parts.push(t(`owes ${formatEur(owed)}`, `debe ${formatEur(owed)}`))
-      return { id: a.id, name, stage, sub: parts.join(' · ') }
+      if (paid) parts.push(t('paid', 'pagada'))
+      else if (owed > 0) parts.push(t(`owes ${formatEur(owed)}`, `debe ${formatEur(owed)}`))
+      return { id: a.id, name, stage, sub: parts.join(' · '), paid }
     }),
 )
 
@@ -1486,6 +1492,19 @@ async function advanceFromFlow(id: string) {
   // A clinic that marks «En consulta»: a patient waiting goes in first.
   if (nextStepWithin(stageOf(appt), clinicCal.settings.value.flowSteps) === 'withp') {
     await listWrite(id, { flow_with_practitioner_at: new Date().toISOString() })
+    return
+  }
+  // In session and paid on arrival: «Terminar» closes it, as the app's
+  // "Finish visit" does -- nothing is left to charge.
+  if (stageOf(appt) === 'withp' && chargedOf(appt) === true) {
+    const { completedNow, error } = await completeVisit(supabase, id)
+    if (error) {
+      console.error('calendar flow: finish failed', error)
+      openCheckout(appt)
+      return
+    }
+    if (completedNow) fire('appointment.completed', { patientId: appt.patient_id, appointmentId: id })
+    await reloadAfterChange({ money: false })
     return
   }
   if (can('billing_access')) openCheckout(appt)

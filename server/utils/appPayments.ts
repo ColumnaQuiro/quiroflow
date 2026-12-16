@@ -389,7 +389,7 @@ export async function recordAppVisitPayment(service: Service, accountId: string,
   }
 }
 
-async function fireVisitRules(service: Service, accountId: string, appointmentId: string, patientId: string, trigger: string, origin: string) {
+export async function fireVisitRules(service: Service, accountId: string, appointmentId: string, patientId: string, trigger: string, origin: string) {
   try {
     const { data: patient } = await service
       .from('patients')

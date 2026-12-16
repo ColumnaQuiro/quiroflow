@@ -227,6 +227,26 @@ export function isVisitUpcoming(appt: { starts_at: string; checked_in_at: string
 }
 
 /**
+ * Whether charging a visit leaves it open: the clinic marks «En consulta»
+ * (accounts.calendar_flow_steps has 'withp') and the patient has arrived but
+ * not gone in yet.
+ *
+ * Paying normally closes a visit -- paying is what says they came. But a desk
+ * that charges and books the next visit as people arrive, then sends them
+ * back to the waiting room, lost each one from «Hoy en la clínica» the moment
+ * it pressed Procesar, and with it the order they had come in (Jerez, 16 Dec
+ * 2026). In a clinic that marks the session, the visit is done when the
+ * session is: it stays open, paid, in its place in the queue, and «Terminar»
+ * closes it once they come out (or the cash close does, for one left open).
+ */
+export function chargeLeavesVisitOpen(
+  flowSteps: readonly string[],
+  appt: { checked_in_at: string | null; flow_with_practitioner_at?: string | null } | null | undefined,
+): boolean {
+  return !!appt && flowSteps.includes('withp') && !!appt.checked_in_at && !appt.flow_with_practitioner_at
+}
+
+/**
  * What happens to an invoice the visit already carries when the visit is
  * then drawn from a bono instead.
  *

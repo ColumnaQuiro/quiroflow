@@ -22,6 +22,7 @@ export interface CloseVisitRow {
   deleted_at?: string | null
   /** Its type costs 0 €: closed is processed (isProcessedVisit). */
   free?: boolean
+  checked_in_at?: string | null
 }
 
 /** Whether a visit's type costs nothing, from the close's own read of it. */
@@ -39,11 +40,29 @@ function closeStage(status: string): AppointmentStage {
   return 'confirmed'
 }
 
-/** Ids of the visits still to process, in the order given. A class's places
- *  and deleted visits are not the desk's to process one by one. */
-export function unprocessedForClose(rows: CloseVisitRow[], payments: Record<string, VisitPayment>, now: Date = new Date()): string[] {
+/** Ids of the visits charged on arrival and still open (utils/visitCharging
+ *  chargeLeavesVisitOpen): the patient came -- they were checked in -- and
+ *  paid, in money or from a bono, and nobody pressed «Terminar» after the
+ *  session. The close completes them rather than holding on them. One paid
+ *  AHEAD that nobody checked in is not here: whether they came is the desk's
+ *  to say (done or no-show), so it stays unprocessed. */
+export function paidOpenForClose(rows: CloseVisitRow[], payments: Record<string, VisitPayment>): string[] {
   return rows
-    .filter((r) => !r.deleted_at && !r.class_session_id)
+    .filter((r) => !r.deleted_at && !r.class_session_id && r.status === 'booked' && !!r.checked_in_at)
+    .filter((r) => {
+      const kind = payments[r.id]?.kind
+      return kind === 'settled' || kind === 'bono'
+    })
+    .map((r) => r.id)
+}
+
+/** Ids of the visits still to process, in the order given. A class's places
+ *  and deleted visits are not the desk's to process one by one, and the
+ *  close completes the ones paid on arrival itself (paidOpenForClose). */
+export function unprocessedForClose(rows: CloseVisitRow[], payments: Record<string, VisitPayment>, now: Date = new Date()): string[] {
+  const closesWithShift = new Set(paidOpenForClose(rows, payments))
+  return rows
+    .filter((r) => !r.deleted_at && !r.class_session_id && !closesWithShift.has(r.id))
     .filter((r) => {
       const kind = payments[r.id]?.kind ?? 'none'
       const charged = kind !== 'none' && kind !== 'void'

@@ -4,6 +4,7 @@ import {
   bonoPerSessionCents,
   bonoRemainingValueCents,
   bonoVisitChargeCents,
+  chargeLeavesVisitOpen,
   creditExceedsSpendable,
   isVisitUpcoming,
   lineItemsTotalCents,
@@ -315,5 +316,23 @@ describe('splitPaymentCents (dividir el pago in the quick checkout)', () => {
   it('reads a point as decimals and thousands as Spain writes them', () => {
     expect(splitPaymentCents(200000, [{ method: 'cash', amount: '1.234,50' }, { method: 'card', amount: '' }]).rows[0]).toEqual({ method: 'cash', cents: 123450 })
     expect(splitPaymentCents(5000, [{ method: 'cash', amount: '12.5' }, { method: 'card', amount: '' }]).rows[0]).toEqual({ method: 'cash', cents: 1250 })
+  })
+})
+
+// Charged on arrival in a clinic that marks «En consulta»: the visit stays
+// open so the patient keeps their place in «Hoy en la clínica».
+describe('chargeLeavesVisitOpen', () => {
+  const arrived = { checked_in_at: '2026-12-16T09:30:00Z', flow_with_practitioner_at: null }
+  it('keeps it open between arrival and the session, where the clinic marks the session', () => {
+    expect(chargeLeavesVisitOpen(['arrived', 'withp'], arrived)).toBe(true)
+  })
+  it('closes it as before once they have been in, or where the clinic does not mark the session', () => {
+    expect(chargeLeavesVisitOpen(['arrived', 'withp'], { ...arrived, flow_with_practitioner_at: '2026-12-16T09:50:00Z' })).toBe(false)
+    expect(chargeLeavesVisitOpen(['arrived'], arrived)).toBe(false)
+    expect(chargeLeavesVisitOpen([], arrived)).toBe(false)
+  })
+  it('closes it when nobody marked the arrival: charging is what says they came', () => {
+    expect(chargeLeavesVisitOpen(['arrived', 'withp'], { checked_in_at: null, flow_with_practitioner_at: null })).toBe(false)
+    expect(chargeLeavesVisitOpen(['arrived', 'withp'], null)).toBe(false)
   })
 })

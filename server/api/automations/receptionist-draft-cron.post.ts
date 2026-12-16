@@ -2,7 +2,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { hasGrowth, hasReceptionist } from '~/server/utils/requireGrowth'
 import { TRIAL_ALLOWANCE_COLUMNS, overMonthlyLimit, trialAllowanceUsedUp } from '~/server/utils/receptionistUsage'
-import { TYPING_PAUSE_SECONDS, stillTyping } from '~/utils/receptionistAutoReply'
+import { TYPING_PAUSE_SECONDS, deliveredLate, stillTyping } from '~/utils/receptionistAutoReply'
 import { leadMessageVerdict } from '~/utils/receptionistFollowThrough'
 import { accountsAnsweringNow } from '~/server/utils/receptionistHeld'
 import { aiPausedConversations } from '~/server/utils/receptionistPause'
@@ -127,7 +127,7 @@ export default defineEventHandler(async (event) => {
     // join, and the generated types do not model filtering through one.
     const { data: page, error } = await (supabase as any)
       .from('whatsapp_messages')
-      .select('id, lead_id, created_at, media_type, body_preview, transcript, leads!inner(id, account_id, ai_drafted_through_at, ai_draft_body)')
+      .select('id, lead_id, created_at, sent_at, media_type, body_preview, transcript, leads!inner(id, account_id, ai_drafted_through_at, ai_draft_body)')
       .in('account_id', leadAccounts)
       .eq('direction', 'inbound')
       .not('lead_id', 'is', null)
@@ -156,7 +156,7 @@ export default defineEventHandler(async (event) => {
       break
     }
 
-    const rows = (page ?? []) as { lead_id: string; created_at: string; media_type: string | null; body_preview: string | null; transcript: string | null; leads: { id: string; account_id: string; ai_drafted_through_at: string | null; ai_draft_body: string | null } }[]
+    const rows = (page ?? []) as { lead_id: string; created_at: string; sent_at: string | null; media_type: string | null; body_preview: string | null; transcript: string | null; leads: { id: string; account_id: string; ai_drafted_through_at: string | null; ai_draft_body: string | null } }[]
     for (const message of rows) {
       if (seen.has(message.lead_id)) continue
 
@@ -171,6 +171,10 @@ export default defineEventHandler(async (event) => {
       if (verdict === 'older') continue
       seen.add(message.lead_id)
       if (verdict === 'done') continue
+      // Their newest message reached us long after they sent it -- the burst
+      // WhatsApp delivers when a number has just been connected. Nobody is
+      // waiting on an answer to that from a machine; a person reads it.
+      if (deliveredLate({ createdAt: message.created_at, sentAt: message.sent_at })) continue
       // Still typing: the next tick has the whole burst.
       if (stillTyping(message.created_at, new Date(), pause)) continue
 
@@ -240,11 +244,11 @@ async function leasedConversations(supabase: any, keys: string[]): Promise<Set<s
  * WhatsApp messages that belong to a lead are the lead tick's above.
  */
 async function patientsDue(supabase: any, accountIds: string[], since: string, pause: number): Promise<{ id: string; accountId: string }[]> {
-  const newest = new Map<string, { accountId: string; at: string }>()
+  const newest = new Map<string, { accountId: string; at: string; late: boolean }>()
   for (const source of ['whatsapp_messages', 'patient_app_messages'] as const) {
     let query = supabase
       .from(source)
-      .select('patient_id, account_id, created_at')
+      .select(source === 'whatsapp_messages' ? 'patient_id, account_id, created_at, sent_at' : 'patient_id, account_id, created_at')
       .in('account_id', accountIds)
       .eq('direction', 'inbound')
       .not('patient_id', 'is', null)
@@ -256,9 +260,9 @@ async function patientsDue(supabase: any, accountIds: string[], since: string, p
       console.error(`[receptionist-draft-cron] could not read ${source}:`, error.message)
       continue
     }
-    for (const row of (data ?? []) as { patient_id: string; account_id: string; created_at: string }[]) {
+    for (const row of (data ?? []) as { patient_id: string; account_id: string; created_at: string; sent_at?: string | null }[]) {
       const seen = newest.get(row.patient_id)
-      if (!seen || row.created_at > seen.at) newest.set(row.patient_id, { accountId: row.account_id, at: row.created_at })
+      if (!seen || row.created_at > seen.at) newest.set(row.patient_id, { accountId: row.account_id, at: row.created_at, late: deliveredLate({ createdAt: row.created_at, sentAt: row.sent_at }) })
     }
   }
   if (newest.size === 0) return []
@@ -281,6 +285,8 @@ async function patientsDue(supabase: any, accountIds: string[], since: string, p
   return Array.from(newest.entries())
     .filter(([id, m]) => {
       if (paused.has(id)) return false
+      // Delivered long after it was sent (deliveredLate): a person's, as for a lead.
+      if (m.late) return false
       const through = draftedThrough.get(id)
       return (!through || new Date(m.at).getTime() > new Date(through).getTime()) && !stillTyping(m.at, new Date(), pause)
     })

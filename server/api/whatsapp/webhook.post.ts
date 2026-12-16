@@ -1,6 +1,7 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { adFromReferral, inboundNonTextBody, reactionOn, skipReaction, type InboundNonTextMessage, type InboundReferral } from '~/utils/whatsappInbound'
+import { whatsappSentAt } from '~/utils/receptionistAutoReply'
 import { downloadMetaMedia, extensionForMimeType, type MediaKind } from '~/server/utils/whatsappSend'
 import { notifyInboxTeamMembers } from '~/server/utils/pushNotifications'
 import { automationEvent } from '~/server/utils/automationEngine'
@@ -40,6 +41,8 @@ interface MetaMessage {
   id: string
   from: string
   type: string
+  // Seconds since the epoch, when the sender sent it (whatsapp_messages.sent_at).
+  timestamp?: string
   text?: { body: string }
   button?: { text: string }
   interactive?: { button_reply?: { id?: string; title: string }; list_reply?: { id?: string; title: string } }
@@ -471,6 +474,9 @@ export default defineEventHandler(async (event) => {
           direction: 'inbound',
           status: 'received',
           body_preview: null,
+          // When they sent it, which is not when it reached us for the burst
+          // WhatsApp delivers right after a number is connected (deliveredLate).
+          sent_at: whatsappSentAt(msg.timestamp),
         }
 
         if (mediaKind && media && account.whatsapp_access_token) {

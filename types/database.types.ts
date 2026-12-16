@@ -11786,6 +11786,7 @@ export type Database = {
           id: string
           lead_id: string | null
           rule_id: string | null
+          sent_at: string | null
           automation_action_id: string | null
           media_filename: string | null
           media_mime_type: string | null
@@ -11816,6 +11817,7 @@ export type Database = {
           id?: string
           lead_id?: string | null
           rule_id?: string | null
+          sent_at?: string | null
           automation_action_id?: string | null
           media_filename?: string | null
           media_mime_type?: string | null
@@ -11846,6 +11848,7 @@ export type Database = {
           id?: string
           lead_id?: string | null
           rule_id?: string | null
+          sent_at?: string | null
           automation_action_id?: string | null
           media_filename?: string | null
           media_mime_type?: string | null

@@ -1,19 +1,8 @@
-import { DEFAULT_CLINIC_TIMEZONE } from './clinicClock'
-
 // "Is it this patient's birthday today?" -- where the clinic is, not in UTC.
 // The server runs in UTC, so reading "today" off its clock put a Madrid
 // patient's birthday greeting on the wrong day for the first hour or two of
-// every day (22:00-24:00 UTC is already tomorrow in Madrid).
-
-/** The calendar date at `now` in `timeZone`, as YYYY-MM-DD. */
-export function localDateString(now: Date, timeZone: string): string {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: timeZone || DEFAULT_CLINIC_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
-      .formatToParts(now)
-      .map((p) => [p.type, p.value]),
-  )
-  return `${parts.year}-${parts.month}-${parts.day}`
-}
+// every day (22:00-24:00 UTC is already tomorrow in Madrid). The date at the
+// clinic is clinicDateOf (utils/clinicClock.ts).
 
 function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0

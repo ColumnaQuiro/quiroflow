@@ -114,11 +114,6 @@ export async function setPatientAiPaused(supabase: any, accountId: string, patie
   return error?.message ?? null
 }
 
-/** The states alone -- what the app's Inbox reads. */
-export async function fetchPatientAiStates(supabase: any, patientIds: string[]): Promise<Record<string, InboxAiState>> {
-  return (await fetchPatientAiDetails(supabase, patientIds)).states
-}
-
 /**
  * Why a conversation was handed to a person: the latest note the receptionist
  * left saying so (receptionistSend.ts, announceHandover), without its fixed

@@ -324,17 +324,6 @@ export const TRIGGERS: TriggerDef[] = [
   },
 ]
 
-export const TRIGGER_GROUPS: { key: TriggerDef['group']; label: Pair }[] = [
-  { key: 'appointment', label: ['Appointments', 'Citas'] },
-  { key: 'money', label: ['Billing', 'Facturación'] },
-  { key: 'patient', label: ['Patients', 'Pacientes'] },
-  { key: 'care', label: ['Care plans and bonos', 'Planes de cuidado y bonos'] },
-  { key: 'membership', label: ['Memberships', 'Membresías'] },
-  { key: 'waitlist', label: ['Waitlist', 'Lista de espera'] },
-  { key: 'segment', label: ['Groups', 'Grupos'] },
-  { key: 'lead', label: ['Leads', 'Leads'] },
-]
-
 /** The dates "A date on the record" can count from, named for its title; a custom field is named by its own label in the panel. */
 export const DATE_SOURCE_LABELS: Record<string, readonly [string, string]> = {
   last_visit: ['the last visit', 'la última visita'],

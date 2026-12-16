@@ -62,10 +62,6 @@ export function classifyPaymentForFilter(input: IncomeFilterInput): IncomeMatch 
   return 'matches'
 }
 
-export function paymentMatchesFilter(input: IncomeFilterInput): boolean {
-  return classifyPaymentForFilter(input) === 'matches'
-}
-
 /**
  * Whose income this payment is, as a practitioner id -- the same chain
  * classifyPaymentForFilter applies, for the screens that GROUP by

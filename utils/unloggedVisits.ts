@@ -263,6 +263,3 @@ export async function loadUnloggedVisits(supabase: SupabaseClient, patientId: st
 // a visit that was never on the calendar.
 export type LogSessionChoice = { kind: 'visit'; visit: UnloggedVisit } | { kind: 'new'; dateStr: string }
 
-export function localDateStr(d: Date = new Date()): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}

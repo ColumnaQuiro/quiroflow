@@ -82,8 +82,6 @@ export interface PageSettings {
 }
 
 export type Span = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
-/** The widths the block menu offers, as fractions of the page. */
-export const SPANS: Span[] = [3, 4, 6, 8, 12]
 export const MIN_SPAN = 2
 /** One row of a dragged height. Blocks snap to it, gaps included. */
 export const ROW_PX = 40

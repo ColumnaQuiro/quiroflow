@@ -76,12 +76,6 @@ function toMinutes(hhmm: string): number {
   return h * 60 + m
 }
 
-export function isWithinBusinessHours(date: Date, hours: BusinessHours | null | undefined): boolean {
-  const windows = windowsForDay(date, hours)
-  const mins = date.getHours() * 60 + date.getMinutes()
-  return windows.some(([start, end]) => mins >= toMinutes(start) && mins < toMinutes(end))
-}
-
 // The hours a practitioner actually works on one day.
 //
 // A practitioner's own schedule is authoritative -- it is NOT narrowed by the

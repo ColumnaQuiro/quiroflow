@@ -17,6 +17,7 @@ type StatusFilter = 'all' | 'unpaid' | 'paid' | 'void'
 const supabase = useSupabaseClient()
 const route = useRoute()
 const t = useT()
+const today = useClinicToday()
 const { can } = usePermission()
 const toast = useToast()
 
@@ -258,7 +259,7 @@ async function exportCsv() {
       statusLabel(r.status),
       (r.total_cents / 100).toFixed(2).replace('.', ','),
     ])
-    saveSheetFile(sheetCsv([header, ...body]), `${t('receipts', 'recibos')}-${new Date().toISOString().slice(0, 10)}.csv`)
+    saveSheetFile(sheetCsv([header, ...body]), `${t('receipts', 'recibos')}-${today.value}.csv`)
   } catch (e) {
     toast.showToast(t('The receipts could not be exported: ', 'No se han podido exportar los recibos: ') + (e instanceof Error ? e.message : String(e)), 'error')
   } finally {

@@ -100,6 +100,24 @@ export function clinicDateOf(at: Date, timeZone: string): string {
   return `${parts.year}-${parts.month}-${parts.day}`
 }
 
+/**
+ * Today at the clinic, as YYYY-MM-DD. Use this, never
+ * `new Date().toISOString().slice(0, 10)`: that is today in UTC, which in
+ * Spain is still yesterday until 01:00 (02:00 in summer), so anything
+ * stamped, filtered or defaulted to "today" in that hour lands a day early.
+ * Without a time zone it reads Madrid's, the zone every clinic had until the
+ * first one elsewhere; a screen that knows the clinic's passes it.
+ */
+export function clinicToday(timeZone: string = DEFAULT_CLINIC_TIMEZONE, now: Date = new Date()): string {
+  return clinicDateOf(now, timeZone)
+}
+
+/** The calendar date `days` before (or, negative, after) today at the clinic. */
+export function clinicDaysAgo(days: number, timeZone: string = DEFAULT_CLINIC_TIMEZONE, now: Date = new Date()): string {
+  const [y, m, d] = clinicDateOf(now, timeZone).split('-').map(Number)
+  return new Date(Date.UTC(y!, m! - 1, d! - days)).toISOString().slice(0, 10)
+}
+
 /** "YYYY-MM-DD HH:MM" on the clinic's clock: how the receptionist's tools name a visit. */
 export function clinicStamp(iso: string, timeZone: string): string {
   const at = new Date(iso)

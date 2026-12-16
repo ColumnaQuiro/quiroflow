@@ -64,7 +64,7 @@ function dayLabel(date: string) {
   return new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
 }
 
-const thisWeek = newsWeekStart(new Date().toISOString().slice(0, 10))
+const thisWeek = newsWeekStart(clinicToday())
 const lastWeek = (() => {
   const d = new Date(`${thisWeek}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() - 7)

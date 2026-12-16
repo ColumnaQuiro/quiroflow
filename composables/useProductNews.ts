@@ -22,7 +22,7 @@ export function useProductNews() {
     return meta?.news_seen_at ?? null
   })
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = clinicToday()
   const unread = computed(() => unreadNews(PRODUCT_NEWS, seen.value, today))
   const unreadIds = computed(() => new Set(unread.value.map((e) => e.id)))
 

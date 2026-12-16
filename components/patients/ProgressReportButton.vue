@@ -13,6 +13,7 @@ const props = defineProps<{
 }>()
 
 const t = useT()
+const today = useClinicToday()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const toast = useToast()
@@ -44,7 +45,7 @@ async function report() {
       ],
       generatedBy: store.teamMember?.full_name ?? '',
       logoUrl,
-      fileName: pdfFileName(title, new Date().toISOString().slice(0, 10)),
+      fileName: pdfFileName(title, today.value),
     })
     lastResult.value = JSON.stringify(result)
   } catch (e) {

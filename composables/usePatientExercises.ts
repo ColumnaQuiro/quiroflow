@@ -23,7 +23,7 @@ export function usePatientExercises(patientId: () => string) {
     const id = patientId()
     if (!id) return
     loading.value = true
-    const weekAgo = new Date(Date.now() - 8 * 86_400_000).toISOString().slice(0, 10)
+    const weekAgo = clinicDaysAgo(8)
     const { data, error: readError } = await supabase
       .from('patient_exercises')
       .select('id, sets, reps, frequency, notes, progressive, created_at, exercises(id, name, instructions, media_url, media_path, starter_key, language, translations), patient_exercise_logs(done_on)')

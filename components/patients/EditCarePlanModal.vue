@@ -30,6 +30,7 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const today = useClinicToday()
 
 // A modal dialog: focus stays inside it, Escape closes it, and focus goes
 // back to whatever opened it (useFocusTrap).
@@ -48,7 +49,7 @@ const frequencyUnit = ref<'week' | 'month'>(source?.frequency_unit ?? 'week')
 const totalVisits = ref(source?.total_visits ?? 10)
 // "Sin fin": a plan with no end (total_visits null), as maintenance usually is.
 const noEnd = ref(source ? source.total_visits === null : false)
-const startedAt = ref(props.plan?.started_at ?? new Date().toISOString().slice(0, 10))
+const startedAt = ref(props.plan?.started_at ?? today.value)
 const saving = ref(false)
 const error = ref('')
 

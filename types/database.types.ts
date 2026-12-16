@@ -9024,6 +9024,7 @@ export type Database = {
           account_id: string
           after_hours: boolean
           answer_during_hours: boolean
+          answers_patients: boolean
           bookable_appointment_type_ids: string[]
           booking_window_days: number
           created_at: string
@@ -9048,6 +9049,7 @@ export type Database = {
           account_id: string
           after_hours?: boolean
           answer_during_hours?: boolean
+          answers_patients?: boolean
           bookable_appointment_type_ids?: string[]
           booking_window_days?: number
           created_at?: string
@@ -9072,6 +9074,7 @@ export type Database = {
           account_id?: string
           after_hours?: boolean
           answer_during_hours?: boolean
+          answers_patients?: boolean
           bookable_appointment_type_ids?: string[]
           booking_window_days?: number
           created_at?: string

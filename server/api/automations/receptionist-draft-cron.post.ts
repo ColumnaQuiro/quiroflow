@@ -54,7 +54,7 @@ export default defineEventHandler(async (event) => {
   // it is the answer least likely to change within a tick.
   const { data: enabledConfigs } = await supabase
     .from('receptionist_config')
-    .select('account_id, monthly_reply_limit')
+    .select('account_id, monthly_reply_limit, answers_patients')
     .eq('enabled', true)
 
   const accountIds = (enabledConfigs ?? []).map((c) => c.account_id)
@@ -184,7 +184,10 @@ export default defineEventHandler(async (event) => {
   // 21:40 has a draft waiting in the morning, as a lead does. Stored in
   // inbox_reply_drafts (patientReplyDraft.ts, `store`), without their
   // balance, since anyone with Inbox access reads it.
-  const duePatients = await patientsDue(supabase, Array.from(entitled), since, pause)
+  // Unless the clinic has it answer leads only (answers_patients): then its
+  // patients' messages are the team's, and nothing is drafted or sent there.
+  const answersPatients = new Set((enabledConfigs ?? []).filter((c) => c.answers_patients !== false).map((c) => c.account_id))
+  const duePatients = await patientsDue(supabase, Array.from(entitled).filter((id) => answersPatients.has(id)), since, pause)
 
   // Each conversation in its own call (/api/automations/receptionist-reply),
   // made by the database so this tick does not wait for any of them: a reply
@@ -240,6 +243,7 @@ async function leasedConversations(supabase: any, keys: string[]): Promise<Set<s
  * WhatsApp messages that belong to a lead are the lead tick's above.
  */
 async function patientsDue(supabase: any, accountIds: string[], since: string, pause: number): Promise<{ id: string; accountId: string }[]> {
+  if (accountIds.length === 0) return []
   const newest = new Map<string, { accountId: string; at: string }>()
   for (const source of ['whatsapp_messages', 'patient_app_messages'] as const) {
     let query = supabase

@@ -38,6 +38,8 @@ export interface ReceptionistConfig {
   afterHours: boolean
   missedCallTextBack: boolean
   answerDuringHours: boolean
+  /** False: it answers leads only; patients' messages are left to the team. */
+  answersPatients: boolean
   noReplyPhrases: string[]
   /** Replies a month after which it writes no more; null for no ceiling. */
   monthlyReplyLimit: number | null

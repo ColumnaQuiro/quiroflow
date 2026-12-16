@@ -618,3 +618,29 @@ export function writesFromTheTeam(patient: { firstName: string | null; lastName:
     return theirs === name || theirs.startsWith(`${name} `)
   })
 }
+
+/** Meta's seconds-since-epoch as an ISO time; null when absent or unreadable. */
+export function whatsappSentAt(timestamp: string | number | null | undefined): string | null {
+  const seconds = Number(timestamp)
+  return timestamp != null && Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toISOString() : null
+}
+
+/**
+ * How long after it was sent a message may reach us and still be answered as
+ * new. Normal delivery takes seconds; a phone that was offline delivers late.
+ */
+export const LATE_DELIVERY_MINUTES = 15
+
+/**
+ * A message that reached us long after it was sent: the burst WhatsApp
+ * delivers when a number has just been connected, some of it days old, all
+ * stored as arriving now. Answering those on its own is answering
+ * conversations nobody is having any more (16 Dec 2026: sixteen at once), so
+ * the receptionist leaves them to a person. Unknown when it was sent (rows
+ * from before whatsapp_messages.sent_at, the app's chat): not late.
+ */
+export function deliveredLate(m: { createdAt: string; sentAt: string | null | undefined }, minutes = LATE_DELIVERY_MINUTES): boolean {
+  if (!m.sentAt) return false
+  const lag = new Date(m.createdAt).getTime() - new Date(m.sentAt).getTime()
+  return Number.isFinite(lag) && lag > minutes * 60_000
+}

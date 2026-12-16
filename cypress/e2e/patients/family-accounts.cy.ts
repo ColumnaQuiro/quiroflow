@@ -310,11 +310,14 @@ describe('Family accounts', () => {
       cy.task<{ error: string | null }>('db:callRpcAs', { email: shared, password: 'valencia2026', fn: 'claim_patient_profile' })
         .its('error')
         .should('match', /share this email/)
-      // Only a child's record on it: not hers to sign in to.
+      // Only a child's record on it: not hers to sign in to -- and the refusal
+      // says so, because the same refusal also catches an adult whose year of
+      // birth was typed wrong, and "no record has this email" sent that clinic
+      // to check an email that was right.
       cy.task('db:createLoneUser', { email: kidOnly, password: 'valencia2026' })
       cy.task<{ error: string | null }>('db:callRpcAs', { email: kidOnly, password: 'valencia2026', fn: 'claim_patient_profile' })
         .its('error')
-        .should('equal', 'No matching patient record found')
+        .should('equal', 'The record with this email is under 18 -- ask the clinic to check the date of birth')
       cy.task<{ user_id: string | null }[]>('db:selectRows', { table: 'patients', columns: 'user_id', match: { account_id: account.accountId } }).then((rows) =>
         expect(rows.every((r) => r.user_id === null)).to.equal(true),
       )
@@ -323,6 +326,11 @@ describe('Family accounts', () => {
       cy.visit('/portal')
       cy.location('pathname').should('eq', '/portal/not-found')
       cy.get('[data-cy=portal-shared-email]').should('contain', 'More than one person at your clinic has this email')
+      // And for the child's email, to check the date of birth.
+      cy.login(kidOnly, 'valencia2026')
+      cy.visit('/portal')
+      cy.location('search').should('eq', '?why=minor')
+      cy.get('[data-cy=portal-record-under-age]').should('contain', 'under 18 by its date of birth')
     })
   })
 })

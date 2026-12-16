@@ -29,3 +29,20 @@ export function patientAge(dateOfBirth: string | null | undefined, today: string
 
 /** Under the age of majority in Spain. */
 export const ADULT_AGE = 18
+
+/**
+ * Why a typed date of birth deserves a second look, or null when it does
+ * not: 'future' for a date after today, 'baby' for one less than a year ago.
+ * Both are what a wrong year looks like -- this year's instead of the real
+ * one -- and that slip is not harmless: a record under 18 by its date of
+ * birth is never claimed by the patient app (claim_patient_profile), so an
+ * adult whose year was mistyped cannot sign in. Only a finished year counts,
+ * so a date input halfway through its year ("0019-…") says nothing yet.
+ */
+export function birthDateToCheck(dateOfBirth: string | null | undefined, today: string | Date = new Date()): 'future' | 'baby' | null {
+  const dob = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateOfBirth ?? '')
+  if (!dob || Number(dob[1]) < 1900) return null
+  const on = typeof today === 'string' ? today.slice(0, 10) : localToday(today)
+  if (dob[0] > on) return 'future'
+  return patientAge(dateOfBirth, on) === 0 ? 'baby' : null
+}

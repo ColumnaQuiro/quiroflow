@@ -178,10 +178,10 @@ Cypress.Commands.add('seedStaffAccount', (overrides: Partial<{
   // then needs the account NOT to have something sets comped back to false
   // alongside the status it wants.
   return cy.task<StaffAccount>('db:createStaffAccount', payload).then((account) => {
-    return cy.task('db:setGrowthAddon', { accountId: account.accountId, enabled: true }).then(() => {
-      if (!overrides.comped) return account
-      return cy.task('db:setComped', { accountId: account.accountId, comped: true }).then(() => account)
-    })
+    return cy
+      .task('db:setGrowthAddon', { accountId: account.accountId, enabled: true })
+      .then(() => (overrides.comped ? cy.task('db:setComped', { accountId: account.accountId, comped: true }) : null))
+      .then(() => account)
   })
 })
 

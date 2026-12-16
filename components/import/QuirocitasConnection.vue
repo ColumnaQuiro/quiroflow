@@ -112,12 +112,12 @@ async function disconnect() {
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="saving || checking" data-cy="qc-save">
+        <UiBtn variant="primary" type="submit" :disabled="saving || checking" data-cy="qc-save">
           {{ saving ? t('Saving…', 'Guardando…') : t('Save and test', 'Guardar y probar') }}
-        </button>
-        <button v-if="hasStoredPassword" type="button" class="rounded-md border border-line-control px-3 py-2 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="checking || saving" @click="check">
+        </UiBtn>
+        <UiBtn v-if="hasStoredPassword" :disabled="checking || saving" @click="check">
           {{ checking ? t('Checking…', 'Comprobando…') : t('Test connection', 'Probar conexión') }}
-        </button>
+        </UiBtn>
         <button v-if="hasStoredPassword" type="button" class="text-sm font-normal text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
           {{ t('Disconnect', 'Desconectar') }}
         </button>

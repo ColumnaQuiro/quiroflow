@@ -3,7 +3,7 @@ import type { Tables } from '~/types/database.types'
 import type { ImportSource } from '~/utils/importJobReport'
 
 // The newest server-side import job (import_jobs) for this clinic, per source,
-// kept up to date while any screen watches it. Quirocitas, PracticeHub and QuiroHiro
+// kept up to date while any screen watches it. Quirocitas, PracticeHub, QuiroHiro and Mindbody
 // run through the same job runner (server/utils/importJobs.ts); this is the
 // browser's side of it: start one, watch it, stop it. The tab can be closed at
 // any point -- the job carries on.
@@ -12,7 +12,7 @@ export type ImportJobRow = Tables<'import_jobs'>
 
 export const importJobActive = (j: ImportJobRow | null) => j?.status === 'queued' || j?.status === 'running'
 
-/** QuiroHiro's `who`: only the clinic's patients, or every contact, leads included. */
+/** QuiroHiro's and Mindbody's `who`: only the clinic's patients, or every contact, leads and prospects included. */
 export interface ImportJobStartOptions { quietUpcoming?: boolean; fromScratch?: boolean; dryRun?: boolean; who?: 'patients' | 'everyone'; locationClinics?: Record<string, string> }
 
 export interface ImportJobControls {

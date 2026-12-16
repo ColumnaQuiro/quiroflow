@@ -209,9 +209,9 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <NuxtLink v-if="status === 'no-stripe'" to="/settings/integrations" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 touch:h-11" data-cy="gift-connect-stripe">
                 {{ t('Connect Stripe', 'Conectar Stripe') }}
               </NuxtLink>
-              <button v-else-if="status === 'closed'" type="button" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 touch:h-11" data-cy="gift-open" @click="setEnabled(true)">
+              <UiBtn v-else-if="status === 'closed'" variant="strong" size="sm" data-cy="gift-open" @click="setEnabled(true)">
                 {{ t('Enable', 'Habilitar') }}
-              </button>
+              </UiBtn>
               <button v-else type="button" class="inline-flex h-8 items-center rounded-ctl px-3 text-[13.5px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11" data-cy="gift-close" @click="setEnabled(false)">
                 {{ t('Close', 'Cerrar') }}
               </button>

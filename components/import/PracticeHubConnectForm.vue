@@ -46,9 +46,9 @@ const fieldId = useId()
       {{ t(`Using the saved connection · ${saved.baseUrl.replace(/^https?:\/\//, '')}`, `Con la conexión guardada · ${saved.baseUrl.replace(/^https?:\/\//, '')}`) }}
     </p>
     <div class="flex flex-wrap items-center gap-3">
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" data-cy="ph-use-saved-connection" @click="useSaved">
+      <UiBtn variant="primary" data-cy="ph-use-saved-connection" @click="useSaved">
         {{ t('Read from PracticeHub', 'Leer de PracticeHub') }}
-      </button>
+      </UiBtn>
       <button type="button" class="text-sm font-normal text-ink-600 hover:underline" @click="useAnotherKey = true">
         {{ t('Use another key', 'Usar otra clave') }}
       </button>
@@ -88,8 +88,8 @@ const fieldId = useId()
       />
       <p class="mt-1 text-xs text-ink-muted2">{{ t("Sent as PracticeHub's required app identifier.", 'Se envía como identificador de aplicación requerido por PracticeHub.') }}</p>
     </div>
-    <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover">
+    <UiBtn variant="primary" type="submit">
       {{ t('Connect', 'Conectar') }}
-    </button>
+    </UiBtn>
   </form>
 </template>

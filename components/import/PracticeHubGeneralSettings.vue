@@ -199,9 +199,9 @@ const fieldId = useId()
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
         />
         <div v-if="hasStoredKey" class="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" class="rounded-md border border-line-control px-3 py-1.5 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="checkingClassic" data-cy="ph-check" @click="checkClassic">
+          <UiBtn size="sm" :disabled="checkingClassic" data-cy="ph-check" @click="checkClassic">
             {{ checkingClassic ? t('Checking…', 'Comprobando…') : t('Test connection', 'Probar conexión') }}
-          </button>
+          </UiBtn>
           <span v-if="classicCheck" class="text-sm text-success-text" data-cy="ph-check-result">{{ classicCheckText }}</span>
           <span v-else-if="classicCheckError" class="text-sm text-danger-text" data-cy="ph-check-error">{{ classicCheckError }}</span>
         </div>
@@ -220,9 +220,9 @@ const fieldId = useId()
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Optional. PracticeHub’s new API, for clinics on PracticeHub 2.0 or about to switch; Patients also reads tags through it. A separate key, starting phk_, from the same Developers → API Keys page.', 'Opcional. La API nueva de PracticeHub, para clínicas en PracticeHub 2.0 o a punto de pasarse; Pacientes también lee las etiquetas con ella. Una clave aparte, que empieza por phk_, de la misma página Developers → API Keys.') }}</p>
         <p class="mt-1 text-xs text-ink-muted2" data-cy="ph-v3-rate-limit">{{ t('PracticeHub allows 120 requests a minute for the whole account, shared by every key you have made there, other integrations included. QuiroFlow reads at about 80 a minute, slows down when that budget runs low, and waits when PracticeHub asks it to. If another integration stalls while a sync runs, that is why: it catches up once the sync ends.', 'PracticeHub permite 120 peticiones por minuto para toda la cuenta, compartidas por todas las claves que hayas creado allí, también las de otras integraciones. QuiroFlow lee a unas 80 por minuto, frena cuando queda poco margen y espera cuando PracticeHub se lo pide. Si otra integración se atasca mientras corre una sincronización, es por eso: se pone al día cuando la sincronización termina.') }}</p>
         <div v-if="hasStoredV3Key" class="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" class="rounded-md border border-line-control px-3 py-1.5 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="checking" data-cy="ph-v3-check" @click="checkV3">
+          <UiBtn size="sm" :disabled="checking" data-cy="ph-v3-check" @click="checkV3">
             {{ checking ? t('Checking…', 'Comprobando…') : t('Test connection', 'Probar conexión') }}
-          </button>
+          </UiBtn>
           <span v-if="checkResult" class="text-sm text-success-text" data-cy="ph-v3-check-result">
             {{ checkResult.accountName }} · {{ t(`${checkResult.patients ?? 0} patients · ${checkResult.carePlans ?? 0} 2.0 care plans`, `${checkResult.patients ?? 0} pacientes · ${checkResult.carePlans ?? 0} planes de cuidados 2.0`) }}
           </span>
@@ -267,9 +267,9 @@ const fieldId = useId()
       </div>
       <p v-if="formError" class="text-sm text-danger-text" role="alert" data-cy="ph-connection-error">{{ formError }}</p>
       <div class="flex items-center gap-3">
-        <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="saving">
+        <UiBtn variant="primary" type="submit" :disabled="saving">
           {{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
-        </button>
+        </UiBtn>
         <button v-if="hasStoredKey" type="button" class="text-sm font-normal text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
           {{ t('Disconnect', 'Desconectar') }}
         </button>

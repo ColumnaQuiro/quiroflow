@@ -272,9 +272,9 @@ const introNotes = computed(() => [
         <p class="mt-1">{{ t('It writes nothing, so it is safe to retry.', 'No escribe nada, así que se puede reintentar sin riesgo.') }}</p>
         <p class="mt-1 text-[12.5px] opacity-80">{{ runError }}</p>
       </div>
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" @click="retryRun">
+      <UiBtn variant="primary" @click="retryRun">
         {{ t('Retry', 'Reintentar') }}
-      </button>
+      </UiBtn>
     </div>
 
     <div v-else-if="stage === 'report'" class="mt-4 space-y-4">
@@ -391,9 +391,9 @@ const introNotes = computed(() => [
         }}
       </p>
 
-      <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
+      <UiBtn variant="ghost" @click="reset">
         {{ t('Run again', 'Ejecutar de nuevo') }}
-      </button>
+      </UiBtn>
     </div>
   </div>
 </template>

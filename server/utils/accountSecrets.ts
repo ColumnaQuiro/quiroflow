@@ -63,6 +63,16 @@ export type AccountSecretName =
   | 'quirohiro_location_id'
   | 'quirohiro_location_name'
   /**
+   * Mindbody (server/utils/mindbody.ts): the clinic's site id and the login
+   * of one of its staff, which Mindbody exchanges for a user token. The
+   * developer key is QuiroFlow's own and lives in the environment, not here.
+   * The site's name is kept only to show which Mindbody is connected.
+   */
+  | 'mindbody_site_id'
+  | 'mindbody_username'
+  | 'mindbody_password'
+  | 'mindbody_site_name'
+  /**
    * Meta Conversions API (server/utils/metaConversions.ts): the clinic's
    * dataset (its pixel) and an Events Manager token for it, and where the
    * sender got to. Only the token is secret; the other two are only read by

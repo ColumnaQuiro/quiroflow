@@ -49,7 +49,7 @@ export interface TimelineSources {
 // Quirocitas call ("QC-call-") really was one, so it stays a call.
 // A note an integration migrated through the public API (POST /history/notes)
 // is stored as "API-note-<its reference>" for the same reason.
-const IMPORT_SOURCES: Record<string, string> = { 'QH-': 'QuiroHiro', 'PH-': 'PracticeHub', 'QC-': 'Quirocitas', 'API-note-': 'API' }
+const IMPORT_SOURCES: Record<string, string> = { 'QH-': 'QuiroHiro', 'MB-': 'Mindbody', 'PH-': 'PracticeHub', 'QC-': 'Quirocitas', 'API-note-': 'API' }
 
 /** The system a contact-history row was imported from when it is a note brought over, not a call; null for anything logged here. */
 export function importedNoteSource(row: { action: string; external_reference?: string | null }): string | null {

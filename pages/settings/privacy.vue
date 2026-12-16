@@ -195,7 +195,7 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
             <div v-if="selected.length" class="flex flex-wrap items-center gap-2 border-t border-line-row bg-surface-subtle px-[18px] py-3">
               <span class="flex-1 text-[13px] text-ink-muted">{{ t(`${selected.length} selected`, `${selected.length} elegidas`) }}</span>
               <UiBtn size="sm" data-cy="retention-keep" @click="keeping = [...selected]">{{ t(`Keep ${selected.length}`, `Conservar ${selected.length}`) }}</UiBtn>
-              <button type="button" class="h-8 rounded-ctl bg-danger-text px-3 text-[12.5px] font-normal text-danger-on hover:opacity-90 touch:h-10" data-cy="retention-anonymize" @click="anonymizing = true">{{ t(`Anonymise ${selected.length}`, `Anonimizar ${selected.length}`) }}</button>
+              <UiBtn variant="danger" size="sm" data-cy="retention-anonymize" @click="anonymizing = true">{{ t(`Anonymise ${selected.length}`, `Anonimizar ${selected.length}`) }}</UiBtn>
             </div>
           </section>
 

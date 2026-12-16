@@ -40,6 +40,8 @@ const { job: quirocitasJob } = useQuirocitasJob()
 const { job: practiceHubJob } = useImportJob('practicehub')
 const quirohiro = useQuirohiroConnection()
 const { job: quirohiroJob } = useImportJob('quirohiro')
+const mindbody = useMindbodyConnection()
+const { job: mindbodyJob } = useImportJob('mindbody')
 
 // Head counts scoped to the account: a select of the rows would stop at
 // PostgREST's 1,000-row cap and show that as the total.
@@ -47,8 +49,8 @@ function counted(table: 'patients' | 'appointments' | 'payments' | 'package_purc
   return () => {
     const q = supabase.from(table).select('*', { count: 'exact', head: true }).eq('account_id', store.accountId!)
     // Unprefixed is PracticeHub's (bare numbers): not the "QC-" rows Quirocitas
-    // writes, nor QuiroHiro's "QH-".
-    return prefix ? q.like('external_reference', `${prefix}%`) : q.not('external_reference', 'is', null).not('external_reference', 'like', 'QC-%').not('external_reference', 'like', 'QH-%')
+    // writes, nor QuiroHiro's "QH-", nor Mindbody's "MB-".
+    return prefix ? q.like('external_reference', `${prefix}%`) : q.not('external_reference', 'is', null).not('external_reference', 'like', 'QC-%').not('external_reference', 'like', 'QH-%').not('external_reference', 'like', 'MB-%')
   }
 }
 
@@ -218,6 +220,33 @@ const sources = computed<Source[]>(() => [
     ],
   },
   {
+    key: 'mindbody',
+    label: 'Mindbody',
+    sub: mindbodyConnected(mindbody.value) ? t(`Connected · ${mindbody.value!.siteName ?? ''}`, `Conectado · ${mindbody.value!.siteName ?? ''}`) : t('Not connected yet', 'Aún sin conectar'),
+    groups: [
+      {
+        key: 'setup',
+        label: t('Set up', 'Configurar'),
+        note: t('Mindbody is read through its official API with a staff login: clients, appointments, sales, packages and memberships, in one go, on the server. Clinical (SOAP) notes are not in its API.', 'Mindbody se lee con su API oficial y un usuario del equipo: clientes, citas, ventas, bonos y membresías, de una vez, en el servidor. Las notas clínicas (SOAP) no están en su API.'),
+        steps: [
+          { key: 'general', label: t('Connection', 'Conexión'), hint: t('The site id and a staff login, approved once by the site\'s owner.', 'El id del centro y un usuario del equipo, aprobado una vez por el propietario del centro.') },
+          { key: 'full', label: t('Import everything', 'Importar todo'), hint: t('Reads Mindbody and imports patients, appointments, sales, packages and memberships, on the server. You can close the page.', 'Lee Mindbody e importa pacientes, citas, ventas, bonos y membresías, en el servidor. Puedes cerrar la página.') },
+        ],
+      },
+      {
+        key: 'records',
+        label: t('What has come in', 'Lo que ha llegado'),
+        note: t('Counts only: all of it comes in with Import everything.', 'Solo recuentos: todo llega con Importar todo.'),
+        steps: [
+          { key: 'patients', label: t('Patients', 'Pacientes'), hint: t('Details, phones and practitioner.', 'Datos, teléfonos y quiropráctico.'), count: counted('patients', 'MB-') },
+          { key: 'appointments', label: t('Appointments', 'Citas'), hint: t('Past and upcoming visits, and class visits.', 'Visitas pasadas y futuras, y visitas a clases.'), count: counted('appointments', 'MB-') },
+          { key: 'ledger', label: t('Payments', 'Pagos'), hint: t('Sales and what paid for them.', 'Ventas y con qué se pagaron.'), count: counted('payments', 'MB-') },
+          { key: 'bonos', label: 'Bonos', hint: t('Packages with visits left.', 'Paquetes con visitas pendientes.'), count: counted('package_purchases', 'MB-') },
+        ],
+      },
+    ],
+  },
+  {
     key: 'other',
     label: t('Another system', 'Otro sistema'),
     sub: t('Patients from a CSV or Excel file', 'Pacientes desde un archivo CSV o Excel'),
@@ -334,7 +363,7 @@ onBeforeUnmount(stopLiveCount)
 // counts follow its job instead: a few seconds apart while it writes, and
 // once more when it ends.
 let lastJobCount = 0
-const sourceJob = () => (sourceKey.value === 'practicehub' ? practiceHubJob.value : sourceKey.value === 'quirohiro' ? quirohiroJob.value : quirocitasJob.value)
+const sourceJob = () => (sourceKey.value === 'practicehub' ? practiceHubJob.value : sourceKey.value === 'quirohiro' ? quirohiroJob.value : sourceKey.value === 'mindbody' ? mindbodyJob.value : quirocitasJob.value)
 watch(() => {
   const j = sourceJob()
   return j && [j.status, j.step_index, JSON.stringify(j.progress)].join('|')
@@ -355,6 +384,7 @@ onMounted(() => {
   loadQuirocitasConnection()
   loadQuirocitasCopy()
   loadQuirohiroConnection()
+  loadMindbodyConnection()
   loadCounts()
 })
 // Each source counts its own steps.
@@ -364,7 +394,7 @@ const nf = new Intl.NumberFormat('es-ES')
 function statusOf(step: Step): { text: string; done: boolean } | null {
   if (sourceKey.value === 'other') return null
   if (step.key === 'general') {
-    const saved = sourceKey.value === 'quirocitas' ? quirocitasConnected(quirocitas.value) : sourceKey.value === 'quirohiro' ? quirohiroConnected(quirohiro.value) : !!connection.value
+    const saved = sourceKey.value === 'quirocitas' ? quirocitasConnected(quirocitas.value) : sourceKey.value === 'quirohiro' ? quirohiroConnected(quirohiro.value) : sourceKey.value === 'mindbody' ? mindbodyConnected(mindbody.value) : !!connection.value
     return saved ? { text: t('Saved', 'Guardada'), done: true } : { text: t('Not set up yet', 'Aún sin configurar'), done: false }
   }
   if (step.key === 'full') {
@@ -448,12 +478,13 @@ onBeforeUnmount(() => panelObserver?.disconnect())
                 <template v-if="s.key === 'practicehub'">PH</template>
                 <template v-else-if="s.key === 'quirocitas'">QC</template>
                 <template v-else-if="s.key === 'quirohiro'">QH</template>
+                <template v-else-if="s.key === 'mindbody'">MB</template>
                 <template v-else-if="s.key === 'stripe'">S</template>
                 <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6" /></svg>
               </span>
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <strong class="text-[15px] text-ink-900">{{ s.label }}</strong>
-                <span class="truncate text-[12.5px]" :class="(s.key === 'practicehub' && connection) || (s.key === 'quirocitas' && quirocitasConnected(quirocitas)) || (s.key === 'quirohiro' && quirohiroConnected(quirohiro)) ? 'text-success-text' : 'text-ink-muted'">{{ s.sub }}</span>
+                <span class="truncate text-[12.5px]" :class="(s.key === 'practicehub' && connection) || (s.key === 'quirocitas' && quirocitasConnected(quirocitas)) || (s.key === 'quirohiro' && quirohiroConnected(quirohiro)) || (s.key === 'mindbody' && mindbodyConnected(mindbody)) ? 'text-success-text' : 'text-ink-muted'">{{ s.sub }}</span>
               </span>
             </button>
           </div>
@@ -534,22 +565,22 @@ onBeforeUnmount(() => panelObserver?.disconnect())
                   {{ t('This comes in with Import everything, above: there is no separate step for it.', 'Esto llega con Importar todo, arriba: no tiene un paso aparte.') }}
                 </p>
               </template>
+              <template v-else-if="sourceKey === 'mindbody'">
+                <ImportMindbodyConnection v-if="activeStep.key === 'general'" />
+                <ImportMindbodyFullImport v-else-if="activeStep.key === 'full'" />
+                <p v-else class="text-[13.5px] text-ink-muted" data-cy="mb-count-note">
+                  {{ t('This comes in with Import everything, above: there is no separate step for it.', 'Esto llega con Importar todo, arriba: no tiene un paso aparte.') }}
+                </p>
+              </template>
               <ImportGenericCsvPatientsImporter v-else />
               <div v-if="previousStep || nextStep" class="flex flex-wrap items-center justify-between gap-3 border-t border-line-divider pt-4" data-cy="import-step-nav">
                 <button v-if="previousStep" type="button" class="text-[13px] font-normal text-ink-600 hover:underline" data-cy="import-previous-step" @click="stepKey = previousStep.key">
                   ← {{ previousStep.label }}
                 </button>
                 <span v-else />
-                <button
-                  v-if="nextStep"
-                  type="button"
-                  class="rounded-md px-4 py-2 text-sm font-normal"
-                  :class="stepHasWritten ? 'bg-brand text-brand-on hover:bg-brand-hover' : 'border border-line-control text-ink-700 hover:bg-surface-subtle'"
-                  data-cy="import-next-step"
-                  @click="stepKey = nextStep.key"
-                >
+                <UiBtn v-if="nextStep" :variant="stepHasWritten ? 'primary' : 'secondary'" data-cy="import-next-step" @click="stepKey = nextStep.key">
                   {{ t(`Next step: ${nextStep.label}`, `Siguiente paso: ${nextStep.label}`) }} →
-                </button>
+                </UiBtn>
               </div>
             </div>
           </section>

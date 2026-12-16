@@ -140,6 +140,53 @@ const KNOWN: { starts: string; en: string; es: string }[] = [
     en: 'QuiroHiro did not answer. Try again in a minute.',
     es: 'QuiroHiro no respondió. Vuelve a intentarlo en un minuto.',
   },
+  // server/api/import/mindbody-connection.put.ts, and mindbodyRefusal() in
+  // server/utils/mindbody.ts, which puts Mindbody's own refusals into words.
+  {
+    starts: 'That is not a Mindbody site id',
+    en: 'That is not a Mindbody site id. It is a number: in Mindbody, open Manager Tools → Business Information, or look at the "studioid=" in the address of your online booking page.',
+    es: 'Eso no es un id de centro de Mindbody. Es un número: en Mindbody, abre Manager Tools → Business Information, o mira el «studioid=» en la dirección de tu página de reservas online.',
+  },
+  {
+    starts: 'Mindbody has not yet approved QuiroFlow for live sites',
+    en: 'Mindbody has not yet approved QuiroFlow for live sites, so only its test site can be read for now. QuiroFlow will tell you when it is approved; nothing needs doing on your side.',
+    es: 'Mindbody aún no ha aprobado a QuiroFlow para centros reales, así que por ahora solo se puede leer su centro de pruebas. QuiroFlow te avisará cuando esté aprobado; no tienes que hacer nada.',
+  },
+  {
+    starts: 'Mindbody has not let QuiroFlow into site',
+    en: 'Mindbody has not let QuiroFlow into this site yet: the site\'s owner has to open Mindbody\'s activation link, sign in and approve QuiroFlow. Then save the connection again.',
+    es: 'Mindbody aún no deja entrar a QuiroFlow en este centro: el propietario del centro tiene que abrir el enlace de activación de Mindbody, iniciar sesión y aprobar a QuiroFlow. Después guarda otra vez la conexión.',
+  },
+  {
+    starts: 'Mindbody refused the staff login',
+    en: 'Mindbody refused the staff login: check the username and password of a staff member of this site, the ones they sign in to Mindbody with.',
+    es: 'Mindbody rechazó el usuario del equipo: comprueba el usuario y la contraseña de alguien del equipo de este centro, los que usa para entrar en Mindbody.',
+  },
+  {
+    starts: 'That staff login sees no clients in Mindbody',
+    en: 'That staff login sees no clients in Mindbody. Use the login of the owner or a manager, who can view and edit clients.',
+    es: 'Ese usuario no ve ningún cliente en Mindbody. Usa el del propietario o de un responsable, que pueda ver y editar clientes.',
+  },
+  {
+    starts: 'Mindbody is not set up on this QuiroFlow server',
+    en: 'Mindbody is not set up on this QuiroFlow server yet. Contact QuiroFlow.',
+    es: 'Mindbody aún no está configurado en este servidor de QuiroFlow. Contacta con QuiroFlow.',
+  },
+  {
+    starts: 'QuiroFlow\'s Mindbody developer key was refused',
+    en: 'Mindbody refused QuiroFlow\'s developer key. This is on QuiroFlow\'s side, not yours: contact QuiroFlow.',
+    es: 'Mindbody rechazó la clave de desarrollador de QuiroFlow. Es cosa de QuiroFlow, no tuya: contacta con QuiroFlow.',
+  },
+  {
+    starts: 'Mindbody answered for site',
+    en: 'Mindbody answered for a different site than the one saved: QuiroFlow cannot read that site yet. Check the site id.',
+    es: 'Mindbody respondió con otro centro distinto del guardado: QuiroFlow aún no puede leer ese centro. Comprueba el id del centro.',
+  },
+  {
+    starts: 'Mindbody did not answer',
+    en: 'Mindbody did not answer. Try again in a minute.',
+    es: 'Mindbody no respondió. Vuelve a intentarlo en un minuto.',
+  },
 ]
 
 /** The server's own text, from the response body (see utils/serverMessage.ts). */

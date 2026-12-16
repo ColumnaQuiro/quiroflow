@@ -48,7 +48,7 @@ describe('Automation engine', () => {
   let account: SeededAccount
 
   beforeEach(() => {
-    cy.seedStaffAccount().then((seeded) => {
+    cy.seedStaffAccount({ comped: true }).then((seeded) => {
       account = seeded as unknown as SeededAccount
       cy.login(account.email, account.password)
     })
@@ -631,6 +631,7 @@ describe('Automation engine', () => {
           // A trial includes Growth, so "gone" is an active plan without it.
           cy.task('db:setGrowthAddon', { accountId: account.accountId, enabled: false })
           cy.setSubscriptionStatus(account.accountId, 'active')
+          cy.setComped(account.accountId, false)
           cy.task('auto:makeRunsDue', { ruleId: rule.id })
           tick()
           cy.task<{ stage: string }>('auto:leadRow', { id: leadId }).its('stage').should('eq', 'new')

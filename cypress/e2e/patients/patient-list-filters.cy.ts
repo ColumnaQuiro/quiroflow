@@ -8,7 +8,7 @@
 // has to be able to undo one filter without undoing the rest.
 describe('Filtering the patient list', () => {
   it('names each active filter and removes them one at a time', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:createPatient', {
         accountId: account.accountId,
         clinicId: account.clinicId,
@@ -45,7 +45,7 @@ describe('Filtering the patient list', () => {
   })
 
   it('says a patient has no phone rather than leaving the cell blank', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Paca', lastName: 'Sinnumero' })
       cy.task('db:createPatient', {
         accountId: account.accountId,
@@ -78,7 +78,7 @@ describe('Filtering the patient list', () => {
     // a narrow screen instead; this pins the trade-off so a future column
     // cannot quietly undo it.
     cy.viewport(1440, 900)
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Blanca', lastName: 'Balance' }).then(
         (patient: any) => {
           cy.task('db:createInvoice', { accountId: account.accountId, patientId: patient.id, totalCents: 4400, status: 'unpaid' })
@@ -101,7 +101,7 @@ describe('Filtering the patient list', () => {
   })
 
   it('finds a patient by their national ID, not just name or phone', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Dolores', lastName: 'Documento' }).then(
         (patient: any) => {
           cy.task('db:setPatientNif', { patientId: patient.id, nationalId: '12345678Z' })
@@ -142,7 +142,7 @@ describe('Exporting the patient list', () => {
   }
 
   it('finds an inactive patient by name, and says they are inactive', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Inés', lastName: 'Inactiva' }).then((patient: any) => {
         cy.task('db:updateRows', { table: 'patients', values: { status: 'inactive' }, match: { id: patient.id } })
         cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Alba', lastName: 'Activa' })
@@ -166,7 +166,7 @@ describe('Exporting the patient list', () => {
   })
 
   it('exports exactly the rows the active filters leave on screen', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       const mk = (firstName: string, lastName: string) =>
         cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName, lastName })
 
@@ -212,7 +212,7 @@ describe('Exporting the patient list', () => {
   })
 
   it('writes the balance machine-readably, not in es-ES', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Cifra', lastName: 'Exacta' }).then((p: any) => {
         cy.task('db:createInvoice', { accountId: account.accountId, patientId: p.id, totalCents: 123456, status: 'unpaid' })
         cy.login(account.email, account.password)

@@ -81,7 +81,7 @@ describe('A WhatsApp message sent from an ad', () => {
     phoneNumberId = `pnid-${Date.now()}-${Math.floor(Math.random() * 1e9)}`
     phone = `6${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`
     appSecret = 'd'.repeat(APP_SECRET_LENGTH)
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       accountId = account.accountId
       cy.task('db:setWhatsappPhoneNumberId', { accountId, phoneNumberId })
       cy.task('db:setWhatsappAppSecret', { accountId, appSecret })

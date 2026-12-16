@@ -26,7 +26,7 @@ const at = (date: string, hhmm: string) => new Date(wallClockToUtc(date, hhmm, M
 
 describe('Blocked time follows the practitioner; the API books only who works there', () => {
   beforeEach(() => {
-    cy.seedStaffAccount().as('acct')
+    cy.seedStaffAccount({ comped: true }).as('acct')
     cy.get('@acct').then((account: any) => {
       // Monday to Friday, 08:00-19:00.
       cy.task('db:enableOnlineBooking', { clinicId: account.clinicId })

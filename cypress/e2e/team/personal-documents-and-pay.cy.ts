@@ -21,7 +21,7 @@ const pdf = (name: string) => ({ contents: Cypress.Buffer.from('%PDF-1.4\n1 0 ob
 
 describe('Personal: documents, the gestoría pack and profitability', () => {
   function clinicWithLucia() {
-    return cy.seedStaffAccount().then((account) => {
+    return cy.seedStaffAccount({ comped: true }).then((account) => {
       const email = `docs-lucia-${Date.now()}@example.test`
       return cy
         .task<{ teamMemberId: string }>('db:createTeamMemberWithRole', { accountId: account.accountId, clinicId: account.clinicId, roleName: 'Practitioner', email, password: 'valencia2026', fullName: 'Lucía Fisio', isPractitioner: true })

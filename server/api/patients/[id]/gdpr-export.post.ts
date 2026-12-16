@@ -20,7 +20,8 @@ const KEEP_HOURS = 24
 export default defineEventHandler(async (event) => {
   const patientId = getRouterParam(event, 'id')
   if (!patientId) throw createError({ statusCode: 400, statusMessage: 'Missing patient' })
-  const { supabase, teamMember } = await requireActiveAccount(event)
+  const { supabase, teamMember, subscription } = await requireActiveAccount(event)
+  assertDataExportAllowed(subscription)
   if (!teamMember.is_owner) throw createError({ statusCode: 403, statusMessage: 'Only an owner can export a patient’s data.' })
 
   const service = serverSupabaseServiceRole<Database>(event)

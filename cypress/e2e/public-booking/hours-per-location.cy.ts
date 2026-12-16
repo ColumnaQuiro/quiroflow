@@ -35,7 +35,7 @@ const at = (date: string, hhmm: string) => new Date(wallClockToUtc(date, hhmm, M
 
 describe('Hours per location', () => {
   beforeEach(() => {
-    cy.seedStaffAccount().as('acct')
+    cy.seedStaffAccount({ comped: true }).as('acct')
     cy.get('@acct').then((account: any) => {
       // Both locations: Monday to Friday, 08:00-19:00.
       cy.task('db:enableOnlineBooking', { clinicId: account.clinicId })

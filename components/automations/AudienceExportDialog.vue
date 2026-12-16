@@ -17,6 +17,7 @@ type ColumnKey = 'name' | 'phone' | 'email' | 'lastVisit' | 'nextVisit' | 'pract
 const props = defineProps<{ source: AudienceSource; counts?: { receive: number; left_out: number } | null }>()
 const emit = defineEmits<{ close: [] }>()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 const say = (p: Pair) => t(p[0], p[1])
 const { can } = usePermission()
@@ -192,7 +193,7 @@ const RADIO = 'flex w-full items-center gap-2.5 rounded-ctl border px-3 py-2.5 t
 
       <div class="flex justify-end gap-2 border-t border-line px-5 py-3.5">
         <UiBtn @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-        <UiBtn variant="primary" data-test="audience-export-download" :disabled="!allowed || busy || !chosen.size" @click="download">
+        <UiBtn variant="primary" data-test="audience-export-download" :disabled="!allowed || busy || !chosen.size || exportsBlocked" @click="download">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>
           {{ busy ? t('Exporting…', 'Exportando…') : howMany === null ? t('Download', 'Descargar') : t(`Download ${howMany} patients`, `Descargar ${howMany} pacientes`) }}
         </UiBtn>

@@ -10,6 +10,7 @@ import { quarterBounds, type IvaLine } from '~/utils/gestoriaExport'
 // what documents the rest of the income), and optionally every factura's PDF.
 // The figures on screen are the ZIP's (server/api/reports/gestoria-export).
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const store = useAccountStore()
 const authedFetch = useAuthedFetch()
 const { labelFor, ensureLoaded } = usePaymentMethods()
@@ -173,10 +174,11 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
         <section class="flex flex-col gap-2.5 border-t border-line-divider pt-4">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Download for the accountant', 'Descargar para la gestoría') }}</h2>
           <p class="text-[13px] text-ink-muted">{{ t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') }}</p>
-          <UiBtn variant="primary" class="self-start" :disabled="downloading !== null || nothingToDownload" data-cy="gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</UiBtn>
+          <UiBtn variant="primary" class="self-start" :disabled="downloading !== null || nothingToDownload || exportsBlocked" data-cy="gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</UiBtn>
+          <ExportTrialTip class="self-start" />
           <div v-if="preview?.pdfParts" class="flex flex-wrap items-center gap-2 border-t border-line-divider pt-2.5">
             <span class="text-[13px] text-ink-700">{{ t('The facturas as PDF', 'Las facturas en PDF') }}<template v-if="preview.pdfParts > 1"> · {{ t(`in ${preview.pdfParts} parts`, `en ${preview.pdfParts} partes`) }}</template></span>
-            <UiBtn v-for="n in preview.pdfParts" :key="n" size="sm" :disabled="downloading !== null" :data-cy="`gestoria-pdfs-${n}`" @click="download(n - 1)">{{ downloading === n - 1 ? t('Preparing…', 'Preparando…') : preview.pdfParts > 1 ? t(`Part ${n}`, `Parte ${n}`) : t('Download PDFs', 'Descargar PDF') }}</UiBtn>
+            <UiBtn v-for="n in preview.pdfParts" :key="n" size="sm" :disabled="downloading !== null || exportsBlocked" :data-cy="`gestoria-pdfs-${n}`" @click="download(n - 1)">{{ downloading === n - 1 ? t('Preparing…', 'Preparando…') : preview.pdfParts > 1 ? t(`Part ${n}`, `Parte ${n}`) : t('Download PDFs', 'Descargar PDF') }}</UiBtn>
           </div>
         </section>
 

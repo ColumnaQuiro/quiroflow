@@ -9,6 +9,7 @@ type RequestLog = Tables<'api_request_logs'>
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 const { showToast } = useToast()
 
@@ -237,7 +238,8 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
       <a :href="DEV_PORTAL_ORIGIN" target="_blank" rel="noopener" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">
         {{ t('API docs', 'Documentación') }} ↗
       </a>
-      <UiBtn variant="primary" data-cy="token-new" @click="panelOpen = true">{{ t('New token', 'Nuevo token') }}</UiBtn>
+      <SettingsInfoTip v-if="exportsBlocked" :text="t('The API is not available during the free trial. It turns on when you subscribe.', 'Durante la prueba gratuita no se puede usar la API. Se activa al suscribirte.')" data-cy="api-trial-tip" />
+      <UiBtn variant="primary" :disabled="exportsBlocked" data-cy="token-new" @click="panelOpen = true">{{ t('New token', 'Nuevo token') }}</UiBtn>
     </PageHeader>
     <div class="flex-1 overflow-y-auto">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
@@ -313,7 +315,7 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
                 <p class="mt-1 text-[13px] text-ink-muted">{{ t("Calls made with this clinic's tokens, newest first. Quote the request id when asking about one.", 'Llamadas hechas con los tokens de esta clínica, de la más reciente a la más antigua. Indica el id de la solicitud al preguntar por una.') }}</p>
               </div>
               <div class="flex gap-2">
-                <UiBtn size="sm" :disabled="exporting || logs.length === 0" data-cy="log-export" @click="exportLogs">{{ exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV') }}</UiBtn>
+                <UiBtn size="sm" :disabled="exporting || logs.length === 0 || exportsBlocked" data-cy="log-export" @click="exportLogs">{{ exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV') }}</UiBtn>
                 <UiBtn size="sm" @click="load(); loadLogs()">{{ t('Refresh', 'Actualizar') }}</UiBtn>
               </div>
             </div>
@@ -374,7 +376,7 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
       </div>
     </div>
 
-    <SettingsNewTokenPanel v-if="panelOpen" @created="onCreated" @close="panelOpen = false" />
+    <SettingsNewTokenPanel v-if="panelOpen && !exportsBlocked" @created="onCreated" @close="panelOpen = false" />
 
     <UiConfirmDialog
       v-if="rotating"

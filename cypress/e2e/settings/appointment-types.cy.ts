@@ -56,7 +56,7 @@ function daysAgoAt(n: number, h: number) {
 
 describe('Appointment types', () => {
   it('creates a type that is not bookable online, then edits everything about it in one save', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setStripePublishableKey', { accountId: account.accountId, key: 'pk_test_cypress' })
       cy.login(account.email, account.password)
       openList()
@@ -133,7 +133,7 @@ describe('Appointment types', () => {
   })
 
   it('refuses a duplicate name, a duration out of range and a deposit above the price', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setStripePublishableKey', { accountId: account.accountId, key: 'pk_test_cypress' })
       createType(account, 'Ajuste', { defaultPriceCents: 4000 })
       createType(account, 'Revisión', { defaultPriceCents: 4000 }).then((revision) => {
@@ -193,7 +193,7 @@ describe('Appointment types', () => {
   })
 
   it('sets a practitioner\'s own duration and price, lists only active practitioners, and removes it', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task<{ teamMemberId: string }>('db:createTeamMemberWithRole', {
         accountId: account.accountId,
         clinicId: account.clinicId,
@@ -248,7 +248,7 @@ describe('Appointment types', () => {
   })
 
   it('keeps the order it is given, and the calendar proposes the first type', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       createType(account, 'Ajuste')
       createType(account, 'Revisión')
       createType(account, 'Primera visita')
@@ -293,7 +293,7 @@ describe('Appointment types', () => {
   })
 
   it('says where a type is used, and will not delete one that appointments use', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       createType(account, 'Ajuste').then((type) => {
         cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Clara', lastName: 'Vidal' }).then((patient) => {
           const base = { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: account.teamMemberId, appointmentTypeId: type.id }
@@ -330,7 +330,7 @@ describe('Appointment types', () => {
   })
 
   it('archives a type out of booking and the calendar, keeps it on its appointments, and reactivates it', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:enableOnlineBooking', { clinicId: account.clinicId })
       createType(account, 'Revisión', { onlineBookingEnabled: true })
       createType(account, 'Alta', { onlineBookingEnabled: true })
@@ -392,7 +392,7 @@ describe('Appointment types', () => {
   })
 
   it('deletes a type no appointment has used, once its name is typed', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       createType(account, 'Ajuste de prueba').then((type) => {
         cy.login(account.email, account.password)
         openType(type.id)
@@ -411,8 +411,8 @@ describe('Appointment types', () => {
   // still booked one given its id -- and with ends_at given it never looked
   // at the type at all, so another account's type went straight in.
   it('refuses an archived or foreign type through the public API, but still moves a visit that has one', () => {
-    cy.seedStaffAccount().then((account) => {
-      cy.seedStaffAccount().then((other) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
+      cy.seedStaffAccount({ comped: true }).then((other) => {
         cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Vigente', durationMinutes: 30 }).then((live) => {
           cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Retirada', durationMinutes: 30, archivedAt: new Date().toISOString() }).then((archived) => {
             cy.task<{ id: string }>('db:createAppointmentType', { accountId: other.accountId, name: 'Ajena', durationMinutes: 30 }).then((foreign) => {

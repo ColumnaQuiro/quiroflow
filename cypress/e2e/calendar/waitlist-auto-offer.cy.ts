@@ -18,7 +18,7 @@ const entries = (accountId: string) =>
   cy.task<Entry[]>('db:selectRows', { table: 'waitlist_entries', columns: 'id, status, claim_token, offered_to_all, offered_starts_at', match: { account_id: accountId } })
 
 function seed(settings: { waitlist_auto_offer?: boolean; waitlist_offer_mode?: string }) {
-  return cy.seedStaffAccount().then((account) => {
+  return cy.seedStaffAccount({ comped: true }).then((account) => {
     cy.task('db:updateRows', { table: 'accounts', values: settings, match: { id: account.accountId } })
     const patient = (first: string) => cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: first, lastName: 'Prueba' })
     return patient('Visita').then((visit) =>
@@ -93,7 +93,7 @@ describe('Waitlist, the hours they can come', () => {
     new Date(at.getTime() + shift * 60000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })
 
   it('skips the first in line when the slot is outside their hours and offers it to the next who fits', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       const startsAt = tomorrowAt(12)
       const patient = (first: string) => cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: first, lastName: 'Prueba' })
       cy.task<{ timezone: string }[]>('db:selectRows', { table: 'clinics', columns: 'timezone', match: { id: account.clinicId } }).then(([clinic]) => {
@@ -175,7 +175,7 @@ describe('Waitlist, a cancellation nobody at the desk made', () => {
 
 describe('Waitlist, the setting', () => {
   it('is changed on the Waitlist page, and says when no automation would tell anyone', () => {
-    cy.seedStaffAccount().then((account) => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/waitlist')
       cy.get('[data-cy=waitlist-offer-settings]').should('have.attr', 'data-ready', 'true')

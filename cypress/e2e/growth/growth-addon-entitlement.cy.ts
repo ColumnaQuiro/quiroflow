@@ -150,6 +150,8 @@ describe('The Growth add-on', () => {
   })
 
   it('stops a drip already in flight when the add-on goes', () => {
+    // Bought: a trial cannot use the public API at all (dataExportBlocked).
+    cy.setSubscriptionStatus(account.accountId, 'active')
     cy.task<{ id: string }>('db:createAutomationRule', {
       accountId: account.accountId,
       triggerEvent: 'lead.created',

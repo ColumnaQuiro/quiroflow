@@ -18,6 +18,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ busy: [on: boolean] }>()
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 const store = useAccountStore()
 const toast = useToast()
@@ -96,7 +97,7 @@ async function download() {
       type="button"
       data-cy="report-pdf"
       :data-pdf-result="lastResult"
-      :disabled="busy || !target"
+      :disabled="busy || !target || exportsBlocked"
       :aria-label="busy ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF')"
       :data-tip="busy ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF')"
       class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
@@ -108,6 +109,7 @@ async function download() {
         <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
       </svg>
     </button>
+    <ExportTrialTip />
     <ReportsAddToPageMenu :report="title" />
   </span>
 </template>

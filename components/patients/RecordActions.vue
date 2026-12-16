@@ -24,6 +24,7 @@ const props = defineProps<{
 defineEmits<{ message: []; sendApp: []; book: []; charge: []; archive: []; merge: []; remove: []; exportData: [] }>()
 
 const t = useT()
+const exportsBlocked = useExportsBlocked()
 const messageable = computed(() => props.canMessage)
 const phone = computed(() => props.hasPhone)
 
@@ -152,15 +153,18 @@ onBeforeUnmount(() => {
       >
         {{ t('Merge with another record', 'Fusionar con otra ficha') }}
       </button>
-      <button
-        v-if="canExport"
-        type="button"
-        class="block w-full px-3 py-3 text-left text-[13px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle lg:py-2"
-        data-cy="patient-export-data"
-        @click="closeMenu(false); $emit('exportData')"
-      >
-        {{ t('Export their data (GDPR)', 'Exportar sus datos (RGPD)') }}
-      </button>
+      <div v-if="canExport" class="flex items-center">
+        <button
+          type="button"
+          class="block min-w-0 flex-1 px-3 py-3 text-left text-[13px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent lg:py-2"
+          data-cy="patient-export-data"
+          :disabled="exportsBlocked"
+          @click="closeMenu(false); $emit('exportData')"
+        >
+          {{ t('Export their data (GDPR)', 'Exportar sus datos (RGPD)') }}
+        </button>
+        <ExportTrialTip class="mr-2" />
+      </div>
       <!-- Behind a divider, in danger, last. It used to sit next to
            "Book visit". -->
       <div v-if="canManageRecord" class="my-1 h-px bg-line-divider" />

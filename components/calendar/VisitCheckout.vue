@@ -586,11 +586,13 @@ async function charge() {
         <div v-if="choice === 'money'" class="flex flex-col gap-2 px-3.5 pb-3 pl-[2.85rem]">
           <div v-if="canChangePrice" class="flex flex-col gap-1.5" data-cy="checkout-visit-price">
             <div class="flex items-center justify-between gap-2 text-[13px] text-ink-600">
-              <span class="min-w-0 truncate">
-                {{ appointmentTypeName || t('Visit', 'Visita') }} ·
+              <!-- Flex with a gap, not spaces: Vue drops the whitespace between
+              the struck price and the new one, which ran them together. -->
+              <span class="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                <span class="min-w-0 truncate">{{ appointmentTypeName || t('Visit', 'Visita') }} ·</span>
                 <s v-if="specialVisitCents != null" class="tabular-nums text-ink-faint" :title="t('Normal price', 'Precio normal')">{{ formatEur(normalVisitCents) }}</s>
                 <span class="tabular-nums">{{ formatEur(specialVisitCents ?? normalVisitCents) }}</span>
-                <template v-if="specialVisitCents != null && visitLine?.price_change_reason"> · {{ visitLine.price_change_reason }}</template>
+                <span v-if="specialVisitCents != null && visitLine?.price_change_reason" class="text-ink-muted">· {{ visitLine.price_change_reason }}</span>
               </span>
               <button
                 v-if="!priceOpen"

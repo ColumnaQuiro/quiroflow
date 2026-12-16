@@ -1034,11 +1034,13 @@ async function run() {
             <!-- The visit's price, changeable here (web: VisitCheckout). -->
             <div v-if="canChangePrice && canTakeMoney && checkoutChoice === 'money'" class="flex flex-col gap-2" data-cy="checkout-visit-price">
               <div class="flex min-h-11 items-center justify-between gap-2 text-[14px] text-ink-600">
-                <span class="min-w-0 truncate">
-                  {{ a.appointment_types?.name || t('Visit', 'Visita') }} ·
+                <!-- Flex with a gap, not spaces: Vue drops the whitespace
+                between the struck price and the new one. -->
+                <span class="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                  <span class="min-w-0 truncate">{{ a.appointment_types?.name || t('Visit', 'Visita') }} ·</span>
                   <s v-if="specialVisitCents != null" class="tabular-nums text-ink-faint">{{ formatEur(normalVisitCents) }}</s>
                   <span class="tabular-nums">{{ formatEur(specialVisitCents ?? normalVisitCents) }}</span>
-                  <template v-if="specialVisitCents != null && visitLine?.price_change_reason"> · {{ visitLine.price_change_reason }}</template>
+                  <span v-if="specialVisitCents != null && visitLine?.price_change_reason" class="text-ink-muted">· {{ visitLine.price_change_reason }}</span>
                 </span>
                 <button v-if="!priceOpen" type="button" :disabled="busy" class="h-11 shrink-0 px-1 text-[14px] text-brand-text disabled:opacity-60" data-cy="checkout-change-price" @click="openPrice">
                   {{ t('Change price', 'Cambiar precio') }}

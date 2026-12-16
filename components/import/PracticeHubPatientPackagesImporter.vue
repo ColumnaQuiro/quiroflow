@@ -471,9 +471,9 @@ const introNotes = computed(() => [
         <p class="mt-1">{{ t('Nothing was written. Retry reads them again.', 'No se escribió nada. Reintentar vuelve a leerlos.') }}</p>
         <p class="mt-1 text-[12.5px] opacity-80">{{ runError }}</p>
       </div>
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" @click="retryRun">
+      <UiBtn variant="primary" @click="retryRun">
         {{ t('Retry', 'Reintentar') }}
-      </button>
+      </UiBtn>
     </div>
 
     <div v-else-if="stage === 'preview'" class="mt-4 space-y-4">
@@ -755,12 +755,7 @@ const introNotes = computed(() => [
       </div>
 
       <div class="flex gap-3">
-        <button
-          type="button"
-          class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
-          :disabled="candidates.filter((c) => c.status === 'pending').length === 0 && duplicateMerges.length === 0"
-          @click="applyFixes"
-        >
+        <UiBtn variant="primary" :disabled="candidates.filter((c) => c.status === 'pending').length === 0 && duplicateMerges.length === 0" @click="applyFixes">
           <template v-if="duplicateMerges.length > 0">
             {{
               t(
@@ -772,10 +767,10 @@ const introNotes = computed(() => [
           <template v-else>
             {{ t(`Apply ${pendingCount} ${plural(pendingCount, 'change', 'changes')}`, `Aplicar ${pendingCount} ${plural(pendingCount, 'cambio', 'cambios')}`) }}
           </template>
-        </button>
-        <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
+        </UiBtn>
+        <UiBtn variant="ghost" @click="reset">
           {{ t('Cancel', 'Cancelar') }}
-        </button>
+        </UiBtn>
       </div>
     </div>
 
@@ -798,9 +793,9 @@ const introNotes = computed(() => [
           <li v-for="c in candidates.filter((c) => c.status === 'error')" :key="c.phPackageId">{{ c.patientName }}: {{ c.errorMessage }}</li>
         </ul>
       </div>
-      <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
+      <UiBtn variant="ghost" @click="reset">
         {{ t('Run again', 'Ejecutar de nuevo') }}
-      </button>
+      </UiBtn>
     </div>
   </div>
 </template>

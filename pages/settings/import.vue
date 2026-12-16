@@ -578,16 +578,9 @@ onBeforeUnmount(() => panelObserver?.disconnect())
                   ← {{ previousStep.label }}
                 </button>
                 <span v-else />
-                <button
-                  v-if="nextStep"
-                  type="button"
-                  class="rounded-md px-4 py-2 text-sm font-normal"
-                  :class="stepHasWritten ? 'bg-brand text-brand-on hover:bg-brand-hover' : 'border border-line-control text-ink-700 hover:bg-surface-subtle'"
-                  data-cy="import-next-step"
-                  @click="stepKey = nextStep.key"
-                >
+                <UiBtn v-if="nextStep" :variant="stepHasWritten ? 'primary' : 'secondary'" data-cy="import-next-step" @click="stepKey = nextStep.key">
                   {{ t(`Next step: ${nextStep.label}`, `Siguiente paso: ${nextStep.label}`) }} →
-                </button>
+                </UiBtn>
               </div>
             </div>
           </section>

@@ -493,9 +493,9 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               <NuxtLink v-if="status === 'no-types'" to="/settings/appointment-types" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 touch:h-11" data-cy="booking-choose-types">
                 {{ t('Choose types', 'Elegir tipos') }}
               </NuxtLink>
-              <button v-else-if="status === 'closed'" type="button" :disabled="savingClinics || bookingClinics.length === 0" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 disabled:opacity-50 touch:h-11" data-cy="booking-open" @click="openBooking">
+              <UiBtn v-else-if="status === 'closed'" variant="strong" size="sm" :disabled="savingClinics || bookingClinics.length === 0" data-cy="booking-open" @click="openBooking">
                 {{ t('Enable', 'Habilitar') }}
-              </button>
+              </UiBtn>
               <button v-else type="button" :disabled="savingClinics" class="inline-flex h-8 items-center rounded-ctl px-3 text-[13.5px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11" data-cy="booking-close" @click="closing = true">
                 {{ t('Close', 'Cerrar') }}
               </button>

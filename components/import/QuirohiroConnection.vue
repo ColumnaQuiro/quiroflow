@@ -103,9 +103,9 @@ async function disconnect() {
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="saving" data-cy="qh-save">
+        <UiBtn variant="primary" type="submit" :disabled="saving" data-cy="qh-save">
           {{ saving ? t('Checking…', 'Comprobando…') : t('Save and test', 'Guardar y probar') }}
-        </button>
+        </UiBtn>
         <button v-if="connection?.hasToken" type="button" class="text-sm font-normal text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
           {{ t('Disconnect', 'Desconectar') }}
         </button>

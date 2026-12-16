@@ -147,9 +147,9 @@ async function apply() {
         <input v-model="quietUpcoming" type="checkbox" class="mt-0.5" data-cy="qc-quiet-upcoming" />
         <span>{{ t('Quirocitas is still sending reminders: do not send them from QuiroFlow for the upcoming visits imported now.', 'Quirocitas aún envía los recordatorios: no enviarlos desde QuiroFlow para las próximas visitas que se importan ahora.') }}</span>
       </label>
-      <button v-if="copy" type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" data-cy="qc-prepare" @click="prepare">
+      <UiBtn variant="primary" v-if="copy" data-cy="qc-prepare" @click="prepare">
         {{ t('Prepare preview', 'Preparar vista previa') }}
-      </button>
+      </UiBtn>
       <p v-if="error" class="text-sm text-danger-text">{{ error }}</p>
       <ImportQuirocitasJob v-if="stepJob" :job="stepJob" @cancel="cancel" />
     </template>

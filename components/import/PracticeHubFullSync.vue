@@ -68,12 +68,12 @@ async function go(dryRun: boolean) {
 
     <template v-if="connection && store.currentClinicId && !running">
       <div class="flex flex-wrap gap-2">
-        <button type="button" class="rounded-md border border-line-control bg-surface px-4 py-2 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="starting" data-cy="ph-full-preview" @click="confirming = 'preview'">
+        <UiBtn :disabled="starting" data-cy="ph-full-preview" @click="confirming = 'preview'">
           {{ t('Preview (writes nothing)', 'Vista previa (no escribe nada)') }}
-        </button>
-        <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="ph-full-start" @click="confirming = 'sync'">
+        </UiBtn>
+        <UiBtn variant="primary" :disabled="starting" data-cy="ph-full-start" @click="confirming = 'sync'">
           {{ t('Sync everything', 'Sincronizar todo') }}
-        </button>
+        </UiBtn>
       </div>
       <p v-if="error" class="text-sm text-danger-text">{{ error }}</p>
     </template>

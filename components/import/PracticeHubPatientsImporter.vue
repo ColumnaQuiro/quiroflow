@@ -539,15 +539,9 @@ const fieldId = useId()
               : t('Save the connection first, under Connection.', 'Guarda antes la conexión, en Conexión.') }}
           </p>
         </div>
-        <button
-          type="button"
-          class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
-          :disabled="!connection || loadingFromApi"
-          data-cy="ph-patients-from-api"
-          @click="loadFromPracticeHub"
-        >
+        <UiBtn variant="primary" :disabled="!connection || loadingFromApi" data-cy="ph-patients-from-api" @click="loadFromPracticeHub">
           {{ loadingFromApi ? t('Reading…', 'Leyendo…') : t('Read patients', 'Leer pacientes') }}
-        </button>
+        </UiBtn>
       </div>
       <ImportPracticeHubReadsNote />
       <div
@@ -676,17 +670,12 @@ const fieldId = useId()
       </div>
 
       <div class="flex gap-3">
-        <button
-          type="button"
-          :disabled="toImport.length === 0 && toUpdate.length === 0 && photosToBring === 0"
-          class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
-          @click="runImport"
-        >
+        <UiBtn variant="primary" :disabled="toImport.length === 0 && toUpdate.length === 0 && photosToBring === 0" @click="runImport">
           {{ t(`Import ${toImport.length}, update ${toUpdate.length}`, `Importar ${toImport.length}, actualizar ${toUpdate.length}`) }}
-        </button>
-        <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
+        </UiBtn>
+        <UiBtn variant="ghost" @click="reset">
           {{ t('Cancel', 'Cancelar') }}
-        </button>
+        </UiBtn>
       </div>
     </div>
 
@@ -710,9 +699,9 @@ const fieldId = useId()
         <p class="mt-1">{{ t('Patients written before it stopped are kept. Retry compares again and carries on without duplicating them.', 'Los pacientes escritos antes de detenerse se conservan. Reintentar vuelve a comparar y sigue sin duplicarlos.') }}</p>
         <p class="mt-1 text-[12.5px] opacity-80">{{ runError }}</p>
       </div>
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" @click="retryImport">
+      <UiBtn variant="primary" @click="retryImport">
         {{ t('Retry', 'Reintentar') }}
-      </button>
+      </UiBtn>
     </div>
 
     <div v-else-if="stage === 'done'" class="mt-4 space-y-4">
@@ -732,9 +721,9 @@ const fieldId = useId()
         <NuxtLink to="/patients" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover">
           {{ t('View patients', 'Ver pacientes') }}
         </NuxtLink>
-        <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
+        <UiBtn variant="ghost" @click="reset">
           {{ t('Start again', 'Empezar de nuevo') }}
-        </button>
+        </UiBtn>
       </div>
     </div>
   </div>

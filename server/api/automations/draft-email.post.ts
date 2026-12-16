@@ -3,7 +3,7 @@ import type { Database } from '~/types/database.types'
 import { createAnthropicClient } from '~/server/utils/anthropicClient'
 import { aiDraftOverLimit, runAiDraft } from '~/server/utils/aiDraft'
 import { requirePermission } from '~/server/utils/requirePermission'
-import { modelFailureMessage } from '~/utils/modelFailure'
+import { modelFailureMessage, modelTimedOut } from '~/utils/modelFailure'
 import { aiFormLanguage } from '~/utils/aiFormDraft'
 import { AI_EMAIL_DRAFT_SCHEMA, AI_EMAIL_MAX_DESCRIPTION, aiEmailDraftSystemPrompt, aiEmailDraftUserMessage, cleanAiEmailDraft } from '~/utils/aiEmailDraft'
 import { EMAIL_MERGE_FIELDS } from '~/utils/automationCatalog'
@@ -71,6 +71,8 @@ export default defineEventHandler(async (event) => {
     })
   } catch (err) {
     console.error('[automations/draft-email] model request failed:', (err as Error)?.message ?? err)
+    // 504, as the proxy would have answered: the dialog words it itself.
+    if (modelTimedOut(err)) throw createError({ statusCode: 504, statusMessage: 'Drafting the email took too long' })
     throw createError({ statusCode: 502, statusMessage: modelFailureMessage(err) })
   }
 

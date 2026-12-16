@@ -5,7 +5,7 @@ import { aiDraftOverLimit, runAiDraft } from '~/server/utils/aiDraft'
 import { hasGrowth } from '~/server/utils/requireGrowth'
 import { requirePermission } from '~/server/utils/requirePermission'
 import { tryFetchWhatsAppTemplates } from '~/server/utils/whatsappTemplates'
-import { modelFailureMessage } from '~/utils/modelFailure'
+import { modelFailureMessage, modelTimedOut } from '~/utils/modelFailure'
 import { aiFormLanguage } from '~/utils/aiFormDraft'
 import { AI_AUTOMATION_MAX_DESCRIPTION, aiAutomationDraftSchema, aiAutomationDraftSystemPrompt, aiAutomationDraftUserMessage, cleanAiAutomationDraft } from '~/utils/aiAutomationDraft'
 import { EMAIL_MERGE_FIELDS } from '~/utils/automationCatalog'
@@ -54,6 +54,8 @@ export default defineEventHandler(async (event) => {
     })
   } catch (err) {
     console.error('[automations/draft-automation] model request failed:', (err as Error)?.message ?? err)
+    // 504, as the proxy would have answered: the dialog words it itself.
+    if (modelTimedOut(err)) throw createError({ statusCode: 504, statusMessage: 'Drafting the automation took too long' })
     throw createError({ statusCode: 502, statusMessage: modelFailureMessage(err) })
   }
 

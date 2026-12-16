@@ -23,6 +23,11 @@ function apiMessage(err: InstanceType<typeof Anthropic.APIError>): string {
   return message.replace(/[^\x20-\x7E]+/g, ' ').trim().slice(0, 200)
 }
 
+/** The model did not answer within the request's timeout (AI_DRAFT_TIMEOUT_MS). */
+export function modelTimedOut(err: unknown): boolean {
+  return err instanceof Anthropic.APIConnectionTimeoutError
+}
+
 export function modelFailureMessage(err: unknown): string {
   // Before APIError: a connection failure is an APIError with no status.
   if (err instanceof Anthropic.APIConnectionTimeoutError) {

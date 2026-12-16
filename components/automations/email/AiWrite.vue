@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { aiDraftServerMessage, aiDraftTimedOut } from '~/utils/aiDraftFailure'
 import type { EmailDesign } from '~/utils/emailDesign'
 import { AI_EMAIL_MAX_DESCRIPTION } from '~/utils/aiEmailDraft'
 import { HINT, LABEL } from '~/utils/automationUi'
@@ -48,8 +49,10 @@ async function write() {
     else if ('refused' in res) error.value = t('The AI would not write this email. Try describing it differently.', 'La IA no ha querido escribir este email. Prueba a describirlo de otra forma.')
     else if ('empty' in res) error.value = t('No email came out of that. Say who it is for and what it should tell them.', 'No ha salido ningún email. Di a quién va y qué tiene que contarle.')
     else emit('drafted', res.draft.design, res.draft.subject)
-  } catch (err: any) {
-    error.value = err?.data?.statusMessage ?? t('Could not write the email. Try again.', 'No se ha podido escribir el email. Vuelve a intentarlo.')
+  } catch (err: unknown) {
+    error.value = aiDraftTimedOut(err)
+      ? t('That took too long to write. Ask for a shorter email, or try again.', 'Ha tardado demasiado en escribirse. Pide un email más corto, o vuelve a intentarlo.')
+      : aiDraftServerMessage(err) ?? t('Could not write the email. Try again.', 'No se ha podido escribir el email. Vuelve a intentarlo.')
   } finally {
     busy.value = false
   }
@@ -73,7 +76,7 @@ async function write() {
     <UiBtn size="sm" variant="primary" class="self-start" :disabled="busy || !description.trim()" data-test="email-ai-go" @click="write">
       {{ busy ? t('Writing…', 'Escribiendo…') : t('Write the email', 'Escribir el email') }}
     </UiBtn>
-    <p v-if="busy" :class="HINT" role="status">{{ t('This can take up to a minute.', 'Puede tardar hasta un minuto.') }}</p>
+    <p v-if="busy" :class="HINT" role="status">{{ t('This can take up to half a minute.', 'Puede tardar hasta medio minuto.') }}</p>
     <p v-if="error" class="text-[12.5px] text-danger-text" role="alert" data-test="email-ai-error">{{ error }}</p>
     <p v-if="!busy && !error" :class="HINT">{{ t('Read it before you save: anything in [square brackets] is for you to fill in.', 'Léelo antes de guardar: lo que esté [entre corchetes] es para que lo completes.') }}</p>
   </div>

@@ -18,6 +18,11 @@
 -- cutover entries, goodwill credits, credit added before the payment row
 -- existed, and the negative rows that record credit being spent -- carry no
 -- payment_id and are untouched.
+--
+-- compat-ok: the foreign key is dropped and re-added under the same name with
+-- only its ON DELETE changed, so account_credits and payments keep exactly
+-- the one relationship they already had; the flagged embeds are
+-- facturas -> payments and do not involve account_credits at all.
 
 alter table account_credits drop constraint account_credits_payment_id_fkey;
 

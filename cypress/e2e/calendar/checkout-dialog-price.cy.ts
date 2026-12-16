@@ -103,6 +103,39 @@ describe('Changing the price in the appointment popup', () => {
     })
   })
 
+  // «Cambiar precio» in the quick charge itself (canvas CtDChVYB…, option A),
+  // as drawn: no trip to the detailed charge for a special price.
+  it('reprices from inside the quick charge, without leaving it', () => {
+    seed('Precio', 'Rapido').then(({ account, appointmentId }) => {
+      cy.login(account.email, account.password)
+      openSalida('Precio Rapido')
+      cy.get('[data-cy=checkout-dialog]').within(() => {
+        cy.get('[data-cy=checkout-visit-price]', { timeout: 15000 }).should(($r) => expect(textOf($r)).to.contain('Ajuste').and.contain('45,00 €'))
+        cy.get('[data-cy=checkout-change-price]').click()
+        cy.get('[data-cy=appt-special-price-input]').should('be.focused').type('30')
+        cy.get('[data-cy=appt-special-price-save]').should('be.disabled')
+        cy.get('[data-cy=appt-special-price-reason-Estudiante]').click()
+        cy.get('[data-cy=appt-special-price-save]').should('not.be.disabled').click()
+        // Still the quick charge, now at the new price, the old one struck through.
+        cy.get('[data-cy=checkout-visit-price]', { timeout: 15000 }).should(($r) => expect(textOf($r)).to.contain('30,00 €').and.contain('45,00 €').and.contain('Estudiante'))
+        cy.get('[data-cy=appt-line-price-editor]').should('not.exist')
+        cy.contains('[data-cy=checkout-money]', 'Charge 30,00 €').should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
+      })
+      cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+
+      cy.task<any[]>('db:invoicesForAppointment', { appointmentId }).then((invoices) => {
+        expect(invoices, 'one receipt').to.have.length(1)
+        expect(invoices[0].status).to.eq('paid')
+        expect(invoices[0].total_cents).to.eq(3000)
+        expect(invoices[0].payments.map((p: any) => p.amount_cents)).to.deep.equal([3000])
+        cy.task<any[]>('db:selectRows', { table: 'invoice_line_items', columns: 'price_cents, list_price_cents, price_change_reason', match: { invoice_id: invoices[0].id } }).then((lines) => {
+          expect(lines).to.deep.equal([{ price_cents: 3000, list_price_cents: 4500, price_change_reason: 'Estudiante' }])
+        })
+      })
+    })
+  })
+
   it('takes 0 €: settled with nothing paid, the visit done, as a free visit is', () => {
     seed('Precio', 'Cero').then(({ account, patientId, appointmentId }) => {
       cy.login(account.email, account.password)

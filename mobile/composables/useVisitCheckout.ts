@@ -131,6 +131,38 @@ export function useVisitCheckout(opts: {
   // so it is quoted with it.
   const dueCents = computed(() => (invoice.value ? balanceDueCents.value + (visitMissing.value ? (visitPriceCents.value ?? 0) : 0) : (visitPriceCents.value ?? 0)))
 
+  // «Cambiar precio» in the checkout itself -- the web's quick charge has it
+  // too (components/calendar/VisitCheckout.vue, canvas CtDChVYB… option A).
+  // Same writes as the web's Cobro tab: a visit not charged yet has its
+  // receipt raised at its price first, then the visit's line repriced with
+  // change_invoice_line_price, 0 € included (settled and done, as a free
+  // visit is). Before this the app had no way to give a special price at all.
+  const visitLine = computed(() => charging.lineItems.value.find((l) => charging.canChangeLinePrice(l)) ?? null)
+  const normalVisitCents = computed(() => {
+    const line = visitLine.value
+    return line ? (line.list_price_cents ?? line.price_cents * line.quantity) : (visitPriceCents.value ?? 0)
+  })
+  const specialVisitCents = computed(() => (visitLine.value?.list_price_cents != null ? visitLine.value.price_cents * visitLine.value.quantity : null))
+  const canChangePrice = computed(
+    () => can('billing_access') && !packageCoverage.value && (invoice.value ? !!visitLine.value && !visitMissing.value : (visitPriceCents.value ?? 0) > 0),
+  )
+  /** Saves a special price on the visit; true when it was saved. */
+  async function saveVisitPrice(cents: number, reason: string | null): Promise<boolean> {
+    if (!invoice.value) {
+      // A visit still to come is raised only on a press (ensureInvoice); this is one.
+      if (appointmentIsUpcoming.value) chargeAhead.value = true
+      await charging.chargeVisit()
+    }
+    const line = visitLine.value
+    if (!line) return false
+    return charging.changeLinePrice(line, cents, reason)
+  }
+  async function restoreVisitPrice(): Promise<boolean> {
+    const line = visitLine.value
+    if (!line || line.list_price_cents == null) return false
+    return charging.changeLinePrice(line, line.list_price_cents, null)
+  }
+
   // Services and products charged with the visit, put on its receipt when it
   // is processed. The same one can be added twice (two pillows).
   const extraIds = ref<string[]>([])
@@ -447,6 +479,12 @@ export function useVisitCheckout(opts: {
     processing,
     checkoutMethod,
     dueCents,
+    visitLine,
+    normalVisitCents,
+    specialVisitCents,
+    canChangePrice,
+    saveVisitPrice,
+    restoreVisitPrice,
     extras,
     moneyCents,
     canAddService,

@@ -1380,12 +1380,18 @@ async function deletePayment(paymentId: string, invoiceId: string | null, amount
     .eq('payment_id', paymentId)
   const facturaNumbers = (linkedFacturas ?? []).map((f) => f.number).join(', ')
 
+  // A top-up: its account_credits row restates this payment and is deleted
+  // with it (20261216174500), so the credit it added leaves the account too.
+  const topUpCredit = ledgerCredits.value.find((c) => c.payment_id === paymentId)
+
   pendingAsk.value = {
     title: invoice
       ? t(`Remove this ${money(amountCents)} payment from ${invoice.invoice_number}?`, `¿Eliminar este pago de ${money(amountCents)} de ${invoice.invoice_number}?`)
       : t(`Remove this ${money(amountCents)} payment?`, `¿Eliminar este pago de ${money(amountCents)}?`),
     body: [
-      t('The receipt reopens if it is no longer fully paid. This does not refund any money.', 'El recibo se reabrirá si deja de estar pagado. Esto no reembolsa ningún importe.'),
+      topUpCredit
+        ? t(`The ${money(topUpCredit.amount_cents)} of credit it added comes off the patient's account too. This does not refund any money.`, `También se quitan los ${money(topUpCredit.amount_cents)} de crédito que añadió a la cuenta del paciente. Esto no reembolsa ningún importe.`)
+        : t('The receipt reopens if it is no longer fully paid. This does not refund any money.', 'El recibo se reabrirá si deja de estar pagado. Esto no reembolsa ningún importe.'),
       ...(facturaNumbers
         ? [
             t(

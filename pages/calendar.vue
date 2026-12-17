@@ -19,6 +19,7 @@ import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalen
 import { gridBandMinutes, gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/utils/bookingSlots'
+import { assignOverlapLayout, assignPlaceLayout, assignRowLayout, laneStyle, runRowsToTheirEnd, type Lanes, type RowBox } from '~/utils/calendarLayout'
 import { hasPlaceTypes, placeBandMinutes, placesOf, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
 import type { MoveClash } from '~/utils/moveClash'
 import type { BlockView, VisitMarkerView } from '~/components/calendar/AppointmentBlock.vue'
@@ -2531,88 +2532,14 @@ const gutterPx = computed(() => (viewMode.value === 'day' ? DAY_GUTTER_PX : week
 // and those 2px are what two initials needed.
 const blockInsetPx = computed(() => (!weekNarrow.value ? 2 : weekColPx.value < 26 ? 0 : 1))
 function columnStyle(block: LayoutBlock, top: number, height: number, indent = 0) {
-  const totalCols = Math.max(block._totalCols, 1)
-  const lanes = `(100% - ${gutterPx.value}px)`
-  const inset = blockInsetPx.value
-  return {
-    left: `calc(${lanes} * ${block._col / totalCols} + ${inset + indent}px)`,
-    width: `calc(${lanes} / ${totalCols} - ${inset * 2 + indent}px)`,
-    top: `${top}px`,
-    height: `${height}px`,
-    zIndex: '10',
-  }
+  return laneStyle(block, top, height, gutterPx.value, blockInsetPx.value, indent)
 }
 
 function openCreateModal() {
   openCreateAt(anchorDate.value, '09:00', null)
 }
 
-interface LaidOutAppointment extends AppointmentRow {
-  _col: number
-  _totalCols: number
-}
-type LayoutBlock = LaidOutAppointment
-
-// Assigns each appointment in a pre-sorted (by start time) list a lane via
-// a greedy sweep (grouped into clusters of transitively overlapping
-// appointments). The lane index (_col) and cluster size (_totalCols) drive
-// an equal-width column split in the template, so every appointment in a
-// cluster stays on the calendar instead of any of them being hidden behind
-// another, however many there are.
-//
-// "Overlapping" is judged by each block's RENDERED end, not its real
-// ends_at: durationToPx enforces a minimum block height so short
-// appointments stay readable, which means a block can visually extend past
-// its real end time. Two back-to-back 15min appointments booked tighter
-// than that minimum would otherwise both get "no conflict, full width" from
-// this function while visually overlapping on screen the moment they
-// render -- effMs converts that same minFloorPx into minutes so the
-// clustering sees exactly the collision the render will actually produce.
-function assignOverlapLayout(sorted: AppointmentRow[], hourPx: number, minFloorPx: number): LayoutBlock[] {
-  const minDurationMs = (minFloorPx / hourPx) * 3600000
-  const effEndMs = (appt: AppointmentRow) => {
-    const start = new Date(appt.starts_at).getTime()
-    const end = new Date(appt.ends_at).getTime()
-    return Math.max(end, start + minDurationMs)
-  }
-
-  const result: LayoutBlock[] = []
-  let cluster: LaidOutAppointment[] = []
-  let clusterEnd = -Infinity
-
-  // The lanes are written onto the raw rows: this runs inside a computed
-  // (layoutByColumn), and writing through the reactive proxy would tell
-  // everything reading a block to update again. The computed returning a new
-  // layout is what re-renders the blocks.
-  function flush() {
-    if (cluster.length === 0) return
-    const colEnds: number[] = []
-    for (const appt of cluster) {
-      const start = new Date(appt.starts_at).getTime()
-      let col = colEnds.findIndex((end) => end <= start)
-      if (col === -1) {
-        col = colEnds.length
-        colEnds.push(0)
-      }
-      colEnds[col] = effEndMs(appt)
-      toRaw(appt)._col = col
-    }
-    const totalCols = colEnds.length
-    for (const appt of cluster) toRaw(appt)._totalCols = totalCols
-    result.push(...cluster)
-    cluster = []
-    clusterEnd = -Infinity
-  }
-
-  for (const appt of sorted as LaidOutAppointment[]) {
-    const start = new Date(appt.starts_at).getTime()
-    if (cluster.length > 0 && start >= clusterEnd) flush()
-    cluster.push(appt)
-    clusterEnd = Math.max(clusterEnd, effEndMs(appt))
-  }
-  flush()
-  return result
-}
+type LayoutBlock = AppointmentRow & Lanes
 
 // Every column's blocks, laid out once per change to what is on screen.
 // Day view splits columns by room, but two appointments can still be
@@ -2652,24 +2579,6 @@ const columnRows = computed(() => {
   for (const rows of columns.values()) rows.sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   return columns
 })
-// Rows mode: every visit full width, stacked in the hour it starts in
-// (gridStackRows), then run down to its end (runRowsToTheirEnd). Its box is
-// kept here, by row, rather than written onto the row like the lanes: a row
-// switched back to columns would otherwise carry its old box with it.
-// Visits at the same start go shortest first, so the one that runs longest is
-// the last row there and the one with nothing stacked under it to stop it.
-function assignRowLayout(list: AppointmentRow[], tops: HourTops, rowPx: number, boxes: Map<AppointmentRow, RowBox>): LayoutBlock[] {
-  const sorted = [...list].sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.ends_at.localeCompare(b.ends_at))
-  const rowTops = gridStackRows(sorted.map((a) => minuteOfGrid(a.starts_at)), tops, rowPx)
-  return sorted.map((a, i) => {
-    const raw = toRaw(a) as LaidOutAppointment
-    raw._col = 0
-    raw._totalCols = 1
-    boxes.set(raw, { top: rowTops[i], height: rowPx })
-    return a as LaidOutAppointment
-  })
-}
-
 // Rows mode in the day view, one row per place (utils/calendarPlaces): a type
 // that takes several people at the same start gets a row per place there,
 // booked or free, and a count beside them ("2/4"). Only once some type takes
@@ -2900,21 +2809,6 @@ function placeCreateGhost(roomId: string): CreateGhost {
     box: { top: `${free.top + 1}px`, height: `${DAY_ROW_PX - 3}px`, left: `${blockInsetPx.value + PLACE_RAIL_PX}px`, right: `${DAY_GUTTER_PX + blockInsetPx.value}px` },
   }
 }
-// Each visit's row in a column planned by places: on its start's rows, inset
-// past the count when it has one.
-function assignPlaceLayout(list: AppointmentRow[], plan: PlacePlan<AppointmentRow>, tops: HourTops, boxes: Map<AppointmentRow, RowBox>): LayoutBlock[] {
-  const rows = new Map(plan.visits.map((v) => [v.key, v]))
-  return list.map((a) => {
-    const raw = toRaw(a) as LaidOutAppointment
-    raw._col = 0
-    raw._totalCols = 1
-    const row = rows.get(a)
-    if (row) boxes.set(raw, { top: tops[row.band] + row.offset * DAY_ROW_PX, height: DAY_ROW_PX, indent: row.railed ? PLACE_RAIL_PX : 0, over: row.over })
-    return a as LaidOutAppointment
-  })
-}
-interface RowBox { top: number; height: number; indent?: number; over?: boolean }
-
 const layoutByColumn = computed(() => {
   const day = viewMode.value === 'day'
   const rows = rowsMode.value
@@ -2926,30 +2820,20 @@ const layoutByColumn = computed(() => {
       blocks.set(
         key,
         day
-          ? assignOverlapLayout(list, DAY_HOUR_PX.value, DAY_MIN_BLOCK_PX)
-          : assignOverlapLayout(list, WEEK_HOUR_PX.value, WEEK_MIN_BLOCK_PX),
+          ? assignOverlapLayout(list, DAY_HOUR_PX.value, DAY_MIN_BLOCK_PX, toRaw)
+          : assignOverlapLayout(list, WEEK_HOUR_PX.value, WEEK_MIN_BLOCK_PX, toRaw),
       )
       continue
     }
     const plan = day ? plans.get(key) : undefined
     const tops = day ? dayTops.value : weekTops.value
     const rowPx = day ? DAY_ROW_PX : WEEK_ROW_PX
-    blocks.set(key, plan ? assignPlaceLayout(list, plan, tops, boxes) : assignRowLayout(list, tops, rowPx, boxes))
+    blocks.set(key, plan ? assignPlaceLayout(list, plan, tops, DAY_ROW_PX, PLACE_RAIL_PX, boxes, toRaw) : assignRowLayout(list, tops, rowPx, boxes, minuteOfGrid, toRaw))
     const free = plan ? plan.free.map((f) => tops[f.band] + f.offset * DAY_ROW_PX) : []
-    runRowsToTheirEnd(list, tops, rowPx, free, boxes)
+    runRowsToTheirEnd(list, tops, rowPx, free, boxes, minuteOfGrid, toRaw)
   }
   return { blocks, boxes }
 })
-// Rows mode: each row as long as its visit, the way the columns view draws it
-// (utils/calendarRows gridRowHeights): down to its end on the same scale,
-// stopping only at the next row or free place stacked under it in the column.
-function runRowsToTheirEnd(list: AppointmentRow[], tops: HourTops, rowPx: number, free: number[], boxes: Map<AppointmentRow, RowBox>) {
-  const rows = list.map((a) => ({ a, box: boxes.get(toRaw(a)) })).filter((r): r is { a: AppointmentRow; box: RowBox } => !!r.box)
-  const rowTops = rows.map((r) => r.box.top)
-  const ends = rows.map((r) => gridYAt(tops, minuteOfGrid(r.a.starts_at) + (Date.parse(r.a.ends_at) - Date.parse(r.a.starts_at)) / 60_000))
-  const heights = gridRowHeights(rowTops, ends, [...rowTops, ...free], rowPx)
-  rows.forEach((r, i) => (r.box.height = heights[i]))
-}
 // Where a visit's block goes: its row in rows mode, else its time and length.
 function apptBox(appt: AppointmentRow, tops: HourTops, minFloor: number): RowBox {
   const box = layoutByColumn.value.boxes.get(toRaw(appt))

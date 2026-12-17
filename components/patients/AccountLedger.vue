@@ -987,24 +987,9 @@ function writeOffInvoice(invoiceId: string) {
 
 // --- Refund: opens with the full refundable amount pre-filled (the common
 // case, a full refund), staff can lower it for a partial one. -------------
-const refundModalOpen = ref(false)
-const refundModalInvoiceId = ref<string | null>(null)
-const refundModalPaymentId = ref<string | null>(null)
-const refundAmount = ref('')
-const refundReason = ref('')
-const refundMaxCents = ref(0)
-// Which method the money physically went back through -- distinct from "this
-// doesn't move money itself" below, which is about this app never calling a
-// real refund API. Without this, the refund never showed up in the Income
-// report's "By payment method" breakdown or reduced "Total paid" there
-// (both read only from `payments`, which a refund never touched), which is
-// also what let a refunded, fully-paid invoice leave a phantom credit on the
-// patient's balance -- see createRefund's matching payments insert.
-const { methods: paymentMethods, ensureLoaded: ensurePaymentMethodsLoaded, defaultMethod, labelFor: methodLabel } = usePaymentMethods()
-// Which method the money physically went back through -- the account's own
-// list, same as taking one. It used to offer card/cash/"Other (e.g. bank
-// transfer)" and was the ONLY screen that mentioned bank transfer at all.
-const refundMethod = ref<string>('card')
+// Which receipt or payment RefundDialog is open for.
+const refundDialog = ref<{ invoiceId: string | null; paymentId: string | null; maxCents: number; method: string; receiptGoCardless: boolean } | null>(null)
+const { defaultMethod, labelFor: methodLabel } = usePaymentMethods()
 
 // The receipt's own Refund refunds no payment in particular, so it could never
 // send anything back through GoCardless: a direct-debit membership refunded
@@ -1014,7 +999,6 @@ const refundMethod = ref<string>('card')
 // the receipt's money on its own, the receipt's Refund now IS that payment's
 // refund. When the receipt was split with another method, there is no single
 // payment to pick, so the modal says where the GoCardless part is refunded.
-const refundReceiptGoCardless = ref(false)
 function openRefundModal(invoiceId: string, maxCents: number) {
   const received = props.payments.filter((p) => p.invoice_id === invoiceId && p.amount_cents > 0 && isReceipt(p.method))
   const collected = received.filter((p) => props.gocardlessPaymentIds?.includes(p.id))
@@ -1024,16 +1008,8 @@ function openRefundModal(invoiceId: string, maxCents: number) {
     openPaymentRefundModal(only.id, invoiceId, Math.min(maxCents, onlyRefundable), only.method)
     return
   }
-  refundReceiptGoCardless.value = collected.length > 0
   menuOpen.value = false
-  ensurePaymentMethodsLoaded()
-  refundModalOpen.value = true
-  refundModalInvoiceId.value = invoiceId
-  refundModalPaymentId.value = null
-  refundMaxCents.value = maxCents
-  refundAmount.value = (maxCents / 100).toFixed(2)
-  refundReason.value = ''
-  refundMethod.value = defaultMethod.value
+  refundDialog.value = { invoiceId, paymentId: null, maxCents, method: defaultMethod.value, receiptGoCardless: collected.length > 0 }
 }
 
 // Refunding one payment. The method defaults to the one the money arrived on
@@ -1043,16 +1019,8 @@ function openRefundModal(invoiceId: string, maxCents: number) {
 // "EUR 50 back to card" could be recorded against EUR 20 of card. Still a
 // dropdown, because a card refund genuinely does sometimes go back as cash.
 function openPaymentRefundModal(paymentId: string, invoiceId: string | null, maxCents: number, method: string) {
-  refundReceiptGoCardless.value = false
   menuOpen.value = false
-  ensurePaymentMethodsLoaded()
-  refundModalOpen.value = true
-  refundModalInvoiceId.value = invoiceId
-  refundModalPaymentId.value = paymentId
-  refundMaxCents.value = maxCents
-  refundAmount.value = (maxCents / 100).toFixed(2)
-  refundReason.value = ''
-  refundMethod.value = method || defaultMethod.value
+  refundDialog.value = { invoiceId, paymentId, maxCents, method: method || defaultMethod.value, receiptGoCardless: false }
 }
 
 // Waits for `rows`, which are derived from invoices/payments loaded by the
@@ -1063,7 +1031,7 @@ function openPaymentRefundModal(paymentId: string, invoiceId: string | null, max
 watch(
   [() => props.openRefundForInvoiceId, rows],
   ([invoiceId]) => {
-    if (!invoiceId || !props.canRefund || refundModalOpen.value) return
+    if (!invoiceId || !props.canRefund || refundDialog.value) return
     const row = rows.value.find((r) => r.invoiceId === invoiceId && !r.isRefund)
     if (!row || (row.refundableCents ?? 0) <= 0) return
     expandedKey.value = row.key
@@ -1126,52 +1094,11 @@ function saveDate(paidOn: string) {
   dateDialog.value = null
 }
 
-// A receipt that sold products (Settings > Products & stock): what can still
-// come back to the shelf -- sold on it, less returned against it already --
-// offered with the refund, all of it by default. Read from the receipt's own
-// stock movements, which is what return_product_stock() checks too.
-const refundProducts = ref<{ productId: string; name: string; returnable: number; units: number }[]>([])
-watch(refundModalInvoiceId, async (invoiceId) => {
-  refundProducts.value = []
-  if (!invoiceId) return
-  const { data } = await supabase
-    .from('product_stock_movements')
-    .select('product_id, kind, delta, services_products(name)')
-    .eq('invoice_id', invoiceId)
-    .in('kind', ['sale', 'return'])
-  const byProduct = new Map<string, { name: string; returnable: number }>()
-  for (const m of (data as unknown as { product_id: string; delta: number; services_products: { name: string } | null }[] | null) ?? []) {
-    const p = byProduct.get(m.product_id) ?? { name: m.services_products?.name ?? '', returnable: 0 }
-    p.returnable -= m.delta
-    byProduct.set(m.product_id, p)
-  }
-  if (refundModalInvoiceId.value !== invoiceId) return
-  refundProducts.value = [...byProduct.entries()].filter(([, p]) => p.returnable > 0).map(([productId, p]) => ({ productId, name: p.name, returnable: p.returnable, units: p.returnable }))
-})
-
-// A direct-debit payment GoCardless collected, refunded "via" direct debit:
-// the money really goes back, through /api/gocardless/refunds/create.
-const refundThroughGoCardless = computed(() => Boolean(refundModalPaymentId.value && refundMethod.value === 'direct_debit' && props.gocardlessPaymentIds?.includes(refundModalPaymentId.value)))
-
-function closeRefundModal() {
-  refundModalOpen.value = false
-  refundModalInvoiceId.value = null
-  refundModalPaymentId.value = null
-}
-
-function submitRefund() {
-  if (!refundModalOpen.value) return
-  const amountCents = Math.round((parseFloat(refundAmount.value) || 0) * 100)
-  if (amountCents <= 0 || amountCents > refundMaxCents.value) return
-  emit('refundInvoice', {
-    invoiceId: refundModalInvoiceId.value,
-    paymentId: refundModalPaymentId.value,
-    amountCents,
-    reason: refundReason.value,
-    method: refundMethod.value,
-    restock: refundProducts.value.map((p) => ({ productId: p.productId, units: Math.max(0, Math.min(p.returnable, Math.floor(Number(p.units) || 0))) })).filter((p) => p.units > 0),
-  })
-  closeRefundModal()
+// What RefundDialog chose, sent on with the receipt or payment it was opened for.
+function saveRefund(payload: { amountCents: number; reason: string; method: string; restock: { productId: string; units: number }[] }) {
+  const d = refundDialog.value
+  refundDialog.value = null
+  if (d) emit('refundInvoice', { invoiceId: d.invoiceId, paymentId: d.paymentId, ...payload })
 }
 
 // --- Transfer credit: moves an amount from this patient's credit ledger to
@@ -1215,16 +1142,6 @@ async function sendStatement() {
   statementSending.value = false
   setTimeout(() => (statementMessage.value = ''), 4000)
 }
-
-// Modal dialogs on this screen: focus stays inside while open, Escape closes,
-// focus returns to what opened it (useFocusTrap, following each v-if).
-const refundTitleId = useId()
-const refundPanel = ref<HTMLElement | null>(null)
-useFocusTrap(refundPanel, closeRefundModal, () => refundModalOpen.value)
-
-// Ties each visible <label> to the field under it (for/id), so a screen
-// reader announces the field by its name.
-const fieldId = useId()
 </script>
 
 <template>
@@ -1483,71 +1400,15 @@ const fieldId = useId()
     @close="dateDialog = null"
   />
 
-  <div v-if="refundModalOpen" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="closeRefundModal">
-    <div ref="refundPanel" role="dialog" aria-modal="true" :aria-labelledby="refundTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover">
-      <p :id="refundTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Refund', 'Reembolso') }}</p>
-      <p v-if="refundThroughGoCardless" class="mt-1 text-[12px] text-ink-muted2" data-cy="refund-through-gocardless">
-        {{ t("Sends the money back to the patient's bank through GoCardless, then records the refund and its rectifying invoice here. If GoCardless refuses, nothing is recorded.", 'Devuelve el dinero al banco del paciente a través de GoCardless y después registra aquí el reembolso y su factura rectificativa. Si GoCardless lo rechaza, no se registra nada.') }}
-      </p>
-      <p v-else class="mt-1 text-[12px] text-ink-faint">
-        {{
-          refundModalPaymentId
-            ? t(
-                "Records a refund against this one payment and reduces the patient's balance -- doesn't call any real refund API, so process the actual refund (cash, Stripe, etc.) separately.",
-                'Registra un reembolso contra este pago concreto y reduce el saldo del paciente -- no llama a ninguna API de reembolso real, así que procesa el reembolso real (efectivo, Stripe, etc.) por separado.',
-              )
-            : t(
-                "Records a refund against this invoice and reduces the patient's balance -- doesn't call any real refund API, so process the actual refund (cash, Stripe, etc.) separately.",
-                'Registra un reembolso contra esta factura y reduce el saldo del paciente -- no llama a ninguna API de reembolso real, así que procesa el reembolso real (efectivo, Stripe, etc.) por separado.',
-              )
-        }}
-      </p>
-
-      <div class="mt-3">
-        <label :for="`${fieldId}-refundAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t(`Amount (€), up to ${money(refundMaxCents)}`, `Importe (€), hasta ${money(refundMaxCents)}`)) }}</label>
-        <input :id="`${fieldId}-refundAmount`" v-model="refundAmount" type="number" min="0" :max="refundMaxCents / 100" step="0.01" class="mt-0.5 w-32 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]" />
-      </div>
-      <div class="mt-3">
-        <label :for="`${fieldId}-refundMethod`" class="block text-[11px] text-ink-muted">{{ t('Refunded via', 'Reembolsado vía') }}</label>
-        <select :id="`${fieldId}-refundMethod`" v-model="refundMethod" class="bg-surface mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]">
-          <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-        </select>
-        <p v-if="refundReceiptGoCardless && refundMethod === 'direct_debit'" class="mt-1.5 text-[11.5px] text-warning-text" data-cy="refund-receipt-gocardless">
-          {{ t("This receipt was paid partly through GoCardless, so this only records the refund. To send the money back through GoCardless, refund the direct-debit payment's own row.", 'Este recibo se pagó en parte con GoCardless, así que esto solo registra el reembolso. Para devolver el dinero a través de GoCardless, reembolsa desde la fila del pago por domiciliación.') }}
-        </p>
-      </div>
-      <div v-if="refundProducts.length" class="mt-3" data-cy="refund-restock">
-        <p class="text-[11px] text-ink-muted">{{ t('Back to stock (units)', 'Vuelve al stock (unidades)') }}</p>
-        <label v-for="p in refundProducts" :key="p.productId" class="mt-1 flex items-center justify-between gap-2 text-[13px] text-ink-700">
-          <span class="min-w-0 truncate">{{ p.name }}</span>
-          <span class="flex items-center gap-1.5">
-            <input v-model.number="p.units" type="number" min="0" :max="p.returnable" class="w-16 rounded-ctlSm border border-line-control px-2 py-1 text-right text-[13px]" :data-cy="`refund-restock-${p.name}`" />
-            <span class="text-[12px] text-ink-faint">/ {{ p.returnable }}</span>
-          </span>
-        </label>
-        <p class="mt-1 text-[11.5px] text-ink-faint">{{ t('0 if it is not coming back (opened, broken).', '0 si no vuelve (abierto, roto).') }}</p>
-      </div>
-      <div class="mt-3">
-        <label :for="`${fieldId}-refundReason`" class="block text-[11px] text-ink-muted">{{ t('Reason (optional)', 'Motivo (opcional)') }}</label>
-        <input :id="`${fieldId}-refundReason`"
-          v-model="refundReason"
-          type="text"
-          class="mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
-          :placeholder="t('e.g. patient cancelled the bono', 'p. ej. el paciente canceló el bono')"
-        />
-      </div>
-
-      <div class="mt-4 flex items-center justify-end gap-2">
-        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="closeRefundModal">{{ t('Cancel', 'Cancelar') }}</button>
-        <UiBtn
-          variant="primary"
-          size="sm"
-          :disabled="!refundAmount || Math.round((parseFloat(refundAmount) || 0) * 100) <= 0 || Math.round((parseFloat(refundAmount) || 0) * 100) > refundMaxCents"
-          @click="submitRefund"
-        >
-          {{ t('Refund', 'Reembolsar') }}
-        </UiBtn>
-      </div>
-    </div>
-  </div>
+  <PatientsRefundDialog
+    v-if="refundDialog"
+    :invoice-id="refundDialog.invoiceId"
+    :payment-id="refundDialog.paymentId"
+    :max-cents="refundDialog.maxCents"
+    :method="refundDialog.method"
+    :collected-by-go-cardless="!!refundDialog.paymentId && !!gocardlessPaymentIds?.includes(refundDialog.paymentId)"
+    :receipt-go-cardless="refundDialog.receiptGoCardless"
+    @save="saveRefund"
+    @close="refundDialog = null"
+  />
 </template>

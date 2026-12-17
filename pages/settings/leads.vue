@@ -14,6 +14,8 @@ import type { TablesUpdate } from '~/types/database.types'
 // same alert for an online booking; this page links to it.
 
 const supabase = useSupabaseClient()
+
+const typeDir = useAppointmentTypeDirectory()
 const store = useAccountStore()
 const t = useT()
 useScrollToHash()
@@ -34,7 +36,7 @@ async function load() {
   loading.value = true
   const [{ data }, { data: types }] = await Promise.all([
     supabase.from('accounts').select('lead_default_value_cents, lead_convert_after_visits, lead_convert_appointment_type_id').eq('id', store.accountId!).maybeSingle(),
-    supabase.from('appointment_types').select('id, name, archived_at').order('name'),
+    typeDir.read(),
   ])
   defaultValue.value = centsToInput(data?.lead_default_value_cents)
   autoConvert.value = data?.lead_convert_after_visits != null

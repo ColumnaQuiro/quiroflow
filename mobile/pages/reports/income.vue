@@ -30,6 +30,7 @@ interface TeamMemberRow { id: string; full_name: string }
 
 const PATH = '/reports/income'
 const supabase = useSupabaseClient()
+const typeDir = useAppointmentTypeDirectory()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 const t = useT()
 const { canOpen, context, reportsPractitionerId } = useReportAccess()
@@ -180,7 +181,7 @@ async function loadNames() {
     supabase.from('services_products').select('id, name'),
     supabase.from('team_members').select('id, full_name'),
     supabase.from('packages').select('id, name'),
-    supabase.from('appointment_types').select('id, name'),
+    typeDir.read(),
   ])
   // A missing name list would relabel real money "Desconocido": fail instead.
   if (sv.error || tm.error || pkg.error || apptTypes.error) {

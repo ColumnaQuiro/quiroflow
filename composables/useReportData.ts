@@ -39,6 +39,7 @@ export const REPORT_DATA_KEY: InjectionKey<ReportDataHub> = Symbol('report-data'
  */
 export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
   const supabase = useSupabaseClient()
+  const typeDir = useAppointmentTypeDirectory()
   const store: Pick<ReportViewer, 'accountId'> = viewer ?? useAccountStore()
   const { labelFor, ensureLoaded: ensureMethods } = usePaymentMethods()
   const version = ref(0)
@@ -64,7 +65,7 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
     const [tm, cl, ty, sv, pk] = await Promise.all([
       supabase.from('team_members').select('id, full_name'),
       supabase.from('clinics').select('id, name'),
-      supabase.from('appointment_types').select('id, name, stage'),
+      typeDir.read(),
       supabase.from('services_products').select('id, name'),
       supabase.from('packages').select('id, name'),
       ensureMethods(),

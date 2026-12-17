@@ -22,6 +22,7 @@ const t = useT()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 const { methods, ensureLoaded: ensureMethods } = usePaymentMethods()
 const supabase = useSupabaseClient()
+const typeDir = useAppointmentTypeDirectory()
 const appointmentTypes = ref<{ id: string; name: string; stage: string | null }[]>([])
 const referralSources = ref<string[]>([])
 onMounted(async () => {
@@ -29,7 +30,7 @@ onMounted(async () => {
   ensureMethods()
   const [types, sources] = await Promise.all([
     // Archived types too: past visits were of them, and a filter on last year's offer has to find it.
-    supabase.from('appointment_types').select('id, name, stage, archived_at').order('name'),
+    typeDir.read(),
     supabase.from('referral_sources').select('name').order('name'),
   ])
   appointmentTypes.value = ((types.data ?? []) as { id: string; name: string; stage: string | null; archived_at: string | null }[]).sort((a, b) => Number(!!a.archived_at) - Number(!!b.archived_at))

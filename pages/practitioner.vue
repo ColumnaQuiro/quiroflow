@@ -52,6 +52,8 @@ interface AppointmentRow {
 }
 
 const supabase = useSupabaseClient()
+
+const typeDir = useAppointmentTypeDirectory()
 const logAccess = useAccessLog()
 const store = useAccountStore()
 // Listings the clinic switched off (Settings › Clinic type) are not shown under the visits.
@@ -117,7 +119,7 @@ function addDays(d: Date, n: number) {
 const teamDirectory = useTeamDirectory()
 async function loadReferenceData() {
   const [{ data: types }] = await Promise.all([
-    supabase.from('appointment_types').select('id, name, duration_minutes, color, default_price_cents, sort_order, archived_at'),
+    typeDir.read(),
     teamDirectory.ensureLoaded().catch(() => {}),
   ])
   appointmentTypes.value = orderTypes(types ?? [])

@@ -16,6 +16,8 @@ interface PatientRow { id: string; default_practitioner_id: string | null; clini
 interface TeamMemberRow { id: string; full_name: string }
 
 const supabase = useSupabaseClient()
+
+const typeDir = useAppointmentTypeDirectory()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 const t = useT()
 
@@ -161,7 +163,7 @@ async function loadNames() {
     supabase.from('services_products').select('id, name').then((r) => r.data ?? []),
     supabase.from('team_members').select('id, full_name').then((r) => r.data ?? []),
     supabase.from('packages').select('id, name').then((r) => r.data ?? []),
-    supabase.from('appointment_types').select('id, name').then((r) => r.data ?? []),
+    typeDir.read().then((r) => r.data ?? []),
   ])
   services.value = sv
   teamMembers.value = tm

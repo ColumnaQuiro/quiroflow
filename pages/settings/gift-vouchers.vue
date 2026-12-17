@@ -17,6 +17,8 @@ interface Settings { enabled: boolean; amounts_cents: number[]; allow_custom_amo
 interface Voucher { id: string; code: string; kind: string; item_name: string; value_cents: number; to_name: string; from_name: string; deliver_to: string; recipient_email: string | null; send_on: string | null; status: string; paid_at: string | null; sent_at: string | null; expires_at: string | null; redeemed_at: string | null }
 
 const supabase = useSupabaseClient()
+
+const typeDir = useAppointmentTypeDirectory()
 const store = useAccountStore()
 const t = useT()
 const { showToast } = useToast()
@@ -40,7 +42,7 @@ async function load() {
   const [{ data: s }, { data: p }, { data: at }, { data: v }, { data: acc }] = await Promise.all([
     supabase.from('gift_voucher_settings').select('*').maybeSingle(),
     supabase.from('packages').select('id, name, price_cents').order('name'),
-    supabase.from('appointment_types').select('id, name, default_price_cents').is('archived_at', null).order('sort_order'),
+    typeDir.read('active'),
     can('billing_access') ? supabase.from('gift_vouchers').select('*').neq('status', 'pending').order('created_at', { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
     supabase.from('accounts').select('slug, stripe_publishable_key').eq('id', store.accountId!).maybeSingle(),
   ])

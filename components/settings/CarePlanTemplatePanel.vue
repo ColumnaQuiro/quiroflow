@@ -40,6 +40,8 @@ const props = defineProps<{ template: CarePlanTemplate | null; nextOrder: number
 const emit = defineEmits<{ close: []; changed: [id: string]; remove: [tpl: CarePlanTemplate] }>()
 
 const supabase = useSupabaseClient()
+
+const typeDir = useAppointmentTypeDirectory()
 const store = useAccountStore()
 const t = useT()
 
@@ -72,7 +74,7 @@ function lastIsOpen(tpl: CarePlanTemplate | null): boolean {
 }
 
 onMounted(async () => {
-  const { data } = await supabase.from('appointment_types').select('id, name').is('archived_at', null).order('sort_order').order('name')
+  const { data } = await typeDir.read('active')
   appointmentTypes.value = (data as { id: string; name: string }[] | null) ?? []
   if (!id.value) nextTick(() => document.querySelector<HTMLInputElement>('[data-cy="template-name-input"]')?.focus())
 })

@@ -10,6 +10,9 @@ import { CLINIC_TYPE_KEYS, CLINIC_TYPE_PROFILES, defaultHiddenModules, orderedCl
 definePageMeta({ layout: false })
 
 const supabase = useSupabaseClient()
+// This screen changes the clinic's appointment types: whatever it did, the
+// shared list is read again the next time a screen needs it.
+onBeforeUnmount(invalidateAppointmentTypeDirectory)
 const user = useSupabaseUser()
 const route = useRoute()
 const store = useAccountStore()

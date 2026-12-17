@@ -21,6 +21,8 @@ interface Template {
 }
 
 const supabase = useSupabaseClient()
+
+const typeDir = useAppointmentTypeDirectory()
 const store = useAccountStore()
 const t = useT()
 const { showToast } = useToast()
@@ -37,7 +39,7 @@ async function load() {
   loading.value = true
   const [tpls, types, forms] = await Promise.all([
     supabase.from('note_templates').select('id, name, fields, appointment_type_ids, external_reference, updated_at').order('name'),
-    supabase.from('appointment_types').select('id, name').is('archived_at', null).order('sort_order').order('name'),
+    typeDir.read('active'),
     supabase.from('doc_templates').select('id, title, fields').is('translation_of', null).order('title'),
   ])
   templates.value = ((tpls.data as unknown as Template[]) ?? []).map((tpl) => ({ ...tpl, fields: Array.isArray(tpl.fields) ? tpl.fields : [], appointment_type_ids: tpl.appointment_type_ids ?? [] }))

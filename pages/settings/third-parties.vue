@@ -21,6 +21,8 @@ type ThirdParty = Tables<'third_parties'>
 type Rate = Tables<'third_party_rates'>
 
 const supabase = useSupabaseClient()
+
+const typeDir = useAppointmentTypeDirectory()
 const store = useAccountStore()
 const t = useT()
 const { showToast } = useToast()
@@ -35,7 +37,7 @@ async function load() {
   const [{ data: tps }, { data: rs }, { data: ats }] = await Promise.all([
     supabase.from('third_parties').select('*').order('name'),
     supabase.from('third_party_rates').select('*'),
-    supabase.from('appointment_types').select('id, name, default_price_cents').is('archived_at', null).order('sort_order').order('name'),
+    typeDir.read('active'),
   ])
   thirdParties.value = tps ?? []
   rates.value = rs ?? []

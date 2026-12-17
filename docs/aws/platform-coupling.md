@@ -115,9 +115,14 @@ set `ANTHROPIC_BASE_URL`.
 
 ```bash
 NITRO_PRESET=node-server npm run build
-grep -o '"hostingPlatform":"[a-z]*"' .output/server/chunks/nitro/nitro.mjs
+grep '"hostingPlatform"\|"clientIpHeader"' .output/server/chunks/nitro/nitro.mjs
+grep -A3 '"/book/\*\*"' .output/server/chunks/nitro/nitro.mjs
 ```
 
-prints `"hostingPlatform":"aws"`, and a `/book/<slug>` page from
-`node .output/server/index.mjs` carries
-`cache-control: public, max-age=0, s-maxage=60, must-revalidate`.
+prints `"hostingPlatform": "aws"`, an empty `"clientIpHeader"` and the
+`/book/**` rule with `public, max-age=0, s-maxage=60, must-revalidate`. A
+Netlify build (no `NITRO_PRESET`) prints `"netlify"` and
+`"x-nf-client-connection-ip"` from `.netlify/functions-internal/server/chunks/nitro/nitro.mjs`.
+Served by `node .output/server/index.mjs`, `/.well-known/apple-app-site-association`
+comes back as `application/json`, and a booking page whose data could not be
+read comes back `private, no-store`.

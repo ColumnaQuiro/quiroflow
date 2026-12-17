@@ -46,6 +46,9 @@ const EMPTY_REVIEW: PatientAppReview = { enabled: false, afterVisit: 3, minStars
 
 export function usePatientAppExtras() {
   const supabase = useSupabaseClient()
+  // Taken here, not inside load(): after its await the request context is
+  // gone on the server, and useState would throw (NUXT_E1001).
+  const moneyRegion = useMoneyRegion()
   const { active } = useFamily()
   const state = useState<ExtrasState>('patient-app-extras', () => ({ key: null, loaded: false, features: {}, review: { ...EMPTY_REVIEW }, banners: [], clinicTypes: null }))
   const inFlight = useState<string | null>('patient-app-extras-loading', () => null)
@@ -65,7 +68,7 @@ export function usePatientAppExtras() {
     }
     const raw = data as { features?: Record<string, unknown>; review?: Record<string, unknown>; banners?: PatientAppBanner[]; clinic_types?: string[] | null; region?: string | null }
     // The clinic's currency, for every price and balance the patient sees.
-    useMoneyRegion().value = accountRegion(raw.region)
+    moneyRegion.value = accountRegion(raw.region)
     const r = raw.review ?? {}
     state.value = {
       key,

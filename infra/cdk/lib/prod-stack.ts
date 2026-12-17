@@ -305,7 +305,6 @@ export class ProdStack extends Stack {
       role: hostRole,
       userData,
       userDataCausesReplacement: false,
-      requireImdsv2: true,
       ssmSessionPermissions: true,
       disableApiTermination: true,
       blockDevices: [
@@ -320,6 +319,15 @@ export class ProdStack extends Stack {
       ],
     })
     host.addSecurityGroup(acmeSecurityGroup)
+    // IMDSv2 only, and a hop limit of 2: the containers reach the instance
+    // role's credentials one network hop further than the host (Docker's
+    // bridge), and with the default of 1 the token never reaches them --
+    // Storage, the worker and the backups would fail with "no credentials".
+    ;(host.node.defaultChild as ec2.CfnInstance).addPropertyOverride('MetadataOptions', {
+      HttpEndpoint: 'enabled',
+      HttpTokens: 'required',
+      HttpPutResponseHopLimit: 2,
+    })
     Validations.of(host).acknowledge({
       id: 'CloudFormation-Validate::W9010',
       reason: 'Pinned on purpose: a new AMI replaces the host (see HOST.amiId)',

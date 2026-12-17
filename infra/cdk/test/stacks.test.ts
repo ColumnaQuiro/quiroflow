@@ -80,9 +80,11 @@ test('every extension the migrations create is allowed, and pg_cron is preloaded
 })
 
 test('the host is a t4g.small with IMDSv2, reachable on 443 only from CloudFront and never on 22', () => {
-  t.prod.hasResourceProperties('AWS::EC2::Instance', { InstanceType: 't4g.small', ImageId: HOST.amiId })
-  t.prod.hasResourceProperties('AWS::EC2::LaunchTemplate', {
-    LaunchTemplateData: { MetadataOptions: { HttpTokens: 'required' } },
+  t.prod.hasResourceProperties('AWS::EC2::Instance', {
+    InstanceType: 't4g.small',
+    ImageId: HOST.amiId,
+    // Hop limit 2 so the containers, behind Docker's bridge, get credentials.
+    MetadataOptions: { HttpTokens: 'required', HttpPutResponseHopLimit: 2 },
   })
   // Rules end up inline on the group or as separate resources, depending on
   // how CDK resolved the peer; both count.

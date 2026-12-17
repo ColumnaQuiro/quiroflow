@@ -258,7 +258,7 @@ describe('quirocitas rows', () => {
     const p = quirocitasPatientRow(record('101', 'Laura Demo Prueba'))
     expect(p.ref).toBe('QC-101')
     expect(p.fields).toMatchObject({ first_name: 'Laura', last_name: 'Demo Prueba', national_id: '12345678Z', date_of_birth: '1980-01-23', gender: 'female', preferred_language: 'es', tags: ['Català'], marketing_channels: ['email'], referral_source: 'Web' })
-    expect(p.fields).toMatchObject({ reminder_channel: 'sms', confirmation_channel: 'sms' })
+    expect(p.fields).toMatchObject({ reminder_channel: 'whatsapp', confirmation_channel: 'whatsapp' })
     expect(p.firstSeen).toBe('2026-10-05T00:00:00Z')
   })
 

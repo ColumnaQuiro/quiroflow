@@ -109,7 +109,7 @@ describe('a QuiroHiro contact as a patient', () => {
     expect(row.fields).toMatchObject({
       first_name: 'Carla', last_name: 'Inventada Pérez', email: 'carla@example.com', date_of_birth: '1985-04-12',
       national_id: '12345678Z', gender: 'female', occupation: 'Profesora', referral_source: 'Facebook', tags: ['referido'],
-      reminder_channel: 'sms',
+      reminder_channel: 'whatsapp',
     })
     expect(row.practitioner).toBe('Ana Prueba')
     // The chief complaint is the Clinical tab's own field too.

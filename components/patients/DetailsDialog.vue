@@ -72,12 +72,15 @@ onMounted(async () => {
     // A patient on an inactive one keeps it: the select below offers their
     // current value even when it is not in this list.
     supabase.from('referral_sources').select('*').eq('status', 'active').order('sort_order', { ascending: true, nullsFirst: false }).order('name'),
-    supabase.from('accounts').select('appointment_reminder_enabled, appointment_reminder_days_before').eq('id', store.accountId!).maybeSingle(),
+    supabase.from('accounts').select('appointment_reminder_enabled, appointment_reminder_days_before, appointment_reminder_channels, appointment_confirmation_channels').eq('id', store.accountId!).maybeSingle(),
   ])
   teamMembers.value = members ?? []
   referralSources.value = sources ?? []
   clinicReminderDays.value = clampReminderDays(reminderSettings?.appointment_reminder_days_before)
   clinicRemindersOn.value = reminderSettings?.appointment_reminder_enabled ?? true
+  if (reminderSettings) {
+    clinicChannels.value = { reminder: reminderSettings.appointment_reminder_channels ?? [], confirmation: reminderSettings.appointment_confirmation_channels ?? [] }
+  }
   if (props.patient.tutor_patient_id) {
     const { data } = await supabase.from('patients').select('id, first_name, last_name').eq('id', props.patient.tutor_patient_id).maybeSingle()
     // Only if they have not already changed it: a Remove (or another pick)
@@ -165,8 +168,24 @@ function clinicName(id: string | null) {
 function languageLabel(code: string) {
   return LANGUAGES.find((l) => l.code === code)?.label ?? code
 }
+// A stored 'sms' reads as WhatsApp, which is what it has always been sent
+// (utils/channels.ts).
 function channelLabel(value: string) {
-  return CHANNEL_OPTIONS.find((c) => c.value === value)?.label ?? value
+  const option = CHANNEL_OPTIONS.find((c) => c.value === patientMessageChannel(value))!
+  return t(option.en, option.es)
+}
+
+// What the clinic sends each message by (Settings > Messages). The patient's
+// channel picks one of these; one the clinic does not use is said, so
+// "Email" is not chosen in the belief that it will be sent.
+const clinicChannels = ref<{ reminder: string[]; confirmation: string[] } | null>(null)
+function unusedChannelNote(chosen: string, message: 'reminder' | 'confirmation') {
+  const clinic = clinicChannels.value?.[message].filter((c) => c === 'whatsapp' || c === 'email')
+  if (!clinic?.length || chosen === 'none' || clinic.includes(chosen)) return ''
+  const by = channelLabel(clinic[0])
+  return chosen === 'email'
+    ? t(`The clinic does not send by email (Settings > Messages): it goes by ${by}.`, `La clínica no envía por email (Ajustes > Mensajes): le llegará por ${by}.`)
+    : t(`The clinic does not send by WhatsApp (Settings > Messages): it goes by ${by}.`, `La clínica no envía por WhatsApp (Ajustes > Mensajes): le llegará por ${by}.`)
 }
 
 // When this patient's appointment reminder goes out. Null follows the
@@ -227,8 +246,8 @@ const referralSource = ref(props.patient.referral_source ?? '')
 const preferredLanguage = ref(props.patient.preferred_language)
 const defaultPractitionerId = ref(props.patient.default_practitioner_id ?? '')
 const invoiceEmailEnabled = ref(props.patient.invoice_email_enabled)
-const reminderChannel = ref(props.patient.reminder_channel)
-const confirmationChannel = ref(props.patient.confirmation_channel)
+const reminderChannel = ref<string>(patientMessageChannel(props.patient.reminder_channel))
+const confirmationChannel = ref<string>(patientMessageChannel(props.patient.confirmation_channel))
 const reminderHours = ref<number | null>(props.patient.appointment_reminder_hours_before)
 const marketingChannels = ref<string[]>([...props.patient.marketing_channels])
 const status = ref(props.patient.status)
@@ -288,8 +307,8 @@ async function startEditing() {
   preferredLanguage.value = props.patient.preferred_language
   defaultPractitionerId.value = props.patient.default_practitioner_id ?? ''
   invoiceEmailEnabled.value = props.patient.invoice_email_enabled
-  reminderChannel.value = props.patient.reminder_channel
-  confirmationChannel.value = props.patient.confirmation_channel
+  reminderChannel.value = patientMessageChannel(props.patient.reminder_channel)
+  confirmationChannel.value = patientMessageChannel(props.patient.confirmation_channel)
   reminderHours.value = props.patient.appointment_reminder_hours_before
   marketingChannels.value = [...props.patient.marketing_channels]
   status.value = props.patient.status
@@ -767,15 +786,17 @@ const fieldId = useId()
           <div class="mt-3 grid grid-cols-2 gap-4">
             <div>
               <label :for="`${fieldId}-reminderChannel`" :class="labelClass">{{ t('Reminder type', 'Tipo de recordatorio') }}</label>
-              <select :id="`${fieldId}-reminderChannel`" v-model="reminderChannel" :class="inputClass">
-                <option v-for="opt in CHANNEL_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+              <select :id="`${fieldId}-reminderChannel`" v-model="reminderChannel" :class="inputClass" data-cy="patient-reminder-channel">
+                <option v-for="opt in CHANNEL_OPTIONS" :key="opt.value" :value="opt.value">{{ t(opt.en, opt.es) }}</option>
               </select>
+              <p v-if="unusedChannelNote(reminderChannel, 'reminder')" class="mt-1 text-[11px] text-ink-muted2">{{ unusedChannelNote(reminderChannel, 'reminder') }}</p>
             </div>
             <div>
               <label :for="`${fieldId}-confirmationChannel`" :class="labelClass">{{ t('Confirmation type', 'Tipo de confirmación') }}</label>
-              <select :id="`${fieldId}-confirmationChannel`" v-model="confirmationChannel" :class="inputClass">
-                <option v-for="opt in CHANNEL_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+              <select :id="`${fieldId}-confirmationChannel`" v-model="confirmationChannel" :class="inputClass" data-cy="patient-confirmation-channel">
+                <option v-for="opt in CHANNEL_OPTIONS" :key="opt.value" :value="opt.value">{{ t(opt.en, opt.es) }}</option>
               </select>
+              <p v-if="unusedChannelNote(confirmationChannel, 'confirmation')" class="mt-1 text-[11px] text-ink-muted2">{{ unusedChannelNote(confirmationChannel, 'confirmation') }}</p>
             </div>
           </div>
 

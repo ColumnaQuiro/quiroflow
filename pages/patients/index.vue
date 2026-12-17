@@ -36,6 +36,8 @@ type Patient = Pick<
   | 'status'
   | 'is_minor'
   | 'do_not_contact'
+  | 'reminder_channel'
+  | 'confirmation_channel'
   | 'date_of_birth'
   | 'photo_storage_path'
   | 'gender'
@@ -385,7 +387,7 @@ watch(
 // rows, which PostgREST then orders, pages and counts like the table.
 // See 20261022173310_patient_segments.sql.
 const PATIENT_COLUMNS =
-  'id, first_name, last_name, tags, clinic_id, email, default_practitioner_id, invoice_email_enabled, status, is_minor, do_not_contact, date_of_birth, photo_storage_path, gender'
+  'id, first_name, last_name, tags, clinic_id, email, default_practitioner_id, invoice_email_enabled, status, is_minor, do_not_contact, reminder_channel, confirmation_channel, date_of_birth, photo_storage_path, gender'
 //
 // A name typed into search finds the patient whatever their status. With
 // status left at its default, Active -- the one filter not shown as a chip --
@@ -853,6 +855,12 @@ async function exportCsv() {
 }
 
 /** "34 años · Clínica Centro · Dr. Ruiz" -- whichever of the three are known. */
+// "Sin mensajes automáticos" beside the name: '' when they get them.
+function noAutoText(patient: Patient) {
+  const pair = noAutoMessagesLabel(patient.reminder_channel, patient.confirmation_channel)
+  return pair ? t(pair[0], pair[1]) : ''
+}
+
 function secondaryLine(patient: Patient) {
   const parts: string[] = []
   const age = patientAge(patient.date_of_birth)
@@ -1586,6 +1594,8 @@ function tagTone(tag: string) {
                         <UiPill v-if="patient.is_minor" tone="brand" class="shrink-0">{{ t('Minor', 'Menor') }}</UiPill>
                         <!-- A sample patient is always do-not-contact (20261214074836_sample_data.sql); its mark says so already. -->
                         <UiPill v-if="patient.do_not_contact && !sampleData.isSample(patient.id)" tone="danger" class="shrink-0">{{ t('Do not contact', 'No contactar') }}</UiPill>
+                        <!-- Quiet, not a pill: staff still call these people (utils/channels.ts). -->
+                        <span v-else-if="noAutoText(patient)" class="shrink-0 text-[11.5px] font-normal text-ink-muted2" data-cy="patient-row-no-auto-messages">{{ noAutoText(patient) }}</span>
                       </p>
                       <p class="w-0 min-w-full truncate text-[11.5px] text-ink-muted2">{{ secondaryLine(patient) || '—' }}</p>
                     </div>

@@ -63,8 +63,10 @@ describe('Communication settings', () => {
       cy.visit('/settings/leads')
       cy.get('[data-cy="leads-settings"][data-ready="true"]')
 
-      cy.get('[data-cy="lead-stages"] [data-stage="booked"]').should('contain', 'Automatic')
+      cy.get('[data-cy="lead-stages"] [data-stage="booked"]').should('contain', 'Automatic').and('have.attr', 'data-auto', 'true')
       cy.get('[data-cy="lead-notify-email"]').should('not.exist')
+      // The alert is a row saying who is told, and its icon opens Messages.
+      cy.get('[data-cy="lead-alert-who"]').should('contain', 'Nobody is told yet')
       cy.get('[data-cy="leads-team-alerts-link"]').click()
       cy.location('pathname').should('eq', '/settings/messages')
       cy.get('[data-cy="messages-settings"][data-ready="true"]')

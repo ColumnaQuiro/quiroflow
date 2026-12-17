@@ -8,6 +8,10 @@
 //
 // Connect is the route. The paste-a-token fields stay only for a deployment
 // without the Connect button, or a clinic already set up that way.
+//
+// A side panel of Settings › Integraciones (canvas «Ajustes 9 · Captación»,
+// 17 Dec 2026). It was a card on Settings › Leads; nothing about the
+// connection itself changed.
 
 interface Status {
   adAccountId: string | null
@@ -31,6 +35,7 @@ interface ConnectResult {
   ticket?: string
 }
 
+const emit = defineEmits<{ close: []; changed: [] }>()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
@@ -124,6 +129,7 @@ async function done(result: ConnectResult) {
   const which = result.name ?? result.adAccountId
   showToast(t(`Meta Ads connected: ${which}.`, `Meta Ads conectado: ${which}.`), 'success')
   await load()
+  emit('changed')
 }
 
 async function syncNow() {
@@ -154,6 +160,7 @@ async function disconnect() {
     confirmingDisconnect.value = false
     showToast(t('Meta Ads disconnected.', 'Meta Ads desconectado.'), 'success')
     await load()
+    emit('changed')
   } catch (err: any) {
     showToast(err?.data?.statusMessage ?? t('Could not disconnect.', 'No se pudo desconectar.'), 'error')
   } finally {
@@ -170,6 +177,7 @@ async function saveManual() {
     manualToken.value = ''
     showToast(t('Saved', 'Guardado'))
     await load()
+    emit('changed')
   } catch (err: any) {
     showToast(err?.data?.statusMessage ?? err?.message ?? t('Could not save.', 'No se pudo guardar.'), 'error')
   } finally {
@@ -177,80 +185,84 @@ async function saveManual() {
   }
 }
 
-const inputClass = UI_CONTROL_CLASS
+const inputClass = `${UI_CONTROL_CLASS} w-full`
+const field = 'flex flex-col gap-1.5 border-t border-line-row py-3.5'
 </script>
 
 <template>
-  <section aria-labelledby="h-meta-ads" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="meta-ads">
-    <div class="flex flex-wrap items-start gap-4 px-[18px] pb-3.5 pt-4">
-      <div class="min-w-[240px] flex-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <h2 id="h-meta-ads" class="text-[16px] font-semibold text-ink-900">{{ t('Meta Ads spend', 'Gasto en Meta Ads') }}</h2>
-          <template v-if="!loading">
-            <UiPill v-if="connected && !status?.error && !wrongCurrency" tone="success" dot data-cy="meta-ads-status">{{ t('Connected', 'Conectado') }}</UiPill>
-            <UiPill v-else-if="connected" tone="warning" dot data-cy="meta-ads-status">{{ t('Needs attention', 'Requiere atención') }}</UiPill>
-            <UiPill v-else tone="neutral" data-cy="meta-ads-status">{{ t('Not connected', 'Sin conectar') }}</UiPill>
-          </template>
+  <SettingsSidePanel :title="t('Meta Ads', 'Meta Ads')" cy="meta-ads" @close="emit('close')">
+    <p class="text-[13.5px] leading-snug text-ink-500">
+      {{ t('Growth reads what you spent on Facebook and Instagram ads each month, so cost per lead and per new patient fill themselves in. Read-only: nothing here can create ads or spend money.', 'Crecimiento lee lo que gastaste en anuncios de Facebook e Instagram cada mes, para que el coste por lead y por paciente nuevo se rellenen solos. Solo lectura: nada aquí puede crear anuncios ni gastar dinero.') }}
+    </p>
+
+    <UiSkeleton v-if="loading" class="h-32 w-full rounded-card" />
+    <div v-else class="flex flex-col">
+      <!-- The ad account and how it is doing -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-3.5" :class="choices.length || wrongCurrency || connectError || status?.error ? '' : 'border-b'">
+        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span v-if="connected" class="text-[14.5px] text-ink-900" data-cy="meta-ads-account">
+            {{ label }}<span v-if="status?.currency" class="ml-1 text-ink-500">· {{ status.currency }}</span>
+          </span>
+          <span class="flex items-center gap-[7px] text-[13.5px]" :class="connected ? 'text-ink-500' : 'text-ink-900'" data-cy="meta-ads-status">
+            <span class="h-[7px] w-[7px] shrink-0 rounded-full" :class="!connected ? 'bg-toggle-off' : status?.error || wrongCurrency ? 'bg-warning-accent' : 'bg-ink-900'" aria-hidden="true" />
+            {{ !connected ? t('Not connected', 'Sin conectar') : status?.error || wrongCurrency ? t('Needs attention', 'Requiere atención') : t('Connected', 'Conectado') }}
+          </span>
+          <span v-if="connected && renewBy" class="text-[13px] leading-snug" :class="renewSoon ? 'text-warning-text' : 'text-ink-500'" data-cy="meta-ads-renew">
+            {{ t(`Meta asks for this connection to be renewed by ${renewByLabel}: click Reconnect before then.`, `Meta pide renovar esta conexión antes del ${renewByLabel}: pulsa Volver a conectar antes de esa fecha.`) }}
+          </span>
         </div>
-        <p v-if="connected" class="mt-1 text-[14px] font-normal text-ink-900" data-cy="meta-ads-account">
-          {{ label }}<span v-if="status?.currency" class="ml-1 font-normal text-ink-muted2">· {{ status.currency }}</span>
-        </p>
-        <p v-if="connected && renewBy" class="mt-0.5 text-[12.5px]" :class="renewSoon ? 'font-semibold text-warning-text' : 'text-ink-muted2'" data-cy="meta-ads-renew">
-          {{ t(`Meta asks for this connection to be renewed by ${renewByLabel}: click Reconnect before then.`, `Meta pide renovar esta conexión antes del ${renewByLabel}: pulsa Volver a conectar antes de esa fecha.`) }}
-        </p>
-        <p class="mt-1 text-[13px] leading-snug text-ink-muted">
-          {{ t('Growth reads what you spent on Facebook and Instagram ads each month, so cost per lead and per new patient fill themselves in. Read-only: nothing here can create ads or spend money.', 'Crecimiento lee lo que gastaste en anuncios de Facebook e Instagram cada mes, para que el coste por lead y por paciente nuevo se rellenen solos. Solo lectura: nada aquí puede crear anuncios ni gastar dinero.') }}
-        </p>
-      </div>
-      <div v-if="!loading" class="flex flex-wrap gap-2">
         <UiBtn v-if="connected" :disabled="syncing" data-cy="meta-ads-sync" @click="syncNow">{{ syncing ? t('Reading…', 'Leyendo…') : t('Read spend now', 'Leer gasto ahora') }}</UiBtn>
-        <UiBtn v-if="meta.available.value" :variant="connected ? 'secondary' : 'primary'" :disabled="connecting" data-cy="meta-ads-connect" @click="connect">
-          {{ connecting ? t('Connecting…', 'Conectando…') : connected ? t('Reconnect', 'Volver a conectar') : t('Connect Meta Ads', 'Conectar Meta Ads') }}
-        </UiBtn>
+      </div>
+
+      <div v-if="choices.length" role="group" aria-labelledby="h-ads-choose" class="flex flex-col gap-2 border-t border-line-row py-3.5" data-cy="meta-ads-choices">
+        <strong id="h-ads-choose" class="text-[14.5px] font-medium text-ink-900">{{ t('One more step: which ad account is this clinic’s?', 'Un paso más: ¿cuál es la cuenta publicitaria de esta clínica?') }}</strong>
+        <p class="text-[13px] leading-snug text-ink-500">{{ t('Meta shared more than one ad account with QuiroFlow. Nothing is connected until you choose.', 'Meta ha compartido más de una cuenta publicitaria con QuiroFlow. No se conecta nada hasta que elijas.') }}</p>
+        <div class="flex flex-wrap gap-2">
+          <UiBtn v-for="c in choices" :key="c.adAccountId" :disabled="connecting" :data-ad-account-id="c.adAccountId" @click="pick(c.adAccountId)">
+            {{ c.name ?? `act_${c.adAccountId}` }}<span v-if="c.currency" class="ml-1 text-ink-500">· {{ c.currency }}</span>
+          </UiBtn>
+        </div>
+      </div>
+
+      <p v-if="wrongCurrency" class="border-t border-line-row py-3 text-[13px] leading-snug text-warning-text" data-cy="meta-ads-currency">
+        {{ t(`This ad account bills in ${status?.currency}. QuiroFlow records spend in euros, so its spend has to be entered by hand on the Growth dashboard for now.`, `Esta cuenta publicitaria factura en ${status?.currency}. QuiroFlow registra el gasto en euros, así que de momento hay que introducirlo a mano en el panel de Crecimiento.`) }}
+      </p>
+      <p v-if="connectError || status?.error" role="alert" class="border-t border-line-row py-3 text-[13px] leading-snug text-danger-text" data-cy="meta-ads-error">
+        {{ connectError || t(`Meta did not accept the stored token: ${status?.error}. Reconnect to fix it.`, `Meta no ha aceptado el token guardado: ${status?.error}. Vuelve a conectar para arreglarlo.`) }}
+      </p>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-5">
         <UiBtn v-if="status?.adAccountId" variant="ghost" data-cy="meta-ads-disconnect" @click="confirmingDisconnect = true">{{ t('Disconnect', 'Desconectar') }}</UiBtn>
-      </div>
-    </div>
-
-    <div v-if="choices.length" role="group" aria-labelledby="h-ads-choose" class="flex flex-col gap-2 border-t border-brand-tint bg-brand-tint px-[18px] py-3.5" data-cy="meta-ads-choices">
-      <strong id="h-ads-choose" class="text-[14.5px] text-ink-900">{{ t('One more step: which ad account is this clinic’s?', 'Un paso más: ¿cuál es la cuenta publicitaria de esta clínica?') }}</strong>
-      <p class="text-[13px] leading-snug text-ink-500">{{ t('Meta shared more than one ad account with QuiroFlow. Nothing is connected until you choose.', 'Meta ha compartido más de una cuenta publicitaria con QuiroFlow. No se conecta nada hasta que elijas.') }}</p>
-      <div class="flex flex-wrap gap-2">
-        <UiBtn v-for="c in choices" :key="c.adAccountId" variant="primary" :disabled="connecting" :data-ad-account-id="c.adAccountId" @click="pick(c.adAccountId)">
-          {{ c.name ?? `act_${c.adAccountId}` }}<span v-if="c.currency" class="ml-1 font-normal opacity-80">· {{ c.currency }}</span>
+        <span v-else />
+        <UiBtn v-if="meta.available.value" :variant="connected ? 'secondary' : 'primary'" :disabled="connecting" data-cy="meta-ads-connect" @click="connect">
+          {{ connecting ? t('Connecting…', 'Conectando…') : connected ? t('Reconnect', 'Volver a conectar') : t('Connect', 'Conectar') }}
         </UiBtn>
       </div>
+
+      <details v-if="showManual" :open="!meta.available.value" class="group mt-6" data-cy="meta-ads-manual">
+        <summary class="flex min-h-[44px] cursor-pointer list-none items-center gap-2 text-[13.5px] text-ink-500 hover:text-ink-900">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="transition-transform group-open:rotate-90"><path d="M9 6l6 6-6 6" /></svg>
+          {{ t('Use a token of your own instead', 'Usar un token propio') }}
+        </summary>
+        <label :class="field">
+          <span class="flex items-center gap-1 text-[14.5px] text-ink-900">
+            {{ t('Ad account ID', 'ID de la cuenta publicitaria') }}
+            <UiInfoTip :text="t('With or without act_. Euro accounts only for now.', 'Con o sin act_. De momento solo cuentas en euros.')" />
+          </span>
+          <input id="ads-id" v-model="manualId" type="text" placeholder="act_1234567890" data-test="meta-ads-account-id" :class="[inputClass, 'tabular-nums']" />
+        </label>
+        <label :class="[field, 'border-b']">
+          <span class="flex items-center gap-1 text-[14.5px] text-ink-900">
+            {{ t('Read token', 'Token de lectura') }}
+            <UiInfoTip :text="t('A long-lived token with ads_read for that account.', 'Un token de larga duración con ads_read para esa cuenta.')" />
+          </span>
+          <input id="ads-token" v-model="manualToken" type="password" autocomplete="off" :placeholder="status?.hasToken ? '••••••••••••••••••••' : 'EAA…'" data-test="meta-ads-token" :class="inputClass" />
+        </label>
+        <div class="flex justify-end pt-4">
+          <UiBtn variant="primary" :disabled="savingManual" data-test="meta-ads-save" @click="saveManual">{{ savingManual ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
+        </div>
+      </details>
     </div>
-
-    <p v-if="wrongCurrency" class="border-t border-line-row px-[18px] py-2.5 text-[13px] leading-snug text-warning-text" data-cy="meta-ads-currency">
-      {{ t(`This ad account bills in ${status?.currency}. QuiroFlow records spend in euros, so its spend has to be entered by hand on the Growth dashboard for now.`, `Esta cuenta publicitaria factura en ${status?.currency}. QuiroFlow registra el gasto en euros, así que de momento hay que introducirlo a mano en el panel de Crecimiento.`) }}
-    </p>
-    <p v-if="connectError || status?.error" role="alert" class="border-t border-line-row px-[18px] py-2.5 text-[13px] font-normal text-danger-text" data-cy="meta-ads-error">
-      {{ connectError || t(`Meta did not accept the stored token: ${status?.error}. Reconnect to fix it.`, `Meta no ha aceptado el token guardado: ${status?.error}. Vuelve a conectar para arreglarlo.`) }}
-    </p>
-
-    <details v-if="!loading && showManual" :open="!meta.available.value" class="group border-t border-line" data-cy="meta-ads-manual">
-      <summary class="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-[18px] text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="transition-transform group-open:rotate-90"><path d="M9 6l6 6-6 6" /></svg>
-        {{ t('Use a token of your own instead', 'Usar un token propio') }}
-      </summary>
-      <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
-        <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-          <label for="ads-id" class="text-[14.5px] font-semibold text-ink-900">{{ t('Ad account ID', 'ID de la cuenta publicitaria') }}</label>
-          <span class="text-[13px] text-ink-500">{{ t('With or without act_. Euro accounts only for now.', 'Con o sin act_. De momento solo cuentas en euros.') }}</span>
-        </div>
-        <input id="ads-id" v-model="manualId" type="text" placeholder="act_1234567890" data-test="meta-ads-account-id" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[300px]']" />
-      </div>
-      <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
-        <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-          <label for="ads-token" class="text-[14.5px] font-semibold text-ink-900">{{ t('Read token', 'Token de lectura') }}</label>
-          <span class="text-[13px] text-ink-500">{{ t('A long-lived token with ads_read for that account.', 'Un token de larga duración con ads_read para esa cuenta.') }}</span>
-        </div>
-        <input id="ads-token" v-model="manualToken" type="password" autocomplete="off" :placeholder="status?.hasToken ? '••••••••••••••••••••' : 'EAA…'" data-test="meta-ads-token" :class="[inputClass, 'w-full sm:w-[300px]']" />
-      </div>
-      <div class="flex justify-end border-t border-line-row px-[18px] py-3">
-        <UiBtn variant="primary" :disabled="savingManual" data-test="meta-ads-save" @click="saveManual">{{ savingManual ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
-      </div>
-    </details>
 
     <UiConfirmDialog
       v-if="confirmingDisconnect"
@@ -266,5 +278,5 @@ const inputClass = UI_CONTROL_CLASS
         {{ t('Spend will stop being read in. What was already read stays on the Growth dashboard, and you can still type a month’s spend by hand.', 'El gasto dejará de leerse. Lo ya leído se queda en el panel de Crecimiento, y puedes seguir escribiendo el gasto de un mes a mano.') }}
       </p>
     </UiConfirmDialog>
-  </section>
+  </SettingsSidePanel>
 </template>

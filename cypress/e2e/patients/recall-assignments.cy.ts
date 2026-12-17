@@ -143,10 +143,10 @@ describe('Recall assignments', () => {
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveSetting')
       cy.visit('/settings/recalls')
       cy.get('[data-cy=recall-assignee-settings]').should('have.attr', 'data-ready', 'true')
-      cy.get('[data-cy=recall-assignee-default-practitioner]').should('be.checked')
+      cy.get('[data-cy=recall-assignee-default]').should('have.value', 'practitioner')
       cy.get('[data-cy=recall-assignee-member]').should('not.exist')
       // "One person" saves nothing until there is a person.
-      cy.get('[data-cy=recall-assignee-default-member]').check()
+      cy.get('[data-cy=recall-assignee-default]').select('member')
       cy.get('[data-cy=recall-assignee-member]').select(colleagueId)
       cy.wait('@saveSetting')
       cy.task<{ recall_assignee_default: string; recall_assignee_member_id: string | null }>('db:accountRecallAssignee', { accountId: account.accountId }).should((a) => {

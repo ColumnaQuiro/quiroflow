@@ -36,7 +36,7 @@ const router = useRouter()
 // and searched, with the words people type for it (untranslated on purpose:
 // they only have to match). A page with no entry is still listed.
 const DETAILS = computed<Record<string, { description: string; words?: string }>>(() => ({
-  '/settings/integrations': { description: t('WhatsApp, Instagram, Stripe and Meta', 'WhatsApp, Instagram, Stripe y Meta'), words: 'google conectar connect numero number facebook messenger dm' },
+  '/settings/integrations': { description: t('WhatsApp, Instagram, Stripe and Meta', 'WhatsApp, Instagram, Stripe y Meta'), words: 'google conectar connect numero number facebook messenger dm anuncio ads pixel conversiones conversions formulario' },
   '/settings/clinics': { description: t('Locations, hours and holidays', 'Sedes, horarios y festivos'), words: 'horario hours festivo holiday direccion address' },
   '/settings/clinic-type': { description: t('Your profession, its words and what you use', 'Tu profesión, sus palabras y lo que usas'), words: 'fisioterapia physio osteopatia podologia psicologia nutricion quiropractica modulo module listados postura ejercicios dolor' },
   '/settings/team': { description: t('Who signs in and what they do', 'Quién entra y qué hace'), words: 'usuario user profesional practitioner invitar invite' },
@@ -68,7 +68,7 @@ const DETAILS = computed<Record<string, { description: string; words?: string }>
   '/settings/messages': { description: t('What is sent on its own, and the WhatsApp templates', 'Lo que se envía solo y las plantillas de WhatsApp'), words: 'recordatorio reminder confirmacion confirmation sms email correo whatsapp plantilla template aviso alert equipo team' },
   '/settings/webchat': { description: t('A chat button on your website', 'Un botón de chat en tu web'), words: 'chat web' },
   '/settings/saved-replies': { description: t('Ready-made answers for the Inbox', 'Respuestas listas para la Bandeja'), words: 'respuesta reply' },
-  '/settings/leads': { description: t('Pipeline and ads', 'Embudo y anuncios'), words: 'embudo pipeline anuncio ads meta facebook' },
+  '/settings/leads': { description: t('Pipeline and where leads come from', 'Embudo y de dónde llegan'), words: 'embudo pipeline anuncio ads meta facebook' },
   '/settings/recalls': { description: t('Who follows up, and why patients stop', 'Quién llama y por qué dejan de venir'), words: 'recuperar recall' },
   '/settings/reviews': { description: t('Your Google review link', 'Tu enlace de reseñas de Google'), words: 'resena review google' },
   '/settings/import': { description: t('From PracticeHub or a CSV file', 'Desde PracticeHub o un archivo CSV'), words: 'importar import csv practicehub' },

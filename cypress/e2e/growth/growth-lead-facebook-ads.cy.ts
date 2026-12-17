@@ -346,10 +346,13 @@ describe('Facebook lead ads', () => {
     })
   })
 
-  it('shows the connected Page and its health in Settings › Leads', () => {
+  it('says the forms are connected in Settings › Leads, and shows the Page and its health in Integraciones', () => {
     cy.login(account.email, account.password)
     cy.visit('/settings/leads')
     cy.get('[data-cy="leads-settings"][data-ready="true"]')
-    cy.get(`[data-cy="facebook-lead-page"][data-page-id="${pageId}"]`).should('contain', 'Clínica Demo').and('contain', 'No leads yet')
+    cy.get('[data-cy="lead-source-leadAds"]').should('have.attr', 'data-state', 'connected').and('contain', '1 Page')
+    cy.get('[data-cy="lead-source-open-leadAds"]').click()
+    cy.location('pathname').should('eq', '/settings/integrations')
+    cy.get(`[data-cy="facebook-lead-ads"] [data-cy="facebook-lead-page"][data-page-id="${pageId}"]`).should('contain', 'Clínica Demo').and('contain', 'No leads yet')
   })
 })

@@ -9,10 +9,12 @@
 // Connections are MANAGED here, not on each service's own page: WhatsApp
 // (Meta's dialog, «Configurar a mano», disconnect) and Instagram and
 // Messenger came off Settings › WhatsApp and Settings › Instagram, and Stripe
-// and GoCardless off Settings › Pagos (canvas 2). Lead Ads and Meta Ads are
-// still connected in Settings › Leads, where the Pages and the ad account
-// are chosen, and Google Business Profile in Growth › Reputation, where its
-// listing is: their rows link there.
+// and GoCardless off Settings › Pagos (canvas 2). The three Meta connections
+// that bring leads in -- the lead forms, the ads' spend and the Conversions
+// API -- came off Settings › Leads (canvas «Ajustes 9 · Captación», 17 Dec
+// 2026) and open here in a side panel each; Leads only says whether they are
+// connected, and links to /settings/integrations?open=<key>. Google Business
+// Profile is still connected in Growth › Reputation, where its listing is.
 //
 // Integrations are optional, so an unconnected one is never a warning: it
 // offers «Conectar» and says nothing about being missing. What this page DOES
@@ -64,6 +66,10 @@ interface Status {
 
 type Group = 'messaging' | 'payments' | 'growth'
 
+/** The connections whose settings open in a side panel of this page. */
+type PanelKey = 'leadAds' | 'metaAds' | 'metaConversions'
+const PANELS: PanelKey[] = ['leadAds', 'metaAds', 'metaConversions']
+
 interface Integration {
   key: string
   group: Group
@@ -105,14 +111,30 @@ interface AccountColumns {
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const config = useRuntimeConfig()
+const route = useRoute()
+const router = useRouter()
 const t = useT()
 const { can } = usePermission()
 
 const instagramConnect = useFacebookPageConnect('instagram')
 const leadAdsConnect = useFacebookPageConnect('leadAds')
-const metaAdsConnect = useFacebookPageConnect('metaAds')
 
 const { showToast } = useToast()
+
+// The Meta panels. ?open=<key> opens one from a link elsewhere (Settings ›
+// Leads, the empty Leads board), and closing it takes the key off the address.
+const panel = ref<PanelKey | null>(null)
+function openPanel(key: PanelKey) {
+  panel.value = key
+}
+function closePanel() {
+  panel.value = null
+  if (route.query.open) router.replace({ query: { ...route.query, open: undefined } })
+}
+onMounted(() => {
+  const asked = String(route.query.open ?? '') as PanelKey
+  if (PANELS.includes(asked)) panel.value = asked
+})
 
 const whatsapp = ref<{ open: (what: 'connect' | 'manual' | 'disconnect') => void } | null>(null)
 const instagram = ref<{ connect: () => Promise<void>; askDisconnect: () => void; connecting: boolean } | null>(null)
@@ -297,13 +319,13 @@ const integrations = computed<Integration[]>(() => [
   {
     key: 'leadAds',
     group: 'growth',
-    name: 'Facebook Lead Ads',
+    name: t('Meta lead forms', 'Formularios de Meta'),
     description: t('Every form filled in on your ads arrives as a lead.', 'Cada formulario de tus anuncios llega como lead.'),
     brand: 'facebook',
     perm: 'communication_config',
-    connect: { label: t('Connect', 'Conectar'), to: '/settings/leads#h-fb-leads' },
+    connect: { label: t('Connect', 'Conectar'), action: () => openPanel('leadAds') },
     offered: leadAdsConnect.available.value,
-    menu: () => [{ label: t('Pages and forms, in Leads', 'Páginas y formularios, en Leads'), to: '/settings/leads#h-fb-leads', cy: 'leadAds-settings' }],
+    menu: () => [{ label: t('Pages and forms', 'Páginas y formularios'), action: () => openPanel('leadAds'), cy: 'leadAds-settings' }],
     async load() {
       const { data, error } = await supabase.from('lead_ad_pages').select('page_id, page_name, last_lead_at, last_synced_at, last_error, last_error_at').order('connected_at')
       if (error) throw error
@@ -322,7 +344,7 @@ const integrations = computed<Integration[]>(() => [
             failing.length === 1 && failing[0]!.page_name
               ? t(`${failing[0]!.page_name} has stopped receiving leads.`, `${failing[0]!.page_name} ha dejado de recibir leads.`)
               : t(`${failing.length} Pages have stopped receiving leads.`, `${failing.length} páginas han dejado de recibir leads.`),
-          fix: { label: t('See why', 'Ver por qué'), to: '/settings/leads#h-fb-leads' },
+          fix: { label: t('See why', 'Ver por qué'), action: () => openPanel('leadAds') },
         }
       }
       return { connected: true, account }
@@ -335,9 +357,10 @@ const integrations = computed<Integration[]>(() => [
     description: t('What your campaigns spend, each day in Growth.', 'El gasto de tus campañas, cada día en Crecimiento.'),
     brand: 'meta',
     perm: 'communication_config',
-    connect: { label: t('Connect', 'Conectar'), to: '/settings/leads#h-meta-ads' },
-    offered: metaAdsConnect.available.value,
-    menu: () => [{ label: t('Ad account, in Leads', 'Cuenta publicitaria, en Leads'), to: '/settings/leads#h-meta-ads', cy: 'metaAds-settings' }],
+    connect: { label: t('Connect', 'Conectar'), action: () => openPanel('metaAds') },
+    // The panel also takes a token of the clinic's own, so it can always be connected.
+    offered: true,
+    menu: () => [{ label: t('Ad account', 'Cuenta publicitaria'), action: () => openPanel('metaAds'), cy: 'metaAds-settings' }],
     // Connected as /api/meta/ads decides it: an ad account and a token are
     // stored. Its name, its currency and when Meta stops taking the token come
     // from Meta, with `live`.
@@ -350,10 +373,10 @@ const integrations = computed<Integration[]>(() => [
       const s = await useStaffFetch<{ adAccountId: string | null; hasToken: boolean; name: string | null; currency: string | null; expiresAt: string | null; error: string | null }>('/api/meta/ads')
       if (!s.adAccountId || !s.hasToken) return { connected: false }
       const account = s.name ?? t('Ad account connected', 'Cuenta publicitaria conectada')
-      const fix = { label: t('Reconnect', 'Volver a conectar'), to: '/settings/leads#h-meta-ads' }
+      const fix = { label: t('Reconnect', 'Volver a conectar'), action: () => openPanel('metaAds') }
       if (s.error) return { connected: true, account, attention: metaRefused(), fix }
       if (s.currency && s.currency !== 'EUR') {
-        return { connected: true, account, attention: t(`This ad account bills in ${s.currency}, so its spend cannot be read in.`, `Esta cuenta publicitaria factura en ${s.currency}, así que su gasto no se puede leer.`), fix: { label: t('Open', 'Abrir'), to: '/settings/leads#h-meta-ads' } }
+        return { connected: true, account, attention: t(`This ad account bills in ${s.currency}, so its spend cannot be read in.`, `Esta cuenta publicitaria factura en ${s.currency}, así que su gasto no se puede leer.`), fix: { label: t('Open', 'Abrir'), action: () => openPanel('metaAds') } }
       }
       // Meta gives this access 60 days and no way to renew it without signing
       // in again; the Leads card turns to a warning in the last two weeks too.
@@ -367,6 +390,39 @@ const integrations = computed<Integration[]>(() => [
           fix,
         }
       }
+      return { connected: true, account }
+    },
+  },
+  {
+    key: 'metaConversions',
+    group: 'growth',
+    name: t('Meta Conversions API', 'API de conversiones de Meta'),
+    description: t('Tells Meta which leads became patients.', 'Avisa a Meta de qué leads se hicieron pacientes.'),
+    brand: 'meta',
+    perm: 'communication_config',
+    connect: { label: t('Connect', 'Conectar'), action: () => openPanel('metaConversions') },
+    // A pixel and a token pasted in: nothing this deployment has to be set up for.
+    offered: true,
+    menu: () => [
+      { label: t('Pixel and token', 'Píxel y token'), action: () => openPanel('metaConversions'), cy: 'metaConversions-settings' },
+    ],
+    async load() {
+      const s = await useStaffFetch<{ datasetId: string | null; hasToken: boolean; lastSentAt: string | null; lastCount: number; lastError: string | null }>('/api/meta/conversions')
+      if (!s.datasetId) return { connected: false }
+      // What it last did, rather than the pixel's number: no raw ids on screen.
+      const when = s.lastSentAt ? new Date(s.lastSentAt).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null
+      const account = when ? t(`Last sent ${when}`, `Último envío ${when}`) : t('Nothing sent yet', 'Aún no se ha enviado nada')
+      const fix = { label: t('Open', 'Abrir'), action: () => openPanel('metaConversions') }
+      if (!s.hasToken) {
+        return {
+          connected: true,
+          account,
+          pill: { tone: 'warning', label: t('Incomplete', 'A medias') },
+          attention: t('The pixel is saved without its token, so nothing is sent to Meta.', 'El píxel está guardado sin su token, así que no se envía nada a Meta.'),
+          fix,
+        }
+      }
+      if (s.lastError) return { connected: true, account, attention: t('Meta refused the last send.', 'Meta rechazó el último envío.'), fix }
       return { connected: true, account }
     },
   },
@@ -596,5 +652,8 @@ const hint = 'text-[13px] leading-snug text-ink-500'
       @changed="load"
     />
     <SettingsInstagramConnection ref="instagram" :handle="instagramRow?.status?.who ?? null" @changed="load" />
+    <SettingsLeadAdsPanel v-if="panel === 'leadAds'" @close="closePanel" @changed="load" />
+    <SettingsMetaAdsPanel v-if="panel === 'metaAds'" @close="closePanel" @changed="load" />
+    <SettingsMetaConversionsPanel v-if="panel === 'metaConversions'" @close="closePanel" @changed="load" />
   </div>
 </template>

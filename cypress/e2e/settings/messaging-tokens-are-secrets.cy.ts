@@ -25,7 +25,7 @@ describe('Messaging tokens are secrets', () => {
       cy.get('[data-cy="whatsapp-manual-save"]').click()
       cy.wait('@saveTokens').its('response.statusCode').should('eq', 200)
 
-      cy.visit('/settings/leads')
+      cy.visit('/settings/integrations?open=metaAds')
       cy.get('[data-cy="meta-ads-manual"]').then(($d) => {
         if ($d.attr('open') === undefined) cy.wrap($d).find('summary').click()
       })

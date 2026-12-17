@@ -12551,6 +12551,10 @@ export type Database = {
         Args: { p_account_id: string; p_tag: string }
         Returns: string
       }
+      create_patient: {
+        Args: { p_attributes?: Json; p_patient: Json; p_phone?: Json }
+        Returns: string
+      }
       create_patient_booking: {
         Args: {
           p_appointment_type_id: string

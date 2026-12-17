@@ -12,6 +12,7 @@ const props = defineProps<{ phoneNumber: string }>()
 const emit = defineEmits<{ linked: [patientId: string]; close: [] }>()
 
 const supabase = useSupabaseClient()
+const createPatient = useCreatePatient()
 const t = useT()
 const { context } = usePractitionerContext()
 
@@ -69,18 +70,22 @@ async function createAndLink() {
   if (!firstName.value.trim() || !context.value || busy.value) return
   busy.value = true
   error.value = ''
-  const id = crypto.randomUUID()
   const own = context.value.permissions.patients_scope === 'own'
-  const { error: e } = await supabase.from('patients').insert({
-    id,
-    account_id: context.value.accountId,
-    clinic_id: context.value.clinicId,
-    first_name: firstName.value.trim(),
-    last_name: lastName.value.trim() || null,
-    // Someone who sees only their own patients could not see a patient who
-    // is nobody's, as on the web.
-    default_practitioner_id: own ? context.value.teamMemberId : null,
-  } as never)
+  // The number goes in with the patient, in one transaction, so a refused
+  // number leaves no patient behind; link() then finds it already there.
+  const contact = leadPhoneAsContactNumber(props.phoneNumber, defaultCountry.value)
+  const { id, error: e } = await createPatient(
+    {
+      account_id: context.value.accountId,
+      clinic_id: context.value.clinicId,
+      first_name: firstName.value.trim(),
+      last_name: lastName.value.trim() || null,
+      // Someone who sees only their own patients could not see a patient who
+      // is nobody's, as on the web.
+      default_practitioner_id: own ? context.value.teamMemberId : null,
+    },
+    { phone: contact ? { ...contact, isWhatsapp: true } : null },
+  )
   busy.value = false
   if (e) {
     error.value = e.message

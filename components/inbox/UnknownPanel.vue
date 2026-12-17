@@ -7,6 +7,7 @@ import { leadPhoneAsContactNumber, phoneMatches, whatsappDigits } from '~/utils/
 const props = defineProps<{ phoneNumber: string }>()
 const emit = defineEmits<{ linked: [patientId: string] }>()
 const supabase = useSupabaseClient()
+const createPatient = useCreatePatient()
 const store = useAccountStore()
 const { scope } = usePermission()
 const t = useT()
@@ -89,12 +90,11 @@ const lastName = ref('')
 async function createAndLink() {
   if (!firstName.value.trim() || !store.accountId) return
   busy.value = true
-  // A client-made id rather than reading the row back: see AddPatientModal.
-  const patient = { id: crypto.randomUUID() }
-  const { error } = await supabase
-    .from('patients')
-    .insert({
-      id: patient.id,
+  // The number goes in with the patient, in one transaction, so a refused
+  // number leaves no patient behind.
+  const contact = numberToStore()
+  const { id, error } = await createPatient(
+    {
       account_id: store.accountId,
       clinic_id: store.currentClinicId,
       first_name: firstName.value.trim(),
@@ -102,14 +102,17 @@ async function createAndLink() {
       // Someone who sees only their own patients could not see (or file a
       // number against) a patient who is nobody's -- as on the Patients page.
       default_practitioner_id: scope('patients_scope') === 'own' ? (store.teamMember?.id ?? null) : null,
-    })
+    },
+    { phone: contact ? { ...contact, isWhatsapp: true } : null },
+  )
   if (error) {
     busy.value = false
     showToast(`${t("Couldn't create the patient.", 'No se ha podido crear el paciente.')} ${t('Details:', 'Detalle:')} ${error.message}`, 'error')
     return
   }
-  // link() stores the number on the new patient, the same as on an existing one.
-  await link(patient.id)
+  // link() moves the conversation; the number is already on the patient, so
+  // it finds it there and adds nothing.
+  await link(id)
 }
 </script>
 

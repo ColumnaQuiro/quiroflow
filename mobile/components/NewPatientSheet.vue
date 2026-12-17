@@ -21,6 +21,7 @@ const props = defineProps<{
 const emit = defineEmits<{ created: [{ id: string; firstName: string; lastName: string | null }]; close: [] }>()
 
 const supabase = useSupabaseClient()
+const createPatient = useCreatePatient()
 const t = useT()
 const { phoneProblem } = usePhoneValidation()
 const { context } = usePractitionerContext()
@@ -35,9 +36,6 @@ const dateOfBirth = ref('')
 const birthDateCheck = computed(() => birthDateToCheck(dateOfBirth.value))
 const phoneCountry = ref('ES')
 const error = ref('')
-// Set when the patient was created but their number was refused: the sheet
-// stays open to say so, and the button carries on without it.
-const createdWithoutPhone = ref<{ id: string; firstName: string; lastName: string | null } | null>(null)
 const saving = ref(false)
 
 interface FieldConfig { visible: boolean; required: boolean }
@@ -59,10 +57,6 @@ const stopLoad = watch(() => context.value?.accountId, (id) => {
 }, { immediate: true })
 
 async function save() {
-  if (createdWithoutPhone.value) {
-    emit('created', createdWithoutPhone.value)
-    return
-  }
   if (!context.value || saving.value) return
   error.value = ''
   if (!firstName.value.trim()) {
@@ -75,39 +69,30 @@ async function save() {
     return
   }
   saving.value = true
-  const id = crypto.randomUUID()
   const own = !context.value.isOwner && context.value.permissions.patients_scope === 'own'
   const first = firstName.value.trim()
   const last = lastName.value.trim() || null
-  const { error: insertError } = await supabase.from('patients').insert({
-    id,
-    account_id: context.value.accountId,
-    clinic_id: context.value.clinicId,
-    first_name: first,
-    last_name: last,
-    email: email.value.trim() || null,
-    date_of_birth: dateOfBirth.value || null,
-    // Someone who sees only their own patients must be this one's
-    // practitioner, whichever column the slot was held in: made a colleague's,
-    // the new patient was invisible to its creator ("Patient not found").
-    default_practitioner_id: own ? context.value.teamMemberId : props.practitionerId || null,
-  } as never)
+  // The patient and their number in one transaction: a refused number saves
+  // neither, so the sheet stays open and Create can simply be pressed again.
+  const { id, error: insertError } = await createPatient(
+    {
+      account_id: context.value.accountId,
+      clinic_id: context.value.clinicId,
+      first_name: first,
+      last_name: last,
+      email: email.value.trim() || null,
+      date_of_birth: dateOfBirth.value || null,
+      // Someone who sees only their own patients must be this one's
+      // practitioner, whichever column the slot was held in: made a colleague's,
+      // the new patient was invisible to its creator ("Patient not found").
+      default_practitioner_id: own ? context.value.teamMemberId : props.practitionerId || null,
+    },
+    { phone: phone.value.trim() ? splitDialPrefix(phone.value, phoneCountry.value) : null },
+  )
   if (insertError) {
     saving.value = false
     error.value = insertError.message
     return
-  }
-  if (phone.value.trim()) {
-    const { countryCode, number } = splitDialPrefix(phone.value, phoneCountry.value)
-    const { error: numberError } = await supabase.from('patient_contact_numbers').insert({ account_id: context.value.accountId, patient_id: id, country_code: countryCode, number } as never)
-    // The patient exists by now, so carry on (a second tap would create them
-    // twice) -- but say the number was not kept.
-    if (numberError) {
-      saving.value = false
-      error.value = t(`Patient created, but the phone was not saved: ${numberError.message}`, `Paciente creado, pero el teléfono no se ha guardado: ${numberError.message}`)
-      createdWithoutPhone.value = { id, firstName: first, lastName: last }
-      return
-    }
   }
   saving.value = false
   emit('created', { id, firstName: first, lastName: last })
@@ -156,7 +141,7 @@ async function save() {
       <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
 
       <AppButton variant="primary" type="submit" :disabled="saving" data-cy="new-patient-save">
-        {{ saving ? t('Saving…', 'Guardando…') : createdWithoutPhone ? t('Continue without the phone', 'Continuar sin el teléfono') : t('Create patient', 'Crear paciente') }}
+        {{ saving ? t('Saving…', 'Guardando…') : t('Create patient', 'Crear paciente') }}
       </AppButton>
       <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
     </form>

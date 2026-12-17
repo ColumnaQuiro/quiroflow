@@ -589,10 +589,14 @@ const {
   clinicIds: () => shownClinicIds.value,
   bounds: () => calendarRangeBounds(viewMode.value, anchorDate.value, weekStart.value),
   practitioner: () => practitionerFilter.value,
-  holdsGrid: () => !!dragState.value,
-  keepRows: (rows) => keepDraggedRow(rows),
-  onNoClinic: () => loadToday(), // clears today's panels too
-  onLoaded: (range) => onRangeLoaded(range),
+  // Typed by hand: the drag reads these rows, and inferring both ways round
+  // is a cycle TypeScript gives up on.
+  holdsGrid: (): boolean => !!dragState.value,
+  keepRows: (rows: AppointmentRow[]): AppointmentRow[] => keepDraggedRow(rows),
+  onNoClinic: (): void => {
+    void loadToday() // clears today's panels too
+  },
+  onLoaded: (range: LoadedRange): void => onRangeLoaded(range),
 })
 // The class open in its panel, and the "New class" dialog.
 const classPanelId = ref<string | null>(null)
@@ -1001,7 +1005,7 @@ async function loadRooms() {
 
 const APPOINTMENT_SELECT = CALENDAR_APPOINTMENT_SELECT
 
-function onRangeLoaded({ token, appointmentIds, patientIds, start: rangeStart, end: rangeEnd }: LoadedRange) {
+function onRangeLoaded({ token, appointmentIds, patientIds, start: rangeStart, end: rangeEnd }: LoadedRange): void {
   // Everything else a block draws -- the owing badge, "Sin próxima", the bono
   // count, how often a visit was moved, the markers, the waitlist offers on
   // freed slots -- is detail on blocks that are already right without it, so

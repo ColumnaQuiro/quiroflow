@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Json, TablesUpdate } from '~/types/database.types'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { CALENDAR_PALETTE } from '~/utils/calendarPalette'
 import { DURATION_MAX, DURATION_MIN, TYPE_STAGES, centsToInput, parseEurosToCents, parseMinutes, typeProblems } from '~/utils/appointmentTypes'
 import { receptionistOffersType } from '~/utils/receptionistTypes'
@@ -679,7 +679,7 @@ function appointmentsText(n: number) {
 const subtitle = computed(() => {
   const s = saved.value
   if (!s) return ''
-  return `${s.duration} min · ${formatEur(parseEurosToCents(s.price) ?? 0)}`
+  return `${s.duration} min · ${formatMoney(parseEurosToCents(s.price) ?? 0)}`
 })
 
 // --- Tabs -------------------------------------------------------------------------
@@ -884,7 +884,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
               </span>
               <span class="flex items-center gap-2">
                 <input v-model="form.price" data-cy="type-price" type="text" inputmode="decimal" :class="[inputClass, 'w-[100px] text-right', problems.price ? 'border-danger-text' : 'border-line-control']" />
-                <span class="w-6 text-[14px] text-ink-500">€</span>
+                <span class="w-6 text-[14px] text-ink-500">{{ currencySymbol() }}</span>
               </span>
             </label>
             <label :class="row">
@@ -1162,13 +1162,13 @@ const errorText = 'text-[13px] font-normal text-danger-text'
               <label v-if="form.payment" :class="row">
                 <span :class="labelCol">
                   {{ t('Deposit', 'Señal') }}
-                  <span v-if="problems.deposit === 'deposit_over_price'" :class="errorText" data-cy="type-error-deposit">{{ t(`It cannot be more than the price (${formatEur(priceCents)}).`, `No puede ser mayor que el precio (${formatEur(priceCents)}).`) }}</span>
+                  <span v-if="problems.deposit === 'deposit_over_price'" :class="errorText" data-cy="type-error-deposit">{{ t(`It cannot be more than the price (${formatMoney(priceCents)}).`, `No puede ser mayor que el precio (${formatMoney(priceCents)}).`) }}</span>
                   <span v-else-if="problems.deposit" :class="errorText" data-cy="type-error-deposit">{{ t('Not an amount.', 'No es un importe.') }}</span>
-                  <span v-else :class="hint">{{ t(`Empty: the full price (${formatEur(priceCents)}). The rest is charged at the clinic.`, `Vacío: el precio completo (${formatEur(priceCents)}). El resto se cobra en la clínica.`) }}</span>
+                  <span v-else :class="hint">{{ t(`Empty: the full price (${formatMoney(priceCents)}). The rest is charged at the clinic.`, `Vacío: el precio completo (${formatMoney(priceCents)}). El resto se cobra en la clínica.`) }}</span>
                 </span>
                 <span class="flex items-center gap-2">
                   <input v-model="form.deposit" data-cy="type-deposit" type="text" inputmode="decimal" :class="[inputClass, 'w-[100px] text-right', problems.deposit ? 'border-danger-text' : 'border-line-control']" />
-                  <span class="w-6 text-[14px] text-ink-500">€</span>
+                  <span class="w-6 text-[14px] text-ink-500">{{ currencySymbol() }}</span>
                 </span>
               </label>
               <template v-if="form.payment">
@@ -1220,7 +1220,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
           <!-- Por profesional -->
           <section v-show="tab === 'profesionales'" aria-labelledby="h-profesionales" class="flex flex-col gap-2.5">
             <h2 id="h-profesionales" class="sr-only">{{ t('Per practitioner', 'Por profesional') }}</h2>
-            <p class="text-[13px] leading-snug text-ink-500">{{ t(`Who does this type. If someone takes longer, charges differently or sees more at once, enter theirs; left empty, the type's own is used: ${form.duration} min, ${formatEur(priceCents)} and ${typePlaces} at a time.`, `Quién hace este tipo de cita. Si alguien tarda, cobra o atiende a la vez distinto, pon aquí lo suyo; si lo dejas vacío, usa lo del tipo: ${form.duration} min, ${formatEur(priceCents)} y ${typePlaces} a la vez.`) }}</p>
+            <p class="text-[13px] leading-snug text-ink-500">{{ t(`Who does this type. If someone takes longer, charges differently or sees more at once, enter theirs; left empty, the type's own is used: ${form.duration} min, ${formatMoney(priceCents)} and ${typePlaces} at a time.`, `Quién hace este tipo de cita. Si alguien tarda, cobra o atiende a la vez distinto, pon aquí lo suyo; si lo dejas vacío, usa lo del tipo: ${form.duration} min, ${formatMoney(priceCents)} y ${typePlaces} a la vez.`) }}</p>
             <p v-if="practitioners.length === 0" class="text-[14px] text-ink-500">{{ t('There are no active practitioners yet.', 'Todavía no hay profesionales activos.') }}</p>
             <div v-else role="table" :aria-label="t('Per practitioner', 'Por profesional')" data-cy="type-practitioners">
               <div role="row" class="grid items-center gap-3 pb-2 text-[12.5px] text-ink-500" :class="overrideGrid">
@@ -1390,7 +1390,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
       @cancel="depositOverOpen = false"
     >
       <p class="text-[14px] leading-relaxed text-ink-500" data-cy="type-deposit-over">
-        {{ t(`The deposit (${formatEur(parseEurosToCents(form?.deposit ?? '') ?? 0)}) cannot be more than the price (${formatEur(priceCents)}). Lower it, or leave it empty to charge the full price when booking.`, `La señal (${formatEur(parseEurosToCents(form?.deposit ?? '') ?? 0)}) no puede superar el precio (${formatEur(priceCents)}). Bájala, o déjala vacía para cobrar el precio completo al reservar.`) }}
+        {{ t(`The deposit (${formatMoney(parseEurosToCents(form?.deposit ?? '') ?? 0)}) cannot be more than the price (${formatMoney(priceCents)}). Lower it, or leave it empty to charge the full price when booking.`, `La señal (${formatMoney(parseEurosToCents(form?.deposit ?? '') ?? 0)}) no puede superar el precio (${formatMoney(priceCents)}). Bájala, o déjala vacía para cobrar el precio completo al reservar.`) }}
       </p>
     </UiConfirmDialog>
 

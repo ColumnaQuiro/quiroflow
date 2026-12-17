@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Tables, TablesUpdate } from '~/types/database.types'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { THIRD_PARTY_KINDS, eurosToCents, thirdPartyKindLabel, type ThirdPartyKind } from '~/utils/thirdParties'
 
 // Insurers (mutuas), medico-legal schemes and companies the clinic bills on a
@@ -373,8 +373,8 @@ const th = 'py-2 pr-3 text-left text-[13px] font-normal text-ink-500'
             </div>
             <div v-for="r in ratesFor(current.id)" :key="r.id" class="grid grid-cols-[minmax(0,1fr)_80px_80px_34px] items-center gap-x-2 border-t border-line-row py-1.5 text-[13.5px]" data-cy="tp-rate">
               <span class="truncate text-ink-900">{{ typeName(r.appointment_type_id) }}</span>
-              <span class="text-right tabular-nums text-ink-900">{{ formatEur(r.pays_cents) }}</span>
-              <span class="text-right tabular-nums text-ink-500">{{ formatEur(r.copay_cents) }}</span>
+              <span class="text-right tabular-nums text-ink-900">{{ formatMoney(r.pays_cents) }}</span>
+              <span class="text-right tabular-nums text-ink-500">{{ formatMoney(r.copay_cents) }}</span>
               <button type="button" :class="iconBtn" :aria-label="t('Remove rate', 'Quitar tarifa')" :title="t('Remove rate', 'Quitar tarifa')" @click="removeRate(r)">
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
               </button>
@@ -384,8 +384,8 @@ const th = 'py-2 pr-3 text-left text-[13px] font-normal text-ink-500'
                 <option value="" disabled>{{ t('Appointment type', 'Tipo de cita') }}</option>
                 <option v-for="ty in types" :key="ty.id" :value="ty.id">{{ ty.name }}</option>
               </select>
-              <input v-model="ratePays" data-cy="tp-rate-pays" type="text" inputmode="decimal" :placeholder="t('Pays €', 'Paga €')" :aria-label="t('Third party pays (€)', 'Paga el tercero (€)')" class="h-9 w-20 rounded-ctl border border-line-control bg-surface px-2 text-right text-[13px]" />
-              <input v-model="rateCopay" type="text" inputmode="decimal" :placeholder="t('Copago €', 'Copago €')" :aria-label="t('Patient pays (€)', 'Paga el paciente (€)')" class="h-9 w-20 rounded-ctl border border-line-control bg-surface px-2 text-right text-[13px]" />
+              <input v-model="ratePays" data-cy="tp-rate-pays" type="text" inputmode="decimal" :placeholder="withCurrencySymbol(t('Pays €', 'Paga €'))" :aria-label="withCurrencySymbol(t('Third party pays (€)', 'Paga el tercero (€)'))" class="h-9 w-20 rounded-ctl border border-line-control bg-surface px-2 text-right text-[13px]" />
+              <input v-model="rateCopay" type="text" inputmode="decimal" :placeholder="withCurrencySymbol(t('Copago €', 'Copago €'))" :aria-label="withCurrencySymbol(t('Patient pays (€)', 'Paga el paciente (€)'))" class="h-9 w-20 rounded-ctl border border-line-control bg-surface px-2 text-right text-[13px]" />
               <UiBtn type="submit" data-cy="tp-rate-add" :disabled="!rateTypeId || !ratePays">{{ t('Add', 'Añadir') }}</UiBtn>
             </form>
             <button v-else type="button" class="flex min-h-[44px] items-center gap-2 border-t border-line-row text-left text-[14px] text-ink-500 hover:text-ink-900" data-cy="tp-rate-open" @click="addingRate = true">

@@ -1,5 +1,5 @@
 import { GOAL_LABELS, goalPace, goalValue, type GoalProgress } from './monthlyGoals'
-import { formatEur } from './billing'
+import { formatMoney, type MoneyCurrency } from './money'
 import { isReceipt } from './paymentReceipts'
 import { clinicDateOf, localDay } from './clinicClock'
 
@@ -50,16 +50,21 @@ export function digestNoShowRate(w: Pick<DigestWeek, 'completed' | 'noShows'>): 
 }
 
 /** "+12 %" / "−3" against the week before; '' when there is nothing to compare. */
-export function digestChange(now: number, before: number, opts: { money?: boolean } = {}): string {
+export function digestChange(now: number, before: number, opts: { money?: boolean; currency?: MoneyCurrency } = {}): string {
   if (now === before) return '='
   const diff = now - before
   const sign = diff > 0 ? '+' : '−'
-  if (opts.money) return before ? `${sign}${Math.abs(Math.round((diff / Math.abs(before)) * 100))} %` : `${sign}${formatEur(Math.abs(diff))}`
+  if (opts.money) return before ? `${sign}${Math.abs(Math.round((diff / Math.abs(before)) * 100))} %` : `${sign}${formatMoney(Math.abs(diff), { currency: opts.currency })}`
   return `${sign}${Math.abs(diff)}`
 }
 
 export interface DigestEmail {
   clinicName: string
+  /**
+   * The account's currency (accounts.region). Server code has no account on
+   * screen to ask (utils/money.ts), so the sender says it; euros when it does not.
+   */
+  currency?: MoneyCurrency
   weekLabel: string
   thisWeek: DigestWeek
   lastWeek: DigestWeek
@@ -82,11 +87,11 @@ export interface DigestEmail {
 const SUGGESTION_KIND_ES: Record<string, string> = { new_card: 'Tarjeta nueva', add_lines: 'Añadir', correct_line: 'Corregir' }
 
 /** The push: one line, the headline figures. */
-export function digestPushBody(d: Pick<DigestEmail, 'thisWeek' | 'lastWeek'>): string {
+export function digestPushBody(d: Pick<DigestEmail, 'thisWeek' | 'lastWeek' | 'currency'>): string {
   const w = d.thisWeek
   const rate = digestNoShowRate(w)
   return [
-    `Cobrado ${formatEur(w.collectedCents)} (${digestChange(w.collectedCents, d.lastWeek.collectedCents, { money: true })})`,
+    `Cobrado ${formatMoney(w.collectedCents, { currency: d.currency })} (${digestChange(w.collectedCents, d.lastWeek.collectedCents, { money: true, currency: d.currency })})`,
     `${w.completed} visitas`,
     rate !== null ? `${rate} % no vinieron` : null,
     w.newPatients ? `${w.newPatients} ${w.newPatients === 1 ? 'paciente nuevo' : 'pacientes nuevos'}` : null,
@@ -109,7 +114,7 @@ export function digestEmailHtml(d: DigestEmail): string {
       <td style="padding:8px 0 8px 12px;border-bottom:1px solid #EEF0F4;text-align:right;font-size:12.5px;color:#6B7183;white-space:nowrap">${esc(delta)}</td>
     </tr>`
   const methods = w.byMethod.length
-    ? w.byMethod.map((m) => `<tr><td style="padding:4px 0 4px 14px;color:#6B7183;font-size:13px">${esc(d.methodName(m.method))}</td><td style="padding:4px 0;text-align:right;font-size:13px;color:#3A3F52">${esc(formatEur(m.cents))}</td><td></td></tr>`).join('')
+    ? w.byMethod.map((m) => `<tr><td style="padding:4px 0 4px 14px;color:#6B7183;font-size:13px">${esc(d.methodName(m.method))}</td><td style="padding:4px 0;text-align:right;font-size:13px;color:#3A3F52">${esc(formatMoney(m.cents, { currency: d.currency }))}</td><td></td></tr>`).join('')
     : ''
   return `<!doctype html><html><body style="margin:0;background:#F6F7F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
   <div style="max-width:560px;margin:0 auto;padding:24px 16px">
@@ -119,11 +124,11 @@ export function digestEmailHtml(d: DigestEmail): string {
       <p style="margin:0 0 16px;color:#6B7183;font-size:13.5px">${esc(d.weekLabel)} · comparado con la semana anterior</p>
       <h2 style="margin:16px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Dinero</h2>
       <table role="presentation" style="width:100%;border-collapse:collapse">
-        ${row('Cobrado', formatEur(w.collectedCents), digestChange(w.collectedCents, b.collectedCents, { money: true }), '/reports/daily-transactions')}
+        ${row('Cobrado', formatMoney(w.collectedCents, { currency: d.currency }), digestChange(w.collectedCents, b.collectedCents, { money: true, currency: d.currency }), '/reports/daily-transactions')}
         ${methods}
         ${row('Pagos recibidos', String(w.payments), digestChange(w.payments, b.payments))}
-        ${row('Facturado', formatEur(w.invoicedCents), digestChange(w.invoicedCents, b.invoicedCents, { money: true }), '/reports/income')}
-        ${row('Pendiente de cobro hoy', formatEur(d.owedCents), '', '/reports/debtors')}
+        ${row('Facturado', formatMoney(w.invoicedCents, { currency: d.currency }), digestChange(w.invoicedCents, b.invoicedCents, { money: true, currency: d.currency }), '/reports/income')}
+        ${row('Pendiente de cobro hoy', formatMoney(d.owedCents, { currency: d.currency }), '', '/reports/debtors')}
       </table>
       <h2 style="margin:20px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Pacientes</h2>
       <table role="presentation" style="width:100%;border-collapse:collapse">
@@ -135,7 +140,7 @@ export function digestEmailHtml(d: DigestEmail): string {
       </table>
       ${d.goals?.items.length ? `<h2 style="margin:20px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Objetivos de ${esc(d.goals.monthLabel)}</h2>
       <table role="presentation" style="width:100%;border-collapse:collapse">
-        ${d.goals.items.map((g) => row(GOAL_LABELS[g.metric][1], `${goalValue(g.metric, g.actual)} / ${goalValue(g.metric, g.target)}`, GOAL_PACE_ES[goalPace(g, d.goals!.elapsed)], '/dashboard')).join('')}
+        ${d.goals.items.map((g) => row(GOAL_LABELS[g.metric][1], `${goalValue(g.metric, g.actual, d.currency)} / ${goalValue(g.metric, g.target, d.currency)}`, GOAL_PACE_ES[goalPace(g, d.goals!.elapsed)], '/dashboard')).join('')}
       </table>` : ''}
       ${d.lowStock?.length ? `<h2 style="margin:20px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Stock bajo</h2>
       <table role="presentation" style="width:100%;border-collapse:collapse">

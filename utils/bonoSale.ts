@@ -1,6 +1,6 @@
 import { installmentBeingPaid, optionFirstCents, optionTotalCents, purchasePlanColumns, readInstallmentOptions, type InstallmentOption } from './bonoInstallments'
 import { ledgerDrawCents } from './owing'
-import { formatEur } from './billing'
+import { formatMoney } from './money'
 
 // Selling a bono, and recording money paid towards one.
 //
@@ -172,8 +172,8 @@ export async function recordBonoSale(supabase: any, deps: BonoSaleDeps, input: B
     return {
       purchase: null,
       error: t(
-        `That is more than the ${formatEur(input.spendableCreditCents)} of credit available.`,
-        `Supera los ${formatEur(input.spendableCreditCents)} de crédito disponibles.`,
+        `That is more than the ${formatMoney(input.spendableCreditCents)} of credit available.`,
+        `Supera los ${formatMoney(input.spendableCreditCents)} de crédito disponibles.`,
       ),
     }
   }
@@ -208,8 +208,8 @@ export async function recordBonoSale(supabase: any, deps: BonoSaleDeps, input: B
       return {
         purchase: null,
         error: t(
-          `The price must be between 0 and the bono's ${formatEur(tpl.price_cents)}.`,
-          `El precio tiene que estar entre 0 y los ${formatEur(tpl.price_cents)} del bono.`,
+          `The price must be between 0 and the bono's ${formatMoney(tpl.price_cents)}.`,
+          `El precio tiene que estar entre 0 y los ${formatMoney(tpl.price_cents)} del bono.`,
         ),
       }
     }

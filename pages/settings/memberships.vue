@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { parseEurosToCents } from '~/utils/appointmentTypes'
 import { PERIOD_OPTIONS, periodLabel } from '~/utils/membershipPeriod'
 
@@ -195,7 +195,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-4 sm:g
               @keydown.enter="open(p)"
             >
               <span class="truncate text-ink-900" data-cy="membership-name">{{ p.name }}</span>
-              <span class="tabular-nums text-ink-900" data-cy="membership-price">{{ formatEur(p.price_cents) }} / {{ periodLabel(p, t) }}</span>
+              <span class="tabular-nums text-ink-900" data-cy="membership-price">{{ formatMoney(p.price_cents) }} / {{ periodLabel(p, t) }}</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="justify-self-end text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
             </div>
             <div class="border-t border-line-row" />
@@ -219,7 +219,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-4 sm:g
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Price', 'Precio') }}</span>
           <span class="flex items-center gap-2 text-[13px] text-ink-500">
-            <input v-model="draft.price" data-cy="membership-price-input" type="text" inputmode="decimal" placeholder="49,00" :class="[input, '!w-[110px] text-right']" @change="save" />€
+            <input v-model="draft.price" data-cy="membership-price-input" type="text" inputmode="decimal" placeholder="49,00" :class="[input, '!w-[110px] text-right']" @change="save" />{{ currencySymbol() }}
           </span>
         </label>
         <label :class="fieldRow">

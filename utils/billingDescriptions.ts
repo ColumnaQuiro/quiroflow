@@ -17,7 +17,7 @@
 // language, this is where that belongs -- per ACCOUNT, from a setting, not
 // per viewer.
 
-import { formatEur } from './billing'
+import { formatMoney, type MoneyCurrency } from './money'
 
 /** A visit drawn from a bono, as it reads on the invoice. */
 export function bonoSessionDescription(packageName: string): string {
@@ -47,7 +47,7 @@ export function refundDescription(invoiceNumber: string | null, reason: string):
  * for Stripe instalments and gift vouchers -- and it was English in both:
  * "Bono 10 sesiones — €380.00 of €380.00 (10 of 10 sessions)", on a Spanish
  * factura, whichever language the screen was in. Now one function, Spanish
- * and with Spanish amounts like the rest of the app (formatEur), for the
+ * and with Spanish amounts like the rest of the app (formatMoney), for the
  * reasons at the top of this file.
  *
  * Rounded down: a payment that covers five and a half sessions has bought
@@ -56,15 +56,19 @@ export function refundDescription(invoiceNumber: string | null, reason: string):
 //
 // A payment that is exactly one plazo of a bono sold in plazos says which:
 // "Bono 10 sesiones — plazo 2 de 2: 250,00 € de 500,00 € (5 de 10 sesiones)".
+//
+// `currency` is the account's (accounts.region); a screen leaves it out and
+// formatMoney finds it, the server passes it (server/utils/accountMoney.ts).
 export function bonoPaymentDescription(
   packageName: string,
   amountCents: number,
   priceCents: number,
   sessionsTotal: number,
   installment?: { number: number; of: number } | null,
+  currency?: MoneyCurrency,
 ): string {
   const covered = priceCents > 0 ? Math.floor((amountCents / priceCents) * sessionsTotal) : 0
   const sessions = sessionsTotal === 1 ? 'sesión' : 'sesiones'
   const plazo = installment ? `plazo ${installment.number} de ${installment.of}: ` : ''
-  return `${packageName} — ${plazo}${formatEur(amountCents)} de ${formatEur(priceCents)} (${covered} de ${sessionsTotal} ${sessions})`
+  return `${packageName} — ${plazo}${formatMoney(amountCents, { currency })} de ${formatMoney(priceCents, { currency })} (${covered} de ${sessionsTotal} ${sessions})`
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { patientAge } from '~/utils/patientAge'
 import type { Json, Tables } from '~/types/database.types'
 import { fetchAllRows, fetchByIds } from '~/composables/useFetchAllRows'
@@ -831,7 +831,7 @@ async function exportCsv() {
       p.first_name ?? '',
       p.last_name ?? '',
       p.email ?? '',
-      // Deliberately NOT formatEur: this is a CSV cell. es-ES would write
+      // Deliberately NOT formatMoney: this is a CSV cell. es-ES would write
       // 1.234,56, which a spreadsheet reads as a thousands-separated integer
       // and a comma-delimited parser reads as two columns.
       ((exportBalances[p.id] ?? 0) / 100).toFixed(2),
@@ -1017,11 +1017,11 @@ function clearAllFilters() {
 // not (DESIGN.md, the Ledger Figures Rule). All in mono, "200,00 € a favor"
 // was 183px and pushed the column off the right of a 1440px screen.
 function balancePill(cents: number) {
-  const amount = formatEur(Math.abs(cents))
+  const amount = formatMoney(Math.abs(cents))
   if (cents < 0) return { amount, label: t('due', 'pendiente'), class: 'bg-danger-bg text-danger-text' }
   if (cents > 0) return { amount, label: t('credit', 'a favor'), class: 'bg-success-bg text-success-text' }
   // ink-muted, not muted2: on this chip muted2 measured 4.1:1 in dark mode.
-  return { amount: formatEur(0), label: '', class: 'bg-chip-bg2 text-ink-muted' }
+  return { amount: formatMoney(0), label: '', class: 'bg-chip-bg2 text-ink-muted' }
 }
 
 // The second, violet line under the balance (sharedBonosByPatient): sessions

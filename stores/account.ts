@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { UiLanguage } from '../utils/uiLanguage'
 import type { AccountProduct } from '../utils/blindSpotPlan'
+import { accountRegion, type AccountRegion } from '../utils/money'
 
 export interface TeamMember {
   id: string
@@ -65,6 +66,9 @@ export const useAccountStore = defineStore('account', {
     // fallback. Hardcoded 'ES' everywhere before this, which quietly made
     // every number Spanish for any clinic that isn't.
     defaultPhoneCountry: 'ES' as string,
+    // Europe or the United States (accounts.region): the currency every
+    // amount is in. Handed to formatMoney through useMoneyRegion().
+    region: 'eu' as AccountRegion,
     // The clinic requires every team member to sign in with an
     // authenticator-app code (Settings > Team Members).
     requireTwoFactor: false,
@@ -185,9 +189,11 @@ export const useAccountStore = defineStore('account', {
       // context, which an await drops.
       const clinicCookie = useCookie<string | null>(CURRENT_CLINIC_STORAGE_KEY, CLINIC_COOKIE_OPTIONS)
       // Same for these: their preference is per-request state (useState),
-      // which is out of reach once the await below has run.
+      // which is out of reach once the await below has run. Reading the
+      // currency's region after it took every server-rendered page down.
       const theme = useTheme()
       const lang = useLang()
+      const moneyRegion = useMoneyRegion()
 
       if (!user.value) {
         this.teamMember = null
@@ -208,7 +214,7 @@ export const useAccountStore = defineStore('account', {
       const bootstrap = (boot ?? {}) as unknown as {
         two_factor?: 'ok' | 'verify' | 'enroll'
         team_member: TeamMember | null
-        account: { name: string; slug: string; whatsapp_confirmation_template_name: string | null; whatsapp_recall_template_name: string | null; scheduling_policy_fee_cents: number | null; default_phone_country: string | null; require_two_factor?: boolean; product?: AccountProduct; clinic_types?: string[] | null; hidden_modules?: string[] | null } | null
+        account: { name: string; slug: string; whatsapp_confirmation_template_name: string | null; whatsapp_recall_template_name: string | null; scheduling_policy_fee_cents: number | null; default_phone_country: string | null; region?: string | null; require_two_factor?: boolean; product?: AccountProduct; clinic_types?: string[] | null; hidden_modules?: string[] | null } | null
         clinics: Clinic[]
         permissions: Record<string, PermissionValue>
         subscription: { status: string; trial_ends_at: string | null; growth_addon?: boolean; receptionist_addon?: boolean; blind_spot_addon?: boolean; plan_id?: string | null; comped?: boolean; has_stripe_subscription?: boolean } | null
@@ -251,6 +257,8 @@ export const useAccountStore = defineStore('account', {
       this.whatsappRecallTemplateName = account?.whatsapp_recall_template_name ?? ''
       this.schedulingPolicyFeeCents = account?.scheduling_policy_fee_cents ?? null
       this.defaultPhoneCountry = account?.default_phone_country || 'ES'
+      this.region = accountRegion(account?.region)
+      moneyRegion.value = this.region
       this.requireTwoFactor = account?.require_two_factor ?? false
       // By name, so the menu and the default clinic are the same on every
       // load -- the bootstrap returns them in no particular order.
@@ -291,6 +299,10 @@ export const useAccountStore = defineStore('account', {
       this.whatsappConfirmationTemplateName = ''
       this.whatsappRecallTemplateName = ''
       this.schedulingPolicyFeeCents = null
+      this.region = 'eu'
+      // Only within a request (or in the browser): a reset after an await on
+      // the server has no state to clear, and useState would throw there.
+      if (tryUseNuxtApp()) useMoneyRegion().value = 'eu'
       this.requireTwoFactor = false
       this.twoFactorGate = null
       this.clinics = []

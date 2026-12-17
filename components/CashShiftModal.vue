@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 
 const emit = defineEmits<{ close: [] }>()
 const t = useT()
@@ -49,7 +49,7 @@ const note = ref('')
 const saving = ref(false)
 
 function fmt(cents: number) {
-  return `${formatEur(cents)}`
+  return `${formatMoney(cents)}`
 }
 
 async function addMovement() {

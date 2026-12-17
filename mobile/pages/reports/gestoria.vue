@@ -8,7 +8,7 @@
 // ZIP's signed link; inside the app that link would only leave the app, so
 // the file is fetched and handed to the share sheet (utils/shareReportFile.ts)
 // -- save to Files or mail it to the gestoría straight from there.
-import { formatEur } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 import { quarterBounds, type IvaLine } from '../../../utils/gestoriaExport'
 import { shareReportFile, shareReportMessage } from '~/utils/shareReportFile'
 
@@ -145,16 +145,16 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl borde
           v-for="l in preview.iva.lines"
           :key="l.key"
           :title="l.label"
-          :subtitle="`${l.count} factura(s) · ${t('Base', 'Base imponible')} ${formatEur(l.baseCents)} · ${t('IVA', 'Cuota IVA')} ${formatEur(l.cuotaCents)}`"
-          :value="formatEur(l.totalCents)"
+          :subtitle="`${l.count} factura(s) · ${t('Base', 'Base imponible')} ${formatMoney(l.baseCents)} · ${t('IVA', 'Cuota IVA')} ${formatMoney(l.cuotaCents)}`"
+          :value="formatMoney(l.totalCents)"
           :data-key="l.key"
           data-cy="report-gestoria-iva-line"
         />
         <ReportRow
           :title="t('Total', 'Total')"
-          :subtitle="`${preview.iva.total.count} factura(s) · ${t('Base', 'Base imponible')} ${formatEur(preview.iva.total.baseCents)}`"
-          :value="formatEur(preview.iva.total.totalCents)"
-          :value-note="`${t('IVA', 'Cuota IVA')} ${formatEur(preview.iva.total.cuotaCents)}`"
+          :subtitle="`${preview.iva.total.count} factura(s) · ${t('Base', 'Base imponible')} ${formatMoney(preview.iva.total.baseCents)}`"
+          :value="formatMoney(preview.iva.total.totalCents)"
+          :value-note="`${t('IVA', 'Cuota IVA')} ${formatMoney(preview.iva.total.cuotaCents)}`"
           class="font-normal"
           data-cy="report-gestoria-iva-total"
         />
@@ -164,7 +164,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl borde
 
     <ReportsModule v-if="preview?.byMethod.length" :title="t('Money in by method', 'Cobros por forma de pago')" :loading="loading" skeleton="list" :rows="3">
       <ul class="mt-1" data-cy="report-gestoria-methods">
-        <ReportRow v-for="m in preview.byMethod" :key="m.method" :title="labelFor(m.method)" :subtitle="`${m.count}`" :value="formatEur(m.cents)" />
+        <ReportRow v-for="m in preview.byMethod" :key="m.method" :title="labelFor(m.method)" :subtitle="`${m.count}`" :value="formatMoney(m.cents)" />
       </ul>
     </ReportsModule>
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computePresetRange, rangeBounds } from '~/composables/useDateRangePresets'
 import { fetchAllRows } from '~/composables/useFetchAllRows'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { isRecallRule, recallReport, RECALL_WINDOW_DAYS, type RecallBooking, type RecallPatient, type RecallReply, type RecallRule, type RecallSend, type RecallStatus } from '~/utils/recallReport'
 
 // Reports › Recalls: what the recall automations brought back
@@ -187,7 +187,7 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
           <p class="text-[12px] text-ink-faint2">{{ t(`${report.totals.came} came · ${report.totals.byReceptionist} by the AI receptionist`, `${report.totals.came} vinieron · ${report.totals.byReceptionist} por la recepcionista IA`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Estimated value', 'Valor estimado')" :loading="loading">
-          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-value">{{ formatEur(report.totals.valueCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-value">{{ formatMoney(report.totals.valueCents) }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('price of the visits booked', 'precio de las visitas reservadas') }}</p>
         </ReportsStat>
       </div>
@@ -215,7 +215,7 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
                 <td :class="td" data-cy="recalls-rule-booked">{{ r.booked }} <span class="text-ink-muted">{{ pct(r.booked, r.contacted) }}</span></td>
                 <td :class="td">{{ r.came }}</td>
                 <td :class="td">{{ r.optedOut }}</td>
-                <td :class="td">{{ formatEur(r.valueCents) }}</td>
+                <td :class="td">{{ formatMoney(r.valueCents) }}</td>
               </tr>
             </tbody>
           </table>

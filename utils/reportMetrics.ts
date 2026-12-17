@@ -2,6 +2,7 @@ import { bonoDueNowCents, type BonoOwedPayment } from './bonoOwed'
 import { installmentPlanOf } from './bonoInstallments'
 import { classifyPaymentForFilter, practitionerForPayment } from './incomeAttribution'
 import { isReceipt } from './paymentReceipts'
+import { formatMoney } from './money'
 import { growthChannelOf } from './growthDashboard'
 import { LEAD_FUNNEL_STAGES, leadReach, type LeadFunnelStage } from './leadReach'
 import { averageVisitValueCents } from './visitValue'
@@ -1693,7 +1694,7 @@ export function comparisonRange(from: Date, to: Date, compare: 'none' | 'previou
 const LOCALE = 'es-ES'
 export function formatMetric(value: number | null, unit: Unit): string {
   if (value === null || Number.isNaN(value)) return '—'
-  if (unit === 'eur') return (value / 100).toLocaleString(LOCALE, { style: 'currency', currency: 'EUR' })
+  if (unit === 'eur') return formatMoney(value)
   if (unit === 'pct') return `${Math.round(value)}%`
   if (unit === 'decimal') return value.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   if (unit === 'times') return `${value.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×`

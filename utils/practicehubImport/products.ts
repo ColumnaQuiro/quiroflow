@@ -1,4 +1,4 @@
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { practiceHubPriceNameKey, practiceHubServiceCents } from '~/utils/practicehubTypePrices'
 import { readAllForAccount } from '~/utils/practicehubImport/appointments'
 import type { PracticeHubPlan, PracticeHubStepPlanner } from '~/utils/practicehubImport/types'
@@ -142,7 +142,7 @@ export const planProducts: PracticeHubStepPlanner = async (ctx, snapshot): Promi
       { key: 'action', label: t('Action', 'Acción') },
     ],
     rows: [
-      ...plan.create.map((p) => ({ name: p.name, price: formatEur(p.priceCents), action: t('Create', 'Crear') })),
+      ...plan.create.map((p) => ({ name: p.name, price: formatMoney(p.priceCents), action: t('Create', 'Crear') })),
       ...plan.stamp.map((p) => ({ name: p.name, price: '', action: t('Link to the one already here', 'Enlazar con el que ya hay') })),
     ],
     warnings,

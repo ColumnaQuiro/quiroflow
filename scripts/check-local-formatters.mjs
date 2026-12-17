@@ -5,7 +5,7 @@
 // with a function of their own (`function formatDate`, `const euros = …`,
 // `const pct = …`), each a little different: a trailing space when there is
 // no surname, "42 %" beside "42%", the day before near midnight. The shared
-// ones live in utils/ -- formatEur and formatPercent (utils/billing.ts),
+// ones live in utils/ -- formatMoney (utils/money.ts), formatPercent (utils/billing.ts),
 // fullNameOf and nameInitials (utils/people.ts), useDates(), clinicToday().
 //
 // The files that have local ones today are listed in
@@ -55,7 +55,7 @@ if (process.argv.includes('--write')) {
 const baseline = JSON.parse(readFileSync(BASELINE, 'utf8'))
 const over = Object.entries(counts).filter(([f, n]) => n > (baseline[f] ?? 0))
 if (over.length) {
-  console.error('A component defines its own formatter; use the shared ones in utils/ (formatEur, formatPercent, fullNameOf, nameInitials, useDates, clinicToday):\n')
+  console.error('A component defines its own formatter; use the shared ones in utils/ (formatMoney, formatPercent, fullNameOf, nameInitials, useDates, clinicToday):\n')
   for (const [f, n] of over) console.error(`  ${f}: ${n} (baseline ${baseline[f] ?? 0})`)
   console.error('\nIf one has to stay local, mark its line `local-formatter-ok` and say why.')
   process.exit(1)

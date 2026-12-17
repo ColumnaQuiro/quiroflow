@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { creditRowCountsInBalance } from '~/utils/owing'
+import type { MoneyCurrency } from '~/utils/money'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // PracticeHub's "Download/Send Statement" -- a PDF of the patient's whole
 // Account Ledger (same merge logic as components/patients/AccountLedger.vue,
@@ -19,6 +21,16 @@ export interface StatementDocumentData {
   rows: StatementRow[]
   closingBalanceCents: number
   generatedAt: string
+  // The account's currency (accounts.region); euros when left out.
+  currency?: MoneyCurrency
+}
+
+/**
+ * An amount as the statement writes it, in English: "€45.00" -- or "$45.00"
+ * for a clinic in the United States.
+ */
+export function statementAmount(cents: number, currency: MoneyCurrency = 'EUR'): string {
+  return `${currency === 'USD' ? '$' : '€'}${(cents / 100).toFixed(2)}`
 }
 
 export async function loadStatementDocumentData(supabase: SupabaseClient<Database>, patientId: string): Promise<StatementDocumentData | null> {
@@ -36,7 +48,7 @@ export async function loadStatementDocumentData(supabase: SupabaseClient<Databas
   // patient has had, possibly at several clinics, so there is no single
   // establishment it belongs to and no issue date to freeze it at. It is not a
   // fiscal document; the facturas it summarises carry their own frozen issuer.
-  const [{ data: payments }, { data: credits }, { data: clinicRow }, { data: drawsIn }, { data: drawsOut }] = await Promise.all([
+  const [{ data: payments }, { data: credits }, { data: clinicRow }, { data: drawsIn }, { data: drawsOut }, currency] = await Promise.all([
     // By patient, not by their invoices: a statement that listed only payments
     // attached to an invoice would omit money on account and stop adding up.
     supabase.from('payments').select('id, amount_cents, method, paid_at').eq('patient_id', patientId),
@@ -45,6 +57,7 @@ export async function loadStatementDocumentData(supabase: SupabaseClient<Databas
     // Visits on a shared bono, from both sides (utils/owing sharedBonoBalanceCentsOf).
     supabase.from('shared_bono_draws').select('invoice_number, created_at, amount_cents').eq('patient_id', patientId),
     supabase.from('shared_bono_draws').select('invoice_number, created_at, amount_cents').eq('owner_patient_id', patientId),
+    accountCurrency(supabase, patient.account_id),
   ])
 
   const rows: StatementRow[] = []
@@ -99,6 +112,7 @@ export async function loadStatementDocumentData(supabase: SupabaseClient<Databas
     rows,
     closingBalanceCents,
     generatedAt: new Date().toISOString(),
+    currency,
   }
 }
 
@@ -155,8 +169,8 @@ export async function generateStatementPdf(data: StatementDocumentData): Promise
       doc.text(row.ref, col.ref, y, { width: 60 })
       doc.text(new Date(row.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), col.date, y, { width: 75 })
       doc.text(row.description, col.desc, y, { width: 185 })
-      doc.text(row.debitCents > 0 ? `€${(row.debitCents / 100).toFixed(2)}` : '', col.debit, y, { width: 70, align: 'right' })
-      doc.text(row.creditCents > 0 ? `€${(row.creditCents / 100).toFixed(2)}` : '', col.credit, y, { width: 80, align: 'right' })
+      doc.text(row.debitCents > 0 ? statementAmount(row.debitCents, data.currency) : '', col.debit, y, { width: 70, align: 'right' })
+      doc.text(row.creditCents > 0 ? statementAmount(row.creditCents, data.currency) : '', col.credit, y, { width: 80, align: 'right' })
       y += 16
     }
 
@@ -174,7 +188,7 @@ export async function generateStatementPdf(data: StatementDocumentData): Promise
       .fontSize(11)
       .fillColor('#000')
       .text(
-        `Closing balance: €${(Math.abs(data.closingBalanceCents) / 100).toFixed(2)} ${data.closingBalanceCents < 0 ? 'due' : 'credit'}`,
+        `Closing balance: ${statementAmount(Math.abs(data.closingBalanceCents), data.currency)} ${data.closingBalanceCents < 0 ? 'due' : 'credit'}`,
         col.debit,
         y + 14,
         { width: 200, align: 'right' },

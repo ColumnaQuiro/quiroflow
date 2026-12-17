@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import type { BookedVisit, CoveredVisit, LogSessionChoice, UnloggedVisit } from '~/utils/unloggedVisits'
 
 // Logging a bono session: which visit it pays for, and what that does to the
@@ -133,16 +134,16 @@ function confirm() {
             <span v-if="v.unpaidInvoice" class="mt-0.5 block text-[12px] text-ink-muted2">
               {{
                 t(
-                  `${v.unpaidInvoice.invoice_number ?? 'Its unpaid receipt'} (${formatEur(v.unpaidInvoice.total_cents)}, unpaid): the visit is charged at the bono rate instead -- anything else on it stays owed.`,
-                  `${v.unpaidInvoice.invoice_number ?? 'Su recibo pendiente'} (${formatEur(v.unpaidInvoice.total_cents)}, sin pagar): la visita pasa a cobrarse a precio de bono; lo demás que incluya sigue pendiente.`,
+                  `${v.unpaidInvoice.invoice_number ?? 'Its unpaid receipt'} (${formatMoney(v.unpaidInvoice.total_cents)}, unpaid): the visit is charged at the bono rate instead -- anything else on it stays owed.`,
+                  `${v.unpaidInvoice.invoice_number ?? 'Su recibo pendiente'} (${formatMoney(v.unpaidInvoice.total_cents)}, sin pagar): la visita pasa a cobrarse a precio de bono; lo demás que incluya sigue pendiente.`,
                 )
               }}
             </span>
             <span v-if="v.paidInvoice" data-cy="log-session-paid-visit" class="mt-0.5 block text-[12px] text-ink-muted2">
               {{
                 t(
-                  `Already paid: ${formatEur(v.paidInvoice.paidCents)} on ${v.paidInvoice.invoice_number ?? 'its receipt'}. That money goes towards the bono, and the visit is charged at the bono rate instead.`,
-                  `Ya pagada: ${formatEur(v.paidInvoice.paidCents)} en ${v.paidInvoice.invoice_number ?? 'su recibo'}. Ese dinero pasa a pagar el bono y la visita se carga a precio de bono.`,
+                  `Already paid: ${formatMoney(v.paidInvoice.paidCents)} on ${v.paidInvoice.invoice_number ?? 'its receipt'}. That money goes towards the bono, and the visit is charged at the bono rate instead.`,
+                  `Ya pagada: ${formatMoney(v.paidInvoice.paidCents)} en ${v.paidInvoice.invoice_number ?? 'su recibo'}. Ese dinero pasa a pagar el bono y la visita se carga a precio de bono.`,
                 )
               }}
             </span>
@@ -204,8 +205,8 @@ function confirm() {
                 `Consume 1 sesión: quedarán ${leftAfter} de ${sessionsTotal}. No se cobra nada: el bono se facturó entero al comprarlo.`,
               )
             : t(
-                `Uses 1 session: ${leftAfter} of ${sessionsTotal} left afterwards. The visit is charged ${formatEur(perSessionCents)}, the bono's rate per session, and settled from what the patient has paid for the bono.`,
-                `Consume 1 sesión: quedarán ${leftAfter} de ${sessionsTotal}. La visita se carga a ${formatEur(perSessionCents)}, el precio por sesión del bono, y se salda con lo que el paciente ha pagado por el bono.`,
+                `Uses 1 session: ${leftAfter} of ${sessionsTotal} left afterwards. The visit is charged ${formatMoney(perSessionCents)}, the bono's rate per session, and settled from what the patient has paid for the bono.`,
+                `Consume 1 sesión: quedarán ${leftAfter} de ${sessionsTotal}. La visita se carga a ${formatMoney(perSessionCents)}, el precio por sesión del bono, y se salda con lo que el paciente ha pagado por el bono.`,
               )
         }}
       </p>

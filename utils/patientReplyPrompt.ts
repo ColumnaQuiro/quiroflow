@@ -1,5 +1,5 @@
 import { appStoreUrl, playStoreUrl } from './appLinks'
-import { formatEur } from './billing'
+import { formatMoney, type MoneyCurrency } from './money'
 import { DEFAULT_CLINIC_TIMEZONE } from './clinicClock'
 import { CONFIDENTIALITY_SECTION, promptSafeName } from './receptionistGuard'
 import { escalationSection } from './receptionistBaseRules'
@@ -33,6 +33,8 @@ export interface PatientReplyFacts {
   bono?: { name: string; sessionsLeft: number } | null
   /** Null when the asker cannot see money, or it could not be read. */
   outstandingCents: number | null
+  /** The account's currency (accounts.region), for that amount; euros when left out. */
+  currency?: MoneyCurrency
   /**
    * Their whole visit history, summarised (summariseVisitHistory). Without it
    * the receptionist sees only visits still booked from today and the last
@@ -174,7 +176,7 @@ export function patientFactsSection(f: PatientReplyFacts, timeZone: string | nul
     lines.push(`- Package "${promptSafeName(f.bono.name) ?? 'bono'}": ${f.bono.sessionsLeft} session${f.bono.sessionsLeft === 1 ? '' : 's'} left to use.`)
   }
   if (f.outstandingCents !== null) {
-    lines.push(f.outstandingCents > 0 ? `- Unpaid: ${formatEur(f.outstandingCents)}.` : '- Unpaid: nothing.')
+    lines.push(f.outstandingCents > 0 ? `- Unpaid: ${formatMoney(f.outstandingCents, { currency: f.currency ?? 'EUR' })}.` : '- Unpaid: nothing.')
   }
   return `# What you already know about this patient\nFrom the clinic's records, as of now. Use it to answer; never contradict it, and never mention anything about them that is not here or in the conversation.\n\n${lines.join('\n')}`
 }

@@ -11,6 +11,7 @@
 // the card and the pay button, and its logo large beside the title, on a
 // light grey page. A clinic with neither sees the page as it always was.
 import { CLINIC_BRAND_VARIABLES, clinicBrandPalette, type ClinicBrandShades } from '~/utils/clinicBrandPalette'
+import type { MoneyCurrency } from '~/utils/money'
 
 definePageMeta({ layout: false })
 
@@ -20,6 +21,8 @@ const slug = route.params.slug as string
 interface Options {
   enabled: boolean
   clinicName: string
+  /** The clinic's currency (accounts.region); an older server sends none, which is euros. */
+  currency?: MoneyCurrency
   brandColor?: string | null
   logoUrl?: string | null
   amountsCents?: number[]
@@ -48,13 +51,23 @@ const paidId = typeof route.query.pagado === 'string' ? route.query.pagado : nul
 type PaidStatus = { paid: boolean; toName: string; deliverTo: string; to: string; sendOn: string | null }
 const paid = ref<PaidStatus | null>(null)
 
-const euros = (c: number) => `${(c / 100).toLocaleString('es-ES', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })} €`
+// In the clinic's currency: "45 €", or "$45" at a US clinic.
+const currency = computed<MoneyCurrency>(() => options.value?.currency ?? 'EUR')
+// Euros keep this page's own spelling (a plain space before the sign, which
+// what the buyer sees, the preview and its spec share); dollars are "$45".
+const euros = (c: number) =>
+  currency.value === 'EUR'
+    ? `${(c / 100).toLocaleString('es-ES', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })} €`
+    : formatMoney(c, { currency: currency.value, trimZeroCents: true })
 const items = computed(() => [
   ...(options.value?.services ?? []).map((s) => ({ key: `service:${s.id}`, name: s.name, priceCents: s.priceCents, note: '' })),
   ...(options.value?.packages ?? []).map((p) => ({ key: `package:${p.id}`, name: p.name, priceCents: p.priceCents, note: `${p.sessions} sesiones` })),
 ])
 const hasAmounts = computed(() => !!(options.value?.amountsCents?.length || options.value?.allowCustomAmount))
-const customCents = computed(() => Math.round((parseFloat(custom.value.replace(',', '.')) || 0) * 100))
+const customCents = computed(() => {
+  const c = parseEurosToCents(custom.value, currency.value)
+  return c != null && Number.isFinite(c) ? c : 0
+})
 const chosen = computed<{ label: string; cents: number } | null>(() => {
   if (kind.value === 'amount') {
     const c = amountCents.value ?? (custom.value ? customCents.value : 0)
@@ -206,8 +219,8 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
                 </button>
               </div>
               <div v-if="options.allowCustomAmount" class="mt-3 max-w-[220px]">
-                <label for="custom" class="text-[12.5px] font-normal text-ink-700">Otro importe (de 20 a 300 €)</label>
-                <input id="custom" v-model="custom" inputmode="decimal" :class="[field, 'mt-1']" placeholder="€" data-cy="gift-amount-custom" @input="amountCents = null" />
+                <label for="custom" class="text-[12.5px] font-normal text-ink-700">Otro importe (de {{ euros(2000) }} a {{ euros(30000) }})</label>
+                <input id="custom" v-model="custom" inputmode="decimal" :class="[field, 'mt-1']" :placeholder="currencySymbol(currency)" data-cy="gift-amount-custom" @input="amountCents = null" />
               </div>
               <p class="mt-2 text-[12.5px] text-ink-muted">Quien lo recibe lo gasta en lo que quiera de la clínica.</p>
             </div>

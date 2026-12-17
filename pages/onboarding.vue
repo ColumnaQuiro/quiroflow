@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { COUNTRIES } from '~/utils/countries'
+import type { AccountRegion } from '~/utils/money'
 import { looksLikePhoneNumber, toE164Loose } from '~/utils/phone'
 import { previewSlug } from '~/components/onboarding/previewFixtures'
 import { hasBusinessHoursConfigured, type BusinessHours } from '~/utils/businessHours'
@@ -56,6 +57,26 @@ const clinicInput = ref<{ focus: () => void } | null>(null)
 // Valencia with an en-GB browser was offered the United Kingdom.
 const country = ref('ES')
 
+// Where the clinic works (accounts.region): Europe or the United States. It
+// decides the currency every amount is in, euros or dollars (utils/money.ts),
+// and which countries the picker below offers. Guessed with the country, so
+// a clinic in Texas finds "United States" already chosen; the prices
+// themselves are not shown here -- the person picking does not need to know
+// what a region changes to pick theirs.
+const clinicRegion = ref<AccountRegion>('eu')
+const REGIONS: { key: AccountRegion; flag: string; label: () => string }[] = [
+  { key: 'eu', flag: 'EU', label: () => t('Europe', 'Europa') },
+  { key: 'us', flag: 'US', label: () => t('United States', 'Estados Unidos') },
+]
+// The picker offers the region's countries: the United States alone, or
+// everything else.
+const US_ONLY = ['US']
+function pickRegion(key: AccountRegion) {
+  clinicRegion.value = key
+  if (key === 'us') country.value = 'US'
+  else if (country.value === 'US') country.value = 'ES'
+}
+
 // Guessed on the client only: this page server-renders, and `navigator`
 // doesn't exist there. Starting at ES and correcting on mount keeps the
 // server and client markup identical.
@@ -66,12 +87,17 @@ onMounted(() => {
   } else {
     try {
       const region = new Intl.Locale(navigator.language || 'es-ES').maximize().region
-      if (region && COUNTRIES.some((c) => c.code === region)) country.value = region
+      // Never the United States from the language alone: en-US is what a
+      // great many browsers in Europe ship with, and choosing it moves the
+      // clinic to dollars. Only a clock set in the US says that.
+      if (region && region !== 'US' && COUNTRIES.some((c) => c.code === region)) country.value = region
     } catch {
       // An exotic or missing navigator.language just leaves the default.
     }
   }
   timezone.value = clinicZoneForCountry(country.value, browserZone())
+  // Coming back to this step after the account exists: what was saved.
+  clinicRegion.value = store.accountId ? store.region : country.value === 'US' ? 'us' : 'eu'
 })
 
 // The clinic's time zone (clinics.timezone), worked out from the country and
@@ -254,6 +280,15 @@ async function createPractice() {
   localStorage.removeItem('signup_referred_by')
   store.reset()
   await store.load()
+  // Every account starts in Europe; a US one says so before anything is
+  // priced. A failure here is the form's error, and saving again (now as an
+  // update) writes it.
+  if (clinicRegion.value !== 'eu' && store.accountId) {
+    const { error: regionError } = await supabase.from('accounts').update({ region: clinicRegion.value }).eq('id', store.accountId)
+    if (regionError) return regionError.message
+    store.reset()
+    await store.load()
+  }
   // Best-effort: if this fails, the clinic still works, its booking subdomain
   // just needs adding by hand.
   try {
@@ -289,7 +324,7 @@ async function updatePractice() {
   const clinicId = store.clinics[0]?.id
   const { error: accountError } = await supabase
     .from('accounts')
-    .update({ name: clinicName.value.trim(), default_phone_country: country.value, owner_phone: ownerPhoneE164() })
+    .update({ name: clinicName.value.trim(), default_phone_country: country.value, owner_phone: ownerPhoneE164(), region: clinicRegion.value })
     .eq('id', store.accountId!)
   if (accountError) return accountError.message
 
@@ -748,8 +783,40 @@ async function trySampleData() {
           />
         </OnboardingFormField>
 
+        <fieldset class="m-0 flex flex-col gap-1.5 border-0 p-0" data-test="clinic-region">
+          <legend class="mb-1.5 block text-[14px] font-normal text-ink-700">{{ t('Where you work', 'Dónde trabajas') }}</legend>
+          <div role="radiogroup" :aria-label="t('Where you work', 'Dónde trabajas')" class="divide-y divide-line-divider border-b border-line-divider">
+            <button
+              v-for="r in REGIONS"
+              :key="r.key"
+              type="button"
+              role="radio"
+              :aria-checked="clinicRegion === r.key"
+              :disabled="loading"
+              :data-test="`clinic-region-${r.key}`"
+              class="flex min-h-[48px] w-full items-center gap-3 px-0.5 text-left text-[14.5px] font-medium text-ink-900"
+              @click="pickRegion(r.key)"
+            >
+              <span
+                aria-hidden="true"
+                class="h-[18px] w-[18px] shrink-0 rounded-full"
+                :class="clinicRegion === r.key ? 'border-[5px] border-ink-900' : 'border-[1.5px] border-line-control'"
+              />
+              <OnboardingCountryFlag :code="r.flag" :width="22" />
+              {{ r.label() }}
+            </button>
+          </div>
+        </fieldset>
+
         <OnboardingFormField id="clinic-country" :label="t('Country', 'País')">
-          <OnboardingCountrySelect id="clinic-country" v-model="country" :dial="false" data-test="clinic-country" />
+          <OnboardingCountrySelect
+            id="clinic-country"
+            v-model="country"
+            :dial="false"
+            :only="clinicRegion === 'us' ? US_ONLY : null"
+            :exclude="clinicRegion === 'eu' ? US_ONLY : null"
+            data-test="clinic-country"
+          />
         </OnboardingFormField>
 
         <p class="text-[12.5px] leading-[1.45] text-ink-muted">

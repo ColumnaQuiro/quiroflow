@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 interface MembershipRow {
   id: string
   patient_id: string
@@ -64,7 +64,7 @@ onMounted(async () => {
 // paint; only the numbers wait for the data.
 const tiles = computed(() => [
   { key: 'active', label: t('Active memberships', 'Membresías activas'), value: String(active.value.length), danger: false },
-  { key: 'revenue', label: t('Revenue this month (paid)', 'Ingresos este mes (pagado)'), value: formatEur(monthlyRevenue.value), danger: false },
+  { key: 'revenue', label: t('Revenue this month (paid)', 'Ingresos este mes (pagado)'), value: formatMoney(monthlyRevenue.value), danger: false },
   { key: 'failed', label: t('Failed payments (all time)', 'Pagos fallidos (histórico)'), value: String(failedPayments.value.length), danger: failedPayments.value.length > 0 },
 ])
 

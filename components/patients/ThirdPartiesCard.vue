@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { chargeOutstandingCents, coverWarnings, coverWarningText } from '~/utils/thirdParties'
 
 // The insurers, medico-legal cases and companies a patient is covered by --
@@ -230,7 +230,7 @@ const label = 'block text-[12px] font-normal text-ink-700'
     <div v-if="owedByThirdParty.length" class="mt-3 border-t border-line-divider pt-2" data-cy="patient-tp-owed">
       <p v-for="o in owedByThirdParty" :key="o.id" class="flex items-center justify-between text-[13px]">
         <span class="text-ink-700">{{ t(`Owed by ${o.name}`, `Pendiente de ${o.name}`) }}</span>
-        <span class="tabular-nums font-normal text-ink-900">{{ formatEur(o.cents) }}</span>
+        <span class="tabular-nums font-normal text-ink-900">{{ formatMoney(o.cents) }}</span>
       </p>
       <p class="mt-0.5 text-[12px] text-ink-muted2">{{ t("The third party's debt, not the patient's.", 'Deuda del tercero, no del paciente.') }}</p>
     </div>

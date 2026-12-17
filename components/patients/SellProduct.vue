@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { stockStatus } from '../../utils/products'
 
 // "Vender producto" on the patient's Money tab. Design: StockSale on the
@@ -103,7 +103,7 @@ async function sell() {
             <template v-else>{{ t(`${p.stock_units} in stock`, `${p.stock_units} en stock`) }}<template v-if="stockStatus(p.stock_units, p.min_stock) === 'low'"> · {{ t('running low', 'quedan pocos') }}</template> · IVA {{ Number(p.tax_rate) }} %</template>
           </p>
         </div>
-        <span class="tabular-nums text-[13.5px] font-normal text-ink-900">{{ formatEur(p.price_cents) }}</span>
+        <span class="tabular-nums text-[13.5px] font-normal text-ink-900">{{ formatMoney(p.price_cents) }}</span>
         <span v-if="basket.has(p.id)" class="inline-flex items-center overflow-hidden rounded-ctl border border-line-control">
           <button type="button" class="h-8 w-8 bg-surface-subtle text-[15px] touch:h-10 touch:w-10" :aria-label="t('Fewer', 'Menos')" data-cy="sell-product-less" @click="setQty(p, basket.get(p.id)! - 1)">−</button>
           <span class="w-8 text-center text-[13.5px] font-normal" data-cy="sell-product-qty">{{ basket.get(p.id) }}</span>
@@ -119,10 +119,10 @@ async function sell() {
       <h3 class="text-[14.5px] font-semibold text-ink-900">{{ t('Take payment', 'Cobrar') }}</h3>
       <p v-if="!lines.length" class="text-[12.5px] text-ink-muted">{{ t('Add a product.', 'Añade un producto.') }}</p>
       <div v-for="l in lines" :key="l.product.id" class="flex justify-between text-[13.5px] text-ink-900">
-        <span>{{ l.product.name }} × {{ l.qty }}</span><span class="tabular-nums">{{ formatEur(l.product.price_cents * l.qty) }}</span>
+        <span>{{ l.product.name }} × {{ l.qty }}</span><span class="tabular-nums">{{ formatMoney(l.product.price_cents * l.qty) }}</span>
       </div>
       <div class="flex justify-between border-t border-line-divider pt-2.5 text-[14px] font-semibold text-ink-900">
-        <span>{{ t('Total', 'Total') }}</span><span class="tabular-nums" data-cy="sell-product-total">{{ formatEur(totalCents) }}</span>
+        <span>{{ t('Total', 'Total') }}</span><span class="tabular-nums" data-cy="sell-product-total">{{ formatMoney(totalCents) }}</span>
       </div>
       <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('Paid by', 'Forma de pago') }}
         <select v-model="method" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" data-cy="sell-product-method">

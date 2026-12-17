@@ -271,7 +271,7 @@ async function generateExport() {
       [t('Date of birth', 'Fecha de nacimiento')]: p.date_of_birth ?? '',
       [t('Age', 'Edad')]: ageOf(p) ?? '',
       [t('Practitioner', 'Profesional')]: p.default_practitioner_id ? (memberById.value.get(p.default_practitioner_id) ?? '') : t('Unassigned', 'Sin asignar'),
-      [t('Balance (€)', 'Saldo (€)')]: ((balanceByPatient.value.get(p.id) ?? 0) / 100).toFixed(2),
+      [withCurrencySymbol(t('Balance (€)', 'Saldo (€)'))]: ((balanceByPatient.value.get(p.id) ?? 0) / 100).toFixed(2),
       [t('Has next appointment', 'Tiene próxima cita')]: patientIdsWithFutureAppointment.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
       [t('Data protection form signed', 'Formulario de protección de datos firmado')]: patientIdsWithDataProtection.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
       [t('Consent form signed', 'Formulario de consentimiento firmado')]: patientIdsWithConsent.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),

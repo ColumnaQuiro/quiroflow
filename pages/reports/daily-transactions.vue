@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { rangeBounds } from '~/composables/useDateRangePresets'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { classifyPaymentForFilter, practitionerForPayment } from '~/utils/incomeAttribution'
@@ -55,7 +55,7 @@ const appointments = ref<AppointmentRow[]>([])
 const teamMembers = ref<TeamMemberRow[]>([])
 
 function eur(cents: number) {
-  return `${formatEur(cents)}`
+  return `${formatMoney(cents)}`
 }
 function shiftDay(days: number) {
   const d = new Date(`${dateStr.value}T00:00:00`)

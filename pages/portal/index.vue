@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 // The portal's home: the two things a patient opens it for -- when am I
 // next in, and what do I have left -- and a way through to everything else.
 //
@@ -37,7 +37,7 @@ function longWhen(appt: { starts_at: string; clinic_id?: string | null }) {
   return new Date(appt.starts_at).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: zoneOf(appt.clinic_id) })
 }
 function eur(cents: number) {
-  return `${formatEur(cents)}`
+  return `${formatMoney(cents)}`
 }
 </script>
 

@@ -246,14 +246,14 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                       <template v-if="showSsn"><br />DNI 00000000T</template>
                     </div>
                     <div class="flex flex-col gap-1 border-y border-line-row py-2">
-                      <div class="flex justify-between"><span>{{ t('Visit', 'Visita') }}</span><span>40,00 €</span></div>
+                      <div class="flex justify-between"><span>{{ t('Visit', 'Visita') }}</span><span>{{ formatMoney(4000) }}</span></div>
                       <div v-if="!hideProvider" class="text-ink-500">{{ t('Practitioner', 'Profesional') }}: …</div>
-                      <div v-if="showTaxes" class="flex justify-between text-ink-500"><span>{{ t('Tax', 'Impuestos') }}</span><span>0,00 €</span></div>
+                      <div v-if="showTaxes" class="flex justify-between text-ink-500"><span>{{ t('Tax', 'Impuestos') }}</span><span>{{ formatMoney(0) }}</span></div>
                     </div>
-                    <div class="flex justify-between text-[13px] font-medium"><span>Total</span><span>40,00 €</span></div>
-                    <div v-if="!hidePayments" class="flex justify-between"><span>{{ t('Paid', 'Pagado') }}</span><span>40,00 €</span></div>
-                    <div v-if="!hideInvoiceBalance" class="flex justify-between"><span>{{ t('Outstanding', 'Pendiente') }}</span><span>0,00 €</span></div>
-                    <div v-if="!hideAccountBalance" class="flex justify-between"><span>{{ t('Account balance', 'Saldo de la cuenta') }}</span><span>0,00 €</span></div>
+                    <div class="flex justify-between text-[13px] font-medium"><span>Total</span><span>{{ formatMoney(4000) }}</span></div>
+                    <div v-if="!hidePayments" class="flex justify-between"><span>{{ t('Paid', 'Pagado') }}</span><span>{{ formatMoney(4000) }}</span></div>
+                    <div v-if="!hideInvoiceBalance" class="flex justify-between"><span>{{ t('Outstanding', 'Pendiente') }}</span><span>{{ formatMoney(0) }}</span></div>
+                    <div v-if="!hideAccountBalance" class="flex justify-between"><span>{{ t('Account balance', 'Saldo de la cuenta') }}</span><span>{{ formatMoney(0) }}</span></div>
                     <div v-if="!hideNextVisit" class="border-t border-line-row pt-2 text-ink-500">{{ t('Your next visit: …', 'Tu próxima visita: …') }}</div>
                   </div>
                 </figure>

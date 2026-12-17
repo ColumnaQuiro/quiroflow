@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { readPhaseChange } from '../../utils/carePlanPhases'
 import { isRouteAllowed } from '../../utils/routePermissions'
 
@@ -162,7 +162,7 @@ const lines = computed<Line[]>(() => {
       key: 'bonos',
       count: n('bonos'),
       text: n('bonos') === 1 ? t('unpaid bono', 'bono sin pagar') : t('unpaid bonos', 'bonos sin pagar'),
-      detail: n('bonos') > 0 ? t(`${formatEur(owedCents.value)} in total`, `${formatEur(owedCents.value)} en total`) : undefined,
+      detail: n('bonos') > 0 ? t(`${formatMoney(owedCents.value)} in total`, `${formatMoney(owedCents.value)} en total`) : undefined,
       emptyText: t('No unpaid bonos', 'Ningún bono sin pagar'),
       to: '/reports/debtors',
       where: t('Debtors', 'Deudores'),

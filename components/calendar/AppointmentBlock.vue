@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Relative, not ~/: the app (mobile/) draws its agenda with this block too,
 // and there ~ is mobile/.
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { blockLadder, surnameFitChunks, type BlockDensity, type CalendarNoteSource } from '../../utils/appointmentBlock'
 import { pendingFormsLabel, type AppointmentStage } from '../../utils/appointmentStage'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
@@ -152,7 +152,7 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect())
 
 const pillText = computed(() => (props.view.deleted ? t('Deleted', 'Eliminada') : stageLabel(props.view.stage, props.view.arrivedAt)))
-const owesText = computed(() => t(`Owes ${formatEur(props.view.owesCents)}`, `Debe ${formatEur(props.view.owesCents)}`))
+const owesText = computed(() => t(`Owes ${formatMoney(props.view.owesCents)}`, `Debe ${formatMoney(props.view.owesCents)}`))
 const formsText = computed(() => pendingFormsLabel(props.view.pendingForms, t))
 const noNextText = computed(() => t('No next visit booked', 'Sin próxima cita reservada'))
 const birthdayText = computed(() => t('Birthday today', 'Cumpleaños hoy'))
@@ -508,7 +508,7 @@ const ariaLabel = computed(() =>
       :class="ladder.narrow ? 'bottom-px right-px h-[10px] w-[10px] text-[8px]' : 'bottom-[3px] right-[3px] h-[13px] w-[13px] text-[11px]'"
       :title="owesText"
       data-cy="appt-block-owes"
-    >€</span>
+    >{{ currencySymbol() }}</span>
 
     </template>
 

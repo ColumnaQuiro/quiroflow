@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import {
   bonoVoidArgs,
   bonoVoidRefusal,
@@ -37,7 +37,7 @@ const error = ref<string | null>(null)
 const plan = ref<BonoVoidPlan | null>(null)
 const choice = ref<BonoVoidChoice>({ payments: null, paymentsTo: null, sessions: null, sessionsTo: null })
 
-const money = (cents: number) => formatEur(cents)
+const money = (cents: number) => formatMoney(cents)
 
 // Bonos of the patient's family (patient_relations, either way) and of
 // whoever this bono was shared with -- the same people void_bono accepts.

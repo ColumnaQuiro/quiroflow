@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { bonoAfterRefund, bonoRefundAmountValid, type BonoRefundMode, type BonoRefundPlan } from '~/utils/bonoRefund'
 
 // Refunding a bono (canvas «Reembolsar bono», 14 Dec 2026). Two ways, and the
@@ -22,7 +22,7 @@ const t = useT()
 const { methods: paymentMethods, ensureLoaded: ensurePaymentMethodsLoaded } = usePaymentMethods()
 onMounted(() => ensurePaymentMethodsLoaded())
 
-const money = (cents: number) => formatEur(cents)
+const money = (cents: number) => formatMoney(cents)
 const sessionsWord = (n: number) => (n === 1 ? t('1 session', '1 sesión') : t(`${n} sessions`, `${n} sesiones`))
 
 const mode = ref<BonoRefundMode>('close')
@@ -152,7 +152,7 @@ function submit() {
 
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center gap-1">
-          <label for="bono-refund-amount" class="text-[13px] text-ink-500">{{ t('Amount to refund (€)', 'Importe a devolver (€)') }}</label>
+          <label for="bono-refund-amount" class="text-[13px] text-ink-500">{{ withCurrencySymbol(t('Amount to refund (€)', 'Importe a devolver (€)')) }}</label>
           <UiInfoTip v-if="mode === 'fewer'" :text="amountTip" />
         </div>
         <input

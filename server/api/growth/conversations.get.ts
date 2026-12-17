@@ -1,5 +1,6 @@
 import { requireLeads } from '~/server/utils/requireGrowth'
-import { formatEuros } from '~/server/utils/leads'
+import { formatLeadMoney } from '~/server/utils/leads'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // Lead conversations for the Inbox.
 //
@@ -19,6 +20,9 @@ export default defineEventHandler(async (event) => {
   // leads that have written or been written to, and the embedded order and
   // limit apply per lead. This was two round trips -- the newest thousand
   // messages, then their leads -- at ~300 ms each from the Netlify function.
+  // The account's currency (accounts.region), for each lead's value: read
+  // alongside the leads rather than after them.
+  const currencyRead = accountCurrency(supabase, teamMember.account_id)
   const { data: leads, error } = await supabase
     .from('leads')
     .select(
@@ -34,6 +38,7 @@ export default defineEventHandler(async (event) => {
     .limit(1, { referencedTable: 'whatsapp_messages' })
 
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
+  const currency = await currencyRead
 
   const conversations = (leads ?? [])
     .map((lead) => {
@@ -75,7 +80,7 @@ export default defineEventHandler(async (event) => {
         hasDraft: Boolean(lead.ai_draft_body),
         source: lead.source,
         stage: lead.stage,
-        value: formatEuros(lead.estimated_value_cents),
+        value: formatLeadMoney(lead.estimated_value_cents, currency),
         patientId: lead.patient_id,
         phone: lead.phone,
       }

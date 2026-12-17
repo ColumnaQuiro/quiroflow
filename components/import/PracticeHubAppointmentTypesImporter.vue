@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { practiceHubPriceToWrite, practiceHubTypePrice, practiceHubUnpricedTypesWarning, type PracticeHubBillableItem } from '~/utils/practicehubTypePrices'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { hexColor, isWorthBringing, STAGE_BY_NAME } from '~/utils/practicehubImport/appointmentTypes'
 import { practiceHubTypeMatches } from '~/utils/practicehubImport/appointments'
 
@@ -80,8 +80,8 @@ const previewColumns = computed(() => [
 ])
 
 function priceLabel(c: TypeCandidate): string {
-  if (c.priceToWrite !== null) return formatEur(c.priceToWrite)
-  if (c.ourPriceCents) return t(`${formatEur(c.ourPriceCents)} (kept)`, `${formatEur(c.ourPriceCents)} (se mantiene)`)
+  if (c.priceToWrite !== null) return formatMoney(c.priceToWrite)
+  if (c.ourPriceCents) return t(`${formatMoney(c.ourPriceCents)} (kept)`, `${formatMoney(c.ourPriceCents)} (se mantiene)`)
   return '—'
 }
 

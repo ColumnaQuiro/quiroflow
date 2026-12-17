@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatShortDateYear } from '~/utils/billing'
+import { formatShortDateYear } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { bonoVisitChargeCents, openingPaymentRows, splitPaymentCents, type SplitPart } from '../../utils/visitCharging'
 import { optionTotalCents, readInstallmentOptions } from '../../utils/bonoInstallments'
 import { bonoSaleDefaultCents, specialBonoPriceCents } from '../../utils/bonoSale'
@@ -408,9 +409,9 @@ const buttonLabel = computed(() => {
   }
   if (moneyCents.value === 0) return t('Process · add a service', 'Procesar · añade un servicio')
   if (!splitOk.value) return t('Process · check the amounts', 'Procesar · revisa los importes')
-  if (creditCents.value > 0 && restCents.value === 0) return t(`Process · ${formatEur(creditCents.value)} from credit`, `Procesar · ${formatEur(creditCents.value)} del saldo`)
-  if (creditCents.value > 0) return t(`Process · ${formatEur(creditCents.value)} credit, charge ${formatEur(restCents.value)}`, `Procesar · ${formatEur(creditCents.value)} de saldo, cobrar ${formatEur(restCents.value)}`)
-  return t(`Process · charge ${formatEur(moneyCents.value)}`, `Procesar · cobrar ${formatEur(moneyCents.value)}`)
+  if (creditCents.value > 0 && restCents.value === 0) return t(`Process · ${formatMoney(creditCents.value)} from credit`, `Procesar · ${formatMoney(creditCents.value)} del saldo`)
+  if (creditCents.value > 0) return t(`Process · ${formatMoney(creditCents.value)} credit, charge ${formatMoney(restCents.value)}`, `Procesar · ${formatMoney(creditCents.value)} de saldo, cobrar ${formatMoney(restCents.value)}`)
+  return t(`Process · charge ${formatMoney(moneyCents.value)}`, `Procesar · cobrar ${formatMoney(moneyCents.value)}`)
 })
 
 /** Charge as chosen. True when it went through, so a caller doing more after
@@ -455,9 +456,9 @@ const summary = computed(() => {
   if (choice.value === 'sell') return sellTemplate.value ? t(`selling ${sellTemplate.value.name}`, `vendiendo ${sellTemplate.value.name}`) : ''
   // "10,00 € del saldo + 20,00 € en efectivo + 20,00 € en tarjeta"
   const parts = [
-    ...(creditCents.value > 0 ? [t(`${formatEur(creditCents.value)} from credit`, `${formatEur(creditCents.value)} del saldo`)] : []),
+    ...(creditCents.value > 0 ? [t(`${formatMoney(creditCents.value)} from credit`, `${formatMoney(creditCents.value)} del saldo`)] : []),
     ...(splitting.value ? split.value.rows : restCents.value > 0 ? [{ method: method.value, cents: restCents.value }] : []).map((r) =>
-      t(`${formatEur(r.cents)} by ${methodName(r.method)}`, `${formatEur(r.cents)} en ${methodName(r.method)}`),
+      t(`${formatMoney(r.cents)} by ${methodName(r.method)}`, `${formatMoney(r.cents)} en ${methodName(r.method)}`),
     ),
   ]
   return parts.join(' + ')
@@ -536,7 +537,7 @@ async function charge() {
 <template>
   <section v-if="offered" data-cy="visit-checkout">
     <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">
-      {{ t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="tabular-nums font-normal normal-case tracking-normal"> · {{ formatEur(dueCents) }}</span>
+      {{ t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="tabular-nums font-normal normal-case tracking-normal"> · {{ formatMoney(dueCents) }}</span>
     </h3>
     <div role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="flex flex-col gap-2">
       <button
@@ -568,7 +569,7 @@ async function charge() {
                 `Quedan ${p.sessions_total - p.sessions_used}, pasará a ${p.sessions_total - p.sessions_used - 1}`,
               )
             }}
-            <template v-if="p.sessions_total"> · {{ p.charged_at_purchase ? t('already paid', 'ya pagado') : formatEur(bonoVisitChargeCents(p)) }}</template>
+            <template v-if="p.sessions_total"> · {{ p.charged_at_purchase ? t('already paid', 'ya pagado') : formatMoney(bonoVisitChargeCents(p)) }}</template>
           </span>
         </span>
       </button>
@@ -580,7 +581,7 @@ async function charge() {
           </span>
           <span class="text-[14px] font-normal text-ink-900">
             <template v-if="moneyCents === 0">{{ t('Charge a service', 'Cobrar un servicio') }}</template>
-            <template v-else>{{ activePackages.length > 0 ? t(`No bono, charge ${formatEur(moneyCents)}`, `Sin bono, cobrar ${formatEur(moneyCents)}`) : t(`Charge ${formatEur(moneyCents)}`, `Cobrar ${formatEur(moneyCents)}`) }}</template>
+            <template v-else>{{ activePackages.length > 0 ? t(`No bono, charge ${formatMoney(moneyCents)}`, `Sin bono, cobrar ${formatMoney(moneyCents)}`) : t(`Charge ${formatMoney(moneyCents)}`, `Cobrar ${formatMoney(moneyCents)}`) }}</template>
           </span>
         </button>
         <div v-if="choice === 'money'" class="flex flex-col gap-2 px-3.5 pb-3 pl-[2.85rem]">
@@ -590,8 +591,8 @@ async function charge() {
               the struck price and the new one, which ran them together. -->
               <span class="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                 <span class="min-w-0 truncate">{{ appointmentTypeName || t('Visit', 'Visita') }} ·</span>
-                <s v-if="specialVisitCents != null" class="tabular-nums text-ink-faint" :title="t('Normal price', 'Precio normal')">{{ formatEur(normalVisitCents) }}</s>
-                <span class="tabular-nums">{{ formatEur(specialVisitCents ?? normalVisitCents) }}</span>
+                <s v-if="specialVisitCents != null" class="tabular-nums text-ink-faint" :title="t('Normal price', 'Precio normal')">{{ formatMoney(normalVisitCents) }}</s>
+                <span class="tabular-nums">{{ formatMoney(specialVisitCents ?? normalVisitCents) }}</span>
                 <span v-if="specialVisitCents != null && visitLine?.price_change_reason" class="text-ink-muted">· {{ visitLine.price_change_reason }}</span>
               </span>
               <button
@@ -619,7 +620,7 @@ async function charge() {
           <ul v-if="extras.length" class="flex flex-col gap-1" data-cy="checkout-extras">
             <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex items-center gap-2 text-[13px] text-ink-700">
               <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
-              <span class="tabular-nums text-[12.5px]">{{ formatEur(s.price_cents) }}</span>
+              <span class="tabular-nums text-[12.5px]">{{ formatMoney(s.price_cents) }}</span>
               <button type="button" data-cy="checkout-extra-off" :disabled="saving || processing" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" @click="takeOffExtra(i)">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </button>
@@ -627,24 +628,24 @@ async function charge() {
           </ul>
           <select v-if="canAddService" v-model="addPick" data-cy="checkout-add-service" :disabled="saving || processing" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
             <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
-            <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatEur(s.price_cents) }})</option>
+            <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatMoney(s.price_cents) }})</option>
           </select>
           <label v-if="creditOffered" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600" data-cy="checkout-use-credit">
             <input v-model="useCredit" type="checkbox" :disabled="saving || processing" class="h-4 w-4 accent-brand" />
             <span>
-              {{ t(`Use ${formatEur(Math.min(spendableCreditCents, moneyCents))} from credit on account`, `Usar ${formatEur(Math.min(spendableCreditCents, moneyCents))} del saldo a favor`) }}
-              <span class="text-ink-muted">({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</span>
+              {{ t(`Use ${formatMoney(Math.min(spendableCreditCents, moneyCents))} from credit on account`, `Usar ${formatMoney(Math.min(spendableCreditCents, moneyCents))} del saldo a favor`) }}
+              <span class="text-ink-muted">({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }})</span>
             </span>
           </label>
           <template v-if="restCents > 0">
             <label v-if="!splitting" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600">
-              {{ creditCents > 0 ? t(`The other ${formatEur(restCents)} by`, `Los otros ${formatEur(restCents)} en`) : t('Method', 'Método') }}
+              {{ creditCents > 0 ? t(`The other ${formatMoney(restCents)} by`, `Los otros ${formatMoney(restCents)} en`) : t('Method', 'Método') }}
               <select v-model="method" data-cy="checkout-method" :disabled="saving || processing" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
                 <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
               </select>
             </label>
             <div v-else class="flex flex-col gap-1.5" data-cy="checkout-split">
-              <span v-if="creditCents > 0" class="text-[12.5px] text-ink-600">{{ t(`The other ${formatEur(restCents)}:`, `Los otros ${formatEur(restCents)}:`) }}</span>
+              <span v-if="creditCents > 0" class="text-[12.5px] text-ink-600">{{ t(`The other ${formatMoney(restCents)}:`, `Los otros ${formatMoney(restCents)}:`) }}</span>
               <div v-for="(p, i) in splitParts" :key="i" class="grid grid-cols-[6.5rem_minmax(0,1fr)_1.75rem] items-center gap-2" data-cy="checkout-split-part">
                 <input
                   v-if="i < splitParts.length - 1"
@@ -658,7 +659,7 @@ async function charge() {
                   class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-right text-[13px] tabular-nums text-ink-700 focus:border-brand focus:outline-none"
                 />
                 <span v-else data-cy="checkout-split-rest" class="flex h-9 touch:h-11 items-center justify-end border-b border-line px-2 text-[13px] tabular-nums" :class="split.restCents > 0 ? 'text-ink-700' : 'text-ink-faint'">
-                  {{ formatEur(Math.max(0, split.restCents)) }}
+                  {{ formatMoney(Math.max(0, split.restCents)) }}
                 </span>
                 <select v-model="p.method" data-cy="checkout-split-method" :disabled="saving || processing" :aria-label="t('Method', 'Método')" class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
                   <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
@@ -668,7 +669,7 @@ async function charge() {
                 </button>
               </div>
               <p v-if="split.error" role="alert" class="text-[12px] text-danger-text" data-cy="checkout-split-error">
-                {{ split.error === 'over' ? t(`The parts add up to more than ${formatEur(restCents)}.`, `Las partes suman más de ${formatEur(restCents)}.`) : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.') }}
+                {{ split.error === 'over' ? t(`The parts add up to more than ${formatMoney(restCents)}.`, `Las partes suman más de ${formatMoney(restCents)}.`) : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.') }}
               </p>
               <p v-else class="text-[12px] text-ink-muted">{{ t('The last part is always the rest: no adding up.', 'La última parte es siempre el resto: no hay que sumar.') }}</p>
             </div>

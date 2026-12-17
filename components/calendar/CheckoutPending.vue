@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { optionTotalCents, readInstallmentOptions } from '../../utils/bonoInstallments'
 import { bonoSaleDefaultCents, specialBonoPriceCents } from '../../utils/bonoSale'
 import { docAsksSomething, formToFillMessage } from '../../utils/formToFillMessage'
@@ -239,7 +239,7 @@ const showNote = computed(() => shows('note') && !!props.stickyNote?.trim())
             <template v-if="visitToCharge">{{ bono.after === 0 ? t('Their bono ends with this visit', 'Con esta visita se le acaba el bono') : t(`${bono.after} sessions left after this visit`, `Le quedarán ${bono.after} ${bono.after === 1 ? 'sesión' : 'sesiones'}`) }}</template>
             <template v-else>{{ t(`${bono.after} sessions left`, `Le ${bono.after === 1 ? 'queda' : 'quedan'} ${bono.after} ${bono.after === 1 ? 'sesión' : 'sesiones'}`) }}</template>
           </p>
-          <p class="truncate text-[12px] text-ink-muted">{{ bono.package_name }} · <span class="tabular-nums">{{ formatEur(bono.price_cents) }}</span></p>
+          <p class="truncate text-[12px] text-ink-muted">{{ bono.package_name }} · <span class="tabular-nums">{{ formatMoney(bono.price_cents) }}</span></p>
         </div>
         <UiBtn v-if="canSellBono && !readOnly && !renewOpen" size="sm" data-cy="checkout-pending-renew" @click="openRenew">{{ t('Renew bono', 'Renovar bono') }}</UiBtn>
       </div>

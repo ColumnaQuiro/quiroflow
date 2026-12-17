@@ -13,7 +13,7 @@
 // the patient, whose record reaches their conversation.
 import { computePresetRange, rangeBounds } from '../../../composables/useDateRangePresets'
 import { fetchAllRows } from '../../../composables/useFetchAllRows'
-import { formatEur } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 import { isRecallRule, recallReport, RECALL_WINDOW_DAYS, type RecallBooking, type RecallPatient, type RecallReply, type RecallRule, type RecallSend, type RecallStatus } from '../../../utils/recallReport'
 
 definePageMeta({ layout: 'practitioner' })
@@ -206,7 +206,7 @@ const figureValue = 'tabular-nums text-[13.5px] font-normal text-ink-900'
           <p class="text-[12px] text-ink-muted">{{ t(`${report.totals.came} came · ${report.totals.byReceptionist} by the AI receptionist`, `${report.totals.came} vinieron · ${report.totals.byReceptionist} por la recepcionista IA`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Estimated value', 'Valor estimado')" :loading="loading">
-          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-value">{{ formatEur(report.totals.valueCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-value">{{ formatMoney(report.totals.valueCents) }}</p>
           <p class="text-[12px] text-ink-muted">{{ t('price of the visits booked', 'precio de las visitas reservadas') }}</p>
         </ReportsStat>
       </div>
@@ -241,7 +241,7 @@ const figureValue = 'tabular-nums text-[13.5px] font-normal text-ink-900'
               </div>
               <div class="col-span-2">
                 <dt :class="figureLabel">{{ t('Value', 'Valor') }}</dt>
-                <dd :class="figureValue">{{ formatEur(r.valueCents) }}</dd>
+                <dd :class="figureValue">{{ formatMoney(r.valueCents) }}</dd>
               </div>
             </dl>
           </li>

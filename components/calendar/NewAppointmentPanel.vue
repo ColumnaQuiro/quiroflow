@@ -5,7 +5,8 @@ import { effectivePriceCents, effectiveDuration, type AppointmentTypeOverride } 
 import { sanitizeSearchToken, searchNameFilter, distinctPreferredName } from '~/utils/searchText'
 import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { splitDialPrefix } from '~/utils/phone'
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { typeAsksForDeposit } from '~/utils/depositRelease'
 import { findFreeSlots, firstClash, type Busy } from '~/utils/freeSlots'
 import { seriesProblems, seriesStarts, type RepeatRule, type SeriesProblem } from '~/utils/repeatSeries'
@@ -727,8 +728,8 @@ async function save() {
     const creditCents = Math.round((parseFloat(paymentAmount.value) || 0) * 100)
     if (!canSpendCredit.value || creditExceedsSpendable(creditCents, bookingSpendableCreditCents.value)) {
       error.value = t(
-        `Amount exceeds available credit (${formatEur(bookingSpendableCreditCents.value)}).`,
-        `El importe supera el crédito disponible (${formatEur(bookingSpendableCreditCents.value)}).`,
+        `Amount exceeds available credit (${formatMoney(bookingSpendableCreditCents.value)}).`,
+        `El importe supera el crédito disponible (${formatMoney(bookingSpendableCreditCents.value)}).`,
       )
       return
     }
@@ -1084,7 +1085,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" :style="{ background: ty.color || 'rgb(var(--color-brand))' }" aria-hidden="true" />
               <span class="flex min-w-0 flex-col">
                 <span class="truncate text-[14px] font-normal">{{ ty.name }}</span>
-                <span class="text-[12px] text-ink-muted">{{ durationFor(ty.id, practitionerId) }} min<template v-if="priceFor(ty.id, practitionerId)"> · {{ formatEur(priceFor(ty.id, practitionerId)) }}</template></span>
+                <span class="text-[12px] text-ink-muted">{{ durationFor(ty.id, practitionerId) }} min<template v-if="priceFor(ty.id, practitionerId)"> · {{ formatMoney(priceFor(ty.id, practitionerId)) }}</template></span>
               </span>
             </button>
           </div>
@@ -1221,12 +1222,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               </button>
             </div>
             <div v-if="collectPayment" class="grid grid-cols-2 gap-3">
-              <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Amount (€)', 'Importe (€)') }}<input v-model="paymentAmount" type="number" min="0" step="0.01" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-700" /></label>
+              <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}<input v-model="paymentAmount" type="number" min="0" step="0.01" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-700" /></label>
               <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Method', 'Método') }}
                 <select v-model="paymentMethod" data-cy="create-payment-method" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
                   <option value="cash">{{ t('Cash', 'Efectivo') }}</option>
                   <option value="card">{{ t('Card', 'Tarjeta') }}</option>
-                  <option v-if="canSpendCredit" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatEur(bookingSpendableCreditCents) }})</option>
+                  <option v-if="canSpendCredit" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatMoney(bookingSpendableCreditCents) }})</option>
                 </select>
               </label>
             </div>
@@ -1250,7 +1251,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <label v-if="typeDeposit && !collectPayment && repeat === 'none'" class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
           <input v-model="askDeposit" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-ask-deposit" />
           <span>
-            {{ t(`Ask for the ${formatEur(typeDeposit.amountCents)} deposit by WhatsApp`, `Pedir el depósito de ${formatEur(typeDeposit.amountCents)} por WhatsApp`) }}
+            {{ t(`Ask for the ${formatMoney(typeDeposit.amountCents)} deposit by WhatsApp`, `Pedir el depósito de ${formatMoney(typeDeposit.amountCents)} por WhatsApp`) }}
             <span v-if="typeDeposit.hoursToPay" class="text-ink-muted">· {{ t(`released if unpaid in ${typeDeposit.hoursToPay} h`, `se libera si no se paga en ${typeDeposit.hoursToPay} h`) }}</span>
           </span>
         </label>

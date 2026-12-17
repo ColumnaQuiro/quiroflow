@@ -72,7 +72,7 @@ const prepaidCents = ref(0)
 const prepaidStripeCents = ref(0)
 const prepaidAllCard = computed(() => prepaidStripeCents.value >= prepaidCents.value)
 const prepaid = ref<'refund' | 'credit'>('refund')
-const prepaidText = computed(() => formatEur(prepaidCents.value))
+const prepaidText = computed(() => formatMoney(prepaidCents.value))
 const offer = ref(false)
 // Settings > Waitlist (web): everyone who fits at once, the first to accept wins.
 const toAll = ref(false)
@@ -121,7 +121,7 @@ const stopLoad = watch(() => context.value?.teamMemberId, (id) => {
   nextTick(() => stopLoad())
 }, { immediate: true })
 
-const feeText = computed(() => formatEur(feeCents.value))
+const feeText = computed(() => formatMoney(feeCents.value))
 const feeOptions = computed(() => {
   const opts: { key: 'none' | 'balance' | 'card'; title: string }[] = [
     { key: 'none', title: t('No charge', 'Sin cargo') },

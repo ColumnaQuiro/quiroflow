@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
-import { formatEur, formatEurFromAmount } from '~/utils/billing'
+import { formatMoney, formatMoneyFromAmount } from '~/utils/money'
 import { practiceHubChargedAtPurchase } from '~/utils/visitCharging'
 import { SAME_CHARGE_WINDOW_DAYS } from '~/utils/stripeMembershipSync'
 import { practiceHubList, type PracticeHubPlan, type PracticeHubStepPlanner } from '~/utils/practicehubImport/types'
@@ -1180,13 +1180,13 @@ export function practiceHubBonosPreview(plan: PracticeHubBonosPlan, t: (en: stri
 
   for (const c of plan.candidates) {
     const detail: string[] = []
-    if (!c.repairOnly) detail.push(t(`New bono, ${formatEur(c.priceCents)}`, `Bono nuevo, ${formatEur(c.priceCents)}`))
+    if (!c.repairOnly) detail.push(t(`New bono, ${formatMoney(c.priceCents)}`, `Bono nuevo, ${formatMoney(c.priceCents)}`))
     if (c.counterSync?.sessionsUsed !== undefined) detail.push(t(`Sessions used → ${c.counterSync.sessionsUsed}`, `Sesiones usadas → ${c.counterSync.sessionsUsed}`))
     if (c.counterSync?.sessionsTotal !== undefined) detail.push(t(`Total sessions → ${c.counterSync.sessionsTotal}`, `Sesiones totales → ${c.counterSync.sessionsTotal}`))
-    if (c.counterSync?.priceCents !== undefined) detail.push(t(`Price → ${formatEur(c.counterSync.priceCents)}`, `Precio → ${formatEur(c.counterSync.priceCents)}`))
+    if (c.counterSync?.priceCents !== undefined) detail.push(t(`Price → ${formatMoney(c.counterSync.priceCents)}`, `Precio → ${formatMoney(c.counterSync.priceCents)}`))
     if (c.needsClosedStamp) detail.push(c.isActive ? t('Re-opened in PracticeHub', 'Reabierto en PracticeHub') : t('Closed in PracticeHub', 'Cerrado en PracticeHub'))
     if (c.usedAheadOfPracticeHub) detail.push(t('More sessions used here than in PracticeHub: left as it is', 'Más sesiones usadas aquí que en PracticeHub: se deja como está'))
-    if (c.owedCents > 0) detail.push(t(`${formatEur(c.owedCents)} still owed on it`, `${formatEur(c.owedCents)} pendiente en el bono`))
+    if (c.owedCents > 0) detail.push(t(`${formatMoney(c.owedCents)} still owed on it`, `${formatMoney(c.owedCents)} pendiente en el bono`))
     if (c.needsReferenceStamp) detail.push(t('+ PracticeHub reference', '+ referencia de PracticeHub'))
     if (c.needsChargeStamp || (!c.repairOnly && c.chargedAtPurchase)) {
       detail.push(c.chargedAtPurchase
@@ -1206,7 +1206,7 @@ export function practiceHubBonosPreview(plan: PracticeHubBonosPlan, t: (en: stri
     rows.push({
       what: t('Duplicate removed', 'Duplicado eliminado'),
       patient: m.patientName,
-      bono: `${m.packageName} · ${formatEur(m.priceCents)}`,
+      bono: `${m.packageName} · ${formatMoney(m.priceCents)}`,
       // Two t() calls, not one with an English fragment spliced in: the
       // translation catalogue can only translate what reaches t() whole.
       detail: (m.survivorVisits === 1
@@ -1217,14 +1217,14 @@ export function practiceHubBonosPreview(plan: PracticeHubBonosPlan, t: (en: stri
     })
   }
   for (const v of plan.voidBonos) {
-    rows.push({ what: t('Empty: not imported', 'Vacío: no se importa'), patient: v.patientName, bono: `${v.packageName} · ${formatEur(v.priceCents)}`, detail: '', ph: String(v.phPackageId) })
+    rows.push({ what: t('Empty: not imported', 'Vacío: no se importa'), patient: v.patientName, bono: `${v.packageName} · ${formatMoney(v.priceCents)}`, detail: '', ph: String(v.phPackageId) })
   }
   for (const d of plan.phDuplicateBonos) {
     rows.push({
       what: t('Listed twice in PracticeHub: not imported', 'Duplicado en PracticeHub: no se importa'),
       patient: d.patientName,
-      bono: `${d.packageName} · ${formatEur(d.priceCents)}`,
-      detail: d.owedCents > 0 ? t(`${formatEur(d.owedCents)} owed on it in PracticeHub`, `${formatEur(d.owedCents)} pendiente en PracticeHub`) : '',
+      bono: `${d.packageName} · ${formatMoney(d.priceCents)}`,
+      detail: d.owedCents > 0 ? t(`${formatMoney(d.owedCents)} owed on it in PracticeHub`, `${formatMoney(d.owedCents)} pendiente en PracticeHub`) : '',
       ph: String(d.phPackageId),
     })
   }
@@ -1232,10 +1232,10 @@ export function practiceHubBonosPreview(plan: PracticeHubBonosPlan, t: (en: stri
     rows.push({
       what: t('Price may be wrong: imported, check it', 'Precio posiblemente incorrecto: se importa, revísalo'),
       patient: m.patientName,
-      bono: `${m.packageName} · ${formatEur(m.priceCents)} / ${m.visits}`,
+      bono: `${m.packageName} · ${formatMoney(m.priceCents)} / ${m.visits}`,
       detail: t(
-        `${m.visitsLeft} left implies ${formatEurFromAmount(m.impliedBalance)}, PracticeHub says ${formatEurFromAmount(m.statedBalance)}`,
-        `${m.visitsLeft} restantes implican ${formatEurFromAmount(m.impliedBalance)}; PracticeHub indica ${formatEurFromAmount(m.statedBalance)}`,
+        `${m.visitsLeft} left implies ${formatMoneyFromAmount(m.impliedBalance)}, PracticeHub says ${formatMoneyFromAmount(m.statedBalance)}`,
+        `${m.visitsLeft} restantes implican ${formatMoneyFromAmount(m.impliedBalance)}; PracticeHub indica ${formatMoneyFromAmount(m.statedBalance)}`,
       ),
       ph: String(m.phPackageId),
     })
@@ -1253,7 +1253,7 @@ export function practiceHubBonosPreview(plan: PracticeHubBonosPlan, t: (en: stri
     rows.push({
       what: t('Here, not in PracticeHub: left alone', 'Aquí, no en PracticeHub: no se toca'),
       patient: patientName,
-      bono: `${bono.packageName} · ${formatEur(bono.priceCents)}`,
+      bono: `${bono.packageName} · ${formatMoney(bono.priceCents)}`,
       detail: t(
         `${bono.sessionsUsed} sessions used · ${bono.visitRows} visits recorded · bought ${bono.purchasedAt.slice(0, 16).replace('T', ' ')}`,
         `${bono.sessionsUsed} sesiones usadas · ${bono.visitRows} visitas registradas · comprado ${bono.purchasedAt.slice(0, 16).replace('T', ' ')}`,
@@ -1370,7 +1370,7 @@ export const planBonos: PracticeHubStepPlanner = async (ctx, snapshot): Promise<
     rows.push({
       what: type.existingId ? t('Bono type already in Settings', 'Tipo de bono ya en Ajustes') : t('New bono type in Settings', 'Tipo de bono nuevo en Ajustes'),
       patient: '',
-      bono: `${type.name} · ${type.sessions} · ${formatEur(type.priceCents)}`,
+      bono: `${type.name} · ${type.sessions} · ${formatMoney(type.priceCents)}`,
       detail: toLink === 1 ? t('1 bono linked to it', '1 bono enlazado a él') : t(`${toLink} bonos linked to it`, `${toLink} bonos enlazados a él`),
       ph: type.phPackageDefIds.join(', '),
     })
@@ -1410,7 +1410,7 @@ export const planBonos: PracticeHubStepPlanner = async (ctx, snapshot): Promise<
       { label: t('New bonos', 'Bonos nuevos'), value: nf(inserts.length), tone: 'good' },
       { label: t('To update', 'Por actualizar'), value: nf(repairs.length), tone: 'good' },
       { label: t('Changed in PracticeHub', 'Cambiados en PracticeHub'), value: nf(candidates.filter((c) => c.counterSync).length) },
-      { label: t('Still owed on them', 'Pendiente en ellos'), value: formatEur(candidates.reduce((sum, c) => sum + c.owedCents, 0)) },
+      { label: t('Still owed on them', 'Pendiente en ellos'), value: formatMoney(candidates.reduce((sum, c) => sum + c.owedCents, 0)) },
       { label: t('Duplicates removed', 'Duplicados eliminados'), value: nf(duplicateMerges.length) },
       { label: t('Shared with family', 'Compartidos'), value: nf(candidates.filter((c) => c.sharedWith.length).length) },
       { label: t('No patient here', 'Sin paciente aquí'), value: nf(plan.unmatchedPatients.size) },

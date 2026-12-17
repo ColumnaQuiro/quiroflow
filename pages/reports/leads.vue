@@ -4,7 +4,7 @@ import { Bar } from 'vue-chartjs'
 import { chartColor } from '~/utils/chartSetup'
 import { computePresetRange, rangeBounds, type DateRange } from '~/composables/useDateRangePresets'
 import { fetchAllRows } from '~/composables/useFetchAllRows'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { leadReach, type LeadFunnelStage } from '~/utils/leadReach'
 import { leadChannel, type SpendRow } from '~/utils/reportMetrics'
 import { changePct, leadInList, leadsReport, localDayOf, monthsCovered, NO_FILTERS, previousPeriod, type AdSetSpend, type LeadListFilter, type LeadsReportFilters, type LeadsReportLead } from '~/utils/leadsReport'
@@ -216,7 +216,7 @@ const before_ = computed(() =>
 
 // ---- Words -----------------------------------------------------------------
 
-const eur = (cents: number | null) => (cents === null ? '—' : formatEur(cents))
+const eur = (cents: number | null) => (cents === null ? '—' : formatMoney(cents))
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)} %` : '—')
 const times = (x: number | null) => (x === null ? '—' : `${x.toLocaleString(t('en-GB', 'es-ES'), { maximumFractionDigits: 1 })}×`)
 const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
@@ -529,7 +529,7 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
           </ReportsModule>
         </div>
 
-        <ReportsModule class="mt-4" :title="t('By channel', 'Por canal')" :description="t('What each channel cost and brought. With no spend, the cost is blank, not 0 €.', 'Inversión y resultado de cada canal. Sin inversión, el coste queda en blanco, no en 0 €.')" :loading="loading" skeleton="list" :rows="4">
+        <ReportsModule class="mt-4" :title="t('By channel', 'Por canal')" :description="withCurrencySymbol(t('What each channel cost and brought. With no spend, the cost is blank, not 0 €.', 'Inversión y resultado de cada canal. Sin inversión, el coste queda en blanco, no en 0 €.'))" :loading="loading" skeleton="list" :rows="4">
           <p v-if="!report.channels.length" class="mt-2 text-[13px] text-ink-muted">{{ t('No leads in this period.', 'No hay leads en este periodo.') }}</p>
           <div v-else class="mt-2 overflow-x-auto">
             <table class="w-full min-w-[1080px]" data-cy="leads-report-channels">

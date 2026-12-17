@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
  
 defineProps<{ dateRange?: unknown; practitionerId?: string; clinicId?: string }>()
 
@@ -63,7 +63,7 @@ const failedPayments = computed(() => payments.value.filter((p) => p.status === 
     </li>
     <li class="flex items-center justify-between py-1.5">
       <span class="text-ink-700">{{ t('Revenue this month', 'Ingresos este mes') }}</span>
-      <span class="tabular-nums text-[12.5px] text-ink-900">{{ formatEur(monthlyRevenue) }}</span>
+      <span class="tabular-nums text-[12.5px] text-ink-900">{{ formatMoney(monthlyRevenue) }}</span>
     </li>
     <li class="flex items-center justify-between py-1.5">
       <!-- Every failed charge on record, not this month's: nothing filters

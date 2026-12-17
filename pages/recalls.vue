@@ -2,7 +2,7 @@
 import type { Tables } from '~/types/database.types'
 import { searchNameWords } from '~/utils/searchText'
 import { fetchAllRows, fetchByIds } from '~/composables/useFetchAllRows'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import type { CareStop } from '~/composables/useCareStopReasons'
 
 // Recordatorios: patients with no appointment ahead, worked through by the
@@ -431,8 +431,8 @@ function noShowNote(r: Recall) {
 // Only money keeps colour: a debt soft red, credit soft green, zero nothing.
 function balanceText(patientId: string) {
   const c = balanceByPatient.value[patientId] ?? 0
-  if (c < 0) return { text: t(`Owes ${formatEur(-c)}`, `Debe ${formatEur(-c)}`), cls: 'bg-danger-bg font-medium text-danger-text' }
-  if (c > 0) return { text: t(`${formatEur(c)} in credit`, `${formatEur(c)} a favor`), cls: 'bg-success-bg text-success-text' }
+  if (c < 0) return { text: t(`Owes ${formatMoney(-c)}`, `Debe ${formatMoney(-c)}`), cls: 'bg-danger-bg font-medium text-danger-text' }
+  if (c > 0) return { text: t(`${formatMoney(c)} in credit`, `${formatMoney(c)} a favor`), cls: 'bg-success-bg text-success-text' }
   return null
 }
 // The grey line under a name: practitioner, priority, care plan, tags -- as
@@ -721,7 +721,7 @@ async function exportCsv() {
   })
   const balances = await fetchBalances(matched.map((r) => r.patient_id!).filter(Boolean))
   const header = [t('Patient', 'Paciente'), t('Last visit', 'Última visita'), t('Days overdue', 'Días de retraso'), t('Practitioner', 'Profesional'), t('Assigned to', 'Asignado a'), t('Balance', 'Saldo'), t('Last contact', 'Último contacto')]
-  const rows = matched.map((r) => [fullName(r), longDate(r.last_appointment_at), String(r.days_since_last_appointment ?? ''), practitionerName(r.default_practitioner_id), assigneeName(r.assigned_to), formatEur(balances[r.patient_id!] ?? 0), lastContact(r).text])
+  const rows = matched.map((r) => [fullName(r), longDate(r.last_appointment_at), String(r.days_since_last_appointment ?? ''), practitionerName(r.default_practitioner_id), assigneeName(r.assigned_to), formatMoney(balances[r.patient_id!] ?? 0), lastContact(r).text])
   const csv = [header, ...rows].map((cols) => cols.map(csvEscape).join(',')).join('\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
   const a = document.createElement('a')

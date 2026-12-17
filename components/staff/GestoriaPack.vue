@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatWorked } from '../../utils/workday'
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { packAbsenceText, type PackPerson } from '../../utils/staffGestoriaPack'
 
 // The month's pack for the gestoría (owners): what they need to prepare the
@@ -108,7 +108,7 @@ const linkBtn = 'inline-flex h-9 items-center whitespace-nowrap rounded-ctl bord
                 <span v-if="!p.absences.length" class="text-ink-muted">—</span>
                 <span v-for="(a, i) in p.absences" :key="i" class="block text-[12.5px]">{{ packAbsenceText(a, t) }}</span>
               </td>
-              <td :class="td" class="whitespace-nowrap tabular-nums" data-cy="gestoria-pack-pay">{{ p.payCents === null ? '—' : formatEur(p.payCents) }}</td>
+              <td :class="td" class="whitespace-nowrap tabular-nums" data-cy="gestoria-pack-pay">{{ p.payCents === null ? '—' : formatMoney(p.payCents) }}</td>
             </tr>
           </tbody>
         </table>

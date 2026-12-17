@@ -10,7 +10,7 @@
 // one row per practitioner in their chart colour; picking a month also shows
 // what each had the month before, which is the step the curve shows. Left
 // out: the PDF button (no PDF on the app yet).
-import { formatEurFromAmount } from '../../../utils/billing'
+import { formatMoneyFromAmount } from '../../../utils/money'
 import { Line } from 'vue-chartjs'
 import '../../../utils/chartSetup'
 import { computePresetRange, monthKeysInRange, rangeBounds } from '../../../composables/useDateRangePresets'
@@ -233,7 +233,7 @@ const previousMonthLabel = computed(() => {
 })
 function previousNote(previous: number | null): string | null {
   if (previous == null || !previousMonthLabel.value) return null
-  return `${previousMonthLabel.value}: ${formatEurFromAmount(previous)}`
+  return `${previousMonthLabel.value}: ${formatMoneyFromAmount(previous)}`
 }
 </script>
 
@@ -267,7 +267,7 @@ function previousNote(previous: number | null): string | null {
             v-for="row in rows"
             :key="row.id"
             :title="row.label"
-            :value="formatEurFromAmount(row.total)"
+            :value="formatMoneyFromAmount(row.total)"
             :value-note="previousNote(row.previous)"
           >
             <template #leading>

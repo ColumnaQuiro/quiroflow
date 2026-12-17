@@ -1985,6 +1985,7 @@ export type Database = {
           rectificativa_prefix: string
           referral_program_enabled: boolean
           referral_reward_text: string | null
+          region: string
           referred_by_account_id: string | null
           product: string
           require_two_factor: boolean
@@ -2131,6 +2132,7 @@ export type Database = {
           rectificativa_prefix?: string
           referral_program_enabled?: boolean
           referral_reward_text?: string | null
+          region?: string
           referred_by_account_id?: string | null
           product?: string
           require_two_factor?: boolean
@@ -2278,6 +2280,7 @@ export type Database = {
           rectificativa_prefix?: string
           referral_program_enabled?: boolean
           referral_reward_text?: string | null
+          region?: string
           referred_by_account_id?: string | null
           product?: string
           require_two_factor?: boolean

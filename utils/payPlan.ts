@@ -1,4 +1,4 @@
-import { formatEur } from './billing'
+import { formatMoney } from './money'
 
 // What a team member earns in a month, from their pay plan (pay_plans) and
 // what happened that month. Every part is optional; a clinic combines the
@@ -80,13 +80,13 @@ export function visitPay(plan: Pick<PayPlan, 'visit_cents' | 'tier_mode' | 'tier
   if (!tiers.length || plan.tier_mode === 'bonus') {
     const base = visits * plan.visit_cents
     const bonuses = plan.tier_mode === 'bonus' ? tiers.filter((t) => visits >= t.from) : []
-    const parts = [plan.visit_cents ? `${visits} × ${formatEur(plan.visit_cents)}` : '', ...bonuses.map((t) => `${formatEur(t.cents)} (${t.from}+)`)].filter(Boolean)
+    const parts = [plan.visit_cents ? `${visits} × ${formatMoney(plan.visit_cents)}` : '', ...bonuses.map((t) => `${formatMoney(t.cents)} (${t.from}+)`)].filter(Boolean)
     return { cents: base + bonuses.reduce((s, t) => s + t.cents, 0), detail: parts.join(' + ') }
   }
   if (plan.tier_mode === 'reached') {
     const reached = [...tiers].reverse().find((t) => visits >= t.from)
     const rate = reached ? reached.cents : plan.visit_cents
-    return { cents: visits * rate, detail: `${visits} × ${formatEur(rate)}` }
+    return { cents: visits * rate, detail: `${visits} × ${formatMoney(rate)}` }
   }
   // 'band': visit number k is paid at the rate of the highest tier with from <= k.
   const bands: { count: number; rate: number }[] = []
@@ -99,7 +99,7 @@ export function visitPay(plan: Pick<PayPlan, 'visit_cents' | 'tier_mode' | 'tier
   }
   return {
     cents: bands.reduce((s, b) => s + b.count * b.rate, 0),
-    detail: bands.filter((b) => b.rate).map((b) => `${b.count} × ${formatEur(b.rate)}`).join(' + '),
+    detail: bands.filter((b) => b.rate).map((b) => `${b.count} × ${formatMoney(b.rate)}`).join(' + '),
   }
 }
 
@@ -108,11 +108,11 @@ export function computePay(plan: PayPlan, facts: PayFacts): { lines: PayLine[]; 
   const v = visitPay(plan, facts.visits)
   const lines: PayLine[] = [
     { key: 'base' as const, cents: plan.base_cents, detail: '' },
-    { key: 'payments' as const, cents: pct(facts.paymentsCents, plan.payments_pct), detail: plan.payments_pct ? `${fmtPct(plan.payments_pct)} × ${formatEur(facts.paymentsCents)}` : '' },
-    { key: 'sessions' as const, cents: pct(facts.sessionValueCents, plan.sessions_pct), detail: plan.sessions_pct ? `${fmtPct(plan.sessions_pct)} × ${formatEur(facts.sessionValueCents)}` : '' },
+    { key: 'payments' as const, cents: pct(facts.paymentsCents, plan.payments_pct), detail: plan.payments_pct ? `${fmtPct(plan.payments_pct)} × ${formatMoney(facts.paymentsCents)}` : '' },
+    { key: 'sessions' as const, cents: pct(facts.sessionValueCents, plan.sessions_pct), detail: plan.sessions_pct ? `${fmtPct(plan.sessions_pct)} × ${formatMoney(facts.sessionValueCents)}` : '' },
     { key: 'visits' as const, cents: v.cents, detail: v.detail },
-    { key: 'new_patients' as const, cents: facts.newPatients * plan.new_patient_cents, detail: plan.new_patient_cents ? `${facts.newPatients} × ${formatEur(plan.new_patient_cents)}` : '' },
-    { key: 'sales' as const, cents: pct(facts.salesCents, plan.sales_pct), detail: plan.sales_pct ? `${fmtPct(plan.sales_pct)} × ${formatEur(facts.salesCents)}` : '' },
+    { key: 'new_patients' as const, cents: facts.newPatients * plan.new_patient_cents, detail: plan.new_patient_cents ? `${facts.newPatients} × ${formatMoney(plan.new_patient_cents)}` : '' },
+    { key: 'sales' as const, cents: pct(facts.salesCents, plan.sales_pct), detail: plan.sales_pct ? `${fmtPct(plan.sales_pct)} × ${formatMoney(facts.salesCents)}` : '' },
   ].filter((l) => l.cents !== 0)
   return { lines, totalCents: lines.reduce((s, l) => s + l.cents, 0) }
 }

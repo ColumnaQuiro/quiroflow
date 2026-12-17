@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import type { PanelPractitionerRow } from '../../composables/usePanelFigures'
 
 // "Por profesional": each practitioner's visits and takings for the Panel's
@@ -43,7 +43,7 @@ const named = computed(() =>
       <div v-for="r in named" :key="r.id ?? 'none'" class="flex items-center gap-3.5 border-b border-line-row py-[11px] text-[13.5px]">
         <span class="min-w-0 flex-1 truncate text-ink-900">{{ r.name }}</span>
         <span class="w-[54px] text-right tabular-nums text-ink-900">{{ r.visits }}</span>
-        <span class="w-[88px] text-right tabular-nums" :class="r.collectedCents > 0 ? 'text-ink-900' : 'text-ink-faint'">{{ formatEur(r.collectedCents) }}</span>
+        <span class="w-[88px] text-right tabular-nums" :class="r.collectedCents > 0 ? 'text-ink-900' : 'text-ink-faint'">{{ formatMoney(r.collectedCents) }}</span>
       </div>
     </div>
   </section>

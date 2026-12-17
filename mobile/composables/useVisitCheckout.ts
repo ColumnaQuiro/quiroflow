@@ -1,4 +1,4 @@
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { checkoutDefaultChoice } from '../../utils/bonoOrder'
 import { specialBonoPriceCents } from '../../utils/bonoSale'
 import { openingPaymentRows, splitPaymentCents, type SplitPart } from '../../utils/visitCharging'
@@ -121,7 +121,7 @@ export function useVisitCheckout(opts: {
   function bonoRateLabel(p: { price_cents: number; sessions_total: number; charged_at_purchase?: boolean }) {
     if (!p.sessions_total) return '—'
     if (p.charged_at_purchase) return t('already paid', 'ya pagado')
-    return formatEur(bonoVisitChargeCents(p))
+    return formatMoney(bonoVisitChargeCents(p))
   }
 
   const processing = ref(false)
@@ -376,20 +376,20 @@ export function useVisitCheckout(opts: {
     if (splitting.value) {
       const name = (key: string) => (paymentMethods.value.find((m) => m.key === key)?.name ?? key).toLowerCase()
       return [
-        ...(creditCents.value > 0 ? [t(`${formatEur(creditCents.value)} from credit`, `${formatEur(creditCents.value)} del saldo`)] : []),
-        ...split.value.rows.map((r) => t(`${formatEur(r.cents)} by ${name(r.method)}`, `${formatEur(r.cents)} en ${name(r.method)}`)),
+        ...(creditCents.value > 0 ? [t(`${formatMoney(creditCents.value)} from credit`, `${formatMoney(creditCents.value)} del saldo`)] : []),
+        ...split.value.rows.map((r) => t(`${formatMoney(r.cents)} by ${name(r.method)}`, `${formatMoney(r.cents)} en ${name(r.method)}`)),
       ].join(' + ')
     }
     // The method is the one ticked in the list just above; the button says the amount.
-    if (creditCents.value > 0 && restCents.value === 0) return t(`${formatEur(creditCents.value)} from credit`, `${formatEur(creditCents.value)} con saldo a favor`)
+    if (creditCents.value > 0 && restCents.value === 0) return t(`${formatMoney(creditCents.value)} from credit`, `${formatMoney(creditCents.value)} con saldo a favor`)
     if (creditCents.value > 0) {
       const methodName = (paymentMethods.value.find((m) => m.key === checkoutMethod.value)?.name ?? checkoutMethod.value).toLowerCase()
       return t(
-        `${formatEur(creditCents.value)} from credit + ${formatEur(restCents.value)} by ${methodName}`,
-        `${formatEur(creditCents.value)} del saldo + ${formatEur(restCents.value)} en ${methodName}`,
+        `${formatMoney(creditCents.value)} from credit + ${formatMoney(restCents.value)} by ${methodName}`,
+        `${formatMoney(creditCents.value)} del saldo + ${formatMoney(restCents.value)} en ${methodName}`,
       )
     }
-    return formatEur(moneyCents.value)
+    return formatMoney(moneyCents.value)
   })
   const checkoutLabel = computed(() => {
     if (saving.value || processing.value) return t('Processing…', 'Procesando…')
@@ -403,9 +403,9 @@ export function useVisitCheckout(opts: {
     }
     if (moneyCents.value === 0) return t('Process · add a service', 'Procesar · añade un servicio')
     if (!splitOk.value) return t('Process · check the amounts', 'Procesar · revisa los importes')
-    if (creditCents.value > 0 && restCents.value === 0) return t(`Process · ${formatEur(creditCents.value)} from credit`, `Procesar · ${formatEur(creditCents.value)} del saldo`)
-    if (creditCents.value > 0) return t(`Process · ${formatEur(creditCents.value)} credit, charge ${formatEur(restCents.value)}`, `Procesar · ${formatEur(creditCents.value)} de saldo, cobrar ${formatEur(restCents.value)}`)
-    return t(`Process · charge ${formatEur(moneyCents.value)}`, `Procesar · cobrar ${formatEur(moneyCents.value)}`)
+    if (creditCents.value > 0 && restCents.value === 0) return t(`Process · ${formatMoney(creditCents.value)} from credit`, `Procesar · ${formatMoney(creditCents.value)} del saldo`)
+    if (creditCents.value > 0) return t(`Process · ${formatMoney(creditCents.value)} credit, charge ${formatMoney(restCents.value)}`, `Procesar · ${formatMoney(creditCents.value)} de saldo, cobrar ${formatMoney(restCents.value)}`)
+    return t(`Process · charge ${formatMoney(moneyCents.value)}`, `Procesar · cobrar ${formatMoney(moneyCents.value)}`)
   })
 
   /** Does what is chosen. True when it went through. */

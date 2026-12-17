@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEurFromAmount } from '~/utils/billing'
+import { formatMoneyFromAmount } from '~/utils/money'
 import { Line } from 'vue-chartjs'
 import '~/utils/chartSetup'
 import { computePresetRange, monthKeysInRange, rangeBounds } from '~/composables/useDateRangePresets'
@@ -230,7 +230,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           <ul class="mt-2 space-y-1.5 text-[13px]">
             <li v-for="row in totalsByPractitioner" :key="row.id" class="flex items-center justify-between">
               <span class="text-ink-600">{{ row.label }}</span>
-              <span class="tabular-nums font-normal text-ink-900">{{ formatEurFromAmount(row.total) }}</span>
+              <span class="tabular-nums font-normal text-ink-900">{{ formatMoneyFromAmount(row.total) }}</span>
             </li>
           </ul>
         </ReportsModule>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur, formatEurFromAmount } from '~/utils/billing'
+import { formatMoney, formatMoneyFromAmount } from '~/utils/money'
 import {
   planPracticeHubBonos,
   type BonoCandidate,
@@ -405,7 +405,7 @@ function reset() {
 
 // In the app's own format ("180,00 €"), not "€180.00".
 function formatEuros(cents: number): string {
-  return formatEur(cents)
+  return formatMoney(cents)
 }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
@@ -558,8 +558,8 @@ const introNotes = computed(() => [
             &middot;
             {{
               t(
-                `${m.visitsLeft} left implies ${formatEurFromAmount(m.impliedBalance)}, PracticeHub says ${formatEurFromAmount(m.statedBalance)}`,
-                `${m.visitsLeft} restantes implican ${formatEurFromAmount(m.impliedBalance)}; PracticeHub indica ${formatEurFromAmount(m.statedBalance)}`,
+                `${m.visitsLeft} left implies ${formatMoneyFromAmount(m.impliedBalance)}, PracticeHub says ${formatMoneyFromAmount(m.statedBalance)}`,
+                `${m.visitsLeft} restantes implican ${formatMoneyFromAmount(m.impliedBalance)}; PracticeHub indica ${formatMoneyFromAmount(m.statedBalance)}`,
               )
             }}
             <span class="tabular-nums text-warning-text/70">#{{ m.phPackageId }}</span>

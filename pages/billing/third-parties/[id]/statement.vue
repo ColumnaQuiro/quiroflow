@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { fetchAllRows } from '~/composables/useFetchAllRows'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 
 // The statement (liquidación) a clinic sends a third party: every visit
 // charged to it in a period, with the patient's policy and authorisation as
@@ -113,13 +113,13 @@ useHead({ title: computed(() => `${t('Statement', 'Liquidación')} · ${thirdPar
             <td class="py-1.5 pr-3">{{ c.policy_number ?? '' }}</td>
             <td class="py-1.5 pr-3">{{ c.authorization_number ?? '' }}</td>
             <td class="py-1.5 pr-3">{{ c.description }}</td>
-            <td class="py-1.5 text-right tabular-nums">{{ formatEur(c.amount_cents) }}</td>
+            <td class="py-1.5 text-right tabular-nums">{{ formatMoney(c.amount_cents) }}</td>
           </tr>
         </tbody>
         <tfoot>
           <tr class="border-t-2 border-black font-semibold">
             <td colspan="6" class="py-2">{{ t(`Total · ${charges.length} visit(s)`, `Total · ${charges.length} visita(s)`) }}</td>
-            <td class="py-2 text-right tabular-nums" data-cy="tp-statement-total">{{ formatEur(total) }}</td>
+            <td class="py-2 text-right tabular-nums" data-cy="tp-statement-total">{{ formatMoney(total) }}</td>
           </tr>
         </tfoot>
       </table>

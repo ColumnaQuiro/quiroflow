@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { carePlanCadenceLabel } from '../../utils/carePlanCadence'
 import { maintenancePreset } from '../../utils/planRenewal'
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { installmentOptionLabel } from '../../utils/bonoInstallments'
 
 // "Revisión": the patient's care plan is ending (utils/planRenewal.ts), so
@@ -126,7 +126,7 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
         <label v-if="offerMembership && membership" class="mt-2 flex items-start gap-2.5 rounded-ctl border border-line bg-surface p-3 text-[13.5px] text-ink-900">
           <input v-model="withMembership" type="checkbox" class="mt-0.5 h-4 w-4 accent-brand" data-cy="plan-renewal-membership" />
           <span>
-            <strong>{{ membership.name }}</strong> · {{ formatEur(membership.price_cents) }}{{ membershipPeriod }}
+            <strong>{{ membership.name }}</strong> · {{ formatMoney(membership.price_cents) }}{{ membershipPeriod }}
             <span class="block text-[12px] text-ink-muted">{{ activeMembershipId ? t('They already have it: the plan is paid by it.', 'Ya la tiene: el plan se paga con ella.') : t("The clinic's membership. Collected as usual, in Money.", 'La membresía de la clínica. Se cobra como siempre, en Dinero.') }}</span>
           </span>
         </label>
@@ -142,8 +142,8 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
           </label>
           <label v-if="canSellBono && packageId && !membershipChosen && packageOptions.length" class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Paid', 'Forma de pago') }}
             <select v-model.number="installments" :class="field" class="w-56" data-cy="plan-renewal-bono-installments">
-              <option :value="1">{{ t(`At once · ${formatEur(packages.find((x) => x.id === packageId)?.price_cents ?? 0)}`, `En un pago · ${formatEur(packages.find((x) => x.id === packageId)?.price_cents ?? 0)}`) }}</option>
-              <option v-for="o in packageOptions" :key="o.installments" :value="o.installments">{{ installmentOptionLabel(o, formatEur, t) }}</option>
+              <option :value="1">{{ t(`At once · ${formatMoney(packages.find((x) => x.id === packageId)?.price_cents ?? 0)}`, `En un pago · ${formatMoney(packages.find((x) => x.id === packageId)?.price_cents ?? 0)}`) }}</option>
+              <option v-for="o in packageOptions" :key="o.installments" :value="o.installments">{{ installmentOptionLabel(o, formatMoney, t) }}</option>
             </select>
           </label>
         </div>

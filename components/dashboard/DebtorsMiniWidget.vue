@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import type { UnpaidBono } from '../../composables/useUnpaidBonos'
 defineProps<{ dateRange?: unknown; practitionerId?: string; clinicId?: string }>()
 
@@ -21,7 +21,7 @@ function patientName(p: UnpaidBono) {
   return p.patients ? fullNameOf(p.patients) : t('Unknown patient', 'Paciente desconocido')
 }
 function euros(cents: number) {
-  return `${formatEur(cents)}`
+  return `${formatMoney(cents)}`
 }
 </script>
 

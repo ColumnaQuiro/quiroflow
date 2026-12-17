@@ -316,13 +316,25 @@ export interface SplitPart {
   amount: string
 }
 
-// "20", "20,5", "20,50 €", "20.50" to cents; empty is 0, anything else NaN.
-// The same reading as utils/appointmentTypes parseEurosToCents, kept here
-// because this file imports nothing by value (see the top).
+// "20", "20,5", "20,50 €", "20.50", "$1,020.50" to cents; empty is 0,
+// anything else NaN. The same reading as utils/appointmentTypes
+// parseEurosToCents, kept here because this file imports nothing by value
+// (see the top).
 function typedCents(text: string): number {
-  const raw = text.replace(/€/g, '').replace(/\s/g, '')
+  const raw = text.replace(/[€$]/g, '').replace(/\s/g, '')
   if (raw === '') return 0
-  const normal = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : /^\d+\.\d{1,2}$/.test(raw) ? raw : raw.replace(/\./g, '')
+  const comma = raw.lastIndexOf(',')
+  const point = raw.lastIndexOf('.')
+  const normal =
+    comma >= 0 && point >= 0
+      ? comma > point
+        ? raw.replace(/\./g, '').replace(',', '.')
+        : raw.replace(/,/g, '')
+      : comma >= 0
+        ? raw.replace(',', '.')
+        : /^\d+\.\d{1,2}$/.test(raw)
+          ? raw
+          : raw.replace(/\./g, '')
   if (!/^\d+(\.\d{1,2})?$/.test(normal)) return Number.NaN
   return Math.round(parseFloat(normal) * 100)
 }

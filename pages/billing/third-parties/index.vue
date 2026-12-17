@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { fetchAllRows } from '~/composables/useFetchAllRows'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { AGE_BUCKETS, ageBucketLabel, agedOutstanding, thirdPartyKindLabel, type AgedTotals } from '~/utils/thirdParties'
 
 // What each third party owes the clinic, aged by the date of the visit
@@ -71,7 +71,7 @@ const totals = computed<AgedTotals>(() => agedOutstanding(charges.value, today.v
       <p v-if="loadError" role="alert" class="mb-4 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13px] text-danger-text">{{ loadError }}</p>
       <div class="rounded-card border border-line bg-surface p-4 shadow-card">
         <UiSkeleton v-if="loading" class="my-1.5 h-6 w-32 rounded-ctlSm" />
-        <p v-else class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="tp-aged-total">{{ formatEur(totals.total) }}</p>
+        <p v-else class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="tp-aged-total">{{ formatMoney(totals.total) }}</p>
         <p class="mt-0.5 text-[12px] text-ink-muted2">{{ t('Owed by third parties, not by patients', 'Pendiente de terceros, no de pacientes') }}</p>
       </div>
 
@@ -101,8 +101,8 @@ const totals = computed<AgedTotals>(() => agedOutstanding(charges.value, today.v
                 <NuxtLink :to="`/billing/third-parties/${r.id}`" class="font-normal text-ink-900 hover:text-brand-text" data-cy="tp-aged-name">{{ r.name }}</NuxtLink>
                 <span class="block text-[11.5px] text-ink-muted2">{{ thirdPartyKindLabel(r.kind, t) }}</span>
               </td>
-              <td v-for="b in AGE_BUCKETS" :key="b" class="whitespace-nowrap px-4 py-2.5 text-right tabular-nums" :class="r.aged[b] ? 'text-ink-900' : 'text-ink-faint2'">{{ formatEur(r.aged[b]) }}</td>
-              <td class="whitespace-nowrap px-4 py-2.5 text-right tabular-nums font-normal text-ink-900" data-cy="tp-aged-row-total">{{ formatEur(r.aged.total) }}</td>
+              <td v-for="b in AGE_BUCKETS" :key="b" class="whitespace-nowrap px-4 py-2.5 text-right tabular-nums" :class="r.aged[b] ? 'text-ink-900' : 'text-ink-faint2'">{{ formatMoney(r.aged[b]) }}</td>
+              <td class="whitespace-nowrap px-4 py-2.5 text-right tabular-nums font-normal text-ink-900" data-cy="tp-aged-row-total">{{ formatMoney(r.aged.total) }}</td>
             </tr>
           </tbody>
         </table>

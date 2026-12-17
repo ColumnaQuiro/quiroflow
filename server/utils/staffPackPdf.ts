@@ -1,13 +1,15 @@
 import { formatWorked } from '~/utils/workday'
 import { packAbsenceText, payLineLabel, type PackPerson } from '~/utils/staffGestoriaPack'
+import { formatMoney, type MoneyCurrency } from '~/utils/money'
 
 // The gestoría pack as a PDF to read: one block per person, employees first
 // and autónomos/socios apart. pdfkit is imported inside the function, not at
 // the top: everything under server/utils is evaluated on every cold start.
-const eur = (cents: number) => `${(cents / 100).toFixed(2).replace('.', ',')} €`
+// Amounts in the account's currency (accounts.region): "45,00 €", or "$45.00".
+const money = (cents: number, currency: MoneyCurrency) => (currency === 'USD' ? formatMoney(cents, { currency }) : `${(cents / 100).toFixed(2).replace('.', ',')} €`)
 const num = (n: number) => String(n).replace('.', ',')
 
-export async function staffPackPdf(pack: { employees: PackPerson[]; others: PackPerson[] }, month: string, employer: { name: string; taxId: string | null }): Promise<Buffer> {
+export async function staffPackPdf(pack: { employees: PackPerson[]; others: PackPerson[] }, month: string, employer: { name: string; taxId: string | null }, currency: MoneyCurrency = 'EUR'): Promise<Buffer> {
   const { default: PDFDocument } = await import('pdfkit')
   const monthName = new Date(`${month}-15T12:00:00Z`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' })
   return new Promise((resolve, reject) => {
@@ -33,8 +35,8 @@ export async function staffPackPdf(pack: { employees: PackPerson[]; others: Pack
       if (employee) doc.text(`Vacaciones este mes: ${num(p.holidayDaysThisMonth)} días · Le quedan este año: ${p.holidayDaysLeft === null ? '—' : num(p.holidayDaysLeft)} días`)
       doc.text(`Ausencias: ${p.absences.length ? p.absences.map((a) => packAbsenceText(a)).join('; ') : 'ninguna'}`)
       if (p.payCents !== null) {
-        doc.text(`${employee ? 'Retribución variable' : 'A facturar'}: ${eur(p.payCents)}`)
-        for (const l of p.payLines) doc.text(`   ${payLineLabel(l.key)}: ${eur(l.cents)}${l.detail ? ` (${l.detail})` : ''}`)
+        doc.text(`${employee ? 'Retribución variable' : 'A facturar'}: ${money(p.payCents, currency)}`)
+        for (const l of p.payLines) doc.text(`   ${payLineLabel(l.key)}: ${money(l.cents, currency)}${l.detail ? ` (${l.detail})` : ''}`)
       }
       if (p.contractChanges.length) doc.text(`Cambios de contrato: ${p.contractChanges.join('; ')}`)
       doc.moveDown(0.8)

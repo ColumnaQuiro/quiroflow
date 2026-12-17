@@ -1,5 +1,6 @@
 import { stripeClientFor } from '~/server/utils/stripe'
 import { raiseInvoice } from '~/utils/raiseInvoice'
+import { currencyForRegion, stripeCurrency } from '~/utils/money'
 
 // The cancellation fee, as the cancel step asks for it, or the missed-
 // appointment fee for a no-show (kind: 'missed'): added to the patient's
@@ -42,7 +43,7 @@ export default defineEventHandler(async (event) => {
   if (!missed && appt.status !== 'cancelled') throw createError({ statusCode: 409, statusMessage: 'Only a cancelled appointment carries a cancellation fee' })
   if (missed && appt.status !== 'no_show') throw createError({ statusCode: 409, statusMessage: 'Only a missed appointment carries a missed-appointment fee' })
 
-  const { data: account } = await supabase.from('accounts').select('cancellation_fee_cents, missed_appointment_fee_cents, stripe_connect_account_id').eq('id', teamMember.account_id).maybeSingle()
+  const { data: account } = await supabase.from('accounts').select('cancellation_fee_cents, missed_appointment_fee_cents, stripe_connect_account_id, region').eq('id', teamMember.account_id).maybeSingle()
   const feeCents = (missed ? account?.missed_appointment_fee_cents : account?.cancellation_fee_cents) ?? 0
   if (!account || feeCents <= 0) throw createError({ statusCode: 400, statusMessage: missed ? 'No missed-appointment fee is configured' : 'No cancellation fee is configured' })
   const description = missed ? 'Missed appointment fee' : 'Cancellation fee'
@@ -69,7 +70,8 @@ export default defineEventHandler(async (event) => {
     const intent = await stripe.paymentIntents.create(
       {
         amount: feeCents,
-        currency: 'eur',
+        // The clinic's currency (accounts.region): euros, or dollars in the US.
+        currency: stripeCurrency(currencyForRegion(account.region)),
         customer: customer.stripe_customer_id,
         payment_method: customer.default_payment_method_id,
         off_session: true,

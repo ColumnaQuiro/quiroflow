@@ -13,7 +13,9 @@ import { normalizeSearchTerm } from '~/utils/searchText'
 //
 // Below lg it becomes a bottom sheet. A popover anchored under the trigger has
 // nowhere to go on a 844px-tall phone once the keyboard is up.
-const props = withDefaults(defineProps<{ id: string; describedBy?: string; dial?: boolean }>(), { describedBy: undefined, dial: true })
+// `only`: the countries to offer, when the region allows fewer than all of
+// them (the sign-up's "United States" offers just that one).
+const props = withDefaults(defineProps<{ id: string; describedBy?: string; dial?: boolean; only?: string[] | null; exclude?: string[] | null }>(), { describedBy: undefined, dial: true, only: null, exclude: null })
 
 const model = defineModel<string>({ required: true })
 
@@ -29,13 +31,17 @@ const root = ref<HTMLElement | null>(null)
 
 const selected = computed(() => countryByCode(model.value))
 
+const pool = computed(() =>
+  COUNTRIES_BY_NAME.filter((c) => (!props.only || props.only.includes(c.code)) && !props.exclude?.includes(c.code)),
+)
+
 const results = computed(() => {
   const term = normalizeSearchTerm(query.value)
-  if (!term) return COUNTRIES_BY_NAME
+  if (!term) return pool.value
   // Dial codes are searched with and without the +, because nobody types the
   // plus when they are hunting for "34".
   const bare = term.replace(/^\+/, '')
-  return COUNTRIES_BY_NAME.filter(
+  return pool.value.filter(
     (c) => normalizeSearchTerm(c.name).includes(term) || c.dial.replace(/^\+/, '').startsWith(bare) || normalizeSearchTerm(c.code) === term,
   )
 })
@@ -48,7 +54,7 @@ async function openList() {
   if (open.value) return
   open.value = true
   query.value = ''
-  activeIndex.value = Math.max(0, COUNTRIES_BY_NAME.findIndex((c) => c.code === model.value))
+  activeIndex.value = Math.max(0, pool.value.findIndex((c) => c.code === model.value))
   await nextTick()
   search.value?.focus()
   scrollActiveIntoView()

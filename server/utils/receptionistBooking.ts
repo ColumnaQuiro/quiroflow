@@ -791,9 +791,9 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
         const asked = await requestDeposit(writer, getRequestURL(ctx.event).origin, appointmentId)
         if (asked) {
           await markLinkSent(writer, appointmentId)
-          const words = (language: 'es' | 'en') => depositLinkText({ amountCents: asked.amountCents, link: asked.payLink, dueAt: asked.dueAt, timeZone: ctx.timeZone, language })
+          const words = (language: 'es' | 'en') => depositLinkText({ amountCents: asked.amountCents, link: asked.payLink, dueAt: asked.dueAt, timeZone: ctx.timeZone, language, currency: type.deposit?.currency })
           deposit = { link: asked.payLink, words: { es: words('es'), en: words('en') } }
-          depositLine = depositBookedLine({ amountCents: asked.amountCents, link: asked.payLink, dueAt: asked.dueAt, timeZone: ctx.timeZone })
+          depositLine = depositBookedLine({ amountCents: asked.amountCents, link: asked.payLink, dueAt: asked.dueAt, timeZone: ctx.timeZone, currency: type.deposit?.currency })
         }
       } catch (err) {
         console.error(`[receptionist] could not ask for the deposit on ${appointmentId}:`, (err as Error)?.message ?? err)

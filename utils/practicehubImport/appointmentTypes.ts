@@ -1,5 +1,5 @@
 import { TYPE_STAGES } from '~/utils/appointmentTypes'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { practiceHubPriceToWrite, practiceHubTypePrice, practiceHubUnpricedTypesWarning, type PracticeHubBillableItem } from '~/utils/practicehubTypePrices'
 import { practiceHubTypeMatches, practiceHubTypesHere, readAllForAccount } from '~/utils/practicehubImport/appointments'
 import { practiceHubList, type PracticeHubPlan, type PracticeHubStepPlanner } from '~/utils/practicehubImport/types'
@@ -177,8 +177,8 @@ export const planAppointmentTypes: PracticeHubStepPlanner = async (ctx, snapshot
   const toRelink = candidates.reduce((sum, c) => sum + c.relinkIds.length, 0)
 
   const priceLabel = (c: TypeCandidate) => {
-    if (c.priceToWrite !== null) return formatEur(c.priceToWrite)
-    if (c.ourPriceCents) return t(`${formatEur(c.ourPriceCents)} (kept)`, `${formatEur(c.ourPriceCents)} (se mantiene)`)
+    if (c.priceToWrite !== null) return formatMoney(c.priceToWrite)
+    if (c.ourPriceCents) return t(`${formatMoney(c.ourPriceCents)} (kept)`, `${formatMoney(c.ourPriceCents)} (se mantiene)`)
     return '—'
   }
   // The stage's name as Settings › Appointment types shows it, not its key.

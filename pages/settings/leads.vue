@@ -328,7 +328,7 @@ const chip = 'inline-flex h-6 items-center gap-1.5 rounded-ctlSm bg-surface-subt
                 </span>
                 <span class="flex items-center gap-2.5" :class="hint">
                   <input id="lead-value" v-model="defaultValue" inputmode="decimal" :placeholder="t('None', 'Ninguno')" :class="[inputClass, 'w-[120px] text-right']" data-test="default-lead-value" @change="saveDefaultValue" />
-                  €
+                  {{ currencySymbol() }}
                 </span>
               </div>
               <div :class="row" data-cy="lead-alerts-moved">

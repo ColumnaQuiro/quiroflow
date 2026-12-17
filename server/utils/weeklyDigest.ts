@@ -6,6 +6,7 @@ import { stockStatus } from '~/utils/products'
 import { sendResendEmail } from '~/server/utils/resend'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, nextDate, startOfLocalDate } from '~/utils/clinicClock'
 import { digestDue, digestEmailHtml, digestPushBody, digestWeek, type DigestPayment, type DigestWeek } from '~/utils/weeklyDigest'
+import { currencyForRegion } from '~/utils/money'
 
 // The owner's Monday summary of last week: an email and a push to each owner
 // who has not switched it off (Avisos > Resumen semanal, the
@@ -112,13 +113,15 @@ export async function sendOwnerWeeklyDigests(service: Service, origin: string, n
         allRows<{ outstanding_cents: number | null }>((a, b) => service.from('patient_live_balances').select('outstanding_cents').eq('account_id', accountId).gt('outstanding_cents', 0).order('patient_id').range(a, b) as never),
         service.from('appointments').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('status', 'booked').is('deleted_at', null).gte('starts_at', at(today).toISOString()).lt('starts_at', at(nextWeekEnd).toISOString()),
         service.from('payment_methods').select('key, name').eq('account_id', accountId),
-        service.from('accounts').select('name').eq('id', accountId).maybeSingle(),
+        service.from('accounts').select('name, region').eq('id', accountId).maybeSingle(),
       ])
       const names = new Map(((methods.data as { key: string; name: string }[] | null) ?? []).map((m) => [m.key, m.name]))
       const clinicName = (account.data as { name: string | null } | null)?.name || clinic.name
       const label = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' })
       const digest = {
         clinicName,
+        // Every amount in the account's currency (accounts.region).
+        currency: currencyForRegion((account.data as { region: string | null } | null)?.region),
         weekLabel: `${label(weekStart)} – ${label(previousDate(today))}`,
         thisWeek,
         lastWeek,

@@ -60,7 +60,7 @@ const TONE: Record<AlertChipKind, string> = {
 }
 
 const glyph = computed(() => GLYPH[props.kind])
-const shown = computed(() => props.text ?? (props.kind === 'owes' ? '€' : null))
+const shown = computed(() => props.text ?? (props.kind === 'owes' ? currencySymbol() : null))
 const box = computed(() => {
   const s = props.size
   return {

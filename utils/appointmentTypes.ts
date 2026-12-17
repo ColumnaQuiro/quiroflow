@@ -1,3 +1,4 @@
+import { formatMoneyPlain, moneyCurrency, type MoneyCurrency } from './money'
 // The rules an appointment type is held to, and the order types are listed
 // in -- shared by Settings -> Appointment Types and everything that offers a
 // type to pick from.
@@ -26,33 +27,43 @@ export const DURATION_MIN = 5
 export const DURATION_MAX = 480
 
 /**
- * Euros as typed in Spain -- "60", "60,5", "60,00", "1.234,50" -- to cents.
- * Also takes a point as the decimal separator when there is exactly one and
- * it is followed by one or two digits, because "60.00" is what a number field
- * or a paste from elsewhere produces.
+ * An amount as typed -- "60", "60,5", "60,00", "1.234,50", and in a US clinic
+ * "$60", "1,234.50" -- to cents. A currency sign is ignored. The reading:
+ *
+ * - With both separators, the last one is the decimal: "1.234,50" and
+ *   "1,234.50" are the same amount.
+ * - A comma alone is the decimal ("60,5"). In dollars, a comma that only
+ *   groups thousands ("1,234") is read as that; in euros "12,345" stays a
+ *   mistake (three decimals), not twelve thousand.
+ * - A point alone is the decimal when one or two digits follow it ("60.00",
+ *   what a number field or a paste produces), and groups thousands otherwise.
  *
  * null: left empty. NaN: not an amount.
  */
-export function parseEurosToCents(text: string): number | null {
-  const raw = text.replace(/€/g, '').replace(/\s/g, '')
+export function parseEurosToCents(text: string, currency: MoneyCurrency = moneyCurrency()): number | null {
+  const raw = text.replace(/[€$]/g, '').replace(/\s/g, '')
   if (raw === '') return null
-  let normal: string
-  if (raw.includes(',')) {
-    // Comma is the decimal separator; points are thousands.
-    normal = raw.replace(/\./g, '').replace(',', '.')
-  } else if (/^\d+\.\d{1,2}$/.test(raw)) {
-    normal = raw
-  } else {
-    normal = raw.replace(/\./g, '')
-  }
+  const normal = normalAmount(raw, currency)
   if (!/^-?\d+(\.\d{1,2})?$/.test(normal)) return Number.NaN
   return Math.round(parseFloat(normal) * 100)
 }
 
-/** Cents to what the price field shows: "60,00", no currency sign. */
+/** parseEurosToCents's reading of the separators, to a plain "1234.50". */
+function normalAmount(raw: string, currency: MoneyCurrency): string {
+  const comma = raw.lastIndexOf(',')
+  const point = raw.lastIndexOf('.')
+  if (comma >= 0 && point >= 0) {
+    return comma > point ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(/,/g, '')
+  }
+  if (comma >= 0) return currency === 'USD' && /^-?\d{1,3}(,\d{3})+$/.test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.')
+  if (/^-?\d+\.\d{1,2}$/.test(raw)) return raw
+  return raw.replace(/\./g, '')
+}
+
+/** Cents to what the price field shows: "60,00" (or "60.00" in dollars), no currency sign. */
 export function centsToInput(cents: number | null | undefined): string {
   if (cents == null) return ''
-  return (cents / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })
+  return formatMoneyPlain(cents)
 }
 
 /**

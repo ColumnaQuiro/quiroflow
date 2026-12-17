@@ -1,4 +1,5 @@
 import { uiLocaleTag, type UiLanguage } from './uiLanguage'
+import { formatMoney } from './money'
 // The dashboard as the components draw it: every figure already worded.
 
 export type GrowthTone = 'positive' | 'negative' | 'neutral'
@@ -168,15 +169,12 @@ const STAGE_TITLES: Record<string, [string, string]> = {
   converted: ['Converted', 'Convertido'],
 }
 
-// es-ES whatever the interface language, as the server formatted it before:
-// the clinics are in Spain and "1.480 €" is how their money is written.
+// In the clinic's currency and its own way of writing it, whatever the
+// interface language, as the server formatted it before: "1.480 €" for a
+// Spanish clinic, "$1,480" for a US one (utils/money.ts).
 function euros(cents: number | null) {
   if (cents === null) return null
-  return new Intl.NumberFormat('es-ES', {
-    style: 'currency',
-    currency: 'EUR',
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-  }).format(cents / 100)
+  return formatMoney(cents, { trimZeroCents: true })
 }
 
 /** The payload, worded in the staff member's language. */
@@ -217,7 +215,7 @@ export function growthDashboardView(p: GrowthDashboardPayload, t: T, lang: UiLan
   kpis.push({
     key: 'revenue',
     label: t('Revenue attributed', 'Ingresos atribuidos'),
-    value: euros(p.revenueCents) ?? '0 €',
+    value: euros(p.revenueCents) ?? formatMoney(0, { trimZeroCents: true }),
     delta: t('Estimated value of converted leads', 'Valor estimado de los leads convertidos'),
     tone: 'neutral',
   })

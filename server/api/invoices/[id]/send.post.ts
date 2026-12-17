@@ -1,3 +1,5 @@
+import { formatMoney } from '~/utils/money'
+
 export default defineEventHandler(async (event) => {
   const invoiceId = getRouterParam(event, 'id')
   const { supabase } = await requirePermission(event, 'billing_access')
@@ -12,13 +14,14 @@ export default defineEventHandler(async (event) => {
 
   const pdf = await generateInvoicePdf(data)
 
-  // Spanish and in euros the Spanish way ("45,00 €"): these go to patients.
-  // A line's description is typed by staff, so it is escaped like the body.
-  const eur = (cents: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(cents / 100)
+  // Spanish, and in the account's currency written its own way ("45,00 €",
+  // "$45.00"): these go to patients. A line's description is typed by staff,
+  // so it is escaped like the body.
+  const money = (cents: number) => formatMoney(cents, { currency: data.currency })
   const rows = data.lineItems
     .map(
       (l) =>
-        `<tr><td style="padding:4px 8px">${escapeHtml(l.description)}</td><td style="padding:4px 8px;text-align:right">${l.quantity}</td><td style="padding:4px 8px;text-align:right">${eur(l.price_cents * l.quantity)}</td></tr>`,
+        `<tr><td style="padding:4px 8px">${escapeHtml(l.description)}</td><td style="padding:4px 8px;text-align:right">${l.quantity}</td><td style="padding:4px 8px;text-align:right">${money(l.price_cents * l.quantity)}</td></tr>`,
     )
     .join('')
 
@@ -45,7 +48,7 @@ export default defineEventHandler(async (event) => {
         <thead><tr><th align="left">Concepto</th><th align="right">Cant.</th><th align="right">Total</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      <p style="margin-top:16px"><strong>Total: ${eur(data.totalCents)}</strong></p>
+      <p style="margin-top:16px"><strong>Total: ${money(data.totalCents)}</strong></p>
     </div>
   `
 

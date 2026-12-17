@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { quarterBounds, type IvaLine } from '~/utils/gestoriaExport'
 
 // Informes > Gestoría: a quarter (or a month) of facturas for the clinic's
@@ -129,16 +129,16 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
               <tr v-for="l in preview?.iva.lines ?? []" :key="l.key" data-cy="gestoria-iva-line" :data-key="l.key">
                 <td :class="td">{{ l.label }}</td>
                 <td :class="td" class="text-right tabular-nums">{{ l.count }}</td>
-                <td :class="td" class="text-right tabular-nums">{{ formatEur(l.baseCents) }}</td>
-                <td :class="td" class="text-right tabular-nums">{{ formatEur(l.cuotaCents) }}</td>
-                <td :class="td" class="text-right tabular-nums">{{ formatEur(l.totalCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatMoney(l.baseCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatMoney(l.cuotaCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatMoney(l.totalCents) }}</td>
               </tr>
               <tr v-if="preview && preview.iva.lines.length" class="bg-surface-subtle font-normal">
                 <td :class="td">{{ t('Total', 'Total') }}</td>
                 <td :class="td" class="text-right tabular-nums">{{ preview.iva.total.count }}</td>
-                <td :class="td" class="text-right tabular-nums">{{ formatEur(preview.iva.total.baseCents) }}</td>
-                <td :class="td" class="text-right tabular-nums" data-cy="gestoria-iva-total">{{ formatEur(preview.iva.total.cuotaCents) }}</td>
-                <td :class="td" class="text-right tabular-nums">{{ formatEur(preview.iva.total.totalCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatMoney(preview.iva.total.baseCents) }}</td>
+                <td :class="td" class="text-right tabular-nums" data-cy="gestoria-iva-total">{{ formatMoney(preview.iva.total.cuotaCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatMoney(preview.iva.total.totalCents) }}</td>
               </tr>
               <tr v-if="preview && !preview.iva.lines.length"><td :class="td" colspan="5" class="text-ink-muted">{{ t('No facturas in this period.', 'No hay facturas en este periodo.') }}</td></tr>
             </tbody>
@@ -150,7 +150,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
         <section v-if="preview?.byMethod.length" class="border-t border-line-divider pt-4" data-cy="gestoria-methods">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Money in by method', 'Cobros por forma de pago') }}</h2>
           <div v-for="m in preview.byMethod" :key="m.method" class="flex justify-between border-b border-line-divider py-2 text-[13.5px] last:border-b-0">
-            <span>{{ labelFor(m.method) }} <span class="text-ink-muted">· <span class="tabular-nums">{{ m.count }}</span></span></span><span class="tabular-nums">{{ formatEur(m.cents) }}</span>
+            <span>{{ labelFor(m.method) }} <span class="text-ink-muted">· <span class="tabular-nums">{{ m.count }}</span></span></span><span class="tabular-nums">{{ formatMoney(m.cents) }}</span>
           </div>
         </section>
 

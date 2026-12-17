@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { carePlanOutcome, type CarePlanOutcome, type V3CarePlan } from '~/utils/practicehubCarePlans'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 
 // PracticeHub 2.0 care plans, and what each becomes here: a bono, a
 // membership, or nothing to carry over (utils/practicehubCarePlans.ts).
@@ -95,10 +95,10 @@ const SKIP: Record<string, [string, string]> = {
   postpay: ['Billed after the visits', 'Se cobra después de las visitas'],
 }
 function becomes(o: CarePlanOutcome): string {
-  if (o.kind === 'bono') return t(`Bono · ${o.sessionsTotal - o.sessionsUsed} of ${o.sessionsTotal} left · ${formatEur(o.paidCents)} paid${o.owedCents ? ` · owes ${formatEur(o.owedCents)}` : ''}`, `Bono · quedan ${o.sessionsTotal - o.sessionsUsed} de ${o.sessionsTotal} · ${formatEur(o.paidCents)} pagado${o.owedCents ? ` · debe ${formatEur(o.owedCents)}` : ''}`)
+  if (o.kind === 'bono') return t(`Bono · ${o.sessionsTotal - o.sessionsUsed} of ${o.sessionsTotal} left · ${formatMoney(o.paidCents)} paid${o.owedCents ? ` · owes ${formatMoney(o.owedCents)}` : ''}`, `Bono · quedan ${o.sessionsTotal - o.sessionsUsed} de ${o.sessionsTotal} · ${formatMoney(o.paidCents)} pagado${o.owedCents ? ` · debe ${formatMoney(o.owedCents)}` : ''}`)
   if (o.kind === 'membership') {
     const every = o.intervalLength === 1 ? t(`per ${o.intervalUnit}`, o.intervalUnit === 'week' ? 'por semana' : o.intervalUnit === 'year' ? 'por año' : 'al mes') : t(`every ${o.intervalLength} ${o.intervalUnit}s`, `cada ${o.intervalLength} ${o.intervalUnit === 'week' ? 'semanas' : o.intervalUnit === 'year' ? 'años' : 'meses'}`)
-    return t(`Membership · ${formatEur(o.priceCents)} ${every}`, `Membresía · ${formatEur(o.priceCents)} ${every}`)
+    return t(`Membership · ${formatMoney(o.priceCents)} ${every}`, `Membresía · ${formatMoney(o.priceCents)} ${every}`)
   }
   const [en, es] = SKIP[o.reason] ?? ['Not carried over', 'No se traspasa']
   return t(`Skipped · ${en}`, `Se omite · ${es}`)

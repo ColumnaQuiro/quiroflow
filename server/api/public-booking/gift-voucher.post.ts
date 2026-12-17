@@ -1,7 +1,8 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { stripeClientFor } from '~/server/utils/stripe'
-import { madridToday, newGiftCode } from '~/server/utils/giftVouchers'
+import { giftAmount, madridToday, newGiftCode } from '~/server/utils/giftVouchers'
+import { currencyForRegion, stripeCurrency } from '~/utils/money'
 import { throttlePublic } from '~/server/utils/publicRateLimit'
 
 // Buying a gift voucher: the voucher is written as pending with a code, then
@@ -47,7 +48,7 @@ export default defineEventHandler(async (event) => {
   const sendOn = body.sendOn && /^\d{4}-\d{2}-\d{2}$/.test(body.sendOn) && body.sendOn > today ? body.sendOn : null
 
   const supabase = serverSupabaseServiceRole<Database>(event)
-  const { data: account } = await supabase.from('accounts').select('id, name, stripe_connect_account_id, stripe_publishable_key').eq('slug', body.slug).maybeSingle()
+  const { data: account } = await supabase.from('accounts').select('id, name, region, stripe_connect_account_id, stripe_publishable_key').eq('slug', body.slug).maybeSingle()
   if (!account?.stripe_publishable_key) throw bad('Esta clínica no vende bonos regalo online.')
   const { data: s } = await supabase.from('gift_voucher_settings').select('*').eq('account_id', account.id).maybeSingle()
   if (!s?.enabled) throw bad('Esta clínica no vende bonos regalo online.')
@@ -60,7 +61,7 @@ export default defineEventHandler(async (event) => {
     valueCents = Math.round(Number(body.amountCents) || 0)
     const listed = s.amounts_cents.includes(valueCents)
     if (!listed && !(s.allow_custom_amount && valueCents >= MIN_CUSTOM && valueCents <= MAX_CUSTOM)) throw bad('Ese importe no está disponible.')
-    itemName = `Saldo de ${(valueCents / 100).toLocaleString('es-ES')} €`
+    itemName = `Saldo de ${giftAmount(valueCents, currencyForRegion(account.region))}`
   } else if (body.kind === 'package' && body.itemId && s.package_ids.includes(body.itemId)) {
     const { data: pkg } = await supabase.from('packages').select('id, name, price_cents').eq('account_id', account.id).eq('id', body.itemId).maybeSingle()
     if (!pkg || pkg.price_cents < 100) throw bad('Ese bono ya no está disponible.')
@@ -96,7 +97,7 @@ export default defineEventHandler(async (event) => {
       mode: 'payment',
       locale: 'es',
       customer_email: buyerEmail,
-      line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: valueCents, product_data: { name: `Bono regalo · ${itemName} · ${account.name}` } } }],
+      line_items: [{ quantity: 1, price_data: { currency: stripeCurrency(currencyForRegion(account.region)), unit_amount: valueCents, product_data: { name: `Bono regalo · ${itemName} · ${account.name}` } } }],
       payment_intent_data: { metadata: { gift_voucher_id: voucherId, account_id: account.id } },
       success_url: `${origin}/regalo/${encodeURIComponent(body.slug)}?pagado=${voucherId}`,
       cancel_url: `${origin}/regalo/${encodeURIComponent(body.slug)}`,

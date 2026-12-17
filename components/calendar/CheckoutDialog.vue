@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { salidaLeadsWith, type AppointmentStage } from '../../utils/appointmentStage'
-import { formatEur, formatTime } from '../../utils/billing'
+import { formatTime } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { carePlanCadenceLabel, carePlanGapDays, type PlanCadence } from '../../utils/carePlanCadence'
 import { nextVisitInLabel } from '../../utils/planRenewal'
 import { carePlanTemplateSummary } from '../../utils/carePlanTemplates'
@@ -1225,7 +1226,7 @@ watch(billingOpen, (isOpen) => {
         <div class="min-w-0 flex-1">
           <h2 class="flex flex-wrap items-center gap-2 text-[18px] font-semibold tracking-[-0.012em] text-ink-900">
             <span class="truncate" data-cy="checkout-dialog-name">{{ patientName }}</span>
-            <span v-if="owesCents > 0" class="rounded-pill border border-danger-border bg-danger-bg px-2 py-0.5 text-[12px] font-normal tracking-normal text-danger-text">{{ t(`Owes ${formatEur(owesCents)}`, `Debe ${formatEur(owesCents)}`) }}</span>
+            <span v-if="owesCents > 0" class="rounded-pill border border-danger-border bg-danger-bg px-2 py-0.5 text-[12px] font-normal tracking-normal text-danger-text">{{ t(`Owes ${formatMoney(owesCents)}`, `Debe ${formatMoney(owesCents)}`) }}</span>
           </h2>
           <p class="mt-0.5 truncate text-[12.5px] text-ink-muted" data-cy="checkout-dialog-facts">
             {{ subtitleWhen }} <span class="tabular-nums">{{ formatTime(a.starts_at) }}</span>
@@ -1529,7 +1530,7 @@ watch(billingOpen, (isOpen) => {
             <label v-if="planChoice && renewal.offerMembership.value && renewal.membership.value" class="flex items-start gap-2 text-[12.5px] text-ink-700">
               <input v-model="renewal.withMembership.value" type="checkbox" class="mt-0.5 h-4 w-4 accent-brand" :disabled="planApplied" data-cy="checkout-plan-membership" />
               <span>
-                {{ t(`Paid by ${renewal.membership.value.name}`, `Con ${renewal.membership.value.name}`) }} · {{ formatEur(renewal.membership.value.price_cents) }}{{ renewal.membershipPeriod.value }}
+                {{ t(`Paid by ${renewal.membership.value.name}`, `Con ${renewal.membership.value.name}`) }} · {{ formatMoney(renewal.membership.value.price_cents) }}{{ renewal.membershipPeriod.value }}
                 <span class="block text-[12px] text-ink-muted">{{ renewal.activeMembershipId.value ? t('They already have it: the plan is paid by it.', 'Ya la tiene: el plan se paga con ella.') : t("The clinic's membership. Collected as usual, in Money.", 'La membresía de la clínica. Se cobra como siempre, en Dinero.') }}</span>
               </span>
             </label>

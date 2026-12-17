@@ -2,6 +2,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { stripeClientFor } from '~/server/utils/stripe'
 import { throttlePublic } from '~/server/utils/publicRateLimit'
+import { currencyForRegion, stripeCurrency } from '~/utils/money'
 
 // Anonymous-safe -- the public booking widget has no session, so this uses
 // the service-role client (like the webhook routes) instead of
@@ -20,7 +21,7 @@ export default defineEventHandler(async (event) => {
 
   const { data: account } = await supabase
     .from('accounts')
-    .select('id, stripe_connect_account_id, stripe_publishable_key')
+    .select('id, region, stripe_connect_account_id, stripe_publishable_key')
     .eq('slug', body.accountSlug)
     .maybeSingle()
   if (!account?.stripe_publishable_key) {
@@ -44,7 +45,8 @@ export default defineEventHandler(async (event) => {
   const intent = await stripe.paymentIntents.create(
     {
       amount: invoice.total_cents,
-      currency: 'eur',
+      // The clinic's currency (accounts.region): euros, or dollars in the US.
+      currency: stripeCurrency(currencyForRegion(account.region)),
       metadata: { invoice_id: invoice.id, account_id: account.id },
     },
     options,

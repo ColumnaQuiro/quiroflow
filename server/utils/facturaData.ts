@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import { exemptionClause } from '~/utils/facturaTax'
 import { verifactuQrUrl } from '~/utils/verifactuQr'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // The document the patient is actually given: one per payment, describing what
 // the money bought.
@@ -91,7 +92,11 @@ export async function loadFacturaDocumentData(
   // own. That is what lets a NIF collected next week appear on a document
   // issued today -- and what lets a delivered one be frozen so it stops
   // changing under the patient's feet.
-  const [verifactuQr, timeZone] = await Promise.all([verifactuQrFor(supabase, facturaId), issuerTimeZone(supabase, factura.issuer_clinic_id, factura.account_id)])
+  const [verifactuQr, timeZone, currency] = await Promise.all([
+    verifactuQrFor(supabase, facturaId),
+    issuerTimeZone(supabase, factura.issuer_clinic_id, factura.account_id),
+    accountCurrency(supabase, factura.account_id),
+  ])
 
   const frozenName = factura.recipient_name
   const [frozenFirst, ...frozenRest] = (frozenName ?? '').split(' ')
@@ -102,6 +107,7 @@ export async function loadFacturaDocumentData(
     invoiceNumber: factura.number,
     createdAt: factura.issued_at,
     timeZone,
+    currency,
     totalCents: factura.amount_cents,
     // A factura documents money that has already changed hands.
     paidCents: factura.amount_cents,

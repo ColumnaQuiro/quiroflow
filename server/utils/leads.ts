@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
+import { formatMoney, type MoneyCurrency } from '~/utils/money'
 
 // Shared vocabulary for the leads endpoints. The stage list lives here rather
 // than being re-typed per route, because it is also the board's column order:
@@ -123,14 +124,17 @@ export async function insertLead(
 }
 
 /**
- * Cents to the "1.005 €" the board and drawer render.
+ * Cents to the "1.005 €" the board and drawer render -- or "$1,005" for a
+ * clinic in the United States: the account's currency (accounts.region),
+ * euros when left out.
  *
  * Was en-IE, which put the symbol first and grouped with commas -- Irish
  * English in a product sold only in Spain, and the one place the Growth
  * screens disagreed with every other euro in the app.
  */
-export function formatEuros(cents: number | null) {
+export function formatLeadMoney(cents: number | null, currency: MoneyCurrency = 'EUR') {
   if (cents === null) return null
+  if (currency === 'USD') return formatMoney(cents, { currency, trimZeroCents: true })
   return new Intl.NumberFormat('es-ES', {
     style: 'currency',
     currency: 'EUR',

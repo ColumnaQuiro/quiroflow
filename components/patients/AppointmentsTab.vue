@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import type { VisitPayment } from '~/utils/visitPayment'
 
 // Every visit this patient has had or has booked, and -- the part that was
@@ -176,7 +177,7 @@ function paymentLine(appt: AppointmentRow): { text: string; tone: 'muted' | 'dan
     }
   }
   if (payment.kind === 'unpaid') {
-    return { text: `${t('Unpaid', 'Pendiente')} · ${formatEur(payment.totalCents)}`, tone: 'danger', mono: payment.invoiceNumber }
+    return { text: `${t('Unpaid', 'Pendiente')} · ${formatMoney(payment.totalCents)}`, tone: 'danger', mono: payment.invoiceNumber }
   }
   if (payment.kind === 'void') {
     return { text: t('Charge voided', 'Cargo anulado'), tone: 'muted', mono: payment.invoiceNumber }

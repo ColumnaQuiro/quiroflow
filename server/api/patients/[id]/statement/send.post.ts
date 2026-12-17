@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
       <h2>Account Statement</h2>
       <p>Hi ${data.patient.firstName},</p>
       <p>Here is your account statement -- the full PDF is attached.</p>
-      <p style="margin-top:16px"><strong>Closing balance: €${(Math.abs(data.closingBalanceCents) / 100).toFixed(2)} ${data.closingBalanceCents < 0 ? 'due' : 'credit'}</strong></p>
+      <p style="margin-top:16px"><strong>Closing balance: ${statementAmount(Math.abs(data.closingBalanceCents), data.currency)} ${data.closingBalanceCents < 0 ? 'due' : 'credit'}</strong></p>
     </div>
   `
 

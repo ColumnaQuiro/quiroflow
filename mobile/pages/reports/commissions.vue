@@ -11,7 +11,7 @@
 // have), and the CSV export is left out (no file download on the app).
 import { fetchAllRows } from '../../../composables/useFetchAllRows'
 import { PAY_LINE_LABELS, PAY_PLAN_COLUMNS, loadVisitValues, payPlanFromRow } from '../../../composables/usePayMonth'
-import { formatEur } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 import { DEFAULT_CLINIC_TIMEZONE, startOfLocalDate } from '../../../utils/clinicClock'
 import { practitionerForPayment } from '../../../utils/incomeAttribution'
 import { isReceipt } from '../../../utils/paymentReceipts'
@@ -145,10 +145,10 @@ const LINE = PAY_LINE_LABELS
 function figures(f: PayFacts) {
   return [
     t(`${f.visits} visits`, `${f.visits} visitas`),
-    `${t('Sessions', 'Sesiones')} ${formatEur(f.sessionValueCents)}`,
+    `${t('Sessions', 'Sesiones')} ${formatMoney(f.sessionValueCents)}`,
     t(`${f.newPatients} new`, `${f.newPatients} nuevos`),
-    `${t('Payments', 'Cobros')} ${formatEur(f.paymentsCents)}`,
-    `${t('Sales', 'Ventas')} ${formatEur(f.salesCents)}`,
+    `${t('Payments', 'Cobros')} ${formatMoney(f.paymentsCents)}`,
+    `${t('Sales', 'Ventas')} ${formatMoney(f.salesCents)}`,
   ].join(' · ')
 }
 </script>
@@ -165,7 +165,7 @@ function figures(f: PayFacts) {
     </p>
 
     <ReportsStat :label="t('Total', 'Total')" :loading="loading">
-      <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-commissions-total">{{ formatEur(totalCents) }}</p>
+      <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-commissions-total">{{ formatMoney(totalCents) }}</p>
       <p class="text-[12px] text-ink-muted">{{ labelOf(month) }}</p>
     </ReportsStat>
 
@@ -185,7 +185,7 @@ function figures(f: PayFacts) {
               <span class="text-[12.5px] leading-snug text-ink-muted">{{ figures(r.facts) }}</span>
             </span>
             <span class="shrink-0 text-right" data-cy="report-commissions-earned">
-              <span v-if="r.pay" class="tabular-nums text-[14.5px] font-normal text-ink-900">{{ formatEur(r.pay.totalCents) }}</span>
+              <span v-if="r.pay" class="tabular-nums text-[14.5px] font-normal text-ink-900">{{ formatMoney(r.pay.totalCents) }}</span>
               <span v-else class="text-[12.5px] text-ink-faint">{{ t('No pay plan', 'Sin retribución') }}</span>
             </span>
             <AppChevron v-if="r.pay" :dir="open === r.member.id ? 'down' : 'right'" :size="16" class="shrink-0 text-ink-faint" />
@@ -193,7 +193,7 @@ function figures(f: PayFacts) {
           <ul v-if="open === r.member.id && r.pay" class="mb-2.5 flex flex-col gap-1.5 rounded-ctl bg-surface-subtle px-3 py-2.5" data-cy="report-commissions-detail">
             <li v-for="l in r.pay.lines" :key="l.key" class="flex justify-between gap-4 text-[12.5px] text-ink-700">
               <span class="min-w-0">{{ t(LINE[l.key]![0], LINE[l.key]![1]) }}<span v-if="l.detail" class="ml-1.5 text-ink-faint">{{ l.detail }}</span></span>
-              <span class="shrink-0 tabular-nums">{{ formatEur(l.cents) }}</span>
+              <span class="shrink-0 tabular-nums">{{ formatMoney(l.cents) }}</span>
             </li>
           </ul>
         </li>
@@ -201,7 +201,7 @@ function figures(f: PayFacts) {
     </ReportsModule>
 
     <p v-if="!loading && unattributedCents" class="px-1 text-[12.5px] text-ink-muted" data-cy="report-commissions-unattributed">
-      {{ t(`${formatEur(unattributedCents)} of payments could not be attributed to anyone (no visit and no practitioner on the patient), so no % counts them.`, `${formatEur(unattributedCents)} de cobros no se pueden atribuir a nadie (sin visita ni profesional en el paciente), así que ningún % los cuenta.`) }}
+      {{ t(`${formatMoney(unattributedCents)} of payments could not be attributed to anyone (no visit and no practitioner on the patient), so no % counts them.`, `${formatMoney(unattributedCents)} de cobros no se pueden atribuir a nadie (sin visita ni profesional en el paciente), así que ningún % los cuenta.`) }}
     </p>
     <p class="px-1 text-[12.5px] text-ink-muted" data-cy="report-commissions-web-note">
       {{ t('Pay plans are set up and edited on the web, under Reports → Commissions.', 'Las retribuciones se configuran y editan en la web, en Informes → Comisiones.') }}

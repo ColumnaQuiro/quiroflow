@@ -100,7 +100,7 @@ const PACE: Record<string, { label: [string, string]; bar: string; text: string 
 
     <form v-else-if="editing" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2" data-cy="monthly-goals-form" @submit.prevent="save">
       <label v-for="k in GOAL_METRICS" :key="k" class="flex flex-col gap-1 text-[12px] text-ink-muted">
-        {{ t(...GOAL_LABELS[k]) }}{{ k === 'collected_cents' ? ' (€)' : '' }}
+        {{ t(...GOAL_LABELS[k]) }}{{ k === 'collected_cents' ? ` (${currencySymbol()})` : '' }}
         <input v-model="draft[k]" inputmode="decimal" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] text-ink-900" :placeholder="t('No goal', 'Sin objetivo')" :data-cy="`monthly-goal-${k}`" />
       </label>
       <p v-if="error" role="alert" class="text-[12px] text-danger-text sm:col-span-2">{{ error }}</p>

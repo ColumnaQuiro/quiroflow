@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { parseEurosToCents } from '~/utils/appointmentTypes'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { currentContract, employmentTypeLabel, type StaffContract } from '~/utils/staffContracts'
@@ -102,7 +102,7 @@ async function saveCost(id: string) {
 }
 
 const pct = (share: number | null) => (share === null ? '—' : `${Math.round(share * 100)} %`)
-const money = (c: number | null) => (c === null ? '—' : formatEur(c))
+const money = (c: number | null) => (c === null ? '—' : formatMoney(c))
 function costTitle(r: Pick<ProfitRow, 'costSource' | 'employmentType'>) {
   if (r.costSource === 'estimated') return t('Estimated from the pay plan (fixed + variable). It leaves out Social Security, so it reads low.', 'Estimado con su retribución (fijo + variable). No incluye la Seguridad Social, así que se queda corto.')
   if (r.costSource === 'entered' && r.employmentType !== 'employee') return t('What their pay plan came to: what they invoice.', 'Lo que sale de su retribución: lo que facturan.')
@@ -124,7 +124,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
       <template v-else>
       <div class="flex flex-wrap items-center gap-3">
         <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="profitability-month" />
-        <span v-if="totals" class="ml-auto text-[13px] text-ink-700">{{ t('Margin', 'Margen') }}: <strong class="tabular-nums text-[15px]" :class="totals.margin < 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="profitability-total-margin">{{ formatEur(totals.margin) }}</strong></span>
+        <span v-if="totals" class="ml-auto text-[13px] text-ink-700">{{ t('Margin', 'Margen') }}: <strong class="tabular-nums text-[15px]" :class="totals.margin < 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="profitability-total-margin">{{ formatMoney(totals.margin) }}</strong></span>
       </div>
       <p v-if="error" role="alert" class="mt-3 text-[13px] text-danger-text">{{ error }}</p>
       <p v-if="saveError" role="alert" class="mt-3 text-[13px] text-danger-text" data-cy="profitability-save-error">{{ saveError }}</p>
@@ -150,7 +150,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
                 {{ r.name }}
                 <span class="block text-[12px] font-normal text-ink-muted">{{ employmentTypeLabel(r.employmentType, t) }}</span>
               </td>
-              <td :class="td" data-cy="profitability-income">{{ formatEur(r.incomeCents) }}</td>
+              <td :class="td" data-cy="profitability-income">{{ formatMoney(r.incomeCents) }}</td>
               <td :class="td">{{ r.visits }}</td>
               <td :class="td" data-cy="profitability-cost">
                 <form v-if="editing === r.id" class="flex items-center gap-1.5" @submit.prevent="saveCost(r.id)">
@@ -179,7 +179,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
               <td :class="td">—</td>
               <td :class="td">—</td>
               <td :class="td">
-                {{ formatEur(result.frontDesk.costCents) }}
+                {{ formatMoney(result.frontDesk.costCents) }}
                 <UiPill v-if="result.frontDesk.estimated" tone="warning" class="ml-1.5 font-sans">{{ t('estimated', 'estimado') }}</UiPill>
                 <span class="block font-sans text-[12px]">
                   <button v-for="p in result.frontDesk.people" :key="p.id" type="button" class="mr-2 font-normal text-brand-text hover:underline" data-cy="profitability-front-desk-edit" @click="startEdit(p.id)">{{ p.name }}</button>

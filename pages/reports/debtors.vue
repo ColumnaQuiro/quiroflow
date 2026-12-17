@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useBonoDebts } from '~/composables/useBonoOwedPayments'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { bonoDueNowCents, type BonoOwedPayment } from '~/utils/bonoOwed'
 import { installmentPlanOf } from '~/utils/bonoInstallments'
 interface PurchaseRow {
@@ -119,7 +119,7 @@ function invoiceStatusLabel(status: string | undefined) {
           <p class="text-[12px] text-ink-muted2">{{ t('Total outstanding', 'Total pendiente') }}</p>
         </template>
         <template v-else>
-          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-pdf-value>{{ formatEur(totalOwed) }}</p>
+          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-pdf-value>{{ formatMoney(totalOwed) }}</p>
           <p class="text-[12px] text-ink-muted2" data-pdf-label>{{ t(`Total outstanding across ${debtors.length} purchase(s)`, `Total pendiente en ${debtors.length} compra(s)`) }}</p>
         </template>
       </div>
@@ -146,7 +146,7 @@ function invoiceStatusLabel(status: string | undefined) {
               </td>
               <td class="px-4 py-2.5 text-ink-muted2">{{ p.package_name }}</td>
               <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-[12.5px] text-ink-muted2">{{ new Date(p.purchased_at).toLocaleDateString() }}</td>
-              <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-ink-900">{{ formatEur(owedCentsFor(p)) }}</td>
+              <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-ink-900">{{ formatMoney(owedCentsFor(p)) }}</td>
               <td class="px-4 py-2.5">
                 <UiPill v-if="schedulesByPurchase.get(p.id)" tone="danger" class="whitespace-nowrap">{{ t('stripe charge failed', 'cobro de stripe fallido') }}</UiPill>
                 <UiPill v-else :tone="p.invoice_id ? 'danger' : 'neutral'" class="whitespace-nowrap">

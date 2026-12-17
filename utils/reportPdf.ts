@@ -276,7 +276,7 @@ export async function downloadReportPdf(root: HTMLElement, meta: ReportPdfMeta) 
     const size = 8.5
     const rowH = 15
     const cols = Math.max(b.head.length, ...b.rows.map((r) => r.length))
-    const numeric = Array.from({ length: cols }, (_, c) => c > 0 && b.rows.every((r) => !r[c] || /^[-+−–]?[€\d.,\s%x×]+[€%]?$|^—$/.test(r[c]!)))
+    const numeric = Array.from({ length: cols }, (_, c) => c > 0 && b.rows.every((r) => !r[c] || /^[-+−–]?[$€\d.,\s%x×]+[€%]?$|^—$/.test(r[c]!)))
     // Every column as wide as it needs, up to a limit; the first (the names)
     // takes whatever is left over.
     const want = Array.from({ length: cols }, (_, c) =>

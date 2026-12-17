@@ -3,7 +3,7 @@ import type { TablesUpdate } from '~/types/database.types'
 import { hasBusinessHoursConfigured, practitionerHoursAt, type BusinessHours } from '~/utils/businessHours'
 import { fullWeek, hoursProblems, normalizeHours } from '~/utils/clinicHours'
 import { CALENDAR_PALETTE } from '~/utils/calendarPalette'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { absenceKindLabel } from '~/utils/staffShifts'
 
 // One person on the team, in «lujo y simplicidad» (canvas Ajustes 4,
@@ -473,7 +473,7 @@ const lastAccessLine = computed(() => {
 })
 const overridesLine = computed(() =>
   overrides.value
-    .map((o) => `${o.type!.name} ${o.duration_minutes ?? o.type!.duration_minutes} min · ${formatEur(o.price_cents ?? o.type!.default_price_cents ?? 0)}${(o.places_per_slot ?? 1) > 1 ? ` · ${t(`${o.places_per_slot} at a time`, `${o.places_per_slot} a la vez`)}` : ''}`)
+    .map((o) => `${o.type!.name} ${o.duration_minutes ?? o.type!.duration_minutes} min · ${formatMoney(o.price_cents ?? o.type!.default_price_cents ?? 0)}${(o.places_per_slot ?? 1) > 1 ? ` · ${t(`${o.places_per_slot} at a time`, `${o.places_per_slot} a la vez`)}` : ''}`)
     .join('; '),
 )
 

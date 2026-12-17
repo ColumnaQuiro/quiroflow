@@ -4,11 +4,12 @@ import {
   LEAD_STAGES,
   STAGE_TITLES,
   channelTag,
-  formatEuros,
+  formatLeadMoney,
   leadDefaultValueCents,
   timeInStage,
 } from '~/server/utils/leads'
 import { growthChannelOf } from '~/utils/growthDashboard'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // The board, returned already grouped into its columns.
 //
@@ -76,7 +77,9 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const [everyRow, defaultCents] = await Promise.all([allLeads(), leadDefaultValueCents(supabase, teamMember.account_id)])
+  const [everyRow, defaultCents, currency] = await Promise.all([allLeads(), leadDefaultValueCents(supabase, teamMember.account_id), accountCurrency(supabase, teamMember.account_id)])
+  // Values in the account's currency (accounts.region).
+  const money = (cents: number | null) => formatLeadMoney(cents, currency)
   const channels = [...new Set(everyRow.map((lead) => growthChannelOf(lead.source)))].sort((a, b) => a.localeCompare(b))
   const rows = everyRow.filter((lead) => {
     const created = Date.parse(lead.created_at)
@@ -118,10 +121,10 @@ export default defineEventHandler(async (event) => {
       // "est." on every stage, Converted included. It said "care plans" there,
       // but the figure is the same estimated value as everywhere else -- a
       // converted lead is a patient record, not a care plan sold.
-      value: `${formatEuros(valueCents) ?? '0 €'} est.`,
+      value: `${money(valueCents)} est.`,
       // The figure alone, so the browser words it in the reader's language.
       // `value` is kept for anything still reading the older shape.
-      amount: formatEuros(valueCents) ?? '0 €',
+      amount: money(valueCents)!,
       more: found.length > shown.length ? `+${found.length - shown.length} more` : undefined,
       hidden: found.length - shown.length,
       found: found.length,
@@ -135,7 +138,7 @@ export default defineEventHandler(async (event) => {
         // When it entered the stage, for the browser to word as "2 d in stage"
         // in the reader's language.
         stageChangedAt: lead.stage_changed_at,
-        value: formatEuros(valueOf(lead)) ?? '—',
+        value: money(valueOf(lead)) ?? '—',
       })),
     }
   })
@@ -148,7 +151,7 @@ export default defineEventHandler(async (event) => {
     channels,
     summary: {
       openLeads: open.length,
-      estimatedValue: formatEuros(openValue) ?? '0 €',
+      estimatedValue: money(openValue)!,
       handledByAi: (rows ?? []).filter((lead) => lead.ai_handling).length,
     },
   }

@@ -1098,7 +1098,7 @@ async function runOnce(
             // Handed over for what their form said, not for what they asked:
             // the question still gets its answer in the last message.
             result = mustHandOver
-              ? { content: 'Done: the chiropractor has been told, and you will not answer in this conversation until someone at the clinic has. Now write your last message, in two parts: first answer what they asked in their last message (a price they asked for, in euros), then tell them you have passed what they described on to the chiropractor, who will write to them. Do not offer times and do not promise when.', isError: false }
+              ? { content: 'Done: the chiropractor has been told, and you will not answer in this conversation until someone at the clinic has. Now write your last message, in two parts: first answer what they asked in their last message (a price they asked for, written as your list of prices writes it), then tell them you have passed what they described on to the chiropractor, who will write to them. Do not offer times and do not promise when.', isError: false }
               : { content: opts.teamBackOn ? `Done: your colleagues have been told, and you will not answer in this conversation until one of them has. ${teamBackOnNote(opts.teamBackOn)} Now write your last message.` : 'Done: your colleagues have been told, and you will not answer in this conversation until one of them has. Now write your last message: tell them your colleague will pick this up shortly. Do not promise a time.', isError: false }
           }
         } else {

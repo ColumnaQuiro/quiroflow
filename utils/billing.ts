@@ -1,5 +1,5 @@
-import { uiLocaleTag, type UiLanguage } from './uiLanguage'
-import { formatMoney } from './money'
+import { screenRegion, uiLocaleTag, uses12HourClock, type UiLanguage } from './uiLanguage'
+import { formatMoney, type AccountRegion } from './money'
 // Money and dates, for the whole app.
 //
 // Every screen that shows a euro amount comes through here. It did not use
@@ -109,15 +109,19 @@ export function formatShortDate(iso: string | Date, lang: DateLanguage = 'es'): 
 // Intl.DateTimeFormat on every call, and the calendar formats every block's
 // times whenever its appointments change.
 const TIME_FORMAT = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false })
+const TIME_FORMAT_12 = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
 
-/** "10:06". 24-hour, because Spain writes it that way. "" for no time. */
-export function formatTime(iso: string | Date | null | undefined): string {
+/**
+ * "10:06", 24-hour, because Spain writes it that way; "10:06 AM" for a
+ * clinic in the United States (accounts.region). "" for no time.
+ */
+export function formatTime(iso: string | Date | null | undefined, region: AccountRegion = screenRegion()): string {
   if (!iso) return ''
   const date = typeof iso === 'string' ? new Date(iso) : iso
   // format() throws on an invalid date where toLocaleTimeString said
   // "Invalid Date" -- and a half-typed time in the booking form is one.
   if (Number.isNaN(date.getTime())) return 'Invalid Date'
-  return TIME_FORMAT.format(date)
+  return (uses12HourClock(region) ? TIME_FORMAT_12 : TIME_FORMAT).format(date)
 }
 
 /** "mié 23 sept" / "Wed 23 Sept" -- a day as the calendar names it in a header or a panel. */

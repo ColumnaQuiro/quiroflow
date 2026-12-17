@@ -3994,152 +3994,25 @@ function paymentFor(appt: AppointmentRow): VisitPayment {
   return visitPaymentById.value[appt.id] ?? { kind: 'none' }
 }
 
-// Hovering a block (mouse only) or moving the keyboard's cell onto it shows
-// the read-only hover card, once the pointer rests (HOVER_REST_MS below).
-// The card has no controls, but the pointer can travel onto it and it stays
-// open there; a click on it opens the visit. On touch there is no card at
-// all -- a tap opens the panel, whose header says the same things.
-const hoveredAppt = ref<AppointmentRow | null>(null)
-const hoverPos = ref({ x: 0, y: 0 })
-const hoverCardEl = ref<any>(null)
-let hoverShowTimer: ReturnType<typeof setTimeout> | null = null
-let hoverHideTimer: ReturnType<typeof setTimeout> | null = null
-let hoverAnchorRect: DOMRect | null = null
-let hoverX = 0
-let hoverResizeObserver: ResizeObserver | null = null
-
-// Hovercard is a fixed 300px wide (AppointmentHoverCard.vue) -- shown on
-// whichever side of the block actually has room, so on a block near the
-// right edge of the screen it opens to the left instead of clamping back
-// over the block itself and blocking clicks on it.
-const HOVERCARD_WIDTH = 300
-const HOVERCARD_GAP = 10
-
-// The card's height isn't just unknown until first render -- it keeps
-// changing after that too (usePatientFinancialSummary's balance/package
-// fetch resolves async, "Recent activity" populates once loaded), so a
-// single post-mount measurement still clipped a card that grew taller
-// after that. A ResizeObserver re-clamps every time the real height
-// changes instead, however many times that happens.
-function updateHoverY() {
-  if (!hoverAnchorRect) return
-  const height = hoverCardEl.value?.$el?.offsetHeight ?? 380
-  hoverPos.value = { x: hoverX, y: Math.max(8, Math.min(hoverAnchorRect.top, window.innerHeight - height - 8)) }
-}
-
-watch(hoveredAppt, async (appt) => {
-  hoverResizeObserver?.disconnect()
-  hoverResizeObserver = null
-  if (!appt) return
-  await nextTick()
-  // $el is a comment node, not an element, when the card rendered nothing
-  // (or failed to render), and observe() throws on that (JAVASCRIPT-NUXT-35).
-  const el = hoverCardEl.value?.$el as Node | undefined
-  if (!(el instanceof Element)) return
-  hoverResizeObserver = new ResizeObserver(updateHoverY)
-  hoverResizeObserver.observe(el)
-  updateHoverY()
-})
-onUnmounted(() => hoverResizeObserver?.disconnect())
-
-// The card waits for the pointer to come to rest on a block (HOVER_REST_MS
-// after the last movement), the way PracticeHub's does: at a flat 300 ms from
-// entering, it opened while the pointer was still travelling to a block, or
-// pressing on one to drag it, and covered the slots around it. Once a card is
-// up, moving to the next block swaps it quickly.
-const HOVER_REST_MS = 550
-const HOVER_SWAP_MS = 150
-const HOVER_HIDE_MS = 250
+// The read-only card a resting pointer (or the keyboard's cell) opens on a
+// block: composables/useCalendarHoverCard.
 // Nothing to glance at while something else has the floor: a drag, the
 // panel, or the move it is asking about.
 function hoverBlocked() {
   return !!(dragState.value || modalOpen.value || pendingReschedule.value || moveClash.value || outOfHoursAsk.value)
 }
-function hoverDelayFor(appt: AppointmentRow) {
-  return hoveredAppt.value && hoveredAppt.value.id !== appt.id ? HOVER_SWAP_MS : HOVER_REST_MS
-}
-function onBlockPointerEnter(appt: AppointmentRow, event: PointerEvent) {
-  if (event.pointerType !== 'mouse' || hoverBlocked() || event.buttons) return
-  showHoverCardFor(appt, (event.currentTarget as HTMLElement).getBoundingClientRect(), hoverDelayFor(appt))
-}
-// Still moving over the block: the wait starts again.
-function onBlockPointerMove(appt: AppointmentRow, event: PointerEvent) {
-  if (event.pointerType !== 'mouse' || hoverBlocked()) return
-  if (event.buttons) {
-    if (hoverShowTimer) clearTimeout(hoverShowTimer)
-    hoverShowTimer = null
-    return
-  }
-  if (hoveredAppt.value?.id === appt.id) return
-  showHoverCardFor(appt, (event.currentTarget as HTMLElement).getBoundingClientRect(), hoverDelayFor(appt))
-}
-// The card is somewhere to read, not only to glance at: the pointer can move
-// on to it (to scroll a long one, or click it to open the visit) and it stays.
-function onHoverCardEnter() {
-  if (hoverHideTimer) {
-    clearTimeout(hoverHideTimer)
-    hoverHideTimer = null
-  }
-  if (hoverShowTimer) {
-    clearTimeout(hoverShowTimer)
-    hoverShowTimer = null
-  }
-}
-function onHoverCardClick() {
-  const appt = hoveredAppt.value
-  if (appt) openEditModal(appt)
-}
-function showHoverCardFor(appt: AppointmentRow, rect: DOMRect, delay: number) {
-  // Only the card being kept is spared its hide; another visit's waits.
-  if (hoverHideTimer && hoveredAppt.value?.id === appt.id) {
-    clearTimeout(hoverHideTimer)
-    hoverHideTimer = null
-  }
-  if (hoverShowTimer) clearTimeout(hoverShowTimer)
-  hoverShowTimer = setTimeout(() => {
-    hoverShowTimer = null
-    if (hoverHideTimer) {
-      clearTimeout(hoverHideTimer)
-      hoverHideTimer = null
-    }
-    hoveredAppt.value = appt
-    const spaceRight = window.innerWidth - rect.right
-    const spaceLeft = rect.left
-    const showRight = spaceRight >= HOVERCARD_WIDTH + HOVERCARD_GAP || spaceRight >= spaceLeft
-    hoverX = showRight
-      ? Math.min(rect.right + HOVERCARD_GAP, window.innerWidth - HOVERCARD_WIDTH - HOVERCARD_GAP)
-      : Math.max(HOVERCARD_GAP, rect.left - HOVERCARD_WIDTH - HOVERCARD_GAP)
-    hoverAnchorRect = rect
-    // Rough guess for the instant the card appears, before the resize
-    // observer above has attached and measured anything real yet.
-    hoverPos.value = { x: hoverX, y: Math.max(8, Math.min(rect.top, window.innerHeight - 380)) }
-  }, delay)
-}
-function cancelHoverShow() {
-  if (hoverShowTimer) {
-    clearTimeout(hoverShowTimer)
-    hoverShowTimer = null
-  }
-  if (hoverHideTimer) clearTimeout(hoverHideTimer)
-  hoverHideTimer = setTimeout(() => {
-    hoverHideTimer = null
-    hoveredAppt.value = null
-  }, HOVER_HIDE_MS)
-}
-// Dragging an appointment keeps the pointer over the calendar the whole
-// time, so mouseleave never fires on the original block -- the hover card
-// would otherwise stay open (and stale) through the entire drag.
-function closeHoverCardNow() {
-  if (hoverShowTimer) {
-    clearTimeout(hoverShowTimer)
-    hoverShowTimer = null
-  }
-  if (hoverHideTimer) {
-    clearTimeout(hoverHideTimer)
-    hoverHideTimer = null
-  }
-  hoveredAppt.value = null
-}
+const {
+  hovered: hoveredAppt,
+  pos: hoverPos,
+  cardEl: hoverCardEl,
+  showFor: showHoverCardFor,
+  onBlockPointerEnter,
+  onBlockPointerMove,
+  cancelShow: cancelHoverShow,
+  onCardEnter: onHoverCardEnter,
+  onCardClick: onHoverCardClick,
+  closeNow: closeHoverCardNow,
+} = useCalendarHoverCard<AppointmentRow>({ blocked: hoverBlocked, open: (appt) => openEditModal(appt) })
 // The hovered row as it is now. hoveredAppt is the object that was under the
 // pointer, and a refresh (realtime, a check-in from the flow tracker) replaces
 // rows rather than mutating them, so the card would show the old row beside a

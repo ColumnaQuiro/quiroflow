@@ -55,6 +55,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (to.path.startsWith('/aprende/')) return
   // A clinic's gift voucher page (pages/regalo), public like its booking page.
   if (to.path.startsWith('/regalo/')) return
+  // A US clinic's text-message terms and privacy policy (pages/sms), public:
+  // carriers' reviewers and patients read them with no login.
+  if (to.path.startsWith('/sms/')) return
   // Stripe Checkout's return page for a patient paying from the app, and its
   // card page's return page for one saving a card.
   // GoCardless's direct-debit sign-up page returns to /direct-debit-done.

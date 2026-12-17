@@ -221,6 +221,30 @@ const isMinor = ref(props.patient.is_minor)
 // Facturas in the tutor's name (fill_factura_recipient, 20261021173018).
 const billToTutor = ref(props.patient.bill_to_tutor)
 const doNotContact = ref(props.patient.do_not_contact)
+// US clinics: whether the patient has agreed to appointment texts
+// (patients.sms_consent_at, 20261217205801). Ticked here it is recorded as
+// given at the desk, today; unticked, it is withdrawn. Agreement given on the
+// booking page or a form keeps its own date and source until then.
+const offersSms = computed(() => store.region === 'us')
+const { preference: langPreference } = useLang()
+const smsConsent = ref(!!props.patient.sms_consent_at)
+function smsConsentChange(): { sms_consent_at?: string | null; sms_consent_source?: string | null } {
+  if (!offersSms.value) return {}
+  if (smsConsent.value && !props.patient.sms_consent_at) return { sms_consent_at: new Date().toISOString(), sms_consent_source: 'desk' }
+  if (!smsConsent.value && props.patient.sms_consent_at) return { sms_consent_at: null, sms_consent_source: null }
+  return {}
+}
+const SMS_CONSENT_SOURCES: Record<string, [string, string]> = {
+  booking: ['online booking', 'reserva online'],
+  form: ['patient form', 'formulario'],
+  desk: ['front desk', 'recepción'],
+}
+function smsConsentLabel(p: Tables<'patients'>): string {
+  if (!p.sms_consent_at) return t('Not agreed', 'No aceptado')
+  const when = new Date(p.sms_consent_at).toLocaleDateString(uiLocaleTag(langPreference.value), { day: 'numeric', month: 'short', year: 'numeric' })
+  const source = SMS_CONSENT_SOURCES[p.sms_consent_source ?? '']
+  return [t('Agreed', 'Aceptado'), when, source ? `· ${t(source[0], source[1])}` : ''].filter(Boolean).join(' ')
+}
 
 // Closing with unsaved edits asks first (as AddPatientModal): the scrim does
 // nothing once the form is dirty, and Escape, the X and Cancel ask. Compared
@@ -233,7 +257,7 @@ const formState = () =>
     firstName.value, lastName.value, preferredName.value, dateOfBirth.value, email.value, address.value, postalCode.value, city.value, country.value,
     nationalId.value, clinicId.value, tagsInput.value, occupation.value, emergencyContact.value, referralSource.value,
     preferredLanguage.value, defaultPractitionerId.value, invoiceEmailEnabled.value, reminderChannel.value, confirmationChannel.value,
-    reminderHours.value, marketingChannels.value, status.value, isMinor.value, billToTutor.value, doNotContact.value,
+    reminderHours.value, marketingChannels.value, status.value, isMinor.value, billToTutor.value, doNotContact.value, smsConsent.value,
     tutorChanged.value, referredByChanged.value,
   ])
 const pristine = ref(formState())
@@ -275,6 +299,7 @@ async function startEditing() {
   invoiceEmailEnabled.value = props.patient.invoice_email_enabled
   reminderChannel.value = patientMessageChannel(props.patient.reminder_channel)
   confirmationChannel.value = patientMessageChannel(props.patient.confirmation_channel)
+  smsConsent.value = !!props.patient.sms_consent_at
   reminderHours.value = props.patient.appointment_reminder_hours_before
   marketingChannels.value = [...props.patient.marketing_channels]
   status.value = props.patient.status
@@ -401,6 +426,7 @@ async function save() {
       is_minor: isMinor.value,
       bill_to_tutor: isMinor.value && billToTutor.value,
       do_not_contact: doNotContact.value,
+      ...smsConsentChange(),
       ...links,
     })
     .eq('id', props.patient.id)
@@ -766,6 +792,14 @@ const fieldId = useId()
             </div>
           </div>
 
+          <label v-if="offersSms" class="mt-3 flex items-start gap-2 text-[13px] text-ink-700" data-cy="patient-sms-consent">
+            <input v-model="smsConsent" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-ink-900" />
+            <span>
+              {{ t('Agrees to appointment text messages', 'Acepta recibir SMS de sus citas') }}
+              <span class="block text-[11px] text-ink-muted2">{{ t('Tick only when the patient has agreed: in person, on paper, or by phone.', 'Márquelo solo si el paciente lo ha aceptado: en persona, por escrito o por teléfono.') }}</span>
+            </span>
+          </label>
+
           <div class="mt-3">
             <label :class="labelClass" for="patient-reminder-hours">{{ t('Appointment reminder', 'Recordatorio de cita') }}</label>
             <select id="patient-reminder-hours" v-model="reminderHours" :class="inputClass" data-cy="patient-reminder-hours">
@@ -806,6 +840,10 @@ const fieldId = useId()
           <div class="flex items-center justify-between gap-3">
             <span class="text-[12.5px] text-ink-muted">{{ t('Confirmations', 'Confirmaciones') }}</span>
             <UiPill tone="neutral">{{ channelLabel(patient.confirmation_channel) }}</UiPill>
+          </div>
+          <div v-if="offersSms" class="flex items-center justify-between gap-3" data-cy="patient-sms-consent-status">
+            <span class="text-[12.5px] text-ink-muted">{{ t('Text messages', 'SMS') }}</span>
+            <span class="text-right text-[12.5px] text-ink-700">{{ smsConsentLabel(patient) }}</span>
           </div>
           <div class="flex items-center justify-between gap-3">
             <span class="text-[12.5px] text-ink-muted">{{ t('Reminder timing', 'Antelación del recordatorio') }}</span>

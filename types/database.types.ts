@@ -8332,6 +8332,8 @@ export type Database = {
           recall_status: string
           red_flags: string | null
           referral_source: string | null
+          sms_consent_at: string | null
+          sms_consent_source: string | null
           referred_by_patient_id: string | null
           retention_kept_reason: string | null
           retention_kept_until: string | null
@@ -8396,6 +8398,8 @@ export type Database = {
           recall_status?: string
           red_flags?: string | null
           referral_source?: string | null
+          sms_consent_at?: string | null
+          sms_consent_source?: string | null
           referred_by_patient_id?: string | null
           retention_kept_reason?: string | null
           retention_kept_until?: string | null
@@ -8460,6 +8464,8 @@ export type Database = {
           recall_status?: string
           red_flags?: string | null
           referral_source?: string | null
+          sms_consent_at?: string | null
+          sms_consent_source?: string | null
           referred_by_patient_id?: string | null
           retention_kept_reason?: string | null
           retention_kept_until?: string | null

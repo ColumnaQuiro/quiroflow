@@ -363,7 +363,7 @@ export function sanitizeAudienceRules(raw: unknown): AudienceRules | null {
 }
 
 /** The appointment-scoped filters: only an event automation has that appointment. */
-const APPOINTMENT_KEYS = ['appointment_type_id', 'appointment_type_ids', 'practitioner_ids', 'no_prior_appointments', 'appointment_statuses', 'appointment_sources', 'appointment_clinic_ids', 'reminder_unanswered', 'visit_number', 'not_rated_days', 'invoice_unpaid', 'doc_answers', 'hours_before', 'days_after']
+const APPOINTMENT_KEYS = ['appointment_type_id', 'appointment_type_ids', 'practitioner_ids', 'no_prior_appointments', 'appointment_statuses', 'appointment_sources', 'appointment_clinic_ids', 'reminder_unanswered', 'appointment_confirmed', 'visit_number', 'not_rated_days', 'invoice_unpaid', 'doc_answers', 'hours_before', 'days_after']
 
 /**
  * The filters automations stored before (AutomationFilters) as conditions.

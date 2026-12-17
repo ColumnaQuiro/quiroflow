@@ -760,6 +760,7 @@ export type FilterKey =
   | 'appointment_source'
   | 'appointment_location'
   | 'reminder_unanswered'
+  | 'appointment_confirmed'
   | 'visit_number'
   | 'not_rated'
   | 'invoice_unpaid'
@@ -820,6 +821,9 @@ export const FILTERS: FilterDef[] = [
   { key: 'appointment_source', label: ['Booked by', 'Reservada por'], appointment: true },
   { key: 'appointment_location', label: ["Appointment's location", 'Sede de la cita'], appointment: true },
   { key: 'reminder_unanswered', label: ['Has not answered a reminder', 'No ha contestado a un recordatorio'], appointment: true },
+  // The other side of it: they said they are coming. What a "see you in an
+  // hour" message is for, so it does not reach someone who never answered.
+  { key: 'appointment_confirmed', label: ['Patient confirmed the appointment', 'El paciente ha confirmado la cita'], appointment: true },
   { key: 'visit_number', label: ['Visit number', 'Número de visita'], appointment: true },
   { key: 'not_rated', label: ['Not asked to rate recently', 'Sin valoración pedida hace poco'] },
   { key: 'invoice_unpaid', label: ['Still unpaid', 'Sin pagar'], moments: ['invoice.issued'] },
@@ -862,6 +866,7 @@ export function filtersInUse(filters: Record<string, unknown> | null | undefined
   if (Array.isArray(f.appointment_sources)) used.push('appointment_source')
   if (Array.isArray(f.appointment_clinic_ids)) used.push('appointment_location')
   if (f.reminder_unanswered === true) used.push('reminder_unanswered')
+  if (f.appointment_confirmed === true) used.push('appointment_confirmed')
   if (f.visit_number && typeof f.visit_number === 'object') used.push('visit_number')
   if (has('not_rated_days')) used.push('not_rated')
   if (f.invoice_unpaid === true) used.push('invoice_unpaid')
@@ -897,6 +902,7 @@ export const FILTER_KEYS: Record<FilterKey, string[]> = {
   appointment_source: ['appointment_sources'],
   appointment_location: ['appointment_clinic_ids'],
   reminder_unanswered: ['reminder_unanswered'],
+  appointment_confirmed: ['appointment_confirmed'],
   visit_number: ['visit_number'],
   not_rated: ['not_rated_days'],
   invoice_unpaid: ['invoice_unpaid'],
@@ -953,6 +959,8 @@ export function defaultFilterValue(key: FilterKey): Record<string, unknown> {
       return { appointment_clinic_ids: [] }
     case 'reminder_unanswered':
       return { reminder_unanswered: true }
+    case 'appointment_confirmed':
+      return { appointment_confirmed: true }
     case 'visit_number':
       return { visit_number: { first: true, every: 0 } }
     case 'not_rated':

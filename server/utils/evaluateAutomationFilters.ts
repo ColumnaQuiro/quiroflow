@@ -109,6 +109,11 @@ export interface AutomationFilters {
   // confirmed, or asked to change it -- so a second reminder does not ask
   // again (the old skip_if_answered). Only an answer to a REMINDER counts.
   reminder_unanswered?: boolean
+  // The patient confirmed this appointment (appointments.confirmation_status
+  // = 'confirmed'): Yes to any message, in the app, or a paid deposit. Unlike
+  // reminder_unanswered, a confirmation given at booking counts too. Moving
+  // the visit clears it, so a moved visit does not match until confirmed again.
+  appointment_confirmed?: boolean
   // Which completed visit of theirs this appointment is: the first, and/or
   // every Nth (the old satisfaction trigger's rule).
   visit_number?: VisitNumberFilter
@@ -325,7 +330,7 @@ async function atomFiltersMatch(supabase: any, patientId: string, filters: Autom
   const sources = filters.appointment_sources?.length ? filters.appointment_sources : null
   const apptClinics = filters.appointment_clinic_ids?.length ? filters.appointment_clinic_ids : null
   const vn = filters.visit_number && typeof filters.visit_number === 'object' ? filters.visit_number : null
-  if (statuses || sources || apptClinics || filters.reminder_unanswered === true || vn) {
+  if (statuses || sources || apptClinics || filters.reminder_unanswered === true || filters.appointment_confirmed === true || vn) {
     // Each of these is about the appointment the moment brought: without one, nothing matches.
     if (!appointmentId && !draft) return false
     const appt = draft
@@ -343,6 +348,8 @@ async function atomFiltersMatch(supabase: any, patientId: string, filters: Autom
     if (apptClinics && (!appt.clinic_id || !apptClinics.includes(appt.clinic_id))) return false
     // A visit not booked yet has had no reminder to answer.
     if (filters.reminder_unanswered === true && appt.id && (await answeredAReminderAmong(supabase, [appt])).has(appt.id)) return false
+    // A visit not booked yet has not been confirmed either.
+    if (filters.appointment_confirmed === true && appt.confirmation_status !== 'confirmed') return false
     if (vn) {
       // Their completed visits up to and including this one.
       const { count } = await supabase

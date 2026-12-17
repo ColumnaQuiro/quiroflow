@@ -1,4 +1,6 @@
 import { lookup } from 'node:dns/promises'
+import { request as httpRequest } from 'node:http'
+import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 
 // The worker behind http_outbox (20261217210650_http_outbox_replaces_pg_net.sql):
@@ -13,6 +15,10 @@ import { isIP } from 'node:net'
 //               suggestions). Sent to the worker's own origin, on a path in
 //               HTTP_OUTBOX_APP_PATHS only, with the secret added here: the
 //               secret is never stored and a row cannot send it elsewhere.
+//               It arrives with the Host and scheme the row was written
+//               under, though: the receptionist builds the links it sends a
+//               patient (a deposit's pay link) from its request's origin,
+//               and on AWS the worker reaches the app as http://app:3000.
 //   webhook  -- a clinic's developer webhook. Body and signature were built in
 //               the database exactly as pg_net sent them and go out unchanged.
 //
@@ -189,26 +195,36 @@ export async function withPokedHttpOutboxJob<T>(
 }
 
 /** Makes one row's call. Never throws: every way it can end is a result. */
+/** A POST and what came back: the seam the tests replace. */
+export type HttpOutboxPost = (
+  url: string,
+  init: { headers: Record<string, string>; body: string; timeoutMs: number; hostHeader?: string },
+) => Promise<{ status: number; text: string }>
+
 export async function deliverHttpOutboxJob(
   job: HttpOutboxJob,
-  ctx: { appOrigin: string; cronSecret: string; fetch?: typeof fetch; resolve?: (host: string) => Promise<string[]> },
+  ctx: { appOrigin: string; cronSecret: string; post?: HttpOutboxPost; resolve?: (host: string) => Promise<string[]> },
 ): Promise<HttpOutboxResult> {
-  const doFetch = ctx.fetch ?? fetch
-  let url: string
+  const post = ctx.post ?? postOnce
+  const timeoutMs = HTTP_OUTBOX_TIMEOUT_MS[job.kind]
   const headers: Record<string, string> = { ...(job.headers ?? {}) }
+  let url: string
+  let hostHeader: string | undefined
 
   if (job.kind === 'app') {
-    let path: string
+    let stored: URL
     try {
-      path = new URL(job.url).pathname
+      stored = new URL(job.url)
     } catch {
       return { ok: false, status: null, error: `Not a URL: ${job.url}`, retryable: false }
     }
-    if (!(HTTP_OUTBOX_APP_PATHS as readonly string[]).includes(path)) {
-      return { ok: false, status: null, error: `Not an endpoint the outbox calls: ${path}`, retryable: false }
+    if (!(HTTP_OUTBOX_APP_PATHS as readonly string[]).includes(stored.pathname)) {
+      return { ok: false, status: null, error: `Not an endpoint the outbox calls: ${stored.pathname}`, retryable: false }
     }
     if (!ctx.cronSecret) return { ok: false, status: null, error: 'No cron secret configured', retryable: true }
-    url = `${ctx.appOrigin.replace(/\/$/, '')}${path}`
+    url = `${ctx.appOrigin.replace(/\/$/, '')}${stored.pathname}`
+    hostHeader = stored.host
+    headers['x-forwarded-proto'] = stored.protocol.replace(/:$/, '')
     headers['x-cron-secret'] = ctx.cronSecret
   } else {
     const refusal = await refuseWebhookUrl(job.url, ctx.resolve ?? resolveHost)
@@ -217,30 +233,52 @@ export async function deliverHttpOutboxJob(
   }
 
   try {
-    const res = await doFetch(url, {
-      method: 'POST',
-      headers,
-      body: job.body,
-      // A redirect is not followed: it could point anywhere, including
-      // inside our own network, and the signature was made for this URL.
-      redirect: 'manual',
-      signal: AbortSignal.timeout(HTTP_OUTBOX_TIMEOUT_MS[job.kind]),
-    })
-    if (res.status >= 200 && res.status < 300) {
-      await res.body?.cancel().catch(() => {})
-      return { ok: true, status: res.status, error: null, retryable: false }
-    }
-    const text = await res.text().catch(() => '')
+    const res = await post(url, { headers, body: job.body, timeoutMs, hostHeader })
+    if (res.status >= 200 && res.status < 300) return { ok: true, status: res.status, error: null, retryable: false }
     return {
       ok: false,
       status: res.status,
-      error: `HTTP ${res.status}${text ? `: ${text.slice(0, 300)}` : ''}`,
+      error: `HTTP ${res.status}${res.text ? `: ${res.text.slice(0, 300)}` : ''}`,
       retryable: isRetryableHttpOutboxStatus(job.kind, res.status),
     }
   } catch (err) {
     const timedOut = (err as Error)?.name === 'TimeoutError'
-    return { ok: false, status: null, error: timedOut ? `No answer within ${HTTP_OUTBOX_TIMEOUT_MS[job.kind] / 1000} s` : errorText(err), retryable: true }
+    return { ok: false, status: null, error: timedOut ? `No answer within ${timeoutMs / 1000} s` : errorText(err), retryable: true }
   }
+}
+
+/**
+ * One POST with node:http(s) rather than fetch, because fetch will not send
+ * a Host header of our choosing (see 'app' above). Redirects are never
+ * followed: one could point anywhere, inside our own network included, and
+ * a webhook's signature was made for the URL it was sent to.
+ */
+function postOnce(url: string, init: { headers: Record<string, string>; body: string; timeoutMs: number; hostHeader?: string }): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const target = new URL(url)
+    const send = target.protocol === 'https:' ? httpsRequest : httpRequest
+    const req = send(target, {
+      method: 'POST',
+      headers: {
+        ...init.headers,
+        ...(init.hostHeader ? { host: init.hostHeader } : {}),
+        'content-length': Buffer.byteLength(init.body),
+      },
+      signal: AbortSignal.timeout(init.timeoutMs),
+    }, (res) => {
+      const chunks: Buffer[] = []
+      let size = 0
+      res.on('data', (chunk: Buffer) => {
+        // Only the start of an error body is kept.
+        if (size < 4096) chunks.push(chunk)
+        size += chunk.length
+      })
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8').slice(0, 4096) }))
+      res.on('error', (err) => reject(asTimeout(err)))
+    })
+    req.on('error', (err) => reject(asTimeout(err)))
+    req.end(init.body)
+  })
 }
 
 /**
@@ -329,6 +367,10 @@ export function httpOutboxStore(client: { rpc: (fn: string, args: Record<string,
       return (data ?? null) as HttpOutboxFinish
     },
   }
+}
+
+function asTimeout(err: Error): Error {
+  return err.name === 'AbortError' ? Object.assign(new Error('timeout'), { name: 'TimeoutError' }) : err
 }
 
 function errorText(err: unknown): string {

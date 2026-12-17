@@ -1,3 +1,5 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { describe, it, expect, vi } from 'vitest'
 import {
   HTTP_OUTBOX_LOCK_SECONDS,
@@ -12,6 +14,7 @@ import {
   type HttpOutboxFinish,
   type HttpOutboxJob,
   type HttpOutboxKind,
+  type HttpOutboxPost,
   type HttpOutboxResult,
   type HttpOutboxStore,
 } from '../../server/utils/httpOutbox'
@@ -256,63 +259,90 @@ describe('withPokedHttpOutboxJob', () => {
 describe('deliverHttpOutboxJob', () => {
   const publicDns = async () => ['93.184.216.34']
 
-  function fakeFetch(status = 200, text = '') {
-    return vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response(text || null, { status }))
+  function fakePost(status = 200, text = '') {
+    return vi.fn<HttpOutboxPost>(async () => ({ status, text }))
   }
 
   it('calls our own endpoint on the worker\'s origin with the cron secret added, never a stored host', async () => {
-    const fetch = fakeFetch()
+    const post = fakePost()
     const job = { ...row('app'), url: 'https://somewhere-else.example/api/automations/receptionist-reply', body: '{"kind":"lead"}' }
-    const result = await deliverHttpOutboxJob(job, { appOrigin: 'http://app:3000', cronSecret: 's3cret', fetch })
+    const result = await deliverHttpOutboxJob(job, { appOrigin: 'http://app:3000', cronSecret: 's3cret', post })
     expect(result.ok).to.equal(true)
-    const [url, init] = fetch.mock.calls[0]!
+    const [url, init] = post.mock.calls[0]!
     expect(url).to.equal('http://app:3000/api/automations/receptionist-reply')
-    expect((init!.headers as Record<string, string>)['x-cron-secret']).to.equal('s3cret')
-    expect(init!.body).to.equal('{"kind":"lead"}')
-    expect(init!.redirect).to.equal('manual')
+    expect(init.headers['x-cron-secret']).to.equal('s3cret')
+    expect(init.body).to.equal('{"kind":"lead"}')
+  })
+
+  // The receptionist builds a deposit's pay link from its request's origin:
+  // reached as http://app:3000, it must still see the public host it was
+  // dispatched under.
+  it('arrives at the app with the Host and scheme the row was written under', async () => {
+    const seen: { host?: string; proto?: string; secret?: string; body?: string }[] = []
+    const server = createServer((req, res) => {
+      let body = ''
+      req.on('data', (c) => { body += c })
+      req.on('end', () => {
+        seen.push({ host: req.headers.host, proto: req.headers['x-forwarded-proto'] as string, secret: req.headers['x-cron-secret'] as string, body })
+        res.end('{"status":"sent"}')
+      })
+    })
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    try {
+      const { port } = server.address() as AddressInfo
+      const job = { ...row('app'), url: 'https://app.quiroflow.com/api/automations/receptionist-reply', body: '{"kind":"lead","id":"x"}' }
+      const result = await deliverHttpOutboxJob(job, { appOrigin: `http://127.0.0.1:${port}`, cronSecret: 's3cret' })
+      expect(result).to.deep.equal({ ok: true, status: 200, error: null, retryable: false })
+      expect(seen).to.deep.equal([{ host: 'app.quiroflow.com', proto: 'https', secret: 's3cret', body: '{"kind":"lead","id":"x"}' }])
+    } finally {
+      server.close()
+    }
   })
 
   it('refuses an app path it does not know, without calling anything', async () => {
-    const fetch = fakeFetch()
+    const post = fakePost()
     const job = { ...row('app'), url: 'https://app.quiroflow.com/api/account/delete' }
-    const result = await deliverHttpOutboxJob(job, { appOrigin: 'http://app:3000', cronSecret: 's', fetch })
+    const result = await deliverHttpOutboxJob(job, { appOrigin: 'http://app:3000', cronSecret: 's', post })
     expect(result).to.include({ ok: false, retryable: false })
-    expect(fetch).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('sends a webhook exactly as signed in the database, and no cron secret', async () => {
-    const fetch = fakeFetch(204)
+    const post = fakePost(204)
     const job = { ...row('webhook'), headers: { 'Content-Type': 'application/json', 'X-QuiroFlow-Signature': 'abc' }, body: '{"data": {}, "event": "patient.created"}' }
-    const result = await deliverHttpOutboxJob(job, { appOrigin: 'http://app:3000', cronSecret: 's', fetch, resolve: publicDns })
+    const result = await deliverHttpOutboxJob(job, { appOrigin: 'http://app:3000', cronSecret: 's', post, resolve: publicDns })
     expect(result).to.deep.equal({ ok: true, status: 204, error: null, retryable: false })
-    const [url, init] = fetch.mock.calls[0]!
+    const [url, init] = post.mock.calls[0]!
     expect(url).to.equal('https://hooks.example.com/quiroflow')
-    expect(init!.body).to.equal(job.body)
-    expect(init!.headers).to.deep.equal(job.headers)
+    expect(init.body).to.equal(job.body)
+    expect(init.headers).to.deep.equal(job.headers)
+    expect(init.hostHeader).to.equal(undefined)
   })
 
   it('records a subscriber\'s error with its status and a piece of its answer', async () => {
-    const result = await deliverHttpOutboxJob(row('webhook'), { appOrigin: '', cronSecret: '', fetch: fakeFetch(503, 'maintenance'), resolve: publicDns })
+    const result = await deliverHttpOutboxJob(row('webhook'), { appOrigin: '', cronSecret: '', post: fakePost(503, 'maintenance'), resolve: publicDns })
     expect(result).to.deep.equal({ ok: false, status: 503, error: 'HTTP 503: maintenance', retryable: true })
-    const gone = await deliverHttpOutboxJob(row('webhook'), { appOrigin: '', cronSecret: '', fetch: fakeFetch(410), resolve: publicDns })
+    const gone = await deliverHttpOutboxJob(row('webhook'), { appOrigin: '', cronSecret: '', post: fakePost(410), resolve: publicDns })
     expect(gone.retryable).to.equal(false)
+    const moved = await deliverHttpOutboxJob(row('webhook'), { appOrigin: '', cronSecret: '', post: fakePost(302), resolve: publicDns })
+    expect(moved).to.include({ ok: false, status: 302 })
   })
 
   it('treats no answer as worth retrying', async () => {
-    const fetch = vi.fn(async () => { throw new TypeError('fetch failed') })
-    const result = await deliverHttpOutboxJob(row('webhook'), { appOrigin: '', cronSecret: '', fetch, resolve: publicDns })
+    const post = vi.fn<HttpOutboxPost>(async () => { throw new Error('connect ECONNREFUSED') })
+    const result = await deliverHttpOutboxJob(row('webhook'), { appOrigin: '', cronSecret: '', post, resolve: publicDns })
     expect(result).to.include({ ok: false, status: null, retryable: true })
   })
 
   it('never calls a webhook inside our own network', async () => {
-    const fetch = fakeFetch()
+    const post = fakePost()
     for (const url of ['http://169.254.169.254/latest/meta-data/', 'http://localhost:3000/api/x', 'http://10.0.1.5/', 'http://[::1]/', 'http://app.internal/']) {
-      const result = await deliverHttpOutboxJob({ ...row('webhook'), url }, { appOrigin: '', cronSecret: '', fetch, resolve: publicDns })
+      const result = await deliverHttpOutboxJob({ ...row('webhook'), url }, { appOrigin: '', cronSecret: '', post, resolve: publicDns })
       expect(result, url).to.include({ ok: false, retryable: false })
     }
-    const sneaky = await deliverHttpOutboxJob(row('webhook'), { appOrigin: '', cronSecret: '', fetch, resolve: async () => ['93.184.216.34', '172.31.0.10'] })
+    const sneaky = await deliverHttpOutboxJob(row('webhook'), { appOrigin: '', cronSecret: '', post, resolve: async () => ['93.184.216.34', '172.31.0.10'] })
     expect(sneaky).to.include({ ok: false, retryable: false })
-    expect(fetch).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
   })
 })
 

@@ -44,7 +44,7 @@ no Lambda@Edge and no cross-Region anything.
 | `OriginSecurityGroup` | 443 **only from CloudFront's origin-facing prefix list** (`pl-4fa04526`) | The origin is unreachable except through CloudFront. |
 | `AcmeSecurityGroup` | 80 from anywhere | Let's Encrypt HTTP-01 for `origin.quiroflow.com`. Caddy answers the challenge and redirects everything else. There is no port 22: shell access is SSM Session Manager. |
 | `StorageBucket` | Patient files (Supabase Storage's S3 backend): versioned, SSE-S3, TLS only, public access blocked, old versions kept 30 days, replicated to the vault | |
-| `BackupsBucket` | Nightly `pg_dump` from the worker: kept 35 days, replicated to the vault. The host can write and read here but **not delete**. | |
+| `BackupsBucket` | Nightly `pg_dump` (its job is not written yet): kept 35 days, replicated to the vault. The host can write and read here but **not delete**. | |
 | `DeployBucket` | What a release ships, under `compose/`. Versioned, so a bad bundle can be put back. | |
 | `ReplicationRole` | S3 replication to the vault, with no other permissions | |
 | `AppRepository` | ECR `quiroflow/app`, scan on push, keeps the last 20 images | Third-party images are pulled from their own registries. |
@@ -58,7 +58,7 @@ no Lambda@Edge and no cross-Region anything.
 | `GitHubOidc` and `GitHubDeployRole` | GitHub Actions OIDC (no stored keys) for `ColumnaQuiro/quiroflow` on **tags and `main` only**. It can push the app image, write `compose/` in the deploy bucket, and run **only** the `quiroflow-deploy` SSM document on **only** this host. | A release cannot run arbitrary commands on the host. Pull requests from forks get no token. |
 | `DeployDocument` | SSM command document that runs `/opt/quiroflow/bin/deploy.sh` | |
 | `Edge` (only with `appCertificateArn`) | CloudFront for `app.quiroflow.com`, `api.quiroflow.com` (the mobile app's Supabase URL) and `*.quiroflow.com`: HTTP/2 and HTTP/3, TLS 1.2 (2021 policy) or newer, Price Class 100. The origin is `origin.quiroflow.com` over HTTPS with a 60 s timeout. Default behaviour: no caching, every viewer header except Host. `/_nuxt/*` is cached with the query string in the key. `/book/*` is cached only as the origin's `Cache-Control` allows, keyed by host, language (es/en/fr) and every query string. Two CloudFront Functions do the rest (see below). | |
-| `AlarmTopic` and 10 alarms | SNS email to hola@quiroflow.com. Host: CPU, memory, disk, system check (with automatic **EC2 recover**), instance check. Database: CPU, free storage, freeable memory. Crons: oldest tick older than 10 min (the worker has stopped), anything in the DLQ. | 10 alarms is the free tier. |
+| `AlarmTopic` and 10 alarms | SNS email to hola@quiroflow.com. Host: CPU, memory, disk, system check (with automatic **EC2 recover**), instance check. Database: CPU, free storage, freeable memory. Crons: oldest tick older than 10 min (the consumer has stopped), anything in the DLQ. | 10 alarms is the free tier. |
 
 Everything is tagged `project=quiroflow`, `environment=prod`,
 `managed-by=cdk` and `data-classification=phi`, plus the repository. Stateful
@@ -100,20 +100,24 @@ runs at every boot and on every release. It does this:
    `AWS_REGION`, `APP_URL`, `ORIGIN_HOST`, `STORAGE_BUCKET`, `BACKUPS_BUCKET`,
    `DEPLOY_BUCKET`, `CRON_QUEUE_URL`, `DB_HOST`, `DB_PORT`,
    `DB_MASTER_SECRET_ID`, `APP_ENV_SECRET_ID`, `ECR_REGISTRY`, `APP_IMAGE`,
-   plus the same values under the names `infra/docker/compose.yml` reads:
-   `APP_HOST`, `API_HOST`, `STORAGE_S3_BUCKET`, `REALTIME_DB_HOST`,
-   `REALTIME_DB_PORT`. Values with a password in them (`*_DATABASE_URL`, the
-   JWT keys) belong in the app-env secret, which is read second and wins.
+   `API_HOST`, `REALTIME_DB_HOST`, `REALTIME_DB_PORT`.
+   `infra/docker/compose.yaml` refuses to start without `ORIGIN_HOST`,
+   `STORAGE_BUCKET` and `DB_HOST`. Values with a password in them
+   (`*_DATABASE_URL`, the JWT keys) belong in the app-env secret, which is
+   read second and wins.
 2. Syncs `s3://quiroflow-prod-deploy-353744712717/compose/` into
-   `/opt/quiroflow/compose/` with `--delete`. That folder needs at least
-   `compose.yml` (or `compose.yaml`); with neither there, deploy.sh exits 0
-   and does nothing.
+   `/opt/quiroflow/compose/` with `--delete`. The bundle is `compose.yaml`
+   and `Caddyfile` from `infra/docker`; `compose.local.yml` (the developer
+   override) is skipped. With no compose file there, deploy.sh exits 0 and
+   does nothing.
 3. Writes the secret `quiroflow/prod/app-env` (a JSON object) to `app.env`,
    one `KEY=value` per line. A value that contains a newline (a PEM key) must
    be stored base64-encoded.
 4. Logs in to ECR, then runs
    `docker compose --env-file infra.env --env-file app.env pull` and
-   `up -d --remove-orphans`.
+   `up -d --remove-orphans`. The Caddyfile is a bind mount, which `up -d`
+   does not reload, so when the sync changed it deploy.sh also runs
+   `docker compose restart caddy`.
 
 What the compose stack is expected to do:
 
@@ -130,17 +134,39 @@ What the compose stack is expected to do:
   `X-Forwarded-For` from CloudFront's ranges, or read
   `CloudFront-Viewer-Address`, which the origin request policy forwards.
 - **One site, two roles:** Caddy serves the single site `origin.quiroflow.com`
-  and chooses between the app and the Supabase API (`api.quiroflow.com`, with
-  Kong's key handling) by `X-Viewer-Host`, not by the TLS name. That keeps
-  Caddy to one certificate, which it can obtain before cutover while
-  `app`/`api` still point at Netlify and Supabase.
+  (`{$CADDY_SITES}`, defaulting to `ORIGIN_HOST`) and sends a request to the
+  Supabase API when `X-Viewer-Host` is `API_HOST`, to the app otherwise. That
+  keeps Caddy to one certificate, which it can obtain before cutover while
+  `app`/`api` still point at Netlify and Supabase. Its `trusted_proxies` is
+  `0.0.0.0/0`, so port 443 must stay open to CloudFront's prefix list only.
+  A second site, `api.quiroflow.com` with Caddy's own CA, is reachable only
+  inside the Docker network, for the app's server-side calls; CloudFront never
+  reaches it.
 - **Routes:** `/auth/v1`, `/rest/v1`, `/storage/v1` (TUS resumable uploads
   included) and `/realtime/v1` (WebSocket) go to the Supabase services;
   everything else goes to the app.
-- **The worker** consumes `CRON_QUEUE_URL` (see below) and writes the nightly
-  `pg_dump` to `BACKUPS_BUCKET`.
+- **A cron consumer** reads `CRON_QUEUE_URL` (see below). **It is not
+  written yet:** the compose file's `worker` service is the pg_net outbox
+  replacement, not this. Keep `cronsEnabled` false until a consumer exists,
+  or the queue fills and the backlog alarm fires. The nightly `pg_dump` to
+  `BACKUPS_BUCKET` has no owner yet either.
 - **Storage** uses `STORAGE_BUCKET` with the instance role's credentials (no
-  keys).
+  keys), under the prefix `stub/` (its `STORAGE_TENANT_ID` default).
+
+### What the app-env secret must hold
+
+The compose file reads these from `app.env`: `JWT_SECRET`, `ANON_KEY`,
+`SERVICE_ROLE_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`,
+`NUXT_CRON_SECRET`, the database URLs, and for Realtime
+`REALTIME_DB_PASSWORD` (user `REALTIME_DB_USER`, default `supabase_admin`),
+`REALTIME_DB_ENC_KEY` (16 characters), `REALTIME_SECRET_KEY_BASE` and
+`REALTIME_RELEASE_COOKIE`. The full list is in `infra/docker`'s README.
+
+`STORAGE_DATABASE_URL` must end in `?sslmode=no-verify`, not `require`.
+node-postgres reads `require` as full verification against Node's CA list,
+which does not include RDS's CA, so Storage would not connect. RDS still
+refuses any connection without TLS (`rds.force_ssl`). `AUTH_DATABASE_URL`
+and `REST_DATABASE_URL` work with `sslmode=require`.
 
 ### Crons
 
@@ -153,10 +179,10 @@ is an EventBridge Scheduler schedule (the list is
 { "kind": "cron", "job": "verifactu-1min", "path": "/api/automations/verifactu-cron" }
 ```
 
-The worker receives the message, POSTs `http://app:3000<path>` with the
+The consumer receives the message, POSTs `http://app:3000<path>` with the
 `NUXT_CRON_SECRET` header the endpoints already check, and deletes the
 message when the call returns 2xx. A message received three times without a
-2xx goes to the DLQ, and that raises an alarm. The worker should drop a tick
+2xx goes to the DLQ, and that raises an alarm. The consumer should drop a tick
 older than its interval (its `SentTimestamp`), because a backlog of
 every-minute ticks is worth only the newest one.
 

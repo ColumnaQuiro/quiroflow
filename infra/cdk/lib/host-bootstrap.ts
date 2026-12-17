@@ -11,7 +11,8 @@ import { HOST, NAMES, ORG } from './config'
 //
 // The interface with the compose files (owned by infra/docker, not here):
 //   /opt/quiroflow/compose/            <- s3://<deploy bucket>/compose/ (synced, --delete)
-//   /opt/quiroflow/compose/compose.yml    the stack (compose.yaml works too): app, worker, auth, rest, storage, realtime, caddy
+//   /opt/quiroflow/compose/compose.yaml   the stack (compose.yml works too): app, worker, auth, rest, storage, realtime, caddy
+//   /opt/quiroflow/compose/Caddyfile      bind-mounted, so a changed one needs `restart caddy`, which deploy.sh does
 //   /opt/quiroflow/compose/infra.env      from SSM /quiroflow/prod/infra (names this stack created)
 //   /opt/quiroflow/compose/app.env        from Secrets Manager quiroflow/prod/app-env (the app's secrets)
 // Started with `docker compose --env-file infra.env --env-file app.env up -d`.
@@ -32,8 +33,11 @@ aws ssm get-parameter --region "$AWS_REGION" --name "$INFRA_PARAMETER" --query P
 mv infra.env.tmp infra.env
 set -a; source ./infra.env; set +a
 
+# compose.local.yml is the developer override; it never runs here.
+caddyfile_before=$(sha256sum Caddyfile 2>/dev/null || true)
 aws s3 sync "s3://$DEPLOY_BUCKET/compose/" . --delete --only-show-errors \\
-  --exclude infra.env --exclude app.env
+  --exclude infra.env --exclude app.env --exclude compose.local.yml
+rm -f compose.local.yml
 if [ ! -f compose.yaml ] && [ ! -f compose.yml ]; then
   echo "quiroflow: no compose bundle at s3://$DEPLOY_BUCKET/compose/ yet; nothing to start."
   exit 0
@@ -49,6 +53,10 @@ mv app.env.tmp app.env
 aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY" >/dev/null
 docker compose --env-file infra.env --env-file app.env pull --quiet
 docker compose --env-file infra.env --env-file app.env up -d --remove-orphans
+# The Caddyfile is a bind mount: \`up -d\` leaves a running Caddy on the old one.
+if [ -f Caddyfile ] && [ "$(sha256sum Caddyfile)" != "$caddyfile_before" ]; then
+  docker compose --env-file infra.env --env-file app.env restart caddy
+fi
 docker image prune -af --filter until=168h >/dev/null
 echo "quiroflow: stack up."
 `

@@ -1031,10 +1031,6 @@ function sharedBonoLine(s: SharedBonoSummary) {
   return s.left === 1 ? t('Shared · 1 left', 'Compartido · queda 1') : t(`Shared · ${s.left} left`, `Compartido · quedan ${s.left}`)
 }
 
-function startOfDay(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate())
-}
-
 function nextVisitInfo(patientId: string) {
   const iso = nextAppointmentByPatient.value[patientId]
   if (!iso) return { date: null as string | null, relative: t('No booking', 'Sin cita'), colorClass: 'text-warning-text' }

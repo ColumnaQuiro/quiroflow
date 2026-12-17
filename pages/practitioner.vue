@@ -102,20 +102,6 @@ function windowsFor(day: Date): [string, string][] | null {
   return hoursKnownOn(day, clinicHours, mine) ? practitionerWindowsOn(day, clinicHours, mine) : null
 }
 
-function toDateKey(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-function startOfDay(d: Date) {
-  const c = new Date(d)
-  c.setHours(0, 0, 0, 0)
-  return c
-}
-function addDays(d: Date, n: number) {
-  const c = new Date(d)
-  c.setDate(c.getDate() + n)
-  return c
-}
-
 const teamDirectory = useTeamDirectory()
 async function loadReferenceData() {
   const [{ data: types }] = await Promise.all([

@@ -57,11 +57,6 @@ function toTimeInput(iso: string) {
   const d = new Date(iso)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
-function addDays(d: Date, n: number) {
-  const c = new Date(d)
-  c.setDate(c.getDate() + n)
-  return c
-}
 
 // A whole-day block was saved as [day 00:00, next day 00:00) -- detect that
 // shape on edit so re-opening it shows "Whole day" checked instead of a

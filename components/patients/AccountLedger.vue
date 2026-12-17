@@ -89,8 +89,6 @@ const emit = defineEmits<{
   creditsChanged: []
 }>()
 
-const supabase = useSupabaseClient()
-const store = useAccountStore()
 const t = useT()
 // "Send receipt by WhatsApp" beside "Email receipt" on each receipt row.
 const whatsapp = useInvoiceWhatsApp(() => props.patientId)

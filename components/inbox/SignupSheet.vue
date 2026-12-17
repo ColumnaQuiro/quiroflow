@@ -30,6 +30,7 @@ const emit = defineEmits<{ done: [patientId: string, book: boolean]; close: [] }
 
 const t = useT()
 const supabase = useSupabaseClient()
+const createPatient = useCreatePatient()
 const authedFetch = useAuthedFetch()
 
 interface Candidate { id: string; name: string; reason: string }
@@ -117,17 +118,20 @@ async function linkNumber(patientId: string): Promise<string | null> {
   return patientId
 }
 async function createForNumber(): Promise<string | null> {
-  // A client-made id rather than reading the row back: see AddPatientModal.
-  const id = crypto.randomUUID()
-  const { error: e } = await supabase.from('patients').insert({
-    id,
-    account_id: props.accountId,
-    clinic_id: props.clinicId,
-    first_name: firstName.value.trim(),
-    last_name: lastName.value.trim() || null,
-    email: email.value.trim() || null,
-    default_practitioner_id: props.ownScope ? props.teamMemberId : null,
-  } as never)
+  // The number goes in with the patient, in one transaction, so a refused
+  // number leaves no patient behind; linkNumber then finds it already there.
+  const contact = props.phoneNumber ? leadPhoneAsContactNumber(props.phoneNumber, defaultCountry.value) : null
+  const { id, error: e } = await createPatient(
+    {
+      account_id: props.accountId,
+      clinic_id: props.clinicId,
+      first_name: firstName.value.trim(),
+      last_name: lastName.value.trim() || null,
+      email: email.value.trim() || null,
+      default_practitioner_id: props.ownScope ? props.teamMemberId : null,
+    },
+    { phone: contact ? { ...contact, isWhatsapp: true } : null },
+  )
   if (e) {
     error.value = withServerDetail(t("Couldn't create the patient.", 'No se ha podido crear el paciente.'), e, t('Details:', 'Detalle:'))
     return null

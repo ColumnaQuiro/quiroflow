@@ -74,6 +74,7 @@ const emit = defineEmits<{
 }>()
 
 const supabase = useSupabaseClient()
+const createPatient = useCreatePatient()
 const store = useAccountStore()
 const clinicId = computed(() => props.clinicId ?? store.currentClinicId)
 const clinic = computed(() => store.clinics.find((c) => c.id === clinicId.value) ?? null)
@@ -716,8 +717,6 @@ const cta = computed(() => {
 // to be inserted first and the out-of-hours confirm() asked after, so
 // answering "no" -- or an appointment insert failing -- left a patient behind,
 // and the retry created them again.
-const { showToast } = useToast()
-
 async function save() {
   error.value = ''
   pendingSeries.value = null
@@ -810,14 +809,12 @@ async function bookingPatientId(): Promise<string | null> {
   if (patientMode.value === 'existing') return selectedPatient.value?.id ?? null
   const firstName = newPatientFirstName.value.trim()
   const lastName = newPatientLastName.value.trim() || null
-  // A client-made id, not `.select('id')`: an 'own'-scope practitioner
-  // cannot read back, in the inserting statement itself, a patient who only
-  // becomes theirs with that insert (see AddPatientModal).
-  const newPatient = { id: crypto.randomUUID() }
-  const { error: patientError } = await supabase
-    .from('patients')
-    .insert({
-      id: newPatient.id,
+  // The patient and their number in one transaction: a refused number no
+  // longer leaves a patient behind with no way to be confirmed or reminded.
+  // A dial prefix typed into the number itself wins over the dropdown, so
+  // "+44 7700 900123" is not filed as Spanish (or vice versa).
+  const { id, error: patientError } = await createPatient(
+    {
       account_id: store.accountId!,
       clinic_id: clinicId.value || null,
       first_name: firstName,
@@ -828,21 +825,14 @@ async function bookingPatientId(): Promise<string | null> {
       // practitioner's dashboard read "0 total patients" while they had
       // treated thirteen. A default, not a verdict: Overview can change it.
       default_practitioner_id: practitionerId.value || null,
-    })
+    },
+    { phone: newPatientPhone.value.trim() ? splitDialPrefix(newPatientPhone.value, newPatientPhoneCountry.value) : null },
+  )
   if (patientError) {
     error.value = patientError.message || t('Could not create patient.', 'No se ha podido crear el paciente.')
     return null
   }
-  if (newPatientPhone.value.trim()) {
-    // A dial prefix typed into the number itself wins over the dropdown, so
-    // "+44 7700 900123" is not filed as Spanish (or vice versa).
-    const { countryCode, number } = splitDialPrefix(newPatientPhone.value, newPatientPhoneCountry.value)
-    const { error: phoneError } = await supabase.from('patient_contact_numbers').insert({ account_id: store.accountId!, patient_id: newPatient.id, country_code: countryCode, number })
-    // The patient exists and the booking goes ahead; the number is what is
-    // missing, and nothing else on screen would say so -- the panel closes on
-    // success, and a patient with no number gets no confirmation or reminder.
-    if (phoneError) showToast(t(`${firstName}'s phone number wasn't saved. Add it on their record.`, `No se ha guardado el teléfono de ${firstName}. Añádelo en su ficha.`), 'error')
-  }
+  const newPatient = { id }
   selectedPatient.value = { id: newPatient.id, first_name: firstName, last_name: lastName, sub: t('New patient', 'Paciente nuevo'), flags: [] }
   patientMode.value = 'existing'
   return newPatient.id

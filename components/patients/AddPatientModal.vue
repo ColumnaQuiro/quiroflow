@@ -8,6 +8,7 @@ import { PATIENT_ATTRIBUTE_COLUMNS, normalizePatientAttributeValue, patientAttri
 const emit = defineEmits<{ close: []; created: [id: string] }>()
 
 const supabase = useSupabaseClient()
+const createPatient = useCreatePatient()
 const store = useAccountStore()
 const t = useT()
 
@@ -18,7 +19,6 @@ const dialogTitleId = useId()
 useFocusTrap(dialogPanel, requestClose)
 const { phoneProblem } = usePhoneValidation()
 const { can, scope } = usePermission()
-const { showToast } = useToast()
 const { fire } = useAutomations()
 
 const firstName = ref('')
@@ -151,18 +151,14 @@ async function onSubmit() {
     .map((t) => t.trim())
     .filter(Boolean)
 
-  // The id is made here and the row is not read back in the same statement.
-  // RLS checks a returned row against the SELECT policy using the snapshot
-  // the INSERT started with, and for someone who sees only their own patients
-  // that policy asks my_own_patient_ids() -- which cannot yet contain the
-  // patient being inserted. So `.insert().select('id')` fails with "new row
-  // violates row-level security policy" for every 'own'-scope practitioner,
-  // default practitioner or not; the next statement sees the row fine.
-  const patientId = crypto.randomUUID()
-  const { error: insertError } = await supabase
-    .from('patients')
-    .insert({
-      id: patientId,
+  // The patient, their number and the clinic's fields in one transaction:
+  // a refusal anywhere saves none of it, so the form can be sent again.
+  const answers = shownAttributes.value
+    .map((a) => ({ attribute_id: a.id, value: normalizePatientAttributeValue(a.kind, attributeValues.value[a.id]) }))
+    .filter((r): r is { attribute_id: string; value: string } => r.value !== null)
+    .map((r) => ({ ...r, updated_by: store.teamMember?.id ?? null }))
+  const { id: patientId, error: createError } = await createPatient(
+    {
       account_id: store.accountId!,
       clinic_id: clinicId.value || null,
       first_name: firstName.value,
@@ -182,49 +178,23 @@ async function onSubmit() {
       tags,
       // Someone who sees only their own patients has to be this patient's
       // practitioner, or the patient they have just created is one they
-      // cannot see: the phone number below would be refused and the record
-      // they land on would be "not found". The calendar's "new patient" does
-      // the same with the visit's practitioner. Anyone else leaves it unset,
-      // as before.
+      // cannot see (and the number is refused with it). The calendar's "new
+      // patient" does the same with the visit's practitioner. Anyone else
+      // leaves it unset, as before.
       default_practitioner_id: scope('patients_scope') === 'own' ? (store.teamMember?.id ?? null) : null,
-    })
+    },
+    {
+      // A typed "+34 600…" wins over the dropdown, so the prefix isn't stored
+      // twice -- once in the number and again as the country code.
+      phone: phoneNumber.value.trim() ? { ...splitDialPrefix(phoneNumber.value, phoneCountry.value), isWhatsapp: phoneIsWhatsapp.value } : null,
+      attributes: answers,
+    },
+  )
 
-  if (insertError) {
+  if (createError) {
     saving.value = false
-    error.value = `${t('The patient was not created. Nothing was saved, so you can try again.', 'No se ha creado el paciente. No se ha guardado nada, así que puedes volver a intentarlo.')} (${insertError.message})`
+    error.value = `${t('The patient was not created. Nothing was saved, so you can try again.', 'No se ha creado el paciente. No se ha guardado nada, así que puedes volver a intentarlo.')} (${createError.message})`
     return
-  }
-
-  if (phoneNumber.value.trim()) {
-    // A typed "+34 600…" wins over the dropdown, so the prefix isn't stored
-    // twice -- once in the number and again as the country code.
-    const { countryCode, number } = splitDialPrefix(phoneNumber.value, phoneCountry.value)
-    const { error: numberError } = await supabase.from('patient_contact_numbers').insert({
-      account_id: store.accountId!,
-      patient_id: patientId,
-      country_code: countryCode,
-      number,
-      is_whatsapp: phoneIsWhatsapp.value,
-    })
-    // The patient exists by now, so this is not a reason to stay on the form
-    // (a second Add would create them twice) -- but a number that silently
-    // failed to save is one nobody will ever message.
-    if (numberError) {
-      showToast(`${t('Patient created, but the phone number was not saved. Add it from their details.', 'Paciente creado, pero el teléfono no se ha guardado. Añádelo desde sus datos.')} (${numberError.message})`, 'error', 8000)
-    }
-  }
-
-  // As with the number: the patient exists, so a refusal here is said and
-  // not a reason to stay on the form.
-  const answers = shownAttributes.value
-    .map((a) => ({ attribute_id: a.id, value: normalizePatientAttributeValue(a.kind, attributeValues.value[a.id]) }))
-    .filter((r): r is { attribute_id: string; value: string } => r.value !== null)
-    .map((r) => ({ ...r, account_id: store.accountId!, patient_id: patientId, updated_by: store.teamMember?.id ?? null }))
-  if (answers.length > 0) {
-    const { error: answersError } = await supabase.from('patient_attribute_values').insert(answers)
-    if (answersError) {
-      showToast(`${t('Patient created, but the clinic fields were not saved. Fill them in from their record.', 'Paciente creado, pero los campos de la clínica no se han guardado. Rellénalos desde su ficha.')} (${answersError.message})`, 'error', 8000)
-    }
   }
 
   // The thank-you automation is the REFERRER's, as on the record.

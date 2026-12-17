@@ -4074,89 +4074,38 @@ function onColumnPointerDown(e: PointerEvent, day: Date, roomId: string, tops: H
   startRangeSelect(e, day, roomId, tops)
 }
 
-// Pressing on an empty slot and dragging down (or up) selects a stretch of
-// time; letting go there opens "Bloquear horario" for exactly that stretch,
-// the way PracticeHub creates availability. A press that does not leave its
-// slot is still a click, and books as before.
-interface RangeSelect {
-  dayKey: string
-  day: Date
-  roomId: string
-  tops: HourTops
-  el: HTMLElement
-  anchor: number
-  cur: number
-  dragged: boolean
-  /** Let go: drawn under the dialog until it closes. */
-  done: boolean
-}
-const rangeSelect = shallowRef<RangeSelect | null>(null)
-let suppressColumnClick = false
-function startRangeSelect(e: PointerEvent, day: Date, roomId: string, tops: HourTops) {
-  if (e.pointerType !== 'mouse' || e.button !== 0 || e.target !== e.currentTarget) return
-  if (readOnly.value || picking.value || loading.value || dragState.value || modalOpen.value) return
-  const min = snapMin(yInColumn(e), tops)
-  rangeSelect.value = { dayKey: toDateKey(day), day, roomId, tops, el: e.currentTarget as HTMLElement, anchor: min, cur: min, dragged: false, done: false }
-  window.addEventListener('pointermove', onRangeSelectMove)
-  window.addEventListener('pointerup', onRangeSelectUp)
-  window.addEventListener('pointercancel', cancelRangeSelect)
-  window.addEventListener('keydown', onRangeSelectKey)
-}
-function stopRangeSelectListeners() {
-  window.removeEventListener('pointermove', onRangeSelectMove)
-  window.removeEventListener('pointerup', onRangeSelectUp)
-  window.removeEventListener('pointercancel', cancelRangeSelect)
-  window.removeEventListener('keydown', onRangeSelectKey)
-  document.body.style.userSelect = ''
-}
-function onRangeSelectMove(e: PointerEvent) {
-  const sel = rangeSelect.value
-  if (!sel || sel.done) return
-  const min = snapMin(e.clientY - sel.el.getBoundingClientRect().top, sel.tops)
-  if (min === sel.cur) return
-  const dragged = sel.dragged || min !== sel.anchor
-  if (dragged && !sel.dragged) {
-    document.body.style.userSelect = 'none'
-    window.getSelection()?.removeAllRanges()
+// Pressing on an empty slot and dragging selects a stretch of time for
+// "Bloquear horario" (composables/useRangeSelect).
+const {
+  selection: rangeSelect,
+  start: startRange,
+  takeSuppressedClick,
+  clearDone: clearRangeSelect,
+} = useRangeSelect({
+  blocked: () => readOnly.value || picking.value || loading.value || !!dragState.value || modalOpen.value,
+  snap: snapMin,
+  slotMin: () => SLOT_MIN.value,
+  onDragStart: () => {
     hoverCell.value = null
     closeHoverCardNow()
-  }
-  rangeSelect.value = { ...sel, cur: min, dragged }
-}
-function onRangeSelectUp() {
-  const sel = rangeSelect.value
-  stopRangeSelectListeners()
-  if (!sel || !sel.dragged) {
-    rangeSelect.value = null
-    return
-  }
-  // The click that follows this release would book the slot it landed on.
-  suppressColumnClick = true
-  setTimeout(() => (suppressColumnClick = false), 0)
-  const from = Math.min(sel.anchor, sel.cur)
-  const to = Math.max(sel.anchor, sel.cur) + SLOT_MIN.value
-  rangeSelect.value = { ...sel, done: true }
-  blockPrefill.value = { date: sel.dayKey, time: slotLabel(from), endTime: slotLabel(to), roomId: roomOfColumn(sel.roomId) ?? '', fromGrid: true, clinicId: clinicOfCol(sel.roomId) }
-  editingBlock.value = null
-  blockModalOpen.value = true
-}
-function cancelRangeSelect() {
-  stopRangeSelectListeners()
-  rangeSelect.value = null
-}
-function onRangeSelectKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') cancelRangeSelect()
+  },
+  onSelect: (sel, { from, to }) => {
+    blockPrefill.value = { date: sel.dayKey, time: slotLabel(from), endTime: slotLabel(to), roomId: roomOfColumn(sel.roomId) ?? '', fromGrid: true, clinicId: clinicOfCol(sel.roomId) }
+    editingBlock.value = null
+    blockModalOpen.value = true
+  },
+})
+function startRangeSelect(e: PointerEvent, day: Date, roomId: string, tops: HourTops) {
+  startRange(e, { dayKey: toDateKey(day), roomId }, tops)
 }
 watch(blockModalOpen, (open) => {
-  if (!open && rangeSelect.value?.done) rangeSelect.value = null
+  if (!open) clearRangeSelect()
 })
-onUnmounted(stopRangeSelectListeners)
 // The stretch being selected, where it is drawn in this column.
 function rangeSelectFor(dayKey: string, roomId: string) {
   const sel = rangeSelect.value
   if (!sel?.dragged || sel.dayKey !== dayKey || sel.roomId !== roomId) return null
-  const from = Math.min(sel.anchor, sel.cur)
-  const to = Math.max(sel.anchor, sel.cur) + SLOT_MIN.value
+  const { from, to } = selectedStretch(sel.anchor, sel.cur, SLOT_MIN.value)
   const top = gridYAt(sel.tops, from)
   return { top, height: gridYAt(sel.tops, to) - top, label: `${slotLabel(from)} – ${slotLabel(to)}` }
 }
@@ -4165,8 +4114,7 @@ function rangeSelectFor(dayKey: string, roomId: string) {
 // same cell, so a finger resting on the grid while scrolling does not open a
 // form. A mouse click books straight away, as it always has.
 function onColumnClick(e: MouseEvent, day: Date, roomId: string, tops: HourTops) {
-  if (suppressColumnClick || blockModalOpen.value) {
-    suppressColumnClick = false
+  if (takeSuppressedClick() || blockModalOpen.value) {
     return
   }
   // The cell under the pointer, not the nearest slot boundary: a click in the

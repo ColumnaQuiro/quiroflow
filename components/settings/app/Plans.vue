@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatBilling, planPriceIn } from '~/utils/billing'
 
 // «Planes de la app» (Settings › App de pacientes › Marca without the add-on,
 // and White label): the app as it comes, with the clinic's own brand, and as
@@ -18,13 +18,16 @@ const t = useT()
 const price = ref<{ monthly: number | null; annual: number | null }>({ monthly: null, annual: null })
 onMounted(async () => {
   const { data } = await supabase.from('addons').select('monthly_price_cents, annual_price_cents').eq('id', 'branding').maybeSingle()
-  price.value = { monthly: data?.monthly_price_cents ?? null, annual: data?.annual_price_cents ?? null }
+  price.value = {
+    monthly: data?.monthly_price_cents == null ? null : planPriceIn(data.monthly_price_cents),
+    annual: data?.annual_price_cents == null ? null : planPriceIn(data.annual_price_cents),
+  }
 })
 // addons.annual_price_cents is already a monthly figure -- what a month costs
 // when billed for the year (1300 = 13 EUR, charged as 156 EUR a year;
 // 20261111065621_branding_addon_price.sql) -- as it is for the plans.
 const annualMonthly = computed(() => price.value.annual)
-const euros = (cents: number) => formatEur(cents).replace(/[,.]00(?=\s?€)/, '')
+const euros = (cents: number) => formatBilling(cents, { trimZeroCents: true })
 const requestedDay = computed(() => (props.requestedAt ? new Date(props.requestedAt).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long' }) : ''))
 
 const card = 'flex min-w-[240px] flex-1 flex-col rounded-card border p-5'

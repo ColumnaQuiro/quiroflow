@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MONTHS_PER_YEAR, formatEur } from '~/utils/billing'
+import { MONTHS_PER_YEAR, formatBilling } from '~/utils/billing'
 
 // One plan on the Change plan screen.
 //
@@ -40,15 +40,15 @@ const yearlyCents = computed(() => props.annualPriceCents * MONTHS_PER_YEAR)
     <p class="mt-1.5 text-[12.5px] leading-[1.45] text-ink-muted">{{ description }}</p>
 
     <div class="mt-3.5 flex items-baseline gap-1.5">
-      <span class="text-[26px] font-semibold tracking-tightTitle text-ink-900">{{ formatEur(perMonthCents) }}</span>
-      <span class="text-[12.5px] text-ink-muted">{{ t('/mo + IVA', '/mes + IVA') }}</span>
+      <span class="text-[26px] font-semibold tracking-tightTitle text-ink-900">{{ formatBilling(perMonthCents) }}</span>
+      <span class="text-[12.5px] text-ink-muted">{{ withoutIva(t('/mo + IVA', '/mes + IVA')) }}</span>
     </div>
     <p class="mt-1.5 text-[12px] text-ink-muted">
       <template v-if="interval === 'annual'">
-        {{ t('billed annually ·', 'facturado anualmente ·') }} {{ formatEur(monthlyPriceCents) }} {{ t('/mo if you pay monthly', '/mes si pagas mensualmente') }}
+        {{ t('billed annually ·', 'facturado anualmente ·') }} {{ formatBilling(monthlyPriceCents) }} {{ t('/mo if you pay monthly', '/mes si pagas mensualmente') }}
       </template>
       <template v-else>
-        {{ formatEur(annualPriceCents) }} {{ t('/mo if you pay annually', '/mes si pagas anualmente') }}
+        {{ formatBilling(annualPriceCents) }} {{ t('/mo if you pay annually', '/mes si pagas anualmente') }}
       </template>
     </p>
 
@@ -60,12 +60,12 @@ const yearlyCents = computed(() => props.annualPriceCents * MONTHS_PER_YEAR)
            is the same class of mistake this strip exists to prevent. -->
       <span class="text-[12.5px] text-ink-700">
         <template v-if="interval === 'annual'">
-          {{ t('We charge', 'Cobramos') }} <strong class="tabular-nums font-semibold">{{ formatEur(yearlyCents) }}</strong>
-          {{ t('+ IVA once a year', '+ IVA una vez al año') }}
+          {{ t('We charge', 'Cobramos') }} <strong class="tabular-nums font-semibold">{{ formatBilling(yearlyCents) }}</strong>
+          {{ withoutIva(t('+ IVA once a year', '+ IVA una vez al año')) }}
         </template>
         <template v-else>
-          {{ t('On annual,', 'En anual,') }} <strong class="tabular-nums font-semibold">{{ formatEur(yearlyCents) }}</strong>
-          {{ t('+ IVA once a year', '+ IVA una vez al año') }}
+          {{ t('On annual,', 'En anual,') }} <strong class="tabular-nums font-semibold">{{ formatBilling(yearlyCents) }}</strong>
+          {{ withoutIva(t('+ IVA once a year', '+ IVA una vez al año')) }}
         </template>
       </span>
     </div>
@@ -82,7 +82,7 @@ const yearlyCents = computed(() => props.annualPriceCents * MONTHS_PER_YEAR)
     <div v-if="prorationCents !== null && prorationCents !== undefined" class="mt-3 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2.5">
       <p class="text-[12px] font-normal text-brand-text">{{ t('Switching now', 'Si cambias ahora') }}</p>
       <p class="mt-1.5 text-[12.5px] leading-[1.5] text-ink-700">
-        {{ t(`You'd pay`, 'Pagarías') }} <strong class="tabular-nums font-semibold">{{ formatEur(prorationCents) }}</strong>
+        {{ t(`You'd pay`, 'Pagarías') }} <strong class="tabular-nums font-semibold">{{ formatBilling(prorationCents) }}</strong>
         {{ t('today.', 'hoy.') }}<template v-if="prorationNote">&nbsp;{{ prorationNote }}</template>
       </p>
     </div>

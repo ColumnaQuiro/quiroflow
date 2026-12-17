@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatBilling } from '~/utils/billing'
 
 // «Añadir por 15 € al mes» on Settings › App de pacientes › Marca: adds the
 // branding add-on to the subscription without leaving the page, through the
@@ -102,7 +102,7 @@ async function confirm() {
       <template v-if="preview.loading">{{ t('Working out the charge…', 'Calculando el cargo…') }}</template>
       <template v-else-if="preview.error">{{ preview.error }}</template>
       <template v-else-if="preview.amountDueCents === null">{{ t('You will add a card and confirm in Stripe.', 'Añadirás una tarjeta y confirmarás en Stripe.') }}</template>
-      <template v-else-if="preview.amountDueCents > 0">{{ t(`Charged today, prorated, IVA included: ${formatEur(preview.amountDueCents)}.`, `Se cobra hoy, prorrateado, IVA incluido: ${formatEur(preview.amountDueCents)}.`) }}</template>
+      <template v-else-if="preview.amountDueCents > 0">{{ withoutIva(t(`Charged today, prorated, IVA included: ${formatBilling(preview.amountDueCents)}.`, `Se cobra hoy, prorrateado, IVA incluido: ${formatBilling(preview.amountDueCents)}.`)) }}</template>
       <template v-else>{{ t('Nothing is charged today; the change shows on your next invoice.', 'Hoy no se cobra nada; el cambio aparece en tu próxima factura.') }}</template>
     </p>
     <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>

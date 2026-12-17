@@ -15,7 +15,7 @@
 // already has it. So the comparison is "your plan", "your plan + Growth" and
 // "Practice, the cheapest plan where it is included".
 
-import { formatEur } from '~/utils/billing'
+import { formatBilling, billingPrices } from '~/utils/billing'
 import { PLANS_INCLUDING_GROWTH } from '~/utils/growthPlans'
 
 type T = (en: string, es: string) => string
@@ -91,7 +91,7 @@ export function locationsLabel(includedClinics: number | null | undefined, t: T)
 
 /** "49,00 € / month", or a dash while the catalogue is still loading. */
 export function monthlyLabel(cents: number | null | undefined, t: T, prefix = ''): string {
-  return cents === null || cents === undefined ? '—' : t(`${prefix}${formatEur(cents)} / month`, `${prefix}${formatEur(cents)} / mes`)
+  return cents === null || cents === undefined ? '—' : t(`${prefix}${formatBilling(cents)} / month`, `${prefix}${formatBilling(cents)} / mes`)
 }
 
 /**
@@ -112,8 +112,9 @@ export function useGrowthCatalogue() {
         supabase.from('addons').select('id, name, monthly_price_cents, annual_price_cents').eq('id', 'growth'),
       ])
       return {
-        plans: (plans ?? []) as CataloguePrice[],
-        growth: (addons?.[0] ?? null) as Omit<CataloguePrice, 'included_clinics'> | null,
+        // In the currency the clinic is billed in (billingPrices: dollars for a US clinic).
+        plans: ((plans ?? []) as CataloguePrice[]).map((p) => billingPrices(p)),
+        growth: addons?.[0] ? billingPrices(addons[0] as Omit<CataloguePrice, 'included_clinics'>) : null,
       }
     },
     { server: false },

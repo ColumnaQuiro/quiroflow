@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { growthIncluded, useGrowthCatalogue } from '~/composables/useGrowthPlans'
-import { MONTHS_PER_YEAR, annualSavingPercent, formatEur } from '~/utils/billing'
+import { MONTHS_PER_YEAR, annualSavingPercent, formatBilling, planPriceIn } from '~/utils/billing'
 
 const t = useT()
 const store = useAccountStore()
@@ -16,14 +16,14 @@ const options = computed(() => {
     {
       key: 'annual',
       label: p ? t(`Annual · save ${annualSavingPercent(p)}%`, `Anual · ahorra un ${annualSavingPercent(p)} %`) : t('Annual', 'Anual'),
-      price: p ? formatEur(p.annualPriceCents) : '—',
-      note: p ? t(`${formatEur(p.annualPriceCents * MONTHS_PER_YEAR)} billed yearly`, `${formatEur(p.annualPriceCents * MONTHS_PER_YEAR)} al año`) : '',
+      price: p ? formatBilling(p.annualPriceCents) : '—',
+      note: p ? t(`${formatBilling(p.annualPriceCents * MONTHS_PER_YEAR)} billed yearly`, `${formatBilling(p.annualPriceCents * MONTHS_PER_YEAR)} al año`) : '',
       featured: true,
     },
     {
       key: 'monthly',
       label: t('Monthly', 'Mensual'),
-      price: p ? formatEur(p.monthlyPriceCents) : '—',
+      price: p ? formatBilling(p.monthlyPriceCents) : '—',
       note: t('Cancel any time', 'Cancela cuando quieras'),
       featured: false,
     },
@@ -37,10 +37,10 @@ const options = computed(() => {
 const INITIAL_VISIT_CENTS = 5500
 const CARE_PLAN_CENTS = 100500
 const included = computed(() => growthIncluded(t))
-const initialVisit = formatEur(INITIAL_VISIT_CENTS)
-const carePlan = formatEur(CARE_PLAN_CENTS)
-const patientsToCover = computed(() => (pricing.value ? Math.max(1, Math.ceil(pricing.value.monthlyPriceCents / INITIAL_VISIT_CENTS)) : 1))
-const monthsCovered = computed(() => (pricing.value ? Math.floor(CARE_PLAN_CENTS / pricing.value.monthlyPriceCents) : null))
+const initialVisit = formatBilling(planPriceIn(INITIAL_VISIT_CENTS))
+const carePlan = formatBilling(planPriceIn(CARE_PLAN_CENTS))
+const patientsToCover = computed(() => (pricing.value ? Math.max(1, Math.ceil(pricing.value.monthlyPriceCents / planPriceIn(INITIAL_VISIT_CENTS))) : 1))
+const monthsCovered = computed(() => (pricing.value ? Math.floor(planPriceIn(CARE_PLAN_CENTS) / pricing.value.monthlyPriceCents) : null))
 </script>
 
 <template>

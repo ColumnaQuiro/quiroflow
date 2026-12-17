@@ -12,7 +12,8 @@ import {
   receptionistExtraReplies,
   receptionistOverageGoesOnPlanInvoice,
 } from '~/utils/receptionistAllowance'
-import { formatEur } from '~/utils/billing'
+import { formatBilling, formatEur, planPriceIn } from '~/utils/billing'
+import { currencyForRegion, stripeCurrency } from '~/utils/money'
 
 // Charges last month's receptionist replies past the allowance: 1,000 are
 // included, and each reply past them is charged at EUR 19 + IVA per 1,000,
@@ -66,6 +67,10 @@ export default defineEventHandler(async (event) => {
     .in('account_id', over.map((c) => c.account_id))
   if (subError) throw createError({ statusCode: 500, statusMessage: subError.message })
   const subscriptionOf = new Map((subscriptions ?? []).map((s) => [s.account_id, s]))
+  // A clinic in the United States (accounts.region) is charged in dollars,
+  // at the block's dollar price (planPriceIn), and with no IVA.
+  const { data: regions } = await supabase.from('accounts').select('id, region').in('id', over.map((c) => c.account_id))
+  const currencyOf = new Map((regions ?? []).map((a) => [a.id, currencyForRegion(a.region)]))
 
   // Refuse rather than invoice without VAT in live mode, as subscribe does: a
   // Spanish B2B invoice with no IVA is wrong on both sets of books.
@@ -87,8 +92,12 @@ export default defineEventHandler(async (event) => {
       continue
     }
 
+    const currency = currencyOf.get(accountId) ?? 'EUR'
+    const inDollars = currency === 'USD'
+    const blockPriceCents = planPriceIn(RECEPTIONIST_BLOCK_PRICE_CENTS, currency)
+    const tax = inDollars ? null : taxRateId
     const extra = receptionistExtraReplies(replies)
-    const amountCents = receptionistExtraCents(replies)
+    const amountCents = receptionistExtraCents(replies, blockPriceCents)
     // Kept for the table's sake (blocks > 0): the thousands started. The
     // charge is amount_cents, pro rata, not blocks times a price.
     const blocks = Math.ceil(extra / RECEPTIONIST_BLOCK_REPLIES)
@@ -127,7 +136,9 @@ export default defineEventHandler(async (event) => {
       }
     }
 
-    const line = `Recepcionista IA, ${name}: ${extra.toLocaleString('es-ES')} ${extra === 1 ? 'respuesta' : 'respuestas'} por encima de las ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} incluidas, a ${formatEur(RECEPTIONIST_BLOCK_PRICE_CENTS)} cada ${RECEPTIONIST_BLOCK_REPLIES.toLocaleString('es-ES')} (${replies.toLocaleString('es-ES')} respuestas en total)`
+    const line = inDollars
+      ? `AI receptionist, ${new Date(`${month}-01T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}: ${extra.toLocaleString('en-US')} ${extra === 1 ? 'reply' : 'replies'} over the ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('en-US')} included, at ${formatBilling(blockPriceCents, { currency })} per ${RECEPTIONIST_BLOCK_REPLIES.toLocaleString('en-US')} (${replies.toLocaleString('en-US')} replies in total)`
+      : `Recepcionista IA, ${name}: ${extra.toLocaleString('es-ES')} ${extra === 1 ? 'respuesta' : 'respuestas'} por encima de las ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} incluidas, a ${formatEur(RECEPTIONIST_BLOCK_PRICE_CENTS)} cada ${RECEPTIONIST_BLOCK_REPLIES.toLocaleString('es-ES')} (${replies.toLocaleString('es-ES')} respuestas en total)`
     try {
       stripe ??= await stripeForPlatformBilling()
 
@@ -142,10 +153,10 @@ export default defineEventHandler(async (event) => {
           {
             customer: subscription.stripe_customer_id,
             subscription: stripeSubscription.id,
-            currency: 'eur',
+            currency: stripeCurrency(currency),
             amount: amountCents,
             description: line,
-            ...(taxRateId ? { tax_rates: [taxRateId] } : {}),
+            ...(tax ? { tax_rates: [tax] } : {}),
             metadata: { account_id: accountId, receptionist_overage_month: month },
           },
           { idempotencyKey: `receptionist-overage-pending-${accountId}-${month}` },
@@ -161,14 +172,15 @@ export default defineEventHandler(async (event) => {
           collection_method: 'charge_automatically',
           auto_advance: true,
           pending_invoice_items_behavior: 'exclude',
-          ...(taxRateId ? { default_tax_rates: [taxRateId] } : {}),
+          currency: stripeCurrency(currency),
+          ...(tax ? { default_tax_rates: [tax] } : {}),
           description: `Recepcionista IA · ${name}`,
           metadata: { account_id: accountId, receptionist_overage_month: month },
         },
         { idempotencyKey: `receptionist-overage-invoice-${accountId}-${month}` },
       )
       await stripe.invoiceItems.create(
-        { customer: subscription.stripe_customer_id, invoice: invoice.id, currency: 'eur', amount: amountCents, description: line },
+        { customer: subscription.stripe_customer_id, invoice: invoice.id, currency: stripeCurrency(currency), amount: amountCents, description: line },
         { idempotencyKey: `receptionist-overage-item-${accountId}-${month}` },
       )
       // A retry finds the invoice already finalised; finalising twice is an error.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatBilling, planPriceIn } from '~/utils/billing'
 import {
   RECEPTIONIST_BLOCK_PRICE_CENTS,
   RECEPTIONIST_BLOCK_REPLIES,
@@ -33,12 +33,13 @@ const level = computed(() => receptionistAllowanceLevel(props.replies))
 const pct = computed(() => Math.min(100, Math.round((props.replies / RECEPTIONIST_INCLUDED_REPLIES) * 100)))
 const barTone = computed(() => (level.value === 'over' ? 'bg-danger-text' : 'bg-ink-900'))
 const extra = computed(() => receptionistExtraReplies(props.replies))
-const extraCost = computed(() => formatEur(receptionistExtraCents(props.replies)))
+// In the currency the clinic is billed in: a US clinic's block is in dollars (planPriceIn).
+const extraCost = computed(() => formatBilling(receptionistExtraCents(props.replies, planPriceIn(RECEPTIONIST_BLOCK_PRICE_CENTS))))
 const stopped = computed(() => receptionistLimitReached(props.replies, props.limit))
 const trialPct = computed(() => (props.trial ? Math.min(100, Math.round((props.trial.used / props.trial.limit) * 100)) : 0))
 const trialUsedUp = computed(() => !!props.trial && props.trial.used >= props.trial.limit)
 const included = RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')
-const blockPrice = formatEur(RECEPTIONIST_BLOCK_PRICE_CENTS)
+const blockPrice = formatBilling(planPriceIn(RECEPTIONIST_BLOCK_PRICE_CENTS))
 // The block size written the same way as the allowance beside it. The
 // sentences had "1,000" and "1.000" typed in, next to an `included` that
 // es-ES prints as "1000".

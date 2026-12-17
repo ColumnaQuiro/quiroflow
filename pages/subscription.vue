@@ -2,7 +2,7 @@
 import { planIncludesGrowth } from '~/utils/growthPlans'
 import { BLIND_SPOT_PLAN_ID } from '~/utils/blindSpotPlan'
 import { receptionistOnTrialAllowance } from '~/utils/receptionistAllowance'
-import { annualSavingPercent, clinicAllowance, limitsGrandfathered, meterPercent, planLimitsWaived, checkoutTrialEnd, formatEur, nextChargeTotal, pricePerMonth, seatAllowance, subscriptionState, trialGraceEndsAt, withIva } from '~/utils/billing'
+import { annualSavingPercent, clinicAllowance, limitsGrandfathered, meterPercent, planLimitsWaived, checkoutTrialEnd, formatBilling, nextChargeTotal, pricePerMonth, seatAllowance, subscriptionState, trialGraceEndsAt, withIva, billingPrices } from '~/utils/billing'
 import type { PaymentEntry } from '~/components/subscription/PaymentsTable.vue'
 import type { PlanMeter } from '~/components/subscription/PlanCard.vue'
 import type { PriceRow } from '~/components/subscription/PriceRows.vue'
@@ -148,7 +148,9 @@ async function loadSubscription() {
     )
     .eq('account_id', store.accountId!)
     .maybeSingle()
-  subscription.value = data as SubscriptionRow | null
+  const row = data as SubscriptionRow | null
+  // QuiroFlow's prices in the currency the clinic is billed in (billingPrices).
+  subscription.value = row?.plans ? { ...row, plans: billingPrices(row.plans) } : row
 }
 
 async function loadPractitioners() {
@@ -436,9 +438,9 @@ const planSubtitle = computed(() => {
 
 const planAmountNote = computed(() => {
   if (phase.value === 'comped') return t('it does not expire and there is no card on file', 'no caduca y no hay tarjeta guardada')
-  if (phase.value === 'trial' && subscription.value?.trial_ends_at) return t(`+ IVA from ${formatLongDate(subscription.value.trial_ends_at)}`, `+ IVA desde el ${formatLongDate(subscription.value.trial_ends_at)}`)
-  if (phase.value === 'read_only') return t('+ IVA once reactivated', '+ IVA al reactivarla')
-  return t(`+ IVA · ${formatEur(withIva(perMonthCents.value))} incl. IVA`, `+ IVA · ${formatEur(withIva(perMonthCents.value))} con IVA`)
+  if (phase.value === 'trial' && subscription.value?.trial_ends_at) return withoutIva(t(`+ IVA from ${formatLongDate(subscription.value.trial_ends_at)}`, `+ IVA desde el ${formatLongDate(subscription.value.trial_ends_at)}`))
+  if (phase.value === 'read_only') return withoutIva(t('+ IVA once reactivated', '+ IVA al reactivarla'))
+  return withoutIva(t(`+ IVA · ${formatBilling(withIva(perMonthCents.value))} incl. IVA`, `+ IVA · ${formatBilling(withIva(perMonthCents.value))} con IVA`))
 })
 
 const planMeters = computed<PlanMeter[]>(() => {
@@ -457,7 +459,7 @@ const planMeters = computed<PlanMeter[]>(() => {
   } else if (seatCeiling.value === null) {
     seats.foot = t(`${used} · no seat limit`, `${used} · sin límite de plazas`)
   } else {
-    seats.aside = sub.extra_professionals > 0 && plan?.extra_professional_price_cents ? t(`${sub.extra_professionals} extra · ${formatEur(plan.extra_professional_price_cents)}`, `${sub.extra_professionals} extra · ${formatEur(plan.extra_professional_price_cents)}`) : null
+    seats.aside = sub.extra_professionals > 0 && plan?.extra_professional_price_cents ? t(`${sub.extra_professionals} extra · ${formatBilling(plan.extra_professional_price_cents)}`, `${sub.extra_professionals} extra · ${formatBilling(plan.extra_professional_price_cents)}`) : null
     seats.percent = meterPercent(used, seatCeiling.value)
     seats.foot = t(`${used} of ${seatCeiling.value} seats`, `${used} de ${seatCeiling.value} plazas`)
   }
@@ -472,7 +474,7 @@ const planMeters = computed<PlanMeter[]>(() => {
   } else {
     // A plan that does not sell extra clinics: the next one needs Clinic.
     locations.aside = extraClinicsBilled.value > 0 && plan?.extra_clinic_price_cents
-      ? t(`${extraClinicsBilled.value} extra · ${formatEur(plan.extra_clinic_price_cents)}`, `${extraClinicsBilled.value} extra · ${formatEur(plan.extra_clinic_price_cents)}`)
+      ? t(`${extraClinicsBilled.value} extra · ${formatBilling(plan.extra_clinic_price_cents)}`, `${extraClinicsBilled.value} extra · ${formatBilling(plan.extra_clinic_price_cents)}`)
       : !plan?.extra_clinic_price_cents && clinics >= clinicCeiling.value ? t('Another, with Clinic', 'Otra, con Clinic') : null
     locations.percent = meterPercent(clinics, clinicCeiling.value)
     locations.foot = t(`${clinics} of ${clinicCeiling.value}`, `${clinics} de ${clinicCeiling.value}`)
@@ -621,12 +623,13 @@ onMounted(async () => {
   ])
   // The Blind Spot plan is the standalone product's, and the only one it is
   // offered; a clinic on the whole of QuiroFlow is offered the others.
-  plans.value = (planRows ?? []).filter((p) => (store.isBlindSpotOnly ? p.id === BLIND_SPOT_PLAN_ID : p.id !== BLIND_SPOT_PLAN_ID))
-  growthAddon.value = (addonRows ?? []).find((a) => a.id === 'growth') ?? null
-  receptionistAddon.value = (addonRows ?? []).find((a) => a.id === 'receptionist') ?? null
-  brandingAddon.value = (addonRows ?? []).find((a) => a.id === 'branding') ?? null
-  blindSpotAddon.value = (addonRows ?? []).find((a) => a.id === 'blind_spot') ?? null
-  verifactuFee.value = (addonRows ?? []).find((a) => a.id === 'verifactu') ?? null
+  plans.value = (planRows ?? []).map((p) => billingPrices(p)).filter((p) => (store.isBlindSpotOnly ? p.id === BLIND_SPOT_PLAN_ID : p.id !== BLIND_SPOT_PLAN_ID))
+  const addons = (addonRows ?? []).map((a) => billingPrices(a))
+  growthAddon.value = addons.find((a) => a.id === 'growth') ?? null
+  receptionistAddon.value = addons.find((a) => a.id === 'receptionist') ?? null
+  brandingAddon.value = addons.find((a) => a.id === 'branding') ?? null
+  blindSpotAddon.value = addons.find((a) => a.id === 'blind_spot') ?? null
+  verifactuFee.value = addons.find((a) => a.id === 'verifactu') ?? null
   loading.value = false
 
   if (route.query.checkout === 'success' && !subscription.value?.stripe_subscription_id) {
@@ -854,7 +857,7 @@ async function addPaymentMethod() {
                   :subtitle="planSubtitle"
                   :follows-team="phase === 'trial' && planFollowsTeam"
                   :amount-label="comped ? t('Your fee', 'Tu cuota') : t('Per month', 'Al mes')"
-                  :amount="comped ? t('No charge', 'Sin cargo') : formatEur(perMonthCents)"
+                  :amount="comped ? t('No charge', 'Sin cargo') : formatBilling(perMonthCents)"
                   :amount-note="planAmountNote"
                   :meters="planMeters"
                 />
@@ -894,7 +897,7 @@ async function addPaymentMethod() {
               :rows="planLineItems"
               :total-label="t('Total per month', 'Total al mes')"
               :total-cents="perMonthCents"
-              :total-note="t(`+ IVA · ${formatEur(withIva(perMonthCents))} incl. IVA`, `+ IVA · ${formatEur(withIva(perMonthCents))} con IVA`)"
+              :total-note="withoutIva(t(`+ IVA · ${formatBilling(withIva(perMonthCents))} incl. IVA`, `+ IVA · ${formatBilling(withIva(perMonthCents))} con IVA`))"
               @interval="(value) => openChangePlan(value)"
               @edit="openChangePlan()"
             />

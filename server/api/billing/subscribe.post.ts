@@ -6,6 +6,7 @@ import { billingLanguage, retrieveChangeableSubscription, stripeForPlatformBilli
 import { verifactuFeeItemFor } from '~/server/utils/verifactuFee'
 import { checkoutReferralCoupon } from '~/server/utils/clinicReferralRewards'
 import { BLIND_SPOT_PLAN_ID } from '~/utils/blindSpotPlan'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // Starts a brand-new platform subscription (redirect to Stripe Checkout to
 // collect a card) or changes an existing one's plan/interval/seat count in
@@ -177,10 +178,18 @@ export default defineEventHandler(async (event) => {
   // taking the payment -- it is wrong on the customer's books as well as ours,
   // and correcting it afterwards means a credit note per invoice already sent.
   // Test keys are allowed through so a sandbox needs no tax rate configured.
+  //
+  // A clinic in the United States (accounts.region) is the exception: a
+  // service sold from Spain to a business outside the EU carries no IVA, and
+  // it is billed in dollars -- the same Stripe prices, read in their USD
+  // currency_options (scripts/stripe-usd-prices.mjs; utils/billing.ts
+  // planPriceIn is the figure the screens show).
+  const billedIn = await accountCurrency(serviceRole, teamMember.account_id)
+  const inDollars = billedIn === 'USD'
   const config = useRuntimeConfig()
-  const taxRateId = config.stripePlatformBillingTaxRateId || null
+  const taxRateId = inDollars ? null : config.stripePlatformBillingTaxRateId || null
   const liveMode = config.stripePlatformBillingSecretKey.startsWith('sk_live_')
-  if (!taxRateId && liveMode) {
+  if (!taxRateId && liveMode && !inDollars) {
     throw createError({
       statusCode: 500,
       statusMessage: 'No VAT rate is configured for billing. Set NUXT_STRIPE_PLATFORM_BILLING_TAX_RATE_ID before taking subscriptions.',
@@ -316,14 +325,16 @@ export default defineEventHandler(async (event) => {
   const backdate = trialEnd ? null : graceBackdate(subscription, body.interval)
   const catchUpLines: Array<{ price_data: { currency: string; unit_amount: number; product_data: { name: string } }; quantity: number; tax_rates?: string[] }> = []
   if (backdate) {
-    const prices = await Promise.all(recurringLines.map((line) => stripe.prices.retrieve(line.price as string)))
-    const periodCents = recurringLines.reduce((sum, line, i) => sum + (prices[i]?.unit_amount ?? 0) * (line.quantity ?? 1), 0)
+    const prices = await Promise.all(recurringLines.map((line) => stripe.prices.retrieve(line.price as string, inDollars ? { expand: ['currency_options'] } : undefined)))
+    // In dollars, each price's USD option is what the subscription charges.
+    const unitOf = (p: (typeof prices)[number] | undefined) => (inDollars ? p?.currency_options?.usd?.unit_amount : p?.unit_amount) ?? 0
+    const periodCents = recurringLines.reduce((sum, line, i) => sum + unitOf(prices[i]) * (line.quantity ?? 1), 0)
     const cents = graceCatchUpCents(periodCents, backdate)
     if (cents > 0) {
       const from = new Date(backdate.periodStart * 1000).toLocaleDateString(language === 'es' ? 'es-ES' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' })
       catchUpLines.push({
         price_data: {
-          currency: prices[0]?.currency ?? 'eur',
+          currency: inDollars ? 'usd' : (prices[0]?.currency ?? 'eur'),
           unit_amount: cents,
           product_data: { name: language === 'es' ? `Uso desde el fin de la prueba (${from})` : `Use since the trial ended (${from})` },
         },
@@ -355,6 +366,8 @@ export default defineEventHandler(async (event) => {
   const session = await stripe.checkout.sessions.create({
     ...(referralCoupon ? { discounts: [{ coupon: referralCoupon }] } : {}),
     mode: 'subscription',
+    // Which of each price's currencies to charge: its USD option for a US clinic.
+    ...(inDollars ? { currency: 'usd' } : {}),
     customer: subscription?.stripe_customer_id ?? undefined,
     customer_email: subscription?.stripe_customer_id ? undefined : (user?.email ?? undefined),
     // A Spanish B2B invoice needs the buyer's NIF/CIF and address on it, or

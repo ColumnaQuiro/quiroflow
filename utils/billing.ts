@@ -1,5 +1,5 @@
 import { screenRegion, uiLocaleTag, uses12HourClock, type UiLanguage } from './uiLanguage'
-import { formatMoney, type AccountRegion } from './money'
+import { formatMoney, moneyCurrency, type AccountRegion, type MoneyCurrency } from './money'
 // Money and dates, for the whole app.
 //
 // Every screen that shows a euro amount comes through here. It did not use
@@ -32,9 +32,74 @@ export const MONTHS_PER_YEAR = 12
  */
 export const SUBSCRIPTION_IVA_RATE = 0.21
 
-/** A price ex-IVA with IVA added, to the cent. */
-export function withIva(cents: number): number {
-  return Math.round(cents * (1 + SUBSCRIPTION_IVA_RATE))
+/**
+ * The tax QuiroFlow adds to its own subscription: Spanish IVA for a clinic in
+ * Europe, none for one in the United States (a service sold from Spain to a
+ * business outside the EU carries no IVA).
+ */
+export function subscriptionTaxRate(currency: MoneyCurrency = moneyCurrency()): number {
+  return currency === 'USD' ? 0 : SUBSCRIPTION_IVA_RATE
+}
+
+/** A price ex-IVA with IVA added, to the cent; unchanged for a US clinic, which pays none. */
+export function withIva(cents: number, currency: MoneyCurrency = moneyCurrency()): number {
+  return Math.round(cents * (1 + subscriptionTaxRate(currency)))
+}
+
+/**
+ * Dollars per euro for QuiroFlow's own prices to a clinic in the United
+ * States. Fixed, not live: a price list that moved with the market every day
+ * would bill the same plan differently each month. Set on 17 Dec 2026 from
+ * the ECB rate of the week (about 1.07); scripts/stripe-usd-prices.mjs writes
+ * the same figures into Stripe, so change both together.
+ */
+export const USD_PER_EUR = 1.07
+
+/**
+ * One of QuiroFlow's prices, stored in euro cents (plans, addons, the
+ * receptionist's block), in the currency the clinic is billed in: as it is
+ * for Europe; for the United States converted at USD_PER_EUR and rounded UP
+ * to the whole dollar, so 45 € is $49 and 19 € is $21. Per unit, before any
+ * multiplying -- exactly what Stripe holds for each price, so a total worked
+ * out on screen is the total Stripe charges.
+ */
+export function planPriceIn(eurCents: number, currency: MoneyCurrency = moneyCurrency()): number {
+  if (currency !== 'USD') return eurCents
+  return Math.ceil((eurCents * USD_PER_EUR) / 100) * 100
+}
+
+/** A row of QuiroFlow prices (plans, addons) with every `*_price_cents` in the billing currency. */
+export function billingPrices<T extends object>(row: T, currency: MoneyCurrency = moneyCurrency()): T {
+  if (currency !== 'USD') return row
+  const out = { ...row } as Record<string, unknown>
+  for (const [key, value] of Object.entries(out)) {
+    if (key.endsWith('_price_cents') && typeof value === 'number') out[key] = planPriceIn(value, currency)
+  }
+  return out as T
+}
+
+/**
+ * An amount of QuiroFlow's own billing -- a price already passed through
+ * billingPrices/planPriceIn, or a charge Stripe reports -- in the currency
+ * the clinic is billed in. formatEur is for what is euros everywhere.
+ */
+export function formatBilling(cents: number, opts: { whole?: boolean; trimZeroCents?: boolean; currency?: MoneyCurrency } = {}): string {
+  return formatMoney(cents, { ...opts, currency: opts.currency ?? moneyCurrency() })
+}
+
+/**
+ * A subscription label as a clinic that pays no IVA reads it: "/mo + IVA"
+ * becomes "/mo", "IVA included" goes. Lets the strings keep one wording, and
+ * their Portuguese and German entries, for both regions.
+ */
+export function withoutIva(text: string, currency: MoneyCurrency = moneyCurrency()): string {
+  if (currency !== 'USD') return text
+  return text
+    .replace(/\s*(Amounts include IVA\.|Los importes incluyen IVA\.)/g, '')
+    .replace(/,?\s*(IVA included|IVA incluido|incl\. IVA|con IVA)/g, '')
+    .replace(/\s*\+\s*IVA\b/g, '')
+    .replace(/^\s*·\s*/, '')
+    .trim()
 }
 
 /**

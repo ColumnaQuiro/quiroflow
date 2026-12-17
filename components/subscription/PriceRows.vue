@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatBilling } from '~/utils/billing'
 
 // "What you pay": one row per line of the bill and the total, ex-IVA with
 // the IVA figure beside it (proposal C). The monthly / annual switch sits in
@@ -58,7 +58,7 @@ const t = useT()
       <div v-for="row in rows" :key="row.key" class="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-row py-2.5 text-[14.5px] text-ink-900" :data-cy="`subscription-line-${row.key}`">
         <span class="min-w-[180px] sm:w-[240px] sm:flex-none">{{ row.label }}</span>
         <span class="min-w-0 flex-1 text-[14px] leading-[1.45] text-ink-muted">{{ row.detail }}</span>
-        <span class="w-[110px] text-right tabular-nums">{{ formatEur(row.amountCents) }}</span>
+        <span class="w-[110px] text-right tabular-nums">{{ formatBilling(row.amountCents) }}</span>
         <button
           v-if="row.editLabel && canChange"
           type="button"
@@ -74,7 +74,7 @@ const t = useT()
       <div class="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-row py-2.5 text-ink-900" data-cy="subscription-line-total">
         <span class="min-w-[180px] text-[14.5px] font-semibold sm:w-[240px] sm:flex-none">{{ totalLabel }}</span>
         <span class="min-w-0 flex-1 text-[14px] text-ink-muted">{{ totalNote }}</span>
-        <span class="w-[110px] text-right text-[16px] font-semibold tabular-nums">{{ formatEur(totalCents) }}</span>
+        <span class="w-[110px] text-right text-[16px] font-semibold tabular-nums">{{ formatBilling(totalCents) }}</span>
         <span v-if="rows.some((r) => r.editLabel) && canChange" class="w-8" aria-hidden="true" />
       </div>
     </div>

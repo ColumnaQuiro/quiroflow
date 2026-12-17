@@ -16,6 +16,7 @@
 // each tap adds a line, which can be edited before it is saved.
 import { parseVisitNote } from '../../utils/visitNote'
 import { splitListingLine, syncListingLine } from '../../utils/spinalListings'
+import { syncRomLine, type RomRegion } from '../../utils/rangeOfMotion'
 import { growTextarea } from '../../utils/growTextarea'
 
 type Key = 'Subjective' | 'Objective' | 'Action' | 'Plan'
@@ -97,13 +98,21 @@ function setListingLine(line: string) {
   void nextTick(() => size(boxes.value.Action))
   changed()
 }
+// The range of motion's "Movilidad CX: …" line for one zone, kept in Objective.
+function setRomLine(region: RomRegion, line: string) {
+  const next = syncRomLine(fields.Objective, region, line, [t('Range of motion', 'Movilidad')])
+  if (next === fields.Objective) return
+  fields.Objective = next
+  void nextTick(() => size(boxes.value.Objective))
+  changed()
+}
 function bringSection(section: Key | 'Note', text: string) {
   const k: Key = section === 'Note' ? 'Subjective' : section
   fields[k] = fields[k].trim() ? `${fields[k].replace(/\s+$/, '')}\n${text}` : text
   void nextTick(() => size(boxes.value[k]))
   changed()
 }
-defineExpose({ setListingLine, bringSection })
+defineExpose({ setListingLine, setRomLine, bringSection })
 
 // -- Quick findings ---------------------------------------------------------------
 const LEVELS = ['OCC', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12', 'L1', 'L2', 'L3', 'L4', 'L5', 'S1', 'SI']

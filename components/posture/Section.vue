@@ -19,7 +19,9 @@ import { remeasure, TREND_METRICS, trendLayout, trendSeries, trendSummary, type 
 //
 // "Postura | Sentadilla" switches the section to the patient's squat
 // assessments (components/posture/Squat.vue), which share the table, the
-// capture screen and the photo drawing, and nothing else here.
+// capture screen and the photo drawing, and nothing else here. "Movilidad",
+// when the clinic has range of motion on, shows the cross compared visit by
+// visit (components/rom/Progress.vue), which shares nothing with either.
 const props = defineProps<{ patientId: string; can?: (permission: string) => boolean }>()
 
 const t = useT()
@@ -27,7 +29,9 @@ const supabase = useSupabaseClient()
 const webPermission = props.can ? null : usePermission()
 const can = (permission: string) => (props.can ? props.can(permission) : webPermission!.can(permission as never))
 const { showToast } = useToast()
-const mode = ref<'posture' | 'squat'>('posture')
+const mode = ref<'posture' | 'squat' | 'rom'>('posture')
+const clinicType = useClinicType()
+const romOn = computed(() => clinicType.on('rom'))
 
 interface Assessment {
   id: string
@@ -352,17 +356,19 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
 <template>
   <section class="flex flex-col gap-3" data-cy="posture-section" :data-ready="loading ? undefined : 'true'">
     <div class="flex flex-wrap items-center gap-3" data-pdf-skip>
-      <h3 class="text-[15px] font-semibold text-ink-900">{{ mode === 'squat' ? t('Squat', 'Sentadilla') : t('Posture', 'Postura') }}</h3>
+      <h3 class="text-[15px] font-semibold text-ink-900">{{ mode === 'squat' ? t('Squat', 'Sentadilla') : mode === 'rom' ? t('Range of motion', 'Movilidad') : t('Posture', 'Postura') }}</h3>
       <div class="inline-flex overflow-hidden rounded-ctl border border-line-control" role="group" :aria-label="t('Assessment', 'Valoración')">
         <button type="button" class="h-8 px-3 text-[12.5px] font-normal touch:h-11" :class="mode === 'posture' ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="mode === 'posture'" data-cy="posture-mode-posture" @click="mode = 'posture'">{{ t('Posture', 'Postura') }}</button>
         <button type="button" class="h-8 px-3 text-[12.5px] font-normal touch:h-11" :class="mode === 'squat' ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="mode === 'squat'" data-cy="posture-mode-squat" @click="mode = 'squat'">{{ t('Squat', 'Sentadilla') }}</button>
+        <button v-if="romOn" type="button" class="h-8 px-3 text-[12.5px] font-normal touch:h-11" :class="mode === 'rom' ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="mode === 'rom'" data-cy="posture-mode-rom" @click="mode = 'rom'">{{ t('Range of motion', 'Movilidad') }}</button>
       </div>
-      <span class="text-[12.5px] text-ink-muted">{{ t('Estimates from photos, to document and explain', 'Estimaciones a partir de fotos, para documentar y explicar') }}</span>
+      <span v-if="mode !== 'rom'" class="text-[12.5px] text-ink-muted">{{ t('Estimates from photos, to document and explain', 'Estimaciones a partir de fotos, para documentar y explicar') }}</span>
       <span class="flex-1" />
-      <NuxtLink v-if="can('visit_notes_access')" :to="mode === 'squat' ? `/patients/posture/${patientId}?kind=squat` : `/patients/posture/${patientId}`" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on touch:h-11" :data-cy="mode === 'squat' ? 'squat-new' : 'posture-new'">{{ mode === 'squat' ? t('New squat', 'Nueva sentadilla') : t('New assessment', 'Nueva valoración') }}</NuxtLink>
+      <NuxtLink v-if="mode !== 'rom' && can('visit_notes_access')" :to="mode === 'squat' ? `/patients/posture/${patientId}?kind=squat` : `/patients/posture/${patientId}`" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on touch:h-11" :data-cy="mode === 'squat' ? 'squat-new' : 'posture-new'">{{ mode === 'squat' ? t('New squat', 'Nueva sentadilla') : t('New assessment', 'Nueva valoración') }}</NuxtLink>
     </div>
 
     <PostureSquat v-if="mode === 'squat'" :patient-id="patientId" :can="can" />
+    <RomProgress v-else-if="mode === 'rom'" :patient-id="patientId" />
 
     <template v-else>
     <p v-if="!loading && !list.length" class="rounded-card border border-dashed border-line-control p-6 text-center text-[13.5px] text-ink-muted" data-cy="posture-empty">

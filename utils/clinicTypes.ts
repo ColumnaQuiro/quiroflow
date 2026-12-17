@@ -153,6 +153,7 @@ const MODULES: (ClinicTypeModule & { for: readonly ClinicTypeKey[] | 'all' })[] 
   { key: 'exercises', label: { en: 'Home exercises', es: 'Ejercicios para casa' }, for: ['chiropractic', 'physiotherapy', 'osteopathy', 'podiatry'] },
   { key: 'posture', label: { en: 'Posture analysis', es: 'Análisis postural' }, for: ['chiropractic', 'physiotherapy', 'osteopathy'] },
   { key: 'listings', label: { en: 'Spinal listings', es: 'Listados vertebrales' }, for: ['chiropractic'] },
+  { key: 'rom', label: { en: 'Range of motion', es: 'Rango de movimiento' }, for: ['chiropractic', 'physiotherapy', 'osteopathy'] },
   { key: 'blind_spot', label: { en: 'Blind Spot', es: 'Punto ciego' }, note: 'extra', for: ['chiropractic'] },
   { key: 'private_notes', label: { en: 'Private notes', es: 'Notas privadas' }, note: 'soon', for: ['psychology'] },
   { key: 'scales', label: { en: 'Scored scales', es: 'Escalas con puntuación' }, note: 'soon', for: ['psychology'] },
@@ -174,12 +175,13 @@ export function clinicTypeModules(picked: readonly string[]): ClinicTypeModule[]
 
 // ---- Modules a clinic can switch off (accounts.hidden_modules) ----
 //
-// Phase 1 of the canvas: listings, pain on arrival, posture and exercises.
+// Phase 1 of the canvas: listings, pain on arrival, posture and exercises;
+// range of motion joined them on 17 Dec 2026 (canvas Fyh9H8Xf…).
 // Switching one off hides it on the web, in the staff app and in the patient
 // app; nothing is deleted. The keys are the same as MODULES' above and as the
 // database's accounts_hidden_modules_check.
 
-export const CLINIC_MODULE_KEYS = ['pain', 'exercises', 'posture', 'listings'] as const
+export const CLINIC_MODULE_KEYS = ['pain', 'exercises', 'posture', 'listings', 'rom'] as const
 export type ClinicModuleKey = (typeof CLINIC_MODULE_KEYS)[number]
 
 export const CLINIC_MODULE_TEXT: Record<ClinicModuleKey, { label: Words; body: Words }> = {
@@ -198,6 +200,10 @@ export const CLINIC_MODULE_TEXT: Record<ClinicModuleKey, { label: Words; body: W
   listings: {
     label: { en: 'Spinal listings', es: 'Listados vertebrales' },
     body: { en: 'The vertebra grid under each note.', es: 'Cuadrícula de vértebras bajo cada nota.' },
+  },
+  rom: {
+    label: { en: 'Range of motion', es: 'Rango de movimiento' },
+    body: { en: 'The movement cross beside the note (cervical, thoracic, lumbar) and how it changes in Progress.', es: 'La cruz de movilidad junto a la nota (cervical, dorsal, lumbar) y su evolución en Progreso.' },
   },
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { parseVisitNote } from '~/utils/visitNote'
 import { syncListingLine } from '~/utils/spinalListings'
+import { syncRomLine, type RomRegion } from '~/utils/rangeOfMotion'
 import { growTextarea } from '~/utils/growTextarea'
 import { soapNoteFromPrevious, soapNoteIsBlank, type SoapValues } from '~/utils/soapNoteCopy'
 // First version of the chiropractic exam-finding grid, replicating the
@@ -281,6 +282,13 @@ function setListingLine(line: string) {
   action.value = next
   saveSoon()
 }
+/** The range of motion's "Movilidad CX: …" line for one zone, kept in Objective (RomVisitButton emits it). */
+function setRomLine(region: RomRegion, line: string) {
+  const next = syncRomLine(objective.value, region, line, [t('Range of motion', 'Movilidad')])
+  if (next === objective.value) return
+  objective.value = next
+  saveSoon()
+}
 /** A section from the previous visit, added to today's (or the whole note into Subjective). */
 function bringSection(section: 'Subjective' | 'Objective' | 'Action' | 'Plan' | 'Note', text: string) {
   const target = section === 'Note' ? subjective : section === 'Subjective' ? subjective : section === 'Objective' ? objective : section === 'Action' ? action : plan
@@ -293,7 +301,7 @@ function retry() {
   void autosave.save()
 }
 
-defineExpose({ save, copyLastNote, canCopyLast, setListingLine, bringSection, saveState, saveErrorKind, savedAt, retry })
+defineExpose({ save, copyLastNote, canCopyLast, setListingLine, setRomLine, bringSection, saveState, saveErrorKind, savedAt, retry })
 
 const values = { Subjective: subjective, Objective: objective, Action: action, Plan: plan } as const
 const FIELDS = computed<{ key: Section; label: string; placeholder: string }[]>(() => [

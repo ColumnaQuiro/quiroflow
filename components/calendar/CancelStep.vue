@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { offerExpiresAt, waitlistEntryMatches, waitlistTimeLabel } from '~/utils/waitlistOffer'
 import { prepaidVisitMoney } from '~/utils/prepaidVisit'
 
@@ -91,7 +92,7 @@ const prepaidCents = ref(0)
 const prepaidStripeCents = ref(0)
 const prepaidAllCard = computed(() => prepaidStripeCents.value >= prepaidCents.value)
 const prepaid = ref<'refund' | 'credit'>('refund')
-const prepaidText = computed(() => formatEur(prepaidCents.value))
+const prepaidText = computed(() => formatMoney(prepaidCents.value))
 // A bono session already drawn on the visit -- charged before it happened,
 // as the checkout allows. It goes back to the bono with the cancellation
 // (return_visit_bono_session), as money paid ahead goes back.
@@ -164,7 +165,7 @@ const waitingName = (p: WaitingEntry['patients']) => nameOf(p) || t('someone on 
 const waitingFirstName = (p: WaitingEntry['patients']) => p?.first_name || t('someone on the waitlist', 'alguien de la lista de espera')
 const firstMatch = computed(() => matches.value[0] ?? null)
 const secondMatch = computed(() => matches.value[1] ?? null)
-const feeText = computed(() => formatEur(feeCents.value))
+const feeText = computed(() => formatMoney(feeCents.value))
 const practitionerFirst = computed(() => (props.appointment.team_members?.full_name ?? '').split(' ')[0])
 
 const feeOptions = computed(() => {

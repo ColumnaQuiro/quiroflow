@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import {
   LIST_WEEK_NEEDS,
   listActionLabel,
@@ -102,7 +103,7 @@ function closePill(c: ListDayClose | undefined): { text: string; cls: string } |
     case 'closed':
       if (c.diffCents) {
         const sign = c.diffCents < 0 ? '−' : '+'
-        return { text: `${c.late ? t('Closed late', 'Cerrado tarde') : t('Closed', 'Cerrado')} · ${sign}${formatEur(Math.abs(c.diffCents))}`, cls: 'bg-danger-bg text-danger-text' }
+        return { text: `${c.late ? t('Closed late', 'Cerrado tarde') : t('Closed', 'Cerrado')} · ${sign}${formatMoney(Math.abs(c.diffCents))}`, cls: 'bg-danger-bg text-danger-text' }
       }
       return { text: c.late ? t('Closed late', 'Cerrado tarde') : t('Closed', 'Cerrado'), cls: 'bg-success-bg text-success-text' }
     case 'open':
@@ -149,7 +150,7 @@ const groups = computed(() => {
       today: key === todayKey,
       count: all.length,
       pill: closePill(props.closes[key]),
-      cash: cash === undefined ? null : key > todayKey ? null : formatEur(cash),
+      cash: cash === undefined ? null : key > todayKey ? null : formatMoney(cash),
       rows,
     }
   })

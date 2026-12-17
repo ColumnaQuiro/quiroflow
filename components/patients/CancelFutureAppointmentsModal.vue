@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { prepaidVisitMoney } from '~/utils/prepaidVisit'
 import { cancellationReasonLabel } from '~/utils/cancellationReason'
 
@@ -160,8 +161,8 @@ const prepaidCents = computed(() => prepaidVisits.value.reduce((s, a) => s + pre
 const prepaidAllCard = computed(() => prepaidVisits.value.every((a) => prepaidBy.value.get(a.id)!.stripeCents >= prepaidBy.value.get(a.id)!.cents))
 const prepaidLine = computed(() =>
   prepaidVisits.value.length === 1
-    ? t(`The ${formatShortDate(prepaidVisits.value[0]!.starts_at)} visit was paid ahead: ${formatEur(prepaidCents.value)}.`, `La del ${formatShortDate(prepaidVisits.value[0]!.starts_at)} se pagó por adelantado: ${formatEur(prepaidCents.value)}.`)
-    : t(`${prepaidVisits.value.length} visits were paid ahead: ${formatEur(prepaidCents.value)}.`, `${prepaidVisits.value.length} citas se pagaron por adelantado: ${formatEur(prepaidCents.value)}.`),
+    ? t(`The ${formatShortDate(prepaidVisits.value[0]!.starts_at)} visit was paid ahead: ${formatMoney(prepaidCents.value)}.`, `La del ${formatShortDate(prepaidVisits.value[0]!.starts_at)} se pagó por adelantado: ${formatMoney(prepaidCents.value)}.`)
+    : t(`${prepaidVisits.value.length} visits were paid ahead: ${formatMoney(prepaidCents.value)}.`, `${prepaidVisits.value.length} citas se pagaron por adelantado: ${formatMoney(prepaidCents.value)}.`),
 )
 const prepaidOptions = computed(() => [
   { key: 'refund' as const, label: prepaidAllCard.value ? t('Refund to the card', 'Devolver a la tarjeta') : t('Give it back', 'Devolverlo') },

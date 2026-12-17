@@ -1,5 +1,6 @@
 import { stripeClientFor } from '~/server/utils/stripe'
 import type Stripe from 'stripe'
+import { currencyForRegion, stripeCurrency } from '~/utils/money'
 
 interface Body {
   patientId: string
@@ -44,7 +45,7 @@ export default defineEventHandler(async (event) => {
 
   const { data: account } = await supabase
     .from('accounts')
-    .select('stripe_connect_account_id')
+    .select('stripe_connect_account_id, region')
     .eq('id', teamMember.account_id)
     .maybeSingle()
   if (!account) {
@@ -101,7 +102,8 @@ export default defineEventHandler(async (event) => {
             items: [
               {
                 price_data: {
-                  currency: 'eur',
+                  // The clinic's currency (accounts.region): euros, or dollars in the US.
+                  currency: stripeCurrency(currencyForRegion(account.region)),
                   product: product.id,
                   unit_amount: unitAmount,
                   recurring: { interval: body.interval, interval_count: body.intervalCount },

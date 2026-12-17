@@ -2,6 +2,7 @@ import { slotTitle, type OfferedSlot, type SlotLanguage } from './receptionistCo
 import { isOnlyThanksOrSorry } from './receptionistAutoReply'
 import { chosenOfferedTime, NOT_A_CHOICE } from './receptionistFollowThrough'
 import { clockTimes } from './receptionistHistory'
+import type { MoneyCurrency } from './money'
 
 // The times the receptionist offered, kept as data -- and what is done with
 // them in code rather than by asking the model again.
@@ -57,7 +58,7 @@ export interface StoredOffer {
    * said under the offer when the reply did not say it, so that choosing a
    * time is agreeing to it. Not kept with the offer; absent for none.
    */
-  deposit?: { amountCents: number; hoursToPay: number | null } | null
+  deposit?: { amountCents: number; hoursToPay: number | null; currency?: MoneyCurrency } | null
 }
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
@@ -354,11 +355,12 @@ export function withOfferLead(lead: string, reply: string): string {
   return kept ? `${kept}\n\n${after}` : after
 }
 
-const PRICE = /(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?\b)/giu
+// "50 €", "50 euros" -- or "$50", for a clinic in the United States.
+const PRICE = /(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?\b)|\$\s?(\d+(?:[.,]\d{1,2})?)/giu
 
 /** Whether a sentence names a price the reply already names. */
 function samePrice(sentence: string, reply: string): boolean {
-  const amounts = (text: string) => new Set([...text.matchAll(PRICE)].map((m) => m[1]!.replace(',', '.')))
+  const amounts = (text: string) => new Set([...text.matchAll(PRICE)].map((m) => (m[1] ?? m[2])!.replace(',', '.')))
   const theirs = amounts(reply)
   return [...amounts(sentence)].some((amount) => theirs.has(amount))
 }

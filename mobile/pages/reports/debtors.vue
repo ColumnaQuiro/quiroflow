@@ -3,7 +3,7 @@
 // source (useBonoDebts + utils/bonoOwed), so the total here is the total
 // there. A row per bono with money owed on it now, each opening the patient.
 import { useBonoDebts } from '../../../composables/useBonoOwedPayments'
-import { formatEur } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 import { bonoDueNowCents, type BonoOwedPayment } from '../../../utils/bonoOwed'
 import { installmentPlanOf } from '../../../utils/bonoInstallments'
 
@@ -98,7 +98,7 @@ function status(p: PurchaseRow) {
       <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
     <ReportsStat :label="t('Total outstanding', 'Total pendiente')" :loading="loading">
-      <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="debtors-total">{{ formatEur(totalOwed) }}</p>
+      <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="debtors-total">{{ formatMoney(totalOwed) }}</p>
       <p class="text-[12px] text-ink-muted">{{ t(`Across ${debtors.length} purchase(s)`, `En ${debtors.length} compra(s)`) }}</p>
     </ReportsStat>
 
@@ -111,7 +111,7 @@ function status(p: PurchaseRow) {
           :to="`/patients/${p.patient_id}`"
           :title="shown(names.get(p.patient_id) ?? '—')"
           :subtitle="`${p.package_name} · ${new Date(p.purchased_at).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}`"
-          :value="formatEur(p.owed)"
+          :value="formatMoney(p.owed)"
           :value-note="status(p)"
           tone="danger"
         />

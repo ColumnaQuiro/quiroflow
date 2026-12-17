@@ -3,7 +3,8 @@ import { sendAsReceptionist, noteInConversation, type ReceptionistTarget } from 
 import { runActionsList, type ActionRow, type PatientForAction } from '~/server/utils/runAutomationActions'
 import { afterUnattendedCancellation } from '~/server/utils/unattendedCancellation'
 import { isWithin24hWindow } from '~/server/utils/whatsappSend'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
+import { accountCurrency } from '~/server/utils/accountMoney'
 import {
   DEPOSIT_TEMPLATES,
   DEPOSIT_TEMPLATE_BODIES,
@@ -152,16 +153,16 @@ export async function sendDepositLink(event: H3Event, service: any, origin: stri
   const { data: patient } = await service.from('patients').select(PATIENT_COLUMNS).eq('id', appt.patient_id).maybeSingle()
   if (!patient) return false
   const language = depositLanguage(patient.preferred_language)
-  const timeZone = await clinicTimeZone(service, accountId, appt.clinic_id)
+  const [timeZone, currency] = await Promise.all([clinicTimeZone(service, accountId, appt.clinic_id), accountCurrency(service, accountId)])
   const visit = depositWhen(appt.starts_at, timeZone, language)
   const name = firstWord(patient.first_name)
   const intro = language === 'en' ? `Hi${name ? ` ${name}` : ''}, your visit on ${visit} is booked.` : `Hola${name ? ` ${name}` : ''}, tu cita del ${visit} está reservada.`
-  const text = `${intro} ${depositLinkText({ amountCents: deposit.amountCents, link: deposit.payLink, dueAt: deposit.dueAt, timeZone, language })}`
+  const text = `${intro} ${depositLinkText({ amountCents: deposit.amountCents, link: deposit.payLink, dueAt: deposit.dueAt, timeZone, language, currency })}`
   const sent = await tellPatient(event, service, origin, accountId, patient as PatientRow, {
     template: 'pending',
     text,
     appointmentId,
-    extra: { invoiceAmountOwed: formatEur(deposit.amountCents), invoicePayLink: deposit.payLink, depositVisitAt: appt.starts_at, depositDueAt: deposit.dueAt ?? undefined },
+    extra: { invoiceAmountOwed: formatMoney(deposit.amountCents, { currency }), invoicePayLink: deposit.payLink, depositVisitAt: appt.starts_at, depositDueAt: deposit.dueAt ?? undefined },
   })
   if (sent) await markLinkSent(service, appointmentId)
   return sent
@@ -289,12 +290,12 @@ async function runOne(event: H3Event, service: any, origin: string, row: DueRow,
     if (!patient || !invoice?.pay_token || owed <= 0) return 'reminder_skipped'
     const link = `${origin}/api/pay/${invoice.pay_token}`
     const language = depositLanguage(patient.preferred_language)
-    const timeZone = await clinicTimeZone(service, row.account_id, row.clinic_id)
+    const [timeZone, currency] = await Promise.all([clinicTimeZone(service, row.account_id, row.clinic_id), accountCurrency(service, row.account_id)])
     const sent = await tellPatient(event, service, origin, row.account_id, patient, {
       template: 'pending',
-      text: depositReminderText({ firstName: patient.first_name, amountCents: owed, link, visitAt: row.starts_at, dueAt: row.payment_due_at, timeZone, language }),
+      text: depositReminderText({ firstName: patient.first_name, amountCents: owed, link, visitAt: row.starts_at, dueAt: row.payment_due_at, timeZone, language, currency }),
       appointmentId: row.id,
-      extra: { invoiceAmountOwed: formatEur(owed), invoicePayLink: link, depositVisitAt: row.starts_at, depositDueAt: row.payment_due_at },
+      extra: { invoiceAmountOwed: formatMoney(owed, { currency }), invoicePayLink: link, depositVisitAt: row.starts_at, depositDueAt: row.payment_due_at },
     })
     return sent ? 'reminded' : 'reminder_failed'
   }

@@ -167,7 +167,7 @@ const effectivePrice = computed(() =>
 )
 
 function formatPrice(cents: number) {
-  return (cents / 100).toLocaleString(locale.value, { style: 'currency', currency: 'EUR' })
+  return (cents / 100).toLocaleString(locale.value, { style: 'currency', currency: moneyCurrency() })
 }
 
 // "Patient doesn't choose a practitioner" -- pages/book/[slug].vue shows no

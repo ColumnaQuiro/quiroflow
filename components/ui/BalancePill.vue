@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 // The one prominent figure shown near a patient's name, for the front desk:
 // what this patient can draw on right now.
 //
@@ -97,14 +97,14 @@ useDismissOnOutside(root, open)
 <template>
   <span v-if="show" ref="root" :class="plain ? 'relative inline-flex flex-wrap items-baseline gap-x-1.5 tabular-nums' : 'relative inline-flex flex-wrap items-center gap-1.5'" data-cy="balance-pill">
     <template v-if="plain">
-      <span v-if="outstandingCents > 0" class="text-danger-text">{{ formatEur(outstandingCents) }} {{ t('due', 'pendiente') }}</span>
+      <span v-if="outstandingCents > 0" class="text-danger-text">{{ formatMoney(outstandingCents) }} {{ t('due', 'pendiente') }}</span>
       <span v-if="outstandingCents > 0 && availableCents > 0" class="text-ink-faint" aria-hidden="true">·</span>
-      <span v-if="availableCents > 0" class="text-ink-900">{{ formatEur(availableCents) }} {{ t('available', 'disponible') }}</span>
+      <span v-if="availableCents > 0" class="text-ink-900">{{ formatMoney(availableCents) }} {{ t('available', 'disponible') }}</span>
       <span v-if="shared.length > 0 && (outstandingCents > 0 || availableCents > 0)" class="text-ink-faint" aria-hidden="true">·</span>
     </template>
     <template v-else>
-      <UiPill v-if="outstandingCents > 0" tone="danger">{{ formatEur(outstandingCents) }} {{ t('due', 'pendiente') }}</UiPill>
-      <UiPill v-if="availableCents > 0" tone="success">{{ formatEur(availableCents) }} {{ t('available', 'disponible') }}</UiPill>
+      <UiPill v-if="outstandingCents > 0" tone="danger">{{ formatMoney(outstandingCents) }} {{ t('due', 'pendiente') }}</UiPill>
+      <UiPill v-if="availableCents > 0" tone="success">{{ formatMoney(availableCents) }} {{ t('available', 'disponible') }}</UiPill>
     </template>
     <button
       v-if="shared.length > 0"

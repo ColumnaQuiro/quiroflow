@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import type { AppPaymentsCard, AppPaymentsVisit } from '../../composables/useAppPayments'
 
 // "Pagar" on one visit in the patient app: ahead of a booked visit, or for
@@ -9,7 +9,7 @@ import type { AppPaymentsCard, AppPaymentsVisit } from '../../composables/useApp
 const props = defineProps<{ pay: AppPaymentsVisit | null; card: AppPaymentsCard | null; busy: boolean; upcoming: boolean }>()
 const emit = defineEmits<{ pay: [] }>()
 const t = useT()
-const amount = computed(() => formatEur(props.pay?.amountCents ?? 0))
+const amount = computed(() => formatMoney(props.pay?.amountCents ?? 0))
 </script>
 
 <template>

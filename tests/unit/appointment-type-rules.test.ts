@@ -120,3 +120,16 @@ describe('The order types are offered in', () => {
     expect(moveItem(['a', 'b'], 1, 1)).toEqual(['a', 'b'])
   })
 })
+
+describe('Reading a price typed in dollars', () => {
+  it('takes the sign and US separators', () => {
+    expect(parseEurosToCents('$60', 'USD')).toBe(6000)
+    expect(parseEurosToCents('1,234.50', 'USD')).toBe(123450)
+    expect(parseEurosToCents('1,234', 'USD')).toBe(123400)
+    expect(parseEurosToCents('60.5', 'USD')).toBe(6050)
+  })
+  it('reads both orders of separators the same in euros', () => {
+    expect(parseEurosToCents('1.234,50', 'EUR')).toBe(123450)
+    expect(parseEurosToCents('1,234.50', 'EUR')).toBe(123450)
+  })
+})

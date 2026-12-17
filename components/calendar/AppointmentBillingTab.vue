@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { bonoVisitChargeCents } from '../../utils/visitCharging'
 import type { VisitLineItem } from '../../composables/useVisitCharging'
 const props = defineProps<{
@@ -101,7 +101,7 @@ const showReceiptSkeleton = computed(() => loadingInvoice.value && !receiptSeen.
 function perSessionLabel(p: { price_cents: number; sessions_total: number; charged_at_purchase?: boolean }): string {
   if (!p.sessions_total) return '—'
   if (p.charged_at_purchase) return t('already paid', 'ya pagado')
-  return `${formatEur(bonoVisitChargeCents(p))}`
+  return `${formatMoney(bonoVisitChargeCents(p))}`
 }
 
 // A visit still to come is charged the same way as one that has happened:
@@ -113,7 +113,7 @@ function chargeThisVisit() {
 
 const chargeLabel = computed(() =>
   visitPriceCents.value > 0
-    ? `${t('Charge', 'Cobrar')} ${formatEur(visitPriceCents.value)}`
+    ? `${t('Charge', 'Cobrar')} ${formatMoney(visitPriceCents.value)}`
     : t('Charge this visit', 'Cobrar esta visita'),
 )
 
@@ -189,7 +189,7 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
         <p class="flex items-center gap-1.5">
           <span class="text-ink-muted2">{{ t('Balance:', 'Saldo:') }}</span>
           <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="activePackages.filter((p) => p.shared)" :patient-id="patientId" />
-          <span v-if="balanceCents === 0" class="tabular-nums font-normal text-ink-700">{{ formatEur(0) }}</span>
+          <span v-if="balanceCents === 0" class="tabular-nums font-normal text-ink-700">{{ formatMoney(0) }}</span>
         </p>
         <p v-if="activeMembership">
           <span class="text-ink-muted2">{{ t('Membership:', 'Membresía:') }}</span>
@@ -221,7 +221,7 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
               data-cy="appointment-bono-owed"
               :title="t(`Still owed on ${p.package_name}`, `Pendiente de pago en ${p.package_name}`)"
             >
-              {{ formatEur(p.dueCents ?? 0) }} {{ t('owed', 'pendiente') }}
+              {{ formatMoney(p.dueCents ?? 0) }} {{ t('owed', 'pendiente') }}
             </UiPill>
           </template>
         </div>
@@ -256,7 +256,7 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
         {{ t('Covered by', 'Cubierta por') }} {{ packageCoverage.packageName || t('a bono', 'un bono') }}
       </p>
       <p class="mt-0.5 text-[12.5px] text-ink-muted2">
-        {{ t('Worth', 'Valor') }} {{ formatEur(packageCoverage.amountCents) }} —
+        {{ t('Worth', 'Valor') }} {{ formatMoney(packageCoverage.amountCents) }} —
         {{ t('paid when the bono was bought.', 'pagada al comprar el bono.') }}
       </p>
     </div>
@@ -271,7 +271,7 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
     <div v-else-if="!invoice" class="rounded-card border border-line bg-surface p-3">
       <p class="text-[13px] font-normal text-ink-700">{{ t('Not charged yet', 'Sin cobrar') }}</p>
       <p class="mt-0.5 text-[12.5px] text-ink-muted2">
-        {{ appointmentTypeName || t('Appointment', 'Cita') }}<span v-if="visitPriceCents > 0"> — {{ formatEur(visitPriceCents) }}</span>
+        {{ appointmentTypeName || t('Appointment', 'Cita') }}<span v-if="visitPriceCents > 0"> — {{ formatMoney(visitPriceCents) }}</span>
         <button
           v-if="canPriceUnbilled && priceEditLineId !== UNBILLED"
           type="button"
@@ -381,8 +381,8 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
                 v-if="line.list_price_cents != null && line.list_price_cents !== line.price_cents * line.quantity"
                 class="tabular-nums text-[12px] text-ink-faint"
                 :title="t('Normal price', 'Precio normal')"
-              >{{ formatEur(line.list_price_cents) }}</s>
-              <span class="tabular-nums">{{ formatEur((line.price_cents * line.quantity)) }}</span>
+              >{{ formatMoney(line.list_price_cents) }}</s>
+              <span class="tabular-nums">{{ formatMoney((line.price_cents * line.quantity)) }}</span>
               <button
                 v-if="can('billing_access') && receiptEditable"
                 type="button"
@@ -419,7 +419,7 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
       >
         <span class="text-[12.5px] text-warning-text">{{ t('The visit is not on this receipt.', 'La visita no está en este recibo.') }}</span>
         <UiBtn variant="secondary" :disabled="savingPayment" @click="addVisitLine">
-          {{ savingPayment ? t('Working…', 'Procesando…') : `${t('Add', 'Añadir')} ${appointmentTypeName || t('the visit', 'la visita')} — ${formatEur(visitPriceCents)}` }}
+          {{ savingPayment ? t('Working…', 'Procesando…') : `${t('Add', 'Añadir')} ${appointmentTypeName || t('the visit', 'la visita')} — ${formatMoney(visitPriceCents)}` }}
         </UiBtn>
       </div>
 
@@ -430,13 +430,13 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
         @change="addLineItem"
       >
         <option value="" disabled>{{ t('Add a service or product…', 'Añadir un servicio o producto…') }}</option>
-        <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatEur(s.price_cents) }})</option>
+        <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatMoney(s.price_cents) }})</option>
       </select>
 
       <div class="mt-2 space-y-0.5 border-t border-line-divider pt-2 text-right">
-        <p class="text-ink-muted2">{{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatEur(invoice.total_cents) }}</span></p>
-        <p class="text-ink-muted2">{{ t('Paid:', 'Pagado:') }} <span class="tabular-nums">{{ formatEur(paidCents) }}</span></p>
-        <p class="font-normal text-ink-900">{{ t('Balance due:', 'Saldo pendiente:') }} <span class="tabular-nums">{{ formatEur(balanceDueCents) }}</span></p>
+        <p class="text-ink-muted2">{{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatMoney(invoice.total_cents) }}</span></p>
+        <p class="text-ink-muted2">{{ t('Paid:', 'Pagado:') }} <span class="tabular-nums">{{ formatMoney(paidCents) }}</span></p>
+        <p class="font-normal text-ink-900">{{ t('Balance due:', 'Saldo pendiente:') }} <span class="tabular-nums">{{ formatMoney(balanceDueCents) }}</span></p>
       </div>
 
       <form
@@ -446,14 +446,14 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
       >
         <div v-for="(row, i) in paymentRows" :key="i" class="flex items-end gap-2">
           <div>
-            <label :for="`${fieldId}-amount-${i}`" class="block text-[12px] font-normal text-ink-600">{{ t('Amount (€)', 'Importe (€)') }}</label>
+            <label :for="`${fieldId}-amount-${i}`" class="block text-[12px] font-normal text-ink-600">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
             <input :id="`${fieldId}-amount-${i}`" v-model="row.amount" type="number" step="0.01" min="0" class="mt-1 h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11" />
           </div>
           <div>
             <label :for="`${fieldId}-method-${i}`" class="block text-[12px] font-normal text-ink-600">{{ t('Method', 'Método') }}</label>
             <select :id="`${fieldId}-method-${i}`" v-model="row.method" class="mt-1 h-9 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11">
               <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-              <option v-if="spendableCreditCents > 0" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
+              <option v-if="spendableCreditCents > 0" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
             </select>
           </div>
           <button v-if="paymentRows.length > 1" type="button" class="flex h-9 items-center rounded-ctlSm px-2 text-[12.5px] text-ink-muted hover:bg-danger-bg hover:text-danger-text touch:h-11" @click="removePaymentRow(i)">
@@ -464,7 +464,7 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
           <button type="button" class="-ml-2 flex h-9 items-center rounded-ctlSm px-2 text-[12.5px] font-normal text-ink-muted hover:bg-brand-tint hover:text-brand-text touch:h-11" @click="addPaymentRow">
             + {{ t('Split into another method', 'Dividir en otro método') }}
           </button>
-          <span v-if="paymentRows.length > 1" class="text-[12px] text-ink-muted">{{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatEur(paymentTotalCents) }}</span></span>
+          <span v-if="paymentRows.length > 1" class="text-[12px] text-ink-muted">{{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatMoney(paymentTotalCents) }}</span></span>
           <UiBtn type="submit" variant="primary" :disabled="savingPayment || paymentTotalCents <= 0">
             {{ savingPayment ? t('Processing…', 'Procesando…') : t('Process', 'Procesar') }}
           </UiBtn>
@@ -489,7 +489,7 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
         </button>
       </div>
       <ul v-if="payments.length > 0" class="mt-2 space-y-0.5 text-[12px] text-ink-muted2">
-        <li v-for="p in payments" :key="p.id">{{ new Date(p.paid_at).toLocaleDateString() }} &middot; {{ p.method }} &middot; {{ formatEur(p.amount_cents) }}</li>
+        <li v-for="p in payments" :key="p.id">{{ new Date(p.paid_at).toLocaleDateString() }} &middot; {{ p.method }} &middot; {{ formatMoney(p.amount_cents) }}</li>
       </ul>
       <!-- More than one receipt on this visit -- the extras on one, a bono
       session's charge on another. Named, so neither is invisible. -->
@@ -498,7 +498,7 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
         <template v-for="(r, i) in otherReceipts" :key="r.id">
           <span v-if="i > 0">, </span>
           <NuxtLink :to="`/billing/${r.id}`" class="font-normal text-brand-text hover:text-brand-hover">{{ r.invoice_number }}</NuxtLink>
-          ({{ formatEur(r.total_cents) }}, {{ r.status === 'paid' ? t('paid', 'pagado') : t('unpaid', 'sin pagar') }})
+          ({{ formatMoney(r.total_cents) }}, {{ r.status === 'paid' ? t('paid', 'pagado') : t('unpaid', 'sin pagar') }})
         </template>
       </p>
 

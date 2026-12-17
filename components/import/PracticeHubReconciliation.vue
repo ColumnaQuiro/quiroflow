@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 // Read-only check of what actually landed. Writes nothing.
 //
 // Every importer here is a one-way copy with no verification step, so the
@@ -59,7 +59,7 @@ const PAGE_SIZE = 1000
 const MAX_LISTED = 200
 
 function eur(cents: number): string {
-  return `${formatEur(cents)}`
+  return `${formatMoney(cents)}`
 }
 
 // Every row of a table, paged -- the importers all hand-roll this loop.

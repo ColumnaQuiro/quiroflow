@@ -6,6 +6,8 @@ import { offerNextWaitlistEntry } from '~/server/utils/waitlistOffer'
 import { ruleFiltersMatch, type AutomationFilters } from '~/server/utils/evaluateAutomationFilters'
 import { dispatchPatientRule } from '~/server/utils/automationEngine'
 import { rulesForRaisedEvent } from '~/server/utils/automationAtomRules'
+import { accountCurrency } from '~/server/utils/accountMoney'
+import { formatMoney } from '~/utils/money'
 
 // A patient cancelling their own visit, from the app or the web portal.
 //
@@ -106,11 +108,12 @@ export default defineEventHandler(async (event) => {
     const desk = (await visitCardPayments(service, appt.id, { deskMoney: true })).filter((p) => !p.stripe_payment_intent_id)
     const cents = desk.reduce((sum, p) => sum + p.refundableCents, 0)
     if (cents <= 0) return
+    const amount = formatMoney(cents, { currency: await accountCurrency(service, appt.account_id) })
     await pushPatientAction(service, {
       patientId: appt.patient_id,
       practitionerId: appt.practitioner_id,
       title: 'Visita pagada cancelada',
-      body: `Ha cancelado desde la app una visita que pagó por adelantado en recepción (${(cents / 100).toFixed(2).replace('.', ',')} €). Si hay que devolvérselo, hazlo desde su ficha › Dinero.`,
+      body: `Ha cancelado desde la app una visita que pagó por adelantado en recepción (${amount}). Si hay que devolvérselo, hazlo desde su ficha › Dinero.`,
     })
   })
   return { cancelled: true, offered, refundedCents }

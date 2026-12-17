@@ -1,4 +1,4 @@
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { linkInvoicesToAppointments, type LinkableAppointment, type LinkableInvoice } from '~/utils/importInvoiceLink'
 import { readAllForAccount } from '~/utils/practicehubImport/appointments'
 import { practiceHubList, type PracticeHubImportContext, type PracticeHubPlan, type PracticeHubStepPlanner } from '~/utils/practicehubImport/types'
@@ -411,7 +411,7 @@ async function readDeskPayments(ctx: PracticeHubImportContext): Promise<Practice
 export const planLedger: PracticeHubStepPlanner = async (ctx, snapshot): Promise<PracticeHubPlan> => {
   const { supabase, accountId, t } = ctx
   const nf = new Intl.NumberFormat('es-ES')
-  const money = (cents: number) => formatEur(cents)
+  const money = (cents: number) => formatMoney(cents)
 
   const methods = practiceHubList<PracticeHubLedgerPaymentMethod>(snapshot, '/payment_methods')
   const phPatients = practiceHubList<PracticeHubLedgerPatient>(snapshot, '/patients')

@@ -12,7 +12,7 @@
 // card, read-only. Left out: recording or deleting a payment, statements and
 // "Manage" (all on the web).
 import { fetchAllRows } from '../../../composables/useFetchAllRows'
-import { formatEur } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 import { AGE_BUCKETS, ageBucketLabel, agedOutstanding, allocatedCents, thirdPartyKindLabel, type AgedTotals } from '../../../utils/thirdParties'
 
 definePageMeta({ layout: 'practitioner' })
@@ -130,7 +130,7 @@ const methodLabel = (m: string) =>
     </p>
 
     <ReportsStat :label="t('Owed by third parties, not by patients', 'Pendiente de terceros, no de pacientes')" :loading="loading">
-      <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-third-parties-total">{{ formatEur(totals.total) }}</p>
+      <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-third-parties-total">{{ formatMoney(totals.total) }}</p>
     </ReportsStat>
 
     <ReportsModule :title="t('By third party', 'Por tercero')" :loading="loading" skeleton="list" :rows="4">
@@ -144,12 +144,12 @@ const methodLabel = (m: string) =>
               <span class="truncate text-[14.5px] font-normal text-ink-900">{{ r.name }}</span>
               <span class="text-[12.5px] text-ink-muted">{{ thirdPartyKindLabel(r.kind, t) }}</span>
             </span>
-            <span class="shrink-0 tabular-nums text-[14.5px] font-normal text-ink-900" data-cy="report-third-parties-row-total">{{ formatEur(r.aged.total) }}</span>
+            <span class="shrink-0 tabular-nums text-[14.5px] font-normal text-ink-900" data-cy="report-third-parties-row-total">{{ formatMoney(r.aged.total) }}</span>
           </div>
           <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-ctl bg-surface-subtle px-3 py-2 md:grid-cols-4">
             <div v-for="b in AGE_BUCKETS" :key="b" class="flex items-baseline justify-between gap-2">
               <dt class="text-[11.5px] text-ink-muted">{{ ageBucketLabel(b, t) }}</dt>
-              <dd class="tabular-nums text-[12.5px]" :class="r.aged[b] ? (b === 'over_90' ? 'text-danger-text' : 'text-ink-900') : 'text-ink-faint2'">{{ formatEur(r.aged[b]) }}</dd>
+              <dd class="tabular-nums text-[12.5px]" :class="r.aged[b] ? (b === 'over_90' ? 'text-danger-text' : 'text-ink-900') : 'text-ink-faint2'">{{ formatMoney(r.aged[b]) }}</dd>
             </div>
           </dl>
           <button
@@ -171,8 +171,8 @@ const methodLabel = (m: string) =>
                 class="px-3"
                 :title="fmtDate(p.received_on)"
                 :subtitle="[methodLabel(p.method), p.reference].filter(Boolean).join(' · ')"
-                :value="formatEur(p.amount_cents)"
-                :value-note="t(`${formatEur(allocatedCents(p))} applied to visits`, `${formatEur(allocatedCents(p))} aplicado a visitas`)"
+                :value="formatMoney(p.amount_cents)"
+                :value-note="t(`${formatMoney(allocatedCents(p))} applied to visits`, `${formatMoney(allocatedCents(p))} aplicado a visitas`)"
               />
             </ul>
             <AppButton v-if="r.payments.length > shownPayments" class="mt-2 w-full" @click="shownPayments += PAYMENTS_PAGE">

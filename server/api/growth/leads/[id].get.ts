@@ -1,5 +1,6 @@
 import { requireLeads } from '~/server/utils/requireGrowth'
-import { STAGE_TITLES, formatEuros, leadDefaultValueCents, type LeadStage } from '~/server/utils/leads'
+import { STAGE_TITLES, formatLeadMoney, leadDefaultValueCents, type LeadStage } from '~/server/utils/leads'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // One lead, with everything the drawer renders: the unified timeline, the
 // attribution rail and the consent lines.
@@ -25,7 +26,7 @@ export default defineEventHandler(async (event) => {
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
   if (!lead) throw createError({ statusCode: 404, statusMessage: 'Lead not found' })
 
-  const [{ data: events }, { data: attribution }, defaultCents] = await Promise.all([
+  const [{ data: events }, { data: attribution }, defaultCents, currency] = await Promise.all([
     supabase
       .from('lead_events')
       .select('id, kind, title, detail, body, occurred_at')
@@ -37,6 +38,7 @@ export default defineEventHandler(async (event) => {
       .eq('lead_id', id)
       .maybeSingle(),
     leadDefaultValueCents(supabase, teamMember.account_id),
+    accountCurrency(supabase, teamMember.account_id),
   ])
 
   const initials = lead.full_name
@@ -57,7 +59,7 @@ export default defineEventHandler(async (event) => {
         { key: 'audience', label: 'Keyword / audience', value: attribution.audience },
         { key: 'first_touch', label: 'First touch', value: attribution.first_touch },
         { key: 'last_touch', label: 'Last touch', value: attribution.last_touch },
-        { key: 'cost', label: 'Cost per lead', value: formatEuros(attribution.cost_cents) },
+        { key: 'cost', label: 'Cost per lead', value: formatLeadMoney(attribution.cost_cents, currency) },
       ].filter((row): row is { key: string; label: string; value: string } => Boolean(row.value))
     : []
 
@@ -75,7 +77,7 @@ export default defineEventHandler(async (event) => {
     stage: STAGE_TITLES[lead.stage as LeadStage] ?? lead.stage,
     stageKey: lead.stage,
     source: lead.source ?? 'Direct',
-    value: formatEuros(lead.estimated_value_cents ?? defaultCents) ?? '—',
+    value: formatLeadMoney(lead.estimated_value_cents ?? defaultCents, currency) ?? '—',
     // The lead's own figure, for editing; null when it is on the default.
     valueCents: lead.estimated_value_cents,
     valueIsDefault: lead.estimated_value_cents === null && defaultCents !== null,

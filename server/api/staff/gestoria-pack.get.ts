@@ -11,6 +11,7 @@ import { clinicClosedDays, type TeamAbsence } from '~/utils/teamLeave'
 import type { WorkEntry } from '~/utils/workday'
 import { toCsv } from '~/server/utils/zipStore'
 import { staffPackPdf } from '~/server/utils/staffPackPdf'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // The month's pack for the gestoría: ?month=YYYY-MM&format=json|csv|pdf.
 // json is what Personal and Informes › Gestoría show before downloading.
@@ -69,7 +70,7 @@ export default defineEventHandler(async (event) => {
     setHeader(event, 'Content-Disposition', `attachment; filename="gestoria-personal-${month}.csv"`)
     return toCsv(staffPackRows(pack))
   }
-  const pdf = await staffPackPdf(pack, month, { name: clinic?.legal_name || clinic?.name || '', taxId: clinic?.tax_id ?? null })
+  const pdf = await staffPackPdf(pack, month, { name: clinic?.legal_name || clinic?.name || '', taxId: clinic?.tax_id ?? null }, await accountCurrency(supabase, accountId))
   setHeader(event, 'Content-Type', 'application/pdf')
   setHeader(event, 'Content-Disposition', `attachment; filename="gestoria-personal-${month}.pdf"`)
   return pdf

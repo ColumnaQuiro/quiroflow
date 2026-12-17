@@ -180,7 +180,7 @@ const STAGES = computed(() => [
               </div>
               <label class="flex items-center gap-2 text-[14px] text-ink-500">
                 <input id="lead-value" v-model="defaultValue" inputmode="decimal" :placeholder="t('None', 'Ninguno')" :class="[INPUT, 'w-28 text-right']" data-test="default-lead-value" />
-                €
+                {{ currencySymbol() }}
               </label>
             </section>
 

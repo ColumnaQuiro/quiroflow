@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { bonoNextSessionCents } from '~/utils/visitCharging'
 import type { BusinessHours } from '~/utils/businessHours'
 import { hoursKnownOn, practitionerWindowsOn, withinWindows } from '~/utils/businessHours'
@@ -520,7 +521,7 @@ const visitMoney = computed<{ title: string; sub: string; right?: string; tone: 
     // the same rounding AppointmentBillingTab bills it with, last-session
     // remainder included (utils/visitCharging bonoNextSessionCents).
     const pack = live.length === 1 ? only : (live.find((x) => x.package_name === bono.packageName) ?? only)
-    const rate = !bono.drawn && pack?.sessions_total ? formatEur(bonoNextSessionCents(pack)) : null
+    const rate = !bono.drawn && pack?.sessions_total ? formatMoney(bonoNextSessionCents(pack)) : null
     return {
       title: bono.packageName,
       sub: bono.drawn ? t('session used', 'sesión descontada') : rate ? t(`uses 1 session at ${rate}`, `se descuenta 1 sesión a ${rate}`) : t('uses 1 session', 'se descuenta 1 sesión'),
@@ -532,11 +533,11 @@ const visitMoney = computed<{ title: string; sub: string; right?: string; tone: 
     case 'settled':
       return { title: t('Paid', 'Cobrada'), sub: [p.methods.map(methodLabel).join(' + '), p.facturaNumber ?? p.invoiceNumber].join(' · '), tone: 'ok' }
     case 'unpaid':
-      return { title: t(`Not paid · ${formatEur(p.totalCents)}`, `Sin cobrar · ${formatEur(p.totalCents)}`), sub: p.invoiceNumber, tone: 'due' }
+      return { title: t(`Not paid · ${formatMoney(p.totalCents)}`, `Sin cobrar · ${formatMoney(p.totalCents)}`), sub: p.invoiceNumber, tone: 'due' }
     case 'void':
       return { title: t('Charge voided', 'Cargo anulado'), sub: p.invoiceNumber, tone: 'muted' }
     default:
-      return { title: t('Not charged yet', 'Sin cobrar todavía'), sub: props.priceCents ? t(`${formatEur(props.priceCents)} at checkout`, `${formatEur(props.priceCents)} al cobrar`) : '', tone: 'muted' }
+      return { title: t('Not charged yet', 'Sin cobrar todavía'), sub: props.priceCents ? t(`${formatMoney(props.priceCents)} at checkout`, `${formatMoney(props.priceCents)} al cobrar`) : '', tone: 'muted' }
   }
 })
 const unpaidList = computed(() =>
@@ -1087,12 +1088,12 @@ defineExpose({
             <div class="flex items-center gap-3 border-t px-3.5 py-3" :class="view.owesCents > 0 ? 'border-danger-border bg-danger-bg' : 'border-line-divider'" data-cy="patient-balance">
               <div class="flex min-w-0 flex-1 flex-col">
                 <span class="text-[12px] text-ink-muted">{{ t('Patient balance', 'Saldo del paciente') }}</span>
-                <span v-if="view.owesCents > 0" class="text-[15px] font-semibold text-danger-text">{{ t(`Owes ${formatEur(view.owesCents)}`, `Debe ${formatEur(view.owesCents)}`) }}</span>
+                <span v-if="view.owesCents > 0" class="text-[15px] font-semibold text-danger-text">{{ t(`Owes ${formatMoney(view.owesCents)}`, `Debe ${formatMoney(view.owesCents)}`) }}</span>
                 <!-- Both can be true: the balance is every charge against every
                      payment, while "available" is loose credit plus unused bono
                      value. When they disagree, say both rather than pick one. -->
-                <span v-if="view.owesCents > 0 && availableCents > 0" class="text-[12.5px] font-normal text-success-text">{{ t(`${formatEur(availableCents)} available`, `${formatEur(availableCents)} disponible`) }}</span>
-                <span v-else-if="view.owesCents <= 0 && availableCents > 0" class="text-[14px] font-normal text-success-text">{{ t(`${formatEur(availableCents)} available`, `${formatEur(availableCents)} disponible`) }}</span>
+                <span v-if="view.owesCents > 0 && availableCents > 0" class="text-[12.5px] font-normal text-success-text">{{ t(`${formatMoney(availableCents)} available`, `${formatMoney(availableCents)} disponible`) }}</span>
+                <span v-else-if="view.owesCents <= 0 && availableCents > 0" class="text-[14px] font-normal text-success-text">{{ t(`${formatMoney(availableCents)} available`, `${formatMoney(availableCents)} disponible`) }}</span>
                 <!-- Only when nothing is owed. A plain v-else also caught "owes,
                      with no credit", and put "Nothing owed" right under "Owes
                      44,00 €" on the screen the money is taken from. -->
@@ -1100,7 +1101,7 @@ defineExpose({
                 <span v-if="view.owesCents > 0 && unpaidList" class="truncate text-[12px] text-ink-500">{{ t(`${unpaidList}, unpaid`, `${unpaidList}, sin cobrar`) }}</span>
               </div>
               <NuxtLink v-if="view.owesCents > 0" :to="`/patients/${appointment.patient_id}?tab=money`" data-cy="collect-balance" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-danger-text px-3.5 text-[13.5px] font-semibold text-danger-on hover:opacity-90">
-                {{ t(`Collect ${formatEur(view.owesCents)}`, `Cobrar ${formatEur(view.owesCents)}`) }}
+                {{ t(`Collect ${formatMoney(view.owesCents)}`, `Cobrar ${formatMoney(view.owesCents)}`) }}
               </NuxtLink>
             </div>
           </div>
@@ -1182,7 +1183,7 @@ defineExpose({
     <!-- After a no-show: the missed-appointment fee, if the clinic has one. -->
     <div v-if="missedFee || missedFeeResult" class="shrink-0 border-t border-line bg-warning-bg px-5 py-3 sm:px-6" data-cy="missed-fee">
       <template v-if="missedFee">
-        <p class="text-[13.5px] font-semibold text-ink-900">{{ t(`Missed-appointment fee: ${formatEur(missedFee.cents)}`, `Cargo por no presentarse: ${formatEur(missedFee.cents)}`) }}</p>
+        <p class="text-[13.5px] font-semibold text-ink-900">{{ t(`Missed-appointment fee: ${formatMoney(missedFee.cents)}`, `Cargo por no presentarse: ${formatMoney(missedFee.cents)}`) }}</p>
         <div class="mt-2 flex flex-wrap gap-2">
           <button v-if="missedFee.card" type="button" class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60" :disabled="missedFeeBusy" data-cy="missed-fee-card" @click="applyMissedFee('card')">{{ t(`Charge ${missedFee.card.brand} ·${missedFee.card.last4}`, `Cobrar a ${missedFee.card.brand} ·${missedFee.card.last4}`) }}</button>
           <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 disabled:opacity-60" :disabled="missedFeeBusy" data-cy="missed-fee-balance" @click="applyMissedFee('balance')">{{ t('Add to balance', 'Añadir al saldo') }}</button>

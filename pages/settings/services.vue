@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { parseEurosToCents } from '~/utils/appointmentTypes'
 import { exemptionClause } from '~/utils/facturaTax'
 
@@ -213,7 +213,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
                 :class="inputClass"
                 @keydown.esc="addingNew = false"
               />
-              <input v-model="newPrice" data-cy="service-new-price" type="text" inputmode="decimal" placeholder="40,00" :aria-label="t('Price (€)', 'Precio (€)')" :class="[inputClass, 'text-right']" @keydown.esc="addingNew = false" />
+              <input v-model="newPrice" data-cy="service-new-price" type="text" inputmode="decimal" placeholder="40,00" :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))" :class="[inputClass, 'text-right']" @keydown.esc="addingNew = false" />
               <span class="max-sm:hidden" />
               <span class="flex justify-end">
                 <button type="submit" data-cy="service-new-save" :class="iconBtn" :disabled="adding || !newName.trim()" :aria-label="t('Add service', 'Añadir servicio')" :title="t('Add service', 'Añadir servicio')">
@@ -233,7 +233,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
             <template v-for="s in loading ? [] : services" :key="s.id">
               <form v-if="editingId === s.id" :class="grid" class="min-h-[60px] border-t border-line-row py-2" @submit.prevent="saveEdit(s)">
                 <input v-model="editName" data-cy="service-edit-name" type="text" :aria-label="t('Name', 'Nombre')" :class="inputClass" @keydown.esc="editingId = null" />
-                <input v-model="editPrice" data-cy="service-edit-price" type="text" inputmode="decimal" :aria-label="t('Price (€)', 'Precio (€)')" :class="[inputClass, 'text-right']" @keydown.esc="editingId = null" />
+                <input v-model="editPrice" data-cy="service-edit-price" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))" :class="[inputClass, 'text-right']" @keydown.esc="editingId = null" />
                 <span class="text-right text-[13.5px] text-ink-500 max-sm:hidden">{{ usesLabel(s.id) }}</span>
                 <span class="flex justify-end">
                   <button type="submit" data-cy="service-edit-save" :class="iconBtn" :aria-label="t('Save', 'Guardar')" :title="t('Save', 'Guardar')">
@@ -250,7 +250,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
                   <span class="truncate text-[14.5px] text-ink-900" data-cy="service-name">{{ s.name }}</span>
                   <span class="text-[12.5px] text-ink-500 sm:hidden">{{ usesLabel(s.id) }}</span>
                 </span>
-                <span class="text-right tabular-nums text-[14.5px] text-ink-900" data-cy="service-price">{{ formatEur(s.price_cents) }}</span>
+                <span class="text-right tabular-nums text-[14.5px] text-ink-900" data-cy="service-price">{{ formatMoney(s.price_cents) }}</span>
                 <span class="text-right text-[13.5px] text-ink-500 max-sm:hidden" data-cy="service-uses">{{ usesLabel(s.id) }}</span>
                 <span class="flex justify-end">
                   <button type="button" data-cy="service-edit" :class="iconBtn" :aria-label="t(`Edit ${s.name}`, `Editar ${s.name}`)" :title="t('Edit', 'Editar')" @click="startEdit(s)">

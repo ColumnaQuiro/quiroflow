@@ -10,6 +10,8 @@
 // owner the clinic's figures, a practitioner their own day, the front desk
 // the clinic's day.
 
+import { currencySymbol, moneyCurrency } from './money'
+
 export interface PatientWidgetSnapshot {
   kind: 'patient'
   updatedAt: string
@@ -226,10 +228,16 @@ function initials(first: string | null | undefined, last: string | null | undefi
   return [first, last].filter(Boolean).map((s) => `${s!.trim()[0]?.toUpperCase() ?? ''}.`).join(' ')
 }
 
-/** Whole euros: a widget has no room for cents. "18.640 €", "€18,640"; masked in privacy mode. */
+/**
+ * Whole amounts: a widget has no room for cents. "18.640 €", "€18,640", and
+ * "$18,640" for a US clinic (utils/money.ts); masked in privacy mode.
+ */
 function euros(cents: number, lang: WidgetLang, privacy: boolean) {
-  if (privacy) return lang === 'es' ? '•••• €' : '€••••'
-  return (cents / 100).toLocaleString(lang === 'es' ? 'es-ES' : 'en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, minimumFractionDigits: 0 })
+  const currency = moneyCurrency()
+  const sign = currencySymbol(currency)
+  if (privacy) return lang === 'es' && currency === 'EUR' ? `•••• ${sign}` : `${sign}••••`
+  const locale = currency === 'USD' ? 'en-US' : lang === 'es' ? 'es-ES' : 'en-IE'
+  return (cents / 100).toLocaleString(locale, { style: 'currency', currency, maximumFractionDigits: 0, minimumFractionDigits: 0 })
 }
 
 /** This month so far against the same stretch of last month ("vs. oct"), or null when last month had nothing. */

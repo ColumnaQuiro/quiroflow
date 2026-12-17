@@ -6,7 +6,7 @@
 // (patient, plan and start date on the left; status and the last payment
 // under them), fifty at a time. Left out: the PDF button (no PDF on the app
 // yet).
-import { formatEur } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -136,7 +136,7 @@ const date = (iso: string) => new Date(iso).toLocaleDateString(locale.value, { d
         <p class="tabular-nums text-[23px] font-semibold" :class="failedPayments.length > 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="report-memberships-failed">{{ failedPayments.length }}</p>
       </ReportsStat>
       <ReportsStat :label="t('Revenue this month (paid)', 'Ingresos este mes (pagado)')" :loading="loading" class="col-span-2 md:col-span-1">
-        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-memberships-revenue">{{ formatEur(monthlyRevenue) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-memberships-revenue">{{ formatMoney(monthlyRevenue) }}</p>
       </ReportsStat>
     </div>
 

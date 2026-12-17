@@ -4,7 +4,7 @@ let shownBefore = false
 </script>
 
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 
 // "Plan": the patient's visits and what they are part of, in the order they
 // are asked about -- the next visit, the care plan, what is left on the bono
@@ -120,7 +120,7 @@ function timeOnly(a: When) {
   return new Date(a.starts_at).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', timeZone: zoneOf(a) })
 }
 function eur(cents: number) {
-  return formatEur(cents)
+  return formatMoney(cents)
 }
 </script>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { isReceipt } from '../../utils/paymentReceipts'
 import { classifyPaymentForFilter } from '../../utils/incomeAttribution'
 const props = defineProps<{ practitionerId?: string; clinicId?: string }>()
@@ -119,7 +119,7 @@ onMounted(load)
 watch(() => [props.practitionerId, props.clinicId], load)
 
 function euros(cents: number) {
-  return `${formatEur(cents)}`
+  return `${formatMoney(cents)}`
 }
 </script>
 

@@ -325,7 +325,7 @@ async function generateExport() {
       [t('Referred by', 'Recomendado por')]: p.referred_by_patient_id ? (nameById.value.get(p.referred_by_patient_id) ?? '') : '',
       [t('First visit', 'Primera visita')]: firstVisitByPatient.value.get(p.id) ?? '',
       [t('Created', 'Fecha de alta')]: localDay(p.created_at),
-      [t('Balance (€)', 'Saldo (€)')]: ((balanceByPatient.value.get(p.id) ?? 0) / 100).toFixed(2),
+      [withCurrencySymbol(t('Balance (€)', 'Saldo (€)'))]: ((balanceByPatient.value.get(p.id) ?? 0) / 100).toFixed(2),
       [t('Has next appointment', 'Tiene próxima cita')]: patientIdsWithFutureAppointment.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
       [t('Data protection form signed', 'Formulario de protección de datos firmado')]: patientIdsWithDataProtection.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
       [t('Consent form signed', 'Formulario de consentimiento firmado')]: patientIdsWithConsent.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),

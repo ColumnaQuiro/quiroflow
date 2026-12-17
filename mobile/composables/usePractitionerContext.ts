@@ -164,6 +164,8 @@ export function usePractitionerContext() {
     // failed read is a failed load, not an empty one.
     if (clinicsError || bootError) return fail(userId)
     loadFailed.value = false
+    // The account's currency, for every amount the app writes (utils/money.ts).
+    useMoneyRegion().value = accountRegion((boot as { account?: { region?: string | null } | null } | null)?.account?.region)
     clinics.value = ((clinicRows as typeof clinics.value | null) ?? []).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'))
     let stored: string | null = null
     try {

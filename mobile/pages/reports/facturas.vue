@@ -12,7 +12,7 @@
 // report PDF on the app yet).
 import { computePresetRange, rangeBounds } from '../../../composables/useDateRangePresets'
 import { fetchAllRows } from '../../../composables/useFetchAllRows'
-import { formatEur } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 import { DEFAULT_CLINIC_TIMEZONE } from '../../../utils/clinicClock'
 import { facturaBookRows, ivaSummary, KIND_ES, type GestoriaFactura } from '../../../utils/gestoriaExport'
 import { reportCsv, shareReportFile, shareReportMessage } from '~/utils/shareReportFile'
@@ -144,7 +144,7 @@ function subtitleOf(r: FacturaRow) {
   const rectifies = r.rectifies_factura_id ? numberById.value.get(r.rectifies_factura_id) : null
   // Base and IVA on the detail line, not under the total: beside the PDF
   // button there is no room for them on the right of a phone.
-  const tax = `${t('Base', 'Base')} ${formatEur(r.tax_base_cents ?? r.amount_cents)} · ${t('IVA', 'IVA')} ${formatEur(r.tax_amount_cents ?? 0)} ${rateOf(r)}`.trim()
+  const tax = `${t('Base', 'Base')} ${formatMoney(r.tax_base_cents ?? r.amount_cents)} · ${t('IVA', 'IVA')} ${formatMoney(r.tax_amount_cents ?? 0)} ${rateOf(r)}`.trim()
   return [r.number, dateOf(r.issued_at), rectifies ? `${type} · ${rectifies}` : type, nifOf(r) || null, tax].filter(Boolean).join(' · ')
 }
 function valueNoteOf(r: FacturaRow) {
@@ -238,13 +238,13 @@ async function sharePdf(r: FacturaRow) {
         <p v-if="kindCount('rectificativa')" class="text-[12px] text-ink-muted">{{ t(`${kindCount('rectificativa')} corrective`, `${kindCount('rectificativa')} rectificativas`) }}</p>
       </ReportsStat>
       <ReportsStat :label="t('Tax base', 'Base imponible')" :loading="loading">
-        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-base">{{ formatEur(summary.total.baseCents) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-base">{{ formatMoney(summary.total.baseCents) }}</p>
       </ReportsStat>
       <ReportsStat :label="t('IVA', 'IVA')" :loading="loading">
-        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-iva">{{ formatEur(summary.total.cuotaCents) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-iva">{{ formatMoney(summary.total.cuotaCents) }}</p>
       </ReportsStat>
       <ReportsStat :label="t('Total', 'Total')" :loading="loading">
-        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-total">{{ formatEur(summary.total.totalCents) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-total">{{ formatMoney(summary.total.totalCents) }}</p>
         <p class="text-[12px] text-ink-muted">{{ t('net of corrective facturas', 'descontadas las rectificativas') }}</p>
       </ReportsStat>
     </div>
@@ -255,8 +255,8 @@ async function sharePdf(r: FacturaRow) {
           v-for="l in summary.lines"
           :key="l.key"
           :title="l.label"
-          :subtitle="`${l.count} factura(s) · ${t('Base', 'Base')} ${formatEur(l.baseCents)} · ${t('IVA', 'IVA')} ${formatEur(l.cuotaCents)}`"
-          :value="formatEur(l.totalCents)"
+          :subtitle="`${l.count} factura(s) · ${t('Base', 'Base')} ${formatMoney(l.baseCents)} · ${t('IVA', 'IVA')} ${formatMoney(l.cuotaCents)}`"
+          :value="formatMoney(l.totalCents)"
         />
       </ul>
     </ReportsModule>
@@ -282,7 +282,7 @@ async function sharePdf(r: FacturaRow) {
             :to="`/patients/${r.patient_id}`"
             :title="shown(recipientOf(r) || '—')"
             :subtitle="subtitleOf(r)"
-            :value="formatEur(r.amount_cents)"
+            :value="formatMoney(r.amount_cents)"
             :value-note="valueNoteOf(r)"
             :tone="r.annulled_at ? 'muted' : 'default'"
             :data-kind="r.kind"

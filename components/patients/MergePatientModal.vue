@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import type { Tables } from '~/types/database.types'
 
 const props = defineProps<{ patient: Tables<'patients'> }>()
@@ -157,7 +157,7 @@ onMounted(async () => {
   mine.value = await holdingsFor(props.patient.id)
 })
 
-const money = (cents: number) => formatEur(cents)
+const money = (cents: number) => formatMoney(cents)
 </script>
 
 <template>

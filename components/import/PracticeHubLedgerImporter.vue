@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { linkInvoicesToAppointments, type LinkableAppointment, type LinkableInvoice } from '~/utils/importInvoiceLink'
 import {
   adoptBookedStripeCharges,
@@ -415,7 +415,7 @@ function retry() {
   else stage.value = 'connect'
 }
 
-const money = (cents: number) => `${formatEur(cents)}`
+const money = (cents: number) => `${formatMoney(cents)}`
 </script>
 
 <template>

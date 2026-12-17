@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { computePay, payPlanIsEmpty, type PayFacts, type PayPlan } from '~/utils/payPlan'
 import { EMPTY_PAY_FACTS, PAY_LINE_LABELS, loadPayMonth, type PayMonthMember } from '~/composables/usePayMonth'
@@ -100,7 +100,7 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
       <div class="flex flex-wrap items-center gap-3">
         <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="commissions-month" />
         <span class="text-[13px] text-ink-muted">{{ monthLabel }}</span>
-        <span class="ml-auto text-[13px] text-ink-700">{{ t('Total', 'Total') }}: <strong class="tabular-nums text-[15px] text-ink-900" data-cy="commissions-total">{{ formatEur(totalCents) }}</strong></span>
+        <span class="ml-auto text-[13px] text-ink-700">{{ t('Total', 'Total') }}: <strong class="tabular-nums text-[15px] text-ink-900" data-cy="commissions-total">{{ formatMoney(totalCents) }}</strong></span>
       </div>
 
       <div class="mt-4 overflow-x-auto border-t border-line-divider">
@@ -123,12 +123,12 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
               <tr class="cursor-pointer hover:bg-surface-subtle" data-cy="commissions-row" @click="open = open === r.member.id ? null : r.member.id">
                 <td class="px-3 py-2.5 text-[13.5px] font-normal text-ink-900">{{ r.member.full_name }}</td>
                 <td :class="td">{{ r.facts.visits }}</td>
-                <td :class="td" data-cy="commissions-session-value">{{ formatEur(r.facts.sessionValueCents) }}</td>
+                <td :class="td" data-cy="commissions-session-value">{{ formatMoney(r.facts.sessionValueCents) }}</td>
                 <td :class="td">{{ r.facts.newPatients }}</td>
-                <td :class="td">{{ formatEur(r.facts.paymentsCents) }}</td>
-                <td :class="td">{{ formatEur(r.facts.salesCents) }}</td>
+                <td :class="td">{{ formatMoney(r.facts.paymentsCents) }}</td>
+                <td :class="td">{{ formatMoney(r.facts.salesCents) }}</td>
                 <td class="px-3 py-2.5 tabular-nums text-[14px] font-normal text-ink-900" data-cy="commissions-earned">
-                  <template v-if="r.pay">{{ formatEur(r.pay.totalCents) }}</template>
+                  <template v-if="r.pay">{{ formatMoney(r.pay.totalCents) }}</template>
                   <span v-else class="font-sans text-[12.5px] font-normal text-ink-faint">{{ t('No pay plan', 'Sin retribución') }}</span>
                 </td>
                 <td class="px-3 py-2.5 text-right">
@@ -140,7 +140,7 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
                   <ul class="flex flex-col gap-1">
                     <li v-for="l in r.pay.lines" :key="l.key" class="flex justify-between gap-4 text-[13px] text-ink-700">
                       <span>{{ t(LINE[l.key]![0], LINE[l.key]![1]) }}<span v-if="l.detail" class="ml-2 text-ink-faint">{{ l.detail }}</span></span>
-                      <span class="tabular-nums">{{ formatEur(l.cents) }}</span>
+                      <span class="tabular-nums">{{ formatMoney(l.cents) }}</span>
                     </li>
                   </ul>
                 </td>
@@ -150,7 +150,7 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
         </table>
       </div>
       <p v-if="!loading && unattributedCents" class="mt-3 text-[12.5px] text-ink-muted" data-cy="commissions-unattributed">
-        {{ t(`${formatEur(unattributedCents)} of payments could not be attributed to anyone (no visit and no practitioner on the patient), so no % counts them.`, `${formatEur(unattributedCents)} de cobros no se pueden atribuir a nadie (sin visita ni profesional en el paciente), así que ningún % los cuenta.`) }}
+        {{ t(`${formatMoney(unattributedCents)} of payments could not be attributed to anyone (no visit and no practitioner on the patient), so no % counts them.`, `${formatMoney(unattributedCents)} de cobros no se pueden atribuir a nadie (sin visita ni profesional en el paciente), así que ningún % los cuenta.`) }}
       </p>
     </div>
 

@@ -160,7 +160,9 @@ onMounted(() => {
 // anyone books, and whether it asks for a card to hold the booking
 // (get_public_booking_policy). With a card asked for, book.post.ts returns a
 // link to Stripe's own card page, offered as the step after booking.
-const policy = ref<{ card_on_file: boolean; cancellation_fee_cents: number | null; missed_appointment_fee_cents: number | null; notice_hours: number } | null>(null)
+const policy = ref<{ card_on_file: boolean; cancellation_fee_cents: number | null; missed_appointment_fee_cents: number | null; notice_hours: number; region?: string | null } | null>(null)
+// The clinic's currency (accounts.region): euros, or dollars for a US clinic.
+const bookingCurrency = computed(() => currencyForRegion(policy.value?.region))
 const cardUrl = ref<string | null>(null)
 // The videoconsulta link of what was just booked, when it is one.
 const videoUrl = ref<string | null>(null)
@@ -378,7 +380,7 @@ function durationWith(memberId: string): number {
 }
 
 function formatPrice(cents: number) {
-  return (cents / 100).toLocaleString(locale.value, { style: 'currency', currency: 'EUR' })
+  return (cents / 100).toLocaleString(locale.value, { style: 'currency', currency: bookingCurrency.value })
 }
 
 // Overrides the theme's brand color CSS vars for just this page's root
@@ -1084,7 +1086,7 @@ async function submitBooking() {
     event: 'booking_completed',
     booking_appointment_type: ownTypeName(),
     booking_value: effectivePrice.value ? effectivePrice.value / 100 : 0,
-    booking_currency: 'EUR',
+    booking_currency: bookingCurrency.value,
   })
   // Fire-and-forget, same as the staff-booking side (NewAppointmentPanel.vue) --
   // a failed confirmation send should never block the success screen the
@@ -1147,7 +1149,7 @@ function successUrl(): URL | null {
     target.searchParams.set('booking', booking.appointmentId)
     target.searchParams.set('type', booking.typeName)
     target.searchParams.set('value', booking.valueEur.toFixed(2))
-    target.searchParams.set('currency', 'EUR')
+    target.searchParams.set('currency', bookingCurrency.value)
   }
   return target
 }

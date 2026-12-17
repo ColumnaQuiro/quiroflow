@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import type { Tables } from '~/types/database.types'
 import { invoiceDueCents, settleInvoiceIfCovered } from '~/utils/settleInvoice'
 import { openWhenReady } from '~/utils/openWhenReady'
@@ -407,7 +407,7 @@ const fieldId = useId()
               <p class="mt-1 text-[12.5px] text-ink-muted2">{{ t('Issued', 'Emitida el') }} {{ formatDate(invoice.created_at) }}</p>
             </div>
             <div class="text-right">
-              <p class="tabular-nums text-[24px] font-semibold text-ink-900">{{ formatEur(invoice.total_cents) }}</p>
+              <p class="tabular-nums text-[24px] font-semibold text-ink-900">{{ formatMoney(invoice.total_cents) }}</p>
               <div class="mt-1.5 flex justify-end">
                 <UiPill :tone="STATUS_TONE[invoice.status] ?? 'neutral'">{{ statusLabel(invoice.status) }}</UiPill>
               </div>
@@ -430,8 +430,8 @@ const fieldId = useId()
                 <tr v-for="line in lineItems" :key="line.id">
                   <td class="break-words py-[11px] text-ink-800">{{ line.description }}</td>
                   <td class="whitespace-nowrap py-[11px] pl-2 text-right tabular-nums text-ink-muted sm:pl-4">{{ line.quantity }}</td>
-                  <td class="whitespace-nowrap py-[11px] pl-2 text-right tabular-nums text-ink-muted sm:pl-4">{{ formatEur(line.price_cents) }}</td>
-                  <td class="whitespace-nowrap py-[11px] pl-2 text-right tabular-nums text-ink-900 sm:pl-4">{{ formatEur((line.price_cents * line.quantity)) }}</td>
+                  <td class="whitespace-nowrap py-[11px] pl-2 text-right tabular-nums text-ink-muted sm:pl-4">{{ formatMoney(line.price_cents) }}</td>
+                  <td class="whitespace-nowrap py-[11px] pl-2 text-right tabular-nums text-ink-900 sm:pl-4">{{ formatMoney((line.price_cents * line.quantity)) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -441,15 +441,15 @@ const fieldId = useId()
             <div class="w-48 space-y-1.5 text-[12.5px]">
               <div class="flex justify-between text-ink-muted">
                 <span>{{ t('Subtotal', 'Subtotal') }}</span>
-                <span class="tabular-nums">{{ formatEur(invoice.total_cents) }}</span>
+                <span class="tabular-nums">{{ formatMoney(invoice.total_cents) }}</span>
               </div>
               <div class="flex justify-between text-ink-muted">
                 <span>{{ t('VAT', 'IVA') }}</span>
-                <span class="tabular-nums">{{ formatEur(0) }}</span>
+                <span class="tabular-nums">{{ formatMoney(0) }}</span>
               </div>
               <div class="flex justify-between border-t border-line-row2 pt-1.5 text-[14px] font-normal text-ink-900">
                 <span>{{ t('Total due', 'Total a pagar') }}</span>
-                <span class="tabular-nums">{{ formatEur(balanceDueCents) }}</span>
+                <span class="tabular-nums">{{ formatMoney(balanceDueCents) }}</span>
               </div>
             </div>
           </div>
@@ -498,14 +498,14 @@ const fieldId = useId()
           <ul v-if="payments.length > 0" class="mt-3 space-y-1.5 text-[13px]">
             <li v-for="p in payments" :key="p.id" class="flex justify-between gap-3">
               <span class="text-ink-muted">{{ formatDateTime(p.paid_at) }} &middot; {{ paymentMethodLabel(p.method) }}</span>
-              <span class="shrink-0 whitespace-nowrap tabular-nums text-ink-900">{{ formatEur(p.amount_cents) }}</span>
+              <span class="shrink-0 whitespace-nowrap tabular-nums text-ink-900">{{ formatMoney(p.amount_cents) }}</span>
             </li>
           </ul>
           <p v-else class="mt-2 text-[13px] text-ink-muted2">{{ t('No payments recorded.', 'No hay pagos registrados.') }}</p>
 
           <form v-if="canTakePayments && invoice.status !== 'void' && balanceDueCents > 0" class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="recordPayment">
             <div>
-              <label :for="`${fieldId}-paymentAmount`" class="block text-[12.5px] font-normal text-ink-500">{{ t('Amount (€)', 'Importe (€)') }}</label>
+              <label :for="`${fieldId}-paymentAmount`" class="block text-[12.5px] font-normal text-ink-500">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
               <input :id="`${fieldId}-paymentAmount`"
                 v-model="paymentAmount"
                 type="number"
@@ -518,7 +518,7 @@ const fieldId = useId()
               <label :for="`${fieldId}-paymentMethod`" class="block text-[12.5px] font-normal text-ink-500">{{ t('Method', 'Método') }}</label>
               <select :id="`${fieldId}-paymentMethod`" v-model="paymentMethod" class="mt-1 h-9 max-w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11">
                 <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-                <option v-if="spendableCreditCents > 0" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
+                <option v-if="spendableCreditCents > 0" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
               </select>
             </div>
             <UiBtn type="submit" variant="primary" :disabled="savingPayment">

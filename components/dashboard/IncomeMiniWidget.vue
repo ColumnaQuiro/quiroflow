@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { classifyPaymentForFilter } from '../../utils/incomeAttribution'
 import { isReceipt } from '../../utils/paymentReceipts'
 import type { DateRange } from '../../composables/useDateRangePresets'
@@ -221,7 +221,7 @@ const deltaPct = computed(() => {
 })
 
 function euros(cents: number) {
-  return `${formatEur(cents)}`
+  return `${formatMoney(cents)}`
 }
 </script>
 

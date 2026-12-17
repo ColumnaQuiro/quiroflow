@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 
 // "Cierre de caja" beside the day list (design B3): today's shift, what is
 // still to process before it can close, what came in by method, the cash
@@ -111,14 +112,14 @@ function printSummary() {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const line = (label: string, value: string, strong = false) => `<tr${strong ? ' class="b"' : ''}><td>${esc(label)}</td><td class="r">${esc(value)}</td></tr>`
   const rows: string[] = []
-  for (const m of paidByMethod.value) rows.push(line(methodLabel(m.method), formatEur(m.cents)))
-  rows.push(line(t('Total collected', 'Total cobrado'), formatEur(totalPaidCents.value), true))
-  for (const m of settledWithoutMoney.value) rows.push(line(`${methodLabel(m.method)} (${t('no money', 'sin dinero')})`, formatEur(m.cents)))
+  for (const m of paidByMethod.value) rows.push(line(methodLabel(m.method), formatMoney(m.cents)))
+  rows.push(line(t('Total collected', 'Total cobrado'), formatMoney(totalPaidCents.value), true))
+  for (const m of settledWithoutMoney.value) rows.push(line(`${methodLabel(m.method)} (${t('no money', 'sin dinero')})`, formatMoney(m.cents)))
   if (bonoSessions.value) rows.push(line(t('Bono sessions', 'Sesiones de bono'), String(bonoSessions.value)))
-  rows.push(line(t('Cash that should have come in', 'Efectivo que debería haber entrado'), formatEur(expectedTodayCents.value), true))
+  rows.push(line(t('Cash that should have come in', 'Efectivo que debería haber entrado'), formatMoney(expectedTodayCents.value), true))
   if (countCash.value && differenceCents.value !== null) {
-    rows.push(line(t('Cash counted', 'Efectivo contado'), formatEur(expectedTodayCents.value + differenceCents.value)))
-    rows.push(line(differenceCents.value === 0 ? t('It adds up', 'Cuadra') : differenceCents.value < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran'), formatEur(Math.abs(differenceCents.value)), true))
+    rows.push(line(t('Cash counted', 'Efectivo contado'), formatMoney(expectedTodayCents.value + differenceCents.value)))
+    rows.push(line(differenceCents.value === 0 ? t('It adds up', 'Cuadra') : differenceCents.value < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran'), formatMoney(Math.abs(differenceCents.value)), true))
   }
   if (unprocessed.value.length) rows.push(line(t('Visits still to process', 'Visitas sin procesar'), String(unprocessed.value.length)))
   const title = `${t('Cash close', 'Cierre de caja')} · ${(pastDay.value ?? new Date()).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
@@ -231,20 +232,20 @@ function printSummary() {
           <thead>
             <tr>
               <th class="border-b border-line-divider py-[7px] text-left text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ pastDay ? t('Collected that day', 'Cobrado ese día') : t('Collected today', 'Cobrado hoy') }}</th>
-              <th class="border-b border-line-divider py-[7px] text-right tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatEur(totalPaidCents) }}</th>
+              <th class="border-b border-line-divider py-[7px] text-right tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatMoney(totalPaidCents) }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="m in paidByMethod" :key="m.method">
               <td class="border-b border-line-divider py-[7px] font-normal text-ink-900">{{ methodLabel(m.method) }}</td>
-              <td class="border-b border-line-divider py-[7px] text-right tabular-nums text-ink-900">{{ formatEur(m.cents) }}</td>
+              <td class="border-b border-line-divider py-[7px] text-right tabular-nums text-ink-900">{{ formatMoney(m.cents) }}</td>
             </tr>
             <tr v-if="paidByMethod.length === 0">
               <td colspan="2" class="border-b border-line-divider py-[7px] text-ink-muted">{{ t('Nothing collected yet.', 'Aún no se ha cobrado nada.') }}</td>
             </tr>
             <tr v-for="m in settledWithoutMoney" :key="m.method" data-cy="list-cash-settled-without-money">
               <td class="border-b border-line-divider py-[7px] text-ink-muted">{{ methodLabel(m.method) }}</td>
-              <td class="border-b border-line-divider py-[7px] text-right tabular-nums text-ink-muted">{{ formatEur(m.cents) }} · {{ t('no money', 'sin dinero') }}</td>
+              <td class="border-b border-line-divider py-[7px] text-right tabular-nums text-ink-muted">{{ formatMoney(m.cents) }} · {{ t('no money', 'sin dinero') }}</td>
             </tr>
             <tr v-if="bonoSessions">
               <td class="border-b border-line-divider py-[7px] text-ink-muted">{{ t('Bono sessions', 'Sesiones de bono') }}</td>
@@ -259,11 +260,11 @@ function printSummary() {
 
       <div v-if="countCash && !pastClosed" class="mx-[22px] mt-3.5 flex flex-col gap-[7px] rounded-card border border-line p-3 text-[13px]" data-cy="list-cash-count">
         <p class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ pastDay ? t("That day's cash", 'Efectivo de ese día') : t("Today's cash", 'Efectivo de hoy') }}</p>
-        <div class="flex items-center"><span class="grow text-ink-700">{{ t('Collected in cash', 'Cobrado en efectivo') }}</span><span class="tabular-nums">{{ formatEur(cashPaymentsCents) }}</span></div>
+        <div class="flex items-center"><span class="grow text-ink-700">{{ t('Collected in cash', 'Cobrado en efectivo') }}</span><span class="tabular-nums">{{ formatMoney(cashPaymentsCents) }}</span></div>
         <template v-if="movedCash">
-          <div class="flex items-center text-ink-muted"><span class="grow">{{ t('Cash in', 'Entrada de efectivo') }}</span><span class="tabular-nums">{{ formatEur(movementsInCents) }}</span></div>
-          <div class="flex items-center text-ink-muted"><span class="grow">{{ t('Cash out', 'Salida de efectivo') }}</span><span class="tabular-nums">-{{ formatEur(movementsOutCents) }}</span></div>
-          <div class="flex items-center font-normal"><span class="grow">{{ t('Should have come in', 'Debería haber entrado') }}</span><span class="tabular-nums" data-cy="list-cash-expected">{{ formatEur(expectedTodayCents) }}</span></div>
+          <div class="flex items-center text-ink-muted"><span class="grow">{{ t('Cash in', 'Entrada de efectivo') }}</span><span class="tabular-nums">{{ formatMoney(movementsInCents) }}</span></div>
+          <div class="flex items-center text-ink-muted"><span class="grow">{{ t('Cash out', 'Salida de efectivo') }}</span><span class="tabular-nums">-{{ formatMoney(movementsOutCents) }}</span></div>
+          <div class="flex items-center font-normal"><span class="grow">{{ t('Should have come in', 'Debería haber entrado') }}</span><span class="tabular-nums" data-cy="list-cash-expected">{{ formatMoney(expectedTodayCents) }}</span></div>
         </template>
         <div class="flex items-center gap-2">
           <label :for="`${fieldId}-counted`" class="grow font-normal text-ink-900">{{ t('What you counted', 'Lo que has contado') }}</label>
@@ -281,7 +282,7 @@ function printSummary() {
           <div class="h-px bg-line-divider" />
           <div class="flex items-center font-normal" :class="differenceCents === 0 ? 'text-success-text' : 'text-danger-text'" data-cy="list-cash-difference">
             <span class="grow">{{ differenceCents === 0 ? t('It adds up', 'Cuadra') : differenceCents < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran') }}</span>
-            <span class="tabular-nums">{{ formatEur(Math.abs(differenceCents)) }}</span>
+            <span class="tabular-nums">{{ formatMoney(Math.abs(differenceCents)) }}</span>
           </div>
         </template>
         <p class="text-[12px] text-ink-muted">{{ pastDay ? t('Count only what came in that day, not the change that was already in the drawer.', 'Cuenta solo lo que entró ese día, sin el cambio que ya estaba en el cajón.') : t('Count only what came in today, not the change that was already in the drawer.', 'Cuenta solo lo que ha entrado hoy, sin el cambio que ya estaba en el cajón.') }}</p>

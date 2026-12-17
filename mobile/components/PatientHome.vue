@@ -4,7 +4,8 @@ let shownBefore = false
 </script>
 
 <script setup lang="ts">
-import { formatEur, formatShortDateYear } from '../../utils/billing'
+import { formatShortDateYear } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { bonoExpiryLine, bonoLocalToday } from '../../utils/bonoExpiry'
 
 // The patient's home screen: a summary -- anything owed, when am I next in,
@@ -143,7 +144,7 @@ watchEffect(() => { homeReady.value = !apptLoading.value && !moneyLoading.value 
 onBeforeUnmount(() => { homeReady.value = false })
 
 function eur(cents: number) {
-  return formatEur(cents)
+  return formatMoney(cents)
 }
 </script>
 

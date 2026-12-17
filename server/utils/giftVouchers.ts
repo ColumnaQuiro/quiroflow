@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { issueFacturaServer } from '~/server/utils/facturas'
 import { sendResendEmail } from '~/server/utils/resend'
+import { currencyForRegion, formatMoney, type MoneyCurrency } from '~/utils/money'
 
 // Gift vouchers (gift_vouchers): the code, redeeming one onto a patient, and
 // emailing it. See the migration (20261014082340_gift_vouchers.sql) for why
@@ -143,12 +144,19 @@ export async function redeemGiftVoucher(supabase: any, voucher: GiftVoucher, pat
   return { paymentId: payment.id }
 }
 
-const euros = (cents: number) => `${(cents / 100).toLocaleString('es-ES', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })} €`
+/**
+ * An amount on a voucher, in the account's currency (accounts.region): "50 €",
+ * "52,50 €" -- or "$50", "$52.50" in the US. No decimals when there are none.
+ */
+export function giftAmount(cents: number, currency: MoneyCurrency = 'EUR'): string {
+  if (currency === 'USD') return formatMoney(cents, { currency, trimZeroCents: true })
+  return `${(cents / 100).toLocaleString('es-ES', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })} €`
+}
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 /** What the voucher is, as the person receiving it reads it. */
-export function giftLabel(v: Pick<GiftVoucher, 'kind' | 'value_cents' | 'item_name'>) {
-  return v.kind === 'amount' ? euros(v.value_cents) : v.item_name
+export function giftLabel(v: Pick<GiftVoucher, 'kind' | 'value_cents' | 'item_name'>, currency?: MoneyCurrency) {
+  return v.kind === 'amount' ? giftAmount(v.value_cents, currency) : v.item_name
 }
 
 /**
@@ -158,14 +166,14 @@ export function giftLabel(v: Pick<GiftVoucher, 'kind' | 'value_cents' | 'item_na
  * delivery is tried again on the next run.
  */
 export async function deliverGiftVoucher(supabase: any, v: GiftVoucher, origin: string) {
-  const { data: account } = await supabase.from('accounts').select('name, slug').eq('id', v.account_id).maybeSingle()
+  const { data: account } = await supabase.from('accounts').select('name, slug, region').eq('id', v.account_id).maybeSingle()
   const clinic = account?.name ?? 'la clínica'
   const bookUrl = account?.slug ? `${origin}/book/${account.slug}?regalo=${encodeURIComponent(v.code)}` : origin
   const until = v.expires_at ? new Date(v.expires_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' }) : ''
   const card = `
     <div style="border-radius:14px;background:#4F46E5;color:#fff;padding:22px;font-family:system-ui,sans-serif">
       <div style="font-size:13px;opacity:.9">Bono regalo · ${esc(clinic)}</div>
-      <div style="font-size:30px;font-weight:700;margin-top:14px">${esc(giftLabel(v))}</div>
+      <div style="font-size:30px;font-weight:700;margin-top:14px">${esc(giftLabel(v, currencyForRegion(account?.region)))}</div>
       <div style="font-size:14px;margin-top:10px">Para ${esc(v.to_name)}, de parte de ${esc(v.from_name)}</div>
     </div>
     ${v.message ? `<p style="font-style:italic;color:#3A3F52">«${esc(v.message)}»</p>` : ''}

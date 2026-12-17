@@ -3,7 +3,8 @@ import type { Database } from '~/types/database.types'
 import type Stripe from 'stripe'
 import { bookMembershipPeriod, countScheduleInstallment, fireMembershipPaymentProcessed } from '~/server/utils/membershipCharges'
 import { pushPatientAction } from '~/server/utils/staffPush'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
+import { stripeMoneyCurrency } from '~/server/utils/accountMoney'
 import { installmentBeingPaid } from '~/utils/bonoInstallments'
 import { deliverGiftVoucher, madridToday, type GiftVoucher } from '~/server/utils/giftVouchers'
 import { recordAppVisitPayment } from '~/server/utils/appPayments'
@@ -415,7 +416,7 @@ export async function handleStripeEvent(
           await pushPatientAction(supabase, {
             patientId: invoice.patient_id,
             title: 'Pago online recibido',
-            body: `${name} · ${formatEur(intent.amount_received)}`,
+            body: `${name} · ${formatMoney(intent.amount_received, { currency: stripeMoneyCurrency(intent.currency) })}`,
           })
         }
       }

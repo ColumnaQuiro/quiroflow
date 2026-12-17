@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { listDayKey, type ListDayClose, type ListVisit } from '~/utils/calendarList'
 
 // "Cierres de la semana" beside the week list (design C2): per day, what
@@ -59,7 +60,7 @@ function lateWhen(iso: string) {
   return `${new Date(iso).toLocaleDateString(locale.value, { weekday: 'short' }).replace('.', '')} ${formatTime(iso)}`
 }
 function signedEur(cents: number) {
-  return `${cents < 0 ? '−' : cents > 0 ? '+' : ''}${formatEur(Math.abs(cents))}`
+  return `${cents < 0 ? '−' : cents > 0 ? '+' : ''}${formatMoney(Math.abs(cents))}`
 }
 
 const todayKey = computed(() => listDayKey(props.now))
@@ -138,7 +139,7 @@ const unclosedNames = computed(() => {
           <tbody>
             <tr v-for="r in rows" :key="r.key" :class="{ 'bg-brand-tint': r.today }" :data-cy="`list-week-close-${r.key}`">
               <td class="border-b border-line-divider py-[7px] pl-1" :class="r.today ? 'font-semibold text-brand-text' : r.future ? 'text-ink-muted' : 'font-semibold text-ink-900'">{{ r.label }}</td>
-              <td class="border-b border-line-divider py-[7px] text-right tabular-nums" :class="r.cash === null ? 'text-ink-muted' : 'text-ink-900'">{{ r.cash === null ? '—' : formatEur(r.cash) }}</td>
+              <td class="border-b border-line-divider py-[7px] text-right tabular-nums" :class="r.cash === null ? 'text-ink-muted' : 'text-ink-900'">{{ r.cash === null ? '—' : formatMoney(r.cash) }}</td>
               <td class="border-b border-line-divider py-[7px] text-right tabular-nums" :class="r.diff === null ? 'text-ink-muted' : r.diff === 0 ? 'text-success-text' : 'text-danger-text'">{{ r.diff === null ? '—' : signedEur(r.diff) }}</td>
               <td class="border-b border-line-divider py-[7px] pr-1 text-right">
                 <span v-if="r.status" class="inline-flex h-[18px] items-center whitespace-nowrap rounded-pill px-[7px] text-[10.5px] font-normal" :class="r.status.cls" :title="r.note ?? undefined">{{ r.status.text }}</span>
@@ -148,7 +149,7 @@ const unclosedNames = computed(() => {
             </tr>
             <tr>
               <td class="py-[7px] pl-1 font-normal text-ink-900">{{ t('Week', 'Semana') }}</td>
-              <td class="py-[7px] text-right tabular-nums font-normal text-ink-900" data-cy="list-week-total">{{ formatEur(totalCents) }}</td>
+              <td class="py-[7px] text-right tabular-nums font-normal text-ink-900" data-cy="list-week-total">{{ formatMoney(totalCents) }}</td>
               <td class="py-[7px] text-right tabular-nums font-normal" :class="weekDiff === null ? 'text-ink-muted' : weekDiff === 0 ? 'text-success-text' : 'text-danger-text'">{{ weekDiff === null ? '—' : signedEur(weekDiff) }}</td>
               <td />
             </tr>
@@ -159,7 +160,7 @@ const unclosedNames = computed(() => {
       <div class="mx-[22px] mt-4 flex flex-col gap-[7px] rounded-card border border-line p-3 text-[13px]" data-cy="list-week-by-method">
         <span class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('By method · week', 'Por método · semana') }}</span>
         <div v-for="m in byMethod" :key="m.method" class="flex items-center">
-          <span class="grow text-ink-900">{{ labelFor(m.method) }}</span><span class="tabular-nums text-ink-900">{{ formatEur(m.cents) }}</span>
+          <span class="grow text-ink-900">{{ labelFor(m.method) }}</span><span class="tabular-nums text-ink-900">{{ formatMoney(m.cents) }}</span>
         </div>
         <p v-if="byMethod.length === 0" class="text-ink-muted">{{ t('Nothing collected this week yet.', 'Esta semana aún no se ha cobrado nada.') }}</p>
         <div class="h-px bg-line-divider" />

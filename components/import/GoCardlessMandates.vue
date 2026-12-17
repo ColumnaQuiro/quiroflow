@@ -341,7 +341,7 @@ const everyLabel = (unit: string, n: number) => {
               <UiPill v-if="s.ours" tone="success">QuiroFlow</UiPill>
               <UiPill v-else-if="s.syncedAs !== null" tone="success" dot data-cy="gocardless-synced">{{ t(`Synced · ${s.syncedAs}`, `Sincronizada · ${s.syncedAs}`) }}</UiPill>
               <UiPill v-else tone="warning">{{ t('Another app (e.g. PracticeHub)', 'Otra app (p. ej. PracticeHub)') }}</UiPill>
-              <span class="text-ink-700">{{ s.name ?? s.id }} · {{ formatEur(s.amountCents) }} {{ everyLabel(s.intervalUnit, s.interval) }}</span>
+              <span class="text-ink-700">{{ s.name ?? s.id }} · {{ formatMoney(s.amountCents) }} {{ everyLabel(s.intervalUnit, s.interval) }}</span>
               <span v-if="s.nextChargeDate" class="text-ink-muted">· {{ t('next charge', 'próximo cobro') }} {{ s.nextChargeDate }}</span>
 
               <template v-if="syncable(m, s)">
@@ -354,7 +354,7 @@ const everyLabel = (unit: string, n: number) => {
                   data-cy="gocardless-sync-plan"
                 >
                   <option value="">{{ t('Choose its membership plan', 'Elige su plan de membresía') }}</option>
-                  <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.name }} · {{ formatEur(p.priceCents) }}</option>
+                  <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.name }} · {{ formatMoney(p.priceCents) }}</option>
                 </select>
                 <NuxtLink v-else to="/settings/memberships" class="font-normal text-brand-text hover:underline">{{ t('Create its membership plan first', 'Crea antes su plan de membresía') }}</NuxtLink>
                 <UiBtn v-if="plans.length" :disabled="!planChoice[s.id] || syncing === s.id" data-cy="gocardless-sync" @click="sync(s)">{{ t('Sync', 'Sincronizar') }}</UiBtn>

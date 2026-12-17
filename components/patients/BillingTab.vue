@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { bonoExpiryDaysLeft, bonoExpiryLengthText, bonoExpiryState, bonoLocalToday, readBonoExpiryRule } from '~/utils/bonoExpiry'
 import { bonoOwedCents } from '~/utils/bonoOwed'
 import { recordBonoPayment, recordBonoSale, specialBonoPriceCents } from '~/utils/bonoSale'
@@ -441,8 +441,8 @@ async function applyCreditToInvoice() {
   const amountCents = Math.round((parseFloat(applyCreditAmount.value) || 0) * 100)
   if (amountCents <= 0 || amountCents > spendableCreditCents.value) {
     creditError.value = t(
-      `Enter an amount above 0, up to the ${formatEur(spendableCreditCents.value)} available.`,
-      `Escribe un importe mayor que 0 y de hasta ${formatEur(spendableCreditCents.value)}, lo disponible.`,
+      `Enter an amount above 0, up to the ${formatMoney(spendableCreditCents.value)} available.`,
+      `Escribe un importe mayor que 0 y de hasta ${formatMoney(spendableCreditCents.value)}, lo disponible.`,
     )
     return
   }
@@ -556,7 +556,7 @@ async function takePayment() {
   // here, which held the line but counted only account_credits rows and so
   // also refused genuine overpayments.
   if (paymentCreditCents.value > 0 && paymentCreditCents.value > spendableCreditCents.value) {
-    paymentError.value = t(`That is more than the ${formatEur(spendableCreditCents.value)} of credit available.`, `Supera los ${formatEur(spendableCreditCents.value)} de crédito disponibles.`)
+    paymentError.value = t(`That is more than the ${formatMoney(spendableCreditCents.value)} of credit available.`, `Supera los ${formatMoney(spendableCreditCents.value)} de crédito disponibles.`)
     return
   }
   if (isFuturePaymentDate(paymentDate.value)) {
@@ -2312,7 +2312,7 @@ async function submitPackageCollection(purchase: PackagePurchaseRow) {
   // Same cap the sale panel applies: credit can only spend credit the patient
   // actually holds, never the value of the bono they are paying for.
   if (collectMethod.value === 'credit' && amountCents > spendableCreditCents.value) {
-    collectError.value = t(`That is more than the ${formatEur(spendableCreditCents.value)} of credit available.`, `Supera los ${formatEur(spendableCreditCents.value)} de crédito disponibles.`)
+    collectError.value = t(`That is more than the ${formatMoney(spendableCreditCents.value)} of credit available.`, `Supera los ${formatMoney(spendableCreditCents.value)} de crédito disponibles.`)
     return
   }
   if (isFuturePaymentDate(collectDate.value)) {
@@ -2838,7 +2838,7 @@ async function activateMembership() {
   const tpl = freshPlan ?? cachedPlan
   const amountCents = Math.round((parseFloat(activateAmountPaid.value) || 0) * 100)
   if (activateMethod.value === 'credit' && amountCents > spendableCreditCents.value) {
-    creditError.value = t(`That is more than the ${formatEur(spendableCreditCents.value)} of credit available.`, `Supera los ${formatEur(spendableCreditCents.value)} de crédito disponibles.`)
+    creditError.value = t(`That is more than the ${formatMoney(spendableCreditCents.value)} of credit available.`, `Supera los ${formatMoney(spendableCreditCents.value)} de crédito disponibles.`)
     return
   }
   activatingMembership.value = true
@@ -3002,7 +3002,7 @@ const appliedCreditNote = computed(() => {
 const activePurchases = computed(() => purchases.value.filter((p) => !p.is_closed && p.sessions_total - p.sessions_used > 0))
 
 function money(cents: number) {
-  return formatEur(cents)
+  return formatMoney(cents)
 }
 
 // Ties each visible <label> to the field under it (for/id), so a screen
@@ -3208,7 +3208,7 @@ const fieldId = useId()
       <div v-if="activePanel === 'credit'" class="mt-4 border-t border-line-divider pt-4">
         <form class="flex flex-wrap items-end gap-2" @submit.prevent="addCredit">
           <div>
-            <label :for="`${fieldId}-addCreditAmount`" class="block text-[11px] text-ink-muted">{{ t('Amount (€)', 'Importe (€)') }}</label>
+            <label :for="`${fieldId}-addCreditAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
             <input :id="`${fieldId}-addCreditAmount`" v-model="addCreditAmount" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
           </div>
           <div>
@@ -3237,7 +3237,7 @@ const fieldId = useId()
             </select>
           </div>
           <div>
-            <label :for="`${fieldId}-applyCreditAmount`" class="block text-[11px] text-ink-muted">{{ t('Amount (€)', 'Importe (€)') }}</label>
+            <label :for="`${fieldId}-applyCreditAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
             <input :id="`${fieldId}-applyCreditAmount`" v-model="applyCreditAmount" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
           </div>
           <UiBtn variant="secondary" size="sm" :disabled="!applyCreditInvoiceId || !applyCreditAmount || applyingCredit" @click="applyCreditToInvoice">
@@ -3266,7 +3266,7 @@ const fieldId = useId()
                only needs a single "Record payment" click. -->
           <div v-for="(row, i) in paymentRows" :key="i" class="flex flex-wrap items-end gap-2">
             <div>
-              <label :for="`${fieldId}-amount-${i}`" class="block text-[11px] text-ink-muted">{{ t('Amount (€)', 'Importe (€)') }}</label>
+              <label :for="`${fieldId}-amount-${i}`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
               <input :id="`${fieldId}-amount-${i}`" v-model="row.amount" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
             </div>
             <div>
@@ -3278,7 +3278,7 @@ const fieldId = useId()
                      offered separately and only when there is some. -->
                 <option value="credit" :disabled="spendableCreditCents <= 0">
                   {{ t('Credit on account', 'Crédito en cuenta') }}
-                  ({{ spendableCreditCents > 0 ? `${formatEur(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
+                  ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
                 </option>
               </select>
             </div>
@@ -3359,11 +3359,11 @@ const fieldId = useId()
             </select>
           </div>
           <div v-if="sellPackageId && sellInstallments === 1 && sellDiscounting">
-            <label :for="`${fieldId}-sellPrice`" class="block text-[11px] text-ink-muted">{{ t('Discounted price (€)', 'Precio con descuento (€)') }}</label>
+            <label :for="`${fieldId}-sellPrice`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}</label>
             <input :id="`${fieldId}-sellPrice`" v-model="sellPrice" data-cy="sell-package-price" type="number" min="0" :max="(sellTemplate?.price_cents ?? 0) / 100" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]" />
           </div>
           <div v-if="sellPackageId">
-            <label :for="`${fieldId}-sellAmountPaid`" class="block text-[11px] text-ink-muted">{{ t('Paid now (€)', 'Pagado ahora (€)') }}</label>
+            <label :for="`${fieldId}-sellAmountPaid`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) }}</label>
             <input :id="`${fieldId}-sellAmountPaid`" v-model="sellAmountPaid" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]" />
           </div>
           <div v-if="sellPackageId && Number(sellAmountPaid) > 0">
@@ -3380,7 +3380,7 @@ const fieldId = useId()
               -->
               <option value="credit" :disabled="spendableCreditCents <= 0">
                 {{ t('Credit on account', 'Crédito en cuenta') }}
-                ({{ spendableCreditCents > 0 ? `${formatEur(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
+                ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
               </option>
             </select>
           </div>
@@ -3794,7 +3794,7 @@ const fieldId = useId()
             <option v-for="t in membershipTemplates" :key="t.id" :value="t.id">{{ t.name }} ({{ money(t.price_cents) }})</option>
           </select>
           <div v-if="activateMembershipId">
-            <label :for="`${fieldId}-activateAmountPaid`" class="block text-[11px] text-ink-muted">{{ t('Paid now (€)', 'Pagado ahora (€)') }}</label>
+            <label :for="`${fieldId}-activateAmountPaid`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) }}</label>
             <input :id="`${fieldId}-activateAmountPaid`" v-model="activateAmountPaid" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]" />
           </div>
           <div v-if="activateMembershipId && Number(activateAmountPaid) > 0">
@@ -3803,7 +3803,7 @@ const fieldId = useId()
               <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
               <option value="credit" :disabled="spendableCreditCents <= 0">
                 {{ t('Credit on account', 'Crédito en cuenta') }}
-                ({{ spendableCreditCents > 0 ? `${formatEur(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
+                ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
               </option>
             </select>
           </div>

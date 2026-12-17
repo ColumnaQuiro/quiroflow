@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import type { BusinessHours, DayHoursRow } from '~/utils/businessHours'
 import { dateKeyFor, dayHoursOn, dayKeyFor, hasBusinessHoursConfigured, hoursKnownOn, outsideWorkingHours, practitionerHoursAt, practitionerWindowsForDay, practitionerWindowsOn, unionWorkingWindows, windowsForDay, withDayHours, withinWindows } from '~/utils/businessHours'
 import type { AppointmentTypeOverride } from '~/utils/appointmentOverrides'
@@ -1404,8 +1405,8 @@ function glancePct(count: number) {
 const takingsRows = computed(() =>
   seesTakings.value
     ? [
-        { key: 'collected', label: t('Collected', 'Cobrado'), value: formatEur(takings.collectedCents.value) },
-        { key: 'invoiced', label: t('Invoiced', 'Facturado'), value: formatEur(takings.invoicedCents.value) },
+        { key: 'collected', label: t('Collected', 'Cobrado'), value: formatMoney(takings.collectedCents.value) },
+        { key: 'invoiced', label: t('Invoiced', 'Facturado'), value: formatMoney(takings.invoicedCents.value) },
       ]
     : [],
 )
@@ -1441,7 +1442,7 @@ const flowRows = computed<FlowRow[]>(() =>
           ? [t(`since ${formatTime(a.flow_with_practitioner_at)} · booked ${booked}`, `desde las ${formatTime(a.flow_with_practitioner_at)} · cita ${booked}`)]
           : [inAt ? t(`arrived ${formatTime(inAt)} · booked ${booked}`, `llegó ${formatTime(inAt)} · cita ${booked}`) : t(`booked ${booked}`, `cita ${booked}`)]
       if (paid) parts.push(t('paid', 'pagada'))
-      else if (owed > 0) parts.push(t(`owes ${formatEur(owed)}`, `debe ${formatEur(owed)}`))
+      else if (owed > 0) parts.push(t(`owes ${formatMoney(owed)}`, `debe ${formatMoney(owed)}`))
       return { id: a.id, name, stage, sub: parts.join(' · '), paid }
     }),
 )
@@ -2316,7 +2317,7 @@ const filterItems = computed(() =>
   STAGE_FILTERS.map((f) => ({
     key: f,
     n: rangeCounts.value.counts[f],
-    label: f === 'owes' && rangeCounts.value.owedCents > 0 ? `${filterLabel(f)} · ${formatEur(rangeCounts.value.owedCents)}` : filterLabel(f),
+    label: f === 'owes' && rangeCounts.value.owedCents > 0 ? `${filterLabel(f)} · ${formatMoney(rangeCounts.value.owedCents)}` : filterLabel(f),
   })),
 )
 // «Qué citas se ven» in the settings panel, the same way round for all five (on = on screen).
@@ -2363,7 +2364,7 @@ const rangeUnprocessed = computed(() => {
       const view = blockView(appt)
       const room = rooms.value.find((r) => r.id === appt.room_id)?.name
       const price = priceFor(appt)
-      const money = view.bono ? t('bono', 'bono') : price > 0 ? formatEur(price) : null
+      const money = view.bono ? t('bono', 'bono') : price > 0 ? formatMoney(price) : null
       return {
         appt,
         when: viewMode.value === 'day' ? formatTime(appt.starts_at) : `${formatWeekdayDate(new Date(appt.starts_at)).split(' ')[0]} · ${formatTime(appt.starts_at)}`,
@@ -2416,7 +2417,7 @@ function dayCloseNote(day: Date): { label: string; cls: string } | null {
   if (!c) return null
   switch (c.kind) {
     case 'closed':
-      if (c.diffCents) return { label: c.late ? t(`closed late · ${formatEur(c.diffCents)}`, `cerrado tarde · ${formatEur(c.diffCents)}`) : t(`closed · ${formatEur(c.diffCents)}`, `cerrado · ${formatEur(c.diffCents)}`), cls: 'text-danger-text' }
+      if (c.diffCents) return { label: c.late ? t(`closed late · ${formatMoney(c.diffCents)}`, `cerrado tarde · ${formatMoney(c.diffCents)}`) : t(`closed · ${formatMoney(c.diffCents)}`, `cerrado · ${formatMoney(c.diffCents)}`), cls: 'text-danger-text' }
       return { label: c.late ? t('closed late', 'cerrado tarde') : t(`closed ${formatTime(c.at)}`, `cerrado ${formatTime(c.at)}`), cls: 'text-success-text' }
     case 'open':
       return { label: t('open', 'abierto'), cls: 'text-warning-text' }
@@ -2437,7 +2438,7 @@ const weekCloses = computed(() =>
         let label = letter
         let cls = 'text-ink-faint'
         if (c?.kind === 'closed') {
-          label = c.diffCents ? `${letter} ${formatEur(c.diffCents)}` : `${letter} ✓`
+          label = c.diffCents ? `${letter} ${formatMoney(c.diffCents)}` : `${letter} ✓`
           cls = c.diffCents ? 'bg-danger-bg text-danger-text' : 'bg-success-bg text-success-text'
         } else if (c?.kind === 'open' || c?.kind === 'unclosed') {
           label = `${letter} ${note?.label ?? ''}`
@@ -5230,7 +5231,7 @@ function showNowLineOn(day: Date) {
       </div>
       <div v-if="!showMonthStrip && weekTakingsCents !== null && viewMode !== 'day'" class="hidden shrink-0 flex-col items-end leading-tight 2xl:flex" data-cy="week-takings">
         <span class="text-[11px] text-ink-muted">{{ t('Taken this week', 'Cobrado semana') }}</span>
-        <span class="tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatEur(weekTakingsCents) }}</span>
+        <span class="tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatMoney(weekTakingsCents) }}</span>
       </div>
       <!-- Privacy mode: an eye beside the cash close, one press when a patient
            walks up to the desk (it used to be a switch in the settings). -->

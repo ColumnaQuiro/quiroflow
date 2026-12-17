@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computePresetRange, rangeBounds } from '~/composables/useDateRangePresets'
 import { fetchAllRows } from '~/composables/useFetchAllRows'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 
 // Informes › Bonos: what each bono sold in a period, for how much, and how
 // many of those still have sessions to use. Settings › Bonos used to carry a
@@ -110,7 +110,7 @@ const td = 'px-3 py-2.5 text-[13.5px] text-ink-700 tabular-nums'
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="bonos-sold">{{ total.sold }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Amount', 'Importe')" :loading="loading">
-          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="bonos-amount">{{ formatEur(total.cents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="bonos-amount">{{ formatMoney(total.cents) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('With sessions left', 'Con sesiones pendientes')" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="bonos-open">{{ total.open }}</p>
@@ -139,7 +139,7 @@ const td = 'px-3 py-2.5 text-[13.5px] text-ink-700 tabular-nums'
                 <td :class="td" class="text-right" data-cy="bonos-row-sold">{{ l.sold }}</td>
                 <td :class="td" class="text-right" data-cy="bonos-row-open">{{ l.open }}</td>
                 <td :class="td" class="text-right" data-cy="bonos-row-pending">{{ l.pending }}</td>
-                <td :class="td" class="text-right text-ink-900" data-cy="bonos-row-amount">{{ formatEur(l.cents) }}</td>
+                <td :class="td" class="text-right text-ink-900" data-cy="bonos-row-amount">{{ formatMoney(l.cents) }}</td>
               </tr>
             </tbody>
           </table>

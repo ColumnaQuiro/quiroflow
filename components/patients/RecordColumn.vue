@@ -4,7 +4,8 @@ import { patientAge } from '~/utils/patientAge'
 import { formatPhoneDisplay } from '~/utils/phone'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { pregnancyProgress, pregnancyWeeksLabel } from '~/utils/pregnancy'
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { openEndedPlanLabel, planVisitsToBook } from '~/utils/planRenewal'
 import type { Tables } from '~/types/database.types'
 
@@ -154,7 +155,7 @@ const notices = computed<Notice[]>(() => {
     out.push({
       key: 'unpaid',
       tone: 'danger',
-      text: t(`${formatEur(owed)} unpaid since ${formatLongDate(o.unpaid_invoices[0].created_at)}`, `${formatEur(owed)} sin pagar desde el ${formatLongDate(o.unpaid_invoices[0].created_at)}`),
+      text: t(`${formatMoney(owed)} unpaid since ${formatLongDate(o.unpaid_invoices[0].created_at)}`, `${formatMoney(owed)} sin pagar desde el ${formatLongDate(o.unpaid_invoices[0].created_at)}`),
       action: props.canEdit && can('billing_history_view') ? { label: t('Collect', 'Cobrar'), go: () => emit('charge') } : undefined,
       cy: 'record-unpaid',
     })
@@ -281,7 +282,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
     <p class="pb-[18px] text-[13.5px]" data-cy="record-balance">
       <UiBalancePill v-if="!balanceSettled" plain :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="sharedBonos" :patient-id="patient.id" />
       <template v-else>
-        <span class="tabular-nums text-ink-900">{{ t('Balance', 'Saldo') }} {{ formatEur(0) }}</span>
+        <span class="tabular-nums text-ink-900">{{ t('Balance', 'Saldo') }} {{ formatMoney(0) }}</span>
         <span class="text-ink-muted2"> · {{ t('settled', 'al día') }}</span>
       </template>
     </p>

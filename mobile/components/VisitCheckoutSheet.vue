@@ -28,7 +28,8 @@
 // strong colour, the red flag the only red. Opened by a tap on a visit in the
 // agenda, from Mi día ("Detalles de la cita", "No ha venido"), and by the
 // visit screen's "Terminar visita" once the note is signed.
-import { formatEur, formatShortDateYear } from '../../utils/billing'
+import { formatShortDateYear } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { bonoExpiryLine, bonoLocalToday } from '../../utils/bonoExpiry'
 import { appointmentStage, hasArrived, isUnconfirmedStage, salidaLeadsWith } from '../../utils/appointmentStage'
 import { carePlanGapDays } from '../../utils/carePlanCadence'
@@ -691,7 +692,7 @@ async function markNoShow() {
     const feeCents = accountId && can('billing_access') ? await missedAppointmentFeeCents(supabase, accountId) : null
     let feeNote = ''
     if (accountId && feeCents) {
-      const question = t(`Add the ${formatEur(feeCents)} missed-appointment fee to this patient's balance?`, `¿Añadir el cargo por no presentarse de ${formatEur(feeCents)} a su saldo?`)
+      const question = t(`Add the ${formatMoney(feeCents)} missed-appointment fee to this patient's balance?`, `¿Añadir el cargo por no presentarse de ${formatMoney(feeCents)} a su saldo?`)
       if (await ask({ title: question, confirmLabel: t('Add the fee', 'Añadir el cargo'), cancelLabel: t('No charge', 'Sin cargo') })) {
         const ok = await chargeMissedAppointmentFee(supabase, { accountId, patientId: a.value.patient_id, feeCents })
         feeNote = ok ? '' : ` ${t('The fee could not be added.', 'No se ha podido añadir el cargo.')}`
@@ -778,8 +779,8 @@ const primaryDescription = computed(() => {
     es.push('cerrar la visita')
   }
   if (willPayDebt.value) {
-    en.push(`what they owe (${formatEur(otherDebtCents.value)})`)
-    es.push(`lo que debe (${formatEur(otherDebtCents.value)})`)
+    en.push(`what they owe (${formatMoney(otherDebtCents.value)})`)
+    es.push(`lo que debe (${formatMoney(otherDebtCents.value)})`)
   }
   if (willPlan.value) {
     if (discharging.value) {
@@ -993,7 +994,7 @@ async function run() {
           <div v-if="balanceCard" class="rounded-[12px] border px-3.5 py-2.5" :class="balanceCard.owing ? 'border-danger-border bg-danger-bg' : 'border-success-border bg-success-bg'" data-cy="visit-checkout-balance">
             <p class="text-[11px] font-medium uppercase tracking-[.08em]" :class="balanceCard.owing ? 'text-danger-text' : 'text-success-text'">{{ t('Balance', 'Saldo') }}</p>
             <p class="text-[17px] font-semibold tabular-nums" :class="balanceCard.owing ? 'text-danger-text' : 'text-success-text'">
-              {{ balanceCard.owing ? t(`Owes ${formatEur(balanceCard.cents)}`, `Debe ${formatEur(balanceCard.cents)}`) : t(`${formatEur(balanceCard.cents)} in credit`, `${formatEur(balanceCard.cents)} a favor`) }}
+              {{ balanceCard.owing ? t(`Owes ${formatMoney(balanceCard.cents)}`, `Debe ${formatMoney(balanceCard.cents)}`) : t(`${formatMoney(balanceCard.cents)} in credit`, `${formatMoney(balanceCard.cents)} a favor`) }}
             </p>
           </div>
           <div v-if="bonoCard" class="rounded-[12px] border border-line-control px-3.5 py-2.5" data-cy="visit-checkout-bono-card">
@@ -1006,7 +1007,7 @@ async function run() {
         <section v-if="can('billing_access') && !readOnly" :aria-label="t('Charge', 'Cobro')">
           <div class="flex items-baseline justify-between pb-2.5 pt-4">
             <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Charge', 'Cobro') }}</h3>
-            <p v-if="checkoutOffered && !charged && dueCents > 0" class="text-[15px] tabular-nums text-ink-900">{{ formatEur(dueCents) }}</p>
+            <p v-if="checkoutOffered && !charged && dueCents > 0" class="text-[15px] tabular-nums text-ink-900">{{ formatMoney(dueCents) }}</p>
           </div>
           <div v-if="!chargingReady" class="space-y-2">
             <UiSkeleton v-for="i in 2" :key="i" class="h-[52px] w-full rounded-[12px]" />
@@ -1038,8 +1039,8 @@ async function run() {
                 between the struck price and the new one. -->
                 <span class="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                   <span class="min-w-0 truncate">{{ a.appointment_types?.name || t('Visit', 'Visita') }} ·</span>
-                  <s v-if="specialVisitCents != null" class="tabular-nums text-ink-faint">{{ formatEur(normalVisitCents) }}</s>
-                  <span class="tabular-nums">{{ formatEur(specialVisitCents ?? normalVisitCents) }}</span>
+                  <s v-if="specialVisitCents != null" class="tabular-nums text-ink-faint">{{ formatMoney(normalVisitCents) }}</s>
+                  <span class="tabular-nums">{{ formatMoney(specialVisitCents ?? normalVisitCents) }}</span>
                   <span v-if="specialVisitCents != null && visitLine?.price_change_reason" class="text-ink-muted">· {{ visitLine.price_change_reason }}</span>
                 </span>
                 <button v-if="!priceOpen" type="button" :disabled="busy" class="h-11 shrink-0 px-1 text-[14px] text-brand-text disabled:opacity-60" data-cy="checkout-change-price" @click="openPrice">
@@ -1048,7 +1049,7 @@ async function run() {
               </div>
               <form v-if="priceOpen" class="flex flex-col gap-2.5 rounded-[12px] border border-line-control p-3" data-cy="appt-line-price-editor" @submit.prevent="savePrice">
                 <label class="flex items-center gap-3 text-[14px] text-ink-600">
-                  <span class="flex-1">{{ t('Special price (€)', 'Precio especial (€)') }}</span>
+                  <span class="flex-1">{{ withCurrencySymbol(t('Special price (€)', 'Precio especial (€)')) }}</span>
                   <input
                     v-model="priceInput"
                     type="text"
@@ -1102,7 +1103,7 @@ async function run() {
                 <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(checkoutChoice === 'money' && checkoutMethod === m.key)" aria-hidden="true" />
                 <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ m.name }}</span>
                 <!-- With credit spent first, what this method still takes. -->
-                <span v-if="checkoutChoice === 'money' && checkoutMethod === m.key && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted" data-cy="checkout-method-rest">{{ formatEur(restCents) }}</span>
+                <span v-if="checkoutChoice === 'money' && checkoutMethod === m.key && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted" data-cy="checkout-method-rest">{{ formatMoney(restCents) }}</span>
               </button>
               <!-- «Otro ▾»: every other method, as one option -->
               <label v-if="otherMethods.length" class="relative col-span-2" :class="optClass(otherPicked)" data-cy="checkout-method-other">
@@ -1121,14 +1122,14 @@ async function run() {
             <label v-if="checkoutChoice === 'money' && creditOffered" class="flex min-h-11 items-center gap-2.5 text-[14px] text-ink-900" data-cy="checkout-use-credit">
               <input v-model="useCredit" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" />
               <span class="min-w-0 tabular-nums">
-                {{ t(`Use the ${formatEur(Math.min(spendableCreditCents, moneyCents))} of credit`, `Usar los ${formatEur(Math.min(spendableCreditCents, moneyCents))} de saldo`) }}
-                <span class="text-ink-muted">· {{ moneyCents > spendableCreditCents ? t(`the method charges ${formatEur(moneyCents - spendableCreditCents)}`, `el método cobra ${formatEur(moneyCents - spendableCreditCents)}`) : t('covers the visit', 'cubre la visita') }}</span>
+                {{ t(`Use the ${formatMoney(Math.min(spendableCreditCents, moneyCents))} of credit`, `Usar los ${formatMoney(Math.min(spendableCreditCents, moneyCents))} de saldo`) }}
+                <span class="text-ink-muted">· {{ moneyCents > spendableCreditCents ? t(`the method charges ${formatMoney(moneyCents - spendableCreditCents)}`, `el método cobra ${formatMoney(moneyCents - spendableCreditCents)}`) : t('covers the visit', 'cubre la visita') }}</span>
               </span>
             </label>
             <!-- «Dividir el pago» (canvas CtDChVYB…, A): the rest split between
                  methods, the last part always the rest (useVisitCheckout split). -->
             <div v-if="canTakeMoney && splitting && checkoutChoice === 'money'" class="flex flex-col gap-2 rounded-[12px] border border-brand px-3.5 py-3 ring-[3px] ring-brand-tint" data-cy="checkout-split">
-              <p class="text-[14px] font-medium tabular-nums text-ink-900">{{ t(`Split ${formatEur(restCents)}`, `Dividir ${formatEur(restCents)}`) }}</p>
+              <p class="text-[14px] font-medium tabular-nums text-ink-900">{{ t(`Split ${formatMoney(restCents)}`, `Dividir ${formatMoney(restCents)}`) }}</p>
               <div v-for="(p, i) in splitParts" :key="i" class="flex items-center gap-2" data-cy="checkout-split-part">
                 <input
                   v-if="i < splitParts.length - 1"
@@ -1141,7 +1142,7 @@ async function run() {
                   data-cy="checkout-split-amount"
                   class="h-11 w-28 shrink-0 rounded-[12px] border border-line-control bg-surface px-3 text-right text-[14px] tabular-nums text-ink-700"
                 />
-                <span v-else class="flex h-11 w-28 shrink-0 items-center justify-end border-b border-line-control px-3 text-[14px] tabular-nums" :class="split.restCents > 0 ? 'text-ink-700' : 'text-ink-muted'" data-cy="checkout-split-rest">{{ formatEur(Math.max(0, split.restCents)) }}</span>
+                <span v-else class="flex h-11 w-28 shrink-0 items-center justify-end border-b border-line-control px-3 text-[14px] tabular-nums" :class="split.restCents > 0 ? 'text-ink-700' : 'text-ink-muted'" data-cy="checkout-split-rest">{{ formatMoney(Math.max(0, split.restCents)) }}</span>
                 <select v-model="p.method" :disabled="busy" :aria-label="t('Method', 'Método')" data-cy="checkout-split-method" class="h-11 min-w-0 flex-1 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
                   <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
                 </select>
@@ -1150,7 +1151,7 @@ async function run() {
                 </button>
               </div>
               <p v-if="split.error" role="alert" class="text-[12.5px] text-danger-text" data-cy="checkout-split-error">
-                {{ split.error === 'over' ? t(`The parts add up to more than ${formatEur(restCents)}.`, `Las partes suman más de ${formatEur(restCents)}.`) : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.') }}
+                {{ split.error === 'over' ? t(`The parts add up to more than ${formatMoney(restCents)}.`, `Las partes suman más de ${formatMoney(restCents)}.`) : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.') }}
               </p>
               <p v-else class="text-[12.5px] text-ink-muted">{{ t('The last part is always the rest: no adding up.', 'La última parte es siempre el resto: no hay que sumar.') }}</p>
               <button type="button" :disabled="busy" class="min-h-11 self-start text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" data-cy="checkout-split-add" @click="addPart">{{ t('+ Another method', '+ Otro método') }}</button>
@@ -1174,7 +1175,7 @@ async function run() {
               <ul v-if="extras.length" class="flex flex-col">
                 <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex min-h-11 items-center gap-2 border-b border-line-row text-[14px] text-ink-900" data-cy="checkout-extra">
                   <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
-                  <span class="shrink-0 text-[13px] tabular-nums text-ink-700">{{ formatEur(s.price_cents) }}</span>
+                  <span class="shrink-0 text-[13px] tabular-nums text-ink-700">{{ formatMoney(s.price_cents) }}</span>
                   <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-muted active:bg-surface-subtle" :title="t(`Take off ${s.name}`, `Quitar ${s.name}`)" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" @click="takeOffExtra(i)">
                     <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
                   </button>
@@ -1182,7 +1183,7 @@ async function run() {
               </ul>
               <select :disabled="busy" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" data-cy="checkout-add-service" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" @change="onAddPick">
                 <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
-                <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatEur(s.price_cents) }})</option>
+                <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatMoney(s.price_cents) }})</option>
               </select>
             </div>
             <!-- Selling a bono, this visit its first session -->
@@ -1194,17 +1195,17 @@ async function run() {
               <p class="text-[14px] font-medium text-ink-900">{{ t('Sell a bono · this visit is its first session', 'Vender un bono · esta visita es su primera sesión') }}</p>
               <select v-model="sellId" :aria-label="t('Bono', 'Bono')" :disabled="busy" data-cy="checkout-sell-select" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
                 <option value="" disabled>{{ bonoTemplates.length ? t('Choose a bono…', 'Elige un bono…') : t('No bonos set up', 'No hay bonos configurados') }}</option>
-                <option v-for="b in bonoTemplates" :key="b.id" :value="b.id">{{ b.name }} ({{ b.session_count }}, {{ formatEur(b.price_cents) }})</option>
+                <option v-for="b in bonoTemplates" :key="b.id" :value="b.id">{{ b.name }} ({{ b.session_count }}, {{ formatMoney(b.price_cents) }})</option>
               </select>
               <template v-if="sellTemplate">
                 <label v-if="sellDiscounting" class="flex flex-col gap-1 text-[12.5px] text-ink-muted">
-                  {{ t('Discounted price (€)', 'Precio con descuento (€)') }}
+                  {{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}
                   <input v-model="sellPrice" type="text" inputmode="decimal" :disabled="busy" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" />
                 </label>
                 <button type="button" :disabled="busy" class="min-h-11 self-start text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" @click="sellDiscounting = !sellDiscounting">{{ sellDiscounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}</button>
-                <p v-if="sellSpecialInvalid" class="text-[12.5px] text-ink-900">{{ t(`The price can be lowered, not raised: at most ${formatEur(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatEur(sellTemplate.price_cents)}.`) }}</p>
+                <p v-if="sellSpecialInvalid" class="text-[12.5px] text-ink-900">{{ t(`The price can be lowered, not raised: at most ${formatMoney(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatMoney(sellTemplate.price_cents)}.`) }}</p>
                 <div class="flex gap-2">
-                  <input v-model="sellAmount" type="text" inputmode="decimal" :aria-label="t('Paid now (€)', 'Pagado ahora (€)')" :disabled="busy" class="h-11 w-28 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" />
+                  <input v-model="sellAmount" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)'))" :disabled="busy" class="h-11 w-28 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" />
                   <select v-if="sellAmountCents > 0" v-model="sellMethod" :aria-label="t('Method', 'Método')" :disabled="busy" class="h-11 min-w-0 flex-1 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
                     <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
                   </select>
@@ -1216,7 +1217,7 @@ async function run() {
           <div v-else-if="aheadOffered && !charged" class="flex items-center gap-3 rounded-[12px] bg-surface-subtle px-3.5 py-3" data-cy="visit-checkout-ahead">
             <span class="min-w-0 flex-1 text-[13.5px] text-ink-700">{{ t('This visit has not happened yet.', 'Esta cita todavía no ha ocurrido.') }}</span>
             <button type="button" :disabled="busy" class="flex h-11 shrink-0 items-center rounded-[12px] border border-line-control bg-surface px-3.5 text-[13.5px] text-ink-900 disabled:opacity-60" data-cy="checkout-charge-ahead" @click="startChargeAhead">
-              {{ t(`Charge ${formatEur(dueCents)} ahead`, `Cobrar ${formatEur(dueCents)} por adelantado`) }}
+              {{ t(`Charge ${formatMoney(dueCents)} ahead`, `Cobrar ${formatMoney(dueCents)} por adelantado`) }}
             </button>
           </div>
           <p v-else-if="paidAhead && !charged" class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="visit-checkout-paid-ahead">
@@ -1232,7 +1233,7 @@ async function run() {
           <div v-if="otherDebtCents > 0" class="pt-2" data-cy="visit-checkout-debt">
             <label class="flex min-h-11 items-center gap-2.5 text-[14px] text-ink-900">
               <input v-model="payDebt" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" data-cy="visit-checkout-debt-toggle" />
-              <span>{{ t('Also charge what they owe', 'Cobrar también lo que debe') }} · <span class="tabular-nums">{{ formatEur(otherDebtCents) }}</span></span>
+              <span>{{ t('Also charge what they owe', 'Cobrar también lo que debe') }} · <span class="tabular-nums">{{ formatMoney(otherDebtCents) }}</span></span>
             </label>
             <select v-if="payDebt && debtNeedsMethod" v-model="debtMethod" :aria-label="t('Method for what they owe', 'Método para lo que debe')" :disabled="busy" class="mt-1 h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" data-cy="visit-checkout-debt-method">
               <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
@@ -1277,7 +1278,7 @@ async function run() {
           <p v-if="discharging" class="pt-2 text-[13px] text-ink-muted" data-cy="checkout-plan-discharge">{{ renewal.describeDischarge.value }}</p>
           <label v-if="planFollows && renewal.offerMembership.value && renewal.membership.value" class="flex min-h-11 items-start gap-2.5 pt-2 text-[13.5px] text-ink-700">
             <input v-model="renewal.withMembership.value" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--color-brand))]" :disabled="planApplied" data-cy="checkout-plan-membership" />
-            <span>{{ t(`Paid by ${renewal.membership.value.name}`, `Con ${renewal.membership.value.name}`) }} · {{ formatEur(renewal.membership.value.price_cents) }}{{ renewal.membershipPeriod.value }}</span>
+            <span>{{ t(`Paid by ${renewal.membership.value.name}`, `Con ${renewal.membership.value.name}`) }} · {{ formatMoney(renewal.membership.value.price_cents) }}{{ renewal.membershipPeriod.value }}</span>
           </label>
           <label v-if="planChoice && renewal.offerHabits.value && renewal.newHabits.value.length" class="flex min-h-11 items-center gap-2.5 text-[13.5px] text-ink-700">
             <input v-model="renewal.withHabits.value" type="checkbox" class="h-5 w-5 shrink-0 accent-[rgb(var(--color-brand))]" :disabled="planApplied" data-cy="checkout-plan-habits" />

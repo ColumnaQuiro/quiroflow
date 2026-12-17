@@ -11,7 +11,7 @@
 //
 // Nothing about the form itself changed: same fields, same validation, same
 // save, same referral-campaign side effect. It is lifted, not rewritten.
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { ADULT_AGE, patientAge } from '~/utils/patientAge'
 import type { Tables } from '~/types/database.types'
 import { checkSpanishTaxId } from '~/utils/spanishTaxId'

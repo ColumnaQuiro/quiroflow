@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { CALENDAR_PALETTE } from '~/utils/calendarPalette'
 import { DURATION_MAX, DURATION_MIN, moveItem, nameKey, orderTypes, parseEurosToCents, parseMinutes, typeProblems } from '~/utils/appointmentTypes'
 
@@ -335,7 +335,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
                     </NuxtLink>
                   </span>
                   <span class="tabular-nums text-ink-700">{{ x.duration_minutes }} min</span>
-                  <span class="text-right tabular-nums text-ink-700">{{ formatEur(x.default_price_cents) }}</span>
+                  <span class="text-right tabular-nums text-ink-700">{{ formatMoney(x.default_price_cents) }}</span>
                   <span class="hidden text-center text-ink-700 sm:block" data-cy="type-row-online">
                     <span aria-hidden="true">{{ x.online_booking_enabled ? '✓' : '—' }}</span>
                     <span class="sr-only">{{ x.online_booking_enabled ? t('Online booking', 'Reserva online') : t('Not booked online', 'No se reserva online') }}</span>
@@ -423,7 +423,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
           <span v-if="addTried && addProblems.duration" class="text-[12.5px] font-normal text-danger-text">{{ t(`Between ${DURATION_MIN} and ${DURATION_MAX}.`, `Entre ${DURATION_MIN} y ${DURATION_MAX}.`) }}</span>
         </label>
         <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-          {{ t('Price (€)', 'Precio (€)') }}
+          {{ withCurrencySymbol(t('Price (€)', 'Precio (€)')) }}
           <input v-model="newPrice" data-cy="type-new-price" type="text" inputmode="decimal" placeholder="40,00" :class="[inputClass, addTried && addProblems.price ? 'border-danger-text' : 'border-line-control']" />
           <span v-if="addTried && addProblems.price" class="text-[12.5px] font-normal text-danger-text">{{ t('Not an amount.', 'No es un importe.') }}</span>
         </label>

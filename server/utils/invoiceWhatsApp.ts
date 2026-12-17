@@ -16,7 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { toE164 } from '~/utils/phone'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { sanitizeStorageFilename } from '~/utils/storageFilename'
 import { templateMediaFormat } from '~/utils/whatsappTemplateSend'
 import { resolveTemplateVariant } from '~/server/utils/appointmentNotifications'
@@ -165,7 +165,7 @@ export async function sendInvoiceByWhatsApp(
     // a tutor's name still goes to the patient whose record it is on.
     firstName: (patient.first_name ?? '').trim() || data.patient.firstName,
     document,
-    total: formatEur(data.totalCents),
+    total: formatMoney(data.totalCents, { currency: data.currency }),
     clinicName: data.clinic?.name ?? '',
   })
 

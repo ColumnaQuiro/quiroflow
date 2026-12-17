@@ -23,6 +23,8 @@ import { hoursTheTeamAnswers } from '~/utils/receptionistHandover'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
 import { patientAge } from '~/utils/patientAge'
 import { typeAsksForDeposit } from '~/utils/depositRelease'
+import type { MoneyCurrency } from '~/utils/money'
+import { accountCurrency } from '~/server/utils/accountMoney'
 import { hasReceptionist } from '~/server/utils/requireGrowth'
 import { TRIAL_ALLOWANCE_COLUMNS, trialAllowanceUsedUp } from '~/server/utils/receptionistUsage'
 import { effectiveSheet, sheetCards, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
@@ -166,7 +168,7 @@ export interface OfferedType extends PromptType {
    * (deposit_on_every_booking, utils/depositRelease.ts), only where there is
    * one: the type's deposit, or its price; and the hours they have to pay.
    */
-  deposit?: { amountCents: number; hoursToPay: number | null }
+  deposit?: { amountCents: number; hoursToPay: number | null; currency?: MoneyCurrency }
 }
 
 /**
@@ -180,12 +182,13 @@ export interface OfferedType extends PromptType {
  * prevent, so an unreadable list must not turn into an unrestricted one.
  */
 export async function loadOfferedTypes(supabase: SupabaseClient<Database>, accountId: string, config: ReceptionistConfig): Promise<OfferedType[]> {
-  const { data, error } = await readAccountTypes(supabase, accountId)
+  const [{ data, error }, currency] = await Promise.all([readAccountTypes(supabase, accountId), accountCurrency(supabase, accountId)])
   if (error) {
     console.error('[receptionist] could not read appointment types:', error.message)
     return []
   }
-  const offered = offeredAppointmentTypes(data ?? [], config.bookableAppointmentTypeIds).map(toOfferedType)
+  // Its prices are said in the account's currency (accounts.region).
+  const offered = offeredAppointmentTypes(data ?? [], config.bookableAppointmentTypeIds).map((type) => toOfferedType(type, currency))
   // A practitioner's own price for a type (Settings > Appointment types >
   // per practitioner): the prompt says the price may differ rather than
   // quote one that is wrong for them.
@@ -298,7 +301,10 @@ export async function findChiropractor(supabase: SupabaseClient<Database>, accou
 
 /** The clinic's bonos and their prices (Settings > Bonos), for laterPricesSection. */
 export async function loadPackagePrices(supabase: SupabaseClient<Database>, accountId: string): Promise<PromptPackage[]> {
-  const { data, error } = await supabase.from('packages').select('name, session_count, price_cents, installment_options').eq('account_id', accountId).order('session_count')
+  const [{ data, error }, currency] = await Promise.all([
+    supabase.from('packages').select('name, session_count, price_cents, installment_options').eq('account_id', accountId).order('session_count'),
+    accountCurrency(supabase, accountId),
+  ])
   if (error) {
     console.error('[receptionist] could not read bonos:', error.message)
     return []
@@ -308,6 +314,7 @@ export async function loadPackagePrices(supabase: SupabaseClient<Database>, acco
     sessions: p.session_count ?? 0,
     priceCents: p.price_cents ?? 0,
     installments: readInstallmentOptions(p.installment_options),
+    currency,
   }))
 }
 
@@ -333,8 +340,8 @@ export async function loadTypeChoices(supabase: SupabaseClient<Database>, accoun
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
   const rows = data ?? []
   return {
-    appointmentTypes: offeredAppointmentTypes(rows, []).map(toOfferedType),
-    offeredTypes: offeredAppointmentTypes(rows, config.bookableAppointmentTypeIds).map(toOfferedType),
+    appointmentTypes: offeredAppointmentTypes(rows, []).map((type) => toOfferedType(type)),
+    offeredTypes: offeredAppointmentTypes(rows, config.bookableAppointmentTypeIds).map((type) => toOfferedType(type)),
   }
 }
 
@@ -563,7 +570,7 @@ export async function loadBookedVisits(
   patientId: string | null,
 ): Promise<{ visits: BookedVisit[]; types: OfferedType[]; practitionerIds: string[]; appointments: BookedAppointment[] }> {
   if (!patientId) return { visits: [], types: [], practitionerIds: [], appointments: [] }
-  const todayStart = await clinicTodayStart(supabase, accountId)
+  const [todayStart, currency] = await Promise.all([clinicTodayStart(supabase, accountId), accountCurrency(supabase, accountId)])
   const { data, error } = await supabase
     .from('appointments')
     .select('id, starts_at, practitioner_id, appointment_types(id, name, duration_minutes, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows, places_per_slot)')
@@ -585,7 +592,7 @@ export async function loadBookedVisits(
     appointment_types: { id: string; name: string; duration_minutes: number; stage: string | null; online_bookable_by: string | null } | null
   }[]
   const types = new Map<string, OfferedType>()
-  for (const row of rows) if (row.appointment_types) types.set(row.appointment_types.id, toOfferedType(row.appointment_types))
+  for (const row of rows) if (row.appointment_types) types.set(row.appointment_types.id, toOfferedType(row.appointment_types, currency))
   return {
     visits: rows.map((row) => ({ startsAt: row.starts_at, typeName: row.appointment_types?.name ?? null })),
     types: [...types.values()],
@@ -700,7 +707,7 @@ export function uniqueTypes(...lists: OfferedType[][]): OfferedType[] {
   return [...seen.values()]
 }
 
-export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; online_booking_windows?: unknown; places_per_slot?: number | null; online_payment_required?: boolean | null; online_deposit_cents?: number | null; deposit_on_every_booking?: boolean | null; deposit_hours_to_pay?: number | null }): OfferedType {
+export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; online_booking_windows?: unknown; places_per_slot?: number | null; online_payment_required?: boolean | null; online_deposit_cents?: number | null; deposit_on_every_booking?: boolean | null; deposit_hours_to_pay?: number | null }, currency?: MoneyCurrency): OfferedType {
   return {
     id: type.id,
     name: type.name,
@@ -710,11 +717,13 @@ export function toOfferedType(type: { id: string; name: string; duration_minutes
     forMinors: !!type.for_minors,
     forReferrals: !!type.for_referrals,
     priceCents: type.default_price_cents ?? null,
+    // The account's currency, where the caller knows it; euros otherwise.
+    ...(currency ? { currency } : {}),
     practitionerIds: type.practitioner_ids ?? [],
     // Only where it has them: a type with none must compare equal to what it was.
     ...(type.online_booking_windows ? { onlineWindows: type.online_booking_windows as OnlineBookingWindows } : {}),
     ...((type.places_per_slot ?? 1) > 1 ? { placesPerSlot: type.places_per_slot! } : {}),
-    ...(typeAsksForDeposit(type, 'receptionist') ? { deposit: { amountCents: (type.online_deposit_cents ?? type.default_price_cents)!, hoursToPay: type.deposit_hours_to_pay ?? null } } : {}),
+    ...(typeAsksForDeposit(type, 'receptionist') ? { deposit: { amountCents: (type.online_deposit_cents ?? type.default_price_cents)!, hoursToPay: type.deposit_hours_to_pay ?? null, ...(currency ? { currency } : {}) } } : {}),
   }
 }
 

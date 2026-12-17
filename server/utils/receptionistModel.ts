@@ -900,7 +900,7 @@ async function runOnce(
       // A no for the distance or the money, answered with times, a price or
       // the address anyway (declinesForDistanceOrMoney): back once.
       const declined = text && !declineRewritten && !booked && !isNoReply(text) ? declinesForDistanceOrMoney(styleContext.lastInbound) : null
-      if (declined && (offering || /\d\s*(?:€|euros?\b)/i.test(text) || clockTimes(text).size > 0)) {
+      if (declined && (offering || /\d\s*(?:€|euros?\b)|\$\s?\d/i.test(text) || clockTimes(text).size > 0)) {
         declineRewritten = true
         checks.push('declined_rewritten')
         messages.push({ role: 'assistant', content: message.content })

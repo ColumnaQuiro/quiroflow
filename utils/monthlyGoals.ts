@@ -1,4 +1,4 @@
-import { formatEur } from './billing'
+import { formatMoney, type MoneyCurrency } from './money'
 
 // Monthly goals (monthly_goals): the four things an owner aims for each month,
 // and how the month so far compares. Shared by the Dashboard widget and the
@@ -32,8 +32,8 @@ export function goalPace(g: Pick<GoalProgress, 'actual' | 'target'>, elapsed: nu
   return g.actual < g.target * Math.min(1, Math.max(0, elapsed)) * 0.9 ? 'behind' : 'on_track'
 }
 
-export function goalValue(metric: GoalMetric, n: number): string {
-  return metric === 'collected_cents' ? formatEur(n) : String(n)
+export function goalValue(metric: GoalMetric, n: number, currency?: MoneyCurrency): string {
+  return metric === 'collected_cents' ? formatMoney(n, { currency }) : String(n)
 }
 
 /** "2026-10" for a clinic date "2026-10-15". */

@@ -17,7 +17,8 @@
 //
 // Each section loads on its own, in parallel, with its own skeleton and its
 // own error, so a slow or failing one does not hold up or blank the rest.
-import { formatEur, formatShortDateYear } from '../../../utils/billing'
+import { formatShortDateYear } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 import { bonoExpiryLine, bonoLocalToday } from '../../../utils/bonoExpiry'
 import { openEndedPlanLabel, planVisitsToBook } from '../../../utils/planRenewal'
 import { formatPhoneDisplay, toE164 } from '../../../utils/phone'
@@ -577,7 +578,7 @@ onMounted(() => {
                 <UiSkeleton v-if="money.loading.value" class="h-4 w-24 rounded-ctlSm" />
                 <template v-else>
                   <span class="block text-[14px] font-normal text-ink-900">{{ bonoSummary ? `${bonoSummary.left} ${bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones')}` : t('None active', 'Ninguno activo') }}</span>
-                  <span v-if="money.bonoValueCents.value > 0" class="block text-[12.5px] tabular-nums text-ink-muted2" data-cy="patient-summary-bono-value">{{ t(`${formatEur(money.bonoValueCents.value)} unused`, `${formatEur(money.bonoValueCents.value)} sin usar`) }}</span>
+                  <span v-if="money.bonoValueCents.value > 0" class="block text-[12.5px] tabular-nums text-ink-muted2" data-cy="patient-summary-bono-value">{{ t(`${formatMoney(money.bonoValueCents.value)} unused`, `${formatMoney(money.bonoValueCents.value)} sin usar`) }}</span>
                   <span v-if="bonoExpiryNote?.state === 'soon'" class="block truncate text-[12.5px] text-warning-text" data-cy="patient-summary-bono-expiry">{{ bonoExpiryNote.text }}</span>
                   <span v-else-if="!bonoSummary && expiredBonoLines[0]" class="block truncate text-[12.5px] text-ink-faint" data-cy="patient-summary-bono-expired">{{ expiredBonoLines[0].text }}</span>
                 </template>
@@ -585,8 +586,8 @@ onMounted(() => {
               <button type="button" class="rounded-card border border-line bg-surface px-3.5 py-3 text-left shadow-card" data-cy="patient-summary-balance" @click="setTab('money')">
                 <span class="mb-1 block text-[13px] font-normal text-ink-muted">{{ t('Balance', 'Saldo') }}</span>
                 <UiSkeleton v-if="money.loading.value" class="h-4 w-24 rounded-ctlSm" />
-                <span v-else-if="money.outstandingCents.value > 0" class="block text-[14px] font-normal text-danger-text">{{ formatEur(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</span>
-                <span v-else-if="money.spendableCreditCents.value > 0" class="block text-[14px] font-normal tabular-nums text-success-text">{{ t(`${formatEur(money.spendableCreditCents.value)} in credit`, `${formatEur(money.spendableCreditCents.value)} a favor`) }}</span>
+                <span v-else-if="money.outstandingCents.value > 0" class="block text-[14px] font-normal text-danger-text">{{ formatMoney(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</span>
+                <span v-else-if="money.spendableCreditCents.value > 0" class="block text-[14px] font-normal tabular-nums text-success-text">{{ t(`${formatMoney(money.spendableCreditCents.value)} in credit`, `${formatMoney(money.spendableCreditCents.value)} a favor`) }}</span>
                 <span v-else class="block text-[14px] font-normal text-success-text">{{ t('Up to date', 'Al día') }}</span>
               </button>
             </div>
@@ -675,7 +676,7 @@ onMounted(() => {
               <template v-else-if="bonoSummary">
                 <p class="text-[14px] font-normal text-ink-900" data-cy="patient-bonos">{{ bonoSummary.left }} {{ bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones') }}</p>
                 <p class="truncate text-[12.5px] text-ink-muted2">{{ bonoSummary.sub }}</p>
-                <p v-if="money.bonoValueCents.value > 0" class="text-[12.5px] tabular-nums text-ink-muted2" data-cy="patient-bono-value">{{ t(`${formatEur(money.bonoValueCents.value)} unused`, `${formatEur(money.bonoValueCents.value)} sin usar`) }}</p>
+                <p v-if="money.bonoValueCents.value > 0" class="text-[12.5px] tabular-nums text-ink-muted2" data-cy="patient-bono-value">{{ t(`${formatMoney(money.bonoValueCents.value)} unused`, `${formatMoney(money.bonoValueCents.value)} sin usar`) }}</p>
                 <p v-if="bonoExpiryNote" class="truncate text-[12.5px]" :class="bonoExpiryNote.state === 'soon' ? 'text-warning-text' : 'text-ink-muted2'" data-cy="patient-bono-expiry">{{ bonoExpiryNote.text }}</p>
               </template>
               <template v-else>
@@ -696,17 +697,17 @@ onMounted(() => {
                 <UiSkeleton class="mt-1.5 h-3 w-16 rounded-ctlSm" />
               </template>
               <template v-else-if="money.outstandingCents.value > 0">
-                <p class="text-[14px] font-normal text-danger-text" data-cy="patient-balance">{{ formatEur(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</p>
+                <p class="text-[14px] font-normal text-danger-text" data-cy="patient-balance">{{ formatMoney(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</p>
                 <p class="truncate text-[12.5px] text-ink-muted2">{{ t('Unpaid charges', 'Cargos sin pagar') }}</p>
               </template>
               <!-- Money on account only: a bono's unused sessions are under Bonos. -->
               <template v-else-if="money.spendableCreditCents.value > 0">
-                <p class="text-[14px] font-semibold tabular-nums text-success-text" data-cy="patient-balance">{{ t(`${formatEur(money.spendableCreditCents.value)} in credit`, `${formatEur(money.spendableCreditCents.value)} a favor`) }}</p>
+                <p class="text-[14px] font-semibold tabular-nums text-success-text" data-cy="patient-balance">{{ t(`${formatMoney(money.spendableCreditCents.value)} in credit`, `${formatMoney(money.spendableCreditCents.value)} a favor`) }}</p>
                 <p class="truncate text-[12.5px] text-ink-muted2">{{ t('Spent first at the next charge', 'Se descuenta en el próximo cobro') }}</p>
               </template>
               <template v-else>
                 <p class="text-[14px] font-semibold text-success-text" data-cy="patient-balance">{{ t('Up to date', 'Al día') }}</p>
-                <p class="truncate text-[12.5px] text-ink-muted2">{{ `${formatEur(0)} ${t('due', 'pendiente')}` }}</p>
+                <p class="truncate text-[12.5px] text-ink-muted2">{{ `${formatMoney(0)} ${t('due', 'pendiente')}` }}</p>
               </template>
             </section>
           </div>

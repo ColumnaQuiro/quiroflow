@@ -1,5 +1,5 @@
 import type { TablesInsert, TablesUpdate } from '~/types/database.types'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { countryByCode } from '~/utils/countries'
 import { nationalIdAnswer } from '~/utils/docFields'
 import { LANGUAGES } from '~/utils/languages'
@@ -269,7 +269,7 @@ export function practiceHubLanguageLabel(code: string | null | undefined): strin
 export function practiceHubShownValue(field: string, value: unknown, t: T, practitionerName: (id: unknown) => string | undefined): string {
   if (value === null || value === undefined || value === '') return practiceHubBlank(value, t)
   if (field === 'default_practitioner_id') return practitionerName(value) ?? practiceHubBlank(value, t)
-  if (field === 'balance_cents' && typeof value === 'number') return formatEur(value)
+  if (field === 'balance_cents' && typeof value === 'number') return formatMoney(value)
   if (field === 'preferred_language' && typeof value === 'string') return practiceHubLanguageLabel(value)
   if (field === 'gender' && value === 'female') return t('Female', 'Mujer')
   if (field === 'gender' && value === 'male') return t('Male', 'Hombre')
@@ -712,7 +712,7 @@ export const planPatients: PracticeHubStepPlanner = async (ctx, snapshot): Promi
         what: [
           t('New', 'Nuevo'),
           c.patient.email,
-          formatEur(c.patient.balance_cents ?? 0),
+          formatMoney(c.patient.balance_cents ?? 0),
           practiceHubLanguageLabel(c.patient.preferred_language),
           (c.patient.tags ?? []).join(', '),
           c.numbers.map((n) => n.number).join(', '),

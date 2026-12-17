@@ -8,7 +8,7 @@
 // table as a list (patient and amount; time, method, purpose, practitioner
 // and receipt number underneath). Left out: the PDF button (no PDF on the app
 // yet).
-import { formatEur } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 import { rangeBounds } from '../../../composables/useDateRangePresets'
 import { isReceipt } from '../../../utils/paymentReceipts'
 import { classifyPaymentForFilter, practitionerForPayment } from '../../../utils/incomeAttribution'
@@ -258,18 +258,18 @@ const dayLabel = computed(() => {
 
     <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
       <ReportsStat :label="t('Net collected', 'Neto cobrado')" :loading="loading" class="col-span-2 md:col-span-1">
-        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-daily-transactions-net">{{ formatEur(netCents) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-daily-transactions-net">{{ formatMoney(netCents) }}</p>
       </ReportsStat>
       <template v-if="!loading">
         <ReportsStat v-for="row in byMethod" :key="row.method" :label="labelForMethod(row.method)">
-          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-daily-transactions-method">{{ formatEur(row.cents) }}</p>
+          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-daily-transactions-method">{{ formatMoney(row.cents) }}</p>
         </ReportsStat>
         <!-- Deliberately outside "Net collected": this money was collected on
         whatever day the patient paid it in, and counting it again here would
         make the day's takings disagree with the drawer. -->
         <div v-if="creditAppliedCents > 0" class="rounded-card border border-dashed border-line-control bg-surface p-4 shadow-card">
           <p class="text-[11px] font-medium uppercase tracking-wide text-ink-muted2">{{ t('Credit applied', 'Crédito aplicado') }}</p>
-          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-muted2">{{ formatEur(creditAppliedCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-muted2">{{ formatMoney(creditAppliedCents) }}</p>
           <p class="mt-1 text-[11px] text-ink-faint2">{{ t('Not money in today', 'No es dinero que entra hoy') }}</p>
         </div>
       </template>
@@ -285,7 +285,7 @@ const dayLabel = computed(() => {
             :to="`/patients/${row.patient_id}`"
             :title="shown(patientName(row.patient_id))"
             :subtitle="detail(row)"
-            :value="formatEur(row.amount_cents)"
+            :value="formatMoney(row.amount_cents)"
             :tone="row.amount_cents < 0 ? 'danger' : row.method === 'credit' ? 'muted' : 'default'"
           />
         </ul>

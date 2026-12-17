@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import type { BlockView } from '~/components/calendar/AppointmentBlock.vue'
 import type { StageFacts } from '~/composables/useAppointmentStage'
 import { pendingFormsLabel } from '~/utils/appointmentStage'
@@ -179,14 +180,14 @@ const lineClass = computed(() => {
       <div v-if="view.owesCents > 0" class="flex items-start gap-2 border-y border-danger-border bg-danger-bg px-3.5 py-2.5 text-[12.5px]" data-cy="appt-hover-owes">
         <span class="mt-[5px] h-2 w-2 shrink-0 rounded-full bg-danger-text" aria-hidden="true" />
         <span class="flex flex-col gap-px">
-          <strong class="text-danger-text">{{ t(`Owes ${formatEur(view.owesCents)}`, `Debe ${formatEur(view.owesCents)}`) }}</strong>
+          <strong class="text-danger-text">{{ t(`Owes ${formatMoney(view.owesCents)}`, `Debe ${formatMoney(view.owesCents)}`) }}</strong>
           <span v-if="unpaidCount > 0" class="text-ink-500">{{ t(`${unpaidCount} unpaid ${unpaidCount === 1 ? 'visit' : 'visits'} · ${unpaidDates}`, `${unpaidCount} ${unpaidCount === 1 ? 'visita' : 'visitas'} sin cobrar · ${unpaidDates}`) }}</span>
         </span>
       </div>
       <div v-else class="flex items-center gap-2 border-t border-line-divider px-3.5 py-2.5 text-[12.5px] text-ink-muted" data-cy="appt-hover-owes">
         <span class="h-2 w-2 shrink-0 rounded-full bg-ink-faint3" aria-hidden="true" />
-        <template v-if="availableCents > 0"><span class="font-normal text-success-text">{{ t(`${formatEur(availableCents)} available`, `${formatEur(availableCents)} disponible`) }}</span></template>
-        <template v-else>{{ t('Nothing owed', 'Sin saldo pendiente') }}</template><template v-if="!paid && !view.bono && priceCents"> · {{ t(`${formatEur(priceCents)} at checkout`, `${formatEur(priceCents)} al cobrar`) }}</template>
+        <template v-if="availableCents > 0"><span class="font-normal text-success-text">{{ t(`${formatMoney(availableCents)} available`, `${formatMoney(availableCents)} disponible`) }}</span></template>
+        <template v-else>{{ t('Nothing owed', 'Sin saldo pendiente') }}</template><template v-if="!paid && !view.bono && priceCents"> · {{ t(`${formatMoney(priceCents)} at checkout`, `${formatMoney(priceCents)} al cobrar`) }}</template>
       </div>
 
       <div v-if="view.bono" class="flex flex-wrap items-center gap-2 px-3.5 py-2.5 text-[12.5px]" :class="view.owesCents > 0 ? '' : 'border-t border-line-divider'" data-cy="appt-hover-bono">

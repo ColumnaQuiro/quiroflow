@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatTime } from '~/utils/billing'
+import { formatTime } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import type { Tables } from '~/types/database.types'
 
 const props = defineProps<{
@@ -163,7 +164,7 @@ const fieldId = useId()
 
       <label v-if="store.schedulingPolicyFeeCents" class="mt-4 flex items-center gap-2 text-[13px] text-ink-600">
         <input v-model="applyFee" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" />
-        {{ t('Add the reschedule fee to their balance', 'Añadir el cargo por reprogramación a su saldo') }} ({{ formatEur(store.schedulingPolicyFeeCents) }})
+        {{ t('Add the reschedule fee to their balance', 'Añadir el cargo por reprogramación a su saldo') }} ({{ formatMoney(store.schedulingPolicyFeeCents) }})
       </label>
 
       <label class="mt-2 flex items-center gap-2 text-[13px] text-ink-600">

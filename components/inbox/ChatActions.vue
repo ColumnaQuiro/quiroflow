@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 
 // "Acciones" in an Inbox conversation's header: what the front desk does next
 // without leaving the chat. Book them a visit, open their record, or put a
@@ -79,7 +79,7 @@ async function payLinkFor(inv: { id: string; invoice_number: string }) {
   error.value = ''
   try {
     const { url, remainingCents } = await props.payLink(inv.id)
-    emit('insert', t(`You can pay invoice ${inv.invoice_number} (${formatEur(remainingCents)}) here: ${url}`, `Puedes pagar la factura ${inv.invoice_number} (${formatEur(remainingCents)}) aquí: ${url}`))
+    emit('insert', t(`You can pay invoice ${inv.invoice_number} (${formatMoney(remainingCents)}) here: ${url}`, `Puedes pagar la factura ${inv.invoice_number} (${formatMoney(remainingCents)}) aquí: ${url}`))
     open.value = false
   } catch (e) {
     const msg = (e as { data?: { statusMessage?: string }; statusMessage?: string })?.data?.statusMessage ?? (e as { statusMessage?: string })?.statusMessage ?? ''
@@ -156,7 +156,7 @@ const btn = computed(() => (props.size === 'lg' ? 'h-11 w-11' : props.size === '
         <p v-else-if="invoices.length === 0" class="px-2.5 py-2 text-[13px] text-ink-muted" data-cy="thread-action-no-invoices">{{ t('Nothing unpaid.', 'No tiene nada pendiente.') }}</p>
         <button v-for="inv in invoices ?? []" :key="inv.id" type="button" role="menuitem" :class="item" :disabled="!!paying" data-cy="thread-action-invoice" @click="payLinkFor(inv)">
           <span class="flex-1">{{ inv.invoice_number }}</span>
-          <span class="text-[13px] text-ink-muted">{{ paying === inv.id ? '…' : formatEur(inv.total_cents) }}</span>
+          <span class="text-[13px] text-ink-muted">{{ paying === inv.id ? '…' : formatMoney(inv.total_cents) }}</span>
         </button>
         <p v-if="error" class="px-2.5 py-1.5 text-[12.5px] text-danger-text" data-cy="thread-action-error">{{ error }}</p>
       </template>

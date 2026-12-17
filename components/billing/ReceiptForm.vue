@@ -4,7 +4,7 @@
 // it is saved) and by "+ Nuevo" in the top bar (a dialog that leaves you
 // where you were). One form, so a receipt made from either is the same
 // receipt: the same number from next_invoice_number, the same lines.
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import type { Tables } from '~/types/database.types'
 
 export interface ReceiptPatient { id: string; first_name: string; last_name: string | null }
@@ -225,7 +225,7 @@ const fieldId = useId()
             min="0"
             placeholder="0.00"
             data-cy="receipt-line-price"
-            :aria-label="t('Price (€)', 'Precio (€)')"
+            :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))"
             class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-right tabular-nums text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11 sm:w-24 sm:flex-none"
           />
           <button
@@ -245,7 +245,7 @@ const fieldId = useId()
 
       <div class="mt-4 flex justify-end border-t border-line-row2 pt-4 text-[13px]">
         <span class="font-normal text-ink-900">
-          {{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatEur(totalCents) }}</span>
+          {{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatMoney(totalCents) }}</span>
         </span>
       </div>
     </div>

@@ -17,7 +17,7 @@ useFocusTrap(dialogPanel, () => emit('close'))
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 
-const euros = (cents: number) => (cents ? (cents / 100).toFixed(2).replace('.', ',') : '')
+const euros = (cents: number) => (cents ? formatMoneyPlain(cents) : '')
 const start = props.plan ?? EMPTY_PAY_PLAN
 const base = ref(euros(start.base_cents))
 const paymentsPct = ref(start.payments_pct ? String(start.payments_pct).replace('.', ',') : '')
@@ -95,7 +95,7 @@ const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] t
       <p class="mt-1 text-[12.5px] text-ink-muted">{{ t('Fill in the parts you use; anything left empty does not count.', 'Rellena las partes que uses; lo que dejes vacío no cuenta.') }}</p>
 
       <div class="mt-4 flex flex-col gap-3">
-        <label :class="label">{{ t('Fixed per month (€)', 'Fijo al mes (€)') }}<input v-model="base" inputmode="decimal" :class="field" data-cy="pay-base" /></label>
+        <label :class="label">{{ withCurrencySymbol(t('Fixed per month (€)', 'Fijo al mes (€)')) }}<input v-model="base" inputmode="decimal" :class="field" data-cy="pay-base" /></label>
         <label :class="label">
           <span>{{ t('% of the payments for their visits and patients', '% de los cobros de sus visitas y pacientes') }}</span>
           <input v-model="paymentsPct" inputmode="decimal" :class="field" data-cy="pay-payments-pct" />
@@ -109,14 +109,14 @@ const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] t
         </div>
 
         <div class="rounded-ctl border border-line-row p-3">
-          <label :class="label">{{ t('Per attended visit (€)', 'Por visita realizada (€)') }}<input v-model="visit" inputmode="decimal" :class="field" data-cy="pay-visit" /></label>
+          <label :class="label">{{ withCurrencySymbol(t('Per attended visit (€)', 'Por visita realizada (€)')) }}<input v-model="visit" inputmode="decimal" :class="field" data-cy="pay-visit" /></label>
           <p class="mt-3 text-[12.5px] font-normal text-ink-700">{{ t('Tiers by visits in the month', 'Tramos por visitas del mes') }}</p>
           <div v-for="(tier, i) in tiers" :key="i" class="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-ink-700" data-cy="pay-tier">
             <span>{{ t('From', 'Desde') }}</span>
             <input v-model="tier.from" inputmode="numeric" class="h-9 w-16 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[14px] touch:h-11" :aria-label="t('From visits', 'Desde visitas')" data-cy="pay-tier-from" />
             <span>{{ t('visits:', 'visitas:') }}</span>
-            <input v-model="tier.amount" inputmode="decimal" class="h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[14px] touch:h-11" :aria-label="t('Amount (€)', 'Importe (€)')" data-cy="pay-tier-amount" />
-            <span>€</span>
+            <input v-model="tier.amount" inputmode="decimal" class="h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[14px] touch:h-11" :aria-label="withCurrencySymbol(t('Amount (€)', 'Importe (€)'))" data-cy="pay-tier-amount" />
+            <span>{{ currencySymbol() }}</span>
             <UiBtn variant="ghost" size="sm" class="ml-auto hover:text-danger-text" @click="tiers.splice(i, 1)">{{ t('Remove', 'Quitar') }}</UiBtn>
           </div>
           <button type="button" class="mt-2 text-[12.5px] font-normal text-brand-text" data-cy="pay-tier-add" @click="tiers.push({ from: '', amount: '' })">{{ t('+ Add a tier', '+ Añadir tramo') }}</button>
@@ -128,7 +128,7 @@ const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] t
           </div>
         </div>
 
-        <label :class="label">{{ t('Bonus per new patient (€)', 'Plus por paciente nuevo (€)') }}<input v-model="newPatient" inputmode="decimal" :class="field" data-cy="pay-new-patient" /></label>
+        <label :class="label">{{ withCurrencySymbol(t('Bonus per new patient (€)', 'Plus por paciente nuevo (€)')) }}<input v-model="newPatient" inputmode="decimal" :class="field" data-cy="pay-new-patient" /></label>
         <label :class="label">{{ t('% of bonos and memberships they sell', '% de bonos y membresías que vende') }}<input v-model="salesPct" inputmode="decimal" :class="field" data-cy="pay-sales-pct" /></label>
       </div>
 

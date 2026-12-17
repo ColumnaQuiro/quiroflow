@@ -12,7 +12,8 @@ import { fireReferredVisitTrigger } from '~/server/utils/automationTriggers'
 import { isVisitUpcoming } from '~/utils/visitCharging'
 import { refundedAgainstPaymentCents, type RefundInvoice } from '~/utils/paymentRefund'
 import { refundDescription } from '~/utils/billingDescriptions'
-import { formatEur } from '~/utils/billing'
+import { currencyForRegion, formatMoney, stripeCurrency } from '~/utils/money'
+import { stripeMoneyCurrency } from '~/server/utils/accountMoney'
 import { completeVisit } from '~/utils/completeVisit'
 import { rulesForRaisedEvent } from '~/server/utils/automationAtomRules'
 
@@ -144,7 +145,7 @@ export async function appVisitCharge(service: Service, visit: AppVisit, opts: { 
 export async function appPaymentsAccount(service: Service, accountId: string) {
   const { data } = await service
     .from('accounts')
-    .select('id, name, stripe_connect_account_id, stripe_publishable_key, stripe_app_payments_enabled')
+    .select('id, name, region, stripe_connect_account_id, stripe_publishable_key, stripe_app_payments_enabled')
     .eq('id', accountId)
     .maybeSingle()
   return data
@@ -209,6 +210,8 @@ export async function payAppVisit(event: H3Event, service: Service, visit: AppVi
     : { app_visit_id: visit.id, account_id: account.id, source: 'patient_pay' }
   if (payerPatientId !== visit.patient_id) metadata.payer_patient_id = payerPatientId
   const description = `${account.name} · ${charge.typeName}`
+  // The clinic's currency (accounts.region): euros, or dollars in the US.
+  const currency = stripeCurrency(currencyForRegion(account.region))
 
   const { stripe, options } = await stripeClientFor(event, account.id, account)
   const origin = getRequestURL(event).origin
@@ -219,7 +222,7 @@ export async function payAppVisit(event: H3Event, service: Service, visit: AppVi
         mode: 'payment',
         locale: 'es',
         customer: customer?.stripe_customer_id ?? undefined,
-        line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: charge.amountCents, product_data: { name: description } } }],
+        line_items: [{ quantity: 1, price_data: { currency, unit_amount: charge.amountCents, product_data: { name: description } } }],
         payment_intent_data: { metadata, description },
         success_url: `${origin}/payment-done?status=success`,
         cancel_url: `${origin}/payment-done?status=cancelled`,
@@ -235,7 +238,7 @@ export async function payAppVisit(event: H3Event, service: Service, visit: AppVi
     intent = await stripe.paymentIntents.create(
       {
         amount: charge.amountCents,
-        currency: 'eur',
+        currency,
         customer: customer.stripe_customer_id,
         payment_method: customer.default_payment_method_id,
         // No payment_method_types: the saved card decides the method, and
@@ -375,7 +378,7 @@ export async function recordAppVisitPayment(service: Service, accountId: string,
     patientId: visit.patient_id,
     practitionerId: visit.practitioner_id,
     title: upcoming ? 'Visita pagada por adelantado' : 'Pago online recibido',
-    body: `${name} · ${formatEur(amountCents)}`,
+    body: `${name} · ${formatMoney(amountCents, { currency: stripeMoneyCurrency(intent.currency) })}`,
   })
 
   // Paying for a visit that has happened finishes it, as paying it in full at

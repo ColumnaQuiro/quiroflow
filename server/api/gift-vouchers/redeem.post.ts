@@ -1,6 +1,7 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { GIFT_REFUSAL, giftLabel, giftVoucherFor, redeemGiftVoucher } from '~/server/utils/giftVouchers'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // Redeeming a gift voucher at the desk, from the patient's Money tab: the
 // code, onto this patient. Under billing_access, as taking money is; the
@@ -18,5 +19,5 @@ export default defineEventHandler(async (event) => {
   const check = await giftVoucherFor(service, patient.account_id, body.code)
   if (!check.ok) throw createError({ statusCode: 409, statusMessage: GIFT_REFUSAL[check.reason] })
   await redeemGiftVoucher(service, check.voucher, patient.id, teamMember.id)
-  return { kind: check.voucher.kind, label: giftLabel(check.voucher), itemName: check.voucher.item_name }
+  return { kind: check.voucher.kind, label: giftLabel(check.voucher, await accountCurrency(service, patient.account_id)), itemName: check.voucher.item_name }
 })

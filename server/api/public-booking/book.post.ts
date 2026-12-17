@@ -4,6 +4,7 @@ import { stripeClientFor } from '~/server/utils/stripe'
 import { patientCardLink } from '~/server/utils/patientCardLink'
 import { GIFT_REFUSAL, giftLabel, giftVoucherFor, redeemGiftVoucher } from '~/server/utils/giftVouchers'
 import { throttlePublic } from '~/server/utils/publicRateLimit'
+import { accountCurrency } from '~/server/utils/accountMoney'
 import { isBookingLanguage } from '~/utils/bookingLanguage'
 
 // The public booking page's booking, made here rather than by the page calling
@@ -142,7 +143,7 @@ async function redeemGiftAtBooking(event: Parameters<typeof serverSupabaseServic
   const check = await giftVoucherFor(service, appt.account_id, code)
   if (!check.ok) return { redeemed: false, reason: check.reason, message: GIFT_REFUSAL[check.reason] }
   await redeemGiftVoucher(service, check.voucher, appt.patient_id, null)
-  return { redeemed: true, label: giftLabel(check.voucher) }
+  return { redeemed: true, label: giftLabel(check.voucher, await accountCurrency(service, appt.account_id)) }
 }
 
 async function cardLinkForBooking(event: Parameters<typeof serverSupabaseServiceRole>[0], appointmentId: string): Promise<string | null> {

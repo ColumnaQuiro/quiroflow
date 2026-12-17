@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { BusinessHours } from '~/utils/businessHours'
 import { WEEK, dayRangesText } from '~/utils/clinicHours'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { nextDate, startOfLocalDate } from '~/utils/clinicClock'
 import { bookingEmbedSnippet, bookingLinkIds, bookingPageUrl } from '~/utils/bookingLink'
@@ -442,7 +442,7 @@ async function confirmRemoveCode() {
 
 // Discount code, in words: "10% off", "5,00 € off", or both.
 function codeOff(c: Tables<'online_booking_discount_codes'>) {
-  const parts = [c.percent_off ? t(`${c.percent_off}% off`, `${c.percent_off}% de descuento`) : '', c.amount_off_cents ? t(`${formatEur(c.amount_off_cents)} off`, `${formatEur(c.amount_off_cents)} de descuento`) : '']
+  const parts = [c.percent_off ? t(`${c.percent_off}% off`, `${c.percent_off}% de descuento`) : '', c.amount_off_cents ? t(`${formatMoney(c.amount_off_cents)} off`, `${formatMoney(c.amount_off_cents)} de descuento`) : '']
   return parts.filter(Boolean).join(' + ') || t('No discount set', 'Sin descuento')
 }
 function codeMeta(c: Tables<'online_booking_discount_codes'>) {
@@ -686,7 +686,7 @@ const inputClass = UI_CONTROL_CLASS
                   <form class="grid grid-cols-2 items-end gap-2.5 border-t border-line-row py-3.5 sm:grid-cols-[1.3fr_.7fr_.7fr_1fr_.8fr_auto]" @submit.prevent="addCode">
                     <label class="col-span-2 flex flex-col gap-1.5 text-[12.5px] text-ink-500 sm:col-span-1">{{ t('Code', 'Código') }}<input v-model="newCode" type="text" required placeholder="BIENVENIDA" :class="[inputClass, 'uppercase']" /></label>
                     <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('% off', '% dto.') }}<input v-model="newPercentOff" type="number" min="1" max="100" :class="inputClass" /></label>
-                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('€ off', '€ dto.') }}<input v-model="newAmountOff" type="number" min="0" step="0.01" :class="inputClass" /></label>
+                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ withCurrencySymbol(t('€ off', '€ dto.')) }}<input v-model="newAmountOff" type="number" min="0" step="0.01" :class="inputClass" /></label>
                     <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('Expires', 'Caduca') }}<input v-model="newExpiresAt" type="date" :class="inputClass" /></label>
                     <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('Max uses', 'Usos máx.') }}<input v-model="newMaxUses" type="number" min="1" placeholder="∞" :class="inputClass" /></label>
                     <UiBtn type="submit" :disabled="addingCode">{{ addingCode ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
@@ -803,7 +803,7 @@ const inputClass = UI_CONTROL_CLASS
                       :style="i === 0 ? { borderColor: rgb(shades.brand), background: rgb(shades.tint) } : { borderColor: '#ECEEF3', background: '#fff' }"
                     >
                       <span>{{ x.name }}<br /><span class="text-[#6A6E7F]">{{ x.duration_minutes }} min</span></span>
-                      <span v-if="x.default_price_cents">{{ formatEur(x.default_price_cents) }}</span>
+                      <span v-if="x.default_price_cents">{{ formatMoney(x.default_price_cents) }}</span>
                     </div>
                     <p class="mt-1.5 text-[11px] text-[#6A6E7F]">2 · {{ t('Choose day and time', 'Elige día y hora') }}</p>
                     <div class="flex justify-between">

@@ -15,14 +15,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../types/database.types'
 import type { LeadThread } from '../composables/useGrowthLeadThread'
+import { formatMoney, type MoneyCurrency } from './money'
 
-function euros(cents: number | null) {
+function euros(cents: number | null, currency?: MoneyCurrency) {
   if (cents === null) return null
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100)
+  return formatMoney(cents, { trimZeroCents: true, currency })
 }
 
-/** The lead's thread, or null when there is no such lead in the account. Throws when it cannot be read. */
-export async function readLeadThread(supabase: SupabaseClient<Database>, leadId: string, accountId: string): Promise<LeadThread | null> {
+/**
+ * The lead's thread, or null when there is no such lead in the account. Throws when it cannot be read.
+ * `currency` is the account's (accounts.region): the browser leaves it out and
+ * formatMoney finds it; the server route passes it (utils/money.ts).
+ */
+export async function readLeadThread(supabase: SupabaseClient<Database>, leadId: string, accountId: string, currency?: MoneyCurrency): Promise<LeadThread | null> {
   // The lead, its messages and the receptionist setting do not depend on one
   // another, so they are read together. The messages are keyed by the lead id
   // and scoped by RLS, and are only used once the lead itself is found.
@@ -86,13 +91,13 @@ export async function readLeadThread(supabase: SupabaseClient<Database>, leadId:
     channel: lead.channel,
     source: lead.source,
     stage: lead.stage,
-    value: euros(lead.estimated_value_cents),
+    value: euros(lead.estimated_value_cents, currency),
     aiState: lead.ai_state as LeadThread['aiState'],
     takenOverBy: lead.team_members?.full_name ?? null,
     takenOverAt: lead.ai_taken_over_at,
     clinic: lead.clinics?.name ?? null,
     patientId: lead.patient_id,
-    patientBalance: patient?.data ? euros(patient.data.balance_cents) : null,
+    patientBalance: patient?.data ? euros(patient.data.balance_cents, currency) : null,
     canReplyFreeText: withinWindow,
     // A reply the receptionist wrote, waiting on a person. Sent separately
     // with its own timestamp so the Inbox can say how stale it is: a draft

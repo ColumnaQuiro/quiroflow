@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { parseEurosToCents } from '~/utils/appointmentTypes'
 import { PRODUCT_TAX_RATES, productMarginPct, stockStatus } from '~/utils/products'
 
@@ -393,7 +393,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
               @keydown.enter="open(p)"
             >
               <span class="truncate text-ink-900">{{ p.name }}</span>
-              <span class="text-right tabular-nums text-ink-900">{{ formatEur(p.price_cents) }}</span>
+              <span class="text-right tabular-nums text-ink-900">{{ formatMoney(p.price_cents) }}</span>
               <span class="flex items-center justify-end gap-[7px] text-right tabular-nums" :class="p.stock_units === null ? 'text-[13.5px] text-ink-500' : 'text-ink-900'" data-cy="product-stock">
                 <span v-if="stockCell(p).dot" class="h-[7px] w-[7px] shrink-0 rounded-full bg-warning-accent" aria-hidden="true" />
                 {{ stockCell(p).text }}
@@ -423,7 +423,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Price incl. IVA', 'Precio con IVA') }}</span>
           <span class="flex items-center gap-2 text-[13px] text-ink-500">
-            <input v-model="draft.price" data-cy="product-price" inputmode="decimal" :class="[input, '!w-[110px] text-right']" @change="save" />€
+            <input v-model="draft.price" data-cy="product-price" inputmode="decimal" :class="[input, '!w-[110px] text-right']" @change="save" />{{ currencySymbol() }}
           </span>
         </label>
         <label :class="fieldRow">
@@ -439,7 +439,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
           </label>
           <span class="flex items-center gap-2 text-[13px] text-ink-500">
             <input id="product-cost" v-model="draft.cost" data-cy="product-cost" inputmode="decimal" :class="[input, '!w-[110px] text-right']" @change="save" />
-            € <template v-if="current && margin(current) !== null">· {{ t(`margin ${margin(current)} %`, `margen ${margin(current)} %`) }}</template>
+            {{ currencySymbol() }} <template v-if="current && margin(current) !== null">· {{ t(`margin ${margin(current)} %`, `margen ${margin(current)} %`) }}</template>
           </span>
         </div>
       </section>
@@ -486,7 +486,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         <!-- Recibir: one delivery of this product -->
         <form v-if="receiveOpen" class="flex flex-wrap items-center gap-2 border-t border-line-row py-2" data-cy="receive-form" @submit.prevent="receiveOne">
           <input v-model="receiveUnits" data-cy="receive-units" inputmode="numeric" :placeholder="t('Units', 'Unidades')" :aria-label="t('Units', 'Unidades')" :class="[input, '!w-24 text-right']" @keydown.esc="receiveOpen = false" />
-          <input v-model="receiveCost" data-cy="receive-cost" inputmode="decimal" :placeholder="t('Cost € (optional)', 'Coste € (opcional)')" :aria-label="t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)')" :class="[input, '!w-36 text-right']" @keydown.esc="receiveOpen = false" />
+          <input v-model="receiveCost" data-cy="receive-cost" inputmode="decimal" :placeholder="withCurrencySymbol(t('Cost € (optional)', 'Coste € (opcional)'))" :aria-label="withCurrencySymbol(t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)'))" :class="[input, '!w-36 text-right']" @keydown.esc="receiveOpen = false" />
           <input v-model="receiveSupplier" data-cy="receive-supplier" :placeholder="t('Supplier (optional)', 'Proveedor (opcional)')" :aria-label="t('Supplier (optional)', 'Proveedor (opcional)')" :class="[input, 'min-w-[140px] flex-1']" @keydown.esc="receiveOpen = false" />
           <button type="submit" data-cy="receive-save" :class="iconBtn" :disabled="stockBusy" :aria-label="t('Add to stock', 'Sumar al stock')" :title="t('Add to stock', 'Sumar al stock')">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
@@ -513,7 +513,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         <div class="grid grid-cols-[minmax(0,1fr)_80px_96px_34px] gap-x-2 pb-2 text-[13px] text-ink-500">
           <span>{{ t('Product', 'Producto') }}</span>
           <span class="text-right">{{ t('Units', 'Unidades') }}</span>
-          <span class="text-right">{{ t('Cost €', 'Coste €') }}</span>
+          <span class="text-right">{{ withCurrencySymbol(t('Cost €', 'Coste €')) }}</span>
           <span />
         </div>
         <div v-for="(l, i) in deliveryLines" :key="i" class="grid grid-cols-[minmax(0,1fr)_80px_96px_34px] items-center gap-x-2 border-t border-line-row py-2" data-cy="delivery-line">
@@ -521,7 +521,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
             <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
           <input v-model="l.units" data-cy="delivery-units" inputmode="numeric" :aria-label="t('Units', 'Unidades')" :class="[input, 'text-right']" />
-          <input v-model="l.cost" data-cy="delivery-cost" inputmode="decimal" :placeholder="t('optional', 'opcional')" :aria-label="t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)')" :class="[input, 'text-right']" />
+          <input v-model="l.cost" data-cy="delivery-cost" inputmode="decimal" :placeholder="t('optional', 'opcional')" :aria-label="withCurrencySymbol(t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)'))" :class="[input, 'text-right']" />
           <button v-if="deliveryLines.length > 1" type="button" :class="iconBtn" :aria-label="t('Remove this product', 'Quitar este producto')" :title="t('Remove', 'Quitar')" @click="deliveryLines.splice(i, 1)">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </button>

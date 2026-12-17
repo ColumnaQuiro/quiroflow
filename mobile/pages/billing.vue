@@ -4,7 +4,7 @@ let shownBefore = false
 </script>
 
 <script setup lang="ts">
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 
 // Bonos, balance and every invoice. No longer a tab: Plan shows the latest
 // and opens this for the rest (mobile/composables/useAppNav.ts).
@@ -59,7 +59,7 @@ const PREVIEW = 8
 const visibleInvoices = computed(() => (showAll.value ? invoices.value : invoices.value.slice(0, PREVIEW)))
 
 function eur(cents: number) {
-  return formatEur(cents)
+  return formatMoney(cents)
 }
 </script>
 

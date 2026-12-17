@@ -1,4 +1,4 @@
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 
 export default defineEventHandler(async (event) => {
   const facturaId = getRouterParam(event, 'id')
@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
       <p>Hola ${data.patient.firstName},</p>
       <p>Adjuntamos tu factura por el pago recibido.</p>
       <p style="margin-top:16px">${line?.description ?? ''}<br />
-      <strong>${formatEur(data.totalCents)}</strong></p>
+      <strong>${formatMoney(data.totalCents, { currency: data.currency })}</strong></p>
     </div>
   `
 

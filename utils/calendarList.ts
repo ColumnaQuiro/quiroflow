@@ -18,7 +18,7 @@
 import { nextStepWithin, STAGE_TRACK, trackIndex, type AppointmentStage } from './appointmentStage'
 import type { VisitBono, VisitPayment } from './visitPayment'
 import { isReceipt } from './paymentReceipts'
-import { formatEur } from './billing'
+import { formatMoney, withCurrencySymbol } from './money'
 import type { SheetCell } from './spreadsheetFile'
 
 type T = (en: string, es: string) => string
@@ -201,18 +201,18 @@ export function listMoney(v: ListVisit, t: T, methodLabel: (key: string) => stri
     const how = p.methods.map(methodLabel).join(' + ')
     return { text: how ? `${t('Paid', 'Cobrado')} · ${how}` : t('Paid', 'Cobrado'), tone: 'muted' }
   }
-  if (p?.kind === 'unpaid') return { text: t(`${formatEur(p.totalCents)} unpaid`, `${formatEur(p.totalCents)} sin pagar`), tone: 'danger' }
+  if (p?.kind === 'unpaid') return { text: t(`${formatMoney(p.totalCents)} unpaid`, `${formatMoney(p.totalCents)} sin pagar`), tone: 'danger' }
   if (p?.kind === 'void') return { text: t('Voided', 'Anulado'), tone: 'muted' }
   if (v.unprocessed) {
     if (v.bono) return { text: t('Bono · not drawn', 'Bono · sin descontar'), tone: 'warning' }
-    return { text: v.priceCents > 0 ? t(`${formatEur(v.priceCents)} not charged`, `${formatEur(v.priceCents)} sin cobrar`) : t('Not charged', 'Sin cobrar'), tone: 'warning' }
+    return { text: v.priceCents > 0 ? t(`${formatMoney(v.priceCents)} not charged`, `${formatMoney(v.priceCents)} sin cobrar`) : t('Not charged', 'Sin cobrar'), tone: 'warning' }
   }
-  if (v.owesCents > 0) return { text: t(`Owes ${formatEur(v.owesCents)}`, `Debe ${formatEur(v.owesCents)}`), tone: 'danger' }
+  if (v.owesCents > 0) return { text: t(`Owes ${formatMoney(v.owesCents)}`, `Debe ${formatMoney(v.owesCents)}`), tone: 'danger' }
   if (v.bono) {
     if (v.bono.choices > 1) return { text: t(`${v.bono.choices} bonos`, `${v.bono.choices} bonos`), tone: 'ink' }
     return { text: t(`Bono · ${v.bono.remaining} left`, `Bono · quedan ${v.bono.remaining}`), tone: 'ink' }
   }
-  return { text: v.priceCents > 0 ? formatEur(v.priceCents) : '—', tone: done ? 'muted' : 'ink' }
+  return { text: v.priceCents > 0 ? formatMoney(v.priceCents) : '—', tone: done ? 'muted' : 'ink' }
 }
 
 // --- The week: what is still pending ---
@@ -286,14 +286,14 @@ export function listWeekAction(need: ListWeekNeed): ListAction {
 
 /** The "Importe" column of a week row, for its need. */
 export function listWeekAmount(v: ListVisit, need: ListWeekNeed | null, t: T): { text: string; tone: ListTone } {
-  if (need === 'owes') return { text: formatEur(v.owesCents), tone: 'danger' }
+  if (need === 'owes') return { text: formatMoney(v.owesCents), tone: 'danger' }
   if (need === 'next') {
     if (v.bono && v.bono.remaining === 0) return { text: t('bono used up', 'bono terminado'), tone: 'ink' }
     return { text: '—', tone: 'muted' }
   }
   const tone: ListTone = need === 'unprocessed' ? 'warning' : 'ink'
   if (v.bono) return { text: 'bono', tone }
-  return { text: v.priceCents > 0 ? formatEur(v.priceCents) : '—', tone }
+  return { text: v.priceCents > 0 ? formatMoney(v.priceCents) : '—', tone }
 }
 
 // --- The week's closes ---
@@ -418,7 +418,7 @@ export function listWeekCsv(payments: readonly ListPayment[], shifts: readonly L
   }
   rows.sort((a, b) => a.sort.localeCompare(b.sort))
   return [
-    [t('Date', 'Fecha'), t('Time', 'Hora'), t('Entry', 'Concepto'), t('Method', 'Método'), t('Amount (€)', 'Importe (€)'), t('Counted (€)', 'Contado (€)'), t('Expected (€)', 'Esperado (€)'), t('Difference (€)', 'Descuadre (€)'), t('Note', 'Nota')],
+    [t('Date', 'Fecha'), t('Time', 'Hora'), t('Entry', 'Concepto'), t('Method', 'Método'), withCurrencySymbol(t('Amount (€)', 'Importe (€)')), withCurrencySymbol(t('Counted (€)', 'Contado (€)')), withCurrencySymbol(t('Expected (€)', 'Esperado (€)')), withCurrencySymbol(t('Difference (€)', 'Descuadre (€)')), t('Note', 'Nota')],
     ...rows.map((r) => r.cells),
   ]
 }

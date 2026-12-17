@@ -1,7 +1,8 @@
 import type { AutomationFilters } from '~/server/utils/evaluateAutomationFilters'
 import { ruleFiltersMatch } from '~/server/utils/evaluateAutomationFilters'
 import { dispatchPatientRule } from '~/server/utils/automationEngine'
-import { formatEur } from '~/utils/billing'
+import { formatMoney, type MoneyCurrency } from '~/utils/money'
+import { accountCurrency } from '~/server/utils/accountMoney'
 import { overdueWindow } from '~/utils/invoiceReminders'
 import { rulesOnMoment } from '~/server/utils/automationAtomRules'
 import { isDateAtom } from '~/utils/automationTrigger'
@@ -60,6 +61,12 @@ export async function runInvoiceReminders(service: any, origin: string, now = ne
     .select('id, first_name, last_name, email, is_minor, do_not_contact, marketing_channels, invoice_reminders_paused, date_of_birth, address, city, postal_code, country, national_id, occupation, gender, emergency_contact, preferred_language')
     .in('id', patientIds)
   const patientsById = new Map((patients ?? []).map((p: { id: string }) => [p.id, p]))
+  // What each account's money is in (accounts.region), read once per account.
+  const currencies = new Map<string, Promise<MoneyCurrency>>()
+  const currencyOf = (accountId: string) => {
+    if (!currencies.has(accountId)) currencies.set(accountId, accountCurrency(service, accountId))
+    return currencies.get(accountId)!
+  }
 
   const flags = await mapWithConcurrency(due, SEND_CONCURRENCY, async ({ rule, invoice }) => {
     const patient = patientsById.get(invoice.patient_id) as ({ id: string; invoice_reminders_paused: boolean } & Record<string, any>) | undefined
@@ -92,7 +99,7 @@ export async function runInvoiceReminders(service: any, origin: string, now = ne
 
     await dispatchPatientRule(service, service, rule.account_id, rule.id, patient as any, origin, undefined, undefined, {
       invoiceNumber: invoice.invoice_number,
-      invoiceAmountOwed: formatEur(Math.max(0, owed)),
+      invoiceAmountOwed: formatMoney(Math.max(0, owed), { currency: await currencyOf(rule.account_id) }),
       invoicePayLink: token ? `${origin}/api/pay/${token}` : '',
     })
     return true

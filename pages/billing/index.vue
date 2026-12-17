@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 
 interface InvoiceRow {
@@ -506,8 +506,8 @@ const emptyState = computed(() => {
                 </td>
                 <!-- Only money keeps colour: what is still owed, in soft red. -->
                 <td class="px-3 py-2.5 text-right tabular-nums">
-                  <span v-if="invoice.status === 'unpaid'" class="inline-block rounded-[6px] bg-danger-bg px-2 py-0.5 text-[12.5px] font-medium text-danger-text">{{ formatEur(invoice.total_cents) }}</span>
-                  <span v-else :class="invoice.status === 'void' || invoice.total_cents === 0 ? 'text-ink-muted2' : 'text-ink-900'">{{ formatEur(invoice.total_cents) }}</span>
+                  <span v-if="invoice.status === 'unpaid'" class="inline-block rounded-[6px] bg-danger-bg px-2 py-0.5 text-[12.5px] font-medium text-danger-text">{{ formatMoney(invoice.total_cents) }}</span>
+                  <span v-else :class="invoice.status === 'void' || invoice.total_cents === 0 ? 'text-ink-muted2' : 'text-ink-900'">{{ formatMoney(invoice.total_cents) }}</span>
                 </td>
               </tr>
             </tbody>

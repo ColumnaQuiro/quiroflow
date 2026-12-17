@@ -67,7 +67,7 @@ onMounted(async () => {
   const open = [...((own ?? []) as P[]), ...(((shared ?? []) as unknown as { package_purchases: P | null }[]).map((r) => r.package_purchases).filter((p): p is P => !!p && !p.is_closed))]
     .filter((p) => p.sessions_total - p.sessions_used > 0 && !bonoIsExpired(p, today))
   bonos.value = open.map((p) => ({ id: p.id, label: t(`${p.package_name} · ${p.sessions_total - p.sessions_used} left`, `${p.package_name} · quedan ${p.sessions_total - p.sessions_used}`) }))
-  memberships.value = ((mems ?? []) as { id: string; membership_name: string; price_cents: number }[]).map((m) => ({ id: m.id, label: `${m.membership_name} · ${formatEur(m.price_cents)}` }))
+  memberships.value = ((mems ?? []) as { id: string; membership_name: string; price_cents: number }[]).map((m) => ({ id: m.id, label: `${m.membership_name} · ${formatMoney(m.price_cents)}` }))
 })
 const PAY_LABEL = computed<Record<PaymentKind, string>>(() => ({ per_visit: t('Per visit', 'Por visita'), bono: t('Bono', 'Bono'), membership: t('Membership', 'Membresía') }))
 

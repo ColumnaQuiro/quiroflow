@@ -34,7 +34,7 @@ import type { BusinessHours } from '../../../utils/businessHours'
 import { isBirthdayOn } from '../../../utils/birthday'
 import { appointmentStage, isProcessedVisit, isUnconfirmedStage, isUnprocessedVisit, needsNextBookingFlag, pendingFormsFlag, type StageFilter } from '../../../utils/appointmentStage'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, defaultCalendarView, loadCalendarView, saveCalendarView } from '../../../utils/calendarView'
-import { formatEur } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 import { blockKindName } from '../../../utils/blockKinds'
 import { calendarNoteSource, practitionerBadgeLabels, shortPatientName } from '../../../utils/appointmentBlock'
 import { gridLinearTops, gridMinuteAt, gridRowHeights, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '../../../utils/calendarRows'
@@ -519,7 +519,7 @@ function rowAction(a: Appointment): { label: string; quick: boolean; sub: string
   if (bono && bono.choices > 1) return { label: t('Choose bono', 'Elegir bono'), quick: false, sub: `${type} · ${t(`${bono.choices} bonos`, `${bono.choices} bonos`)}` }
   if (bono) return { label: t('With bono', 'Con bono'), quick: true, sub: `${type} · ${t('bono', 'bono')} ${bono.remaining}/${bono.total}` }
   const price = priceOf(a)
-  if (price > 0) return { label: t(`Charge ${formatEur(price)}`, `Cobrar ${formatEur(price)}`), quick: true, sub: `${type} · ${t('no bono', 'sin bono')}` }
+  if (price > 0) return { label: t(`Charge ${formatMoney(price)}`, `Cobrar ${formatMoney(price)}`), quick: true, sub: `${type} · ${t('no bono', 'sin bono')}` }
   return { label: t('Process', 'Procesar'), quick: false, sub: type }
 }
 const quickFor = ref<Appointment | null>(null)

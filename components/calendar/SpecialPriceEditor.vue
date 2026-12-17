@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { SPECIAL_PRICE_REASONS } from '../../utils/visitCharging'
 import { parseEurosToCents } from '../../utils/appointmentTypes'
 
@@ -54,7 +54,7 @@ function save() {
   <form class="space-y-2 rounded-ctl border border-line bg-surface-subtle p-2.5" data-cy="appt-line-price-editor" @submit.prevent="save" @keydown.esc="emit('cancel')">
     <div class="flex flex-wrap items-end gap-x-3 gap-y-1">
       <div>
-        <label :for="`${fieldId}-special-price`" class="block text-[12px] font-normal text-ink-600">{{ t('Special price (€)', 'Precio especial (€)') }}</label>
+        <label :for="`${fieldId}-special-price`" class="block text-[12px] font-normal text-ink-600">{{ withCurrencySymbol(t('Special price (€)', 'Precio especial (€)')) }}</label>
         <input
           :id="`${fieldId}-special-price`"
           v-model="priceInput"
@@ -66,7 +66,7 @@ function save() {
           data-cy="appt-special-price-input"
         />
       </div>
-      <p class="pb-2 text-[12px] text-ink-muted2">{{ t('Normal price:', 'Precio normal:') }} <span class="tabular-nums">{{ formatEur(normalCents) }}</span></p>
+      <p class="pb-2 text-[12px] text-ink-muted2">{{ t('Normal price:', 'Precio normal:') }} <span class="tabular-nums">{{ formatMoney(normalCents) }}</span></p>
     </div>
     <fieldset>
       <legend class="text-[12px] font-normal text-ink-600">{{ t('Reason', 'Motivo') }}</legend>

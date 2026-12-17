@@ -2,6 +2,7 @@ import { orderTypes } from './appointmentTypes'
 import { FAMILY_RELATIONS } from './familyRelations'
 import { cameFromAd, type LeadOrigin } from './receptionistLeadOrigin'
 import { clinicDateOf, clinicStamp } from './clinicClock'
+import type { MoneyCurrency } from './money'
 
 // Which appointment types the AI receptionist may offer.
 //
@@ -66,18 +67,29 @@ export interface PromptType {
   priceCents?: number | null
   /** Some practitioner charges a different price for it (appointment_type_overrides). */
   priceVaries?: boolean
+  /** The account's currency (accounts.region); euros when left out. */
+  currency?: MoneyCurrency
 }
 
 /**
- * A type's price as the prompt says it: "50 €", "52,50 €". Empty when the
- * type has none -- 0 is how a type with no price set reads, and saying
- * "free" for it would be a promise the clinic never made.
+ * An amount as the prompt says it: "50 €", "52,50 €" -- or "$50", "$52.50"
+ * for a clinic in the United States (accounts.region). No decimals when there
+ * are none, which is how people say a price.
+ */
+export function promptAmount(cents: number, currency: MoneyCurrency = 'EUR'): string {
+  const units = cents / 100
+  if (currency === 'USD') return `$${Number.isInteger(units) ? units : units.toFixed(2)}`
+  return `${Number.isInteger(units) ? String(units) : units.toFixed(2).replace('.', ',')} €`
+}
+
+/**
+ * A type's price as the prompt says it: "50 €", "52,50 €" (or "$50" in the
+ * US). Empty when the type has none -- 0 is how a type with no price set
+ * reads, and saying "free" for it would be a promise the clinic never made.
  */
 export function typePrice(type: PromptType): string {
   if (!type.priceCents || type.priceCents < 0) return ''
-  const euros = type.priceCents / 100
-  const amount = Number.isInteger(euros) ? String(euros) : euros.toFixed(2).replace('.', ',')
-  return `${amount} €${type.priceVaries ? ', may differ by practitioner' : ''}`
+  return `${promptAmount(type.priceCents, type.currency)}${type.priceVaries ? ', may differ by practitioner' : ''}`
 }
 
 /** The price alone ("50 €"), without typePrice's note that it may differ. */
@@ -93,6 +105,8 @@ export interface PromptPackage {
   priceCents: number
   /** Paying it in plazos instead, each option priced by the clinic (Settings > Bonos). */
   installments?: { installments: number; amountsCents: number[] }[]
+  /** The account's currency (accounts.region); euros when left out. */
+  currency?: MoneyCurrency
 }
 
 /**
@@ -117,11 +131,11 @@ export function typesAfterFirstVisit<T extends PromptType>(offered: T[]): T[] {
  * no price at all.
  */
 export function laterPricesSection(opts: { sessions: PromptType[]; packages: PromptPackage[] }): string {
-  const euros = (cents: number) => typePrice({ name: '', durationMinutes: 0, priceCents: cents })
   const sessions = opts.sessions.map((type) => `- ${type.name}: ${[type.durationMinutes > 0 ? `${type.durationMinutes} min` : '', typePrice(type)].filter(Boolean).join(', ')}`)
   const packages = opts.packages
     .filter((p) => p.sessions > 0 && p.priceCents > 0)
     .map((p) => {
+      const euros = (cents: number) => typePrice({ name: '', durationMinutes: 0, priceCents: cents, currency: p.currency })
       // Each option is its own price, not the up-front one divided: a split
       // may cost more in all, and quoting "2 x 250" off a 500 price would be
       // wrong the day the clinic charges 2 x 260.
@@ -296,7 +310,7 @@ export function referralSection(opts: { types: PromptType[]; canBook: boolean; s
   const list = quotedTypes(opts.types)
   return [
     `# Referred by a patient\n${list} is the clinic's first visit for someone a patient of the clinic referred: someone who has been to the clinic, not just booked. Offer it only when they say themselves that a patient of the clinic recommended it -- a friend, a relative who comes here -- never otherwise, and never ask how they found the clinic to find out. Someone recommended by a person who is not a patient here has the regular first visit.`,
-    `- Then just give that first visit and its price ("La primera visita son 70 €"). Never explain it: no "precio estándar" or "precio normal", and never say whether the person who recommended them is or is not a patient here.`,
+    `- Then just give that first visit and its price ("La primera visita son ${promptAmount(7000, opts.types[0]?.currency)}"). Never explain it: no "precio estándar" or "precio normal", and never say whether the person who recommended them is or is not a patient here.`,
     `- When they say so, ask the first name and surname of the patient who referred them, once.`,
     opts.canBook
       ? `- Book it with book_appointment, with referred_by set to that name exactly as they gave it. It checks the name against the clinic's patients: if it cannot match it, do as it says. Never tell them whether that person is a patient.`
@@ -642,6 +656,10 @@ export function offeredTypesSection(offeredTypes: PromptType[], adOnly: PromptTy
   const priced = [...offeredTypes, ...adOnly].some((type) => typePrice(type))
   const offer = offeredTypes.find((type) => type.stage === 'first_visit_offer')
   const regular = opts.regularFirstVisit ? amountOf(opts.regularFirstVisit) : ''
+  // The examples below are written in the clinic's own currency, so a clinic
+  // in the US is not shown euros to copy.
+  const currency = offeredTypes[0]?.currency
+  const someAmount = currency === 'USD' ? '$Y' : 'Y €'
   return [
     `# What you can offer\nOnly these types of appointment can be booked through you:\n${offeredTypes.map(line).join('\n')}${priced ? '\nThe price next to a type is its price now. Give that one, even if the clinic knowledge names another for it.' : ''}`,
     // Someone from the ad is offered the offer itself, and was told "la
@@ -649,10 +667,10 @@ export function offeredTypesSection(offeredTypes: PromptType[], adOnly: PromptTy
     // promised in the welcome message reads as an ordinary price (31 Oct
     // 2026). An offer is only worth something said as one.
     offer && !adOnly.length
-      ? `${offeredTypes.length > 1 ? `«${offer.name}» is` : 'This is'} the clinic's first-visit offer. Whenever you give its price, give it as an offer the clinic has right now -- "ahora mismo tenemos una oferta de primera visita por ${amountOf(offer) || 'Y €'}"${regular ? ` (you may add that it normally costs ${regular})` : ''} -- never as its plain price ("la primera visita cuesta...", "tiene un precio de..."), and never as something they get because of an ad.`
+      ? `${offeredTypes.length > 1 ? `«${offer.name}» is` : 'This is'} the clinic's first-visit offer. Whenever you give its price, give it as an offer the clinic has right now -- "ahora mismo tenemos una oferta de primera visita por ${amountOf(offer) || someAmount}"${regular ? ` (you may add that it normally costs ${regular})` : ''} -- never as its plain price ("la primera visita cuesta...", "tiene un precio de..."), and never as something they get because of an ad.`
       : '',
     adOnly.length
-      ? `The clinic also has a first-visit offer, which is NOT for everyone:\n${adOnly.map(line).join('\n')}\nDo not mention it, and do not ask how they found the clinic: give them the regular first-visit price. Only if they say themselves that they came from one of the clinic's ads${opts.referralVisit ? '' : ' or were recommended'} -- or whatever else the clinic knowledge says qualifies -- offer it, as an offer the clinic has right now ("ahora mismo tenemos una oferta de primera visita por Y €"), never as "because you came from our ad".`
+      ? `The clinic also has a first-visit offer, which is NOT for everyone:\n${adOnly.map(line).join('\n')}\nDo not mention it, and do not ask how they found the clinic: give them the regular first-visit price. Only if they say themselves that they came from one of the clinic's ads${opts.referralVisit ? '' : ' or were recommended'} -- or whatever else the clinic knowledge says qualifies -- offer it, as an offer the clinic has right now ("ahora mismo tenemos una oferta de primera visita por ${someAmount}"), never as "because you came from our ad".`
       : '',
     `Offer only these. If the patient wants something that is not on this list, do not offer a time for it: say your colleague will arrange it.`,
     // The names are the clinic's labels for its diary. "Para ti sería una
@@ -660,7 +678,7 @@ export function offeredTypesSection(offeredTypes: PromptType[], adOnly: PromptTy
     // the clinic files him; "Oferta Primera visita", "Revisión Quiropractica"
     // read the same way. A first visit and a report visit are the two a
     // patient already knows by name, from the ad and from the chiropractor.
-    `These names are the clinic's own labels, for booking and for notes to your colleagues. Never write them to the patient. Call it "la cita" or "la sesión" and give its length and price ("la cita sería de 45 minutos y cuesta 60 €"). Only two kinds keep a name with the patient, in plain words: a first visit, of any of its types ("la primera visita"), and a report visit ("la visita de informe"). If they ask what the visit includes, explain it from the clinic knowledge.`,
+    `These names are the clinic's own labels, for booking and for notes to your colleagues. Never write them to the patient. Call it "la cita" or "la sesión" and give its length and price ("la cita sería de 45 minutos y cuesta ${promptAmount(6000, currency)}"). Only two kinds keep a name with the patient, in plain words: a first visit, of any of its types ("la primera visita"), and a report visit ("la visita de informe"). If they ask what the visit includes, explain it from the clinic knowledge.`,
   ]
     .filter(Boolean)
     .join('\n\n')

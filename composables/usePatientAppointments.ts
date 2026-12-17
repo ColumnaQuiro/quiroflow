@@ -1,4 +1,4 @@
-import { formatEur } from '../utils/billing'
+import { formatMoney } from '../utils/money'
 import { visitWasAttended } from '../utils/attendanceCertificate'
 
 // A patient's own appointments, plus the two things they may do to one.
@@ -102,7 +102,7 @@ export function usePatientAppointments(patientId: () => string, settings: () => 
     // Paid ahead from the app: the money went back to their card with it.
     showToast(
       refundedCents > 0
-        ? t(`Appointment cancelled. ${formatEur(refundedCents)} is on its way back to your card; it can take a few days to show.`, `Cita cancelada. Te devolvemos ${formatEur(refundedCents)} a tu tarjeta; puede tardar unos días en aparecer.`)
+        ? t(`Appointment cancelled. ${formatMoney(refundedCents)} is on its way back to your card; it can take a few days to show.`, `Cita cancelada. Te devolvemos ${formatMoney(refundedCents)} a tu tarjeta; puede tardar unos días en aparecer.`)
         : t('Appointment cancelled.', 'Cita cancelada.'),
     )
     await load()

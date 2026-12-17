@@ -4,7 +4,7 @@ import { CARE_PLAN_TEMPLATE_COLUMNS, readCarePlanTemplate, sortCarePlanTemplates
 import { nextPhaseLabel, type CarePlanNextPhase } from '~/utils/carePlanPhases'
 import { carePlanCadenceLabel } from '~/utils/carePlanCadence'
 import { moveItem } from '~/utils/appointmentTypes'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 
 // Settings › Contenido clínico › Planes de cuidados (canvas «Ajustes 8», 13 Dec
 // 2026), in two parts.
@@ -258,7 +258,7 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
               </label>
               <select id="maintenance-membership" v-model="membershipId" :class="[input, 'w-[300px]']" data-cy="maintenance-membership" @change="saveMembership">
                 <option value="">{{ t('None', 'Ninguna') }}</option>
-                <option v-for="m in memberships" :key="m.id" :value="m.id">{{ m.name }} · {{ formatEur(m.price_cents) }}{{ periodLabel(m) }}</option>
+                <option v-for="m in memberships" :key="m.id" :value="m.id">{{ m.name }} · {{ formatMoney(m.price_cents) }}{{ periodLabel(m) }}</option>
               </select>
             </div>
             <div :class="fieldRow">

@@ -136,7 +136,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
                 data-test="lead-value-input"
                 @keydown.escape.stop="editingValue = false"
               />
-              <span class="text-[11.5px] text-ink-muted">€</span>
+              <span class="text-[11.5px] text-ink-muted">{{ currencySymbol() }}</span>
               <button type="submit" class="text-[11px] font-normal text-brand-text hover:underline" :disabled="savingValue" data-test="lead-value-save">{{ t('Save', 'Guardar') }}</button>
             </form>
             <button

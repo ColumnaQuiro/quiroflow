@@ -99,7 +99,7 @@ function cell(row: AudiencePatientRow, key: ColumnKey): SheetCell {
     case 'tags':
       return (row.tags ?? []).join('; ')
     case 'balance':
-      // A number, not formatEur: the spreadsheet does its own formatting.
+      // A number, not formatMoney: the spreadsheet does its own formatting.
       return typeof row.balanceCents === 'number' ? row.balanceCents / 100 : ''
     case 'reason':
       return say(REASONS[row.reason])

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur, formatEurFromAmount } from '~/utils/billing'
+import { formatMoney, formatMoneyFromAmount } from '~/utils/money'
 import { normalizeSearchTerm } from '~/utils/searchText'
 // Side-by-side view of one patient in PracticeHub and in QuiroFlow.
 //
@@ -59,10 +59,10 @@ const ours = ref<{
 const ourLookupError = ref('')
 
 function eur(n: number | null | undefined): string {
-  return formatEurFromAmount(Number(n ?? 0))
+  return formatMoneyFromAmount(Number(n ?? 0))
 }
 function eurCents(cents: number): string {
-  return `${formatEur(cents)}`
+  return `${formatMoney(cents)}`
 }
 function nameOf(p: PHPatient): string {
   return fullNameOf(p) || p.patient_number

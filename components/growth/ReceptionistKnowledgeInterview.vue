@@ -18,7 +18,7 @@ import {
   type InterviewQuestion,
   type LearnedSource,
 } from '~/utils/receptionistKnowledgeInterview'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 
 // "Preparar a Alba" (canvas EG4StKzRvWMjR34mVGNXQX, option C): what a clinic
 // sees the first time it opens "Lo que sabe" with nothing in it. The
@@ -222,7 +222,7 @@ const learned = computed(() => {
     key: 'prices',
     name: t('Prices', 'Precios'),
     source: t('from Appointment types', 'de Tipos de cita'),
-    text: priced.map((ty) => `${ty.name} ${formatEur(ty.priceCents!)}`).join(', ') || t('No priced types yet.', 'Aún no hay tipos con precio.'),
+    text: priced.map((ty) => `${ty.name} ${formatMoney(ty.priceCents!)}`).join(', ') || t('No priced types yet.', 'Aún no hay tipos con precio.'),
     known: true,
   })
   rows.push({ key: 'settings', name: t('Hours and address', 'Horario y dirección'), source: t('from Settings', 'de Ajustes'), text: t('Already known.', 'Ya los conoce.'), known: true })

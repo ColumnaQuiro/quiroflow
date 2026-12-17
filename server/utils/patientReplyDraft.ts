@@ -25,6 +25,7 @@ import { theirLanguage } from '~/utils/receptionistLanguageCheck'
 import { oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { buildPatientReplyPrompt, type PatientAppFacts, openBono, summariseVisitHistory, type PastVisit, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
 import { isAiPaused } from '~/server/utils/receptionistPause'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // A reply to a PATIENT's message in the Inbox, drafted by the receptionist
 // (Growth's AI receptionist, the one that drafts for leads -- same persona,
@@ -201,7 +202,7 @@ export async function draftPatientReply(
   const nowIso = new Date().toISOString()
   // From midnight, so a visit earlier today is still one they can ask about.
   const todayStart = await clinicTodayStart(supabase, accountId)
-  const [{ data: upcoming }, { data: last }, { data: plans }, { data: balance }, { data: packages }, { data: past }, { data: first, count: attended }, { data: cancelledAhead }] = await Promise.all([
+  const [{ data: upcoming }, { data: last }, { data: plans }, { data: balance }, { data: packages }, { data: past }, { data: first, count: attended }, { data: cancelledAhead }, currency] = await Promise.all([
     supabase.from('appointments').select('starts_at, appointment_types(name), team_members(full_name)').eq('patient_id', patientId).eq('status', 'booked').is('deleted_at', null).gte('starts_at', todayStart).order('starts_at').limit(3),
     supabase.from('appointments').select('starts_at, appointment_types(name)').eq('patient_id', patientId).eq('status', 'completed').is('deleted_at', null).lt('starts_at', nowIso).order('starts_at', { ascending: false }).limit(1),
     supabase.from('care_plans').select('name, total_visits, started_at, frequency_value, frequency_unit, visits_per_period').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(1),
@@ -218,6 +219,8 @@ export async function draftPatientReply(
     // desk had cancelled the day before, it could not see it and handed the
     // patient to a person instead of saying so (28 Oct 2026).
     supabase.from('appointments').select('starts_at, appointment_types(name)').eq('patient_id', patientId).eq('status', 'cancelled').is('deleted_at', null).gte('starts_at', todayStart).order('starts_at').limit(3),
+    // What their unpaid amount is in (accounts.region).
+    accountCurrency(supabase, accountId),
   ])
   // Visits had, for whether they are someone new: the completed ones, or at a
   // clinic that does not mark them, the ones whose time is over
@@ -243,6 +246,7 @@ export async function draftPatientReply(
     plan: plan ? { name: plan.name, totalVisits: plan.total_visits, done, cadence: carePlanCadenceLabel(plan, en) } : null,
     bono: openBono(packages),
     outstandingCents: !opts.store && typeof balance?.outstanding_cents === 'number' ? balance.outstanding_cents : null,
+    currency,
     history: summariseVisitHistory(
       ((past ?? []) as { starts_at: string; status: string; appointment_types: { name: string } | null; team_members: { full_name: string } | null }[])
         // A visit still booked for later today is listed under the next visits.

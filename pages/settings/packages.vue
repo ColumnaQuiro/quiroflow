@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatEur, formatShortDateYear } from '~/utils/billing'
+import { formatShortDateYear } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { addBonoExpiry, bonoExpiryLengthText, bonoExpiryRuleText, bonoLocalToday, readBonoExpiryRule, type BonoExpiryFrom, type BonoExpiryUnit } from '~/utils/bonoExpiry'
 import { moveItem, parseEurosToCents } from '~/utils/appointmentTypes'
 import type { BonoOptionDraft } from '~/components/settings/BonoOptionEditor.vue'
@@ -160,15 +161,15 @@ const drag = useDragReorder({
 
 const centsText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
 function perSession(p: { session_count: number; price_cents: number }) {
-  return p.session_count > 0 ? formatEur(Math.round(p.price_cents / p.session_count)) : ''
+  return p.session_count > 0 ? formatMoney(Math.round(p.price_cents / p.session_count)) : ''
 }
 const sessionsLabel = (n: number) => (n === 1 ? t('1 session', '1 sesión') : t(`${n} sessions`, `${n} sesiones`))
 function optionsOf(p: PackageRow): InstallmentOption[] {
   return readInstallmentOptions(p.installment_options)
 }
 function optionLabel(o: InstallmentOption) {
-  if (!optionIsEven(o)) return t(`${o.installments} plazos: ${optionAmountsText(o, formatEur)}`, `${o.installments} plazos: ${optionAmountsText(o, formatEur)}`)
-  return t(`${o.installments} plazos of ${formatEur(optionFirstCents(o))}`, `${o.installments} plazos de ${formatEur(optionFirstCents(o))}`)
+  if (!optionIsEven(o)) return t(`${o.installments} plazos: ${optionAmountsText(o, formatMoney)}`, `${o.installments} plazos: ${optionAmountsText(o, formatMoney)}`)
+  return t(`${o.installments} plazos of ${formatMoney(optionFirstCents(o))}`, `${o.installments} plazos de ${formatMoney(optionFirstCents(o))}`)
 }
 // "38,00 € por sesión · o en 3 plazos": plain words, where a pill used to be.
 function rowNote(p: PackageRow) {
@@ -528,9 +529,9 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
               >
                 <span class="flex min-w-0 flex-col">
                   <span class="truncate text-ink-900" data-cy="package-name">{{ p.name }}</span>
-                  <span class="text-[13px] text-ink-500 sm:hidden">{{ sessionsLabel(p.session_count) }} · {{ formatEur(p.price_cents) }}</span>
+                  <span class="text-[13px] text-ink-500 sm:hidden">{{ sessionsLabel(p.session_count) }} · {{ formatMoney(p.price_cents) }}</span>
                 </span>
-                <span class="tabular-nums text-ink-900 max-sm:hidden" data-cy="package-price">{{ sessionsLabel(p.session_count) }} · {{ formatEur(p.price_cents) }}</span>
+                <span class="tabular-nums text-ink-900 max-sm:hidden" data-cy="package-price">{{ sessionsLabel(p.session_count) }} · {{ formatMoney(p.price_cents) }}</span>
                 <span class="text-[13.5px] text-ink-500 max-sm:hidden" data-cy="package-note">{{ rowNote(p) }}</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="justify-self-end text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
               </div>
@@ -561,7 +562,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
           <span :class="fieldLabel">{{ t('Price', 'Precio') }}</span>
           <span class="flex items-center gap-2 text-[13px] text-ink-500" data-cy="package-per-session">
             <input v-model="draft.price" data-cy="package-price-input" type="text" inputmode="decimal" placeholder="300,00" :class="[input, '!w-[110px] text-right']" @change="save" />
-            €<template v-if="draftPerSession"> · {{ t(`${draftPerSession} per session`, `${draftPerSession} por sesión`) }}</template>
+            {{ currencySymbol() }}<template v-if="draftPerSession"> · {{ t(`${draftPerSession} per session`, `${draftPerSession} por sesión`) }}</template>
           </span>
         </label>
         <div :class="fieldRow">
@@ -620,7 +621,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
 
         <template v-for="(o, i) in optionsOf(current)" :key="o.installments">
           <div v-if="optEditing !== i" :class="fieldRow" data-cy="package-installment-option">
-            <span class="flex-1 text-ink-900">{{ optionLabel(o) }} <span class="text-[13px] text-ink-500">· {{ t(`${formatEur(optionTotalCents(o))} in all`, `${formatEur(optionTotalCents(o))} en total`) }}</span></span>
+            <span class="flex-1 text-ink-900">{{ optionLabel(o) }} <span class="text-[13px] text-ink-500">· {{ t(`${formatMoney(optionTotalCents(o))} in all`, `${formatMoney(optionTotalCents(o))} en total`) }}</span></span>
             <span class="flex">
               <button type="button" :class="iconBtn" data-cy="package-option-edit" :aria-label="t('Edit option', 'Editar opción')" :title="t('Edit', 'Editar')" @click="startEditOption(i)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>

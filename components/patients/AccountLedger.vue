@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 // PracticeHub-style unified ledger: invoices (debit) and payments/credits
 // (credit) merged into one chronological table, replacing the old separate
 // "Invoices" table + "creditHistory" list. See the plan notes on why a
@@ -120,8 +120,8 @@ const menuRoot = ref<HTMLElement | null>(null)
 useDismissOnOutside(menuRoot, menuOpen)
 
 function money(cents: number) {
-  const amount = formatEur(Math.abs(cents))
-  // formatEur already carries the symbol, in the Spanish position.
+  const amount = formatMoney(Math.abs(cents))
+  // formatMoney already carries the symbol, in the Spanish position.
   return `${cents < 0 ? '-' : ''}${amount}`
 }
 function invoiceRefFor(id: string | null) {
@@ -1330,8 +1330,8 @@ async function submitTransferCredit() {
   const amountCents = Math.round((parseFloat(transferAmount.value) || 0) * 100)
   if (amountCents <= 0 || amountCents > props.spendableCreditCents) {
     transferError.value = t(
-      `Enter an amount above 0, up to the ${formatEur(props.spendableCreditCents)} available.`,
-      `Escribe un importe mayor que 0 y de hasta ${formatEur(props.spendableCreditCents)}, lo disponible.`,
+      `Enter an amount above 0, up to the ${formatMoney(props.spendableCreditCents)} available.`,
+      `Escribe un importe mayor que 0 y de hasta ${formatMoney(props.spendableCreditCents)}, lo disponible.`,
     )
     return
   }
@@ -1652,7 +1652,7 @@ const fieldId = useId()
   <div v-if="transferModalOpen" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="() => { transferModalOpen = false }">
     <div ref="transferPanel" role="dialog" aria-modal="true" :aria-labelledby="transferTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover">
       <p :id="transferTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Transfer credit', 'Transferir crédito') }}</p>
-      <p class="mt-1 text-[12px] text-ink-faint">{{ t('Moves an amount from this patient\'s credit', 'Mueve un importe del crédito de este paciente') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }}) {{ t('to another patient\'s account.', 'a la cuenta de otro paciente.') }}</p>
+      <p class="mt-1 text-[12px] text-ink-faint">{{ t('Moves an amount from this patient\'s credit', 'Mueve un importe del crédito de este paciente') }} ({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }}) {{ t('to another patient\'s account.', 'a la cuenta de otro paciente.') }}</p>
 
       <div class="mt-3">
         <label class="block text-[11px] text-ink-muted">{{ t('To patient', 'Al paciente') }}</label>
@@ -1685,7 +1685,7 @@ const fieldId = useId()
       </div>
 
       <div class="mt-3">
-        <label :for="`${fieldId}-transferAmount`" class="block text-[11px] text-ink-muted">{{ t('Amount (€)', 'Importe (€)') }}</label>
+        <label :for="`${fieldId}-transferAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
         <input :id="`${fieldId}-transferAmount`" v-model="transferAmount" type="number" min="0" step="0.01" class="mt-0.5 w-32 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]" />
       </div>
 
@@ -1857,7 +1857,7 @@ const fieldId = useId()
       </p>
 
       <div class="mt-3">
-        <label :for="`${fieldId}-refundAmount`" class="block text-[11px] text-ink-muted">{{ t(`Amount (€), up to ${money(refundMaxCents)}`, `Importe (€), hasta ${money(refundMaxCents)}`) }}</label>
+        <label :for="`${fieldId}-refundAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t(`Amount (€), up to ${money(refundMaxCents)}`, `Importe (€), hasta ${money(refundMaxCents)}`)) }}</label>
         <input :id="`${fieldId}-refundAmount`" v-model="refundAmount" type="number" min="0" :max="refundMaxCents / 100" step="0.01" class="mt-0.5 w-32 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]" />
       </div>
       <div class="mt-3">

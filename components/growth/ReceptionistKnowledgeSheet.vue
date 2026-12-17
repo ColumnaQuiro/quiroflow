@@ -13,7 +13,7 @@ import {
   type SheetSection,
 } from '~/utils/receptionistKnowledge'
 import { interviewStorageKey } from '~/utils/receptionistKnowledgeInterview'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 
 // "Lo que sabe" as a sheet of fixed sections (canvas EG4StKzRvWMjR34mVGNXQX,
 // option A): on the left the sections and how far each is filled in, in the
@@ -315,10 +315,10 @@ const area = 'w-full resize-y rounded-ctl border border-line bg-surface px-3 py-
               <div class="text-[13px] text-ink-muted">{{ t('Price · comes from Appointment types, not written here', 'Precio · sale de Tipos de cita, no se escribe aquí') }}</div>
               <div v-if="priceTypes.offer || priceTypes.regular" class="mt-1">
                 <template v-if="priceTypes.offer">
-                  «{{ priceTypes.offer.name }}» {{ formatEur(priceTypes.offer.priceCents!) }}<template v-if="priceTypes.regular"> · {{ t('regular', 'normal') }} {{ formatEur(priceTypes.regular.priceCents!) }}</template>
+                  «{{ priceTypes.offer.name }}» {{ formatMoney(priceTypes.offer.priceCents!) }}<template v-if="priceTypes.regular"> · {{ t('regular', 'normal') }} {{ formatMoney(priceTypes.regular.priceCents!) }}</template>
                   <span class="text-ink-muted"> — {{ t('only for people who come from ads', 'solo para quien llega por anuncios') }}</span>
                 </template>
-                <template v-else>«{{ priceTypes.regular!.name }}» {{ formatEur(priceTypes.regular!.priceCents!) }}</template>
+                <template v-else>«{{ priceTypes.regular!.name }}» {{ formatMoney(priceTypes.regular!.priceCents!) }}</template>
                 · <NuxtLink :to="`/settings/appointment-types/${(priceTypes.offer ?? priceTypes.regular)!.id}`" class="underline-offset-2 hover:underline" data-test="knowledge-price-change">{{ t('Change', 'Cambiar') }}</NuxtLink>
               </div>
               <div v-else class="mt-1 text-ink-muted">

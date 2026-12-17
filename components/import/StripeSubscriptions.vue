@@ -237,7 +237,7 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
             <div class="flex min-w-[200px] flex-1 flex-col">
               <strong class="text-[14px] text-ink-900">{{ p.productName || p.id }}</strong>
               <span class="text-[12.5px] text-ink-muted">
-                {{ formatEur(p.amountCents) }} {{ everyLabel(p.interval, p.intervalCount) }} · {{ p.subscriptions === 1 ? t('1 subscription', '1 suscripción') : t(`${p.subscriptions} subscriptions`, `${p.subscriptions} suscripciones`) }}
+                {{ formatMoney(p.amountCents) }} {{ everyLabel(p.interval, p.intervalCount) }} · {{ p.subscriptions === 1 ? t('1 subscription', '1 suscripción') : t(`${p.subscriptions} subscriptions`, `${p.subscriptions} suscripciones`) }}
               </span>
             </div>
             <select
@@ -284,7 +284,7 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
             <div class="flex min-w-[200px] flex-1 flex-col">
               <strong class="text-[14px] text-ink-900">{{ s.customer?.name || s.customer?.email || t('No name in Stripe', 'Sin nombre en Stripe') }}</strong>
               <span class="text-[12.5px] text-ink-muted">
-                {{ [s.customer?.email, s.customer?.phone, formatEur(s.amountCents)].filter(Boolean).join(' · ') }}
+                {{ [s.customer?.email, s.customer?.phone, formatMoney(s.amountCents)].filter(Boolean).join(' · ') }}
               </span>
               <span v-if="statusPill(s)" class="mt-1"><UiPill :tone="statusPill(s)!.tone">{{ statusPill(s)!.text }}</UiPill></span>
             </div>

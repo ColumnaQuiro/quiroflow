@@ -266,13 +266,13 @@ const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-
                       type="text"
                       inputmode="decimal"
                       placeholder="25,00"
-                      :aria-label="t(`${f.title} fee (€)`, `Tarifa de ${f.title.toLowerCase()} (€)`)"
+                      :aria-label="withCurrencySymbol(t(`${f.title} fee (€)`, `Tarifa de ${f.title.toLowerCase()} (€)`))"
                       :aria-invalid="feeError[f.key] ? 'true' : undefined"
                       :class="[inputClass, 'w-24 text-right tabular-nums', feeError[f.key] ? '!border-danger-text' : '']"
                       @blur="commitAmount(f)"
                       @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                     />
-                    €
+                    {{ currencySymbol() }}
                   </label>
                   <span v-else class="text-[13px] text-ink-muted">{{ t('Not offered', 'No se ofrece') }}</span>
                   <button

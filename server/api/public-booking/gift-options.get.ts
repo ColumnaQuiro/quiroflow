@@ -1,5 +1,6 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
+import { currencyForRegion } from '~/utils/money'
 
 // What a clinic's gift voucher page offers (/regalo/<slug>): the amounts, the
 // services and bonos it sells as gifts, and how long they last -- only what
@@ -11,13 +12,16 @@ import type { Database } from '~/types/database.types'
 // before Marca existed) and logo (Marca's, or the first clinic's), unless
 // the booking page was told to leave the logo out. Sent whether or not the
 // page sells anything, so "no vende bonos regalo online" wears it too.
+//
+// And the currency its prices are in (accounts.region): euros, or dollars for
+// a clinic in the US. The page has no account of its own to ask.
 export default defineEventHandler(async (event) => {
   const slug = String(getQuery(event).slug ?? '')
   if (!slug) throw createError({ statusCode: 400, statusMessage: 'slug is required' })
   const supabase = serverSupabaseServiceRole<Database>(event)
   const { data: account } = await supabase
     .from('accounts')
-    .select('id, name, stripe_publishable_key, patient_app_brand_color, online_booking_primary_color, patient_app_brand_logo_path, online_booking_hide_logo')
+    .select('id, name, region, stripe_publishable_key, patient_app_brand_color, online_booking_primary_color, patient_app_brand_logo_path, online_booking_hide_logo')
     .eq('slug', slug)
     .maybeSingle()
   if (!account) throw createError({ statusCode: 404, statusMessage: 'Clinic not found' })
@@ -36,8 +40,10 @@ export default defineEventHandler(async (event) => {
     logoUrl: logoPath ? supabase.storage.from('clinic-logos').getPublicUrl(logoPath).data.publicUrl : null,
   }
 
+  const currency = currencyForRegion(account.region)
+
   const { data: s } = await supabase.from('gift_voucher_settings').select('*').eq('account_id', account.id).maybeSingle()
-  if (!s?.enabled || !account.stripe_publishable_key) return { enabled: false, clinicName: account.name, ...brand }
+  if (!s?.enabled || !account.stripe_publishable_key) return { enabled: false, clinicName: account.name, currency, ...brand }
   const [{ data: packages }, { data: types }] = await Promise.all([
     s.package_ids.length ? supabase.from('packages').select('id, name, price_cents, session_count').eq('account_id', account.id).in('id', s.package_ids) : Promise.resolve({ data: [] }),
     s.appointment_type_ids.length
@@ -47,6 +53,7 @@ export default defineEventHandler(async (event) => {
   return {
     enabled: true,
     clinicName: account.name,
+    currency,
     ...brand,
     amountsCents: s.amounts_cents,
     allowCustomAmount: s.allow_custom_amount,

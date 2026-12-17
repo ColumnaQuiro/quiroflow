@@ -10,7 +10,7 @@
 // a 375 px chart. Left out: the PDF button (no PDF on the app yet). The
 // breakdown hint still names Billing -> Services, which is where it is set
 // up, on the web -- the app has no settings to link to.
-import { formatEur } from '../../../utils/billing'
+import { formatMoney } from '../../../utils/money'
 import { classifyPaymentForFilter, practitionerForPayment } from '../../../utils/incomeAttribution'
 import { isReceipt } from '../../../utils/paymentReceipts'
 import { Line, Bar } from 'vue-chartjs'
@@ -63,7 +63,7 @@ const patients = ref<PatientRow[]>([])
 const teamMembers = ref<TeamMemberRow[]>([])
 
 function eur(cents: number) {
-  return `${formatEur(cents)}`
+  return `${formatMoney(cents)}`
 }
 
 // The period's payments and invoices, each carrying what the page reads off
@@ -324,7 +324,7 @@ const revenueByMonth = computed(() => {
 })
 const revenueChartData = computed(() => ({
   labels: monthKeys.value.map(monthLabel),
-  datasets: [{ label: t('Revenue (€)', 'Ingresos (€)'), data: revenueByMonth.value, borderColor: '#4f46e5', backgroundColor: '#4f46e5', tension: 0.3 }],
+  datasets: [{ label: withCurrencySymbol(t('Revenue (€)', 'Ingresos (€)')), data: revenueByMonth.value, borderColor: '#4f46e5', backgroundColor: '#4f46e5', tension: 0.3 }],
 }))
 const lineChartOptions = { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
 
@@ -338,7 +338,7 @@ const byMethod = computed(() => {
 const methodChartData = computed(() => ({
   // The label the clinic chose, not the stored key.
   labels: byMethod.value.map((m) => labelForMethod(m.method)),
-  datasets: [{ label: t('Revenue (€)', 'Ingresos (€)'), data: byMethod.value.map((m) => m.cents / 100), backgroundColor: '#4f46e5' }],
+  datasets: [{ label: withCurrencySymbol(t('Revenue (€)', 'Ingresos (€)')), data: byMethod.value.map((m) => m.cents / 100), backgroundColor: '#4f46e5' }],
 }))
 const barChartOptions = { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
 
@@ -417,7 +417,7 @@ function lineLabel(li: LineItemRow): string {
 }
 
 const byServiceHint = computed(() =>
-  t('e.g. "Primera Visita €600, Informe €6,000" — set up under Billing → Services.', 'p. ej. "Primera Visita 600 €, Informe 6.000 €" — configúralo en Facturación → Servicios.'),
+  withCurrencySymbol(t('e.g. "Primera Visita €600, Informe €6,000" — set up under Billing → Services.', 'p. ej. "Primera Visita 600 €, Informe 6.000 €" — configúralo en Facturación → Servicios.')),
 )
 
 const byService = computed(() => {

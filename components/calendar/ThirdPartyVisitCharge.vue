@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { coverWarnings, coverWarningText, eurosToCents } from '~/utils/thirdParties'
 
 // Charging a visit to a third party -- a mutua, a medico-legal case, a company
@@ -206,7 +206,7 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
     <div class="flex items-center justify-between gap-2">
       <p class="text-[13px] text-ink-700">
         <span class="font-normal text-ink-900">{{ tpName(charge.third_party_id) }}</span>
-        {{ t('pays', 'paga') }} <span class="tabular-nums font-normal text-ink-900" data-cy="tp-visit-charge-amount">{{ formatEur(charge.amount_cents) }}</span>
+        {{ t('pays', 'paga') }} <span class="tabular-nums font-normal text-ink-900" data-cy="tp-visit-charge-amount">{{ formatMoney(charge.amount_cents) }}</span>
       </p>
       <span
         class="rounded-ctlSm px-1.5 py-0.5 text-xs font-normal"
@@ -251,11 +251,11 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
       <p v-for="w in warnings" :key="w" data-cy="tp-visit-warning" class="rounded-ctl bg-warning-bg px-2 py-1 text-[12.5px] font-normal text-warning-text">{{ w }}</p>
       <div class="flex flex-wrap gap-3">
         <div>
-          <label class="block text-xs font-normal text-ink-700" for="tp-visit-tp-amount">{{ t('Third party pays (€)', 'Paga el tercero (€)') }}</label>
+          <label class="block text-xs font-normal text-ink-700" for="tp-visit-tp-amount">{{ withCurrencySymbol(t('Third party pays (€)', 'Paga el tercero (€)')) }}</label>
           <input id="tp-visit-tp-amount" v-model="tpAmount" data-cy="tp-visit-tp-amount" type="text" inputmode="decimal" :class="field" class="!w-28" />
         </div>
         <div>
-          <label class="block text-xs font-normal text-ink-700" for="tp-visit-patient-amount">{{ t('Patient pays (€)', 'Paga el paciente (€)') }}</label>
+          <label class="block text-xs font-normal text-ink-700" for="tp-visit-patient-amount">{{ withCurrencySymbol(t('Patient pays (€)', 'Paga el paciente (€)')) }}</label>
           <input id="tp-visit-patient-amount" v-model="patientAmount" data-cy="tp-visit-patient-amount" type="text" inputmode="decimal" :class="field" class="!w-28" />
         </div>
       </div>

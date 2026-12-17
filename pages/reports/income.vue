@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { classifyPaymentForFilter, practitionerForPayment } from '~/utils/incomeAttribution'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { Bar } from 'vue-chartjs'
@@ -48,7 +48,7 @@ const patients = ref<PatientRow[]>([])
 const teamMembers = ref<TeamMemberRow[]>([])
 
 function eur(cents: number) {
-  return `${formatEur(cents)}`
+  return `${formatMoney(cents)}`
 }
 
 // The period's payments and invoices, each carrying what the page reads off
@@ -306,7 +306,7 @@ const revenueByMonth = computed(() => {
 const revenueChartData = computed(() => ({
   labels: monthKeys.value.map(monthLabel),
   // Grey bars, this month in ink; the figure shows on hover.
-  datasets: [{ label: t('Revenue (€)', 'Ingresos (€)'), data: revenueByMonth.value, backgroundColor: periodBarColor(monthKeys.value.indexOf(monthKey(new Date().toISOString()))), borderRadius: 3, maxBarThickness: 56 }],
+  datasets: [{ label: withCurrencySymbol(t('Revenue (€)', 'Ingresos (€)')), data: revenueByMonth.value, backgroundColor: periodBarColor(monthKeys.value.indexOf(monthKey(new Date().toISOString()))), borderRadius: 3, maxBarThickness: 56 }],
 }))
 const monthChartOptions = { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
 
@@ -322,7 +322,7 @@ const methodChartData = computed(() => ({
   // "card, cash, other" whatever a clinic had named them, and a clinic with
   // 'transfer' and 'bizum' would have read those raw too.
   labels: byMethod.value.map((m) => labelForMethod(m.method)),
-  datasets: [{ label: t('Revenue (€)', 'Ingresos (€)'), data: byMethod.value.map((m) => m.cents / 100), backgroundColor: chartColor('ink-900'), borderRadius: 3, maxBarThickness: 56 }],
+  datasets: [{ label: withCurrencySymbol(t('Revenue (€)', 'Ingresos (€)')), data: byMethod.value.map((m) => m.cents / 100), backgroundColor: chartColor('ink-900'), borderRadius: 3, maxBarThickness: 56 }],
 }))
 const barChartOptions = { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
 
@@ -404,7 +404,7 @@ function lineLabel(li: LineItemRow): string {
 }
 
 const byServiceHint = computed(() =>
-  t('e.g. "Primera Visita €600, Informe €6,000" — set up under Billing → Services.', 'p. ej. "Primera Visita 600 €, Informe 6.000 €" — configúralo en Facturación → Servicios.'),
+  withCurrencySymbol(t('e.g. "Primera Visita €600, Informe €6,000" — set up under Billing → Services.', 'p. ej. "Primera Visita 600 €, Informe 6.000 €" — configúralo en Facturación → Servicios.')),
 )
 
 const byService = computed(() => {

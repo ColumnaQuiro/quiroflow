@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import { facturaTaxFor } from '~/utils/facturaTax'
 import { bonoPaymentDescription } from '~/utils/billingDescriptions'
 import { invoiceConceptFor } from '~/utils/invoiceConcept'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // The server-side twin of useFacturas(). Money can also arrive without anyone
 // at a screen -- a Stripe autopay instalment on a bono, a membership renewal --
@@ -37,8 +38,8 @@ export async function issueFacturaServer(
   // (utils/invoiceConcept.ts), the same lookup the desk makes in useFacturas().
   if (input.purpose === 'bono' && input.bono) {
     const { priceCents, sessionsTotal, installment } = input.bono
-    const packageName = await invoiceConceptFor(supabase, input.accountId, 'bono', input.bono.packageName)
-    description = bonoPaymentDescription(packageName, input.amountCents, priceCents, sessionsTotal, installment)
+    const [packageName, currency] = await Promise.all([invoiceConceptFor(supabase, input.accountId, 'bono', input.bono.packageName), accountCurrency(supabase, input.accountId)])
+    description = bonoPaymentDescription(packageName, input.amountCents, priceCents, sessionsTotal, installment, currency)
   } else if (input.serviceName) {
     description = input.purpose === 'visit' ? await invoiceConceptFor(supabase, input.accountId, 'service', input.serviceName) : input.serviceName
   } else if (input.purpose === 'on_account') {

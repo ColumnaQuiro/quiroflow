@@ -64,7 +64,7 @@ const interval = computed(() => {
     </template>
     <template v-else-if="plan.payment_kind === 'membership'">
       <template v-if="membership">
-        {{ t('membership', 'membresía') }} «{{ membership.membership_name }}» · {{ formatEur(membership.price_cents) }}{{ interval }}
+        {{ t('membership', 'membresía') }} «{{ membership.membership_name }}» · {{ formatMoney(membership.price_cents) }}{{ interval }}
         <span v-if="membership.status !== 'active'" class="text-warning-text">· {{ t('not active', 'no activa') }}</span>
       </template>
       <template v-else>{{ t('a membership that no longer exists', 'una membresía que ya no existe') }}</template>

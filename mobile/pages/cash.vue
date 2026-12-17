@@ -24,7 +24,7 @@
 // the cash on gets its shift inserted, already closed. Once closed, the same
 // day or late, it only reads. Today's screen points at a recent day left
 // unclosed (utils/calendarList listDayCloseState's rule).
-import { formatEur } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
 import { isReceipt } from '../../utils/paymentReceipts'
 import { cashDifferenceCents, expectedCashCents, freeForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
 
@@ -518,7 +518,7 @@ async function closeDayLate(key: string) {
               <div class="rounded-card border border-line bg-surface">
                 <div v-for="m in paidByMethod" :key="m.method" class="flex min-h-11 items-center gap-3 border-b border-line-row px-3.5 last:border-b-0">
                   <span class="flex-1 text-[14px] font-normal text-ink-900">{{ METHOD_LABEL[m.method] ?? m.method }}</span>
-                  <span class="tabular-nums text-[14px] text-ink-900">{{ formatEur(m.cents) }}</span>
+                  <span class="tabular-nums text-[14px] text-ink-900">{{ formatMoney(m.cents) }}</span>
                 </div>
                 <div v-if="!paidByMethod.length" class="flex min-h-11 items-center border-b border-line-row px-3.5 text-[13.5px] text-ink-muted last:border-b-0">{{ pastKey ? t('Nothing was taken that day.', 'Ese día no se cobró nada.') : t('Nothing taken yet.', 'Aún no se ha cobrado nada.') }}</div>
                 <div v-if="bonoSessions" class="flex min-h-11 items-center gap-3 border-b border-line-row px-3.5 last:border-b-0" data-cy="cash-bono-sessions">
@@ -527,10 +527,10 @@ async function closeDayLate(key: string) {
                 </div>
                 <div v-for="m in settledWithoutMoney" :key="m.method" class="flex min-h-11 items-center gap-3 border-b border-line-row px-3.5 last:border-b-0">
                   <span class="flex-1 text-[13.5px] text-ink-muted">{{ METHOD_LABEL[m.method] ?? m.method }} · {{ t('no money in', 'sin entrada de dinero') }}</span>
-                  <span class="tabular-nums text-[13.5px] text-ink-muted">{{ formatEur(m.cents) }}</span>
+                  <span class="tabular-nums text-[13.5px] text-ink-muted">{{ formatMoney(m.cents) }}</span>
                 </div>
               </div>
-              <p class="px-1 pt-1.5 text-[12px] text-ink-faint" data-cy="cash-collected">{{ t(`Total taken ${formatEur(totalCollected)} · charged ${formatEur(invoicedCents)}`, `Total cobrado ${formatEur(totalCollected)} · cargado ${formatEur(invoicedCents)}`) }}</p>
+              <p class="px-1 pt-1.5 text-[12px] text-ink-faint" data-cy="cash-collected">{{ t(`Total taken ${formatMoney(totalCollected)} · charged ${formatMoney(invoicedCents)}`, `Total cobrado ${formatMoney(totalCollected)} · cargado ${formatMoney(invoicedCents)}`) }}</p>
             </section>
 
             <section v-if="unpaid.length" class="rounded-card border border-line bg-surface px-3.5 py-3" data-cy="cash-unpaid">
@@ -544,10 +544,10 @@ async function closeDayLate(key: string) {
             <!-- Efectivo de hoy: only what came in today, no float -->
             <section class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-3.5 py-3" data-cy="cash-drawer">
               <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ pastKey ? t("That day's cash", 'Efectivo de ese día') : t("Today's cash", 'Efectivo de hoy') }}</p>
-              <div class="flex items-center gap-3 text-[14px] text-ink-900"><span class="flex-1">{{ t('Taken in cash', 'Cobrado en efectivo') }}</span><span class="tabular-nums">{{ formatEur(cashPaymentsCents) }}</span></div>
-              <div v-if="movementsIn" class="flex items-center gap-3 text-[14px] text-ink-muted"><span class="flex-1">{{ t('Put in', 'Entradas') }}</span><span class="tabular-nums">{{ formatEur(movementsIn) }}</span></div>
-              <div v-if="movementsOut" class="flex items-center gap-3 text-[14px] text-ink-muted"><span class="flex-1">{{ t('Taken out', 'Salidas') }}</span><span class="tabular-nums">-{{ formatEur(movementsOut) }}</span></div>
-              <div v-if="movementsIn || movementsOut || !countCash || pastClosed" class="flex items-center gap-3 text-[14px] font-normal text-ink-900"><span class="flex-1">{{ t('Should be there', 'Debería haber') }}</span><span class="tabular-nums" data-cy="cash-expected">{{ formatEur(expectedToday) }}</span></div>
+              <div class="flex items-center gap-3 text-[14px] text-ink-900"><span class="flex-1">{{ t('Taken in cash', 'Cobrado en efectivo') }}</span><span class="tabular-nums">{{ formatMoney(cashPaymentsCents) }}</span></div>
+              <div v-if="movementsIn" class="flex items-center gap-3 text-[14px] text-ink-muted"><span class="flex-1">{{ t('Put in', 'Entradas') }}</span><span class="tabular-nums">{{ formatMoney(movementsIn) }}</span></div>
+              <div v-if="movementsOut" class="flex items-center gap-3 text-[14px] text-ink-muted"><span class="flex-1">{{ t('Taken out', 'Salidas') }}</span><span class="tabular-nums">-{{ formatMoney(movementsOut) }}</span></div>
+              <div v-if="movementsIn || movementsOut || !countCash || pastClosed" class="flex items-center gap-3 text-[14px] font-normal text-ink-900"><span class="flex-1">{{ t('Should be there', 'Debería haber') }}</span><span class="tabular-nums" data-cy="cash-expected">{{ formatMoney(expectedToday) }}</span></div>
               <template v-if="countCash && !pastClosed">
                 <label class="flex items-center gap-3 text-[14px] font-normal text-ink-900">
                   <span class="flex-1">{{ t('What you counted', 'Lo que has contado') }}</span>
@@ -556,7 +556,7 @@ async function closeDayLate(key: string) {
                 <div class="h-px bg-line-row" />
                 <div v-if="differenceCents !== null" class="flex items-center gap-3 text-[14px] font-normal" :class="differenceCents === 0 ? 'text-success-text' : 'text-danger-text'" data-cy="cash-difference">
                   <span class="flex-1">{{ differenceCents === 0 ? t('It adds up', 'Cuadra') : differenceCents < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran') }}</span>
-                  <span class="tabular-nums">{{ formatEur(Math.abs(differenceCents)) }}</span>
+                  <span class="tabular-nums">{{ formatMoney(Math.abs(differenceCents)) }}</span>
                 </div>
                 <p class="text-[12px] leading-snug text-ink-muted">{{ pastKey ? t('Only what came in that day, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.', 'Solo lo que entró ese día, sin el cambio que ya estaba en el cajón. Sale si la clínica tiene encendido «Cuadrar el efectivo al cerrar».') : t('Only what came in today, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.', 'Solo lo que ha entrado hoy, sin el cambio que ya estaba en el cajón. Sale si la clínica tiene encendido «Cuadrar el efectivo al cerrar».') }}</p>
               </template>
@@ -572,7 +572,7 @@ async function closeDayLate(key: string) {
                   </button>
                 </div>
                 <div class="flex gap-2">
-                  <input v-model="amount" type="text" inputmode="decimal" :placeholder="t('Amount €', 'Importe €')" class="h-11 w-28 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-amount" />
+                  <input v-model="amount" type="text" inputmode="decimal" :placeholder="withCurrencySymbol(t('Amount €', 'Importe €'))" class="h-11 w-28 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-amount" />
                   <input v-model="note" type="text" :placeholder="t('Note, e.g. bank drop', 'Nota, p. ej. ingreso en banco')" class="h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-note" />
                 </div>
                 <AppButton variant="primary" type="submit" :disabled="saving" data-cy="cash-add">{{ saving ? t('Saving…', 'Guardando…') : t('Add', 'Añadir') }}</AppButton>
@@ -580,7 +580,7 @@ async function closeDayLate(key: string) {
               <ul v-if="movements.length" class="space-y-1 border-t border-line-row pt-2" data-cy="cash-movements">
                 <li v-for="m in movements" :key="m.id" class="flex justify-between gap-3 text-[12.5px] text-ink-muted">
                   <span class="min-w-0 truncate">{{ hhmm(m.created_at) }} · {{ m.type === 'cash_in' ? t('In', 'Entrada') : t('Out', 'Salida') }}<template v-if="m.note"> · {{ m.note }}</template></span>
-                  <span class="shrink-0 tabular-nums">{{ m.type === 'cash_out' ? '-' : '' }}{{ formatEur(m.amount_cents) }}</span>
+                  <span class="shrink-0 tabular-nums">{{ m.type === 'cash_out' ? '-' : '' }}{{ formatMoney(m.amount_cents) }}</span>
                 </li>
               </ul>
             </section>

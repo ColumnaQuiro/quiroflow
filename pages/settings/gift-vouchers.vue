@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { parseEurosToCents } from '~/utils/appointmentTypes'
 
 // Bonos regalo: what the clinic sells as a gift on its public page
@@ -228,8 +228,8 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                 <span class="w-[150px] shrink-0 text-ink-900">{{ t('Fixed amounts', 'Importes fijos') }}</span>
                 <div class="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
                   <span v-for="c in settings.amounts_cents" :key="c" class="inline-flex items-center tabular-nums text-ink-900" data-cy="gift-amount">
-                    {{ formatEur(c) }}
-                    <button type="button" class="ml-0.5 flex h-7 w-7 items-center justify-center rounded-ctl text-ink-faint3 hover:bg-surface-subtle hover:text-ink-900 touch:h-10 touch:w-10" :aria-label="t(`Remove ${formatEur(c)}`, `Quitar ${formatEur(c)}`)" :title="t('Remove', 'Quitar')" @click="removeAmount(c)">
+                    {{ formatMoney(c) }}
+                    <button type="button" class="ml-0.5 flex h-7 w-7 items-center justify-center rounded-ctl text-ink-faint3 hover:bg-surface-subtle hover:text-ink-900 touch:h-10 touch:w-10" :aria-label="t(`Remove ${formatMoney(c)}`, `Quitar ${formatMoney(c)}`)" :title="t('Remove', 'Quitar')" @click="removeAmount(c)">
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
                     </button>
                   </span>
@@ -243,7 +243,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                 <span id="gift-custom-label" class="w-[150px] shrink-0 text-ink-900">{{ t('Another amount', 'Otro importe') }}</span>
                 <span class="flex items-center gap-3">
                   <UiSwitch tone="ink" :model-value="settings.allow_custom_amount" aria-labelledby="gift-custom-label" data-cy="gift-custom" @update:model-value="setCustom" />
-                  <span class="text-[13px] text-ink-500">{{ t('From 20 to 300 €', 'De 20 a 300 €') }}</span>
+                  <span class="text-[13px] text-ink-500">{{ withCurrencySymbol(t('From 20 to 300 €', 'De 20 a 300 €')) }}</span>
                 </span>
               </div>
               <div class="border-t border-line-row" />
@@ -262,7 +262,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <p v-if="!giftables.length" :class="[row, 'text-[13.5px] text-ink-500']">{{ t('No appointment types or bonos yet.', 'Todavía no hay tipos de cita ni bonos.') }}</p>
               <div v-for="g in shownGiftables" :key="g.key" :class="row" data-cy="gift-item" :data-name="g.name">
                 <span :id="`gift-${g.key}`" class="min-w-0 flex-1 text-ink-900">
-                  {{ g.name }} <span class="text-[13px] text-ink-500">· {{ g.noPrice ? t('no price', 'sin precio') : formatEur(g.cents) }}</span>
+                  {{ g.name }} <span class="text-[13px] text-ink-500">· {{ g.noPrice ? t('no price', 'sin precio') : formatMoney(g.cents) }}</span>
                 </span>
                 <UiSwitch
                   tone="ink"
@@ -309,7 +309,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                 <tbody>
                   <tr v-for="v in vouchers" :key="v.id" data-cy="gift-row">
                     <td :class="td" class="font-mono text-[13px] text-ink-500">{{ v.code }}</td>
-                    <td :class="td">{{ v.kind === 'amount' ? formatEur(v.value_cents) : v.item_name }}</td>
+                    <td :class="td">{{ v.kind === 'amount' ? formatMoney(v.value_cents) : v.item_name }}</td>
                     <td :class="td">{{ v.to_name }}</td>
                     <td :class="td">{{ v.from_name }}</td>
                     <td :class="td">

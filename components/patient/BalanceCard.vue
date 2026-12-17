@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 // Balance, bonos and care plan -- lifted out of mobile's PatientHome so the
 // web portal shows them too. usePatientFinancialSummary already lives in
 // the root app and works in both.
@@ -27,7 +27,7 @@ const amountDueCents = computed(() => outstandingCents.value)
         <div v-if="creditLedgerCents + bonoValueCents > 0 || amountDueCents > 0" class="flex flex-wrap items-center gap-2">
           <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" />
           <span v-if="amountDueCents > 0" class="rounded-pill bg-danger-bg px-2 py-0.5 text-[12.5px] font-normal text-danger-text">
-            {{ t(`${formatEur(amountDueCents)} due`, `${formatEur(amountDueCents)} pendiente`) }}
+            {{ t(`${formatMoney(amountDueCents)} due`, `${formatMoney(amountDueCents)} pendiente`) }}
           </span>
         </div>
         <p v-else class="text-[13px] text-ink-muted">{{ t('Balance is settled.', 'No tienes saldo pendiente.') }}</p>

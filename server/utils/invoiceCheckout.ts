@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { stripeClientFor } from '~/server/utils/stripe'
+import { currencyForRegion, stripeCurrency } from '~/utils/money'
 
 // A Stripe-hosted Checkout page for what is still owed on one unpaid invoice:
 // the patient's own "Pagar" in the portal and the app, and the payment link
@@ -30,12 +31,12 @@ export async function invoiceCheckoutUrl(
   const service = serverSupabaseServiceRole<Database>(event)
   const { data: payments } = await service.from('payments').select('amount_cents').eq('invoice_id', invoice.id)
   const remainingCents = invoice.total_cents - (payments ?? []).reduce((sum, p) => sum + p.amount_cents, 0)
-  // Stripe's minimum charge in euros.
+  // Stripe's minimum charge, in euros and in dollars alike.
   if (remainingCents < 50) throw createError({ statusCode: 400, statusMessage: 'This invoice is already settled.' })
 
   const { data: account } = await service
     .from('accounts')
-    .select('id, name, stripe_connect_account_id, stripe_publishable_key')
+    .select('id, name, region, stripe_connect_account_id, stripe_publishable_key')
     .eq('id', invoice.account_id)
     .maybeSingle()
   if (!account?.stripe_publishable_key) {
@@ -51,7 +52,7 @@ export async function invoiceCheckoutUrl(
       line_items: [
         {
           quantity: 1,
-          price_data: { currency: 'eur', unit_amount: remainingCents, product_data: { name: `${account.name} · ${invoice.invoice_number}` } },
+          price_data: { currency: stripeCurrency(currencyForRegion(account.region)), unit_amount: remainingCents, product_data: { name: `${account.name} · ${invoice.invoice_number}` } },
         },
       ],
       payment_intent_data: { metadata: { invoice_id: invoice.id, account_id: account.id, source: 'patient_pay' } },

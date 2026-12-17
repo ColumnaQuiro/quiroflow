@@ -17,7 +17,8 @@
 // which is honest about what it knows.
 defineProps<{ code: string; width?: number }>()
 
-const DRAWN = ['ES', 'PT', 'BR', 'FR', 'IT', 'DE', 'GB']
+// 'EU' is not a country: it is the sign-up's "Europe" region (accounts.region).
+const DRAWN = ['ES', 'PT', 'BR', 'FR', 'IT', 'DE', 'GB', 'US', 'EU']
 </script>
 
 <template>
@@ -61,6 +62,18 @@ const DRAWN = ['ES', 'PT', 'BR', 'FR', 'IT', 'DE', 'GB']
         <path d="M0 0L20 14M20 0L0 14" stroke="#C8102E" stroke-width="1.6" />
         <path d="M10 0V14M0 7H20" stroke="#FFFFFF" stroke-width="4.6" />
         <path d="M10 0V14M0 7H20" stroke="#C8102E" stroke-width="2.6" />
+      </template>
+      <template v-else-if="code === 'US'">
+        <rect width="20" height="14" fill="#FFFFFF" />
+        <g fill="#B22234">
+          <rect y="0" width="20" height="1.08" /><rect y="2.15" width="20" height="1.08" /><rect y="4.31" width="20" height="1.08" /><rect y="6.46" width="20" height="1.08" />
+          <rect y="8.62" width="20" height="1.08" /><rect y="10.77" width="20" height="1.08" /><rect y="12.92" width="20" height="1.08" />
+        </g>
+        <rect width="8.4" height="7.54" fill="#3C3B6E" />
+      </template>
+      <template v-else-if="code === 'EU'">
+        <rect width="20" height="14" fill="#003399" />
+        <g fill="#FFCC00"><circle cx="10.00" cy="2.70" r="0.62" /><circle cx="12.15" cy="3.28" r="0.62" /><circle cx="13.72" cy="4.85" r="0.62" /><circle cx="14.30" cy="7.00" r="0.62" /><circle cx="13.72" cy="9.15" r="0.62" /><circle cx="12.15" cy="10.72" r="0.62" /><circle cx="10.00" cy="11.30" r="0.62" /><circle cx="7.85" cy="10.72" r="0.62" /><circle cx="6.28" cy="9.15" r="0.62" /><circle cx="5.70" cy="7.00" r="0.62" /><circle cx="6.28" cy="4.85" r="0.62" /><circle cx="7.85" cy="3.28" r="0.62" /></g>
       </template>
     </svg>
     <span

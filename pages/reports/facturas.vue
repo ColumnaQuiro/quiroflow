@@ -3,7 +3,7 @@ import Papa from 'papaparse'
 import { computePresetRange, rangeBounds } from '~/composables/useDateRangePresets'
 import { fetchAllRows } from '~/composables/useFetchAllRows'
 import { normalizeSearchTerm } from '~/utils/searchText'
-import { formatEur } from '~/utils/billing'
+import { formatMoney } from '~/utils/money'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { facturaBookRows, ivaSummary, KIND_ES, type GestoriaFactura } from '~/utils/gestoriaExport'
 
@@ -227,13 +227,13 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
           <p v-if="kindCount('rectificativa')" class="text-[12px] text-ink-faint2">{{ t(`${kindCount('rectificativa')} corrective`, `${kindCount('rectificativa')} rectificativas`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Tax base', 'Base imponible')" :loading="loading">
-          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-base">{{ formatEur(summary.total.baseCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-base">{{ formatMoney(summary.total.baseCents) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('IVA', 'IVA')" :loading="loading">
-          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-iva">{{ formatEur(summary.total.cuotaCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-iva">{{ formatMoney(summary.total.cuotaCents) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Total', 'Total')" :loading="loading">
-          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-total">{{ formatEur(summary.total.totalCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-total">{{ formatMoney(summary.total.totalCents) }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('net of corrective facturas', 'descontadas las rectificativas') }}</p>
         </ReportsStat>
       </div>
@@ -254,9 +254,9 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
               <tr v-for="l in summary.lines" :key="l.key">
                 <td :class="td">{{ l.label }}</td>
                 <td :class="td">{{ l.count }}</td>
-                <td :class="td">{{ formatEur(l.baseCents) }}</td>
-                <td :class="td">{{ formatEur(l.cuotaCents) }}</td>
-                <td :class="td">{{ formatEur(l.totalCents) }}</td>
+                <td :class="td">{{ formatMoney(l.baseCents) }}</td>
+                <td :class="td">{{ formatMoney(l.cuotaCents) }}</td>
+                <td :class="td">{{ formatMoney(l.totalCents) }}</td>
               </tr>
             </tbody>
           </table>
@@ -354,9 +354,9 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
                   <NuxtLink :to="`/patients/${r.patient_id}?tab=billing`" class="block max-w-[220px] truncate hover:underline" :title="recipientOf(r) || undefined">{{ recipientOf(r) || '—' }}</NuxtLink>
                 </td>
                 <td :class="td" class="tabular-nums">{{ nifOf(r) }}</td>
-                <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="tabular-nums">{{ formatEur(r.tax_base_cents ?? r.amount_cents) }}</td>
-                <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="tabular-nums">{{ formatEur(r.tax_amount_cents ?? 0) }} <span class="text-ink-muted">{{ rateOf(r) }}</span></td>
-                <td :class="[td, r.annulled_at ? 'line-through text-ink-faint' : 'text-ink-900']" class="tabular-nums font-normal">{{ formatEur(r.amount_cents) }}</td>
+                <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="tabular-nums">{{ formatMoney(r.tax_base_cents ?? r.amount_cents) }}</td>
+                <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="tabular-nums">{{ formatMoney(r.tax_amount_cents ?? 0) }} <span class="text-ink-muted">{{ rateOf(r) }}</span></td>
+                <td :class="[td, r.annulled_at ? 'line-through text-ink-faint' : 'text-ink-900']" class="tabular-nums font-normal">{{ formatMoney(r.amount_cents) }}</td>
                 <td :class="td" data-cy="facturas-row-method">{{ r.payments?.method ? labelFor(r.payments.method) : '—' }}</td>
                 <td v-if="hasAeat" :class="td" data-cy="facturas-row-aeat" :data-aeat="aeatStates.get(r.id)?.state ?? ''" :title="aeatTitle(r)">
                   <span v-if="aeatStates.get(r.id)?.state" class="inline-flex items-center gap-1.5" :class="aeatStates.get(r.id)?.state === 'rejected' ? 'text-danger-text' : aeatStates.get(r.id)?.state === 'pending' ? 'text-ink-500' : 'text-ink-700'">

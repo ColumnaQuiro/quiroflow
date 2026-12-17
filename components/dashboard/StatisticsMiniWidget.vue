@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEurFromAmount } from '../../utils/billing'
+import { formatMoneyFromAmount } from '../../utils/money'
 import { averageVisitValueCents, visitValues, type VisitInvoiceRow, type VisitSessionRow } from '../../utils/visitValue'
 import type { DateRange } from '../../composables/useDateRangePresets'
 
@@ -104,7 +104,7 @@ const retentionRate = computed(() => {
     </li>
     <li class="flex items-center justify-between py-1.5">
       <span class="text-ink-700">{{ t('Average income per visit', 'Ingreso medio por visita') }}</span>
-      <span class="tabular-nums text-[12.5px] text-ink-900">{{ incomePerVisitCents !== null ? formatEurFromAmount(incomePerVisitCents / 100) : '—' }}</span>
+      <span class="tabular-nums text-[12.5px] text-ink-900">{{ incomePerVisitCents !== null ? formatMoneyFromAmount(incomePerVisitCents / 100) : '—' }}</span>
     </li>
     <li class="flex items-center justify-between py-1.5">
       <!-- What retentionRate measures: of the patients seen in the period,

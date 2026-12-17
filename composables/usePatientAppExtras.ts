@@ -63,7 +63,9 @@ export function usePatientAppExtras() {
       state.value = { key, loaded: true, features: {}, review: { ...EMPTY_REVIEW }, banners: state.value.key === key ? state.value.banners : [], clinicTypes: state.value.key === key ? state.value.clinicTypes : null }
       return
     }
-    const raw = data as { features?: Record<string, unknown>; review?: Record<string, unknown>; banners?: PatientAppBanner[]; clinic_types?: string[] | null }
+    const raw = data as { features?: Record<string, unknown>; review?: Record<string, unknown>; banners?: PatientAppBanner[]; clinic_types?: string[] | null; region?: string | null }
+    // The clinic's currency, for every price and balance the patient sees.
+    useMoneyRegion().value = accountRegion(raw.region)
     const r = raw.review ?? {}
     state.value = {
       key,

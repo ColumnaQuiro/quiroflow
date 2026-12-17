@@ -1,4 +1,5 @@
 import { uiLocaleTag, type UiLanguage } from './uiLanguage'
+import { formatMoney } from './money'
 // Money and dates, for the whole app.
 //
 // Every screen that shows a euro amount comes through here. It did not use
@@ -36,18 +37,15 @@ export function withIva(cents: number): number {
   return Math.round(cents * (1 + SUBSCRIPTION_IVA_RATE))
 }
 
-// Note for anyone writing a test against this: Intl puts a NON-BREAKING
-// space before the euro sign, which is correct Spanish typography and stops
-// "€" being orphaned on its own line in a narrow table cell. Cypress's
-// cy.contains() normalises that to a plain space before matching, while
-// .should('contain', …) compares the raw text and does not -- so the two
-// assertion styles need different strings for the same amount.
+/**
+ * An amount in euros, whatever the account's region: for QuiroFlow's OWN
+ * prices -- the subscription, its add-ons, a referral reward -- which are
+ * charged in euros everywhere. A clinic's money (its prices, charges,
+ * balances, reports) goes through formatMoney in utils/money.ts, which is in
+ * the account's currency.
+ */
 export function formatEur(cents: number, opts: { whole?: boolean } = {}): string {
-  // `whole`: rounded to the euro, no decimals -- for a total in a tile or a
-  // chart axis, where "1274 €" reads and "1274,00 €" crowds. Three screens
-  // did this by cutting ",00" off the string, each its own way.
-  if (opts.whole) return Math.round(cents / 100).toLocaleString(LOCALE, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, minimumFractionDigits: 0 })
-  return (cents / 100).toLocaleString(LOCALE, { style: 'currency', currency: 'EUR' })
+  return formatMoney(cents, { ...opts, currency: 'EUR' })
 }
 
 /**
@@ -62,11 +60,7 @@ export function formatPercent(part: number | null | undefined, whole = 100): str
   return `${Math.round((part / whole) * 100)}%`
 }
 
-/**
- * For the few call sites that already hold euros rather than cents -- a
- * per-visit average, an imported balance. Rounds to the cent, which is all a
- * display needs, and keeps them on the same formatter as everything else.
- */
+/** formatEur for a figure already in euros rather than cents. */
 export function formatEurFromAmount(euros: number): string {
   return formatEur(Math.round(euros * 100))
 }

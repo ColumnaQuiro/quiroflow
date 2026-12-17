@@ -38,8 +38,8 @@ describe('clinic types', () => {
   it('starts each kind with what it does not use switched off', () => {
     expect(defaultHiddenModules(['chiropractic'])).toEqual([])
     expect(defaultHiddenModules(['physiotherapy'])).toEqual(['listings'])
-    expect(defaultHiddenModules(['podiatry'])).toEqual(['posture', 'listings'])
-    expect(defaultHiddenModules(['psychology'])).toEqual(['pain', 'exercises', 'posture', 'listings'])
+    expect(defaultHiddenModules(['podiatry'])).toEqual(['posture', 'listings', 'rom'])
+    expect(defaultHiddenModules(['psychology'])).toEqual(['pain', 'exercises', 'posture', 'listings', 'rom'])
     // Several kinds: what any of them uses is on.
     expect(defaultHiddenModules(['psychology', 'physiotherapy'])).toEqual(['listings'])
   })

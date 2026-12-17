@@ -178,7 +178,7 @@ const tabs = computed(() => store.isBlindSpotOnly ? [
   // Pain visit by visit, what was adjusted, posture: "See progress"
   // (progress_access), which "See visit notes" includes.
   // Left out when the clinic has switched off all three (Settings › Clinic type).
-  ...((can('progress_access') || can('visit_notes_access')) && (clinicType.on('pain') || clinicType.on('posture')) ? [{ key: 'progress', label: t('Assessments', 'Valoraciones') }] : []),
+  ...((can('progress_access') || can('visit_notes_access')) && (clinicType.on('pain') || clinicType.on('posture') || clinicType.on('rom')) ? [{ key: 'progress', label: t('Assessments', 'Valoraciones') }] : []),
   // Blind Spot (punto ciego): with the add-on or the Blind Spot plan, under
   // the same permission as Progress. An account that bought only Blind Spot
   // sees just this and the overview (utils/blindSpotPlan.ts).

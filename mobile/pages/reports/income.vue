@@ -30,6 +30,7 @@ interface TeamMemberRow { id: string; full_name: string }
 
 const PATH = '/reports/income'
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 const t = useT()
 const { canOpen, context, reportsPractitionerId } = useReportAccess()
@@ -178,7 +179,7 @@ async function loadNames() {
   namesLoading.value = true
   const [sv, tm, pkg, apptTypes] = await Promise.all([
     supabase.from('services_products').select('id, name'),
-    supabase.from('team_members').select('id, full_name'),
+    teamDir.read(),
     supabase.from('packages').select('id, name'),
     supabase.from('appointment_types').select('id, name'),
   ])

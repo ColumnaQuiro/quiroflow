@@ -300,6 +300,7 @@ async function updatePractice() {
 
   const { error: memberError } = await supabase.from('team_members').update({ full_name: ownerName.value.trim() }).eq('id', store.teamMember!.id)
   if (memberError) return memberError.message
+  invalidateTeamDirectory()
 
   store.reset()
   await store.load()
@@ -524,6 +525,7 @@ async function saveTeam() {
     if (store.teamMember) {
       const { error: memberError } = await supabase.from('team_members').update({ is_practitioner: ownerTreats.value }).eq('id', store.teamMember.id)
       if (memberError) throw memberError
+      invalidateTeamDirectory()
     }
     const pending = colleagues.value.filter((c) => !c.inviteId)
     if (pending.length) {

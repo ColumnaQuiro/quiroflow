@@ -8,6 +8,7 @@ import { MIN_DOCUMENT_PASSWORD_LENGTH, captionRevealsPassword, defaultProtectedC
 const props = defineProps<{ patientId: string }>()
 
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const store = useAccountStore()
 const t = useT()
 const { formatShortDate } = useDates()
@@ -27,7 +28,7 @@ const uploading = ref(false)
 // nobody recognised had no one to ask about it.
 const uploaders = ref<Record<string, string>>({})
 async function loadUploaders() {
-  const { data } = await supabase.from('team_members').select('id, full_name')
+  const { data } = await teamDir.read()
   const map: Record<string, string> = {}
   for (const m of data ?? []) map[m.id] = m.full_name
   uploaders.value = map

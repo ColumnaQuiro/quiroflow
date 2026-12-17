@@ -27,6 +27,7 @@ interface WaitlistRow {
 }
 
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const store = useAccountStore()
 const t = useT()
 const { showToast } = useToast()
@@ -109,7 +110,7 @@ onMounted(async () => {
   const [{ data: types }, { data: members }] = await Promise.all([
     // Archived types are not offered for a new entry (Settings -> Appointment Types).
     supabase.from('appointment_types').select('id, name, sort_order').is('archived_at', null),
-    supabase.from('team_members').select('id, full_name').order('full_name'),
+    teamDir.read(),
   ])
   appointmentTypes.value = orderTypes(types ?? [])
   teamMembers.value = members ?? []

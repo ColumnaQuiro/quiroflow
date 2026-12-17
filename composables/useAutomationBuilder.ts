@@ -151,6 +151,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export function useAutomationBuilder() {
   const t = useT()
   const supabase = useSupabaseClient()
+  const teamDir = useTeamDirectory()
   const store = useAccountStore()
 
   const ruleId = ref<string | null>(null)
@@ -276,7 +277,7 @@ export function useAutomationBuilder() {
   async function loadLookups() {
     const [types, members, roles, memberships, docs, forms, patientTypes, programs, schedules] = await Promise.all([
       supabase.from('appointment_types').select('id, name, archived_at').order('name'),
-      supabase.from('team_members').select('id, full_name, is_practitioner').is('deleted_at', null).order('full_name'),
+      teamDir.read('active'),
       supabase.from('account_roles').select('id, name').order('name'),
       supabase.from('memberships').select('id, name').order('name'),
       // Originals only: an automation names the form, and each patient is

@@ -41,6 +41,7 @@ interface TeamMemberRow { id: string; full_name: string }
 
 const PATH = '/reports/daily-transactions'
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const t = useT()
 const { canOpen, context, reportsPractitionerId } = useReportAccess()
 const { shown } = usePrivacyMode()
@@ -143,7 +144,7 @@ watch(
     load()
     loadFilterOptions()
     ensurePaymentMethodsLoaded()
-    supabase.from('team_members').select('id, full_name').then(({ data }) => { teamMembers.value = data ?? [] })
+    teamDir.read().then(({ data }) => { teamMembers.value = data ?? [] })
   },
   { immediate: true },
 )

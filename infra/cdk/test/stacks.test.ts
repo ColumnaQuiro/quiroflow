@@ -30,7 +30,7 @@ test('both stacks are in eu-west-1, each in its own account', () => {
 test('CloudFront serves the app and clinic subdomains over HTTPS to an HTTPS origin, with a us-east-1 certificate', () => {
   t.prod.hasResourceProperties('AWS::CloudFront::Distribution', {
     DistributionConfig: Match.objectLike({
-      Aliases: ['app.quiroflow.com', '*.quiroflow.com'],
+      Aliases: ['app.quiroflow.com', 'api.quiroflow.com', '*.quiroflow.com'],
       ViewerCertificate: Match.objectLike({ AcmCertificateArn: CERTIFICATE, MinimumProtocolVersion: 'TLSv1.2_2021' }),
       Origins: [Match.objectLike({ DomainName: 'origin.quiroflow.com', CustomOriginConfig: Match.objectLike({ OriginProtocolPolicy: 'https-only' }) })],
       DefaultCacheBehavior: Match.objectLike({ ViewerProtocolPolicy: 'redirect-to-https' }),

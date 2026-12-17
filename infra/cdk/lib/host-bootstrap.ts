@@ -11,7 +11,7 @@ import { HOST, NAMES, ORG } from './config'
 //
 // The interface with the compose files (owned by infra/docker, not here):
 //   /opt/quiroflow/compose/            <- s3://<deploy bucket>/compose/ (synced, --delete)
-//   /opt/quiroflow/compose/compose.yaml   the stack: app, worker, auth, rest, storage, realtime, caddy
+//   /opt/quiroflow/compose/compose.yml    the stack (compose.yaml works too): app, worker, auth, rest, storage, realtime, caddy
 //   /opt/quiroflow/compose/infra.env      from SSM /quiroflow/prod/infra (names this stack created)
 //   /opt/quiroflow/compose/app.env        from Secrets Manager quiroflow/prod/app-env (the app's secrets)
 // Started with `docker compose --env-file infra.env --env-file app.env up -d`.
@@ -34,7 +34,7 @@ set -a; source ./infra.env; set +a
 
 aws s3 sync "s3://$DEPLOY_BUCKET/compose/" . --delete --only-show-errors \\
   --exclude infra.env --exclude app.env
-if [ ! -f compose.yaml ]; then
+if [ ! -f compose.yaml ] && [ ! -f compose.yml ]; then
   echo "quiroflow: no compose bundle at s3://$DEPLOY_BUCKET/compose/ yet; nothing to start."
   exit 0
 fi

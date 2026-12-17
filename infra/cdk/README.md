@@ -57,7 +57,7 @@ no Lambda@Edge and no cross-Region anything.
 | `HostRole` | Read/write on the storage bucket; put/read on backups; read on `deploy/compose/*`; read on its two secrets and the parameter; consume the cron queue; pull from its ECR repo; CloudWatch agent; SSM Session Manager | Least privilege. |
 | `GitHubOidc` and `GitHubDeployRole` | GitHub Actions OIDC (no stored keys) for `ColumnaQuiro/quiroflow` on **tags and `main` only**. It can push the app image, write `compose/` in the deploy bucket, and run **only** the `quiroflow-deploy` SSM document on **only** this host. | A release cannot run arbitrary commands on the host. Pull requests from forks get no token. |
 | `DeployDocument` | SSM command document that runs `/opt/quiroflow/bin/deploy.sh` | |
-| `Edge` (only with `appCertificateArn`) | CloudFront for `app.quiroflow.com` and `*.quiroflow.com`: HTTP/2 and HTTP/3, TLS 1.2 (2021 policy) or newer, Price Class 100. The origin is `origin.quiroflow.com` over HTTPS with a 60 s timeout. Default behaviour: no caching, every viewer header except Host. `/_nuxt/*` is cached with the query string in the key. `/book/*` is cached only as the origin's `Cache-Control` allows, keyed by host, language (es/en/fr) and every query string. Two CloudFront Functions do the rest (see below). | |
+| `Edge` (only with `appCertificateArn`) | CloudFront for `app.quiroflow.com`, `api.quiroflow.com` (the mobile app's Supabase URL) and `*.quiroflow.com`: HTTP/2 and HTTP/3, TLS 1.2 (2021 policy) or newer, Price Class 100. The origin is `origin.quiroflow.com` over HTTPS with a 60 s timeout. Default behaviour: no caching, every viewer header except Host. `/_nuxt/*` is cached with the query string in the key. `/book/*` is cached only as the origin's `Cache-Control` allows, keyed by host, language (es/en/fr) and every query string. Two CloudFront Functions do the rest (see below). | |
 | `AlarmTopic` and 10 alarms | SNS email to hola@quiroflow.com. Host: CPU, memory, disk, system check (with automatic **EC2 recover**), instance check. Database: CPU, free storage, freeable memory. Crons: oldest tick older than 10 min (the worker has stopped), anything in the DLQ. | 10 alarms is the free tier. |
 
 Everything is tagged `project=quiroflow`, `environment=prod`,
@@ -99,10 +99,15 @@ runs at every boot and on every release. It does this:
 1. Writes the parameter's JSON to `/opt/quiroflow/compose/infra.env`. Keys:
    `AWS_REGION`, `APP_URL`, `ORIGIN_HOST`, `STORAGE_BUCKET`, `BACKUPS_BUCKET`,
    `DEPLOY_BUCKET`, `CRON_QUEUE_URL`, `DB_HOST`, `DB_PORT`,
-   `DB_MASTER_SECRET_ID`, `APP_ENV_SECRET_ID`, `ECR_REGISTRY`, `APP_IMAGE`.
+   `DB_MASTER_SECRET_ID`, `APP_ENV_SECRET_ID`, `ECR_REGISTRY`, `APP_IMAGE`,
+   plus the same values under the names `infra/docker/compose.yml` reads:
+   `APP_HOST`, `API_HOST`, `STORAGE_S3_BUCKET`, `REALTIME_DB_HOST`,
+   `REALTIME_DB_PORT`. Values with a password in them (`*_DATABASE_URL`, the
+   JWT keys) belong in the app-env secret, which is read second and wins.
 2. Syncs `s3://quiroflow-prod-deploy-353744712717/compose/` into
    `/opt/quiroflow/compose/` with `--delete`. That folder needs at least
-   `compose.yaml`; with nothing there, deploy.sh exits 0 and does nothing.
+   `compose.yml` (or `compose.yaml`); with neither there, deploy.sh exits 0
+   and does nothing.
 3. Writes the secret `quiroflow/prod/app-env` (a JSON object) to `app.env`,
    one `KEY=value` per line. A value that contains a newline (a PEM key) must
    be stored base64-encoded.
@@ -122,7 +127,13 @@ What the compose stack is expected to do:
   subdomain. The app still sees the viewer's Host, which its ~90
   `getRequestURL(event).origin` call sites need. Only CloudFront can reach
   443, so the header cannot be forged from outside. For the client IP, trust
-  `X-Forwarded-For` from CloudFront's ranges.
+  `X-Forwarded-For` from CloudFront's ranges, or read
+  `CloudFront-Viewer-Address`, which the origin request policy forwards.
+- **One site, two roles:** Caddy serves the single site `origin.quiroflow.com`
+  and chooses between the app and the Supabase API (`api.quiroflow.com`, with
+  Kong's key handling) by `X-Viewer-Host`, not by the TLS name. That keeps
+  Caddy to one certificate, which it can obtain before cutover while
+  `app`/`api` still point at Netlify and Supabase.
 - **Routes:** `/auth/v1`, `/rest/v1`, `/storage/v1` (TUS resumable uploads
   included) and `/realtime/v1` (WebSocket) go to the Supabase services;
   everything else goes to the app.

@@ -24,13 +24,17 @@ export const ORG = {
 export const DOMAINS = {
   /** What people open. CNAME to the distribution, in Netlify DNS. */
   app: 'app.quiroflow.com',
+  /** The Supabase API: the URL the mobile app ships with. */
+  api: 'api.quiroflow.com',
   /**
-   * Everything CloudFront answers for: the app, and each clinic's own
+   * Everything CloudFront answers for: the app; api.quiroflow.com, the
+   * Supabase URL the mobile app ships with (Caddy does Kong's job there);
+   * and each clinic's own
    * subdomain (register-clinic-subdomain was Netlify's per-domain aliases; on
    * AWS a wildcard record and certificate cover them all). A name with its
    * own record in Netlify DNS (www, the marketing site) is not affected.
    */
-  cloudFront: ['app.quiroflow.com', '*.quiroflow.com'],
+  cloudFront: ['app.quiroflow.com', 'api.quiroflow.com', '*.quiroflow.com'] as const,
   /**
    * The EC2 host's own name: an A record in Netlify DNS pointing at the Elastic
    * IP. CloudFront connects to it over HTTPS, and Caddy on the host gets its

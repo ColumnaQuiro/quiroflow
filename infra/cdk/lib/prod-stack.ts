@@ -365,6 +365,15 @@ export class ProdStack extends Stack {
         APP_ENV_SECRET_ID: NAMES.appEnvSecret,
         ECR_REGISTRY: `${this.account}.dkr.ecr.${this.region}.amazonaws.com`,
         APP_IMAGE: appRepository.repositoryUri,
+        // The same values under the names infra/docker/compose.yml reads.
+        // Anything with a password in it (the *_DATABASE_URLs, JWT keys) is
+        // in the app-env secret instead, which is read after this file and
+        // so also overrides any of these.
+        APP_HOST: DOMAINS.app,
+        API_HOST: DOMAINS.api,
+        STORAGE_S3_BUCKET: storageBucket.bucketName,
+        REALTIME_DB_HOST: database.dbInstanceEndpointAddress,
+        REALTIME_DB_PORT: database.dbInstanceEndpointPort,
       }),
     })
     infraConfig.grantRead(hostRole)

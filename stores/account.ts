@@ -189,9 +189,11 @@ export const useAccountStore = defineStore('account', {
       // context, which an await drops.
       const clinicCookie = useCookie<string | null>(CURRENT_CLINIC_STORAGE_KEY, CLINIC_COOKIE_OPTIONS)
       // Same for these: their preference is per-request state (useState),
-      // which is out of reach once the await below has run.
+      // which is out of reach once the await below has run. Reading the
+      // currency's region after it took every server-rendered page down.
       const theme = useTheme()
       const lang = useLang()
+      const moneyRegion = useMoneyRegion()
 
       if (!user.value) {
         this.teamMember = null
@@ -256,7 +258,7 @@ export const useAccountStore = defineStore('account', {
       this.schedulingPolicyFeeCents = account?.scheduling_policy_fee_cents ?? null
       this.defaultPhoneCountry = account?.default_phone_country || 'ES'
       this.region = accountRegion(account?.region)
-      useMoneyRegion().value = this.region
+      moneyRegion.value = this.region
       this.requireTwoFactor = account?.require_two_factor ?? false
       // By name, so the menu and the default clinic are the same on every
       // load -- the bootstrap returns them in no particular order.
@@ -298,7 +300,9 @@ export const useAccountStore = defineStore('account', {
       this.whatsappRecallTemplateName = ''
       this.schedulingPolicyFeeCents = null
       this.region = 'eu'
-      useMoneyRegion().value = 'eu'
+      // Only within a request (or in the browser): a reset after an await on
+      // the server has no state to clear, and useState would throw there.
+      if (tryUseNuxtApp()) useMoneyRegion().value = 'eu'
       this.requireTwoFactor = false
       this.twoFactorGate = null
       this.clinics = []

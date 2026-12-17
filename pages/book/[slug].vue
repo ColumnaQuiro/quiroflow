@@ -1973,7 +1973,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
           <p v-if="giftResult?.redeemed" class="mt-1 text-success-text" data-cy="booking-gift-redeemed">{{ say({ es: `Bono regalo canjeado: ${giftResult.label}. Ya figura a su nombre en la clínica.`, en: `Gift voucher redeemed: ${giftResult.label}. It is now in your name at the clinic.`, fr: `Bon cadeau utilisé : ${giftResult.label}. Il est désormais à votre nom au cabinet.` }) }}</p>
           <p v-else-if="giftResult" class="mt-1 text-danger-text" data-cy="booking-gift-not-redeemed">{{ giftRefusal(giftResult) }}</p>
           <p
-            v-if="info.account.appointment_confirmation_enabled && info.account.appointment_confirmation_channels.includes('email')"
+            v-if="info.account.appointment_confirmation_enabled && info.account.appointment_confirmation_channels.includes('email') && !info.account.appointment_confirmation_channels.includes('whatsapp')"
             class="mt-4 break-words text-xs text-ink-muted"
           >
             {{ say({ es: `Recibirá los detalles de la cita en ${email}.`, en: `You will receive the details at ${email}.`, fr: `Vous recevrez les détails à ${email}.` }) }}

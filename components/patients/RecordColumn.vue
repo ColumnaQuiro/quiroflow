@@ -170,6 +170,12 @@ const notices = computed<Notice[]>(() => {
   // A sample patient is do-not-contact by construction (20261214074836_sample_data.sql): say why, not alarm.
   if (p.do_not_contact && sampleData.isSample(p.id)) out.push({ key: 'dnc', text: t('Sample patient: never contacted', 'Paciente de ejemplo: nunca se le contacta') })
   else if (p.do_not_contact) out.push({ key: 'dnc', tone: 'danger', text: t('Do not contact', 'No contactar') })
+  // Not an alarm: staff still call them. Said here because the setting itself
+  // lives two clicks away, in Edit details (utils/channels.ts).
+  else {
+    const noAuto = noAutoMessagesLabel(p.reminder_channel, p.confirmation_channel)
+    if (noAuto) out.push({ key: 'no-auto', text: t(noAuto[0], noAuto[1]), cy: 'record-no-auto-messages' })
+  }
   if (o && !failed.value) {
     if (o.next_appointment) {
       const a = o.next_appointment

@@ -298,8 +298,8 @@ export function quirohiroPatientRow(c: QuirohiroContact, s: Pick<QuirohiroSnapsh
       tags: [...new Set((c.tags ?? []).map(clean).filter(Boolean))],
       // "Do not disturb" turns off what QuiroFlow would send on its own.
       // Always both keys: a bulk insert sends NULL for a key only some rows carry.
-      reminder_channel: c.dnd ? 'none' : 'sms',
-      confirmation_channel: c.dnd ? 'none' : 'sms',
+      reminder_channel: c.dnd ? 'none' : 'whatsapp',
+      confirmation_channel: c.dnd ? 'none' : 'whatsapp',
     },
     clinical,
     practitioner: quirohiroUserName(users.get(c.assignedTo ?? '')),

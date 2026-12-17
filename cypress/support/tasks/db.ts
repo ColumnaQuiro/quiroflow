@@ -855,7 +855,9 @@ async function enableEmailConfirmations(opts: { accountId: string }) {
   assertOk(
     await admin
       .from('accounts')
-      .update({ appointment_confirmation_enabled: true, appointment_confirmation_channels: ['whatsapp', 'email'] })
+      // Email alone: with WhatsApp on too, a booker with a mobile (now always)
+      // is confirmed by WhatsApp, and the booking page no longer promises an email.
+      .update({ appointment_confirmation_enabled: true, appointment_confirmation_channels: ['email'] })
       .eq('id', opts.accountId),
   )
   return null

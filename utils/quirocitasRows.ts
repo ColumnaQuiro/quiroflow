@@ -264,8 +264,8 @@ export function quirocitasPatientRow(r: QuirocitasRecord): QuirocitasPatientRow 
       // without the red "do not contact" flag: staff still call these people.
       // Always both keys, at the columns' own default where Quirocitas says
       // nothing: a bulk insert sends NULL for a key only some rows carry.
-      reminder_channel: f.messages === 'none' ? 'none' : f.messages === 'email' ? 'email' : 'sms',
-      confirmation_channel: f.messages === 'none' ? 'none' : 'sms',
+      reminder_channel: f.messages === 'none' ? 'none' : f.messages === 'email' ? 'email' : 'whatsapp',
+      confirmation_channel: f.messages === 'none' ? 'none' : 'whatsapp',
     },
     // "Cualquiera" is Quirocitas' "any of them", not a person.
     practitioner: /^cualquiera$/i.test(clean(f.chiro)) ? '' : clean(f.chiro),

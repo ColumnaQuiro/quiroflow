@@ -1,4 +1,5 @@
 import { toE164 } from '~/utils/phone'
+import { channelsForPatient } from '~/utils/channels'
 import { onlineBookingAlert } from '~/utils/onlineBookingAlert'
 import { templateDateParts } from '~/utils/templateDate'
 import { appointmentBodyVariables, fillBody, languageServes, translationFor } from '~/utils/whatsappTemplateBody'
@@ -51,6 +52,9 @@ interface AppointmentContext {
   patientPhone: string | null
   /** Who the messages about this appointment go to; null when nobody may be told. */
   recipient: MessageRecipient | null
+  /** The patient's own channel for each message (utils/channels.ts). */
+  confirmationChannel: string | null
+  reminderChannel: string | null
   clinicName: string
   clinicAddress: string | null
   clinicPhone: string | null
@@ -64,7 +68,7 @@ async function loadAppointmentContext(supabase: any, appointmentId: string): Pro
   const { data } = await supabase
     .from('appointments')
     .select(
-      'id, account_id, patient_id, starts_at, team_members(full_name), appointment_types(name, visit_mode), video_visits(join_code), patients(first_name, last_name, email, preferred_language, is_minor, do_not_contact), clinics(name, address, phone, email, timezone)',
+      'id, account_id, patient_id, starts_at, team_members(full_name), appointment_types(name, visit_mode), video_visits(join_code), patients(first_name, last_name, email, preferred_language, is_minor, do_not_contact, confirmation_channel, reminder_channel), clinics(name, address, phone, email, timezone)',
     )
     .eq('id', appointmentId)
     // A deleted appointment is never messaged about. "Eliminar cita" only sets
@@ -103,6 +107,8 @@ async function loadAppointmentContext(supabase: any, appointmentId: string): Pro
     patientLastName: data.patients.last_name ?? null,
     patientPhone,
     recipient,
+    confirmationChannel: data.patients.confirmation_channel ?? null,
+    reminderChannel: data.patients.reminder_channel ?? null,
     clinicName: data.clinics?.name ?? '',
     clinicAddress: data.clinics?.address ?? null,
     clinicPhone: data.clinics?.phone ?? null,
@@ -443,6 +449,12 @@ async function sendEmail(ctx: AppointmentContext, recipient: MessageRecipient, s
   return true
 }
 
+// sendWhatsApp's own test for a number to send to: any saved one will do.
+async function hasContactNumber(supabase: any, patientId: string): Promise<boolean> {
+  const { data } = await supabase.from('patient_contact_numbers').select('id').eq('patient_id', patientId).limit(1)
+  return (data?.length ?? 0) > 0
+}
+
 interface CommunicationSettings {
   enabled: boolean
   channels: string[]
@@ -460,8 +472,17 @@ async function sendForPurpose(supabase: any, appointmentId: string, purpose: 'co
   const recipient = ctx?.recipient
   if (!ctx || !recipient) return false
 
+  // The patient's own channel for this message, out of what the clinic has on
+  // and set up (utils/channels.ts). "None" stops here: nothing, push included.
+  const channels = channelsForPatient(
+    settings.channels.filter((c) => (c === 'whatsapp' ? !!settings.whatsappTemplateName : c === 'email' ? !!(settings.emailSubject && settings.emailBody) : true)),
+    purpose === 'reminder' ? ctx.reminderChannel : ctx.confirmationChannel,
+    { whatsapp: await hasContactNumber(supabase, recipient.patientId), email: !!recipient.email },
+  )
+  if (!channels.length) return false
+
   let sent = false
-  if (settings.channels.includes('whatsapp') && settings.whatsappTemplateName) {
+  if (channels.includes('whatsapp') && settings.whatsappTemplateName) {
     try {
       // Only what reached someone counts. A patient with no number, WhatsApp
       // not connected, or Meta refusing the send used to be recorded as
@@ -472,7 +493,7 @@ async function sendForPurpose(supabase: any, appointmentId: string, purpose: 'co
       // Best-effort: a failed channel shouldn't block the other one.
     }
   }
-  if (settings.channels.includes('email') && settings.emailSubject && settings.emailBody) {
+  if (channels.includes('email') && settings.emailSubject && settings.emailBody) {
     try {
       if (await sendEmail(ctx, recipient, settings.emailSubject, settings.emailBody)) sent = true
     } catch {
@@ -491,7 +512,7 @@ async function sendForPurpose(supabase: any, appointmentId: string, purpose: 'co
   // Not for a minor. Their tutor's app shows the tutor's own visits, so a
   // "tap to confirm" push about the child's would open onto a list without
   // it; the tutor hears by WhatsApp and email instead.
-  if (settings.channels.includes('push') && !recipient.isTutor) {
+  if (channels.includes('push') && !recipient.isTutor) {
     try {
       // The clinic's clock, as the email and WhatsApp paths use: on the
       // server this ran in UTC, so a 17:30 Madrid visit said 15:30.
@@ -746,10 +767,15 @@ export async function sendSeriesConfirmation(
 
   const { data: account } = await supabase.from('accounts').select('appointment_confirmation_enabled, appointment_confirmation_channels').eq('id', accountId).maybeSingle()
   if (!account?.appointment_confirmation_enabled) return out
-  const channels: string[] = account.appointment_confirmation_channels ?? []
   const ctx = await loadAppointmentContext(supabase, rows[0].id)
   const recipient = ctx?.recipient
   if (!ctx || !recipient) return out
+  // The list goes where the first visit's confirmation went: the patient's
+  // channel, or nowhere for "None".
+  const channels = channelsForPatient(account.appointment_confirmation_channels ?? [], ctx.confirmationChannel, {
+    whatsapp: await hasContactNumber(supabase, recipient.patientId),
+    email: !!recipient.email,
+  })
 
   const when = (iso: string, long: boolean) =>
     new Date(iso).toLocaleString('es-ES', { weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short', hour: '2-digit', minute: '2-digit', timeZone: ctx.clinicTimezone })

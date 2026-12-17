@@ -2,7 +2,6 @@
 import type { Tables } from '~/types/database.types'
 import { splitDialPrefix } from '~/utils/phone'
 import { patientAge } from '~/utils/patientAge'
-import { searchNameFilter } from '~/utils/searchText'
 import { PATIENT_ATTRIBUTE_COLUMNS, normalizePatientAttributeValue, patientAttributeNewPatientKey, type PatientAttribute } from '~/utils/patientAttributes'
 
 const emit = defineEmits<{ close: []; created: [id: string] }>()
@@ -44,7 +43,6 @@ const referralSource = ref('')
 // taking the new patient's details that knows.
 interface ReferrerOption { id: string; first_name: string; last_name: string | null }
 const referredBySearch = ref('')
-const referredByResults = ref<ReferrerOption[]>([])
 const referredBy = ref<ReferrerOption | null>(null)
 const occupation = ref('')
 const preferredLanguage = ref('es')
@@ -113,18 +111,7 @@ onMounted(async () => {
 })
 
 const asksReferrer = computed(() => isPatientReferral(referralSource.value, referralSources.value))
-let referredByDebounce: ReturnType<typeof setTimeout> | undefined
-watch(referredBySearch, (value) => {
-  clearTimeout(referredByDebounce)
-  if (!value.trim()) {
-    referredByResults.value = []
-    return
-  }
-  referredByDebounce = setTimeout(async () => {
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(value.trim())).limit(8)
-    referredByResults.value = data ?? []
-  }, 250)
-})
+const { results: referredByResults } = usePatientSearch<ReferrerOption>(referredBySearch)
 function pickReferredBy(p: ReferrerOption) {
   referredBy.value = p
   referredBySearch.value = ''

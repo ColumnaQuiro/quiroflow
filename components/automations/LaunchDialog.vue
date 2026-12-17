@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { searchNameFilter } from '~/utils/searchText'
 import { FIELD } from '~/utils/automationUi'
 import { serverMessage } from '~/utils/serverMessage'
 
@@ -10,24 +9,16 @@ import { serverMessage } from '~/utils/serverMessage'
 const props = defineProps<{ ruleId: string }>()
 const emit = defineEmits<{ close: []; launched: [] }>()
 const t = useT()
-const supabase = useSupabaseClient()
 const { showToast } = useToast()
 
 const query = ref('')
-const results = ref<{ id: string; first_name: string; last_name: string | null }[]>([])
 const chosen = ref<{ id: string; first_name: string; last_name: string | null } | null>(null)
 const busy = ref(false)
 const error = ref('')
-let timer: ReturnType<typeof setTimeout> | undefined
+const { results } = usePatientSearch<{ id: string; first_name: string; last_name: string | null }>(query)
+// A new search forgets the patient chosen from the last one.
 watch(query, () => {
-  clearTimeout(timer)
   chosen.value = null
-  timer = setTimeout(async () => {
-    const q = query.value.trim()
-    if (!q) return (results.value = [])
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(q)).limit(8)
-    results.value = data ?? []
-  }, 250)
 })
 
 async function launch() {

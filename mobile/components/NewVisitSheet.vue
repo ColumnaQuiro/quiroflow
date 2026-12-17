@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { normalizeSearchTerm, sanitizeSearchToken } from '../../utils/searchText'
 // "+ Nueva cita" on the agenda, or a free slot held down: who it is for,
 // then the booking itself. The second half is BookVisitSheet -- the same free
 // times, clash check, insert, automation and confirmation as "Book the next
@@ -22,7 +21,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ booked: [{ appointmentId: string; startsAt: string; endsAt: string }]; block: []; close: [] }>()
 
-const supabase = useSupabaseClient()
 const t = useT()
 const { context } = usePractitionerContext()
 
@@ -35,36 +33,15 @@ interface Found {
 
 const step = ref<'search' | 'new' | 'book'>('search')
 const term = ref('')
-const results = ref<Found[]>([])
-const searching = ref(false)
 const chosen = ref<{ id: string; name: string } | null>(null)
 const input = ref<HTMLInputElement | null>(null)
 onMounted(() => nextTick(() => input.value?.focus()))
 
-// Every word has to match the first name or the surname, so "Elena Mar"
-// finds Elena Martín. Characters PostgREST reads as syntax are dropped.
-let run = 0
-async function search() {
-  const words = term.value.trim().split(/\s+/).map(sanitizeSearchToken).filter(Boolean)
-  const mine = ++run
-  if (!words.length) {
-    results.value = []
-    searching.value = false
-    return
-  }
-  searching.value = true
-  let query = supabase.from('patients').select('id, first_name, last_name, patient_contact_numbers(country_code, number)').eq('status', 'active').order('first_name').limit(8)
-  // search_name: accent-folded, as the web and the patients list search.
-  for (const w of words) query = query.ilike('search_name', `%${normalizeSearchTerm(w)}%`)
-  const { data } = await query
-  if (mine !== run) return
-  results.value = (data as unknown as Found[] | null) ?? []
-  searching.value = false
-}
-let timer: ReturnType<typeof setTimeout>
-watch(term, () => {
-  clearTimeout(timer)
-  timer = setTimeout(search, 250)
+// Every word has to match the name (search_name, accent-folded, as the web
+// and the patients list search), so "Elena Mar" finds Elena Martín.
+const { results, searching } = usePatientSearch<Found>(term, {
+  select: 'id, first_name, last_name, patient_contact_numbers(country_code, number)',
+  activeOnly: true,
 })
 
 const nameOf = (p: { first_name: string; last_name: string | null }) => fullNameOf(p)

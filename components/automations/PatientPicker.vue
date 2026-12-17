@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { FIELD, HINT, REMOVE_BTN } from '~/utils/automationUi'
 import { MAX_PICKED_PATIENTS } from '~/utils/automationAudience'
-import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 
 // Patients chosen one by one, for a one-off send (segment.patient_ids): a
 // search to add someone, and the chosen people with a way to take each off.
@@ -34,22 +33,7 @@ watch(
 )
 
 const query = ref('')
-const results = ref<Row[]>([])
-let token = 0
-let debounce: ReturnType<typeof setTimeout> | undefined
-watch(query, (q) => {
-  clearTimeout(debounce)
-  const mine = ++token
-  const term = sanitizeSearchToken(q.trim())
-  if (!term) {
-    results.value = []
-    return
-  }
-  debounce = setTimeout(async () => {
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(term)).neq('status', 'inactive').order('first_name').limit(8)
-    if (mine === token) results.value = ((data ?? []) as Row[]).filter((p) => !props.modelValue.includes(p.id))
-  }, 250)
-})
+const { results } = usePatientSearch<Row>(query, { activeOnly: true, exclude: () => props.modelValue })
 
 const full = computed(() => props.modelValue.length >= MAX_PICKED_PATIENTS)
 function add(p: Row) {

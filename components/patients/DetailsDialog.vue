@@ -14,7 +14,6 @@
 import { formatEur } from '~/utils/billing'
 import { ADULT_AGE, patientAge } from '~/utils/patientAge'
 import type { Tables } from '~/types/database.types'
-import { searchNameFilter } from '~/utils/searchText'
 import { checkSpanishTaxId } from '~/utils/spanishTaxId'
 import { clampReminderDays, DEFAULT_REMINDER_DAYS, PATIENT_REMINDER_HOUR_OPTIONS, REMINDER_SEND_HOUR } from '~/utils/appointmentReminderDue'
 
@@ -38,7 +37,6 @@ interface TutorOption { id: string; first_name: string; last_name: string | null
 const teamMembers = ref<TeamMemberOption[]>([])
 const referralSources = ref<Tables<'referral_sources'>[]>([])
 const tutorSearch = ref('')
-const tutorResults = ref<TutorOption[]>([])
 const selectedTutor = ref<TutorOption | null>(null)
 // Whether the person editing changed the tutor or the referrer. Save writes
 // those two columns only when they did: the lookups that fill selectedTutor
@@ -56,7 +54,6 @@ const referredByChanged = ref(false)
 // older value whose name means it (utils/referralSource.ts).
 type ReferrerOption = TutorOption
 const referredBySearch = ref('')
-const referredByResults = ref<ReferrerOption[]>([])
 const selectedReferredBy = ref<ReferrerOption | null>(null)
 const referredPatients = ref<TutorOption[]>([])
 
@@ -95,23 +92,7 @@ onMounted(async () => {
 })
 watch(() => props.patient.id, loadReferredPatients)
 
-let tutorDebounce: ReturnType<typeof setTimeout> | undefined
-watch(tutorSearch, (value) => {
-  clearTimeout(tutorDebounce)
-  if (!value.trim()) {
-    tutorResults.value = []
-    return
-  }
-  tutorDebounce = setTimeout(async () => {
-    const { data } = await supabase
-      .from('patients')
-      .select('id, first_name, last_name')
-      .neq('id', props.patient.id)
-      .or(searchNameFilter(value.trim()))
-      .limit(8)
-    tutorResults.value = data ?? []
-  }, 250)
-})
+const { results: tutorResults } = usePatientSearch<TutorOption>(tutorSearch, { exclude: () => [props.patient.id] })
 function pickTutor(t: TutorOption) {
   selectedTutor.value = t
   tutorChanged.value = true
@@ -130,23 +111,7 @@ function removeTutor() {
 // reads "no tutor".
 const tutorUnresolved = computed(() => !tutorChanged.value && !selectedTutor.value && !!props.patient.tutor_patient_id)
 
-let referredByDebounce: ReturnType<typeof setTimeout> | undefined
-watch(referredBySearch, (value) => {
-  clearTimeout(referredByDebounce)
-  if (!value.trim()) {
-    referredByResults.value = []
-    return
-  }
-  referredByDebounce = setTimeout(async () => {
-    const { data } = await supabase
-      .from('patients')
-      .select('id, first_name, last_name')
-      .neq('id', props.patient.id)
-      .or(searchNameFilter(value.trim()))
-      .limit(8)
-    referredByResults.value = data ?? []
-  }, 250)
-})
+const { results: referredByResults } = usePatientSearch<ReferrerOption>(referredBySearch, { exclude: () => [props.patient.id] })
 function pickReferredBy(p: ReferrerOption) {
   selectedReferredBy.value = p
   referredByChanged.value = true

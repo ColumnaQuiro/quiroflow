@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { searchNameFilter } from '~/utils/searchText'
 import { blindSpotAsymmetry, formatBlindSpotArea } from '~/utils/blindSpot'
 
 // The home of an account that bought only Blind Spot (accounts.product =
@@ -71,18 +70,7 @@ function when(iso: string) {
 const picking = ref(false)
 const adding = ref(false)
 const search = ref('')
-const found = ref<Array<{ id: string; first_name: string | null; last_name: string | null }>>([])
-let searchToken = 0
-watch(search, async (q) => {
-  const token = ++searchToken
-  const term = q.trim()
-  if (term.length < 2) {
-    found.value = []
-    return
-  }
-  const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(term)).order('last_name').limit(8)
-  if (token === searchToken) found.value = data ?? []
-})
+const { results: found } = usePatientSearch<{ id: string; first_name: string | null; last_name: string | null }>(search, { minLength: 2, order: 'last_name' })
 function startFor(id: string) {
   void navigateTo(`/patients/blind-spot/${id}`)
 }

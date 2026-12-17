@@ -7,7 +7,6 @@
 // stranger again. Patients with the same number stored another way are
 // suggested; any patient can be searched; or a new one made with just a name.
 import { leadPhoneAsContactNumber, phoneMatches, whatsappDigits } from '../../utils/phone'
-import { normalizeSearchTerm, sanitizeSearchToken } from '../../utils/searchText'
 
 const props = defineProps<{ phoneNumber: string }>()
 const emit = defineEmits<{ linked: [patientId: string]; close: [] }>()
@@ -19,7 +18,6 @@ const { context } = usePractitionerContext()
 interface Candidate { id: string; first_name: string; last_name: string | null }
 const suggestions = ref<Candidate[]>([])
 const query = ref('')
-const results = ref<Candidate[]>([])
 const busy = ref(false)
 const error = ref('')
 const defaultCountry = ref('ES')
@@ -34,22 +32,7 @@ onMounted(async () => {
   defaultCountry.value = (acct.data as { default_phone_country: string | null } | null)?.default_phone_country || 'ES'
 })
 
-let timer: ReturnType<typeof setTimeout> | undefined
-let searchRun = 0
-watch(query, (q) => {
-  clearTimeout(timer)
-  if (!q.trim()) {
-    results.value = []
-    return
-  }
-  timer = setTimeout(async () => {
-    const mine = ++searchRun
-    let s = supabase.from('patients').select('id, first_name, last_name')
-    for (const w of q.trim().split(/\s+/).map(sanitizeSearchToken).filter(Boolean)) s = s.ilike('search_name', `%${normalizeSearchTerm(w)}%`)
-    const { data } = await s.order('first_name').limit(8)
-    if (mine === searchRun) results.value = (data as Candidate[] | null) ?? []
-  }, 250)
-})
+const { results } = usePatientSearch<Candidate>(query)
 
 async function rememberNumberOn(patientId: string): Promise<boolean> {
   const contact = leadPhoneAsContactNumber(props.phoneNumber, defaultCountry.value)

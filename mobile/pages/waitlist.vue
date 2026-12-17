@@ -7,7 +7,6 @@
 // The offer itself is not here, as it is not on the web page: a cancelled
 // visit is offered to the first fitting entry by CancelVisitSheet (the web's
 // CancelStep), through /api/waitlist/offer-next.
-import { normalizeSearchTerm, sanitizeSearchToken } from '../../utils/searchText'
 import { orderTypes } from '../../utils/appointmentTypes'
 import { waitlistTimeFromForm, waitlistTimeLabel, type WaitlistTimeMode } from '../../utils/waitlistOffer'
 
@@ -103,8 +102,6 @@ async function remove(r: Row) {
 // -- Adding someone -------------------------------------------------------------
 const addOpen = ref(false)
 const query = ref('')
-const results = ref<PatientOption[]>([])
-const searching = ref(false)
 const picked = ref<PatientOption | null>(null)
 const types = ref<{ id: string; name: string; sort_order: number | null }[]>([])
 const team = ref<{ id: string; full_name: string }[]>([])
@@ -143,25 +140,7 @@ async function openAdd() {
     team.value = (tm as typeof team.value | null) ?? []
   }
 }
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-let searchRun = 0
-watch(query, (q) => {
-  clearTimeout(searchTimer)
-  if (!q.trim()) {
-    results.value = []
-    return
-  }
-  searchTimer = setTimeout(async () => {
-    const mine = ++searchRun
-    searching.value = true
-    let s = supabase.from('patients').select('id, first_name, last_name')
-    for (const word of q.trim().split(/\s+/).map(sanitizeSearchToken).filter(Boolean)) s = s.ilike('search_name', `%${normalizeSearchTerm(word)}%`)
-    const { data } = await s.order('first_name').limit(12)
-    if (mine !== searchRun) return
-    results.value = (data as PatientOption[] | null) ?? []
-    searching.value = false
-  }, 250)
-})
+const { results, searching } = usePatientSearch<PatientOption>(query, { limit: 12 })
 function pick(p: PatientOption) {
   picked.value = p
   query.value = ''

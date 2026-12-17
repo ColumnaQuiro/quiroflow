@@ -9,6 +9,8 @@ import type { AccountRegion } from '../utils/money'
 //
 // useState, not a module variable, so on the server each page being rendered
 // has its own.
+export const MONEY_REGION_STATE_KEY = 'money-region'
+
 export function useMoneyRegion() {
-  return useState<AccountRegion>('money-region', () => 'eu')
+  return useState<AccountRegion>(MONEY_REGION_STATE_KEY, () => 'eu')
 }

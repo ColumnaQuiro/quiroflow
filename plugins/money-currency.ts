@@ -1,6 +1,5 @@
 import { getCurrentInstance } from 'vue'
 import type { NuxtApp } from '#app'
-import type { MoneyCurrency } from '~/utils/money'
 
 // Tells formatMoney (utils/money.ts) which currency the amounts on screen are
 // in, so the ~460 places that write an amount need not each be told. The
@@ -20,8 +19,11 @@ export default defineNuxtPlugin(() => {
   }
   setMoneyCurrencyResolver(() => {
     const nuxtApp = (getCurrentInstance()?.appContext.app as { $nuxt?: NuxtApp } | undefined)?.$nuxt
-    // runWithContext is typed as maybe-async; with a synchronous function it
-    // returns the value itself.
-    return nuxtApp ? (nuxtApp.runWithContext(() => currencyForRegion(useMoneyRegion().value)) as MoneyCurrency) : 'EUR'
+    // Read straight from that page's payload, where useMoneyRegion() keeps it
+    // (useState stores under "$s" + its key). Not nuxtApp.runWithContext: on
+    // the server that runs through AsyncLocalStorage and returns a promise,
+    // and the currency arrived in Intl as "[object Promise]".
+    const region = nuxtApp?.payload.state[`$s${MONEY_REGION_STATE_KEY}`] as string | undefined
+    return currencyForRegion(region)
   })
 })

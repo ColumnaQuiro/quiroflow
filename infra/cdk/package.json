@@ -1,0 +1,24 @@
+{
+  "name": "quiroflow-infra-cdk",
+  "private": true,
+  "version": "0.1.0",
+  "description": "QuiroFlow's production AWS stack (eu-west-1), as CDK. Synth only until the owner deploys.",
+  "type": "commonjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "synth": "cdk synth --strict",
+    "diff": "cdk diff",
+    "cdk": "cdk"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "aws-cdk": "2.1151.0",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.279.0",
+    "constructs": "10.8.1"
+  }
+}

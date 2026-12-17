@@ -1,0 +1,116 @@
+// Everything about where and what QuiroFlow runs on AWS that is a decision
+// rather than code. Changing a value here changes production on the next
+// deploy, so each one says what changing it does.
+
+export const ORG = {
+  /** quiroflow-prod: everything that serves the app. */
+  prodAccount: '353744712717',
+  /** quiroflow-backups: the copy of backups and files that prod cannot delete. */
+  backupsAccount: '901869887818',
+  /**
+   * The only Region for regional resources. The org's SCP allows eu-west-1 and
+   * eu-north-1; Supabase and Netlify's functions are in eu-west-1 today, so the
+   * database moves without changing country.
+   */
+  region: 'eu-west-1',
+  /**
+   * Where CloudFront reads its certificate from. The certificate is the only
+   * thing in us-east-1, and it is requested by hand (README.md): no stack, no
+   * CDK bootstrap, no Lambda and nothing regional there.
+   */
+  edgeRegion: 'us-east-1',
+} as const
+
+export const DOMAINS = {
+  /** What people open. CNAME to the distribution, in Netlify DNS. */
+  app: 'app.quiroflow.com',
+  /**
+   * Everything CloudFront answers for: the app, and each clinic's own
+   * subdomain (register-clinic-subdomain was Netlify's per-domain aliases; on
+   * AWS a wildcard record and certificate cover them all). A name with its
+   * own record in Netlify DNS (www, the marketing site) is not affected.
+   */
+  cloudFront: ['app.quiroflow.com', '*.quiroflow.com'],
+  /**
+   * The EC2 host's own name: an A record in Netlify DNS pointing at the Elastic
+   * IP. CloudFront connects to it over HTTPS, and Caddy on the host gets its
+   * Let's Encrypt certificate for this name over port 80 (HTTP-01). CloudFront
+   * cannot use an IP address as an origin, and the origin must be HTTPS, not
+   * HTTP, because the traffic is health data.
+   */
+  origin: 'origin.quiroflow.com',
+} as const
+
+/** Alarm emails. SNS sends a confirmation link first; nothing arrives until it is clicked. */
+export const ALARM_EMAIL = 'hola@quiroflow.com'
+
+/** GitHub repository whose release workflow may deploy to the host. */
+export const GITHUB_REPO = 'ColumnaQuiro/quiroflow'
+
+export const HOST = {
+  instanceType: 't4g.small',
+  /**
+   * Amazon Linux 2023 arm64, pinned rather than "latest": the EC2 instance is
+   * REPLACED whenever its AMI changes, and a replacement at an unplanned deploy
+   * is a production outage. Read from
+   * /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 in
+   * eu-west-1 on 17 Dec 2026. `dnf upgrade` patches the running host; move
+   * this only when a new host is the plan.
+   */
+  amiId: 'ami-05e27d02559438e49',
+  rootVolumeGiB: 30,
+  swapGiB: 2,
+  /** docker compose v2 plugin, checksummed (AL2023 does not package it). */
+  composeVersion: 'v5.8.1',
+  composeSha256: 'e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce',
+  /**
+   * com.amazonaws.global.cloudfront.origin-facing in eu-west-1: the only
+   * source allowed on 443. It counts as ~55 entries against the security
+   * group's rule quota (60), so it gets a group of its own.
+   */
+  cloudFrontPrefixList: 'pl-4fa04526',
+} as const
+
+export const DATABASE = {
+  instanceType: 'db.t4g.small',
+  allocatedGiB: 20,
+  /** Storage autoscaling ceiling; it only ever grows. */
+  maxAllocatedGiB: 100,
+  backupRetentionDays: 7,
+  /**
+   * Extensions the migrations create (`create extension` in
+   * supabase/migrations) plus what Supabase had installed in production on
+   * 17 Dec 2026. Not here: pg_net (being replaced by the worker, and not
+   * offered by RDS) and supabase_vault (unused by the migrations, and not
+   * offered by RDS). CREATE EXTENSION of anything else is refused.
+   */
+  allowedExtensions: ['pg_cron', 'pg_stat_statements', 'pg_trgm', 'pgcrypto', 'plpgsql', 'unaccent', 'uuid-ossp'],
+} as const
+
+/** Tags on every resource, for Cost Explorer and for knowing what is what. */
+export const TAGS = {
+  project: 'quiroflow',
+  environment: 'prod',
+  'managed-by': 'cdk',
+  repository: 'github.com/ColumnaQuiro/quiroflow/infra/cdk',
+  // Health data lives in these accounts under the AWS BAA (since 17 Dec 2026).
+  'data-classification': 'phi',
+} as const
+
+/** Resource names other code depends on, so they are fixed rather than generated. */
+export const NAMES = {
+  storageBucket: `quiroflow-prod-storage-${ORG.prodAccount}`,
+  backupsBucket: `quiroflow-prod-backups-${ORG.prodAccount}`,
+  deployBucket: `quiroflow-prod-deploy-${ORG.prodAccount}`,
+  vaultBackupsBucket: `quiroflow-vault-backups-${ORG.backupsAccount}`,
+  vaultStorageBucket: `quiroflow-vault-storage-${ORG.backupsAccount}`,
+  replicationRole: 'quiroflow-prod-s3-replication',
+  cronQueue: 'quiroflow-prod-cron',
+  cronDlq: 'quiroflow-prod-cron-dlq',
+  scheduleGroup: 'quiroflow-prod',
+  appEnvSecret: 'quiroflow/prod/app-env',
+  dbMasterSecret: 'quiroflow/prod/rds-master',
+  configParameter: '/quiroflow/prod/infra',
+  deployDocument: 'quiroflow-deploy',
+  ecrRepository: 'quiroflow/app',
+} as const

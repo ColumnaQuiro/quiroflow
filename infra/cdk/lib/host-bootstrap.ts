@@ -1,0 +1,145 @@
+import { HOST, NAMES, ORG } from './config'
+
+// What the EC2 host runs once, at first boot, and the deploy script it keeps.
+//
+// The host is cattle: everything it holds that matters lives in RDS, S3 or
+// Secrets Manager, so a replaced host comes back by running this again. What
+// it needs to know is one SSM parameter name; everything else (bucket names,
+// queue URL, database endpoint, secret ids) is read from that parameter on
+// every deploy, so a change in the stack reaches the host without touching
+// user data -- which, on a running instance, never runs again anyway.
+//
+// The interface with the compose files (owned by infra/docker, not here):
+//   /opt/quiroflow/compose/            <- s3://<deploy bucket>/compose/ (synced, --delete)
+//   /opt/quiroflow/compose/compose.yaml   the stack: app, worker, auth, rest, storage, realtime, caddy
+//   /opt/quiroflow/compose/infra.env      from SSM /quiroflow/prod/infra (names this stack created)
+//   /opt/quiroflow/compose/app.env        from Secrets Manager quiroflow/prod/app-env (the app's secrets)
+// Started with `docker compose --env-file infra.env --env-file app.env up -d`.
+// Caddy listens on 80 (ACME + redirect) and 443 (origin for CloudFront).
+
+const DEPLOY_SCRIPT = `#!/bin/bash
+# Fetch the compose bundle and its environment, then (re)start the stack.
+# Run at boot by quiroflow.service, and by a release through the
+# ${NAMES.deployDocument} SSM document. Safe to run again at any time.
+set -euo pipefail
+source /etc/quiroflow/bootstrap.env
+umask 077
+mkdir -p /opt/quiroflow/compose
+cd /opt/quiroflow/compose
+
+aws ssm get-parameter --region "$AWS_REGION" --name "$INFRA_PARAMETER" --query Parameter.Value --output text \\
+  | jq -r 'to_entries[] | "\\(.key)=\\(.value|tostring)"' > infra.env.tmp
+mv infra.env.tmp infra.env
+set -a; source ./infra.env; set +a
+
+aws s3 sync "s3://$DEPLOY_BUCKET/compose/" . --delete --only-show-errors \\
+  --exclude infra.env --exclude app.env
+if [ ! -f compose.yaml ]; then
+  echo "quiroflow: no compose bundle at s3://$DEPLOY_BUCKET/compose/ yet; nothing to start."
+  exit 0
+fi
+
+# One line per key. A value with a newline in it (a PEM key) must be stored
+# base64 in the secret and decoded by the container that reads it.
+aws secretsmanager get-secret-value --region "$AWS_REGION" --secret-id "$APP_ENV_SECRET_ID" \\
+  --query SecretString --output text \\
+  | jq -r 'to_entries[] | "\\(.key)=\\(.value|tostring)"' > app.env.tmp
+mv app.env.tmp app.env
+
+aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY" >/dev/null
+docker compose --env-file infra.env --env-file app.env pull --quiet
+docker compose --env-file infra.env --env-file app.env up -d --remove-orphans
+docker image prune -af --filter until=168h >/dev/null
+echo "quiroflow: stack up."
+`
+
+const CLOUDWATCH_AGENT = {
+  agent: { metrics_collection_interval: 60 },
+  metrics: {
+    namespace: 'CWAgent',
+    append_dimensions: { InstanceId: '${aws:InstanceId}' },
+    // The alarms read the metrics by InstanceId alone. Without this the disk
+    // metric only exists with path/device/fstype as well, and an alarm on
+    // InstanceId alone watches a metric that never receives a datapoint.
+    aggregation_dimensions: [['InstanceId']],
+    metrics_collected: {
+      mem: { measurement: ['mem_used_percent'] },
+      disk: { measurement: ['used_percent'], resources: ['/'], drop_device: true },
+    },
+  },
+}
+
+const SYSTEMD_UNIT = `[Unit]
+Description=QuiroFlow compose stack
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/quiroflow/bin/deploy.sh
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target
+`
+
+/** The user data script, as one string (bash). */
+export function hostUserData(): string {
+  return `set -euxo pipefail
+
+# --- Swap: 2 GB of RAM runs seven containers only with somewhere to spill.
+if [ ! -f /swapfile ]; then
+  fallocate -l ${HOST.swapGiB}G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+swapon -a
+echo 'vm.swappiness=10' > /etc/sysctl.d/90-quiroflow.conf
+sysctl --system
+
+# --- Packages: Docker, jq, the CloudWatch agent, security updates daily.
+dnf install -y docker jq amazon-cloudwatch-agent dnf-automatic
+sed -i 's/^upgrade_type.*/upgrade_type = security/; s/^apply_updates.*/apply_updates = yes/' /etc/dnf/automatic.conf
+systemctl enable --now dnf-automatic.timer
+
+# Bounded container logs, so a chatty container cannot fill the disk.
+mkdir -p /etc/docker
+cat > /etc/docker/daemon.json <<'JSON'
+{ "log-driver": "local", "log-opts": { "max-size": "20m", "max-file": "5" } }
+JSON
+systemctl enable --now docker
+usermod -aG docker ec2-user
+
+# docker compose v2 (not packaged for AL2023), checksummed.
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose \\
+  https://github.com/docker/compose/releases/download/${HOST.composeVersion}/docker-compose-linux-aarch64
+echo "${HOST.composeSha256}  /usr/local/lib/docker/cli-plugins/docker-compose" | sha256sum -c -
+chmod 755 /usr/local/lib/docker/cli-plugins/docker-compose
+
+# --- Memory and disk metrics for the alarms (EC2 does not report either).
+cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'JSON'
+${JSON.stringify(CLOUDWATCH_AGENT, null, 2)}
+JSON
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s \\
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+
+# --- The deploy script and the unit that runs it at every boot.
+mkdir -p /etc/quiroflow /opt/quiroflow/bin
+cat > /etc/quiroflow/bootstrap.env <<'ENV'
+AWS_REGION=${ORG.region}
+INFRA_PARAMETER=${NAMES.configParameter}
+ENV
+cat > /opt/quiroflow/bin/deploy.sh <<'SH'
+${DEPLOY_SCRIPT}SH
+chmod 700 /opt/quiroflow/bin/deploy.sh
+cat > /etc/systemd/system/quiroflow.service <<'UNIT'
+${SYSTEMD_UNIT}UNIT
+systemctl daemon-reload
+systemctl enable quiroflow.service
+systemctl start quiroflow.service
+`
+}

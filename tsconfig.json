@@ -13,5 +13,8 @@
   // "exclude" here replaces (rather than merges with) the base config's, so
   // node_modules is re-listed explicitly -- TypeScript only excludes it
   // implicitly when no "exclude" is set at all.
-  "exclude": ["mobile", "node_modules", "dist", ".output", ".netlify"]
+  //
+  // infra/ the same way: infra/cdk is its own npm package (the AWS CDK app)
+  // with its own tsconfig and node_modules, which CI never installs.
+  "exclude": ["mobile", "infra", "node_modules", "dist", ".output", ".netlify"]
 }

@@ -3848,152 +3848,25 @@ function paymentFor(appt: AppointmentRow): VisitPayment {
   return visitPaymentById.value[appt.id] ?? { kind: 'none' }
 }
 
-// Hovering a block (mouse only) or moving the keyboard's cell onto it shows
-// the read-only hover card, once the pointer rests (HOVER_REST_MS below).
-// The card has no controls, but the pointer can travel onto it and it stays
-// open there; a click on it opens the visit. On touch there is no card at
-// all -- a tap opens the panel, whose header says the same things.
-const hoveredAppt = ref<AppointmentRow | null>(null)
-const hoverPos = ref({ x: 0, y: 0 })
-const hoverCardEl = ref<any>(null)
-let hoverShowTimer: ReturnType<typeof setTimeout> | null = null
-let hoverHideTimer: ReturnType<typeof setTimeout> | null = null
-let hoverAnchorRect: DOMRect | null = null
-let hoverX = 0
-let hoverResizeObserver: ResizeObserver | null = null
-
-// Hovercard is a fixed 300px wide (AppointmentHoverCard.vue) -- shown on
-// whichever side of the block actually has room, so on a block near the
-// right edge of the screen it opens to the left instead of clamping back
-// over the block itself and blocking clicks on it.
-const HOVERCARD_WIDTH = 300
-const HOVERCARD_GAP = 10
-
-// The card's height isn't just unknown until first render -- it keeps
-// changing after that too (usePatientFinancialSummary's balance/package
-// fetch resolves async, "Recent activity" populates once loaded), so a
-// single post-mount measurement still clipped a card that grew taller
-// after that. A ResizeObserver re-clamps every time the real height
-// changes instead, however many times that happens.
-function updateHoverY() {
-  if (!hoverAnchorRect) return
-  const height = hoverCardEl.value?.$el?.offsetHeight ?? 380
-  hoverPos.value = { x: hoverX, y: Math.max(8, Math.min(hoverAnchorRect.top, window.innerHeight - height - 8)) }
-}
-
-watch(hoveredAppt, async (appt) => {
-  hoverResizeObserver?.disconnect()
-  hoverResizeObserver = null
-  if (!appt) return
-  await nextTick()
-  // $el is a comment node, not an element, when the card rendered nothing
-  // (or failed to render), and observe() throws on that (JAVASCRIPT-NUXT-35).
-  const el = hoverCardEl.value?.$el as Node | undefined
-  if (!(el instanceof Element)) return
-  hoverResizeObserver = new ResizeObserver(updateHoverY)
-  hoverResizeObserver.observe(el)
-  updateHoverY()
-})
-onUnmounted(() => hoverResizeObserver?.disconnect())
-
-// The card waits for the pointer to come to rest on a block (HOVER_REST_MS
-// after the last movement), the way PracticeHub's does: at a flat 300 ms from
-// entering, it opened while the pointer was still travelling to a block, or
-// pressing on one to drag it, and covered the slots around it. Once a card is
-// up, moving to the next block swaps it quickly.
-const HOVER_REST_MS = 550
-const HOVER_SWAP_MS = 150
-const HOVER_HIDE_MS = 250
+// The read-only card a resting pointer (or the keyboard's cell) opens on a
+// block: composables/useCalendarHoverCard.
 // Nothing to glance at while something else has the floor: a drag, the
 // panel, or the move it is asking about.
 function hoverBlocked() {
   return !!(dragState.value || modalOpen.value || pendingReschedule.value || moveClash.value || outOfHoursAsk.value)
 }
-function hoverDelayFor(appt: AppointmentRow) {
-  return hoveredAppt.value && hoveredAppt.value.id !== appt.id ? HOVER_SWAP_MS : HOVER_REST_MS
-}
-function onBlockPointerEnter(appt: AppointmentRow, event: PointerEvent) {
-  if (event.pointerType !== 'mouse' || hoverBlocked() || event.buttons) return
-  showHoverCardFor(appt, (event.currentTarget as HTMLElement).getBoundingClientRect(), hoverDelayFor(appt))
-}
-// Still moving over the block: the wait starts again.
-function onBlockPointerMove(appt: AppointmentRow, event: PointerEvent) {
-  if (event.pointerType !== 'mouse' || hoverBlocked()) return
-  if (event.buttons) {
-    if (hoverShowTimer) clearTimeout(hoverShowTimer)
-    hoverShowTimer = null
-    return
-  }
-  if (hoveredAppt.value?.id === appt.id) return
-  showHoverCardFor(appt, (event.currentTarget as HTMLElement).getBoundingClientRect(), hoverDelayFor(appt))
-}
-// The card is somewhere to read, not only to glance at: the pointer can move
-// on to it (to scroll a long one, or click it to open the visit) and it stays.
-function onHoverCardEnter() {
-  if (hoverHideTimer) {
-    clearTimeout(hoverHideTimer)
-    hoverHideTimer = null
-  }
-  if (hoverShowTimer) {
-    clearTimeout(hoverShowTimer)
-    hoverShowTimer = null
-  }
-}
-function onHoverCardClick() {
-  const appt = hoveredAppt.value
-  if (appt) openEditModal(appt)
-}
-function showHoverCardFor(appt: AppointmentRow, rect: DOMRect, delay: number) {
-  // Only the card being kept is spared its hide; another visit's waits.
-  if (hoverHideTimer && hoveredAppt.value?.id === appt.id) {
-    clearTimeout(hoverHideTimer)
-    hoverHideTimer = null
-  }
-  if (hoverShowTimer) clearTimeout(hoverShowTimer)
-  hoverShowTimer = setTimeout(() => {
-    hoverShowTimer = null
-    if (hoverHideTimer) {
-      clearTimeout(hoverHideTimer)
-      hoverHideTimer = null
-    }
-    hoveredAppt.value = appt
-    const spaceRight = window.innerWidth - rect.right
-    const spaceLeft = rect.left
-    const showRight = spaceRight >= HOVERCARD_WIDTH + HOVERCARD_GAP || spaceRight >= spaceLeft
-    hoverX = showRight
-      ? Math.min(rect.right + HOVERCARD_GAP, window.innerWidth - HOVERCARD_WIDTH - HOVERCARD_GAP)
-      : Math.max(HOVERCARD_GAP, rect.left - HOVERCARD_WIDTH - HOVERCARD_GAP)
-    hoverAnchorRect = rect
-    // Rough guess for the instant the card appears, before the resize
-    // observer above has attached and measured anything real yet.
-    hoverPos.value = { x: hoverX, y: Math.max(8, Math.min(rect.top, window.innerHeight - 380)) }
-  }, delay)
-}
-function cancelHoverShow() {
-  if (hoverShowTimer) {
-    clearTimeout(hoverShowTimer)
-    hoverShowTimer = null
-  }
-  if (hoverHideTimer) clearTimeout(hoverHideTimer)
-  hoverHideTimer = setTimeout(() => {
-    hoverHideTimer = null
-    hoveredAppt.value = null
-  }, HOVER_HIDE_MS)
-}
-// Dragging an appointment keeps the pointer over the calendar the whole
-// time, so mouseleave never fires on the original block -- the hover card
-// would otherwise stay open (and stale) through the entire drag.
-function closeHoverCardNow() {
-  if (hoverShowTimer) {
-    clearTimeout(hoverShowTimer)
-    hoverShowTimer = null
-  }
-  if (hoverHideTimer) {
-    clearTimeout(hoverHideTimer)
-    hoverHideTimer = null
-  }
-  hoveredAppt.value = null
-}
+const {
+  hovered: hoveredAppt,
+  pos: hoverPos,
+  cardEl: hoverCardEl,
+  showFor: showHoverCardFor,
+  onBlockPointerEnter,
+  onBlockPointerMove,
+  cancelShow: cancelHoverShow,
+  onCardEnter: onHoverCardEnter,
+  onCardClick: onHoverCardClick,
+  closeNow: closeHoverCardNow,
+} = useCalendarHoverCard<AppointmentRow>({ blocked: hoverBlocked, open: (appt) => openEditModal(appt) })
 // The hovered row as it is now. hoveredAppt is the object that was under the
 // pointer, and a refresh (realtime, a check-in from the flow tracker) replaces
 // rows rather than mutating them, so the card would show the old row beside a
@@ -4013,12 +3886,26 @@ const gridColumns = computed(() => {
   return days.flatMap((day) => dayColumns.value.map((c) => ({ day, dayKey: toDateKey(day), roomId: c.id, roomName: c.name, clinicId: c.clinicId })))
 })
 interface Cell { col: number; min: number }
-const focusCell = ref<Cell | null>(null)
 const hoverCell = ref<Cell | null>(null)
-const gridHasFocus = ref(false)
-// The focus cell was put there by a finger's first tap, not by the keyboard:
-// it is a slot about to be booked, not a visit being selected.
-const focusByTouch = ref(false)
+const gridRef = ref<HTMLElement | null>(null)
+// The keyboard's cell (composables/useGridKeyboard). focusByTouch: it was put
+// there by a finger's first tap, not by the keyboard -- a slot about to be
+// booked, not a visit being selected.
+const {
+  focusCell,
+  hasFocus: gridHasFocus,
+  byTouch: focusByTouch,
+  onFocus: onGridFocus,
+  onBlur: onGridBlur,
+  onKeydown: onGridKeydown,
+} = useGridKeyboard({
+  grid: gridRef,
+  columns: () => gridColumns.value.length,
+  totalMin: () => totalMin.value,
+  slotMin: () => SLOT_MIN.value,
+  startCell: keyboardStartCell,
+  activate: activateCell,
+})
 let lastPointerType = 'mouse'
 
 function colIndex(dayKey: string, roomId: string) {
@@ -4188,89 +4075,38 @@ function onColumnPointerDown(e: PointerEvent, day: Date, roomId: string, tops: H
   startRangeSelect(e, day, roomId, tops)
 }
 
-// Pressing on an empty slot and dragging down (or up) selects a stretch of
-// time; letting go there opens "Bloquear horario" for exactly that stretch,
-// the way PracticeHub creates availability. A press that does not leave its
-// slot is still a click, and books as before.
-interface RangeSelect {
-  dayKey: string
-  day: Date
-  roomId: string
-  tops: HourTops
-  el: HTMLElement
-  anchor: number
-  cur: number
-  dragged: boolean
-  /** Let go: drawn under the dialog until it closes. */
-  done: boolean
-}
-const rangeSelect = shallowRef<RangeSelect | null>(null)
-let suppressColumnClick = false
-function startRangeSelect(e: PointerEvent, day: Date, roomId: string, tops: HourTops) {
-  if (e.pointerType !== 'mouse' || e.button !== 0 || e.target !== e.currentTarget) return
-  if (readOnly.value || picking.value || loading.value || dragState.value || modalOpen.value) return
-  const min = snapMin(yInColumn(e), tops)
-  rangeSelect.value = { dayKey: toDateKey(day), day, roomId, tops, el: e.currentTarget as HTMLElement, anchor: min, cur: min, dragged: false, done: false }
-  window.addEventListener('pointermove', onRangeSelectMove)
-  window.addEventListener('pointerup', onRangeSelectUp)
-  window.addEventListener('pointercancel', cancelRangeSelect)
-  window.addEventListener('keydown', onRangeSelectKey)
-}
-function stopRangeSelectListeners() {
-  window.removeEventListener('pointermove', onRangeSelectMove)
-  window.removeEventListener('pointerup', onRangeSelectUp)
-  window.removeEventListener('pointercancel', cancelRangeSelect)
-  window.removeEventListener('keydown', onRangeSelectKey)
-  document.body.style.userSelect = ''
-}
-function onRangeSelectMove(e: PointerEvent) {
-  const sel = rangeSelect.value
-  if (!sel || sel.done) return
-  const min = snapMin(e.clientY - sel.el.getBoundingClientRect().top, sel.tops)
-  if (min === sel.cur) return
-  const dragged = sel.dragged || min !== sel.anchor
-  if (dragged && !sel.dragged) {
-    document.body.style.userSelect = 'none'
-    window.getSelection()?.removeAllRanges()
+// Pressing on an empty slot and dragging selects a stretch of time for
+// "Bloquear horario" (composables/useRangeSelect).
+const {
+  selection: rangeSelect,
+  start: startRange,
+  takeSuppressedClick,
+  clearDone: clearRangeSelect,
+} = useRangeSelect({
+  blocked: () => readOnly.value || picking.value || loading.value || !!dragState.value || modalOpen.value,
+  snap: snapMin,
+  slotMin: () => SLOT_MIN.value,
+  onDragStart: () => {
     hoverCell.value = null
     closeHoverCardNow()
-  }
-  rangeSelect.value = { ...sel, cur: min, dragged }
-}
-function onRangeSelectUp() {
-  const sel = rangeSelect.value
-  stopRangeSelectListeners()
-  if (!sel || !sel.dragged) {
-    rangeSelect.value = null
-    return
-  }
-  // The click that follows this release would book the slot it landed on.
-  suppressColumnClick = true
-  setTimeout(() => (suppressColumnClick = false), 0)
-  const from = Math.min(sel.anchor, sel.cur)
-  const to = Math.max(sel.anchor, sel.cur) + SLOT_MIN.value
-  rangeSelect.value = { ...sel, done: true }
-  blockPrefill.value = { date: sel.dayKey, time: slotLabel(from), endTime: slotLabel(to), roomId: roomOfColumn(sel.roomId) ?? '', fromGrid: true, clinicId: clinicOfCol(sel.roomId) }
-  editingBlock.value = null
-  blockModalOpen.value = true
-}
-function cancelRangeSelect() {
-  stopRangeSelectListeners()
-  rangeSelect.value = null
-}
-function onRangeSelectKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') cancelRangeSelect()
+  },
+  onSelect: (sel, { from, to }) => {
+    blockPrefill.value = { date: sel.dayKey, time: slotLabel(from), endTime: slotLabel(to), roomId: roomOfColumn(sel.roomId) ?? '', fromGrid: true, clinicId: clinicOfCol(sel.roomId) }
+    editingBlock.value = null
+    blockModalOpen.value = true
+  },
+})
+function startRangeSelect(e: PointerEvent, day: Date, roomId: string, tops: HourTops) {
+  startRange(e, { dayKey: toDateKey(day), roomId }, tops)
 }
 watch(blockModalOpen, (open) => {
-  if (!open && rangeSelect.value?.done) rangeSelect.value = null
+  if (!open) clearRangeSelect()
 })
-onUnmounted(stopRangeSelectListeners)
 // The stretch being selected, where it is drawn in this column.
 function rangeSelectFor(dayKey: string, roomId: string) {
   const sel = rangeSelect.value
   if (!sel?.dragged || sel.dayKey !== dayKey || sel.roomId !== roomId) return null
-  const from = Math.min(sel.anchor, sel.cur)
-  const to = Math.max(sel.anchor, sel.cur) + SLOT_MIN.value
+  const { from, to } = selectedStretch(sel.anchor, sel.cur, SLOT_MIN.value)
   const top = gridYAt(sel.tops, from)
   return { top, height: gridYAt(sel.tops, to) - top, label: `${slotLabel(from)} – ${slotLabel(to)}` }
 }
@@ -4279,8 +4115,7 @@ function rangeSelectFor(dayKey: string, roomId: string) {
 // same cell, so a finger resting on the grid while scrolling does not open a
 // form. A mouse click books straight away, as it always has.
 function onColumnClick(e: MouseEvent, day: Date, roomId: string, tops: HourTops) {
-  if (suppressColumnClick || blockModalOpen.value) {
-    suppressColumnClick = false
+  if (takeSuppressedClick() || blockModalOpen.value) {
     return
   }
   // The cell under the pointer, not the nearest slot boundary: a click in the
@@ -4360,80 +4195,27 @@ async function bookNextFor(a: AppointmentRow) {
   }
 }
 
-const gridRef = ref<HTMLElement | null>(null)
-// Only KEYBOARD focus draws the focus cell. A mouse click also focuses the
-// grid (it is tabbable), and drawing a ghost at the keyboard's cell then would
-// fight the one under the pointer.
-function onGridFocus() {
-  if (!gridRef.value?.matches(':focus-visible')) return
-  activateKeyboardFocus()
+// Where the keyboard's cell starts: now, if it is on screen, else the first
+// hour anybody works.
+function keyboardStartCell(): Cell {
+  const nowMin = now.value.getHours() * 60 + now.value.getMinutes() - startHour.value * 60
+  const onScreen = gridColumns.value.findIndex((c) => isSameDay(c.day, now.value))
+  const min = onScreen >= 0 && nowMin >= 0 && nowMin < totalMin.value ? Math.floor(nowMin / SLOT_MIN.value) * SLOT_MIN.value : 0
+  return { col: Math.max(0, onScreen), min }
 }
-function activateKeyboardFocus() {
-  gridHasFocus.value = true
-  focusByTouch.value = false
-  if (!focusCell.value) {
-    // Start where the day is: now, if it is on screen, else the first hour
-    // anybody works.
-    const nowMin = now.value.getHours() * 60 + now.value.getMinutes() - startHour.value * 60
-    const onScreen = gridColumns.value.findIndex((c) => isSameDay(c.day, now.value))
-    const min = onScreen >= 0 && nowMin >= 0 && nowMin < totalMin.value ? Math.floor(nowMin / SLOT_MIN.value) * SLOT_MIN.value : 0
-    focusCell.value = { col: Math.max(0, onScreen), min }
+// Enter or Space on the keyboard's cell.
+function activateCell(cell: Cell) {
+  // Mid-load, what is in a cell is not known yet: Enter could book over a
+  // visit that is on its way. The cursor still moves.
+  if (loading.value) return
+  const appt = appointmentAtCell(cell)
+  // Picking a new time for a visit: Enter picks the cell, taken or not.
+  if (appt && !picking.value) handleAppointmentClick(appt)
+  else {
+    const c = gridColumns.value[cell.col]
+    if (picking.value) pickSlot(c.day, slotLabel(cell.min), roomOfColumn(c.roomId), c.clinicId)
+    else openCreateAt(c.day, slotLabel(cell.min), roomOfColumn(c.roomId), { clinicId: c.clinicId })
   }
-}
-function onGridBlur(e: FocusEvent) {
-  if (gridRef.value?.contains(e.relatedTarget as Node | null)) return
-  gridHasFocus.value = false
-}
-function onGridKeydown(e: KeyboardEvent) {
-  if (!gridHasFocus.value && e.key.startsWith('Arrow')) {
-    e.preventDefault()
-    activateKeyboardFocus()
-    return
-  }
-  const cell = focusCell.value
-  if (!cell) return
-  const lastCol = gridColumns.value.length - 1
-  const lastMin = totalMin.value - SLOT_MIN.value
-  let next: Cell | null = null
-  switch (e.key) {
-    case 'ArrowUp':
-      next = { col: cell.col, min: Math.max(0, cell.min - SLOT_MIN.value) }
-      break
-    case 'ArrowDown':
-      next = { col: cell.col, min: Math.min(lastMin, cell.min + SLOT_MIN.value) }
-      break
-    case 'ArrowLeft':
-      next = { col: Math.max(0, cell.col - 1), min: cell.min }
-      break
-    case 'ArrowRight':
-      next = { col: Math.min(lastCol, cell.col + 1), min: cell.min }
-      break
-    case 'Enter':
-    case ' ': {
-      e.preventDefault()
-      // Mid-load, what is in a cell is not known yet: Enter could book over a
-      // visit that is on its way. The cursor still moves.
-      if (loading.value) return
-      const appt = appointmentAtCell(cell)
-      // Picking a new time for a visit: Enter picks the cell, taken or not.
-      if (appt && !picking.value) handleAppointmentClick(appt)
-      else {
-        const c = gridColumns.value[cell.col]
-        if (picking.value) pickSlot(c.day, slotLabel(cell.min), roomOfColumn(c.roomId), c.clinicId)
-        else openCreateAt(c.day, slotLabel(cell.min), roomOfColumn(c.roomId), { clinicId: c.clinicId })
-      }
-      return
-    }
-    case 'Escape':
-      gridRef.value?.blur()
-      return
-    default:
-      return
-  }
-  e.preventDefault()
-  focusByTouch.value = false
-  focusCell.value = next
-  nextTick(() => document.querySelector('[data-grid-focus]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
 }
 // Read out by screen readers as the focus moves.
 const focusAnnouncement = computed(() => {

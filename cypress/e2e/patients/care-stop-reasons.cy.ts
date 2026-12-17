@@ -26,6 +26,7 @@ describe('Reasons for stopping care', () => {
         cy.visit('/settings/recalls')
         cy.get('[data-cy=care-stop-settings]').should('have.attr', 'data-ready', 'true')
         cy.get('[data-cy=stop-reason-name]').should('have.length', 6).first().should('have.text', 'Mejoró')
+        cy.get('[data-cy=stop-reason-add]').click()
         cy.get('[data-cy=stop-reason-new-name]').type('Embarazo')
         cy.get('[data-cy=stop-reason-new-save]').click()
         cy.contains('[data-cy=stop-reason-name]', 'Embarazo').should('exist')

@@ -1,16 +1,18 @@
 <script setup lang="ts">
-// Settings > Recalls: who a patient is assigned to when they land on the
-// Recalls list and nobody has picked anyone yet (accounts.
+// Settings › Recuperaciones: who a patient is assigned to when they land on
+// the Recalls list and nobody has picked anyone yet (accounts.
 // recall_assignee_default, 20261022185125). PracticeHub calls it "Unassigned
 // Recall Assignation". Applied by the recall_candidates view when it is read,
 // so changing it moves every recall nobody has assigned by hand, at once, and
 // none that somebody has.
 //
-// Saved on each change, like a switch: there is nothing else on the card to
-// save alongside it.
+// One row with a dropdown (canvas «Ajustes 9 · Captación», 17 Dec 2026), and
+// a second one for the person when «Una persona» is chosen. Saved on each
+// change; the page's «Guardado» says so.
 
 type Mode = 'practitioner' | 'nobody' | 'member'
 
+const emit = defineEmits<{ state: ['saving' | 'saved' | 'error'] }>()
 const supabase = useSupabaseClient()
 const teamDir = useTeamDirectory()
 const store = useAccountStore()
@@ -36,75 +38,59 @@ onMounted(async () => {
 })
 
 async function save() {
-  // "A chosen person" with nobody chosen yet waits for the choice.
+  // "One person" with nobody chosen yet waits for the choice.
   if (mode.value === 'member' && !memberId.value) return
   saving.value = true
-  const { error } = await supabase
+  emit('state', 'saving')
+  const { data, error } = await supabase
     .from('accounts')
     .update({ recall_assignee_default: mode.value, recall_assignee_member_id: mode.value === 'member' ? memberId.value : null })
     .eq('id', store.accountId!)
+    .select('id')
   saving.value = false
-  if (error) {
-    showToast(error.message, 'error')
+  if (error || !data?.length) {
+    emit('state', 'error')
+    showToast(error?.message ?? t('This change was not saved.', 'No se ha guardado el cambio.'), 'error')
     return
   }
-  showToast(t('Saved', 'Guardado'))
+  emit('state', 'saved')
 }
 
 const options = computed(() => [
-  {
-    value: 'practitioner' as const,
-    title: t('Their practitioner', 'Su profesional'),
-    text: t("The patient's default practitioner, who knows them best. Patients with none stay unassigned.", 'El profesional habitual del paciente, que es quien mejor le conoce. Los que no tienen quedan sin asignar.'),
-  },
-  {
-    value: 'nobody' as const,
-    title: t('Nobody', 'Nadie'),
-    text: t('They wait unassigned, and whoever takes one picks it up.', 'Esperan sin asignar y quien coge uno se lo asigna.'),
-  },
-  {
-    value: 'member' as const,
-    title: t('One person', 'Una persona'),
-    text: t('Everyone new goes to the same person, say reception.', 'Todos los nuevos van a la misma persona, por ejemplo recepción.'),
-  },
+  { value: 'practitioner' as const, label: t('Their practitioner', 'Su profesional') },
+  { value: 'nobody' as const, label: t('Nobody', 'Nadie') },
+  { value: 'member' as const, label: t('One person', 'Una persona') },
 ])
-const inputClass = UI_CONTROL_CLASS
+const { row, labelCol, inputClass } = useSettingsAppStyles()
 </script>
 
 <template>
-  <section aria-labelledby="h-recall-assignee" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="recall-assignee-settings" :data-ready="loading ? undefined : 'true'">
-    <div class="px-[18px] pb-3 pt-4">
-      <h2 id="h-recall-assignee" class="text-[16px] font-semibold text-ink-900">{{ t('Who follows up new recalls', 'Quién hace el seguimiento de los nuevos') }}</h2>
-      <p class="mt-1 text-[13px] leading-snug text-ink-muted">
-        {{ t('When a patient joins the Recalls list and nobody has assigned them yet. Assigning someone by hand on Recalls always wins.', 'Cuando un paciente entra en Recordatorios y nadie lo ha asignado todavía. Asignarlo a mano en Recordatorios siempre prevalece.') }}
-      </p>
-    </div>
-    <div v-if="loading" class="border-t border-line-row px-[18px] py-4"><UiSkeleton class="h-4 w-48 rounded-ctlSm" /></div>
-    <div v-else role="radiogroup" :aria-label="t('Who follows up new recalls', 'Quién hace el seguimiento de los nuevos')" class="flex flex-col border-t border-line-row">
-      <label
-        v-for="(opt, i) in options"
-        :key="opt.value"
-        class="flex cursor-pointer items-start gap-3 px-[18px] py-3.5"
-        :class="[mode === opt.value ? 'bg-brand-tint' : '', i > 0 ? 'border-t border-line-row' : '']"
-      >
-        <input v-model="mode" type="radio" :value="opt.value" :data-cy="`recall-assignee-default-${opt.value}`" :disabled="saving" class="mt-1 h-4 w-4 accent-brand" @change="save" />
-        <span class="flex min-w-0 flex-1 flex-col gap-1.5">
-          <strong class="text-[14.5px] text-ink-900">{{ opt.title }}</strong>
-          <span class="text-[13px] text-ink-500">{{ opt.text }}</span>
-          <select
-            v-if="opt.value === 'member' && mode === 'member'"
-            v-model="memberId"
-            data-cy="recall-assignee-member"
-            :disabled="saving"
-            :aria-label="t('Person', 'Persona')"
-            :class="[inputClass, 'w-full max-w-[320px]']"
-            @change="save"
-          >
-            <option value="" disabled>{{ t('Choose someone…', 'Elige a alguien…') }}</option>
-            <option v-for="m in members" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-          </select>
+  <section :aria-label="t('Who follows up new recalls', 'Quién sigue a los nuevos')" class="border-b border-line-row" data-cy="recall-assignee-settings" :data-ready="loading ? undefined : 'true'">
+    <div :class="row">
+      <div :class="labelCol">
+        <span class="flex items-center gap-1">
+          <label for="recall-assignee-default">{{ t('Who follows up new recalls', 'Quién sigue a los nuevos') }}</label>
+          <UiInfoTip
+            :text="
+              t(
+                'When a patient joins Recalls and nobody has assigned them yet. Their practitioner: the patient’s usual one; patients with none stay unassigned. Nobody: they wait unassigned and whoever takes one picks it up. One person: all of them to the same person, say reception. Assigning someone by hand always wins.',
+                'Cuando un paciente entra en Recuperaciones y nadie lo ha asignado todavía. Su profesional: el habitual del paciente; los que no tienen quedan sin asignar. Nadie: esperan sin asignar y quien coge uno se lo asigna. Una persona: todos a la misma, por ejemplo recepción. Asignarlo a mano siempre prevalece.',
+              )
+            "
+          />
         </span>
-      </label>
+      </div>
+      <UiSkeleton v-if="loading" class="h-9 w-[240px] rounded-ctl" />
+      <select v-else id="recall-assignee-default" v-model="mode" data-cy="recall-assignee-default" :disabled="saving" :class="[inputClass, 'w-[240px]']" @change="save">
+        <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
+      </select>
+    </div>
+    <div v-if="!loading && mode === 'member'" :class="row">
+      <div :class="labelCol"><label for="recall-assignee-member">{{ t('Person', 'Persona') }}</label></div>
+      <select id="recall-assignee-member" v-model="memberId" data-cy="recall-assignee-member" :disabled="saving" :class="[inputClass, 'w-[240px]']" @change="save">
+        <option value="" disabled>{{ t('Choose someone…', 'Elige a alguien…') }}</option>
+        <option v-for="m in members" :key="m.id" :value="m.id">{{ m.full_name }}</option>
+      </select>
     </div>
   </section>
 </template>

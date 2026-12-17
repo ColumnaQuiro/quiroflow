@@ -70,7 +70,7 @@ describe('Connecting Meta Ads', () => {
       })
       connection(account.accountId).should('deep.equal', { adAccountId: '1111', token: 'STUB-BUSINESS-TOKEN' })
 
-      cy.visit('/settings/leads')
+      cy.visit('/settings/integrations?open=metaAds')
       cy.get('[data-cy="meta-ads-account"]').should('contain', 'Clínica Demo Ads').and('contain', 'EUR')
       cy.get('[data-cy="meta-ads-status"]').should('contain', 'Connected')
       cy.get('[data-cy="meta-ads-renew"]').should('contain', 'renewed by')

@@ -105,8 +105,9 @@ describe('Settings take effect where they are used', () => {
       // Nor do Leads, or another message saved beside them, clear them.
       cy.visit('/settings/leads')
       cy.get('[data-cy="leads-settings"][data-ready="true"]')
-      cy.get('[data-test="save-lead-settings"]').click()
-      cy.wait('@saveAccount')
+      cy.get('[data-cy="lead-alert-who"]').should('contain', 'avisos@example.test')
+      cy.get('[data-test="default-lead-value"]').clear().type('90').blur()
+      cy.wait('@saveAccount').its('request.body').should('not.have.property', 'new_lead_notify_email')
       cy.visit('/settings/messages')
       cy.get('[data-cy="messages-settings"][data-ready="true"]')
       cy.get('[data-cy="message-switch-reminder"]').click()

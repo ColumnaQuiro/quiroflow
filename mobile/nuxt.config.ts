@@ -82,6 +82,17 @@ export default defineNuxtConfig({
     // Session goes in localStorage, not a cookie -- see requirePermission.ts
     // for the matching server-side bearer-token path this pairs with.
     useSsrCookies: false,
+    // supabase-js names the saved session after the first label of the
+    // server's host: `sb-oyaprkfurtuujdfafptw-auth-token` while the app spoke
+    // to oyaprkfurtuujdfafptw.supabase.co. Builds now point at
+    // api.quiroflow.com (a domain we own, so the backend can move without
+    // waiting for every phone to update), which would make the key
+    // `sb-api-auth-token` and sign every person out on the update. Pinning
+    // the old name keeps them signed in, now and when api.quiroflow.com is
+    // pointed somewhere else.
+    clientOptions: {
+      auth: { storageKey: 'sb-oyaprkfurtuujdfafptw-auth-token' },
+    },
     redirectOptions: {
       login: '/login',
       callback: '/confirm',

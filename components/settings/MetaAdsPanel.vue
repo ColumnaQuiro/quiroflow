@@ -138,7 +138,7 @@ async function syncNow() {
     const result = await useStaffFetch<{ imported: boolean; amountCents?: number }>('/api/growth/sync-ad-spend', { method: 'POST' })
     showToast(
       result.imported
-        ? t(`This month so far: ${formatMoney(result.amountCents ?? 0)}. It is on the Growth dashboard.`, `Este mes hasta ahora: ${formatMoney(result.amountCents ?? 0)}. Ya está en el panel de Crecimiento.`)
+        ? t(`This month so far: ${formatEur(result.amountCents ?? 0)}. It is on the Growth dashboard.`, `Este mes hasta ahora: ${formatEur(result.amountCents ?? 0)}. Ya está en el panel de Crecimiento.`)
         : t('No spend on that ad account this month yet.', 'Esa cuenta publicitaria aún no tiene gasto este mes.'),
       'success',
     )
@@ -147,10 +147,6 @@ async function syncNow() {
   } finally {
     syncing.value = false
   }
-}
-
-function formatMoney(cents: number) {
-  return new Intl.NumberFormat(t('en-GB', 'es-ES'), { style: 'currency', currency: 'EUR' }).format(cents / 100)
 }
 
 async function disconnect() {

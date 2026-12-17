@@ -1,5 +1,5 @@
 import { EMAIL_MERGE_FIELDS, say } from '~/utils/automationCatalog'
-import { MERGE_FIELD_SAMPLES } from '~/utils/mergeFieldSamples'
+import { mergeFieldSample } from '~/utils/mergeFieldSamples'
 
 // The example patient every email preview is filled with, and the merge
 // fields an email step offers, in one place for the step's drawer and the
@@ -47,7 +47,8 @@ export function useMergeSamples() {
     if (key === 'clinic_name') return clinicName.value
     if (key === 'clinic_address') return store.currentClinic?.address ?? ''
     if (key === 'booking_link') return bookingUrl.value
-    return MERGE_FIELD_SAMPLES[key] ?? `[${key}]`
+    // The example amount in the clinic's currency; everything else as written.
+    return mergeFieldSample(key, 'es', moneyCurrency())
   }
   /** Merge fields filled with the example, the values escaped as the send escapes them. */
   const fillHtml = (html: string) => html.replace(/\{\{(\w+)\}\}/g, (_, k: string) => escapeHtml(sample(k)))

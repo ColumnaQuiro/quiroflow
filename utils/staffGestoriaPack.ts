@@ -1,4 +1,5 @@
 import { computePay, payPlanIsEmpty, type PayFacts, type PayLine, type PayPlan } from './payPlan'
+import type { MoneyCurrency } from './money'
 import { absenceKindLabel, isOpenEndedAbsence, leaveWorkingDays } from './staffShifts'
 import { currentContract, employmentTypeLabel, modalityLabel, type StaffContract } from './staffContracts'
 import { teamLeaveBalance, type TeamAbsence } from './teamLeave'
@@ -47,6 +48,8 @@ export interface PackInput {
   closed: Set<string>
   plans: Map<string, PayPlan>
   facts: Map<string, PayFacts>
+  /** The account's currency, for the "how it was worked out" amounts. Left out: the screen's. */
+  currency?: MoneyCurrency
 }
 
 type T = (en: string, es: string) => string
@@ -83,7 +86,7 @@ export function buildStaffPack(input: PackInput, t: T = es): { employees: PackPe
     const balance = isEmployee ? teamLeaveBalance(input.absences.filter((a) => a.team_member_id === m.id), input.allowances.get(m.id) ?? input.defaultAllowance, year, last < input.today ? last : input.today, input.closed) : null
 
     const plan = input.plans.get(m.id)
-    const pay = plan && !payPlanIsEmpty(plan) ? computePay(plan, input.facts.get(m.id) ?? { paymentsCents: 0, visits: 0, sessionValueCents: 0, newPatients: 0, salesCents: 0 }) : null
+    const pay = plan && !payPlanIsEmpty(plan) ? computePay(plan, input.facts.get(m.id) ?? { paymentsCents: 0, visits: 0, sessionValueCents: 0, newPatients: 0, salesCents: 0 }, input.currency) : null
     const payLines = pay ? pay.lines.filter((l) => l.cents && (!isEmployee || l.key !== 'base')) : []
 
     const changes: string[] = []
@@ -138,7 +141,7 @@ export function packAbsenceText(a: PackAbsence, t: T = es): string {
  * The CSV's rows: one per person, employees first. Decimal commas, because
  * the file is semicolon-separated for a Spanish spreadsheet (server/utils/zipStore toCsv).
  */
-export function staffPackRows(pack: { employees: PackPerson[]; others: PackPerson[] }, t: T = es): Record<string, unknown>[] {
+export function staffPackRows(pack: { employees: PackPerson[]; others: PackPerson[] }, t: T = es, currency: MoneyCurrency = 'EUR'): Record<string, unknown>[] {
   const dec = (n: number) => n.toFixed(2).replace('.', ',')
   const hours = (m: number | null) => (m === null ? '' : dec(m / 60))
   return [...pack.employees, ...pack.others].map((p) => ({
@@ -153,7 +156,7 @@ export function staffPackRows(pack: { employees: PackPerson[]; others: PackPerso
     [t('Holiday days left this year', 'Vacaciones que quedan este año')]: p.holidayDaysLeft === null ? '' : String(p.holidayDaysLeft).replace('.', ','),
     [t('Absences', 'Ausencias')]: p.absences.map((a) => packAbsenceText(a, t)).join('; '),
     // Employees: the variable part of the nómina. Autónomos and socios: what they invoice.
-    [t('Variable pay or to invoice (EUR)', 'Variable o a facturar (EUR)')]: p.payCents === null ? '' : dec(p.payCents / 100),
+    [t('Variable pay or to invoice (EUR)', 'Variable o a facturar (EUR)').replace('EUR', currency)]: p.payCents === null ? '' : dec(p.payCents / 100),
     [t('How', 'Cálculo')]: p.payLines.map((l) => `${payLineLabel(l.key, t)}: ${dec(l.cents / 100)}${l.detail ? ` (${l.detail})` : ''}`).join('; '),
     [t('Contract changes', 'Cambios de contrato')]: p.contractChanges.join('; '),
   }))

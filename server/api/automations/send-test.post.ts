@@ -1,5 +1,6 @@
 import { serverSupabaseUser } from '#supabase/server'
 import { toE164 } from '~/utils/phone'
+import { accountCurrency } from '~/server/utils/accountMoney'
 
 // "Send test to me" in the campaign editor drawer: runs the actions currently
 // on screen -- saved or not -- against the signed-in team member instead of a
@@ -80,7 +81,7 @@ export default defineEventHandler(async (event) => {
     // that read one would go out empty -- and Meta refuses a template with an
     // empty parameter (#131008), failing a step that works for a real
     // patient. They go out as the editor's example values instead.
-    { samples: true },
+    { samples: true, sampleCurrency: await accountCurrency(supabase, accountId) },
   )
 
   // A test that quietly sent nothing is worse than one that fails loudly:

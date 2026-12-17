@@ -9,6 +9,7 @@
 import type { EmailTheme } from './emailDesign'
 import { earlierVisitLanguage, earlierVisitWhen } from './earlierVisitOffer'
 import { mergeFieldSample } from './mergeFieldSamples'
+import type { MoneyCurrency } from './money'
 import { appLinksText } from './appLinks'
 import { depositLanguage, depositWhen } from './depositRelease'
 
@@ -93,6 +94,8 @@ export interface MergeContext {
    * empty value is the truth and the step's own fallback decides.
    */
   samples?: boolean
+  /** The account's currency, for the example amounts of a test send. Left out: euros. */
+  sampleCurrency?: MoneyCurrency
 }
 
 export interface LeadAnswer {
@@ -204,7 +207,7 @@ export function automationFieldValue(recipient: MergeRecipient, source: string, 
   // A lead's answer is left to withAnswerFallback: the step's own fallback
   // ("lo que nos contaste") reads better in a test than "[answer_…]".
   if (value || !context?.samples || source.startsWith(ANSWER_PREFIX)) return value
-  return mergeFieldSample(source, context.language)
+  return mergeFieldSample(source, context.language, context.sampleCurrency)
 }
 
 function fieldValue(recipient: MergeRecipient, source: string, context?: MergeContext): string {

@@ -10,6 +10,15 @@
 // clinic read that as their automation being broken (22 Nov 2026).
 
 import { appLinksText } from './appLinks'
+import { formatMoney, type MoneyCurrency } from './money'
+
+/**
+ * The samples that are amounts, in cents. In euros they read as the fixed
+ * strings below; for a US clinic they are written in dollars when asked
+ * (mergeFieldSample's currency, useMergeSamples), never at import time,
+ * which would freeze whichever currency came first.
+ */
+const MONEY_SAMPLES: Record<string, number> = { invoice_amount_owed: 4500 }
 
 export const MERGE_FIELD_SAMPLES: Record<string, string> = {
   first_name: 'Lucía',
@@ -62,7 +71,9 @@ const ENGLISH: Record<string, string> = {
  * in. Never empty: a field with no example (a lead's answer to a question)
  * reads as its own key in brackets, which is what a preview shows too.
  */
-export function mergeFieldSample(source: string, language?: string | null): string {
+export function mergeFieldSample(source: string, language?: string | null, currency?: MoneyCurrency): string {
+  const amount = currency === 'USD' ? MONEY_SAMPLES[source] : undefined
+  if (amount !== undefined) return formatMoney(amount, { currency })
   if ((language ?? 'es').toLowerCase().startsWith('en') && ENGLISH[source]) return ENGLISH[source]
   return MERGE_FIELD_SAMPLES[source] ?? `[${source}]`
 }

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
 // PracticeHub-style unified ledger: invoices (debit) and payments/credits
 // (credit) merged into one chronological table, replacing the old separate
 // "Invoices" table + "creditHistory" list. See the plan notes on why a

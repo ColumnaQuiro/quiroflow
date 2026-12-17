@@ -13,6 +13,8 @@
 // page, and everything it does goes back as an event.
 
 type ViewKey = 'day' | 'workweek' | 'week' | 'month'
+/** What the view menu offers: a month is no longer one of them. */
+type ViewOption = Exclude<ViewKey, 'month'>
 
 const props = defineProps<{
   rangeLabel: string
@@ -22,7 +24,7 @@ const props = defineProps<{
   isTodayShown: boolean
   anchorDate: Date
   viewMode: ViewKey
-  viewOptions: { key: ViewKey; label: string }[]
+  viewOptions: { key: ViewOption; label: string }[]
   viewButtonLabel: string
   listMode: boolean
   /** The «Clínica» menu: an account with several clinics, to someone who reaches several. */
@@ -55,7 +57,7 @@ const emit = defineEmits<{
   step: [dir: -1 | 1]
   today: []
   'pick-date': [date: Date]
-  'pick-view': [view: ViewKey]
+  'pick-view': [view: ViewOption]
   'pick-list-mode': [on: boolean]
   'pick-clinic': [id: string | null]
   'toggle-cash': []
@@ -84,7 +86,7 @@ function fromToolbarMenu(action: () => void) {
   openPop.value = null
   action()
 }
-function pickView(key: ViewKey) {
+function pickView(key: ViewOption) {
   fromToolbarMenu(() => emit('pick-view', key))
 }
 function pickListMode(on: boolean) {

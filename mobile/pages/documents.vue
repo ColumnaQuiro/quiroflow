@@ -6,7 +6,7 @@ const user = useSupabaseUser()
 watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 
 const t = useT()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const { patient } = useIdentity()
 const patientId = computed(() => patient.value?.id ?? '')
 const { documents, loading, loadError, reload, busyId, open } = usePatientDocuments(() => patientId.value)

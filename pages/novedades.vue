@@ -59,7 +59,7 @@ const areaCounts = computed(() => {
   return [...c.entries()].sort((a, b) => b[1] - a[1])
 })
 
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 function dayLabel(date: string) {
   return new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
 }

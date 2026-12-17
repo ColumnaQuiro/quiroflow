@@ -83,7 +83,7 @@ function firstLine(body: string | null) {
 
 const shown = computed(() => (showAll.value ? visits.value : visits.value.slice(0, PREVIEW_COUNT)))
 
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 // The year too once it is not this one: the list goes back up to fifty visits.
 function dayLabel(iso: string) {
   const d = new Date(iso)

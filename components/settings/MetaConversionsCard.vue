@@ -30,7 +30,7 @@ const disconnecting = ref(false)
 
 const connected = computed(() => !!status.value?.datasetId && status.value.hasToken)
 const lastSentLabel = computed(() =>
-  status.value?.lastSentAt ? new Date(status.value.lastSentAt).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null,
+  status.value?.lastSentAt ? new Date(status.value.lastSentAt).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' }) : null,
 )
 
 async function load() {

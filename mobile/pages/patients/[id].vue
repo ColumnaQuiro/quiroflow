@@ -59,7 +59,7 @@ interface Patient {
 }
 interface ContactNumber { id: string; number: string; country_code: string; is_whatsapp: boolean }
 
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 // -- The patient: header, alerts ----------------------------------------------
 const patient = ref<Patient | null>(null)
@@ -209,7 +209,7 @@ function onPlanSaved() {
 const planPercent = computed(() => (plan.value && plan.value.total_visits && plan.value.total_visits > 0 ? Math.min(100, Math.round((completedInPlan.value / plan.value.total_visits) * 100)) : 0))
 function apptWhen(iso: string) {
   const d = new Date(iso)
-  return `${shortDayLabel(d, locale.value, timeZone.value)} ${clinicTimeLabel(d, timeZone.value)}`
+  return `${shortDayLabel(d, locale.value, timeZone.value)} ${clockLabel(clinicTimeLabel(d, timeZone.value))}`
 }
 
 // -- Money: bonos and balance (billing_history_view) -------------------------

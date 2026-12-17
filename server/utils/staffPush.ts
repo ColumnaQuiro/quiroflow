@@ -4,6 +4,9 @@ import { wholeWeek, withDayHours, type BusinessHours, type DayHoursRow } from '~
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, localDay, startOfLocalDate, nextDate } from '~/utils/clinicClock'
 import { outsideHoursInZone } from '~/utils/staffQuietHours'
 import { clinicModuleOn } from '~/utils/clinicTypes'
+import { accountRegion, type AccountRegion } from '~/utils/money'
+import { regionalLocale } from '~/utils/uiLanguage'
+import { clockHourOptions } from '~/utils/regionalClock'
 import { sendPushToUsers } from './pushNotifications'
 import { patientActionRecipients } from './patientActionRecipients'
 
@@ -95,10 +98,13 @@ export async function wantingPush(
     .map((m) => m.user_id!)
 }
 
-function dayAndTime(iso: string, tz: string) {
+// As the account's region writes it: "jue 17 dic, 14:30", or on a 12-hour
+// clock for a clinic in the United States.
+function dayAndTime(iso: string, tz: string, region: AccountRegion = 'eu') {
   const d = new Date(iso)
-  const day = d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz }).replace(/\./g, '').replace(',', '')
-  const time = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: tz })
+  const locale = regionalLocale('es-ES', region)
+  const day = d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz }).replace(/\./g, '').replace(',', '')
+  const time = d.toLocaleTimeString(locale, { ...clockHourOptions(region), minute: '2-digit', timeZone: tz })
   return { day, time }
 }
 
@@ -121,7 +127,7 @@ export async function pushAppointmentEvent(service: Service, appointmentId: stri
   try {
     const { data: appt } = await service
       .from('appointments')
-      .select('id, account_id, practitioner_id, starts_at, patients(first_name, last_name), appointment_types(name), clinics(timezone, business_hours)')
+      .select('id, account_id, practitioner_id, starts_at, patients(first_name, last_name), appointment_types(name), clinics(timezone, business_hours), accounts(region)')
       .eq('id', appointmentId)
       .maybeSingle()
     if (!appt) return
@@ -132,6 +138,7 @@ export async function pushAppointmentEvent(service: Service, appointmentId: stri
       patients: { first_name: string; last_name: string | null } | null
       appointment_types: { name: string } | null
       clinics: { timezone: string | null; business_hours: BusinessHours | null } | null
+      accounts: { region: string | null } | null
     }
     let query = service.from('team_members').select('id, user_id, business_hours').eq('account_id', a.account_id).is('deleted_at', null)
     query = a.practitioner_id ? query.eq('id', a.practitioner_id) : query.eq('is_owner', true)
@@ -142,7 +149,7 @@ export async function pushAppointmentEvent(service: Service, appointmentId: stri
 
     const tz = a.clinics?.timezone || DEFAULT_CLINIC_TIMEZONE
     const name = `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim()
-    const { day, time } = dayAndTime(a.starts_at, tz)
+    const { day, time } = dayAndTime(a.starts_at, tz, accountRegion(a.accounts?.region))
     const type = a.appointment_types?.name
     const message = {
       booked_online: { title: 'Nueva cita online', body: [name, type, `${day}, ${time}`].filter(Boolean).join(' · ') },
@@ -252,10 +259,14 @@ export async function sendStaffMorningSummaries(service: Service, now = new Date
     // Whose clinics switched home exercises off (Settings › Clinic type): no
     // line about them in the summary.
     const noExercises = new Set<string>()
+    const regionOf = new Map<string, AccountRegion>()
     const dueAccounts = [...new Set(due.map((c) => c.account_id))]
     if (dueAccounts.length) {
-      const { data: accts } = await service.from('accounts').select('id, hidden_modules').in('id', dueAccounts)
-      for (const a of (accts as { id: string; hidden_modules: string[] | null }[] | null) ?? []) if (!clinicModuleOn(a.hidden_modules, 'exercises')) noExercises.add(a.id)
+      const { data: accts } = await service.from('accounts').select('id, hidden_modules, region').in('id', dueAccounts)
+      for (const a of (accts as { id: string; hidden_modules: string[] | null; region: string | null }[] | null) ?? []) {
+        if (!clinicModuleOn(a.hidden_modules, 'exercises')) noExercises.add(a.id)
+        regionOf.set(a.id, accountRegion(a.region))
+      }
     }
     for (const clinic of due) {
       const tz = clinic.timezone || DEFAULT_CLINIC_TIMEZONE
@@ -289,7 +300,7 @@ export async function sendStaffMorningSummaries(service: Service, now = new Date
           .or(`summary_sent_on.is.null,summary_sent_on.neq.${today}`)
           .select('team_member_id')
         if (!(claimed as unknown[] | null)?.length) continue
-        const first = dayAndTime(visits[0].starts_at, tz).time
+        const first = dayAndTime(visits[0].starts_at, tz, regionOf.get(clinic.account_id)).time
         const n = visits.length
         // Their own patients who have stopped doing their home exercises
         // (exercise_adherence_alerts), as one more line: a nudge to ask at

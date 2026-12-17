@@ -130,7 +130,7 @@ const channelLabel = (c: string) => CHANNELS.value.find((x) => x.id === c)?.name
 const kindLabel = (k: string) => KINDS.value[k] ?? k
 const statusOf = (s: string | null) => (s && STATUSES.value[s]) || { label: s ?? '–', tone: 'neutral' as const }
 const recipientOf = (r: LogRow) => (r.kind === 'broadcast' && r.recipient ? t(`${r.recipient} patients`, `${r.recipient} pacientes`) : r.recipient ?? '–')
-const when = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const when = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric', ...clockHourOptions(), minute: '2-digit' })
 function who(r: LogRow) {
   if (r.patient_id) return shown(r.contact_name ?? t('Patient', 'Paciente'))
   if (r.contact_name) return `${shown(r.contact_name)} · lead`

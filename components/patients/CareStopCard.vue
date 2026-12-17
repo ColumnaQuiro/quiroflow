@@ -68,7 +68,7 @@ function onSaved() {
   editing.value = false
   load()
 }
-const when = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
+const when = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
 const name = computed(() => fullNameOf(props.patient))
 </script>
 

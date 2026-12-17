@@ -124,8 +124,8 @@ const gaps = computed(() => {
       const outAt = d.lastOut ? workdayClock(d.lastOut, props.timeZone) : null
       const g = shiftGaps(shift, inAt, outAt)
       const parts: string[] = []
-      if (g.in !== null) parts.push(t(`in ${inAt} (shift ${shift[0]![0]})`, `entrada ${inAt} (turno ${shift[0]![0]})`))
-      if (g.out !== null) parts.push(t(`out ${outAt} (shift ${shift[shift.length - 1]![1]})`, `salida ${outAt} (turno ${shift[shift.length - 1]![1]})`))
+      if (g.in !== null) parts.push(t(`in ${clockLabel(inAt!)} (shift ${clockLabel(shift[0]![0])})`, `entrada ${clockLabel(inAt!)} (turno ${clockLabel(shift[0]![0])})`))
+      if (g.out !== null) parts.push(t(`out ${clockLabel(outAt!)} (shift ${clockLabel(shift[shift.length - 1]![1])})`, `salida ${clockLabel(outAt!)} (turno ${clockLabel(shift[shift.length - 1]![1])})`))
       if (parts.length) out.push({ member: m, day: d.date, text: parts.join(' · ') })
     }
   }

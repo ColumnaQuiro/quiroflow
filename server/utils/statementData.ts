@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { creditRowCountsInBalance } from '~/utils/owing'
 import type { MoneyCurrency } from '~/utils/money'
+import { regionalLocale } from '~/utils/uiLanguage'
 import { accountCurrency } from '~/server/utils/accountMoney'
 
 // PracticeHub's "Download/Send Statement" -- a PDF of the patient's whole
@@ -134,12 +135,15 @@ export async function generateStatementPdf(data: StatementDocumentData): Promise
       doc.moveDown(1.5)
     }
 
+    // Dates as the account's region writes them ("Dec 17, 2026" in the US),
+    // known here by its currency, which is the region's.
+    const dateLocale = regionalLocale('en-GB', data.currency === 'USD' ? 'us' : 'eu')
     doc.fillColor('#000').fontSize(18).font('Helvetica-Bold').text('Account Statement')
     doc
       .fontSize(10)
       .font('Helvetica')
       .fillColor('#555')
-      .text(`Generated ${new Date(data.generatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`)
+      .text(`Generated ${new Date(data.generatedAt).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' })}`)
     doc.moveDown(1)
 
     doc.fillColor('#000').fontSize(12).font('Helvetica-Bold').text(`${data.patient.firstName} ${data.patient.lastName ?? ''}`.trim())
@@ -167,7 +171,7 @@ export async function generateStatementPdf(data: StatementDocumentData): Promise
         y = 50
       }
       doc.text(row.ref, col.ref, y, { width: 60 })
-      doc.text(new Date(row.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), col.date, y, { width: 75 })
+      doc.text(new Date(row.date).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' }), col.date, y, { width: 75 })
       doc.text(row.description, col.desc, y, { width: 185 })
       doc.text(row.debitCents > 0 ? statementAmount(row.debitCents, data.currency) : '', col.debit, y, { width: 70, align: 'right' })
       doc.text(row.creditCents > 0 ? statementAmount(row.creditCents, data.currency) : '', col.credit, y, { width: 80, align: 'right' })

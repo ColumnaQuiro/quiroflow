@@ -117,7 +117,7 @@ function paymentLabel(s: string) {
   if (s === 'failed') return t('failed', 'fallido')
   return s
 }
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const date = (iso: string) => new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' })
 </script>
 

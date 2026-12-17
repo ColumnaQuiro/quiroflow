@@ -58,7 +58,7 @@ async function read() {
 onMounted(load)
 
 const name = (p: { first_name: string | null; last_name: string | null } | null) => (p ? fullNameOf(p) : '')
-const when = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
+const when = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
 const came = computed(() => rows.value.filter((r) => firstVisit.value.has(r.id)).length)
 const owed = computed(() => rows.value.filter((r) => firstVisit.value.has(r.id) && !r.referral_rewarded_at).length)
 // Who has brought the most people.

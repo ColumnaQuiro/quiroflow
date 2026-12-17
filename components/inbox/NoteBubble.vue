@@ -16,7 +16,7 @@ const author = computed(() =>
     : t('AI receptionist', 'Recepcionista IA'),
 )
 const parts = computed(() => mentionParts(props.note.body, props.team.map((m) => m.full_name)))
-const time = computed(() => new Date(props.note.created_at).toLocaleTimeString(t('en-GB', 'es-ES'), { hour: '2-digit', minute: '2-digit' }))
+const time = computed(() => new Date(props.note.created_at).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { ...clockHourOptions(), minute: '2-digit' }))
 const confirming = ref(false)
 </script>
 

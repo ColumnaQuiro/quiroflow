@@ -84,7 +84,7 @@ const debtors = computed(() =>
 )
 const totalOwed = computed(() => debtors.value.reduce((sum, p) => sum + p.owed, 0))
 
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 function status(p: PurchaseRow) {
   if (schedulesByPurchase.value.get(p.id)) return t('Stripe charge failed', 'Cobro de Stripe fallido')
   return p.invoice_id ? (invoicesById.value.get(p.invoice_id)?.status ?? t('unknown', 'desconocido')) : t('no receipt', 'sin recibo')

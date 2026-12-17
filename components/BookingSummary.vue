@@ -24,7 +24,7 @@ const dueNowCents = computed(() => {
   return props.depositCents ?? props.priceCents
 })
 const timeZone = computed(() => props.clinic?.timezone || 'Europe/Madrid')
-const { locale, say } = useBookingLang()
+const { dateLocale, region, say } = useBookingLang()
 const dueAtVisitCents = computed(() => (props.onlinePaymentRequired ? props.priceCents - dueNowCents.value : props.priceCents))
 const initials = computed(() =>
   (props.teamMember?.full_name ?? '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join(''),
@@ -78,8 +78,8 @@ const initials = computed(() =>
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
         </span>
         <p v-if="slot" class="font-normal text-ink-900" data-cy="booking-summary-slot">
-          {{ slot.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone }) }}
-          · {{ slot.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }) }}
+          {{ slot.toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short', timeZone }) }}
+          · {{ slot.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit', hourCycle: clockCycle(region), timeZone }) }}
         </p>
         <p v-else class="text-ink-faint">{{ say({ es: 'Elija día y hora', en: 'Choose a day and time', fr: 'Choisissez le jour et l’heure' }) }}</p>
       </div>

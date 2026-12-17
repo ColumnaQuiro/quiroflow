@@ -108,7 +108,7 @@ const specialCents = computed(() => (selectedBono.value && discounting.value ? s
 const specialInvalid = computed(() => specialCents.value !== null && (specialCents.value < 0 || specialCents.value > (selectedBono.value?.price_cents ?? 0)))
 /** What this sale costs: the special price, or the bono's own. */
 const salePriceCents = computed(() => specialCents.value ?? selectedBono.value?.price_cents ?? 0)
-const dateOf = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: context.value?.timeZone })
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric', timeZone: context.value?.timeZone })
 
 async function save() {
   if (saving.value) return

@@ -74,7 +74,7 @@ const label = computed(() => status.value?.name ?? (status.value?.adAccountId ? 
 // in the last two weeks -- before spend quietly stops being read.
 const renewBy = computed(() => (status.value?.expiresAt ? new Date(status.value.expiresAt) : null))
 const renewSoon = computed(() => Boolean(renewBy.value && renewBy.value.getTime() - Date.now() < 14 * 86_400_000))
-const renewByLabel = computed(() => (renewBy.value ? renewBy.value.toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long' }) : ''))
+const renewByLabel = computed(() => (renewBy.value ? renewBy.value.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'long' }) : ''))
 const wrongCurrency = computed(() => Boolean(status.value?.currency && status.value.currency !== 'EUR'))
 const showManual = computed(() => !meta.available.value || (status.value?.adAccountId && !connected.value))
 

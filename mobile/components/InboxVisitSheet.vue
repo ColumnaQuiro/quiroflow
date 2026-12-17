@@ -31,7 +31,7 @@ const supabase = useSupabaseClient()
 const { context, restricted } = usePractitionerContext()
 const { place } = usePlaceInCalendar()
 const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 // As the chat's own "Reservar": a read-only calendar, or a role with no
 // calendar, only looks.
 const canChange = computed(
@@ -91,7 +91,7 @@ const rest = computed(() => visits.value.slice(1))
 const unconfirmed = computed(() => !!next.value && isUnconfirmedStage(appointmentStage(next.value)))
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-const timeLabel = (iso: string) => clinicTimeLabel(new Date(iso), tz.value)
+const timeLabel = (iso: string) => clockLabel(clinicTimeLabel(new Date(iso), tz.value))
 // "Jueves 11 dic · 10:30 – 11:00", as the visit's own window says it.
 const whenLine = (v: Visit) => {
   const day = new Date(v.starts_at).toLocaleDateString(locale.value, { weekday: 'long', day: 'numeric', month: 'short', timeZone: tz.value }).replace('.', '').replace(',', '')

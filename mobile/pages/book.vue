@@ -80,7 +80,7 @@ const family = useFamily()
 const { features } = usePatientAppExtras()
 const forPatient = () => (family.active.value ? { p_patient_id: family.active.value.patientId } : {})
 const t = useT()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 // Reached as /book?reschedule=<id> from the visits screen. The slot picker is
 // identical either way -- only the RPC at the end differs -- so this reuses
@@ -603,7 +603,7 @@ async function submitBooking() {
             class="rounded-ctl border border-line-control py-2 text-[12.5px] text-ink-700 hover:border-brand hover:text-brand-text"
             @click="pickSlot(slot)"
           >
-            {{ slot.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: clinicTimeZone }) }}
+            {{ slot.toLocaleTimeString(locale, { ...clockHourOptions(), minute: '2-digit', timeZone: clinicTimeZone }) }}
           </button>
         </div>
       </div>
@@ -613,7 +613,7 @@ async function submitBooking() {
       <div class="rounded-card border border-line bg-surface shadow-card p-4">
         <p class="text-[13.5px] font-normal text-ink-900">{{ typeName }}</p>
         <p v-if="practitionerName" class="mt-1 text-[12.5px] text-ink-muted">{{ t('with', 'con') }} {{ practitionerName }}</p>
-        <p class="mt-1 text-[12.5px] text-ink-muted first-letter:uppercase">{{ selectedSlot?.toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: clinicTimeZone }) }}</p>
+        <p class="mt-1 text-[12.5px] text-ink-muted first-letter:uppercase">{{ selectedSlot?.toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', ...clockHourOptions(), minute: '2-digit', timeZone: clinicTimeZone }) }}</p>
         <p v-if="appointmentType && !rescheduleTarget" class="mt-1 text-[12.5px] text-ink-muted">{{ formatPrice(effectivePrice) }}</p>
       </div>
       <!-- The reschedule RPC moves the existing appointment and takes no
@@ -631,7 +631,7 @@ async function submitBooking() {
     <div v-else-if="phase === 'success'" class="flex flex-1 flex-col items-center justify-center gap-3 text-center">
       <p class="text-[15px] font-normal text-ink-900">{{ rescheduleId ? t('Appointment changed', 'Cita cambiada') : t('Appointment booked', 'Cita reservada') }}</p>
       <p v-if="family.actingForOther.value" class="text-[13px] text-ink-700">{{ t(`For ${family.active.value?.firstName}`, `Para ${family.active.value?.firstName}`) }}</p>
-      <p class="text-[13px] text-ink-muted first-letter:uppercase">{{ confirmation && new Date(confirmation.starts_at).toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: clinicTimeZone }) }}</p>
+      <p class="text-[13px] text-ink-muted first-letter:uppercase">{{ confirmation && new Date(confirmation.starts_at).toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', ...clockHourOptions(), minute: '2-digit', timeZone: clinicTimeZone }) }}</p>
       <NuxtLink to="/" class="mt-2 text-[13px] font-normal text-brand-text">{{ t('Back to home', 'Volver al inicio') }}</NuxtLink>
     </div>
     </div>

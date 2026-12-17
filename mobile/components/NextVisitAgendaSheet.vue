@@ -30,7 +30,7 @@ const emit = defineEmits<{
 const t = useT()
 const { context } = usePractitionerContext()
 const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const todayKey = computed(() => clinicDateOf(new Date(), tz.value))
 
 const date = ref(props.dueDate < todayKey.value ? todayKey.value : props.dueDate)
@@ -91,7 +91,7 @@ const rows = computed(() => {
       return { at: x.at, state: x.state, labels: here.map((v) => v.label), offer: x.state === 'free' && at > now }
     })
 })
-const time = (d: Date) => clinicTimeLabel(d, tz.value)
+const time = (d: Date) => clockLabel(clinicTimeLabel(d, tz.value))
 const pickedLabel = computed(() => (picked.value === null ? '' : `${fmt(date.value, { weekday: 'short', day: 'numeric', month: 'short' })} · ${time(new Date(picked.value))}`))
 
 // Swipes: a week over the days, a day over the agenda.

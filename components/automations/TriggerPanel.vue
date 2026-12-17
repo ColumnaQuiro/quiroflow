@@ -393,7 +393,7 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
           <label :class="LABEL">
             {{ t('At', 'A las') }}
             <select :class="FIELD" :value="segment.schedule?.time ?? '10:00'" data-test="segment-time" @change="setSchedule({ time: ($event.target as HTMLSelectElement).value })">
-              <option v-for="tm in TIMES" :key="tm" :value="tm">{{ tm }}</option>
+              <option v-for="tm in TIMES" :key="tm" :value="tm">{{ clockLabel(tm) }}</option>
             </select>
           </label>
         </div>

@@ -30,7 +30,7 @@ async function load() {
   items.value = ((data as unknown as Item[] | null) ?? []).filter((i) => i.learn_articles)
 }
 watch(() => props.patientId, load, { immediate: true })
-const day = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 </script>
 
 <template>

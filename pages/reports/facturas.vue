@@ -178,7 +178,7 @@ const methodCounts = computed(() => {
   return [...counts.entries()].map(([m, count]) => ({ method: m, count })).sort((a, b) => b.count - a.count || labelFor(a.method).localeCompare(labelFor(b.method)))
 })
 
-const dateOf = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric' })
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric' })
 const KIND_LABEL = computed<Record<string, string>>(() => ({ full: t('Full', 'Completa'), simplified: t('Simplified', 'Simplificada'), rectificativa: t('Corrective', 'Rectificativa') }))
 const rateOf = (r: FacturaRow) => (r.tax_exemption_code ? t('Exempt', 'Exenta') : `${((r.tax_rate_bp ?? 0) / 100).toLocaleString('es-ES')} %`)
 

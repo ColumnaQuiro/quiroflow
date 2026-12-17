@@ -30,7 +30,7 @@ const carePlanWord = computed(() => words.value.plan.en === 'Care plan')
 const supabase = useSupabaseClient()
 const { settings, zoneOf } = usePatientAppInfo()
 const { draft } = usePatientMessageDraft()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 interface Plan {
   id: string
@@ -85,7 +85,7 @@ const shown = computed(() => progress.value?.booked.slice(0, SHOWN) ?? [])
 const more = computed(() => Math.max(0, (progress.value?.booked.length ?? 0) - SHOWN))
 
 function when(v: Visit) {
-  return new Date(v.starts_at).toLocaleString(locale.value, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: zoneOf(v.clinic_id) })
+  return new Date(v.starts_at).toLocaleString(locale.value, { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit', timeZone: zoneOf(v.clinic_id) })
 }
 // The same rule the Visits tab applies (usePatientAppointments.canChange):
 // the RPC refuses a move inside the clinic's notice window anyway.

@@ -193,7 +193,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE)))
 const pill = 'flex h-[30px] items-center gap-1.5 rounded-pill px-3 text-[13px] touch:h-11'
 const pillOn = 'bg-chip-bg2 font-medium text-ink-900'
 const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
-const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }) : '—')
+const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }) : '—')
 </script>
 
 <template>

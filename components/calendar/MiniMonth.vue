@@ -9,7 +9,7 @@ const t = useT()
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 const base = ref(new Date(props.selected.getFullYear(), props.selected.getMonth(), 1))
-const label = computed(() => base.value.toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric' }))
+const label = computed(() => base.value.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric' }))
 const weekdays = computed(() => [t('Mo', 'Lu'), t('Tu', 'Ma'), t('We', 'Mi'), t('Th', 'Ju'), t('Fr', 'Vi'), t('Sa', 'Sá'), t('Su', 'Do')])
 const cells = computed(() => {
   const y = base.value.getFullYear()

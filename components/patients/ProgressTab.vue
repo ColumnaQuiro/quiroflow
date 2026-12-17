@@ -77,7 +77,7 @@ const scored = computed(() => rows.value.filter((r) => r.score !== null))
 const first = computed(() => scored.value[0]?.score ?? null)
 const latest = computed(() => scored.value[scored.value.length - 1]?.score ?? null)
 const change = computed(() => (first.value !== null && latest.value !== null && scored.value.length > 1 ? latest.value - first.value : null))
-const day = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
+const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
 
 // The curve: one point per scored visit, 0 at the bottom and 10 at the top.
 // Drawn half as wide on a phone (the staff app), so its 11px labels are
@@ -160,7 +160,7 @@ const labelEvery = computed(() => Math.max(1, Math.ceil(points.value.length / (c
           <polyline v-if="points.length > 1" :points="line" fill="none" class="stroke-brand" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
           <g v-for="(p, i) in points" :key="p.r.id">
             <circle :cx="p.x" :cy="p.y" r="4.5" class="fill-surface stroke-brand" stroke-width="2" />
-            <text v-if="i === 0 || i === points.length - 1 || i % labelEvery === 0" :x="p.x" :y="H - 8" text-anchor="middle" class="fill-ink-muted" font-size="11">{{ new Date(p.r.startsAt).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }) }}</text>
+            <text v-if="i === 0 || i === points.length - 1 || i % labelEvery === 0" :x="p.x" :y="H - 8" text-anchor="middle" class="fill-ink-muted" font-size="11">{{ new Date(p.r.startsAt).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }) }}</text>
           </g>
         </svg>
       </section>

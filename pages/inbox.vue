@@ -1290,7 +1290,7 @@ function toggleArchiveSelected(key: string) {
 
 // Snooze (just for me): out of my list until then, back as a follow-up. A
 // snoozed conversation leaves the list it was open in, so it is closed.
-const snoozeWhen = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const snoozeWhen = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 const snoozeNotice = ref('')
 let snoozeNoticeTimer: ReturnType<typeof setTimeout> | undefined
 async function snoozeKey(key: string, at: string | null) {
@@ -1302,7 +1302,7 @@ async function snoozeKey(key: string, at: string | null) {
     snoozeNotice.value = t("Couldn't snooze it. Try again.", 'No se ha podido posponer. Inténtalo de nuevo.')
   } else {
     snoozeNotice.value = at
-      ? t(`Snoozed until ${new Date(at).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`, `Pospuesta hasta el ${new Date(at).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`)
+      ? t(`Snoozed until ${new Date(at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`, `Pospuesta hasta el ${new Date(at).toLocaleString(regionalLocale('es-ES'), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`)
       : t('Back in your Inbox.', 'De vuelta en tu bandeja.')
     if (at && selectedKey.value === key) selectedKey.value = null
   }
@@ -1561,7 +1561,7 @@ watch(
     if (before) reloadReach().catch(() => {})
   },
 )
-const nextVisitWhen = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const nextVisitWhen = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 
 // "Acciones" in the header (InboxChatActions): book them, open their record,
 // or put the booking or a payment link in the reply -- at the cursor of the

@@ -60,7 +60,7 @@ function created(p: { id: string; firstName: string; lastName: string | null }) 
   step.value = 'book'
 }
 
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`), locale.value, 'UTC'))
 </script>
 
@@ -91,7 +91,7 @@ const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`
       <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
       <div class="flex items-center gap-2">
         <p class="min-w-0 flex-1 text-[17px] font-semibold text-ink-900">
-          {{ t('New visit', 'Nueva cita') }} · <span class="capitalize">{{ dayLabel }}</span><template v-if="preferredStart">, {{ clinicTimeLabel(new Date(preferredStart), context?.timeZone) }}</template>
+          {{ t('New visit', 'Nueva cita') }} · <span class="capitalize">{{ dayLabel }}</span><template v-if="preferredStart">, {{ clockLabel(clinicTimeLabel(new Date(preferredStart), context?.timeZone)) }}</template>
         </p>
         <button v-if="canBlock" type="button" class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl px-1 text-[13px] font-normal text-ink-600" data-cy="new-visit-block" @click="emit('block')">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>

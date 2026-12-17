@@ -9,7 +9,7 @@ import { STAFF_DOCUMENTS_BUCKET, staffDocumentCategoryLabel, staffDocumentName, 
 // time tells the owner it was seen (mark_staff_document_viewed).
 const props = defineProps<{ accountId: string; teamMemberId: string }>()
 const t = useT()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const supabase = useSupabaseClient()
 
 const docs = ref<StaffDocument[]>([])

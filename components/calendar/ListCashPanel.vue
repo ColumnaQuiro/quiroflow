@@ -91,7 +91,7 @@ watch(
 
 const fieldId = useId()
 const movedCash = computed(() => movementsInCents.value > 0 || movementsOutCents.value > 0)
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 /** "miércoles 2". */
 const pastDayLabel = computed(() => (pastDay.value ? pastDay.value.toLocaleDateString(locale.value, { weekday: 'long', day: 'numeric' }) : ''))
 const pastWeekday = computed(() => (pastDay.value ? pastDay.value.toLocaleDateString(locale.value, { weekday: 'long' }) : ''))

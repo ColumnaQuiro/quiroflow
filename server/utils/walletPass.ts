@@ -1,4 +1,5 @@
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
+import { accountRegion } from '~/utils/money'
 import { normalizeBrandColor } from '~/utils/clinicBrandPalette'
 import { hasClinicBranding } from '~/server/utils/requireGrowth'
 import { walletLinkTokenWith, walletLinkValidWith, walletSigningFromPem, type BonoPassData, type WalletSigning } from '~/server/utils/walletPkpass'
@@ -46,7 +47,7 @@ export function walletLinkValid(purchaseId: string, expires: number, token: stri
 export async function loadBonoPass(service: Service, purchaseId: string, opts: { logoBytes?: boolean } = {}): Promise<(BonoPassData & { logoUrl: string | null }) | null> {
   const { data: pp } = await service
     .from('package_purchases')
-    .select('id, account_id, patient_id, package_name, sessions_total, sessions_used, is_closed, patients(first_name, last_name, clinic_id, anonymized_at), accounts(name, patient_app_brand_name, patient_app_brand_color, patient_app_brand_logo_path, subscriptions(status, comped, branding_addon))')
+    .select('id, account_id, patient_id, package_name, sessions_total, sessions_used, is_closed, patients(first_name, last_name, clinic_id, anonymized_at), accounts(name, region, patient_app_brand_name, patient_app_brand_color, patient_app_brand_logo_path, subscriptions(status, comped, branding_addon))')
     .eq('id', purchaseId)
     .maybeSingle()
   if (!pp || pp.patients?.anonymized_at) return null
@@ -97,6 +98,7 @@ export async function loadBonoPass(service: Service, purchaseId: string, opts: {
     clinicPhone: clinic?.phone ?? null,
     clinicAddress: clinic?.address ?? null,
     timezone: clinic?.timezone || DEFAULT_CLINIC_TIMEZONE,
+    region: accountRegion(pp.accounts?.region),
     // QuiroFlow's indigo, Apple and Google, unless the clinic chose a colour
     // for the patient app. Never the online-booking colour: that one is
     // chosen for a booking page; on the pass it sat under the QuiroFlow mark

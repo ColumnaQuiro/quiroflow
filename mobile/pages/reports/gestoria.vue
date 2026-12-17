@@ -33,7 +33,7 @@ const range = computed(() => {
   }
   return quarterBounds(year.value, quarter.value ?? 1)
 })
-const periodLabel = computed(() => (month.value ? new Date(`${month.value}-15T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${t('Q', 'T')}${quarter.value} ${year.value}`))
+const periodLabel = computed(() => (month.value ? new Date(`${month.value}-15T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${t('Q', 'T')}${quarter.value} ${year.value}`))
 // The web capitalises it with CSS; a module title is plain text.
 const periodTitle = computed(() => periodLabel.value.charAt(0).toUpperCase() + periodLabel.value.slice(1))
 

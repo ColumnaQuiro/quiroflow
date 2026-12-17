@@ -118,7 +118,7 @@ function todayOf(m: Member): { text: string; tone: Tone } {
   const mine = entries.value.filter((e) => e.team_member_id === m.id && e.work_date === today.value)
   if (mine.length) {
     const day = workdaySummary(today.value, mine, now.value)
-    if (day.state === 'working') return { text: t(`Working since ${workdayClock(day.firstIn!, props.timeZone)}`, `Trabajando desde las ${workdayClock(day.firstIn!, props.timeZone)}`), tone: 'ok' }
+    if (day.state === 'working') return { text: t(`Working since ${clockLabel(workdayClock(day.firstIn!, props.timeZone))}`, `Trabajando desde las ${clockLabel(workdayClock(day.firstIn!, props.timeZone))}`), tone: 'ok' }
     if (day.state === 'on_break') return { text: t('On a break', 'En pausa'), tone: 'ok' }
     return { text: t(`Finished · ${formatWorked(day.workedMinutes)}`, `Ha terminado · ${formatWorked(day.workedMinutes)}`), tone: 'quiet' }
   }
@@ -126,8 +126,8 @@ function todayOf(m: Member): { text: string; tone: Tone } {
   if (!shift?.length) return { text: t('Off', 'Libre'), tone: 'quiet' }
   const starts = shift[0]![0]
   const clock = new Intl.DateTimeFormat('en-GB', { timeZone: props.timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(now.value)
-  if (clock >= starts && !exempt.value.has(m.id)) return { text: t(`Not clocked in · shift from ${starts}`, `Sin fichar · turno desde las ${starts}`), tone: 'warn' }
-  return { text: t(`Starts at ${starts}`, `Entra a las ${starts}`), tone: 'quiet' }
+  if (clock >= starts && !exempt.value.has(m.id)) return { text: t(`Not clocked in · shift from ${clockLabel(starts)}`, `Sin fichar · turno desde las ${clockLabel(starts)}`), tone: 'warn' }
+  return { text: t(`Starts at ${clockLabel(starts)}`, `Entra a las ${clockLabel(starts)}`), tone: 'quiet' }
 }
 
 function leaveOf(m: Member) {

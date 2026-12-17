@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { automationFieldValue as recipientFieldValue, withAnswerFallback, recallSignerId, recallHoldReason, RECALL_HOLD_DAYS, leadAnswersFromEvents, type MergeContext } from '~/utils/automationFields'
 import { toE164 } from '~/utils/phone'
+import { accountRegion } from '~/utils/money'
 import { renderTemplateFields } from '~/utils/docFields'
 import { docInLanguage, docTranslationsOf } from '~/utils/docTranslations'
 import { patientAttributeMergeVars } from '~/utils/patientAttributes'
@@ -414,7 +415,7 @@ async function buildMergeContext(
   // wants it). A cheap extra query even when unused, same tradeoff as
   // nextAppointmentAt above, kept simple rather than conditioned on whether
   // any action actually references the token.
-  const { data: account } = await supabase.from('accounts').select('google_review_url, slug, email_branding').eq('id', accountId).maybeSingle()
+  const { data: account } = await supabase.from('accounts').select('google_review_url, slug, email_branding, region').eq('id', accountId).maybeSingle()
   const googleReviewUrl = await trackedReviewLink(supabase, accountId, recipient, origin, account?.google_review_url ?? null, {
     appointmentId,
     // Only when this rule actually sends the link. Minting on every firing
@@ -528,6 +529,8 @@ async function buildMergeContext(
     clinicPhone: clinic?.phone ?? undefined,
     clinicAddress: clinic?.address ?? undefined,
     clinicTimezone: clinic?.timezone ?? undefined,
+    // A US clinic's dates and times are written month first, on a 12-hour clock.
+    region: accountRegion(account?.region),
     clinicEmail: clinic?.email ?? undefined,
     // For an email step's logo and booking button (automationEmailHtml), and
     // the {{booking_link}} variable.

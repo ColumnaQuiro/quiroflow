@@ -155,7 +155,7 @@ const rangeModel = computed<DateRange>({
   set: (r) => { dateRange.value = r },
 })
 function formatDate(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'short', day: 'numeric', year: 'numeric' })
+  return new Date(`${iso}T00:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'short', day: 'numeric', year: 'numeric' })
 }
 const dateRangeLabel = computed(() => (dateRange.value ? `${formatDate(dateRange.value.from)} – ${formatDate(dateRange.value.to)}` : t('All time', 'Todo el tiempo')))
 
@@ -363,7 +363,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl borde
           v-for="exp in generatedExports"
           :key="exp.id"
           :title="`${exp.dataTypeLabel} — ${t(`${exp.rowCount} row${exp.rowCount === 1 ? '' : 's'}`, `${exp.rowCount} fila${exp.rowCount === 1 ? '' : 's'}`)}`"
-          :subtitle="`${exp.filterSummary} · ${new Date(exp.generatedAt).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`"
+          :subtitle="`${exp.filterSummary} · ${new Date(exp.generatedAt).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}`"
         >
           <template #trailing>
             <button type="button" class="flex h-11 shrink-0 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-brand-text" @click="reshare(exp)">{{ t('Share CSV', 'Compartir CSV') }}</button>

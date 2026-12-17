@@ -43,7 +43,7 @@ const previewFields = computed(() =>
     date_of_birth: '1988-04-12',
     email: 'lucia@example.com',
     clinic_name: store.accountName,
-    today: new Date().toLocaleDateString(t('en-GB', 'es-ES')),
+    today: new Date().toLocaleDateString(regionalLocale(t('en-GB', 'es-ES'))),
   }),
 )
 

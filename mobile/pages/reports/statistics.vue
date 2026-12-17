@@ -38,7 +38,7 @@ const typeDir = useAppointmentTypeDirectory()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 const t = useT()
 const { canOpen, context, reportsPractitionerId } = useReportAccess()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 const range = ref<DateRange>(computePresetRange({ months: 1 }))
 // reports_own_only: pinned to the viewer, with the picker hidden

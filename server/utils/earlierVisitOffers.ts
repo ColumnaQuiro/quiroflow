@@ -6,6 +6,7 @@ import { pushAppointmentEvent } from '~/server/utils/staffPush'
 import { runActionsList, type ActionRow, type PatientForAction } from '~/server/utils/runAutomationActions'
 import { clinicOpenAt } from '~/utils/receptionistAutoReply'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
+import { accountRegion } from '~/utils/money'
 import type { BusinessHours } from '~/utils/businessHours'
 import {
   EARLIER_VISIT_MAX_OFFERS,
@@ -321,13 +322,15 @@ export async function answerEarlierVisitTap(event: H3Event, service: any, accoun
 
   const [{ data: row }, { data: appt }, { data: writer }] = await Promise.all([
     service.from('earlier_visit_offers').select('id, status, offered_starts_at, offered_ends_at, offered_practitioner_id, offer_expires_at, last_offered_starts_at, last_offered_visit_at').eq('account_id', accountId).eq('appointment_id', appointmentId).maybeSingle(),
-    service.from('appointments').select('id, patient_id, practitioner_id, starts_at, ends_at, status, clinics(timezone)').eq('id', appointmentId).maybeSingle(),
+    service.from('appointments').select('id, patient_id, practitioner_id, starts_at, ends_at, status, clinics(timezone), accounts(region)').eq('id', appointmentId).maybeSingle(),
     service.from('patients').select('preferred_language').eq('id', writerId).maybeSingle(),
   ])
   if (!row || !appt) return false
   const timeZone = (appt.clinics as { timezone: string | null } | null)?.timezone || DEFAULT_CLINIC_TIMEZONE
   const language = earlierVisitLanguage(writer?.preferred_language)
-  const kept = earlierVisitWhen(appt.starts_at, timeZone, language)
+  // A US clinic's patients read "Wednesday November 12 at 5:00 PM".
+  const region = accountRegion((appt.accounts as { region: string | null } | null)?.region)
+  const kept = earlierVisitWhen(appt.starts_at, timeZone, language, region)
   const target = { kind: 'patient' as const, patientId: writerId, channel: 'whatsapp' as const }
   const reply = async (text: string) => {
     try {
@@ -400,10 +403,10 @@ export async function answerEarlierVisitTap(event: H3Event, service: any, accoun
     return true
   }
 
-  const moved = earlierVisitWhen(slot.startsAt, timeZone, language)
+  const moved = earlierVisitWhen(slot.startsAt, timeZone, language, region)
   try {
     await pushAppointmentEvent(service, appt.id, 'rescheduled')
-    await noteInConversation(service, accountId, target, `He adelantado su primera visita del ${earlierVisitWhen(appt.starts_at, timeZone, 'es')} al ${earlierVisitWhen(slot.startsAt, timeZone, 'es')}${newPractitionerName ? `, con ${newPractitionerName}` : ''}: ha aceptado el hueco que le ofrecimos por WhatsApp.`)
+    await noteInConversation(service, accountId, target, `He adelantado su primera visita del ${earlierVisitWhen(appt.starts_at, timeZone, 'es', region)} al ${earlierVisitWhen(slot.startsAt, timeZone, 'es', region)}${newPractitionerName ? `, con ${newPractitionerName}` : ''}: ha aceptado el hueco que le ofrecimos por WhatsApp.`)
   } catch (err) {
     console.error('[earlier-visit] after moving:', (err as Error)?.message ?? err)
   }

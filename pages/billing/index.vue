@@ -272,7 +272,7 @@ async function exportCsv() {
 // oldest first, "3 Mar" no longer says which March.
 function formatDate(iso: string) {
   const d = new Date(iso)
-  return d.toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
+  return d.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
 }
 // The receipt page's words ("Pendiente", capitalised), so a receipt does not
 // read "impagado" in the list and "Pendiente" once opened.

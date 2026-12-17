@@ -91,7 +91,7 @@ async function loadPages() {
 }
 watch(hasReports, (on) => { if (on && !pagesLoaded.value) loadPages() }, { immediate: true })
 useKeptAlive({ onReturn: () => { if (hasReports.value) loadPages() } })
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 </script>
 
 <template>

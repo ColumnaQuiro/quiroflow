@@ -114,7 +114,7 @@ function tone(d: { share: number | null; freeMin: number | null; capacityMin: nu
 }
 const isToday = (d: Date) => d.toDateString() === new Date().toDateString()
 const weekdays = computed(() => [t('Mon', 'Lun'), t('Tue', 'Mar'), t('Wed', 'Mié'), t('Thu', 'Jue'), t('Fri', 'Vie'), t('Sat', 'Sáb'), t('Sun', 'Dom')])
-const dayLabel = (d: Date) => d.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'long', day: 'numeric', month: 'long' })
+const dayLabel = (d: Date) => d.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'long' })
 </script>
 
 <template>

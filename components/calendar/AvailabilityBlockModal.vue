@@ -124,7 +124,7 @@ const endTime = ref(props.block ? toTimeInput(props.block.ends_at) : (props.pref
 const contextOpen = ref(!props.block && !props.fromGrid)
 const showContextFields = computed(() => contextOpen.value || wholeDay.value)
 
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 function longDate(key: string) {
   const d = new Date(`${key}T12:00`)
   if (Number.isNaN(d.getTime())) return ''

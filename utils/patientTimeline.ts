@@ -8,6 +8,8 @@
 // Pure: usePatientTimeline fetches, this turns rows into events, so the
 // wording and ordering are pinned in tests/unit/patient-timeline.test.ts.
 import { carePlanCadenceLabel } from './carePlanCadence'
+import { regionalLocale } from './uiLanguage'
+import { clockHourOptions } from './regionalClock'
 
 export type TimelineCategory = 'visit' | 'communication' | 'recall' | 'note' | 'plan' | 'exercise' | 'document' | 'billing'
 export type TimelineActor = { kind: 'staff'; name: string } | { kind: 'patient' } | { kind: 'system' } | { kind: 'import' }
@@ -62,7 +64,7 @@ const CHANNELS: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Ins
 
 export function buildPatientTimeline(s: TimelineSources, t: T): TimelineEvent[] {
   const staff = (id: string | null): TimelineActor => (id && s.staffNames[id] ? { kind: 'staff', name: s.staffNames[id] } : { kind: 'system' })
-  const day = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: s.timeZone })
+  const day = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit', timeZone: s.timeZone })
   const out: TimelineEvent[] = []
 
   for (const a of s.appointments) {

@@ -38,7 +38,7 @@ const facts = computed(() => data.value?.facts.get(props.memberId) ?? EMPTY_PAY_
 const pay = computed(() => (plan.value && !payPlanIsEmpty(plan.value) ? computePay(plan.value, facts.value) : null))
 const editing = ref(false)
 const monthLabel = computed(() => {
-  const s = new Date(`${month.value}-15T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  const s = new Date(`${month.value}-15T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric', timeZone: 'UTC' })
   return s.charAt(0).toUpperCase() + s.slice(1)
 })
 </script>

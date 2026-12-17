@@ -179,7 +179,7 @@ async function loadContext(ids: string[], mine: number) {
 // -- How a row reads -------------------------------------------------------------
 const nameOf = (r: Recall) => fullNameOf(r)
 const initialsOf = (r: Recall) => ((r.first_name?.[0] ?? '') + (r.last_name?.[0] ?? '')).toUpperCase() || '?'
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', timeZone: tz.value })
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', timeZone: tz.value })
 function overdue(r: Recall) {
   const d = r.days_since_last_appointment ?? 0
   const w = Math.floor(d / 7)

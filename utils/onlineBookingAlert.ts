@@ -1,3 +1,7 @@
+import { regionalLocale } from './uiLanguage'
+import { clockHourOptions } from './regionalClock'
+import type { AccountRegion } from './money'
+
 // The clinic's "new online booking" alert: what it says, by email and by
 // WhatsApp text.
 //
@@ -17,13 +21,17 @@ export interface OnlineBookingAlertInput {
   appointmentTypeName: string
   startsAt: string
   timeZone: string
+  /** The account's region: a US clinic reads "December 17, 2026, 2:30 PM". Europe when left out. */
+  region?: AccountRegion
 }
 
 export function onlineBookingAlert(input: OnlineBookingAlertInput): { subject: string; summary: string; html: string } {
   const patientName = [input.patientFirstName, input.patientLastName].filter(Boolean).join(' ').trim() || 'Sin nombre'
   const startsAt = new Date(input.startsAt)
-  const when = startsAt.toLocaleString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: input.timeZone })
-  const whenShort = startsAt.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: input.timeZone })
+  const region = input.region ?? 'eu'
+  const locale = regionalLocale('es-ES', region)
+  const when = startsAt.toLocaleString(locale, { day: 'numeric', month: 'long', year: 'numeric', ...clockHourOptions(region), minute: '2-digit', timeZone: input.timeZone })
+  const whenShort = startsAt.toLocaleString(locale, { day: 'numeric', month: 'short', ...clockHourOptions(region), minute: '2-digit', timeZone: input.timeZone })
 
   const summary = `Nueva reserva online: ${patientName}${input.patientPhone ? ` (${input.patientPhone})` : ''} con ${input.practitionerName || 'un profesional'} el ${when}${input.appointmentTypeName ? ` (${input.appointmentTypeName})` : ''}.`
   return {

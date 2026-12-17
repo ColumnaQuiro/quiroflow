@@ -135,8 +135,8 @@ async function resend(v: Voucher) {
   }
 }
 
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }) : '')
-const monthYear = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'short', year: 'numeric' }) : '')
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }) : '')
+const monthYear = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'short', year: 'numeric' }) : '')
 const expired = (v: Voucher) => v.status === 'paid' && !!v.expires_at && Date.parse(v.expires_at) < Date.now()
 function state(v: Voucher): { text: string; dot: string } {
   if (v.status === 'redeemed') return { text: t(`Redeemed ${day(v.redeemed_at)}`, `Canjeado el ${day(v.redeemed_at)}`), dot: 'bg-success-accent' }

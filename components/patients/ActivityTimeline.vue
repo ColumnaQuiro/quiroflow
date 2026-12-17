@@ -78,12 +78,12 @@ function actorLabel(e: TimelineEvent) {
 }
 function when(iso: string) {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
-  if (days === 0) return new Date(iso).toLocaleTimeString(t('en-GB', 'es-ES'), { hour: '2-digit', minute: '2-digit', timeZone: props.timeZone ?? undefined })
+  if (days === 0) return new Date(iso).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { ...clockHourOptions(), minute: '2-digit', timeZone: props.timeZone ?? undefined })
   if (days === 1) return t('Yesterday', 'Ayer')
   if (days < 7) return t(`${days}d ago`, `hace ${days} d`)
-  return new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: days > 300 ? 'numeric' : undefined, timeZone: props.timeZone ?? undefined })
+  return new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: days > 300 ? 'numeric' : undefined, timeZone: props.timeZone ?? undefined })
 }
-const full = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { dateStyle: 'full', timeStyle: 'short', timeZone: props.timeZone ?? undefined })
+const full = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { dateStyle: 'full', timeStyle: 'short', timeZone: props.timeZone ?? undefined })
 </script>
 
 <template>

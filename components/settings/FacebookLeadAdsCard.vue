@@ -45,7 +45,7 @@ onMounted(load)
 
 function when(iso: string | null) {
   if (!iso) return null
-  return new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 }
 
 // An error is only worth showing while it is the latest thing that happened:

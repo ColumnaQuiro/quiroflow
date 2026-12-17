@@ -153,7 +153,7 @@ function archiveKind(kind: string) {
   return kind === 'imported' ? t('Records brought in by imports', 'Registros traídos por importaciones') : t('More than a year old', 'Con más de un año')
 }
 function archiveDates(a: ArchiveRow) {
-  const day = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { dateStyle: 'medium' })
+  const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { dateStyle: 'medium' })
   return day(a.first_at) === day(a.last_at) ? day(a.first_at) : `${day(a.first_at)} – ${day(a.last_at)}`
 }
 watch([tab, memberFilter, areaFilter], () => {
@@ -285,7 +285,7 @@ function device(ua: string | null) {
 }
 
 function when(iso: string) {
-  return new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { dateStyle: 'short', timeStyle: 'short' })
+  return new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { dateStyle: 'short', timeStyle: 'short' })
 }
 
 // -- Detail of one change ------------------------------------------------------

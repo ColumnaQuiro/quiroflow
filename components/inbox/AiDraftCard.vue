@@ -58,7 +58,7 @@ function approve() {
 const btnH = computed(() => (props.size === 'lg' ? 'h-10' : 'h-8 touch:h-10'))
 
 function time(at: string) {
-  return new Date(at).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 }
 </script>
 

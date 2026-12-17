@@ -9,6 +9,12 @@
 //
 // Kept apart from the PDF (server/utils/attendanceCertificatePdf.ts) so the
 // wording is unit-tested without pdfkit.
+//
+// A clinic in the United States (accounts.region) dates it the US way:
+// "Thursday, December 17, 2026, from 2:30 PM to 3:30 PM".
+import { regionalLocale, uses12HourClock } from './uiLanguage'
+import { clockHourOptions } from './regionalClock'
+import type { AccountRegion } from './money'
 
 export type CertificateLanguage = 'es' | 'en'
 
@@ -22,6 +28,8 @@ export interface AttendanceCertificateInput {
   practitionerName: string | null
   issuedAt: Date
   language: CertificateLanguage
+  /** The account's region; Europe when left out. */
+  region?: AccountRegion
 }
 
 export interface AttendanceCertificateText {
@@ -48,9 +56,10 @@ export function certificateLanguage(preferred: string | null | undefined): Certi
 }
 
 export function attendanceCertificateText(input: AttendanceCertificateInput): AttendanceCertificateText {
-  const locale = input.language === 'en' ? 'en-GB' : 'es-ES'
+  const region = input.region ?? 'eu'
+  const locale = regionalLocale(input.language === 'en' ? 'en-GB' : 'es-ES', region)
   const day = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: input.timeZone }).format(new Date(input.startsAt))
-  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: input.timeZone })
+  const time = new Intl.DateTimeFormat(locale, { ...clockHourOptions(region), minute: '2-digit', timeZone: input.timeZone })
   const from = time.format(new Date(input.startsAt))
   const to = time.format(new Date(input.endsAt))
   const issued = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: input.timeZone }).format(input.issuedAt)
@@ -67,7 +76,7 @@ export function attendanceCertificateText(input: AttendanceCertificateInput): At
   }
   return {
     title: 'Justificante de asistencia',
-    body: `Se hace constar que ${input.patientName}${id ? `, con DNI/NIE ${id},` : ''} ha asistido a consulta en ${input.clinicName} el ${day}, de ${from} a ${to} h.`,
+    body: `Se hace constar que ${input.patientName}${id ? `, con DNI/NIE ${id},` : ''} ha asistido a consulta en ${input.clinicName} el ${day}, de ${from} a ${to}${uses12HourClock(region) ? '' : ' h'}.`,
     closing: `Y para que conste a los efectos oportunos, se expide el presente justificante a petición de la persona interesada el ${issued}.`,
     practitionerLine: input.practitionerName ? `Profesional: ${input.practitionerName}` : null,
     signatureLabel: 'Firma y sello',

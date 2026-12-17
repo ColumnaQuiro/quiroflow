@@ -597,7 +597,7 @@ const languageName = (code: string) => docLanguageName(code, t)
               {{ t('Tell them when it is published', 'Avisar al publicar') }} · {{ t(`${appPatients} patients with the app`, `${appPatients} pacientes con la app`) }}
               <UiHelpIcon :text="t('One notification, when you save. Editing it later never sends another.', 'Un solo aviso, al guardar. Si la editas después, no se repite.')" />
             </label>
-            <p v-else-if="form.visible_to_patients && announcedAt" class="text-[12.5px] text-ink-muted" data-cy="learn-announced">{{ t(`Patients were told on ${new Date(announcedAt).toLocaleDateString('en-GB')}.`, `Se avisó a los pacientes el ${new Date(announcedAt).toLocaleDateString('es-ES')}.`) }}</p>
+            <p v-else-if="form.visible_to_patients && announcedAt" class="text-[12.5px] text-ink-muted" data-cy="learn-announced">{{ t(`Patients were told on ${new Date(announcedAt).toLocaleDateString(regionalLocale('en-GB'))}.`, `Se avisó a los pacientes el ${new Date(announcedAt).toLocaleDateString(regionalLocale('es-ES'))}.`) }}</p>
           </div>
 
           <!-- Etiquetas: neutral pills, ✕ to take one off, «+ Añadir» for the rest. -->

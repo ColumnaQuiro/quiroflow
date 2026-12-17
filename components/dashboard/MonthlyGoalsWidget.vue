@@ -86,7 +86,7 @@ async function save() {
   await load()
 }
 
-const monthName = computed(() => (month.value ? new Date(`${month.value}-15T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', timeZone: 'UTC' }) : ''))
+const monthName = computed(() => (month.value ? new Date(`${month.value}-15T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', timeZone: 'UTC' }) : ''))
 const PACE: Record<string, { label: [string, string]; bar: string; text: string }> = {
   done: { label: ['Reached', 'Conseguido'], bar: 'bg-success-accent', text: 'text-success-text' },
   on_track: { label: ['On track', 'En camino'], bar: 'bg-brand', text: 'text-brand-text' },

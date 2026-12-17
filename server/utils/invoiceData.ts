@@ -2,7 +2,8 @@ import { VERIFACTU_QR_LABEL, VERIFACTU_QR_LEGEND } from '../../utils/verifactuQr
 import { exemptionClause, facturaTaxFor } from '../../utils/facturaTax'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { invoiceDueCents } from '../../utils/settleInvoice'
-import { currencyForRegion, formatMoney, type MoneyCurrency } from '../../utils/money'
+import { accountRegion, currencyForRegion, formatMoney, type AccountRegion, type MoneyCurrency } from '../../utils/money'
+import { regionalLocale } from '../../utils/uiLanguage'
 import { DEFAULT_CLINIC_TIMEZONE } from '../../utils/clinicClock'
 import type { Database } from '~/types/database.types'
 
@@ -27,6 +28,8 @@ export interface InvoiceDocumentData {
   // The account's currency (accounts.region): every amount on the document is
   // written in it. Left out, euros, as every document was before regions.
   currency?: MoneyCurrency
+  // ...and its dates, the way the region writes them (month first in the US).
+  region?: AccountRegion
   totalCents: number
   paidCents: number
   balanceDueCents: number
@@ -225,6 +228,7 @@ export async function loadInvoiceDocumentData(
     createdAt: invoice.created_at,
     timeZone: clinicRow?.timezone || DEFAULT_CLINIC_TIMEZONE,
     currency: currencyForRegion(account?.region),
+    region: accountRegion(account?.region),
     totalCents: invoice.total_cents,
     paidCents,
     // What the patient is told they still owe: nothing on a paid or void
@@ -297,8 +301,8 @@ export function receiptOptions(account: ReceiptAccount | null, totalCents: numbe
 // Amounts go through formatMoney like every screen does, so "45,00 €" with
 // Intl's non-breaking space before the sign -- which the standard fonts encode
 // in WinAnsi, as they do the euro sign itself.
-function pdfDate(iso: string, timeZone: string, month: 'long' | '2-digit'): string {
-  return new Date(iso).toLocaleDateString('es-ES', { timeZone, day: month === 'long' ? 'numeric' : '2-digit', month, year: 'numeric' })
+function pdfDate(iso: string, timeZone: string, month: 'long' | '2-digit', region: AccountRegion = 'eu'): string {
+  return new Date(iso).toLocaleDateString(regionalLocale('es-ES', region), { timeZone, day: month === 'long' ? 'numeric' : '2-digit', month, year: 'numeric' })
 }
 
 export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buffer> {
@@ -364,9 +368,9 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
       .fontSize(10)
       .font('Helvetica')
       .fillColor('#555')
-      .text(`Fecha de expedición: ${pdfDate(data.createdAt, data.timeZone, '2-digit')}`, 50)
+      .text(`Fecha de expedición: ${pdfDate(data.createdAt, data.timeZone, '2-digit', data.region)}`, 50)
     if (data.annulledAt) {
-      doc.fontSize(11).font('Helvetica-Bold').fillColor('#b42318').text(`ANULADA el ${pdfDate(data.annulledAt, data.timeZone, '2-digit')}`, 50)
+      doc.fontSize(11).font('Helvetica-Bold').fillColor('#b42318').text(`ANULADA el ${pdfDate(data.annulledAt, data.timeZone, '2-digit', data.region)}`, 50)
       doc.font('Helvetica')
     }
     // Said outright, so nobody -- patient, gestor or inspector -- mistakes a
@@ -382,7 +386,7 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
     // NIF on a factura, where it is the recipient's fiscal identifier; DNI/NIE
     // on a receipt, as the patient record and Settings > Invoicing call it.
     if (data.patient.nationalId && (!receipt || receipt.showNationalId)) doc.text(`${isFactura ? 'NIF' : 'DNI/NIE'}: ${data.patient.nationalId}`, 50)
-    if (receipt?.showDob && data.patient.dateOfBirth) doc.text(`Fecha de nacimiento: ${new Date(data.patient.dateOfBirth).toLocaleDateString('es-ES', { timeZone: 'UTC' })}`, 50)
+    if (receipt?.showDob && data.patient.dateOfBirth) doc.text(`Fecha de nacimiento: ${new Date(data.patient.dateOfBirth).toLocaleDateString(regionalLocale('es-ES', data.region ?? 'eu'), { timeZone: 'UTC' })}`, 50)
     if (receipt?.showPractitioner && receipt.practitionerName) doc.text(`Profesional: ${receipt.practitionerName}`, 50)
     doc.moveDown(1.5)
 
@@ -494,7 +498,7 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
         .font('Helvetica')
         .fontSize(9)
         .fillColor('#777')
-        .text(`Tu próxima visita: ${data.nextAppointmentDate ? pdfDate(data.nextAppointmentDate, data.timeZone, 'long') : '—'}`, 50, footerY)
+        .text(`Tu próxima visita: ${data.nextAppointmentDate ? pdfDate(data.nextAppointmentDate, data.timeZone, 'long', data.region) : '—'}`, 50, footerY)
     }
 
     doc.end()

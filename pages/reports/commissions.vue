@@ -60,7 +60,7 @@ const editing = ref<{ id: string; name: string; plan: PayPlan | null } | null>(n
 
 const LINE = PAY_LINE_LABELS
 const monthLabel = computed(() => {
-  const s = new Date(`${month.value}-15T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  const s = new Date(`${month.value}-15T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric', timeZone: 'UTC' })
   return s.charAt(0).toUpperCase() + s.slice(1)
 })
 

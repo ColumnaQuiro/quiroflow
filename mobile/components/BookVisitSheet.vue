@@ -227,7 +227,7 @@ const dayChips = computed(() => {
   return out
 })
 
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 function chipWeekday(date: string) {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString(locale.value, { weekday: 'short', timeZone: 'UTC' })
 }
@@ -551,9 +551,9 @@ const selectedStart = computed(() => (selectedSlot.value === null ? null : new D
 const ctaLabel = computed(() => {
   if (booking.value) return moving.value ? t('Moving…', 'Moviendo…') : t('Booking…', 'Reservando…')
   if (!selectedStart.value) return t('Pick a time', 'Elige una hora')
-  if (series.value.length > 1) return t(`Book ${series.value.length} visits from ${longDay(selectedDate.value)}, ${clinicTimeLabel(selectedStart.value, timeZone.value)}`, `Reservar ${series.value.length} visitas desde el ${longDay(selectedDate.value)}, ${clinicTimeLabel(selectedStart.value, timeZone.value)}`)
+  if (series.value.length > 1) return t(`Book ${series.value.length} visits from ${longDay(selectedDate.value)}, ${clockLabel(clinicTimeLabel(selectedStart.value, timeZone.value))}`, `Reservar ${series.value.length} visitas desde el ${longDay(selectedDate.value)}, ${clockLabel(clinicTimeLabel(selectedStart.value, timeZone.value))}`)
   const verb = forcing.value ? (moving.value ? t('Move anyway to', 'Mover igualmente al') : t('Book anyway', 'Reservar igualmente')) : moving.value ? t('Move to', 'Mover al') : t('Book', 'Reservar')
-  return `${verb} ${longDay(selectedDate.value)}, ${clinicTimeLabel(selectedStart.value, timeZone.value)}`
+  return `${verb} ${longDay(selectedDate.value)}, ${clockLabel(clinicTimeLabel(selectedStart.value, timeZone.value))}`
 })
 const heading = computed(() => props.title || (moving.value ? t('Move the visit', 'Mover la cita') : t('Book the next visit', 'Reservar la próxima cita')))
 
@@ -733,7 +733,7 @@ async function book() {
 
         <!-- Placed on the agenda: the moment itself, large, instead of the grid -->
         <div v-if="placed && selectedStart" class="px-0.5" data-cy="book-visit-placed">
-          <p class="text-[20px] font-semibold capitalize tracking-[-0.015em] text-ink-900">{{ longDay(selectedDate) }} · <span class="tabular-nums">{{ clinicTimeLabel(selectedStart, timeZone) }}</span></p>
+          <p class="text-[20px] font-semibold capitalize tracking-[-0.015em] text-ink-900">{{ longDay(selectedDate) }} · <span class="tabular-nums">{{ clockLabel(clinicTimeLabel(selectedStart, timeZone)) }}</span></p>
           <p class="text-[13.5px] text-ink-muted">{{ practitioner?.full_name }}<template v-if="roomName"> · {{ roomName }}</template></p>
           <p v-if="forcing" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">
             {{ selectedState === 'busy' ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.') : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.') }}
@@ -773,12 +773,12 @@ async function book() {
                 class="h-[38px] rounded-ctl text-[14px] tabular-nums"
                 :class="slotClass(s)"
                 :aria-pressed="selectedSlot === s.at.getTime()"
-                :aria-label="`${clinicTimeLabel(s.at, timeZone)}${s.state === 'busy' ? ` (${t('blocked', 'bloqueada')})` : s.state === 'closed' ? ` (${t('outside hours', 'fuera de horario')})` : ''}`"
+                :aria-label="`${clockLabel(clinicTimeLabel(s.at, timeZone))}${s.state === 'busy' ? ` (${t('blocked', 'bloqueada')})` : s.state === 'closed' ? ` (${t('outside hours', 'fuera de horario')})` : ''}`"
                 :data-cy="`book-slot-${clinicTimeLabel(s.at, timeZone)}`"
                 :data-state="s.state"
                 @click="selectedSlot = s.at.getTime()"
               >
-                {{ clinicTimeLabel(s.at, timeZone) }}
+                {{ clockLabel(clinicTimeLabel(s.at, timeZone)) }}
               </button>
             </div>
             <p v-if="freeCount > 0 && freeCount < times.length" class="mt-2 text-[11.5px] text-ink-faint">
@@ -837,7 +837,7 @@ async function book() {
           </p>
           <ul class="space-y-0.5">
             <li v-for="p in pendingSeries.problems" :key="p.index" class="text-ink-700" data-cy="book-series-conflict">
-              <span class="font-normal">{{ longDay(clinicDateOf(p.start, timeZone)) }}, {{ clinicTimeLabel(p.start, timeZone) }}</span> · {{ p.reason }}
+              <span class="font-normal">{{ longDay(clinicDateOf(p.start, timeZone)) }}, {{ clockLabel(clinicTimeLabel(p.start, timeZone)) }}</span> · {{ p.reason }}
             </li>
           </ul>
           <div class="flex flex-wrap gap-2">

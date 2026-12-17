@@ -4,6 +4,8 @@
 
 import { asEmailDesign, emailDesignExcerpt } from './emailDesign'
 import { isVisitWait } from './automationTiming'
+import { regionalLocale } from './uiLanguage'
+import { clockHourOptions } from './regionalClock'
 import {
   BALANCE_OPTIONS,
   KIND_LABEL,
@@ -251,8 +253,9 @@ export function outletLabel(t: Translate, parent: DraftStep | undefined, branch:
  */
 export function scheduledSendLabel(startsAt: string, t: Translate, timeZone = DEFAULT_CLINIC_TIMEZONE): string {
   const at = new Date(startsAt)
-  const date = at.toLocaleDateString(t('en-GB', 'es-ES'), { timeZone, day: 'numeric', month: 'short' })
-  const time = at.toLocaleTimeString('es-ES', { timeZone, hour: '2-digit', minute: '2-digit' })
+  const locale = regionalLocale(t('en-GB', 'es-ES'))
+  const date = at.toLocaleDateString(locale, { timeZone, day: 'numeric', month: 'short' })
+  const time = at.toLocaleTimeString(locale, { timeZone, ...clockHourOptions(), minute: '2-digit' })
   return `${date}, ${time}`
 }
 

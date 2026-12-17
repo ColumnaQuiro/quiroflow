@@ -39,7 +39,7 @@ const groups = computed(() => {
 })
 const tone = computed(() => (comparison.value.better ? 'better' : comparison.value.worse ? 'worse' : 'same'))
 
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short' })
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(locale.value), { day: 'numeric', month: 'short' })
 const value = (n: number, unit: string) => `${(Math.round(n * 10) / 10 || 0).toLocaleString(locale.value, { maximumFractionDigits: 1 })}${unit === '°' ? '°' : ` ${unit}`}`
 const delta = (r: CompareRow) => `${r.delta > 0 ? '+' : r.delta < 0 ? '−' : ''}${value(Math.abs(r.delta), r.unit)}`
 const verdictLabel = (r: CompareRow) =>

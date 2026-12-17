@@ -358,7 +358,7 @@ const integrations = computed<Integration[]>(() => [
       // Meta gives this access 60 days and no way to renew it without signing
       // in again; the Leads card turns to a warning in the last two weeks too.
       if (s.expiresAt && new Date(s.expiresAt).getTime() - Date.now() < 14 * 86_400_000) {
-        const day = new Date(s.expiresAt).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long' })
+        const day = new Date(s.expiresAt).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'long' })
         return {
           connected: true,
           account,

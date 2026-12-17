@@ -74,7 +74,9 @@ for (const id of ids) {
     continue
   }
   console.log(`${apply ? 'set ' : 'would set'} ${label} -> ${target / 100} USD${current === null ? '' : ` (was ${current / 100})`}`)
-  if (apply) await stripe.prices.update(id, { currency_options: { usd: { unit_amount: target } } })
+  // Same tax treatment as the euro amount (QuiroFlow's prices are ex-tax).
+  const taxBehavior = price.tax_behavior && price.tax_behavior !== 'unspecified' ? { tax_behavior: price.tax_behavior } : {}
+  if (apply) await stripe.prices.update(id, { currency_options: { usd: { unit_amount: target, ...taxBehavior } } })
   changed++
 }
 console.log(apply ? `${changed} price(s) updated.` : `${changed} price(s) to update. Run with --apply to write them.`)

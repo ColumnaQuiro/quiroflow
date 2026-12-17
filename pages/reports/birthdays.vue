@@ -240,7 +240,7 @@ async function retry() {
 }
 
 // ---- Words ------------------------------------------------------------------
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const PERIODS = computed<{ key: BirthdayPeriod; label: string }[]>(() => [
   { key: 'today', label: t('Today', 'Hoy') },
   { key: 'week', label: t('This week', 'Esta semana') },
@@ -260,7 +260,7 @@ const dayLabel = (date: string, opts: Intl.DateTimeFormatOptions = { weekday: 's
 const spanLabel = computed(() => (span.value.from === span.value.to ? dayLabel(span.value.from, { day: 'numeric', month: 'short' }) : `${dayLabel(span.value.from, { day: 'numeric', month: 'short' })} – ${dayLabel(span.value.to, { day: 'numeric', month: 'short' })}`))
 const visitLabel = (iso: string | null, withTime = false) =>
   iso
-    ? new Date(iso).toLocaleString(locale.value, { day: 'numeric', month: 'short', year: 'numeric', ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}), timeZone: timeZone.value })
+    ? new Date(iso).toLocaleString(locale.value, { day: 'numeric', month: 'short', year: 'numeric', ...(withTime ? { ...clockHourOptions(), minute: '2-digit' } : {}), timeZone: timeZone.value })
     : '–'
 
 const headline = computed(() => {

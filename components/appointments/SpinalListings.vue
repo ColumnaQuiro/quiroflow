@@ -111,7 +111,7 @@ const prevSide = (level: string) => {
   const v = previous.value?.listings[level]
   return v ? sideText(v, letters.value) : ''
 }
-const prevDay = computed(() => (previous.value ? new Date(previous.value.day).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }) : ''))
+const prevDay = computed(() => (previous.value ? new Date(previous.value.day).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }) : ''))
 const GROUPS = computed(() => [
   { key: 'cervical', label: t('Cervical', 'Cervical'), levels: SPINE_LEVELS.slice(0, 8) as readonly string[] },
   { key: 'thoracic', label: t('Thoracic', 'Torácica'), levels: SPINE_LEVELS.slice(8, 20) as readonly string[] },

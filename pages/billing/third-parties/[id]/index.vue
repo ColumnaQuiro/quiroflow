@@ -84,7 +84,7 @@ const openChargesOldestFirst = computed(() =>
 
 const patientName = (c: ChargeRow) => (c.patients ? fullNameOf(c.patients) : '—')
 // In the interface language, as the receipts are, not the browser's.
-const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(t('en-GB', 'es-ES'), { day: '2-digit', month: '2-digit', year: 'numeric' })
+const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: '2-digit', month: '2-digit', year: 'numeric' })
 const methodLabel = (m: string) =>
   ({ transfer: t('Transfer', 'Transferencia'), card: t('Card', 'Tarjeta'), cash: t('Cash', 'Efectivo'), cheque: t('Cheque', 'Cheque'), other: t('Other', 'Otro') })[m] ?? m
 

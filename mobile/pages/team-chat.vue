@@ -23,7 +23,7 @@ const { context, loading: contextLoading, can } = usePractitionerContext()
 const chat = useStaffTeamChat()
 const { members, me, unread, loaded } = chat
 const { keyboardHeight } = useKeyboardInset()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 const selected = ref<ThreadKey | null>(typeof route.query.thread === 'string' ? route.query.thread : null)
 // A notification tap while this tab is already open changes only the query.
@@ -121,7 +121,7 @@ function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 }
 function time(iso: string) {
-  return new Date(iso).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleTimeString(locale.value, { ...clockHourOptions(), minute: '2-digit' })
 }
 // Hour today, "Yesterday", then the date: as the Inbox's list.
 function when(iso: string) {

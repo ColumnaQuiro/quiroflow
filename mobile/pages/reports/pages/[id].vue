@@ -148,12 +148,12 @@ function retry() {
   else load()
 }
 
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const meta = computed(() => {
   if (!page.value) return ''
   const who = page.value.visibility === 'clinic' ? t('Whole clinic', 'Toda la clínica') : t('Only me', 'Solo yo')
   const n = blocks.value.length
-  const updated = `${t('Updated', 'Actualizado')} ${updatedAt.value.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })}`
+  const updated = `${t('Updated', 'Actualizado')} ${updatedAt.value.toLocaleTimeString(locale.value, { ...clockHourOptions(), minute: '2-digit' })}`
   return [who, t(`${n} block${n === 1 ? '' : 's'}`, `${n} bloque${n === 1 ? '' : 's'}`), author.value && t(`by ${author.value}`, `de ${author.value}`), updated].filter(Boolean).join(' · ')
 })
 

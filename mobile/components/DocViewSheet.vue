@@ -33,13 +33,13 @@ onMounted(async () => {
   loading.value = false
 })
 
-const when = computed(() => (completedAt.value ? new Date(completedAt.value).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE }) : null))
+const when = computed(() => (completedAt.value ? new Date(completedAt.value).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'long', year: 'numeric', ...clockHourOptions(), minute: '2-digit', timeZone: context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE }) : null))
 const imageOf = (path: string | undefined) => (path ? supabase.storage.from('doc-images').getPublicUrl(path).data.publicUrl : null)
 function answer(f: DocField): string {
   const v = f.value
   if (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) return '—'
   if (Array.isArray(v)) return v.join(', ')
-  if (f.type === 'date' && typeof v === 'string') return new Date(`${v.slice(0, 10)}T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  if (f.type === 'date' && typeof v === 'string') return new Date(`${v.slice(0, 10)}T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   if (f.type === 'rating' && typeof v === 'number') return '★'.repeat(v) + '☆'.repeat(Math.max(0, 5 - v))
   return String(v)
 }

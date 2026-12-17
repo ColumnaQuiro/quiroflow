@@ -157,7 +157,7 @@ function channelWords(d: DefaultTemplate) {
 function whenWords(d: DefaultTemplate) {
   if (d.key === 'reminder') {
     const days = clampReminderDays(account.value.appointment_reminder_days_before)
-    const time = `${String(REMINDER_SEND_HOUR).padStart(2, '0')}:00`
+    const time = clockLabel(`${String(REMINDER_SEND_HOUR).padStart(2, '0')}:00`)
     return days === 1 ? t(`The day before, at ${time}`, `El día antes, a las ${time}`) : t(`${days} days before, at ${time}`, `${days} días antes, a las ${time}`)
   }
   if (isAlert(d)) {

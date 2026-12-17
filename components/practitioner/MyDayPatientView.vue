@@ -170,7 +170,7 @@ const { previous: previousVisit } = usePreviousVisitNote(() => props.appointment
 const previousForNote = computed(() => {
   const p = previousVisit.value
   if (!p) return null
-  return { day: new Date(p.startsAt).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }).replace('.', ''), sections: p.sections }
+  return { day: new Date(p.startsAt).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }).replace('.', ''), sections: p.sections }
 })
 
 async function signAndComplete() {

@@ -34,7 +34,7 @@ const sessionsLeft = computed(() => activePackages.value.reduce((sum, p) => sum 
 
 // In the clinic's time zone, not the browser's (see appointments.vue).
 function longWhen(appt: { starts_at: string; clinic_id?: string | null }) {
-  return new Date(appt.starts_at).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: zoneOf(appt.clinic_id) })
+  return new Date(appt.starts_at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'long', ...clockHourOptions(), minute: '2-digit', timeZone: zoneOf(appt.clinic_id) })
 }
 function eur(cents: number) {
   return `${formatMoney(cents)}`

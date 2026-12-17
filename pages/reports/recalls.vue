@@ -132,7 +132,7 @@ const countOf = (s: RecallStatus) => report.value.rows.filter((r) => r.status ==
 const ruleName = (id: string) => rules.value.find((r) => r.id === id)?.name ?? '—'
 
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–')
-const when = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+const when = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 const pdfRoot = ref<HTMLElement | null>(null)
 const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
 const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'

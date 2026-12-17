@@ -93,7 +93,7 @@ function toggleDay(key: string) {
 }
 
 function dayLabel(d: Date) {
-  const s = d.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric' }).replace('.', '')
+  const s = d.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric' }).replace('.', '')
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 

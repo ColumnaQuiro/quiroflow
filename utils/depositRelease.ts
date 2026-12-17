@@ -13,7 +13,9 @@
 // that writes one takes an optional `currency`, euros when it is left out, and
 // the server passes the account's (server/utils/accountMoney.ts).
 
-import type { MoneyCurrency } from './money'
+import type { AccountRegion, MoneyCurrency } from './money'
+import { regionalLocale } from './uiLanguage'
+import { clockHourOptions } from './regionalClock'
 
 /** Less time than this left to pay, and the visit gets no deadline at all. */
 export const DEPOSIT_MIN_HOURS_TO_PAY = 1
@@ -118,12 +120,16 @@ export function depositAmount(cents: number, language: DepositLanguage, currency
   return `${whole ? units : units.toFixed(2).replace('.', ',')} €`
 }
 
-/** "lunes 15 de diciembre a las 10:00" / "Monday 15 December at 10:00", on the clinic's clock. */
-export function depositWhen(at: string | Date, timeZone: string, language: DepositLanguage): string {
+/**
+ * "lunes 15 de diciembre a las 10:00" / "Monday 15 December at 10:00", on the
+ * clinic's clock; for a clinic in the United States (accounts.region)
+ * "Monday December 15 at 10:00 AM".
+ */
+export function depositWhen(at: string | Date, timeZone: string, language: DepositLanguage, region: AccountRegion = 'eu'): string {
   const date = new Date(at)
-  const locale = language === 'en' ? 'en-GB' : 'es-ES'
+  const locale = regionalLocale(language === 'en' ? 'en-GB' : 'es-ES', region)
   const day = date.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone }).replace(/^(\p{L}+),\s*/u, '$1 ')
-  const time = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })
+  const time = date.toLocaleTimeString(locale, { ...clockHourOptions(region), minute: '2-digit', timeZone })
   return language === 'en' ? `${day} at ${time}` : `${day} a las ${time}`
 }
 
@@ -194,9 +200,9 @@ export function depositOfferNote(opts: { amountCents: number; hoursToPay: number
 }
 
 /** The link, right after a booking: what they pay, where, and by when. */
-export function depositLinkText(opts: { amountCents: number; link: string; dueAt: string | null; timeZone: string; language: DepositLanguage; currency?: MoneyCurrency }): string {
+export function depositLinkText(opts: { amountCents: number; link: string; dueAt: string | null; timeZone: string; language: DepositLanguage; currency?: MoneyCurrency; region?: AccountRegion }): string {
   const amount = depositAmount(opts.amountCents, opts.language, opts.currency)
-  const due = opts.dueAt ? depositWhen(opts.dueAt, opts.timeZone, opts.language) : null
+  const due = opts.dueAt ? depositWhen(opts.dueAt, opts.timeZone, opts.language, opts.region) : null
   if (opts.language === 'en') {
     return `To confirm it, pay the ${amount} deposit here: ${opts.link} It comes off the price of the visit.${due ? ` If it is not paid by ${due}, the time is released.` : ''}`
   }
@@ -210,10 +216,10 @@ function greeting(firstName: string | null | undefined, language: DepositLanguag
 }
 
 /** The reminder before the release, as free text (inside WhatsApp's 24 hours, or in the app). */
-export function depositReminderText(opts: { firstName: string | null; amountCents: number; link: string; visitAt: string; dueAt: string; timeZone: string; language: DepositLanguage; currency?: MoneyCurrency }): string {
+export function depositReminderText(opts: { firstName: string | null; amountCents: number; link: string; visitAt: string; dueAt: string; timeZone: string; language: DepositLanguage; currency?: MoneyCurrency; region?: AccountRegion }): string {
   const amount = depositAmount(opts.amountCents, opts.language, opts.currency)
-  const visit = depositWhen(opts.visitAt, opts.timeZone, opts.language)
-  const due = depositWhen(opts.dueAt, opts.timeZone, opts.language)
+  const visit = depositWhen(opts.visitAt, opts.timeZone, opts.language, opts.region)
+  const due = depositWhen(opts.dueAt, opts.timeZone, opts.language, opts.region)
   if (opts.language === 'en') {
     return `${greeting(opts.firstName, 'en')} we have not received the ${amount} deposit for your visit on ${visit} yet. You can pay it here: ${opts.link} If it is not paid by ${due}, the visit will be cancelled and the time released.`
   }
@@ -221,8 +227,8 @@ export function depositReminderText(opts: { firstName: string | null; amountCent
 }
 
 /** Told once the visit is released. */
-export function depositReleasedText(opts: { firstName: string | null; visitAt: string; timeZone: string; language: DepositLanguage }): string {
-  const visit = depositWhen(opts.visitAt, opts.timeZone, opts.language)
+export function depositReleasedText(opts: { firstName: string | null; visitAt: string; timeZone: string; language: DepositLanguage; region?: AccountRegion }): string {
+  const visit = depositWhen(opts.visitAt, opts.timeZone, opts.language, opts.region)
   if (opts.language === 'en') {
     return `${greeting(opts.firstName, 'en')} we have not received the deposit for your visit on ${visit}, so we have had to release the time. If you still want to come, write to us and we will find you another.`
   }
@@ -230,8 +236,8 @@ export function depositReleasedText(opts: { firstName: string | null; visitAt: s
 }
 
 /** Once it is paid. */
-export function depositPaidText(opts: { firstName: string | null; visitAt: string; timeZone: string; language: DepositLanguage }): string {
-  const visit = depositWhen(opts.visitAt, opts.timeZone, opts.language)
+export function depositPaidText(opts: { firstName: string | null; visitAt: string; timeZone: string; language: DepositLanguage; region?: AccountRegion }): string {
+  const visit = depositWhen(opts.visitAt, opts.timeZone, opts.language, opts.region)
   const name = (opts.firstName ?? '').trim().split(/\s+/)[0] ?? ''
   if (opts.language === 'en') return `Perfect${name ? `, ${name}` : ''}: we have received your payment. Your visit on ${visit} is confirmed.`
   return `¡Perfecto${name ? `, ${name}` : ''}! Hemos recibido tu pago. Tu cita del ${visit} está confirmada.`

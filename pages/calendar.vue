@@ -804,7 +804,7 @@ onBeforeUnmount(() => weekScrollerObserver?.disconnect())
 const rangeLabel = computed(() => {
   if (viewMode.value === 'day') return formatLongWeekdayDate(anchorDate.value)
   if (viewMode.value === 'month') {
-    const label = anchorDate.value.toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric' })
+    const label = anchorDate.value.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric' })
     return label.charAt(0).toUpperCase() + label.slice(1)
   }
   const days = visibleWeekDays.value
@@ -812,7 +812,7 @@ const rangeLabel = computed(() => {
 })
 /** The toolbar's label where it is short of room (below xl): "vie, 30 oct" for a day. */
 const rangeLabelShort = computed(() =>
-  viewMode.value === 'day' ? anchorDate.value.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short' }) : rangeLabel.value,
+  viewMode.value === 'day' ? anchorDate.value.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short' }) : rangeLabel.value,
 )
 function stepDate(dir: -1 | 1) {
   // From the 1st, so 31 January steps to February rather than into March.
@@ -2691,7 +2691,7 @@ const dayPlaceDrawing = computed(() => {
         .map((c) => ({
           key: `${c.start}`,
           top: rowTop(c.band, c.offset),
-          label: t(`Continues: ${c.label}, until ${slotLabel(c.until)}`, `Sigue ${c.label} · hasta ${slotLabel(c.until)}`),
+          label: t(`Continues: ${c.label}, until ${clockLabel(slotLabel(c.until))}`, `Sigue ${c.label} · hasta ${clockLabel(slotLabel(c.until))}`),
         }))
         .filter((c) => !covered(key, c.top)),
     })
@@ -4030,8 +4030,9 @@ function cellStart(cell: Cell): Date {
   d.setHours(startHour.value, cell.min, 0, 0)
   return d
 }
+// As it is read (a 12-hour clock in the US); never compared, only shown.
 function cellTimeLabel(cell: Cell) {
-  return slotLabel(cell.min)
+  return clockLabel(slotLabel(cell.min))
 }
 // Where in its column an event landed, in px from the top. Measured from
 // clientY rather than read off offsetY: offsetY is relative to whatever
@@ -4272,7 +4273,7 @@ function rangeSelectFor(dayKey: string, roomId: string) {
   const from = Math.min(sel.anchor, sel.cur)
   const to = Math.max(sel.anchor, sel.cur) + SLOT_MIN.value
   const top = gridYAt(sel.tops, from)
-  return { top, height: gridYAt(sel.tops, to) - top, label: `${slotLabel(from)} – ${slotLabel(to)}` }
+  return { top, height: gridYAt(sel.tops, to) - top, label: `${clockLabel(slotLabel(from))} – ${clockLabel(slotLabel(to))}` }
 }
 
 // A tap on touch shows the ghost first and books on the second tap on the
@@ -4481,7 +4482,7 @@ function movedMarkerName(m: AppointmentRow) {
 function movedMarkerLabel(m: AppointmentRow) {
   const to = new Date(m._movedTo!)
   const sameDay = toDateKey(to) === toDateKey(new Date(m.starts_at))
-  const day = to.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short' })
+  const day = to.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short' })
   const when = sameDay ? formatTime(m._movedTo!) : `${day} ${formatTime(m._movedTo!)}`
   return t(`Moved to ${when}`, `Movida al ${when}`)
 }
@@ -5298,7 +5299,7 @@ function showNowLineOn(day: Date) {
           <div class="w-[58px] shrink-0 border-r border-line">
             <div class="border-b border-line" :style="{ height: `${viewMode === 'day' ? DAY_HEADER_PX : WEEK_HEADER_PX}px` }" />
             <div class="relative" :style="{ height: `${viewMode === 'day' ? dayGridHeight : weekGridHeight}px` }">
-              <span v-for="h in hourMarks" :key="h" class="absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint" :style="{ top: `${Math.max(0, gridYAt(topsForView(), (h - startHour) * 60) - 7)}px` }">{{ hourLabel(h) }}</span>
+              <span v-for="h in hourMarks" :key="h" class="absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint" :style="{ top: `${Math.max(0, gridYAt(topsForView(), (h - startHour) * 60) - 7)}px` }">{{ clockLabel(hourLabel(h)) }}</span>
             </div>
           </div>
           <div v-for="(day, i) in skeletonColumns" :key="i" class="flex min-w-0 flex-1 flex-col border-r border-line last:border-r-0">
@@ -5411,14 +5412,14 @@ function showNowLineOn(day: Date) {
                 <div class="sticky left-0 z-[25] w-[58px] shrink-0 border-r border-line bg-surface">
                   <!-- In the gutter, which stays put when the rooms scroll sideways. -->
                   <span v-if="showNowLine" class="pointer-events-none absolute left-1 z-10 -translate-y-1/2 rounded-ctlSm bg-brand px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-brand-on" data-cy="now-label" :style="{ top: `${nowLinePx}px` }">{{ formatTime(now) }}</span>
-                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[11] -translate-y-1/2 rounded-ctlSm bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(dayTops, gutterHoverMin)}px` }">{{ slotLabel(gutterHoverMin) }}</span>
+                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[11] -translate-y-1/2 rounded-ctlSm bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(dayTops, gutterHoverMin)}px` }">{{ clockLabel(slotLabel(gutterHoverMin)) }}</span>
                   <span
                     v-for="h in hourMarks"
                     :key="h"
                     class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] font-normal text-ink-muted"
                     :style="{ top: `${Math.max(0, gridYAt(dayTops, (h - startHour) * 60) - 7)}px` }"
                   >
-                    {{ hourLabel(h) }}
+                    {{ clockLabel(hourLabel(h)) }}
                   </span>
                 </div>
 
@@ -5585,7 +5586,7 @@ function showNowLineOn(day: Date) {
                         :data-time="f.time"
                         class="absolute z-[12] flex items-center truncate rounded-tile border border-dashed border-line-control bg-surface px-2.5 text-left text-[12px] text-ink-500 hover:border-brand hover:text-brand-text"
                         :style="{ top: `${f.top + 1}px`, height: `${DAY_ROW_PX - 3}px`, left: `${blockInsetPx + PLACE_RAIL_PX}px`, right: `${DAY_GUTTER_PX + blockInsetPx}px` }"
-                        :aria-label="f.label ? t(`Book ${f.label} at ${f.time}`, `Reservar ${f.label} a las ${f.time}`) : t(`Book at ${f.time}`, `Reservar a las ${f.time}`)"
+                        :aria-label="f.label ? t(`Book ${f.label} at ${clockLabel(f.time)}`, `Reservar ${f.label} a las ${clockLabel(f.time)}`) : t(`Book at ${clockLabel(f.time)}`, `Reservar a las ${clockLabel(f.time)}`)"
                         :disabled="readOnly"
                         @pointerdown.stop
                         @click.stop="bookPlace(f, col.id)"
@@ -5673,14 +5674,14 @@ function showNowLineOn(day: Date) {
                 <div class="sticky top-0 z-30 border-b border-r border-line bg-surface" :style="{ height: `${weekHeaderPx}px` }"></div>
                 <div class="relative border-r border-line" :style="{ height: `${weekGridHeight}px` }">
                   <span v-if="showWeekNowLabel" class="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-ctlSm bg-brand px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-brand-on" data-cy="now-label" :style="{ top: `${nowLineWeekPx}px` }">{{ formatTime(now) }}</span>
-                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[21] -translate-y-1/2 rounded-ctlSm bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(weekTops, gutterHoverMin)}px` }">{{ slotLabel(gutterHoverMin) }}</span>
+                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[21] -translate-y-1/2 rounded-ctlSm bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(weekTops, gutterHoverMin)}px` }">{{ clockLabel(slotLabel(gutterHoverMin)) }}</span>
                   <span
                     v-for="h in hourMarks"
                     :key="h"
                     class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] font-normal text-ink-muted"
                     :style="{ top: `${Math.max(0, gridYAt(weekTops, (h - startHour) * 60) - 7)}px` }"
                   >
-                    {{ hourLabel(h) }}
+                    {{ clockLabel(hourLabel(h)) }}
                   </span>
                 </div>
               </div>

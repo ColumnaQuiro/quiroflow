@@ -19,13 +19,13 @@ const month = computed(() => {
   const cells: { day: string | null; n: number; state: string }[] = Array.from({ length: isoWeekday(first) - 1 }, () => ({ day: null, n: 0, state: '' }))
   for (let d = first; d.slice(0, 7) === first.slice(0, 7); d = addDaysToDate(d, 1)) cells.push({ day: d, n: Number(d.slice(8)), state: dayState(d, today.value, active.value, streak.value.free) })
   const past = cells.filter((c) => c.day && c.day < today.value)
-  const name = new Date(`${first}T12:00:00`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long' })
+  const name = new Date(`${first}T12:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long' })
   return { name: name.charAt(0).toUpperCase() + name.slice(1), cells, done: cells.filter((c) => c.state === 'done').length, of: past.length + (active.value.has(today.value) ? 1 : 0) }
 })
 const earned = computed(() => achievements.value.filter((a) => a.done).length)
 const detail = (a: (typeof achievements.value)[number]) =>
   a.pain ? t(`From ${a.pain[0]} to ${a.pain[1]}`, `De ${a.pain[0]} a ${a.pain[1]}`) : a.progress ? t(`${a.progress[0]} of ${a.progress[1]}`, `${a.progress[0]} de ${a.progress[1]}`) : null
-const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 </script>
 
 <template>

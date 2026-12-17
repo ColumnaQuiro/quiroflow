@@ -4,12 +4,15 @@
 // email. Pure, so each value can be checked without sending anything.
 //
 // Appointment dates and times are written in the clinic's own time zone
-// (clinics.timezone), and the clinic's name, phone and address are fields of
+// (clinics.timezone), the way its region writes them (a US clinic: month
+// first, 12-hour clock), and the clinic's name, phone and address are fields of
 // their own, so a clinic's template can say how to reach that location.
 import type { EmailTheme } from './emailDesign'
 import { earlierVisitLanguage, earlierVisitWhen } from './earlierVisitOffer'
 import { mergeFieldSample } from './mergeFieldSamples'
-import type { MoneyCurrency } from './money'
+import type { AccountRegion, MoneyCurrency } from './money'
+import { regionalLocale } from './uiLanguage'
+import { clockHourOptions } from './regionalClock'
 import { appLinksText } from './appLinks'
 import { depositLanguage, depositWhen } from './depositRelease'
 
@@ -58,6 +61,8 @@ export interface MergeContext {
   clinicPhone?: string
   clinicAddress?: string
   clinicTimezone?: string
+  /** The account's region (accounts.region): a US clinic writes dates month first and times on a 12-hour clock. Europe when left out. */
+  region?: AccountRegion
   /** The clinic's logo (clinic-logos bucket), for an email step that shows it. */
   clinicLogoUrl?: string
   /** The account's online booking page, for an email step's booking button. */
@@ -212,6 +217,7 @@ export function automationFieldValue(recipient: MergeRecipient, source: string, 
 
 function fieldValue(recipient: MergeRecipient, source: string, context?: MergeContext): string {
   const timeZone = context?.clinicTimezone || DEFAULT_TIMEZONE
+  const region = context?.region ?? 'eu'
   if (source === 'first_name') return recipient.firstName ?? ''
   if (source === 'last_name') return recipient.lastName ?? ''
   if (source === 'email') return recipient.email ?? ''
@@ -223,14 +229,14 @@ function fieldValue(recipient: MergeRecipient, source: string, context?: MergeCo
   if (source === 'waitlist_slot_datetime') return context?.waitlistSlotDatetime ?? ''
   if (source === 'earlier_slot_datetime' || source === 'earlier_visit_datetime') {
     const at = source === 'earlier_slot_datetime' ? context?.earlierSlotAt : context?.earlierVisitAt
-    return at ? earlierVisitWhen(at, timeZone, earlierVisitLanguage(context?.language)) : ''
+    return at ? earlierVisitWhen(at, timeZone, earlierVisitLanguage(context?.language), region) : ''
   }
   if (source === 'invoice_number') return context?.invoiceNumber ?? ''
   if (source === 'invoice_amount_owed') return context?.invoiceAmountOwed ?? ''
   if (source === 'invoice_pay_link') return context?.invoicePayLink ?? ''
   if (source === 'deposit_visit_datetime' || source === 'deposit_due_datetime') {
     const at = source === 'deposit_visit_datetime' ? context?.depositVisitAt : context?.depositDueAt
-    return at ? depositWhen(at, timeZone, depositLanguage(context?.language)) : ''
+    return at ? depositWhen(at, timeZone, depositLanguage(context?.language), region) : ''
   }
   if (source === 'form_link') return context?.formUrl ?? ''
   // The clinic's online booking page -- what a "come back" message asks them to use.
@@ -262,18 +268,18 @@ function fieldValue(recipient: MergeRecipient, source: string, context?: MergeCo
   if (source === 'clinic_address') return (context?.clinicAddress ?? '').replace(/\s*\n\s*/g, ', ')
   if (source === 'next_appointment') {
     if (!context?.nextAppointmentAt) return ''
-    return new Date(context.nextAppointmentAt).toLocaleString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone })
+    return new Date(context.nextAppointmentAt).toLocaleString(regionalLocale('es-ES', region), { day: 'numeric', month: 'long', year: 'numeric', ...clockHourOptions(region), minute: '2-digit', timeZone })
   }
   // Split date/time -- some WhatsApp templates (Meta's own approved
   // "appointment_reminder" among them) have separate {{n}} slots for the
   // date and the time rather than one combined string like next_appointment.
   if (source === 'appointment_date') {
     if (!context?.nextAppointmentAt) return ''
-    return new Date(context.nextAppointmentAt).toLocaleString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone })
+    return new Date(context.nextAppointmentAt).toLocaleString(regionalLocale('es-ES', region), { day: 'numeric', month: 'long', year: 'numeric', timeZone })
   }
   if (source === 'appointment_time') {
     if (!context?.nextAppointmentAt) return ''
-    return new Date(context.nextAppointmentAt).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone })
+    return new Date(context.nextAppointmentAt).toLocaleString(regionalLocale('es-ES', region), { ...clockHourOptions(region), minute: '2-digit', timeZone })
   }
   if (source.startsWith(ANSWER_PREFIX)) {
     const answer = findLeadAnswer(context?.leadAnswers ?? [], source)

@@ -112,7 +112,7 @@ function toggleHour(h: number) {
   openHours.value = next
 }
 const pad = (n: number) => String(n).padStart(2, '0')
-const hourLabel = (h: number) => `${pad(h)}:00 – ${pad((h + 1) % 24)}:00`
+const hourLabel = (h: number) => `${clockLabel(`${pad(h)}:00`)} – ${clockLabel(`${pad((h + 1) % 24)}:00`)}`
 function visitsWord(n: number) {
   return n === 1 ? t('1 visit', '1 cita') : t(`${n} visits`, `${n} citas`)
 }

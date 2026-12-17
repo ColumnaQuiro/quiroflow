@@ -169,7 +169,7 @@ function hoursLabel(hours: number) {
   return t(`${hours} hours before`, `${hours} horas antes`)
 }
 function clinicDaysLabel(days: number) {
-  const at = `${String(REMINDER_SEND_HOUR).padStart(2, '0')}:00`
+  const at = clockLabel(`${String(REMINDER_SEND_HOUR).padStart(2, '0')}:00`)
   return days === 1 ? t(`the day before at ${at}`, `el día antes a las ${at}`) : t(`${days} days before at ${at}`, `${days} días antes a las ${at}`)
 }
 function reminderTimingLabel(hours: number | null) {

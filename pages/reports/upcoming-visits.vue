@@ -20,11 +20,6 @@ function monthStart(offset: number) {
   d.setMonth(d.getMonth() + offset)
   return d
 }
-function addMonths(d: Date, n: number) {
-  const c = new Date(d)
-  c.setMonth(c.getMonth() + n)
-  return c
-}
 function daysInMonth(d: Date) {
   return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
 }

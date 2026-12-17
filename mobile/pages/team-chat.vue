@@ -126,8 +126,7 @@ function time(iso: string) {
 // Hour today, "Yesterday", then the date: as the Inbox's list.
 function when(iso: string) {
   const d = new Date(iso)
-  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const diffDays = Math.round((startOfDay(new Date()) - startOfDay(d)) / 86400000)
+  const diffDays = Math.round((startOfDay(new Date()).getTime() - startOfDay(d).getTime()) / 86400000)
   if (diffDays === 0) return time(iso)
   if (diffDays === 1) return t('Yesterday', 'Ayer')
   return d.toLocaleDateString(locale.value, { day: 'numeric', month: 'short' })

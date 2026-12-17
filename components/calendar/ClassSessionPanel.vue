@@ -18,6 +18,7 @@ const t = useT()
 const dialogPanel = ref<HTMLElement | null>(null)
 useFocusTrap(dialogPanel, () => emit('close'))
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const store = useAccountStore()
 const { fire } = useAutomations()
 
@@ -197,7 +198,7 @@ async function startEdit() {
   })
   editing.value = true
   const [{ data: people }, { data: rooms }] = await Promise.all([
-    supabase.from('team_members').select('id, full_name').eq('is_practitioner', true).is('deleted_at', null).order('full_name'),
+    teamDir.read('practitioners'),
     supabase.from('calendar_resources').select('id, name').eq('clinic_id', s.clinic_id).order('name'),
   ])
   editPeople.value = people ?? []

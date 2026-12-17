@@ -200,6 +200,7 @@ const importErrors = ref<string[]>([])
 interface TeamMemberOption { id: string; full_name: string }
 const teamMembers = ref<TeamMemberOption[]>([])
 onMounted(async () => {
+  // team-directory-ok: the import creates team members as it goes, so it reads them fresh
   const { data } = await supabase.from('team_members').select('id, full_name')
   teamMembers.value = data ?? []
   // Picks up the connection saved under Settings -> Import -> PracticeHub ->

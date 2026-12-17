@@ -31,6 +31,7 @@ interface GeneratedExport {
 }
 
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const t = useT()
 const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
@@ -117,7 +118,7 @@ async function load() {
 
   const [patientRows, memberRows, contactRows, futureAppts, firstVisits] = await Promise.all([
     fetchAllRows<PatientRow>('patients', 'id, first_name, last_name, email, default_practitioner_id, date_of_birth, created_at, status, tags, referral_source, referred_by_patient_id'),
-    supabase.from('team_members').select('id, full_name').then((r) => r.data ?? []),
+    teamDir.read().then((r) => r.data ?? []),
     fetchAllRows<{ patient_id: string; number: string; country_code: string }>('patient_contact_numbers', 'patient_id, number, country_code'),
     fetchAllRows<{ patient_id: string }>('appointments', 'patient_id', (q) => q.neq('status', 'cancelled').gt('starts_at', new Date().toISOString())),
     fetchFirstVisits(),

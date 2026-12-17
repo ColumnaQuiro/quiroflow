@@ -1,7 +1,8 @@
 // The clinic's team, read once and shared.
 //
 // Patients, Inbox, Recalls, My Day and every report with a practitioner
-// filter each fetched team_members on mount -- the same dozen rows, one more
+// filter each fetched team_members on mount (and seventeen more screens did
+// until they moved to read()) -- the same dozen rows, one more
 // request per navigation on a database where the request, not the query, is
 // what costs (50-100 ms each, and they queue). Same shape and reasoning as
 // useBillingTemplates: module scope, refetched after five minutes or when the
@@ -60,5 +61,20 @@ export function useTeamDirectory() {
   const active = computed(() => all.value.filter((m) => !m.deleted_at))
   const practitioners = computed(() => active.value.filter((m) => m.is_practitioner))
 
-  return { all, active, practitioners, ensureLoaded }
+  /**
+   * The list in the shape a Supabase read returns, so a screen that reads the
+   * team beside other tables in one Promise.all swaps its query for this and
+   * keeps the rest: `{ data }` on success, `{ data: null, error }` when the
+   * read failed (nothing is cached then, and the next call tries again).
+   */
+  async function read(which: 'all' | 'active' | 'practitioners' = 'all'): Promise<{ data: TeamDirectoryMember[]; error: null } | { data: null; error: Error }> {
+    try {
+      await ensureLoaded()
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error : new Error(String(error)) }
+    }
+    return { data: (which === 'active' ? active : which === 'practitioners' ? practitioners : all).value, error: null }
+  }
+
+  return { all, active, practitioners, ensureLoaded, read }
 }

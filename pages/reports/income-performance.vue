@@ -14,6 +14,7 @@ interface PatientRow { id: string; default_practitioner_id: string | null; clini
 interface TeamMemberRow { id: string; full_name: string; color: string }
 
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 const t = useT()
 
@@ -96,9 +97,7 @@ onMounted(() => {
   load()
   loadFilterOptions()
   // Not tied to the range, so not refetched with it.
-  supabase
-    .from('team_members')
-    .select('id, full_name, color')
+  teamDir.read()
     .then((r) => {
       teamMembers.value = r.data ?? []
     })

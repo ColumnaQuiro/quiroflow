@@ -86,6 +86,7 @@ export async function loadPayMonth(supabase: Supabase, month: string, tz: string
   const t0 = to.toISOString()
   type Pay = { amount_cents: number; method: string; invoices: { status: string; appointments: { practitioner_id: string | null } | null } | null; patients: { default_practitioner_id: string | null } | null }
   const [m, p, pays, visits, bonos, memberships] = await Promise.all([
+    // team-directory-ok: loadPayMonth also runs on the server (gestoria pack), where there is no directory
     supabase.from('team_members').select('id, full_name, is_practitioner').is('deleted_at', null).order('full_name'),
     supabase.from('pay_plans').select(PAY_PLAN_COLUMNS),
     fetchAllRows<Pay>((f, tt) => supabase.from('payments').select('amount_cents, method, invoices!payments_invoice_id_fkey(status, appointments!invoices_appointment_id_fkey(practitioner_id)), patients!payments_patient_id_fkey(default_practitioner_id)').gte('paid_at', f0).lt('paid_at', t0).range(f, tt) as never),

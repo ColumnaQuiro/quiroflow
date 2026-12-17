@@ -30,6 +30,7 @@ const t = useT()
 const dialogPanel = ref<HTMLElement | null>(null)
 useFocusTrap(dialogPanel, () => emit('close'))
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const store = useAccountStore()
 const { fire } = useAutomations()
 
@@ -53,7 +54,7 @@ const result = ref<{ moved: Visit[]; cancelled: Visit[]; kept: { visit: Visit; w
 
 onMounted(async () => {
   const [{ data: team }, { count }] = await Promise.all([
-    supabase.from('team_members').select('id, full_name').eq('is_practitioner', true).is('deleted_at', null).order('full_name'),
+    teamDir.read('practitioners'),
     supabase.from('automation_rules').select('id', { count: 'exact', head: true }).eq('trigger->>subject', 'appointment').eq('trigger->>moment', 'cancelled').eq('enabled', true),
   ])
   practitioners.value = (team as Member[] | null) ?? []

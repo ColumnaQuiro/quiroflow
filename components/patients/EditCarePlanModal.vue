@@ -28,6 +28,8 @@ const props = defineProps<{ patientId?: string; plan?: CarePlan | null; asTempla
 const emit = defineEmits<{ close: []; saved: [] }>()
 
 const supabase = useSupabaseClient()
+
+const typeDir = useAppointmentTypeDirectory()
 const store = useAccountStore()
 const t = useT()
 const today = useClinicToday()
@@ -135,7 +137,7 @@ function applyTemplate() {
 
 onMounted(async () => {
   if (props.asTemplate) {
-    const { data: types } = await supabase.from('appointment_types').select('id, name').is('archived_at', null).order('sort_order').order('name')
+    const { data: types } = await typeDir.read('active')
     appointmentTypes.value = (types as { id: string; name: string }[] | null) ?? []
     return
   }
@@ -143,7 +145,7 @@ onMounted(async () => {
     supabase.from('package_purchases').select('id, package_name, sessions_total, sessions_used, is_closed').eq('patient_id', props.patientId!).eq('is_closed', false),
     supabase.from('package_purchase_shares').select('package_purchases(id, package_name, sessions_total, sessions_used, is_closed)').eq('patient_id', props.patientId!),
     supabase.from('patient_memberships').select('id, membership_name, price_cents, status').eq('patient_id', props.patientId!).eq('status', 'active'),
-    supabase.from('appointment_types').select('id, name').is('archived_at', null).order('sort_order').order('name'),
+    typeDir.read('active'),
     supabase.from('care_plan_templates').select(CARE_PLAN_TEMPLATE_COLUMNS).eq('account_id', store.accountId!),
   ])
   templates.value = sortCarePlanTemplates(((tpls ?? []) as Record<string, unknown>[]).map(readCarePlanTemplate))

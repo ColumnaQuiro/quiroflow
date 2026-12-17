@@ -5,6 +5,9 @@ import { hexColor, isWorthBringing, STAGE_BY_NAME } from '~/utils/practicehubImp
 import { practiceHubTypeMatches } from '~/utils/practicehubImport/appointments'
 
 const supabase = useSupabaseClient()
+// This screen changes the clinic's appointment types: whatever it did, the
+// shared list is read again the next time a screen needs it.
+onBeforeUnmount(invalidateAppointmentTypeDirectory)
 const store = useAccountStore()
 const t = useT()
 const { showToast } = useToast()
@@ -134,6 +137,7 @@ async function run(conn: { baseUrl: string; apiKey: string; appDetails: string }
 
     phase.value = t('Matching to existing types…', 'Emparejando con los tipos existentes…')
     // Oldest id first, as the server reads them, so a twin name resolves to the same one.
+    // type-directory-ok: the import creates appointment types as it goes, so it reads them fresh
     const { data: existing, error: existingError } = await supabase.from('appointment_types').select('id, name, default_price_cents').order('id')
     // Read wrong, every type here would look new and be created a second time.
     if (existingError) throw existingError

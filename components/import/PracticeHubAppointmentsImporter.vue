@@ -110,7 +110,9 @@ const appointmentTypes = ref<AppointmentTypeOption[]>([])
 
 onMounted(async () => {
   const [{ data: tm }, { data: at }] = await Promise.all([
+    // team-directory-ok: the import creates team members as it goes, so it reads them fresh
     supabase.from('team_members').select('id, full_name'),
+    // type-directory-ok: the import creates appointment types as it goes, so it reads them fresh
     supabase.from('appointment_types').select('id, name'),
   ])
   teamMembers.value = tm ?? []

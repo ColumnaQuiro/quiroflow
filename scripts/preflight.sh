@@ -43,6 +43,8 @@ done
 # Its own line, not the loop's list, only so that PRs adding checks in
 # parallel do not all edit the same line.
 node scripts/check-local-formatters.mjs || { echo "preflight: check-local-formatters failed" >&2; exit 1; }
+node scripts/check-team-directory.mjs || { echo "preflight: check-team-directory failed" >&2; exit 1; }
+node scripts/check-appointment-type-directory.mjs || { echo "preflight: check-appointment-type-directory failed" >&2; exit 1; }
 
 # --- The three slow ones, in parallel. ---------------------------------------
 cache_dir=node_modules/.cache/quiroflow-preflight

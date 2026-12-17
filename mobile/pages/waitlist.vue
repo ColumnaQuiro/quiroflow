@@ -34,6 +34,10 @@ interface Row {
 interface PatientOption { id: string; first_name: string; last_name: string | null }
 
 const supabase = useSupabaseClient()
+
+const teamDir = useTeamDirectory()
+
+const typeDir = useAppointmentTypeDirectory()
 const t = useT()
 const router = useRouter()
 const { ask } = useAppConfirm()
@@ -133,8 +137,8 @@ async function openAdd() {
   if (!types.value.length) {
     const [{ data: ty }, { data: tm }] = await Promise.all([
       // Archived types are not offered for a new entry, as on the web.
-      supabase.from('appointment_types').select('id, name, sort_order').is('archived_at', null),
-      supabase.from('team_members').select('id, full_name').is('deleted_at', null).eq('is_practitioner', true).order('full_name'),
+      typeDir.read('active'),
+      teamDir.read('practitioners'),
     ])
     types.value = orderTypes((ty as typeof types.value | null) ?? [])
     team.value = (tm as typeof team.value | null) ?? []

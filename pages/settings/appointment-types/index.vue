@@ -19,6 +19,9 @@ import { DURATION_MAX, DURATION_MIN, moveItem, nameKey, orderTypes, parseEurosTo
 // deleted a type from every appointment that had ever used it.
 
 const supabase = useSupabaseClient()
+// This screen changes the clinic's appointment types: whatever it did, the
+// shared list is read again the next time a screen needs it.
+onBeforeUnmount(invalidateAppointmentTypeDirectory)
 const store = useAccountStore()
 const route = useRoute()
 const router = useRouter()

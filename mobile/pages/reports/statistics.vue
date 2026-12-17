@@ -33,6 +33,8 @@ interface ApptRow {
 interface TypeRow { id: string; name: string; stage: string | null }
 
 const supabase = useSupabaseClient()
+
+const typeDir = useAppointmentTypeDirectory()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 const t = useT()
 const { canOpen, context, reportsPractitionerId } = useReportAccess()
@@ -80,7 +82,7 @@ async function loadAppointments() {
       ),
       // A refused types read would leave every visit stage-less and every
       // figure zero, which reads as a quiet month rather than a failure.
-      supabase.from('appointment_types').select('id, name, stage').then((r) => {
+      typeDir.read().then((r) => {
         if (r.error) throw r.error
         return (r.data ?? []) as TypeRow[]
       }),

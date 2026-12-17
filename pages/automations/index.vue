@@ -19,6 +19,8 @@ const t = useT()
 const route = useRoute()
 const router = useRouter()
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
+const typeDir = useAppointmentTypeDirectory()
 const { showToast } = useToast()
 
 interface Row {
@@ -118,8 +120,8 @@ onMounted(async () => {
   if (route.query.tab === 'executions' || route.query.filter === 'failed') filter.value = 'failed'
   load()
   const [types, members] = await Promise.all([
-    supabase.from('appointment_types').select('id, name'),
-    supabase.from('team_members').select('id, full_name, is_practitioner').is('deleted_at', null),
+    typeDir.read(),
+    teamDir.read('active'),
   ])
   lookup.value = {
     ...lookup.value,

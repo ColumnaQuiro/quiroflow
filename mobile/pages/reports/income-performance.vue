@@ -28,6 +28,7 @@ interface TeamMemberRow { id: string; full_name: string; color: string }
 
 const PATH = '/reports/income-performance'
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 const t = useT()
 const { canOpen, context, reportsPractitionerId } = useReportAccess()
@@ -84,7 +85,7 @@ async function load() {
     ),
     // Not tied to the range, but tiny, and a missing name list would draw
     // every line as "Sin asignar": read with the money, and fail with it.
-    teamMembers.value.length ? Promise.resolve(teamMembers.value) : supabase.from('team_members').select('id, full_name, color').then((r) => {
+    teamMembers.value.length ? Promise.resolve(teamMembers.value) : teamDir.read().then((r) => {
       if (r.error) throw r.error
       return (r.data ?? []) as TeamMemberRow[]
     }),

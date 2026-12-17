@@ -13,6 +13,7 @@ const t = useT()
 const dialogPanel = ref<HTMLElement | null>(null)
 useFocusTrap(dialogPanel, () => emit('close'))
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const store = useAccountStore()
 
 interface ClassType { id: string; name: string; duration_minutes: number; class_capacity: number }
@@ -38,7 +39,7 @@ const loaded = ref(false)
 onMounted(async () => {
   const [{ data: ts }, { data: team }, { data: res }] = await Promise.all([
     supabase.from('appointment_types').select('id, name, duration_minutes, class_capacity').not('class_capacity', 'is', null).is('archived_at', null).order('name'),
-    supabase.from('team_members').select('id, full_name').eq('is_practitioner', true).is('deleted_at', null).order('full_name'),
+    teamDir.read('practitioners'),
     supabase.from('calendar_resources').select('id, name').eq('clinic_id', store.currentClinicId!).order('name'),
   ])
   types.value = (ts as ClassType[] | null) ?? []

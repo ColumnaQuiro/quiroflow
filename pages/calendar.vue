@@ -4159,12 +4159,26 @@ const gridColumns = computed(() => {
   return days.flatMap((day) => dayColumns.value.map((c) => ({ day, dayKey: toDateKey(day), roomId: c.id, roomName: c.name, clinicId: c.clinicId })))
 })
 interface Cell { col: number; min: number }
-const focusCell = ref<Cell | null>(null)
 const hoverCell = ref<Cell | null>(null)
-const gridHasFocus = ref(false)
-// The focus cell was put there by a finger's first tap, not by the keyboard:
-// it is a slot about to be booked, not a visit being selected.
-const focusByTouch = ref(false)
+const gridRef = ref<HTMLElement | null>(null)
+// The keyboard's cell (composables/useGridKeyboard). focusByTouch: it was put
+// there by a finger's first tap, not by the keyboard -- a slot about to be
+// booked, not a visit being selected.
+const {
+  focusCell,
+  hasFocus: gridHasFocus,
+  byTouch: focusByTouch,
+  onFocus: onGridFocus,
+  onBlur: onGridBlur,
+  onKeydown: onGridKeydown,
+} = useGridKeyboard({
+  grid: gridRef,
+  columns: () => gridColumns.value.length,
+  totalMin: () => totalMin.value,
+  slotMin: () => SLOT_MIN.value,
+  startCell: keyboardStartCell,
+  activate: activateCell,
+})
 let lastPointerType = 'mouse'
 
 function colIndex(dayKey: string, roomId: string) {
@@ -4506,80 +4520,27 @@ async function bookNextFor(a: AppointmentRow) {
   }
 }
 
-const gridRef = ref<HTMLElement | null>(null)
-// Only KEYBOARD focus draws the focus cell. A mouse click also focuses the
-// grid (it is tabbable), and drawing a ghost at the keyboard's cell then would
-// fight the one under the pointer.
-function onGridFocus() {
-  if (!gridRef.value?.matches(':focus-visible')) return
-  activateKeyboardFocus()
+// Where the keyboard's cell starts: now, if it is on screen, else the first
+// hour anybody works.
+function keyboardStartCell(): Cell {
+  const nowMin = now.value.getHours() * 60 + now.value.getMinutes() - startHour.value * 60
+  const onScreen = gridColumns.value.findIndex((c) => isSameDate(c.day, now.value))
+  const min = onScreen >= 0 && nowMin >= 0 && nowMin < totalMin.value ? Math.floor(nowMin / SLOT_MIN.value) * SLOT_MIN.value : 0
+  return { col: Math.max(0, onScreen), min }
 }
-function activateKeyboardFocus() {
-  gridHasFocus.value = true
-  focusByTouch.value = false
-  if (!focusCell.value) {
-    // Start where the day is: now, if it is on screen, else the first hour
-    // anybody works.
-    const nowMin = now.value.getHours() * 60 + now.value.getMinutes() - startHour.value * 60
-    const onScreen = gridColumns.value.findIndex((c) => isSameDate(c.day, now.value))
-    const min = onScreen >= 0 && nowMin >= 0 && nowMin < totalMin.value ? Math.floor(nowMin / SLOT_MIN.value) * SLOT_MIN.value : 0
-    focusCell.value = { col: Math.max(0, onScreen), min }
+// Enter or Space on the keyboard's cell.
+function activateCell(cell: Cell) {
+  // Mid-load, what is in a cell is not known yet: Enter could book over a
+  // visit that is on its way. The cursor still moves.
+  if (loading.value) return
+  const appt = appointmentAtCell(cell)
+  // Picking a new time for a visit: Enter picks the cell, taken or not.
+  if (appt && !picking.value) handleAppointmentClick(appt)
+  else {
+    const c = gridColumns.value[cell.col]
+    if (picking.value) pickSlot(c.day, slotLabel(cell.min), roomOfColumn(c.roomId), c.clinicId)
+    else openCreateAt(c.day, slotLabel(cell.min), roomOfColumn(c.roomId), { clinicId: c.clinicId })
   }
-}
-function onGridBlur(e: FocusEvent) {
-  if (gridRef.value?.contains(e.relatedTarget as Node | null)) return
-  gridHasFocus.value = false
-}
-function onGridKeydown(e: KeyboardEvent) {
-  if (!gridHasFocus.value && e.key.startsWith('Arrow')) {
-    e.preventDefault()
-    activateKeyboardFocus()
-    return
-  }
-  const cell = focusCell.value
-  if (!cell) return
-  const lastCol = gridColumns.value.length - 1
-  const lastMin = totalMin.value - SLOT_MIN.value
-  let next: Cell | null = null
-  switch (e.key) {
-    case 'ArrowUp':
-      next = { col: cell.col, min: Math.max(0, cell.min - SLOT_MIN.value) }
-      break
-    case 'ArrowDown':
-      next = { col: cell.col, min: Math.min(lastMin, cell.min + SLOT_MIN.value) }
-      break
-    case 'ArrowLeft':
-      next = { col: Math.max(0, cell.col - 1), min: cell.min }
-      break
-    case 'ArrowRight':
-      next = { col: Math.min(lastCol, cell.col + 1), min: cell.min }
-      break
-    case 'Enter':
-    case ' ': {
-      e.preventDefault()
-      // Mid-load, what is in a cell is not known yet: Enter could book over a
-      // visit that is on its way. The cursor still moves.
-      if (loading.value) return
-      const appt = appointmentAtCell(cell)
-      // Picking a new time for a visit: Enter picks the cell, taken or not.
-      if (appt && !picking.value) handleAppointmentClick(appt)
-      else {
-        const c = gridColumns.value[cell.col]
-        if (picking.value) pickSlot(c.day, slotLabel(cell.min), roomOfColumn(c.roomId), c.clinicId)
-        else openCreateAt(c.day, slotLabel(cell.min), roomOfColumn(c.roomId), { clinicId: c.clinicId })
-      }
-      return
-    }
-    case 'Escape':
-      gridRef.value?.blur()
-      return
-    default:
-      return
-  }
-  e.preventDefault()
-  focusByTouch.value = false
-  focusCell.value = next
-  nextTick(() => document.querySelector('[data-grid-focus]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
 }
 // Read out by screen readers as the focus moves.
 const focusAnnouncement = computed(() => {

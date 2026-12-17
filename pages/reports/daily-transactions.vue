@@ -31,6 +31,7 @@ interface AppointmentRow { id: string; practitioner_id: string | null; clinic_id
 interface TeamMemberRow { id: string; full_name: string }
 
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 const t = useT()
 
@@ -129,7 +130,7 @@ onMounted(() => {
   load()
   loadFilterOptions()
   ensurePaymentMethodsLoaded()
-  supabase.from('team_members').select('id, full_name').then(({ data }) => { teamMembers.value = data ?? [] })
+  teamDir.read().then(({ data }) => { teamMembers.value = data ?? [] })
 })
 // Only the day refetches. The practitioner and clinic filters are applied by
 // filteredPayments below, against maps load() has already built.

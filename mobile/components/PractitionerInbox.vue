@@ -55,6 +55,8 @@ interface Conversation {
 }
 
 const supabase = useSupabaseClient()
+
+const teamDir = useTeamDirectory()
 const t = useT()
 const locale = computed(() => t('en-GB', 'es-ES'))
 const authedFetch = useAuthedFetch()
@@ -599,7 +601,7 @@ const teamNames = ref<{ id: string; full_name: string }[]>([])
 async function loadAssignments() {
   const [{ data: a }, { data: tm }] = await Promise.all([
     supabase.from('inbox_assignments').select('conversation_key, team_member_id').eq('account_id', props.accountId),
-    teamNames.value.length ? Promise.resolve({ data: null }) : supabase.from('team_members').select('id, full_name').is('deleted_at', null).order('full_name'),
+    teamNames.value.length ? Promise.resolve({ data: null }) : teamDir.read('active'),
   ])
   if (a) assignments.value = Object.fromEntries((a as { conversation_key: string; team_member_id: string }[]).map((r) => [r.conversation_key, r.team_member_id]))
   if (tm) teamNames.value = tm as { id: string; full_name: string }[]

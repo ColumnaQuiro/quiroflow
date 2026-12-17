@@ -19,6 +19,7 @@ const t = useT()
 const route = useRoute()
 const router = useRouter()
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const typeDir = useAppointmentTypeDirectory()
 const { showToast } = useToast()
 
@@ -120,7 +121,7 @@ onMounted(async () => {
   load()
   const [types, members] = await Promise.all([
     typeDir.read(),
-    supabase.from('team_members').select('id, full_name, is_practitioner').is('deleted_at', null),
+    teamDir.read('active'),
   ])
   lookup.value = {
     ...lookup.value,

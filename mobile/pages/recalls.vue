@@ -38,6 +38,8 @@ interface ContactRow { patient_id: string; action: string; created_at: string; c
 interface Reach { phone: string | null; blocked: boolean }
 
 const supabase = useSupabaseClient()
+
+const teamDir = useTeamDirectory()
 const t = useT()
 const router = useRouter()
 const { ask } = useAppConfirm()
@@ -127,7 +129,7 @@ async function load(more = false) {
   const from = more ? recalls.value.length : 0
   const [{ data, error }, tm, acct] = await Promise.all([
     query(from),
-    more ? Promise.resolve(null) : supabase.from('team_members').select('id, full_name'),
+    more ? Promise.resolve(null) : teamDir.read(),
     more || recallTemplate.value !== null ? Promise.resolve(null) : supabase.from('accounts').select('whatsapp_recall_template_name').eq('id', context.value.accountId).maybeSingle(),
   ])
   if (mine !== run) return

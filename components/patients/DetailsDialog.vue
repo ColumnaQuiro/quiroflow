@@ -22,6 +22,7 @@ const props = defineProps<{ patient: Tables<'patients'> }>()
 const emit = defineEmits<{ updated: []; close: [] }>()
 
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const store = useAccountStore()
 const t = useT()
 const { formatLongDate } = useDates()
@@ -67,7 +68,7 @@ async function loadReferredPatients() {
 
 onMounted(async () => {
   const [{ data: members }, { data: sources }, { data: reminderSettings }] = await Promise.all([
-    supabase.from('team_members').select('id, full_name').order('full_name'),
+    teamDir.read(),
     // Only the active options, in the order Settings › Origen puts them in.
     // A patient on an inactive one keeps it: the select below offers their
     // current value even when it is not in this list.

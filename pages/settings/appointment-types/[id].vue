@@ -23,6 +23,7 @@ import { parseServiceTranslations, sameServiceText, SERVICE_NAME_MAX, serviceSou
 // and ignored the error.
 
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 // This screen changes the clinic's appointment types: whatever it did, the
 // shared list is read again the next time a screen needs it.
 onBeforeUnmount(invalidateAppointmentTypeDirectory)
@@ -173,7 +174,7 @@ async function load() {
     supabase.from('appointment_types').select('*').eq('id', typeId).maybeSingle(),
     // Active practitioners only: an override for someone who has left or does
     // not treat would be a price nobody can be booked at.
-    supabase.from('team_members').select('id, full_name').eq('is_practitioner', true).is('deleted_at', null).order('full_name'),
+    teamDir.read('practitioners'),
     supabase.from('appointment_type_overrides').select('team_member_id, duration_minutes, price_cents, places_per_slot').eq('appointment_type_id', typeId),
     supabase.from('appointment_types').select('id, name').is('archived_at', null).neq('id', typeId),
     supabase.from('accounts').select('online_booking_max_days_ahead, stripe_publishable_key').eq('id', store.accountId!).maybeSingle(),

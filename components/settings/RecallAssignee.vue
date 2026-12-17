@@ -12,6 +12,7 @@
 type Mode = 'practitioner' | 'nobody' | 'member'
 
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const store = useAccountStore()
 const t = useT()
 const { showToast } = useToast()
@@ -25,7 +26,7 @@ const saving = ref(false)
 onMounted(async () => {
   const [{ data: account }, { data: team }] = await Promise.all([
     supabase.from('accounts').select('recall_assignee_default, recall_assignee_member_id').eq('id', store.accountId!).single(),
-    supabase.from('team_members').select('id, full_name').is('deleted_at', null).order('full_name'),
+    teamDir.read('active'),
   ])
   members.value = team ?? []
   mode.value = (account?.recall_assignee_default as Mode | undefined) ?? 'nobody'

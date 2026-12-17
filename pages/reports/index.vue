@@ -96,6 +96,7 @@ interface PageCard {
   created_by: string | null
 }
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const router = useRouter()
 const toast = useToast()
 const pages = ref<PageCard[]>([])
@@ -104,7 +105,7 @@ const memberNames = ref(new Map<string, string>())
 onMounted(async () => {
   const [{ data }, { data: members }] = await Promise.all([
     supabase.from('report_pages').select('id, name, visibility, blocks, updated_at, created_by').order('updated_at', { ascending: false }),
-    supabase.from('team_members').select('id, full_name'),
+    teamDir.read(),
   ])
   pages.value = (data ?? []) as PageCard[]
   memberNames.value = new Map((members ?? []).map((m) => [m.id, m.full_name]))

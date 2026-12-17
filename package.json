@@ -19,6 +19,7 @@
     "check:rls-initplan": "./scripts/with-node.sh node scripts/check-rls-initplan.mjs",
     "check:rls-two-factor": "./scripts/with-node.sh node scripts/check-rls-two-factor.mjs",
     "check:local-formatters": "./scripts/with-node.sh node scripts/check-local-formatters.mjs",
+    "check:team-directory": "./scripts/with-node.sh node scripts/check-team-directory.mjs",
     "check:appointment-type-directory": "./scripts/with-node.sh node scripts/check-appointment-type-directory.mjs",
     "check:i18n": "./scripts/with-node.sh node scripts/i18n-extract.mjs",
     "i18n:todo": "./scripts/with-node.sh node scripts/i18n-extract.mjs --report-only --todo i18n-todo.json",

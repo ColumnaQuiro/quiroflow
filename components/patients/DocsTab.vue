@@ -7,6 +7,7 @@ import { patientAttributeMergeVars } from '~/utils/patientAttributes'
 const props = defineProps<{ patientId: string }>()
 
 const supabase = useSupabaseClient()
+const teamDir = useTeamDirectory()
 const store = useAccountStore()
 const t = useT()
 const { formatLongDate } = useDates()
@@ -367,7 +368,7 @@ function statusFor(doc: Doc): { label: string; tone: 'success' | 'warning' } {
 }
 const senders = ref<Record<string, string>>({})
 async function loadSenders() {
-  const { data } = await supabase.from('team_members').select('id, full_name')
+  const { data } = await teamDir.read()
   const map: Record<string, string> = {}
   for (const m of data ?? []) map[m.id] = m.full_name
   senders.value = map

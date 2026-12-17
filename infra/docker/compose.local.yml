@@ -1,6 +1,6 @@
-# Local-only additions to compose.yml (README.md, "Run it locally"):
+# Local-only additions to compose.yaml (README.md, "Run it locally"):
 #
-#   docker compose -p quiroflow-aws-smoke --env-file local.env -f compose.yml -f compose.local.yml up -d
+#   docker compose -p quiroflow-aws-smoke --env-file local.env -f compose.yaml -f compose.local.yml up -d
 #
 # - MinIO in place of S3, with the bucket created before Storage starts.
 # - The external database is the host's `supabase start` Postgres, reached

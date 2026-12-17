@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.10
 #
 # The QuiroFlow web app as a container, for the AWS stack
-# (infra/docker/compose.yml; infra/docker/README.md says how to run it).
+# (infra/docker/compose.yaml; infra/docker/README.md says how to run it).
 #
 # Production today is Netlify, built by `npm run build` with the `netlify`
 # Nitro preset in nuxt.config.ts. Nothing here changes that: this image picks
@@ -56,7 +56,7 @@ ARG SENTRY_ORG= \
 RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
     SENTRY_ORG="$SENTRY_ORG" SENTRY_PROJECT="$SENTRY_PROJECT" GITHUB_SHA="$GITHUB_SHA" \
     npx nuxt build
-# The outbox worker (compose.yml's `worker`) runs a dependency-free script
+# The outbox worker (compose.yaml's `worker`) runs a dependency-free script
 # from this same image. Copied when the tree has it, so the image builds
 # either way.
 RUN mkdir -p /app/runtime-scripts \

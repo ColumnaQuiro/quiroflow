@@ -12,9 +12,9 @@ and this stack only exists where someone runs `docker compose`.
 | File | What it is |
 | --- | --- |
 | `../../Dockerfile` | The app image: `nuxt build` with `NITRO_PRESET=node-server`, run as `node` (uid 1000) |
-| `compose.yml` | The stack: app, worker, GoTrue, PostgREST, Storage, Realtime, Caddy |
+| `compose.yaml` | The stack: app, worker, GoTrue, PostgREST, Storage, Realtime, Caddy |
 | `Caddyfile` | TLS, and the routing Supabase's Kong does today |
-| `.env.example` | Every variable `compose.yml` reads, and where each comes from on the box |
+| `.env.example` | Every variable `compose.yaml` reads, and where each comes from on the box |
 | `compose.local.yml`, `local.env.example` | Additions for a local run (MinIO for S3, the local Postgres) |
 
 ## Services
@@ -147,7 +147,7 @@ cp local.env.example local.env
 ```
 
 ```bash
-docker compose -p quiroflow-aws-smoke --env-file local.env -f compose.yml -f compose.local.yml up -d
+docker compose -p quiroflow-aws-smoke --env-file local.env -f compose.yaml -f compose.local.yml up -d
 ```
 
 The app is at https://app.localhost:8443 and the API at https://api.localhost:8443,
@@ -162,7 +162,7 @@ curl -k https://api.localhost:8443/auth/v1/health -H "apikey: sb_publishable_ACJ
 To stop it and remove the copy:
 
 ```bash
-docker compose -p quiroflow-aws-smoke --env-file local.env -f compose.yml -f compose.local.yml down -v
+docker compose -p quiroflow-aws-smoke --env-file local.env -f compose.yaml -f compose.local.yml down -v
 ```
 
 ```bash
@@ -172,7 +172,7 @@ docker exec supabase_db_quiroflow psql -U supabase_admin -d postgres -c "drop da
 ## On the box
 
 The CDK app (`infra/cdk/`) owns the instance and its `deploy.sh` runs, beside
-this file (synced to the box as `compose.yaml` or `compose.yml`):
+this file (synced to the box under the same name):
 
 ```bash
 docker compose --env-file infra.env --env-file app.env pull
@@ -231,7 +231,7 @@ expects to find:
   group, the `rds_replication` role granted to the Realtime user, and the
   `supabase_realtime` publication with the four tables published today:
   `whatsapp_messages`, `patient_app_messages`, `inbox_notes` and `team_messages`.
-- TLS. RDS enforces it (`rds.force_ssl`). The URLs `compose.yml` builds carry
+- TLS. RDS enforces it (`rds.force_ssl`). The URLs `compose.yaml` builds carry
   `sslmode=require` (`no-verify` for Storage, whose driver reads `require` as
   "verify against Node's CA list", which lacks the RDS CA). Realtime encrypts
   with `REALTIME_DB_SSL=true`, the default; to verify the server, mount the

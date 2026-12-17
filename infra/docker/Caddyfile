@@ -1,4 +1,4 @@
-# Caddy: TLS and routing for the AWS stack (compose.yml).
+# Caddy: TLS and routing for the AWS stack (compose.yaml).
 #
 # How requests arrive (infra/cdk sets this up):
 #
@@ -24,7 +24,7 @@
 #
 # {$API_HOST} is ALSO served directly, with a certificate from Caddy's own CA
 # (`tls internal`), for the app's server-side calls: inside the compose
-# network that name resolves to this container (compose.yml), so they never
+# network that name resolves to this container (compose.yaml), so they never
 # go out through CloudFront and back. The app trusts that CA
 # (NODE_EXTRA_CA_CERTS). Nothing outside the box uses that site.
 #
@@ -45,7 +45,7 @@
 # way on the Realtime websocket). A request with any other key is refused, as
 # Kong's key-auth does, except on the routes Kong leaves open.
 #
-# Env ({$VAR} is read when Caddy starts; compose.yml passes them all):
+# Env ({$VAR} is read when Caddy starts; compose.yaml passes them all):
 # CADDY_SITES, API_HOST, HTTP_PORT, HTTPS_PORT, TRUSTED_PROXIES,
 # CLIENT_IP_HEADERS, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, ANON_KEY,
 # SERVICE_ROLE_KEY.

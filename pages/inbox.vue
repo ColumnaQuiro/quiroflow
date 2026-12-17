@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { fetchPatientAiDetails, latestHandoverReason, setPatientAiPaused, type InboxAiState } from '~/utils/inboxAiState'
-import { normalizeSearchTerm, searchNameFilter } from '~/utils/searchText'
+import { normalizeSearchTerm } from '~/utils/searchText'
 import { notesBetween } from '~/utils/inboxNotes'
 import { matchPendingToServer, mergePendingIntoThread, newestInConversation } from '~/utils/inboxPendingMessages'
 import { CHANNEL_LABEL } from '~/composables/useGrowthConversations'
@@ -1145,25 +1145,7 @@ watch(thread, () => {
 const composeOpen = ref(false)
 const composeQuery = ref('')
 const composeEl = ref<HTMLElement | null>(null)
-const composeSearchResults = ref<PatientOption[]>([])
-let composeSearchTimer: ReturnType<typeof setTimeout>
-watch(composeQuery, (q) => {
-  clearTimeout(composeSearchTimer)
-  if (!q.trim()) {
-    composeSearchResults.value = []
-    return
-  }
-  composeSearchTimer = setTimeout(async () => {
-    const { data, error } = await supabase
-      .from('patients')
-      .select('id, first_name, last_name')
-      .or(searchNameFilter(q.trim()))
-      .order('first_name')
-      .limit(20)
-    if (error) throw error
-    composeSearchResults.value = data ?? []
-  }, 250)
-})
+const { results: composeSearchResults } = usePatientSearch<PatientOption>(composeQuery, { limit: 20 })
 const filteredComposePatients = computed(() => (composeQuery.value.trim() ? composeSearchResults.value : patients.value))
 function onClickOutsideCompose(e: MouseEvent) {
   if (composeEl.value && !composeEl.value.contains(e.target as Node)) composeOpen.value = false

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { FAMILY_RELATIONS, inverseRelation, relationLabel, type FamilyRelation } from '~/utils/familyRelations'
 import { patientAge } from '~/utils/patientAge'
-import { searchNameFilter } from '~/utils/searchText'
 
 // "Familia" on a patient's record: the people in their family who are
 // patients too, each a link to their own record -- the mother who brings the
@@ -92,27 +91,10 @@ const nameOf = (p: Person | null) => fullNameOf(p) || t('Patient', 'Paciente')
 // Adding: find the person, say what they are to this patient.
 const adding = ref(false)
 const search = ref('')
-const results = ref<Person[]>([])
 const picked = ref<Person | null>(null)
 const relation = ref<FamilyRelation>('parent')
 const saving = ref(false)
-let debounce: ReturnType<typeof setTimeout> | undefined
-watch(search, (value) => {
-  clearTimeout(debounce)
-  if (!value.trim()) {
-    results.value = []
-    return
-  }
-  debounce = setTimeout(async () => {
-    const taken = new Set([props.patient.id, ...links.value.map((l) => l.related_patient_id)])
-    const { data } = await supabase
-      .from('patients')
-      .select('id, first_name, last_name, gender, date_of_birth, is_minor')
-      .or(searchNameFilter(value.trim()))
-      .limit(10)
-    results.value = ((data as Person[] | null) ?? []).filter((p) => !taken.has(p.id)).slice(0, 8)
-  }, 250)
-})
+const { results } = usePatientSearch<Person>(search, { select: 'id, first_name, last_name, gender, date_of_birth, is_minor', exclude: () => [props.patient.id, ...links.value.map((l) => l.related_patient_id)] })
 // Said before saving, so the desk knows what linking a child gives the parent.
 const autoGuardian = computed(() => {
   if (!picked.value || (relation.value !== 'child' && relation.value !== 'parent')) return null

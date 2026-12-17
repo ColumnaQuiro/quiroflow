@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { waitlistTimeFromForm, waitlistTimeHHMM, waitlistTimeLabel, waitlistTimeMode, type WaitlistTimeMode } from '~/utils/waitlistOffer'
 
@@ -93,7 +92,6 @@ const addOpen = ref(false)
 // The entry being changed; null when adding someone.
 const editing = ref<WaitlistRow | null>(null)
 const patientQuery = ref('')
-const patientResults = ref<PatientOption[]>([])
 const selectedPatient = ref<PatientOption | null>(null)
 const appointmentTypes = ref<AppointmentTypeOption[]>([])
 const teamMembers = ref<TeamMemberOption[]>([])
@@ -115,19 +113,7 @@ onMounted(async () => {
   teamMembers.value = members ?? []
 })
 
-let searchDebounce: ReturnType<typeof setTimeout> | undefined
-watch(patientQuery, (q) => {
-  clearTimeout(searchDebounce)
-  if (!q.trim()) {
-    patientResults.value = []
-    return
-  }
-  searchDebounce = setTimeout(async () => {
-    const token = sanitizeSearchToken(q.trim())
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(token)).limit(10)
-    patientResults.value = data ?? []
-  }, 250)
-})
+const { results: patientResults } = usePatientSearch<PatientOption>(patientQuery, { limit: 10 })
 function pickPatient(p: PatientOption) {
   selectedPatient.value = p
   patientQuery.value = ''

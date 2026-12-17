@@ -9,7 +9,6 @@ import { formatEur } from '~/utils/billing'
 // Since 0170 invoice_id can be null -- money on account, which is how
 // PracticeHub records most of a bono patient's payments -- and such a row
 // simply matches no invoice here.
-import { searchNameFilter } from '~/utils/searchText'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { paymentRefundableCents } from '~/utils/paymentRefund'
 import { owedByInvoice, type OwingBono } from '~/utils/owing'
@@ -1305,12 +1304,10 @@ function submitRefund() {
 interface PatientOption { id: string; first_name: string; last_name: string | null }
 const transferModalOpen = ref(false)
 const transferSearch = ref('')
-const transferResults = ref<PatientOption[]>([])
 const transferTarget = ref<PatientOption | null>(null)
 const transferAmount = ref('')
 const transferring = ref(false)
 const transferError = ref('')
-let transferDebounce: ReturnType<typeof setTimeout> | undefined
 
 function openTransferCredit() {
   menuOpen.value = false
@@ -1321,22 +1318,7 @@ function openTransferCredit() {
   transferAmount.value = ''
   transferError.value = ''
 }
-watch(transferSearch, (value) => {
-  clearTimeout(transferDebounce)
-  if (!value.trim()) {
-    transferResults.value = []
-    return
-  }
-  transferDebounce = setTimeout(async () => {
-    const { data } = await supabase
-      .from('patients')
-      .select('id, first_name, last_name')
-      .neq('id', props.patientId)
-      .or(searchNameFilter(value.trim()))
-      .limit(8)
-    transferResults.value = data ?? []
-  }, 250)
-})
+const { results: transferResults } = usePatientSearch<PatientOption>(transferSearch, { exclude: () => [props.patientId] })
 function selectTransferTarget(patient: PatientOption) {
   transferTarget.value = patient
   transferSearch.value = ''

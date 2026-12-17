@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
 import { bonoExpiryDaysLeft, bonoExpiryLengthText, bonoExpiryState, bonoLocalToday, readBonoExpiryRule } from '~/utils/bonoExpiry'
-import { searchNameFilter } from '~/utils/searchText'
 import { bonoOwedCents } from '~/utils/bonoOwed'
 import { recordBonoPayment, recordBonoSale, specialBonoPriceCents } from '~/utils/bonoSale'
 import { bonoDueCents, installmentBeingPaid, installmentOptionLabel, installmentPlanOf, installmentsDue, optionFirstCents, optionTotalCents, planAmounts, plazosPaid, readInstallmentOptions } from '~/utils/bonoInstallments'
@@ -2793,8 +2792,6 @@ interface SharedPatient { id: string; first_name: string; last_name: string | nu
 const openSharesPackageId = ref<string | null>(null)
 const shares = ref<Record<string, SharedPatient[]>>({})
 const shareSearch = ref('')
-const shareResults = ref<SharedPatient[]>([])
-let shareDebounce: ReturnType<typeof setTimeout> | undefined
 
 async function loadShares(packageId: string) {
   const { data } = await supabase
@@ -2811,22 +2808,7 @@ function toggleShares(packageId: string) {
   if (openSharesPackageId.value) loadShares(packageId)
 }
 
-watch(shareSearch, (value) => {
-  clearTimeout(shareDebounce)
-  if (!value.trim()) {
-    shareResults.value = []
-    return
-  }
-  shareDebounce = setTimeout(async () => {
-    const { data } = await supabase
-      .from('patients')
-      .select('id, first_name, last_name')
-      .neq('id', props.patientId)
-      .or(searchNameFilter(value.trim()))
-      .limit(8)
-    shareResults.value = data ?? []
-  }, 250)
-})
+const { results: shareResults } = usePatientSearch<SharedPatient>(shareSearch, { exclude: () => [props.patientId] })
 
 async function addShare(packageId: string, patient: SharedPatient) {
   const { error } = await supabase.from('package_purchase_shares').insert({ account_id: store.accountId!, package_purchase_id: packageId, patient_id: patient.id })

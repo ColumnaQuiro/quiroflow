@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { leadPhoneAsContactNumber, phoneMatches, whatsappDigits } from '~/utils/phone'
-import { searchNameFilter } from '~/utils/searchText'
 
 // Beside a thread from a number no patient has: attach it to one. Linking
 // (link_inbox_conversation) moves every message from this number onto the
@@ -20,7 +19,6 @@ interface Candidate {
 }
 const suggestions = ref<Candidate[]>([])
 const query = ref('')
-const results = ref<Candidate[]>([])
 const busy = ref(false)
 
 // Patients with the same number stored in another format (+34 or not,
@@ -32,18 +30,7 @@ onMounted(async () => {
   suggestions.value = ((data ?? []) as any[]).map((r) => r.patients).filter(Boolean)
 })
 
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(query, (q) => {
-  clearTimeout(timer)
-  if (!q.trim()) {
-    results.value = []
-    return
-  }
-  timer = setTimeout(async () => {
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(q.trim())).order('first_name').limit(8)
-    results.value = data ?? []
-  }, 250)
-})
+const { results } = usePatientSearch<Candidate>(query)
 
 // The number as a patient stores it: local part plus country. What the
 // thread holds is Meta's international digits with no "+" ("34612345678"),

@@ -5,7 +5,6 @@
 // where you were). One form, so a receipt made from either is the same
 // receipt: the same number from next_invoice_number, the same lines.
 import { formatEur } from '~/utils/billing'
-import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 import type { Tables } from '~/types/database.types'
 
 export interface ReceiptPatient { id: string; first_name: string; last_name: string | null }
@@ -30,8 +29,6 @@ const t = useT()
 // Searched on the server as you type, as the Waitlist does. The whole patients
 // table used to load here, capped at PostgREST's 1,000 rows, so anyone past
 // that was unfindable and a ?patient_id= among them preselected nobody.
-const patientResults = ref<ReceiptPatient[]>([])
-const searchingPatients = ref(false)
 const selectedPatient = ref<ReceiptPatient | null>(null)
 const services = ref<ServiceOption[]>([])
 const patientQuery = ref('')
@@ -56,31 +53,7 @@ onMounted(async () => {
   if (requested.data && !selectedPatient.value) selectedPatient.value = requested.data
 })
 
-let searchDebounce: ReturnType<typeof setTimeout> | undefined
-let searchToken = 0
-watch(patientQuery, (q) => {
-  clearTimeout(searchDebounce)
-  const token = ++searchToken
-  const term = sanitizeSearchToken(q.trim())
-  if (!term) {
-    patientResults.value = []
-    searchingPatients.value = false
-    return
-  }
-  searchingPatients.value = true
-  searchDebounce = setTimeout(async () => {
-    const { data } = await supabase
-      .from('patients')
-      .select('id, first_name, last_name')
-      .or(searchNameFilter(term))
-      .order('first_name')
-      .limit(20)
-    if (token !== searchToken) return
-    patientResults.value = data ?? []
-    searchingPatients.value = false
-  }, 250)
-})
-onBeforeUnmount(() => clearTimeout(searchDebounce))
+const { results: patientResults, searching: searchingPatients } = usePatientSearch<ReceiptPatient>(patientQuery, { limit: 20 })
 function pickPatient(p: ReceiptPatient) {
   selectedPatient.value = p
   patientQuery.value = ''

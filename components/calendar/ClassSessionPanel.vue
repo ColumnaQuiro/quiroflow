@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 
 // One class on the Calendar (class_sessions): who has a place, and their
 // attendance in one tap. Design: ClassesCalendar on the QuiroFlow canvas.
@@ -101,22 +100,7 @@ async function allOthersCame() {
 
 // ---- adding someone
 const query = ref('')
-const results = ref<{ id: string; first_name: string; last_name: string | null }[]>([])
-let token = 0
-let debounce: ReturnType<typeof setTimeout> | undefined
-watch(query, (q) => {
-  clearTimeout(debounce)
-  const mine = ++token
-  const term = sanitizeSearchToken(q.trim())
-  if (!term) {
-    results.value = []
-    return
-  }
-  debounce = setTimeout(async () => {
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(term)).order('first_name').limit(8)
-    if (mine === token) results.value = data ?? []
-  }, 250)
-})
+const { results } = usePatientSearch<{ id: string; first_name: string; last_name: string | null }>(query)
 async function add(patientId: string) {
   const s = session.value
   if (!s) return

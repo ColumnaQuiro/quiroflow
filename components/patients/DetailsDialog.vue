@@ -180,7 +180,7 @@ function channelLabel(value: string) {
 // "Email" is not chosen in the belief that it will be sent.
 const clinicChannels = ref<{ reminder: string[]; confirmation: string[] } | null>(null)
 function unusedChannelNote(chosen: string, message: 'reminder' | 'confirmation') {
-  const clinic = clinicChannels.value?.[message].filter((c) => c === 'whatsapp' || c === 'email')
+  const clinic: string[] | undefined = clinicChannels.value?.[message].filter((c) => c === 'whatsapp' || c === 'email')
   if (!clinic?.length || chosen === 'none' || clinic.includes(chosen)) return ''
   const by = channelLabel(clinic[0])
   return chosen === 'email'

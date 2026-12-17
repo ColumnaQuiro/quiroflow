@@ -17,7 +17,7 @@ const { upcoming, past, loading, loadError, reload, busyId, canChange, cancel, c
 // in the browser's, a patient whose computer is set elsewhere saw every
 // visit shifted, and was asked to confirm cancelling at the wrong hour.
 type Visit = { starts_at: string; clinic_id?: string | null }
-const fmt = (a: Visit, o: Intl.DateTimeFormatOptions) => new Date(a.starts_at).toLocaleString(t('en-GB', 'es-ES'), { ...o, timeZone: zoneOf(a.clinic_id) })
+const fmt = (a: Visit, o: Intl.DateTimeFormatOptions) => new Date(a.starts_at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { ...o, timeZone: zoneOf(a.clinic_id) })
 const formatWhen = (a: Visit) => fmt(a, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const dayNumber = (a: Visit) => fmt(a, { day: 'numeric' })
 const monthShort = (a: Visit) => fmt(a, { month: 'short' })

@@ -3,6 +3,9 @@ import { ruleFiltersMatch } from '~/server/utils/evaluateAutomationFilters'
 import { dispatchPatientRule } from '~/server/utils/automationEngine'
 import { offerExpiresAt as offerDeadline, waitlistEntryMatches, type WaitlistTimeWindow } from '~/utils/waitlistOffer'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
+import { accountRegion } from '~/utils/money'
+import { regionalLocale } from '~/utils/uiLanguage'
+import { clockHourOptions } from '~/utils/regionalClock'
 import { rulesForRaisedEvent } from '~/server/utils/automationAtomRules'
 
 export { WAITLIST_OFFER_TTL_HOURS } from '~/utils/waitlistOffer'
@@ -129,7 +132,7 @@ export async function offerNextWaitlistEntry(supabase: any, origin: string, slot
     .order('created_at', { ascending: true })
   entries = slot.classSessionId ? entries.eq('class_session_id', slot.classSessionId) : entries.is('class_session_id', null)
   const [{ data: account }, { data: candidates }, { data: clinic }] = await Promise.all([
-    supabase.from('accounts').select('waitlist_offer_mode').eq('id', slot.accountId).maybeSingle(),
+    supabase.from('accounts').select('waitlist_offer_mode, region').eq('id', slot.accountId).maybeSingle(),
     entries,
     // The hours an entry names (preferred_time_*) are the clinic's clock.
     supabase.from('clinics').select('timezone').eq('id', slot.clinicId).maybeSingle(),
@@ -149,11 +152,14 @@ export async function offerNextWaitlistEntry(supabase: any, origin: string, slot
   if (chosen.length === 0) return 0
 
   const rules = await rulesForRaisedEvent(supabase, slot.accountId, 'waitlist.slot_offered')
-  const slotDatetime = new Date(slot.startsAt).toLocaleString('es-ES', {
+  // As the clinic's region writes it: "jueves, 17 de diciembre, 14:30" in
+  // Spain, month first on a 12-hour clock in the United States.
+  const region = accountRegion(account?.region)
+  const slotDatetime = new Date(slot.startsAt).toLocaleString(regionalLocale('es-ES', region), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-    hour: '2-digit',
+    ...clockHourOptions(region),
     minute: '2-digit',
     timeZone,
   })

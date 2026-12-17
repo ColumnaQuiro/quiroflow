@@ -28,7 +28,7 @@ const habits = computed(() => (features.value.own_habits ? ownHabits.value : [])
 
 const week = computed(() => thisWeek(today.value).map((d, i) => ({ day: d, letter: weekdayInitials(lang.value)[i]!, state: dayState(d, today.value, active.value, streak.value.free) })))
 const freeThisWeek = computed(() => week.value.find((d) => d.state === 'free'))
-const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'long' })
+const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long' })
 
 const todaysHabits = computed(() => habits.value.filter((h) => remindersOn(h, isoWeekday(today.value)) > 0))
 

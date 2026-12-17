@@ -1,4 +1,4 @@
-import { formatMoney } from './money'
+import { formatMoney as money, type MoneyCurrency } from './money'
 
 // What a team member earns in a month, from their pay plan (pay_plans) and
 // what happened that month. Every part is optional; a clinic combines the
@@ -73,8 +73,13 @@ export function cleanTiers(tiers: PayTier[]): PayTier[] {
     .filter((t) => (seen.has(t.from) ? false : (seen.add(t.from), true)))
 }
 
-/** The visits part on its own, with how it was worked out. */
-export function visitPay(plan: Pick<PayPlan, 'visit_cents' | 'tier_mode' | 'tiers'>, visits: number): { cents: number; detail: string } {
+/**
+ * The visits part on its own, with how it was worked out. `currency`: the
+ * account's, which a screen knows by itself and the server must pass (the
+ * gestoría pack); left out, the screen's.
+ */
+export function visitPay(plan: Pick<PayPlan, 'visit_cents' | 'tier_mode' | 'tiers'>, visits: number, currency?: MoneyCurrency): { cents: number; detail: string } {
+  const formatMoney = (cents: number) => money(cents, { currency })
   const tiers = cleanTiers(plan.tiers)
   if (visits <= 0) return { cents: 0, detail: '' }
   if (!tiers.length || plan.tier_mode === 'bonus') {
@@ -104,8 +109,9 @@ export function visitPay(plan: Pick<PayPlan, 'visit_cents' | 'tier_mode' | 'tier
 }
 
 /** Every part of the month's pay that is not zero, and the total. */
-export function computePay(plan: PayPlan, facts: PayFacts): { lines: PayLine[]; totalCents: number } {
-  const v = visitPay(plan, facts.visits)
+export function computePay(plan: PayPlan, facts: PayFacts, currency?: MoneyCurrency): { lines: PayLine[]; totalCents: number } {
+  const formatMoney = (cents: number) => money(cents, { currency })
+  const v = visitPay(plan, facts.visits, currency)
   const lines: PayLine[] = [
     { key: 'base' as const, cents: plan.base_cents, detail: '' },
     { key: 'payments' as const, cents: pct(facts.paymentsCents, plan.payments_pct), detail: plan.payments_pct ? `${fmtPct(plan.payments_pct)} × ${formatMoney(facts.paymentsCents)}` : '' },

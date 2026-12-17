@@ -80,8 +80,8 @@ async function load() {
 watch([() => context.value?.accountId, onlyActive, allowed], load, { immediate: true })
 
 const nameOf = (r: Row) => (r.patients ? fullNameOf(r.patients) : t('Unknown patient', 'Paciente desconocido'))
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: tz.value }) : '—')
-const since = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', timeZone: tz.value })
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit', timeZone: tz.value }) : '—')
+const since = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', timeZone: tz.value })
 
 const notice = ref('')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined

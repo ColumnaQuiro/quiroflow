@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatBilling } from '~/utils/billing'
 
 // A payment that bounced: one box, one sentence of what happened, one of
 // what happens next, and the reassurance. The card is updated from the
@@ -22,7 +22,7 @@ const { formatLongDate } = useDates()
   <SubscriptionNotice
     tone="danger"
     :title="amountCents !== null && attemptedOn
-      ? t(`We could not charge ${formatEur(amountCents)} on ${formatLongDate(attemptedOn)}`, `No pudimos cobrar ${formatEur(amountCents)} el ${formatLongDate(attemptedOn)}`)
+      ? t(`We could not charge ${formatBilling(amountCents)} on ${formatLongDate(attemptedOn)}`, `No pudimos cobrar ${formatBilling(amountCents)} el ${formatLongDate(attemptedOn)}`)
       : t('Your last payment failed', 'Tu último pago fue rechazado')"
     data-cy="subscription-failed-notice"
   >

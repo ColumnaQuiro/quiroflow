@@ -213,7 +213,7 @@ const chart = computed(() => {
   }
 })
 const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 
 async function setShared(a: Assessment, shared: boolean) {
   const { error } = await supabase.from('posture_assessments').update({ shared_with_patient: shared }).eq('id', a.id)
@@ -349,7 +349,7 @@ async function remove() {
   await load()
 }
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
+const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
 const num = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString('es-ES'))
 </script>
 

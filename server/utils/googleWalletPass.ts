@@ -1,5 +1,7 @@
 import { createSign } from 'node:crypto'
 import type { BonoPassData } from './walletPkpass'
+import { regionalLocale } from '~/utils/uiLanguage'
+import { clockHourOptions } from '~/utils/regionalClock'
 
 // The Google Wallet pass itself, with no Nuxt in it (unit-tested in
 // tests/unit/google-wallet-pass.test.ts): the class every bono shares, the
@@ -56,7 +58,7 @@ export function googleBonoClass(issuerId: string) {
 export function googleBonoObject(d: BonoPassData & { logoUrl?: string | null }, issuerId: string, origin: string, opts: { logo?: boolean } = {}) {
   const left = Math.max(0, d.total - d.used)
   const when = d.nextVisit
-    ? new Date(d.nextVisit.startsAt).toLocaleString('es-ES', { timeZone: d.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? new Date(d.nextVisit.startsAt).toLocaleString(regionalLocale('es-ES', d.region ?? 'eu'), { timeZone: d.timezone, weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(d.region ?? 'eu'), minute: '2-digit' })
     : 'Sin cita reservada'
   const clinicInfo = [d.clinicAddress, d.clinicPhone].filter(Boolean).join('\n')
   return {

@@ -20,7 +20,7 @@ const visit = computed(() => {
   return today.find((a) => canSelfCheckIn(a, now)) ?? today.find((a) => a.checked_in_at && Date.parse(a.ends_at) >= now.getTime()) ?? null
 })
 function when(a: { starts_at: string; clinic_id?: string | null }) {
-  return new Date(a.starts_at).toLocaleTimeString(t('en-GB', 'es-ES'), { hour: '2-digit', minute: '2-digit', timeZone: zoneOf(a.clinic_id) })
+  return new Date(a.starts_at).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { ...clockHourOptions(), minute: '2-digit', timeZone: zoneOf(a.clinic_id) })
 }
 </script>
 

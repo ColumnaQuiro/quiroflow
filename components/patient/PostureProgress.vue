@@ -114,8 +114,8 @@ const firstValue = computed(() => metric.value?.series[0] ?? null)
 
 const num = (n: number) => (Math.round(n * 10) / 10 || 0).toLocaleString(t('en-GB', 'es-ES'), { maximumFractionDigits: 1 })
 const withUnit = (n: number, unit: string) => `${num(n)}${unit === '°' ? '°' : ` ${unit}`}`
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
-const longDay = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long' })
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
+const longDay = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'long' })
 
 // Two of them compared, in a view both have: the first and the latest until
 // the patient picks others. "Before" is always the earlier of the two, so

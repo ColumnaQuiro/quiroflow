@@ -3,6 +3,9 @@ import forge from 'node-forge'
 import { createZip } from './zipStore'
 import { WALLET_IMAGES } from './walletImages'
 import { APPLE_WWDR_G4 } from './walletAppleWwdr'
+import type { AccountRegion } from '~/utils/money'
+import { regionalLocale } from '~/utils/uiLanguage'
+import { clockHourOptions } from '~/utils/regionalClock'
 
 // The Apple Wallet pass itself, with no Nuxt in it (unit-tested in
 // tests/unit/wallet-pass.test.ts): pass.json for a bono, the signed .pkpass,
@@ -59,6 +62,8 @@ export interface BonoPassData {
   clinicPhone: string | null
   clinicAddress: string | null
   timezone: string
+  /** The account's region: the next visit reads "Thu, Dec 17, 2:30 PM" in the US. Europe when left out. */
+  region?: AccountRegion
   brandColor: string | null
   logo: Uint8Array | null
   nextVisit: { startsAt: string; what: string | null; who: string | null } | null
@@ -71,7 +76,7 @@ export function bonoPassJson(d: BonoPassData, origin: string) {
   const bg = rgb(d.brandColor) ?? [31, 95, 87]
   const light = lightness(bg) > 0.62
   const when = d.nextVisit
-    ? new Date(d.nextVisit.startsAt).toLocaleString('es-ES', { timeZone: d.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? new Date(d.nextVisit.startsAt).toLocaleString(regionalLocale('es-ES', d.region ?? 'eu'), { timeZone: d.timezone, weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(d.region ?? 'eu'), minute: '2-digit' })
     : 'Sin cita reservada'
   return {
     formatVersion: 1,

@@ -61,7 +61,7 @@ onMounted(load)
 
 const today = useClinicToday()
 const live = (i: Item) => i.kind === 'banner' && !i.removed && (!i.endsOn || i.endsOn >= today.value)
-const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 
 function kindLine(i: Item) {
   if (i.kind === 'push') return i.body ?? ''

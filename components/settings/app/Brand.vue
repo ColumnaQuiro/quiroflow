@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatBilling, planPriceIn } from '~/utils/billing'
 import { CLINIC_BRAND_PRESETS, clinicBrandDeclarations, clinicBrandPalette } from '~/utils/clinicBrandPalette'
 
 // Settings › App de pacientes › Marca: the «Marca propia» add-on, the clinic's
@@ -32,7 +32,7 @@ async function loadBranding() {
   const raw = branding as { active?: boolean; logo_path?: string | null } | null
   active.value = raw?.active === true
   fallbackLogoPath.value = raw?.logo_path ?? null
-  price.value = addon?.monthly_price_cents ?? null
+  price.value = addon?.monthly_price_cents == null ? null : planPriceIn(addon.monthly_price_cents)
 }
 onMounted(loadBranding)
 
@@ -62,7 +62,7 @@ const previewLogo = computed(() => {
 })
 const shownName = computed(() => name.value?.trim() || store.accountName || t('Your clinic', 'Tu clínica'))
 const initials = computed(() => nameInitials(shownName.value))
-const euros = (cents: number) => formatEur(cents).replace(/[,.]00(?=\s?€)/, '')
+const euros = (cents: number) => formatBilling(cents, { trimZeroCents: true })
 </script>
 
 <template>

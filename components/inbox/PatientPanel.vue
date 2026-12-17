@@ -45,7 +45,7 @@ onMounted(async () => {
 })
 
 function when(v: Visit) {
-  return `${new Date(v.starts_at).toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short' })} · ${formatTime(v.starts_at)}`
+  return `${new Date(v.starts_at).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short' })} · ${formatTime(v.starts_at)}`
 }
 const recallText = computed(() => {
   if (next.value) return t('Up to date: has a visit booked.', 'Al día: tiene cita reservada.')

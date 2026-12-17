@@ -50,7 +50,7 @@ const t = useT()
 const exportsBlocked = useExportsBlocked()
 const { labelFor } = usePaymentMethods()
 
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 function shortDay(d: Date) {
   const s = d.toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric' }).replace('.', '')
   return s.charAt(0).toUpperCase() + s.slice(1)

@@ -25,7 +25,7 @@ const matched = computed(() =>
     return r.from === range.value.from && r.to === range.value.to
   }),
 )
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 function short(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString(locale.value, { day: 'numeric', month: 'short' })
 }

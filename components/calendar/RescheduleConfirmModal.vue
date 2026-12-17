@@ -70,7 +70,7 @@ onMounted(async () => {
 // "Thursday 1 October 2026, 10:00" / "jueves, 1 de octubre de 2026, 10:00",
 // in the staff member's language, with the clinic's 24-hour times.
 function formatFullDate(iso: string) {
-  const day = new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const day = new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   return `${day}, ${formatTime(iso)}`
 }
 function relativeLabel(iso: string) {

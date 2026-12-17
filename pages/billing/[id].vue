@@ -333,7 +333,7 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(dateLocale.value, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString(dateLocale.value, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString(dateLocale.value, { day: 'numeric', month: 'short', year: 'numeric', ...clockHourOptions(), minute: '2-digit' })
 }
 
 // Ties each visible <label> to the field under it (for/id), so a screen

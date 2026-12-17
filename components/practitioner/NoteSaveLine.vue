@@ -8,7 +8,7 @@ import type { VisitNoteAutosaveState } from '~/composables/useVisitNoteAutosave'
 const props = defineProps<{ state: VisitNoteAutosaveState | null; errorKind: 'offline' | 'refused' | 'failed' | null; savedAt: Date | null }>()
 const emit = defineEmits<{ retry: [] }>()
 const t = useT()
-const savedTime = computed(() => (props.savedAt ? props.savedAt.toLocaleTimeString(t('en-GB', 'es-ES'), { hour: '2-digit', minute: '2-digit' }) : ''))
+const savedTime = computed(() => (props.savedAt ? props.savedAt.toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { ...clockHourOptions(), minute: '2-digit' }) : ''))
 </script>
 
 <template>

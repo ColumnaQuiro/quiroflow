@@ -14,12 +14,12 @@ const t = useT()
 const tz = computed(() => props.timeZone || DEFAULT_CLINIC_TIMEZONE)
 const presets = computed(() => snoozePresets(new Date(), tz.value))
 const PRESET_LABEL = computed<Record<string, string>>(() => ({ later: t('Later today', 'Más tarde hoy'), tomorrow: t('Tomorrow', 'Mañana'), next_week: t('Next week', 'La semana que viene') }))
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 function when(at: Date | string) {
   const d = new Date(at)
   const day = clinicDateOf(d, tz.value)
   const today = clinicDateOf(new Date(), tz.value)
-  const time = d.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', timeZone: tz.value })
+  const time = d.toLocaleTimeString(locale.value, { ...clockHourOptions(), minute: '2-digit', timeZone: tz.value })
   if (day === today) return t(`today ${time}`, `hoy ${time}`)
   return `${d.toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz.value })}, ${time}`
 }

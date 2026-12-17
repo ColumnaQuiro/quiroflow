@@ -304,8 +304,9 @@ async function newFromTemplate(template: Template) {
     emergency_contact: patient?.emergency_contact ?? '',
     clinic_name: store.accountName,
     // Lands in the patient's document: Spanish like every other date the
-    // clinic sends, not whatever locale this browser happens to run in.
-    today: new Date().toLocaleDateString('es-ES'),
+    // clinic sends, not whatever locale this browser happens to run in --
+    // written the way the clinic's region writes dates.
+    today: new Date().toLocaleDateString(regionalLocale('es-ES')),
   })
   const created = await createDoc(sent.title, rendered, template.id, sent.language)
   if (created) askToSend(created)

@@ -93,7 +93,7 @@ function sinceLabel(iso: string) {
 }
 function when(iso: string | null) {
   if (!iso) return '—'
-  return new Date(iso).toLocaleString(locale.value, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString(locale.value, { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 }
 function whereLabel(r: RunRow) {
   const step = r.stepId ? b.stepsById.value.get(r.stepId) : null

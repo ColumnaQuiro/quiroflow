@@ -48,6 +48,7 @@ export default defineEventHandler(async (event) => {
   const failed = [members, contracts, entries, absences].find((r) => r.error)
   if (failed?.error) throw createError({ statusCode: 500, statusMessage: failed.error.message })
 
+  const currency = await accountCurrency(supabase, accountId)
   const allowanceOf = new Map((allowances.data ?? []).map((a) => [a.team_member_id, Number(a.days_per_year)]))
   const pack = buildStaffPack({
     month,
@@ -62,15 +63,16 @@ export default defineEventHandler(async (event) => {
     closed: clinicClosedDays(blocks.data ?? [], tz),
     plans: pay.plans,
     facts: pay.facts,
+    currency,
   })
 
   if (format === 'json') return { month, ...pack }
   if (format === 'csv') {
     setHeader(event, 'Content-Type', 'text/csv; charset=utf-8')
     setHeader(event, 'Content-Disposition', `attachment; filename="gestoria-personal-${month}.csv"`)
-    return toCsv(staffPackRows(pack))
+    return toCsv(staffPackRows(pack, undefined, currency))
   }
-  const pdf = await staffPackPdf(pack, month, { name: clinic?.legal_name || clinic?.name || '', taxId: clinic?.tax_id ?? null }, await accountCurrency(supabase, accountId))
+  const pdf = await staffPackPdf(pack, month, { name: clinic?.legal_name || clinic?.name || '', taxId: clinic?.tax_id ?? null }, currency)
   setHeader(event, 'Content-Type', 'application/pdf')
   setHeader(event, 'Content-Disposition', `attachment; filename="gestoria-personal-${month}.pdf"`)
   return pdf

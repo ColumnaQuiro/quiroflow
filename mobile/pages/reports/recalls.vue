@@ -158,7 +158,7 @@ watch(shownRows, () => { rowLimit.value = 50 })
 const visibleRows = computed(() => shownRows.value.slice(0, rowLimit.value))
 
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–')
-const when = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+const when = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 const figureLabel = 'text-[11px] font-medium uppercase tracking-wide text-ink-muted'
 const figureValue = 'tabular-nums text-[13.5px] font-normal text-ink-900'
 </script>

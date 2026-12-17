@@ -2,6 +2,9 @@ import { toE164 } from '~/utils/phone'
 import { channelsForPatient } from '~/utils/channels'
 import { onlineBookingAlert } from '~/utils/onlineBookingAlert'
 import { templateDateParts } from '~/utils/templateDate'
+import { regionalLocale } from '~/utils/uiLanguage'
+import { clockHourOptions } from '~/utils/regionalClock'
+import { accountRegion, type AccountRegion } from '~/utils/money'
 import { appointmentBodyVariables, fillBody, languageServes, translationFor } from '~/utils/whatsappTemplateBody'
 import type { TemplateSendValues } from '~/utils/whatsappTemplateDraft'
 import { sendResendEmail } from './resend'
@@ -60,6 +63,8 @@ interface AppointmentContext {
   clinicPhone: string | null
   clinicEmail: string | null
   clinicTimezone: string
+  /** The account's region (accounts.region): a US clinic's dates and times are written month first, on a 12-hour clock. */
+  region: AccountRegion
   /** An online visit's link, /v/<code> (video_visits); null for a visit at the clinic. */
   videoUrl: string | null
 }
@@ -68,7 +73,7 @@ async function loadAppointmentContext(supabase: any, appointmentId: string): Pro
   const { data } = await supabase
     .from('appointments')
     .select(
-      'id, account_id, patient_id, starts_at, team_members(full_name), appointment_types(name, visit_mode), video_visits(join_code), patients(first_name, last_name, email, preferred_language, is_minor, do_not_contact, confirmation_channel, reminder_channel), clinics(name, address, phone, email, timezone)',
+      'id, account_id, patient_id, starts_at, team_members(full_name), appointment_types(name, visit_mode), video_visits(join_code), patients(first_name, last_name, email, preferred_language, is_minor, do_not_contact, confirmation_channel, reminder_channel), clinics(name, address, phone, email, timezone), accounts(region)',
     )
     .eq('id', appointmentId)
     // A deleted appointment is never messaged about. "Eliminar cita" only sets
@@ -114,6 +119,7 @@ async function loadAppointmentContext(supabase: any, appointmentId: string): Pro
     clinicPhone: data.clinics?.phone ?? null,
     clinicEmail: data.clinics?.email ?? null,
     clinicTimezone: data.clinics?.timezone || CLINIC_TIMEZONE,
+    region: accountRegion(data.accounts?.region),
     videoUrl: videoUrlOf(data),
   }
 }
@@ -128,7 +134,7 @@ function videoUrlOf(data: { appointment_types?: { visit_mode?: string } | null; 
 function mergeText(template: string, ctx: AppointmentContext, escape = false): string {
   const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const wrap = (s: string) => (escape ? escapeHtml(s) : s)
-  const appointmentDate = new Date(ctx.startsAt).toLocaleString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: ctx.clinicTimezone })
+  const appointmentDate = new Date(ctx.startsAt).toLocaleString(regionalLocale('es-ES', ctx.region), { day: 'numeric', month: 'long', year: 'numeric', ...clockHourOptions(ctx.region), minute: '2-digit', timeZone: ctx.clinicTimezone })
   return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
     if (key === 'first_name') return wrap(ctx.patientFirstName)
     if (key === 'last_name') return wrap(ctx.patientLastName ?? '')
@@ -217,7 +223,7 @@ export async function resolveTemplateVariant(
 // recordamos tu cita..." on the parent's phone), and the approved templates
 // have no slot for a second name.
 function resolveWhatsAppVariables(bodyText: string, ctx: AppointmentContext, language: string, chosen: TemplateSendValues['body'] | null): string[] {
-  const { date, time } = templateDateParts(ctx.startsAt, language, ctx.clinicTimezone)
+  const { date, time } = templateDateParts(ctx.startsAt, language, ctx.clinicTimezone, ctx.region)
   return appointmentBodyVariables(
     bodyText,
     {
@@ -278,7 +284,7 @@ async function pickAppointmentTemplate(
 // name/phone first since that's what staff actually need to act on it,
 // then when/with whom.
 function resolveStaffNotifyVariables(bodyText: string, ctx: AppointmentContext, patientName: string, language: string): string[] {
-  const { date: dateOnly, time: timeOnly } = templateDateParts(ctx.startsAt, language, ctx.clinicTimezone)
+  const { date: dateOnly, time: timeOnly } = templateDateParts(ctx.startsAt, language, ctx.clinicTimezone, ctx.region)
   const guesses = [patientName, ctx.patientPhone ?? '', dateOnly, timeOnly, ctx.practitionerName, ctx.appointmentTypeName]
   const slots = new Set<string>()
   for (const m of bodyText.matchAll(/\{\{(\d+)\}\}/g)) slots.add(m[1])
@@ -516,7 +522,7 @@ async function sendForPurpose(supabase: any, appointmentId: string, purpose: 'co
     try {
       // The clinic's clock, as the email and WhatsApp paths use: on the
       // server this ran in UTC, so a 17:30 Madrid visit said 15:30.
-      const when = new Date(ctx.startsAt).toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.clinicTimezone })
+      const when = new Date(ctx.startsAt).toLocaleString(regionalLocale('es-ES', ctx.region), { weekday: 'long', day: 'numeric', month: 'long', ...clockHourOptions(ctx.region), minute: '2-digit', timeZone: ctx.clinicTimezone })
       const result = await sendPushToPatients(supabase, ctx.accountId, [ctx.patientId], {
         title: purpose === 'reminder' ? 'Recordatorio de cita' : 'Cita confirmada',
         // A reminder asks, as the WhatsApp one does: tapping it opens the
@@ -663,6 +669,7 @@ export async function notifyStaffOfOnlineBooking(supabase: any, accountId: strin
     appointmentTypeName: ctx.appointmentTypeName,
     startsAt: ctx.startsAt,
     timeZone: ctx.clinicTimezone,
+    region: ctx.region,
   })
   const summary = alert.summary
 
@@ -778,7 +785,7 @@ export async function sendSeriesConfirmation(
   })
 
   const when = (iso: string, long: boolean) =>
-    new Date(iso).toLocaleString('es-ES', { weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short', hour: '2-digit', minute: '2-digit', timeZone: ctx.clinicTimezone })
+    new Date(iso).toLocaleString(regionalLocale('es-ES', ctx.region), { weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short', ...clockHourOptions(ctx.region), minute: '2-digit', timeZone: ctx.clinicTimezone })
   const lines = rows.map((r) => when(r.starts_at, true))
   // To a tutor it says whose they are.
   const intro = recipient.isTutor

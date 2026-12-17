@@ -74,7 +74,7 @@ function reason(r: Row) {
 function when(iso: string) {
   const d = new Date(iso)
   const tag = uiLocaleTag(preference.value)
-  return `${d.toLocaleDateString(tag, { weekday: 'short', day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit' })}`
+  return `${d.toLocaleDateString(tag, { weekday: 'short', day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString(tag, { ...clockHourOptions(), minute: '2-digit' })}`
 }
 function name(r: Row) {
   return fullNameOf(r.patients)

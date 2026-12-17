@@ -1,5 +1,5 @@
-import { uiLocaleTag, type UiLanguage } from './uiLanguage'
-import { formatMoney } from './money'
+import { screenRegion, uiLocaleTag, uses12HourClock, type UiLanguage } from './uiLanguage'
+import { formatMoney, moneyCurrency, type AccountRegion, type MoneyCurrency } from './money'
 // Money and dates, for the whole app.
 //
 // Every screen that shows a euro amount comes through here. It did not use
@@ -32,9 +32,74 @@ export const MONTHS_PER_YEAR = 12
  */
 export const SUBSCRIPTION_IVA_RATE = 0.21
 
-/** A price ex-IVA with IVA added, to the cent. */
-export function withIva(cents: number): number {
-  return Math.round(cents * (1 + SUBSCRIPTION_IVA_RATE))
+/**
+ * The tax QuiroFlow adds to its own subscription: Spanish IVA for a clinic in
+ * Europe, none for one in the United States (a service sold from Spain to a
+ * business outside the EU carries no IVA).
+ */
+export function subscriptionTaxRate(currency: MoneyCurrency = moneyCurrency()): number {
+  return currency === 'USD' ? 0 : SUBSCRIPTION_IVA_RATE
+}
+
+/** A price ex-IVA with IVA added, to the cent; unchanged for a US clinic, which pays none. */
+export function withIva(cents: number, currency: MoneyCurrency = moneyCurrency()): number {
+  return Math.round(cents * (1 + subscriptionTaxRate(currency)))
+}
+
+/**
+ * Dollars per euro for QuiroFlow's own prices to a clinic in the United
+ * States. Fixed, not live: a price list that moved with the market every day
+ * would bill the same plan differently each month. Set on 17 Dec 2026 from
+ * the ECB rate of the week (about 1.07); scripts/stripe-usd-prices.mjs writes
+ * the same figures into Stripe, so change both together.
+ */
+export const USD_PER_EUR = 1.07
+
+/**
+ * One of QuiroFlow's prices, stored in euro cents (plans, addons, the
+ * receptionist's block), in the currency the clinic is billed in: as it is
+ * for Europe; for the United States converted at USD_PER_EUR and rounded UP
+ * to the whole dollar, so 45 € is $49 and 19 € is $21. Per unit, before any
+ * multiplying -- exactly what Stripe holds for each price, so a total worked
+ * out on screen is the total Stripe charges.
+ */
+export function planPriceIn(eurCents: number, currency: MoneyCurrency = moneyCurrency()): number {
+  if (currency !== 'USD') return eurCents
+  return Math.ceil((eurCents * USD_PER_EUR) / 100) * 100
+}
+
+/** A row of QuiroFlow prices (plans, addons) with every `*_price_cents` in the billing currency. */
+export function billingPrices<T extends object>(row: T, currency: MoneyCurrency = moneyCurrency()): T {
+  if (currency !== 'USD') return row
+  const out = { ...row } as Record<string, unknown>
+  for (const [key, value] of Object.entries(out)) {
+    if (key.endsWith('_price_cents') && typeof value === 'number') out[key] = planPriceIn(value, currency)
+  }
+  return out as T
+}
+
+/**
+ * An amount of QuiroFlow's own billing -- a price already passed through
+ * billingPrices/planPriceIn, or a charge Stripe reports -- in the currency
+ * the clinic is billed in. formatEur is for what is euros everywhere.
+ */
+export function formatBilling(cents: number, opts: { whole?: boolean; trimZeroCents?: boolean; currency?: MoneyCurrency } = {}): string {
+  return formatMoney(cents, { ...opts, currency: opts.currency ?? moneyCurrency() })
+}
+
+/**
+ * A subscription label as a clinic that pays no IVA reads it: "/mo + IVA"
+ * becomes "/mo", "IVA included" goes. Lets the strings keep one wording, and
+ * their Portuguese and German entries, for both regions.
+ */
+export function withoutIva(text: string, currency: MoneyCurrency = moneyCurrency()): string {
+  if (currency !== 'USD') return text
+  return text
+    .replace(/\s*(Amounts include IVA\.|Los importes incluyen IVA\.)/g, '')
+    .replace(/,?\s*(IVA included|IVA incluido|incl\. IVA|con IVA)/g, '')
+    .replace(/\s*\+\s*IVA\b/g, '')
+    .replace(/^\s*·\s*/, '')
+    .trim()
 }
 
 /**
@@ -109,15 +174,19 @@ export function formatShortDate(iso: string | Date, lang: DateLanguage = 'es'): 
 // Intl.DateTimeFormat on every call, and the calendar formats every block's
 // times whenever its appointments change.
 const TIME_FORMAT = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false })
+const TIME_FORMAT_12 = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
 
-/** "10:06". 24-hour, because Spain writes it that way. "" for no time. */
-export function formatTime(iso: string | Date | null | undefined): string {
+/**
+ * "10:06", 24-hour, because Spain writes it that way; "10:06 AM" for a
+ * clinic in the United States (accounts.region). "" for no time.
+ */
+export function formatTime(iso: string | Date | null | undefined, region: AccountRegion = screenRegion()): string {
   if (!iso) return ''
   const date = typeof iso === 'string' ? new Date(iso) : iso
   // format() throws on an invalid date where toLocaleTimeString said
   // "Invalid Date" -- and a half-typed time in the booking form is one.
   if (Number.isNaN(date.getTime())) return 'Invalid Date'
-  return TIME_FORMAT.format(date)
+  return (uses12HourClock(region) ? TIME_FORMAT_12 : TIME_FORMAT).format(date)
 }
 
 /** "mié 23 sept" / "Wed 23 Sept" -- a day as the calendar names it in a header or a panel. */

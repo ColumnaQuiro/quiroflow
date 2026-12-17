@@ -52,8 +52,8 @@ const from = computed(() => inZone.value.find((v) => v.id === fromId.value) ?? n
 const to = computed(() => inZone.value.find((v) => v.id === toId.value) ?? null)
 const comparing = computed(() => !!from.value && !!to.value && from.value.id !== to.value.id)
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }).replace('.', '')
-const dayYear = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
+const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }).replace('.', '')
+const dayYear = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
 
 // "Since 12 Nov: better in 3 movements, the same in 2, worse in 1."
 const verdict = computed(() => {

@@ -68,7 +68,7 @@ function toggleChannel(c: Channel, on: boolean) {
 
 // --- when --------------------------------------------------------------------
 const REMINDER_DAY_CHOICES = Array.from({ length: MAX_REMINDER_DAYS }, (_, i) => i + 1)
-const reminderSendTime = `${String(REMINDER_SEND_HOUR).padStart(2, '0')}:00`
+const reminderSendTime = computed(() => clockLabel(`${String(REMINDER_SEND_HOUR).padStart(2, '0')}:00`))
 const reminderDays = computed(() => clampReminderDays(props.account.appointment_reminder_days_before))
 function reminderDaysLabel(days: number) {
   return days === 1 ? t('The day before', 'El día antes') : t(`${days} days before`, `${days} días antes`)

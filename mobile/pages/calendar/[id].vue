@@ -48,7 +48,7 @@ const route = useRoute()
 const router = useRouter()
 const appointmentId = route.params.id as string
 const t = useT()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 interface Appointment {
   id: string
@@ -145,7 +145,7 @@ const visitLine = computed(() => {
   const a = appointment.value
   if (!a) return ''
   const n = plan.value?.total_visits && visitNumber.value ? t(`visit ${visitNumber.value} of ${plan.value.total_visits}`, `visita ${visitNumber.value} de ${plan.value.total_visits}`) : ''
-  return [clinicTimeLabel(new Date(a.starts_at), timeZone.value), typeName.value, n].filter(Boolean).join(' · ')
+  return [clockLabel(clinicTimeLabel(new Date(a.starts_at), timeZone.value)), typeName.value, n].filter(Boolean).join(' · ')
 })
 const initials = computed(() => [appointment.value?.patients?.first_name, appointment.value?.patients?.last_name].map((x) => x?.trim().charAt(0) ?? '').join('').toUpperCase())
 const redFlags = computed(() => appointment.value?.patients?.red_flags?.trim() ?? '')
@@ -273,13 +273,13 @@ const noteStatus = computed(() => {
     case 'saving':
       return { text: t('Saving…', 'Guardando…'), retry: false }
     case 'saved':
-      return { text: note.savedAt.value ? `✓ ${t('Saved', 'Guardado')} · ${clinicTimeLabel(note.savedAt.value, timeZone.value)}` : `✓ ${t('Saved', 'Guardado')}`, retry: false }
+      return { text: note.savedAt.value ? `✓ ${t('Saved', 'Guardado')} · ${clockLabel(clinicTimeLabel(note.savedAt.value, timeZone.value))}` : `✓ ${t('Saved', 'Guardado')}`, retry: false }
     case 'error':
       if (note.errorKind.value === 'offline') return { text: t('Offline · kept on this phone', 'Sin conexión · guardada en el móvil'), retry: false }
       if (note.errorKind.value === 'refused') return { text: t("Not saved: your role can't change this note", 'No guardada: tu rol no puede cambiar esta nota'), retry: false }
       return { text: t('Not saved', 'Sin guardar'), retry: true }
     default:
-      return { text: note.savedAt.value ? `✓ ${t('Saved', 'Guardado')} · ${clinicTimeLabel(note.savedAt.value, timeZone.value)}` : '', retry: false }
+      return { text: note.savedAt.value ? `✓ ${t('Saved', 'Guardado')} · ${clockLabel(clinicTimeLabel(note.savedAt.value, timeZone.value))}` : '', retry: false }
   }
 })
 const addStatus = computed(() => {
@@ -574,7 +574,7 @@ watch(
             <!-- Other notes on this same visit: someone else's, or (read-only) all of them -->
             <ul v-if="(canWriteNotes ? note.otherNotes.value : note.notes.value).length > 0" class="border-b border-line py-2" data-cy="visit-note-others">
               <li v-for="n in canWriteNotes ? note.otherNotes.value : note.notes.value" :key="n.id" class="py-2">
-                <p class="text-[12.5px] text-ink-muted">{{ [noteAuthor(n), clinicTimeLabel(new Date(n.created_at), timeZone)].filter(Boolean).join(' · ') }}</p>
+                <p class="text-[12.5px] text-ink-muted">{{ [noteAuthor(n), clockLabel(clinicTimeLabel(new Date(n.created_at), timeZone))].filter(Boolean).join(' · ') }}</p>
                 <p class="mt-0.5 whitespace-pre-wrap text-[15px] leading-[1.5] text-ink-900">{{ noteText(n.body) }}</p>
               </li>
             </ul>

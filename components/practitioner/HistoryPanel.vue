@@ -62,7 +62,7 @@ const shown = computed(() => {
     return normalizeSearchTerm([i.title, i.meta, ...i.lines.flatMap((l) => [l.k, l.v])].join(' ')).includes(q)
   })
 })
-const since = computed(() => (props.firstAt ? new Date(props.firstAt).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'short', year: 'numeric' }) : ''))
+const since = computed(() => (props.firstAt ? new Date(props.firstAt).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'short', year: 'numeric' }) : ''))
 
 // Esc closes the panel -- unless a window opened from inside it (a
 // confirmation, a file preview) is the one being closed.

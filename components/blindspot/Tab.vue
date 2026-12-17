@@ -58,7 +58,7 @@ const selected = computed(() => sessions.value.find((s) => s.id === selectedId.v
 const view = ref<'before' | 'after' | 'both'>('both')
 
 function day(iso: string) {
-  return new Date(iso).toLocaleDateString(lang.value === 'es' ? 'es-ES' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString(regionalLocale(lang.value === 'es' ? 'es-ES' : 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 function sessionLabel(s: Session) {
   return s.before ? t(`${day(s.testedAt)} · before and after the adjustment`, `${day(s.testedAt)} · antes y después del ajuste`) : s.after.phase === 'pre' ? t(`${day(s.testedAt)} · before the adjustment`, `${day(s.testedAt)} · antes del ajuste`) : day(s.testedAt)

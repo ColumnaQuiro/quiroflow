@@ -106,7 +106,7 @@ const ready = computed(() => {
   return !urlInvalid.value && !uploading.value
 })
 
-const endsLabel = computed(() => new Date(`${endsOn.value}T12:00:00`).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }))
+const endsLabel = computed(() => new Date(`${endsOn.value}T12:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }))
 
 // --- send -------------------------------------------------------------------------
 const busy = ref(false)

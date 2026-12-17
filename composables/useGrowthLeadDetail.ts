@@ -95,7 +95,7 @@ export function useGrowthLeadDetail() {
       timeline: raw.timeline.map((entry) => ({
         ...entry,
         time: entry.occurredAt
-          ? new Date(entry.occurredAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+          ? new Date(entry.occurredAt).toLocaleString(locale, { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
           : entry.time,
       })),
     }

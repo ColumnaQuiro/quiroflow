@@ -35,10 +35,10 @@ async function load() {
 onMounted(load)
 
 function fmt(iso: string) {
-  return new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { timeZone: props.timezone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { timeZone: props.timezone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 }
 function clock(iso: string) {
-  return new Date(iso).toLocaleTimeString('es-ES', { timeZone: props.timezone, hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleTimeString(regionalLocale('es-ES'), { timeZone: props.timezone, ...clockHourOptions(), minute: '2-digit' })
 }
 // Midnight at the clinic, both ends: a closure added here in days. A block
 // drawn on the calendar for part of a day (a two-hour meeting for the whole

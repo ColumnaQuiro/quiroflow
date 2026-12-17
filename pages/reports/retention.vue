@@ -156,11 +156,11 @@ function onBulkClosed() {
 const show = (n: number | null) => (n === null ? '–' : `${n}%`)
 const cell = (x: { of: number; still: number } | null) => (x ? show(retentionPct(x.still, x.of)) : '–')
 const monthLabel = (m: string) => {
-  const s = new Date(`${m}-15T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  const s = new Date(`${m}-15T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric', timeZone: 'UTC' })
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 const practitionerName = (id: string | null) => practitioners.value.find((p) => p.id === id)?.name ?? t('No practitioner', 'Sin profesional')
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' }) : '–')
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' }) : '–')
 const pdfRoot = ref<HTMLElement | null>(null)
 const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
 const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'

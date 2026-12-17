@@ -1,3 +1,7 @@
+import { regionalLocale } from './uiLanguage'
+import { clockHourOptions } from './regionalClock'
+import type { AccountRegion } from './money'
+
 // The date and time a WhatsApp template's {{n}} slots carry, written in the
 // language of the template variant being sent. They were always Spanish, so
 // an English variant read "booked for 9 de octubre de 2026 at 17:30".
@@ -7,6 +11,10 @@
 // clinics are in Spain, and "9 October 2026, 17:30" is what an English
 // speaker there expects. Anything Intl does not recognise falls back to
 // Spanish, as every send did before.
+//
+// A clinic in the United States (accounts.region) writes them the US way:
+// "December 17, 2026" and "2:30 PM", in English or in Spanish (es-US). The
+// region is the account's, passed by the server; Europe when left out.
 function localeFor(language: string): string {
   const tag = language.replace('_', '-')
   if (tag === 'en') return 'en-GB'
@@ -17,13 +25,14 @@ function localeFor(language: string): string {
   }
 }
 
-export function templateDateParts(startsAt: string, language: string, timeZone: string): { date: string; time: string } {
+export function templateDateParts(startsAt: string, language: string, timeZone: string, region: AccountRegion = 'eu'): { date: string; time: string } {
   const start = new Date(startsAt)
-  const locale = localeFor(language)
+  const locale = regionalLocale(localeFor(language), region)
   return {
     date: start.toLocaleString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone }),
-    // 24-hour everywhere, as the Spanish templates have always read
-    // ("a las {{3}}h"); en-US would otherwise say "05:30 PM".
-    time: start.toLocaleString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }),
+    // 24-hour in Europe, as the Spanish templates have always read
+    // ("a las {{3}}h"), even in an en_US variant, which would otherwise say
+    // "05:30 PM"; "5:30 PM" for a clinic in the United States.
+    time: start.toLocaleString(locale, { ...clockHourOptions(region), minute: '2-digit', timeZone }),
   }
 }

@@ -36,11 +36,11 @@ const TIMES = Array.from({ length: 33 }, (_, i) => `${String(6 + Math.floor(i / 
       <div class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
         {{ t('Between', 'Entre') }}
         <select :class="[FIELD, 'w-24']" :value="quiet.from" :aria-label="t('From', 'Desde')" data-test="quiet-hours-from" @change="setQuiet({ from: ($event.target as HTMLSelectElement).value })">
-          <option v-for="tm in TIMES" :key="tm" :value="tm">{{ tm }}</option>
+          <option v-for="tm in TIMES" :key="tm" :value="tm">{{ clockLabel(tm) }}</option>
         </select>
         {{ t('and', 'y') }}
         <select :class="[FIELD, 'w-24']" :value="quiet.to" :aria-label="t('To', 'Hasta')" data-test="quiet-hours-to" @change="setQuiet({ to: ($event.target as HTMLSelectElement).value })">
-          <option v-for="tm in TIMES" :key="tm" :value="tm">{{ tm }}</option>
+          <option v-for="tm in TIMES" :key="tm" :value="tm">{{ clockLabel(tm) }}</option>
         </select>
       </div>
       <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Days', 'Días')">

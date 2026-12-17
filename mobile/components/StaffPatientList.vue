@@ -90,7 +90,7 @@ async function loadSummary(mine: number) {
   summary.value = Object.fromEntries((data as { patient_id: string; last_visit_at: string | null; next_visit_at: string | null }[]).map((r) => [r.patient_id, { last: r.last_visit_at, next: r.next_visit_at }]))
 }
 function timeOf(iso: string) {
-  return new Date(iso).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', timeZone: tz.value })
+  return new Date(iso).toLocaleTimeString(locale.value, { ...clockHourOptions(), minute: '2-digit', timeZone: tz.value })
 }
 function lineFor(id: string): string | null {
   const s = summary.value[id]

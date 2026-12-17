@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto'
 import { issueFacturaServer } from '~/server/utils/facturas'
 import { sendResendEmail } from '~/server/utils/resend'
-import { currencyForRegion, formatMoney, type MoneyCurrency } from '~/utils/money'
+import { accountRegion, currencyForRegion, formatMoney, type MoneyCurrency } from '~/utils/money'
+import { regionalLocale } from '~/utils/uiLanguage'
 
 // Gift vouchers (gift_vouchers): the code, redeeming one onto a patient, and
 // emailing it. See the migration (20261014082340_gift_vouchers.sql) for why
@@ -169,7 +170,7 @@ export async function deliverGiftVoucher(supabase: any, v: GiftVoucher, origin: 
   const { data: account } = await supabase.from('accounts').select('name, slug, region').eq('id', v.account_id).maybeSingle()
   const clinic = account?.name ?? 'la clínica'
   const bookUrl = account?.slug ? `${origin}/book/${account.slug}?regalo=${encodeURIComponent(v.code)}` : origin
-  const until = v.expires_at ? new Date(v.expires_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' }) : ''
+  const until = v.expires_at ? new Date(v.expires_at).toLocaleDateString(regionalLocale('es-ES', accountRegion(account?.region)), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' }) : ''
   const card = `
     <div style="border-radius:14px;background:#4F46E5;color:#fff;padding:22px;font-family:system-ui,sans-serif">
       <div style="font-size:13px;opacity:.9">Bono regalo · ${esc(clinic)}</div>

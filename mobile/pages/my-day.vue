@@ -362,7 +362,7 @@ function patientName(a: { patients: { first_name: string; last_name: string | nu
   return a.patients ? fullNameOf(a.patients) : t('Patient', 'Paciente')
 }
 function clinicTime(iso: string | Date) {
-  return clinicTimeLabel(new Date(iso), timeZone.value)
+  return clockLabel(clinicTimeLabel(new Date(iso), timeZone.value))
 }
 const todayLabel = computed(() => new Intl.DateTimeFormat(locale.value, { timeZone: timeZone.value, weekday: 'long', day: 'numeric' }).format(now.value))
 const roomOf = (a: Appointment) => (a.room_id ? (roomNames.value.get(a.room_id) ?? null) : null)
@@ -646,7 +646,7 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
           <div v-else data-test="myday-visits-list" data-dense="true">
             <section v-for="g in hourGroups" :key="g.hour">
               <button type="button" class="flex min-h-12 w-full items-center gap-2.5 border-b border-line text-left" :aria-expanded="openHours.has(g.hour)" @click="toggleHour(g.hour)">
-                <span class="text-[14px] font-medium tabular-nums text-ink-900">{{ hh(g.hour) }} – {{ hh(g.hour + 1) }}</span>
+                <span class="text-[14px] font-medium tabular-nums text-ink-900">{{ clockLabel(hh(g.hour)) }} – {{ clockLabel(hh(g.hour + 1)) }}</span>
                 <span class="min-w-0 flex-1 truncate text-[13px] text-ink-muted">{{ groupSummary(g.rows) }}</span>
                 <svg class="h-3 w-3 shrink-0 text-ink-muted transition-transform" :class="openHours.has(g.hour) ? 'rotate-180' : ''" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 4l3 3 3-3" /></svg>
               </button>

@@ -134,7 +134,7 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
         </div>
         <p v-if="starts.length > 1" class="mt-3 text-[12.5px] text-ink-muted">
           {{ t(`${starts.length} sessions, every week until`, `${starts.length} sesiones, cada semana hasta el`) }}
-          {{ starts[starts.length - 1]!.toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }) }}.
+          {{ starts[starts.length - 1]!.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }) }}.
         </p>
         <p v-if="error" role="alert" class="mt-3 text-[12.5px] text-danger-text">{{ error }}</p>
         <div class="mt-5 flex justify-end gap-2">

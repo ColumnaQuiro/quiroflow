@@ -75,8 +75,8 @@ const when = computed(() => {
   if (!s) return ''
   const start = new Date(s.starts_at)
   const end = new Date(s.ends_at)
-  const hm = (d: Date) => d.toLocaleTimeString(t('en-GB', 'es-ES'), { hour: '2-digit', minute: '2-digit' })
-  return `${start.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'long', day: 'numeric', month: 'short' })} · ${hm(start)}–${hm(end)}`
+  const hm = (d: Date) => d.toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { ...clockHourOptions(), minute: '2-digit' })
+  return `${start.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'short' })} · ${hm(start)}–${hm(end)}`
 })
 const placesLeft = computed(() => Math.max(0, (session.value?.capacity ?? 0) - places.value.length))
 const isPast = computed(() => !!session.value && new Date(session.value.starts_at).getTime() <= Date.now())
@@ -173,7 +173,7 @@ async function removeWaiting(w: Waiting) {
   if (e) error.value = e.message
   await load()
 }
-const offeredUntil = (w: Waiting) => (w.offer_expires_at ? new Date(w.offer_expires_at).toLocaleTimeString(t('en-GB', 'es-ES'), { hour: '2-digit', minute: '2-digit' }) : '')
+const offeredUntil = (w: Waiting) => (w.offer_expires_at ? new Date(w.offer_expires_at).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { ...clockHourOptions(), minute: '2-digit' }) : '')
 
 // ---- editing it: day and time, room, who gives it, places
 // The places follow the session in the database (class_sessions_move_places,

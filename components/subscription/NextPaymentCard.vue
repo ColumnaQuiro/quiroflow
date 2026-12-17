@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur, formatRelativeDays } from '~/utils/billing'
+import { formatBilling, formatRelativeDays } from '~/utils/billing'
 
 // The number this page exists for, beside the plan: what will be charged,
 // when, and to which card (proposal C). The card drawn as a card, or a dashed
@@ -60,7 +60,7 @@ const needsCard = computed(() => !(props.card || props.cardOnFile) || props.vari
     </div>
     <div>
       <p class="text-[30px] font-semibold tracking-[-0.02em] tabular-nums text-ink-900" data-cy="subscription-next-payment-amount">
-        {{ totalCents === null ? '—' : formatEur(totalCents) }}<span class="text-[14px] font-normal tracking-normal text-ink-muted"> {{ t('incl. IVA', 'con IVA') }}</span>
+        {{ totalCents === null ? '—' : formatBilling(totalCents) }}<span class="text-[14px] font-normal tracking-normal text-ink-muted"> {{ withoutIva(t('incl. IVA', 'con IVA')) }}</span>
       </p>
       <p v-if="estimated && (variant === 'active' || variant === 'past_due')" class="mt-1 text-[13px] text-ink-muted">
         {{ t('Estimated — Stripe confirms the exact figure on the invoice.', 'Estimado: Stripe confirma la cifra exacta en la factura.') }}

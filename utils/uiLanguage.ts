@@ -12,6 +12,8 @@
 // English and Spanish are written at every call site, as t('English',
 // 'Español'); Portuguese (Brazil) and German come from the catalogs in
 // i18n/, keyed by the English (utils/uiCatalog.ts).
+import { moneyCurrency, type AccountRegion } from './money'
+
 export const UI_LANGUAGES = [
   { value: 'es', label: 'Español', short: 'ES', flag: 'ES', locale: 'es-ES' },
   { value: 'en', label: 'English', short: 'EN', flag: 'GB', locale: 'en-GB' },
@@ -25,9 +27,58 @@ export function isUiLanguage(value: unknown): value is UiLanguage {
   return UI_LANGUAGES.some((l) => l.value === value)
 }
 
-// The BCP 47 tag dates and numbers are formatted with in this language.
-export function uiLocaleTag(lang: UiLanguage): string {
-  return UI_LANGUAGES.find((l) => l.value === lang)?.locale ?? 'en-GB'
+// The BCP 47 tag dates and numbers are formatted with in this language --
+// and in this region: a clinic in the United States (accounts.region) reads
+// English as en-US and Spanish as es-US, which is what puts its dates month
+// first and its times on a 12-hour clock ("12/17/2026", "2:30 PM"). The
+// region is the screen's (screenRegion) unless the caller, a server writing
+// for one account, says which.
+export function uiLocaleTag(lang: UiLanguage, region: AccountRegion = screenRegion()): string {
+  return regionalLocale(UI_LANGUAGES.find((l) => l.value === lang)?.locale ?? 'en-GB', region)
+}
+
+/** The region of the account on screen: the United States when its money is in dollars, else Europe. */
+export function screenRegion(): AccountRegion {
+  return moneyCurrency() === 'USD' ? 'us' : 'eu'
+}
+
+/**
+ * A locale tag as the region writes it: en-GB / es-ES become en-US / es-US
+ * in the United States, so t('en-GB', 'es-ES') -- how most screens pick a
+ * locale -- needs only wrapping: regionalLocale(t('en-GB', 'es-ES')).
+ */
+export function regionalLocale(tag: string, region: AccountRegion = screenRegion()): string {
+  if (region !== 'us') return tag
+  if (tag.startsWith('en')) return 'en-US'
+  if (tag.startsWith('es')) return 'es-US'
+  return tag
+}
+
+/** Whether times are written on a 12-hour clock: in the United States, yes. */
+export function uses12HourClock(region: AccountRegion = screenRegion()): boolean {
+  return region === 'us'
+}
+
+/**
+ * The hourCycle option for Intl in place of a fixed hour12: false or
+ * hourCycle: 'h23' -- which is right for Spain and wrong for the US.
+ * Only for times people read; a time parsed back by code stays 'h23'.
+ */
+export function clockCycle(region: AccountRegion = screenRegion()): 'h12' | 'h23' {
+  return uses12HourClock(region) ? 'h12' : 'h23'
+}
+
+/**
+ * A wall-clock "HH:MM" (or "HH:MM:SS") as it is read: unchanged in Europe,
+ * "2:30 PM" in the United States. For the times code builds by hand -- the
+ * calendar's hour labels, a slot's "10:00–10:30" -- rather than through Intl.
+ */
+export function clockLabel(hhmm: string, region: AccountRegion = screenRegion()): string {
+  if (!uses12HourClock(region)) return hhmm
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm)
+  if (!m) return hhmm
+  const h = Number(m[1]) % 24
+  return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`
 }
 
 // One letter per weekday, Monday first, for a week strip.

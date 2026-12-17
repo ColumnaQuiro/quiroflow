@@ -35,7 +35,7 @@ const emit = defineEmits<{ message: [patientId: string] }>()
 const supabase = useSupabaseClient()
 const t = useT()
 const { riskFor } = useNoShowRisk()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 interface Row {
   id: string
@@ -119,7 +119,7 @@ const atRisk = computed(() => rows.value.filter((r) => ['high', 'some'].includes
 
 function when(iso: string) {
   const d = new Date(iso)
-  const time = d.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', timeZone: zone.value })
+  const time = d.toLocaleTimeString(locale.value, { ...clockHourOptions(), minute: '2-digit', timeZone: zone.value })
   return clinicDateOf(d, zone.value) === clinicDateOf(new Date(), zone.value) ? t(`Today ${time}`, `Hoy ${time}`) : t(`Tomorrow ${time}`, `Mañana ${time}`)
 }
 function telHref(p: Phone) {

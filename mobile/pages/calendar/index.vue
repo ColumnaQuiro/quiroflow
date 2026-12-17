@@ -79,7 +79,7 @@ const supabase = useSupabaseClient()
 const route = useRoute()
 const router = useRouter()
 const t = useT()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const { context, loading: contextLoading, restricted, ownDiaryOnly, can } = usePractitionerContext()
 const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
 const readOnly = computed(() => restricted('calendar_read_only'))
@@ -593,7 +593,7 @@ function onGutterTap(e: MouseEvent) {
   // Room columns are one diary split by room: their practitioner is the
   // diary's. The time column books in no room.
   const only = columns.value.length === 1 || roomColumns.value ? columns.value[0] : null
-  gutterMark.value = { top: yOf(m), label: hhmm(m) }
+  gutterMark.value = { top: yOf(m), label: clockLabel(hhmm(m)) }
   newVisit.value = { preferredStart: new Date(wallClockToUtc(day.value, hhmm(m), tz.value)).toISOString(), practitionerId: only ? columnPractitioner(only) : null, date: day.value }
 }
 // Said once on this phone, the first time the day has visits to add beside:
@@ -994,7 +994,7 @@ watch([loading, day, view], async ([l]) => {
   scroller.value?.scrollTo({ top: Math.max(0, target - 80) })
 })
 
-const timeLabel = (iso: string) => clinicTimeLabel(new Date(iso), tz.value)
+const timeLabel = (iso: string) => clockLabel(clinicTimeLabel(new Date(iso), tz.value))
 const { privacy, shown, togglePrivacy } = usePrivacyMode()
 const nameOf = (a: Appointment) => fullNameOf(a.patients)
 const practitionerName = (id: string | null) => practitioners.value.find((p) => p.id === id)?.full_name ?? null
@@ -1146,7 +1146,7 @@ const placedGhost = computed(() => {
   if (!at || !placeInfo.value) return null
   const col = columns.value.find((c) => c.date === at.date && (c.roomId === undefined || c.roomId === (at.roomId ?? null)) && (columnPractitioner(c) === at.practitionerId || columns.value.length === 1))
   if (!col) return null
-  return { columnKey: col.key, top: yOf(at.minute), height: Math.max(yOf(at.minute + placeInfo.value.duration) - yOf(at.minute), 22), label: `${placeInfo.value.name} · ${hhmm(at.minute)}` }
+  return { columnKey: col.key, top: yOf(at.minute), height: Math.max(yOf(at.minute + placeInfo.value.duration) - yOf(at.minute), 22), label: `${placeInfo.value.name} · ${clockLabel(hhmm(at.minute))}` }
 })
 function onPlaceTap(e: MouseEvent, c: Column) {
   if (!placing.value || readOnly.value) return
@@ -1225,7 +1225,7 @@ function onSlotDown(e: PointerEvent, c: Column) {
   holdTimer = setTimeout(() => {
     pressStart = null
     const m = minuteAtY(column, y)
-    ghost.value = { columnKey: c.key, top: yOf(m), height: yOf(m + 30) - yOf(m), label: hhmm(m) }
+    ghost.value = { columnKey: c.key, top: yOf(m), height: yOf(m + 30) - yOf(m), label: clockLabel(hhmm(m)) }
     navigator.vibrate?.(10)
     newVisit.value = { preferredStart: new Date(wallClockToUtc(c.date, hhmm(m), tz.value)).toISOString(), practitionerId: columnPractitioner(c), date: c.date, roomId: c.roomId ?? null }
   }, HOLD_MS)
@@ -1597,7 +1597,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                 <!-- Where a dragged visit will land -->
                 <div v-if="drag && drag.columnKey === c.key" class="pointer-events-none absolute overflow-hidden rounded-tile border-[1.5px] border-brand bg-surface py-1 shadow-popover" :class="narrowWeek ? 'left-0.5 right-0.5 px-1' : 'left-1 right-1 px-2'" :style="{ top: `${yOf(drag.minute) + 1}px`, height: `${yOf(drag.minute + drag.duration) - yOf(drag.minute) - 2}px` }" data-cy="agenda-drag">
                   <span class="block truncate text-[12.5px] font-normal text-ink-900">{{ shown(nameOf(drag.a)) }}</span>
-                  <span class="block truncate tabular-nums text-[11.5px] text-brand-text">{{ hhmm(drag.minute) }}<template v-if="!narrowWeek">–{{ hhmm(drag.minute + drag.duration) }}</template></span>
+                  <span class="block truncate tabular-nums text-[11.5px] text-brand-text">{{ clockLabel(hhmm(drag.minute)) }}<template v-if="!narrowWeek">–{{ clockLabel(hhmm(drag.minute + drag.duration)) }}</template></span>
                 </div>
               </div>
 

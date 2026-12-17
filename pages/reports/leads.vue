@@ -219,9 +219,9 @@ const before_ = computed(() =>
 const eur = (cents: number | null) => (cents === null ? '—' : formatMoney(cents))
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)} %` : '—')
 const times = (x: number | null) => (x === null ? '—' : `${x.toLocaleString(t('en-GB', 'es-ES'), { maximumFractionDigits: 1 })}×`)
-const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
-const monthLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric' })
-const dateTime = (ms: number) => new Date(ms).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
+const monthLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric' })
+const dateTime = (ms: number) => new Date(ms).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 
 function waited(from: number, to: number): string {
   const minutes = Math.max(0, Math.round((to - from) / 60_000))
@@ -403,7 +403,7 @@ const pdfExtra = computed(() => {
 
 function downloadCsv() {
   const rows = listed.value.map((l) => ({
-    [t('Came in', 'Entró')]: new Date(l.at).toLocaleString(t('en-GB', 'es-ES')),
+    [t('Came in', 'Entró')]: new Date(l.at).toLocaleString(regionalLocale(t('en-GB', 'es-ES'))),
     [t('Lead', 'Lead')]: l.name,
     [t('Channel', 'Canal')]: leadChannel(l.source),
     [t('Source', 'Origen')]: l.source ?? '',
@@ -412,7 +412,7 @@ function downloadCsv() {
     [t('Stage', 'Etapa')]: t(stageOf(l).en, stageOf(l).es),
     [t('Became a patient', 'Se convirtió')]: l.furthestStage === 'converted' ? t('Yes', 'Sí') : t('No', 'No'),
     [t('Minutes to first contact', 'Minutos hasta el primer contacto')]: l.firstContactAt === null ? '' : Math.max(0, Math.round((l.firstContactAt - l.at) / 60_000)),
-    [t('First visit', 'Primera cita')]: l.firstAppointmentAt === null ? '' : new Date(l.firstAppointmentAt).toLocaleString(t('en-GB', 'es-ES')),
+    [t('First visit', 'Primera cita')]: l.firstAppointmentAt === null ? '' : new Date(l.firstAppointmentAt).toLocaleString(regionalLocale(t('en-GB', 'es-ES'))),
     [t('Came to it', 'Vino')]: l.firstAppointmentAt === null ? '' : l.firstAppointmentAttended ? t('Yes', 'Sí') : t('No', 'No'),
     [t('Owner', 'Responsable')]: ownerOf(l),
     [t('Clinic', 'Clínica')]: clinicName(l.clinicId),

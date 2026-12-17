@@ -183,7 +183,7 @@ async function save() {
           {{ clashes.length === 1 ? t('There is already a visit booked in this time', 'Ya hay una cita reservada en este horario') : t(`There are already ${clashes.length} visits booked in this time`, `Ya hay ${clashes.length} citas reservadas en este horario`) }}
         </p>
         <ul class="mt-1.5 flex flex-col gap-0.5 text-ink-700">
-          <li v-for="v in clashes.slice(0, 6)" :key="v.id" class="truncate" data-cy="block-clash">{{ clinicTimeLabel(new Date(v.starts_at), tz) }} · {{ clashName(v) }}</li>
+          <li v-for="v in clashes.slice(0, 6)" :key="v.id" class="truncate" data-cy="block-clash">{{ clockLabel(clinicTimeLabel(new Date(v.starts_at), tz)) }} · {{ clashName(v) }}</li>
           <li v-if="clashes.length > 6" class="text-ink-muted">{{ t(`and ${clashes.length - 6} more`, `y ${clashes.length - 6} más`) }}</li>
         </ul>
         <p class="mt-1.5 text-[12.5px] text-ink-muted">{{ t('Blocking does not move or cancel them: they stay booked.', 'Bloquear no las mueve ni las cancela: siguen reservadas.') }}</p>

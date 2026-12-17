@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatBilling } from '~/utils/billing'
 
 export interface PaymentEntry {
   saleId: string
@@ -37,7 +37,7 @@ function statusLabel(p: PaymentEntry) {
     <div class="flex items-center gap-1 pb-2">
       <h3 class="inline-flex flex-1 items-center gap-1 text-[13px] font-normal text-ink-muted">
         {{ t('Payments', 'Pagos') }}
-        <UiHelpIcon :text="t('Every charge, with its invoice. Amounts include IVA.', 'Todos los cargos, con su factura. Los importes incluyen IVA.')" />
+        <UiHelpIcon :text="withoutIva(t('Every charge, with its invoice. Amounts include IVA.', 'Todos los cargos, con su factura. Los importes incluyen IVA.'))" />
       </h3>
       <SubscriptionOutboundLink v-if="payments.length" as="button" @click="$emit('downloadAll')">{{ t('Download all', 'Descargar todas') }}</SubscriptionOutboundLink>
     </div>
@@ -57,7 +57,7 @@ function statusLabel(p: PaymentEntry) {
           <span class="w-[110px] shrink-0 text-[14px] text-ink-muted sm:w-[140px]">{{ formatShortDateYear(p.date) }}</span>
           <span class="min-w-0 flex-1 truncate">{{ p.product }}</span>
           <span class="hidden w-[90px] shrink-0 text-[14px] sm:block" :class="p.status === 'failed' ? 'text-danger-text' : 'text-ink-muted'">{{ statusLabel(p) }}</span>
-          <span class="w-[100px] shrink-0 text-right tabular-nums">{{ formatEur(p.transactionAmountCents) }}</span>
+          <span class="w-[100px] shrink-0 text-right tabular-nums">{{ formatBilling(p.transactionAmountCents) }}</span>
           <a
             v-if="p.pdfUrl || p.invoiceUrl"
             :href="(p.pdfUrl ?? p.invoiceUrl)!"

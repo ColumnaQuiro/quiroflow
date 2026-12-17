@@ -59,7 +59,7 @@ export function useWhatsappReach(target: () => { accountId: string | null | unde
  * likeliest reason, and what to do about it.
  */
 export function whatsappUnreachableText(since: string, t: (en: string, es: string) => string, timeZone?: string) {
-  const day = new Date(since).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long', timeZone })
+  const day = new Date(since).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'long', timeZone })
   return {
     title: t(`WhatsApp messages haven't been reaching them since ${day}`, `No le están llegando los WhatsApp desde el ${day}`),
     detail: t(

@@ -105,7 +105,7 @@ const supabase = useSupabaseClient()
 // Applied once the clinic's settings are known (applyBooking, onMounted).
 const queryLang = typeof route.query.lang === 'string' ? bookingLanguageOfTag(route.query.lang) : null
 const siteLang = typeof route.query.site_lang === 'string' ? bookingLanguageOfTag(route.query.site_lang) : null
-const { lang, locale, say } = useBookingLang()
+const { lang, locale, dateLocale, region: bookingRegion, say } = useBookingLang()
 if (import.meta.server) {
   lang.value = queryLang ?? bookingLanguageFromAcceptLanguage(useRequestHeader('accept-language'))
   useResponseHeader('Netlify-Vary').value = 'query,language=es|en|fr'
@@ -163,6 +163,9 @@ onMounted(() => {
 const policy = ref<{ card_on_file: boolean; cancellation_fee_cents: number | null; missed_appointment_fee_cents: number | null; notice_hours: number; region?: string | null } | null>(null)
 // The clinic's currency (accounts.region): euros, or dollars for a US clinic.
 const bookingCurrency = computed(() => currencyForRegion(policy.value?.region))
+// ...and how it writes dates and times (month first, 12-hour clock in the US),
+// shared with BookingSummary through useBookingLang.
+watch(() => policy.value?.region, (r) => { bookingRegion.value = accountRegion(r) }, { immediate: true })
 const cardUrl = ref<string | null>(null)
 // The videoconsulta link of what was just booked, when it is one.
 const videoUrl = ref<string | null>(null)
@@ -678,8 +681,8 @@ async function joinWaitlist() {
 }
 function classSessionLabel(session: ClassSessionOption) {
   const d = new Date(session.starts_at)
-  const day = d.toLocaleDateString(locale.value, { weekday: 'long', day: 'numeric', month: 'short', timeZone: clinicTimeZone.value })
-  const time = d.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: clinicTimeZone.value })
+  const day = d.toLocaleDateString(dateLocale.value, { weekday: 'long', day: 'numeric', month: 'short', timeZone: clinicTimeZone.value })
+  const time = d.toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit', hourCycle: clockCycle(bookingRegion.value), timeZone: clinicTimeZone.value })
   return `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${time}`
 }
 
@@ -730,7 +733,7 @@ const monthAvailabilityLoaded = ref(false)
 const clinicToday = computed(() => clinicDateOf(new Date(), clinicTimeZone.value))
 
 const monthLabel = computed(() =>
-  viewMonth.value.toLocaleDateString(locale.value, { month: 'short', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase())
+  viewMonth.value.toLocaleDateString(dateLocale.value, { month: 'short', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase())
 )
 
 // Per-type override falls back to the account default, same convention as
@@ -751,7 +754,7 @@ function earliestStart(): Date {
 // "Hasta el 5 de febrero", for a month shown past the last bookable day.
 const lastBookableLabel = computed(() => {
   const [year, month, day] = lastBookableDate.value.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString(locale.value, { day: 'numeric', month: 'long' })
+  return new Date(year, month - 1, day).toLocaleDateString(dateLocale.value, { day: 'numeric', month: 'long' })
 })
 
 const gridRange = computed(() => {
@@ -1767,7 +1770,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                       selectedDate && isSameDay(day.date, selectedDate) ? 'bg-brand font-normal text-brand-on' : '',
                     ]"
                     :aria-pressed="!!(selectedDate && isSameDay(day.date, selectedDate))"
-                    :aria-label="day.date.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })"
+                    :aria-label="day.date.toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' })"
                     @click="selectDate(day)"
                   >
                     {{ day.date.getDate() }}
@@ -1783,7 +1786,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                 </template>
                 <template v-else>
                   <p class="text-base font-semibold text-ink-900 first-letter:uppercase" data-cy="booking-day-label">
-                    {{ selectedDate.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }) }}
+                    {{ selectedDate.toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' }) }}
                   </p>
                   <!-- The shape of the times about to appear, not a line of grey
                        text where they will be. -->
@@ -1811,7 +1814,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                           data-cy="booking-slot"
                           @click="pickSlot(s)"
                         >
-                          {{ clinicTimeLabel(s.time, clinicTimeZone) }}
+                          {{ clockLabel(clinicTimeLabel(s.time, clinicTimeZone), bookingRegion) }}
                         </button>
                       </div>
                     </div>
@@ -1947,7 +1950,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
         <!-- Success -->
         <BookingResult v-else-if="phase === 'success'" class="mt-10" :title="t('success_heading', { es: '¡Cita reservada!', en: 'Appointment booked!', fr: 'Rendez-vous réservé !' })" data-cy="booking-success">
           <p class="font-normal text-ink-900">
-            {{ confirmation ? new Date(confirmation.starts_at).toLocaleString(locale, { dateStyle: 'full', timeStyle: 'short', hourCycle: 'h23', timeZone: clinicTimeZone }) : '' }}
+            {{ confirmation ? new Date(confirmation.starts_at).toLocaleString(dateLocale, { dateStyle: 'full', timeStyle: 'short', hourCycle: clockCycle(bookingRegion), timeZone: clinicTimeZone }) : '' }}
           </p>
           <p class="mt-1">{{ teamMember?.full_name }} · {{ clinic?.name }}</p>
           <!-- How to reach this location if plans change -- its own phone

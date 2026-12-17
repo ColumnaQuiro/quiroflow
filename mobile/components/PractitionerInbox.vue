@@ -58,7 +58,7 @@ const supabase = useSupabaseClient()
 
 const teamDir = useTeamDirectory()
 const t = useT()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const authedFetch = useAuthedFetch()
 // The role's permissions and the account's entitlements. Read first: the
 // receptionist's state below is loaded as soon as the list is.
@@ -878,7 +878,7 @@ watch(
     if (before) reloadReach().catch(() => {})
   },
 )
-const nextVisitWhen = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: staffContext.value?.timeZone ?? undefined })
+const nextVisitWhen = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit', timeZone: staffContext.value?.timeZone ?? undefined })
 
 // Internal notes (inbox_notes), as in the web Inbox: the team's, in the
 // thread between the messages, never sent; a mention reaches the colleague
@@ -1220,12 +1220,12 @@ async function snoozeKey(key: string, at: string | null) {
     snoozes.value = next
     if (at && selectedKey.value === key) selectedKey.value = null
     showNotice(at
-      ? t(`Snoozed until ${new Date(at).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`, `Pospuesta hasta el ${new Date(at).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`)
+      ? t(`Snoozed until ${new Date(at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`, `Pospuesta hasta el ${new Date(at).toLocaleString(regionalLocale('es-ES'), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`)
       : t('Back in your Inbox.', 'De vuelta en tu bandeja.'))
   }
   refreshBadge()
 }
-const snoozeWhen = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const snoozeWhen = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 
 async function toggleArchive(c: Conversation) {
   swipedKey.value = null
@@ -1850,7 +1850,7 @@ const lightboxUrl = ref<string | null>(null)
 watch(selectedKey, () => (lightboxUrl.value = null))
 
 function shortTime(iso: string) {
-  return new Date(iso).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleTimeString(locale.value, { ...clockHourOptions(), minute: '2-digit' })
 }
 // Same day-divider label as the web inbox (pages/inbox.vue) -- kept as its
 // own copy rather than a shared util since mobile already duplicates the

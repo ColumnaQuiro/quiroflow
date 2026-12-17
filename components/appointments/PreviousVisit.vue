@@ -88,7 +88,7 @@ const summary = computed(() => (clinicType.on('listings') ? listingSummary(found
 const heading = computed(() => {
   const f = found.value
   if (!f) return ''
-  const day = new Date(f.startsAt).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+  const day = new Date(f.startsAt).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
   return [day, f.type, f.practitioner].filter(Boolean).join(' · ')
 })
 </script>

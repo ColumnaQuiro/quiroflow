@@ -66,7 +66,7 @@ const asBar = computed(() => props.compact && !!day.value && !leftOpen.value)
 const detail = computed(() => {
   const d = day.value
   if (!d) return ''
-  const clock = (at: string) => workdayClock(at, props.timeZone)
+  const clock = (at: string) => clockLabel(workdayClock(at, props.timeZone))
   const parts: string[] = []
   if (d.firstIn) parts.push(`${t('In', 'Entrada')} ${clock(d.firstIn)}`)
   for (const b of d.breaks) parts.push(`${t('Break', 'Pausa')} ${clock(b.start)}–${b.end ? clock(b.end) : '…'}`)

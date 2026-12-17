@@ -28,7 +28,7 @@ const user = useSupabaseUser()
 watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 
 const t = useT()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const { settings } = usePatientAppInfo()
 // What the clinic shows in the app (Settings › App de pacientes › Visibilidad).
 const { features } = usePatientAppExtras()
@@ -105,7 +105,7 @@ type When = { starts_at: string; clinic_id?: string | null }
 const { zoneOf: clinicZone } = usePatientAppInfo()
 const zoneOf = (a: When) => clinicZone(a.clinic_id)
 function formatWhen(a: When) {
-  return new Date(a.starts_at).toLocaleString(locale.value, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: zoneOf(a) })
+  return new Date(a.starts_at).toLocaleString(locale.value, { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit', timeZone: zoneOf(a) })
 }
 function weekday(a: When) {
   return new Date(a.starts_at).toLocaleDateString(locale.value, { weekday: 'short', timeZone: zoneOf(a) }).replace(/\./g, '')
@@ -117,7 +117,7 @@ function monthShort(a: When) {
   return new Date(a.starts_at).toLocaleDateString(locale.value, { month: 'short', timeZone: zoneOf(a) }).replace(/\./g, '')
 }
 function timeOnly(a: When) {
-  return new Date(a.starts_at).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', timeZone: zoneOf(a) })
+  return new Date(a.starts_at).toLocaleTimeString(locale.value, { ...clockHourOptions(), minute: '2-digit', timeZone: zoneOf(a) })
 }
 function eur(cents: number) {
   return formatMoney(cents)

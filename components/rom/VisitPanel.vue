@@ -61,7 +61,7 @@ watch(() => props.appointmentId, load, { immediate: true })
 
 const current = computed(() => records.value[region.value] ?? empty())
 const prevHere = computed(() => previous.value[region.value] ?? null)
-const prevDay = computed(() => (prevHere.value ? new Date(prevHere.value.day).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }).replace('.', '') : ''))
+const prevDay = computed(() => (prevHere.value ? new Date(prevHere.value.day).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }).replace('.', '') : ''))
 
 // Saved per change, one zone at a time in order, so the last tap wins.
 let chain: Promise<void> = Promise.resolve()

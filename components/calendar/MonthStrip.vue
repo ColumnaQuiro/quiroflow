@@ -60,8 +60,8 @@ const CLOSE_DOT: Record<MonthStripClose, string> = {
   unclosed: 'bg-warning-accent',
 }
 
-const monthLabel = computed(() => props.month.toLocaleDateString(t('en-GB', 'es-ES'), { month: 'short' }).replace('.', ''))
-const monthLong = computed(() => props.month.toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric' }))
+const monthLabel = computed(() => props.month.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'short' }).replace('.', ''))
+const monthLong = computed(() => props.month.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric' }))
 
 const days = computed(() => {
   const y = props.month.getFullYear()
@@ -87,7 +87,7 @@ const days = computed(() => {
       onScreen: n >= from && n <= to,
       marked: props.marked.has(key(d)),
       markStyle: markStyle(props.marked.get(key(d)) ?? null, n < today),
-      label: d.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'long', day: 'numeric', month: 'long' }),
+      label: d.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'long' }),
     }
   })
 })

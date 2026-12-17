@@ -73,7 +73,7 @@ const byPractitioner = computed(() => {
 
 const fmt = (n: number) => n.toLocaleString(t('en-GB', 'es-ES'), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const name = (s: Survey) => fullNameOf(s.appointments?.patients)
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }) : '')
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }) : '')
 const telHref = (p: Phone) => `tel:${formatPhoneDisplay(p.number, p.country_code).replace(/[^\d+]/g, '')}`
 
 async function resolve(s: Survey) {

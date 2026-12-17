@@ -47,7 +47,7 @@ async function load() {
 }
 onMounted(load)
 
-const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 function span(a: Absence) {
   const from = a.starts_on <= today.value ? t(`since ${fmt(a.starts_on)}`, `desde el ${fmt(a.starts_on)}`) : t(`from ${fmt(a.starts_on)}`, `a partir del ${fmt(a.starts_on)}`)
   if (isOpenEndedAbsence(a.ends_on)) return `${from} · ${t('no return date yet', 'sin fecha de vuelta')}`

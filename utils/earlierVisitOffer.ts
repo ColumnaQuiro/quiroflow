@@ -1,4 +1,7 @@
 import { wallClockToUtc } from './clinicClock'
+import { regionalLocale } from './uiLanguage'
+import { clockHourOptions } from './regionalClock'
+import type { AccountRegion } from './money'
 import type { ReceptionistAvailability } from './receptionistSlots'
 
 // The rules for offering an earlier time to someone whose first visit is
@@ -240,11 +243,15 @@ const LOCALE: Record<EarlierVisitLanguage, string> = { es: 'es-ES', fr: 'fr-FR',
  * "miércoles 12 de noviembre a las 17:00" / "mercredi 12 novembre à 17:00" /
  * "Wednesday 12 November at 17:00". Spanish without the commas the locale
  * puts after the weekday: the house style writes "el jueves 19 de noviembre".
+ * A clinic in the United States (accounts.region) reads "Wednesday November 12
+ * at 5:00 PM"; the receptionist's own notes leave the region out, so they
+ * read as before.
  */
-export function earlierVisitWhen(iso: string | Date, timeZone: string, language: EarlierVisitLanguage): string {
+export function earlierVisitWhen(iso: string | Date, timeZone: string, language: EarlierVisitLanguage, region: AccountRegion = 'eu'): string {
   const at = new Date(iso)
-  const day = at.toLocaleDateString(LOCALE[language], { weekday: 'long', day: 'numeric', month: 'long', timeZone }).replace(/^(\p{L}+),\s*/u, '$1 ')
-  const time = at.toLocaleTimeString(LOCALE[language], { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })
+  const locale = regionalLocale(LOCALE[language], region)
+  const day = at.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone }).replace(/^(\p{L}+),\s*/u, '$1 ')
+  const time = at.toLocaleTimeString(locale, { ...clockHourOptions(region), minute: '2-digit', timeZone })
   return language === 'es' ? `${day} a las ${time}` : language === 'fr' ? `${day} à ${time}` : `${day} at ${time}`
 }
 

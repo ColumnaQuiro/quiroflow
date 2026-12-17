@@ -63,7 +63,7 @@ const sessions = computed(() => {
 const patientsTested = computed(() => new Set(rows.value.map((r) => r.patient_id)).size)
 
 function when(iso: string) {
-  return new Date(iso).toLocaleDateString(lang.value === 'es' ? 'es-ES' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleDateString(regionalLocale(lang.value === 'es' ? 'es-ES' : 'en-GB'), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 }
 
 // ---- New test: pick a patient, or add one.

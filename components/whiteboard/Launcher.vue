@@ -62,7 +62,7 @@ const choices = computed<Choice[]>(() => {
   if (p && clinicType.on('posture')) {
     list.push({
       key: 'posture',
-      label: `${t('Last posture photo', 'Última foto de postura')} · ${new Date(p.takenAt).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })}`,
+      label: `${t('Last posture photo', 'Última foto de postura')} · ${new Date(p.takenAt).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })}`,
       thumb: postureThumb.value,
       background: () => postureBackground(p.path),
     })
@@ -155,7 +155,7 @@ const saveError = ref('')
 function toSave() {
   preview.value = board.value?.previewUrl() ?? ''
   if (!name.value) {
-    const day = new Date().toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+    const day = new Date().toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
     name.value = `${t('Whiteboard', 'Pizarra')} · ${day}`
   }
   saveError.value = ''

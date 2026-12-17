@@ -226,7 +226,7 @@ function detail(row: PaymentRow) {
   return parts.join(' · ')
 }
 
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const isToday = computed(() => dateStr.value === todayISO())
 const dayLabel = computed(() => {
   const s = new Date(`${dateStr.value}T00:00:00`).toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', month: 'short' })

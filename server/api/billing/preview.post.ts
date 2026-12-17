@@ -1,4 +1,5 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
+import { accountCurrency } from '~/server/utils/accountMoney'
 import type { Database } from '~/types/database.types'
 import { verifactuFeeItemFor } from '~/server/utils/verifactuFee'
 import { receptionistLineWanted } from '~/utils/growthPlans'
@@ -92,8 +93,10 @@ export default defineEventHandler(async (event): Promise<PreviewResult> => {
 
   const stripe = await stripeForPlatformBilling()
 
+  // No IVA for a clinic billed in dollars, exactly as subscribe.post.ts decides it.
   const config = useRuntimeConfig()
-  const taxRateId = config.stripePlatformBillingTaxRateId || null
+  const inDollars = (await accountCurrency(serviceRole, teamMember.account_id)) === 'USD'
+  const taxRateId = inDollars ? null : config.stripePlatformBillingTaxRateId || null
   const defaultTaxRates = taxRateId ? [taxRateId] : undefined
 
   // A cancelled subscription has nothing to prorate against: the change will

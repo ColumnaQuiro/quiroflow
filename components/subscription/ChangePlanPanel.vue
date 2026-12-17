@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MONTHS_PER_YEAR, billingMethodLabel, formatEur } from '~/utils/billing'
+import { MONTHS_PER_YEAR, billingMethodLabel, formatBilling, planPriceIn, withoutIva } from '~/utils/billing'
 import { planIncludesGrowth } from '~/utils/growthPlans'
 
 export interface ChangePlanRow {
@@ -36,6 +36,12 @@ const props = defineProps<{
 const emit = defineEmits<{ back: [], changed: [] }>()
 
 const t = useT()
+// The receptionist's description names its block price, written in: in
+// dollars and without IVA for a clinic billed in dollars, as it is otherwise.
+function inBillingCurrency(text: string): string {
+  if (moneyCurrency() !== 'USD') return text
+  return withoutIva(text).replace(/€19|19 €/, formatBilling(planPriceIn(RECEPTIONIST_BLOCK_PRICE_CENTS), { trimZeroCents: true }))
+}
 const { formatLongDate } = useDates()
 
 const interval = ref<'monthly' | 'annual'>(props.initialInterval ?? props.currentInterval)
@@ -116,10 +122,10 @@ function featuresFor(plan: ChangePlanRow) {
       : t(`${plan.included_clinics} ${plan.included_clinics === 1 ? 'clinic' : 'clinics'}`, `${plan.included_clinics} ${plan.included_clinics === 1 ? 'clínica' : 'clínicas'}`)
   const features: { key: string; label: string; muted?: boolean }[] = [
     { key: 'seats', label: seats },
-    { key: 'extra', label: t(`Extra seats ${formatEur(plan.extra_professional_price_cents ?? 0)}/mo each`, `Plazas extra ${formatEur(plan.extra_professional_price_cents ?? 0)}/mes cada una`) },
+    { key: 'extra', label: t(`Extra seats ${formatBilling(plan.extra_professional_price_cents ?? 0)}/mo each`, `Plazas extra ${formatBilling(plan.extra_professional_price_cents ?? 0)}/mes cada una`) },
     { key: 'clinics', label: clinics },
     ...(plan.extra_clinic_price_cents
-      ? [{ key: 'extra-clinics', label: t(`Extra clinics ${formatEur(plan.extra_clinic_price_cents)}/mo each`, `Clínicas extra ${formatEur(plan.extra_clinic_price_cents)}/mes cada una`) }]
+      ? [{ key: 'extra-clinics', label: t(`Extra clinics ${formatBilling(plan.extra_clinic_price_cents)}/mo each`, `Clínicas extra ${formatBilling(plan.extra_clinic_price_cents)}/mes cada una`) }]
       : []),
   ]
   features.push(
@@ -128,8 +134,8 @@ function featuresFor(plan: ChangePlanRow) {
       : {
           key: 'growth',
           label: t(
-            `Growth add-on ${formatEur(interval.value === 'annual' ? (props.growthAddon?.annual_price_cents ?? 0) : (props.growthAddon?.monthly_price_cents ?? 0))}/mo extra`,
-            `Complemento Growth ${formatEur(interval.value === 'annual' ? (props.growthAddon?.annual_price_cents ?? 0) : (props.growthAddon?.monthly_price_cents ?? 0))}/mes aparte`,
+            `Growth add-on ${formatBilling(interval.value === 'annual' ? (props.growthAddon?.annual_price_cents ?? 0) : (props.growthAddon?.monthly_price_cents ?? 0))}/mo extra`,
+            `Complemento Growth ${formatBilling(interval.value === 'annual' ? (props.growthAddon?.annual_price_cents ?? 0) : (props.growthAddon?.monthly_price_cents ?? 0))}/mes aparte`,
           ),
           muted: true,
         },
@@ -308,7 +314,7 @@ const summary = computed(() => {
           <p class="mt-1.5 text-[12.5px] leading-[1.5] text-ink-muted">
             <template v-if="selectedPlan?.included_professionals !== null && selectedPlan && !selectedUnlimited">
               {{ t(`${selectedPlan.name} includes ${selectedPlan.included_professionals}.`, `${selectedPlan.name} incluye ${selectedPlan.included_professionals}.`) }}
-              {{ t('Extra seats are', 'Las plazas extra cuestan') }} {{ formatEur(selectedPlan.extra_professional_price_cents ?? 0) }}{{ t('/mo + IVA each.', '/mes + IVA cada una.') }}
+              {{ t('Extra seats are', 'Las plazas extra cuestan') }} {{ formatBilling(selectedPlan.extra_professional_price_cents ?? 0) }}{{ withoutIva(t('/mo + IVA each.', '/mes + IVA cada una.')) }}
             </template>
             {{
               t(
@@ -325,7 +331,7 @@ const summary = computed(() => {
               {{ extraSeats === 0 ? t('No extra seats', 'Sin plazas extra') : t(`+${extraSeats} extra seat(s)`, `+${extraSeats} plaza(s) extra`) }}
             </div>
             <div v-if="extraSeats > 0 && selectedPlan" class="mt-0.5 tabular-nums text-[12.5px] text-ink-muted">
-              {{ formatEur(extraSeats * (selectedPlan.extra_professional_price_cents ?? 0)) }}{{ t('/mo + IVA', '/mes + IVA') }}
+              {{ formatBilling(extraSeats * (selectedPlan.extra_professional_price_cents ?? 0)) }}{{ withoutIva(t('/mo + IVA', '/mes + IVA')) }}
             </div>
           </div>
         </div>
@@ -338,7 +344,7 @@ const summary = computed(() => {
           <h3 class="text-[14px] font-semibold text-ink-900">{{ t('Clinics', 'Clínicas') }}</h3>
           <p class="mt-1.5 text-[12.5px] leading-[1.5] text-ink-muted">
             {{ t(`${selectedPlan.name} includes ${selectedPlan.included_clinics}.`, `${selectedPlan.name} incluye ${selectedPlan.included_clinics}.`) }}
-            {{ t('Extra clinics are', 'Las clínicas extra cuestan') }} {{ formatEur(selectedPlan.extra_clinic_price_cents ?? 0) }}{{ t('/mo + IVA each.', '/mes + IVA cada una.') }}
+            {{ t('Extra clinics are', 'Las clínicas extra cuestan') }} {{ formatBilling(selectedPlan.extra_clinic_price_cents ?? 0) }}{{ withoutIva(t('/mo + IVA each.', '/mes + IVA cada una.')) }}
             {{
               t(
                 'Practitioner seats are shared across all of them.',
@@ -368,7 +374,7 @@ const summary = computed(() => {
               {{ extraClinics === 0 ? t('No extra clinics', 'Sin clínicas extra') : t(`+${extraClinics} extra clinic(s)`, `+${extraClinics} clínica(s) extra`) }}
             </div>
             <div v-if="extraClinics > 0" class="mt-0.5 tabular-nums text-[12.5px] text-ink-muted">
-              {{ formatEur(extraClinics * (selectedPlan.extra_clinic_price_cents ?? 0)) }}{{ t('/mo + IVA', '/mes + IVA') }}
+              {{ formatBilling(extraClinics * (selectedPlan.extra_clinic_price_cents ?? 0)) }}{{ withoutIva(t('/mo + IVA', '/mes + IVA')) }}
             </div>
           </div>
         </div>
@@ -398,7 +404,7 @@ const summary = computed(() => {
         <div class="flex items-center gap-3.5">
           <div v-if="!selectedIncludesGrowth && growthAddon" class="w-[152px] text-right">
             <div class="tabular-nums text-[13.5px] font-normal text-ink-900">
-              {{ formatEur(interval === 'annual' ? growthAddon.annual_price_cents : growthAddon.monthly_price_cents) }}{{ t('/mo + IVA', '/mes + IVA') }}
+              {{ formatBilling(interval === 'annual' ? growthAddon.annual_price_cents : growthAddon.monthly_price_cents) }}{{ withoutIva(t('/mo + IVA', '/mes + IVA')) }}
             </div>
             <div class="mt-0.5 text-[12px] text-ink-muted">
               {{ interval === 'annual' ? t('billed annually', 'facturado anualmente') : t('billed monthly', 'facturado mensualmente') }}
@@ -430,10 +436,10 @@ const summary = computed(() => {
           </div>
           <p class="mt-1.5 text-[12.5px] leading-[1.5] text-ink-muted">
             {{
-              t(
+              inBillingCurrency(t(
                 'Answers your WhatsApp: replies to patients and new enquiries, offers free times and books them. 1,000 replies a month included; past them, €19 + IVA per 1,000, only the ones used.',
                 'Contesta tu WhatsApp: responde a pacientes y nuevas consultas, ofrece huecos libres y los reserva. Incluye 1.000 respuestas al mes; las de más, a 19 € + IVA cada 1.000, solo las que se usen.',
-              )
+              ))
             }}
             <template v-if="receptionistIncluded">
               {{ t('Growth includes it, so it is not charged on its own.', 'Growth la incluye, así que no se cobra aparte.') }}
@@ -443,7 +449,7 @@ const summary = computed(() => {
         <div class="flex items-center gap-3.5">
           <div v-if="!receptionistIncluded && receptionistAddon" class="w-[152px] text-right">
             <div class="tabular-nums text-[13.5px] font-normal text-ink-900">
-              {{ formatEur(interval === 'annual' ? receptionistAddon.annual_price_cents : receptionistAddon.monthly_price_cents) }}{{ t('/mo + IVA', '/mes + IVA') }}
+              {{ formatBilling(interval === 'annual' ? receptionistAddon.annual_price_cents : receptionistAddon.monthly_price_cents) }}{{ withoutIva(t('/mo + IVA', '/mes + IVA')) }}
             </div>
             <div class="mt-0.5 text-[12px] text-ink-muted">
               {{ interval === 'annual' ? t('billed annually', 'facturado anualmente') : t('billed monthly', 'facturado mensualmente') }}
@@ -477,11 +483,11 @@ const summary = computed(() => {
           <p v-if="confirmError" role="alert" class="mt-1.5 text-[12.5px] text-danger-text">{{ confirmError }}</p>
         </div>
         <div class="text-right">
-          <div class="tabular-nums text-[19px] font-semibold text-ink-900">{{ formatEur(chargeCents) }} + IVA</div>
+          <div class="tabular-nums text-[19px] font-semibold text-ink-900">{{ formatBilling(chargeCents) }}{{ withoutIva(' + IVA') }}</div>
           <div class="mt-0.5 text-[12px] text-ink-muted">
             {{
               interval === 'annual'
-                ? t(`once a year · ${formatEur(perMonthCents)}/mo`, `una vez al año · ${formatEur(perMonthCents)}/mes`)
+                ? t(`once a year · ${formatBilling(perMonthCents)}/mo`, `una vez al año · ${formatBilling(perMonthCents)}/mes`)
                 : t('every month', 'cada mes')
             }}
           </div>

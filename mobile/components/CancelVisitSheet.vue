@@ -38,7 +38,7 @@ const authedFetch = useAuthedFetch()
 const t = useT()
 const { context, can } = usePractitionerContext()
 const tz = computed(() => context.value?.timeZone ?? null)
-const time = (iso: string | Date) => clinicTimeLabel(new Date(iso), tz.value)
+const time = (iso: string | Date) => clockLabel(clinicTimeLabel(new Date(iso), tz.value))
 
 const openedAt = new Date()
 const startsAt = new Date(props.appointment.starts_at)

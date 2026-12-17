@@ -65,7 +65,7 @@ const canReact = computed(() => props.thread.channel === 'whatsapp' && props.thr
 const reactingId = ref<string | null>(null)
 
 function time(at: string) {
-  return new Date(at).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 }
 
 /**

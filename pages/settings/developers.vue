@@ -294,7 +294,7 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
                     <td class="whitespace-nowrap px-3.5 py-2.5 text-[13px] text-ink-muted">
                       <UiPill v-if="isExpired(tk)" tone="danger">{{ t('Expired', 'Caducado') }}</UiPill>
                       <span v-else-if="expiresSoonHours(tk)" class="text-warning-text" data-cy="token-expires-soon">{{ t(`in ${expiresSoonHours(tk)} h`, `en ${expiresSoonHours(tk)} h`) }}</span>
-                      <template v-else>{{ tk.expires_at ? new Date(tk.expires_at).toLocaleDateString(t('en-GB', 'es-ES')) : t('Never', 'Nunca') }}</template>
+                      <template v-else>{{ tk.expires_at ? new Date(tk.expires_at).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES'))) : t('Never', 'Nunca') }}</template>
                     </td>
                     <td class="whitespace-nowrap py-2.5 pr-[18px] text-right">
                       <div class="inline-flex gap-1.5">
@@ -345,7 +345,7 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
                 </thead>
                 <tbody>
                   <tr v-for="log in logs" :key="log.id" class="border-b border-line-row align-top last:border-b-0">
-                    <td class="whitespace-nowrap py-2.5 pl-[18px] pr-3.5 text-[13px] text-ink-muted">{{ new Date(log.created_at).toLocaleString(t('en-GB', 'es-ES'), { dateStyle: 'short', timeStyle: 'short' }) }}</td>
+                    <td class="whitespace-nowrap py-2.5 pl-[18px] pr-3.5 text-[13px] text-ink-muted">{{ new Date(log.created_at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { dateStyle: 'short', timeStyle: 'short' }) }}</td>
                     <td class="px-3.5 py-2.5">
                       <p class="break-all font-mono text-[12.5px] text-ink-900"><strong class="font-semibold">{{ log.method }}</strong> {{ log.path }}</p>
                       <p v-if="log.error_message" class="mt-0.5 text-[12px] leading-snug text-danger-text">{{ log.error_message }}</p>

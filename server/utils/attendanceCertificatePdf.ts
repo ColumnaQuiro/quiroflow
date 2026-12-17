@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
+import { accountRegionOf } from '~/server/utils/accountMoney'
 import { attendanceCertificateText, certificateClinicName, certificateLanguage, visitWasAttended, type AttendanceCertificateText } from '~/utils/attendanceCertificate'
 
 // A justificante de asistencia for one visit, as a PDF -- see
@@ -34,9 +35,10 @@ export async function loadAttendanceCertificateData(
   if (!appt || !appt.patient_id) return { ok: false, reason: 'not_found' }
   if (!visitWasAttended(appt)) return { ok: false, reason: 'not_attended' }
 
-  const [{ data: patient }, { data: clinic }] = await Promise.all([
+  const [{ data: patient }, { data: clinic }, region] = await Promise.all([
     supabase.from('patients').select('first_name, last_name, national_id, preferred_language').eq('id', appt.patient_id).maybeSingle(),
     supabase.from('clinics').select('name, legal_name, address, tax_id, timezone, logo_storage_path').eq('id', appt.clinic_id).maybeSingle(),
+    accountRegionOf(supabase, accountId),
   ])
   if (!patient) return { ok: false, reason: 'not_found' }
 
@@ -63,6 +65,7 @@ export async function loadAttendanceCertificateData(
     practitionerName: teamMember?.full_name ?? appt.practitioner_name ?? null,
     issuedAt: new Date(),
     language: lang,
+    region,
   })
 
   return {

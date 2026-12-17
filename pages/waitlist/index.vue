@@ -233,7 +233,7 @@ function patientName(row: WaitlistRow) {
 }
 function formatDate(iso: string | null) {
   if (!iso) return '—'
-  return new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 }
 
 // Modal dialogs on this screen: focus stays inside while open, Escape closes,
@@ -247,7 +247,7 @@ useFocusTrap(addPanel, () => (addOpen.value = false), () => addOpen.value)
 const fieldId = useId()
 
 function formatDay(iso: string) {
-  return new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+  return new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 }
 const SHOW_OPTIONS = computed(() => [
   { key: 'active' as const, label: t('Waiting', 'Esperando'), count: activeCount.value },

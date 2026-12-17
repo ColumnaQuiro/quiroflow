@@ -103,7 +103,7 @@ function toggle(id: string, on: boolean) {
 }
 
 const name = (v: Visit) => fullNameOf(v.patients)
-const when = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const when = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 
 async function apply() {
   if (!chosen.value.length || (action.value === 'move' && !substitute.value)) return

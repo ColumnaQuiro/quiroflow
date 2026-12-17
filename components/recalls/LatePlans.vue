@@ -53,7 +53,7 @@ function patientName(row: AlertRow) {
   return fullNameOf(row)
 }
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+  return new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 }
 function progressText(row: AlertRow) {
   return row.total_visits === null ? t(`${row.completed_in_plan} · no end`, `${row.completed_in_plan} · sin fin`) : t(`${row.completed_in_plan} of ${row.total_visits}`, `${row.completed_in_plan} de ${row.total_visits}`)

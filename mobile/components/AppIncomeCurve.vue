@@ -19,7 +19,7 @@ const props = defineProps<{
   } | null
 }>()
 const t = useT()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 const W = 340
 const H = 110

@@ -154,7 +154,7 @@ const sampleLogo = computed(() => {
   const path = sampleClinic.value?.logo_storage_path ?? store.clinics.find((c) => c.logo_storage_path)?.logo_storage_path
   return path ? supabase.storage.from('clinic-logos').getPublicUrl(path).data.publicUrl : null
 })
-const longDate = (d: Date) => new Intl.DateTimeFormat(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long', year: 'numeric' }).format(d)
+const longDate = (d: Date) => new Intl.DateTimeFormat(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'long', year: 'numeric' }).format(d)
 const sampleVars = computed<Record<string, string>>(() => {
   const clinic = sampleClinic.value
   const lastVisit = new Date()
@@ -223,7 +223,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
               <div v-for="tpl in templates" :key="tpl.id" data-cy="letter-template-row" class="grid min-h-[56px] grid-cols-[1fr_auto] items-center gap-3 border-t border-line-row py-2 text-[14px] sm:grid-cols-[1fr_120px_120px_110px]">
                 <button type="button" class="min-w-0 truncate text-left text-[14.5px] text-ink-900 hover:underline" data-cy="letter-template-name" @click="open(tpl)">{{ tpl.name }}</button>
                 <span class="text-ink-700 max-sm:hidden">{{ tpl.show_logo ? t('Yes', 'Sí') : t('No', 'No') }}</span>
-                <span class="text-ink-700 tabular-nums max-sm:hidden">{{ new Date(tpl.updated_at).toLocaleDateString(t('en-GB', 'es-ES')) }}</span>
+                <span class="text-ink-700 tabular-nums max-sm:hidden">{{ new Date(tpl.updated_at).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES'))) }}</span>
                 <span class="flex justify-end">
                   <button type="button" :class="iconBtn" :aria-label="t(`Edit ${tpl.name}`, `Editar ${tpl.name}`)" :title="t('Edit', 'Editar')" data-cy="letter-template-edit" @click="open(tpl)">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>

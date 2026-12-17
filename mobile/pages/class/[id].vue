@@ -49,8 +49,8 @@ const when = computed(() => {
   const s = session.value
   if (!s) return ''
   const d = new Date(s.starts_at)
-  const day = d.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'long', day: 'numeric', month: 'short', timeZone: tz.value })
-  return `${day} · ${clinicTimeLabel(d, tz.value)}–${clinicTimeLabel(new Date(s.ends_at), tz.value)}`
+  const day = d.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'short', timeZone: tz.value })
+  return `${day} · ${clockLabel(clinicTimeLabel(d, tz.value))}–${clockLabel(clinicTimeLabel(new Date(s.ends_at), tz.value))}`
 })
 const started = computed(() => !!session.value && new Date(session.value.starts_at).getTime() <= Date.now())
 const pending = computed(() => places.value.filter((p) => p.status === 'booked'))

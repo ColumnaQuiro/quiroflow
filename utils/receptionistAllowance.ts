@@ -58,8 +58,8 @@ export function receptionistExtraReplies(replies: number): number {
  * RECEPTIONIST_BLOCK_PRICE_CENTS / 1,000 (1.9 cents), rounded to the cent
  * once on the total, never per reply.
  */
-export function receptionistExtraCents(replies: number): number {
-  return Math.round((receptionistExtraReplies(replies) * RECEPTIONIST_BLOCK_PRICE_CENTS) / RECEPTIONIST_BLOCK_REPLIES)
+export function receptionistExtraCents(replies: number, blockPriceCents: number = RECEPTIONIST_BLOCK_PRICE_CENTS): number {
+  return Math.round((receptionistExtraReplies(replies) * blockPriceCents) / RECEPTIONIST_BLOCK_REPLIES)
 }
 
 type OverageSubscription = {

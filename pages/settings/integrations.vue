@@ -381,7 +381,7 @@ const integrations = computed<Integration[]>(() => [
       // Meta gives this access 60 days and no way to renew it without signing
       // in again; the Leads card turns to a warning in the last two weeks too.
       if (s.expiresAt && new Date(s.expiresAt).getTime() - Date.now() < 14 * 86_400_000) {
-        const day = new Date(s.expiresAt).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long' })
+        const day = new Date(s.expiresAt).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'long' })
         return {
           connected: true,
           account,
@@ -410,7 +410,7 @@ const integrations = computed<Integration[]>(() => [
       const s = await useStaffFetch<{ datasetId: string | null; hasToken: boolean; lastSentAt: string | null; lastCount: number; lastError: string | null }>('/api/meta/conversions')
       if (!s.datasetId) return { connected: false }
       // What it last did, rather than the pixel's number: no raw ids on screen.
-      const when = s.lastSentAt ? new Date(s.lastSentAt).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null
+      const when = s.lastSentAt ? new Date(s.lastSentAt).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' }) : null
       const account = when ? t(`Last sent ${when}`, `Último envío ${when}`) : t('Nothing sent yet', 'Aún no se ha enviado nada')
       const fix = { label: t('Open', 'Abrir'), action: () => openPanel('metaConversions') }
       if (!s.hasToken) {

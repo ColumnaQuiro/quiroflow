@@ -49,7 +49,7 @@ watch(
 )
 
 function day(iso: string) {
-  return new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 function bringAll(d: DocAnswers) {
   emit('bring', 'Subjective', d.answers.map(answerLine).join('\n'))

@@ -42,7 +42,7 @@ const lastMonth = () => {
   return monthKey(d)
 }
 const month = ref(lastMonth())
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 function labelOf(key: string) {
   const s = new Date(`${key}-15T12:00:00Z`).toLocaleDateString(locale.value, { month: 'long', year: 'numeric', timeZone: 'UTC' })
   return s.charAt(0).toUpperCase() + s.slice(1)

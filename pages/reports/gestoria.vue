@@ -38,7 +38,7 @@ const range = computed(() => {
   }
   return quarterBounds(year.value, quarter.value ?? 1)
 })
-const periodLabel = computed(() => (pickedMonth.value ? new Date(`${pickedMonth.value}-15T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${t('Q', 'T')}${quarter.value} ${year.value}`))
+const periodLabel = computed(() => (pickedMonth.value ? new Date(`${pickedMonth.value}-15T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${t('Q', 'T')}${quarter.value} ${year.value}`))
 
 interface VisitsPreview { attended: number; unmarked: number; missingDniCount: number; missingDni: { patientId: string; name: string; visits: number }[] }
 interface Preview { count: number; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number; visits: VisitsPreview }

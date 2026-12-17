@@ -132,7 +132,7 @@ function formatDue(iso: string) {
   const today = new Date()
   const sameDay = d.toDateString() === today.toDateString()
   // In the staff member's language, as the rest of the page is, not the browser's.
-  return sameDay ? d.toLocaleTimeString(t('en-GB', 'es-ES'), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+  return sameDay ? d.toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { ...clockHourOptions(), minute: '2-digit' }) : d.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 }
 </script>
 

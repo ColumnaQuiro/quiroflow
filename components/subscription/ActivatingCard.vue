@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatEur } from '~/utils/billing'
+import { formatBilling } from '~/utils/billing'
 
 // Back from Stripe checkout before the webhook has landed. The money is
 // already gone from the customer's side, so the copy leads with that and says
@@ -49,7 +49,7 @@ const { formatLongDate } = useDates()
             {{ t('when your free trial ends.', 'cuando termine tu prueba gratuita.') }}
           </template>
           <template v-else-if="amountCents !== null">
-            {{ t('Stripe has taken', 'Stripe ha cobrado') }} <strong class="tabular-nums font-semibold">{{ formatEur(amountCents) }}</strong>.
+            {{ t('Stripe has taken', 'Stripe ha cobrado') }} <strong class="tabular-nums font-semibold">{{ formatBilling(amountCents) }}</strong>.
           </template>
           {{
             t(

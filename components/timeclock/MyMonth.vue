@@ -70,10 +70,10 @@ const dayLabel = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateStr
 const clock = (at: string) => workdayClock(at, props.timeZone)
 function span(d: WorkdaySummary) {
   if (!d.entries.length) return '—'
-  const start = d.firstIn ? clock(d.firstIn) : '?'
+  const start = d.firstIn ? clockLabel(clock(d.firstIn)) : '?'
   if (d.missingOut) return `${start} – ?`
   if (d.open) return `${start} – ${t('ongoing', 'en curso')}`
-  return `${start} – ${d.lastOut ? clock(d.lastOut) : '?'} · ${formatWorked(d.workedMinutes)}`
+  return `${start} – ${d.lastOut ? clockLabel(clock(d.lastOut)) : '?'} · ${formatWorked(d.workedMinutes)}`
 }
 
 // ---- asking for a correction

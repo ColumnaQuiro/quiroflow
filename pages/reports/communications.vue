@@ -112,7 +112,7 @@ const channelLabel = (c: string) => CHANNELS.value.find((x) => x.value === c)?.l
 const kindLabel = (k: string) => KINDS.value[k] ?? k
 const statusOf = (s: string | null) => (s && STATUSES.value[s]) || { label: s ?? '–', tone: 'neutral' as const }
 const recipientOf = (r: LogRow) => (r.kind === 'broadcast' && r.recipient ? t(`${r.recipient} patients`, `${r.recipient} pacientes`) : r.recipient ?? '–')
-const when = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const when = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric', ...clockHourOptions(), minute: '2-digit' })
 const shownFrom = computed(() => (total.value ? page.value * PAGE + 1 : 0))
 const shownTo = computed(() => Math.min(total.value, page.value * PAGE + rows.value.length))
 

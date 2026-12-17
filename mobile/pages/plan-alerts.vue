@@ -106,7 +106,7 @@ watch([() => context.value?.teamMemberId, scope, allowed], () => load(), { immed
 
 const nameOf = (r: { first_name: string; last_name: string | null }) => fullNameOf(r)
 const initialsOf = (r: { first_name: string; last_name: string | null }) => ((r.first_name?.[0] ?? '') + (r.last_name?.[0] ?? '')).toUpperCase() || '?'
-const shortDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', timeZone: iso.length === 10 ? 'UTC' : tz.value })
+const shortDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', timeZone: iso.length === 10 ? 'UTC' : tz.value })
 const cadence = (r: Alert) => cadenceLabel({ frequency_value: r.frequency_value, frequency_unit: r.frequency_unit, visits_per_period: r.visits_per_period }, t)
 const canWhatsApp = (r: { patient_id: string }) => can('communication_config') && !!phones.value[r.patient_id] && !blocked.value[r.patient_id]
 const canBook = computed(() => !!context.value && !restricted('calendar_read_only') && (context.value.isOwner || context.value.permissions.calendar_scope !== 'none'))

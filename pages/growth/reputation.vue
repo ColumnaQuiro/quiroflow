@@ -76,7 +76,7 @@ const shownReviews = computed(() => (data.value?.reviews ?? []).slice(0, visible
 
 // Dates in the reader's language. Both were en-GB whatever the language, so
 // a Spanish screen read "7 Nov 2026" and "Nov 26" under the trend.
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 function when(iso: string) {
   return new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' })
 }

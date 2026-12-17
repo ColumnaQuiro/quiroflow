@@ -325,8 +325,8 @@ const countedInput = ref('')
 const countedCents = computed(() => parseCountedCents(countedInput.value))
 const differenceCents = computed(() => cashDifferenceCents(countedCents.value, expectedToday.value))
 const totalCollected = computed(() => paidByMethod.value.reduce((s, m) => s + m.cents, 0))
-const hhmm = (iso: string) => clinicTimeLabel(new Date(iso), tz.value)
-const locale = computed(() => t('en-GB', 'es-ES'))
+const hhmm = (iso: string) => clockLabel(clinicTimeLabel(new Date(iso), tz.value))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const headerTitle = computed(() => (pastKey.value ? `${t('Closing the cash', 'Cierre de caja')} · ${dayLabel(pastKey.value)}` : t('Closing the cash', 'Cierre de caja')))
 /** "jue 09:10", for "Cerrado tarde · jue 09:10". */
 function whenLabel(iso: string) {

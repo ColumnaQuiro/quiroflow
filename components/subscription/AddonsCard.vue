@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { billingMethodLabel, formatEur } from '~/utils/billing'
+import { billingMethodLabel, formatBilling, planPriceIn } from '~/utils/billing'
 import { RECEPTIONIST_BLOCK_PRICE_CENTS, RECEPTIONIST_INCLUDED_REPLIES } from '~/utils/receptionistAllowance'
 
 // The Add-ons tab (proposal C, 13 Dec 2026): what the plan already includes,
@@ -90,8 +90,8 @@ const rows = computed<Row[]>(() => [
     description: props.comped
       ? t('Answers WhatsApp and books from your calendar.', 'Contesta WhatsApp y reserva desde tu agenda.')
       : t(
-          `Answers WhatsApp and books from your calendar. ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} replies a month; past them, ${formatEur(RECEPTIONIST_BLOCK_PRICE_CENTS)} per 1,000 more.`,
-          `Contesta WhatsApp y reserva desde tu agenda. ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} respuestas al mes; pasadas, ${formatEur(RECEPTIONIST_BLOCK_PRICE_CENTS)} por cada 1.000 más.`,
+          `Answers WhatsApp and books from your calendar. ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} replies a month; past them, ${formatBilling(planPriceIn(RECEPTIONIST_BLOCK_PRICE_CENTS))} per 1,000 more.`,
+          `Contesta WhatsApp y reserva desde tu agenda. ${RECEPTIONIST_INCLUDED_REPLIES.toLocaleString('es-ES')} respuestas al mes; pasadas, ${formatBilling(planPriceIn(RECEPTIONIST_BLOCK_PRICE_CENTS))} por cada 1.000 más.`,
         ),
     price: priceOf(props.receptionistPrices),
     state: props.comped ? 'free' : receptionistIncluded.value ? 'growth' : props.receptionistOn ? 'on' : 'off',
@@ -246,7 +246,7 @@ defineExpose({ start })
               {{ row.state === 'free' ? t('No charge', 'Sin cargo') : t('No extra cost', 'Sin coste extra') }}
             </span>
             <template v-else>
-              <span v-if="row.price !== null" class="text-[14px] tabular-nums text-ink-900">{{ formatEur(row.price) }}{{ t('/mo', '/mes') }}</span>
+              <span v-if="row.price !== null" class="text-[14px] tabular-nums text-ink-900">{{ formatBilling(row.price) }}{{ t('/mo', '/mes') }}</span>
               <UiSwitch
                 v-if="canManage"
                 tone="ink"
@@ -284,21 +284,21 @@ defineExpose({ start })
         <div class="border-b border-line-row text-[14px] text-ink-900">
           <div v-if="pendingRow.price !== null" class="flex justify-between gap-3 border-t border-line-row py-2.5">
             <span>{{ t('Each month', 'Cada mes') }}</span>
-            <span class="tabular-nums">{{ pending.on ? '' : '−' }}{{ formatEur(pendingRow.price) }} + IVA</span>
+            <span class="tabular-nums">{{ pending.on ? '' : '−' }}{{ formatBilling(pendingRow.price) }}{{ withoutIva(' + IVA') }}</span>
           </div>
           <div class="flex justify-between gap-3 border-t border-line-row py-2.5" data-cy="subscription-addon-preview">
             <span v-if="preview.loading" class="text-ink-muted">{{ t('Working out the charge…', 'Calculando el cargo…') }}</span>
             <span v-else-if="preview.error" class="text-danger-text">{{ preview.error }}</span>
             <span v-else-if="preview.amountDueCents === null" class="text-ink-muted">{{ t('You will add a card and confirm in Stripe.', 'Añadirás una tarjeta y confirmarás en Stripe.') }}</span>
             <template v-else-if="preview.amountDueCents > 0">
-              <span>{{ t('Today, prorated, IVA included', 'Hoy, prorrateado, IVA incluido') }}</span>
-              <span class="tabular-nums">{{ formatEur(preview.amountDueCents) }}</span>
+              <span>{{ withoutIva(t('Today, prorated, IVA included', 'Hoy, prorrateado, IVA incluido')) }}</span>
+              <span class="tabular-nums">{{ formatBilling(preview.amountDueCents) }}</span>
             </template>
             <span v-else class="text-ink-muted">{{ t('Nothing is charged today; the change shows on your next invoice.', 'Hoy no se cobra nada; el cambio aparece en tu próxima factura.') }}</span>
           </div>
           <div v-if="totalAfter !== null && renewalDate" class="flex justify-between gap-3 border-t border-line-row py-2.5 font-semibold">
             <span>{{ t(`From ${formatLongDate(renewalDate)}, in total`, `Desde el ${formatLongDate(renewalDate)}, en total`) }}</span>
-            <span class="tabular-nums">{{ formatEur(totalAfter) }} + IVA</span>
+            <span class="tabular-nums">{{ formatBilling(totalAfter) }}{{ withoutIva(' + IVA') }}</span>
           </div>
         </div>
         <p v-if="card && pending.on" class="text-[13px] text-ink-muted">

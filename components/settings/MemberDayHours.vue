@@ -36,7 +36,7 @@ async function load() {
 }
 onMounted(load)
 
-const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 const adding = ref(false)
 const saving = ref(false)

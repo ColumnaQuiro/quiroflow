@@ -15,7 +15,7 @@ definePageMeta({ layout: 'practitioner' })
 const supabase = useSupabaseClient()
 const t = useT()
 const { canOpen, context, reportsPractitionerId } = useReportAccess()
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 interface AppointmentRow { starts_at: string; status: string }
 

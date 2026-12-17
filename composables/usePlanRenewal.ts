@@ -230,7 +230,7 @@ export function usePlanRenewal(o: {
           return false
         }
         finished.value =
-          t(`Discharged: back in Recalls from ${until.toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'long' })}.`, `Alta: vuelve a Recuperaciones el ${until.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}.`)
+          t(`Discharged: back in Recalls from ${until.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'long' })}.`, `Alta: vuelve a Recuperaciones el ${until.toLocaleDateString(regionalLocale('es-ES'), { day: 'numeric', month: 'long' })}.`)
         return true
       }
       const label = name.value.trim() || maintenanceName.value

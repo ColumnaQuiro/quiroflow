@@ -23,7 +23,7 @@ const t = useT()
 // switch to it is the way to Account, as before.
 const family = useFamily()
 const familyOpen = ref(false)
-const locale = computed(() => t('en-GB', 'es-ES'))
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const { settings } = usePatientAppInfo()
 // What the clinic shows in the app (Settings › App de pacientes › Visibilidad).
 const { features, words } = usePatientAppExtras()
@@ -106,7 +106,7 @@ function visitMonth(iso: string, clinicId?: string | null) {
   return new Date(iso).toLocaleDateString(locale.value, { month: 'long', timeZone: zoneOf(clinicId) })
 }
 function visitTime(iso: string, clinicId?: string | null) {
-  return new Date(iso).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', timeZone: zoneOf(clinicId) })
+  return new Date(iso).toLocaleTimeString(locale.value, { ...clockHourOptions(), minute: '2-digit', timeZone: zoneOf(clinicId) })
 }
 
 // The plan drawn as a spine: one vertebra per visit, widening down the back,

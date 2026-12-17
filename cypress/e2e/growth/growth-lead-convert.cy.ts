@@ -17,6 +17,21 @@ function apiRequest(options: Partial<Cypress.RequestOptions> & { url: string }) 
   return cy.request({ failOnStatusCode: false, ...options })
 }
 
+/**
+ * The patient a lead became, asked for until it has one. A click starts the
+ * conversion and returns at once, and `.its()` only retries on the response
+ * it already has -- so reading straight after the click raced the conversion
+ * and failed on a slow runner however long it waited.
+ */
+function patientIdOf(leadId: string, triesLeft = 20): Cypress.Chainable<string> {
+  return cy.request('/api/growth/leads/' + leadId).then((res) => {
+    const id = res.body?.patientId
+    if (typeof id === 'string') return cy.wrap(id)
+    if (triesLeft <= 0) throw new Error(`lead ${leadId} never got a patient`)
+    return cy.wait(250).then(() => patientIdOf(leadId, triesLeft - 1))
+  })
+}
+
 describe('Converting a lead to a patient', () => {
   let account: SeededAccount
 
@@ -50,7 +65,7 @@ describe('Converting a lead to a patient', () => {
         expect((row as { stage: string }).stage).to.eq('showed')
       })
 
-      cy.request('/api/growth/leads/' + leadId).its('body.patientId').should('be.a', 'string')
+      patientIdOf(leadId).should('be.a', 'string')
       cy.request('/api/growth/leads/' + leadId).then((res) => {
         cy.task('db:patientWithContacts', { id: res.body.patientId }).should((result) => {
           const { patient, numbers } = result as {
@@ -90,7 +105,7 @@ describe('Converting a lead to a patient', () => {
         cy.get('[data-cy="confirm-dialog-confirm"]').should('contain', 'Book appointment').click()
       })
 
-      cy.request('/api/growth/leads/' + leadId).its('body.patientId').then((patientId) => {
+      patientIdOf(leadId).then((patientId) => {
         cy.location('pathname').should('eq', '/calendar')
         cy.location('search').should('contain', `patient=${patientId}`)
       })
@@ -107,7 +122,7 @@ describe('Converting a lead to a patient', () => {
       cy.get('[data-test="convert-lead"]').click()
       cy.get('[data-test="book-after-convert"] [data-cy="confirm-dialog-cancel"]').click()
 
-      cy.request('/api/growth/leads/' + leadId).its('body.patientId').then((patientId) => {
+      patientIdOf(leadId).then((patientId) => {
         cy.location('pathname').should('eq', `/patients/${patientId}`)
       })
     })
@@ -146,7 +161,7 @@ describe('Converting a lead to a patient', () => {
 
       // Booking was what the click asked for, so it does not ask again.
       cy.location('pathname').should('eq', '/calendar')
-      cy.request('/api/growth/leads/' + leadId).its('body.patientId').then((patientId) => {
+      patientIdOf(leadId).then((patientId) => {
         cy.location('search').should('contain', `patient=${patientId}`)
       })
       cy.task('db:patientCount', { accountId: account.accountId }).should('eq', 1)
@@ -167,7 +182,7 @@ describe('Converting a lead to a patient', () => {
       cy.get('[data-cy=inbox-signup-last]').should('have.value', 'Convert')
       cy.get('[data-cy=inbox-signup-and-book]').click()
 
-      cy.request('/api/growth/leads/' + leadId).its('body.patientId').then((patientId) => {
+      patientIdOf(leadId).then((patientId) => {
         cy.location('pathname').should('eq', '/calendar')
         cy.location('search').should('contain', `patient=${patientId}`)
       })
@@ -187,7 +202,7 @@ describe('Converting a lead to a patient', () => {
       cy.get('[data-cy=inbox-signup-submit]').click()
 
       // A two-word first name stays whole, and the Inbox stays open on them.
-      cy.request('/api/growth/leads/' + leadId).its('body.patientId').should('be.a', 'string').then((patientId) => {
+      patientIdOf(leadId).should('be.a', 'string').then((patientId) => {
         cy.task<{ first_name: string; last_name: string | null }[]>('db:selectRows', { table: 'patients', columns: 'first_name, last_name', match: { id: patientId } }).then((rows) => {
           expect(rows[0].first_name).to.eq('María José')
           expect(rows[0].last_name).to.eq('Marín')

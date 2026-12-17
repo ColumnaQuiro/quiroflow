@@ -22,10 +22,17 @@ interface SeededAccount {
 /** Fresh per attempt: page_id is unique across accounts and nothing resets the database between retries. */
 const freshId = () => `${Date.now()}${Math.floor(Math.random() * 1e6)}`
 
+/** Meta's own format, "2026-10-08T07:12:30+0000". */
+const metaTime = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, '+0000')
+
 function metaLead(id: string, formId: string, extra: Record<string, unknown> = {}) {
   return {
     id,
-    created_time: '2026-10-08T07:12:30+0000',
+    // Submitted just now, after the Page each test connects: a lead from
+    // before the connection is not filed at all. Rounded up to the next
+    // second, since the format has no milliseconds and truncating could put
+    // it a moment before connected_at.
+    created_time: metaTime(new Date(Date.now() + 1000)),
     form_id: formId,
     ad_id: '120200000000000001',
     ad_name: 'Un día de consulta - Demo',
@@ -135,6 +142,19 @@ describe('Facebook lead ads', () => {
       postSigned(body, platformSecret!)
       postSigned(body, platformSecret!)
       facebookLeads(account.accountId).should('have.length', 1)
+    })
+
+    // What Meta did on 17 Dec 2026: a burst of notifications for submissions
+    // from the week before the Page was connected. Filed, each would have
+    // been a new lead and started the welcome WhatsApp days late.
+    it('does not file a submission from before the Page was connected', () => {
+      const weekAgo = metaTime(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000))
+      cy.task('db:startMetaGraphStub', {
+        leadForms: [{ id: formId, name: 'Formulario', pageId, leadIds: [leadgenId] }],
+        leads: [metaLead(leadgenId, formId, { created_time: weekAgo })],
+      })
+      postSigned(leadgenBody(pageId, leadgenId, formId), platformSecret!).its('status').should('eq', 200)
+      facebookLeads(account.accountId).should('have.length', 0)
     })
 
     // The cutover: n8n and the webhook both deliver the same submission for

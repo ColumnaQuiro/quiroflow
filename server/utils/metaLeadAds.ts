@@ -169,6 +169,29 @@ export interface LeadAdPage {
   account_id: string
   page_id: string
   form_submission_is_consent: boolean
+  /** When the clinic connected the Page. Nothing submitted before it is filed. */
+  connected_at: string
+}
+
+/**
+ * True for a submission made before the clinic connected its Page.
+ *
+ * The catch-up sweep never asks Meta for those, but the webhook takes
+ * whatever Meta delivers, and Meta does deliver them: on 17 Dec 2026 it sent
+ * eleven leads from the week before a Page was connected in one burst, and
+ * each was filed as new and sent the welcome WhatsApp days after the person
+ * had asked. Filing one would do exactly what the sweep's own rule is there
+ * to prevent, so both paths stop here.
+ *
+ * Unknown either way -- no created_time, an unreadable date -- files the
+ * lead: a lost enquiry is worse than a late one.
+ */
+export function predatesConnection(createdTime: string | undefined, connectedAt: string | undefined): boolean {
+  if (!createdTime || !connectedAt) return false
+  const created = new Date(createdTime).getTime()
+  const connected = new Date(connectedAt).getTime()
+  if (Number.isNaN(created) || Number.isNaN(connected)) return false
+  return created < connected
 }
 
 export type IngestOutcome =
@@ -216,6 +239,10 @@ export async function ingestMetaLead(supabase: any, page: LeadAdPage, leadgenId:
       metaLead = prefetched ?? (await fetchMetaLead(leadgenId, token))
     } catch (err) {
       return { kind: 'failed', reason: `Meta would not hand over lead ${leadgenId}: ${metaErrorMessage(err)}` }
+    }
+
+    if (predatesConnection(metaLead.created_time, page.connected_at)) {
+      return { kind: 'skipped', reason: `submitted ${metaLead.created_time}, before the Page was connected on ${page.connected_at}` }
     }
 
     const { data: account } = await loose(supabase).from('accounts').select('default_phone_country').eq('id', page.account_id).maybeSingle()
@@ -283,7 +310,7 @@ export interface SyncResult {
   error?: string
 }
 
-export type SyncablePage = LeadAdPage & { connected_at: string; last_synced_at: string | null }
+export type SyncablePage = LeadAdPage & { last_synced_at: string | null }
 
 /**
  * Sweeps one Page's forms for leads created since its last sweep, never

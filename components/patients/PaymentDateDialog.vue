@@ -22,9 +22,8 @@ const t = useT()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 // In the staff member's language, as the ledger's own dates are.
+// A day key is read at noon, so no time zone can move it to the day before.
 const { formatShortDateYear } = useDates()
-const formatDate = (iso: string) => formatShortDateYear(iso)
-const formatDayKey = (day: string) => formatDate(`${day}T12:00:00`)
 
 const value = ref(props.current)
 const factura = ref<{ number: string; issued_at: string } | null>(null)
@@ -112,7 +111,7 @@ useFocusTrap(panel, () => emit('close'))
       <template v-else>
         <div class="mt-3">
           <label :for="`${fieldId}-value`" class="block text-[11px] text-ink-muted">
-            {{ t(`Paid on (recorded: ${formatDayKey(current)})`, `Pagado el (registrado: ${formatDayKey(current)})`) }}
+            {{ t(`Paid on (recorded: ${formatShortDateYear(`${current}T12:00:00`)})`, `Pagado el (registrado: ${formatShortDateYear(`${current}T12:00:00`)})`) }}
           </label>
           <input
             :id="`${fieldId}-value`"
@@ -127,16 +126,16 @@ useFocusTrap(panel, () => emit('close'))
         <p v-if="factura" class="mt-3 text-[12px] text-ink-muted" data-cy="payment-date-factura">
           {{
             t(
-              `Factura ${factura.number} of ${formatDate(factura.issued_at)} does not change: it keeps its issue date and its VeriFactu record.`,
-              `La factura ${factura.number} del ${formatDate(factura.issued_at)} no cambia: conserva su fecha de expedición y su registro VeriFactu.`,
+              `Factura ${factura.number} of ${formatShortDateYear(factura.issued_at)} does not change: it keeps its issue date and its VeriFactu record.`,
+              `La factura ${factura.number} del ${formatShortDateYear(factura.issued_at)} no cambia: conserva su fecha de expedición y su registro VeriFactu.`,
             )
           }}
         </p>
         <p v-for="day in closedDays" :key="day" class="mt-2 rounded-ctl border border-amber-border bg-amber-bg px-2.5 py-1.5 text-[12px] text-amber-text" data-cy="payment-date-closed-cash">
           {{
             t(
-              `The cash for ${formatDayKey(day)} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.`,
-              `La caja del ${formatDayKey(day)} ya se contó y se cerró. Ese cierre conserva sus cifras; el informe del día dejará de cuadrar con él.`,
+              `The cash for ${formatShortDateYear(`${day}T12:00:00`)} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.`,
+              `La caja del ${formatShortDateYear(`${day}T12:00:00`)} ya se contó y se cerró. Ese cierre conserva sus cifras; el informe del día dejará de cuadrar con él.`,
             )
           }}
         </p>

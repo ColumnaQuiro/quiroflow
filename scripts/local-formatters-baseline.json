@@ -43,7 +43,7 @@
   "components/onboarding/PreviewPractice.vue": 1,
   "components/patient/AppointmentsCard.vue": 1,
   "components/patient/BonoProgress.vue": 1,
-  "components/patients/AccountLedger.vue": 3,
+  "components/patients/AccountLedger.vue": 2,
   "components/patients/Avatar.vue": 1,
   "components/patients/BillingTab.vue": 1,
   "components/patients/BonoRefundDialog.vue": 1,

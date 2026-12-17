@@ -20,11 +20,6 @@ function toDateInput(iso: string) {
   const d = new Date(iso)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-function addDays(d: Date, n: number) {
-  const c = new Date(d)
-  c.setDate(c.getDate() + n)
-  return c
-}
 
 const roomId = ref(props.prefillRoomId ?? '')
 const wholeDay = ref(false)

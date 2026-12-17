@@ -1861,8 +1861,7 @@ function shortTime(iso: string) {
 function listTime(iso: string) {
   const d = new Date(iso)
   const now = new Date()
-  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const diffDays = Math.round((startOfDay(now) - startOfDay(d)) / 86400000)
+  const diffDays = Math.round((startOfDay(now).getTime() - startOfDay(d).getTime()) / 86400000)
   if (diffDays === 0) return shortTime(iso)
   if (diffDays === 1) return t('Yesterday', 'Ayer')
   if (diffDays > 1 && diffDays < 7) return d.toLocaleDateString([], { weekday: 'long' })

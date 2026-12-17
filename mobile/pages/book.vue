@@ -292,13 +292,6 @@ const slotsError = ref(false)
 // otherwise show the first day's busy times under the second.
 let slotsRun = 0
 
-function startOfMonth(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), 1)
-}
-function isSameDay(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-}
-
 const monthLabel = computed(() => viewMonth.value.toLocaleDateString(locale.value, { month: 'long', year: 'numeric' }))
 
 // How far ahead this type can be booked: its own limit, else the clinic's --

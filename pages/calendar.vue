@@ -763,37 +763,6 @@ watch(
 function pad(n: number) {
   return String(n).padStart(2, '0')
 }
-function toDateKey(d: Date) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-function startOfDay(d: Date) {
-  const c = new Date(d)
-  c.setHours(0, 0, 0, 0)
-  return c
-}
-function startOfWeek(d: Date) {
-  const c = startOfDay(d)
-  const day = c.getDay()
-  const diff = day === 0 ? -6 : 1 - day
-  c.setDate(c.getDate() + diff)
-  return c
-}
-function addDays(d: Date, n: number) {
-  const c = new Date(d)
-  c.setDate(c.getDate() + n)
-  return c
-}
-function startOfMonth(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), 1)
-}
-function addMonths(d: Date, n: number) {
-  const c = new Date(d)
-  c.setMonth(c.getMonth() + n)
-  return c
-}
-function isSameDate(a: Date, b: Date) {
-  return toDateKey(a) === toDateKey(b)
-}
 
 const weekStart = computed(() => startOfWeek(anchorDate.value))
 const weekDays = computed(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart.value, i)))
@@ -2368,7 +2337,7 @@ function pickFilter(f: StageFilter | null) {
 const countsNoun = computed(() => {
   const one = rangeCounts.value.total === 1
   const noun = t(one ? 'appointment' : 'appointments', one ? 'cita' : 'citas')
-  if (viewMode.value === 'day') return isSameDate(anchorDate.value, new Date()) ? `${noun} ${t('today', 'hoy')}` : noun
+  if (viewMode.value === 'day') return isSameDay(anchorDate.value, new Date()) ? `${noun} ${t('today', 'hoy')}` : noun
   return rangeIncludesToday.value ? `${noun} ${t('this week', 'esta semana')}` : noun
 })
 
@@ -4405,7 +4374,7 @@ function activateKeyboardFocus() {
     // Start where the day is: now, if it is on screen, else the first hour
     // anybody works.
     const nowMin = now.value.getHours() * 60 + now.value.getMinutes() - startHour.value * 60
-    const onScreen = gridColumns.value.findIndex((c) => isSameDate(c.day, now.value))
+    const onScreen = gridColumns.value.findIndex((c) => isSameDay(c.day, now.value))
     const min = onScreen >= 0 && nowMin >= 0 && nowMin < totalMin.value ? Math.floor(nowMin / SLOT_MIN.value) * SLOT_MIN.value : 0
     focusCell.value = { col: Math.max(0, onScreen), min }
   }
@@ -4557,13 +4526,13 @@ function openAgendaItem(id: string) {
 // now soft tints the purple line is found at a glance without shouting.
 const now = ref(new Date())
 // The phone header shows "Today" only when another day is on screen.
-const isTodayShown = computed(() => isSameDate(anchorDate.value, now.value))
+const isTodayShown = computed(() => isSameDay(anchorDate.value, now.value))
 /** Whether the day, week or month on screen holds today: "Today" is offered only when it does not. */
 const rangeIncludesToday = computed(() => {
   const n = now.value
-  if (viewMode.value === 'day') return isSameDate(anchorDate.value, n)
+  if (viewMode.value === 'day') return isSameDay(anchorDate.value, n)
   if (viewMode.value === 'month') return anchorDate.value.getFullYear() === n.getFullYear() && anchorDate.value.getMonth() === n.getMonth()
-  return visibleWeekDays.value.some((d) => isSameDate(d, n))
+  return visibleWeekDays.value.some((d) => isSameDay(d, n))
 })
 
 // "Expand the calendar" (useCalendarWide): the sidebar folds to its icons and
@@ -4678,14 +4647,14 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisible)
 })
 const nowWithinHours = computed(() => now.value.getHours() >= startHour.value && now.value.getHours() < endHour.value)
-const showNowLine = computed(() => viewMode.value === 'day' && isSameDate(now.value, anchorDate.value) && nowWithinHours.value)
+const showNowLine = computed(() => viewMode.value === 'day' && isSameDay(now.value, anchorDate.value) && nowWithinHours.value)
 const nowLinePx = computed(() => timeToPx(now.value.toISOString(), dayTops.value))
 // Week views: the line runs across today's room columns only, and the time
 // sits in the gutter when today is one of the days shown.
-const showWeekNowLabel = computed(() => viewMode.value !== 'day' && nowWithinHours.value && visibleWeekDays.value.some((d) => isSameDate(d, now.value)))
+const showWeekNowLabel = computed(() => viewMode.value !== 'day' && nowWithinHours.value && visibleWeekDays.value.some((d) => isSameDay(d, now.value)))
 const nowLineWeekPx = computed(() => timeToPx(now.value.toISOString(), weekTops.value))
 function showNowLineOn(day: Date) {
-  return nowWithinHours.value && isSameDate(day, now.value)
+  return nowWithinHours.value && isSameDay(day, now.value)
 }
 </script>
 
@@ -5351,7 +5320,7 @@ function showNowLineOn(day: Date) {
           :counts="agendaCounts"
           :privacy="settings.privacyMode"
           :now="now"
-          :is-today="isSameDate(anchorDate, now)"
+          :is-today="isSameDay(anchorDate, now)"
           @open="openAgendaItem"
           @scope="setAgendaScope"
           :can-create="!readOnly"
@@ -5730,7 +5699,7 @@ function showNowLineOn(day: Date) {
                     <span class="text-[11px] font-medium uppercase tracking-[.06em] text-ink-muted2">{{ formatWeekdayDate(day).split(' ')[0] }}</span>
                     <span
                       class="tabular-nums text-[13.5px] font-semibold"
-                      :class="isSameDate(day, new Date()) ? 'flex h-6 w-6 items-center justify-center rounded-full bg-brand-tint text-brand-text' : 'text-ink-900'"
+                      :class="isSameDay(day, new Date()) ? 'flex h-6 w-6 items-center justify-center rounded-full bg-brand-tint text-brand-text' : 'text-ink-900'"
                     >{{ day.getDate() }}</span>
                     <span v-if="!weekNarrow && !loading && dayTotal(day) > 0" class="ml-auto tabular-nums text-[11.5px] text-ink-faint" data-cy="day-header-total">{{ t(`${dayTotal(day)} appts`, `${dayTotal(day)} citas`) }}</span>
                   </button>

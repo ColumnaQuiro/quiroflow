@@ -23,12 +23,6 @@ const emit = defineEmits<{ openDay: [day: Date] }>()
 const supabase = useSupabaseClient()
 const t = useT()
 
-const startOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1)
-const addDays = (d: Date, n: number) => {
-  const x = new Date(d)
-  x.setDate(x.getDate() + n)
-  return x
-}
 // Monday-first weeks, as the week view.
 const gridDays = computed(() => {
   const first = startOfMonth(props.month)

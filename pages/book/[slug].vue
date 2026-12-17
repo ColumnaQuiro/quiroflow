@@ -723,12 +723,6 @@ function blocksForMember(memberId: string) {
 const monthAvailabilityLoading = ref(false)
 const monthAvailabilityLoaded = ref(false)
 
-function startOfMonth(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), 1)
-}
-function isSameDay(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-}
 // Calendar cells are compared as the clinic's dates ("2026-10-05"): a cell
 // stands for a day at the clinic, whatever day it is where the visitor is.
 const clinicToday = computed(() => clinicDateOf(new Date(), clinicTimeZone.value))

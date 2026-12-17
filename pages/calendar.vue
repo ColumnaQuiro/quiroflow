@@ -23,6 +23,7 @@ import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/ut
 import { assignOverlapLayout, assignPlaceLayout, assignRowLayout, laneStyle, runRowsToTheirEnd, type Lanes, type RowBox } from '~/utils/calendarLayout'
 import { hasPlaceTypes, placeBandMinutes, placesOf, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
 import type { MoveClash } from '~/utils/moveClash'
+import type { CalendarDragState } from '~/composables/useCalendarDrag'
 import type { BlockView, VisitMarkerView } from '~/components/calendar/AppointmentBlock.vue'
 import type { ShowKey } from '~/components/calendar/SettingsPanel.vue'
 import type { FlowRow } from '~/components/calendar/FlowTracker.vue'
@@ -280,34 +281,6 @@ function toggleToday() {
   }
 }
 
-// The toolbar's popovers (the mini month, display and key, the less-used
-// actions). One open at a time; a press anywhere outside the one that is
-// open, or Escape, closes it. A press rather than an overlay, so the grid
-// underneath stays usable with a popover open.
-type CalendarPop = 'date' | 'view' | 'clinic' | 'more'
-const openPop = ref<CalendarPop | null>(null)
-function togglePop(pop: CalendarPop) {
-  openPop.value = openPop.value === pop ? null : pop
-}
-function fromToolbarMenu(action: () => void) {
-  openPop.value = null
-  action()
-}
-function onPopPointer(e: PointerEvent) {
-  const target = e.target as Element | null
-  if (openPop.value && !target?.closest?.(`[data-pop="${openPop.value}"]`)) openPop.value = null
-}
-function onPopKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && openPop.value) openPop.value = null
-}
-onMounted(() => {
-  document.addEventListener('pointerdown', onPopPointer, true)
-  document.addEventListener('keydown', onPopKey)
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onPopPointer, true)
-  document.removeEventListener('keydown', onPopKey)
-})
 // The phone header's "more" menu (view, cash shift, block time, the day's info).
 const phoneMenuOpen = ref(false)
 function phoneMenu(action: () => void) {
@@ -350,11 +323,9 @@ const viewButtonLabel = computed(() => {
 })
 function pickView(key: (typeof viewOptions.value)[number]['key']) {
   viewMode.value = key
-  openPop.value = null
 }
 function pickListMode(on: boolean) {
   listMode.value = on
-  openPop.value = null
 }
 onMounted(() => {
   try {
@@ -418,7 +389,6 @@ function clinicHoursOf(id: string | null | undefined) {
 }
 const clinicButtonLabel = computed(() => (allClinicsOn.value ? t('All clinics', 'Todas las clínicas') : (store.currentClinic?.name ?? '')))
 function pickCalendarClinic(id: string | null) {
-  openPop.value = null
   if (id === null) {
     allClinicsChosen.value = true
     // All of them is a day view, for now.
@@ -2853,80 +2823,48 @@ async function onCreated(booked?: { patientId: string; practitionerId: string; a
 }
 
 // --- Drag-to-move / drag-to-resize ---
-// Mutates the real appointment object in `appointments.value` live during
-// the drag rather than tracking a separate shadow position -- the existing
-// per-column layout functions (blocksForRoom/layoutForRoom/
-// layoutForRoomOnDay, timeToPx/durationToPx/columnStyle) already key off
-// an appointment's own starts_at/ends_at/room_id, so this gets a fully
-// WYSIWYG live preview (including realistic overlap-column behavior) for
-// free instead of a separate rendering path just for the dragged block.
-interface DragState {
-  apptId: string
-  mode: 'move' | 'resize'
-  pointerId: number
-  startClientX: number
-  startClientY: number
-  origStartsAt: string
-  origEndsAt: string
-  origRoomId: string | null
-  origClinicId: string | null
-  // The grid scrolls under a drag (the edge auto-scroll below, or the
-  // wheel), so the time is measured from where the pointer is in the grid,
-  // not on the screen.
-  startScrollTop: number
-  // Where in the grid the pointer went down, in px from its top: a drag is
-  // measured in minutes under the pointer, which in rows mode are not the
-  // same number of px in every hour.
-  startGridY: number
-  // The column the block was last over. Over the time gutter or a
-  // period-change strip there is no column, and the block stays where it was
-  // rather than jumping back to the day it came from.
-  lastCol: { roomId: string | null; dayKey: string; clinicId: string | null } | null
-}
-const dragState = ref<DragState | null>(null)
-// The row being dragged, held so a range load mid-drag (the drag went on to
-// the next week) keeps it on the grid: the new week's rows do not include it.
-let dragRow: AppointmentRow | null = null
-let dragLastX = 0
-let dragLastY = 0
-let dragRectsStale = false
-// Distinguishes "dragged" from "clicked" -- a pointerdown/pointerup pair
-// with no meaningful movement in between should still open the edit modal
-// like before, but the browser's own synthesized click after a real drag
-// must NOT reopen it. Reset by the click handler itself once consumed.
-const dragMoved = ref(false)
-let dragColumnRects: { roomId: string | null; dayKey: string; clinicId: string | null; rect: DOMRect }[] = []
-
+// The pointer mechanics, the live preview and carrying a block past the edge
+// of the grid are composables/useCalendarDrag. Here: who may drag what, and
+// what a drop does (dropAppointment, below).
 function topsForView() {
   return viewMode.value === 'day' ? dayTops.value : weekTops.value
 }
-// How far a drag has gone, as a signed minute delta snapped to the slot:
-// the minutes under where the pointer is now less those under where it went
-// down. On a linear grid that is px / hourPx x 60, as it always was; in rows
-// mode a tall hour takes more px to cross than a short one, and the delta
-// follows the hour lines the pointer actually passes.
-function dragDeltaMinutes(startY: number, dy: number, tops: HourTops) {
-  const totalMin = gridMinuteAt(tops, startY + dy) - gridMinuteAt(tops, startY)
-  return Math.round(totalMin / SLOT_MIN.value) * SLOT_MIN.value
+function gridScroller() {
+  return document.querySelector<HTMLElement>('[data-cy=grid-scroller]')
 }
-function captureColumnRects() {
-  dragColumnRects = Array.from(document.querySelectorAll<HTMLElement>('[data-cal-col]')).map((el) => ({
+function readGridColumns() {
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-cal-col]')).map((el) => ({
     roomId: el.dataset.roomId ? roomOfColumn(el.dataset.roomId) : null,
     clinicId: el.dataset.clinicId || store.currentClinicId,
     dayKey: el.dataset.dayKey || toDateKey(anchorDate.value),
     rect: el.getBoundingClientRect(),
   }))
 }
-function columnAtPoint(x: number, y: number) {
-  if (dragRectsStale) {
-    captureColumnRects()
-    dragRectsStale = false
-  }
-  return dragColumnRects.find((c) => x >= c.rect.left && x <= c.rect.right && y >= c.rect.top && y <= c.rect.bottom)
-}
-function gridScroller() {
-  return document.querySelector<HTMLElement>('[data-cy=grid-scroller]')
-}
+const {
+  state: dragState,
+  moved: dragMoved,
+  periodEdge: dragPeriodEdge,
+  stripBox: dragStripBox,
+  stripStyle: dragStripStyle,
+  start: startDrag,
+  keepDraggedRow,
+  holdRow: holdDraggedRow,
+} = useCalendarDrag<AppointmentRow>({
+  rows: () => appointments.value,
+  tops: topsForView,
+  slotMin: () => SLOT_MIN.value,
+  scroller: gridScroller,
+  headerPx: () => (viewMode.value === 'day' ? dayHeaderPx.value : weekHeaderPx.value),
+  readColumns: readGridColumns,
+  currentClinicId: () => store.currentClinicId,
+  periodDays: () => (viewMode.value === 'day' ? 1 : 7),
+  turnPeriod: stepDate,
+  // Read before the drag starts: once it has, the scale is the held one.
+  onStart: () => (heldTops = rowsMode.value ? topsForView() : null),
+  onMoved: () => closeHoverCardNow(),
+  onDrop: (s) => dropAppointment(s),
+  keepAfterDrop: (row) => pendingReschedule.value?.appointmentId === row.id,
+})
 
 function startAppointmentDrag(appt: AppointmentRow, mode: 'move' | 'resize', e: PointerEvent) {
   // Pressing on a visit is the start of a move or a click, never a request
@@ -2934,252 +2872,13 @@ function startAppointmentDrag(appt: AppointmentRow, mode: 'move' | 'resize', e: 
   // carried hid the very slots it was being carried to.
   if (e.pointerType === 'mouse' && e.button === 0) closeHoverCardNow()
   if (appt.status !== 'booked' || readOnly.value) return
-  // A right or middle click is not a drag, and a second finger landing while
-  // one block is being dragged does not take the drag over: it used to
-  // replace the drag state mid-move, leaving the first block drawn wherever
-  // it had got to, neither saved nor put back.
+  // A right or middle click is not a drag.
   if (e.pointerType === 'mouse' && e.button !== 0) return
-  if (dragState.value) return
   // A slot click while reschedule-mode is active (see startReschedule below)
   // is what moves the appointment now -- starting an unrelated drag on some
   // other block mid-pick would just be confusing.
   if (picking.value) return
-  e.stopPropagation()
-  // Read before the drag starts: once it has, the scale is the held one.
-  heldTops = rowsMode.value ? topsForView() : null
-  dragState.value = {
-    apptId: appt.id,
-    mode,
-    pointerId: e.pointerId,
-    startClientX: e.clientX,
-    startClientY: e.clientY,
-    origStartsAt: appt.starts_at,
-    origEndsAt: appt.ends_at,
-    origRoomId: appt.room_id,
-    origClinicId: appt.clinic_id ?? store.currentClinicId,
-    startScrollTop: gridScroller()?.scrollTop ?? 0,
-    startGridY: 0,
-    lastCol: null,
-  }
-  dragRow = appt
-  dragLastX = e.clientX
-  dragLastY = e.clientY
-  dragMoved.value = false
-  captureColumnRects()
-  dragRectsStale = false
-  // Every column starts at the grid's top, so any of them says where it is.
-  const col = dragColumnRects[0]
-  if (col && dragState.value) dragState.value.startGridY = e.clientY - col.rect.top
-  window.addEventListener('pointermove', onAppointmentDragMove)
-  window.addEventListener('pointerup', onAppointmentDragEnd)
-  window.addEventListener('pointercancel', onAppointmentDragCancel)
-  window.addEventListener('blur', abortAppointmentDrag)
-  window.addEventListener('keydown', onAppointmentDragKeydown)
-  // Capture: the grid's own scroller does not bubble its scroll to window.
-  window.addEventListener('scroll', onDragScroll, true)
-}
-
-function stopListeningForDrag() {
-  window.removeEventListener('pointermove', onAppointmentDragMove)
-  window.removeEventListener('pointerup', onAppointmentDragEnd)
-  window.removeEventListener('pointercancel', onAppointmentDragCancel)
-  window.removeEventListener('blur', abortAppointmentDrag)
-  window.removeEventListener('keydown', onAppointmentDragKeydown)
-  window.removeEventListener('scroll', onDragScroll, true)
-  stopDragEdges()
-}
-
-function onDragScroll() {
-  if (!dragState.value) return
-  dragRectsStale = true
-  if (dragMoved.value) applyDrag()
-}
-
-// --- Carrying a block past what is on screen ---
-// The grid is taller than the window (see DAY_HOUR_PX_MIN), and a visit
-// often has to go to another week. Holding a dragged block near the top or
-// bottom of the grid scrolls it; holding it over the strip at either side
-// turns to the previous or next week (day, in Day view). Each waits a moment
-// first, so passing through on the way somewhere else does neither.
-const EDGE_SCROLL_ZONE_PX = 36
-const EDGE_SCROLL_DWELL_MS = 200
-const PERIOD_STRIP_PX = 32
-// The left strip sits just past the hour labels, which say where the block
-// is going and are not to be covered; the pointer over the labels counts too.
-const TIME_GUTTER_PX = 58
-const PERIOD_DWELL_MS = 650
-const PERIOD_REPEAT_MS = 1100
-let edgeScrollRaf = 0
-let edgeScrollSince = 0
-let periodTimer: ReturnType<typeof setTimeout> | null = null
-// Which strip the pointer is holding over, for its highlight.
-const dragPeriodEdge = ref<-1 | 1 | null>(null)
-// Where the strips are drawn: the visible part of the grid, below its header.
-const dragStripBox = ref<{ top: number; bottom: number; left: number; right: number } | null>(null)
-
-function gridHeaderPx() {
-  return viewMode.value === 'day' ? dayHeaderPx.value : weekHeaderPx.value
-}
-function measureStripBox() {
-  const el = gridScroller()
-  if (!el) return null
-  const r = el.getBoundingClientRect()
-  // clientWidth leaves the vertical scrollbar out of the right strip.
-  return { top: r.top + gridHeaderPx(), bottom: r.top + el.clientHeight, left: r.left, right: r.left + el.clientWidth }
-}
-function stopDragEdges() {
-  if (edgeScrollRaf) cancelAnimationFrame(edgeScrollRaf)
-  edgeScrollRaf = 0
-  edgeScrollSince = 0
-  if (periodTimer) clearTimeout(periodTimer)
-  periodTimer = null
-  dragPeriodEdge.value = null
-  dragStripBox.value = null
-}
-function edgeScrollTick() {
-  edgeScrollRaf = 0
-  const el = gridScroller()
-  const box = dragStripBox.value
-  if (!el || !box || !dragState.value) return
-  const y = dragLastY
-  const topZone = box.top + EDGE_SCROLL_ZONE_PX
-  const bottomZone = box.bottom - EDGE_SCROLL_ZONE_PX
-  const depth = y < topZone ? y - topZone : y > bottomZone ? y - bottomZone : 0
-  if (!depth) {
-    edgeScrollSince = 0
-    return
-  }
-  const now = performance.now()
-  if (!edgeScrollSince) edgeScrollSince = now
-  if (now - edgeScrollSince >= EDGE_SCROLL_DWELL_MS) {
-    // Faster the deeper into the zone, up to ~16px a frame.
-    const step = Math.sign(depth) * Math.min(16, 3 + Math.abs(depth) / 3)
-    const before = el.scrollTop
-    el.scrollTop += step
-    if (el.scrollTop === before) return // at the top or bottom already
-  }
-  edgeScrollRaf = requestAnimationFrame(edgeScrollTick)
-}
-function updateDragEdges() {
-  const s = dragState.value
-  if (!s || !dragMoved.value) return
-  if (!dragStripBox.value) dragStripBox.value = measureStripBox()
-  const box = dragStripBox.value
-  if (!box) return
-  if (!edgeScrollRaf) edgeScrollRaf = requestAnimationFrame(edgeScrollTick)
-  // A resize stays on its own day; only a move changes period.
-  const inStrip = dragLastY >= box.top && dragLastY <= box.bottom
-  const edge: -1 | 1 | null = s.mode !== 'move' || !inStrip ? null : dragLastX <= box.left + TIME_GUTTER_PX + PERIOD_STRIP_PX ? -1 : dragLastX >= box.right - PERIOD_STRIP_PX ? 1 : null
-  if (edge === dragPeriodEdge.value) return
-  dragPeriodEdge.value = edge
-  if (periodTimer) clearTimeout(periodTimer)
-  periodTimer = null
-  if (edge) periodTimer = setTimeout(() => turnPeriodWhileDragging(edge), PERIOD_DWELL_MS)
-}
-function turnPeriodWhileDragging(dir: -1 | 1) {
-  periodTimer = null
-  const s = dragState.value
-  if (!s || dragPeriodEdge.value !== dir) return
-  // The block lands on the same weekday and room of the period it is
-  // carried into, until the pointer finds a column there.
-  if (s.lastCol) {
-    const [y, m, d] = s.lastCol.dayKey.split('-').map(Number)
-    s.lastCol = { ...s.lastCol, dayKey: toDateKey(addDays(new Date(y, m - 1, d), viewMode.value === 'day' ? dir : dir * 7)) }
-  }
-  stepDate(dir)
-  nextTick(() => {
-    dragRectsStale = true
-    applyDrag()
-  })
-  // Still holding there: keep turning.
-  periodTimer = setTimeout(() => turnPeriodWhileDragging(dir), PERIOD_REPEAT_MS)
-}
-// A range load while a block is being carried keeps that block: it is the
-// live row the drag is moving, wherever it has got to. So does one landing
-// while the drop's reschedule dialog is up (dragRow is kept for exactly
-// that): the next week's rows can arrive after the release.
-function keepDraggedRow(rows: AppointmentRow[]) {
-  const row = dragState.value || (dragRow && pendingReschedule.value?.appointmentId === dragRow.id) ? dragRow : null
-  if (!row) return rows
-  const i = rows.findIndex((a) => a.id === row.id)
-  if (i >= 0) rows[i] = row
-  else rows.push(row)
-  return rows
-}
-
-// A drag that ends any way other than a release on the grid puts the block
-// back where it was. On the iPad the browser takes a finger that starts on a
-// block and moves as a scroll, and says so with pointercancel, never
-// pointerup: the block stayed drawn a slot or two away from its real time
-// until the next reload, and the stale "moved" flag swallowed the next tap
-// on any block. Switching apps mid-drag (blur) and Escape end it the same way.
-function abortAppointmentDrag() {
-  const s = dragState.value
-  stopListeningForDrag()
-  dragRow = null
-  if (!s) return
-  dragState.value = null
-  const appt = appointments.value.find((a) => a.id === s.apptId)
-  if (appt) {
-    appt.starts_at = s.origStartsAt
-    appt.ends_at = s.origEndsAt
-    appt.room_id = s.origRoomId
-    appt.clinic_id = s.origClinicId
-  }
-  dragMoved.value = false
-}
-function onAppointmentDragCancel(e: PointerEvent) {
-  if (dragState.value && e.pointerId === dragState.value.pointerId) abortAppointmentDrag()
-}
-function onAppointmentDragKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') abortAppointmentDrag()
-}
-onBeforeUnmount(stopListeningForDrag)
-
-function onAppointmentDragMove(e: PointerEvent) {
-  const s = dragState.value
-  if (!s || e.pointerId !== s.pointerId) return
-  dragLastX = e.clientX
-  dragLastY = e.clientY
-  if (!dragMoved.value) {
-    if (Math.abs(e.clientX - s.startClientX) < 5 && Math.abs(e.clientY - s.startClientY) < 5) return
-    dragMoved.value = true
-    closeHoverCardNow()
-  }
-  applyDrag()
-  updateDragEdges()
-}
-
-// Puts the dragged block where the pointer (and the grid's scroll) says.
-function applyDrag() {
-  const s = dragState.value
-  if (!s) return
-  const appt = appointments.value.find((a) => a.id === s.apptId)
-  if (!appt) return
-  const scrolled = (gridScroller()?.scrollTop ?? s.startScrollTop) - s.startScrollTop
-  const deltaMin = dragDeltaMinutes(s.startGridY, dragLastY - s.startClientY + scrolled, topsForView())
-
-  if (s.mode === 'resize') {
-    const newEnd = new Date(new Date(s.origEndsAt).getTime() + deltaMin * 60000)
-    const minEnd = new Date(new Date(s.origStartsAt).getTime() + SLOT_MIN.value * 60000)
-    appt.ends_at = (newEnd < minEnd ? minEnd : newEnd).toISOString()
-  } else {
-    const newStart = new Date(new Date(s.origStartsAt).getTime() + deltaMin * 60000)
-    const durationMs = new Date(s.origEndsAt).getTime() - new Date(s.origStartsAt).getTime()
-    const over = columnAtPoint(dragLastX, dragLastY)
-    if (over) s.lastCol = { roomId: over.roomId, dayKey: over.dayKey, clinicId: over.clinicId }
-    const col = s.lastCol
-    let finalStart = newStart
-    if (col) {
-      appt.room_id = col.roomId
-      // Dropped in another clinic's column (all clinics on screen): that clinic's now.
-      appt.clinic_id = col.clinicId
-      const [y, m, d] = col.dayKey.split('-').map(Number)
-      finalStart = new Date(y, m - 1, d, newStart.getHours(), newStart.getMinutes(), 0, 0)
-    }
-    appt.starts_at = finalStart.toISOString()
-    appt.ends_at = new Date(finalStart.getTime() + durationMs).toISOString()
-  }
+  startDrag(appt, mode, e)
 }
 
 interface PendingReschedule {
@@ -3315,7 +3014,7 @@ function cancelRescheduleMode() {
   reschedulingAppointment.value = null
 }
 
-// Builds the exact same PendingReschedule shape onAppointmentDragEnd does,
+// Builds the exact same PendingReschedule shape dropAppointment does,
 // from a slot click instead of a drag. `day`/`time`/`roomId` come from
 // whichever grid the user clicked in (Day or Week view, any date). If the
 // appointment being moved happens to also be in the currently-loaded range
@@ -3387,17 +3086,8 @@ function placeRescheduled(src: ReschedulingAppointment, newStartsAt: Date, newEn
   reschedulingAppointment.value = null
 }
 
-async function onAppointmentDragEnd(e: PointerEvent) {
-  const s = dragState.value
-  // Another finger lifting is not the end of this drag. The listeners used to
-  // come off first, so it ended the drag without saving or reverting it.
-  if (s && e.pointerId !== s.pointerId) return
-  stopListeningForDrag()
-  dragRow = null
-  if (!s) return
-  dragState.value = null
-  if (!dragMoved.value) return
-
+// A block let go somewhere new (useCalendarDrag has already put it there).
+async function dropAppointment(s: CalendarDragState) {
   const appt = appointments.value.find((a) => a.id === s.apptId)
   if (!appt) return
   const orig = { starts_at: s.origStartsAt, ends_at: s.origEndsAt, room_id: s.origRoomId, clinic_id: s.origClinicId }
@@ -3435,7 +3125,7 @@ async function onAppointmentDragEnd(e: PointerEvent) {
       saveInPlace(appt!.id, { ends_at: next.ends_at, room_id: next.room_id, ...(movesClinic ? { clinic_id: next.clinic_id! } : {}) }, revert)
       return
     }
-    dragRow = appt!
+    holdDraggedRow(appt!)
     pendingReschedule.value = {
       appointmentId: appt!.id,
       patientId: appt!.patient_id,
@@ -3461,7 +3151,7 @@ async function onAppointmentDragEnd(e: PointerEvent) {
 function cancelReschedule() {
   pendingReschedule.value?.revert()
   pendingReschedule.value = null
-  dragRow = null
+  holdDraggedRow(null)
 }
 
 async function confirmReschedule(payload: { reasonId: string | null; note: string; applyFee: boolean; resendConfirmation: boolean }) {
@@ -3523,7 +3213,7 @@ async function confirmReschedule(payload: { reasonId: string | null; note: strin
   }
 
   pendingReschedule.value = null
-  dragRow = null
+  holdDraggedRow(null)
   // Reschedule-mode moves can land on a day/week that isn't the one already
   // loaded into `appointments.value` (drag-and-drop moves never leave the
   // loaded range, so this was a no-op for that flow before) -- reloading
@@ -4221,7 +3911,6 @@ const rangeIncludesToday = computed(() => {
 // opening anything. The patient stays marked when the pointer leaves the
 // visit, so it can go up and read the row, until another visit is hovered or
 // the row's × is pressed.
-const { wide: calendarWide, toggleWide: toggleCalendarWide } = useCalendarWide()
 // Shown expanded or not: with the full menu it is the only way to see when a
 // hovered patient comes back without opening anything, and a clinic that
 // never presses "Expand" lost it entirely.
@@ -4419,286 +4108,57 @@ function showNowLineOn(day: Date) {
       </template>
     </header>
 
-    <!-- Tablets and computers: one 48px row. The date (which opens a mini
-         month), the view, whose agenda, then the day's people, display and
-         less-used actions behind icons, and the one main action. It used to
-         be a header, a row of practitioner tabs and a row of counts -- about
-         150px over the grid, and a 238px column beside it. The counts are in
-         the strip under the grid now; the column's contents are in the
-         popovers here and the "Today" drawer. -->
+    <!-- Tablets and computers: one 48px row (components/calendar/Toolbar.vue). -->
     <!-- The page's headings, for a screen reader's outline: the toolbar has
          no visible title (the sidebar already says where you are), and the
          flow tracker's h2s are in a drawer that starts closed. -->
     <h1 class="sr-only">{{ t('Calendar', 'Calendario') }}</h1>
     <h2 class="sr-only" data-cy="calendar-range-heading">{{ rangeLabel }}</h2>
-    <header class="hidden h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:flex lg:px-5 xl:gap-3 touch:h-[60px]" data-cy="calendar-toolbar">
-      <!-- The arrows and "Today" come first, and never move. With the date
-           in front of them, every change in its length ("23 nov – 27 nov",
-           then "30 nov – 4 dic") slid them sideways under the pointer, so
-           the next press of ‹ missed. "Today" is always there, greyed while
-           today is on screen, instead of appearing and pushing the rest of
-           the row along; the date follows in a slot of fixed width for the
-           same reason. -->
-      <button
-        type="button"
-        data-cy="calendar-wide"
-        :aria-pressed="calendarWide"
-        :aria-label="t('Expand calendar', 'Ampliar calendario')"
-        :title="calendarWide ? t('Back to the full menu', 'Volver al menú completo') : t('Expand the calendar: fold the menu', 'Ampliar el calendario: plegar el menú')"
-        class="hidden h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-normal lg:flex touch:h-11"
-        :class="calendarWide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
-        @click="toggleCalendarWide"
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M6 2.5v11" /><path :d="calendarWide ? 'M10.5 6.5L9 8l1.5 1.5' : 'M9 6.5L10.5 8L9 9.5'" /></svg>
-        <span class="hidden 2xl:inline">{{ calendarWide ? t('Full menu', 'Menú completo') : t('Expand', 'Ampliar') }}</span>
-      </button>
-
-      <div class="relative flex shrink-0 items-center gap-0.5" data-pop="date">
-        <button type="button" data-cy="calendar-prev" :aria-label="t('Previous', 'Anterior')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11" @click="stepDate(-1)">
-          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <button type="button" data-cy="calendar-next" :aria-label="t('Next', 'Siguiente')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11" @click="stepDate(1)">
-          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <button
-          type="button"
-          data-cy="calendar-today"
-          :disabled="rangeIncludesToday"
-          class="h-8 rounded-ctlSm px-2.5 text-[12.5px] font-normal text-ink-600 enabled:hover:bg-surface-subtle enabled:hover:text-ink-900 disabled:cursor-default disabled:text-ink-faint touch:h-11"
-          @click="goToday"
-        >
-          {{ t('Today', 'Hoy') }}
-        </button>
-        <button
-          type="button"
-          data-cy="calendar-date-picker"
-          :aria-expanded="openPop === 'date'"
-          :aria-label="t(`Pick a date: ${rangeLabel}`, `Elegir fecha: ${rangeLabel}`)"
-          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[18px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle 2xl:min-w-[15rem] touch:h-11"
-          :class="openPop === 'date' ? 'bg-surface-subtle' : ''"
-          @click="togglePop('date')"
-        >
-          <span class="hidden whitespace-nowrap first-letter:uppercase xl:inline">{{ rangeLabel }}</span>
-          <span class="whitespace-nowrap first-letter:uppercase xl:hidden">{{ rangeLabelShort }}</span>
-          <span v-if="viewMode === 'day' && isTodayShown" class="rounded-pill bg-brand-tint px-[7px] py-[3px] text-[11px] font-normal leading-none tracking-normal text-brand-text">{{ t('Today', 'Hoy') }}</span>
-          <svg width="10" height="7" viewBox="0 0 11 7" fill="none" class="text-ink-faint" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <div v-if="openPop === 'date'" class="absolute left-0 top-[calc(100%+6px)] z-40 w-[252px] rounded-card border border-line bg-surface p-3 shadow-popover">
-          <CalendarMiniMonth :selected="anchorDate" @pick="(d: Date) => { anchorDate = d; openPop = null }" />
-        </div>
-      </div>
-
-      <!-- The view and "Calendario | Lista" in one menu (canvas C, 6 Dec
-           2026): the button says what is on screen ("Semana", "Semana ·
-           Lista"), the menu holds both choices. A month has no list. -->
-      <div class="relative shrink-0" data-pop="view">
-        <button
-          type="button"
-          data-cy="calendar-view"
-          :data-view="viewMode"
-          aria-haspopup="menu"
-          :aria-expanded="openPop === 'view'"
-          :aria-label="t(`View: ${viewButtonLabel}`, `Vista: ${viewButtonLabel}`)"
-          class="flex h-8 items-center gap-2 whitespace-nowrap rounded-ctl pl-3 pr-2.5 text-[12.5px] font-normal touch:h-11"
-          :class="openPop === 'view' ? 'bg-brand-tint text-brand-text' : 'text-ink-700 hover:bg-surface-subtle hover:text-ink-900'"
-          @click="togglePop('view')"
-        >
-          {{ viewButtonLabel }}
-          <svg width="9" height="6" viewBox="0 0 11 7" fill="none" class="text-ink-muted" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <div v-if="openPop === 'view'" role="menu" class="absolute left-0 top-[calc(100%+6px)] z-40 w-52 rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="calendar-view-menu">
-          <button
-            v-for="v in viewOptions"
-            :key="v.key"
-            type="button"
-            role="menuitemradio"
-            :aria-checked="viewMode === v.key"
-            :data-cy="`calendar-view-${v.key}`"
-            class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
-            :class="viewMode === v.key ? 'font-semibold text-brand-text' : 'text-ink-900'"
-            @click="pickView(v.key)"
-          >
-            <span class="w-3.5 shrink-0" aria-hidden="true">{{ viewMode === v.key ? '✓' : '' }}</span>{{ v.label }}
-          </button>
-          <template v-if="viewMode !== 'month'">
-            <div class="my-1 h-px bg-line-divider" />
-            <button
-              v-for="v in ([[false, t('Calendar', 'Calendario')], [true, t('List', 'Lista')]] as const)"
-              :key="String(v[0])"
-              type="button"
-              role="menuitemradio"
-              :aria-checked="listMode === v[0]"
-              :data-cy="v[0] ? 'calendar-show-list' : 'calendar-show-grid'"
-              class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
-              :class="listMode === v[0] ? 'font-semibold text-brand-text' : 'text-ink-900'"
-              @click="pickListMode(v[0])"
-            >
-              <span class="w-3.5 shrink-0" aria-hidden="true">{{ listMode === v[0] ? '✓' : '' }}</span>{{ v[1] }}
-            </button>
-          </template>
-        </div>
-      </div>
-
-      <!-- «Clínica» (canvas NNCbALrp…, option A, 11 Dec 2026): the clinic
-           on screen, or «Todas las clínicas» last. Only for an account with
-           several clinics, to someone who reaches several of them. -->
-      <div v-if="clinicMenuShown && !isPhone" class="relative shrink-0" data-pop="clinic">
-        <button
-          type="button"
-          data-cy="calendar-clinic"
-          :data-all="allClinicsOn || undefined"
-          aria-haspopup="menu"
-          :aria-expanded="openPop === 'clinic'"
-          :aria-label="t(`Clinic: ${clinicButtonLabel}`, `Clínica: ${clinicButtonLabel}`)"
-          class="flex h-8 max-w-[220px] items-center gap-2 whitespace-nowrap rounded-ctl pl-3 pr-2.5 text-[12.5px] font-normal touch:h-11"
-          :class="openPop === 'clinic' ? 'bg-brand-tint text-brand-text' : 'text-ink-700 hover:bg-surface-subtle hover:text-ink-900'"
-          @click="togglePop('clinic')"
-        >
-          <span class="truncate">{{ clinicButtonLabel }}</span>
-          <svg width="9" height="6" viewBox="0 0 11 7" fill="none" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <div v-if="openPop === 'clinic'" role="menu" class="absolute left-0 top-[calc(100%+6px)] z-40 w-64 rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="calendar-clinic-menu">
-          <button
-            v-for="c in calendarClinics"
-            :key="c.id"
-            type="button"
-            role="menuitemradio"
-            :aria-checked="!allClinicsOn && store.currentClinicId === c.id"
-            data-cy="calendar-clinic-option"
-            :data-clinic-id="c.id"
-            class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
-            :class="!allClinicsOn && store.currentClinicId === c.id ? 'font-semibold text-brand-text' : 'text-ink-900'"
-            @click="pickCalendarClinic(c.id)"
-          >
-            <span class="w-3.5 shrink-0" aria-hidden="true">{{ !allClinicsOn && store.currentClinicId === c.id ? '✓' : '' }}</span><span class="truncate">{{ c.name }}</span>
-          </button>
-          <div class="my-1 h-px bg-line-divider" />
-          <button
-            type="button"
-            role="menuitemradio"
-            :aria-checked="allClinicsOn"
-            data-cy="calendar-clinic-all"
-            class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
-            :class="allClinicsOn ? 'font-semibold text-brand-text' : 'text-ink-900'"
-            @click="pickCalendarClinic(null)"
-          >
-            <span class="w-3.5 shrink-0" aria-hidden="true">{{ allClinicsOn ? '✓' : '' }}</span>{{ t('All clinics', 'Todas las clínicas') }}
-          </button>
-          <p v-if="viewMode !== 'day' || listMode" class="px-3.5 pb-2 pt-0.5 text-[12px] leading-[17px] text-ink-muted">{{ t('All clinics opens the day view.', 'Todas las clínicas abre la vista de día.') }}</p>
-        </div>
-      </div>
-
-      <!-- Whose agenda: the whole clinic, one practitioner, or the visits
-           with nobody. A drop-down, so any number of practitioners fits
-           (CalendarPractitionerPicker). -->
-      <template v-if="!isPhone">
-        <div v-if="!referenceLoaded" data-cy="practitioner-tabs-loading" class="flex min-w-0 items-center overflow-hidden" aria-busy="true">
-          <UiSkeleton class="h-8 w-40 shrink-0 rounded-ctl" />
-        </div>
-        <CalendarPractitionerPicker
-          v-else-if="clinicTeamMembers.length > 0"
-          v-model="practitionerFilter"
-          :members="clinicTeamMembers"
-          :labels="badgeLabels"
-          :all-value="ALL_PRACTITIONERS"
-          :unassigned-value="UNASSIGNED_PRACTITIONER"
-        />
-      </template>
-
-      <span class="grow" />
-
-      <span v-if="readOnly" class="inline-flex h-7 shrink-0 items-center rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text" data-cy="calendar-read-only">{{ t('Read-only', 'Solo lectura') }}</span>
-
-      <span class="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden="true" />
-
-      <!-- Two icons share the right edge, one panel at a time (canvas
-           BTohGB4f, 8 Dec 2026): the cash close, and the "Today" drawer.
-           Their tooltips (plugins/tooltip.client.ts) carry what the
-           buttons used to spell out. -->
-      <button
-        v-if="can('payments_allocate') && !showList && !isPhone && !stripPatient"
-        type="button"
-        data-cy="calendar-cash-toggle"
-        :aria-expanded="showCashSide"
-        :aria-label="cashToggleLabel"
-        :title="cashToggleLabel"
-        class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-        :class="showCashSide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
-        @click="toggleCashSide"
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
-        <span v-if="cashNeedsLooking" class="absolute right-1 top-1 h-[7px] w-[7px] rounded-full border-[1.5px] border-surface bg-warning-accent" data-cy="calendar-cash-dot" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        data-cy="calendar-today-toggle"
-        aria-controls="calendar-today"
-        :aria-expanded="todayOpen"
-        :aria-label="todayToggleLabel"
-        :title="todayToggleLabel"
-        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-        :class="todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
-        @click="toggleToday"
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg>
-      </button>
-
-      <button
-          type="button"
-          data-cy="calendar-display"
-          :aria-expanded="settingsPanelOpen"
-          aria-haspopup="dialog"
-          :aria-label="t('Calendar settings', 'Ajustes del calendario')"
-          :title="t('Calendar settings', 'Ajustes del calendario')"
-          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-          :class="settingsPanelOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
-          @click="openPop = null; settingsPanelOpen = true"
-        >
-          <!-- The same drawing as the sidebar's "Ajustes" (utils/navIcons.ts). -->
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="SETTINGS_ICON_PATH" /></svg>
-        </button>
-
-      <div v-if="!readOnly || can('payments_allocate')" class="relative shrink-0" data-pop="more">
-        <button
-          type="button"
-          data-cy="calendar-more"
-          aria-haspopup="menu"
-          :aria-expanded="openPop === 'more'"
-          :aria-label="t('More actions', 'Más acciones')"
-          :title="t('More actions', 'Más acciones')"
-          class="flex h-8 w-8 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-          :class="openPop === 'more' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
-          @click="togglePop('more')"
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="13" cy="8" r="1.3" /></svg>
-        </button>
-        <div v-if="openPop === 'more'" role="menu" class="absolute right-0 top-[calc(100%+6px)] z-40 w-60 rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="calendar-more-menu">
-          <template v-if="!readOnly">
-            <button type="button" role="menuitem" data-cy="block-time-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => openBlockCreateModal())">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" class="text-ink-faint" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M4.2 11.8l7.6-7.6" /></svg>
-              {{ t('Block time', 'Bloquear horario') }}
-            </button>
-            <button type="button" role="menuitem" data-cy="absence-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => (absenceOpen = true))">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" class="text-ink-faint" aria-hidden="true"><circle cx="8" cy="5.5" r="2.7" /><path d="M2.8 14c.6-2.6 2.6-4 5.2-4s4.6 1.4 5.2 4" /></svg>
-              {{ t('Unplanned absence', 'Ausencia imprevista') }}
-            </button>
-            <button type="button" role="menuitem" data-cy="new-class-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => (newClassOpen = true))">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" class="text-ink-faint" aria-hidden="true"><circle cx="5.6" cy="6" r="2.2" /><circle cx="11.2" cy="6.6" r="1.7" /><path d="M1.8 13c.4-2 1.8-3.2 3.8-3.2S9 11 9.4 13M10.6 10.2c1.8 0 3 .9 3.5 2.6" /></svg>
-              {{ t('New group session', 'Nueva sesión en grupo') }}
-            </button>
-          </template>
-          <div v-if="!readOnly && can('payments_allocate')" class="my-1 h-px bg-line-divider" />
-          <button v-if="can('payments_allocate')" type="button" role="menuitem" data-cy="cash-shift-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => (cashShiftOpen = true))">
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" class="text-ink-faint" aria-hidden="true"><rect x="1.8" y="4" width="12.4" height="8" rx="1.6" /><circle cx="8" cy="8" r="1.7" /></svg>
-            {{ t('Cash shift', 'Turno de caja') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- No "+ Nueva cita" here since 5 Dec 2026: the top bar's "+" is on
-      every screen, this one included, and its "Nueva cita" opens this
-      calendar's panel in place (useNewAppointmentHandler below). -->
-    </header>
+    <CalendarToolbar
+      v-model:practitioner="practitionerFilter"
+      :range-label="rangeLabel"
+      :range-label-short="rangeLabelShort"
+      :range-includes-today="rangeIncludesToday"
+      :is-today-shown="isTodayShown"
+      :anchor-date="anchorDate"
+      :view-mode="viewMode"
+      :view-options="viewOptions"
+      :view-button-label="viewButtonLabel"
+      :list-mode="listMode"
+      :clinic-menu="clinicMenuShown && !isPhone"
+      :clinics="calendarClinics"
+      :current-clinic-id="store.currentClinicId"
+      :all-clinics-on="allClinicsOn"
+      :clinic-button-label="clinicButtonLabel"
+      :practitioner-picker="!isPhone"
+      :reference-loaded="referenceLoaded"
+      :members="clinicTeamMembers"
+      :labels="badgeLabels"
+      :all-value="ALL_PRACTITIONERS"
+      :unassigned-value="UNASSIGNED_PRACTITIONER"
+      :read-only="readOnly"
+      :can-cash="can('payments_allocate')"
+      :cash-toggle="can('payments_allocate') && !showList && !isPhone && !stripPatient"
+      :cash-open="showCashSide"
+      :cash-label="cashToggleLabel"
+      :cash-dot="cashNeedsLooking"
+      :today-open="todayOpen"
+      :today-label="todayToggleLabel"
+      :settings-open="settingsPanelOpen"
+      @step="stepDate"
+      @today="goToday"
+      @pick-date="(d: Date) => (anchorDate = d)"
+      @pick-view="pickView"
+      @pick-list-mode="pickListMode"
+      @pick-clinic="pickCalendarClinic"
+      @toggle-cash="toggleCashSide"
+      @toggle-today="toggleToday"
+      @open-settings="settingsPanelOpen = true"
+      @block-time="openBlockCreateModal()"
+      @absence="absenceOpen = true"
+      @new-class="newClassOpen = true"
+      @cash-shift="cashShiftOpen = true"
+    />
 
     <!-- Booking for a patient (from their record, a plan or a lead): a
          passing state, so a strip of its own like rescheduling below,
@@ -5283,53 +4743,20 @@ function showNowLineOn(day: Date) {
                     </template>
                   </template>
 
-                  <template v-for="r in [rangeSelectFor(toDateKey(anchorDate), col.id)]" :key="`range-${col.id}`">
-                    <div
-                      v-if="r"
-                      data-cy="range-select"
-                      class="pointer-events-none absolute left-1 right-1 z-[16] flex items-start rounded-tile border-2 border-brand bg-brand-tint/80 px-2.5 py-1 text-[12px] font-normal tabular-nums text-brand-text"
-                      :style="{ top: `${r.top + 1}px`, height: `${r.height - 3}px` }"
-                    >
-                      {{ r.label }}
-                    </div>
-                  </template>
                   <!-- With one row per place the free places are rows of their
                        own, so the hover, new-visit and gutter markers -- a
                        whole slot tall -- would only cover the visits beside
                        them; the new visit lights up its free place instead. -->
-                  <template v-for="g in [placesOn ? null : ghostFor(toDateKey(anchorDate), col.id)]" :key="`ghost-${col.id}`">
-                    <div
-                      v-if="g && g.free"
-                      data-cy="slot-ghost"
-                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center gap-1.5 rounded-tile border-2 border-brand bg-surface px-2.5 text-[13px] font-normal text-brand-text"
-                      :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
-                    >
-                      + {{ t(`Book ${g.label}`, `Reservar ${g.label}`) }}<span class="font-normal text-ink-muted"> · {{ t('Enter', 'Intro') }}</span>
-                    </div>
-                  </template>
-                  <template v-for="g in [dayCreateGhost(col.id)]" :key="`new-${col.id}`">
-                    <div
-                      v-if="g && !g.taken"
-                      data-cy="create-ghost"
-                      class="pointer-events-none absolute z-[15] flex items-center rounded-tile bg-brand px-2.5 text-[13px] font-semibold text-brand-on shadow-[0_0_0_3px_rgb(var(--color-brand-tint))]"
-                      :class="g.box ? '' : 'left-1 right-1'"
-                      :style="g.box ?? { top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
-                    >
-                      {{ t(`New appointment · ${g.label}`, `Nueva cita · ${g.label}`) }}
-                    </div>
-                  </template>
-                  <template v-for="g in [placesOn ? null : gutterMarkFor(toDateKey(anchorDate), col.id)]" :key="`gutter-${col.id}`">
-                    <div
-                      v-if="g"
-                      data-cy="gutter-ghost"
-                      :data-solid="g.solid || undefined"
-                      class="pointer-events-none absolute right-0.5 z-[15] flex items-center justify-center rounded-tile border-2 border-brand text-[13px] font-normal leading-none"
-                      :class="g.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
-                      :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px`, width: `${DAY_GUTTER_PX - 3}px` }"
-                    >
-                      +
-                    </div>
-                  </template>
+                  <CalendarColumnOverlays
+                    size="day"
+                    :tops="dayTops"
+                    :slot-min="SLOT_MIN"
+                    :range="rangeSelectFor(toDateKey(anchorDate), col.id)"
+                    :ghost="placesOn ? null : ghostFor(toDateKey(anchorDate), col.id)"
+                    :create="dayCreateGhost(col.id)"
+                    :gutter="placesOn ? null : gutterMarkFor(toDateKey(anchorDate), col.id)"
+                    :gutter-px="DAY_GUTTER_PX"
+                  />
                   </template>
                   <template v-for="r in [focusRectFor(toDateKey(anchorDate), col.id, dayTops)]" :key="`focus-${col.id}`">
                     <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0.5 right-0.5 z-[16] rounded-tile ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
@@ -5563,56 +4990,17 @@ function showNowLineOn(day: Date) {
                       </div>
                     </template>
 
-                    <template v-for="r in [rangeSelectFor(toDateKey(day), col.id)]" :key="`range-${toDateKey(day)}-${col.id}`">
-                      <div
-                        v-if="r"
-                        data-cy="range-select"
-                        class="pointer-events-none absolute left-0.5 right-0.5 z-[16] flex items-start overflow-hidden whitespace-nowrap rounded-tile border-2 border-brand bg-brand-tint/80 px-1 py-0.5 text-[11px] font-normal tabular-nums text-brand-text"
-                        :style="{ top: `${r.top}px`, height: `${r.height - 2}px` }"
-                      >
-                        {{ r.label }}
-                      </div>
-                    </template>
-                    <!-- A week column with several rooms is narrower than
-                         "+ 17:00", and cut to the column the time lost its
-                         last digit. So both markers are at least the column
-                         wide and grow past it to fit the time, over the
-                         neighbour's blocks (z-10); the last column grows
-                         leftwards to stay inside the grid. -->
-                    <template v-for="g in [ghostFor(toDateKey(day), col.id)]" :key="`ghost-${toDateKey(day)}-${col.id}`">
-                      <div
-                        v-if="g && g.free"
-                        data-cy="slot-ghost"
-                        class="pointer-events-none absolute z-[15] flex w-max min-w-[calc(100%-4px)] items-center whitespace-nowrap rounded-tile border-2 border-brand bg-surface px-1 tabular-nums text-[11px] font-normal text-brand-text"
-                        :class="di === visibleWeekDays.length - 1 && ci === dayColumns.length - 1 ? 'right-0.5' : 'left-0.5'"
-                        :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
-                      >
-                        + {{ g.label }}
-                      </div>
-                    </template>
-                    <template v-for="g in [createGhostFor(toDateKey(day), col.id)]" :key="`new-${toDateKey(day)}-${col.id}`">
-                      <div
-                        v-if="g && !g.taken"
-                        data-cy="create-ghost"
-                        class="pointer-events-none absolute z-[15] flex w-max min-w-[calc(100%-4px)] items-center whitespace-nowrap rounded-tile bg-brand px-1 tabular-nums text-[11px] font-normal text-brand-on"
-                        :class="di === visibleWeekDays.length - 1 && ci === dayColumns.length - 1 ? 'right-0.5' : 'left-0.5'"
-                        :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
-                      >
-                        {{ g.label }}
-                      </div>
-                    </template>
-                    <template v-for="g in [weekNarrow ? null : gutterMarkFor(toDateKey(day), col.id)]" :key="`gutter-${toDateKey(day)}-${col.id}`">
-                      <div
-                        v-if="g"
-                        data-cy="gutter-ghost"
-                        :data-solid="g.solid || undefined"
-                        class="pointer-events-none absolute right-px z-[15] flex items-center justify-center rounded-[4px] border-2 border-brand text-[11px] font-normal leading-none"
-                        :class="g.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
-                        :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px`, width: `${WEEK_GUTTER_PX - 2}px` }"
-                      >
-                        +
-                      </div>
-                    </template>
+                    <CalendarColumnOverlays
+                      size="week"
+                      :tops="weekTops"
+                      :slot-min="SLOT_MIN"
+                      :range="rangeSelectFor(toDateKey(day), col.id)"
+                      :ghost="ghostFor(toDateKey(day), col.id)"
+                      :create="createGhostFor(toDateKey(day), col.id)"
+                      :gutter="weekNarrow ? null : gutterMarkFor(toDateKey(day), col.id)"
+                      :gutter-px="WEEK_GUTTER_PX"
+                      :align-end="di === visibleWeekDays.length - 1 && ci === dayColumns.length - 1"
+                    />
                     </template>
                     <template v-for="r in [focusRectFor(toDateKey(day), col.id, weekTops)]" :key="`focus-${toDateKey(day)}-${col.id}`">
                       <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0 right-0 z-[16] rounded-tile ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
@@ -5852,7 +5240,7 @@ function showNowLineOn(day: Date) {
           side === -1 ? 'border-r' : 'border-l',
           dragPeriodEdge === side ? 'bg-brand text-brand-on' : 'bg-surface/80 text-ink-muted',
         ]"
-        :style="{ top: `${dragStripBox.top}px`, height: `${dragStripBox.bottom - dragStripBox.top}px`, left: `${side === -1 ? dragStripBox.left + TIME_GUTTER_PX : dragStripBox.right - PERIOD_STRIP_PX}px`, width: `${PERIOD_STRIP_PX}px` }"
+        :style="dragStripStyle(side)"
       >
         <UiChevron :dir="side === -1 ? 'left' : 'right'" />
         <span class="[writing-mode:vertical-rl]" :class="side === -1 ? 'rotate-180' : ''">

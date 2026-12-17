@@ -278,34 +278,6 @@ function toggleToday() {
   }
 }
 
-// The toolbar's popovers (the mini month, display and key, the less-used
-// actions). One open at a time; a press anywhere outside the one that is
-// open, or Escape, closes it. A press rather than an overlay, so the grid
-// underneath stays usable with a popover open.
-type CalendarPop = 'date' | 'view' | 'clinic' | 'more'
-const openPop = ref<CalendarPop | null>(null)
-function togglePop(pop: CalendarPop) {
-  openPop.value = openPop.value === pop ? null : pop
-}
-function fromToolbarMenu(action: () => void) {
-  openPop.value = null
-  action()
-}
-function onPopPointer(e: PointerEvent) {
-  const target = e.target as Element | null
-  if (openPop.value && !target?.closest?.(`[data-pop="${openPop.value}"]`)) openPop.value = null
-}
-function onPopKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && openPop.value) openPop.value = null
-}
-onMounted(() => {
-  document.addEventListener('pointerdown', onPopPointer, true)
-  document.addEventListener('keydown', onPopKey)
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onPopPointer, true)
-  document.removeEventListener('keydown', onPopKey)
-})
 // The phone header's "more" menu (view, cash shift, block time, the day's info).
 const phoneMenuOpen = ref(false)
 function phoneMenu(action: () => void) {
@@ -348,11 +320,9 @@ const viewButtonLabel = computed(() => {
 })
 function pickView(key: (typeof viewOptions.value)[number]['key']) {
   viewMode.value = key
-  openPop.value = null
 }
 function pickListMode(on: boolean) {
   listMode.value = on
-  openPop.value = null
 }
 onMounted(() => {
   try {
@@ -416,7 +386,6 @@ function clinicHoursOf(id: string | null | undefined) {
 }
 const clinicButtonLabel = computed(() => (allClinicsOn.value ? t('All clinics', 'Todas las clínicas') : (store.currentClinic?.name ?? '')))
 function pickCalendarClinic(id: string | null) {
-  openPop.value = null
   if (id === null) {
     allClinicsChosen.value = true
     // All of them is a day view, for now.
@@ -4324,7 +4293,6 @@ const rangeIncludesToday = computed(() => {
 // opening anything. The patient stays marked when the pointer leaves the
 // visit, so it can go up and read the row, until another visit is hovered or
 // the row's × is pressed.
-const { wide: calendarWide, toggleWide: toggleCalendarWide } = useCalendarWide()
 // Shown expanded or not: with the full menu it is the only way to see when a
 // hovered patient comes back without opening anything, and a clinic that
 // never presses "Expand" lost it entirely.
@@ -4522,286 +4490,57 @@ function showNowLineOn(day: Date) {
       </template>
     </header>
 
-    <!-- Tablets and computers: one 48px row. The date (which opens a mini
-         month), the view, whose agenda, then the day's people, display and
-         less-used actions behind icons, and the one main action. It used to
-         be a header, a row of practitioner tabs and a row of counts -- about
-         150px over the grid, and a 238px column beside it. The counts are in
-         the strip under the grid now; the column's contents are in the
-         popovers here and the "Today" drawer. -->
+    <!-- Tablets and computers: one 48px row (components/calendar/Toolbar.vue). -->
     <!-- The page's headings, for a screen reader's outline: the toolbar has
          no visible title (the sidebar already says where you are), and the
          flow tracker's h2s are in a drawer that starts closed. -->
     <h1 class="sr-only">{{ t('Calendar', 'Calendario') }}</h1>
     <h2 class="sr-only" data-cy="calendar-range-heading">{{ rangeLabel }}</h2>
-    <header class="hidden h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:flex lg:px-5 xl:gap-3 touch:h-[60px]" data-cy="calendar-toolbar">
-      <!-- The arrows and "Today" come first, and never move. With the date
-           in front of them, every change in its length ("23 nov – 27 nov",
-           then "30 nov – 4 dic") slid them sideways under the pointer, so
-           the next press of ‹ missed. "Today" is always there, greyed while
-           today is on screen, instead of appearing and pushing the rest of
-           the row along; the date follows in a slot of fixed width for the
-           same reason. -->
-      <button
-        type="button"
-        data-cy="calendar-wide"
-        :aria-pressed="calendarWide"
-        :aria-label="t('Expand calendar', 'Ampliar calendario')"
-        :title="calendarWide ? t('Back to the full menu', 'Volver al menú completo') : t('Expand the calendar: fold the menu', 'Ampliar el calendario: plegar el menú')"
-        class="hidden h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-normal lg:flex touch:h-11"
-        :class="calendarWide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
-        @click="toggleCalendarWide"
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M6 2.5v11" /><path :d="calendarWide ? 'M10.5 6.5L9 8l1.5 1.5' : 'M9 6.5L10.5 8L9 9.5'" /></svg>
-        <span class="hidden 2xl:inline">{{ calendarWide ? t('Full menu', 'Menú completo') : t('Expand', 'Ampliar') }}</span>
-      </button>
-
-      <div class="relative flex shrink-0 items-center gap-0.5" data-pop="date">
-        <button type="button" data-cy="calendar-prev" :aria-label="t('Previous', 'Anterior')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11" @click="stepDate(-1)">
-          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <button type="button" data-cy="calendar-next" :aria-label="t('Next', 'Siguiente')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11" @click="stepDate(1)">
-          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <button
-          type="button"
-          data-cy="calendar-today"
-          :disabled="rangeIncludesToday"
-          class="h-8 rounded-ctlSm px-2.5 text-[12.5px] font-normal text-ink-600 enabled:hover:bg-surface-subtle enabled:hover:text-ink-900 disabled:cursor-default disabled:text-ink-faint touch:h-11"
-          @click="goToday"
-        >
-          {{ t('Today', 'Hoy') }}
-        </button>
-        <button
-          type="button"
-          data-cy="calendar-date-picker"
-          :aria-expanded="openPop === 'date'"
-          :aria-label="t(`Pick a date: ${rangeLabel}`, `Elegir fecha: ${rangeLabel}`)"
-          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[18px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle 2xl:min-w-[15rem] touch:h-11"
-          :class="openPop === 'date' ? 'bg-surface-subtle' : ''"
-          @click="togglePop('date')"
-        >
-          <span class="hidden whitespace-nowrap first-letter:uppercase xl:inline">{{ rangeLabel }}</span>
-          <span class="whitespace-nowrap first-letter:uppercase xl:hidden">{{ rangeLabelShort }}</span>
-          <span v-if="viewMode === 'day' && isTodayShown" class="rounded-pill bg-brand-tint px-[7px] py-[3px] text-[11px] font-normal leading-none tracking-normal text-brand-text">{{ t('Today', 'Hoy') }}</span>
-          <svg width="10" height="7" viewBox="0 0 11 7" fill="none" class="text-ink-faint" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <div v-if="openPop === 'date'" class="absolute left-0 top-[calc(100%+6px)] z-40 w-[252px] rounded-card border border-line bg-surface p-3 shadow-popover">
-          <CalendarMiniMonth :selected="anchorDate" @pick="(d: Date) => { anchorDate = d; openPop = null }" />
-        </div>
-      </div>
-
-      <!-- The view and "Calendario | Lista" in one menu (canvas C, 6 Dec
-           2026): the button says what is on screen ("Semana", "Semana ·
-           Lista"), the menu holds both choices. A month has no list. -->
-      <div class="relative shrink-0" data-pop="view">
-        <button
-          type="button"
-          data-cy="calendar-view"
-          :data-view="viewMode"
-          aria-haspopup="menu"
-          :aria-expanded="openPop === 'view'"
-          :aria-label="t(`View: ${viewButtonLabel}`, `Vista: ${viewButtonLabel}`)"
-          class="flex h-8 items-center gap-2 whitespace-nowrap rounded-ctl pl-3 pr-2.5 text-[12.5px] font-normal touch:h-11"
-          :class="openPop === 'view' ? 'bg-brand-tint text-brand-text' : 'text-ink-700 hover:bg-surface-subtle hover:text-ink-900'"
-          @click="togglePop('view')"
-        >
-          {{ viewButtonLabel }}
-          <svg width="9" height="6" viewBox="0 0 11 7" fill="none" class="text-ink-muted" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <div v-if="openPop === 'view'" role="menu" class="absolute left-0 top-[calc(100%+6px)] z-40 w-52 rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="calendar-view-menu">
-          <button
-            v-for="v in viewOptions"
-            :key="v.key"
-            type="button"
-            role="menuitemradio"
-            :aria-checked="viewMode === v.key"
-            :data-cy="`calendar-view-${v.key}`"
-            class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
-            :class="viewMode === v.key ? 'font-semibold text-brand-text' : 'text-ink-900'"
-            @click="pickView(v.key)"
-          >
-            <span class="w-3.5 shrink-0" aria-hidden="true">{{ viewMode === v.key ? '✓' : '' }}</span>{{ v.label }}
-          </button>
-          <template v-if="viewMode !== 'month'">
-            <div class="my-1 h-px bg-line-divider" />
-            <button
-              v-for="v in ([[false, t('Calendar', 'Calendario')], [true, t('List', 'Lista')]] as const)"
-              :key="String(v[0])"
-              type="button"
-              role="menuitemradio"
-              :aria-checked="listMode === v[0]"
-              :data-cy="v[0] ? 'calendar-show-list' : 'calendar-show-grid'"
-              class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
-              :class="listMode === v[0] ? 'font-semibold text-brand-text' : 'text-ink-900'"
-              @click="pickListMode(v[0])"
-            >
-              <span class="w-3.5 shrink-0" aria-hidden="true">{{ listMode === v[0] ? '✓' : '' }}</span>{{ v[1] }}
-            </button>
-          </template>
-        </div>
-      </div>
-
-      <!-- «Clínica» (canvas NNCbALrp…, option A, 11 Dec 2026): the clinic
-           on screen, or «Todas las clínicas» last. Only for an account with
-           several clinics, to someone who reaches several of them. -->
-      <div v-if="clinicMenuShown && !isPhone" class="relative shrink-0" data-pop="clinic">
-        <button
-          type="button"
-          data-cy="calendar-clinic"
-          :data-all="allClinicsOn || undefined"
-          aria-haspopup="menu"
-          :aria-expanded="openPop === 'clinic'"
-          :aria-label="t(`Clinic: ${clinicButtonLabel}`, `Clínica: ${clinicButtonLabel}`)"
-          class="flex h-8 max-w-[220px] items-center gap-2 whitespace-nowrap rounded-ctl pl-3 pr-2.5 text-[12.5px] font-normal touch:h-11"
-          :class="openPop === 'clinic' ? 'bg-brand-tint text-brand-text' : 'text-ink-700 hover:bg-surface-subtle hover:text-ink-900'"
-          @click="togglePop('clinic')"
-        >
-          <span class="truncate">{{ clinicButtonLabel }}</span>
-          <svg width="9" height="6" viewBox="0 0 11 7" fill="none" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <div v-if="openPop === 'clinic'" role="menu" class="absolute left-0 top-[calc(100%+6px)] z-40 w-64 rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="calendar-clinic-menu">
-          <button
-            v-for="c in calendarClinics"
-            :key="c.id"
-            type="button"
-            role="menuitemradio"
-            :aria-checked="!allClinicsOn && store.currentClinicId === c.id"
-            data-cy="calendar-clinic-option"
-            :data-clinic-id="c.id"
-            class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
-            :class="!allClinicsOn && store.currentClinicId === c.id ? 'font-semibold text-brand-text' : 'text-ink-900'"
-            @click="pickCalendarClinic(c.id)"
-          >
-            <span class="w-3.5 shrink-0" aria-hidden="true">{{ !allClinicsOn && store.currentClinicId === c.id ? '✓' : '' }}</span><span class="truncate">{{ c.name }}</span>
-          </button>
-          <div class="my-1 h-px bg-line-divider" />
-          <button
-            type="button"
-            role="menuitemradio"
-            :aria-checked="allClinicsOn"
-            data-cy="calendar-clinic-all"
-            class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
-            :class="allClinicsOn ? 'font-semibold text-brand-text' : 'text-ink-900'"
-            @click="pickCalendarClinic(null)"
-          >
-            <span class="w-3.5 shrink-0" aria-hidden="true">{{ allClinicsOn ? '✓' : '' }}</span>{{ t('All clinics', 'Todas las clínicas') }}
-          </button>
-          <p v-if="viewMode !== 'day' || listMode" class="px-3.5 pb-2 pt-0.5 text-[12px] leading-[17px] text-ink-muted">{{ t('All clinics opens the day view.', 'Todas las clínicas abre la vista de día.') }}</p>
-        </div>
-      </div>
-
-      <!-- Whose agenda: the whole clinic, one practitioner, or the visits
-           with nobody. A drop-down, so any number of practitioners fits
-           (CalendarPractitionerPicker). -->
-      <template v-if="!isPhone">
-        <div v-if="!referenceLoaded" data-cy="practitioner-tabs-loading" class="flex min-w-0 items-center overflow-hidden" aria-busy="true">
-          <UiSkeleton class="h-8 w-40 shrink-0 rounded-ctl" />
-        </div>
-        <CalendarPractitionerPicker
-          v-else-if="clinicTeamMembers.length > 0"
-          v-model="practitionerFilter"
-          :members="clinicTeamMembers"
-          :labels="badgeLabels"
-          :all-value="ALL_PRACTITIONERS"
-          :unassigned-value="UNASSIGNED_PRACTITIONER"
-        />
-      </template>
-
-      <span class="grow" />
-
-      <span v-if="readOnly" class="inline-flex h-7 shrink-0 items-center rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text" data-cy="calendar-read-only">{{ t('Read-only', 'Solo lectura') }}</span>
-
-      <span class="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden="true" />
-
-      <!-- Two icons share the right edge, one panel at a time (canvas
-           BTohGB4f, 8 Dec 2026): the cash close, and the "Today" drawer.
-           Their tooltips (plugins/tooltip.client.ts) carry what the
-           buttons used to spell out. -->
-      <button
-        v-if="can('payments_allocate') && !showList && !isPhone && !stripPatient"
-        type="button"
-        data-cy="calendar-cash-toggle"
-        :aria-expanded="showCashSide"
-        :aria-label="cashToggleLabel"
-        :title="cashToggleLabel"
-        class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-        :class="showCashSide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
-        @click="toggleCashSide"
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
-        <span v-if="cashNeedsLooking" class="absolute right-1 top-1 h-[7px] w-[7px] rounded-full border-[1.5px] border-surface bg-warning-accent" data-cy="calendar-cash-dot" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        data-cy="calendar-today-toggle"
-        aria-controls="calendar-today"
-        :aria-expanded="todayOpen"
-        :aria-label="todayToggleLabel"
-        :title="todayToggleLabel"
-        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-        :class="todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
-        @click="toggleToday"
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg>
-      </button>
-
-      <button
-          type="button"
-          data-cy="calendar-display"
-          :aria-expanded="settingsPanelOpen"
-          aria-haspopup="dialog"
-          :aria-label="t('Calendar settings', 'Ajustes del calendario')"
-          :title="t('Calendar settings', 'Ajustes del calendario')"
-          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-          :class="settingsPanelOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
-          @click="openPop = null; settingsPanelOpen = true"
-        >
-          <!-- The same drawing as the sidebar's "Ajustes" (utils/navIcons.ts). -->
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="SETTINGS_ICON_PATH" /></svg>
-        </button>
-
-      <div v-if="!readOnly || can('payments_allocate')" class="relative shrink-0" data-pop="more">
-        <button
-          type="button"
-          data-cy="calendar-more"
-          aria-haspopup="menu"
-          :aria-expanded="openPop === 'more'"
-          :aria-label="t('More actions', 'Más acciones')"
-          :title="t('More actions', 'Más acciones')"
-          class="flex h-8 w-8 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-          :class="openPop === 'more' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
-          @click="togglePop('more')"
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="13" cy="8" r="1.3" /></svg>
-        </button>
-        <div v-if="openPop === 'more'" role="menu" class="absolute right-0 top-[calc(100%+6px)] z-40 w-60 rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="calendar-more-menu">
-          <template v-if="!readOnly">
-            <button type="button" role="menuitem" data-cy="block-time-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => openBlockCreateModal())">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" class="text-ink-faint" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M4.2 11.8l7.6-7.6" /></svg>
-              {{ t('Block time', 'Bloquear horario') }}
-            </button>
-            <button type="button" role="menuitem" data-cy="absence-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => (absenceOpen = true))">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" class="text-ink-faint" aria-hidden="true"><circle cx="8" cy="5.5" r="2.7" /><path d="M2.8 14c.6-2.6 2.6-4 5.2-4s4.6 1.4 5.2 4" /></svg>
-              {{ t('Unplanned absence', 'Ausencia imprevista') }}
-            </button>
-            <button type="button" role="menuitem" data-cy="new-class-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => (newClassOpen = true))">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" class="text-ink-faint" aria-hidden="true"><circle cx="5.6" cy="6" r="2.2" /><circle cx="11.2" cy="6.6" r="1.7" /><path d="M1.8 13c.4-2 1.8-3.2 3.8-3.2S9 11 9.4 13M10.6 10.2c1.8 0 3 .9 3.5 2.6" /></svg>
-              {{ t('New group session', 'Nueva sesión en grupo') }}
-            </button>
-          </template>
-          <div v-if="!readOnly && can('payments_allocate')" class="my-1 h-px bg-line-divider" />
-          <button v-if="can('payments_allocate')" type="button" role="menuitem" data-cy="cash-shift-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => (cashShiftOpen = true))">
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" class="text-ink-faint" aria-hidden="true"><rect x="1.8" y="4" width="12.4" height="8" rx="1.6" /><circle cx="8" cy="8" r="1.7" /></svg>
-            {{ t('Cash shift', 'Turno de caja') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- No "+ Nueva cita" here since 5 Dec 2026: the top bar's "+" is on
-      every screen, this one included, and its "Nueva cita" opens this
-      calendar's panel in place (useNewAppointmentHandler below). -->
-    </header>
+    <CalendarToolbar
+      v-model:practitioner="practitionerFilter"
+      :range-label="rangeLabel"
+      :range-label-short="rangeLabelShort"
+      :range-includes-today="rangeIncludesToday"
+      :is-today-shown="isTodayShown"
+      :anchor-date="anchorDate"
+      :view-mode="viewMode"
+      :view-options="viewOptions"
+      :view-button-label="viewButtonLabel"
+      :list-mode="listMode"
+      :clinic-menu="clinicMenuShown && !isPhone"
+      :clinics="calendarClinics"
+      :current-clinic-id="store.currentClinicId"
+      :all-clinics-on="allClinicsOn"
+      :clinic-button-label="clinicButtonLabel"
+      :practitioner-picker="!isPhone"
+      :reference-loaded="referenceLoaded"
+      :members="clinicTeamMembers"
+      :labels="badgeLabels"
+      :all-value="ALL_PRACTITIONERS"
+      :unassigned-value="UNASSIGNED_PRACTITIONER"
+      :read-only="readOnly"
+      :can-cash="can('payments_allocate')"
+      :cash-toggle="can('payments_allocate') && !showList && !isPhone && !stripPatient"
+      :cash-open="showCashSide"
+      :cash-label="cashToggleLabel"
+      :cash-dot="cashNeedsLooking"
+      :today-open="todayOpen"
+      :today-label="todayToggleLabel"
+      :settings-open="settingsPanelOpen"
+      @step="stepDate"
+      @today="goToday"
+      @pick-date="(d: Date) => (anchorDate = d)"
+      @pick-view="pickView"
+      @pick-list-mode="pickListMode"
+      @pick-clinic="pickCalendarClinic"
+      @toggle-cash="toggleCashSide"
+      @toggle-today="toggleToday"
+      @open-settings="settingsPanelOpen = true"
+      @block-time="openBlockCreateModal()"
+      @absence="absenceOpen = true"
+      @new-class="newClassOpen = true"
+      @cash-shift="cashShiftOpen = true"
+    />
 
     <!-- Booking for a patient (from their record, a plan or a lead): a
          passing state, so a strip of its own like rescheduling below,

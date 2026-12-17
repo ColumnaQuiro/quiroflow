@@ -1,0 +1,340 @@
+# QuiroFlow on one box: the app and the Supabase services it uses, behind Caddy.
+#
+# Target: one EC2 t4g.small (2 GB, arm64, swap on) in eu-west-1, Postgres on
+# RDS (external, nothing here runs a database), files in S3, CloudFront in
+# front. README.md beside this file says how to run it, locally and on the
+# box, and where each variable comes from.
+#
+# On the box (infra/cdk's deploy.sh), from the directory holding this file:
+#
+#   docker compose --env-file infra.env --env-file app.env pull
+#   docker compose --env-file infra.env --env-file app.env up -d --remove-orphans
+#
+# infra.env is written from SSM (hosts, bucket, database endpoint, image) and
+# app.env from Secrets Manager (every secret, the app's NUXT_* settings
+# included). .env.example lists every variable this file reads.
+#
+# Image versions are pinned to what production on Supabase runs today, read
+# on 17 Dec 2026 (GoTrue's /health, Storage's /version, PostgREST's
+# application_name in pg_stat_activity). Realtime's version is not exposed by
+# Supabase; it is the newest release at that date, whose migrations include
+# the newest one production has applied (20261208120000).
+#
+# Memory limits add up to 1696 MiB on a box with ~1.8 GiB usable: the swap file
+# absorbs a spike, the limits stop one service taking the box down with it.
+# README.md has the table.
+
+name: quiroflow
+
+x-logging: &logging
+  # Rotated, so a chatty service cannot fill the root volume.
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+x-supabase-env: &supabase-client-env
+  # The browser and the server both reach Supabase on the API host. Inside
+  # this network that name resolves to Caddy (its aliases below), so the
+  # server's calls never leave the box.
+  NUXT_PUBLIC_SUPABASE_URL: ${SUPABASE_PUBLIC_URL:-https://${API_HOST:-api.quiroflow.com}}
+  NUXT_PUBLIC_SUPABASE_KEY: ${ANON_KEY:?}
+  NUXT_SUPABASE_SECRET_KEY: ${SERVICE_ROLE_KEY:?}
+  # Caddy's own CA, which signs the in-network certificate for the API host.
+  NODE_EXTRA_CA_CERTS: /caddy-ca/root.crt
+
+services:
+  # --- the Nuxt app (Dockerfile at the repo root, node-server preset) ---------
+  app:
+    image: ${APP_IMAGE:-quiroflow-app:latest}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      platforms: [linux/arm64]
+    restart: unless-stopped
+    # Everything the Netlify site has in its environment today (NUXT_*,
+    # Stripe, Resend, Anthropic…): the app reads it at runtime, none of it is
+    # baked into the image.
+    env_file:
+      - path: app.env
+        required: false
+    environment:
+      <<: *supabase-client-env
+      NODE_OPTIONS: --max-old-space-size=448
+    volumes:
+      - caddy_ca:/caddy-ca:ro
+    depends_on:
+      # Node reads NODE_EXTRA_CA_CERTS only when it starts.
+      caddy-ca:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits: { memory: 640m }
+    logging: *logging
+
+  # --- the outbox worker ----------------------------------------------------------
+  # Sends what pg_net used to send: POSTs /api/platform/outbox-cron on the app
+  # once a second (scripts/outbox-worker.mjs, from the pg_net replacement).
+  # Same image as the app. The cron ticks EventBridge queues on SQS are not
+  # this worker's job.
+  worker:
+    image: ${APP_IMAGE:-quiroflow-app:latest}
+    restart: unless-stopped
+    command: ["node", "scripts/outbox-worker.mjs"]
+    environment:
+      # The app directly, not the public URL.
+      OUTBOX_WORKER_APP_URL: http://app:3000
+      NUXT_CRON_SECRET: ${NUXT_CRON_SECRET:-}
+    # It finishes the passes in flight on SIGTERM, for up to 60 s.
+    stop_grace_period: 70s
+    healthcheck:
+      disable: true
+    depends_on:
+      - app
+    deploy:
+      resources:
+        limits: { memory: 128m }
+    logging: *logging
+
+  # --- GoTrue: /auth/v1 ------------------------------------------------------------
+  auth:
+    image: supabase/gotrue:v2.200.0
+    restart: unless-stopped
+    env_file:
+      # Anything else GoTrue reads (SMTP, email templates, auth hooks…), under
+      # its own GOTRUE_* names. Production's values are in the Supabase
+      # dashboard (Authentication).
+      - path: auth.env
+        required: false
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${SUPABASE_PUBLIC_URL:-https://${API_HOST:-api.quiroflow.com}}/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: ${AUTH_DATABASE_URL:-postgres://supabase_auth_admin:${AUTH_DB_PASSWORD:-}@${DB_HOST:-}:${DB_PORT:-5432}/${DB_NAME:-postgres}?sslmode=require}
+      GOTRUE_DB_MAX_POOL_SIZE: 10
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 5
+      GOTRUE_SITE_URL: ${APP_URL:-https://app.quiroflow.com}
+      GOTRUE_URI_ALLOW_LIST: ${AUTH_REDIRECT_URLS:-}
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?}
+      GOTRUE_JWT_EXP: ${JWT_EXPIRY:-3600}
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ISSUER: ${SUPABASE_PUBLIC_URL:-https://${API_HOST:-api.quiroflow.com}}/auth/v1
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: ${AUTH_MAILER_AUTOCONFIRM:-false}
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_PASSWORD_MIN_LENGTH: 6
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: 10
+      # Two-factor login (supabase/config.toml [auth.mfa]): TOTP only.
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      GOTRUE_MFA_PHONE_ENROLL_ENABLED: "false"
+      GOTRUE_MFA_PHONE_VERIFY_ENABLED: "false"
+      GOTRUE_MFA_MAX_ENROLLED_FACTORS: 10
+      # The OAuth 2.1 server the clinic MCP server signs in with
+      # (supabase/config.toml [auth.oauth_server]; same in production).
+      GOTRUE_OAUTH_SERVER_ENABLED: "true"
+      GOTRUE_OAUTH_SERVER_AUTHORIZATION_PATH: /oauth/consent
+      GOTRUE_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION: "true"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9999/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits: { memory: 96m }
+    logging: *logging
+
+  # --- PostgREST: /rest/v1 ---------------------------------------------------------
+  rest:
+    image: postgrest/postgrest:v14.5
+    restart: unless-stopped
+    environment:
+      PGRST_DB_URI: ${REST_DATABASE_URL:-postgres://authenticator:${AUTHENTICATOR_DB_PASSWORD:-}@${DB_HOST:-}:${DB_PORT:-5432}/${DB_NAME:-postgres}?sslmode=require}
+      # supabase/config.toml [api]
+      PGRST_DB_SCHEMAS: public,graphql_public
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_MAX_ROWS: 1000
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_POOL: 10
+      PGRST_JWT_SECRET: ${JWT_SECRET:?}
+      PGRST_APP_SETTINGS_JWT_SECRET: ${JWT_SECRET:?}
+      PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY:-3600}
+      # For the healthcheck only; not published.
+      PGRST_ADMIN_SERVER_PORT: 3001
+      PGRST_ADMIN_SERVER_HOST: localhost
+    healthcheck:
+      test: ["CMD", "postgrest", "--ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits: { memory: 160m }
+    logging: *logging
+
+  # --- Storage API: /storage/v1, objects in S3 ---------------------------------------
+  storage:
+    image: supabase/storage-api:v1.112.1
+    restart: unless-stopped
+    environment:
+      # no-verify: encrypted, as RDS requires, without checking RDS's
+      # certificate (node-postgres reads `require` as verify-full, and the RDS
+      # CA is not in Node's bundle). To verify, put the CA bundle's PEM text
+      # in DATABASE_SSL_ROOT_CERT and drop the sslmode.
+      DATABASE_URL: ${STORAGE_DATABASE_URL:-postgres://supabase_storage_admin:${STORAGE_DB_PASSWORD:-}@${DB_HOST:-}:${DB_PORT:-5432}/${DB_NAME:-postgres}?sslmode=no-verify}
+      ANON_KEY: ${ANON_KEY:?}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY:?}
+      AUTH_JWT_SECRET: ${JWT_SECRET:?}
+      PGRST_JWT_SECRET: ${JWT_SECRET:?}
+      STORAGE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-https://${API_HOST:-api.quiroflow.com}}
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"
+      # supabase/config.toml [storage] file_size_limit = "50MiB"
+      FILE_SIZE_LIMIT: 52428800
+      UPLOAD_SIGNED_URL_EXPIRATION_TIME: 7200
+      STORAGE_BACKEND: s3
+      GLOBAL_S3_BUCKET: ${STORAGE_BUCKET:?}
+      # Empty on AWS (the SDK finds S3 itself); MinIO's URL locally.
+      GLOBAL_S3_ENDPOINT: ${STORAGE_S3_ENDPOINT:-}
+      GLOBAL_S3_FORCE_PATH_STYLE: ${STORAGE_S3_FORCE_PATH_STYLE:-false}
+      REGION: ${AWS_REGION:-eu-west-1}
+      AWS_REGION: ${AWS_REGION:-eu-west-1}
+      # On EC2 the SDK takes the instance role's credentials from IMDS (hop
+      # limit 2, so a container reaches it); these stay unset there. Only
+      # for MinIO locally.
+      AWS_ACCESS_KEY_ID: ${STORAGE_S3_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_S3_SECRET_ACCESS_KEY:-}
+      # Objects live at <tenant>/<bucket>/<name>/<version> in the bucket;
+      # scripts/aws-migration copies Supabase's files under `stub`.
+      TENANT_ID: ${STORAGE_TENANT_ID:-stub}
+      # QuiroFlow asks for no image transforms, so no imgproxy.
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+      NODE_OPTIONS: --max-old-space-size=144
+    healthcheck:
+      # 127.0.0.1, not localhost: Storage listens on IPv4 only and
+      # localhost resolves to ::1 first.
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5000/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { memory: 192m }
+    logging: *logging
+
+  # --- Realtime: /realtime/v1 (Inbox, team chat) -------------------------------------
+  realtime:
+    image: supabase/realtime:v2.191.1
+    restart: unless-stopped
+    environment:
+      PORT: 4000
+      DB_HOST: ${REALTIME_DB_HOST:-${DB_HOST:?}}
+      DB_PORT: ${REALTIME_DB_PORT:-${DB_PORT:-5432}}
+      DB_NAME: ${DB_NAME:-postgres}
+      # Owns the _realtime schema and replicates (on RDS: rds_replication).
+      DB_USER: ${REALTIME_DB_USER:-supabase_admin}
+      DB_PASSWORD: ${REALTIME_DB_PASSWORD:?}
+      # Otherwise it takes the first address the name resolves to.
+      DB_IP_VERSION: ipv4
+      # TLS to the database, for Realtime's own connection and its tenant's
+      # (RDS refuses anything else). Without a CA it encrypts without
+      # verifying; DB_SSL_CA_CERT is a path to the RDS bundle if mounted.
+      DB_SSL: ${REALTIME_DB_SSL:-true}
+      DB_SSL_CA_CERT: ${REALTIME_DB_SSL_CA_CERT:-}
+      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
+      DB_ENC_KEY: ${REALTIME_DB_ENC_KEY:?}
+      API_JWT_SECRET: ${JWT_SECRET:?}
+      METRICS_JWT_SECRET: ${JWT_SECRET:?}
+      SECRET_KEY_BASE: ${REALTIME_SECRET_KEY_BASE:?}
+      RELEASE_COOKIE: ${REALTIME_RELEASE_COOKIE:?}
+      ERL_AFLAGS: -proto_dist inet_tcp
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      CLUSTER_STRATEGIES: ""
+      DNS_NODES: "''"
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      # Creates the single tenant `realtime-dev` (Caddy sends that Host).
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
+      DISABLE_HEALTHCHECK_LOGGING: "true"
+    healthcheck:
+      test: ["CMD", "curl", "-sSf", "-o", "/dev/null", "http://localhost:4000/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits: { memory: 384m }
+    logging: *logging
+
+  # --- Caddy: TLS + routing (Caddyfile) -------------------------------------------
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:${HTTP_PORT:-80}"
+      - "${HTTPS_PORT:-443}:${HTTPS_PORT:-443}"
+    environment:
+      # The names Caddy gets public certificates for: the origin CloudFront
+      # connects to.
+      CADDY_SITES: ${CADDY_SITES:-${ORIGIN_HOST:?}}
+      API_HOST: ${API_HOST:-api.quiroflow.com}
+      HTTP_PORT: ${HTTP_PORT:-80}
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-0.0.0.0/0 ::/0}
+      CLIENT_IP_HEADERS: ${CLIENT_IP_HEADERS:-CloudFront-Viewer-Address}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?}
+      ANON_KEY: ${ANON_KEY:?}
+      SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates, the ACME account and Caddy's own CA: keep across
+      # deploys, or Let's Encrypt's rate limits are hit after a few, and the
+      # app would have to trust a new CA each time.
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      default:
+        # The app's server-side calls to the API host land here.
+        aliases:
+          - ${API_HOST:-api.quiroflow.com}
+    healthcheck:
+      # Up, and its CA written (the app waits for this).
+      test: ["CMD", "test", "-f", "/data/caddy/pki/authorities/local/root.crt"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    deploy:
+      resources:
+        limits: { memory: 96m }
+    logging: *logging
+
+  # --- Caddy's CA certificate, readable by the app ----------------------------------
+  # Caddy keeps its local root certificate 0600 and root's; the app runs as
+  # `node`. This copies the (public) certificate to a volume the app reads,
+  # once Caddy has written it, on every `up`. Then it exits.
+  caddy-ca:
+    image: caddy:2.11.9-alpine
+    restart: "no"
+    command: ["install", "-m", "0644", "/data/caddy/pki/authorities/local/root.crt", "/ca/root.crt"]
+    volumes:
+      - caddy_data:/data:ro
+      - caddy_ca:/ca
+    depends_on:
+      caddy:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
+  caddy_ca:

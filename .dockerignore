@@ -1,0 +1,43 @@
+# What the app image (Dockerfile) does not need to build the web app. Keeps
+# the build context small and, above all, keeps secrets and other checkouts out
+# of it.
+
+# Version control and agent worktrees (each one a whole checkout)
+.git
+.claude
+
+# The image's own recipe: an edit to it should not rebuild the app
+Dockerfile
+.dockerignore
+
+# Dependencies and build output: the image installs and builds its own
+node_modules
+.nuxt
+.output
+.nitro
+.data
+.cache
+dist
+.netlify
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+**/*.pem
+**/*.p8
+**/*.p12
+**/*.keystore
+
+# The mobile app is a separate Nuxt project with its own native builds
+mobile
+
+# Tests, docs and infrastructure: not part of the web app's build
+cypress
+tests
+docs
+infra
+supabase
+coverage
+*.log
+.DS_Store

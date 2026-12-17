@@ -1,0 +1,250 @@
+# Caddy: TLS and routing for the AWS stack (compose.yml).
+#
+# How requests arrive (infra/cdk sets this up):
+#
+#   visitor -> CloudFront (app.quiroflow.com, api.quiroflow.com, *.quiroflow.com)
+#           -> https://origin.quiroflow.com (this Caddy; port 443 is reachable
+#              from CloudFront only), Host: origin.quiroflow.com, with the
+#              visitor's host in X-Viewer-Host and the visitor's address in
+#              CloudFront-Viewer-Address.
+#
+# So the public site is {$CADDY_SITES} (the origin name; Let's Encrypt over
+# HTTP-01 on port 80), and what a request is FOR is its viewer host:
+# X-Viewer-Host when CloudFront sent one, the Host otherwise (a local run).
+#
+#   viewer host == {$API_HOST}  -> the Supabase API, as Kong routes it today:
+#       /auth/v1/*      GoTrue      (auth:9999)
+#       /rest/v1/*      PostgREST   (rest:3000)
+#       /storage/v1/*   Storage API (storage:5000)
+#       /realtime/v1/*  Realtime    (realtime:4000; websocket + REST)
+#   anything else (app.quiroflow.com, a clinic's booking subdomain)
+#                               -> the Nuxt app (app:3000), with Host set to
+#                                  the viewer host, since the app builds its
+#                                  links and redirects from it.
+#
+# {$API_HOST} is ALSO served directly, with a certificate from Caddy's own CA
+# (`tls internal`), for the app's server-side calls: inside the compose
+# network that name resolves to this container (compose.yml), so they never
+# go out through CloudFront and back. The app trusts that CA
+# (NODE_EXTRA_CA_CERTS). Nothing outside the box uses that site.
+#
+# api.quiroflow.com is the base URL the mobile app ships with, together with
+# the publishable key `sb_publishable_…`
+# (mobile/ios/App/ci_scripts/ci_post_clone.sh, .github/workflows/android.yml).
+# Kong turns that opaque key into a JWT before any service sees it; nothing
+# behind it understands an `sb_` key. So the API routes do the same, or every
+# installed app breaks the night DNS moves:
+#
+#   apikey == SUPABASE_PUBLISHABLE_KEY  -> Authorization: Bearer ANON_KEY
+#   apikey == SUPABASE_SECRET_KEY       -> Authorization: Bearer SERVICE_ROLE_KEY
+#   apikey is a JWT (legacy key)        -> Authorization: Bearer <that JWT>
+#
+# only when the request carries no Authorization of its own (a signed-in
+# user's access token) or carries an `sb_` key there. The key is read from the
+# `apikey` header, or the `apikey` query parameter (supabase-js sends it that
+# way on the Realtime websocket). A request with any other key is refused, as
+# Kong's key-auth does, except on the routes Kong leaves open.
+#
+# Env ({$VAR} is read when Caddy starts; compose.yml passes them all):
+# CADDY_SITES, API_HOST, HTTP_PORT, HTTPS_PORT, TRUSTED_PROXIES,
+# CLIENT_IP_HEADERS, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, ANON_KEY,
+# SERVICE_ROLE_KEY.
+{
+	http_port {$HTTP_PORT:80}
+	https_port {$HTTPS_PORT:443}
+	servers {
+		# The visitor's address. CloudFront puts it in
+		# CloudFront-Viewer-Address (ip:port), which a visitor cannot set,
+		# and Caddy hands it to the app as the one X-Forwarded-For entry.
+		# Trusting every peer is safe ONLY because port 443 is open to
+		# CloudFront alone (the instance's security group); port 80 only
+		# redirects and answers ACME.
+		trusted_proxies static {$TRUSTED_PROXIES:0.0.0.0/0 ::/0}
+		client_ip_headers {$CLIENT_IP_HEADERS:CloudFront-Viewer-Address}
+		# No HTTP/3: CloudFront talks to the origin over TCP, and only TCP
+		# is published, so advertising it (Alt-Svc) would only send
+		# browsers on a local run to a port that is not there.
+		protocols h1 h2
+	}
+}
+
+# Headers every upstream gets: who is asking, and for which host.
+(upstream_headers) {
+	header_up Host {vars.viewer_host}
+	header_up X-Forwarded-Host {vars.viewer_host}
+	header_up X-Forwarded-For {client_ip}
+}
+
+# --- the Supabase API (Kong's job) ------------------------------------------------
+(supabase_api) {
+	encode zstd gzip
+
+	# Kong's key-auth: the key must be one of these four. Routes that work
+	# without a key (email links, OAuth redirects, public storage objects)
+	# never consult it.
+	@unknown_key not vars apikey {$SUPABASE_PUBLISHABLE_KEY} {$SUPABASE_SECRET_KEY} {$ANON_KEY} {$SERVICE_ROLE_KEY}
+
+	# `route` keeps everything below in the order it is written.
+	route {
+		# Which key the request presented: header first, then ?apikey=.
+		vars apikey {http.request.header.apikey}
+		@key_in_query expression `{http.request.header.apikey} == ""`
+		vars @key_in_query apikey {http.request.uri.query.apikey}
+
+		# CORS, as Kong's cors plugin answers it: the web app and the booking
+		# embeds call this host from other origins. Preflights are answered
+		# here; on real responses the services' own CORS headers stand, except
+		# the origin, which is set once so it is never doubled or missing.
+		@preflight {
+			method OPTIONS
+			header Access-Control-Request-Method *
+		}
+		header @preflight {
+			Access-Control-Allow-Origin "*"
+			Access-Control-Allow-Methods "GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS"
+			Access-Control-Allow-Headers "{http.request.header.Access-Control-Request-Headers}"
+			Access-Control-Max-Age 3600
+		}
+		respond @preflight 204
+		header Access-Control-Allow-Origin "*"
+
+		# A request with no Authorization of its own (or an sb_ key in it)
+		# gets one made from its key. The three cases are exclusive.
+		@as_anon {
+			vars apikey {$SUPABASE_PUBLISHABLE_KEY}
+			expression `{http.request.header.Authorization} == "" || {http.request.header.Authorization}.startsWith("Bearer sb_")`
+		}
+		@as_service {
+			vars apikey {$SUPABASE_SECRET_KEY}
+			expression `{http.request.header.Authorization} == "" || {http.request.header.Authorization}.startsWith("Bearer sb_")`
+		}
+		@as_jwt {
+			not vars apikey {$SUPABASE_PUBLISHABLE_KEY} {$SUPABASE_SECRET_KEY} ""
+			expression `{http.request.header.Authorization} == "" || {http.request.header.Authorization}.startsWith("Bearer sb_")`
+		}
+		request_header @as_anon Authorization "Bearer {$ANON_KEY}"
+		request_header @as_service Authorization "Bearer {$SERVICE_ROLE_KEY}"
+		request_header @as_jwt Authorization "Bearer {vars.apikey}"
+
+		# --- GoTrue ---
+		# Open, like Kong's auth-v1-open-* routes: reached from an email link
+		# or an OAuth provider's redirect, which carry no key.
+		@auth_open path /auth/v1/verify /auth/v1/callback /auth/v1/authorize /auth/v1/.well-known/* /auth/v1/sso/saml/* /auth/v1/oauth/*
+		handle @auth_open {
+			uri strip_prefix /auth/v1
+			reverse_proxy auth:9999 {
+				import upstream_headers
+			}
+		}
+		handle /auth/v1/* {
+			respond @unknown_key `{"message":"Invalid API key"}` 401
+			uri strip_prefix /auth/v1
+			reverse_proxy auth:9999 {
+				import upstream_headers
+			}
+		}
+
+		# --- PostgREST ---
+		# The OpenAPI description of the whole schema at /rest/v1/ is for the
+		# secret key only, as on Supabase today ("Secret API key required").
+		handle /rest/v1/ {
+			@not_service not vars apikey {$SUPABASE_SECRET_KEY} {$SERVICE_ROLE_KEY}
+			respond @not_service `{"message":"Secret API key required"}` 401
+			rewrite * /
+			reverse_proxy rest:3000 {
+				import upstream_headers
+			}
+		}
+		handle /rest/v1/* {
+			respond @unknown_key `{"message":"Invalid API key"}` 401
+			uri strip_prefix /rest/v1
+			reverse_proxy rest:3000 {
+				import upstream_headers
+			}
+		}
+
+		# --- Storage ---
+		# No key check, as in Kong: public objects are fetched by plain URL,
+		# and Storage checks the JWT itself for everything else. The prefix
+		# is what Storage puts back into the URLs it hands out (signed URLs,
+		# the TUS upload's Location).
+		handle /storage/v1/* {
+			uri strip_prefix /storage/v1
+			reverse_proxy storage:5000 {
+				import upstream_headers
+				header_up X-Forwarded-Prefix /storage/v1
+			}
+		}
+
+		# --- Realtime ---
+		# Realtime picks its tenant from the first label of the Host it is
+		# called on; SEED_SELF_HOST creates the tenant `realtime-dev`.
+		@realtime_blocked path /realtime/v1/api/tenants* /realtime/v1/api/openapi*
+		handle @realtime_blocked {
+			respond `{"message":"Access is forbidden."}` 403
+		}
+		handle /realtime/v1/api/* {
+			respond @unknown_key `{"message":"Invalid API key"}` 401
+			uri replace /realtime/v1/api/ /api/ 1
+			reverse_proxy realtime:4000 {
+				header_up Host realtime-dev.supabase-realtime
+				header_up X-Forwarded-For {client_ip}
+			}
+		}
+		handle /realtime/v1/* {
+			respond @unknown_key `{"message":"Invalid API key"}` 401
+			# The websocket takes its key from the query string: swap an sb_
+			# key for its JWT there too, and hand it over as x-api-key, which
+			# Realtime reads first.
+			@ws_anon vars apikey {$SUPABASE_PUBLISHABLE_KEY}
+			@ws_service vars apikey {$SUPABASE_SECRET_KEY}
+			uri @ws_anon query apikey {$ANON_KEY}
+			uri @ws_service query apikey {$SERVICE_ROLE_KEY}
+			request_header x-api-key {http.request.uri.query.apikey}
+			uri replace /realtime/v1/ /socket/ 1
+			reverse_proxy realtime:4000 {
+				header_up Host realtime-dev.supabase-realtime
+				header_up X-Forwarded-For {client_ip}
+			}
+		}
+
+		# Edge functions and GraphQL are not used by QuiroFlow (no deployed
+		# functions, no pg_graphql), so nothing else is routed.
+		handle {
+			respond `{"message":"no Route matched with those values"}` 404
+		}
+	}
+}
+
+# --- what CloudFront calls ----------------------------------------------------------
+{$CADDY_SITES} {
+	# What the request is for: the visitor's host, not the origin's name.
+	vars viewer_host {http.request.host}
+	@via_cloudfront header X-Viewer-Host *
+	vars @via_cloudfront viewer_host {http.request.header.X-Viewer-Host}
+
+	@api vars viewer_host {$API_HOST}
+	handle @api {
+		import supabase_api
+	}
+
+	handle {
+		encode zstd gzip
+		# The one header rule netlify.toml carries: iOS refuses an
+		# apple-app-site-association that is not served as JSON, and the file
+		# has no extension to guess from.
+		# Deferred (>), so it replaces the app's text/plain instead of
+		# sitting beside it.
+		header /.well-known/apple-app-site-association >Content-Type application/json
+		reverse_proxy app:3000 {
+			import upstream_headers
+		}
+	}
+}
+
+# --- the same API, for the app's own server-side calls -------------------------------
+{$API_HOST}:{$HTTPS_PORT:443} {
+	tls internal
+	vars viewer_host {$API_HOST}
+	import supabase_api
+}

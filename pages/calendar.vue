@@ -5387,53 +5387,20 @@ function showNowLineOn(day: Date) {
                     </template>
                   </template>
 
-                  <template v-for="r in [rangeSelectFor(toDateKey(anchorDate), col.id)]" :key="`range-${col.id}`">
-                    <div
-                      v-if="r"
-                      data-cy="range-select"
-                      class="pointer-events-none absolute left-1 right-1 z-[16] flex items-start rounded-tile border-2 border-brand bg-brand-tint/80 px-2.5 py-1 text-[12px] font-normal tabular-nums text-brand-text"
-                      :style="{ top: `${r.top + 1}px`, height: `${r.height - 3}px` }"
-                    >
-                      {{ r.label }}
-                    </div>
-                  </template>
                   <!-- With one row per place the free places are rows of their
                        own, so the hover, new-visit and gutter markers -- a
                        whole slot tall -- would only cover the visits beside
                        them; the new visit lights up its free place instead. -->
-                  <template v-for="g in [placesOn ? null : ghostFor(toDateKey(anchorDate), col.id)]" :key="`ghost-${col.id}`">
-                    <div
-                      v-if="g && g.free"
-                      data-cy="slot-ghost"
-                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center gap-1.5 rounded-tile border-2 border-brand bg-surface px-2.5 text-[13px] font-normal text-brand-text"
-                      :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
-                    >
-                      + {{ t(`Book ${g.label}`, `Reservar ${g.label}`) }}<span class="font-normal text-ink-muted"> · {{ t('Enter', 'Intro') }}</span>
-                    </div>
-                  </template>
-                  <template v-for="g in [dayCreateGhost(col.id)]" :key="`new-${col.id}`">
-                    <div
-                      v-if="g && !g.taken"
-                      data-cy="create-ghost"
-                      class="pointer-events-none absolute z-[15] flex items-center rounded-tile bg-brand px-2.5 text-[13px] font-semibold text-brand-on shadow-[0_0_0_3px_rgb(var(--color-brand-tint))]"
-                      :class="g.box ? '' : 'left-1 right-1'"
-                      :style="g.box ?? { top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
-                    >
-                      {{ t(`New appointment · ${g.label}`, `Nueva cita · ${g.label}`) }}
-                    </div>
-                  </template>
-                  <template v-for="g in [placesOn ? null : gutterMarkFor(toDateKey(anchorDate), col.id)]" :key="`gutter-${col.id}`">
-                    <div
-                      v-if="g"
-                      data-cy="gutter-ghost"
-                      :data-solid="g.solid || undefined"
-                      class="pointer-events-none absolute right-0.5 z-[15] flex items-center justify-center rounded-tile border-2 border-brand text-[13px] font-normal leading-none"
-                      :class="g.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
-                      :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px`, width: `${DAY_GUTTER_PX - 3}px` }"
-                    >
-                      +
-                    </div>
-                  </template>
+                  <CalendarColumnOverlays
+                    size="day"
+                    :tops="dayTops"
+                    :slot-min="SLOT_MIN"
+                    :range="rangeSelectFor(toDateKey(anchorDate), col.id)"
+                    :ghost="placesOn ? null : ghostFor(toDateKey(anchorDate), col.id)"
+                    :create="dayCreateGhost(col.id)"
+                    :gutter="placesOn ? null : gutterMarkFor(toDateKey(anchorDate), col.id)"
+                    :gutter-px="DAY_GUTTER_PX"
+                  />
                   </template>
                   <template v-for="r in [focusRectFor(toDateKey(anchorDate), col.id, dayTops)]" :key="`focus-${col.id}`">
                     <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0.5 right-0.5 z-[16] rounded-tile ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
@@ -5667,56 +5634,17 @@ function showNowLineOn(day: Date) {
                       </div>
                     </template>
 
-                    <template v-for="r in [rangeSelectFor(toDateKey(day), col.id)]" :key="`range-${toDateKey(day)}-${col.id}`">
-                      <div
-                        v-if="r"
-                        data-cy="range-select"
-                        class="pointer-events-none absolute left-0.5 right-0.5 z-[16] flex items-start overflow-hidden whitespace-nowrap rounded-tile border-2 border-brand bg-brand-tint/80 px-1 py-0.5 text-[11px] font-normal tabular-nums text-brand-text"
-                        :style="{ top: `${r.top}px`, height: `${r.height - 2}px` }"
-                      >
-                        {{ r.label }}
-                      </div>
-                    </template>
-                    <!-- A week column with several rooms is narrower than
-                         "+ 17:00", and cut to the column the time lost its
-                         last digit. So both markers are at least the column
-                         wide and grow past it to fit the time, over the
-                         neighbour's blocks (z-10); the last column grows
-                         leftwards to stay inside the grid. -->
-                    <template v-for="g in [ghostFor(toDateKey(day), col.id)]" :key="`ghost-${toDateKey(day)}-${col.id}`">
-                      <div
-                        v-if="g && g.free"
-                        data-cy="slot-ghost"
-                        class="pointer-events-none absolute z-[15] flex w-max min-w-[calc(100%-4px)] items-center whitespace-nowrap rounded-tile border-2 border-brand bg-surface px-1 tabular-nums text-[11px] font-normal text-brand-text"
-                        :class="di === visibleWeekDays.length - 1 && ci === dayColumns.length - 1 ? 'right-0.5' : 'left-0.5'"
-                        :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
-                      >
-                        + {{ g.label }}
-                      </div>
-                    </template>
-                    <template v-for="g in [createGhostFor(toDateKey(day), col.id)]" :key="`new-${toDateKey(day)}-${col.id}`">
-                      <div
-                        v-if="g && !g.taken"
-                        data-cy="create-ghost"
-                        class="pointer-events-none absolute z-[15] flex w-max min-w-[calc(100%-4px)] items-center whitespace-nowrap rounded-tile bg-brand px-1 tabular-nums text-[11px] font-normal text-brand-on"
-                        :class="di === visibleWeekDays.length - 1 && ci === dayColumns.length - 1 ? 'right-0.5' : 'left-0.5'"
-                        :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
-                      >
-                        {{ g.label }}
-                      </div>
-                    </template>
-                    <template v-for="g in [weekNarrow ? null : gutterMarkFor(toDateKey(day), col.id)]" :key="`gutter-${toDateKey(day)}-${col.id}`">
-                      <div
-                        v-if="g"
-                        data-cy="gutter-ghost"
-                        :data-solid="g.solid || undefined"
-                        class="pointer-events-none absolute right-px z-[15] flex items-center justify-center rounded-[4px] border-2 border-brand text-[11px] font-normal leading-none"
-                        :class="g.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
-                        :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px`, width: `${WEEK_GUTTER_PX - 2}px` }"
-                      >
-                        +
-                      </div>
-                    </template>
+                    <CalendarColumnOverlays
+                      size="week"
+                      :tops="weekTops"
+                      :slot-min="SLOT_MIN"
+                      :range="rangeSelectFor(toDateKey(day), col.id)"
+                      :ghost="ghostFor(toDateKey(day), col.id)"
+                      :create="createGhostFor(toDateKey(day), col.id)"
+                      :gutter="weekNarrow ? null : gutterMarkFor(toDateKey(day), col.id)"
+                      :gutter-px="WEEK_GUTTER_PX"
+                      :align-end="di === visibleWeekDays.length - 1 && ci === dayColumns.length - 1"
+                    />
                     </template>
                     <template v-for="r in [focusRectFor(toDateKey(day), col.id, weekTops)]" :key="`focus-${toDateKey(day)}-${col.id}`">
                       <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0 right-0 z-[16] rounded-tile ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />

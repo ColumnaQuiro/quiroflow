@@ -23,6 +23,7 @@ import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/ut
 import { assignOverlapLayout, assignPlaceLayout, assignRowLayout, laneStyle, runRowsToTheirEnd, type Lanes, type RowBox } from '~/utils/calendarLayout'
 import { hasPlaceTypes, placeBandMinutes, placesOf, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
 import type { MoveClash } from '~/utils/moveClash'
+import type { CalendarDragState } from '~/composables/useCalendarDrag'
 import type { BlockView, VisitMarkerView } from '~/components/calendar/AppointmentBlock.vue'
 import type { ShowKey } from '~/components/calendar/SettingsPanel.vue'
 import type { FlowRow } from '~/components/calendar/FlowTracker.vue'
@@ -2958,80 +2959,48 @@ async function onCreated(booked?: { patientId: string; practitionerId: string; a
 }
 
 // --- Drag-to-move / drag-to-resize ---
-// Mutates the real appointment object in `appointments.value` live during
-// the drag rather than tracking a separate shadow position -- the existing
-// per-column layout functions (blocksForRoom/layoutForRoom/
-// layoutForRoomOnDay, timeToPx/durationToPx/columnStyle) already key off
-// an appointment's own starts_at/ends_at/room_id, so this gets a fully
-// WYSIWYG live preview (including realistic overlap-column behavior) for
-// free instead of a separate rendering path just for the dragged block.
-interface DragState {
-  apptId: string
-  mode: 'move' | 'resize'
-  pointerId: number
-  startClientX: number
-  startClientY: number
-  origStartsAt: string
-  origEndsAt: string
-  origRoomId: string | null
-  origClinicId: string | null
-  // The grid scrolls under a drag (the edge auto-scroll below, or the
-  // wheel), so the time is measured from where the pointer is in the grid,
-  // not on the screen.
-  startScrollTop: number
-  // Where in the grid the pointer went down, in px from its top: a drag is
-  // measured in minutes under the pointer, which in rows mode are not the
-  // same number of px in every hour.
-  startGridY: number
-  // The column the block was last over. Over the time gutter or a
-  // period-change strip there is no column, and the block stays where it was
-  // rather than jumping back to the day it came from.
-  lastCol: { roomId: string | null; dayKey: string; clinicId: string | null } | null
-}
-const dragState = ref<DragState | null>(null)
-// The row being dragged, held so a range load mid-drag (the drag went on to
-// the next week) keeps it on the grid: the new week's rows do not include it.
-let dragRow: AppointmentRow | null = null
-let dragLastX = 0
-let dragLastY = 0
-let dragRectsStale = false
-// Distinguishes "dragged" from "clicked" -- a pointerdown/pointerup pair
-// with no meaningful movement in between should still open the edit modal
-// like before, but the browser's own synthesized click after a real drag
-// must NOT reopen it. Reset by the click handler itself once consumed.
-const dragMoved = ref(false)
-let dragColumnRects: { roomId: string | null; dayKey: string; clinicId: string | null; rect: DOMRect }[] = []
-
+// The pointer mechanics, the live preview and carrying a block past the edge
+// of the grid are composables/useCalendarDrag. Here: who may drag what, and
+// what a drop does (dropAppointment, below).
 function topsForView() {
   return viewMode.value === 'day' ? dayTops.value : weekTops.value
 }
-// How far a drag has gone, as a signed minute delta snapped to the slot:
-// the minutes under where the pointer is now less those under where it went
-// down. On a linear grid that is px / hourPx x 60, as it always was; in rows
-// mode a tall hour takes more px to cross than a short one, and the delta
-// follows the hour lines the pointer actually passes.
-function dragDeltaMinutes(startY: number, dy: number, tops: HourTops) {
-  const totalMin = gridMinuteAt(tops, startY + dy) - gridMinuteAt(tops, startY)
-  return Math.round(totalMin / SLOT_MIN.value) * SLOT_MIN.value
+function gridScroller() {
+  return document.querySelector<HTMLElement>('[data-cy=grid-scroller]')
 }
-function captureColumnRects() {
-  dragColumnRects = Array.from(document.querySelectorAll<HTMLElement>('[data-cal-col]')).map((el) => ({
+function readGridColumns() {
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-cal-col]')).map((el) => ({
     roomId: el.dataset.roomId ? roomOfColumn(el.dataset.roomId) : null,
     clinicId: el.dataset.clinicId || store.currentClinicId,
     dayKey: el.dataset.dayKey || toDateKey(anchorDate.value),
     rect: el.getBoundingClientRect(),
   }))
 }
-function columnAtPoint(x: number, y: number) {
-  if (dragRectsStale) {
-    captureColumnRects()
-    dragRectsStale = false
-  }
-  return dragColumnRects.find((c) => x >= c.rect.left && x <= c.rect.right && y >= c.rect.top && y <= c.rect.bottom)
-}
-function gridScroller() {
-  return document.querySelector<HTMLElement>('[data-cy=grid-scroller]')
-}
+const {
+  state: dragState,
+  moved: dragMoved,
+  periodEdge: dragPeriodEdge,
+  stripBox: dragStripBox,
+  stripStyle: dragStripStyle,
+  start: startDrag,
+  keepDraggedRow,
+  holdRow: holdDraggedRow,
+} = useCalendarDrag<AppointmentRow>({
+  rows: () => appointments.value,
+  tops: topsForView,
+  slotMin: () => SLOT_MIN.value,
+  scroller: gridScroller,
+  headerPx: () => (viewMode.value === 'day' ? dayHeaderPx.value : weekHeaderPx.value),
+  readColumns: readGridColumns,
+  currentClinicId: () => store.currentClinicId,
+  periodDays: () => (viewMode.value === 'day' ? 1 : 7),
+  turnPeriod: stepDate,
+  // Read before the drag starts: once it has, the scale is the held one.
+  onStart: () => (heldTops = rowsMode.value ? topsForView() : null),
+  onMoved: () => closeHoverCardNow(),
+  onDrop: (s) => dropAppointment(s),
+  keepAfterDrop: (row) => pendingReschedule.value?.appointmentId === row.id,
+})
 
 function startAppointmentDrag(appt: AppointmentRow, mode: 'move' | 'resize', e: PointerEvent) {
   // Pressing on a visit is the start of a move or a click, never a request
@@ -3039,252 +3008,13 @@ function startAppointmentDrag(appt: AppointmentRow, mode: 'move' | 'resize', e: 
   // carried hid the very slots it was being carried to.
   if (e.pointerType === 'mouse' && e.button === 0) closeHoverCardNow()
   if (appt.status !== 'booked' || readOnly.value) return
-  // A right or middle click is not a drag, and a second finger landing while
-  // one block is being dragged does not take the drag over: it used to
-  // replace the drag state mid-move, leaving the first block drawn wherever
-  // it had got to, neither saved nor put back.
+  // A right or middle click is not a drag.
   if (e.pointerType === 'mouse' && e.button !== 0) return
-  if (dragState.value) return
   // A slot click while reschedule-mode is active (see startReschedule below)
   // is what moves the appointment now -- starting an unrelated drag on some
   // other block mid-pick would just be confusing.
   if (picking.value) return
-  e.stopPropagation()
-  // Read before the drag starts: once it has, the scale is the held one.
-  heldTops = rowsMode.value ? topsForView() : null
-  dragState.value = {
-    apptId: appt.id,
-    mode,
-    pointerId: e.pointerId,
-    startClientX: e.clientX,
-    startClientY: e.clientY,
-    origStartsAt: appt.starts_at,
-    origEndsAt: appt.ends_at,
-    origRoomId: appt.room_id,
-    origClinicId: appt.clinic_id ?? store.currentClinicId,
-    startScrollTop: gridScroller()?.scrollTop ?? 0,
-    startGridY: 0,
-    lastCol: null,
-  }
-  dragRow = appt
-  dragLastX = e.clientX
-  dragLastY = e.clientY
-  dragMoved.value = false
-  captureColumnRects()
-  dragRectsStale = false
-  // Every column starts at the grid's top, so any of them says where it is.
-  const col = dragColumnRects[0]
-  if (col && dragState.value) dragState.value.startGridY = e.clientY - col.rect.top
-  window.addEventListener('pointermove', onAppointmentDragMove)
-  window.addEventListener('pointerup', onAppointmentDragEnd)
-  window.addEventListener('pointercancel', onAppointmentDragCancel)
-  window.addEventListener('blur', abortAppointmentDrag)
-  window.addEventListener('keydown', onAppointmentDragKeydown)
-  // Capture: the grid's own scroller does not bubble its scroll to window.
-  window.addEventListener('scroll', onDragScroll, true)
-}
-
-function stopListeningForDrag() {
-  window.removeEventListener('pointermove', onAppointmentDragMove)
-  window.removeEventListener('pointerup', onAppointmentDragEnd)
-  window.removeEventListener('pointercancel', onAppointmentDragCancel)
-  window.removeEventListener('blur', abortAppointmentDrag)
-  window.removeEventListener('keydown', onAppointmentDragKeydown)
-  window.removeEventListener('scroll', onDragScroll, true)
-  stopDragEdges()
-}
-
-function onDragScroll() {
-  if (!dragState.value) return
-  dragRectsStale = true
-  if (dragMoved.value) applyDrag()
-}
-
-// --- Carrying a block past what is on screen ---
-// The grid is taller than the window (see DAY_HOUR_PX_MIN), and a visit
-// often has to go to another week. Holding a dragged block near the top or
-// bottom of the grid scrolls it; holding it over the strip at either side
-// turns to the previous or next week (day, in Day view). Each waits a moment
-// first, so passing through on the way somewhere else does neither.
-const EDGE_SCROLL_ZONE_PX = 36
-const EDGE_SCROLL_DWELL_MS = 200
-const PERIOD_STRIP_PX = 32
-// The left strip sits just past the hour labels, which say where the block
-// is going and are not to be covered; the pointer over the labels counts too.
-const TIME_GUTTER_PX = 58
-const PERIOD_DWELL_MS = 650
-const PERIOD_REPEAT_MS = 1100
-let edgeScrollRaf = 0
-let edgeScrollSince = 0
-let periodTimer: ReturnType<typeof setTimeout> | null = null
-// Which strip the pointer is holding over, for its highlight.
-const dragPeriodEdge = ref<-1 | 1 | null>(null)
-// Where the strips are drawn: the visible part of the grid, below its header.
-const dragStripBox = ref<{ top: number; bottom: number; left: number; right: number } | null>(null)
-
-function gridHeaderPx() {
-  return viewMode.value === 'day' ? dayHeaderPx.value : weekHeaderPx.value
-}
-function measureStripBox() {
-  const el = gridScroller()
-  if (!el) return null
-  const r = el.getBoundingClientRect()
-  // clientWidth leaves the vertical scrollbar out of the right strip.
-  return { top: r.top + gridHeaderPx(), bottom: r.top + el.clientHeight, left: r.left, right: r.left + el.clientWidth }
-}
-function stopDragEdges() {
-  if (edgeScrollRaf) cancelAnimationFrame(edgeScrollRaf)
-  edgeScrollRaf = 0
-  edgeScrollSince = 0
-  if (periodTimer) clearTimeout(periodTimer)
-  periodTimer = null
-  dragPeriodEdge.value = null
-  dragStripBox.value = null
-}
-function edgeScrollTick() {
-  edgeScrollRaf = 0
-  const el = gridScroller()
-  const box = dragStripBox.value
-  if (!el || !box || !dragState.value) return
-  const y = dragLastY
-  const topZone = box.top + EDGE_SCROLL_ZONE_PX
-  const bottomZone = box.bottom - EDGE_SCROLL_ZONE_PX
-  const depth = y < topZone ? y - topZone : y > bottomZone ? y - bottomZone : 0
-  if (!depth) {
-    edgeScrollSince = 0
-    return
-  }
-  const now = performance.now()
-  if (!edgeScrollSince) edgeScrollSince = now
-  if (now - edgeScrollSince >= EDGE_SCROLL_DWELL_MS) {
-    // Faster the deeper into the zone, up to ~16px a frame.
-    const step = Math.sign(depth) * Math.min(16, 3 + Math.abs(depth) / 3)
-    const before = el.scrollTop
-    el.scrollTop += step
-    if (el.scrollTop === before) return // at the top or bottom already
-  }
-  edgeScrollRaf = requestAnimationFrame(edgeScrollTick)
-}
-function updateDragEdges() {
-  const s = dragState.value
-  if (!s || !dragMoved.value) return
-  if (!dragStripBox.value) dragStripBox.value = measureStripBox()
-  const box = dragStripBox.value
-  if (!box) return
-  if (!edgeScrollRaf) edgeScrollRaf = requestAnimationFrame(edgeScrollTick)
-  // A resize stays on its own day; only a move changes period.
-  const inStrip = dragLastY >= box.top && dragLastY <= box.bottom
-  const edge: -1 | 1 | null = s.mode !== 'move' || !inStrip ? null : dragLastX <= box.left + TIME_GUTTER_PX + PERIOD_STRIP_PX ? -1 : dragLastX >= box.right - PERIOD_STRIP_PX ? 1 : null
-  if (edge === dragPeriodEdge.value) return
-  dragPeriodEdge.value = edge
-  if (periodTimer) clearTimeout(periodTimer)
-  periodTimer = null
-  if (edge) periodTimer = setTimeout(() => turnPeriodWhileDragging(edge), PERIOD_DWELL_MS)
-}
-function turnPeriodWhileDragging(dir: -1 | 1) {
-  periodTimer = null
-  const s = dragState.value
-  if (!s || dragPeriodEdge.value !== dir) return
-  // The block lands on the same weekday and room of the period it is
-  // carried into, until the pointer finds a column there.
-  if (s.lastCol) {
-    const [y, m, d] = s.lastCol.dayKey.split('-').map(Number)
-    s.lastCol = { ...s.lastCol, dayKey: toDateKey(addDays(new Date(y, m - 1, d), viewMode.value === 'day' ? dir : dir * 7)) }
-  }
-  stepDate(dir)
-  nextTick(() => {
-    dragRectsStale = true
-    applyDrag()
-  })
-  // Still holding there: keep turning.
-  periodTimer = setTimeout(() => turnPeriodWhileDragging(dir), PERIOD_REPEAT_MS)
-}
-// A range load while a block is being carried keeps that block: it is the
-// live row the drag is moving, wherever it has got to. So does one landing
-// while the drop's reschedule dialog is up (dragRow is kept for exactly
-// that): the next week's rows can arrive after the release.
-function keepDraggedRow(rows: AppointmentRow[]) {
-  const row = dragState.value || (dragRow && pendingReschedule.value?.appointmentId === dragRow.id) ? dragRow : null
-  if (!row) return rows
-  const i = rows.findIndex((a) => a.id === row.id)
-  if (i >= 0) rows[i] = row
-  else rows.push(row)
-  return rows
-}
-
-// A drag that ends any way other than a release on the grid puts the block
-// back where it was. On the iPad the browser takes a finger that starts on a
-// block and moves as a scroll, and says so with pointercancel, never
-// pointerup: the block stayed drawn a slot or two away from its real time
-// until the next reload, and the stale "moved" flag swallowed the next tap
-// on any block. Switching apps mid-drag (blur) and Escape end it the same way.
-function abortAppointmentDrag() {
-  const s = dragState.value
-  stopListeningForDrag()
-  dragRow = null
-  if (!s) return
-  dragState.value = null
-  const appt = appointments.value.find((a) => a.id === s.apptId)
-  if (appt) {
-    appt.starts_at = s.origStartsAt
-    appt.ends_at = s.origEndsAt
-    appt.room_id = s.origRoomId
-    appt.clinic_id = s.origClinicId
-  }
-  dragMoved.value = false
-}
-function onAppointmentDragCancel(e: PointerEvent) {
-  if (dragState.value && e.pointerId === dragState.value.pointerId) abortAppointmentDrag()
-}
-function onAppointmentDragKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') abortAppointmentDrag()
-}
-onBeforeUnmount(stopListeningForDrag)
-
-function onAppointmentDragMove(e: PointerEvent) {
-  const s = dragState.value
-  if (!s || e.pointerId !== s.pointerId) return
-  dragLastX = e.clientX
-  dragLastY = e.clientY
-  if (!dragMoved.value) {
-    if (Math.abs(e.clientX - s.startClientX) < 5 && Math.abs(e.clientY - s.startClientY) < 5) return
-    dragMoved.value = true
-    closeHoverCardNow()
-  }
-  applyDrag()
-  updateDragEdges()
-}
-
-// Puts the dragged block where the pointer (and the grid's scroll) says.
-function applyDrag() {
-  const s = dragState.value
-  if (!s) return
-  const appt = appointments.value.find((a) => a.id === s.apptId)
-  if (!appt) return
-  const scrolled = (gridScroller()?.scrollTop ?? s.startScrollTop) - s.startScrollTop
-  const deltaMin = dragDeltaMinutes(s.startGridY, dragLastY - s.startClientY + scrolled, topsForView())
-
-  if (s.mode === 'resize') {
-    const newEnd = new Date(new Date(s.origEndsAt).getTime() + deltaMin * 60000)
-    const minEnd = new Date(new Date(s.origStartsAt).getTime() + SLOT_MIN.value * 60000)
-    appt.ends_at = (newEnd < minEnd ? minEnd : newEnd).toISOString()
-  } else {
-    const newStart = new Date(new Date(s.origStartsAt).getTime() + deltaMin * 60000)
-    const durationMs = new Date(s.origEndsAt).getTime() - new Date(s.origStartsAt).getTime()
-    const over = columnAtPoint(dragLastX, dragLastY)
-    if (over) s.lastCol = { roomId: over.roomId, dayKey: over.dayKey, clinicId: over.clinicId }
-    const col = s.lastCol
-    let finalStart = newStart
-    if (col) {
-      appt.room_id = col.roomId
-      // Dropped in another clinic's column (all clinics on screen): that clinic's now.
-      appt.clinic_id = col.clinicId
-      const [y, m, d] = col.dayKey.split('-').map(Number)
-      finalStart = new Date(y, m - 1, d, newStart.getHours(), newStart.getMinutes(), 0, 0)
-    }
-    appt.starts_at = finalStart.toISOString()
-    appt.ends_at = new Date(finalStart.getTime() + durationMs).toISOString()
-  }
+  startDrag(appt, mode, e)
 }
 
 interface PendingReschedule {
@@ -3420,7 +3150,7 @@ function cancelRescheduleMode() {
   reschedulingAppointment.value = null
 }
 
-// Builds the exact same PendingReschedule shape onAppointmentDragEnd does,
+// Builds the exact same PendingReschedule shape dropAppointment does,
 // from a slot click instead of a drag. `day`/`time`/`roomId` come from
 // whichever grid the user clicked in (Day or Week view, any date). If the
 // appointment being moved happens to also be in the currently-loaded range
@@ -3492,17 +3222,8 @@ function placeRescheduled(src: ReschedulingAppointment, newStartsAt: Date, newEn
   reschedulingAppointment.value = null
 }
 
-async function onAppointmentDragEnd(e: PointerEvent) {
-  const s = dragState.value
-  // Another finger lifting is not the end of this drag. The listeners used to
-  // come off first, so it ended the drag without saving or reverting it.
-  if (s && e.pointerId !== s.pointerId) return
-  stopListeningForDrag()
-  dragRow = null
-  if (!s) return
-  dragState.value = null
-  if (!dragMoved.value) return
-
+// A block let go somewhere new (useCalendarDrag has already put it there).
+async function dropAppointment(s: CalendarDragState) {
   const appt = appointments.value.find((a) => a.id === s.apptId)
   if (!appt) return
   const orig = { starts_at: s.origStartsAt, ends_at: s.origEndsAt, room_id: s.origRoomId, clinic_id: s.origClinicId }
@@ -3540,7 +3261,7 @@ async function onAppointmentDragEnd(e: PointerEvent) {
       saveInPlace(appt!.id, { ends_at: next.ends_at, room_id: next.room_id, ...(movesClinic ? { clinic_id: next.clinic_id! } : {}) }, revert)
       return
     }
-    dragRow = appt!
+    holdDraggedRow(appt!)
     pendingReschedule.value = {
       appointmentId: appt!.id,
       patientId: appt!.patient_id,
@@ -3566,7 +3287,7 @@ async function onAppointmentDragEnd(e: PointerEvent) {
 function cancelReschedule() {
   pendingReschedule.value?.revert()
   pendingReschedule.value = null
-  dragRow = null
+  holdDraggedRow(null)
 }
 
 async function confirmReschedule(payload: { reasonId: string | null; note: string; applyFee: boolean; resendConfirmation: boolean }) {
@@ -3628,7 +3349,7 @@ async function confirmReschedule(payload: { reasonId: string | null; note: strin
   }
 
   pendingReschedule.value = null
-  dragRow = null
+  holdDraggedRow(null)
   // Reschedule-mode moves can land on a day/week that isn't the one already
   // loaded into `appointments.value` (drag-and-drop moves never leave the
   // loaded range, so this was a no-op for that flow before) -- reloading
@@ -5957,7 +5678,7 @@ function showNowLineOn(day: Date) {
           side === -1 ? 'border-r' : 'border-l',
           dragPeriodEdge === side ? 'bg-brand text-brand-on' : 'bg-surface/80 text-ink-muted',
         ]"
-        :style="{ top: `${dragStripBox.top}px`, height: `${dragStripBox.bottom - dragStripBox.top}px`, left: `${side === -1 ? dragStripBox.left + TIME_GUTTER_PX : dragStripBox.right - PERIOD_STRIP_PX}px`, width: `${PERIOD_STRIP_PX}px` }"
+        :style="dragStripStyle(side)"
       >
         <UiChevron :dir="side === -1 ? 'left' : 'right'" />
         <span class="[writing-mode:vertical-rl]" :class="side === -1 ? 'rotate-180' : ''">

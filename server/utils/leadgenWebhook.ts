@@ -44,7 +44,7 @@ export async function handleLeadgenEntries(
       // this is one row or none.
       const { data } = await loose(supabase)
         .from('lead_ad_pages')
-        .select('account_id, page_id, form_submission_is_consent')
+        .select('account_id, page_id, form_submission_is_consent, connected_at')
         .eq('page_id', pageId)
         .maybeSingle()
       const page = data as LeadAdPage | null

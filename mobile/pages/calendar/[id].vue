@@ -37,6 +37,7 @@
 // (useVisitNoteDraft explains why), and without it the role adds one note with
 // "Guardar nota", as the web's Add note allows.
 import { listingActionLine, listingSummary, sideLettersFor, syncListingLine, type Listings } from '../../../utils/spinalListings'
+import { romNoteLine, syncRomLine, type RomRecord, type RomRegion } from '../../../utils/rangeOfMotion'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -222,7 +223,7 @@ const noteModeLabel = computed(() => NOTE_MODES.value.find((m) => m.key === note
 // The listing writes itself into the note as one line ("Ajustado: …"): Action's
 // first line in sections, the note's first line as free text -- through the
 // note's own save-as-you-type.
-const soapRef = ref<{ setListingLine: (line: string) => void } | null>(null)
+const soapRef = ref<{ setListingLine: (line: string) => void; setRomLine: (region: RomRegion, line: string) => void } | null>(null)
 const listingsRef = ref<{ copyPrevious: () => void; canCopyPrevious: boolean } | null>(null)
 function onListingsChange(l: Listings) {
   if (!canWriteNotes.value) return
@@ -230,6 +231,20 @@ function onListingsChange(l: Listings) {
   if (noteMode.value === 'soap' && soapRef.value) soapRef.value.setListingLine(line)
   else {
     const next = syncListingLine(noteDraft.value, line)
+    if (next === noteDraft.value) return
+    noteDraft.value = next
+    note.onInput()
+  }
+}
+
+// The range of motion writes one line per zone ("Movilidad CX: …"): into
+// Objective in sections, at the end of the note as free text.
+function onRomChange(region: RomRegion, rec: RomRecord) {
+  if (!canWriteNotes.value) return
+  const line = romNoteLine(region, rec, t)
+  if (noteMode.value === 'soap' && soapRef.value) soapRef.value.setRomLine(region, line)
+  else {
+    const next = syncRomLine(noteDraft.value, region, line, [t('Range of motion', 'Movilidad')])
     if (next === noteDraft.value) return
     noteDraft.value = next
     note.onInput()
@@ -624,6 +639,9 @@ watch(
               </div>
 
               <SoapNoteFields v-if="noteMode === 'soap'" ref="soapRef" v-model="noteDraft" :previous="previousForNote" @input="note.onInput()" @blur="note.save()">
+                <template #after-Objective>
+                  <RomVisitButton v-if="context && clinicType.on('rom')" class="mt-2" :appointment-id="appointment.id" :account-id="context.accountId" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @change="onRomChange" />
+                </template>
                 <template #head-Action>
                   <button v-if="clinicType.on('listings') && listingsRef?.canCopyPrevious" type="button" class="ml-auto min-h-9 text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
                 </template>
@@ -656,6 +674,9 @@ watch(
                     <button v-if="listingsRef?.canCopyPrevious" type="button" class="ml-auto min-h-9 text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
                   </div>
                   <AppointmentsSpinalListings v-if="context" ref="listingsRef" inline scroll :appointment-id="appointment.id" :account-id="context.accountId" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @change="onListingsChange" />
+                </div>
+                <div v-if="context && clinicType.on('rom')" class="border-b border-line py-3.5">
+                  <RomVisitButton :appointment-id="appointment.id" :account-id="context.accountId" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @change="onRomChange" />
                 </div>
                 <div v-if="clinicType.on('exercises')" class="py-3.5">
                   <PractitionerVisitExercises v-if="context" :account-id="context.accountId" :patient-id="appointment.patient_id" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @plan="openHistory('exercise')" />

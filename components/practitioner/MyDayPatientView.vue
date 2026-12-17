@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { listingActionLine, listingSummary, sideLettersFor, type Listings } from '~/utils/spinalListings'
+import { romNoteLine, type RomRecord, type RomRegion } from '~/utils/rangeOfMotion'
 import type { DocField } from '~/utils/docFields'
 import { templateForAppointmentType } from '~/utils/noteTemplates'
 import type { VisitNoteAutosaveState } from '~/composables/useVisitNoteAutosave'
@@ -53,6 +54,7 @@ const examRef = ref<{
   copyLastNote: () => Promise<void>
   canCopyLast: boolean
   setListingLine: (line: string) => void
+  setRomLine?: (region: RomRegion, line: string) => void
   bringSection: (section: 'Subjective' | 'Objective' | 'Action' | 'Plan' | 'Note', text: string) => void
   saveState: VisitNoteAutosaveState
   saveErrorKind: 'offline' | 'refused' | 'failed' | null
@@ -162,6 +164,13 @@ const readOnlyCalendar = computed(() => restricted('calendar_read_only'))
 // step as segments are tapped (utils/spinalListings).
 function onListingsChange(l: Listings) {
   examRef.value?.setListingLine(listingActionLine(listingSummary(l, (x) => x, sideLettersFor(t)), t))
+}
+
+// The range of motion writes one line per zone into Objective
+// ("Movilidad CX: flexión ½…"), kept in step as the cross is marked. A note
+// on a template has no Objective: there the lines show under the button.
+function onRomChange(region: RomRegion, rec: RomRecord) {
+  examRef.value?.setRomLine?.(region, romNoteLine(region, rec, t))
 }
 
 // The previous visit, under each field of today's note in grey. "Copiar
@@ -326,6 +335,9 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
             </div>
             <AppointmentsSpinalListings ref="listingsRef" inline :appointment-id="appointment.id" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @change="onListingsChange" />
           </div>
+          <div v-if="store.accountId && clinicType.on('rom')" class="border-b border-line py-4">
+            <RomVisitButton lines :appointment-id="appointment.id" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" />
+          </div>
           <div v-if="store.accountId && clinicType.on('exercises')" class="flex flex-col gap-2 py-4">
             <PractitionerVisitExercises :account-id="store.accountId" :patient-id="appointment.patient_id" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @plan="historyRef?.openPanel('exercise')" />
           </div>
@@ -333,6 +345,9 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
         <PatientsExamAutofill v-else ref="examRef" :appointment-id="appointment.id" :patient-id="appointment.patient_id" :previous="previousForNote" @saved="emit('charted')">
           <template #head-Subjective>
             <button v-if="canEditNotes && examRef?.canCopyLast" type="button" :class="['ml-auto', copyLinkClass]" :title="previousForNote ? t(`What the ${previousForNote.day} visit said, in every section`, `Lo que dice la visita del ${previousForNote.day}, en cada apartado`) : undefined" data-cy="myday-copy-last-note" @click="copyLastNote">{{ t('Copy last note', 'Copiar última nota') }}</button>
+          </template>
+          <template #after-Objective>
+            <RomVisitButton v-if="store.accountId && clinicType.on('rom')" class="mt-2" :appointment-id="appointment.id" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @change="onRomChange" />
           </template>
           <template #head-Action>
             <button v-if="clinicType.on('listings') && listingsRef?.canCopyPrevious" type="button" class="ml-auto text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>

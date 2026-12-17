@@ -79,7 +79,10 @@ echo '{}' > "$CI_PRIMARY_REPOSITORY_PATH/.nuxt/tsconfig.json"
 
 cd "$CI_PRIMARY_REPOSITORY_PATH/mobile"
 
-export NUXT_PUBLIC_SUPABASE_URL="https://oyaprkfurtuujdfafptw.supabase.co"
+# api.quiroflow.com, not the project's own *.supabase.co host: a domain we own
+# is what lets the backend move (Supabase -> AWS) by changing DNS, rather than
+# waiting for every installed copy of the app to update. Same in android.yml.
+export NUXT_PUBLIC_SUPABASE_URL="https://api.quiroflow.com"
 export NUXT_PUBLIC_SUPABASE_KEY="sb_publishable_YcvVhzmzvUvhf4vfv2edKg_PmQrl7To"
 
 # Crash and error reporting (mobile/plugins/00.sentry.client.ts), to the

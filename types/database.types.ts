@@ -10984,6 +10984,42 @@ export type Database = {
         }
         Relationships: []
       }
+      visit_range_of_motion: {
+        Row: {
+          account_id: string
+          appointment_id: string
+          created_at: string
+          id: string
+          painful: string[]
+          ranges: Json
+          region: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          account_id: string
+          appointment_id: string
+          created_at?: string
+          id?: string
+          painful?: string[]
+          ranges?: Json
+          region?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          account_id?: string
+          appointment_id?: string
+          created_at?: string
+          id?: string
+          painful?: string[]
+          ranges?: Json
+          region?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       time_clock_exemptions: {
         Row: {
           account_id: string

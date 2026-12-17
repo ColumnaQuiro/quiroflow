@@ -104,7 +104,8 @@ jobs:
           # Public values, the same ones ci_post_clone.sh sets for iOS: the
           # Supabase publishable key and a Sentry DSN can only do what any
           # installed copy of the app can.
-          NUXT_PUBLIC_SUPABASE_URL: https://oyaprkfurtuujdfafptw.supabase.co
+          # Our own domain in front of Supabase (see ci_post_clone.sh).
+          NUXT_PUBLIC_SUPABASE_URL: https://api.quiroflow.com
           NUXT_PUBLIC_SUPABASE_KEY: sb_publishable_YcvVhzmzvUvhf4vfv2edKg_PmQrl7To
           NUXT_PUBLIC_SENTRY_DSN: https://fce4b520c2072e4bd5d413dcb4bab4b9@o4512225986543616.ingest.de.sentry.io/4512300717178960
           # Uploads the JS source maps (scripts/sentry-sourcemaps.mjs).

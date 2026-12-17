@@ -6,7 +6,11 @@
 //
 // Each Page shows how it is actually doing, not just that it is connected: a
 // connection that has stopped delivering looks exactly like a quiet week
-// otherwise, and that is the failure this card exists to make visible.
+// otherwise, and that is the failure this panel exists to make visible.
+//
+// A side panel of Settings › Integraciones (canvas «Ajustes 9 · Captación»,
+// 17 Dec 2026). It was a card on Settings › Leads; Leads now only says
+// whether it is connected and links here.
 
 interface LeadAdPageRow {
   page_id: string
@@ -19,6 +23,7 @@ interface LeadAdPageRow {
   last_error_at: string | null
 }
 
+const emit = defineEmits<{ close: []; changed: [] }>()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
@@ -68,6 +73,7 @@ async function connect() {
     showToast(t(`Connected: ${names}.`, `Conectado: ${names}.`), 'success')
     for (const r of result.refused) showToast(`${r.name ?? r.id}: ${r.reason}`, 'error')
     await load()
+    emit('changed')
   } catch (err: any) {
     // Closing Meta's dialog is not a failure (see WhatsAppConnectCard).
     if (err?.message === 'CANCELLED') return
@@ -103,6 +109,7 @@ async function syncNow(page: LeadAdPageRow) {
   } finally {
     syncing.value = null
     await load()
+    emit('changed')
   }
 }
 
@@ -115,6 +122,7 @@ async function disconnect() {
     showToast(t('Page disconnected.', 'Página desconectada.'), 'success')
     disconnecting.value = null
     await load()
+    emit('changed')
   } catch (err: any) {
     showToast(err?.data?.statusMessage ?? t('Could not disconnect.', 'No se pudo desconectar.'), 'error')
   } finally {
@@ -124,66 +132,67 @@ async function disconnect() {
 </script>
 
 <template>
-  <section aria-labelledby="h-fb-leads" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="facebook-lead-ads">
-    <div class="flex items-start gap-4 px-[18px] pb-3.5 pt-4">
-      <div class="min-w-0 flex-1">
-        <h2 id="h-fb-leads" class="text-[16px] font-semibold text-ink-900">{{ t('Facebook & Instagram lead ads', 'Anuncios de clientes potenciales de Facebook e Instagram') }}</h2>
-        <p class="mt-1 text-[13px] leading-snug text-ink-muted">
-          {{
-            t(
-              'Connect the Facebook Page your lead ads run on. Every form submission arrives here within seconds and starts your new-lead automations.',
-              'Conecta la página de Facebook en la que publicas tus anuncios de clientes potenciales. Cada formulario enviado llega aquí en segundos y pone en marcha tus automatizaciones de nuevos leads.',
-            )
-          }}
-        </p>
-      </div>
-      <!-- Only while nothing is connected: a primary "Add a Page" beside a
-           connected Page read as "your Page is not added yet". Adding a
-           second one lives under the list instead. -->
-      <UiBtn v-if="available && !loading && !pages.length" variant="primary" :disabled="connecting" data-cy="facebook-lead-ads-connect" @click="connect">
-        {{ connecting ? t('Connecting…', 'Conectando…') : t('Connect', 'Conectar') }}
-      </UiBtn>
-    </div>
-
-    <p v-if="!available && !loading && !pages.length" class="border-t border-line-row px-[18px] py-3 text-[13px] text-ink-muted2">
-      {{ t('Not available on this deployment yet.', 'Aún no disponible en esta instalación.') }}
+  <SettingsSidePanel :title="t('Meta lead forms', 'Formularios de Meta')" cy="facebook-lead-ads" @close="emit('close')">
+    <p class="text-[13.5px] leading-snug text-ink-500">
+      {{
+        t(
+          'Connect the Facebook Page your lead ads run on. Every form submission arrives in Growth › Leads within seconds and starts your new-lead automations.',
+          'Conecta la página de Facebook en la que publicas tus anuncios de clientes potenciales. Cada formulario enviado llega a Crecimiento › Leads en segundos y pone en marcha tus automatizaciones de nuevos leads.',
+        )
+      }}
     </p>
 
-    <div v-for="page in pages" :key="page.page_id" class="border-t border-line-row px-[18px] py-3.5" :data-page-id="page.page_id" data-cy="facebook-lead-page">
-      <div class="flex flex-wrap items-start gap-3">
-        <div class="min-w-[220px] flex-1">
-          <p class="text-[14.5px] font-semibold text-ink-900">{{ page.page_name ?? page.page_id }}</p>
-          <p class="mt-0.5 text-[12.5px] text-ink-muted2">
-            <template v-if="page.last_lead_at">{{ t('Last lead', 'Último lead') }}: {{ when(page.last_lead_at) }}</template>
-            <template v-else>{{ t('No leads yet since connecting', 'Aún no ha llegado ningún lead desde que se conectó') }}</template>
-            <template v-if="page.last_synced_at"> · {{ t('checked', 'revisado') }} {{ when(page.last_synced_at) }}</template>
-          </p>
-          <p v-if="currentError(page)" class="mt-1 text-[12.5px] leading-snug text-danger-text" data-cy="facebook-lead-page-error">{{ currentError(page) }}</p>
-        </div>
-        <div class="flex gap-2">
-          <UiBtn size="sm" :disabled="syncing === page.page_id" data-cy="facebook-lead-page-sync" @click="syncNow(page)">
-            {{ syncing === page.page_id ? t('Checking…', 'Revisando…') : t('Fetch missed leads', 'Buscar leads perdidos') }}
-          </UiBtn>
-          <UiBtn size="sm" variant="ghost" data-cy="facebook-lead-page-disconnect" @click="disconnecting = page">{{ t('Disconnect', 'Desconectar') }}</UiBtn>
-        </div>
-      </div>
-      <div class="mt-3 flex items-start gap-3">
-        <UiSwitch :model-value="page.form_submission_is_consent" data-cy="facebook-lead-page-consent" @update:model-value="(v: boolean) => setConsent(page, v)" />
-        <p class="text-[13px] leading-snug text-ink-500">
-          {{
-            t(
-              "Sending the form counts as consent to marketing messages, for forms without their own consent checkbox. Only switch this on if your form's privacy text says so. A form with a checkbox always uses the person's answer.",
-              'Enviar el formulario cuenta como consentimiento para mensajes comerciales, en formularios sin casilla de consentimiento propia. Actívalo solo si el texto de privacidad de tu formulario lo indica. Un formulario con casilla siempre usa la respuesta de la persona.',
-            )
-          }}
-        </p>
-      </div>
-    </div>
+    <UiSkeleton v-if="loading" class="h-32 w-full rounded-card" />
+    <div v-else class="flex flex-col">
+      <p v-if="!available && !pages.length" class="border-y border-line-row py-3.5 text-[13.5px] text-ink-500">
+        {{ t('Not available on this deployment yet.', 'Aún no disponible en esta instalación.') }}
+      </p>
 
-    <div v-if="available && pages.length" class="border-t border-line-row px-[18px] py-2.5">
-      <UiBtn size="sm" variant="ghost" :disabled="connecting" data-cy="facebook-lead-ads-connect" @click="connect">
-        {{ connecting ? t('Connecting…', 'Conectando…') : t('Connect another Page', 'Conectar otra página') }}
-      </UiBtn>
+      <div v-for="page in pages" :key="page.page_id" class="flex flex-col gap-3 border-t border-line-row py-3.5 last-of-type:border-b" :data-page-id="page.page_id" data-cy="facebook-lead-page">
+        <div class="flex flex-wrap items-start gap-3">
+          <div class="flex min-w-[200px] flex-1 flex-col gap-0.5">
+            <span class="text-[14.5px] text-ink-900">{{ page.page_name ?? page.page_id }}</span>
+            <span class="text-[13px] text-ink-500">
+              <template v-if="page.last_lead_at">{{ t('Last lead', 'Último lead') }}: {{ when(page.last_lead_at) }}</template>
+              <template v-else>{{ t('No leads yet since connecting', 'Aún no ha llegado ningún lead desde que se conectó') }}</template>
+              <template v-if="page.last_synced_at"> · {{ t('checked', 'revisado') }} {{ when(page.last_synced_at) }}</template>
+            </span>
+            <span v-if="currentError(page)" class="text-[13px] leading-snug text-danger-text" data-cy="facebook-lead-page-error">{{ currentError(page) }}</span>
+          </div>
+          <div class="flex gap-1">
+            <UiBtn size="sm" :disabled="syncing === page.page_id" data-cy="facebook-lead-page-sync" @click="syncNow(page)">
+              {{ syncing === page.page_id ? t('Checking…', 'Revisando…') : t('Fetch missed leads', 'Buscar leads perdidos') }}
+            </UiBtn>
+            <UiBtn size="sm" variant="ghost" data-cy="facebook-lead-page-disconnect" @click="disconnecting = page">{{ t('Disconnect', 'Desconectar') }}</UiBtn>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 text-[14px] text-ink-900">
+          <UiSwitch
+            tone="ink"
+            :model-value="page.form_submission_is_consent"
+            :aria-label="t('Sending the form is consent to marketing', 'Enviar el formulario es consentimiento comercial')"
+            data-cy="facebook-lead-page-consent"
+            @update:model-value="(v: boolean) => setConsent(page, v)"
+          />
+          <span class="flex items-center gap-1">
+            {{ t('Sending the form is consent to marketing', 'Enviar el formulario es consentimiento comercial') }}
+            <UiInfoTip
+              :text="
+                t(
+                  'For forms without their own consent checkbox. Only switch this on if your form’s privacy text says so. A form with a checkbox always uses the person’s answer.',
+                  'Para formularios sin casilla de consentimiento propia. Actívalo solo si el texto de privacidad de tu formulario lo indica. Un formulario con casilla siempre usa la respuesta de la persona.',
+                )
+              "
+            />
+          </span>
+        </div>
+      </div>
+
+      <div v-if="available" class="flex justify-end pt-5">
+        <UiBtn :variant="pages.length ? 'secondary' : 'primary'" :disabled="connecting" data-cy="facebook-lead-ads-connect" @click="connect">
+          {{ connecting ? t('Connecting…', 'Conectando…') : pages.length ? t('Connect another Page', 'Conectar otra página') : t('Connect', 'Conectar') }}
+        </UiBtn>
+      </div>
     </div>
 
     <UiConfirmDialog
@@ -205,5 +214,5 @@ async function disconnect() {
         }}
       </p>
     </UiConfirmDialog>
-  </section>
+  </SettingsSidePanel>
 </template>

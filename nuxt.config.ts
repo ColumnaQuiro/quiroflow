@@ -418,6 +418,13 @@ export default defineNuxtConfig({
     // token above: a missing integration must never break an account being
     // created. Set NUXT_SIGNUP_NOTIFY_EMAIL to switch it on.
     signupNotifyEmail: '',
+    // The oldest mobile app version still allowed to run, e.g. "1.30". An
+    // older copy shows "Update QuiroFlow" over everything, with the store
+    // button, and goes no further (mobile/components/AppUpdateRequired.vue,
+    // via /api/mobile/min-version). Raise it when a release changes something
+    // older copies cannot cope with -- the day the backend moves to AWS, for
+    // one. Empty lets every version run.
+    mobileMinVersion: '',
     // Where "a provider is about to stop working" goes: the Anthropic credit
     // running out, Resend refusing on quota (server/utils/opsAlert.ts). Falls
     // back to signupNotifyEmail, the same person, when unset.

@@ -24,7 +24,7 @@ const props = defineProps<{ patientId: string; patient: { first_name: string | n
 const t = useT()
 const supabase = useSupabaseClient()
 // Modules the clinic switched off (Settings › Clinic type) are left out:
-// pain on arrival, the listing column, posture. useClinicType reads the
+// pain on arrival, the listing column, posture, range of motion. useClinicType reads the
 // staff app's shim of the store there, not the web's store.
 const { on: moduleOn } = useClinicType()
 const painOn = computed(() => moduleOn('pain'))
@@ -190,5 +190,7 @@ const labelEvery = computed(() => Math.max(1, Math.ceil(points.value.length / (c
     </template>
 
     <PostureSection v-if="!loading && moduleOn('posture')" :patient-id="patientId" :can="can" class="mt-2" />
+    <!-- Range of motion has its place beside Postura and Sentadilla; a clinic with posture off sees it alone. -->
+    <RomProgress v-else-if="!loading && moduleOn('rom')" heading :patient-id="patientId" class="mt-2" />
   </div>
 </template>

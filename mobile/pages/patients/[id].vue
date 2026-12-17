@@ -377,7 +377,7 @@ const tabs = computed(() => {
     { key: 'clinical', label: t('Clinical', 'Clínico') },
   ]
   // Left out when the clinic has switched off pain and posture (Settings › Clinic type).
-  if ((can('progress_access') || can('visit_notes_access')) && (clinicType.on('pain') || clinicType.on('posture'))) list.push({ key: 'progress', label: t('Progress', 'Progreso') })
+  if ((can('progress_access') || can('visit_notes_access')) && (clinicType.on('pain') || clinicType.on('posture') || clinicType.on('rom'))) list.push({ key: 'progress', label: t('Progress', 'Progreso') })
   // The web record's rule: the account has Blind Spot, the role sees progress.
   if ((can('progress_access') || can('visit_notes_access')) && context.value?.hasBlindSpot) list.push({ key: 'blind-spot', label: t('Blind spot', 'Punto ciego') })
   if (showMoney.value) list.push({ key: 'money', label: t('Payments', 'Pagos') })

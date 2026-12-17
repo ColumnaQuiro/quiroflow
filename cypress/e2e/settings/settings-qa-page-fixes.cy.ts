@@ -36,8 +36,9 @@ describe('Settings QA: page fixes', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/leads')
       cy.get('[data-cy="leads-settings"][data-ready="true"]')
-      cy.get('[data-test="default-lead-value"]').clear().type('1.500')
-      cy.get('[data-test="save-lead-settings"]').click()
+      // Saved when the field is left: there is no Save button any more.
+      cy.get('[data-test="default-lead-value"]').clear().type('1.500').blur()
+      cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'saved')
       cy.task<{ lead_default_value_cents: number }[]>('db:selectRows', { table: 'accounts', columns: 'lead_default_value_cents', match: { id: account.accountId } })
         .its('0.lead_default_value_cents')
         .should('eq', 150000)

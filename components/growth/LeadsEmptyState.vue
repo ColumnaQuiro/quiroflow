@@ -12,7 +12,7 @@ const t = useT()
 // anyone in particular. The ways in are listed instead, without a state.
 const steps = [
   { label: t('Connect WhatsApp, Instagram, Messenger or your website chat', 'Conecta WhatsApp, Instagram, Messenger o el chat de tu web'), to: '/settings/integrations' },
-  { label: t('Connect your Meta lead ad forms', 'Conecta los formularios de tus anuncios de Meta'), to: '/settings/leads' },
+  { label: t('Connect your Meta lead ad forms', 'Conecta los formularios de tus anuncios de Meta'), to: '/settings/integrations?open=leadAds' },
   { label: t('Turn on the AI receptionist', 'Activa la recepcionista IA'), to: '/growth/receptionist' },
 ]
 </script>

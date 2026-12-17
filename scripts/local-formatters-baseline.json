@@ -73,7 +73,6 @@
   "components/settings/ClinicHolidays.vue": 1,
   "components/settings/MemberAbsence.vue": 1,
   "components/settings/MemberDayHours.vue": 1,
-  "components/settings/MetaAdsCard.vue": 1,
   "components/staff/FileContract.vue": 2,
   "components/staff/FileDocuments.vue": 1,
   "components/staff/LeaveYear.vue": 2,

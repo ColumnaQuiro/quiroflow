@@ -56,7 +56,8 @@ useOverlayScrollLock()
           class="fixed inset-y-0 right-0 flex w-full flex-col border-l border-line bg-surface shadow-drawer"
           :class="WIDTH[props.width]"
         >
-          <div class="flex items-center gap-3 px-6 pb-3 pt-5 sm:px-7">
+          <!-- Full screen on a phone: in the staff app the title clears the notch (env() is 0 on the web). -->
+          <div class="flex items-center gap-3 px-6 pb-3 sm:px-7" style="padding-top: max(env(safe-area-inset-top), 1.25rem)">
             <h2 :id="titleId" class="min-w-0 flex-1 truncate text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ props.title }}</h2>
             <slot name="actions" />
             <button

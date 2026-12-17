@@ -87,7 +87,10 @@ onMounted(() => {
   } else {
     try {
       const region = new Intl.Locale(navigator.language || 'es-ES').maximize().region
-      if (region && COUNTRIES.some((c) => c.code === region)) country.value = region
+      // Never the United States from the language alone: en-US is what a
+      // great many browsers in Europe ship with, and choosing it moves the
+      // clinic to dollars. Only a clock set in the US says that.
+      if (region && region !== 'US' && COUNTRIES.some((c) => c.code === region)) country.value = region
     } catch {
       // An exotic or missing navigator.language just leaves the default.
     }

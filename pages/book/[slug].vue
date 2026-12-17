@@ -1305,6 +1305,10 @@ type BookingPayload =
   | { status: 'failed' }
 
 const cdnCacheControl = useResponseHeader('Netlify-CDN-Cache-Control')
+// And the standard header, the one CloudFront reads: off Netlify the route
+// rule in nuxt.config.ts makes the page public for a minute through it. On
+// Netlify only the browser reads it, in place of the runtime's max-age=0.
+const cacheControl = useResponseHeader('Cache-Control')
 // A signed-in staff member previewing their own page: the payload then
 // carries their session (useSupabaseUser), which must not be served from the
 // CDN to the next visitor of the same URL.
@@ -1374,7 +1378,10 @@ const { data: booking, refresh: refreshBooking } = await useAsyncData<BookingPay
 
 if (import.meta.server) {
   const cacheable = booking.value?.status === 'ok' || booking.value?.status === 'not_found'
-  if (previewedByStaff || !cacheable) cdnCacheControl.value = 'no-store'
+  if (previewedByStaff || !cacheable) {
+    cdnCacheControl.value = 'no-store'
+    cacheControl.value = 'private, no-store'
+  }
 }
 
 function monthOf(dateKey: string) {

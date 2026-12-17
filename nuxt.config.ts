@@ -39,6 +39,16 @@ function pageChunkFacade(): Plugin {
 }
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
+// Which host this build is for. Production is Netlify (the preset below); the
+// AWS image builds the same app with NITRO_PRESET=node-server, and so does the
+// CI e2e build. `nuxi build` takes the preset from that variable over the one
+// written here, so this reads it the same way -- which is also why the image
+// must set the variable rather than pass --preset. Everything that differs
+// between the hosts is decided from this, at build time, so nothing has to be
+// switched on migration night: see docs/aws/platform-coupling.md.
+const nitroPreset = process.env.NITRO_PRESET || process.env.SERVER_PRESET || 'netlify'
+const buildsForNetlify = nitroPreset.startsWith('netlify')
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -227,12 +237,25 @@ export default defineNuxtConfig({
     // preview carrying a session, a failed fetch). The query string is part
     // of Netlify's cache key, so ?type= and the attribution params each get
     // their own copy and the embed keeps working unchanged.
-    '/book/**': { isr: 60 },
+    //
+    // Anywhere else (the AWS image, behind CloudFront) the same minute is a
+    // standard header a shared cache obeys: s-maxage for CloudFront, and for
+    // the browser exactly what Netlify's runtime sends with `isr` --
+    // max-age=0, must-revalidate. No stale-while-revalidate: browsers honour
+    // it too, and would show a clinic's old settings from their own cache.
+    // The node-server build Cypress runs has no cache in front, so the specs
+    // still see every change on reload.
+    '/book/**': buildsForNetlify ? { isr: 60 } : { headers: { 'cache-control': 'public, max-age=0, s-maxage=60, must-revalidate' } },
     // The font files carry no content hash in their names, so without this
     // Netlify serves them with max-age=0 and every visit revalidates each
     // one. Written to dist/_headers by the Netlify preset (and applied by
     // Nitro elsewhere). A changed font therefore needs a new filename.
     '/fonts/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
+    // iOS refuses an apple-app-site-association that is not served as JSON,
+    // and the file has no extension to say so. netlify.toml sets this for
+    // Netlify; this sets it wherever Nitro serves the file (the AWS image),
+    // and Nitro's static handler keeps a Content-Type already set.
+    '/.well-known/apple-app-site-association': { headers: { 'content-type': 'application/json' } },
   },
   // The CI e2e build (E2E_BUILD) leaves the Sentry module out: it has no DSN
   // there, nothing in the suite looks for it, and its Vite plugin runs over
@@ -459,6 +482,21 @@ export default defineNuxtConfig({
     // what the production site actually has.
     netlifyAuthToken: '',
     netlifySiteId: '',
+    // Which host is serving: 'netlify' or 'aws' (anything that is not Netlify).
+    // Taken from the build's preset; NUXT_HOSTING_PLATFORM overrides. Off
+    // Netlify a clinic's booking subdomain is served by a wildcard DNS record
+    // and certificate, so register-clinic-subdomain has nothing to register.
+    hostingPlatform: buildsForNetlify ? 'netlify' : 'aws',
+    // Where the visitor's address is read from (server/utils/clientIp.ts).
+    // A header the edge sets and a client cannot: Netlify's own on a Netlify
+    // build, none elsewhere -- there a client could write it, so X-Forwarded-
+    // For is read through our proxies instead. NUXT_CLIENT_IP_HEADER.
+    clientIpHeader: buildsForNetlify ? 'x-nf-client-connection-ip' : '',
+    // Proxies trusted to append to X-Forwarded-For, beyond loopback and the
+    // private ranges (comma-separated addresses or CIDRs). Needed only if a
+    // public proxy (CloudFront itself) sits between Caddy and the visitor
+    // without Caddy resolving the client first. NUXT_TRUSTED_PROXIES.
+    trustedProxies: '',
     // Platform-level Stripe account used for Connect: clinics authorize via
     // OAuth instead of pasting their own API keys, and every connected
     // account's webhook events land on one shared endpoint. Optional -- if

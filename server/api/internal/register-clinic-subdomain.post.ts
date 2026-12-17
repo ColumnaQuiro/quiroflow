@@ -8,6 +8,7 @@ interface NetlifySite {
 // field only accepts literal hostnames (no wildcard syntax), so each
 // clinic's subdomain has to be registered individually -- this is that
 // registration, done automatically instead of manually per new clinic.
+// Only on Netlify: see hostingPlatform below.
 export default defineEventHandler(async (event) => {
   const { supabase, teamMember } = await requireTeamMember(event)
 
@@ -17,6 +18,15 @@ export default defineEventHandler(async (event) => {
   }
 
   const config = useRuntimeConfig()
+  const appDomain = config.public.appDomain
+  // Off Netlify (the AWS stack) every <slug>.<appDomain> is already served,
+  // by a wildcard DNS record and a wildcard certificate in front of the one
+  // server, so there is nothing to register. NUXT_HOSTING_PLATFORM, set from
+  // the build's preset (nuxt.config.ts).
+  if (config.hostingPlatform !== 'netlify') {
+    return { success: true, hostname: appDomain ? `${account.slug}.${appDomain}` : null, wildcard: true }
+  }
+
   // Nuxt only overrides runtimeConfig from NUXT_-prefixed variables, and the
   // site has these as plain NETLIFY_AUTH_TOKEN / NETLIFY_SITE_ID. So from
   // August to 16 Nov 2026 every sign-up landed in `skipped`, silently: eleven
@@ -24,7 +34,6 @@ export default defineEventHandler(async (event) => {
   // worked. Read at request time, so the token never lands in the bundle.
   const token = config.netlifyAuthToken || process.env.NETLIFY_AUTH_TOKEN
   const siteId = config.netlifySiteId || process.env.NETLIFY_SITE_ID
-  const appDomain = config.public.appDomain
   if (!token || !siteId || !appDomain) {
     if (appDomain && !import.meta.dev) {
       console.warn(`[register-clinic-subdomain] no Netlify token/site id: ${account.slug}.${appDomain} was not registered and its booking link will 404`)

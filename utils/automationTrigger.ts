@@ -414,6 +414,9 @@ export function legacyFromAtom(a: TriggerAtom, filters: Filters = {}): { trigger
   const only = (s: string) => statuses.length === 1 && statuses[0] === s
   // The old triggers read any positive number (Number(x) > 0); the editor only writes whole ones.
   const positiveAmount = (n: number) => Number.isFinite(n) && n > 0
+  // No old trigger knew this filter: written as one, a release from before
+  // the atoms would send to every appointment, confirmed or not. 'atom' it is.
+  if (filters.appointment_confirmed === true) return null
   if (a.send_to === 'referrer') {
     return a.subject === 'appointment' && a.moment === 'completed' && !t ? { trigger_event: 'referral.visit_completed', settings: {} } : null
   }

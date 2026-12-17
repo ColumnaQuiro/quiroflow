@@ -144,7 +144,7 @@ export function newBroadcastDraft(name: string, to?: BroadcastRecipients | null)
 export const isBroadcastRule = (rule: { trigger?: unknown; trigger_event?: string | null; segment?: { schedule?: { kind?: string } | null } | null }) =>
   isGroupAtom(ruleAtom(rule)) && rule.segment?.schedule?.kind === 'once'
 /** The "only if" filters about the appointment the moment brought: meaningless without one. */
-const APPOINTMENT_FILTER_KEYS = ['appointment_type_id', 'appointment_type_ids', 'practitioner_ids', 'no_prior_appointments', 'appointment_statuses', 'appointment_sources', 'appointment_clinic_ids', 'reminder_unanswered', 'visit_number']
+const APPOINTMENT_FILTER_KEYS = ['appointment_type_id', 'appointment_type_ids', 'practitioner_ids', 'no_prior_appointments', 'appointment_statuses', 'appointment_sources', 'appointment_clinic_ids', 'reminder_unanswered', 'appointment_confirmed', 'visit_number']
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

@@ -247,6 +247,7 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
           @update:model-value="set({ appointment_clinic_ids: $event })"
         />
         <p v-else-if="key === 'reminder_unanswered'" :class="HINT">{{ t('Not if they already confirmed this appointment or asked to change it, answering a reminder. Confirming when it was booked does not count.', 'No si ya confirmó esta cita o pidió cambiarla al contestar un recordatorio. Confirmar al reservarla no cuenta.') }}</p>
+        <p v-else-if="key === 'appointment_confirmed'" :class="HINT">{{ t('Only if they said they are coming: Yes to a confirmation or reminder, in the app, or by paying the deposit. Moving the appointment undoes it.', 'Solo si dijo que viene: «Sí» a una confirmación o un recordatorio, desde la app o pagando la señal. Si la cita se mueve, deja de contar.') }}</p>
         <div v-else-if="key === 'visit_number'" class="flex flex-col gap-1.5 text-[13px] text-ink-700">
           <label class="flex items-center gap-2">
             <input type="checkbox" class="h-4 w-4 accent-brand" :checked="visitNumber.first !== false" :data-test="`${testPrefix ?? 'filter'}-visit-first`" @change="set({ visit_number: { ...visitNumber, first: ($event.target as HTMLInputElement).checked } })" />

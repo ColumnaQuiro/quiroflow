@@ -106,6 +106,45 @@ describe('Settings › Integrations', () => {
     })
   })
 
+  it('keeps the Meta connections that bring leads here, each in its own panel', () => {
+    // Moved off Settings › Leads (canvas «Ajustes 9 · Captación»): the
+    // Conversions API is a row like the rest, and Leads only links to it.
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:setAccountSecret', { accountId: account.accountId, name: 'meta_capi_dataset_id', value: '1234567890123456' })
+      cy.task('db:setAccountSecret', { accountId: account.accountId, name: 'meta_capi_access_token', value: 'CAPI-DEMO-TOKEN' })
+      cy.login(account.email, account.password)
+      cy.visit('/settings/integrations')
+      ready()
+      cy.get('[data-cy="integrations-growth"] [data-cy="integration-metaConversions"]').should('contain.text', 'Connected').and('contain.text', 'Nothing sent yet').and('not.contain.text', '1234567890123456')
+      cy.get('[data-cy="integration-menu-metaConversions"]').click()
+      cy.get('[data-cy="metaConversions-settings"]').click()
+      cy.get('[data-cy="meta-capi"] [data-test="meta-capi-dataset"]').should('have.value', '1234567890123456')
+      // The token is never sent back: it shows as stored, not as itself.
+      cy.get('[data-cy="meta-capi"] [data-test="meta-capi-token"]').should('have.value', '').and('have.attr', 'placeholder', '••••••••••••••••••••')
+      cy.get('[data-cy="side-panel-close"]').click()
+      cy.get('[data-cy="meta-capi"]').should('not.exist')
+
+      // Not connected: «Conectar» on the row opens the same kind of panel.
+      cy.get('[data-cy="integration-connect-metaAds"]').should('match', 'button').click()
+      cy.get('[data-cy="meta-ads"]').should('be.visible')
+      cy.get('[data-cy="side-panel-close"]').click()
+
+      // Settings › Leads says how each is, and opens it here.
+      cy.visit('/settings/leads')
+      cy.get('[data-cy="leads-settings"][data-ready="true"]')
+      cy.get('[data-cy="lead-source-metaConversions"]').should('have.attr', 'data-state', 'connected')
+      cy.get('[data-cy="lead-source-metaAds"]').should('have.attr', 'data-state', 'off')
+      cy.get('[data-cy="meta-capi"]').should('not.exist')
+      cy.get('[data-cy="lead-source-open-metaConversions"]').click()
+      cy.location('pathname').should('eq', '/settings/integrations')
+      cy.get('[data-cy="meta-capi"] [data-test="meta-capi-dataset"]').should('have.value', '1234567890123456')
+      // An old link to the card on Leads lands on the panel too.
+      cy.visit('/settings/leads#h-meta-ads')
+      cy.location('search').should('eq', '?open=metaAds')
+      cy.get('[data-cy="meta-ads"]').should('be.visible')
+    })
+  })
+
   it('shows each person only the integrations they could open', () => {
     cy.seedStaffAccount().then((account) => {
       frontDesk(account, { settings_access: true, communication_config: true, billing_config: false }).then((email) => {

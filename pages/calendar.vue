@@ -29,6 +29,7 @@ import type { ShowKey } from '~/components/calendar/SettingsPanel.vue'
 import type { FlowRow } from '~/components/calendar/FlowTracker.vue'
 import { isRouteAllowed } from '~/utils/routePermissions'
 import type { Database } from '~/types/database.types'
+import { CALENDAR_ALL_PRACTITIONERS, CALENDAR_APPOINTMENT_SELECT, CALENDAR_UNASSIGNED_PRACTITIONER, calendarRangeBounds, useCalendarRange, type CalendarAvailabilityBlock, type LoadedRange } from '~/composables/useCalendarRange'
 
 const DEFAULT_START_HOUR = 8
 
@@ -155,7 +156,7 @@ interface AppointmentType {
 interface TeamMember { id: string; full_name: string; color: string; business_hours: BusinessHours | null }
 interface TeamMemberClinic { team_member_id: string; clinic_id: string; business_hours?: BusinessHours | null }
 
-interface AvailabilityBlock { id: string; clinic_id?: string | null; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color: string | null; series_id: string | null; kind: string | null; band?: boolean }
+type AvailabilityBlock = CalendarAvailabilityBlock
 
 interface AppointmentRow {
   id: string
@@ -516,14 +517,14 @@ const CALENDAR_PRACTITIONER_KEY = 'quiroflow-calendar-practitioner'
 // still being counted in "Today at a glance" -- so the grid disagrees with
 // the number above it and the appointment looks lost. This filter value is
 // the tab that shows them.
-const UNASSIGNED_PRACTITIONER = '__unassigned'
+const UNASSIGNED_PRACTITIONER = CALENDAR_UNASSIGNED_PRACTITIONER
 // The whole clinic at once. It was left out on purpose while two
 // practitioners double-booked into one room stacked into an unreadable pile;
 // overlapping visits now split into side-by-side lanes (assignOverlapLayout),
 // and the front desk's real question -- "who is in the building, who still
 // owes" -- is about everyone, not one practitioner. Opt-in: the calendar still
 // opens on the last tab used, or the first practitioner.
-const ALL_PRACTITIONERS = '__all'
+const ALL_PRACTITIONERS = CALENDAR_ALL_PRACTITIONERS
 const practitionerFilter = ref('')
 // Opens on today, or on the day a patient record's back arrow names
 // (/calendar?date=YYYY-MM-DD): opened from an appointment here, the record
@@ -569,22 +570,37 @@ const teamMemberClinics = ref<TeamMemberClinic[]>([])
 // week's -- an extra Friday, a day off. Merged into business_hours below.
 const dayHours = ref<(DayHoursRow & { team_member_id: string })[]>([])
 const overrides = ref<AppointmentTypeOverride[]>([])
-const appointments = ref<AppointmentRow[]>([])
-const classSessions = ref<ClassSessionRow[]>([])
+// The range in view, read (composables/useCalendarRange.ts). What lands with
+// it -- each block's detail, today's panels -- is onRangeLoaded, below.
+const {
+  appointments,
+  classSessions,
+  availabilityBlocks,
+  calendarBands,
+  loading,
+  rangeFailed,
+  isLatest: isLatestRange,
+  loadAppointments,
+  loadAvailabilityBlocks,
+  fetchAppointmentsByIds,
+} = useCalendarRange<AppointmentRow, ClassSessionRow>({
+  supabase,
+  clinicId: () => store.currentClinicId,
+  clinicIds: () => shownClinicIds.value,
+  bounds: () => calendarRangeBounds(viewMode.value, anchorDate.value, weekStart.value),
+  practitioner: () => practitionerFilter.value,
+  // Typed by hand: the drag reads these rows, and inferring both ways round
+  // is a cycle TypeScript gives up on.
+  holdsGrid: (): boolean => !!dragState.value,
+  keepRows: (rows: AppointmentRow[]): AppointmentRow[] => keepDraggedRow(rows),
+  onNoClinic: (): void => {
+    void loadToday() // clears today's panels too
+  },
+  onLoaded: (range: LoadedRange): void => onRangeLoaded(range),
+})
 // The class open in its panel, and the "New class" dialog.
 const classPanelId = ref<string | null>(null)
 const newClassOpen = ref(false)
-const availabilityBlocks = ref<AvailabilityBlock[]>([])
-// "Franjas" (calendar_bands): named, coloured stretches painted behind the
-// visits, PracticeHub's availability. They block nothing -- clicks on them
-// book as on any empty slot -- and only their name opens them to edit.
-const calendarBands = ref<AvailabilityBlock[]>([])
-const loading = ref(true)
-// The range in view could not be read. `loading` stays true with it, so the
-// grid keeps its placeholders and its columns stay unclickable: an empty week
-// drawn over a failed read invites booking on top of visits that are there.
-// What used to say so was nothing -- the skeleton simply never resolved.
-const rangeFailed = ref(false)
 const retryingRange = ref(false)
 async function retryRange() {
   if (retryingRange.value) return
@@ -987,83 +1003,9 @@ async function loadRooms() {
   loadedRooms.value = data ?? []
 }
 
-// `silent` reloads without the skeleton: after a step in the open panel the
-// grid should update in place, not blink.
-//
-// patients.pending_forms is a computed field (a SQL function on the patient
-// row), so "has forms to complete" rides in this same read -- no request of
-// its own per range, none per block.
-const APPOINTMENT_SELECT =
-  'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, photo_storage_path, pending_forms, red_flags, tags, date_of_birth), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id, clinic_id'
+const APPOINTMENT_SELECT = CALENDAR_APPOINTMENT_SELECT
 
-// `keepClasses` is for the reload after a write to an appointment: the class
-// sessions themselves only change through the class panels, which reload the
-// whole range, so that reload leaves them as they are and saves the request
-// -- provided the ones held are this range's (classesKey): a reload that
-// overtakes a navigation still in flight voids its answer, classes included.
-let classesKey = ''
-async function loadAppointments(silent = false, keepClasses = false) {
-  if (!store.currentClinicId) {
-    appointments.value = []
-    rangeFailed.value = false
-    loading.value = false // or "No clinic selected" sits behind the skeleton
-    loadToday() // clears today's panels too
-    return
-  }
-  // A block carried into the next week keeps the grid drawn while that
-  // week loads, rather than putting it behind placeholders.
-  if (dragState.value) silent = true
-  if (!silent) loading.value = true
-  const rangeStart = viewMode.value === 'day' ? startOfDay(anchorDate.value) : weekStart.value
-  const rangeEnd = viewMode.value === 'day' ? addDays(rangeStart, 1) : addDays(rangeStart, 7)
-
-  const token = ++loadToken
-  // One clinic, or every clinic of «Todas las clínicas».
-  const clinicIds = shownClinicIds.value
-  const rangeClassesKey = `${clinicIds.join(',')}|${rangeStart.toISOString()}|${rangeEnd.toISOString()}|${practitionerFilter.value}`
-  const reuseClasses = keepClasses && classesKey === rangeClassesKey
-  let query = supabase.from('appointments').select(APPOINTMENT_SELECT)
-  query = clinicIds.length === 1 ? query.eq('clinic_id', clinicIds[0]) : query.in('clinic_id', clinicIds)
-  query = query
-    .gte('starts_at', rangeStart.toISOString())
-    .lt('starts_at', rangeEnd.toISOString())
-    .order('starts_at')
-  if (practitionerFilter.value === UNASSIGNED_PRACTITIONER) query = query.is('practitioner_id', null)
-  else if (practitionerFilter.value && practitionerFilter.value !== ALL_PRACTITIONERS) query = query.eq('practitioner_id', practitionerFilter.value)
-  // The group classes on in the range, drawn as one block each (classBlocks).
-  let classQuery = supabase
-    .from('class_sessions')
-    .select('id, clinic_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, capacity, appointment_types(name, color), team_members!class_sessions_practitioner_id_fkey(full_name, color)')
-  classQuery = clinicIds.length === 1 ? classQuery.eq('clinic_id', clinicIds[0]) : classQuery.in('clinic_id', clinicIds)
-  classQuery = classQuery
-    .is('cancelled_at', null)
-    .gte('starts_at', rangeStart.toISOString())
-    .lt('starts_at', rangeEnd.toISOString())
-  if (practitionerFilter.value === UNASSIGNED_PRACTITIONER) classQuery = classQuery.is('practitioner_id', null)
-  else if (practitionerFilter.value && practitionerFilter.value !== ALL_PRACTITIONERS) classQuery = classQuery.eq('practitioner_id', practitionerFilter.value)
-  // A failed read never draws an empty week over the one on screen
-  // (utils/supabaseFailures.ts reports it and the layout's toast says so).
-  // A reload after a write leaves the grid as it was; a range being opened
-  // stays on its placeholders and says it failed, with a retry (rangeFailed).
-  let data: unknown
-  let sessions: unknown
-  try {
-    ;[data, sessions] = await Promise.all([query.then(dataOrThrow), reuseClasses ? classSessions.value : classQuery.then(dataOrThrow)])
-  } catch (e) {
-    if (token !== loadToken) return
-    if (!silent) rangeFailed.value = true
-    console.error('calendar: appointments failed', e)
-    return
-  }
-  if (token !== loadToken) return
-  rangeFailed.value = false
-
-  classSessions.value = (sessions as unknown as ClassSessionRow[] | null) ?? []
-  classesKey = rangeClassesKey
-  appointments.value = keepDraggedRow((data as unknown as AppointmentRow[]) ?? [])
-  const patientIds = [...new Set(appointments.value.map((a) => a.patient_id))]
-  const appointmentIds = appointments.value.map((a) => a.id)
-  loading.value = false
+function onRangeLoaded({ token, appointmentIds, patientIds, start: rangeStart, end: rangeEnd }: LoadedRange): void {
   // Everything else a block draws -- the owing badge, "Sin próxima", the bono
   // count, how often a visit was moved, the markers, the waitlist offers on
   // freed slots -- is detail on blocks that are already right without it, so
@@ -1135,7 +1077,7 @@ async function loadRangeDetails(token: number, appointmentIds: string[], patient
   )
   if (error) throw error
   const offersElsewhere = await otherOffers
-  if (token !== loadToken) return
+  if (!isLatestRange(token)) return
   const details = (data ?? {}) as unknown as Partial<RangeDetails>
   details.waitlist_offers = [...(details.waitlist_offers ?? []).map((o) => ({ ...o, clinic_id: store.currentClinicId })), ...offersElsewhere]
 
@@ -1185,16 +1127,9 @@ async function loadMovedAwayMarkers(token: number, moves: MoveOut[]) {
   const loaded = new Map(appointments.value.map((a) => [a.id, a]))
   const missing = [...new Set(moves.map((m) => m.appointment_id).filter((id) => !loaded.has(id)))]
   if (missing.length) {
-    const rows = await fetchByIds(missing, (chunk) => {
-      const clinicIds = shownClinicIds.value
-      let q = supabase.from('appointments').select(APPOINTMENT_SELECT)
-      q = (clinicIds.length === 1 ? q.eq('clinic_id', clinicIds[0]) : q.in('clinic_id', clinicIds)).in('id', chunk)
-      if (practitionerFilter.value === UNASSIGNED_PRACTITIONER) q = q.is('practitioner_id', null)
-      else if (practitionerFilter.value && practitionerFilter.value !== ALL_PRACTITIONERS) q = q.eq('practitioner_id', practitionerFilter.value)
-      return q
-    })
-    if (token !== loadToken) return
-    for (const a of rows as unknown as AppointmentRow[]) loaded.set(a.id, a)
+    const rows = await fetchAppointmentsByIds(missing)
+    if (!isLatestRange(token)) return
+    for (const a of rows) loaded.set(a.id, a)
   }
   const markers: AppointmentRow[] = []
   for (const m of moves) {
@@ -1217,9 +1152,6 @@ async function loadMovedAwayMarkers(token: number, moves: MoveOut[]) {
   movedAwayMarkers.value = markers
 }
 
-// Bumped on every load, so a slow response for a range the user has already
-// navigated away from cannot land on top of the current one.
-let loadToken = 0
 // Set by anything that could have changed today's visits; the next grid load
 // refreshes today's panels and clears it. Starts set, for the first load.
 let todayStale = true
@@ -1487,39 +1419,6 @@ function hasFutureAppointment(appt: AppointmentRow) {
   return ids.size > 1 || !ids.has(appt.id)
 }
 
-// Its own counter, not loadToken: blocks reload alone after a block is
-// saved, and that must not void an appointments load still in flight.
-let blocksToken = 0
-async function loadAvailabilityBlocks() {
-  const token = ++blocksToken
-  if (!store.currentClinicId) {
-    availabilityBlocks.value = []
-    calendarBands.value = []
-    return
-  }
-  const rangeStart = viewMode.value === 'day' ? startOfDay(anchorDate.value) : weekStart.value
-  const rangeEnd = viewMode.value === 'day' ? addDays(rangeStart, 1) : addDays(rangeStart, 7)
-
-  const clinicIds = shownClinicIds.value
-  const blocksQuery = supabase.from('availability_blocks').select('id, clinic_id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id, kind')
-  const bandsQuery = supabase.from('calendar_bands').select('id, clinic_id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id')
-  const [{ data, error }, bands] = await Promise.all([
-    (clinicIds.length === 1 ? blocksQuery.eq('clinic_id', clinicIds[0]) : blocksQuery.in('clinic_id', clinicIds))
-      .lt('starts_at', rangeEnd.toISOString())
-      .gt('ends_at', rangeStart.toISOString())
-      .order('starts_at'),
-    (clinicIds.length === 1 ? bandsQuery.eq('clinic_id', clinicIds[0]) : bandsQuery.in('clinic_id', clinicIds))
-      .lt('starts_at', rangeEnd.toISOString())
-      .gt('ends_at', rangeStart.toISOString())
-      .order('starts_at'),
-  ])
-  if (error) throw error
-  if (token !== blocksToken) return
-  availabilityBlocks.value = data ?? []
-  // A band that cannot be read is a background missing, not a broken diary.
-  calendarBands.value = (bands.data ?? []).map((b) => ({ ...b, kind: null, band: true }))
-}
-
 // The range in view: appointments and blocks side by side, not one after the
 // other -- neither needs anything from the other.
 function loadRange() {
@@ -1549,7 +1448,7 @@ function loadRange() {
 // them, and asks for the range at the same time as the reference data
 // whenever the practitioner it will show is already known (the one used last
 // time). If the reference data then says that tab is gone, the filter moves
-// and the watcher reloads; loadToken drops the stale answer.
+// and the watcher reloads; useCalendarRange drops the stale answer.
 const referenceLoaded = ref(false)
 let mounted = false
 onMounted(async () => {

@@ -301,8 +301,10 @@ export function receiptOptions(account: ReceiptAccount | null, totalCents: numbe
 // Amounts go through formatMoney like every screen does, so "45,00 €" with
 // Intl's non-breaking space before the sign -- which the standard fonts encode
 // in WinAnsi, as they do the euro sign itself.
-function pdfDate(iso: string, timeZone: string, month: 'long' | '2-digit', region: AccountRegion = 'eu'): string {
-  return new Date(iso).toLocaleDateString(regionalLocale('es-ES', region), { timeZone, day: month === 'long' ? 'numeric' : '2-digit', month, year: 'numeric' })
+// A US receipt is in English (see generateInvoicePdf), so its dates are too:
+// "01/11/2027" and "January 18, 2027", not Spanish words in US order.
+function pdfDate(iso: string, timeZone: string, month: 'long' | '2-digit', region: AccountRegion = 'eu', english = false): string {
+  return new Date(iso).toLocaleDateString(english ? 'en-US' : regionalLocale('es-ES', region), { timeZone, day: month === 'long' ? 'numeric' : '2-digit', month, year: 'numeric' })
 }
 
 export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buffer> {
@@ -310,7 +312,12 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
   const money = (cents: number) => formatMoney(cents, { currency: data.currency })
   const { default: PDFDocument } = await import('pdfkit')
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 50 })
+    // A receipt for a clinic in the United States is written in English, on
+    // Letter paper, and says nothing about IVA: there is no factura behind it
+    // (utils/facturaRegion.ts). A factura is always Spanish.
+    const us = data.region === 'us' && data.documentTitle === undefined
+    const L = (es: string, en: string) => (us ? en : es)
+    const doc = new PDFDocument({ size: us ? 'LETTER' : 'A4', margin: 50 })
     const chunks: Buffer[] = []
     doc.on('data', (chunk) => chunks.push(chunk))
     doc.on('end', () => resolve(Buffer.concat(chunks)))
@@ -350,7 +357,7 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
       doc.fontSize(10).font('Helvetica').fillColor('#555')
       if (data.clinic.legalName) doc.text(data.clinic.legalName, clinicX)
       for (const line of addressLines(data.clinic.address, null, null, null)) doc.text(line, clinicX)
-      if (data.clinic.taxId) doc.text(`NIF: ${data.clinic.taxId}`, clinicX)
+      if (data.clinic.taxId) doc.text(`${L('NIF', 'Tax ID')}: ${data.clinic.taxId}`, clinicX)
       doc.moveDown(1.5)
     }
     if (logo && doc.y < headerTop + 70) doc.y = headerTop + 70
@@ -363,40 +370,43 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
   // what it cost; calling it an "Invoice" put a second, parallel numbered
   // series in front of the patient for the same money.
   const isFactura = data.documentTitle !== undefined
-  doc.fillColor('#000').fontSize(18).font('Helvetica-Bold').text(data.documentTitle ?? `Recibo ${data.invoiceNumber}`, 50)
+  doc.fillColor('#000').fontSize(18).font('Helvetica-Bold').text(data.documentTitle ?? `${L('Recibo', 'Receipt')} ${data.invoiceNumber}`, 50)
     doc
       .fontSize(10)
       .font('Helvetica')
       .fillColor('#555')
-      .text(`Fecha de expedición: ${pdfDate(data.createdAt, data.timeZone, '2-digit', data.region)}`, 50)
+      .text(`${L('Fecha de expedición', 'Date')}: ${pdfDate(data.createdAt, data.timeZone, '2-digit', data.region, us)}`, 50)
     if (data.annulledAt) {
       doc.fontSize(11).font('Helvetica-Bold').fillColor('#b42318').text(`ANULADA el ${pdfDate(data.annulledAt, data.timeZone, '2-digit', data.region)}`, 50)
       doc.font('Helvetica')
     }
     // Said outright, so nobody -- patient, gestor or inspector -- mistakes a
     // recibo for the fiscal document. The factura is the one for the payment.
-    if (!isFactura) {
+    if (!isFactura && !us) {
       doc.fontSize(9).fillColor('#777').text('Justificante de visita. No es una factura: la factura se emite con el pago.', 50)
     }
     doc.moveDown(1)
 
     doc.fillColor('#000').fontSize(12).font('Helvetica-Bold').text(`${data.patient.firstName} ${data.patient.lastName ?? ''}`.trim(), 50)
     doc.fontSize(10).font('Helvetica').fillColor('#555')
-    for (const line of addressLines(data.patient.address, data.patient.city, data.patient.postalCode, data.patient.country)) doc.text(line, 50)
+    const patientLines = us
+      ? [data.patient.address, [data.patient.city, data.patient.postalCode].filter(Boolean).join(' '), data.patient.country].filter((x): x is string => !!x)
+      : addressLines(data.patient.address, data.patient.city, data.patient.postalCode, data.patient.country)
+    for (const line of patientLines) doc.text(line, 50)
     // NIF on a factura, where it is the recipient's fiscal identifier; DNI/NIE
     // on a receipt, as the patient record and Settings > Invoicing call it.
-    if (data.patient.nationalId && (!receipt || receipt.showNationalId)) doc.text(`${isFactura ? 'NIF' : 'DNI/NIE'}: ${data.patient.nationalId}`, 50)
-    if (receipt?.showDob && data.patient.dateOfBirth) doc.text(`Fecha de nacimiento: ${new Date(data.patient.dateOfBirth).toLocaleDateString(regionalLocale('es-ES', data.region ?? 'eu'), { timeZone: 'UTC' })}`, 50)
-    if (receipt?.showPractitioner && receipt.practitionerName) doc.text(`Profesional: ${receipt.practitionerName}`, 50)
+    if (data.patient.nationalId && !us && (!receipt || receipt.showNationalId)) doc.text(`${isFactura ? 'NIF' : 'DNI/NIE'}: ${data.patient.nationalId}`, 50)
+    if (receipt?.showDob && data.patient.dateOfBirth) doc.text(`${L('Fecha de nacimiento', 'Date of birth')}: ${new Date(data.patient.dateOfBirth).toLocaleDateString(us ? 'en-US' : regionalLocale('es-ES', data.region ?? 'eu'), { timeZone: 'UTC', ...(us ? { month: '2-digit', day: '2-digit', year: 'numeric' } : {}) })}`, 50)
+    if (receipt?.showPractitioner && receipt.practitionerName) doc.text(`${L('Profesional', 'Provider')}: ${receipt.practitionerName}`, 50)
     doc.moveDown(1.5)
 
     const col = { desc: 50, qty: 340, price: 400, total: 470 }
     const tableTop = doc.y
     doc.fontSize(9).font('Helvetica-Bold').fillColor('#000')
-    doc.text('Concepto', col.desc, tableTop)
-    doc.text('Cant.', col.qty, tableTop, { width: 40, align: 'right' })
-    doc.text('Precio', col.price, tableTop, { width: 60, align: 'right' })
-    doc.text('Importe', col.total, tableTop, { width: 75, align: 'right' })
+    doc.text(L('Concepto', 'Description'), col.desc, tableTop)
+    doc.text(L('Cant.', 'Qty'), col.qty, tableTop, { width: 40, align: 'right' })
+    doc.text(L('Precio', 'Price'), col.price, tableTop, { width: 60, align: 'right' })
+    doc.text(L('Importe', 'Amount'), col.total, tableTop, { width: 75, align: 'right' })
     doc
       .moveTo(50, tableTop + 14)
       .lineTo(545, tableTop + 14)
@@ -450,7 +460,7 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
           .text(data.tax.exemptionClause, 50, totalsY + 2, { width: 300 })
       }
     } else {
-      if (receipt?.showTaxes) {
+      if (receipt?.showTaxes && !us) {
         const tax = receipt.tax
         doc.text(`Base: ${money(tax.baseCents)}`, col.price, totalsY, { width: 145, align: 'right' })
         totalsY += 15
@@ -460,7 +470,7 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
       doc.text(`Total: ${money(data.totalCents)}`, col.price, totalsY, { width: 145, align: 'right' })
       totalsY += 15
       if (!receipt || receipt.showPayments) {
-        doc.text(`Pagado: ${money(data.paidCents)}`, col.price, totalsY, { width: 145, align: 'right' })
+        doc.text(`${L('Pagado', 'Paid')}: ${money(data.paidCents)}`, col.price, totalsY, { width: 145, align: 'right' })
         totalsY += 18
       }
       if (!receipt || receipt.showBalance) {
@@ -468,7 +478,7 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
           .font('Helvetica-Bold')
           .fontSize(11)
           .fillColor('#000')
-          .text(`Pendiente: ${money(data.balanceDueCents)}`, col.price, totalsY, { width: 145, align: 'right' })
+          .text(`${L('Pendiente', 'Balance due')}: ${money(data.balanceDueCents)}`, col.price, totalsY, { width: 145, align: 'right' })
         totalsY += 18
       }
       if (receipt?.showAccountBalance && receipt.accountBalanceCents !== null) {
@@ -480,10 +490,10 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
           .font('Helvetica')
           .fontSize(10)
           .fillColor('#555')
-          .text(`Saldo de la cuenta (${b < 0 ? 'pendiente' : 'a favor'}): ${money(Math.abs(b))}`, col.price - 100, totalsY, { width: 245, align: 'right' })
+          .text(us ? `Account balance (${b < 0 ? 'owed' : 'credit'}): ${money(Math.abs(b))}` : `Saldo de la cuenta (${b < 0 ? 'pendiente' : 'a favor'}): ${money(Math.abs(b))}`, col.price - 100, totalsY, { width: 245, align: 'right' })
         totalsY += 15
       }
-      if (receipt?.showTaxes && receipt.tax.exemptionClause) {
+      if (receipt?.showTaxes && !us && receipt.tax.exemptionClause) {
         doc.font('Helvetica').fontSize(9).fillColor('#555').text(receipt.tax.exemptionClause, 50, y + 14, { width: 300 })
       }
     }
@@ -498,7 +508,7 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
         .font('Helvetica')
         .fontSize(9)
         .fillColor('#777')
-        .text(`Tu próxima visita: ${data.nextAppointmentDate ? pdfDate(data.nextAppointmentDate, data.timeZone, 'long', data.region) : '—'}`, 50, footerY)
+        .text(`${L('Tu próxima visita', 'Your next visit')}: ${data.nextAppointmentDate ? pdfDate(data.nextAppointmentDate, data.timeZone, 'long', data.region, us) : '—'}`, 50, footerY)
     }
 
     doc.end()

@@ -135,18 +135,21 @@ interface ReceiptOption {
   inverted: boolean
   local: Ref<boolean>
 }
+// A US receipt prints neither a national ID nor IVA (server/utils/invoiceData.ts),
+// so it offers no switch for them.
+const us = computed(() => store.region === 'us')
 const receiptGroups = computed<{ label: string; options: ReceiptOption[] }[]>(() => [
   {
     label: t('Patient', 'Paciente'),
     options: [
       { key: 'dob', label: t('Date of birth', 'Fecha de nacimiento'), on: showDob.value, column: 'show_dob_on_invoices', inverted: false, local: showDob },
-      { key: 'ssn', label: t('National ID / social security number', 'DNI/NIE / número de la seguridad social'), on: showSsn.value, column: 'show_ssn_on_invoices', inverted: false, local: showSsn },
+      ...(us.value ? [] : [{ key: 'ssn', label: t('National ID / social security number', 'DNI/NIE / número de la seguridad social'), on: showSsn.value, column: 'show_ssn_on_invoices', inverted: false, local: showSsn }]),
     ],
   },
   {
     label: t('Amounts', 'Importes'),
     options: [
-      { key: 'taxes', label: t('Taxes (IVA, or the exemption)', 'Impuestos (IVA, o la exención)'), on: showTaxes.value, column: 'show_taxes_on_invoices', inverted: false, local: showTaxes },
+      ...(us.value ? [] : [{ key: 'taxes', label: t('Taxes (IVA, or the exemption)', 'Impuestos (IVA, o la exención)'), on: showTaxes.value, column: 'show_taxes_on_invoices', inverted: false, local: showTaxes }]),
       { key: 'payments', label: t('Payments made', 'Pagos realizados'), on: !hidePayments.value, column: 'hide_payments_on_invoices', inverted: true, local: hidePayments },
       { key: 'balance', label: t('Outstanding on this receipt', 'Pendiente de este recibo'), on: !hideInvoiceBalance.value, column: 'hide_invoice_balance', inverted: true, local: hideInvoiceBalance },
       { key: 'account', label: t('Account balance', 'Saldo de la cuenta'), on: !hideAccountBalance.value, column: 'hide_account_balance', inverted: true, local: hideAccountBalance },
@@ -186,7 +189,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
         <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-10" data-cy="receipt-settings" :data-ready="loading ? undefined : 'true'">
           <header class="flex flex-col gap-1.5">
             <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Receipts', 'Recibos') }}</h2>
-            <p :class="hint">{{ t('What is handed over when a visit is paid. It is not a factura: it does not go to VeriFactu.', 'El justificante que se da al cobrar una visita. No es una factura: no va a VeriFactu.') }}</p>
+            <p :class="hint">{{ us ? t('What is handed over when a visit is paid. For insurance, patients get a superbill (Settings › Superbills).', 'El justificante que se da al cobrar una visita. Para el seguro, el paciente recibe un superbill (Ajustes › Superbills).') : t('What is handed over when a visit is paid. It is not a factura: it does not go to VeriFactu.', 'El justificante que se da al cobrar una visita. No es una factura: no va a VeriFactu.') }}</p>
           </header>
 
           <template v-if="loading">
@@ -273,7 +276,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
               />
               <label class="flex flex-col gap-1.5 border-t border-line-row py-3 text-[14.5px] text-ink-900">
                 {{ t('Subject', 'Asunto') }}
-                <input v-model="emailSubject" type="text" data-cy="receipt-email-subject" :placeholder="t('Empty: “Recibo” and its number', 'Vacío: «Recibo» y su número')" :class="[inputClass, 'w-full']" @change="saveEmailText" />
+                <input v-model="emailSubject" type="text" data-cy="receipt-email-subject" :placeholder="us ? t('Empty: “Receipt” and its number', 'Vacío: «Receipt» y su número') : t('Empty: “Recibo” and its number', 'Vacío: «Recibo» y su número')" :class="[inputClass, 'w-full']" @change="saveEmailText" />
               </label>
               <label class="flex flex-col gap-1.5 border-t border-line-row py-3 text-[14.5px] text-ink-900">
                 {{ t('Message', 'Mensaje') }}

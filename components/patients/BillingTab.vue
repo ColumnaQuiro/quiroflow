@@ -201,7 +201,9 @@ async function loadFacturas() {
   }
   patientNationalId.value = found.patient?.national_id ?? null
   patientDefaultPractitionerId.value = found.patient?.default_practitioner_id ?? null
-  facturas.value = found.facturas ?? []
+  // A clinic in the US issues none (utils/facturaRegion.ts); one issued in a
+  // test before it was set to the US stays in the series, out of sight.
+  facturas.value = store.region === 'us' ? [] : (found.facturas ?? [])
   // Whoever the facturas in a tutor's name are addressed to: their name for
   // the list, their NIF for the warning below.
   addresseeById.value = new Map((found.addressees ?? []).map((p) => [p.id, { name: fullNameOf(p), nif: p.national_id }]))

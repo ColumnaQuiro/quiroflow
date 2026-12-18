@@ -33,6 +33,7 @@ export const SETTINGS_PAGES = [
   '/settings/import',
   '/settings/invoicing',
   '/settings/receipts',
+  '/settings/superbills',
   '/settings/leads',
   '/settings/letters',
   '/settings/memberships',

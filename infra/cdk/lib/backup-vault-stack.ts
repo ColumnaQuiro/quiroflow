@@ -29,6 +29,13 @@ export class BackupVaultStack extends Stack {
 
     const replicationRoleArn = `arn:aws:iam::${ORG.prodAccount}:role/${NAMES.replicationRole}`
 
+    // S3 refuses a bucket policy that names a role which does not exist yet
+    // ("Invalid principal in policy"), and this stack is deployed BEFORE prod
+    // creates that role. So the principal is prod's account, narrowed to the
+    // one role by aws:PrincipalArn, which S3 accepts whether or not the role
+    // exists. The role still needs its own IAM permissions in prod.
+    const onlyTheReplicationRole = { ArnEquals: { 'aws:PrincipalArn': replicationRoleArn } }
+
     const vault = (id: string, bucketName: string, lifecycleRules: s3.LifecycleRule[]) => {
       const bucket = new s3.Bucket(this, id, {
         bucketName,
@@ -45,7 +52,8 @@ export class BackupVaultStack extends Stack {
       bucket.addToResourcePolicy(
         new iam.PolicyStatement({
           sid: 'ReplicationFromProd',
-          principals: [new iam.ArnPrincipal(replicationRoleArn)],
+          principals: [new iam.AccountPrincipal(ORG.prodAccount)],
+          conditions: onlyTheReplicationRole,
           actions: ['s3:ReplicateObject', 's3:ReplicateDelete', 's3:ReplicateTags', 's3:ObjectOwnerOverrideToBucketOwner'],
           resources: [bucket.arnForObjects('*')],
         }),
@@ -53,7 +61,8 @@ export class BackupVaultStack extends Stack {
       bucket.addToResourcePolicy(
         new iam.PolicyStatement({
           sid: 'ReplicationFromProdBucket',
-          principals: [new iam.ArnPrincipal(replicationRoleArn)],
+          principals: [new iam.AccountPrincipal(ORG.prodAccount)],
+          conditions: onlyTheReplicationRole,
           actions: ['s3:GetBucketVersioning', 's3:PutBucketVersioning', 's3:List*'],
           resources: [bucket.bucketArn],
         }),

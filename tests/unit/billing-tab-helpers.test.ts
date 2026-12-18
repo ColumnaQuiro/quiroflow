@@ -4,7 +4,7 @@ import { bonoCollectPrefillCents, bonoDueCents, bonoInstallmentLine, type BonoIn
 import { SCHEDULE_TONE, scheduleIntervalLabel, scheduleStatusLabel } from '../../utils/paymentSchedules'
 import { canAnnulFactura, facturaOutstandingCents, type FacturaForOutstanding } from '../../utils/facturaOutstanding'
 import { cardBrandName, cardExpiryText, cardLabelText } from '../../utils/cardDetails'
-import { appliedCreditNote, owedReceiptsOf } from '../../utils/owing'
+import { appliedCreditNote, owedReceiptsOf, receiptCoveredElsewhereCents } from '../../utils/owing'
 
 // What the patient's Billing tab used to work out inline, now in utils so it
 // can be read and tested on its own.
@@ -181,5 +181,20 @@ describe('where spent credit went', () => {
   it('says it went to charges when the receipts are not loaded, and nothing when none was spent', () => {
     expect(appliedCreditNote([{ amount_cents: -1000, invoice_id: 'gone' }], invoices, es, money)).toBe('10 € de crédito se ha aplicado a cargos.')
     expect(appliedCreditNote([{ amount_cents: 3000, invoice_id: null }], invoices, es, money)).toBeNull()
+  })
+})
+
+describe('what money naming no receipt has already paid of one', () => {
+  const receipt = { id: 'r1', total_cents: 5000 }
+
+  it('is the total less its own payments and what is still owed', () => {
+    // 50,00 receipt, 10,00 paid against it, 5,00 still owed: 35,00 came from elsewhere.
+    expect(receiptCoveredElsewhereCents(receipt, [{ invoice_id: 'r1', amount_cents: 1000 }, { invoice_id: 'r2', amount_cents: 700 }], 500)).toBe(3500)
+  })
+
+  it('is nothing when the receipt is owed in full, or not owed on at all', () => {
+    expect(receiptCoveredElsewhereCents(receipt, [], 5000)).toBe(0)
+    expect(receiptCoveredElsewhereCents(receipt, [], undefined)).toBe(0)
+    expect(receiptCoveredElsewhereCents(undefined, [], 500)).toBe(0)
   })
 })

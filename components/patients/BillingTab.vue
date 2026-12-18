@@ -5,7 +5,7 @@ import { bonoOwedCents } from '~/utils/bonoOwed'
 import { recordBonoPayment, recordBonoSale, specialBonoPriceCents } from '~/utils/bonoSale'
 import { bonoCollectPrefillCents, bonoDueCents, bonoInstallmentLine, installmentBeingPaid, installmentOptionLabel, installmentPlanOf, optionFirstCents, optionTotalCents, readInstallmentOptions, type BonoOwedPosition } from '~/utils/bonoInstallments'
 import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
-import { appliedCreditNote, owedByInvoice, owedReceiptsOf } from '~/utils/owing'
+import { appliedCreditNote, owedByInvoice, owedReceiptsOf, receiptCoveredElsewhereCents } from '~/utils/owing'
 import { canAnnulFactura } from '~/utils/facturaOutstanding'
 import { SCHEDULE_TONE, scheduleIntervalLabel, scheduleStatusLabel } from '~/utils/paymentSchedules'
 import { cardExpiryText, cardLabelText } from '~/utils/cardDetails'
@@ -286,160 +286,33 @@ async function onCreditAdded(keepOpen: boolean) {
   await Promise.all([loadAll(), loadFacturas()])
 }
 
-// -- Take a payment against an unpaid invoice (cash/card/credit, optionally
-// split across several methods in one go -- e.g. part cash, part card) -----
-const paymentInvoiceId = ref('')
-const takingPayment = ref(false)
-const paymentError = ref('')
-const paymentDate = ref(todayPaymentDate())
-const { rows: paymentRows, reset: resetPaymentRows, addRow: addPaymentRow, removeRow: removePaymentRow, centsOf: paymentRowCents, totalCents: paymentTotalCents, creditCents: paymentCreditCents } = useSplitPayment('cash', computed(() => paymentMethods.value.map((m) => m.key)))
-
-/**
- * Opens Take payment, on the first unpaid receipt -- or, from a ledger row's
- * Collect button, on THAT receipt and for what is still open on it, which is
- * less than its total once part of it has been paid.
- */
+// -- Take a payment against an unpaid receipt (PatientsTakePaymentPanel) ----
+// It opens on `paymentTarget` -- from a ledger row's Collect button, that
+// receipt and what is still open on it -- or on the first unpaid receipt. The
+// key remounts it, so Collect on another row while it is open starts over on
+// that row.
+const paymentTarget = ref<{ invoiceId: string; amountCents: number } | null>(null)
+const paymentPanelKey = ref(0)
 function openTakePayment(target?: { invoiceId: string; amountCents: number }) {
+  paymentTarget.value = target ?? null
+  paymentPanelKey.value++
   activePanel.value = 'payment'
-  paymentError.value = ''
-  const chosen = (target && unpaidInvoices.value.find((i) => i.id === target.invoiceId)) || unpaidInvoices.value[0]
-  paymentInvoiceId.value = chosen?.id ?? ''
-  paymentDate.value = todayPaymentDate()
-  const cents = chosen && target && chosen.id === target.invoiceId ? target.amountCents : chosen ? (owedOnReceipt.value.get(chosen.id) ?? chosen.total_cents) : 0
-  resetPaymentRows(cents ? (cents / 100).toFixed(2) : '')
   // The panel opens above the ledger, so a click far down the list would
   // otherwise appear to do nothing.
   if (target) nextTick(() => actionPanel.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
 }
 const actionPanel = ref<HTMLElement | null>(null)
-
-// What is really owed on each unpaid receipt (utils/owing owedByInvoice), and
-// how much of a receipt money naming no receipt -- every imported PracticeHub
-// payment -- has already paid. A receipt is settled once its own payments and
-// that money cover it, so a visit PracticeHub money left 5,00 short is
-// settled by collecting or writing off 5,00, not 50,00.
-const owedOnReceipt = computed(() => owedByInvoice(invoices.value, ledgerPayments.value, purchases.value))
-function coveredElsewhereCents(invoiceId: string): number {
-  const invoice = invoices.value.find((i) => i.id === invoiceId)
-  const owed = owedOnReceipt.value.get(invoiceId)
-  if (!invoice || owed === undefined) return 0
-  const allocated = ledgerPayments.value.filter((p) => p.invoice_id === invoiceId).reduce((sum, p) => sum + p.amount_cents, 0)
-  return Math.max(0, invoice.total_cents - allocated - owed)
+async function onPaymentTaken(keepOpen: boolean) {
+  if (!keepOpen) activePanel.value = null
+  await loadAll()
 }
 
-async function takePayment() {
-  const invoice = invoices.value.find((i) => i.id === paymentInvoiceId.value)
-  if (!invoice) return
-  const rows = paymentRows.value.filter((r) => paymentRowCents(r) > 0)
-  if (rows.length === 0) return
-  // Read before the payment lands and the ledger reloads.
-  const coveredCents = coveredElsewhereCents(invoice.id)
-  paymentError.value = ''
-  // balanceCents is negative when the patient owes money, so this must only
-  // run when a credit row actually exists -- otherwise 0 > a negative
-  // balance reads as "exceeded" and blocks a plain cash/card payment.
-  // Capped by what is spendable, not by the raw balance. Since the
-  // re-migration a balance carries prepaid bono money -- pay 264 for a bono
-  // and the balance reads 264 until visits draw it down -- and that money is
-  // not spendable twice: it buys the sessions. Offering it here as "credit on
-  // account" would let it be spent again while the counter still holds the
-  // visits, which is exactly the double-count migration 0161 removed.
-  // spendableCreditCents is that rule written down: it was the credit LEDGER
-  // here, which held the line but counted only account_credits rows and so
-  // also refused genuine overpayments.
-  if (paymentCreditCents.value > 0 && paymentCreditCents.value > spendableCreditCents.value) {
-    paymentError.value = t(`That is more than the ${formatMoney(spendableCreditCents.value)} of credit available.`, `Supera los ${formatMoney(spendableCreditCents.value)} de crédito disponibles.`)
-    return
-  }
-  if (isFuturePaymentDate(paymentDate.value)) {
-    paymentError.value = futurePaymentDateMessage(t)
-    return
-  }
-  const paidAt = backdatedPaidAt(paymentDate.value)
-  takingPayment.value = true
-
-  const { data: insertedPayments, error: insertError } = await supabase
-    .from('payments')
-    .insert(
-      rows.map((r) => ({
-        account_id: store.accountId!,
-        patient_id: props.patientId,
-        invoice_id: invoice.id,
-        amount_cents: paymentRowCents(r),
-        method: r.method,
-        purpose: 'visit' as const,
-        // Spread, not `paid_at: undefined`: an array insert names every key
-        // any row has as a column, and a named column with no value is
-        // written as null rather than taking the default.
-        ...(paidAt ? { paid_at: paidAt } : {}),
-      })),
-    )
-    .select('id, amount_cents, method')
-  // One insert for every row, so it is all or nothing: nothing was taken,
-  // and the panel stays open with the reason rather than closing as if it
-  // had been.
-  if (insertError || !insertedPayments?.length) {
-    paymentError.value = paymentRefusedMessage(insertError, t)
-    takingPayment.value = false
-    return
-  }
-
-  // A factura for the money that actually came in. 'credit' rows are excluded:
-  // spending account credit moves no money and was already documented when
-  // that credit was paid in, so issuing a second document would count one
-  // payment twice in the fiscal series.
-  for (const p of insertedPayments ?? []) {
-    if (p.method === 'credit') continue
-    await issueFactura({
-      accountId: store.accountId!,
-      patientId: props.patientId,
-      paymentId: p.id,
-      amountCents: p.amount_cents,
-      purpose: 'visit',
-    })
-  }
-  const creditRows = rows.filter((r) => r.method === 'credit')
-  let creditRowError: { message: string } | null = null
-  // Only the part drawn from the ledger gets a row: the rest was paid ahead
-  // and has no row to take it off -- see utils/owing ledgerDrawCents.
-  const fromLedgerCents = ledgerDrawCents(creditRows.reduce((sum, r) => sum + paymentRowCents(r), 0), creditLedgerCents.value)
-  if (fromLedgerCents > 0) {
-    ;({ error: creditRowError } = await supabase.from('account_credits').insert({
-      account_id: store.accountId!,
-      patient_id: props.patientId,
-      amount_cents: -fromLedgerCents,
-      // A spend: in the credit ledger, never in the balance (utils/owing balanceCreditCentsOf).
-      is_spend: true,
-      reason: `Applied to invoice ${invoice.invoice_number}`,
-      invoice_id: invoice.id,
-      created_by: store.teamMember?.id ?? null,
-    }))
-  }
-
-  // An instalment on a bono used to be banked as spendable account credit,
-  // because a visit then spent that credit back down. Visits no longer do: a
-  // bono visit is a package_sessions row and is not billed at all, so the
-  // remaining value lives in the sessions counter. Banking it as credit too
-  // would represent the same prepaid money in two places -- which is what
-  // 0161 retired for the bonos that were already sold.
-
-  if (await settleInvoiceIfCovered(supabase, invoice.id, coveredCents)) {
-    // Matches the appointment dialog's recordPayment() -- paying off an
-    // invoice auto-sends it the same way regardless of which screen it
-    // happened from, when the patient has opted in.
-    const { data: patient } = await supabase.from('patients').select('invoice_email_enabled, email').eq('id', props.patientId).maybeSingle()
-    if (patient?.invoice_email_enabled && patient.email) {
-      useStaffFetch(`/api/invoices/${invoice.id}/send`, { method: 'POST' }).catch(() => {})
-    }
-  }
-
-  takingPayment.value = false
-  if (creditRowError) {
-    paymentError.value = t('The payment was recorded but the credit could not be drawn down', 'El pago se registró, pero no se pudo descontar el crédito') + `: ${creditRowError.message}`
-  } else {
-    activePanel.value = null
-  }
-  await loadAll()
+// What is really owed on each unpaid receipt (utils/owing owedByInvoice), and
+// how much of a receipt money naming no receipt has already paid
+// (receiptCoveredElsewhereCents): what collecting or writing one off settles.
+const owedOnReceipt = computed(() => owedByInvoice(invoices.value, ledgerPayments.value, purchases.value))
+function coveredElsewhereCents(invoiceId: string): number {
+  return receiptCoveredElsewhereCents(invoices.value.find((i) => i.id === invoiceId), ledgerPayments.value, owedOnReceipt.value.get(invoiceId))
 }
 
 const showCardModal = ref(false)
@@ -947,7 +820,6 @@ onMounted(async () => {
   // hardcoded 'cash' every form was initialised with.
   await ensurePaymentMethodsLoaded()
   for (const m of [sellMethod, activateMethod, collectMethod]) m.value = defaultMethod.value
-  for (const row of paymentRows.value) if (row.method !== 'credit') row.method = defaultMethod.value
 })
 // The sidebar's "Charge" button sets this to jump straight to the "Take
 // payment" panel -- both when it just switched the parent onto this tab
@@ -959,7 +831,7 @@ function maybeOpenPaymentFromTrigger() {
     emit('paymentTriggerConsumed')
     return
   }
-  activePanel.value = 'payment'
+  openTakePayment()
   emit('paymentTriggerConsumed')
 }
 watch(() => props.openPaymentTrigger, maybeOpenPaymentFromTrigger)
@@ -2820,61 +2692,18 @@ const fieldId = useId()
       </div>
 
       <div v-if="activePanel === 'payment'" class="mt-4 border-t border-line-divider pt-4">
-        <form v-if="unpaidInvoices.length > 0" class="space-y-2" @submit.prevent="takePayment">
-          <div>
-            <label :for="`${fieldId}-paymentInvoiceId`" class="block text-[11px] text-ink-muted">{{ t('Receipt', 'Recibo') }}</label>
-            <select :id="`${fieldId}-paymentInvoiceId`" v-model="paymentInvoiceId" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
-              <option v-for="inv in unpaidInvoices" :key="inv.id" :value="inv.id">{{ inv.invoice_number }} ({{ formatMoney(inv.total_cents) }})</option>
-            </select>
-          </div>
-          <div>
-            <label :for="`${fieldId}-paymentDate`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-            <input :id="`${fieldId}-paymentDate`" v-model="paymentDate" type="date" :max="todayPaymentDate()" data-cy="take-payment-date" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
-          </div>
-
-          <!-- One row per payment method -- usually just one, but "+ split
-               payment" adds another so a patient paying part cash, part card
-               only needs a single "Record payment" click. -->
-          <div v-for="(row, i) in paymentRows" :key="i" class="flex flex-wrap items-end gap-2">
-            <div>
-              <label :for="`${fieldId}-amount-${i}`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
-              <input :id="`${fieldId}-amount-${i}`" v-model="row.amount" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
-            </div>
-            <div>
-              <label :for="`${fieldId}-method-${i}`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-              <select :id="`${fieldId}-method-${i}`" v-model="row.method" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
-                <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-                <!-- Not one of the configured methods: this spends the
-                     patient's own balance rather than taking money, so it is
-                     offered separately and only when there is some. -->
-                <option value="credit" :disabled="spendableCreditCents <= 0">
-                  {{ t('Credit on account', 'Crédito en cuenta') }}
-                  ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
-                </option>
-              </select>
-            </div>
-            <button
-              v-if="paymentRows.length > 1"
-              type="button"
-              class="mb-1 text-[11.5px] text-ink-faint hover:text-danger-text"
-              @click="removePaymentRow(i)"
-            >
-              {{ t('Remove', 'Quitar') }}
-            </button>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-3 pt-1">
-            <button type="button" class="text-[11.5px] font-normal text-ink-muted hover:text-brand-text" @click="addPaymentRow">
-              + {{ t('Split into another method', 'Dividir en otro método') }}
-            </button>
-            <span v-if="paymentRows.length > 1" class="text-[11.5px] text-ink-faint">{{ t('Total:', 'Total:') }} {{ formatMoney(paymentTotalCents) }}</span>
-            <UiBtn variant="primary" size="sm" :disabled="!paymentInvoiceId || paymentTotalCents <= 0 || takingPayment" @click="takePayment">
-              {{ takingPayment ? t('Recording…', 'Registrando…') : t('Record payment', 'Registrar pago') }}
-            </UiBtn>
-          </div>
-        </form>
-        <p v-else class="text-[12.5px] text-ink-faint">{{ t('No unpaid receipts to take a payment against.', 'No hay recibos pendientes contra los que registrar un pago.') }}</p>
-        <p v-if="paymentError" class="mt-2 text-[12px] text-danger-text">{{ paymentError }}</p>
+        <PatientsTakePaymentPanel
+          :key="paymentPanelKey"
+          :patient-id="patientId"
+          :invoices="invoices"
+          :unpaid-invoices="unpaidInvoices"
+          :payments="ledgerPayments"
+          :owed-on-receipt="owedOnReceipt"
+          :spendable-credit-cents="spendableCreditCents"
+          :credit-ledger-cents="creditLedgerCents"
+          :target="paymentTarget"
+          @taken="onPaymentTaken"
+        />
       </div>
     </div>
 

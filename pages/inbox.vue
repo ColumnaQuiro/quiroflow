@@ -7,6 +7,7 @@ import { CHANNEL_LABEL } from '~/composables/useGrowthConversations'
 import { snoozeStateOf, type SnoozeRow } from '~/utils/inboxSnooze'
 import { threadTailSince, mergeThreadTail } from '~/utils/inboxThreadTail'
 import { replyWindowPill, REPLY_WINDOW_MS, REPLY_WINDOW_WARN_MS } from '~/utils/inboxReplyWindow'
+import { inboxChannelName, inboxLeadWindowPill, inboxMessageWindowPill } from '~/utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '~/utils/whatsappInbound'
 
 // The Inbox: one row per conversation from the inbox_conversations view
@@ -144,19 +145,11 @@ function keyOf(m: { patient_id: string | null; phone_number: string | null; exte
   return m.patient_id ?? m.phone_number ?? m.external_contact_id ?? 'unknown'
 }
 
-const CHANNEL_NAMES: Record<string, [string, string]> = {
-  whatsapp: ['WhatsApp', 'WhatsApp'],
-  instagram: ['Instagram', 'Instagram'],
-  messenger: ['Messenger', 'Messenger'],
-  webchat: ['Website chat', 'Chat de la web'],
-  in_app: ['App', 'App'],
-}
 // Channels where the person is an id rather than a phone number: no
 // templates, no files, and "no patient linked" says nothing useful.
 const ID_CHANNELS = new Set(['instagram', 'messenger', 'webchat'])
 function channelName(channel: string) {
-  const pair = CHANNEL_NAMES[channel]
-  return pair ? t(pair[0], pair[1]) : (CHANNEL_LABEL[channel] ?? channel)
+  return inboxChannelName(channel, t, CHANNEL_LABEL)
 }
 
 function toConversation(r: InboxRow): Conversation {
@@ -814,13 +807,12 @@ const now = ref(Date.now())
 let nowTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => (nowTimer = setInterval(() => (now.value = Date.now()), 60000)))
 onUnmounted(() => clearInterval(nowTimer))
+// utils/inboxListFormat; the list's rows read the same (InboxConversationList).
 function patientWindowPill(c: Conversation) {
-  const m = c.lastMessage
-  return m ? replyWindowPill({ direction: m.direction, channel: m.channel, at: m.created_at, body: m.body_preview, mediaType: m.media_type }, now.value) : null
+  return inboxMessageWindowPill(c.lastMessage, now.value)
 }
 function leadWindowPill(c: (typeof leadConversations.value)[number]) {
-  if (!c.lastDirection) return null
-  return replyWindowPill({ direction: c.lastDirection, channel: c.channel, at: c.lastMessageAt, body: c.preview, mediaType: c.lastMediaType }, now.value)
+  return inboxLeadWindowPill(c, now.value)
 }
 
 
@@ -1290,7 +1282,6 @@ function toggleArchiveSelected(key: string) {
 
 // Snooze (just for me): out of my list until then, back as a follow-up. A
 // snoozed conversation leaves the list it was open in, so it is closed.
-const snoozeWhen = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 const snoozeNotice = ref('')
 let snoozeNoticeTimer: ReturnType<typeof setTimeout> | undefined
 async function snoozeKey(key: string, at: string | null) {
@@ -1854,22 +1845,6 @@ async function onTemplateSent() {
 function shortTime(iso: string) {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
-// The conversation list's timestamp, WhatsApp-style: a bare hour today loses
-// meaning for anything older, so it steps down in precision the further back
-// it goes -- hour today, "Yesterday", the weekday name within the last week,
-// then a full date beyond that.
-function listTime(iso: string) {
-  const d = new Date(iso)
-  const now = new Date()
-  const diffDays = Math.round((startOfDay(now).getTime() - startOfDay(d).getTime()) / 86400000)
-  if (diffDays === 0) return shortTime(iso)
-  if (diffDays === 1) return t('Yesterday', 'Ayer')
-  if (diffDays > 1 && diffDays < 7) return d.toLocaleDateString([], { weekday: 'long' })
-  const dayMonth = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
-  // The year only when it is not this one: in a 390px column "/2026" on
-  // every row was noise, and its absence is what marks last year's threads.
-  return d.getFullYear() === now.getFullYear() ? dayMonth : `${dayMonth}/${d.getFullYear()}`
-}
 function relativeDay(iso: string) {
   const d = new Date(iso)
   const today = new Date()
@@ -1878,25 +1853,8 @@ function relativeDay(iso: string) {
   if (diffDays === 1) return t('Yesterday', 'Ayer')
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' })
 }
-const MEDIA_TYPE_LABELS: Record<string, [string, string]> = {
-  image: ['Image', 'Imagen'],
-  video: ['Video', 'Vídeo'],
-  audio: ['Audio', 'Audio'],
-  document: ['Document', 'Documento'],
-  sticker: ['Sticker', 'Sticker'],
-}
-function mediaTypeLabel(mediaType: string): string {
-  const pair = MEDIA_TYPE_LABELS[mediaType]
-  if (pair) return t(pair[0], pair[1])
-  return `${mediaType[0].toUpperCase()}${mediaType.slice(1)}`
-}
-function previewText(m: Message) {
-  if (m.media_type) return `${mediaTypeLabel(m.media_type)}${m.body_preview ? ` — ${m.body_preview}` : ''}`
-  if (m.template_name) return m.body_preview ?? `${t('Template', 'Plantilla')}: ${m.template_name}`
-  return m.body_preview ?? '—'
-}
-// What actually renders as the bubble's text, distinct from previewText
-// (used only for the conversation-list row) -- empty for media with no
+// What actually renders as the bubble's text, distinct from the list row's
+// preview (utils/inboxListFormat inboxPreviewText) -- empty for media with no
 // caption, since there's nothing to attach the inline time+status to.
 function bubbleText(m: Message): string {
   if (m.media_type) return m.body_preview ?? ''
@@ -2016,12 +1974,6 @@ onUnmounted(() => {
 const listEl = ref<HTMLElement | null>(null)
 const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouchMove, onTouchEnd } = usePullToRefresh(listEl, () => loadList({ silent: true }))
 
-function avatarInitials(name: string) {
-  const parts = name.replace(/^\+/, '').split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '?'
-  if (/^\d/.test(parts[0])) return '#'
-  return parts.slice(0, 2).map((p) => p[0]?.toUpperCase()).join('')
-}
 </script>
 
 <template>
@@ -2359,142 +2311,35 @@ function avatarInitials(name: string) {
             <p v-if="emptyList.description" class="leading-snug">{{ emptyList.description }}</p>
             <button v-if="emptyList.showAll" type="button" data-cy="inbox-show-all" class="mt-1 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" @click="replyFilter = 'all'">{{ t('Show all conversations', 'Ver todas las conversaciones') }}</button>
           </div>
-          <!-- Lead conversations share the patient threads' list, in date
-          order, not a section of their own: one person, one thread is the
-          whole argument for merging these inboxes rather than shipping a
-          second one. Each row: name and time, the last message, then one
-          grey line of what it is (channel, deadline, the AI's state). -->
-          <template v-for="row in listRows" :key="row.c.key">
-            <button
-              v-if="row.kind === 'lead'"
-              type="button"
-              class="flex w-full items-start gap-3 px-4 pt-3 text-left"
-              :class="selectedKey === row.c.key && !selectionMode ? 'bg-chip-bg' : 'hover:bg-surface-subtle'"
-              data-test="lead-row"
-              :data-key="row.c.key"
-              :aria-current="selectedKey === row.c.key && !selectionMode ? 'true' : undefined"
-              @click="selectLeadConversation(row.c)"
-              @mouseenter="prefetchLeadThread(row.c)"
-              @mouseleave="cancelLeadPrefetch"
-            >
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-medium text-ink-600">
-                {{ row.c.initials }}
-              </span>
-              <div class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line-row pb-3">
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="truncate text-[13.5px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'">{{ row.c.name }}</span>
-                  <span class="shrink-0 text-[11.5px] tabular-nums text-ink-faint">{{ listTime(row.c.lastMessageAt) }}</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <p class="min-w-0 flex-1 truncate text-[13px]" :class="row.c.unread ? 'text-ink-900' : 'text-ink-muted'">
-                    <!-- Said before the message, not after: the row is truncated,
-                    and a marker at the end is the part that gets cut off. -->
-                    <span v-if="row.c.previewWasNotSent" class="text-ink-900">{{ t('Not sent ·', 'No enviado ·') }} </span>{{ row.c.preview }}
-                  </p>
-                  <span v-if="row.c.unread" role="img" class="h-[7px] w-[7px] shrink-0 rounded-full bg-brand" :aria-label="t('Unread', 'No leída')" />
-                </div>
-                <p class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-faint">
-                  <span class="min-w-0 flex-1 truncate">
-                    <!-- First, because the line truncates from the right and
-                    this is what kind of row it is. -->
-                    <span data-test="lead-badge">{{ t('Lead', 'Lead') }}</span>
-                    <span
-                      v-if="leadWindowPill(row.c)"
-                      :class="leadWindowPill(row.c)!.urgent ? 'font-medium text-ink-900' : ''"
-                      :title="t('They wrote last. A free reply is only possible within 24 hours of their message.', 'Escribió el último. Solo se puede responder libremente durante las 24 horas siguientes a su mensaje.')"
-                      data-cy="inbox-row-window"
-                    > · {{ t(`Expires in ${leadWindowPill(row.c)!.left}`, `Caduca en ${leadWindowPill(row.c)!.left}`) }}</span>
-                    <span v-if="leadSnoozeState(row.c) === 'follow_up'" class="font-medium text-ink-900"> · {{ t('Follow up', 'Seguimiento') }}</span>
-                    <span v-else-if="view === 'snoozed' && leadSnoozes[row.c.key]"> · {{ t('Back', 'Vuelve') }} {{ snoozeWhen(leadSnoozes[row.c.key]!.snoozed_until) }}</span>
-                    <span> · {{ channelName(row.c.channel) }}</span>
-                    <span v-if="row.c.hasDraft" data-test="draft-ready-badge"> · {{ t('Draft ready', 'Borrador listo') }}</span>
-                    <span v-if="row.c.aiState === 'handling'"> · {{ t('AI handling', 'IA gestionando') }}</span>
-                    <span v-else-if="row.c.aiState === 'paused'"> · {{ t('AI paused', 'IA en pausa') }}</span>
-                    <span v-else-if="row.c.aiState === 'needs_human'" class="font-medium text-ink-900"> · {{ t('Needs a person', 'Necesita una persona') }}</span>
-                    <span v-else-if="row.c.aiState === 'blocked'" class="font-medium text-ink-900"> · {{ t('Blocked', 'Bloqueado') }}</span>
-                  </span>
-                  <span
-                    v-if="leadOwners[row.c.key]"
-                    class="shrink-0 tabular-nums text-ink-muted"
-                    :title="t(`Assigned to ${memberName(leadOwners[row.c.key])}`, `Asignada a ${memberName(leadOwners[row.c.key])}`)"
-                    data-cy="lead-row-owner"
-                  >{{ memberInitials(leadOwners[row.c.key]) }}</span>
-                </p>
-              </div>
-            </button>
-            <button
-              v-else
-              type="button"
-              data-cy="inbox-row"
-              :data-key="row.c.key"
-              :aria-current="selectedKey === row.c.key && !selectionMode ? 'true' : undefined"
-              class="flex w-full items-start gap-3 px-4 pt-3 text-left"
-              :class="(selectedKey === row.c.key && !selectionMode) || selectedKeys.has(row.c.key) ? 'bg-chip-bg' : 'hover:bg-surface-subtle'"
-              @click="onRowClick(row.c)"
-              @mouseenter="prefetchThread(row.c)"
-              @mouseleave="cancelPrefetch"
-            >
-              <span
-                v-if="selectionMode"
-                class="mt-2 flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border"
-                :class="selectedKeys.has(row.c.key) ? 'border-ink-900 bg-ink-900 text-surface' : 'border-line-control bg-surface'"
-                aria-hidden="true"
-              >
-                <svg v-if="selectedKeys.has(row.c.key)" viewBox="0 0 16 16" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 8l3.5 3.5L13 5" />
-                </svg>
-              </span>
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-medium text-ink-600">
-                {{ avatarInitials(row.c.name) }}
-              </span>
-              <div class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line-row pb-3">
-                <div class="flex items-baseline justify-between gap-2">
-                  <p class="truncate text-[13.5px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'">{{ row.c.name }}</p>
-                  <span class="shrink-0 text-[11.5px] tabular-nums text-ink-faint">{{ listTime(row.c.lastMessage!.created_at) }}</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <p class="min-w-0 flex-1 truncate text-[13px]" :class="row.c.unread ? 'text-ink-900' : 'text-ink-muted'">
-                    {{ row.c.lastMessage!.direction === 'outbound' ? t('You: ', 'Tú: ') : '' }}{{ previewText(row.c.lastMessage!) }}
-                  </p>
-                  <span v-if="row.c.unread" role="img" class="h-[7px] w-[7px] shrink-0 rounded-full bg-brand" :aria-label="t('Unread', 'No leída')" data-cy="inbox-row-unread" />
-                </div>
-                <p class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-faint">
-                  <span class="min-w-0 flex-1 truncate">
-                    <!-- The deadline first, as the line truncates from the
-                    right. In ink when it is close, not in a colour: only
-                    money keeps one on these screens. -->
-                    <span
-                      v-if="patientWindowPill(row.c)"
-                      :class="patientWindowPill(row.c)!.urgent ? 'font-medium text-ink-900' : 'text-ink-700'"
-                      :title="t('They wrote last. A free reply is only possible within 24 hours of their message.', 'Escribió el último. Solo se puede responder libremente durante las 24 horas siguientes a su mensaje.')"
-                      data-cy="inbox-row-window"
-                    >{{ t(`Expires in ${patientWindowPill(row.c)!.left}`, `Caduca en ${patientWindowPill(row.c)!.left}`) }} · </span>
-                    <span v-if="row.c.followUp" class="font-medium text-ink-900" data-cy="inbox-row-follow-up">{{ t('Follow up', 'Seguimiento') }} · </span>
-                    <span v-else-if="row.c.snoozedUntil" data-cy="inbox-row-snoozed">{{ t('Back', 'Vuelve') }} {{ snoozeWhen(row.c.snoozedUntil) }} · </span>
-                    <span :title="channelName(row.c.channel)">{{ channelName(row.c.channel) }}</span>
-                    <span v-if="row.c.patientId && patientDrafts.has(row.c.patientId)" data-test="draft-ready-badge"> · {{ t('Draft ready', 'Borrador listo') }}</span>
-                    <span v-if="row.c.patientId && patientAiStates[row.c.patientId] === 'handling'" data-cy="inbox-row-ai-handling"> · {{ t('AI handling', 'IA gestionando') }}</span>
-                    <span v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'needs_human'" class="font-medium text-ink-900" data-cy="inbox-row-needs-human"> · {{ t('Needs a person', 'Necesita una persona') }}</span>
-                    <span v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'paused'" data-cy="inbox-row-ai-paused"> · {{ t('AI paused', 'IA en pausa') }}</span>
-                    <template v-for="lid in row.c.labelIds" :key="lid">
-                      <span class="ml-1.5 inline-flex items-center gap-1 text-ink-muted"><span class="h-1.5 w-1.5 rounded-full" :style="{ backgroundColor: labels.find((l) => l.id === lid)?.color }" aria-hidden="true" />{{ labels.find((l) => l.id === lid)?.name }}</span>
-                    </template>
-                  </span>
-                  <span
-                    v-if="row.c.assignedTo"
-                    class="shrink-0 tabular-nums text-ink-muted"
-                    :title="t(`Assigned to ${memberName(row.c.assignedTo)}`, `Asignada a ${memberName(row.c.assignedTo)}`)"
-                    data-cy="inbox-row-owner"
-                  >{{ memberInitials(row.c.assignedTo) }}</span>
-                </p>
-              </div>
-            </button>
-          </template>
-          <div v-if="hasMore && !loading" class="px-4 py-3">
-            <button type="button" data-cy="inbox-load-more" class="text-[13px] text-ink-700 underline decoration-line-controlHover underline-offset-[3px] hover:text-ink-900 disabled:opacity-60" :disabled="loadingMore" @click="loadList({ append: true })">
-              {{ loadingMore ? t('Loading…', 'Cargando…') : loadMoreFailed ? t(`Couldn't load them. Try again`, 'No se han podido cargar. Reintentar') : t('Load older conversations', 'Cargar conversaciones anteriores') }}
-            </button>
-          </div>
+          <!-- The rows and "Load older conversations"; which rows, in which
+          order, and what opening one does stay here (listRows). -->
+          <InboxConversationList
+            :rows="listRows"
+            :selected-key="selectedKey"
+            :selection-mode="selectionMode"
+            :selected-keys="selectedKeys"
+            :view="view"
+            :labels="labels"
+            :patient-drafts="patientDrafts"
+            :patient-ai-states="patientAiStates"
+            :lead-owners="leadOwners"
+            :lead-snoozes="leadSnoozes"
+            :lead-reads="leadReads"
+            :now="now"
+            :member-name="memberName"
+            :member-initials="memberInitials"
+            :has-more="hasMore"
+            :loading="loading"
+            :loading-more="loadingMore"
+            :load-more-failed="loadMoreFailed"
+            @open="onRowClick"
+            @open-lead="selectLeadConversation"
+            @prefetch="prefetchThread"
+            @cancel-prefetch="cancelPrefetch"
+            @prefetch-lead="prefetchLeadThread"
+            @cancel-lead-prefetch="cancelLeadPrefetch"
+            @load-more="loadList({ append: true })"
+          />
         </div>
         <!-- The browser's notifications, while it has not been asked: one
         grey line at the foot of the list, put away for a month with ×. -->

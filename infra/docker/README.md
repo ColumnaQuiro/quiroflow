@@ -12,7 +12,7 @@ and this stack only exists where someone runs `docker compose`.
 | File | What it is |
 | --- | --- |
 | `../../Dockerfile` | The app image: `nuxt build` with `NITRO_PRESET=node-server`, run as `node` (uid 1000) |
-| `compose.yaml` | The stack: app, worker, GoTrue, PostgREST, Storage, Realtime, Caddy |
+| `compose.yaml` | The stack: app, worker, cron, GoTrue, PostgREST, Storage, Realtime, Caddy |
 | `Caddyfile` | TLS, and the routing Supabase's Kong does today |
 | `.env.example` | Every variable `compose.yaml` reads, and where each comes from on the box |
 | `compose.local.yml`, `local.env.example` | Additions for a local run (MinIO for S3, the local Postgres) |
@@ -23,6 +23,7 @@ and this stack only exists where someone runs `docker compose`.
 | --- | --- | --- | --- | --- |
 | `app` | `quiroflow-app` (this repo) | 3000 | every host but the API's | 640 MiB |
 | `worker` | `quiroflow-app` | none | none | 128 MiB |
+| `cron` | `quiroflow-app` | none | none | 96 MiB |
 | `auth` | `supabase/gotrue:v2.200.0` | 9999 | `/auth/v1/*` | 96 MiB |
 | `rest` | `postgrest/postgrest:v14.5` | 3000 | `/rest/v1/*` | 160 MiB |
 | `storage` | `supabase/storage-api:v1.112.1` | 5000 | `/storage/v1/*` | 192 MiB |
@@ -38,12 +39,12 @@ migration production has applied.
 
 ### Memory budget
 
-The limits add up to 1696 MiB, on a box with roughly 1.8 GiB left after the
+The limits add up to 1792 MiB, on a box with roughly 1.8 GiB left after the
 kernel and Docker. The limits do not
 reserve anything. They stop one service from taking the box down, and the swap
 file covers the rare moment when several peak together. Measured at idle in a
 local run, after the smoke test: Realtime 258 MiB, Storage 120 MiB, the app
-115 MiB, PostgREST 77 MiB, GoTrue 25 MiB, Caddy 17 MiB. Storage is the one
+115 MiB, PostgREST 77 MiB, the cron consumer about 50 MiB, GoTrue 25 MiB, Caddy 17 MiB. Storage is the one
 closest to its limit; it is the first to raise if uploads get large.
 Node's heap is capped below each container's limit (`--max-old-space-size`), so
 the app collects its garbage instead of being killed by the OOM killer.
@@ -190,11 +191,13 @@ What it needs from this stack:
   on 80 is redirected to HTTPS.
 - **DNS:** `origin.quiroflow.com` (`ORIGIN_HOST`) resolving to the box, so
   Caddy can get its certificate. CloudFront connects to it over HTTPS.
-- **Instance metadata:** `HttpPutResponseHopLimit: 2`. Storage reaches S3 with the
-  instance role through IMDS, and from inside a container that is one hop more
+- **Instance metadata:** `HttpPutResponseHopLimit: 2`. Storage reaches S3, and
+  `cron` reaches SQS, with the instance role through IMDS, and from inside a container that is one hop more
   than the default of 1 allows.
 - **Instance role:** `s3:GetObject`, `PutObject`, `DeleteObject`, `ListBucket`,
-  `AbortMultipartUpload` and `ListMultipartUploadParts` on the Storage bucket.
+  `AbortMultipartUpload` and `ListMultipartUploadParts` on the Storage bucket;
+  `sqs:ReceiveMessage`, `DeleteMessage` and `ChangeMessageVisibility` on the
+  cron queue.
 - **Volumes:** `caddy_data` holds the certificates, the ACME account and
   Caddy's local CA (which the app trusts). Keep it on the root EBS volume and
   do not recreate it on deploy, or Let's Encrypt's rate limits are hit after a
@@ -264,8 +267,73 @@ Dockerfile copies it into the image when it exists, so until that merges the
 worker has nothing to run and restarts. It drains what it has in flight on
 SIGTERM, hence the 70 s stop grace period.
 
-The scheduled crons (EventBridge → SQS) are not this worker's job, and
-nothing in this stack consumes that queue yet.
+The scheduled crons (EventBridge → SQS) are not this worker's job: `cron`,
+below, takes them.
+
+## The crons
+
+On Supabase, eighteen pg_cron jobs `net.http_post` the app's `*-cron`
+endpoints. RDS has no pg_net, so on AWS each one is an EventBridge Scheduler
+schedule (`infra/cdk/lib/crons.ts`) that puts a tick on the SQS queue
+`quiroflow-prod-cron`:
+
+```json
+{ "kind": "cron", "job": "verifactu-1min", "path": "/api/automations/verifactu-cron" }
+```
+
+`cron` runs `scripts/cron-consumer.mjs` from the app image. It long-polls the
+queue (`CRON_QUEUE_URL`, in `infra.env`) and POSTs each tick's path on
+`http://app:3000` with the `x-cron-secret` header the endpoints check
+(`NUXT_CRON_SECRET`). It sends `Host` and `X-Forwarded-Proto` of the public
+origin (`APP_URL`), as a call through CloudFront and Caddy would arrive,
+because some crons build links and follow-up calls from their request's
+origin.
+
+- **Deleted only on 2xx.** Any other answer, or none within 240 s, leaves the
+  tick alone: the queue's 5-minute visibility timeout hands it back, and the
+  third receive moves it to `quiroflow-prod-cron-dlq`, which raises the
+  `CronDeadLetters` alarm. A message that is not a tick, or whose path is not
+  an `/api/…-cron` endpoint, is never called and goes the same way, so the
+  secret never goes anywhere else.
+- **One call per job at a time.** A tick for a job whose call is still
+  running waits for it in memory, not back on the queue, where each extra
+  receive would count towards the dead-letter limit. Its visibility is renewed
+  before its own call if it waited more than 30 s.
+- **A backlog costs one call.** A tick is dropped (deleted, not called) when a
+  call of the same job started after the tick was sent and succeeded. After an
+  outage, sixty queued minute-ticks of `verifactu-1min` make one call. The
+  queue keeps ticks for an hour, so nothing older ever arrives.
+- **Credentials:** the instance role's, from IMDSv2. SigV4 and the SQS JSON
+  protocol are written out in the script, because the runtime image has no
+  `node_modules` to bring an AWS SDK. The CDK's `HostRole` gets what it needs
+  from `cronQueue.grantConsumeMessages(hostRole)`: `ReceiveMessage`,
+  `DeleteMessage`, `ChangeMessageVisibility`, `GetQueueAttributes`,
+  `GetQueueUrl`.
+- **SIGTERM:** it stops polling at once, lets the calls in flight finish for
+  up to 110 s (`stop_grace_period: 120s`), and gives every tick it holds but
+  has not started back to the queue immediately (visibility 0).
+- **Logs:** one line per call (`verifactu-1min: 200 in 140 ms`), one per tick
+  dropped as covered, and the status and the start of the body for every
+  failure. `docker compose logs -f cron`.
+- **Alarms:** `CronBacklog` (the oldest tick has waited over 10 minutes) means
+  this container is down or cannot reach SQS; `CronDeadLetters` means an
+  endpoint failed the same tick three times. Read the failure in the logs, fix
+  it, then purge or redrive the DLQ.
+
+Optional settings: `CRON_CONSUMER_MAX_INFLIGHT` (ticks held at once, running
+or waiting; 8), `CRON_CONSUMER_CALL_TIMEOUT_MS` (240000, inside the visibility
+timeout) and `CRON_CONSUMER_STOP_GRACE_MS` (110000).
+
+**Keep the schedules off until cutover.** The CDK creates them disabled
+(`cronsEnabled: false`): while Supabase's pg_cron still calls the same
+endpoints, both firing would send every reminder twice. This container can
+run before then; with the schedules off it just long-polls an empty queue.
+
+Locally `cron` is off (profile `cron` in `compose.local.yml`). To run the
+script by hand against a real queue, set `CRON_QUEUE_URL`, `AWS_REGION`, the
+usual `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`(/`AWS_SESSION_TOKEN`),
+`NUXT_CRON_SECRET` and `CRON_CONSUMER_APP_URL=http://localhost:3000`, then
+`node scripts/cron-consumer.mjs`.
 
 ## Not covered here
 

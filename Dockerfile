@@ -56,11 +56,13 @@ ARG SENTRY_ORG= \
 RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
     SENTRY_ORG="$SENTRY_ORG" SENTRY_PROJECT="$SENTRY_PROJECT" GITHUB_SHA="$GITHUB_SHA" \
     npx nuxt build
-# The outbox worker (compose.yaml's `worker`) runs a dependency-free script
-# from this same image. Copied when the tree has it, so the image builds
-# either way.
+# The outbox worker (compose.yaml's `worker`) and the cron consumer (`cron`)
+# each run a dependency-free script from this same image. Each is copied when
+# the tree has it, so the image builds either way.
 RUN mkdir -p /app/runtime-scripts \
- && if [ -f scripts/outbox-worker.mjs ]; then cp scripts/outbox-worker.mjs /app/runtime-scripts/; fi
+ && for s in outbox-worker.mjs cron-consumer.mjs; do \
+      if [ -f "scripts/$s" ]; then cp "scripts/$s" /app/runtime-scripts/; fi; \
+    done
 
 # --- runtime ----------------------------------------------------------------
 FROM ${NODE_IMAGE} AS runtime

@@ -20,7 +20,7 @@
 # Supabase; it is the newest release at that date, whose migrations include
 # the newest one production has applied (20261208120000).
 #
-# Memory limits add up to 1696 MiB on a box with ~1.8 GiB usable: the swap file
+# Memory limits add up to 1792 MiB on a box with ~1.8 GiB usable: the swap file
 # absorbs a spike, the limits stop one service taking the box down with it.
 # README.md has the table.
 
@@ -94,6 +94,35 @@ services:
     deploy:
       resources:
         limits: { memory: 128m }
+    logging: *logging
+
+  # --- The cron consumer: EventBridge Scheduler -> SQS -> the app's *-cron endpoints
+  # What pg_cron's net.http_post did on Supabase. Takes each tick off
+  # CRON_QUEUE_URL and POSTs its path on the app; deletes it only on 2xx.
+  # Credentials are the instance role's, from IMDSv2. README.md, "The crons".
+  cron:
+    image: ${APP_IMAGE:-quiroflow-app:latest}
+    restart: unless-stopped
+    command: ["node", "scripts/cron-consumer.mjs"]
+    environment:
+      CRON_QUEUE_URL: ${CRON_QUEUE_URL:-}
+      AWS_REGION: ${AWS_REGION:-eu-west-1}
+      NUXT_CRON_SECRET: ${NUXT_CRON_SECRET:-}
+      # The app directly, not the public URL...
+      CRON_CONSUMER_APP_URL: http://app:3000
+      # ...but presented as the public origin (Host + X-Forwarded-Proto), as
+      # pg_net's calls arrived: some crons build links from it.
+      CRON_CONSUMER_PUBLIC_URL: ${APP_URL:-https://app.quiroflow.com}
+      NODE_OPTIONS: --max-old-space-size=48
+    # On SIGTERM it lets the calls in flight finish, for up to 110 s.
+    stop_grace_period: 120s
+    healthcheck:
+      disable: true
+    depends_on:
+      - app
+    deploy:
+      resources:
+        limits: { memory: 96m }
     logging: *logging
 
   # --- GoTrue: /auth/v1 ------------------------------------------------------------

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { snoozeStateOf, type SnoozeRow } from '../../utils/inboxSnooze'
-import { replyWindowPill } from '../../utils/inboxReplyWindow'
+import { inboxMessageWindowPill, inboxPreviewText } from '../../utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '../../utils/whatsappInbound'
 import { fetchPatientAiDetails, latestHandoverReason, leadAiState, setPatientAiPaused, type InboxAiState } from '../../utils/inboxAiState'
 
@@ -556,8 +556,7 @@ let nowTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => (nowTimer = setInterval(() => (now.value = Date.now()), 60000)))
 onUnmounted(() => clearInterval(nowTimer))
 function windowPill(c: Conversation) {
-  const m = c.lastMessage
-  return replyWindowPill({ direction: m.direction, channel: m.channel, at: m.created_at, body: m.body_preview, mediaType: m.media_type }, now.value)
+  return inboxMessageWindowPill(c.lastMessage, now.value)
 }
 
 // Search matches name, phone number, and anything said in the conversation
@@ -1876,22 +1875,9 @@ function listTime(iso: string) {
   if (diffDays > 1 && diffDays < 7) return d.toLocaleDateString(locale.value, { weekday: 'long' })
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
 }
-// The web Inbox's words for each kind of attachment (pages/inbox.vue).
-const MEDIA_TYPE_LABELS: Record<string, [string, string]> = {
-  image: ['Image', 'Imagen'],
-  video: ['Video', 'Vídeo'],
-  audio: ['Audio', 'Audio'],
-  document: ['Document', 'Documento'],
-  sticker: ['Sticker', 'Sticker'],
-}
-function mediaTypeLabel(mediaType: string): string {
-  const pair = MEDIA_TYPE_LABELS[mediaType]
-  return pair ? t(pair[0], pair[1]) : mediaType
-}
+// The row's last message, in the web Inbox's words (utils/inboxListFormat).
 function previewText(m: Message) {
-  if (m.media_type) return `${mediaTypeLabel(m.media_type)}${m.body_preview ? ` — ${m.body_preview}` : ''}`
-  if (m.template_name) return m.body_preview ?? `${t('Template', 'Plantilla')}: ${m.template_name}`
-  return m.body_preview ?? '—'
+  return inboxPreviewText(m, t)
 }
 // What actually renders as the bubble's text, distinct from previewText
 // (used only for the conversation-list row) -- empty for media with no

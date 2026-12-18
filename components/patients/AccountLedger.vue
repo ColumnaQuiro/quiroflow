@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
 // PracticeHub-style unified ledger: invoices (debit) and payments/credits
 // (credit) merged into one chronological table, replacing the old separate
 // "Invoices" table + "creditHistory" list. See the plan notes on why a
@@ -90,8 +89,6 @@ const emit = defineEmits<{
   creditsChanged: []
 }>()
 
-const supabase = useSupabaseClient()
-const store = useAccountStore()
 const t = useT()
 // "Send receipt by WhatsApp" beside "Email receipt" on each receipt row.
 const whatsapp = useInvoiceWhatsApp(() => props.patientId)
@@ -498,24 +495,9 @@ function writeOffInvoice(invoiceId: string) {
 
 // --- Refund: opens with the full refundable amount pre-filled (the common
 // case, a full refund), staff can lower it for a partial one. -------------
-const refundModalOpen = ref(false)
-const refundModalInvoiceId = ref<string | null>(null)
-const refundModalPaymentId = ref<string | null>(null)
-const refundAmount = ref('')
-const refundReason = ref('')
-const refundMaxCents = ref(0)
-// Which method the money physically went back through -- distinct from "this
-// doesn't move money itself" below, which is about this app never calling a
-// real refund API. Without this, the refund never showed up in the Income
-// report's "By payment method" breakdown or reduced "Total paid" there
-// (both read only from `payments`, which a refund never touched), which is
-// also what let a refunded, fully-paid invoice leave a phantom credit on the
-// patient's balance -- see createRefund's matching payments insert.
-const { methods: paymentMethods, ensureLoaded: ensurePaymentMethodsLoaded, defaultMethod, labelFor: methodLabel } = usePaymentMethods()
-// Which method the money physically went back through -- the account's own
-// list, same as taking one. It used to offer card/cash/"Other (e.g. bank
-// transfer)" and was the ONLY screen that mentioned bank transfer at all.
-const refundMethod = ref<string>('card')
+// Which receipt or payment RefundDialog is open for.
+const refundDialog = ref<{ invoiceId: string | null; paymentId: string | null; maxCents: number; method: string; receiptGoCardless: boolean } | null>(null)
+const { defaultMethod, labelFor: methodLabel } = usePaymentMethods()
 
 // The receipt's own Refund refunds no payment in particular, so it could never
 // send anything back through GoCardless: a direct-debit membership refunded
@@ -525,7 +507,6 @@ const refundMethod = ref<string>('card')
 // the receipt's money on its own, the receipt's Refund now IS that payment's
 // refund. When the receipt was split with another method, there is no single
 // payment to pick, so the modal says where the GoCardless part is refunded.
-const refundReceiptGoCardless = ref(false)
 function openRefundModal(invoiceId: string, maxCents: number) {
   const received = props.payments.filter((p) => p.invoice_id === invoiceId && p.amount_cents > 0 && isReceipt(p.method))
   const collected = received.filter((p) => props.gocardlessPaymentIds?.includes(p.id))
@@ -535,16 +516,8 @@ function openRefundModal(invoiceId: string, maxCents: number) {
     openPaymentRefundModal(only.id, invoiceId, Math.min(maxCents, onlyRefundable), only.method)
     return
   }
-  refundReceiptGoCardless.value = collected.length > 0
   menuOpen.value = false
-  ensurePaymentMethodsLoaded()
-  refundModalOpen.value = true
-  refundModalInvoiceId.value = invoiceId
-  refundModalPaymentId.value = null
-  refundMaxCents.value = maxCents
-  refundAmount.value = (maxCents / 100).toFixed(2)
-  refundReason.value = ''
-  refundMethod.value = defaultMethod.value
+  refundDialog.value = { invoiceId, paymentId: null, maxCents, method: defaultMethod.value, receiptGoCardless: collected.length > 0 }
 }
 
 // Refunding one payment. The method defaults to the one the money arrived on
@@ -554,16 +527,8 @@ function openRefundModal(invoiceId: string, maxCents: number) {
 // "EUR 50 back to card" could be recorded against EUR 20 of card. Still a
 // dropdown, because a card refund genuinely does sometimes go back as cash.
 function openPaymentRefundModal(paymentId: string, invoiceId: string | null, maxCents: number, method: string) {
-  refundReceiptGoCardless.value = false
   menuOpen.value = false
-  ensurePaymentMethodsLoaded()
-  refundModalOpen.value = true
-  refundModalInvoiceId.value = invoiceId
-  refundModalPaymentId.value = paymentId
-  refundMaxCents.value = maxCents
-  refundAmount.value = (maxCents / 100).toFixed(2)
-  refundReason.value = ''
-  refundMethod.value = method || defaultMethod.value
+  refundDialog.value = { invoiceId, paymentId, maxCents, method: method || defaultMethod.value, receiptGoCardless: false }
 }
 
 // Waits for `rows`, which are derived from invoices/payments loaded by the
@@ -574,7 +539,7 @@ function openPaymentRefundModal(paymentId: string, invoiceId: string | null, max
 watch(
   [() => props.openRefundForInvoiceId, rows],
   ([invoiceId]) => {
-    if (!invoiceId || !props.canRefund || refundModalOpen.value) return
+    if (!invoiceId || !props.canRefund || refundDialog.value) return
     const row = rows.value.find((r) => r.invoiceId === invoiceId && !r.isRefund)
     if (!row || (row.refundableCents ?? 0) <= 0) return
     expandedKey.value = row.key
@@ -589,280 +554,71 @@ watch(
 // only for methods on the clinic's own list; a payment on a method since
 // deactivated can still be moved OFF it, but the dropdown will not offer it
 // back.
-const methodModalPaymentId = ref<string | null>(null)
-const methodModalCurrent = ref('')
-const methodModalChoice = ref('')
-
+// Which payment PaymentMethodDialog is open for.
+const methodDialog = ref<{ paymentId: string; current: string } | null>(null)
 function openMethodModal(paymentId: string, current: string) {
-  ensurePaymentMethodsLoaded()
-  methodModalPaymentId.value = paymentId
-  methodModalCurrent.value = current
-  methodModalChoice.value = current
+  methodDialog.value = { paymentId, current }
+}
+function saveMethod(method: string) {
+  if (methodDialog.value) emit('changePaymentMethod', { paymentId: methodDialog.value.paymentId, method })
+  methodDialog.value = null
 }
 
-function closeMethodModal() {
-  methodModalPaymentId.value = null
-}
-
-function submitMethodChange() {
-  if (!methodModalPaymentId.value || !methodModalChoice.value || methodModalChoice.value === methodModalCurrent.value) return
-  emit('changePaymentMethod', { paymentId: methodModalPaymentId.value, method: methodModalChoice.value })
-  closeMethodModal()
-}
-
-// Correcting the amount of a payment typed in wrongly -- 50 recorded, 40
-// taken. correct_payment_amount() changes the payment and, when a factura was
-// issued for it, issues a rectificativa for the difference naming it. The
-// factura itself is never edited: a fiscal record is corrected by another
-// one, so the reason is required -- it is printed on the rectificativa.
-const amountModalPaymentId = ref<string | null>(null)
-const amountModalCurrentCents = ref(0)
-const amountModalValue = ref('')
-const amountModalReason = ref('')
-
+// Correcting the amount of a payment typed in wrongly (PaymentAmountDialog,
+// which says why a factura is corrected rather than edited).
+const amountDialog = ref<{ paymentId: string; currentCents: number } | null>(null)
 function openAmountModal(paymentId: string, currentCents: number) {
-  amountModalPaymentId.value = paymentId
-  amountModalCurrentCents.value = currentCents
-  amountModalValue.value = (currentCents / 100).toFixed(2)
-  amountModalReason.value = ''
+  amountDialog.value = { paymentId, currentCents }
+}
+function saveAmount(payload: { amountCents: number; reason: string }) {
+  if (amountDialog.value) emit('correctPaymentAmount', { paymentId: amountDialog.value.paymentId, ...payload })
+  amountDialog.value = null
 }
 
-function closeAmountModal() {
-  amountModalPaymentId.value = null
-}
-
-const amountModalCents = computed(() => {
-  const n = Number(String(amountModalValue.value).replace(',', '.'))
-  return Number.isFinite(n) ? Math.round(n * 100) : NaN
-})
-const amountModalValid = computed(
-  () => amountModalCents.value > 0 && amountModalCents.value !== amountModalCurrentCents.value && amountModalReason.value.trim().length > 0,
-)
-
-function submitAmountCorrection() {
-  if (!amountModalPaymentId.value || !amountModalValid.value) return
-  emit('correctPaymentAmount', { paymentId: amountModalPaymentId.value, amountCents: amountModalCents.value, reason: amountModalReason.value.trim() })
-  closeAmountModal()
-}
-
-// Moving a payment recorded on the wrong day to the day it was really made.
-// change_payment_date() moves paid_at and nothing else, keeping the time of
-// day. What the person needs to know before saving is what does NOT move with
-// it, and that is read here when the dialog opens: a factura keeps its own
-// issue date and VeriFactu record, and a cash count already closed on either
-// day keeps the figures it was closed with. The two date limits (not before
-// the payment a refund sends back, not after a refund of it) are the
-// function's own, mirrored on the input so the picker cannot offer them.
-const dateModalPaymentId = ref<string | null>(null)
-const dateModalCurrent = ref('')
-const dateModalValue = ref('')
-const dateModalMethod = ref('')
-const dateModalMin = ref<string | undefined>(undefined)
-const dateModalMax = ref('')
-const dateModalFactura = ref<{ number: string; issued_at: string } | null>(null)
-const dateModalProcessor = ref(false)
-const dateModalClosedDays = ref<string[]>([])
-
+// Moving a payment recorded on the wrong day to the day it was really made
+// (PaymentDateDialog, which reads what does not move with it). The two date
+// limits are change_payment_date()'s own: not before the payment a refund
+// sends back, not after a refund of it.
+const dateDialog = ref<{ paymentId: string; current: string; method: string; min?: string; max: string } | null>(null)
 function openDateModal(paymentId: string, paidAt: string, method: string, amountCents: number) {
   const current = dateKeyFor(new Date(paidAt))
   const today = dateKeyFor(new Date())
-  dateModalPaymentId.value = paymentId
-  dateModalCurrent.value = current
-  dateModalValue.value = current
-  dateModalMethod.value = method
-  dateModalFactura.value = null
-  dateModalProcessor.value = false
-  dateModalClosedDays.value = []
   // A refund: not before the payment it sends back.
   const refundInvoiceId = amountCents < 0 ? props.payments.find((p) => p.id === paymentId)?.invoice_id : null
   const refundOf = refundInvoiceId ? props.invoices.find((i) => i.id === refundInvoiceId)?.refunds_payment_id : null
   const refunded = refundOf ? props.payments.find((p) => p.id === refundOf) : undefined
-  dateModalMin.value = refunded ? dateKeyFor(new Date(refunded.paid_at)) : undefined
+  const min = refunded ? dateKeyFor(new Date(refunded.paid_at)) : undefined
   // A payment: not after the first refund of it.
   const refundInvoiceIds = new Set(props.invoices.filter((i) => i.refunds_payment_id === paymentId).map((i) => i.id))
   const firstRefund = props.payments
     .filter((p) => p.amount_cents < 0 && p.invoice_id && refundInvoiceIds.has(p.invoice_id))
     .map((p) => dateKeyFor(new Date(p.paid_at)))
     .sort()[0]
-  dateModalMax.value = firstRefund && firstRefund < today ? firstRefund : today
-  void loadDateModalFacts(paymentId)
+  const max = firstRefund && firstRefund < today ? firstRefund : today
+  dateDialog.value = { paymentId, current, method, min, max }
+}
+function saveDate(paidOn: string) {
+  if (dateDialog.value) emit('changePaymentDate', { paymentId: dateDialog.value.paymentId, paidOn })
+  dateDialog.value = null
 }
 
-async function loadDateModalFacts(paymentId: string) {
-  const [{ data: factura }, { data: payment }] = await Promise.all([
-    supabase.from('facturas').select('number, issued_at').eq('payment_id', paymentId).neq('kind', 'rectificativa').is('annulled_at', null).maybeSingle(),
-    // Not on the ledger's own rows: what else ties a payment to a processor.
-    supabase.from('payments').select('stripe_invoice_id, gocardless_refund_id').eq('id', paymentId).maybeSingle(),
-  ])
-  if (dateModalPaymentId.value !== paymentId) return
-  dateModalFactura.value = (factura as { number: string; issued_at: string } | null) ?? null
-  const p = payment as { stripe_invoice_id: string | null; gocardless_refund_id: string | null } | null
-  dateModalProcessor.value = !!(p?.stripe_invoice_id || p?.gocardless_refund_id)
-}
-
-// Cash only: whether the drawer of the day it leaves or the day it moves to
-// was already counted and closed. A count is a fact about that moment and is
-// never rewritten, so the closed day will no longer match its payments.
-async function loadClosedCashDays(paymentId: string, days: string[]) {
-  if (dateModalMethod.value !== 'cash' || days.length === 0) {
-    dateModalClosedDays.value = []
-    return
-  }
-  const bounds = days.map((d) => {
-    const start = new Date(`${d}T00:00:00`)
-    const end = new Date(start)
-    end.setDate(end.getDate() + 1)
-    return { d, start, end }
-  })
-  const from = new Date(Math.min(...bounds.map((b) => b.start.getTime()))).toISOString()
-  const until = new Date(Math.max(...bounds.map((b) => b.end.getTime()))).toISOString()
-  const { data } = await supabase
-    .from('cash_shifts')
-    .select('opened_at, closed_at')
-    .eq('account_id', store.accountId!)
-    .not('counted_cash_cents', 'is', null)
-    .not('closed_at', 'is', null)
-    .lt('opened_at', until)
-    .gt('closed_at', from)
-  if (dateModalPaymentId.value !== paymentId) return
-  const shifts = (data as { opened_at: string; closed_at: string }[] | null) ?? []
-  dateModalClosedDays.value = bounds
-    .filter((b) => shifts.some((s) => new Date(s.opened_at) < b.end && new Date(s.closed_at) > b.start))
-    .map((b) => b.d)
-}
-
-watch([dateModalPaymentId, dateModalValue], ([paymentId, value]) => {
-  if (!paymentId) return
-  const days = [dateModalCurrent.value, ...(value && value !== dateModalCurrent.value ? [value] : [])]
-  void loadClosedCashDays(paymentId, days)
-})
-
-function closeDateModal() {
-  dateModalPaymentId.value = null
-}
-
-const dateModalValid = computed(
-  () =>
-    !dateModalProcessor.value &&
-    !!dateModalValue.value &&
-    dateModalValue.value !== dateModalCurrent.value &&
-    dateModalValue.value <= dateModalMax.value &&
-    (!dateModalMin.value || dateModalValue.value >= dateModalMin.value),
-)
-
-function submitDateChange() {
-  if (!dateModalPaymentId.value || !dateModalValid.value) return
-  emit('changePaymentDate', { paymentId: dateModalPaymentId.value, paidOn: dateModalValue.value })
-  closeDateModal()
-}
-
-function formatDayKey(day: string) {
-  return formatDate(`${day}T12:00:00`)
-}
-
-// A receipt that sold products (Settings > Products & stock): what can still
-// come back to the shelf -- sold on it, less returned against it already --
-// offered with the refund, all of it by default. Read from the receipt's own
-// stock movements, which is what return_product_stock() checks too.
-const refundProducts = ref<{ productId: string; name: string; returnable: number; units: number }[]>([])
-watch(refundModalInvoiceId, async (invoiceId) => {
-  refundProducts.value = []
-  if (!invoiceId) return
-  const { data } = await supabase
-    .from('product_stock_movements')
-    .select('product_id, kind, delta, services_products(name)')
-    .eq('invoice_id', invoiceId)
-    .in('kind', ['sale', 'return'])
-  const byProduct = new Map<string, { name: string; returnable: number }>()
-  for (const m of (data as unknown as { product_id: string; delta: number; services_products: { name: string } | null }[] | null) ?? []) {
-    const p = byProduct.get(m.product_id) ?? { name: m.services_products?.name ?? '', returnable: 0 }
-    p.returnable -= m.delta
-    byProduct.set(m.product_id, p)
-  }
-  if (refundModalInvoiceId.value !== invoiceId) return
-  refundProducts.value = [...byProduct.entries()].filter(([, p]) => p.returnable > 0).map(([productId, p]) => ({ productId, name: p.name, returnable: p.returnable, units: p.returnable }))
-})
-
-// A direct-debit payment GoCardless collected, refunded "via" direct debit:
-// the money really goes back, through /api/gocardless/refunds/create.
-const refundThroughGoCardless = computed(() => Boolean(refundModalPaymentId.value && refundMethod.value === 'direct_debit' && props.gocardlessPaymentIds?.includes(refundModalPaymentId.value)))
-
-function closeRefundModal() {
-  refundModalOpen.value = false
-  refundModalInvoiceId.value = null
-  refundModalPaymentId.value = null
-}
-
-function submitRefund() {
-  if (!refundModalOpen.value) return
-  const amountCents = Math.round((parseFloat(refundAmount.value) || 0) * 100)
-  if (amountCents <= 0 || amountCents > refundMaxCents.value) return
-  emit('refundInvoice', {
-    invoiceId: refundModalInvoiceId.value,
-    paymentId: refundModalPaymentId.value,
-    amountCents,
-    reason: refundReason.value,
-    method: refundMethod.value,
-    restock: refundProducts.value.map((p) => ({ productId: p.productId, units: Math.max(0, Math.min(p.returnable, Math.floor(Number(p.units) || 0))) })).filter((p) => p.units > 0),
-  })
-  closeRefundModal()
+// What RefundDialog chose, sent on with the receipt or payment it was opened for.
+function saveRefund(payload: { amountCents: number; reason: string; method: string; restock: { productId: string; units: number }[] }) {
+  const d = refundDialog.value
+  refundDialog.value = null
+  if (d) emit('refundInvoice', { invoiceId: d.invoiceId, paymentId: d.paymentId, ...payload })
 }
 
 // --- Transfer credit: moves an amount from this patient's credit ledger to
 // another patient's (e.g. a cancelled package's refund redirected to a
 // family member) -- a linked pair of account_credits rows, mirroring the
 // existing package-sharing search pattern in BillingTab.vue. ---------------
-interface PatientOption { id: string; first_name: string; last_name: string | null }
 const transferModalOpen = ref(false)
-const transferSearch = ref('')
-const transferTarget = ref<PatientOption | null>(null)
-const transferAmount = ref('')
-const transferring = ref(false)
-const transferError = ref('')
-
 function openTransferCredit() {
   menuOpen.value = false
   transferModalOpen.value = true
-  transferSearch.value = ''
-  transferResults.value = []
-  transferTarget.value = null
-  transferAmount.value = ''
-  transferError.value = ''
 }
-const { results: transferResults } = usePatientSearch<PatientOption>(transferSearch, { exclude: () => [props.patientId] })
-function selectTransferTarget(patient: PatientOption) {
-  transferTarget.value = patient
-  transferSearch.value = ''
-  transferResults.value = []
-}
-async function submitTransferCredit() {
-  transferError.value = ''
-  if (!transferTarget.value) return
-  const amountCents = Math.round((parseFloat(transferAmount.value) || 0) * 100)
-  if (amountCents <= 0 || amountCents > props.spendableCreditCents) {
-    transferError.value = t(
-      `Enter an amount above 0, up to the ${formatMoney(props.spendableCreditCents)} available.`,
-      `Escribe un importe mayor que 0 y de hasta ${formatMoney(props.spendableCreditCents)}, lo disponible.`,
-    )
-    return
-  }
-  transferring.value = true
-  const targetName = fullNameOf(transferTarget.value)
-  await supabase.from('account_credits').insert({
-    account_id: store.accountId!,
-    patient_id: props.patientId,
-    amount_cents: -amountCents,
-    reason: `Transferred to ${targetName}`,
-    created_by: store.teamMember?.id ?? null,
-  })
-  await supabase.from('account_credits').insert({
-    account_id: store.accountId!,
-    patient_id: transferTarget.value.id,
-    amount_cents: amountCents,
-    reason: 'Transferred credit',
-    created_by: store.teamMember?.id ?? null,
-  })
-  transferring.value = false
+function onCreditTransferred() {
   transferModalOpen.value = false
   emit('creditsChanged')
 }
@@ -894,28 +650,6 @@ async function sendStatement() {
   statementSending.value = false
   setTimeout(() => (statementMessage.value = ''), 4000)
 }
-
-// Modal dialogs on this screen: focus stays inside while open, Escape closes,
-// focus returns to what opened it (useFocusTrap, following each v-if).
-const transferTitleId = useId()
-const transferPanel = ref<HTMLElement | null>(null)
-useFocusTrap(transferPanel, () => (transferModalOpen.value = false), () => transferModalOpen.value)
-const methodTitleId = useId()
-const methodPanel = ref<HTMLElement | null>(null)
-useFocusTrap(methodPanel, closeMethodModal, () => !!methodModalPaymentId.value)
-const amountTitleId = useId()
-const amountPanel = ref<HTMLElement | null>(null)
-useFocusTrap(amountPanel, closeAmountModal, () => !!amountModalPaymentId.value)
-const dateTitleId = useId()
-const datePanel = ref<HTMLElement | null>(null)
-useFocusTrap(datePanel, closeDateModal, () => !!dateModalPaymentId.value)
-const refundTitleId = useId()
-const refundPanel = ref<HTMLElement | null>(null)
-useFocusTrap(refundPanel, closeRefundModal, () => refundModalOpen.value)
-
-// Ties each visible <label> to the field under it (for/id), so a screen
-// reader announces the field by its name.
-const fieldId = useId()
 </script>
 
 <template>
@@ -1160,258 +894,29 @@ const fieldId = useId()
     </div>
   </section>
 
-  <div v-if="transferModalOpen" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="() => { transferModalOpen = false }">
-    <div ref="transferPanel" role="dialog" aria-modal="true" :aria-labelledby="transferTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover">
-      <p :id="transferTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Transfer credit', 'Transferir crédito') }}</p>
-      <p class="mt-1 text-[12px] text-ink-faint">{{ t('Moves an amount from this patient\'s credit', 'Mueve un importe del crédito de este paciente') }} ({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }}) {{ t('to another patient\'s account.', 'a la cuenta de otro paciente.') }}</p>
+  <PatientsCreditTransferDialog v-if="transferModalOpen" :patient-id="patientId" :spendable-credit-cents="spendableCreditCents" @transferred="onCreditTransferred" @close="transferModalOpen = false" />
+  <PatientsPaymentMethodDialog v-if="methodDialog" :current="methodDialog.current" @save="saveMethod" @close="methodDialog = null" />
+  <PatientsPaymentAmountDialog v-if="amountDialog" :current-cents="amountDialog.currentCents" @save="saveAmount" @close="amountDialog = null" />
+  <PatientsPaymentDateDialog
+    v-if="dateDialog"
+    :payment-id="dateDialog.paymentId"
+    :current="dateDialog.current"
+    :method="dateDialog.method"
+    :min="dateDialog.min"
+    :max="dateDialog.max"
+    @save="saveDate"
+    @close="dateDialog = null"
+  />
 
-      <div class="mt-3">
-        <label class="block text-[11px] text-ink-muted">{{ t('To patient', 'Al paciente') }}</label>
-        <div v-if="transferTarget" class="mt-0.5 flex items-center justify-between rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]">
-          <span>{{ transferTarget.first_name }} {{ transferTarget.last_name }}</span>
-          <button type="button" :aria-label="t('Choose another patient', 'Elegir otro paciente')" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-danger-text focus-visible:shadow-focus touch:h-10 touch:w-10" @click="transferTarget = null"><UiCloseIcon /></button>
-        </div>
-        <div v-else class="relative mt-0.5">
-          <input
-            v-model="transferSearch"
-            type="search"
-            autocomplete="off"
-            name="search"
-            data-1p-ignore
-            data-lpignore="true"
-            :placeholder="t('Search a patient…', 'Buscar un paciente…')"
-            class="w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
-          />
-          <ul v-if="transferResults.length" class="absolute z-10 mt-1 w-full rounded-ctlSm border border-line bg-surface shadow-popover">
-            <li
-              v-for="p in transferResults"
-              :key="p.id"
-              class="cursor-pointer px-2 py-1.5 text-[13px] text-ink-700 hover:bg-surface-subtle"
-              @click="selectTransferTarget(p)"
-            >
-              {{ p.first_name }} {{ p.last_name }}
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="mt-3">
-        <label :for="`${fieldId}-transferAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
-        <input :id="`${fieldId}-transferAmount`" v-model="transferAmount" type="number" min="0" step="0.01" class="mt-0.5 w-32 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]" />
-      </div>
-
-      <p v-if="transferError" class="mt-2 text-[12px] text-danger-text">{{ transferError }}</p>
-
-      <div class="mt-4 flex items-center justify-end gap-2">
-        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="transferModalOpen = false">{{ t('Cancel', 'Cancelar') }}</button>
-        <UiBtn variant="primary" size="sm" :disabled="!transferTarget || !transferAmount || transferring" @click="submitTransferCredit">
-          {{ transferring ? t('Transferring…', 'Transfiriendo…') : t('Transfer', 'Transferir') }}
-        </UiBtn>
-      </div>
-    </div>
-  </div>
-
-  <div v-if="methodModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="closeMethodModal">
-    <div ref="methodPanel" role="dialog" aria-modal="true" :aria-labelledby="methodTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover" data-cy="payment-method-modal">
-      <p :id="methodTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Change payment method', 'Cambiar método de pago') }}</p>
-      <p class="mt-1 text-[12px] text-ink-faint">
-        {{
-          t(
-            'For a payment recorded with the wrong method. The amount, date and receipt stay as they are; the change is logged with your name.',
-            'Para un pago registrado con el método equivocado. El importe, la fecha y el recibo no cambian; el cambio queda registrado con tu nombre.',
-          )
-        }}
-      </p>
-      <div class="mt-3">
-        <label :for="`${fieldId}-methodModalChoice`" class="block text-[11px] text-ink-muted">{{ t('Paid with', 'Pagado con') }}</label>
-        <select :id="`${fieldId}-methodModalChoice`" v-model="methodModalChoice" data-cy="payment-method-select" class="bg-surface mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]">
-          <option v-if="!paymentMethods.some((m) => m.key === methodModalCurrent)" :value="methodModalCurrent" disabled>{{ methodModalCurrent }}</option>
-          <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-        </select>
-      </div>
-      <div class="mt-4 flex items-center justify-end gap-2">
-        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="closeMethodModal">{{ t('Cancel', 'Cancelar') }}</button>
-        <UiBtn variant="primary" size="sm" data-cy="payment-method-save" :disabled="!methodModalChoice || methodModalChoice === methodModalCurrent" @click="submitMethodChange">
-          {{ t('Save', 'Guardar') }}
-        </UiBtn>
-      </div>
-    </div>
-  </div>
-
-  <div v-if="amountModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" data-cy="payment-amount-backdrop" v-backdrop-close="closeAmountModal">
-    <div ref="amountPanel" role="dialog" aria-modal="true" :aria-labelledby="amountTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover" data-cy="payment-amount-modal">
-      <p :id="amountTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Correct payment amount', 'Corregir importe del pago') }}</p>
-      <p class="mt-1 text-[12px] text-ink-faint">
-        {{
-          t(
-            'For a payment recorded with the wrong amount. If a factura was issued for it, a rectifying factura is issued for the difference; the original factura does not change. If money went back to the patient, record a refund instead.',
-            'Para un pago registrado con un importe equivocado. Si se emitió factura, se emite una factura rectificativa por la diferencia; la factura original no cambia. Si se devolvió dinero al paciente, registra un reembolso.',
-          )
-        }}
-      </p>
-      <div class="mt-3">
-        <label :for="`${fieldId}-amountModalValue`" class="block text-[11px] text-ink-muted">
-          {{ t(`Amount actually received (recorded: ${money(amountModalCurrentCents)})`, `Importe cobrado de verdad (registrado: ${money(amountModalCurrentCents)})`) }}
-        </label>
-        <input
-          :id="`${fieldId}-amountModalValue`"
-          v-model="amountModalValue"
-          type="number"
-          min="0.01"
-          step="0.01"
-          data-cy="payment-amount-input"
-          class="mt-0.5 w-32 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
-        />
-      </div>
-      <div class="mt-3">
-        <label :for="`${fieldId}-amountModalReason`" class="block text-[11px] text-ink-muted">{{ t('Reason (on the rectifying factura)', 'Motivo (aparece en la rectificativa)') }}</label>
-        <input
-          :id="`${fieldId}-amountModalReason`"
-          v-model="amountModalReason"
-          type="text"
-          maxlength="200"
-          data-cy="payment-amount-reason"
-          :placeholder="t('e.g. typed 50 instead of 40', 'p. ej. se registró 50 en vez de 40')"
-          class="mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
-        />
-      </div>
-      <p v-if="amountModalCents > 0 && amountModalCents !== amountModalCurrentCents" class="mt-2 text-[12px] text-ink-muted">
-        {{
-          t(
-            `Difference: ${amountModalCents > amountModalCurrentCents ? '+' : '−'}${money(Math.abs(amountModalCents - amountModalCurrentCents))}`,
-            `Diferencia: ${amountModalCents > amountModalCurrentCents ? '+' : '−'}${money(Math.abs(amountModalCents - amountModalCurrentCents))}`,
-          )
-        }}
-      </p>
-      <div class="mt-4 flex items-center justify-end gap-2">
-        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="closeAmountModal">{{ t('Cancel', 'Cancelar') }}</button>
-        <UiBtn variant="primary" size="sm" data-cy="payment-amount-save" :disabled="!amountModalValid" @click="submitAmountCorrection">
-          {{ t('Correct amount', 'Corregir importe') }}
-        </UiBtn>
-      </div>
-    </div>
-  </div>
-
-  <div v-if="dateModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="closeDateModal">
-    <div ref="datePanel" role="dialog" aria-modal="true" :aria-labelledby="dateTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover" data-cy="payment-date-modal">
-      <p :id="dateTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Change payment date', 'Cambiar fecha del pago') }}</p>
-      <p class="mt-1 text-[12px] text-ink-faint">
-        {{
-          t(
-            'For a payment recorded on the wrong day. The amount, method and receipt stay as they are; reports move it to the new day, and the change is logged with your name.',
-            'Para un pago registrado en un día equivocado. El importe, el método y el recibo no cambian; los informes lo pasan al nuevo día y el cambio queda registrado con tu nombre.',
-          )
-        }}
-      </p>
-      <p v-if="dateModalProcessor" class="mt-3 rounded-ctl border border-danger-border bg-danger-bg px-2.5 py-1.5 text-[12px] text-danger-text" data-cy="payment-date-processor">
-        {{ t('This payment went through a payment processor, which dated it. Its date cannot be changed.', 'Este pago pasó por una pasarela de pago, que le puso la fecha. No se puede cambiar.') }}
-      </p>
-      <template v-else>
-        <div class="mt-3">
-          <label :for="`${fieldId}-dateModalValue`" class="block text-[11px] text-ink-muted">
-            {{ t(`Paid on (recorded: ${formatDayKey(dateModalCurrent)})`, `Pagado el (registrado: ${formatDayKey(dateModalCurrent)})`) }}
-          </label>
-          <input
-            :id="`${fieldId}-dateModalValue`"
-            v-model="dateModalValue"
-            type="date"
-            :min="dateModalMin"
-            :max="dateModalMax"
-            data-cy="payment-date-input"
-            class="mt-0.5 w-44 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
-          />
-        </div>
-        <p v-if="dateModalFactura" class="mt-3 text-[12px] text-ink-muted" data-cy="payment-date-factura">
-          {{
-            t(
-              `Factura ${dateModalFactura.number} of ${formatDate(dateModalFactura.issued_at)} does not change: it keeps its issue date and its VeriFactu record.`,
-              `La factura ${dateModalFactura.number} del ${formatDate(dateModalFactura.issued_at)} no cambia: conserva su fecha de expedición y su registro VeriFactu.`,
-            )
-          }}
-        </p>
-        <p v-for="day in dateModalClosedDays" :key="day" class="mt-2 rounded-ctl border border-amber-border bg-amber-bg px-2.5 py-1.5 text-[12px] text-amber-text" data-cy="payment-date-closed-cash">
-          {{
-            t(
-              `The cash for ${formatDayKey(day)} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.`,
-              `La caja del ${formatDayKey(day)} ya se contó y se cerró. Ese cierre conserva sus cifras; el informe del día dejará de cuadrar con él.`,
-            )
-          }}
-        </p>
-      </template>
-      <div class="mt-4 flex items-center justify-end gap-2">
-        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="closeDateModal">{{ t('Cancel', 'Cancelar') }}</button>
-        <UiBtn variant="primary" size="sm" data-cy="payment-date-save" :disabled="!dateModalValid" @click="submitDateChange">
-          {{ t('Change date', 'Cambiar fecha') }}
-        </UiBtn>
-      </div>
-    </div>
-  </div>
-
-  <div v-if="refundModalOpen" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="closeRefundModal">
-    <div ref="refundPanel" role="dialog" aria-modal="true" :aria-labelledby="refundTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover">
-      <p :id="refundTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Refund', 'Reembolso') }}</p>
-      <p v-if="refundThroughGoCardless" class="mt-1 text-[12px] text-ink-muted2" data-cy="refund-through-gocardless">
-        {{ t("Sends the money back to the patient's bank through GoCardless, then records the refund and its rectifying invoice here. If GoCardless refuses, nothing is recorded.", 'Devuelve el dinero al banco del paciente a través de GoCardless y después registra aquí el reembolso y su factura rectificativa. Si GoCardless lo rechaza, no se registra nada.') }}
-      </p>
-      <p v-else class="mt-1 text-[12px] text-ink-faint">
-        {{
-          refundModalPaymentId
-            ? t(
-                "Records a refund against this one payment and reduces the patient's balance -- doesn't call any real refund API, so process the actual refund (cash, Stripe, etc.) separately.",
-                'Registra un reembolso contra este pago concreto y reduce el saldo del paciente -- no llama a ninguna API de reembolso real, así que procesa el reembolso real (efectivo, Stripe, etc.) por separado.',
-              )
-            : t(
-                "Records a refund against this invoice and reduces the patient's balance -- doesn't call any real refund API, so process the actual refund (cash, Stripe, etc.) separately.",
-                'Registra un reembolso contra esta factura y reduce el saldo del paciente -- no llama a ninguna API de reembolso real, así que procesa el reembolso real (efectivo, Stripe, etc.) por separado.',
-              )
-        }}
-      </p>
-
-      <div class="mt-3">
-        <label :for="`${fieldId}-refundAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t(`Amount (€), up to ${money(refundMaxCents)}`, `Importe (€), hasta ${money(refundMaxCents)}`)) }}</label>
-        <input :id="`${fieldId}-refundAmount`" v-model="refundAmount" type="number" min="0" :max="refundMaxCents / 100" step="0.01" class="mt-0.5 w-32 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]" />
-      </div>
-      <div class="mt-3">
-        <label :for="`${fieldId}-refundMethod`" class="block text-[11px] text-ink-muted">{{ t('Refunded via', 'Reembolsado vía') }}</label>
-        <select :id="`${fieldId}-refundMethod`" v-model="refundMethod" class="bg-surface mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]">
-          <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-        </select>
-        <p v-if="refundReceiptGoCardless && refundMethod === 'direct_debit'" class="mt-1.5 text-[11.5px] text-warning-text" data-cy="refund-receipt-gocardless">
-          {{ t("This receipt was paid partly through GoCardless, so this only records the refund. To send the money back through GoCardless, refund the direct-debit payment's own row.", 'Este recibo se pagó en parte con GoCardless, así que esto solo registra el reembolso. Para devolver el dinero a través de GoCardless, reembolsa desde la fila del pago por domiciliación.') }}
-        </p>
-      </div>
-      <div v-if="refundProducts.length" class="mt-3" data-cy="refund-restock">
-        <p class="text-[11px] text-ink-muted">{{ t('Back to stock (units)', 'Vuelve al stock (unidades)') }}</p>
-        <label v-for="p in refundProducts" :key="p.productId" class="mt-1 flex items-center justify-between gap-2 text-[13px] text-ink-700">
-          <span class="min-w-0 truncate">{{ p.name }}</span>
-          <span class="flex items-center gap-1.5">
-            <input v-model.number="p.units" type="number" min="0" :max="p.returnable" class="w-16 rounded-ctlSm border border-line-control px-2 py-1 text-right text-[13px]" :data-cy="`refund-restock-${p.name}`" />
-            <span class="text-[12px] text-ink-faint">/ {{ p.returnable }}</span>
-          </span>
-        </label>
-        <p class="mt-1 text-[11.5px] text-ink-faint">{{ t('0 if it is not coming back (opened, broken).', '0 si no vuelve (abierto, roto).') }}</p>
-      </div>
-      <div class="mt-3">
-        <label :for="`${fieldId}-refundReason`" class="block text-[11px] text-ink-muted">{{ t('Reason (optional)', 'Motivo (opcional)') }}</label>
-        <input :id="`${fieldId}-refundReason`"
-          v-model="refundReason"
-          type="text"
-          class="mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
-          :placeholder="t('e.g. patient cancelled the bono', 'p. ej. el paciente canceló el bono')"
-        />
-      </div>
-
-      <div class="mt-4 flex items-center justify-end gap-2">
-        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="closeRefundModal">{{ t('Cancel', 'Cancelar') }}</button>
-        <UiBtn
-          variant="primary"
-          size="sm"
-          :disabled="!refundAmount || Math.round((parseFloat(refundAmount) || 0) * 100) <= 0 || Math.round((parseFloat(refundAmount) || 0) * 100) > refundMaxCents"
-          @click="submitRefund"
-        >
-          {{ t('Refund', 'Reembolsar') }}
-        </UiBtn>
-      </div>
-    </div>
-  </div>
+  <PatientsRefundDialog
+    v-if="refundDialog"
+    :invoice-id="refundDialog.invoiceId"
+    :payment-id="refundDialog.paymentId"
+    :max-cents="refundDialog.maxCents"
+    :method="refundDialog.method"
+    :collected-by-go-cardless="!!refundDialog.paymentId && !!gocardlessPaymentIds?.includes(refundDialog.paymentId)"
+    :receipt-go-cardless="refundDialog.receiptGoCardless"
+    @save="saveRefund"
+    @close="refundDialog = null"
+  />
 </template>

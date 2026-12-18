@@ -176,3 +176,21 @@ test('deploy.sh pins the release image, installs the backup timer and waits for 
   assert.match(script, /bash backup\/install\.sh/)
   assert.match(script, /State\.Health\.Status/)
 })
+
+test('the vault names prod as an account narrowed to the replication role, so it deploys before the role exists', () => {
+  const app = new App()
+  const vault = new BackupVaultStack(app, 'VaultPrincipalTest', {
+    env: { account: ORG.backupsAccount, region: ORG.region },
+  })
+  const policies = Template.fromStack(vault).findResources('AWS::S3::BucketPolicy')
+  const statements = Object.values(policies)
+    .flatMap((p: any) => p.Properties.PolicyDocument.Statement as any[])
+    .filter((s) => String(s.Sid ?? '').startsWith('ReplicationFromProd'))
+  assert.equal(statements.length, 4)
+  for (const s of statements) {
+    assert.ok(!JSON.stringify(s.Principal).includes(':role/'), 'a role principal is refused until the role exists')
+    assert.deepEqual(s.Condition, {
+      ArnEquals: { 'aws:PrincipalArn': `arn:aws:iam::${ORG.prodAccount}:role/quiroflow-prod-s3-replication` },
+    })
+  }
+})

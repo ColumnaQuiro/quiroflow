@@ -3,6 +3,7 @@
   "watch": { "include": ["bin/**", "lib/**"] },
   "context": {
     "@aws-cdk/core:checkSecretUsage": true,
-    "@aws-cdk/core:target-partitions": ["aws"]
+    "@aws-cdk/core:target-partitions": ["aws"],
+    "appCertificateArn": "arn:aws:acm:us-east-1:353744712717:certificate/7a84c1a8-7331-488d-bbbd-9ff1a567cfbf"
   }
 }

@@ -107,7 +107,11 @@ button,
 }
 
 /* A screen's head: the page's own colour. Nothing inside it is re-coloured
-   any more; a button on it is the same button as anywhere else. */
+   any more; a button on it is the same button as anywhere else.
+   Heads only: this file loads after Tailwind, so its position: relative beats
+   `fixed` on the same element. An overlay that put .qf-plane beside
+   `fixed inset-0` (the update gate, the Face ID lock) laid out in the page's
+   flow below the screen instead of over it. Overlays take bg-surface-page. */
 .qf-plane {
   position: relative;
   background-color: rgb(var(--color-surface-page));

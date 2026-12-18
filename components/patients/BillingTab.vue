@@ -2,8 +2,7 @@
 import { formatMoney } from '~/utils/money'
 import { bonoCardExpiryNote, bonoExpiryButtonLabel, bonoIsExpired, bonoLocalToday, bonoUsable } from '~/utils/bonoExpiry'
 import { bonoOwedCents } from '~/utils/bonoOwed'
-import { recordBonoPayment } from '~/utils/bonoSale'
-import { bonoCollectPrefillCents, bonoDueCents, bonoInstallmentLine, installmentBeingPaid, installmentPlanOf, type BonoOwedPosition } from '~/utils/bonoInstallments'
+import { bonoDueCents, bonoInstallmentLine, installmentPlanOf, type BonoOwedPosition } from '~/utils/bonoInstallments'
 import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
 import { appliedCreditNote, owedByInvoice, owedReceiptsOf, receiptCoveredElsewhereCents } from '~/utils/owing'
 import { canAnnulFactura } from '~/utils/facturaOutstanding'
@@ -16,7 +15,6 @@ import { bonoAfterRefund, bonoRefundAmountValid, bonoRefundChargeCorrectionCents
 import { chargeBonoVisit } from '~/utils/bonoVisitInvoice'
 import type { LedgerPackageSession } from '~/utils/ledgerBonoVisits'
 import type { SharedBonoDrawLedgerRow } from '~/composables/usePatientFinancialSummary'
-import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '~/utils/paymentDate'
 import { bonoNextSessionCents, bonoRemainingValueCents, bonoVisitChargeCents } from '~/utils/visitCharging'
 import { loadUnloggedVisits, type BookedVisit, type CoveredVisit, type LogSessionChoice, type UnloggedVisit } from '~/utils/unloggedVisits'
 
@@ -159,8 +157,8 @@ const { preference: lang } = useLang()
 // answers both (fetchLedger), so the summary is told not to start its own.
 const { balanceCents, outstandingCents, creditLedgerCents, spendableCreditCents, lifetimeCents, refresh: refreshCreditSummary, refreshWithDetail } =
   usePatientFinancialSummary(() => props.patientId, { manual: true })
-const { issueFactura, issueRectificativa } = useFacturas()
-const { methods: paymentMethods, ensureLoaded: ensurePaymentMethodsLoaded, defaultMethod, labelFor: methodLabel } = usePaymentMethods()
+const { issueRectificativa } = useFacturas()
+const { ensureLoaded: ensurePaymentMethodsLoaded } = usePaymentMethods()
 
 // The documents the patient has actually been given, as opposed to the charges
 // that drive their balance. Kept as its own list rather than mixed into the
@@ -380,13 +378,9 @@ async function removeCardNow() {
 const stripeCustomer = ref<StripeCustomerRow | null>(null)
 const schedules = ref<PaymentScheduleRow[]>([])
 const stripeEvents = ref<StripeEventRow[]>([])
+// Which bono or membership has its autopay form open
+// (PatientsBonoAutopayForm, PatientsMembershipAutopayForm): one at a time.
 const autopayFormFor = ref<string | null>(null)
-const autopayInstallments = ref(1)
-const autopayIntervalCount = ref(1)
-const autopayInterval = ref<'day' | 'week' | 'month' | 'year'>('month')
-const autopayAlreadyPaid = ref(0)
-const settingUpAutopay = ref(false)
-const autopayError = ref('')
 
 const invoices = ref<InvoiceRow[]>([])
 const lineItemDescriptions = ref<Record<string, string[]>>({})
@@ -422,41 +416,6 @@ const membershipsLoading = ref(true)
 const purchases = ref<PackagePurchaseRow[]>([])
 const patientMemberships = ref<PatientMembershipRow[]>([])
 const membershipPayments = ref<MembershipPaymentRow[]>([])
-
-// The payment side of a bono sale or instalment. Cash/card money settles the
-// bono's invoice and nothing more -- the sessions counter is what carries the
-// prepaid value from here on, so banking it as account credit as well would
-// hold the same money in two places (see 0161).
-//
-// Paying WITH credit still writes its negative row: that is a patient spending
-// credit they genuinely hold, and it has to come off their balance.
-async function recordPackagePayment(
-    packagePurchaseId: string | null,
-    amountCents: number,
-    method: string,
-    description: string,
-    bono: { priceCents: number; sessionsTotal: number; installment?: { number: number; of: number } | null },
-    /** Set only for money taken on an earlier day; see utils/paymentDate. */
-    paidAt?: string,
-  ): Promise<string | null> {
-  if (!packagePurchaseId) return null
-  // Attached to the bono, not to an invoice -- see utils/bonoSale for why, and
-  // for the factura and credit row that go with it. The 518 bonos migrated
-  // from PracticeHub never had a sale invoice and have been correct all along:
-  // the money sits on the account and each visit's charge draws it down.
-  return recordBonoPayment(supabase, { issueFactura, t }, {
-    accountId: store.accountId!,
-    patientId: props.patientId,
-    teamMemberId: store.teamMember?.id ?? null,
-    packagePurchaseId,
-    amountCents,
-    method,
-    description,
-    bono,
-    creditLedgerCents: creditLedgerCents.value,
-    paidAt,
-  })
-}
 
 // One request for the whole tab -- the ledger, the bonos, the memberships and
 // the saved card -- and the same response refreshes the summary figures above
@@ -669,10 +628,8 @@ onMounted(async () => {
   loadFacturas()
   loadHasProducts()
   maybeOpenPaymentFromTrigger()
-  // Then preselect whatever the clinic put first, rather than leaving the
-  // hardcoded 'cash' every form was initialised with.
+  // The clinic's own payment methods, which the bono panels list.
   await ensurePaymentMethodsLoaded()
-  collectMethod.value = defaultMethod.value
 })
 // The sidebar's "Charge" button sets this to jump straight to the "Take
 // payment" panel -- both when it just switched the parent onto this tab
@@ -1399,155 +1356,9 @@ function chargesForSchedule(scheduleId: string) {
   return scheduleProviders.value[scheduleId] === 'gocardless' ? (directDebitCharges.value[scheduleId] ?? 0) : eventsForSchedule(scheduleId).length
 }
 
-// A membership's autopay starts from its plan's period (Settings >
-// Memberships); anything else, or a plan since removed, from one month.
-function openAutopayForm(id: string, period?: { billing_interval: string; billing_interval_count: number } | null) {
-  autopayFormFor.value = id
-  autopayError.value = ''
-  autopayInstallments.value = 1
-  autopayIntervalCount.value = period?.billing_interval_count ?? 1
-  autopayInterval.value = (period?.billing_interval as 'day' | 'week' | 'month' | 'year' | undefined) ?? 'month'
-  autopayAlreadyPaid.value = 0
-  autopayMethod.value = hasCard.value ? 'card' : 'direct_debit'
-  autopayStartDate.value = ''
-  needsNoOtherConfirm.value = false
-  confirmNoOther.value = false
-  autopayAttemptId.value = crypto.randomUUID()
-  autopayPaidUntil.value = ''
-}
-
-// The first period of a membership is usually taken at the desk when it is
-// activated. Autopay then starts from the first period nothing has paid for
-// yet, so the card is not charged a second time for the one just paid. What
-// counts as paid for it: the sale's own receipt (its line is the plan's name)
-// and periods autopay collected before ("Membership: <name> — <month>").
-const autopayPaidUntil = ref('')
-async function openMembershipAutopayForm(m: PatientMembershipRow) {
-  const period = memberPeriod(m)
-  openAutopayForm(m.id, period)
-  const { data } = await supabase
-    .from('payments')
-    .select('amount_cents, invoices!payments_invoice_id_fkey(invoice_line_items(description))')
-    .eq('patient_id', props.patientId)
-    .gte('created_at', m.started_at)
-  const paidCents = (data ?? [])
-    .filter((p) => (p.invoices?.invoice_line_items ?? []).some((l) => l.description === m.membership_name || l.description.startsWith(`Membership: ${m.membership_name} — `)))
-    .reduce((sum, p) => sum + p.amount_cents, 0)
-  const start = membershipAutopayStartDate({
-    startedOn: localIsoDay(m.started_at),
-    interval: (period?.billing_interval as MembershipBillingInterval | undefined) ?? 'month',
-    intervalCount: period?.billing_interval_count ?? 1,
-    priceCents: m.price_cents,
-    paidCents,
-    today: localIsoDay(new Date()),
-  })
-  // Only into the form it was read for, and never over a date already typed.
-  if (start && autopayFormFor.value === m.id && !autopayStartDate.value) {
-    autopayStartDate.value = start
-    autopayPaidUntil.value = start
-  }
-}
-// How a membership is collected: the saved card (Stripe) or the patient's
-// direct debit mandate (GoCardless). Direct debit takes its period from the
-// membership's plan, so it asks only when to start.
-const autopayMethod = ref<'card' | 'direct_debit'>('card')
-const autopayStartDate = ref('')
-// GoCardless does not always let QuiroFlow see another app's subscriptions,
-// and PracticeHub may still be collecting on the same mandate. Then the
-// server asks (428) and the person confirms there is none.
-const needsNoOtherConfirm = ref(false)
-const confirmNoOther = ref(false)
-// One per opening of the form: a retried click is the same request to
-// GoCardless (its idempotency key), a new opening is a new one.
-const autopayAttemptId = ref('')
-
-// A bono sold in plazos starts its autopay from its own plan: that many
-// plazos, the ones already paid skipped, so Stripe charges the plazo price.
-function openPackageAutopayForm(purchase: PackagePurchaseRow) {
-  openAutopayForm(purchase.id)
-  if (purchase.installments && purchase.installment_cents) {
-    autopayInstallments.value = purchase.installments
-    autopayAlreadyPaid.value = Math.min(purchase.installments, Math.floor((purchase.price_cents - packageOwedCents(purchase)) / purchase.installment_cents))
-  }
-}
-
-async function setUpPackageAutopay(purchase: PackagePurchaseRow) {
-  autopayError.value = ''
-  settingUpAutopay.value = true
-  try {
-    await useStaffFetch('/api/stripe/create-schedule', {
-      method: 'POST',
-      body: {
-        patientId: props.patientId,
-        packagePurchaseId: purchase.id,
-        description: purchase.package_name,
-        totalAmountCents: purchase.price_cents,
-        installments: autopayInstallments.value,
-        interval: autopayInterval.value,
-        intervalCount: autopayIntervalCount.value,
-        installmentsAlreadyPaid: autopayAlreadyPaid.value,
-      },
-    })
-    autopayFormFor.value = null
-    await loadAll()
-  } catch (err: any) {
-    autopayError.value = err?.data?.statusMessage ?? t('Could not set up autopay', 'No se pudo configurar el pago automático')
-  } finally {
-    settingUpAutopay.value = false
-  }
-}
-
-async function setUpMembershipAutopay(m: PatientMembershipRow) {
-  autopayError.value = ''
-  if (autopayMethod.value === 'direct_debit') return setUpMembershipDirectDebit(m)
-  settingUpAutopay.value = true
-  try {
-    await useStaffFetch('/api/stripe/create-schedule', {
-      method: 'POST',
-      body: {
-        patientId: props.patientId,
-        patientMembershipId: m.id,
-        description: m.membership_name,
-        totalAmountCents: m.price_cents,
-        interval: autopayInterval.value,
-        intervalCount: autopayIntervalCount.value,
-        startDate: autopayStartDate.value || undefined,
-      },
-    })
-    autopayFormFor.value = null
-    await loadAll()
-  } catch (err: any) {
-    autopayError.value = err?.data?.statusMessage ?? t('Could not set up autopay', 'No se pudo configurar el pago automático')
-  } finally {
-    settingUpAutopay.value = false
-  }
-}
-
-async function setUpMembershipDirectDebit(m: PatientMembershipRow) {
-  if (needsNoOtherConfirm.value && !confirmNoOther.value) {
-    autopayError.value = t('Confirm that nothing else is still collecting on this mandate.', 'Confirma que nada más sigue cobrando con esta domiciliación.')
-    return
-  }
-  settingUpAutopay.value = true
-  try {
-    await useStaffFetch('/api/gocardless/subscriptions/create', {
-      method: 'POST',
-      body: {
-        patientMembershipId: m.id,
-        mandateId: usableMandate.value?.gocardless_mandate_id,
-        startDate: autopayStartDate.value || undefined,
-        confirmNoOtherSubscription: confirmNoOther.value,
-        attemptId: autopayAttemptId.value,
-      },
-    })
-    autopayFormFor.value = null
-    await loadAll()
-  } catch (err: any) {
-    if (err?.statusCode === 428 || err?.response?.status === 428) needsNoOtherConfirm.value = true
-    autopayError.value = err?.data?.statusMessage ?? t('Could not set up the direct debit', 'No se pudo activar la domiciliación')
-  } finally {
-    settingUpAutopay.value = false
-  }
+function onAutopayStarted() {
+  autopayFormFor.value = null
+  return loadAll()
 }
 
 function cancelAutopay(scheduleId: string) {
@@ -1685,56 +1496,16 @@ function packageInstallmentLine(purchase: PackagePurchaseRow): string {
 // panel -- necessary back when a bono's debt WAS an invoice. It isn't: the
 // debt is owed_cents, payments come off it directly, and an invoice raised
 // here would be a second charge for sessions already being charged per visit.
+// The form is PatientsBonoCollectPanel; the tab opens it on one bono at a time.
 const collectOnPackageId = ref<string | null>(null)
-const collectAmount = ref('')
-const collectMethod = ref<string>('cash')
-const collectDate = ref(todayPaymentDate())
-const collectError = ref('')
-const collectingPayment = ref(false)
 
 function collectOnPackage(purchase: PackagePurchaseRow) {
-  const owed = packageOwedCents(purchase)
-  if (owed <= 0) return
-  collectError.value = ''
-  // A bono in plazos is collected a plazo at a time (utils/bonoInstallments).
-  collectAmount.value = (bonoCollectPrefillCents(packagePosition(purchase)) / 100).toFixed(2)
-  collectMethod.value = 'cash'
-  collectDate.value = todayPaymentDate()
+  if (packageOwedCents(purchase) <= 0) return
   collectOnPackageId.value = collectOnPackageId.value === purchase.id ? null : purchase.id
 }
 
-async function submitPackageCollection(purchase: PackagePurchaseRow) {
-  const amountCents = Math.round((parseFloat(collectAmount.value) || 0) * 100)
-  if (amountCents <= 0) return
-  // Same cap the sale panel applies: credit can only spend credit the patient
-  // actually holds, never the value of the bono they are paying for.
-  if (collectMethod.value === 'credit' && amountCents > spendableCreditCents.value) {
-    collectError.value = t(`That is more than the ${formatMoney(spendableCreditCents.value)} of credit available.`, `Supera los ${formatMoney(spendableCreditCents.value)} de crédito disponibles.`)
-    return
-  }
-  if (isFuturePaymentDate(collectDate.value)) {
-    collectError.value = futurePaymentDateMessage(t)
-    return
-  }
-  collectError.value = ''
-  collectingPayment.value = true
-  const problem = await recordPackagePayment(purchase.id, amountCents, collectMethod.value, purchase.package_name, {
-    priceCents: purchase.price_cents,
-    sessionsTotal: purchase.sessions_total,
-    installment: installmentBeingPaid(
-      { installments: purchase.installments ?? null, installmentCents: purchase.installment_cents ?? null, installmentAmounts: purchase.installment_amounts ?? null },
-      purchase.price_cents - packageOwedCents(purchase),
-      amountCents,
-    ),
-  }, backdatedPaidAt(collectDate.value))
-  collectingPayment.value = false
-  if (problem) {
-    collectError.value = problem
-    await Promise.all([loadAll(), loadFacturas()])
-    return
-  }
-  collectOnPackageId.value = null
-  collectAmount.value = ''
+async function onBonoCollected(keepOpen: boolean) {
+  if (!keepOpen) collectOnPackageId.value = null
   await Promise.all([loadAll(), loadFacturas()])
 }
 
@@ -1742,8 +1513,6 @@ async function submitPackageCollection(purchase: PackagePurchaseRow) {
 // above can't infer automatically (an imported payment, one taken against
 // the wrong invoice, or a bono with no invoice at all).
 const openLinkPaymentId = ref<string | null>(null)
-const linkPaymentSelection = ref('')
-const linkingPayment = ref(false)
 
 // Payments already counted via the bono's own invoice don't need linking,
 // and a payment already linked to some other bono shouldn't be offered here
@@ -1766,78 +1535,8 @@ function linkedPaymentsFor(purchase: PackagePurchaseRow): (LedgerPaymentRow | Ot
   return [...ledgerPayments.value, ...otherBonoPayments.value].filter((p) => p.package_purchase_id === purchase.id)
 }
 
-function paidByOtherPatient(pay: LedgerPaymentRow | OtherBonoPaymentRow): string | null {
-  if (!('patient_id' in pay) || !pay.patients) return null
-  return fullNameOf(pay.patients)
-}
-
-function invoiceNumberFor(invoiceId: string | null): string {
-  if (!invoiceId) return t('on account', 'a cuenta')
-  return invoices.value.find((i) => i.id === invoiceId)?.invoice_number ?? invoiceId
-}
-
 function toggleLinkPayment(packageId: string) {
   openLinkPaymentId.value = openLinkPaymentId.value === packageId ? null : packageId
-  linkPaymentSelection.value = ''
-}
-
-async function linkPaymentToPackage(purchase: PackagePurchaseRow) {
-  if (!linkPaymentSelection.value) return
-  linkingPayment.value = true
-  const payment = ledgerPayments.value.find((p) => p.id === linkPaymentSelection.value)
-
-  // Money taken ON ACCOUNT is not moved by relabelling it. Adding credit wrote
-  // two rows for the same euros -- this payment, and a credit row saying the
-  // patient still has it to direct somewhere -- so pointing the payment at a
-  // bono while that credit row stands spends it twice: one patient's 115
-  // EUR paid down their bono AND sat in their credit, and "available" read
-  // 292 where they had 177.
-  //
-  // Putting it on the bono is therefore the same operation as Collect with
-  // method Credit, and is done the same way: the credit is drawn down and a
-  // payment of method 'credit' records where it went. No factura -- that money
-  // was documented when the cash came in.
-  //
-  // The original payment is still marked against the bono, because that is
-  // what the front desk asked for and the card should show it. It is the
-  // credit-method payment that pays the bono down; utils/bonoOwed skips
-  // on-account money for exactly this reason, so the two cannot both count.
-  if (payment?.purpose === 'on_account') {
-    const problem = await recordPackagePayment(purchase.id, payment.amount_cents, 'credit', purchase.package_name, {
-      priceCents: purchase.price_cents,
-      sessionsTotal: purchase.sessions_total,
-    })
-    // Not relabelled either: the credit was not drawn down, so pointing the
-    // payment at the bono would show it paid with the credit still standing.
-    if (problem) {
-      linkingPayment.value = false
-      showToast(problem, 'error', 10000)
-      await loadAll()
-      return
-    }
-  }
-  const { error: linkError } = await supabase.from('payments').update({ package_purchase_id: purchase.id }).eq('id', linkPaymentSelection.value)
-  if (linkError) {
-    linkingPayment.value = false
-    showToast(t('The payment was not linked to the bono. Try again.', 'No se ha vinculado el pago al bono. Inténtalo de nuevo.') + ` (${linkError.message})`, 'error')
-    // Reloaded all the same: an on-account payment has already been spent
-    // towards the bono above.
-    await loadAll()
-    return
-  }
-
-  linkPaymentSelection.value = ''
-  linkingPayment.value = false
-  await loadAll()
-}
-
-async function unlinkPayment(paymentId: string) {
-  const { error } = await supabase.from('payments').update({ package_purchase_id: null }).eq('id', paymentId)
-  if (error) {
-    showToast(t('The payment was not unlinked from the bono. Try again.', 'No se ha desvinculado el pago del bono. Inténtalo de nuevo.') + ` (${error.message})`, 'error')
-    return
-  }
-  await loadAll()
 }
 
 // Logging a session records the visit it represents, the same way completing
@@ -2270,10 +1969,6 @@ const creditAppliedNote = computed(() => appliedCreditNote(ledgerCredits.value, 
 // committedBonoCents. A closed bono and no credit reads "Nothing on account",
 // which is what the figures beside it say.
 const activePurchases = computed(() => purchases.value.filter((p) => !p.is_closed && p.sessions_total - p.sessions_used > 0))
-
-// Ties each visible <label> to the field under it (for/id), so a screen
-// reader announces the field by its name.
-const fieldId = useId()
 </script>
 
 <template>
@@ -2650,58 +2345,27 @@ const fieldId = useId()
 
             <PatientsBonoSharesPanel v-if="openSharesPackageId === p.id" :package-id="p.id" :patient-id="patientId" @count="shareCounts[p.id] = $event" />
 
-            <div v-if="collectOnPackageId === p.id" class="mt-2.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5">
-              <div class="flex flex-wrap items-end gap-2">
-                <div>
-                  <label :for="`${fieldId}-collectAmount-${p.id}`" class="block text-[11px] text-ink-muted">{{ t('Amount', 'Importe') }}</label>
-                  <input :id="`${fieldId}-collectAmount-${p.id}`" v-model="collectAmount" type="number" step="0.01" min="0" class="bg-surface mt-0.5 w-28 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
-                </div>
-                <div>
-                  <label :for="`${fieldId}-collectMethod-${p.id}`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-                  <select :id="`${fieldId}-collectMethod-${p.id}`" v-model="collectMethod" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
-                    <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-                    <option value="credit" :disabled="spendableCreditCents <= 0">
-                      {{ t('Credit on account', 'Crédito en cuenta') }}
-                      ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
-                    </option>
-                  </select>
-                </div>
-                <div>
-                  <label :for="`${fieldId}-collectDate-${p.id}`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-                  <input :id="`${fieldId}-collectDate-${p.id}`" v-model="collectDate" type="date" :max="todayPaymentDate()" data-cy="bono-collect-date" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
-                </div>
-                <UiBtn size="sm" variant="primary" :disabled="collectingPayment" @click="submitPackageCollection(p)">
-                  {{ collectingPayment ? t('Recording…', 'Registrando…') : t('Record payment', 'Registrar pago') }}
-                </UiBtn>
-              </div>
-              <p v-if="collectError" class="mt-1.5 text-[11.5px] text-danger-text">{{ collectError }}</p>
-              <p class="mt-1.5 text-[11.5px] text-ink-faint">
-                {{ t('Goes straight onto the bono — a factura is issued for it.', 'Va directamente al bono: se emite una factura por el importe.') }}
-              </p>
-            </div>
+            <PatientsBonoCollectPanel
+              v-if="collectOnPackageId === p.id"
+              :patient-id="patientId"
+              :purchase="p"
+              :owed-cents="packageOwedCents(p)"
+              :position="packagePosition(p)"
+              :spendable-credit-cents="spendableCreditCents"
+              :credit-ledger-cents="creditLedgerCents"
+              @recorded="onBonoCollected"
+            />
 
-            <div v-if="openLinkPaymentId === p.id" class="mt-2.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5">
-              <ul v-if="linkedPaymentsFor(p).length" class="space-y-1">
-                <li v-for="pay in linkedPaymentsFor(p)" :key="pay.id" class="flex items-center justify-between text-[11.5px] text-ink-600">
-                  <span>{{ formatMoney(pay.amount_cents) }} &middot; {{ methodLabel(pay.method) }} &middot; {{ formatShortDateYear(pay.paid_at) }}<template v-if="paidByOtherPatient(pay)"> &middot; {{ t('paid by', 'pagado por') }} {{ paidByOtherPatient(pay) }}</template></span>
-                  <button type="button" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-danger-text focus-visible:shadow-focus touch:h-10 touch:w-10" :aria-label="t('Unlink this payment from the bono', 'Desvincular este pago del bono')" :title="t('Unlink', 'Desvincular')" @click="unlinkPayment(pay.id)"><UiCloseIcon /></button>
-                </li>
-              </ul>
-              <div v-if="candidatePaymentsFor(p).length" class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <select v-model="linkPaymentSelection" class="w-full max-w-sm rounded-ctlSm border border-line-control bg-surface px-2.5 py-1.5 text-[12px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand">
-                  <option value="" disabled>{{ t('Select a payment…', 'Selecciona un pago…') }}</option>
-                  <option v-for="pay in candidatePaymentsFor(p)" :key="pay.id" :value="pay.id">
-                    {{ formatMoney(pay.amount_cents) }} &middot; {{ methodLabel(pay.method) }} &middot; {{ formatShortDateYear(pay.paid_at) }} &middot; {{ invoiceNumberFor(pay.invoice_id) }}
-                  </option>
-                </select>
-                <UiBtn size="sm" variant="primary" :disabled="!linkPaymentSelection || linkingPayment" @click="linkPaymentToPackage(p)">
-                  {{ t('Link', 'Vincular') }}
-                </UiBtn>
-              </div>
-              <p v-else-if="!linkedPaymentsFor(p).length" class="mt-1.5 text-[11.5px] text-ink-faint">
-                {{ t('No unlinked payments to link.', 'No hay pagos sin vincular.') }}
-              </p>
-            </div>
+            <PatientsBonoLinkPaymentPanel
+              v-if="openLinkPaymentId === p.id"
+              :patient-id="patientId"
+              :purchase="p"
+              :linked="linkedPaymentsFor(p)"
+              :candidates="candidatePaymentsFor(p)"
+              :invoices="invoices"
+              :credit-ledger-cents="creditLedgerCents"
+              @changed="loadAll"
+            />
 
             <!-- Autopay charges the CURRENT patient's own card to pay off
             this purchase -- meaningless from a beneficiary's view of a bono
@@ -2718,25 +2382,10 @@ const fieldId = useId()
               </UiBtn>
             </div>
             <div v-else-if="hasCard" class="mt-2.5">
-              <UiBtn v-if="autopayFormFor !== p.id" size="sm" variant="ghost" @click="openPackageAutopayForm(p)">
+              <UiBtn v-if="autopayFormFor !== p.id" size="sm" variant="ghost" @click="autopayFormFor = p.id">
                 {{ t('Set up autopay', 'Configurar pago automático') }}
               </UiBtn>
-              <form v-else class="flex flex-wrap items-end gap-1.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" @submit.prevent="setUpPackageAutopay(p)">
-                <input v-model.number="autopayInstallments" type="number" min="1" :title="t('Installments', 'Plazos')" class="h-8 touch:h-11 w-14 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-                <input v-model.number="autopayIntervalCount" type="number" min="1" :title="t('Every', 'Cada')" class="h-8 touch:h-11 w-12 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-                <select v-model="autopayInterval" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]">
-                  <option value="day">{{ t('day(s)', 'día(s)') }}</option>
-                  <option value="week">{{ t('week(s)', 'semana(s)') }}</option>
-                  <option value="month">{{ t('month(s)', 'mes(es)') }}</option>
-                  <option value="year">{{ t('year(s)', 'año(s)') }}</option>
-                </select>
-                <input v-model.number="autopayAlreadyPaid" type="number" min="0" :title="t('Already paid', 'Ya pagado')" class="h-8 touch:h-11 w-14 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-                <UiBtn type="submit" size="sm" variant="primary" :disabled="settingUpAutopay">
-                  {{ settingUpAutopay ? '…' : t('Start', 'Iniciar') }}
-                </UiBtn>
-                <UiBtn size="sm" variant="ghost" @click="autopayFormFor = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-                <p v-if="autopayError" class="w-full text-[11px] text-danger-text">{{ autopayError }}</p>
-              </form>
+              <PatientsBonoAutopayForm v-else :patient-id="patientId" :purchase="p" :owed-cents="packageOwedCents(p)" @started="onAutopayStarted" @cancel="autopayFormFor = null" />
             </div>
             <div v-else class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-ctl border border-line-divider bg-surface-subtle px-3 py-2">
               <span class="text-[11.5px] text-ink-muted2">{{ t('No card on file. Add one to put the rest on autopay.', 'No hay tarjeta guardada. Añade una para pasar el resto a pago automático.') }}</span>
@@ -2819,48 +2468,20 @@ const fieldId = useId()
               </UiBtn>
             </div>
             <div v-else-if="hasCard || usableMandate" class="mt-2.5">
-              <UiBtn v-if="autopayFormFor !== m.id" size="sm" variant="ghost" data-cy="membership-autopay-open" @click="openMembershipAutopayForm(m)">
+              <UiBtn v-if="autopayFormFor !== m.id" size="sm" variant="ghost" data-cy="membership-autopay-open" @click="autopayFormFor = m.id">
                 {{ t('Set up autopay', 'Configurar pago automático') }}
               </UiBtn>
-              <form v-else class="flex flex-wrap items-end gap-1.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" data-cy="membership-autopay-form" @submit.prevent="setUpMembershipAutopay(m)">
-                <select v-if="hasCard && usableMandate" v-model="autopayMethod" :title="t('Collect by', 'Cobrar con')" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" data-cy="membership-autopay-method">
-                  <option value="card">{{ t('Card', 'Tarjeta') }}</option>
-                  <option value="direct_debit">{{ t('Direct debit', 'Domiciliación') }}</option>
-                </select>
-                <template v-if="autopayMethod === 'card'">
-                  <input v-model.number="autopayIntervalCount" type="number" min="1" :title="t('Every', 'Cada')" class="h-8 touch:h-11 w-12 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-                  <select v-model="autopayInterval" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]">
-                    <option value="day">{{ t('day(s)', 'día(s)') }}</option>
-                    <option value="week">{{ t('week(s)', 'semana(s)') }}</option>
-                    <option value="month">{{ t('month(s)', 'mes(es)') }}</option>
-                    <option value="year">{{ t('year(s)', 'año(s)') }}</option>
-                  </select>
-                </template>
-                <label class="flex flex-col gap-0.5 text-[11px] text-ink-muted2">
-                  {{ t('First charge on or after', 'Primer cobro a partir del') }}
-                  <input v-model="autopayStartDate" type="date" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" data-cy="membership-autopay-start" />
-                </label>
-                <span v-if="autopayPaidUntil && autopayStartDate === autopayPaidUntil" class="w-full text-[11.5px] text-ink-700" data-cy="membership-autopay-paid-until">
-                  {{ t('Already paid up to that date, so autopay starts there and nothing is charged twice.', 'Ya está pagado hasta esa fecha: el pago automático empieza ahí y no se cobra dos veces.') }}
-                </span>
-                <span v-if="autopayMethod === 'card'" class="w-full text-[11.5px] text-ink-muted2">
-                  {{ t('Leave the date empty to charge the card now.', 'Deja la fecha vacía para cobrar la tarjeta ahora.') }}
-                </span>
-                <template v-else>
-                  <span class="w-full text-[11.5px] text-ink-muted2">
-                    {{ t(`From ${mandateLabel}, every period the membership’s plan sets. Leave the date empty to start as soon as GoCardless allows. Coming from PracticeHub? Start it after PracticeHub’s last charge.`, `De ${mandateLabel}, cada periodo que marca el plan de la membresía. Deja la fecha vacía para empezar en cuanto GoCardless lo permita. ¿Viene de PracticeHub? Empieza después de su último cobro allí.`) }}
-                  </span>
-                  <label v-if="needsNoOtherConfirm" class="flex w-full items-start gap-1.5 text-[11.5px] text-ink-700" data-cy="membership-autopay-confirm-other">
-                    <input v-model="confirmNoOther" type="checkbox" class="mt-0.5" />
-                    {{ t('I have checked that nothing else (for example PracticeHub) is still collecting on this mandate.', 'He comprobado que nada más (por ejemplo, PracticeHub) sigue cobrando con esta domiciliación.') }}
-                  </label>
-                </template>
-                <UiBtn type="submit" size="sm" variant="primary" :disabled="settingUpAutopay">
-                  {{ settingUpAutopay ? '…' : t('Start', 'Iniciar') }}
-                </UiBtn>
-                <UiBtn size="sm" variant="ghost" @click="autopayFormFor = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-                <p v-if="autopayError" class="w-full text-[11px] text-danger-text">{{ autopayError }}</p>
-              </form>
+              <PatientsMembershipAutopayForm
+                v-else
+                :patient-id="patientId"
+                :membership="m"
+                :period="memberPeriod(m)"
+                :has-card="hasCard"
+                :mandate-id="usableMandate?.gocardless_mandate_id ?? null"
+                :mandate-label="mandateLabel"
+                @started="onAutopayStarted"
+                @cancel="autopayFormFor = null"
+              />
             </div>
             <div v-else class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-ctl border border-line-divider bg-surface-subtle px-3 py-2">
               <span class="text-[11.5px] text-ink-muted2">

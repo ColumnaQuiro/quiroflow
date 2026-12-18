@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# A stand-in for the AWS CLI, for db-backup.sh's tests and the local
+# rehearsal: S3 is a directory, everything else is a line in a log. Only the
+# calls db-backup.sh makes are understood.
+#
+#   FAKE_S3_DIR        where s3://bucket/key lands ($FAKE_S3_DIR/bucket/key)
+#   FAKE_AWS_LOG       every call's arguments, one line each
+#   FAKE_AWS_FAIL      a word; any call whose arguments contain it fails
+#   FAKE_DB_SECRET     what secretsmanager returns (JSON)
+set -euo pipefail
+: "${FAKE_S3_DIR:?}" "${FAKE_AWS_LOG:?}"
+echo "aws $*" >>"$FAKE_AWS_LOG"
+if [ -n "${FAKE_AWS_FAIL:-}" ] && [[ " $* " == *"$FAKE_AWS_FAIL"* ]]; then
+  [ "${1:-} ${2:-} ${3:-}" = "s3 cp -" ] && cat >/dev/null
+  echo "fake aws: refusing '$FAKE_AWS_FAIL'" >&2
+  exit 1
+fi
+path() { local u=${1#s3://}; echo "$FAKE_S3_DIR/$u"; }
+arg() { # value after --name
+  local name=$1; shift
+  while [ $# -gt 0 ]; do [ "$1" = "$name" ] && { echo "$2"; return; }; shift; done
+}
+case "${1:-} ${2:-}" in
+  "s3 cp")
+    if [ "$3" = - ]; then
+      f=$(path "$4"); mkdir -p "$(dirname "$f")"; cat >"$f"
+    else
+      cat "$(path "$3")"
+    fi ;;
+  "s3api head-object")
+    f="$FAKE_S3_DIR/$(arg --bucket "$@")/$(arg --key "$@")"
+    [ -f "$f" ] || { echo "Not Found" >&2; exit 254; }
+    wc -c <"$f" | tr -d ' ' ;;
+  "cloudwatch put-metric-data")
+    echo "metric $(arg --metric-name "$@") $(arg --value "$@")" >>"$FAKE_AWS_LOG" ;;
+  "sns publish")
+    echo "sns $(arg --topic-arn "$@")" >>"$FAKE_AWS_LOG" ;;
+  "sts get-caller-identity")
+    echo 111122223333 ;;
+  "secretsmanager get-secret-value")
+    default='{"username":"postgres","password":"fake-password"}'
+    echo "${FAKE_DB_SECRET:-$default}" ;;
+  *)
+    echo "fake aws: unexpected call: $*" >&2; exit 2 ;;
+esac

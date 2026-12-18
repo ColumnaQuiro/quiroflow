@@ -85,14 +85,17 @@ export function useFamily() {
   }
 
   async function doLoad(force: boolean) {
-    const userId = user.value?.sub ?? null
-    if (!userId) {
+    // The user and how far they are signed in (twoFactorSessionKey): a list
+    // read before the authenticator code went in came back empty, and is
+    // read again once it has.
+    const key = twoFactorSessionKey(user.value)
+    if (!key) {
       people.value = []
       loadedFor.value = null
       return
     }
-    if (!force && loadedFor.value === userId) return
-    if (loadedFor.value !== userId) people.value = []
+    if (!force && loadedFor.value === key) return
+    if (loadedFor.value !== key) people.value = []
     loading.value = true
     loadError.value = ''
     const { data, error } = await supabase.rpc('get_my_family')
@@ -117,7 +120,7 @@ export function useFamily() {
       relation: r.relation,
       linkId: r.link_id,
     }))
-    loadedFor.value = userId
+    loadedFor.value = key
     // Somebody remembered from before who is no longer on the list (the link
     // was withdrawn, or they turned 16): back to my own record.
     if (activeId.value && !people.value.some((p) => p.patientId === activeId.value)) setActive(null)
@@ -162,7 +165,7 @@ export function useFamily() {
   }
 
   watch(user, (u, before) => {
-    if (u?.sub !== before?.sub) {
+    if (twoFactorSessionKey(u) !== twoFactorSessionKey(before)) {
       if (!u) setActive(null)
       load()
     }

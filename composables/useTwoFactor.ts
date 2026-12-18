@@ -131,3 +131,20 @@ export function useTwoFactor() {
 
   return { gate, forget, isEnabled, enabledSince, verify, startEnroll, confirmEnroll, cancelEnroll, remove }
 }
+
+/**
+ * Who a cached read was made for: the signed-in user AND how far they are
+ * signed in. Until the authenticator code is in, the session is aal1 and the
+ * database hides every row from a person two-factor applies to
+ * (20260923174910_two_factor_login.sql), so whatever was read then -- "no
+ * team record", "no family" -- is not their answer. Keyed by the user alone,
+ * that empty answer was kept after the code went in: the app's Inbox said the
+ * account was linked to no team record and My Day showed an empty day until
+ * the app was closed and opened again. Typing the code puts aal2 in the
+ * session's claims, which @nuxtjs/supabase hands to useSupabaseUser(), so a
+ * cache keyed by this reads again by itself.
+ */
+export function twoFactorSessionKey(claims: { sub?: string | null; aal?: string | null } | null | undefined): string | null {
+  if (!claims?.sub) return null
+  return `${claims.sub}:${claims.aal ?? ''}`
+}

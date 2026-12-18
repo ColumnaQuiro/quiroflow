@@ -1,0 +1,4 @@
+{
+  "availability-zones:account=353744712717:region=eu-west-1": ["eu-west-1a", "eu-west-1b", "eu-west-1c"],
+  "availability-zones:account=901869887818:region=eu-west-1": ["eu-west-1a", "eu-west-1b", "eu-west-1c"]
+}

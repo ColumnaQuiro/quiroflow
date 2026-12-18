@@ -1,4 +1,5 @@
 import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
+import { bookedPriceCheck } from '~/utils/receptionistBookedPrice'
 import type { H3Event } from 'h3'
 import { createAnthropicClient } from '~/server/utils/anthropicClient'
 import { overMonthlyLimit, overTrialAllowance, recordReceptionistReply } from '~/server/utils/receptionistUsage'
@@ -203,7 +204,7 @@ export async function draftPatientReply(
   // From midnight, so a visit earlier today is still one they can ask about.
   const todayStart = await clinicTodayStart(supabase, accountId)
   const [{ data: upcoming }, { data: last }, { data: plans }, { data: balance }, { data: packages }, { data: past }, { data: first, count: attended }, { data: cancelledAhead }, currency] = await Promise.all([
-    supabase.from('appointments').select('starts_at, appointment_types(name), team_members(full_name)').eq('patient_id', patientId).eq('status', 'booked').is('deleted_at', null).gte('starts_at', todayStart).order('starts_at').limit(3),
+    supabase.from('appointments').select('starts_at, appointment_types(name, default_price_cents), team_members(full_name)').eq('patient_id', patientId).eq('status', 'booked').is('deleted_at', null).gte('starts_at', todayStart).order('starts_at').limit(3),
     supabase.from('appointments').select('starts_at, appointment_types(name)').eq('patient_id', patientId).eq('status', 'completed').is('deleted_at', null).lt('starts_at', nowIso).order('starts_at', { ascending: false }).limit(1),
     supabase.from('care_plans').select('name, total_visits, started_at, frequency_value, frequency_unit, visits_per_period').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(1),
     supabase.from('patient_live_balances').select('outstanding_cents').eq('patient_id', patientId).maybeSingle(),
@@ -235,10 +236,12 @@ export async function draftPatientReply(
   const en = (e: string) => e
   const facts: PatientReplyFacts = {
     firstName: patient.first_name ?? null,
-    upcoming: ((upcoming ?? []) as { starts_at: string; appointment_types: { name: string } | null; team_members: { full_name: string } | null }[]).map((a) => ({
+    upcoming: ((upcoming ?? []) as { starts_at: string; appointment_types: { name: string; default_price_cents: number | null } | null; team_members: { full_name: string } | null }[]).map((a) => ({
       startsAt: a.starts_at,
       typeName: a.appointment_types?.name ?? null,
       practitionerName: a.team_members?.full_name ?? null,
+      // What this visit costs them (utils/receptionistBookedPrice.ts says why).
+      priceCents: a.appointment_types?.default_price_cents ?? null,
     })),
     cancelledAhead: ((cancelledAhead ?? []) as { starts_at: string; appointment_types: { name: string } | null }[]).map((a) => ({ startsAt: a.starts_at, typeName: a.appointment_types?.name ?? null })),
     lastVisitAt: (last ?? [])[0]?.starts_at ?? null,
@@ -683,6 +686,7 @@ export async function draftPatientReply(
     writeBack,
     maxTimesPerReply: config.slotsPerReply,
     standingTimes: standingClockTimes(booked.appointments, calendar.timeZone),
+    bookedPrice: bookedPriceCheck(booked.types, offered),
     internalNotes: internalNotes(config),
     teamNames: team,
     logLabel: `patient ${patientId}`,

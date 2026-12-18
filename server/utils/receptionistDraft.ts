@@ -1,4 +1,5 @@
 import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
+import { bookedPriceCheck } from '~/utils/receptionistBookedPrice'
 import type { H3Event } from 'h3'
 import { createAnthropicClient } from '~/server/utils/anthropicClient'
 import { overMonthlyLimit, overTrialAllowance, recordReceptionistReply } from '~/server/utils/receptionistUsage'
@@ -510,6 +511,7 @@ export async function draftLeadReply(
     writeBack,
     maxTimesPerReply: config.slotsPerReply,
     standingTimes: standingClockTimes(booked.appointments, calendar.timeZone),
+    bookedPrice: bookedPriceCheck(booked.types, offered),
     internalNotes: internalNotes(config),
     teamNames: team,
     logLabel: `lead ${leadId}`,

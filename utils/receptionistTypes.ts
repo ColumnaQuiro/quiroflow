@@ -721,6 +721,9 @@ export const CONFIRM_BEFORE_BOOKING =
 export interface BookedVisit {
   startsAt: string
   typeName: string | null
+  /** The price of its type: what this visit costs them (utils/receptionistBookedPrice.ts). */
+  priceCents?: number | null
+  currency?: MoneyCurrency
 }
 
 /**
@@ -778,7 +781,9 @@ export function rescheduleSection(visits: BookedVisit[], timeZone: string, opts:
   const list = visits
     .map((visit) => {
       const when = new Date(visit.startsAt).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone })
-      return `- ${when}${visit.typeName ? ` (${visit.typeName})` : ''}`
+      const price = visit.priceCents && visit.priceCents > 0 ? promptAmount(visit.priceCents, visit.currency) : ''
+      const what = [visit.typeName, price].filter(Boolean).join(', ')
+      return `- ${when}${what ? ` (${what})` : ''}`
     })
     .join('\n')
   return [
@@ -788,6 +793,9 @@ export function rescheduleSection(visits: BookedVisit[], timeZone: string, opts:
     // handed to a person and nobody answered, while the diary already said
     // (23 Oct 2026).
     opts.listVisits ? `If they are unsure when one of these is, tell them its day and time from this list first, before anything else.` : '',
+    // Booked on the 50 € first-visit offer, asked the price and told 70 €,
+    // the regular first visit (17 Dec 2026).
+    opts.listVisits && visits.some((v) => v.priceCents && v.priceCents > 0) ? `If they ask what one of these costs, give the price beside it: that is what this visit costs them, even where another price for that kind of visit appears in this prompt. Never name its type.` : '',
     // Two slips of 28 Oct 2026. A revisión was offered 10:15, a time only a
     // shorter visit fitted, and had to be taken back once chosen. And a
     // patient stuck on the motorway at 19:17 was offered other days while her

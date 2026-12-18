@@ -10,13 +10,13 @@ import { canAnnulFactura } from '~/utils/facturaOutstanding'
 import { SCHEDULE_TONE, scheduleIntervalLabel, scheduleStatusLabel } from '~/utils/paymentSchedules'
 import { cardExpiryText, cardLabelText } from '~/utils/cardDetails'
 import { validSpanishTaxId } from '~/utils/spanishTaxId'
-import { isReceipt } from '~/utils/paymentReceipts'
+import { isReceipt, paymentRefusedMessage } from '~/utils/paymentReceipts'
 import { onAccountShareCents, paymentRefundableCents } from '~/utils/paymentRefund'
 import { bonoAfterRefund, bonoRefundAmountValid, bonoRefundChargeCorrectionCents, bonoRefundPlan, type BonoRefundMode, type BonoRefundPlan, type BonoRefundUpdate } from '~/utils/bonoRefund'
 import { chargeBonoVisit } from '~/utils/bonoVisitInvoice'
 import type { LedgerPackageSession } from '~/utils/ledgerBonoVisits'
 import type { SharedBonoDrawLedgerRow } from '~/composables/usePatientFinancialSummary'
-import { backdatedPaidAt, isFuturePaymentDate, todayPaymentDate } from '~/utils/paymentDate'
+import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '~/utils/paymentDate'
 import { bonoNextSessionCents, bonoRemainingValueCents, bonoVisitChargeCents } from '~/utils/visitCharging'
 import { loadUnloggedVisits, type BookedVisit, type CoveredVisit, type LogSessionChoice, type UnloggedVisit } from '~/utils/unloggedVisits'
 
@@ -141,13 +141,6 @@ const canManagePackages = computed(() => can('packages_edit') || can('billing_co
 // say so.
 const canTakePayments = computed(() => can('payments_allocate'))
 
-// The message shown when a payment insert is refused. Every flow that writes
-// a payment reads its error now: they used to carry on regardless, closing
-// the panel as if the money had been taken, or -- worse -- writing the paired
-// account_credits row with nothing behind it.
-function paymentRefusedMessage(error: { message?: string } | null) {
-  return t('The payment could not be recorded', 'No se pudo registrar el pago') + (error?.message ? `: ${error.message}` : '.')
-}
 const { fire } = useAutomations()
 const t = useT()
 const today = useClinicToday()
@@ -256,18 +249,6 @@ const facturaNif = (f: FacturaRow) => f.recipient_nif ?? (f.recipient_patient_id
 const facturasMissingNif = computed(() => facturas.value.filter((f) => f.kind === 'full' && !f.annulled_at && !validSpanishTaxId(facturaNif(f))))
 const missingNifIsTutors = computed(() => facturasMissingNif.value.length > 0 && facturasMissingNif.value.every((f) => !!f.recipient_patient_id))
 const { packageTemplates, membershipTemplates, ensureLoaded: ensureBillingTemplatesLoaded } = useBillingTemplates()
-const addCreditAmount = ref('')
-const addCreditReason = ref('')
-const addCreditMethod = ref<string>('cash')
-// The day the money came in -- today unless the desk is writing down a
-// payment it forgot to record at the time. See utils/paymentDate.
-const addCreditDate = ref(todayPaymentDate())
-const addingCredit = ref(false)
-const applyCreditInvoiceId = ref('')
-const applyCreditAmount = ref('')
-const applyingCredit = ref(false)
-const creditError = ref('')
-
 // Which quick-action panel (if any) is expanded below the summary strip.
 const activePanel = ref<'credit' | 'payment' | 'gift' | 'product' | null>(null)
 
@@ -297,138 +278,12 @@ async function onMoneyAdded() {
   await Promise.all([loadAll(), loadFacturas()])
 }
 
-function futureDateMessage() {
-  return t('The payment date cannot be in the future.', 'La fecha del pago no puede ser posterior a hoy.')
-}
-
-async function addCredit() {
-  const amountCents = Math.round((parseFloat(addCreditAmount.value) || 0) * 100)
-  if (amountCents <= 0) return
-  if (isFuturePaymentDate(addCreditDate.value)) {
-    creditError.value = futureDateMessage()
-    return
-  }
-  const paidAt = backdatedPaidAt(addCreditDate.value)
-  creditError.value = ''
-  addingCredit.value = true
-  // Money in is a payment, and a payment gets a factura -- whatever the
-  // method, whatever the reason. This used to write the credit row alone, so
-  // cash handed over here reached no payments ledger and no fiscal document:
-  // One patient's 150 EUR came in this way and had neither. The gap then
-  // compounded, because spending that credit issues no factura either, on the
-  // stated grounds that the money "was already documented when it was paid
-  // in" -- which only becomes true now.
-  //
-  // The credit row is still what the patient can draw on; the payment is the
-  // record that the money arrived.
-  const { data: creditPayment, error: paymentError } = await supabase
-    .from('payments')
-    .insert({
-      account_id: store.accountId!,
-      patient_id: props.patientId,
-      invoice_id: null,
-      amount_cents: amountCents,
-      method: addCreditMethod.value,
-      purpose: 'on_account' as const,
-      ...(paidAt ? { paid_at: paidAt } : {}),
-    })
-    .select('id')
-    .single()
-  // No payment, no credit: the credit row restates the payment, and written
-  // alone it is money the patient never handed over.
-  if (paymentError || !creditPayment) {
-    creditError.value = paymentRefusedMessage(paymentError)
-    addingCredit.value = false
-    return
-  }
-  const { error: creditRowError } = await supabase.from('account_credits').insert({
-    account_id: store.accountId!,
-    patient_id: props.patientId,
-    amount_cents: amountCents,
-    reason: addCreditReason.value || null,
-    method: addCreditMethod.value,
-    // The row restates the payment above rather than adjusting anything, and
-    // says so -- otherwise the balance counts the same euros twice, once as
-    // money in and once as credit. See the column comment.
-    payment_id: creditPayment.id,
-    created_by: store.teamMember?.id ?? null,
-  })
-  // The money did arrive, so its factura is still issued below; the credit
-  // row failing is reported rather than hidden.
-  if (creditRowError) creditError.value = t('The payment was recorded but the credit could not be added', 'El pago se registró, pero no se pudo añadir el crédito') + `: ${creditRowError.message}`
-  await issueFactura({
-    accountId: store.accountId!,
-    patientId: props.patientId,
-    paymentId: creditPayment.id,
-    amountCents,
-    purpose: 'on_account',
-  })
-  addCreditAmount.value = ''
-  addCreditReason.value = ''
-  addCreditMethod.value = 'cash'
-  addCreditDate.value = todayPaymentDate()
-  addingCredit.value = false
-  if (!creditRowError) activePanel.value = null
+// The credit panel (PatientsCreditPanel) took money on account or put credit
+// towards a receipt. A credit row that failed keeps the panel open with its
+// message; the money did arrive, so its factura is issued either way.
+async function onCreditAdded(keepOpen: boolean) {
+  if (!keepOpen) activePanel.value = null
   await Promise.all([loadAll(), loadFacturas()])
-}
-
-async function applyCreditToInvoice() {
-  const invoice = invoices.value.find((i) => i.id === applyCreditInvoiceId.value)
-  if (!invoice) return
-  const amountCents = Math.round((parseFloat(applyCreditAmount.value) || 0) * 100)
-  if (amountCents <= 0 || amountCents > spendableCreditCents.value) {
-    creditError.value = t(
-      `Enter an amount above 0, up to the ${formatMoney(spendableCreditCents.value)} available.`,
-      `Escribe un importe mayor que 0 y de hasta ${formatMoney(spendableCreditCents.value)}, lo disponible.`,
-    )
-    return
-  }
-  creditError.value = ''
-  applyingCredit.value = true
-
-  const { error: paymentError } = await supabase.from('payments').insert({
-    account_id: store.accountId!,
-    patient_id: props.patientId,
-    invoice_id: invoice.id,
-    amount_cents: amountCents,
-    method: 'credit',
-  })
-  // Spending credit the invoice never received would take it off the
-  // patient's balance for nothing.
-  if (paymentError) {
-    creditError.value = paymentRefusedMessage(paymentError)
-    applyingCredit.value = false
-    return
-  }
-  // Only the part drawn from the ledger gets a row: the rest was paid ahead
-  // and has no row to take it off -- see utils/owing ledgerDrawCents.
-  const fromLedgerCents = ledgerDrawCents(amountCents, creditLedgerCents.value)
-  const { error: creditRowError } = fromLedgerCents > 0
-    ? await supabase.from('account_credits').insert({
-      account_id: store.accountId!,
-      patient_id: props.patientId,
-      amount_cents: -fromLedgerCents,
-      // A spend: in the credit ledger, never in the balance (utils/owing balanceCreditCentsOf).
-      is_spend: true,
-      reason: `Applied to invoice ${invoice.invoice_number}`,
-      invoice_id: invoice.id,
-      created_by: store.teamMember?.id ?? null,
-    })
-    : { error: null }
-  if (creditRowError) creditError.value = t('The payment was recorded but the credit could not be drawn down', 'El pago se registró, pero no se pudo descontar el crédito') + `: ${creditRowError.message}`
-
-  // It throws when its write is refused, which left this form stuck on
-  // "applying" with the ledger never reloaded.
-  try {
-    await settleInvoiceIfCovered(supabase, invoice.id)
-  } catch (err: any) {
-    showToast(t('The payment was recorded, but the receipt could not be marked as paid.', 'El pago se ha registrado, pero no se ha podido marcar el recibo como pagado.') + (err?.message ? ` (${err.message})` : ''), 'error', 10000)
-  }
-
-  applyCreditInvoiceId.value = ''
-  applyCreditAmount.value = ''
-  applyingCredit.value = false
-  await loadAll()
 }
 
 // -- Take a payment against an unpaid invoice (cash/card/credit, optionally
@@ -497,7 +352,7 @@ async function takePayment() {
     return
   }
   if (isFuturePaymentDate(paymentDate.value)) {
-    paymentError.value = futureDateMessage()
+    paymentError.value = futurePaymentDateMessage(t)
     return
   }
   const paidAt = backdatedPaidAt(paymentDate.value)
@@ -524,7 +379,7 @@ async function takePayment() {
   // and the panel stays open with the reason rather than closing as if it
   // had been.
   if (insertError || !insertedPayments?.length) {
-    paymentError.value = paymentRefusedMessage(insertError)
+    paymentError.value = paymentRefusedMessage(insertError, t)
     takingPayment.value = false
     return
   }
@@ -712,6 +567,10 @@ function toggleSellDiscount() {
   if (!sellDiscounting.value) prefillSaleAmount()
 }
 const sellMethod = ref<string>('cash')
+// Said under the sale form. It was written into the credit panel's message,
+// which is only on screen while that panel is open: a sale refused with it
+// closed said nothing at all.
+const sellError = ref('')
 const sellingPackage = ref(false)
 
 const patientMemberships = ref<PatientMembershipRow[]>([])
@@ -719,6 +578,8 @@ const membershipPayments = ref<MembershipPaymentRow[]>([])
 const activateMembershipId = ref('')
 const activateAmountPaid = ref('')
 const activateMethod = ref<string>('cash')
+// Under the activation form, for the same reason as sellError.
+const activateError = ref('')
 const activatingMembership = ref(false)
 
 const sellTemplate = computed(() => packageTemplates.value.find((p) => p.id === sellPackageId.value) ?? null)
@@ -761,28 +622,28 @@ watch(activateMembershipId, (id) => {
 // the package/membership's full price -- the rest is expected to go through
 // the existing Stripe autopay/installments flow below, which already has an
 // "already paid" concept for exactly this). Same compound cash/card/other/
-// credit handling as recordPayment's credit branch and applyCreditToInvoice.
+// credit handling as recordPayment's credit branch and PatientsCreditPanel.
 //
 // Returns why it failed, or null. A payment the database refuses means nothing
-// else is written: no credit drawn down (the D2 rule addCredit and
-// applyCreditToInvoice already follow) and no receipt left saying "paid".
+// else is written: no credit drawn down (the D2 rule PatientsCreditPanel
+// already follows) and no receipt left saying "paid".
 async function recordSalePayment(description: string, amountCents: number, method: string): Promise<string | null> {
   const { data: invoiceNumber, error: numberError } = await supabase.rpc('next_invoice_number', { p_account_id: store.accountId! })
-  if (!invoiceNumber) return paymentRefusedMessage(numberError)
+  if (!invoiceNumber) return paymentRefusedMessage(numberError, t)
 
   const { data: invoice, error: invoiceError } = await supabase
     .from('invoices')
     .insert({ account_id: store.accountId!, patient_id: props.patientId, invoice_number: invoiceNumber, status: 'paid', total_cents: amountCents })
     .select('id')
     .single()
-  if (!invoice) return paymentRefusedMessage(invoiceError)
+  if (!invoice) return paymentRefusedMessage(invoiceError, t)
 
   const { error: lineError } = await supabase.from('invoice_line_items').insert({ account_id: store.accountId!, invoice_id: invoice.id, description, quantity: 1, price_cents: amountCents })
   if (lineError) {
     // A receipt with no line says "paid" for nothing in particular. Written a
     // moment ago by this call and with no payment yet, so it comes back out.
     await supabase.from('invoices').delete().eq('id', invoice.id)
-    return paymentRefusedMessage(lineError)
+    return paymentRefusedMessage(lineError, t)
   }
 
   const { data: payment, error: paymentError } = await supabase
@@ -803,7 +664,7 @@ async function recordSalePayment(description: string, amountCents: number, metho
     // It was written a moment ago by this same call, has no payments and no
     // factura, so taking it back out is safe.
     await supabase.from('invoices').delete().eq('id', invoice.id)
-    return paymentRefusedMessage(paymentError)
+    return paymentRefusedMessage(paymentError, t)
   }
 
   // Only the part drawn from the ledger gets a row: the rest was paid ahead
@@ -1085,7 +946,7 @@ onMounted(async () => {
   // Then preselect whatever the clinic put first, rather than leaving the
   // hardcoded 'cash' every form was initialised with.
   await ensurePaymentMethodsLoaded()
-  for (const m of [addCreditMethod, sellMethod, activateMethod, collectMethod]) m.value = defaultMethod.value
+  for (const m of [sellMethod, activateMethod, collectMethod]) m.value = defaultMethod.value
   for (const row of paymentRows.value) if (row.method !== 'credit') row.method = defaultMethod.value
 })
 // The sidebar's "Charge" button sets this to jump straight to the "Take
@@ -2013,6 +1874,7 @@ const statusTone: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> =
 
 async function sellPackage() {
   if (!sellPackageId.value) return
+  sellError.value = ''
   sellingPackage.value = true
   // utils/bonoSale: the price is read again at the sale, there is no invoice
   // for it, and the payment carries its factura and any credit drawn down.
@@ -2037,13 +1899,13 @@ async function sellPackage() {
     return
   }
   if (!purchase) {
-    creditError.value = error ?? ''
+    sellError.value = error ?? t('The bono was not sold. Try again.', 'No se ha vendido el bono. Inténtalo de nuevo.')
     return
   }
   // The bono is sold either way -- what it costs is owed on it -- but nothing
   // was paid towards it, and reception has to know before the patient leaves.
   if (error) {
-    creditError.value = error
+    sellError.value = error
     showToast(error, 'error', 10000)
   }
   sellPackageId.value = ''
@@ -2171,7 +2033,7 @@ async function submitPackageCollection(purchase: PackagePurchaseRow) {
     return
   }
   if (isFuturePaymentDate(collectDate.value)) {
-    collectError.value = futureDateMessage()
+    collectError.value = futurePaymentDateMessage(t)
     return
   }
   collectError.value = ''
@@ -2636,8 +2498,9 @@ async function activateMembership() {
   const { data: freshPlan } = await supabase.from('memberships').select('id, name, price_cents').eq('id', cachedPlan.id).maybeSingle()
   const tpl = freshPlan ?? cachedPlan
   const amountCents = Math.round((parseFloat(activateAmountPaid.value) || 0) * 100)
+  activateError.value = ''
   if (activateMethod.value === 'credit' && amountCents > spendableCreditCents.value) {
-    creditError.value = t(`That is more than the ${formatMoney(spendableCreditCents.value)} of credit available.`, `Supera los ${formatMoney(spendableCreditCents.value)} de crédito disponibles.`)
+    activateError.value = t(`That is more than the ${formatMoney(spendableCreditCents.value)} of credit available.`, `Supera los ${formatMoney(spendableCreditCents.value)} de crédito disponibles.`)
     return
   }
   activatingMembership.value = true
@@ -2664,7 +2527,7 @@ async function activateMembership() {
   const paymentProblem = amountCents > 0 ? await recordSalePayment(tpl.name, amountCents, activateMethod.value) : null
   activatingMembership.value = false
   if (paymentProblem) {
-    creditError.value = paymentProblem
+    activateError.value = paymentProblem
     showToast(paymentProblem, 'error', 10000)
   }
   activateMembershipId.value = ''
@@ -2946,46 +2809,14 @@ const fieldId = useId()
         <PatientsRedeemGiftVoucher :patient-id="patientId" @redeemed="onMoneyAdded" />
       </div>
       <div v-if="activePanel === 'credit'" class="mt-4 border-t border-line-divider pt-4">
-        <form class="flex flex-wrap items-end gap-2" @submit.prevent="addCredit">
-          <div>
-            <label :for="`${fieldId}-addCreditAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
-            <input :id="`${fieldId}-addCreditAmount`" v-model="addCreditAmount" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
-          </div>
-          <div>
-            <label :for="`${fieldId}-addCreditMethod`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-            <select :id="`${fieldId}-addCreditMethod`" v-model="addCreditMethod" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
-              <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-            </select>
-          </div>
-          <div>
-            <label :for="`${fieldId}-addCreditDate`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-            <input :id="`${fieldId}-addCreditDate`" v-model="addCreditDate" type="date" :max="todayPaymentDate()" data-cy="add-credit-date" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
-          </div>
-          <div class="flex-1">
-            <label :for="`${fieldId}-addCreditReason`" class="block text-[11px] text-ink-muted">{{ t('Reason', 'Motivo') }}</label>
-            <input :id="`${fieldId}-addCreditReason`" v-model="addCreditReason" type="text" :placeholder="t('e.g. Birthday gift', 'p. ej. regalo de cumpleaños')" class="mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
-          </div>
-          <UiBtn variant="primary" size="sm" :disabled="!addCreditAmount || addingCredit" @click="addCredit">{{ addingCredit ? t('Adding…', 'Añadiendo…') : t('Add credit', 'Añadir crédito') }}</UiBtn>
-        </form>
-
-        <form v-if="spendableCreditCents > 0 && unpaidInvoices.length > 0" class="mt-3 flex flex-wrap items-end gap-2 border-t border-line-divider pt-3" @submit.prevent="applyCreditToInvoice">
-          <div>
-            <label :for="`${fieldId}-applyCreditInvoiceId`" class="block text-[11px] text-ink-muted">{{ t('Apply to receipt', 'Aplicar a recibo') }}</label>
-            <select :id="`${fieldId}-applyCreditInvoiceId`" v-model="applyCreditInvoiceId" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
-              <option value="" disabled>{{ t('Select receipt…', 'Seleccionar recibo…') }}</option>
-              <option v-for="inv in unpaidInvoices" :key="inv.id" :value="inv.id">{{ inv.invoice_number }} ({{ formatMoney(inv.total_cents) }})</option>
-            </select>
-          </div>
-          <div>
-            <label :for="`${fieldId}-applyCreditAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
-            <input :id="`${fieldId}-applyCreditAmount`" v-model="applyCreditAmount" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
-          </div>
-          <UiBtn variant="secondary" size="sm" :disabled="!applyCreditInvoiceId || !applyCreditAmount || applyingCredit" @click="applyCreditToInvoice">
-            {{ applyingCredit ? t('Applying…', 'Aplicando…') : t('Apply credit', 'Aplicar crédito') }}
-          </UiBtn>
-        </form>
-
-        <p v-if="creditError" class="mt-2 text-[12px] text-danger-text">{{ creditError }}</p>
+        <PatientsCreditPanel
+          :patient-id="patientId"
+          :unpaid-invoices="unpaidInvoices"
+          :spendable-credit-cents="spendableCreditCents"
+          :credit-ledger-cents="creditLedgerCents"
+          @added="onCreditAdded"
+          @applied="loadAll"
+        />
       </div>
 
       <div v-if="activePanel === 'payment'" class="mt-4 border-t border-line-divider pt-4">
@@ -3126,6 +2957,7 @@ const fieldId = useId()
           </div>
           <UiBtn size="sm" variant="secondary" :disabled="!sellPackageId || sellingPackage || sellSpecialPriceInvalid" @click="sellPackage">{{ sellingPackage ? t('Selling…', 'Vendiendo…') : t('Sell', 'Vender') }}</UiBtn>
         </form>
+        <p v-if="sellError" class="mt-1.5 text-[12px] text-danger-text" data-cy="sell-package-error">{{ sellError }}</p>
         <button v-if="sellTemplate && sellInstallments === 1" type="button" class="mt-1.5 text-[11px] font-normal text-brand hover:underline" data-cy="sell-package-discount-toggle" @click="toggleSellDiscount">
           {{ sellDiscounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
         </button>
@@ -3520,6 +3352,7 @@ const fieldId = useId()
           </div>
           <UiBtn size="sm" variant="secondary" :disabled="!activateMembershipId || activatingMembership" @click="activateMembership">{{ activatingMembership ? t('Activating…', 'Activando…') : t('Activate', 'Activar') }}</UiBtn>
         </form>
+        <p v-if="activateError" class="mt-1.5 text-[12px] text-danger-text" data-cy="activate-membership-error">{{ activateError }}</p>
         </template>
       </div>
     </div>

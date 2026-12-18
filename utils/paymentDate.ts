@@ -29,3 +29,8 @@ export function backdatedPaidAt(date: string, today: string = todayPaymentDate()
   if (!date || date >= today) return undefined
   return new Date(`${date}T12:00:00`).toISOString()
 }
+
+/** What a payment form says when its date is after today. */
+export function futurePaymentDateMessage(t: (en: string, es: string) => string): string {
+  return t('The payment date cannot be in the future.', 'La fecha del pago no puede ser posterior a hoy.')
+}

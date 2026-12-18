@@ -3,6 +3,7 @@ import { fetchPatientAiDetails, latestHandoverReason, setPatientAiPaused, type I
 import { normalizeSearchTerm } from '~/utils/searchText'
 import { notesBetween } from '~/utils/inboxNotes'
 import { mergePendingIntoThread, newestInConversation } from '~/utils/inboxPendingMessages'
+import { inboxMediaSendRequest, inboxTextSendRequest } from '~/utils/inboxSendRequest'
 import { CHANNEL_LABEL } from '~/composables/useGrowthConversations'
 import { snoozeStateOf, type SnoozeRow } from '~/utils/inboxSnooze'
 import { threadTailSince, mergeThreadTail } from '~/utils/inboxThreadTail'
@@ -1595,32 +1596,9 @@ function insertReply(text: string) {
 async function performTextSend(tempId: string, text: string, channel: string, target: Conversation) {
   sending.value = true
   try {
-    if (channel === 'in_app') {
-      if (!target.patientId) throw new Error('In-app messages require a linked patient')
-      await useStaffFetch('/api/patient-messages/send', { method: 'POST', body: { patientId: target.patientId, text } })
-    } else if (channel === 'instagram') {
-      // Its own route: a recipient here is an IGSID, not a phone number, so
-      // whatsapp/inbox-send has nothing to send to. Everything that was not
-      // in-app used to go there, which meant /api/instagram/send existed and
-      // shipped and was never once called -- an Instagram reply was posted to
-      // WhatsApp with no number and failed.
-      if (!target.externalContactId) throw new Error('This Instagram conversation has no sender id')
-      await useStaffFetch('/api/instagram/send', { method: 'POST', body: { recipientId: target.externalContactId, text } })
-    } else if (channel === 'messenger' || channel === 'webchat') {
-      // The same reasoning: addressed by the id they wrote from, which the
-      // route turns back into their lead.
-      if (!target.externalContactId) throw new Error('This conversation has no sender id')
-      await useStaffFetch(channel === 'messenger' ? '/api/messenger/send' : '/api/webchat/send', { method: 'POST', body: { recipientId: target.externalContactId, text } })
-    } else {
-      await useStaffFetch('/api/whatsapp/inbox-send', {
-        method: 'POST',
-        body: {
-          patientId: target.patientId ?? undefined,
-          phoneNumber: target.patientId ? undefined : target.phoneNumber,
-          text,
-        },
-      })
-    }
+    // Which route, addressed how: utils/inboxSendRequest.
+    const request = inboxTextSendRequest(channel, target, text)
+    await useStaffFetch(request.url, { method: 'POST', body: request.body })
     // The tick first, in place, then the re-read (useInboxOutbox says why).
     markPendingSent(tempId)
     await Promise.all([loadThread(target, { silent: true }), loadList({ silent: true })])
@@ -1679,17 +1657,8 @@ async function performMediaSend(
 ) {
   sending.value = true
   try {
-    await useStaffFetch('/api/whatsapp/inbox-send', {
-      method: 'POST',
-      body: {
-        patientId: target.patientId ?? undefined,
-        phoneNumber: target.patientId ? undefined : target.phoneNumber,
-        mediaBase64,
-        mediaMimeType,
-        mediaFilename,
-        mediaKind,
-      },
-    })
+    const request = inboxMediaSendRequest(target, { mediaBase64, mediaMimeType, mediaFilename, mediaKind })
+    await useStaffFetch(request.url, { method: 'POST', body: request.body })
     markPendingSent(tempId)
     await Promise.all([loadThread(target, { silent: true }), loadList({ silent: true })])
     settlePending(tempId, threadMessages.value)

@@ -53,6 +53,7 @@ const FILE_DEADLINE_MS = 3 * 60 * 1000
 type Phase = 'idle' | 'listing' | 'ready' | 'working' | 'done'
 const phase = ref<Phase>('idle')
 useImportWriting(() => phase.value === 'working')
+const beforeWrite = useImportGate()
 // The import runs in this tab and nowhere else, so keep the screen on while it
 // does, and say so when the tab was put aside and the browser paused it.
 useScreenWakeLock(() => phase.value === 'working')
@@ -322,6 +323,8 @@ function failureText(item: { ph: PHFile }, reason: any): string {
 }
 
 async function run() {
+  // Sample data goes first (Settings › Import); a refusal writes nothing.
+  await beforeWrite()
   phase.value = 'working'
   stopRequested.value = false
   pausedWhileHidden.value = false

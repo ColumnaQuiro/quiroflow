@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { Database } from '~/types/database.types'
+import type { PatientSearchHit } from '~/composables/usePatientSearch'
+import { sheetCsv, saveSheetFile, type SheetCell } from '~/utils/spreadsheetFile'
 
 // The clinic's audit trail, for its owners: what changed and who changed it,
 // who opened which patient's record or files, and who signed in.
@@ -9,17 +11,32 @@ import type { Database } from '~/types/database.types'
 // database is the guard. A clinical note's every version and a deleted
 // patient's record are on this page, which is why it is not a permission a
 // role can be given.
+//
+// «Lujo y simplicidad» (canvas «Ajustes 10», board Registro, 18 Dec 2026):
+// one 40-px line per entry, grouped by day and written as a sentence --
+// «Sara Molina confirmó una cita de Lucía Navarro · Estado: pendiente →
+// confirmada» -- instead of a table with «creado» / «modificado» pills. A
+// change opens a side panel with the value before and after each field. The
+// three logs are a segmented control; Exportar writes the current tab, with
+// its filters, to CSV; the archive of old entries sits in the ⋯ beside it.
 
 type AuditRow = Database['public']['Functions']['get_audit_log']['Returns'][number]
 type AccessRow = Database['public']['Functions']['get_patient_access_log']['Returns'][number]
 type SignInRow = Database['public']['Functions']['get_auth_events']['Returns'][number]
 type Tab = 'changes' | 'access' | 'signins'
+type Pair = [string, string]
 
 const PAGE = 50
+/** The RPCs return at most 200 a call; an export pages through them, up to this many. */
+const EXPORT_PAGE = 200
+const EXPORT_MAX = 20000
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { timeZone } = useAccountTimeZone()
+const exportsBlocked = useExportsBlocked()
+const { labelFor: methodLabel, ensureLoaded: loadMethods } = usePaymentMethods()
 
 const tab = ref<Tab>('changes')
 const tabs = computed<{ key: Tab; label: string }[]>(() => [
@@ -51,6 +68,20 @@ const AREAS = computed(() => [
 ])
 const areaFilter = ref('')
 
+// The patient: a search box that becomes the chosen name, with a ✕ to clear
+// it. Sign-ins belong to no patient, so it is not offered there.
+const patientQuery = ref('')
+const patientFilter = ref<{ id: string; name: string } | null>(null)
+const { results: patientResults } = usePatientSearch<PatientSearchHit>(patientQuery)
+function choosePatient(p: PatientSearchHit) {
+  patientFilter.value = { id: p.id, name: fullNameOf(p) }
+  patientQuery.value = ''
+  patientResults.value = []
+}
+function clearPatient() {
+  patientFilter.value = null
+}
+
 // -- Loading -------------------------------------------------------------------
 // Shallow: each page replaces the array, nothing mutates a row, and deep
 // unwrapping the recursive Json columns is more than the type checker will
@@ -69,16 +100,17 @@ function currentRows(): { created_at: string }[] {
 
 // Each call awaited in its own branch: returning the three builders as one
 // union is more than the type checker will instantiate (TS2589).
-async function fetchPage(before: string | null): Promise<{ data: unknown[] | null; error: { message: string } | null }> {
+async function fetchPage(forTab: Tab, before: string | null, limit = PAGE): Promise<{ data: unknown[] | null; error: { message: string } | null }> {
   const member = memberFilter.value || undefined
-  const common = { p_account_id: store.accountId!, p_before: before ?? undefined, p_limit: PAGE, p_team_member_id: member }
-  if (tab.value === 'changes') {
+  const common = { p_account_id: store.accountId!, p_before: before ?? undefined, p_limit: limit, p_team_member_id: member }
+  const patient = patientFilter.value?.id
+  if (forTab === 'changes') {
     const types = AREAS.value.find((a) => a.key === areaFilter.value)?.types
-    const { data, error } = await supabase.rpc('get_audit_log', { ...common, p_entity_types: types })
+    const { data, error } = await supabase.rpc('get_audit_log', { ...common, p_entity_types: types, p_patient_id: patient })
     return { data, error }
   }
-  if (tab.value === 'access') {
-    const { data, error } = await supabase.rpc('get_patient_access_log', common)
+  if (forTab === 'access') {
+    const { data, error } = await supabase.rpc('get_patient_access_log', { ...common, p_patient_id: patient })
     return { data, error }
   }
   const { data, error } = await supabase.rpc('get_auth_events', common)
@@ -94,7 +126,7 @@ async function load(more = false) {
   loadError.value = ''
 
   const forTab = tab.value
-  const { data, error } = await fetchPage(before)
+  const { data, error } = await fetchPage(forTab, before)
   // A tab switched while this was in flight: its own load is on the way.
   if (forTab !== tab.value) return
   if (error) {
@@ -110,10 +142,29 @@ async function load(more = false) {
   loadingMore.value = false
 }
 
+// Names for the ids a change carries: a room, a type, a practitioner.
+const rooms = ref(new Map<string, string>())
+const types = ref(new Map<string, string>())
+async function loadNames() {
+  const [{ data: r }, { data: ty }] = await Promise.all([
+    supabase.from('calendar_resources').select('id, name').eq('account_id', store.accountId!),
+    supabase.from('appointment_types').select('id, name').eq('account_id', store.accountId!),
+  ])
+  rooms.value = new Map((r ?? []).map((x) => [x.id, x.name]))
+  types.value = new Map((ty ?? []).map((x) => [x.id, x.name]))
+}
+
 onMounted(() => {
   loadMembers()
   load()
   loadArchives()
+  loadNames()
+  loadMethods()
+})
+
+watch([tab, memberFilter, areaFilter, () => patientFilter.value?.id], () => {
+  opened.value = null
+  load()
 })
 
 // -- Archived ------------------------------------------------------------------
@@ -121,11 +172,10 @@ onMounted(() => {
 // the record-by-record rows imports left behind, and anything older than a
 // year. Each is one gzipped file of JSON lines, downloaded through a link
 // that lasts a minute; the bucket lets only owners of the account read it.
+// Listed in a side panel opened from the ⋯ beside Exportar.
 type ArchiveRow = Pick<Database['public']['Tables']['audit_log_archives']['Row'], 'id' | 'kind' | 'path' | 'row_count' | 'first_at' | 'last_at'>
-const ARCHIVES_SHOWN = 6
 const archives = ref<ArchiveRow[]>([])
-const showAllArchives = ref(false)
-const shownArchives = computed(() => (showAllArchives.value ? archives.value : archives.value.slice(0, ARCHIVES_SHOWN)))
+const archivesOpen = ref(false)
 const downloadingArchive = ref<string | null>(null)
 const archiveError = ref('')
 const logAccess = useAccessLog()
@@ -152,63 +202,152 @@ async function downloadArchive(a: ArchiveRow) {
 function archiveKind(kind: string) {
   return kind === 'imported' ? t('Records brought in by imports', 'Registros traídos por importaciones') : t('More than a year old', 'Con más de un año')
 }
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
+const nf = computed(() => new Intl.NumberFormat(locale.value))
 function archiveDates(a: ArchiveRow) {
-  const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { dateStyle: 'medium' })
+  const day = (iso: string) => new Date(iso).toLocaleDateString(locale.value, { dateStyle: 'medium' })
   return day(a.first_at) === day(a.last_at) ? day(a.first_at) : `${day(a.first_at)} – ${day(a.last_at)}`
 }
-watch([tab, memberFilter, areaFilter], () => {
-  expanded.value = null
-  load()
-})
+const archiveMenuLabel = computed(() =>
+  archives.value.length === 1
+    ? t('Archive of older entries: more than a year old and those from each import, 1 file', 'Archivo de entradas antiguas: más de un año y las de cada importación, 1 fichero')
+    : t(`Archive of older entries: more than a year old and those from each import, ${archives.value.length} files`, `Archivo de entradas antiguas: más de un año y las de cada importación, ${archives.value.length} ficheros`),
+)
 
 // -- Wording -------------------------------------------------------------------
-const ENTITY_LABELS = computed<Record<string, string>>(() => ({
-  appointment: t('Appointment', 'Cita'),
-  patient: t('Patient', 'Paciente'),
-  payment: t('Payment', 'Pago'),
-  visit_note: t('Clinical note', 'Nota clínica'),
-  invoice: t('Charge', 'Cargo'),
-  account_credit: t('Account credit', 'Saldo a favor'),
-  package_purchase: t('Bono', 'Bono'),
-  patient_membership: t('Membership', 'Membresía'),
-  patient_file: t('Patient file', 'Archivo del paciente'),
-  patient_doc: t('Patient document', 'Documento del paciente'),
-  patient_letter: t('Clinical report', 'Informe clínico'),
-  letter_template: t('Clinical report template', 'Plantilla de informe clínico'),
-  team_member: t('Team member', 'Miembro del equipo'),
-  team_member_clinic: t('Clinic assignment', 'Asignación de clínica'),
-  role: t('Role', 'Rol'),
-  account: t('Clinic settings', 'Ajustes de la clínica'),
-  clinic: t('Clinic', 'Clínica'),
-  invite: t('Invitation', 'Invitación'),
-  api_token: t('API token', 'Token de API'),
-  webhook: t('Webhook', 'Webhook'),
-  verifactu_certificate: t('VeriFactu certificate', 'Certificado VeriFactu'),
-  verifactu_delegation: t('VeriFactu authorisation', 'Autorización VeriFactu'),
-  cash_shift: t('Cash shift', 'Turno de caja'),
-  cash_movement: t('Cash movement', 'Movimiento de caja'),
-  package: t('Bono template', 'Plantilla de bono'),
-  membership: t('Membership template', 'Plantilla de membresía'),
-  service: t('Service / product', 'Servicio / producto'),
-  appointment_type: t('Appointment type', 'Tipo de cita'),
-  care_stop: t('Reason for stopping care', 'Motivo de baja'),
-  care_stop_reason: t('Reason for stopping care (list)', 'Motivo de baja (lista)'),
-  care_plan_template: t('Care plan template', 'Plantilla de plan de cuidados'),
-  recall_assignment: t('Recall assignment', 'Asignación de recordatorio'),
-  patient_segment: t('Patient segment', 'Segmento de pacientes'),
-  patient_attribute: t('Custom field', 'Campo personalizado'),
-  email_template: t('Email template', 'Plantilla de email'),
-  patient_attribute_value: t('Custom field answer', 'Respuesta de campo personalizado'),
-  third_party: t('Third party', 'Tercero'),
-  third_party_rate: t('Third-party rate', 'Tarifa de tercero'),
-  check_in_portal: t('Check-in portal', 'Portal de llegada'),
-  receptionist_settings: t('AI receptionist settings', 'Ajustes de la recepcionista IA'),
-  patient_third_party: t('Patient cover', 'Cobertura del paciente'),
-  third_party_charge: t('Third-party charge', 'Cargo a tercero'),
-  third_party_payment: t('Third-party payment', 'Cobro de tercero'),
-  third_party_allocation: t('Third-party payment applied', 'Cobro de tercero aplicado'),
-  import_job: t('Import', 'Importación'),
-}))
+// What each kind of record is called inside a sentence, with its article:
+// «creó una cita», «eliminó un bono».
+const NOUNS: Record<string, Pair> = {
+  appointment: ['an appointment', 'una cita'],
+  patient: ['the record', 'la ficha'],
+  payment: ['a payment', 'un cobro'],
+  visit_note: ['a clinical note', 'una nota clínica'],
+  invoice: ['a charge', 'un cargo'],
+  account_credit: ['account credit', 'saldo a favor'],
+  package_purchase: ['a bono', 'un bono'],
+  patient_membership: ['a membership', 'una membresía'],
+  patient_file: ['a file', 'un archivo'],
+  patient_doc: ['a document', 'un documento'],
+  patient_letter: ['a clinical report', 'un informe clínico'],
+  posture_comparison: ['a posture comparison', 'una comparación postural'],
+  letter_template: ['a clinical report template', 'una plantilla de informe clínico'],
+  team_member: ['a team member', 'un miembro del equipo'],
+  team_member_clinic: ['a clinic assignment', 'una asignación de clínica'],
+  role: ['a role', 'un rol'],
+  account: ['the clinic settings', 'los ajustes de la clínica'],
+  clinic: ['a clinic', 'una clínica'],
+  invite: ['an invitation', 'una invitación'],
+  api_token: ['an API token', 'un token de API'],
+  webhook: ['a webhook', 'un webhook'],
+  verifactu_certificate: ['the VeriFactu certificate', 'el certificado VeriFactu'],
+  verifactu_delegation: ['the VeriFactu authorisation', 'la autorización VeriFactu'],
+  cash_shift: ['a cash shift', 'un turno de caja'],
+  cash_movement: ['a cash movement', 'un movimiento de caja'],
+  package: ['a bono template', 'una plantilla de bono'],
+  membership: ['a membership template', 'una plantilla de membresía'],
+  service: ['a service or product', 'un servicio o producto'],
+  appointment_type: ['an appointment type', 'un tipo de cita'],
+  care_stop: ['a reason for stopping care', 'un motivo de baja'],
+  care_stop_reason: ['a reason for stopping care on the list', 'un motivo de baja de la lista'],
+  care_plan_template: ['a care plan template', 'una plantilla de plan de cuidados'],
+  recall_assignment: ['a recall assignment', 'una asignación de recordatorio'],
+  patient_segment: ['a patient segment', 'un segmento de pacientes'],
+  patient_attribute: ['a custom field', 'un campo personalizado'],
+  email_template: ['an email template', 'una plantilla de email'],
+  patient_attribute_value: ['a custom field answer', 'una respuesta de campo personalizado'],
+  third_party: ['a third party', 'un tercero'],
+  third_party_rate: ['a third-party rate', 'una tarifa de tercero'],
+  check_in_portal: ['the check-in portal', 'el portal de llegada'],
+  receptionist_settings: ['the AI receptionist settings', 'los ajustes de la recepcionista IA'],
+  patient_third_party: ['a patient cover', 'una cobertura del paciente'],
+  third_party_charge: ['a third-party charge', 'un cargo a tercero'],
+  third_party_payment: ['a third-party payment', 'un cobro de tercero'],
+  third_party_allocation: ['a third-party payment applied', 'un cobro de tercero aplicado'],
+  import_job: ['an import', 'una importación'],
+}
+function noun(entity: string) {
+  const n = NOUNS[entity]
+  return n ? t(n[0], n[1]) : entity.replace(/_/g, ' ')
+}
+
+// A field inside a sentence, with its article: «cambió el precio de un bono».
+const FIELDS: Record<string, Pair> = {
+  price_cents: ['the price', 'el precio'],
+  amount_cents: ['the amount', 'el importe'],
+  owed_cents: ['the amount owed', 'lo pendiente'],
+  status: ['the status', 'el estado'],
+  confirmation_status: ['the confirmation', 'la confirmación'],
+  room_id: ['the room', 'la sala'],
+  practitioner_id: ['the practitioner', 'el profesional'],
+  appointment_type_id: ['the type', 'el tipo'],
+  starts_at: ['the time', 'la hora'],
+  ends_at: ['the end time', 'la hora de fin'],
+  tags: ['the tags', 'las etiquetas'],
+  email: ['the email', 'el correo'],
+  phone: ['the phone', 'el teléfono'],
+  first_name: ['the name', 'el nombre'],
+  last_name: ['the surname', 'los apellidos'],
+  name: ['the name', 'el nombre'],
+  notes: ['the notes', 'las notas'],
+  body: ['the text', 'el texto'],
+  method: ['the payment method', 'la forma de pago'],
+  sessions_total: ['the sessions', 'las sesiones'],
+  sessions_used: ['the sessions used', 'las sesiones usadas'],
+  expires_at: ['the expiry date', 'la caducidad'],
+  paid_at: ['the payment date', 'la fecha de pago'],
+  url: ['the address', 'la dirección'],
+  events: ['the events', 'los eventos'],
+  is_closed: ['whether it is closed', 'si está cerrado'],
+}
+function fieldInSentence(key: string) {
+  const f = FIELDS[key]
+  return f ? t(f[0], f[1]) : key.replace(/_/g, ' ')
+}
+/** The field on its own, for the panel and the grey detail: «Precio». */
+function fieldName(key: string) {
+  const f = FIELDS[key]
+  if (!f) return key.replace(/_/g, ' ')
+  const bare = t(f[0], f[1]).replace(/^(the|el|la|los|las|lo|si) /i, '')
+  return bare.charAt(0).toUpperCase() + bare.slice(1)
+}
+
+const APPOINTMENT_STATUS: Record<string, Pair> = {
+  booked: ['booked', 'reservada'],
+  completed: ['attended', 'asistida'],
+  cancelled: ['cancelled', 'cancelada'],
+  no_show: ['missed', 'no asistida'],
+}
+const CONFIRMATION: Record<string, Pair> = {
+  confirmed: ['confirmed', 'confirmada'],
+  reschedule_requested: ['asked to move it', 'pide cambiarla'],
+  cancelled: ['cancelled', 'cancelada'],
+}
+
+function isIsoDate(v: unknown): v is string {
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)
+}
+/** A stored value as a person reads it: euros, a date, a room's name. */
+function show(value: unknown, key = ''): string {
+  if (value === null || value === undefined || value === '') {
+    return key === 'confirmation_status' ? t('pending', 'pendiente') : '—'
+  }
+  if (key.endsWith('_cents') && typeof value === 'number') return formatMoney(value)
+  if (key === 'room_id' && typeof value === 'string') return rooms.value.get(value) ?? '—'
+  if (key === 'appointment_type_id' && typeof value === 'string') return types.value.get(value) ?? '—'
+  if ((key === 'practitioner_id' || key === 'team_member_id') && typeof value === 'string') return members.value.find((m) => m.id === value)?.full_name ?? '—'
+  const word = typeof value !== 'string' ? undefined : key === 'status' ? APPOINTMENT_STATUS[value] : key === 'confirmation_status' ? CONFIRMATION[value] : undefined
+  if (word) return t(word[0], word[1])
+  if (key === 'method' && typeof value === 'string') return methodLabel(value)
+  if (typeof value === 'boolean') return value ? t('Yes', 'Sí') : t('No', 'No')
+  if (isIsoDate(value)) return new Date(value).toLocaleString(locale.value, { dateStyle: 'medium', timeStyle: 'short' })
+  if (typeof value === 'string') return value
+  // Tags, channels, clinic ids: a list, not a JSON literal.
+  if (Array.isArray(value) && value.every((v) => typeof v !== 'object' || v === null)) return value.length ? value.join(', ') : '—'
+  return JSON.stringify(value)
+}
+function isLong(value: unknown) {
+  return typeof value === 'string' && (value.length > 80 || value.includes('\n'))
+}
 
 // "Quirocitas · Citas: 104503" from the row an import step writes.
 function importSummary(snapshot: unknown) {
@@ -216,35 +355,132 @@ function importSummary(snapshot: unknown) {
   return `${importSourceName(s.source)} · ${importJobStepLabel(s.step ?? '', t, s.source)}: ${s.written ?? 0}`
 }
 
-function actionLabel(action: string) {
-  if (action === 'created') return t('created', 'creado')
-  if (action === 'deleted') return t('deleted', 'eliminado')
-  return t('changed', 'modificado')
-}
-function actionTone(action: string) {
-  return action === 'deleted' ? 'danger' : action === 'created' ? 'success' : 'neutral'
-}
-
 function actorLabel(row: { actor?: string | null; actor_detail?: string | null; actor_name: string | null }) {
   if (row.actor === 'patient') return t('Patient (app)', 'Paciente (app)')
   if (row.actor === 'user') return row.actor_detail ?? t('Signed-in user', 'Usuario con sesión')
   if (row.actor === 'public') return t('Online booking / patient link', 'Reserva online / enlace de paciente')
-  if (row.actor === 'server') return t('QuiroFlow (automatic)', 'QuiroFlow (automático)')
-  if (row.actor === 'system') return `${t('System', 'Sistema')}${row.actor_detail ? ` (${row.actor_detail})` : ''}`
+  // A change the database made on its own (a trigger, a cron, a migration)
+  // says who wrote it no more than a server route does: «Sistema (postgres)»
+  // read like an error to an owner.
+  if (row.actor === 'server' || row.actor === 'system') return t('QuiroFlow (automatic)', 'QuiroFlow (automático)')
   if (row.actor_name) return row.actor_name
   // Rows written before 8 Oct 2026 recorded only a team member, when there
   // was one.
   return row.actor === 'staff' ? t('Former team member', 'Antiguo miembro del equipo') : t('Not recorded', 'No registrado')
 }
 
-const ACCESS_LABELS = computed<Record<string, string>>(() => ({
-  record_opened: t('Opened the record', 'Abrió la ficha'),
-  file_viewed: t('Viewed a file', 'Vio un archivo'),
-  file_downloaded: t('Downloaded a file', 'Descargó un archivo'),
-  invoice_pdf: t('Downloaded a receipt or factura', 'Descargó un recibo o factura'),
-  statement_pdf: t('Downloaded the statement', 'Descargó el extracto'),
-  export: t('Exported patients', 'Exportó pacientes'),
-}))
+function changeList(row: AuditRow) {
+  const c = (row.changes ?? {}) as Record<string, { from: unknown; to: unknown }>
+  return Object.entries(c).map(([key, v]) => ({ key, from: v?.from, to: v?.to }))
+}
+// A created or deleted row's own fields, minus the plumbing nobody reads.
+function snapshotList(row: AuditRow) {
+  const snapshot = (row.snapshot ?? {}) as Record<string, unknown>
+  return Object.entries(snapshot)
+    .filter(([key, value]) => value !== null && value !== '' && !(Array.isArray(value) && value.length === 0) && key !== 'account_id' && key !== 'id')
+    .map(([key, value]) => ({ key, value }))
+}
+function hasDetail(row: AuditRow) {
+  return changeList(row).length > 0 || snapshotList(row).length > 0
+}
+
+/**
+ * One entry as a sentence: what the actor did («confirmó una cita»), the
+ * word that joins it to the patient («de»), and the grey detail after it.
+ */
+interface Sentence {
+  what: string
+  of: string
+  detail: string
+}
+const OF: Pair = ['for', 'de']
+
+function changeSentence(row: AuditRow): Sentence {
+  const snap = (row.snapshot ?? {}) as Record<string, unknown>
+  const of = t(OF[0], OF[1])
+  const n = noun(row.entity_type)
+  const fields = changeList(row)
+
+  if (row.entity_type === 'import_job') return { what: t('imported records', 'importó registros'), of, detail: row.snapshot ? importSummary(row.snapshot) : '' }
+
+  if (row.action === 'created') {
+    if (row.entity_type === 'payment' && typeof snap.amount_cents === 'number') {
+      return { what: t(`took ${formatMoney(snap.amount_cents)}`, `cobró ${formatMoney(snap.amount_cents)}`), of: t('from', 'de'), detail: typeof snap.method === 'string' ? methodLabel(snap.method) : '' }
+    }
+    if (row.entity_type === 'appointment' && snap.source === 'online') return { what: t('booked an appointment', 'reservó una cita'), of, detail: t('Online booking', 'Reserva online') }
+    if (row.entity_type === 'webhook') {
+      let host = ''
+      try {
+        host = typeof snap.url === 'string' ? new URL(snap.url).host : ''
+      } catch {
+        host = String(snap.url ?? '')
+      }
+      return { what: t('added a webhook', 'añadió un webhook'), of, detail: host }
+    }
+    if (row.entity_type === 'api_token' && typeof snap.name === 'string') return { what: t(`created the API token «${snap.name}»`, `creó el token de API «${snap.name}»`), of, detail: '' }
+    return { what: t(`created ${n}`, `creó ${n}`), of, detail: '' }
+  }
+
+  if (row.action === 'deleted') {
+    if (row.entity_type === 'payment' && typeof snap.amount_cents === 'number') {
+      return { what: t(`deleted a payment of ${formatMoney(snap.amount_cents)}`, `eliminó un cobro de ${formatMoney(snap.amount_cents)}`), of, detail: '' }
+    }
+    return { what: t(`deleted ${n}`, `eliminó ${n}`), of, detail: '' }
+  }
+
+  // Updated. One field says which and how; several are listed.
+  const one = fields.length === 1 ? fields[0]! : null
+  const fromTo = (f: { key: string; from: unknown; to: unknown }) => `${show(f.from, f.key)} → ${show(f.to, f.key)}`
+
+  if (row.entity_type === 'appointment') {
+    const status = fields.find((f) => f.key === 'status')
+    if (status && fields.length <= 2) {
+      const detail = `${t('Status', 'Estado')}: ${fromTo(status)}`
+      if (status.to === 'cancelled') return { what: t('cancelled an appointment', 'canceló una cita'), of, detail }
+      if (status.to === 'completed') return { what: t('marked as attended an appointment', 'marcó como asistida una cita'), of, detail }
+      if (status.to === 'no_show') return { what: t('marked as missed an appointment', 'marcó como no asistida una cita'), of, detail }
+      return { what: t('changed the status of an appointment', 'cambió el estado de una cita'), of, detail }
+    }
+    const confirmation = fields.find((f) => f.key === 'confirmation_status')
+    if (confirmation && fields.length <= 2 && confirmation.to === 'confirmed') {
+      return { what: t('confirmed an appointment', 'confirmó una cita'), of, detail: `${t('Status', 'Estado')}: ${fromTo(confirmation)}` }
+    }
+    const moved = fields.find((f) => f.key === 'starts_at')
+    if (moved && fields.every((f) => f.key === 'starts_at' || f.key === 'ends_at')) return { what: t('moved an appointment', 'movió una cita'), of, detail: fromTo(moved) }
+    // Rows from before the changes column carry only the trigger's summary.
+    if (!fields.length && row.summary) {
+      const parsed = parseActivitySummary(row.summary)
+      const s = parsed.find((p) => p.kind === 'status')
+      if (s && s.kind === 'status') return { what: t('changed the status of an appointment', 'cambió el estado de una cita'), of, detail: `${t('Status', 'Estado')}: ${show(s.from, 'status')} → ${show(s.to, 'status')}` }
+      if (parsed.some((p) => p.kind === 'time')) return { what: t('moved an appointment', 'movió una cita'), of, detail: '' }
+    }
+  }
+
+  if (row.entity_type === 'package_purchase') {
+    const closed = fields.find((f) => f.key === 'is_closed')
+    if (closed && fields.length <= 2) return closed.to ? { what: t('closed a bono', 'cerró un bono'), of, detail: '' } : { what: t('reopened a bono', 'reabrió un bono'), of, detail: '' }
+  }
+
+  if (one) {
+    const which = fieldInSentence(one.key)
+    // A long text (a note's body) is not repeated in the line: the panel has it.
+    const detail = isLong(one.from) || isLong(one.to) ? '' : fromTo(one)
+    return { what: t(`changed ${which} of ${n}`, `cambió ${which} de ${n}`), of, detail }
+  }
+  const names = fields.map((f) => fieldName(f.key))
+  const shown = names.slice(0, 3).join(', ')
+  const detail = names.length > 3 ? t(`${shown} and ${names.length - 3} more`, `${shown} y ${names.length - 3} más`) : shown
+  return { what: t(`changed ${n}`, `cambió ${n}`), of, detail }
+}
+
+const ACCESS_WORDS: Record<string, Pair> = {
+  record_opened: ['opened the record', 'abrió la ficha'],
+  file_viewed: ['viewed a file', 'vio un archivo'],
+  file_downloaded: ['downloaded a file', 'descargó un archivo'],
+  invoice_pdf: ['downloaded a receipt or factura', 'descargó un recibo o factura'],
+  statement_pdf: ['downloaded the statement', 'descargó el extracto'],
+  export: ['exported', 'exportó'],
+}
 
 function accessDetail(row: AccessRow) {
   const d = (row.detail ?? {}) as Record<string, unknown>
@@ -260,22 +496,30 @@ function accessDetail(row: AccessRow) {
           ? t('patient list', 'lista de pacientes')
           : d.export === 'activity_archive'
             ? t('activity log archive', 'archivo del registro de actividad')
-            : t('data export', 'exportación de datos')
+            : d.export === 'activity_log'
+              ? t('activity log', 'registro de actividad')
+              : t('data export', 'exportación de datos')
     return `${which} · ${d.rows ?? '?'} ${t('rows', 'filas')}`
   }
   return String(d.file ?? d.invoice ?? d.factura ?? '')
 }
+function accessSentence(row: AccessRow): Sentence {
+  const w = ACCESS_WORDS[row.kind]
+  // An export with a patient is one of their documents («exportó un documento
+  // de …»); without one it is a list, named in the detail.
+  if (row.kind === 'export' && row.patient_id) return { what: t('exported a document', 'exportó un documento'), of: t('of', 'de'), detail: accessDetail(row) }
+  return { what: w ? t(w[0], w[1]) : row.kind, of: t('of', 'de'), detail: accessDetail(row) }
+}
 
-const SIGNIN_LABELS = computed<Record<string, string>>(() => ({
-  signed_in: t('Signed in', 'Inició sesión'),
-  two_factor_verified: t('Entered the two-factor code', 'Introdujo el código de verificación'),
-  two_factor_enabled: t('Turned on two-factor login', 'Activó la verificación en dos pasos'),
-  two_factor_removed: t('Removed two-factor login', 'Quitó la verificación en dos pasos'),
-  password_changed: t('Changed their password', 'Cambió su contraseña'),
-  password_reset_requested: t('Asked for a password reset', 'Pidió restablecer la contraseña'),
-  email_changed: t('Changed their email', 'Cambió su correo'),
-}))
-
+const SIGNIN_WORDS: Record<string, Pair> = {
+  signed_in: ['signed in', 'inició sesión'],
+  two_factor_verified: ['entered the two-factor code', 'introdujo el código de verificación'],
+  two_factor_enabled: ['turned on two-factor login', 'activó la verificación en dos pasos'],
+  two_factor_removed: ['removed two-factor login', 'quitó la verificación en dos pasos'],
+  password_changed: ['changed their password', 'cambió su contraseña'],
+  password_reset_requested: ['asked for a password reset', 'pidió restablecer la contraseña'],
+  email_changed: ['changed their email', 'cambió su correo'],
+}
 /** "Chrome · Mac", from a user agent; enough to tell a phone from a desk. */
 function device(ua: string | null) {
   if (!ua) return ''
@@ -283,57 +527,187 @@ function device(ua: string | null) {
   const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /QuiroFlow|Capacitor/i.test(ua) ? 'App' : ''
   return [browser, os].filter(Boolean).join(' · ')
 }
+function signInSentence(row: SignInRow): Sentence {
+  const w = SIGNIN_WORDS[row.event]
+  return { what: w ? t(w[0], w[1]) : row.event, of: '', detail: [device(row.user_agent), row.ip].filter(Boolean).join(' · ') }
+}
 
+// -- Lines, by day ---------------------------------------------------------------
+interface Line {
+  id: string
+  at: string
+  actor: string
+  sentence: Sentence
+  patient: { id: string; name: string } | null
+  /** The change behind it, for the panel; null on the access and sign-in logs. */
+  change: AuditRow | null
+  entity?: string
+  fields?: string
+}
+
+const lines = computed<Line[]>(() => {
+  if (tab.value === 'changes') {
+    return changes.value.map((row) => ({
+      id: row.id,
+      at: row.created_at,
+      actor: actorLabel(row),
+      sentence: changeSentence(row),
+      patient: row.patient_id && row.patient_name ? { id: row.patient_id, name: row.patient_name } : null,
+      change: row,
+      entity: row.entity_type,
+      fields: changeList(row).map((f) => f.key).join(','),
+    }))
+  }
+  if (tab.value === 'access') {
+    return access.value.map((row) => ({
+      id: row.id,
+      at: row.created_at,
+      actor: row.actor_name ?? t('Former team member', 'Antiguo miembro del equipo'),
+      sentence: accessSentence(row),
+      patient: row.patient_id && row.patient_name ? { id: row.patient_id, name: row.patient_name } : null,
+      change: null,
+    }))
+  }
+  return signIns.value.map((row) => ({
+    id: row.id,
+    at: row.created_at,
+    actor: row.actor_name ?? t('Former team member', 'Antiguo miembro del equipo'),
+    sentence: signInSentence(row),
+    patient: null,
+    change: null,
+  }))
+})
+
+function dayKey(iso: string) {
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+}
+/** «Hoy», «Ayer, 16 de diciembre», «Domingo, 14 de diciembre». */
+function dayLabel(iso: string) {
+  const d = new Date(iso)
+  const now = new Date()
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  const date = d.toLocaleDateString(locale.value, { day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
+  if (dayKey(iso) === dayKey(now.toISOString())) return t('Today', 'Hoy')
+  if (dayKey(iso) === dayKey(yesterday.toISOString())) return t(`Yesterday, ${date}`, `Ayer, ${date}`)
+  const weekday = d.toLocaleDateString(locale.value, { weekday: 'long' })
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${date}`
+}
+const days = computed(() => {
+  const out: { key: string; label: string; lines: Line[] }[] = []
+  for (const line of lines.value) {
+    const key = dayKey(line.at)
+    const last = out[out.length - 1]
+    if (last && last.key === key) last.lines.push(line)
+    else out.push({ key, label: dayLabel(line.at), lines: [line] })
+  }
+  return out
+})
+function time(iso: string) {
+  return new Date(iso).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
+}
 function when(iso: string) {
-  return new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { dateStyle: 'short', timeStyle: 'short' })
+  return new Date(iso).toLocaleString(locale.value, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-// -- Detail of one change ------------------------------------------------------
-const expanded = ref<string | null>(null)
-
-function fieldName(key: string) {
-  return key.replace(/_/g, ' ')
-}
-function show(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—'
-  if (typeof value === 'string') return value
-  // Tags, channels, clinic ids: a list, not a JSON literal.
-  if (Array.isArray(value) && value.every((v) => typeof v !== 'object' || v === null)) return value.length ? value.join(', ') : '—'
-  return JSON.stringify(value)
-}
-function isLong(value: unknown) {
-  return typeof value === 'string' && (value.length > 80 || value.includes('\n'))
+// -- One change, in a panel ----------------------------------------------------
+// Shallow, like the rows: a Line carries the Json columns (TS2589).
+const opened = shallowRef<Line | null>(null)
+function open(line: Line) {
+  if (line.change && hasDetail(line.change)) opened.value = line
 }
 
-function changeList(row: AuditRow) {
-  const changes = (row.changes ?? {}) as Record<string, { from: unknown; to: unknown }>
-  return Object.entries(changes).map(([key, c]) => ({ key, from: c.from, to: c.to }))
+// -- Export ----------------------------------------------------------------------
+// The tab on screen, with its filters, every page of it -- not just the lines
+// loaded so far.
+const exporting = ref(false)
+async function exportCsv() {
+  if (exporting.value || !store.accountId) return
+  exporting.value = true
+  const forTab = tab.value
+  const all: unknown[] = []
+  let before: string | null = null
+  try {
+    for (;;) {
+      const { data, error } = await fetchPage(forTab, before, EXPORT_PAGE)
+      if (error) {
+        loadError.value = error.message
+        return
+      }
+      const page = (data ?? []) as { created_at: string }[]
+      all.push(...page)
+      if (page.length < EXPORT_PAGE || all.length >= EXPORT_MAX) break
+      before = page[page.length - 1]!.created_at
+    }
+    const rows: SheetCell[][] = []
+    if (forTab === 'changes') {
+      rows.push([t('When', 'Cuándo'), t('Who', 'Quién'), t('What', 'Qué'), t('Detail', 'Detalle'), t('Patient', 'Paciente'), t('Record', 'Registro'), t('Action', 'Acción'), t('Fields', 'Campos')])
+      for (const row of all as AuditRow[]) {
+        const s = changeSentence(row)
+        rows.push([when(row.created_at), actorLabel(row), s.what, s.detail, row.patient_name ?? '', row.entity_type, row.action, changeList(row).map((f) => f.key).join(', ')])
+      }
+    } else if (forTab === 'access') {
+      rows.push([t('When', 'Cuándo'), t('Who', 'Quién'), t('What', 'Qué'), t('Detail', 'Detalle'), t('Patient', 'Paciente')])
+      for (const row of all as AccessRow[]) {
+        const s = accessSentence(row)
+        rows.push([when(row.created_at), row.actor_name ?? '', s.what, s.detail, row.patient_name ?? ''])
+      }
+    } else {
+      rows.push([t('When', 'Cuándo'), t('Who', 'Quién'), t('What', 'Qué'), 'IP', t('Device', 'Dispositivo')])
+      for (const row of all as SignInRow[]) {
+        const w = SIGNIN_WORDS[row.event]
+        rows.push([when(row.created_at), row.actor_name ?? '', w ? t(w[0], w[1]) : row.event, row.ip ?? '', device(row.user_agent)])
+      }
+    }
+    const stamp = clinicToday(timeZone.value)
+    const name = forTab === 'changes' ? t('changes', 'cambios') : forTab === 'access' ? t('patient-access', 'acceso-a-pacientes') : t('sign-ins', 'inicios-de-sesion')
+    saveSheetFile(sheetCsv(rows), `${t('activity-log', 'registro-de-actividad')}-${name}-${stamp}.csv`)
+    logAccess('export', null, { export: 'activity_log', rows: all.length })
+  } finally {
+    exporting.value = false
+  }
 }
-// A created or deleted row's own fields, minus the plumbing nobody reads.
-function snapshotList(row: AuditRow) {
-  const snapshot = (row.snapshot ?? {}) as Record<string, unknown>
-  return Object.entries(snapshot)
-    .filter(([key, value]) => value !== null && value !== '' && !(Array.isArray(value) && value.length === 0) && key !== 'account_id' && key !== 'id')
-    .map(([key, value]) => ({ key, value }))
-}
-function hasDetail(row: AuditRow) {
-  return changeList(row).length > 0 || snapshotList(row).length > 0
-}
+
+const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
+const selectClass = `${inputClass} appearance-none pr-8 cursor-pointer`
+const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
+const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
     <UiPageHeader :title="t('Activity log', 'Registro de actividad')" />
-    <div class="flex-1 overflow-y-auto">
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[1100px] flex-1 flex-col gap-4" data-cy="activity-log" :data-ready="loading ? undefined : 'true'">
-          <p class="text-[13.5px] text-ink-muted">
-            {{ t('Every change to patients, clinical notes, money, the team and the clinic’s settings, with who made it; every time someone opens a patient’s record or files, or exports patients; and every sign-in. Only owners see this page. Nothing on it can be edited or deleted; older entries move to the archive at the end of the page.', 'Cada cambio en pacientes, notas clínicas, cobros, el equipo y los ajustes de la clínica, con quién lo hizo; cada vez que alguien abre la ficha o los archivos de un paciente, o exporta pacientes; y cada inicio de sesión. Solo los propietarios ven esta página. Nada de lo que aparece se puede editar ni borrar; las entradas antiguas pasan al archivo, al final de la página.') }}
-          </p>
+        <div class="flex min-w-0 max-w-[900px] flex-1 flex-col gap-9" data-cy="activity-log" :data-ready="loading ? undefined : 'true'">
+          <header class="flex items-center gap-3">
+            <div class="flex flex-1 items-center gap-1">
+              <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Activity log', 'Registro de actividad') }}</h2>
+              <UiInfoTip
+                :text="t('Every change to patients, clinical notes, money, the team and the settings, with who made it; who opens a patient’s record or files; and every sign-in. Only owners see it, and it cannot be edited or deleted.', 'Cada cambio en pacientes, notas clínicas, dinero, el equipo y los ajustes, con quién lo hizo; quién abre la ficha o los archivos de un paciente; y cada inicio de sesión. Solo lo ven los propietarios y no se puede editar ni borrar.')"
+              />
+            </div>
+            <template v-if="store.isOwner">
+              <ExportTrialTip />
+              <UiBtn :disabled="exportsBlocked || loading" :loading="exporting" data-cy="activity-export" @click="exportCsv">
+                <svg v-if="!exporting" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></svg>
+                {{ t('Export', 'Exportar') }}
+              </UiBtn>
+            </template>
+            <UiMenu v-if="archives.length" :label="archiveMenuLabel" cy="activity-archive-menu">
+              <UiMenuItem
+                :note="archives.length === 1 ? t('More than a year old and those from each import · 1 file', 'Más de un año y las de cada importación · 1 fichero') : t(`More than a year old and those from each import · ${archives.length} files`, `Más de un año y las de cada importación · ${archives.length} ficheros`)"
+                data-cy="activity-archive-open"
+                @select="archivesOpen = true"
+              >
+                {{ t('Archive of older entries', 'Archivo de entradas antiguas') }}
+              </UiMenuItem>
+            </UiMenu>
+          </header>
 
-          <section class="overflow-hidden rounded-card border border-line bg-surface">
-            <div role="tablist" class="flex gap-1 overflow-x-auto border-b border-line px-[18px]">
+          <div class="-mt-3 flex flex-col gap-3">
+            <div role="tablist" :aria-label="t('What to see', 'Qué ver')" class="inline-flex self-start rounded-[9px] bg-surface-subtle p-[3px]">
               <button
                 v-for="tb in tabs"
                 :key="tb.key"
@@ -341,181 +715,172 @@ function hasDetail(row: AuditRow) {
                 role="tab"
                 :aria-selected="tab === tb.key"
                 :data-cy="`activity-tab-${tb.key}`"
-                class="-mb-px flex h-12 shrink-0 items-center border-b-2 px-3 text-[14px] font-normal"
-                :class="tab === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
+                class="h-[30px] whitespace-nowrap rounded-[7px] px-3.5 text-[14px] touch:h-10"
+                :class="tab === tb.key ? 'bg-surface font-medium text-ink-900 shadow-[0_1px_2px_rgba(21,23,30,.12)]' : 'text-ink-500 hover:text-ink-900'"
                 @click="tab = tb.key"
               >
                 {{ tb.label }}
               </button>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 px-[18px] py-3">
-              <select v-model="memberFilter" :aria-label="t('Person', 'Persona')" data-cy="activity-member" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-900 focus:outline-none touch:h-11">
-                <option value="">{{ t('Everyone', 'Todos') }}</option>
-                <option v-for="m in members" :key="m.id" :value="m.id">{{ m.full_name }}{{ m.deleted_at ? ` (${t('former', 'antiguo')})` : '' }}</option>
-              </select>
-              <select v-if="tab === 'changes'" v-model="areaFilter" :aria-label="t('Area', 'Área')" data-cy="activity-area" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-900 focus:outline-none touch:h-11">
-                <option value="">{{ t('Everything', 'Todo') }}</option>
-                <option v-for="a in AREAS" :key="a.key" :value="a.key">{{ a.label }}</option>
-              </select>
-              <UiBtn size="sm" class="ml-auto" @click="load()">{{ t('Refresh', 'Actualizar') }}</UiBtn>
-            </div>
-
-            <div v-if="loading" class="flex flex-col gap-2 border-t border-line-row p-[18px]">
-              <UiSkeleton v-for="i in 6" :key="i" class="h-4 w-full rounded-ctlSm" />
-            </div>
-            <p v-else-if="loadError" class="border-t border-line-row px-[18px] py-8 text-center text-[13.5px] text-danger-text">{{ loadError }}</p>
-
-            <!-- Changes -->
-            <template v-else-if="tab === 'changes'">
-              <p v-if="changes.length === 0" class="border-t border-line-row px-[18px] py-8 text-center text-[13.5px] text-ink-muted">{{ t('Nothing recorded yet.', 'Todavía no hay nada registrado.') }}</p>
-              <ul v-else class="border-t border-line-row">
-                <li v-for="row in changes" :key="row.id" class="border-b border-line-row last:border-b-0" data-cy="activity-change">
-                  <button
-                    type="button"
-                    data-cy="activity-change-toggle"
-                    class="flex w-full flex-col gap-1 px-[18px] py-2.5 text-left hover:bg-surface-subtle sm:flex-row sm:items-start sm:gap-4"
-                    :aria-expanded="expanded === row.id"
-                    :disabled="!hasDetail(row)"
-                    @click="expanded = expanded === row.id ? null : row.id"
-                  >
-                    <span class="w-[118px] shrink-0 whitespace-nowrap text-[13px] text-ink-muted">{{ when(row.created_at) }}</span>
-                    <span class="w-[170px] shrink-0 truncate text-[13.5px] font-normal text-ink-900">{{ actorLabel(row) }}</span>
-                    <span class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[13.5px] text-ink-700">
-                      <span class="font-normal text-ink-900">{{ ENTITY_LABELS[row.entity_type] ?? row.entity_type }}</span>
-                      <UiPill :tone="actionTone(row.action)">{{ actionLabel(row.action) }}</UiPill>
-                      <span v-if="row.action === 'updated' && row.changes" class="truncate text-ink-muted">{{ Object.keys(row.changes as object).map(fieldName).join(', ') }}</span>
-                      <span v-else-if="row.entity_type === 'appointment' && row.action === 'updated'" class="truncate text-ink-muted">{{ row.summary }}</span>
-                      <span v-else-if="row.entity_type === 'import_job' && row.snapshot" class="truncate text-ink-muted">{{ importSummary(row.snapshot) }}</span>
-                    </span>
-                    <NuxtLink v-if="row.patient_id && row.patient_name" :to="`/patients/${row.patient_id}`" class="shrink-0 truncate text-[13px] font-normal text-brand-text hover:text-brand-hover sm:max-w-[200px]" @click.stop>{{ row.patient_name }}</NuxtLink>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="relative">
+                <select v-model="memberFilter" :aria-label="t('Person', 'Persona')" data-cy="activity-member" :class="[selectClass, 'w-[190px]']">
+                  <option value="">{{ t('Everyone', 'Todas las personas') }}</option>
+                  <option v-for="m in members" :key="m.id" :value="m.id">{{ m.full_name }}{{ m.deleted_at ? ` (${t('former', 'antiguo')})` : '' }}</option>
+                </select>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint3"><path d="m6 9 6 6 6-6" /></svg>
+              </div>
+              <div v-if="tab === 'changes'" class="relative">
+                <select v-model="areaFilter" :aria-label="t('Area', 'Área')" data-cy="activity-area" :class="[selectClass, 'w-[190px]']">
+                  <option value="">{{ t('Everything', 'Todo') }}</option>
+                  <option v-for="a in AREAS" :key="a.key" :value="a.key">{{ a.label }}</option>
+                </select>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint3"><path d="m6 9 6 6 6-6" /></svg>
+              </div>
+              <div v-if="tab !== 'signins'" class="relative w-[220px]">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint3"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                <template v-if="patientFilter">
+                  <span :class="[inputClass, 'flex w-full items-center pl-8 pr-8']" data-cy="activity-patient-chosen"><span class="truncate">{{ patientFilter.name }}</span></span>
+                  <button type="button" :aria-label="t('Clear the patient', 'Quitar el paciente')" :title="t('Clear the patient', 'Quitar el paciente')" class="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900" data-cy="activity-patient-clear" @click="clearPatient">
+                    <UiCloseIcon />
                   </button>
+                </template>
+                <template v-else>
+                  <input
+                    v-model="patientQuery"
+                    type="search"
+                    autocomplete="off"
+                    name="search"
+                    data-1p-ignore
+                    data-lpignore="true"
+                    :placeholder="t('Patient', 'Paciente')"
+                    :aria-label="t('Patient', 'Paciente')"
+                    :class="[inputClass, 'w-full pl-8']"
+                    data-cy="activity-patient"
+                  />
+                  <ul v-if="patientResults.length" class="absolute left-0 right-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-ctl border border-line bg-surface py-1 shadow-popover" role="listbox">
+                    <li v-for="p in patientResults" :key="p.id">
+                      <button type="button" class="w-full px-3 py-2 text-left text-[13.5px] text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-cy="activity-patient-result" @click="choosePatient(p)">{{ fullNameOf(p) }}</button>
+                    </li>
+                  </ul>
+                </template>
+              </div>
+            </div>
+          </div>
 
-                  <div v-if="expanded === row.id" class="flex flex-col gap-2 bg-surface-subtle px-[18px] py-3" data-cy="activity-change-detail">
-                    <template v-if="changeList(row).length">
-                      <div v-for="c in changeList(row)" :key="c.key" class="grid gap-1 text-[13px] sm:grid-cols-[160px_1fr]">
-                        <span class="font-normal text-ink-700">{{ fieldName(c.key) }}</span>
-                        <div v-if="isLong(c.from) || isLong(c.to)" class="flex flex-col gap-1.5">
-                          <p class="whitespace-pre-wrap rounded-ctl border border-danger-border bg-danger-bg px-2.5 py-1.5 text-ink-900"><span class="sr-only">{{ t('Before:', 'Antes:') }} </span>{{ show(c.from) }}</p>
-                          <p class="whitespace-pre-wrap rounded-ctl border border-success-border bg-success-bg px-2.5 py-1.5 text-ink-900"><span class="sr-only">{{ t('After:', 'Después:') }} </span>{{ show(c.to) }}</p>
-                        </div>
-                        <span v-else class="break-words text-ink-900">
-                          <span class="text-ink-muted line-through">{{ show(c.from) }}</span>
-                          <span class="mx-1.5 text-ink-faint" aria-hidden="true">→</span>
-                          <span class="sr-only">{{ t('now', 'ahora') }} </span>{{ show(c.to) }}
-                        </span>
-                      </div>
-                    </template>
-                    <template v-else>
-                      <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ row.action === 'deleted' ? t('As it was when deleted', 'Tal como estaba al eliminarse') : t('As created', 'Tal como se creó') }}</p>
-                      <div v-for="f in snapshotList(row)" :key="f.key" class="grid gap-1 text-[13px] sm:grid-cols-[160px_1fr]">
-                        <span class="font-normal text-ink-700">{{ fieldName(f.key) }}</span>
-                        <span class="break-words text-ink-900" :class="isLong(f.value) ? 'whitespace-pre-wrap' : ''">{{ show(f.value) }}</span>
-                      </div>
-                    </template>
-                  </div>
+          <div v-if="loading" class="flex flex-col gap-3">
+            <UiSkeleton v-for="i in 6" :key="i" class="h-4 w-full rounded-ctlSm" />
+          </div>
+          <p v-else-if="loadError" class="text-[14px] text-danger-text">{{ loadError }}</p>
+          <p v-else-if="!lines.length" class="text-[14px] text-ink-500" data-cy="activity-empty">{{ t('Nothing recorded yet.', 'Todavía no hay nada registrado.') }}</p>
+
+          <template v-else>
+            <section v-for="day in days" :key="day.key" :aria-label="day.label" data-cy="activity-day">
+              <h3 :class="group">{{ day.label }}</h3>
+              <ul class="border-b border-line-row">
+                <li
+                  v-for="line in day.lines"
+                  :key="line.id"
+                  class="flex h-10 items-center gap-3.5 border-t border-line-row text-[14px] text-ink-900"
+                  :data-cy="tab === 'changes' ? 'activity-change' : tab === 'access' ? 'activity-access' : 'activity-signin'"
+                  :data-entity="line.entity"
+                  :data-fields="line.fields || undefined"
+                >
+                  <span class="w-11 shrink-0 text-[13px] tabular-nums text-ink-500">{{ time(line.at) }}</span>
+                  <span class="min-w-0 flex-1 truncate" :title="`${line.actor} ${line.sentence.what}${line.patient ? ` ${line.sentence.of} ${line.patient.name}` : ''}${line.sentence.detail ? ` · ${line.sentence.detail}` : ''}`">
+                    <strong class="font-medium">{{ line.actor }}</strong>
+                    {{ line.sentence.what }}<template v-if="line.patient">
+                      {{ line.sentence.of }}
+                      <NuxtLink :to="`/patients/${line.patient.id}`" class="hover:underline">{{ line.patient.name }}</NuxtLink></template>
+                    <span v-if="line.sentence.detail" class="pl-2 text-[13.5px] text-ink-500">· {{ line.sentence.detail }}</span>
+                  </span>
+                  <button
+                    v-if="line.change && hasDetail(line.change)"
+                    type="button"
+                    :class="iconBtn"
+                    :aria-label="t('See before and after', 'Ver el antes y el después')"
+                    :title="t('See before and after', 'Ver el antes y el después')"
+                    data-cy="activity-change-toggle"
+                    @click="open(line)"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                  </button>
                 </li>
               </ul>
-            </template>
-
-            <!-- Patient access -->
-            <template v-else-if="tab === 'access'">
-              <p v-if="access.length === 0" class="border-t border-line-row px-[18px] py-8 text-center text-[13.5px] text-ink-muted">{{ t('Nothing recorded yet.', 'Todavía no hay nada registrado.') }}</p>
-              <div v-else class="overflow-x-auto border-t border-line-row">
-                <table class="w-full min-w-[640px] border-collapse">
-                  <thead>
-                    <tr class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
-                      <th class="py-2 pl-[18px] pr-3.5 font-normal">{{ t('When', 'Cuándo') }}</th>
-                      <th class="px-3.5 py-2 font-normal">{{ t('Who', 'Quién') }}</th>
-                      <th class="px-3.5 py-2 font-normal">{{ t('What', 'Qué') }}</th>
-                      <th class="py-2 pl-3.5 pr-[18px] font-normal">{{ t('Patient', 'Paciente') }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in access" :key="row.id" class="border-b border-line-row align-top last:border-b-0" data-cy="activity-access">
-                      <td class="whitespace-nowrap py-2.5 pl-[18px] pr-3.5 text-[13px] text-ink-muted">{{ when(row.created_at) }}</td>
-                      <td class="px-3.5 py-2.5 text-[13.5px] font-normal text-ink-900">{{ row.actor_name ?? t('Former team member', 'Antiguo miembro del equipo') }}</td>
-                      <td class="px-3.5 py-2.5 text-[13.5px] text-ink-700">
-                        {{ ACCESS_LABELS[row.kind] ?? row.kind }}
-                        <span v-if="accessDetail(row)" class="block text-[12.5px] text-ink-muted">{{ accessDetail(row) }}</span>
-                      </td>
-                      <td class="py-2.5 pl-3.5 pr-[18px] text-[13.5px]">
-                        <NuxtLink v-if="row.patient_id && row.patient_name" :to="`/patients/${row.patient_id}`" class="font-normal text-brand-text hover:text-brand-hover">{{ row.patient_name }}</NuxtLink>
-                        <span v-else class="text-ink-faint">—</span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </template>
-
-            <!-- Sign-ins -->
-            <template v-else>
-              <p v-if="signIns.length === 0" class="border-t border-line-row px-[18px] py-8 text-center text-[13.5px] text-ink-muted">{{ t('Nothing recorded yet.', 'Todavía no hay nada registrado.') }}</p>
-              <div v-else class="overflow-x-auto border-t border-line-row">
-                <table class="w-full min-w-[640px] border-collapse">
-                  <thead>
-                    <tr class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
-                      <th class="py-2 pl-[18px] pr-3.5 font-normal">{{ t('When', 'Cuándo') }}</th>
-                      <th class="px-3.5 py-2 font-normal">{{ t('Who', 'Quién') }}</th>
-                      <th class="px-3.5 py-2 font-normal">{{ t('What', 'Qué') }}</th>
-                      <th class="py-2 pl-3.5 pr-[18px] font-normal">{{ t('From', 'Desde') }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in signIns" :key="row.id" class="border-b border-line-row align-top last:border-b-0" data-cy="activity-signin">
-                      <td class="whitespace-nowrap py-2.5 pl-[18px] pr-3.5 text-[13px] text-ink-muted">{{ when(row.created_at) }}</td>
-                      <td class="px-3.5 py-2.5 text-[13.5px] font-normal text-ink-900">{{ row.actor_name ?? t('Former team member', 'Antiguo miembro del equipo') }}</td>
-                      <td class="px-3.5 py-2.5 text-[13.5px] text-ink-700">
-                        <UiPill v-if="row.event === 'two_factor_removed'" tone="warning">{{ SIGNIN_LABELS[row.event] }}</UiPill>
-                        <template v-else>{{ SIGNIN_LABELS[row.event] ?? row.event }}</template>
-                      </td>
-                      <td class="py-2.5 pl-3.5 pr-[18px] text-[13px] text-ink-muted">
-                        <span v-if="row.ip" class="tabular-nums">{{ row.ip }}</span>
-                        <span v-if="device(row.user_agent)" class="block">{{ device(row.user_agent) }}</span>
-                        <span v-if="!row.ip && !device(row.user_agent)" class="text-ink-faint">—</span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <p class="border-t border-line-row px-[18px] py-3 text-[12.5px] text-ink-muted">
-                {{ t('Failed password attempts are not listed here; they never create a session.', 'Los intentos fallidos de contraseña no aparecen aquí: nunca llegan a crear una sesión.') }}
-              </p>
-            </template>
-
-            <div v-if="!loading && !loadError && hasMore" class="flex justify-center border-t border-line-row p-3">
-              <UiBtn size="sm" :disabled="loadingMore" data-cy="activity-more" @click="load(true)">{{ loadingMore ? t('Loading…', 'Cargando…') : t('Show older', 'Ver anteriores') }}</UiBtn>
+            </section>
+            <p v-if="tab === 'signins'" class="-mt-6 text-[13px] text-ink-500">
+              {{ t('Failed password attempts are not listed here; they never create a session.', 'Los intentos fallidos de contraseña no aparecen aquí: nunca llegan a crear una sesión.') }}
+            </p>
+            <div v-if="hasMore" class="-mt-6">
+              <UiBtn variant="ghost" class="-ml-2.5" :disabled="loadingMore" data-cy="activity-more" @click="load(true)">{{ loadingMore ? t('Loading…', 'Cargando…') : t('Show older', 'Ver anteriores') }}</UiBtn>
             </div>
-          </section>
-
-          <section v-if="archives.length" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="activity-archives">
-            <div class="flex flex-col gap-1 px-[18px] py-3.5">
-              <h2 class="text-[14.5px] font-medium text-ink-900">{{ t('Archive', 'Archivo') }}</h2>
-              <p class="text-[13px] text-ink-muted">
-                {{ t('Entries more than a year old, and the entry each import left for every record it brought in, are kept in these files instead of the list above. Each file holds the entries one per line, as JSON.', 'Las entradas con más de un año, y la que dejó cada importación por cada registro que trajo, se guardan en estos archivos en lugar de en la lista de arriba. Cada archivo tiene una entrada por línea, en JSON.') }}
-              </p>
-            </div>
-            <ul class="border-t border-line-row">
-              <li v-for="a in shownArchives" :key="a.id" class="flex items-center gap-4 border-b border-line-row px-[18px] py-2.5 last:border-b-0" data-cy="activity-archive">
-                <span class="min-w-0 flex-1">
-                  <span class="block text-[13.5px] text-ink-900">{{ archiveDates(a) }}</span>
-                  <span class="block text-[12.5px] text-ink-muted">{{ archiveKind(a.kind) }} · {{ t(`${a.row_count.toLocaleString(t('en-GB', 'es-ES'))} entries`, `${a.row_count.toLocaleString(t('en-GB', 'es-ES'))} entradas`) }}</span>
-                </span>
-                <UiBtn size="sm" :disabled="downloadingArchive === a.id" data-cy="activity-archive-download" @click="downloadArchive(a)">
-                  {{ downloadingArchive === a.id ? t('Opening…', 'Abriendo…') : t('Download', 'Descargar') }}
-                </UiBtn>
-              </li>
-            </ul>
-            <p v-if="archiveError" class="border-t border-line-row px-[18px] py-2.5 text-[13px] text-danger-text">{{ archiveError }}</p>
-            <div v-if="archives.length > ARCHIVES_SHOWN" class="flex justify-center border-t border-line-row p-3">
-              <UiBtn size="sm" @click="showAllArchives = !showAllArchives">
-                {{ showAllArchives ? t('Show fewer', 'Ver menos') : t(`Show all ${archives.length}`, `Ver los ${archives.length}`) }}
-              </UiBtn>
-            </div>
-          </section>
+          </template>
         </div>
       </div>
     </div>
+
+    <SettingsSidePanel v-if="opened && opened.change" :title="noun(opened.change.entity_type).replace(/^./, (c) => c.toUpperCase())" cy="activity-change-detail" @close="opened = null">
+      <p class="text-[14px] text-ink-900">
+        <strong class="font-medium">{{ opened.actor }}</strong>
+        {{ opened.sentence.what }}<template v-if="opened.patient">
+          {{ opened.sentence.of }}
+          <NuxtLink :to="`/patients/${opened.patient.id}`" class="hover:underline">{{ opened.patient.name }}</NuxtLink></template>
+        <span class="block pt-1 text-[13px] text-ink-500">{{ when(opened.at) }}</span>
+      </p>
+      <section>
+        <h3 :class="group">
+          {{ changeList(opened.change).length ? t('Before and after', 'Antes y después') : opened.change.action === 'deleted' ? t('As it was when deleted', 'Tal como estaba al eliminarse') : t('As created', 'Tal como se creó') }}
+        </h3>
+        <div class="border-b border-line-row">
+          <template v-if="changeList(opened.change).length">
+            <div v-for="c in changeList(opened.change)" :key="c.key" class="flex flex-col gap-1.5 border-t border-line-row py-2.5 text-[14px]" data-cy="activity-field">
+              <span class="text-[13px] text-ink-500">{{ fieldName(c.key) }}</span>
+              <div v-if="isLong(c.from) || isLong(c.to)" class="flex flex-col gap-1.5">
+                <p class="whitespace-pre-wrap text-ink-500 line-through"><span class="sr-only">{{ t('Before:', 'Antes:') }} </span>{{ show(c.from, c.key) }}</p>
+                <p class="whitespace-pre-wrap text-ink-900"><span class="sr-only">{{ t('After:', 'Después:') }} </span>{{ show(c.to, c.key) }}</p>
+              </div>
+              <span v-else class="break-words text-ink-900">
+                <span class="text-ink-500 line-through">{{ show(c.from, c.key) }}</span>
+                <span class="mx-1.5 text-ink-faint" aria-hidden="true">→</span>
+                <span class="sr-only">{{ t('now', 'ahora') }} </span>{{ show(c.to, c.key) }}
+              </span>
+            </div>
+          </template>
+          <template v-else>
+            <div v-for="f in snapshotList(opened.change)" :key="f.key" class="flex flex-col gap-1 border-t border-line-row py-2.5 text-[14px]" data-cy="activity-field">
+              <span class="text-[13px] text-ink-500">{{ fieldName(f.key) }}</span>
+              <span class="break-words text-ink-900" :class="isLong(f.value) ? 'whitespace-pre-wrap' : ''">{{ show(f.value, f.key) }}</span>
+            </div>
+          </template>
+        </div>
+      </section>
+    </SettingsSidePanel>
+
+    <SettingsSidePanel v-if="archivesOpen" :title="t('Archive of older entries', 'Archivo de entradas antiguas')" cy="activity-archives" @close="archivesOpen = false">
+      <p class="text-[14px] text-ink-500">
+        {{ t('Entries more than a year old, and the entry each import left for every record it brought in, are kept in these files instead of the log. Each file holds the entries one per line, as JSON.', 'Las entradas con más de un año, y la que dejó cada importación por cada registro que trajo, se guardan en estos ficheros en lugar de en el registro. Cada fichero tiene una entrada por línea, en JSON.') }}
+      </p>
+      <ul class="border-b border-line-row">
+        <li v-for="a in archives" :key="a.id" class="flex min-h-[56px] items-center gap-3 border-t border-line-row py-2" data-cy="activity-archive">
+          <span class="min-w-0 flex-1">
+            <span class="block text-[14px] text-ink-900">{{ archiveDates(a) }}</span>
+            <span class="block text-[13px] text-ink-500">{{ archiveKind(a.kind) }} · {{ t(`${nf.format(a.row_count)} entries`, `${nf.format(a.row_count)} entradas`) }}</span>
+          </span>
+          <button
+            type="button"
+            :class="iconBtn"
+            :disabled="downloadingArchive === a.id"
+            :aria-label="t('Download', 'Descargar')"
+            :title="t('Download', 'Descargar')"
+            data-cy="activity-archive-download"
+            @click="downloadArchive(a)"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></svg>
+          </button>
+        </li>
+      </ul>
+      <p v-if="archiveError" class="text-[13px] text-danger-text">{{ archiveError }}</p>
+    </SettingsSidePanel>
   </div>
 </template>

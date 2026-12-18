@@ -24,11 +24,22 @@ describe('Activity log', () => {
         cy.visit('/settings/activity')
         cy.get('[data-cy=activity-log][data-ready=true]').should('exist')
 
-        // The tag change, by the owner, with the value before and after.
+        // The tag change, by the owner, as one line, with the value before
+        // and after in its panel.
         cy.get('[data-cy=activity-area]').select('patients')
-        cy.contains('[data-cy=activity-change]', 'tags').should('contain', 'Olga Owner').and('contain', 'Ada Auditada')
-        cy.contains('[data-cy=activity-change]', 'tags').find('[data-cy=activity-change-toggle]').click()
+        cy.get('[data-cy=activity-change][data-fields*=tags]').should('contain', 'Olga Owner').and('contain', 'Ada Auditada')
+        cy.get('[data-cy=activity-change][data-fields*=tags]').first().find('[data-cy=activity-change-toggle]').click()
         cy.get('[data-cy=activity-change-detail]').should('contain', 'vip')
+        cy.get('[data-cy=activity-change-detail]').find('button[aria-label=Close], button[aria-label=Cerrar]').first().click()
+        cy.get('[data-cy=activity-change-detail]').should('not.exist')
+
+        // Narrowed to the patient: only their lines.
+        cy.get('[data-cy=activity-area]').select(0)
+        cy.get('[data-cy=activity-patient]').type('Auditada')
+        cy.contains('[data-cy=activity-patient-result]', 'Ada Auditada').click()
+        cy.get('[data-cy=activity-patient-chosen]').should('contain', 'Ada Auditada')
+        cy.get('[data-cy=activity-change]').each(($line) => cy.wrap($line).should('contain', 'Ada Auditada'))
+        cy.get('[data-cy=activity-patient-clear]').click()
 
         // Created by the seeding task through the service role: no person.
         cy.contains('[data-cy=activity-change]', /QuiroFlow \(autom/).should('exist')
@@ -57,7 +68,7 @@ describe('Activity log', () => {
         cy.login(account.email, account.password)
         cy.visit('/settings/activity')
         cy.get('[data-cy=activity-area]').select('clinical')
-        cy.contains('[data-cy=activity-change]', 'body').find('[data-cy=activity-change-toggle]').click()
+        cy.get('[data-cy=activity-change][data-fields*=body]').first().find('[data-cy=activity-change-toggle]').click()
         cy.get('[data-cy=activity-change-detail]').should('contain', 'Primera versión').and('contain', 'Versión corregida')
       })
     })

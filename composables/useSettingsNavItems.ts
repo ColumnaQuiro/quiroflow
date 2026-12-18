@@ -150,9 +150,10 @@ export function useSettingsNavItems() {
     {
       key: 'data',
       label: t('Data & security', 'Datos y seguridad'),
+      // Archivos left on 18 Dec 2026 (canvas «Ajustes 10», point 3): its
+      // missing files are fetched from Importar, and compression is automatic.
       items: [
         { label: t('Import', 'Importar'), to: '/settings/import', perm: 'data_admin' },
-        { label: t('Files', 'Archivos'), to: '/settings/files', perm: 'data_admin' },
         { label: t('Activity log', 'Registro de actividad'), to: '/settings/activity', ownerOnly: true },
         { label: t('Privacy', 'Privacidad'), to: '/settings/privacy', ownerOnly: true },
       ],

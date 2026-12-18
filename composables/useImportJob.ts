@@ -44,6 +44,10 @@ export function useImportJob(source: ImportSource, onFinished?: () => unknown): 
   const { preference } = useLang()
   const state = stateOf(source)
   const job = state.job
+  // Settings › Import's gate (useImportGate): sample data goes before the
+  // first job that writes. Only reachable from a component's setup, which is
+  // where every caller is.
+  const beforeWrite = getCurrentInstance() ? useImportGate() : () => Promise.resolve()
 
   async function refresh() {
     if (!store.accountId) return
@@ -76,6 +80,8 @@ export function useImportJob(source: ImportSource, onFinished?: () => unknown): 
   })
 
   async function start(steps: string[], options: ImportJobStartOptions = {}) {
+    // A preview, or a Quirocitas read, writes nothing.
+    if (!options.dryRun && steps.some((s) => s !== 'read')) await beforeWrite()
     job.value = await useStaffFetch<ImportJobRow>('/api/import/jobs', {
       method: 'POST',
       body: { source, steps, clinicId: store.currentClinicId ?? null, options: { ...options, lang: preference.value } },

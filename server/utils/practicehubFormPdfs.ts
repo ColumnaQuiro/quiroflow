@@ -30,6 +30,7 @@
 // it is secret, but because only the server reads it and one row per account
 // is all it needs, the same reasoning as quirocitas_ledger_cursor.
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { compressPatientFile } from '~/server/utils/compressPatientFile'
 import { practiceHubWebJobStalled } from '~/server/utils/practicehubWebChain'
 import type { Database } from '~/types/database.types'
 import { getAccountSecret, setAccountSecret } from '~/server/utils/accountSecrets'
@@ -175,7 +176,11 @@ export async function runFormsJobSlice(admin: Admin, accountId: string, now = Da
                 const day = (doc.completed_at ?? '').slice(0, 10)
                 const fileName = `${doc.title.trim() || 'Formulario'}${day ? ` ${day}` : ''} (original PracticeHub).pdf`
                 const path = `${accountId}/${doc.patient_id}/ph-form-${submission.responseId}-${sanitizeStorageFilename(fileName)}`
-                const upload = await admin.storage.from('patient-files').upload(path, pdf, { contentType: 'application/pdf', upsert: true })
+                // Compressed on the way in, like a file uploaded in QuiroFlow: the same
+                // processing, in memory, before it is stored (it never throws; a PDF it
+                // cannot read is stored as it came).
+                const stored = (await compressPatientFile(pdf, 'application/pdf')).buffer
+                const upload = await admin.storage.from('patient-files').upload(path, stored, { contentType: 'application/pdf', upsert: true })
                 if (upload.error) throw new Error(upload.error.message)
                 const { error } = await admin.from('patient_files').insert({
                   account_id: accountId,
@@ -183,7 +188,8 @@ export async function runFormsJobSlice(admin: Admin, accountId: string, now = Da
                   external_reference: reference,
                   file_name: fileName,
                   file_type: 'application/pdf',
-                  size_bytes: pdf.length,
+                  size_bytes: stored.length,
+                  compressed_at: new Date().toISOString(),
                   storage_path: path,
                   created_at: doc.completed_at ?? undefined,
                 })

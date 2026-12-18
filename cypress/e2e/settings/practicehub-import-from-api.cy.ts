@@ -48,15 +48,18 @@ describe('Importing from PracticeHub without exporting anything', () => {
         cy.task('db:setPracticeHubConnection', { accountId: account.accountId, baseUrl })
         cy.login(account.email, account.password)
 
-        const patientsStatus = '[data-cy=import-step][data-step=patients] [data-cy=import-step-status]'
+        const patientsDone = '[data-cy=import-step][data-step=patients][data-state=done] [data-cy=import-step-status]'
         cy.visit('/settings/import?source=practicehub&step=patients&type=patients')
         cy.get('[data-cy=import-settings][data-ready=true]')
-        cy.get(patientsStatus).should('have.text', 'Nothing imported yet')
+        // Nothing imported yet: Patients is the next step, not a done one.
+        cy.get('[data-cy=import-next]').should('have.attr', 'data-step', 'patients')
+        cy.get(patientsDone).should('not.exist')
+        cy.get('[data-cy=import-panel] h2').first().should('have.text', 'Patients · PracticeHub')
         cy.get('[data-cy=ph-patients-from-api]').should('not.be.disabled').click()
         cy.contains('button', /^(Import 1, update 0|Importar 1, actualizar 0)$/).click()
         cy.contains('a', /View patients|Ver pacientes/).should('exist')
-        // The step list catches up by itself: no reload.
-        cy.get(patientsStatus).should('have.text', '1 imported')
+        // The table catches up by itself: no reload.
+        cy.get(patientsDone).should('have.text', '1')
 
         cy.task<{ external_reference: string; created_at: string; marketing_channels: string[] }[]>('db:selectRows', {
           table: 'patients',
@@ -68,13 +71,19 @@ describe('Importing from PracticeHub without exporting anything', () => {
           expect(patient.marketing_channels).to.deep.eq(['sms'])
         })
 
-        // On to the next step from the panel itself, not by hunting through
-        // the step list: Patients -> Appointment types -> Appointments. A
-        // step that has just written gets the primary button.
-        cy.get('[data-cy=import-next-step]').should('have.class', 'bg-brand').click()
-        cy.get('[data-cy=import-panel] h2').should('have.text', 'Appointment types')
-        cy.get('[data-cy=import-next-step]').should('not.have.class', 'bg-brand').click()
-        cy.get('[data-cy=import-panel] h2').should('have.text', 'Appointments')
+        // Back on the page, the next step is the one after Patients in the
+        // order a migration runs, and the rest are listed to do. The import's
+        // toast sits over the panel's cross, so it goes first, as it would
+        // for anyone closing the panel straight away.
+        cy.get('[data-cy=toast-dismiss]').click({ multiple: true })
+        cy.get('[data-cy=side-panel-close]').click()
+        cy.get('[data-cy=import-panel]').should('not.exist')
+        cy.get('[data-cy=import-next]').should('have.attr', 'data-step', 'appointment_types')
+        cy.get('[data-cy=import-next-open]').click()
+        cy.get('[data-cy=import-panel] h2').first().should('have.text', 'Appointment types · PracticeHub')
+        cy.get('[data-cy=side-panel-close]').click()
+        cy.get('[data-cy=import-step][data-step=appointments][data-state=pending] [data-cy=import-step-open]').click()
+        cy.get('[data-cy=import-panel] h2').first().should('have.text', 'Appointments · PracticeHub')
         cy.location('search').should('contain', 'type=appointments')
         // Patients read the patient list a moment ago, so this step says it
         // will reuse it...
@@ -83,7 +92,7 @@ describe('Importing from PracticeHub without exporting anything', () => {
         cy.contains('button', /^(Continue|Continuar)$/).click()
         cy.contains('button', /^(Import 1, update 0|Importar 1, actualizar 0)$/).click()
         cy.contains('a', /View calendar|Ver calendario/).should('exist')
-        cy.get('[data-cy=import-step][data-step=appointments] [data-cy=import-step-status]').should('have.text', '1 imported')
+        cy.get('[data-cy=import-step][data-step=appointments][data-state=done] [data-cy=import-step-status]').should('have.text', '1')
         // ...and did: PracticeHub was asked for its patients and
         // practitioners once, by Patients, not again by Appointments.
         cy.task<Record<string, number>>('db:practiceHubStubHits').then((hits) => {
@@ -169,10 +178,13 @@ describe('Importing from PracticeHub without exporting anything', () => {
         cy.visit('/settings/import?source=practicehub&type=general')
         cy.get('[data-cy=ph-check]').click()
         cy.get('[data-cy=ph-check-error]').should('contain.text', 'PracticeHub refused the API key')
-        // After Connection comes Sync everything, then the steps one by one.
-        cy.get('[data-cy=import-next-step]').click()
-        cy.get('[data-cy=import-panel] h2').should('have.text', 'Sync everything')
-        cy.get('[data-cy=import-next-step]').click()
+        // Sync everything is in the header, and the steps one by one below.
+        cy.get('[data-cy=side-panel-close]').click()
+        cy.get('[data-cy=import-full]').click()
+        cy.get('[data-cy=import-panel] h2').first().should('have.text', 'Sync everything · PracticeHub')
+        cy.get('[data-cy=side-panel-close]').click()
+        cy.get('[data-cy=import-next]').should('have.attr', 'data-step', 'patients')
+        cy.get('[data-cy=import-next-open]').click()
         cy.get('[data-cy=ph-patients-from-api]').click()
         cy.contains('PracticeHub refused the API key').should('be.visible')
       })

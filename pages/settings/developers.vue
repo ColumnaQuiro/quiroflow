@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import type { Tables } from '~/types/database.types'
-import { API_BASE_URL } from '~/utils/apiContract'
 import { DEV_PORTAL_ORIGIN } from '~/utils/devPortal'
+
+// Settings › Desarrolladores › API y tokens, in «lujo y simplicidad» rows
+// (canvas «Ajustes 10 · Datos, seguridad y desarrolladores», 18 Dec 2026):
+//
+//   Tokens                 one row each: name and prefix, what it can do in
+//                          words («Citas: ver y cambiar · Pacientes: ver»),
+//                          last use, expiry, and Rotar / Revocar in its ⋯.
+//   Solicitudes recientes  one line per call: when, method and path, the
+//                          status with a dot (red from 400), the token. A
+//                          line opens to its error and request id.
+//
+// «Inicio rápido» moved to the documentation, linked from the header.
 
 type ApiToken = Tables<'api_tokens'>
 type RequestLog = Tables<'api_request_logs'>
@@ -14,7 +25,7 @@ const today = useClinicToday()
 const { showToast } = useToast()
 
 // Revoked tokens too, so the log can still name what made an old call; the
-// table lists only the live ones.
+// list shows only the live ones.
 const allTokens = ref<ApiToken[]>([])
 const tokens = computed(() => allTokens.value.filter((tk) => !tk.revoked_at))
 const loading = ref(true)
@@ -23,6 +34,7 @@ const logsLoading = ref(true)
 const logsHasMore = ref(false)
 const logToken = ref('')
 const logErrorsOnly = ref(false)
+const openLog = ref<string | null>(null)
 const LOG_PAGE = 50
 
 const panelOpen = ref(false)
@@ -190,12 +202,49 @@ async function copyToken() {
   copied.value = true
 }
 
-function relativeTime(iso: string | null) {
+// What a token can do, said the way a clinic says it: one subject per
+// scope family, with its verbs joined («Citas: ver y cambiar»), in the
+// order API_SCOPES lists them.
+const SCOPE_WORDS = computed<Record<string, { subject: string; verb: string }>>(() => ({
+  'patients:read': { subject: t('Patients', 'Pacientes'), verb: t('view', 'ver') },
+  'patients:write': { subject: t('Patients', 'Pacientes'), verb: t('change', 'cambiar') },
+  'appointments:read': { subject: t('Appointments', 'Citas'), verb: t('view', 'ver') },
+  'appointments:write': { subject: t('Appointments', 'Citas'), verb: t('change', 'cambiar') },
+  'catalog:read': { subject: t('Catalogue', 'Catálogo'), verb: t('view', 'ver') },
+  'billing:read': { subject: t('Payments', 'Cobros'), verb: t('view', 'ver') },
+  'billing_history:write': { subject: t('Past payments', 'Cobros anteriores'), verb: t('import', 'importar') },
+  'clinical_history:write': { subject: t('Past clinical notes', 'Historia clínica anterior'), verb: t('import', 'importar') },
+  'leads:write': { subject: t('Leads', 'Leads'), verb: t('create', 'crear') },
+  'whatsapp:send': { subject: 'WhatsApp', verb: t('send', 'enviar') },
+  'whatsapp:webhook': { subject: 'WhatsApp', verb: t('forward webhooks', 'reenviar webhooks') },
+}))
+function scopeWords(scopes: string[]) {
+  const subjects = new Map<string, string[]>()
+  for (const scope of scopes) {
+    const words = SCOPE_WORDS.value[scope] ?? { subject: scope, verb: '' }
+    const verbs = subjects.get(words.subject) ?? []
+    if (words.verb && !verbs.includes(words.verb)) verbs.push(words.verb)
+    subjects.set(words.subject, verbs)
+  }
+  return [...subjects.entries()].map(([subject, verbs]) => (verbs.length ? `${subject}: ${joinWords(verbs)}` : subject)).join(' · ')
+}
+function joinWords(words: string[]) {
+  if (words.length < 2) return words.join('')
+  return `${words.slice(0, -1).join(', ')} ${t('and', 'y')} ${words[words.length - 1]}`
+}
+
+const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
+
+// «Hace 3 h», «Hace 2 días», «Nunca».
+function lastUsed(iso: string | null) {
   if (!iso) return t('Never', 'Nunca')
-  const diffDays = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
-  if (diffDays === 0) return t('Today', 'Hoy')
-  if (diffDays === 1) return t('Yesterday', 'Ayer')
-  return t(`${diffDays} days ago`, `hace ${diffDays} días`)
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000))
+  if (minutes < 1) return t('Just now', 'Ahora mismo')
+  if (minutes < 60) return t(`${minutes} min ago`, `Hace ${minutes} min`)
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return t(`${hours} h ago`, `Hace ${hours} h`)
+  const days = Math.floor(hours / 24)
+  return days === 1 ? t('1 day ago', 'Hace 1 día') : t(`${days} days ago`, `Hace ${days} días`)
 }
 
 function isExpired(token: ApiToken) {
@@ -210,6 +259,23 @@ function expiresSoonHours(token: ApiToken) {
   return hours > 0 && hours <= 48 ? Math.max(1, Math.round(hours)) : null
 }
 
+function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+// «Hoy, 12:41», «Ayer, 20:15», «14 dic, 09:02».
+function when(iso: string) {
+  const d = new Date(iso)
+  const time = d.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
+  const startOfToday = new Date()
+  startOfToday.setHours(0, 0, 0, 0)
+  const day = Math.floor((startOfToday.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000)
+  if (day <= 0) return t(`Today, ${time}`, `Hoy, ${time}`)
+  if (day === 1) return t(`Yesterday, ${time}`, `Ayer, ${time}`)
+  const sameYear = d.getFullYear() === new Date().getFullYear()
+  return `${d.toLocaleDateString(locale.value, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })}, ${time}`
+}
+
 // A rotated token keeps its name, so the prefix is what tells the old and
 // the new apart in the log.
 function tokenPrefix(id: string | null) {
@@ -222,156 +288,151 @@ function tokenName(id: string | null) {
   return token.revoked_at ? t(`${token.name} (revoked)`, `${token.name} (revocado)`) : token.name
 }
 
-function statusTone(status: number) {
-  if (status < 300) return 'success'
-  if (status < 500) return 'warning'
-  return 'danger'
+const tokenOptions = computed(() => [{ value: '', label: t('All tokens', 'Todos los tokens') }, ...allTokens.value.map((tk) => ({ value: tk.id, label: `${tokenName(tk.id)} · ${tk.token_prefix}…` }))])
+
+function tokenMenu(tk: ApiToken) {
+  return [
+    { label: t('Rotate', 'Rotar'), action: () => startRotate(tk), cy: 'token-rotate' },
+    { label: t('Revoke', 'Revocar'), action: () => { revoking.value = tk }, danger: true, cy: 'token-revoke' },
+  ]
 }
 
-const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01T00:00:00Z" \\
-  -H "Authorization: Bearer qf_live_..."`
+function refresh() {
+  load()
+  loadLogs()
+}
+
+const hint = 'text-[14px] text-ink-500'
+const group = 'flex items-center gap-1 text-[13px] text-ink-500'
+const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-50 touch:h-11 touch:w-11'
+const tokenGrid = 'md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_110px_110px_34px] md:items-center md:gap-x-3'
+const logGrid = 'grid grid-cols-[110px_minmax(0,1fr)_64px] items-center gap-x-3 md:grid-cols-[120px_minmax(0,1fr)_72px_minmax(0,180px)]'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <UiPageHeader :title="t('API & Tokens', 'API y tokens')">
-      <a :href="DEV_PORTAL_ORIGIN" target="_blank" rel="noopener" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">
-        {{ t('API docs', 'Documentación') }} ↗
-      </a>
-      <UiInfoTip v-if="exportsBlocked" :text="t('The API is not available during the free trial. It turns on when you subscribe.', 'Durante la prueba gratuita no se puede usar la API. Se activa al suscribirte.')" data-cy="api-trial-tip" />
-      <UiBtn variant="primary" :disabled="exportsBlocked" data-cy="token-new" @click="panelOpen = true">{{ t('New token', 'Nuevo token') }}</UiBtn>
-    </UiPageHeader>
-    <div class="flex-1 overflow-y-auto">
+    <UiPageHeader :title="t('API & Tokens', 'API y tokens')" />
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[980px] flex-1 flex-col gap-4" data-cy="developers-settings" :data-ready="loading ? undefined : 'true'">
-          <p class="text-[13.5px] text-ink-muted">
-            {{ t("Tokens let other software (n8n, a booking widget, an AI receptionist, your own scripts) read and write this clinic's data without a QuiroFlow login. Treat one like a password.", 'Los tokens permiten que otro software (n8n, un widget de reservas, un recepcionista con IA, tus propios scripts) lea y escriba los datos de esta clínica sin iniciar sesión en QuiroFlow. Trátalo como una contraseña.') }}
-          </p>
+        <div class="flex min-w-0 max-w-[900px] flex-1 flex-col gap-9" data-cy="developers-settings" :data-ready="loading ? undefined : 'true'">
+          <header class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-1 items-center gap-1">
+              <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('API & Tokens', 'API y tokens') }}</h2>
+              <UiInfoTip :text="t('A token lets another program (n8n, your website, your scripts) read and write the clinic’s data without signing in. Treat it like a password. The API is off during the free trial.', 'Un token deja que otro programa (n8n, tu web, tus scripts) lea y escriba los datos de la clínica sin iniciar sesión. Trátalo como una contraseña. Durante la prueba gratuita la API está apagada.')" />
+            </div>
+            <a :href="DEV_PORTAL_ORIGIN" target="_blank" rel="noopener" class="inline-flex h-9 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] text-ink-900 hover:border-line-controlHover touch:h-11" data-cy="api-docs-link">
+              {{ t('Documentation', 'Documentación') }}
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+            </a>
+            <UiInfoTip v-if="exportsBlocked" :text="t('The API is not available during the free trial. It turns on when you subscribe.', 'Durante la prueba gratuita no se puede usar la API. Se activa al suscribirte.')" data-cy="api-trial-tip" />
+            <UiBtn variant="primary" :disabled="exportsBlocked" data-cy="token-new" @click="panelOpen = true">{{ t('New token', 'Nuevo token') }}</UiBtn>
+          </header>
 
-          <!-- Just created: shown once -->
-          <section v-if="justCreatedToken" role="status" class="flex flex-col gap-2.5 rounded-card border border-success-border bg-success-bg px-[18px] py-4" data-cy="token-created">
-            <strong class="text-[14.5px] text-ink-900">{{ t('Copy the token now; it is not shown again.', 'Copia el token ahora; no se vuelve a mostrar.') }}</strong>
-            <div class="flex flex-col gap-2 sm:flex-row">
-              <code class="flex h-9 min-w-0 flex-1 items-center truncate rounded-ctl border border-success-border bg-surface px-3 font-mono text-[13px] text-ink-900" data-cy="token-raw">{{ justCreatedToken }}</code>
-              <UiBtn variant="primary" data-cy="token-copy" @click="copyToken">{{ copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}</UiBtn>
-              <UiBtn @click="justCreatedToken = null">{{ t('Done', 'Hecho') }}</UiBtn>
+          <!-- Just made or rotated: shown once -->
+          <section v-if="justCreatedToken" role="status" class="flex flex-col gap-2.5 border-y border-line-row py-4" data-cy="token-created">
+            <p class="text-[14.5px] text-ink-900">{{ t('Copy the token now; it is not shown again.', 'Copia el token ahora; no se vuelve a mostrar.') }}</p>
+            <div class="flex items-center gap-1.5">
+              <code class="flex h-9 min-w-0 flex-1 items-center truncate rounded-ctl bg-surface-subtle px-3 font-mono text-[13px] text-ink-900" data-cy="token-raw">{{ justCreatedToken }}</code>
+              <button type="button" :class="iconBtn" :aria-label="copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar')" :title="copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar')" data-cy="token-copy" @click="copyToken">
+                <svg v-if="copied" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+                <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a1 1 0 0 1 1-1h10" /></svg>
+              </button>
+              <UiBtn variant="ghost" data-cy="token-created-done" @click="justCreatedToken = null">{{ t('Done', 'Hecho') }}</UiBtn>
             </div>
           </section>
 
-          <section aria-labelledby="h-tokens" class="overflow-hidden rounded-card border border-line bg-surface">
-            <h2 id="h-tokens" class="px-[18px] pb-2.5 pt-4 text-[16px] font-semibold text-ink-900">{{ t('Tokens', 'Tokens') }}<span v-if="!loading"> · {{ tokens.length }}</span></h2>
-            <div v-if="loading" class="flex flex-col gap-2 border-t border-line-row p-[18px]">
-              <UiSkeleton v-for="i in 2" :key="i" class="h-4 w-full max-w-md rounded-ctlSm" />
+          <!-- Tokens -->
+          <section :aria-label="t('Tokens', 'Tokens')" data-cy="tokens">
+            <div :class="[tokenGrid, 'hidden pb-2 text-[13px] text-ink-500 md:grid']">
+              <span>{{ t('Name', 'Nombre') }}</span>
+              <span>{{ t('Can', 'Puede') }}</span>
+              <span>{{ t('Last used', 'Último uso') }}</span>
+              <span>{{ t('Expires', 'Caduca') }}</span>
+              <span />
             </div>
-            <p v-else-if="tokens.length === 0" class="border-t border-line-row px-[18px] py-8 text-center text-[13.5px] text-ink-muted">{{ t('No tokens yet. Create one for each integration, so each can be revoked on its own.', 'Aún no hay tokens. Crea uno por integración, para poder revocar cada uno por separado.') }}</p>
-            <div v-else class="overflow-x-auto">
-              <table class="w-full min-w-[640px] border-collapse">
-                <thead>
-                  <tr class="border-y border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
-                    <th class="py-2 pl-[18px] pr-3.5 font-normal">{{ t('Name', 'Nombre') }}</th>
-                    <th class="px-3.5 py-2 font-normal">{{ t('Can', 'Puede') }}</th>
-                    <th class="px-3.5 py-2 font-normal">{{ t('Last used', 'Último uso') }}</th>
-                    <th class="px-3.5 py-2 font-normal">{{ t('Expires', 'Caduca') }}</th>
-                    <th class="py-2 pr-[18px]"><span class="sr-only">{{ t('Actions', 'Acciones') }}</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="tk in tokens" :key="tk.id" class="border-b border-line-row align-middle last:border-b-0" data-cy="token-row">
-                    <td class="py-2.5 pl-[18px] pr-3.5">
-                      <div class="flex flex-col gap-0.5">
-                        <strong class="text-[14px] font-semibold text-ink-900">{{ tk.name }}</strong>
-                        <span class="tabular-nums text-[12px] text-ink-muted">{{ tk.token_prefix }}…</span>
-                        <span v-if="tk.app_name" class="text-[12px] text-ink-muted">{{ tk.app_name }}<template v-if="tk.app_contact"> · {{ tk.app_contact }}</template></span>
-                      </div>
-                    </td>
-                    <td class="px-3.5 py-2.5">
-                      <div class="flex max-w-[300px] flex-wrap gap-1">
-                        <UiPill v-for="s in tk.scopes" :key="s" tone="brand">{{ s }}</UiPill>
-                      </div>
-                    </td>
-                    <td class="whitespace-nowrap px-3.5 py-2.5 text-[13px]" :class="tk.last_used_at ? 'text-ink-700' : 'text-warning-text'">{{ relativeTime(tk.last_used_at) }}</td>
-                    <td class="whitespace-nowrap px-3.5 py-2.5 text-[13px] text-ink-muted">
-                      <UiPill v-if="isExpired(tk)" tone="danger">{{ t('Expired', 'Caducado') }}</UiPill>
-                      <span v-else-if="expiresSoonHours(tk)" class="text-warning-text" data-cy="token-expires-soon">{{ t(`in ${expiresSoonHours(tk)} h`, `en ${expiresSoonHours(tk)} h`) }}</span>
-                      <template v-else>{{ tk.expires_at ? new Date(tk.expires_at).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES'))) : t('Never', 'Nunca') }}</template>
-                    </td>
-                    <td class="whitespace-nowrap py-2.5 pr-[18px] text-right">
-                      <div class="inline-flex gap-1.5">
-                        <UiBtn size="sm" data-cy="token-rotate" @click="startRotate(tk)">{{ t('Rotate', 'Rotar') }}</UiBtn>
-                        <UiBtn size="sm" class="!border-danger-border !text-danger-text" data-cy="token-revoke" @click="revoking = tk">{{ t('Revoke', 'Revocar') }}</UiBtn>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+            <div class="border-b border-line-row">
+              <div v-if="loading" class="flex flex-col gap-2 border-t border-line-row py-4">
+                <UiSkeleton v-for="i in 2" :key="i" class="h-4 w-full max-w-md rounded-ctlSm" />
+              </div>
+              <p v-else-if="tokens.length === 0" class="border-t border-line-row py-5" :class="hint" data-cy="tokens-empty">{{ t('No tokens yet. Create one for each integration, so each can be revoked on its own.', 'Aún no hay tokens. Crea uno por integración, para poder revocar cada uno por separado.') }}</p>
+              <template v-else>
+                <div
+                  v-for="tk in tokens"
+                  :key="tk.id"
+                  :class="[tokenGrid, 'relative flex min-h-[56px] flex-col gap-1 border-t border-line-row py-2.5 pr-10 text-[14.5px] md:pr-0']"
+                  data-cy="token-row"
+                >
+                  <span class="flex min-w-0 flex-col">
+                    <span class="truncate text-ink-900">{{ tk.name }}</span>
+                    <span class="truncate text-[13px] tabular-nums text-ink-500">{{ tk.token_prefix }}…<template v-if="tk.app_name"> · {{ tk.app_name }}<template v-if="tk.app_contact"> · {{ tk.app_contact }}</template></template></span>
+                  </span>
+                  <span class="min-w-0 text-[14px] text-ink-700" data-cy="token-can">{{ scopeWords(tk.scopes) }}</span>
+                  <span class="text-[14px]" :class="tk.last_used_at ? 'text-ink-700' : 'text-ink-500'">{{ lastUsed(tk.last_used_at) }}</span>
+                  <span class="text-[14px] text-ink-700">
+                    <span v-if="isExpired(tk)" class="text-danger-text">{{ t('Expired', 'Caducado') }}</span>
+                    <span v-else-if="expiresSoonHours(tk)" class="text-warning-text" data-cy="token-expires-soon">{{ t(`in ${expiresSoonHours(tk)} h`, `en ${expiresSoonHours(tk)} h`) }}</span>
+                    <template v-else>{{ tk.expires_at ? shortDate(tk.expires_at) : t('Never', 'Nunca') }}</template>
+                  </span>
+                  <span class="absolute right-0 top-2.5 md:static">
+                    <UiMenu :label="t('Rotate or revoke', 'Rotar o revocar')" :items="tokenMenu(tk)" cy="token-menu" />
+                  </span>
+                </div>
+              </template>
             </div>
           </section>
 
-          <section aria-labelledby="h-activity" class="overflow-hidden rounded-card border border-line bg-surface">
-            <div class="flex items-start gap-4 px-[18px] pb-2.5 pt-4">
-              <div class="flex-1">
-                <h2 id="h-activity" class="text-[16px] font-semibold text-ink-900">{{ t('Recent requests', 'Solicitudes recientes') }}</h2>
-                <p class="mt-1 text-[13px] text-ink-muted">{{ t("Calls made with this clinic's tokens, newest first. Quote the request id when asking about one.", 'Llamadas hechas con los tokens de esta clínica, de la más reciente a la más antigua. Indica el id de la solicitud al preguntar por una.') }}</p>
-              </div>
-              <div class="flex gap-2">
-                <UiBtn size="sm" :disabled="exporting || logs.length === 0 || exportsBlocked" data-cy="log-export" @click="exportLogs">{{ exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV') }}</UiBtn>
-                <UiBtn size="sm" @click="load(); loadLogs()">{{ t('Refresh', 'Actualizar') }}</UiBtn>
-              </div>
+          <!-- Recent requests -->
+          <section aria-labelledby="h-requests" data-cy="api-requests">
+            <div class="flex items-center gap-2 pb-1">
+              <h3 id="h-requests" :class="[group, 'flex-1']">
+                {{ t('Recent requests', 'Solicitudes recientes') }}
+                <UiInfoTip :text="t('Calls made with the clinic’s tokens, newest first. If you ask about one, give its id.', 'Las llamadas hechas con los tokens de la clínica, de la más reciente a la más antigua. Si preguntas por una, da su id.')" />
+              </h3>
+              <button type="button" :class="iconBtn" :disabled="exporting || logs.length === 0 || exportsBlocked" :aria-label="exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV')" :title="exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV')" data-cy="log-export" @click="exportLogs">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+              </button>
+              <button type="button" :class="iconBtn" :aria-label="t('Refresh', 'Actualizar')" :title="t('Refresh', 'Actualizar')" data-cy="log-refresh" @click="refresh">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+              </button>
             </div>
-            <div class="flex flex-wrap items-center gap-3 px-[18px] pb-3" data-cy="log-filters">
-              <select v-model="logToken" :aria-label="t('Token', 'Token')" class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700" data-cy="log-token">
-                <option value="">{{ t('All tokens', 'Todos los tokens') }}</option>
-                <option v-for="tk in allTokens" :key="tk.id" :value="tk.id">{{ tokenName(tk.id) }} · {{ tk.token_prefix }}…</option>
-              </select>
-              <label class="inline-flex items-center gap-2 text-[13px] text-ink-700">
-                <input v-model="logErrorsOnly" type="checkbox" class="h-4 w-4 accent-ink-900" data-cy="log-errors-only">
+            <div class="flex flex-wrap items-center gap-4 pb-2" data-cy="log-filters">
+              <UiPlainSelect v-model="logToken" class="-ml-2.5" :label="t('Token', 'Token')" :options="tokenOptions" data-cy="log-token" />
+              <label class="inline-flex cursor-pointer items-center gap-2 text-[13.5px] text-ink-700">
+                <input v-model="logErrorsOnly" type="checkbox" class="h-4 w-4 rounded accent-ink-900" data-cy="log-errors-only">
                 {{ t('Errors only', 'Solo errores') }}
               </label>
             </div>
-            <div v-if="logsLoading" class="flex flex-col gap-2 border-t border-line-row p-[18px]">
-              <UiSkeleton v-for="i in 4" :key="i" class="h-3.5 w-full rounded-ctlSm" />
-            </div>
-            <p v-else-if="logs.length === 0" class="border-t border-line-row px-[18px] py-8 text-center text-[13.5px] text-ink-muted">{{ logToken || logErrorsOnly ? t('No requests match these filters.', 'Ninguna solicitud coincide con estos filtros.') : t('No API requests yet.', 'Todavía no hay solicitudes de API.') }}</p>
-            <div v-else class="overflow-x-auto">
-              <table class="w-full min-w-[640px] border-collapse">
-                <thead>
-                  <tr class="border-y border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
-                    <th class="py-2 pl-[18px] pr-3.5 font-normal">{{ t('When', 'Cuándo') }}</th>
-                    <th class="px-3.5 py-2 font-normal">{{ t('Request', 'Solicitud') }}</th>
-                    <th class="px-3.5 py-2 font-normal">{{ t('Result', 'Resultado') }}</th>
-                    <th class="py-2 pl-3.5 pr-[18px] font-normal">{{ t('Token', 'Token') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="log in logs" :key="log.id" class="border-b border-line-row align-top last:border-b-0">
-                    <td class="whitespace-nowrap py-2.5 pl-[18px] pr-3.5 text-[13px] text-ink-muted">{{ new Date(log.created_at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { dateStyle: 'short', timeStyle: 'short' }) }}</td>
-                    <td class="px-3.5 py-2.5">
-                      <p class="break-all font-mono text-[12.5px] text-ink-900"><strong class="font-semibold">{{ log.method }}</strong> {{ log.path }}</p>
-                      <p v-if="log.error_message" class="mt-0.5 text-[12px] leading-snug text-danger-text">{{ log.error_message }}</p>
-                      <p class="mt-0.5 font-mono text-[11.5px] text-ink-faint" data-cy="log-request-id">{{ log.request_id }}</p>
-                    </td>
-                    <td class="whitespace-nowrap px-3.5 py-2.5">
-                      <UiPill :tone="statusTone(log.status_code)">{{ log.status_code }}</UiPill>
-                      <span v-if="log.duration_ms" class="ml-1.5 text-[12px] text-ink-faint">{{ log.duration_ms }} ms</span>
-                    </td>
-                    <td class="py-2.5 pl-3.5 pr-[18px] text-[13px] text-ink-700">{{ tokenName(log.token_id) }}<span v-if="tokenPrefix(log.token_id)" class="block text-[11.5px] tabular-nums text-ink-muted">{{ tokenPrefix(log.token_id) }}…</span></td>
-                  </tr>
-                </tbody>
-              </table>
-              <div v-if="logsHasMore" class="border-t border-line-row px-[18px] py-3 text-center">
-                <UiBtn size="sm" data-cy="log-more" @click="loadLogs(true)">{{ t('Show older requests', 'Ver solicitudes anteriores') }}</UiBtn>
+            <div class="border-b border-line-row">
+              <div v-if="logsLoading" class="flex flex-col gap-2 border-t border-line-row py-4">
+                <UiSkeleton v-for="i in 4" :key="i" class="h-3.5 w-full rounded-ctlSm" />
               </div>
+              <p v-else-if="logs.length === 0" class="border-t border-line-row py-5" :class="hint" data-cy="log-empty">{{ logToken || logErrorsOnly ? t('No requests match these filters.', 'Ninguna solicitud coincide con estos filtros.') : t('No API requests yet.', 'Todavía no hay solicitudes de API.') }}</p>
+              <template v-else>
+                <div v-for="log in logs" :key="log.id" class="border-t border-line-row" data-cy="log-row" :data-status="log.status_code">
+                  <button type="button" :class="[logGrid, 'min-h-[44px] w-full py-1.5 text-left text-[14px] hover:bg-surface-subtle']" :aria-expanded="openLog === log.id" @click="openLog = openLog === log.id ? null : log.id">
+                    <span class="whitespace-nowrap text-ink-500">{{ when(log.created_at) }}</span>
+                    <span class="min-w-0 truncate font-mono text-[13px] text-ink-900">{{ log.method }} {{ log.path }}</span>
+                    <span class="inline-flex items-center gap-[7px] tabular-nums text-ink-900">
+                      <span class="h-[7px] w-[7px] rounded-full" :class="log.status_code >= 400 ? 'bg-danger-text' : 'bg-ink-900'" aria-hidden="true" />
+                      {{ log.status_code }}
+                    </span>
+                    <span class="hidden min-w-0 truncate text-ink-500 md:block">{{ tokenName(log.token_id) }}</span>
+                  </button>
+                  <div v-if="openLog === log.id" class="flex flex-col gap-1 pb-3 text-[13px] text-ink-500" data-cy="log-detail">
+                    <p v-if="log.error_message" class="text-danger-text">{{ log.error_message }}</p>
+                    <p>
+                      {{ tokenName(log.token_id) }}<template v-if="tokenPrefix(log.token_id)"> · <span class="tabular-nums">{{ tokenPrefix(log.token_id) }}…</span></template><template v-if="log.duration_ms"> · {{ log.duration_ms }} ms</template>
+                    </p>
+                    <p class="font-mono text-[12px]">{{ t('Request id', 'Id de la solicitud') }} <span data-cy="log-request-id">{{ log.request_id }}</span></p>
+                  </div>
+                </div>
+              </template>
+            </div>
+            <div v-if="logsHasMore && !logsLoading" class="pt-3">
+              <UiBtn variant="ghost" class="-ml-2.5" data-cy="log-more" @click="loadLogs(true)">{{ t('Show older requests', 'Ver solicitudes anteriores') }}</UiBtn>
             </div>
           </section>
-
-          <details class="overflow-hidden rounded-card border border-line bg-surface" :open="!loading && tokens.length === 0">
-            <summary class="cursor-pointer px-[18px] py-3.5 text-[14px] font-semibold text-ink-700 hover:bg-surface-subtle">{{ t('Quick start', 'Inicio rápido') }}</summary>
-            <div class="flex flex-col gap-2.5 px-[18px] pb-4 text-[13px] leading-snug text-ink-700">
-              <p>{{ t('Send the token as a bearer header. The base URL is the same for every clinic; the token decides which one you act for.', 'Envía el token en la cabecera Authorization. La URL base es la misma para todas las clínicas; el token decide en nombre de cuál actúas.') }}</p>
-              <pre class="overflow-x-auto rounded-ctl bg-[rgb(21,23,30)] p-3 text-[12px] text-[rgb(236,238,243)]"><code>{{ curlExample }}</code></pre>
-            </div>
-          </details>
         </div>
       </div>
     </div>

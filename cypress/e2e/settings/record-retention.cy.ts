@@ -32,17 +32,21 @@ describe('Record retention', () => {
           cy.visit('/settings/privacy')
           cy.get('[data-cy=privacy][data-ready=true]', { timeout: 20000 })
           cy.get('[data-cy=retention-row]').should('have.length', 2)
-          cy.get(`[data-cy=retention-row][data-id="${tomas.id}"]`).should('contain', 'Tomas').and('contain', '1 notes')
+          cy.get(`[data-cy=retention-row][data-id="${tomas.id}"]`).should('contain', 'Tomas').and('contain', '1 not')
 
           // Kept on, with a reason: off the list, under "Se conservan".
-          cy.get(`[data-cy=retention-row][data-id="${tomas.id}"]`).find('[data-cy=retention-keep-one]').click()
+          cy.get(`[data-cy=retention-row][data-id="${tomas.id}"]`).find('[data-cy=retention-row-menu]').click()
+          cy.get('[data-cy=retention-keep-one]').click()
           cy.get('[data-cy=retention-keep-reason]').type('Tratamiento previsible')
           cy.get('[data-cy=retention-keep-save]').click()
           cy.get('[data-cy=retention-row]').should('have.length', 1)
           cy.get('[data-cy=retention-kept-row]').should('contain', 'Tomas').and('contain', 'Tratamiento previsible')
 
-          // Anonymised, typed to confirm.
+          // Anonymised, typed to confirm. «Conservar» and «Anonimizar» only
+          // appear once a record is chosen.
+          cy.get('[data-cy=retention-selection]').should('not.exist')
           cy.get(`[data-cy=retention-row][data-id="${rosa.id}"]`).find('[data-cy=retention-select]').check()
+          cy.get('[data-cy=retention-selection]').should('contain', '1')
           cy.get('[data-cy=retention-anonymize]').click()
           cy.get('[data-cy=confirm-dialog-confirm]').should('be.disabled')
           cy.get('[data-cy=confirm-dialog] input').type('ANONIMIZAR')
@@ -64,6 +68,12 @@ describe('Record retention', () => {
           })
           // The kept one, and the recent one, are untouched.
           cy.task('db:selectRows', { table: 'visit_notes', columns: 'id', match: { appointment_id: tomas.appointmentId } }).should('have.length', 1)
+
+          // No longer kept: back on the list of records past their period.
+          cy.get(`[data-cy=retention-kept-row][data-id="${tomas.id}"]`).find('[data-cy=retention-unkeep]').click()
+          cy.get('[data-cy=retention-kept-row]').should('not.exist')
+          cy.get(`[data-cy=retention-row][data-id="${tomas.id}"]`).should('exist')
+          cy.task<{ retention_kept_until: string | null }[]>('db:selectRows', { table: 'patients', columns: 'retention_kept_until', match: { id: tomas.id } }).its('0.retention_kept_until').should('eq', null)
         })
       })
     })
@@ -106,8 +116,9 @@ describe('Record retention', () => {
         cy.get('[data-cy=consent-expiring]').should('have.length', 1).and('contain', 'Carmen Consentimiento').and('contain', 'Consentimiento de tratamiento')
         cy.get('[data-cy=consent-expiring] a').should('have.attr', 'href', `/patients/${p.id}?tab=docs`)
 
-        cy.get('[data-cy=retention-years]').clear().type('8')
-        cy.get('[data-cy=retention-years-save]').click()
+        // Saved as it changes, no Save button.
+        cy.get('[data-cy=retention-years]').clear().type('8').blur()
+        cy.get('[data-cy=settings-saved][data-state=saved]')
         cy.task<{ clinical_retention_years: number }[]>('db:selectRows', { table: 'accounts', columns: 'clinical_retention_years', match: { id: account.accountId } }).its('0.clinical_retention_years').should('eq', 8)
       })
     })

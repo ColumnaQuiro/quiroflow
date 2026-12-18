@@ -33,6 +33,7 @@
 // fixed per invoice, and patient_files is unique on (account,
 // external_reference).
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { compressPatientFile } from '~/server/utils/compressPatientFile'
 import { practiceHubWebJobStalled } from '~/server/utils/practicehubWebChain'
 import type { Database } from '~/types/database.types'
 import { getAccountSecret, setAccountSecret } from '~/server/utils/accountSecrets'
@@ -223,7 +224,11 @@ export async function runInvoicesJobSlice(admin: Admin, accountId: string, now =
               // Named for the number printed on it; filed under the invoice's number here.
               const fileName = `Factura INV-${row.number} ${practiceHubInvoiceDay(ours.created_at, timeZone)} (original PracticeHub).pdf`
               const path = `${accountId}/${ours.patient_id}/ph-invoice-${id}.pdf`
-              const upload = await admin.storage.from('patient-files').upload(path, pdf, { contentType: 'application/pdf', upsert: true })
+              // Compressed on the way in, like a file uploaded in QuiroFlow: the same
+              // processing, in memory, before it is stored (it never throws; a PDF it
+              // cannot read is stored as it came).
+              const stored = (await compressPatientFile(pdf, 'application/pdf')).buffer
+              const upload = await admin.storage.from('patient-files').upload(path, stored, { contentType: 'application/pdf', upsert: true })
               if (upload.error) throw new Error(upload.error.message)
               const { error } = await admin.from('patient_files').insert({
                 account_id: accountId,
@@ -231,7 +236,8 @@ export async function runInvoicesJobSlice(admin: Admin, accountId: string, now =
                 external_reference: reference,
                 file_name: fileName,
                 file_type: 'application/pdf',
-                size_bytes: pdf.length,
+                size_bytes: stored.length,
+                compressed_at: new Date().toISOString(),
                 storage_path: path,
                 created_at: ours.created_at,
               })

@@ -41,6 +41,14 @@ interface GoCardlessStatus {
 const gocardless = ref<GoCardlessStatus | null>(null)
 const gocardlessFailed = ref(false)
 
+// «Suscripciones que ya tenías en Stripe» (canvas «Ajustes 10», point 12,
+// 18 Dec 2026): pairing the subscriptions a clinic already charged in Stripe
+// with their patient and membership. It was a «source» in Settings › Import,
+// but it brings no patients across, and Stripe is connected here. The same
+// component, in a side panel; ?open=stripe-subscriptions opens it (the old
+// Import address redirects there).
+const pairingStripe = ref(route.query.open === 'stripe-subscriptions')
+
 // From the OAuth redirects' query strings, then stripped so a refresh does not
 // keep showing a stale result.
 const stripeError = ref(typeof route.query.stripe_error === 'string' ? route.query.stripe_error : '')
@@ -384,6 +392,14 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
               </NuxtLink>
             </div>
 
+            <div v-if="!loading && (stripeAccountId || stripeOnKeys)" :class="row" data-cy="stripe-subscriptions-row">
+              <span class="flex min-w-0 flex-1 items-center gap-1 text-[14.5px] text-ink-900">
+                {{ t('Subscriptions you already had in Stripe', 'Suscripciones que ya tenías en Stripe') }}
+                <UiInfoTip :text="t('Pairs each subscription in your Stripe account with its patient and membership, and keeps them in step from then on.', 'Empareja cada suscripción de tu cuenta de Stripe con su paciente y su membresía, y las mantiene al día a partir de entonces.')" />
+              </span>
+              <UiBtn variant="ghost" data-cy="stripe-subscriptions-open" @click="pairingStripe = true">{{ t('Pair', 'Emparejar') }}</UiBtn>
+            </div>
+
             <div v-if="showGoCardless || loading" :class="[row, 'min-h-[64px]']" data-cy="gocardless-section">
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span class="text-[14.5px] text-ink-900">GoCardless</span>
@@ -438,5 +454,8 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
       </div>
     </div>
     <SettingsSaveState :state="saveState" />
+    <UiSheet v-if="pairingStripe" :title="t('Subscriptions you already had in Stripe', 'Suscripciones que ya tenías en Stripe')" width="lg" cy="stripe-subscriptions-panel" @close="pairingStripe = false">
+      <ImportStripeSubscriptions />
+    </UiSheet>
   </div>
 </template>

@@ -64,6 +64,7 @@ interface PaymentCandidate {
 
 const stage = ref<'connect' | 'scanning' | 'preview' | 'importing' | 'done' | 'error'>('connect')
 useImportWriting(() => stage.value === 'importing')
+const beforeWrite = useImportGate()
 const phase = ref('')
 const progress = ref({ done: 0, total: 0 })
 const runError = ref('')
@@ -301,6 +302,8 @@ const previewPatients = computed(
 )
 
 async function runImport() {
+  // Sample data goes first (Settings › Import); a refusal writes nothing.
+  await beforeWrite()
   stage.value = 'importing'
   importedInvoices.value = 0
   importedPayments.value = 0

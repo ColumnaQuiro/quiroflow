@@ -159,6 +159,7 @@ type MappedUpdate = PracticeHubPatientToUpdate
 
 const stage = ref<'pick' | 'preview' | 'importing' | 'done' | 'error'>('pick')
 useImportWriting(() => stage.value === 'importing')
+const beforeWrite = useImportGate()
 const dragOver = ref(false)
 const fileError = ref('')
 const fileName = ref('')
@@ -342,6 +343,8 @@ async function insertContactNumbers(patientId: string, numbers: ContactNumber[],
 }
 
 async function runImport() {
+  // Sample data goes first (Settings › Import); a refusal writes nothing.
+  await beforeWrite()
   importing.value = true
   stage.value = 'importing'
   runError.value = ''

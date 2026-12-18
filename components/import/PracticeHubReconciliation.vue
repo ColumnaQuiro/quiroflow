@@ -23,6 +23,9 @@ import { formatMoney } from '~/utils/money'
 //            has -- imported from something since deleted, or invented
 const supabase = useSupabaseClient()
 const t = useT()
+// What it found, for Settings › Import's table: PracticeHub's count beside
+// each step's own, and why they differ.
+const emit = defineEmits<{ report: [rows: PracticeHubReconcileSummary[]] }>()
 
 const misreferenced = ref<MisreferencedPatient[]>([])
 
@@ -228,6 +231,7 @@ async function run(conn: { baseUrl: string; apiKey: string; appDetails: string }
 
     rows.value = built
     stage.value = 'report'
+    emit('report', built.map((r) => ({ key: r.key, phCount: r.phCount, missing: r.missing.length, extra: r.extra.length, leftOut: r.leftOut?.count ? r.leftOut : null })))
   } catch (err) {
     runError.value = importErrorText(err, t, { en: 'Could not read PracticeHub. Nothing was written; try again.', es: 'No se pudo leer PracticeHub. No se escribió nada; vuelve a intentarlo.' })
     stage.value = 'error'

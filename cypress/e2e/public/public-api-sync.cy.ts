@@ -187,9 +187,12 @@ describe('Public API: deleted feed, metadata filters, Postman, log export', () =
         cy.login(account.email, account.password)
         cy.visit('/settings/developers')
         cy.get('[data-cy="developers-settings"][data-ready="true"]')
-        cy.get('[data-cy="log-request-id"]').should('have.length', 2)
+        cy.get('[data-cy="log-row"]').should('have.length', 2)
         cy.get('[data-cy="log-errors-only"]').check()
-        cy.get('[data-cy="log-request-id"]').should('have.length', 1)
+        cy.get('[data-cy="log-row"]').should('have.length', 1).and('have.attr', 'data-status', '404')
+        // A line opens to its request id, the one to quote when asking about it.
+        cy.get('[data-cy="log-row"]').find('button').first().click()
+        cy.get('[data-cy="log-request-id"]').should('have.length', 1).invoke('text').should('not.be.empty')
         cy.get('[data-cy="log-export"]').should('not.be.disabled').click()
 
         const day = new Date().toISOString().slice(0, 10)

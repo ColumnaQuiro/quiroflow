@@ -34,6 +34,7 @@ const props = withDefaults(defineProps<{
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const beforeWrite = useImportGate()
 const { showToast } = useToast()
 
 type CsvRow = Record<string, string>
@@ -540,6 +541,8 @@ async function insertContactNumbers(patientId: string, numbers: ContactNumber[],
 }
 
 async function runImport() {
+  // Sample data goes first (Settings › Import); a refusal writes nothing.
+  await beforeWrite()
   importing.value = true
   stage.value = 'importing'
   runError.value = ''

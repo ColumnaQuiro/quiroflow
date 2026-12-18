@@ -91,6 +91,7 @@ function buildAppointmentUpdate(existing: ExistingAppointment, incoming: Appoint
 
 const stage = ref<'pick' | 'mapping' | 'preview' | 'importing' | 'done' | 'error'>('pick')
 useImportWriting(() => stage.value === 'importing')
+const beforeWrite = useImportGate()
 const dragOver = ref(false)
 const fileError = ref('')
 const fileName = ref('')
@@ -482,6 +483,8 @@ async function insertVisitNote(appointmentId: string, note: string | null, sourc
 }
 
 async function runImport() {
+  // Sample data goes first (Settings › Import); a refusal writes nothing.
+  await beforeWrite()
   importing.value = true
   stage.value = 'importing'
   runError.value = ''

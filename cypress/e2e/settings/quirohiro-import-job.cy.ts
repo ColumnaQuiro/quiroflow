@@ -19,7 +19,7 @@ describe('QuiroHiro import running on the server', () => {
       cy.visit('/settings/import?source=quirohiro&type=general')
       cy.get('[data-cy="qh-connected"]', { timeout: 15000 }).should('contain', 'Clínica de Prueba')
       cy.get('[data-cy="qh-token"]').should('have.value', '')
-      cy.get('[data-cy="import-source-quirohiro"]').should('contain', 'Connected')
+      cy.get('[data-cy="import-connection"][data-kind="key"] [data-cy="import-connection-status"]').should('contain', 'Connected')
 
       // Nothing has run: the clinic chooses who comes in, patients by default.
       cy.visit('/settings/import?source=quirohiro&type=full')

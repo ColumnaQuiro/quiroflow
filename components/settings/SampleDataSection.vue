@@ -1,7 +1,10 @@
 <script setup lang="ts">
-// Settings › Import › «Datos de ejemplo»: where the sample practice is loaded
-// again after deleting it (useSampleData), and deleted if the dashboard's
-// banner has been missed. The same two RPCs the onboarding and the banner use.
+// Settings › Import › «Probar antes de importar» (canvas «Ajustes 10», board
+// Importar-B0, 18 Dec 2026): shown only to a clinic that has not chosen or
+// connected a system to import from, below an «o», as the other way to start.
+// The same RPCs the onboarding and the dashboard's banner use (useSampleData).
+// Deleting is the banner's job; the first import step deletes them too
+// (pages/settings/import.vue, provideImportGate).
 const t = useT()
 const { showToast } = useToast()
 const sample = useSampleData()
@@ -45,9 +48,9 @@ async function clear() {
 </script>
 
 <template>
-  <section class="flex flex-col gap-1 border-t border-line-divider pt-5" data-cy="sample-data-section">
-    <h2 class="text-[16px] font-semibold text-ink-900">{{ t('Sample data', 'Datos de ejemplo') }}</h2>
-    <p class="max-w-[640px] text-[13.5px] text-ink-muted">
+  <section class="flex flex-col items-start gap-1.5" data-cy="sample-data-section">
+    <h2 class="text-[15px] font-medium text-ink-900">{{ t('Try before importing', 'Probar antes de importar') }}</h2>
+    <p class="max-w-[560px] text-[14px] leading-snug text-ink-500">
       <template v-if="sample.present.value">
         {{
           t(
@@ -59,34 +62,18 @@ async function clear() {
       <template v-else>
         {{
           t(
-            'Twelve invented patients with visits, payments and notes, to try QuiroFlow before your own records are in. Nothing is sent to them and no invoice is issued; you delete them in one go.',
-            'Doce pacientes inventados con citas, cobros y notas, para probar QuiroFlow antes de tener tus propios registros. No se les envía nada ni se emite ninguna factura; se borran de una vez.',
+            'Load test patients with their visits, payments and notes to get to know QuiroFlow before bringing your data. They get no messages and no invoices, and you can delete them all whenever you like.',
+            'Carga pacientes de prueba con sus citas, cobros y notas para conocer QuiroFlow antes de traer tus datos. No reciben mensajes ni generan facturas, y puedes eliminarlos todos cuando quieras.',
           )
         }}
       </template>
     </p>
-    <div class="mt-2">
-      <button
-        v-if="sample.present.value"
-        type="button"
-        class="h-9 rounded-ctl border border-line-control bg-surface px-4 text-[14px] text-ink-900 hover:bg-surface-subtle disabled:cursor-wait disabled:opacity-60"
-        data-cy="sample-data-section-clear"
-        :disabled="busy || !ready"
-        @click="confirming = true"
-      >
-        {{ t('Delete sample data', 'Borrar datos de ejemplo') }}
-      </button>
-      <button
-        v-else
-        type="button"
-        class="h-9 rounded-ctl border border-line-control bg-surface px-4 text-[14px] text-ink-900 hover:bg-surface-subtle disabled:cursor-wait disabled:opacity-60"
-        data-cy="sample-data-section-load"
-        :disabled="busy || !ready"
-        @click="load"
-      >
-        {{ busy ? t('Loading sample data…', 'Cargando datos de ejemplo…') : t('Load sample data', 'Cargar datos de ejemplo') }}
-      </button>
-    </div>
+    <UiBtn v-if="sample.present.value" class="mt-2.5" data-cy="sample-data-section-clear" :disabled="busy || !ready" @click="confirming = true">
+      {{ t('Delete sample data', 'Borrar datos de ejemplo') }}
+    </UiBtn>
+    <UiBtn v-else class="mt-2.5" data-cy="sample-data-section-load" :disabled="!ready" :loading="busy" @click="load">
+      {{ busy ? t('Loading sample data…', 'Cargando datos de ejemplo…') : t('Load sample data', 'Cargar datos de ejemplo') }}
+    </UiBtn>
 
     <UiConfirmDialog
       v-if="confirming"

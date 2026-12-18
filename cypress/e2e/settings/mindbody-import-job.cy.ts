@@ -22,7 +22,7 @@ describe('Mindbody import running on the server', () => {
       cy.get('[data-cy="mb-site"]').should('have.value', '123456')
       cy.get('[data-cy="mb-username"]').should('have.value', 'frontdesk')
       cy.get('[data-cy="mb-password"]').should('have.value', '')
-      cy.get('[data-cy="import-source-mindbody"]').should('contain', 'Connected')
+      cy.get('[data-cy="import-connection"][data-kind="web"] [data-cy="import-connection-status"]').should('contain', 'Connected')
       // Clinical notes are not in Mindbody's API, and the screen says so.
       cy.contains('No clinical notes.').should('exist')
 

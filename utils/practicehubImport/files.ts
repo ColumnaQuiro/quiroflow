@@ -160,7 +160,7 @@ const CONCURRENCY = 3
 /**
  * How long a stored file's compression is waited for. It is the same step an
  * upload takes, and a file that fails or outlasts this is imported all the
- * same: compressed_at stays empty and Settings › Files picks it up.
+ * same: compressed_at stays empty and Settings › Import compresses it in the background.
  */
 const COMPRESS_WAIT_MS = 10_000
 
@@ -290,9 +290,9 @@ export const planFileAttachments: PracticeHubStepPlanner = async (ctx, snapshot)
         if (large) return undefined
 
         // The same step an upload takes, so imported files do not pile up
-        // for Settings › Files to compress. After the file's deadline, not
+        // for Settings › Import to compress in the background. After the file's deadline, not
         // under it -- the file is stored by now, whatever compression does --
-        // and not at all when the slice is out of time: Settings › Files
+        // and not at all when the slice is out of time: Settings › Import
         // picks those up.
         return async () => {
           if (!shouldStop()) await withDeadline(() => Promise.resolve(services.compressFile(fileId)), COMPRESS_WAIT_MS).catch(() => {})

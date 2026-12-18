@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Now the Compress section of Settings > Files. Kept as a redirect for
-// bookmarks.
-definePageMeta({ redirect: '/settings/files' })
+// Compression is automatic now (see pages/settings/files.vue). Kept as a
+// redirect for bookmarks.
+definePageMeta({ redirect: '/settings/import' })
 </script>

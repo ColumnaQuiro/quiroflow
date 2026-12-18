@@ -29,6 +29,7 @@ interface Candidate extends BonoCandidate {
 
 const stage = ref<'connect' | 'loading' | 'preview' | 'applying' | 'done' | 'error'>('connect')
 useImportWriting(() => stage.value === 'applying')
+const beforeWrite = useImportGate()
 const phase = ref('')
 const progress = ref({ done: 0, total: 0 })
 const runError = ref('')
@@ -175,6 +176,8 @@ async function run(conn: { baseUrl: string; apiKey: string; appDetails: string }
 }
 
 async function applyFixes() {
+  // Sample data goes first (Settings › Import); a refusal writes nothing.
+  await beforeWrite()
   stage.value = 'applying'
   const toApply = candidates.value.filter((c) => c.status === 'pending')
   progress.value = { done: 0, total: toApply.length }

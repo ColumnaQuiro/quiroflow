@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { searchNameFilter } from '~/utils/searchText'
-// Settings > Import > Stripe > Stripe subscriptions: the subscriptions in the
+// Settings > Payments > «Suscripciones que ya tenías en Stripe»: the subscriptions in the
 // clinic's own Stripe account, made there or by another app, brought in as
 // patient memberships (server/api/stripe/subscriptions/*,
 // server/utils/stripeMembershipSync.ts).

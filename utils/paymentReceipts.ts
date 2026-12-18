@@ -26,3 +26,13 @@ export const NON_RECEIPT_METHODS: readonly string[] = ['credit', 'write_off']
 export function isReceipt(method: string): boolean {
   return !NON_RECEIPT_METHODS.includes(method)
 }
+
+/**
+ * The message shown when a payment insert is refused. Every flow that writes a
+ * payment reads its error now: they used to carry on regardless, closing the
+ * panel as if the money had been taken, or -- worse -- writing the paired
+ * account_credits row with nothing behind it.
+ */
+export function paymentRefusedMessage(error: { message?: string } | null, t: (en: string, es: string) => string): string {
+  return t('The payment could not be recorded', 'No se pudo registrar el pago') + (error?.message ? `: ${error.message}` : '.')
+}

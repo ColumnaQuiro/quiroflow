@@ -146,6 +146,10 @@ What it found, all fixed in the repository since:
   which does not exist without pg_graphql. It exposes `public` only.
 - **Realtime could not open TLS**: an empty CA path, then a CA file its non-root
   user could not read. It now verifies RDS with AWS's public bundle.
+- **Every API call from a browser failed** ("Failed to fetch") while curl saw
+  200: Caddy set `Access-Control-Allow-Origin` before proxying and the
+  service added its own, and a browser refuses `*, *`. Caddy now sets it
+  deferred (`header >…`), replacing the service's.
 - **Nothing reached the vault account.** CDK grants nothing to a replication
   role it is handed, so every object went to `FAILED`. The role has its
   permissions now; objects that failed before need an S3 Batch Replication job

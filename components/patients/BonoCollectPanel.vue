@@ -88,7 +88,8 @@ async function submit() {
   emit('recorded', !!problem)
 }
 
-// Ties each visible <label> to the field under it (for/id).
+// Ties each visible <label> to the field under it (for/id). The ids end in
+// the bono's id, as they did on the tab: the specs find a bono's field by it.
 const fieldId = useId()
 </script>
 
@@ -96,12 +97,12 @@ const fieldId = useId()
   <div class="mt-2.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5">
     <div class="flex flex-wrap items-end gap-2">
       <div>
-        <label :for="`${fieldId}-collectAmount`" class="block text-[11px] text-ink-muted">{{ t('Amount', 'Importe') }}</label>
-        <input :id="`${fieldId}-collectAmount`" v-model="amount" type="number" step="0.01" min="0" class="bg-surface mt-0.5 w-28 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
+        <label :for="`${fieldId}-collectAmount-${purchase.id}`" class="block text-[11px] text-ink-muted">{{ t('Amount', 'Importe') }}</label>
+        <input :id="`${fieldId}-collectAmount-${purchase.id}`" v-model="amount" type="number" step="0.01" min="0" class="bg-surface mt-0.5 w-28 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
       </div>
       <div>
-        <label :for="`${fieldId}-collectMethod`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-        <select :id="`${fieldId}-collectMethod`" v-model="method" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
+        <label :for="`${fieldId}-collectMethod-${purchase.id}`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
+        <select :id="`${fieldId}-collectMethod-${purchase.id}`" v-model="method" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
           <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
           <option value="credit" :disabled="spendableCreditCents <= 0">
             {{ t('Credit on account', 'Crédito en cuenta') }}
@@ -110,8 +111,8 @@ const fieldId = useId()
         </select>
       </div>
       <div>
-        <label :for="`${fieldId}-collectDate`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-        <input :id="`${fieldId}-collectDate`" v-model="date" type="date" :max="todayPaymentDate()" data-cy="bono-collect-date" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
+        <label :for="`${fieldId}-collectDate-${purchase.id}`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
+        <input :id="`${fieldId}-collectDate-${purchase.id}`" v-model="date" type="date" :max="todayPaymentDate()" data-cy="bono-collect-date" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
       </div>
       <UiBtn size="sm" variant="primary" :disabled="collecting" @click="submit">
         {{ collecting ? t('Recording…', 'Registrando…') : t('Record payment', 'Registrar pago') }}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EXTREMITY_LEVELS, SPINE_LEVELS, hasSide, listingSummary, sideLettersFor, sideText, toggleListing, type Listings } from '../../utils/spinalListings'
+import { EXTREMITY_LEVELS, SPINE_LEVELS, hasSide, levelWithSide, listingSummary, sideLettersFor, sideText, toggleListing, type Listings } from '../../utils/spinalListings'
 
 // Spinal listings for one visit (visit_listings): a grid of segments, tap L
 // or R (I / D in Spanish), saved as you tap. Shows what was listed on the
@@ -88,12 +88,12 @@ function commit(next: Listings) {
 function copyPrevious() {
   if (previous.value) setAll(previous.value.listings)
 }
-/** Tapping an inline chip: off -> left -> right -> both -> off. */
+/** Tapping an inline chip: off -> left -> right -> both -> off. One marked with no side (imported) goes to left. */
 function cycle(level: string) {
   if (!props.editable) return
   const now = listings.value[level]
   const next = { ...listings.value }
-  if (!now) next[level] = 'L'
+  if (!now || now === 'X') next[level] = 'L'
   else if (now === 'L') next[level] = 'R'
   else if (now === 'R') next[level] = 'B'
   else delete next[level]
@@ -106,9 +106,10 @@ defineExpose({ setAll, copyPrevious, canCopyPrevious })
 const letters = computed(() => sideLettersFor(t))
 const summary = computed(() => listingSummary(listings.value, extremityName, letters.value))
 const prevSummary = computed(() => (previous.value ? listingSummary(previous.value.listings, extremityName, letters.value) : ''))
-// What this segment was last time, beside it: "antes I/D".
+// What this segment was last time, beside it: "antes I/D", or "antes sin lado".
 const prevSide = (level: string) => {
   const v = previous.value?.listings[level]
+  if (v === 'X') return t('no side', 'sin lado')
   return v ? sideText(v, letters.value) : ''
 }
 const prevDay = computed(() => (previous.value ? new Date(previous.value.day).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }) : ''))
@@ -119,11 +120,11 @@ const GROUPS = computed(() => [
 ])
 function chipLabel(level: string, name = level) {
   const v = listings.value[level]
-  return v ? `${name} ${sideText(v, letters.value)}` : name
+  return v ? levelWithSide(name, v, letters.value) : name
 }
 function chipTitle(level: string, name = level) {
   const v = listings.value[level]
-  const now = v === 'L' ? t('left', 'izquierda') : v === 'R' ? t('right', 'derecha') : v === 'B' ? t('both sides', 'ambos lados') : t('not listed', 'sin listar')
+  const now = v === 'L' ? t('left', 'izquierda') : v === 'R' ? t('right', 'derecha') : v === 'B' ? t('both sides', 'ambos lados') : v === 'X' ? t('adjusted, no side', 'ajustado, sin lado') : t('not listed', 'sin listar')
   const before = prevSide(level)
   return [`${name}: ${now}`, before ? t(`last time ${before}`, `la última vez ${before}`) : '', props.editable ? t('Tap to change the side', 'Pulsa para cambiar el lado') : ''].filter(Boolean).join(' · ')
 }
@@ -205,8 +206,9 @@ const sideBtn = (on: boolean) =>
       <div class="grid grid-cols-1 gap-x-6 gap-y-1" :class="narrow ? '' : 'sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-[repeat(15,minmax(0,auto))]'">
         <div v-for="level in SPINE_LEVELS" :key="level" class="flex items-center gap-1.5" :data-cy="`listing-${level}`">
           <button type="button" :class="sideBtn(hasSide(listings, level, 'L'))" :aria-pressed="hasSide(listings, level, 'L')" :aria-label="`${level} ${t('left', 'izquierda')}`" :disabled="!editable" data-cy="listing-L" @click="tap(level, 'L')">{{ letters.L }}</button>
-          <span class="w-14 text-center text-[12.5px] font-normal text-ink-800">{{ level }}</span>
+          <span class="w-14 text-center text-[12.5px]" :class="listings[level] === 'X' ? 'font-semibold text-ink-900' : 'font-normal text-ink-800'">{{ level }}</span>
           <button type="button" :class="sideBtn(hasSide(listings, level, 'R'))" :aria-pressed="hasSide(listings, level, 'R')" :aria-label="`${level} ${t('right', 'derecha')}`" :disabled="!editable" data-cy="listing-R" @click="tap(level, 'R')">{{ letters.R }}</button>
+          <span v-if="listings[level] === 'X'" class="text-[11px] text-ink-700" data-cy="listing-no-side">{{ t('adjusted, no side', 'ajustado, sin lado') }}</span>
           <span v-if="prevSide(level)" class="text-[11px] text-ink-faint" :title="t('Last visit', 'Visita anterior')" data-cy="listing-prev">{{ t('before', 'antes') }} {{ prevSide(level) }}</span>
         </div>
       </div>
@@ -217,8 +219,9 @@ const sideBtn = (on: boolean) =>
       <div v-if="showExtremities" class="mt-1.5 grid grid-cols-1 gap-x-6 gap-y-1" :class="narrow ? '' : 'sm:grid-cols-2'">
         <div v-for="level in EXTREMITY_LEVELS" :key="level" class="flex items-center gap-1.5" :data-cy="`listing-${level}`">
           <button type="button" :class="sideBtn(hasSide(listings, level, 'L'))" :aria-pressed="hasSide(listings, level, 'L')" :aria-label="`${extremityName(level)} ${t('left', 'izquierda')}`" :disabled="!editable" data-cy="listing-L" @click="tap(level, 'L')">{{ letters.L }}</button>
-          <span class="w-20 text-center text-[12.5px] font-normal text-ink-800">{{ extremityName(level) }}</span>
+          <span class="w-20 text-center text-[12.5px]" :class="listings[level] === 'X' ? 'font-semibold text-ink-900' : 'font-normal text-ink-800'">{{ extremityName(level) }}</span>
           <button type="button" :class="sideBtn(hasSide(listings, level, 'R'))" :aria-pressed="hasSide(listings, level, 'R')" :aria-label="`${extremityName(level)} ${t('right', 'derecha')}`" :disabled="!editable" data-cy="listing-R" @click="tap(level, 'R')">{{ letters.R }}</button>
+          <span v-if="listings[level] === 'X'" class="text-[11px] text-ink-700" data-cy="listing-no-side">{{ t('adjusted, no side', 'ajustado, sin lado') }}</span>
         </div>
       </div>
       <p v-if="saveError" role="alert" class="mt-2 text-[12.5px] text-danger-text">{{ saveError }}</p>

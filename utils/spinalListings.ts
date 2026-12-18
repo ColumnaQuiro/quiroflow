@@ -3,8 +3,13 @@ import { composeVisitNote, parseVisitNote, visitNoteEditSections } from './visit
 // Spinal listings (visit_listings.listings): which segments were adjusted
 // on a visit and on which side. A map from level to "L", "R" or "B" (both);
 // a level that is not in the map was not listed.
+//
+// "X" is a segment marked as adjusted with no side recorded. Some programs
+// chart it that way -- Pure Chiro Notes marks a segment with one tap and no
+// side -- and a note imported from one has nothing truthful to put in L, R or
+// B. It reads as the level alone ("C4"); choosing a side replaces it.
 
-export type ListingSide = 'L' | 'R' | 'B'
+export type ListingSide = 'L' | 'R' | 'B' | 'X'
 export type Listings = Record<string, ListingSide>
 
 export const SPINE_LEVELS = [
@@ -17,11 +22,11 @@ export const EXTREMITY_LEVELS = ['TMJ', 'Shoulder', 'Elbow', 'Wrist', 'Hand', 'R
 
 const ORDER = [...SPINE_LEVELS, ...EXTREMITY_LEVELS] as string[]
 
-/** Tapping a side: on if off, off if it was the only one, the other kept with "both". */
+/** Tapping a side: on if off (or marked with no side), off if it was the only one, the other kept with "both". */
 export function toggleListing(listings: Listings, level: string, side: 'L' | 'R'): Listings {
   const now = listings[level]
   const next = { ...listings }
-  if (!now) next[level] = side
+  if (!now || now === 'X') next[level] = side
   else if (now === side) delete next[level]
   else if (now === 'B') next[level] = side === 'L' ? 'R' : 'L'
   else next[level] = 'B'
@@ -39,17 +44,27 @@ export const SIDES_EN: SideLetters = { L: 'L', R: 'R' }
 export function sideLettersFor(t: (en: string, es: string) => string): SideLetters {
   return { L: t('L', 'I'), R: t('R', 'D') }
 }
+/** "L", "R", "L/R" -- and "" for a segment marked with no side. */
 export function sideText(side: ListingSide, letters: SideLetters = SIDES_EN): string {
+  if (side === 'X') return ''
   return side === 'B' ? `${letters.L}/${letters.R}` : letters[side]
 }
 
-/** "C5 R · T4 L · L5 L/R" (or "C5 D · T4 I · L5 I/D"), head to foot, then the extremities. */
+/** The level with its side after it, or alone when no side was recorded: "C5 R", "C4". */
+export function levelWithSide(name: string, side: ListingSide, letters: SideLetters = SIDES_EN): string {
+  const s = sideText(side, letters)
+  return s ? `${name} ${s}` : name
+}
+
+const LISTED: readonly unknown[] = ['L', 'R', 'B', 'X'] satisfies ListingSide[]
+
+/** "C1 · C5 R · T4 L · L5 L/R" (or "C1 · C5 D · T4 I · L5 I/D"), head to foot, then the extremities. */
 export function listingSummary(listings: Listings | null | undefined, extremityName: (level: string) => string = (l) => l, letters: SideLetters = SIDES_EN): string {
   if (!listings) return ''
   return Object.keys(listings)
-    .filter((k) => listings[k] === 'L' || listings[k] === 'R' || listings[k] === 'B')
+    .filter((k) => LISTED.includes(listings[k]))
     .sort((a, b) => (ORDER.indexOf(a) === -1 ? 999 : ORDER.indexOf(a)) - (ORDER.indexOf(b) === -1 ? 999 : ORDER.indexOf(b)))
-    .map((k) => `${(EXTREMITY_LEVELS as readonly string[]).includes(k) ? extremityName(k) : k} ${sideText(listings[k]!, letters)}`)
+    .map((k) => levelWithSide((EXTREMITY_LEVELS as readonly string[]).includes(k) ? extremityName(k) : k, listings[k]!, letters))
     .join(' · ')
 }
 

@@ -18,7 +18,13 @@ type Webhook = Tables<'webhooks'>
 // status, response_status, attempts, last_error and delivered_at came with
 // the HTTP outbox; the generated types predate them. Null on every delivery
 // pg_net sent, which never reported back.
-type Delivery = Tables<'webhook_deliveries'> & {
+// Spelled out rather than Tables<'webhook_deliveries'> & {...}: the Json
+// payload in a ref'd intersection is too deep for vue-tsc in the template.
+type Delivery = {
+  id: string
+  created_at: string
+  event_type: string
+  payload: unknown
   status?: 'pending' | 'done' | 'failed' | null
   response_status?: number | null
   last_error?: string | null

@@ -997,6 +997,12 @@ const dialCode = ref('ES')
 const selectedCountry = computed(() => COUNTRIES_BY_NAME.find((c) => c.code === dialCode.value))
 const phoneNumber = ref('')
 const note = ref('')
+// US clinics only: the patient's agreement to appointment texts, kept on
+// their record by book.post.ts (patients.sms_consent_at). Unticked to start
+// and never required -- carriers refuse consent that was pre-ticked or made a
+// condition of booking. Its wording and the two pages it links to
+// (pages/sms/[slug]/[kind].vue) are what toll-free verification is shown.
+const smsConsent = ref(false)
 // The contact fields' labels, shared by the booking form and the class waitlist.
 const FIELD = {
   firstName: { es: 'Nombre', en: 'First name', fr: 'Prénom' },
@@ -1060,6 +1066,7 @@ async function submitBooking() {
         gift_code: giftChecked.value?.ok ? giftCode.value.trim() : undefined,
         // Kept on a new patient as their preferred_language (book.post.ts).
         language: lang.value,
+        sms_consent: bookingRegion.value === 'us' && smsConsent.value ? true : undefined,
       },
     })
   } catch (err: any) {
@@ -1883,6 +1890,15 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                   <p v-if="phoneError" :id="`${fieldId}-phone-error`" role="alert" class="mt-1 text-sm text-danger-text">{{ phoneError }}</p>
                 </div>
               </div>
+              <label v-if="bookingRegion === 'us'" class="mt-4 flex items-start gap-2.5 text-[13px] leading-snug text-ink-700" data-cy="booking-sms-consent">
+                <input v-model="smsConsent" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-ink-900" />
+                <span>
+                  {{ say({ es: `Quiero recibir por SMS las confirmaciones y recordatorios de mis citas de ${info.account.name}. Unos 2 mensajes por cita. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja o HELP para pedir ayuda. Es opcional.`, en: `Text me appointment confirmations and reminders from ${info.account.name}. About 2 messages per appointment. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Optional.`, fr: `Je souhaite recevoir par SMS les confirmations et rappels de mes rendez-vous chez ${info.account.name}. Environ 2 messages par rendez-vous. Des frais de messagerie et de données peuvent s’appliquer. Répondez STOP pour vous désabonner, HELP pour obtenir de l’aide. Facultatif.` }) }}
+                  <a :href="`/sms/${slug}/terms`" target="_blank" rel="noopener" class="text-ink-900 underline underline-offset-2">{{ say({ es: 'Condiciones', en: 'Terms', fr: 'Conditions' }) }}</a>
+                  ·
+                  <a :href="`/sms/${slug}/privacy`" target="_blank" rel="noopener" class="text-ink-900 underline underline-offset-2">{{ say({ es: 'Privacidad', en: 'Privacy', fr: 'Confidentialité' }) }}</a>
+                </span>
+              </label>
               <div class="mt-4">
                 <label :for="`${fieldId}-note`" :class="LABEL_CLASS">{{ say({ es: 'Notas', en: 'Notes', fr: 'Remarques' }) }}</label>
                 <textarea :id="`${fieldId}-note`" v-model="note" rows="3" :placeholder="say({ es: '¿Algo que quiera que sepamos?', en: 'Anything you would like us to know?', fr: 'Quelque chose que vous souhaitez nous dire ?' })" :class="FIELD_CLASS" class="!h-auto py-2"></textarea>

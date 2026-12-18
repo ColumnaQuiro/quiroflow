@@ -312,6 +312,9 @@ export default defineNuxtConfig({
         // A clinic's gift voucher page: bought by someone with no QuiroFlow
         // login, like the booking page.
         '/regalo/**',
+        // A US clinic's text-message terms and privacy policy (pages/sms),
+        // read by carriers' reviewers and patients with no login.
+        '/sms/**',
         // The front-desk check-in portal: a tablet with no QuiroFlow session,
         // gated by its location's link (pages/check-in).
         '/check-in/**',

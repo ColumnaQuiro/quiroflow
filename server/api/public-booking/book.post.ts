@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
   // gift_code and language are ours, not the function's: a gift voucher to
   // redeem onto the patient once the booking has made or found them, and the
   // language the page was in (both below).
-  const { gift_code: giftCode, language, ...body } = (await readBody<BookingArgs & { gift_code?: string; language?: string }>(event)) ?? ({} as BookingArgs)
+  const { gift_code: giftCode, language, sms_consent: smsConsent, ...body } = (await readBody<BookingArgs & { gift_code?: string; language?: string; sms_consent?: boolean }>(event)) ?? ({} as BookingArgs)
   if (!body?.p_account_slug) {
     throw createError({ statusCode: 400, statusMessage: 'p_account_slug is required' })
   }
@@ -60,6 +60,14 @@ export default defineEventHandler(async (event) => {
     await recordBookingLanguage(serverSupabaseServiceRole<Database>(event), result.appointment_id, language)
   } catch (err) {
     console.error('[public-booking] booking language not recorded', result.appointment_id, err)
+  }
+
+  if (smsConsent === true) {
+    try {
+      await recordSmsConsent(service, result.appointment_id)
+    } catch (err) {
+      console.error('[public-booking] SMS consent not recorded', result.appointment_id, err)
+    }
   }
 
   try {
@@ -134,6 +142,23 @@ async function recordBookingLanguage(service: ReturnType<typeof serverSupabaseSe
   if (!createdByThisBooking && patient.preferred_language) return
   if (patient.preferred_language === language) return
   await service.from('patients').update({ preferred_language: language }).eq('id', appt.patient_id)
+}
+
+// The booking page's "Text me appointment confirmations and reminders" box,
+// ticked (pages/book/[slug].vue). Kept on whoever the booking is for, new or
+// found: unlike the language above, this is something the patient said just
+// now, in so many words. An earlier agreement keeps its own date and source.
+// Only for a US clinic -- the box is not shown anywhere else, and a request
+// that sends it anyway records nothing.
+async function recordSmsConsent(service: ReturnType<typeof serverSupabaseServiceRole<Database>>, appointmentId: string) {
+  const { data: appt } = await service.from('appointments').select('account_id, patient_id, accounts(region)').eq('id', appointmentId).maybeSingle()
+  const region = (appt as unknown as { accounts: { region: string | null } | null } | null)?.accounts?.region
+  if (!appt?.patient_id || region !== 'us') return
+  await service
+    .from('patients')
+    .update({ sms_consent_at: new Date().toISOString(), sms_consent_source: 'booking' })
+    .eq('id', appt.patient_id)
+    .is('sms_consent_at', null)
 }
 
 async function redeemGiftAtBooking(event: Parameters<typeof serverSupabaseServiceRole>[0], appointmentId: string, code: string) {

@@ -16,6 +16,12 @@ const props = defineProps<{
   answerSources?: { key: string; label: string; form: string }[]
 }>()
 const isNote = computed(() => props.kind === 'note')
+// A US clinic's tick box can record the patient's agreement to appointment
+// texts (patients.sms_consent_at, set by the patient_docs trigger in
+// 20261217205801_patient_sms_consent.sql when the form is completed). Not in
+// LINKABLE_PATIENT_FIELDS: that list is text columns save_public_patient_doc
+// writes, and this is a tick box nothing writes back into the form.
+const offersSmsConsentLink = computed(() => useAccountStore().region === 'us')
 const emit = defineEmits<{ 'update:fields': [DocField[]] }>()
 const t = useT()
 
@@ -85,6 +91,7 @@ const LINKABLE_FIELD_LABELS = computed<Record<string, string>>(() => ({
   occupation: t('Occupation', 'Ocupación'),
   gender: t('Gender', 'Género'),
   emergency_contact: t('Emergency contact', 'Contacto de emergencia'),
+  sms_consent: t('Agrees to text messages', 'Acepta recibir SMS'),
 }))
 
 // Build mode: which field's settings are open. One at a time; a field just
@@ -482,6 +489,18 @@ const fieldId = useId()
               >
                 <option value="">{{ t("Don't link to a patient field", 'No vincular a un campo del paciente') }}</option>
                 <option v-for="f in LINKABLE_PATIENT_FIELDS" :key="f.key" :value="f.key">{{ t('Link to', 'Vincular a') }}: {{ LINKABLE_FIELD_LABELS[f.key] }}</option>
+              </select>
+            </div>
+
+            <div v-if="field.type === 'checkbox' && !isNote && offersSmsConsentLink">
+              <select
+                :value="field.patientField ?? ''"
+                class="h-8 max-w-[300px] rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
+                data-cy="doc-field-sms-consent-link"
+                @change="update(i, { patientField: ($event.target as HTMLSelectElement).value || undefined })"
+              >
+                <option value="">{{ t("Don't link to a patient field", 'No vincular a un campo del paciente') }}</option>
+                <option value="sms_consent">{{ t('Link to', 'Vincular a') }}: {{ LINKABLE_FIELD_LABELS.sms_consent }}</option>
               </select>
             </div>
 

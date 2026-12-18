@@ -194,3 +194,43 @@ test('the vault names prod as an account narrowed to the replication role, so it
     })
   }
 })
+
+test('the deploy role trusts the immutable GitHub subject this repository signs with, for main and tags only', () => {
+  const role = Object.values(t.prod.findResources('AWS::IAM::Role'))
+    .find((r) => r.Properties.RoleName === 'quiroflow-prod-github-deploy')
+  assert.ok(role, 'the deploy role exists')
+  const subjects = role.Properties.AssumeRolePolicyDocument.Statement[0].Condition.StringLike['token.actions.githubusercontent.com:sub']
+  assert.deepEqual([...subjects].sort(), [
+    'repo:ColumnaQuiro/quiroflow:ref:refs/heads/main',
+    'repo:ColumnaQuiro/quiroflow:ref:refs/tags/*',
+    'repo:ColumnaQuiro@124619784/quiroflow@1338573834:ref:refs/heads/main',
+    'repo:ColumnaQuiro@124619784/quiroflow@1338573834:ref:refs/tags/*',
+  ])
+})
+
+test('deploy.sh exports the release pin after infra.env, so compose runs the release image and not :latest', async () => {
+  const { hostUserData } = await import('../lib/host-bootstrap')
+  const script = hostUserData()
+  const infra = script.indexOf('source ./infra.env')
+  const pin = script.indexOf('source ./release.env')
+  const up = script.indexOf('compose up -d')
+  assert.ok(infra > 0 && pin > infra && up > pin, 'release.env is exported after infra.env and before compose up')
+  // Realtime is not root, so the CA bundle it verifies RDS with stays readable.
+  const ca = script.indexOf('chmod 644 rds-ca-global.pem')
+  assert.ok(ca > script.indexOf('aws s3 sync') && ca < up, 'the CA bundle is made readable after the sync and before compose up')
+})
+
+test('the replication role may read prod versions and write them into both vault buckets', () => {
+  const actions = Object.values(t.prod.findResources('AWS::IAM::Policy'))
+    .filter((p) => JSON.stringify(p.Properties.Roles).includes('ReplicationRole'))
+    .flatMap((p) => p.Properties.PolicyDocument.Statement)
+  const allowed = (action: string, resource: string) => actions.some((s) =>
+    [s.Action].flat().includes(action) && JSON.stringify(s.Resource).includes(resource))
+  for (const a of ['s3:GetReplicationConfiguration', 's3:ListBucket']) assert.ok(allowed(a, 'StorageBucket') && allowed(a, 'BackupsBucket'), a)
+  for (const a of ['s3:GetObjectVersionForReplication', 's3:GetObjectVersionAcl', 's3:GetObjectVersionTagging', 's3:GetObjectRetention']) {
+    assert.ok(allowed(a, 'StorageBucket') && allowed(a, 'BackupsBucket'), a)
+  }
+  for (const a of ['s3:ReplicateObject', 's3:ObjectOwnerOverrideToBucketOwner']) {
+    assert.ok(allowed(a, `quiroflow-vault-storage-${ORG.backupsAccount}/*`) && allowed(a, `quiroflow-vault-backups-${ORG.backupsAccount}/*`), a)
+  }
+})

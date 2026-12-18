@@ -21,7 +21,7 @@ import {
   aws_ssm as ssm,
 } from 'aws-cdk-lib'
 import type { Construct } from 'constructs'
-import { ALARM_EMAIL, DATABASE, DOMAINS, GITHUB_REPO, HOST, NAMES, ORG } from './config'
+import { ALARM_EMAIL, DATABASE, DOMAINS, GITHUB_OIDC_SUBJECTS, GITHUB_REPO, HOST, NAMES, ORG } from './config'
 import { CRON_JOBS, cronMessage, toEventBridgeCron } from './crons'
 import { Edge } from './edge'
 import { hostUserData } from './host-bootstrap'
@@ -144,12 +144,32 @@ export class ProdStack extends Stack {
       lifecycleRules: [{ id: 'old-versions', noncurrentVersionExpiration: Duration.days(30) }],
     })
 
-    // S3 needs these on top of the grants CDK adds for replication, because
-    // the vault buckets have Object Lock.
+    // Everything replication needs, granted here because CDK grants nothing
+    // to a replication role it is handed (it only does so for one it creates
+    // itself). With only the Object Lock pair below, every object went to
+    // ReplicationStatus FAILED, silently: the source bucket still works.
+    const sources = [storageBucket, backupsBucket]
+    const vaults = [NAMES.vaultStorageBucket, NAMES.vaultBackupsBucket]
     replicationRole.addToPolicy(
       new iam.PolicyStatement({
-        actions: ['s3:GetObjectRetention', 's3:GetObjectLegalHold'],
-        resources: [storageBucket.arnForObjects('*'), backupsBucket.arnForObjects('*')],
+        actions: ['s3:GetReplicationConfiguration', 's3:ListBucket'],
+        resources: sources.map((b) => b.bucketArn),
+      }),
+    )
+    replicationRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: [
+          's3:GetObjectVersionForReplication', 's3:GetObjectVersionAcl', 's3:GetObjectVersionTagging',
+          // The vault buckets have Object Lock.
+          's3:GetObjectRetention', 's3:GetObjectLegalHold',
+        ],
+        resources: sources.map((b) => b.arnForObjects('*')),
+      }),
+    )
+    replicationRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:ReplicateObject', 's3:ReplicateDelete', 's3:ReplicateTags', 's3:ObjectOwnerOverrideToBucketOwner'],
+        resources: vaults.map((name) => `arn:aws:s3:::${name}/*`),
       }),
     )
 
@@ -425,7 +445,7 @@ export class ProdStack extends Stack {
       assumedBy: new iam.WebIdentityPrincipal(github.oidcProviderArn, {
         StringEquals: { 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com' },
         StringLike: {
-          'token.actions.githubusercontent.com:sub': [`repo:${GITHUB_REPO}:ref:refs/tags/*`, `repo:${GITHUB_REPO}:ref:refs/heads/main`],
+          'token.actions.githubusercontent.com:sub': GITHUB_OIDC_SUBJECTS.flatMap((s) => [`${s}:ref:refs/tags/*`, `${s}:ref:refs/heads/main`]),
         },
       }),
     })

@@ -262,7 +262,7 @@ jobs:
           if [ -z "$IMAGE" ]; then echo "::error::The image job gave no image."; exit 1; fi
           bundle="$RUNNER_TEMP/compose"
           mkdir -p "$bundle"
-          cp infra/docker/compose.yaml infra/docker/Caddyfile "$bundle/"
+          cp infra/docker/compose.yaml infra/docker/Caddyfile infra/docker/rds-ca-global.pem "$bundle/"
           # The nightly pg_dump (PR #1725): its script, units and installer,
           # which deploy.sh runs.
           if [ -d infra/docker/backup ]; then

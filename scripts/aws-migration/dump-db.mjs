@@ -64,6 +64,21 @@ const schemaList = SCHEMAS.map(quoteLiteral).join(', ')
 const majorOf = v => Math.floor(Number(v) / 10000)
 const PLACEHOLDER_MARK = 'quiroflow aws-migration placeholder: dropped after the restore'
 
+// Per-role settings (ALTER ROLE ... SET) are not in a schema dump, and the
+// stack needs them: GoTrue finds its tables through supabase_auth_admin's
+// search_path=auth (without it, it tries to create auth's schema_migrations
+// in public and stops), Storage through supabase_storage_admin's, and the API
+// roles carry their statement timeouts. Copied for these roles only.
+const SETTINGS_ROLES = ['anon', 'authenticated', 'service_role', 'authenticator',
+  'supabase_auth_admin', 'supabase_storage_admin', 'postgres']
+// Not carried: Supabase's own preload libraries (supautils, safeupdate) do
+// not exist on RDS; log_* settings are its logging choices, not ours; and
+// app.settings.* is Supabase's legacy jwt_exp, which nothing here reads and
+// RDS refuses ("permission denied to set parameter").
+const SKIPPED_SETTINGS = /^(session_preload_libraries|log_|app\.settings\.)/
+// List-valued settings go in as written; quoting would make them one element.
+const LIST_SETTINGS = new Set(['search_path'])
+
 console.log(`dump-db: phase ${phase}${dryRun ? ' (dry run: nothing is changed)' : ''}`)
 console.log(`  work directory ${dir}; client tools from ${pgToolsDescription()}\n`)
 
@@ -101,6 +116,12 @@ async function inspectSource(url) {
                                          union select typnamespace, typowner from pg_type) x
                                    join pg_namespace n on n.oid = x.ns
                                    where n.nspname in (${schemaList})) o),
+      'role_settings', (select coalesce(json_agg(json_build_object('role', r.rolname, 'setting', c) order by r.rolname), '[]'::json)
+                        from pg_roles r, unnest(r.rolconfig) c
+                        where r.rolname in (${SETTINGS_ROLES.map(quoteLiteral).join(', ')})),
+      'database_settings', (select coalesce(json_agg(c), '[]'::json)
+                            from pg_db_role_setting s join pg_database d on d.oid = s.setdatabase, unnest(s.setconfig) c
+                            where s.setrole = 0 and d.datname = current_database()),
       'auth_schema_version', (select max(version) from auth.schema_migrations),
       'storage_schema_version', (select max(id) from storage.migrations),
       'mfa_secret_shapes', (select json_object_agg(shape, n) from (
@@ -254,6 +275,8 @@ async function restore(url, dumpedFacts) {
   }
   console.log(`  extensions: ${plan.extensions.map(e => `${e.name} (${e.schema})`).join(', ')}`)
   console.log(`  Realtime publication: ${facts.publication.length} tables`)
+  const settings = settingsSql(facts, target)
+  console.log(`  role and database settings: ${settings.length}${settings.skipped ? ` (${settings.skipped} not carried)` : ''}`)
   const sqlJobs = facts.cron_jobs.filter(j => !j.calls_http)
   console.log(`  pg_cron: ${plan.cronOnTarget ? `${sqlJobs.length} SQL jobs scheduled` : 'not on the target; SQL jobs NOT scheduled'}`)
 
@@ -308,6 +331,8 @@ async function restore(url, dumpedFacts) {
       drop role ${quoteIdent(r)};`).join('\n')))
   }
 
+  if (settings.length) await t.step('role and database settings', () => sqlExec(url, settings.join('\n')))
+
   if (facts.publication.length) {
     await t.step('Realtime publication', () => sqlExec(url, `
       do $$ begin
@@ -338,6 +363,32 @@ async function restore(url, dumpedFacts) {
     // a real failure is still worth knowing but not worth stopping for.
     console.log('  ANALYZE reported an error; run it by hand before opening.')
   }))
+}
+
+/** ALTER ROLE / ALTER DATABASE ... SET for the source's settings that apply here. */
+function settingsSql(facts, target) {
+  const present = new Set(target.roles.map(r => r.name))
+  const statements = []
+  let skipped = 0
+  const assignment = (entry) => {
+    const eq = entry.indexOf('=')
+    const name = entry.slice(0, eq)
+    const value = entry.slice(eq + 1)
+    if (SKIPPED_SETTINGS.test(name)) return null
+    return `${quoteIdent(name)} = ${LIST_SETTINGS.has(name) ? value : quoteLiteral(value)}`
+  }
+  for (const { role, setting } of facts.role_settings ?? []) {
+    const a = assignment(setting)
+    // A role this restore creates is in the plan, not yet on the target.
+    if (!a || !(present.has(role) || SETTINGS_ROLES.includes(role))) { skipped++; continue }
+    statements.push(`alter role ${quoteIdent(role)} set ${a};`)
+  }
+  for (const setting of facts.database_settings ?? []) {
+    const a = assignment(setting)
+    if (!a) { skipped++; continue }
+    statements.push(`alter database ${quoteIdent(target.database)} set ${a};`)
+  }
+  return Object.assign(statements, { skipped })
 }
 
 function tempSchemaGrants(plan, target) {

@@ -43,6 +43,9 @@ caddyfile_before=$(sha256sum Caddyfile 2>/dev/null || true)
 aws s3 sync "s3://$DEPLOY_BUCKET/compose/" . --delete --only-show-errors \\
   --exclude infra.env --exclude app.env --exclude compose.local.yml
 rm -f compose.local.yml
+# RDS's public CA bundle, read by Realtime, which does not run as root: the
+# umask above made it 600, and Realtime then cannot open TLS to the database.
+if [ -f rds-ca-global.pem ]; then chmod 644 rds-ca-global.pem; fi
 if [ ! -f compose.yaml ] && [ ! -f compose.yml ]; then
   echo "quiroflow: no compose bundle at s3://$DEPLOY_BUCKET/compose/ yet; nothing to start."
   exit 0
@@ -61,6 +64,10 @@ mv app.env.tmp app.env
 # bare repository (:latest) stands.
 env_files=(--env-file infra.env --env-file app.env)
 if [ -f release.env ]; then env_files+=(--env-file release.env); fi
+# Compose gives the shell's environment precedence over every --env-file, and
+# infra.env was sourced with set -a above, so its bare APP_IMAGE (:latest)
+# would beat release.env's pinned one. Export the pin as well.
+if [ -f release.env ]; then set -a; source ./release.env; set +a; fi
 compose() { docker compose "\${env_files[@]}" "$@"; }
 
 aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY" >/dev/null

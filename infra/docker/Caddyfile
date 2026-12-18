@@ -95,6 +95,10 @@
 		# embeds call this host from other origins. Preflights are answered
 		# here; on real responses the services' own CORS headers stand, except
 		# the origin, which is set once so it is never doubled or missing.
+		# Deferred (`>`): without it Caddy sets the header before proxying and
+		# then adds the service's own, and a browser refuses a response whose
+		# Access-Control-Allow-Origin is "*, *" -- every API call failed with
+		# "Failed to fetch" while curl, which does not check CORS, saw 200.
 		@preflight {
 			method OPTIONS
 			header Access-Control-Request-Method *
@@ -106,7 +110,7 @@
 			Access-Control-Max-Age 3600
 		}
 		respond @preflight 204
-		header Access-Control-Allow-Origin "*"
+		header >Access-Control-Allow-Origin "*"
 
 		# A request with no Authorization of its own (or an sb_ key in it)
 		# gets one made from its key. The three cases are exclusive.

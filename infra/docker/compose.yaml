@@ -186,8 +186,11 @@ services:
     restart: unless-stopped
     environment:
       PGRST_DB_URI: ${REST_DATABASE_URL:-postgres://authenticator:${AUTHENTICATOR_DB_PASSWORD:-}@${DB_HOST:-}:${DB_PORT:-5432}/${DB_NAME:-postgres}?sslmode=require}
-      # supabase/config.toml [api]
-      PGRST_DB_SCHEMAS: public,graphql_public
+      # supabase/config.toml [api] exposes graphql_public too, but that schema
+      # belongs to pg_graphql, which RDS does not have, and PostgREST refuses
+      # to load its schema cache when an exposed schema is missing. Nothing
+      # here calls GraphQL.
+      PGRST_DB_SCHEMAS: public
       PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
       PGRST_DB_MAX_ROWS: 1000
       PGRST_DB_ANON_ROLE: anon
@@ -273,10 +276,12 @@ services:
       # Otherwise it takes the first address the name resolves to.
       DB_IP_VERSION: ipv4
       # TLS to the database, for Realtime's own connection and its tenant's
-      # (RDS refuses anything else). Without a CA it encrypts without
-      # verifying; DB_SSL_CA_CERT is a path to the RDS bundle if mounted.
+      # (RDS refuses anything else), verified against RDS's CA bundle
+      # (rds-ca-global.pem, AWS's public global bundle, mounted below).
+      # Realtime cannot take an empty path -- "Invalid TLS option:
+      # {cacertfile,<<>>}" and no connection at all -- so it always gets one.
       DB_SSL: ${REALTIME_DB_SSL:-true}
-      DB_SSL_CA_CERT: ${REALTIME_DB_SSL_CA_CERT:-}
+      DB_SSL_CA_CERT: ${REALTIME_DB_SSL_CA_CERT:-/etc/ssl/rds/global-bundle.pem}
       DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
       DB_ENC_KEY: ${REALTIME_DB_ENC_KEY:?}
       API_JWT_SECRET: ${JWT_SECRET:?}
@@ -293,6 +298,8 @@ services:
       SEED_SELF_HOST: "true"
       RUN_JANITOR: "true"
       DISABLE_HEALTHCHECK_LOGGING: "true"
+    volumes:
+      - ./rds-ca-global.pem:/etc/ssl/rds/global-bundle.pem:ro
     healthcheck:
       test: ["CMD", "curl", "-sSf", "-o", "/dev/null", "http://localhost:4000/healthcheck"]
       interval: 30s

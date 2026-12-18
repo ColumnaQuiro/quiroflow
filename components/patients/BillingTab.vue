@@ -2274,6 +2274,11 @@ function toggleShares(packageId: string) {
   openSharesPackageId.value = openSharesPackageId.value === packageId ? null : packageId
 }
 
+// PatientsActivateMembershipForm made a membership, and maybe a receipt and factura.
+async function onMembershipActivated() {
+  await Promise.all([loadAll(), loadFacturas()])
+}
+
 async function setMembershipStatus(m: PatientMembershipRow, status: string) {
   const { error } = await supabase.from('patient_memberships').update({ status }).eq('id', m.id)
   if (error) {
@@ -3031,7 +3036,7 @@ const fieldId = useId()
           :patient-id="patientId"
           :spendable-credit-cents="spendableCreditCents"
           :credit-ledger-cents="creditLedgerCents"
-          @activated="Promise.all([loadAll(), loadFacturas()])"
+          @activated="onMembershipActivated"
         />
         </template>
       </div>

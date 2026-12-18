@@ -2,7 +2,8 @@
 // The agenda's gear (design E5): the app's half of the web calendar's settings.
 //
 // "Tu vista" is this phone's own (utils/calendarView, the same key and shape
-// the web keeps in a browser): how big a visit is drawn, with a live preview
+// the web keeps in a browser): how big a visit is drawn and how strongly it
+// wears its type's colour (Suave / Intenso, as on the web; 18 Dec 2026), with a live preview
 // through the grid's own block; which flags a visit carries (one fixed list,
 // since the simpler gear of 6 Dec 2026); and how the agenda behaves -- the
 // view it opens on, whose diary, the working week and visits at the same time
@@ -17,7 +18,8 @@
 // whoever may change it (the Settings page permission it belongs to; the
 // database's guard refuses the write otherwise), as its own page.
 import { CALENDAR_FLOW_STEPS, type CalendarFlowStep } from '../../composables/useCalendarClinicSettings'
-import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
+import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type CalendarColor, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
+import { CALENDAR_PALETTE } from '../../utils/calendarPalette'
 import type { FlagIconKind } from '../../components/calendar/FlagIcon.vue'
 import type { StageFilter } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
@@ -63,6 +65,13 @@ const sizes = computed<{ key: CalendarSize; label: string; note: string }[]>(() 
   { key: 'compact', label: t('Compact', 'Compacta'), note: t('Just the name, with the flags as coloured stripes. Most of the day fits.', 'Solo el nombre y los avisos como rayas de color. Cabe casi todo el día.') },
   { key: 'normal', label: t('Normal', 'Normal'), note: t('Name and flags on top, time and type underneath. The rest in +N.', 'Nombre y avisos arriba, hora y tipo abajo. Lo demás en +N.') },
 ])
+// Suave / Intenso, as on the web (11 Dec 2026): how strongly a visit wears its
+// type's colour. The agenda already draws whichever is stored; this is the
+// phone's way to choose it.
+const colors = computed<{ key: CalendarColor; label: string }[]>(() => [
+  { key: 'soft', label: t('Soft', 'Suave') },
+  { key: 'solid', label: t('Strong', 'Intenso') },
+])
 const PREVIEW_HEIGHT: Record<CalendarSize, number> = { compact: 30, normal: 46 }
 const samples = computed<BlockView[]>(() => [
   {
@@ -75,7 +84,7 @@ const samples = computed<BlockView[]>(() => [
     arrivedAt: null,
     timeLabel: '11:20',
     typeName: t('Adjustment', 'Ajuste'),
-    typeColor: null,
+    typeColor: CALENDAR_PALETTE[0]!.hex,
     practitionerName: 'Martín',
     owesCents: 3000,
     bono: null,
@@ -95,7 +104,7 @@ const samples = computed<BlockView[]>(() => [
     arrivedAt: '11:38',
     timeLabel: '11:40',
     typeName: t('Review', 'Revisión'),
-    typeColor: null,
+    typeColor: CALENDAR_PALETTE[3]!.hex,
     practitionerName: 'Martín',
     owesCents: 0,
     bono: null,
@@ -195,11 +204,28 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
               </button>
             </div>
           </div>
+          <p class="px-4 pb-2 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Visit colour', 'Color de las citas') }}</p>
+          <div class="px-4">
+            <div role="group" :aria-label="t('Visit colour', 'Color de las citas')" class="grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px]" data-cy="agenda-color">
+              <button
+                v-for="c in colors"
+                :key="c.key"
+                type="button"
+                class="h-10 rounded-ctlSm text-[14px] font-normal"
+                :class="view.color === c.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
+                :aria-pressed="view.color === c.key"
+                :data-cy="`agenda-color-${c.key}`"
+                @click="set({ color: c.key })"
+              >
+                {{ c.label }}
+              </button>
+            </div>
+          </div>
           <!-- The grid's own block, with invented patients: what it draws is exactly what the agenda will. -->
           <div class="mx-4 mt-2.5 flex flex-col gap-2 rounded-card bg-surface-subtle p-2.5" data-cy="agenda-settings-preview">
             <div class="flex gap-2" aria-hidden="true">
               <div v-for="v in previews" :key="v.id" class="min-w-0 flex-1" :style="{ height: `${PREVIEW_HEIGHT[view.size]}px` }">
-                <CalendarAppointmentBlock :view="v" density="day" :height="PREVIEW_HEIGHT[view.size]" :size="view.size" />
+                <CalendarAppointmentBlock :view="v" density="day" :height="PREVIEW_HEIGHT[view.size]" :size="view.size" :color="view.color" />
               </div>
             </div>
             <p class="text-[12px] leading-snug text-ink-muted">{{ sizes.find((s) => s.key === view.size)?.note }}</p>

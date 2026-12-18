@@ -1,6 +1,6 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="C extends InboxListConversation">
 import { snoozeStateOf, type SnoozeRow } from '~/utils/inboxSnooze'
-import { inboxAvatarInitials, inboxChannelName, inboxLeadWindowPill, inboxListTime, inboxMessageWindowPill, inboxPreviewText, inboxSnoozeWhen } from '~/utils/inboxListFormat'
+import { inboxAvatarInitials, inboxChannelName, inboxLeadWindowPill, inboxListTime, inboxMessageWindowPill, inboxPreviewText, inboxSnoozeWhen, type InboxListConversation } from '~/utils/inboxListFormat'
 import { CHANNEL_LABEL, type LeadConversation } from '~/composables/useGrowthConversations'
 import type { InboxAiState } from '~/utils/inboxAiState'
 
@@ -12,28 +12,10 @@ import type { InboxAiState } from '~/utils/inboxAiState'
 // (channel, deadline, the AI's state).
 //
 // Which rows, in which order, and what opening one does are the page's
-// (pages/inbox.vue listRows); this draws them and says what was clicked.
-interface ListMessage {
-  direction: string
-  channel: string
-  created_at: string
-  body_preview: string | null
-  template_name: string | null
-  media_type: string | null
-}
-interface ListConversation {
-  key: string
-  patientId: string | null
-  name: string
-  channel: string
-  lastMessage: ListMessage | null
-  unread: boolean
-  assignedTo?: string | null
-  labelIds?: string[]
-  snoozedUntil?: string | null
-  followUp?: boolean
-}
-type Row = { kind: 'lead'; c: LeadConversation; at: number } | { kind: 'patient'; c: ListConversation; at: number }
+// (pages/inbox.vue listRows); this draws them and says what was clicked. It is
+// generic over the page's own conversation type (C), so what is clicked comes
+// back as the page's object.
+type Row = { kind: 'lead'; c: LeadConversation; at: number } | { kind: 'patient'; c: C; at: number }
 
 const props = defineProps<{
   rows: Row[]
@@ -57,9 +39,9 @@ const props = defineProps<{
   loadMoreFailed: boolean
 }>()
 const emit = defineEmits<{
-  open: [c: ListConversation]
+  open: [c: C]
   openLead: [c: LeadConversation]
-  prefetch: [c: ListConversation]
+  prefetch: [c: C]
   cancelPrefetch: []
   prefetchLead: [c: LeadConversation]
   cancelLeadPrefetch: []
@@ -71,7 +53,7 @@ const t = useT()
 const channelName = (channel: string) => inboxChannelName(channel, t, CHANNEL_LABEL)
 const listTime = (iso: string) => inboxListTime(iso, t)
 const snoozeWhen = (iso: string) => inboxSnoozeWhen(iso, t)
-const patientWindowPill = (c: ListConversation) => inboxMessageWindowPill(c.lastMessage, props.now)
+const patientWindowPill = (c: C) => inboxMessageWindowPill(c.lastMessage, props.now)
 const leadWindowPill = (c: LeadConversation) => inboxLeadWindowPill(c, props.now)
 const leadSnoozeState = (c: LeadConversation) => snoozeStateOf(props.leadSnoozes[c.key], c.lastMessageAt, props.leadReads[c.key])
 const labelOf = (id: string) => props.labels.find((l) => l.id === id)

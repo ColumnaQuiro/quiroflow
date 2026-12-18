@@ -9,6 +9,20 @@ import { replyWindowPill } from './inboxReplyWindow'
 
 type Translate = (en: string, es: string) => string
 
+/** What a patient row of the list reads of its conversation (components/inbox/ConversationList.vue). */
+export interface InboxListConversation {
+  key: string
+  patientId: string | null
+  name: string
+  channel: string
+  lastMessage: { direction: string; channel: string; created_at: string; body_preview: string | null; template_name: string | null; media_type: string | null } | null
+  unread: boolean
+  assignedTo?: string | null
+  labelIds?: string[]
+  snoozedUntil?: string | null
+  followUp?: boolean
+}
+
 const CHANNEL_NAMES: Record<string, [string, string]> = {
   whatsapp: ['WhatsApp', 'WhatsApp'],
   instagram: ['Instagram', 'Instagram'],

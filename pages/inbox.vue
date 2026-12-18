@@ -1214,6 +1214,18 @@ async function bulkMarkUnreadSelected() {
   await setReadAt([...selectedKeys.value], new Date(0).toISOString())
   exitSelectionMode()
 }
+// The selection bar's (InboxSelectionBar) other two: assigning ends the
+// selection, as archiving does; a label leaves it, so more can be added.
+function bulkAssignSelected(memberId: string | null) {
+  assign([...selectedKeys.value], memberId)
+  exitSelectionMode()
+}
+function bulkToggleLabelSelected(labelId: string) {
+  toggleLabelForKeys(labelId, [...selectedKeys.value])
+}
+function bulkCreateLabelSelected(name: string, color: string) {
+  createLabel(name, color, [...selectedKeys.value])
+}
 function toggleArchiveSelected(key: string) {
   const isArchived = !!selected.value?.archived
   setArchived([key], !isArchived)
@@ -2041,48 +2053,21 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               <button type="button" class="text-[12.5px] text-ink-500 underline decoration-line-controlHover underline-offset-[3px] hover:text-ink-900" data-cy="inbox-view-back" @click="view = 'active'">{{ t('Back to the inbox', 'Volver a la bandeja') }}</button>
             </p>
           </template>
-          <div v-else role="region" :aria-label="t('Selection', 'Selección')" class="flex flex-col gap-2 border-b border-line-divider pb-2.5" data-cy="inbox-bulk">
-            <div class="flex items-center gap-2">
-              <strong class="flex-1 text-[13.5px] font-medium text-ink-900">{{ selectedKeys.size === 1 ? t('1 selected', '1 seleccionada') : t(`${selectedKeys.size} selected`, `${selectedKeys.size} seleccionadas`) }}</strong>
-              <button type="button" class="h-9 rounded-ctlSm px-2.5 text-[13px] font-normal text-ink-500 hover:text-ink-900" @click="exitSelectionMode">{{ t('Cancel', 'Cancelar') }}</button>
-            </div>
-            <div class="flex flex-wrap items-center gap-1">
-              <div class="relative" data-assign-menu>
-                <button
-                  type="button"
-                  data-cy="inbox-bulk-assign"
-                  aria-haspopup="menu"
-                  :aria-expanded="assignMenuFor === 'bulk'"
-                  :disabled="selectedKeys.size === 0"
-                  class="h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50"
-                  @click.stop="assignMenuFor = assignMenuFor === 'bulk' ? null : 'bulk'"
-                >
-                  {{ t('Assign to…', 'Asignar a…') }}
-                </button>
-                <div v-if="assignMenuFor === 'bulk'" role="menu" class="absolute left-0 top-[calc(100%+4px)] z-20 w-64 rounded-card border border-line bg-surface p-1.5 shadow-popover">
-                  <button v-for="m in team" :key="m.id" type="button" role="menuitem" class="flex min-h-9 touch:min-h-11 w-full items-center rounded-ctlSm px-2.5 text-left text-[14px] text-ink-900 hover:bg-surface-subtle" @click="assign([...selectedKeys], m.id); exitSelectionMode()">
-                    {{ m.id === myId ? t(`${m.full_name} (you)`, `${m.full_name} (tú)`) : m.full_name }}
-                  </button>
-                  <button type="button" role="menuitem" class="flex min-h-9 touch:min-h-11 w-full items-center rounded-ctlSm px-2.5 text-left text-[14px] text-ink-500 hover:bg-surface-subtle" @click="assign([...selectedKeys], null); exitSelectionMode()">
-                    {{ t('Unassigned', 'Sin asignar') }}
-                  </button>
-                </div>
-              </div>
-              <InboxLabelPicker
-                :labels="labels"
-                :applied-ids="[]"
-                @toggle-label="(id: string) => toggleLabelForKeys(id, [...selectedKeys])"
-                @create-label="(name: string, color: string) => createLabel(name, color, [...selectedKeys])"
-              />
-              <button type="button" data-cy="inbox-bulk-unread" class="h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="selectedKeys.size === 0" @click="bulkMarkUnreadSelected">
-                {{ t('Mark unread', 'Marcar no leídas') }}
-              </button>
-              <button type="button" data-cy="inbox-bulk-archive" class="h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="selectedKeys.size === 0" @click="bulkArchiveSelected(view !== 'archived')">
-                {{ view === 'archived' ? t('Unarchive', 'Desarchivar') : t('Archive', 'Archivar') }}
-              </button>
-            </div>
-            <span class="text-[12px] text-ink-muted">{{ t('Archive, labels and read status are yours alone. Assigning is seen by the whole team.', 'Archivar, etiquetas y leídas son solo tuyas. Asignar lo ve todo el equipo.') }}</span>
-          </div>
+          <InboxSelectionBar
+            v-else
+            v-model:assign-menu-for="assignMenuFor"
+            :count="selectedKeys.size"
+            :view="view"
+            :team="team"
+            :my-id="myId"
+            :labels="labels"
+            @cancel="exitSelectionMode"
+            @assign="bulkAssignSelected"
+            @toggle-label="bulkToggleLabelSelected"
+            @create-label="bulkCreateLabelSelected"
+            @mark-unread="bulkMarkUnreadSelected"
+            @archive="bulkArchiveSelected(view !== 'archived')"
+          />
         </div>
         <div
           ref="listEl"

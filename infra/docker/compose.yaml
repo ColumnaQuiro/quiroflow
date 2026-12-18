@@ -130,12 +130,36 @@ services:
     image: supabase/gotrue:v2.200.0
     restart: unless-stopped
     env_file:
-      # Anything else GoTrue reads (SMTP, email templates, auth hooks…), under
-      # its own GOTRUE_* names. Production's values are in the Supabase
-      # dashboard (Authentication).
+      # A local override for anything else GoTrue reads, under its own GOTRUE_*
+      # names. Not on the host: deploy.sh syncs the bundle with --delete.
       - path: auth.env
         required: false
     environment:
+      # Email, as production's Supabase project sends it (Authentication ->
+      # Emails, copied 18 Dec 2026): Resend's SMTP, from notifications@. The
+      # password is a Resend API key, AUTH_SMTP_PASS in the app-env secret;
+      # without it GoTrue starts, and every email it sends fails.
+      GOTRUE_SMTP_HOST: ${AUTH_SMTP_HOST:-smtp.resend.com}
+      GOTRUE_SMTP_PORT: ${AUTH_SMTP_PORT:-465}
+      GOTRUE_SMTP_USER: ${AUTH_SMTP_USER:-resend}
+      GOTRUE_SMTP_PASS: ${AUTH_SMTP_PASS:-}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${AUTH_SMTP_ADMIN_EMAIL:-notifications@quiroflow.com}
+      GOTRUE_SMTP_SENDER_NAME: ${AUTH_SMTP_SENDER_NAME:-QuiroFlow}
+      # GoTrue reads a template from a URL, not from a variable: Caddy serves
+      # auth-templates/ inside the compose network only. The files are the
+      # dashboard's, byte for byte. Security notifications are off there too.
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://caddy:8099/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_INVITE: http://caddy:8099/invite.html
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://caddy:8099/magic_link.html
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: http://caddy:8099/email_change.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://caddy:8099/recovery.html
+      GOTRUE_MAILER_TEMPLATES_REAUTHENTICATION: http://caddy:8099/reauthentication.html
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Confirm your email address"
+      GOTRUE_MAILER_SUBJECTS_INVITE: "You've been invited"
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "Your sign-in link"
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "Confirm your new email address"
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: "Reset your password"
+      GOTRUE_MAILER_SUBJECTS_REAUTHENTICATION: "{{ .Token }} is your verification code"
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999
       API_EXTERNAL_URL: ${SUPABASE_PUBLIC_URL:-https://${API_HOST:-api.quiroflow.com}}/auth/v1
@@ -333,6 +357,8 @@ services:
       SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # GoTrue's email templates, served on :8099 inside the network only.
+      - ./auth-templates:/srv/auth-templates:ro
       # Certificates, the ACME account and Caddy's own CA: keep across
       # deploys, or Let's Encrypt's rate limits are hit after a few, and the
       # app would have to trust a new CA each time.

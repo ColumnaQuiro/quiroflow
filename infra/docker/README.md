@@ -209,8 +209,13 @@ What it needs from this stack:
   `AWS_REGION`) and `app.env` (Secrets Manager `quiroflow/prod/app-env`: the
   keys, the per-service database passwords, the Realtime secrets and every
   `NUXT_*` variable the Netlify site has today). `.env.example` lists them all.
-  Optionally `auth.env`: GoTrue's SMTP, email templates and hooks, under their
-  `GOTRUE_*` names.
+  GoTrue's email is set in `compose.yaml` itself: Resend's SMTP, the six
+  templates in `auth-templates/` (copied byte for byte from the Supabase
+  dashboard on 18 Dec 2026; Caddy serves them to GoTrue on `:8099`, inside the
+  network only) and their subjects. The one secret is `AUTH_SMTP_PASS` in
+  `app.env`, a send-only Resend API key. A template edited in the dashboard is
+  not picked up here: change the file. `auth.env`, if present, overrides
+  anything under GoTrue's own `GOTRUE_*` names, for a local run.
 - **Image:** `APP_IMAGE` is the image pushed to ECR, built from the repo root
   `Dockerfile` for `linux/arm64`. The worker uses the same image.
 - **Caddyfile changes:** the Caddyfile is a bind mount, so `up -d` does not

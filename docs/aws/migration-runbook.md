@@ -276,7 +276,13 @@ an upsert creates a new version, and so a new key.
     long enough that most phones run it. Older copies talk to
     `oyaprkfurtuujdfafptw.supabase.co` directly, so the DNS change does not
     move them.
-14. **Netlify credits** cover one more production deploy, in case the
+14. **Auth emails go out from the new stack.** A password reset requested
+    through `api.quiroflow.com` arrives from notifications@quiroflow.com and
+    looks like the dashboard's template (compose.yaml, `auth-templates/`,
+    `AUTH_SMTP_PASS` in app-env; set up 18 Dec 2026). Supabase sent them
+    before; without this, sign-up confirmations, invites and password resets
+    are silently never delivered after the switch.
+15. **Netlify credits** cover one more production deploy, in case the
     rollback needs one. An empty allowance shows up as `JSONHTTPError:
     Forbidden`.
 

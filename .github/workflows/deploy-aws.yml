@@ -263,6 +263,7 @@ jobs:
           bundle="$RUNNER_TEMP/compose"
           mkdir -p "$bundle"
           cp infra/docker/compose.yaml infra/docker/Caddyfile infra/docker/rds-ca-global.pem "$bundle/"
+          cp -R infra/docker/auth-templates "$bundle/"
           # The nightly pg_dump (PR #1725): its script, units and installer,
           # which deploy.sh runs.
           if [ -d infra/docker/backup ]; then

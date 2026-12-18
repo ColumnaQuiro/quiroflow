@@ -252,3 +252,12 @@
 	vars viewer_host {$API_HOST}
 	import supabase_api
 }
+
+# --- GoTrue's email templates, for GoTrue only ----------------------------------------
+# GoTrue fetches a template from a URL (GOTRUE_MAILER_TEMPLATES_* in
+# compose.yaml). This port is not published, so nothing outside the compose
+# network reaches it.
+:8099 {
+	root * /srv/auth-templates
+	file_server
+}

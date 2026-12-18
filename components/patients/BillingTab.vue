@@ -10,7 +10,7 @@ import { canAnnulFactura } from '~/utils/facturaOutstanding'
 import { SCHEDULE_TONE, scheduleIntervalLabel, scheduleStatusLabel } from '~/utils/paymentSchedules'
 import { cardExpiryText, cardLabelText } from '~/utils/cardDetails'
 import { validSpanishTaxId } from '~/utils/spanishTaxId'
-import { isReceipt, paymentRefusedMessage } from '~/utils/paymentReceipts'
+import { isReceipt } from '~/utils/paymentReceipts'
 import { onAccountShareCents, paymentRefundableCents } from '~/utils/paymentRefund'
 import { bonoAfterRefund, bonoRefundAmountValid, bonoRefundChargeCorrectionCents, bonoRefundPlan, type BonoRefundMode, type BonoRefundPlan, type BonoRefundUpdate } from '~/utils/bonoRefund'
 import { chargeBonoVisit } from '~/utils/bonoVisitInvoice'
@@ -248,7 +248,7 @@ const addresseeById = ref(new Map<string, { name: string; nif: string | null }>(
 const facturaNif = (f: FacturaRow) => f.recipient_nif ?? (f.recipient_patient_id ? (addresseeById.value.get(f.recipient_patient_id)?.nif ?? null) : patientNationalId.value)
 const facturasMissingNif = computed(() => facturas.value.filter((f) => f.kind === 'full' && !f.annulled_at && !validSpanishTaxId(facturaNif(f))))
 const missingNifIsTutors = computed(() => facturasMissingNif.value.length > 0 && facturasMissingNif.value.every((f) => !!f.recipient_patient_id))
-const { packageTemplates, membershipTemplates, ensureLoaded: ensureBillingTemplatesLoaded } = useBillingTemplates()
+const { packageTemplates, ensureLoaded: ensureBillingTemplatesLoaded } = useBillingTemplates()
 // Which quick-action panel (if any) is expanded below the summary strip.
 const activePanel = ref<'credit' | 'payment' | 'gift' | 'product' | null>(null)
 
@@ -448,12 +448,6 @@ const sellingPackage = ref(false)
 
 const patientMemberships = ref<PatientMembershipRow[]>([])
 const membershipPayments = ref<MembershipPaymentRow[]>([])
-const activateMembershipId = ref('')
-const activateAmountPaid = ref('')
-const activateMethod = ref<string>('cash')
-// Under the activation form, for the same reason as sellError.
-const activateError = ref('')
-const activatingMembership = ref(false)
 
 const sellTemplate = computed(() => packageTemplates.value.find((p) => p.id === sellPackageId.value) ?? null)
 const sellOptions = computed(() => (sellTemplate.value ? readInstallmentOptions(sellTemplate.value.installment_options) : []))
@@ -486,89 +480,6 @@ watch(sellPackageId, () => {
   prefillSaleAmount()
 })
 watch(sellInstallments, prefillSaleAmount)
-watch(activateMembershipId, (id) => {
-  const tpl = membershipTemplates.value.find((m) => m.id === id)
-  activateAmountPaid.value = tpl ? (tpl.price_cents / 100).toFixed(2) : ''
-})
-
-// Records what was actually collected at the point of sale (may be less than
-// the package/membership's full price -- the rest is expected to go through
-// the existing Stripe autopay/installments flow below, which already has an
-// "already paid" concept for exactly this). Same compound cash/card/other/
-// credit handling as recordPayment's credit branch and PatientsCreditPanel.
-//
-// Returns why it failed, or null. A payment the database refuses means nothing
-// else is written: no credit drawn down (the D2 rule PatientsCreditPanel
-// already follows) and no receipt left saying "paid".
-async function recordSalePayment(description: string, amountCents: number, method: string): Promise<string | null> {
-  const { data: invoiceNumber, error: numberError } = await supabase.rpc('next_invoice_number', { p_account_id: store.accountId! })
-  if (!invoiceNumber) return paymentRefusedMessage(numberError, t)
-
-  const { data: invoice, error: invoiceError } = await supabase
-    .from('invoices')
-    .insert({ account_id: store.accountId!, patient_id: props.patientId, invoice_number: invoiceNumber, status: 'paid', total_cents: amountCents })
-    .select('id')
-    .single()
-  if (!invoice) return paymentRefusedMessage(invoiceError, t)
-
-  const { error: lineError } = await supabase.from('invoice_line_items').insert({ account_id: store.accountId!, invoice_id: invoice.id, description, quantity: 1, price_cents: amountCents })
-  if (lineError) {
-    // A receipt with no line says "paid" for nothing in particular. Written a
-    // moment ago by this call and with no payment yet, so it comes back out.
-    await supabase.from('invoices').delete().eq('id', invoice.id)
-    return paymentRefusedMessage(lineError, t)
-  }
-
-  const { data: payment, error: paymentError } = await supabase
-    .from('payments')
-    .insert({
-      account_id: store.accountId!,
-      patient_id: props.patientId,
-      invoice_id: invoice.id,
-      amount_cents: amountCents,
-      method,
-      ...(method === 'credit' ? {} : { purpose: 'membership' as const }),
-    })
-    .select('id')
-    .single()
-  if (paymentError || !payment) {
-    // The receipt above was raised as paid for this payment and nothing else;
-    // left standing it is a charge marked settled by money that never came.
-    // It was written a moment ago by this same call, has no payments and no
-    // factura, so taking it back out is safe.
-    await supabase.from('invoices').delete().eq('id', invoice.id)
-    return paymentRefusedMessage(paymentError, t)
-  }
-
-  // Only the part drawn from the ledger gets a row: the rest was paid ahead
-  // and has no row to take it off -- see utils/owing ledgerDrawCents.
-  const fromLedgerCents = method === 'credit' ? ledgerDrawCents(amountCents, creditLedgerCents.value) : 0
-  if (fromLedgerCents > 0) {
-    const { error: creditRowError } = await supabase.from('account_credits').insert({
-      account_id: store.accountId!,
-      patient_id: props.patientId,
-      amount_cents: -fromLedgerCents,
-      // A spend: in the credit ledger, never in the balance (utils/owing balanceCreditCentsOf).
-      is_spend: true,
-      reason: `Applied to ${description}`,
-      invoice_id: invoice.id,
-      created_by: store.teamMember?.id ?? null,
-    })
-    if (creditRowError) {
-      return t('The payment was recorded but the credit could not be drawn down', 'El pago se registró, pero no se pudo descontar el crédito') + `: ${creditRowError.message}`
-    }
-  } else if (method !== 'credit') {
-    await issueFactura({
-      accountId: store.accountId!,
-      patientId: props.patientId,
-      paymentId: payment.id,
-      amountCents,
-      purpose: 'membership',
-      serviceName: description,
-    })
-  }
-  return null
-}
 
 // The payment side of a bono sale or instalment. Cash/card money settles the
 // bono's invoice and nothing more -- the sessions counter is what carries the
@@ -819,7 +730,7 @@ onMounted(async () => {
   // Then preselect whatever the clinic put first, rather than leaving the
   // hardcoded 'cash' every form was initialised with.
   await ensurePaymentMethodsLoaded()
-  for (const m of [sellMethod, activateMethod, collectMethod]) m.value = defaultMethod.value
+  for (const m of [sellMethod, collectMethod]) m.value = defaultMethod.value
 })
 // The sidebar's "Charge" button sets this to jump straight to the "Take
 // payment" panel -- both when it just switched the parent onto this tab
@@ -2363,51 +2274,6 @@ function toggleShares(packageId: string) {
   openSharesPackageId.value = openSharesPackageId.value === packageId ? null : packageId
 }
 
-async function activateMembership() {
-  // Read again at the sale, as for bonos above.
-  const cachedPlan = membershipTemplates.value.find((m) => m.id === activateMembershipId.value)
-  if (!cachedPlan) return
-  const { data: freshPlan } = await supabase.from('memberships').select('id, name, price_cents').eq('id', cachedPlan.id).maybeSingle()
-  const tpl = freshPlan ?? cachedPlan
-  const amountCents = Math.round((parseFloat(activateAmountPaid.value) || 0) * 100)
-  activateError.value = ''
-  if (activateMethod.value === 'credit' && amountCents > spendableCreditCents.value) {
-    activateError.value = t(`That is more than the ${formatMoney(spendableCreditCents.value)} of credit available.`, `Supera los ${formatMoney(spendableCreditCents.value)} de crédito disponibles.`)
-    return
-  }
-  activatingMembership.value = true
-  const { data: newMembership, error: membershipError } = await supabase
-    .from('patient_memberships')
-    .insert({
-      account_id: store.accountId!,
-      patient_id: props.patientId,
-      membership_id: tpl.id,
-      membership_name: tpl.name,
-      price_cents: tpl.price_cents,
-      created_by: store.teamMember?.id ?? null,
-    })
-    .select('id')
-    .single()
-  // No payment for a membership that was not created: the insert's error was
-  // ignored and the patient was charged anyway, with nothing to show for it.
-  if (membershipError || !newMembership) {
-    activatingMembership.value = false
-    showToast(t('The membership was not created, and nothing was charged. Try again.', 'No se ha creado la membresía y no se ha cobrado nada. Inténtalo de nuevo.') + (membershipError?.message ? ` (${membershipError.message})` : ''), 'error')
-    return
-  }
-  fire('membership.new_member', { patientId: props.patientId, membershipId: newMembership.id })
-  const paymentProblem = amountCents > 0 ? await recordSalePayment(tpl.name, amountCents, activateMethod.value) : null
-  activatingMembership.value = false
-  if (paymentProblem) {
-    activateError.value = paymentProblem
-    showToast(paymentProblem, 'error', 10000)
-  }
-  activateMembershipId.value = ''
-  activateAmountPaid.value = ''
-  activateMethod.value = 'cash'
-  await Promise.all([loadAll(), loadFacturas()])
-}
-
 async function setMembershipStatus(m: PatientMembershipRow, status: string) {
   const { error } = await supabase.from('patient_memberships').update({ status }).eq('id', m.id)
   if (error) {
@@ -3160,28 +3026,13 @@ const fieldId = useId()
             </div>
           </div>
         </div>
-        <form v-if="canManagePackages" class="mt-3 flex flex-wrap items-end gap-2 border-t border-line-divider pt-3" data-cy="activate-membership-form" @submit.prevent="activateMembership">
-          <select v-model="activateMembershipId" class="bg-surface w-full flex-1 rounded-ctl border border-line-control px-2.5 py-1.5 text-[12.5px] sm:max-w-xs">
-            <option value="" disabled>{{ t('Activate a membership…', 'Activar una membresía…') }}</option>
-            <option v-for="t in membershipTemplates" :key="t.id" :value="t.id">{{ t.name }} ({{ formatMoney(t.price_cents) }})</option>
-          </select>
-          <div v-if="activateMembershipId">
-            <label :for="`${fieldId}-activateAmountPaid`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) }}</label>
-            <input :id="`${fieldId}-activateAmountPaid`" v-model="activateAmountPaid" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]" />
-          </div>
-          <div v-if="activateMembershipId && Number(activateAmountPaid) > 0">
-            <label :for="`${fieldId}-activateMethod`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-            <select :id="`${fieldId}-activateMethod`" v-model="activateMethod" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]">
-              <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-              <option value="credit" :disabled="spendableCreditCents <= 0">
-                {{ t('Credit on account', 'Crédito en cuenta') }}
-                ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
-              </option>
-            </select>
-          </div>
-          <UiBtn size="sm" variant="secondary" :disabled="!activateMembershipId || activatingMembership" @click="activateMembership">{{ activatingMembership ? t('Activating…', 'Activando…') : t('Activate', 'Activar') }}</UiBtn>
-        </form>
-        <p v-if="activateError" class="mt-1.5 text-[12px] text-danger-text" data-cy="activate-membership-error">{{ activateError }}</p>
+        <PatientsActivateMembershipForm
+          v-if="canManagePackages"
+          :patient-id="patientId"
+          :spendable-credit-cents="spendableCreditCents"
+          :credit-ledger-cents="creditLedgerCents"
+          @activated="Promise.all([loadAll(), loadFacturas()])"
+        />
         </template>
       </div>
     </div>

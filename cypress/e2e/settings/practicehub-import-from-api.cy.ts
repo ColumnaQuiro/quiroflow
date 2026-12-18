@@ -72,7 +72,10 @@ describe('Importing from PracticeHub without exporting anything', () => {
         })
 
         // Back on the page, the next step is the one after Patients in the
-        // order a migration runs, and the rest are listed to do.
+        // order a migration runs, and the rest are listed to do. The import's
+        // toast sits over the panel's cross, so it goes first, as it would
+        // for anyone closing the panel straight away.
+        cy.get('[data-cy=toast-dismiss]').click({ multiple: true })
         cy.get('[data-cy=side-panel-close]').click()
         cy.get('[data-cy=import-panel]').should('not.exist')
         cy.get('[data-cy=import-next]').should('have.attr', 'data-step', 'appointment_types')

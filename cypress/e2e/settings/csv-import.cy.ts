@@ -11,7 +11,10 @@ describe('CSV patient import (PracticeHub)', () => {
       cy.intercept('GET', '**/rest/v1/team_members*').as('teamMembersFetch')
       cy.visit('/settings/import')
       cy.get('[data-cy="import-settings"][data-ready="true"]')
-      cy.get('[data-cy="import-source"]').should('have.value', '').select('other')
+      // No system chosen yet. Read the DOM value: jQuery reports a selected
+      // disabled option (the «Choose the system» placeholder) as null.
+      cy.get<HTMLSelectElement>('[data-cy="import-source"]').should(($s) => expect($s[0].value).to.eq(''))
+      cy.get('[data-cy="import-source"]').select('other')
       cy.clickUntil('[data-cy="import-next-open"]', 'input[type=file]')
       // The importer's onMounted fetches team_members before it's ready to
       // handle a file drop; selecting a file before that resolves is a

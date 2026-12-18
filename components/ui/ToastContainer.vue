@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { toasts, dismissToast } = useToast()
+const tr = useT()
 
 function toneClasses(type: string) {
   if (type === 'error') return 'border-danger-bg2 bg-surface text-danger-text'
@@ -34,7 +35,7 @@ function iconClasses(type: string) {
           <span class="text-ink-700">{{ t.message }}</span>
           <NuxtLink v-if="t.link" :to="t.link.to" data-cy="toast-link" class="ml-1 font-normal text-brand-text underline hover:text-brand-hover" @click="dismissToast(t.id)">{{ t.link.label }}</NuxtLink>
         </div>
-        <button type="button" class="shrink-0 pt-0.5 text-ink-faint2 hover:text-ink-600" @click="dismissToast(t.id)">✕</button>
+        <button type="button" class="shrink-0 pt-0.5 text-ink-faint2 hover:text-ink-600" data-cy="toast-dismiss" :aria-label="tr('Close', 'Cerrar')" @click="dismissToast(t.id)">✕</button>
       </div>
     </TransitionGroup>
   </div>

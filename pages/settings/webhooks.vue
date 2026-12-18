@@ -133,7 +133,7 @@ function openNew() {
   url.value = ''
   selectedEvents.value = []
   error.value = ''
-  nextTick(() => document.querySelector<HTMLInputElement>('[data-cy="webhook-url"]')?.focus())
+  // The panel's focus trap puts the cursor in the address (data-autofocus).
 }
 function openEdit(w: Webhook) {
   panel.value = w.id
@@ -320,7 +320,7 @@ const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-cen
       <form class="flex flex-col gap-7" data-cy="webhook-form" @submit.prevent="create">
         <label class="flex flex-col">
           <span :class="label">{{ t('Address', 'Dirección') }}</span>
-          <input v-model="url" type="url" data-cy="webhook-url" placeholder="https://example.com/webhooks/quiroflow" :class="inputClass" />
+          <input v-model="url" type="url" data-cy="webhook-url" data-autofocus placeholder="https://example.com/webhooks/quiroflow" :class="inputClass" />
         </label>
         <fieldset>
           <legend :class="label">{{ t('Send when', 'Enviar cuando') }}</legend>

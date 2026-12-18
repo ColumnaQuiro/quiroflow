@@ -34,6 +34,7 @@ const EXPORT_MAX = 20000
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { timeZone } = useAccountTimeZone()
 const exportsBlocked = useExportsBlocked()
 const { labelFor: methodLabel, ensureLoaded: loadMethods } = usePaymentMethods()
 
@@ -658,7 +659,7 @@ async function exportCsv() {
         rows.push([when(row.created_at), row.actor_name ?? '', w ? t(w[0], w[1]) : row.event, row.ip ?? '', device(row.user_agent)])
       }
     }
-    const stamp = new Date().toISOString().slice(0, 10)
+    const stamp = clinicToday(timeZone.value)
     const name = forTab === 'changes' ? t('changes', 'cambios') : forTab === 'access' ? t('patient-access', 'acceso-a-pacientes') : t('sign-ins', 'inicios-de-sesion')
     saveSheetFile(sheetCsv(rows), `${t('activity-log', 'registro-de-actividad')}-${name}-${stamp}.csv`)
     logAccess('export', null, { export: 'activity_log', rows: all.length })

@@ -2,8 +2,8 @@
 import { formatMoney } from '~/utils/money'
 import { bonoCardExpiryNote, bonoExpiryButtonLabel, bonoIsExpired, bonoLocalToday, bonoUsable } from '~/utils/bonoExpiry'
 import { bonoOwedCents } from '~/utils/bonoOwed'
-import { recordBonoPayment, recordBonoSale, specialBonoPriceCents } from '~/utils/bonoSale'
-import { bonoCollectPrefillCents, bonoDueCents, bonoInstallmentLine, installmentBeingPaid, installmentOptionLabel, installmentPlanOf, optionFirstCents, optionTotalCents, readInstallmentOptions, type BonoOwedPosition } from '~/utils/bonoInstallments'
+import { recordBonoPayment } from '~/utils/bonoSale'
+import { bonoCollectPrefillCents, bonoDueCents, bonoInstallmentLine, installmentBeingPaid, installmentPlanOf, type BonoOwedPosition } from '~/utils/bonoInstallments'
 import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
 import { appliedCreditNote, owedByInvoice, owedReceiptsOf, receiptCoveredElsewhereCents } from '~/utils/owing'
 import { canAnnulFactura } from '~/utils/facturaOutstanding'
@@ -248,7 +248,7 @@ const addresseeById = ref(new Map<string, { name: string; nif: string | null }>(
 const facturaNif = (f: FacturaRow) => f.recipient_nif ?? (f.recipient_patient_id ? (addresseeById.value.get(f.recipient_patient_id)?.nif ?? null) : patientNationalId.value)
 const facturasMissingNif = computed(() => facturas.value.filter((f) => f.kind === 'full' && !f.annulled_at && !validSpanishTaxId(facturaNif(f))))
 const missingNifIsTutors = computed(() => facturasMissingNif.value.length > 0 && facturasMissingNif.value.every((f) => !!f.recipient_patient_id))
-const { packageTemplates, ensureLoaded: ensureBillingTemplatesLoaded } = useBillingTemplates()
+const { ensureLoaded: ensureBillingTemplatesLoaded } = useBillingTemplates()
 // Which quick-action panel (if any) is expanded below the summary strip.
 const activePanel = ref<'credit' | 'payment' | 'gift' | 'product' | null>(null)
 
@@ -264,13 +264,10 @@ async function loadHasProducts() {
 // "Sell bono" beside Cobrar: the sale form is the first thing in the Bonos
 // card below, so this takes the eye there and opens the choice, with the
 // cursor in its search.
-const sellPicker = ref<{ openPicker: () => Promise<void>; el: HTMLElement | null } | null>(null)
+const sellForm = ref<{ open: () => void } | null>(null)
 function openSellBono() {
   activePanel.value = null
-  const picker = sellPicker.value
-  if (!picker) return
-  picker.el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  void picker.openPicker()
+  sellForm.value?.open()
 }
 // A gift voucher redeemed here (PatientsRedeemGiftVoucher) is a payment, a
 // credit row or a bono, and a factura: everything this tab shows moves.
@@ -421,65 +418,8 @@ const packagesLoading = ref(true)
 const membershipsLoading = ref(true)
 
 const purchases = ref<PackagePurchaseRow[]>([])
-const sellPackageId = ref('')
-// How the bono is paid: 1 is at once at its price, N one of its template's
-// split options (Settings > Bonos), each priced on its own.
-const sellInstallments = ref(1)
-const sellAmountPaid = ref('')
-// The price, at once: the bono's own unless the clinic gives this patient a
-// discount (utils/bonoSale specialBonoPriceCents).
-const sellPrice = ref('')
-// The price field is shown only once reception asks for a discount. Shown by
-// default, as the first box after the bono, it was where a receptionist typed
-// what the patient was paying TODAY -- half now, half later -- and "Pagado
-// ahora" copied it, so two bonos were sold at half price with nothing owed
-// (26 Nov 2026). A discount is something you choose, not a box you fill in.
-const sellDiscounting = ref(false)
-function toggleSellDiscount() {
-  sellDiscounting.value = !sellDiscounting.value
-  if (!sellDiscounting.value) prefillSaleAmount()
-}
-const sellMethod = ref<string>('cash')
-// Said under the sale form. It was written into the credit panel's message,
-// which is only on screen while that panel is open: a sale refused with it
-// closed said nothing at all.
-const sellError = ref('')
-const sellingPackage = ref(false)
-
 const patientMemberships = ref<PatientMembershipRow[]>([])
 const membershipPayments = ref<MembershipPaymentRow[]>([])
-
-const sellTemplate = computed(() => packageTemplates.value.find((p) => p.id === sellPackageId.value) ?? null)
-const sellOptions = computed(() => (sellTemplate.value ? readInstallmentOptions(sellTemplate.value.installment_options) : []))
-const sellSpecialPriceCents = computed(() =>
-  sellDiscounting.value && sellTemplate.value && sellInstallments.value === 1 ? specialBonoPriceCents(sellTemplate.value.price_cents, sellPrice.value) : null,
-)
-const sellSpecialPriceInvalid = computed(() => sellSpecialPriceCents.value !== null && (sellSpecialPriceCents.value < 0 || sellSpecialPriceCents.value > (sellTemplate.value?.price_cents ?? 0)))
-// What the chosen way of paying costs in all, and what is taken now by default:
-// the whole price, or the first plazo.
-const sellTotalCents = computed(() => {
-  const option = sellOptions.value.find((o) => o.installments === sellInstallments.value)
-  return option ? optionTotalCents(option) : (sellSpecialPriceCents.value ?? sellTemplate.value?.price_cents ?? 0)
-})
-function prefillSaleAmount() {
-  const tpl = sellTemplate.value
-  const option = sellOptions.value.find((o) => o.installments === sellInstallments.value)
-  sellAmountPaid.value = option ? (optionFirstCents(option) / 100).toFixed(2) : tpl ? (tpl.price_cents / 100).toFixed(2) : ''
-  sellPrice.value = tpl ? (tpl.price_cents / 100).toFixed(2) : ''
-}
-// A discount is usually paid in full there and then: what is taken now
-// follows the price, so the bono is not left owing the discount. (A clinic
-// asked how to sell one cheaper without the patient showing as owing the
-// difference, 25 Nov 2026 -- there was no way to.)
-watch(sellPrice, (value) => {
-  if (sellDiscounting.value && sellTemplate.value && sellInstallments.value === 1) sellAmountPaid.value = value
-})
-watch(sellPackageId, () => {
-  sellInstallments.value = 1
-  sellDiscounting.value = false
-  prefillSaleAmount()
-})
-watch(sellInstallments, prefillSaleAmount)
 
 // The payment side of a bono sale or instalment. Cash/card money settles the
 // bono's invoice and nothing more -- the sessions counter is what carries the
@@ -730,7 +670,7 @@ onMounted(async () => {
   // Then preselect whatever the clinic put first, rather than leaving the
   // hardcoded 'cash' every form was initialised with.
   await ensurePaymentMethodsLoaded()
-  for (const m of [sellMethod, collectMethod]) m.value = defaultMethod.value
+  collectMethod.value = defaultMethod.value
 })
 // The sidebar's "Charge" button sets this to jump straight to the "Take
 // payment" panel -- both when it just switched the parent onto this tab
@@ -1655,51 +1595,6 @@ const statusTone: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> =
   cancelled: 'neutral',
 }
 
-async function sellPackage() {
-  if (!sellPackageId.value) return
-  sellError.value = ''
-  sellingPackage.value = true
-  // utils/bonoSale: the price is read again at the sale, there is no invoice
-  // for it, and the payment carries its factura and any credit drawn down.
-  // The visit checkout sells through the same function.
-  const { purchase, error, optionGone } = await recordBonoSale(supabase, { issueFactura, t }, {
-    accountId: store.accountId!,
-    patientId: props.patientId,
-    teamMemberId: store.teamMember?.id ?? null,
-    packageId: sellPackageId.value,
-    installments: sellInstallments.value,
-    amountCents: Math.round((parseFloat(sellAmountPaid.value) || 0) * 100),
-    priceCents: sellSpecialPriceCents.value,
-    method: sellMethod.value,
-    spendableCreditCents: spendableCreditCents.value,
-    creditLedgerCents: creditLedgerCents.value,
-  })
-  sellingPackage.value = false
-  if (optionGone) {
-    showToast(error!, 'error', 10000)
-    useBillingTemplates().invalidate()
-    await ensureBillingTemplatesLoaded()
-    return
-  }
-  if (!purchase) {
-    sellError.value = error ?? t('The bono was not sold. Try again.', 'No se ha vendido el bono. Inténtalo de nuevo.')
-    return
-  }
-  // The bono is sold either way -- what it costs is owed on it -- but nothing
-  // was paid towards it, and reception has to know before the patient leaves.
-  if (error) {
-    sellError.value = error
-    showToast(error, 'error', 10000)
-  }
-  sellPackageId.value = ''
-  sellInstallments.value = 1
-  sellAmountPaid.value = ''
-  sellPrice.value = ''
-  sellDiscounting.value = false
-  sellMethod.value = 'cash'
-  await Promise.all([loadAll(), loadFacturas()])
-}
-
 // What is still unpaid on a bono: payments landing on its own invoice
 // (package_purchases.invoice_id) count automatically, and so does any
 // payment a staff member has explicitly linked via linkPaymentToPackage
@@ -2617,63 +2512,7 @@ const fieldId = useId()
         screen, and a receptionist looking for "sell a bono" found Cobrar and
         Vender producto instead (19 Nov). "Vender bono" beside Cobrar brings
         the eye here too. -->
-        <form v-if="canManagePackages" class="mt-3 flex flex-wrap items-end gap-2" data-cy="sell-package-form" @submit.prevent="sellPackage">
-          <!-- In the clinic's order (Ajustes › Bonos › Orden), with a search. -->
-          <PatientsBonoPicker ref="sellPicker" v-model="sellPackageId" :templates="packageTemplates" :money="formatMoney" />
-          <div v-if="sellPackageId && sellOptions.length">
-            <label :for="`${fieldId}-sellInstallments`" class="block text-[11px] text-ink-muted">{{ t('How it is paid', 'Forma de pago') }}</label>
-            <select :id="`${fieldId}-sellInstallments`" v-model.number="sellInstallments" data-cy="sell-package-installments" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]">
-              <option :value="1">{{ t(`At once · ${formatMoney(sellTemplate!.price_cents)}`, `En un pago · ${formatMoney(sellTemplate!.price_cents)}`) }}</option>
-              <option v-for="o in sellOptions" :key="o.installments" :value="o.installments">
-                {{ installmentOptionLabel(o, formatMoney, t) }} · {{ formatMoney(optionTotalCents(o)) }}
-              </option>
-            </select>
-          </div>
-          <div v-if="sellPackageId && sellInstallments === 1 && sellDiscounting">
-            <label :for="`${fieldId}-sellPrice`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}</label>
-            <input :id="`${fieldId}-sellPrice`" v-model="sellPrice" data-cy="sell-package-price" type="number" min="0" :max="(sellTemplate?.price_cents ?? 0) / 100" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]" />
-          </div>
-          <div v-if="sellPackageId">
-            <label :for="`${fieldId}-sellAmountPaid`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) }}</label>
-            <input :id="`${fieldId}-sellAmountPaid`" v-model="sellAmountPaid" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]" />
-          </div>
-          <div v-if="sellPackageId && Number(sellAmountPaid) > 0">
-            <label :for="`${fieldId}-sellMethod`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-            <select :id="`${fieldId}-sellMethod`" v-model="sellMethod" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]">
-              <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-              <!--
-                Always rendered, disabled when there is nothing spendable,
-                rather than hidden. Hidden, paying from credit looked like
-                something the app couldn't do at all: there was no way to tell
-                "this patient has no credit" apart from "this isn't possible
-                here", and with only three patients in the database holding an
-                account_credits row, nobody ever saw it appear.
-              -->
-              <option value="credit" :disabled="spendableCreditCents <= 0">
-                {{ t('Credit on account', 'Crédito en cuenta') }}
-                ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
-              </option>
-            </select>
-          </div>
-          <UiBtn size="sm" variant="secondary" :disabled="!sellPackageId || sellingPackage || sellSpecialPriceInvalid" @click="sellPackage">{{ sellingPackage ? t('Selling…', 'Vendiendo…') : t('Sell', 'Vender') }}</UiBtn>
-        </form>
-        <p v-if="sellError" class="mt-1.5 text-[12px] text-danger-text" data-cy="sell-package-error">{{ sellError }}</p>
-        <button v-if="sellTemplate && sellInstallments === 1" type="button" class="mt-1.5 text-[11px] font-normal text-brand hover:underline" data-cy="sell-package-discount-toggle" @click="toggleSellDiscount">
-          {{ sellDiscounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
-        </button>
-        <p v-if="sellTemplate && sellSpecialPriceCents !== null" class="mt-1.5 text-[11.5px] font-normal" :class="sellSpecialPriceInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="sell-package-discount-note">
-          {{
-            sellSpecialPriceInvalid
-              ? t(`The price can be lowered, not raised: at most ${formatMoney(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatMoney(sellTemplate.price_cents)}.`)
-              : t(`The bono will be sold for ${formatMoney(sellSpecialPriceCents)}, ${formatMoney(sellTemplate.price_cents - sellSpecialPriceCents)} off its ${formatMoney(sellTemplate.price_cents)}. To leave part of it owed, keep its price and lower "Paid now" instead.`, `El bono se venderá por ${formatMoney(sellSpecialPriceCents)}, con ${formatMoney(sellTemplate.price_cents - sellSpecialPriceCents)} de descuento sobre ${formatMoney(sellTemplate.price_cents)}. Para dejar parte pendiente, no pongas descuento: baja «Pagado ahora».`)
-          }}
-        </p>
-        <p v-if="sellPackageId && sellInstallments > 1" class="mt-1.5 text-[11px] text-ink-faint" data-cy="sell-package-installments-note">
-          {{ t('Each further plazo falls due once the sessions already paid for are used. Collect it from the bono, or put it on Stripe autopay.', 'Cada plazo siguiente vence al gastar las sesiones ya pagadas. Cóbralo desde el bono o prográmalo con el pago automático de Stripe.') }}
-        </p>
-        <p v-else-if="sellPackageId && Number(sellAmountPaid) > 0 && Number(sellAmountPaid) * 100 < sellTotalCents" class="mt-1.5 text-[11px] text-ink-faint">
-          {{ t('Remaining balance can be scheduled via Stripe autopay after the sale.', 'El saldo restante se puede programar mediante el pago automático de Stripe después de la venta.') }}
-        </p>
+        <PatientsSellBonoForm v-if="canManagePackages" ref="sellForm" :patient-id="patientId" :spendable-credit-cents="spendableCreditCents" :credit-ledger-cents="creditLedgerCents" @sold="onMoneyAdded" />
         <div class="mt-3 space-y-3">
           <!-- data-cy so the specs can scope to one bono's card by name;
                everything in here is styling classes otherwise. -->

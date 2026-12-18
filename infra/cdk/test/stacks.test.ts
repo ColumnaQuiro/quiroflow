@@ -207,3 +207,15 @@ test('the deploy role trusts the immutable GitHub subject this repository signs 
     'repo:ColumnaQuiro@124619784/quiroflow@1338573834:ref:refs/tags/*',
   ])
 })
+
+test('deploy.sh exports the release pin after infra.env, so compose runs the release image and not :latest', async () => {
+  const { hostUserData } = await import('../lib/host-bootstrap')
+  const script = hostUserData()
+  const infra = script.indexOf('source ./infra.env')
+  const pin = script.indexOf('source ./release.env')
+  const up = script.indexOf('compose up -d')
+  assert.ok(infra > 0 && pin > infra && up > pin, 'release.env is exported after infra.env and before compose up')
+  // Realtime is not root, so the CA bundle it verifies RDS with stays readable.
+  const ca = script.indexOf('chmod 644 rds-ca-global.pem')
+  assert.ok(ca > script.indexOf('aws s3 sync') && ca < up, 'the CA bundle is made readable after the sync and before compose up')
+})

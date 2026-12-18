@@ -58,7 +58,9 @@ onMounted(load)
 // Read back: an update a policy refuses is not an error, it changes nothing.
 async function write<T extends 'accounts' | 'clinics' | 'team_members' | 'appointment_types'>(table: T, id: string, update: TablesUpdate<T>) {
   saveState.value = 'saving'
-  const { data, error } = await supabase.from(table).update(update as never).eq('id', id).select('id')
+  // Typed as one of the four: each has an `id`, but supabase-js cannot resolve
+  // .eq('id') on a table name that is still a type parameter.
+  const { data, error } = await supabase.from(table as 'accounts').update(update as TablesUpdate<'accounts'>).eq('id', id).select('id')
   if (error || !data?.length) {
     saveState.value = 'error'
     showToast(error?.message ?? t('This change was not saved.', 'No se ha guardado el cambio.'), 'error')

@@ -150,6 +150,15 @@ What it found, all fixed in the repository since:
   200: Caddy set `Access-Control-Allow-Origin` before proxying and the
   service added its own, and a browser refuses `*, *`. Caddy now sets it
   deferred (`header >…`), replacing the service's.
+- **Realtime delivered no database changes.** It creates its `realtime`
+  schema on first start, and on RDS, with no superuser, each step was refused
+  in turn; it still started and answered broadcast channels, so a ping and a
+  channel test passed while the Inbox would have stopped updating.
+  `infra/docker/rds-realtime.sql` gives it what it needs; a change made in
+  the database then reached a subscriber through CloudFront.
+- **The mobile app, after the two-factor code, showed "not linked to a team
+  record"** until it was reopened. That is the app (useIdentity does not reload
+  after the code), not AWS: the database answers correctly at aal2.
 - **Nothing reached the vault account.** CDK grants nothing to a replication
   role it is handed, so every object went to `FAILED`. The role has its
   permissions now; objects that failed before need an S3 Batch Replication job
@@ -237,6 +246,9 @@ an upsert creates a new version, and so a new key.
    restore creates the first three as NOLOGIN when they are missing and never
    touches a password, so infra sets the passwords, before or after the
    restore.
+
+   Then `infra/docker/rds-realtime.sql`, as the master user, after the
+   restore and before Realtime starts (see the rehearsal notes above).
 
    Prefer a Realtime user **not** named `supabase_admin` (e.g.
    `realtime_admin`). The 31 objects `supabase_admin` owns on Supabase then

@@ -230,6 +230,10 @@ expects to find:
   (`REALTIME_DB_USER`, `supabase_admin` by default).
 - A schema `_realtime` owned by the Realtime user. Realtime keeps its tenant
   table there and will not start without it.
+- Everything Realtime needs to create its own `realtime` schema without a
+  superuser: `rds-realtime.sql`, run by the master user after every restore.
+  Without it Realtime starts and broadcast works, but database changes (the
+  Inbox, team chat) never arrive.
 - Replication for Realtime: `rds.logical_replication = 1` in the parameter
   group, the `rds_replication` role granted to the Realtime user, and the
   `supabase_realtime` publication with the four tables published today:
@@ -238,8 +242,9 @@ expects to find:
   `sslmode=require` (`no-verify` for Storage, whose driver reads `require` as
   "verify against Node's CA list", which lacks the RDS CA). Realtime encrypts
   with `REALTIME_DB_SSL=true`, the default; to verify the server, mount the
-  RDS CA bundle and point `REALTIME_DB_SSL_CA_CERT` at it. **None of this has been tried against RDS yet**: the dress
-  rehearsal is the first time.
+  RDS CA bundle and point `REALTIME_DB_SSL_CA_CERT` at it. The image does
+  both (`rds-ca-global.pem`); the 18 Dec 2026 dress rehearsal ran all of this
+  against RDS.
 
 GoTrue, Storage and Realtime run their own migrations on start. Against a copy
 of production that is a no-op or a small step forward, because the images

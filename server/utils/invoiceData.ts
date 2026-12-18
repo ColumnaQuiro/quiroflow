@@ -301,8 +301,10 @@ export function receiptOptions(account: ReceiptAccount | null, totalCents: numbe
 // Amounts go through formatMoney like every screen does, so "45,00 €" with
 // Intl's non-breaking space before the sign -- which the standard fonts encode
 // in WinAnsi, as they do the euro sign itself.
-function pdfDate(iso: string, timeZone: string, month: 'long' | '2-digit', region: AccountRegion = 'eu'): string {
-  return new Date(iso).toLocaleDateString(regionalLocale('es-ES', region), { timeZone, day: month === 'long' ? 'numeric' : '2-digit', month, year: 'numeric' })
+// A US receipt is in English (see generateInvoicePdf), so its dates are too:
+// "01/11/2027" and "January 18, 2027", not Spanish words in US order.
+function pdfDate(iso: string, timeZone: string, month: 'long' | '2-digit', region: AccountRegion = 'eu', english = false): string {
+  return new Date(iso).toLocaleDateString(english ? 'en-US' : regionalLocale('es-ES', region), { timeZone, day: month === 'long' ? 'numeric' : '2-digit', month, year: 'numeric' })
 }
 
 export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buffer> {
@@ -373,7 +375,7 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
       .fontSize(10)
       .font('Helvetica')
       .fillColor('#555')
-      .text(`${L('Fecha de expedición', 'Date')}: ${pdfDate(data.createdAt, data.timeZone, '2-digit', data.region)}`, 50)
+      .text(`${L('Fecha de expedición', 'Date')}: ${pdfDate(data.createdAt, data.timeZone, '2-digit', data.region, us)}`, 50)
     if (data.annulledAt) {
       doc.fontSize(11).font('Helvetica-Bold').fillColor('#b42318').text(`ANULADA el ${pdfDate(data.annulledAt, data.timeZone, '2-digit', data.region)}`, 50)
       doc.font('Helvetica')
@@ -387,11 +389,14 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
 
     doc.fillColor('#000').fontSize(12).font('Helvetica-Bold').text(`${data.patient.firstName} ${data.patient.lastName ?? ''}`.trim(), 50)
     doc.fontSize(10).font('Helvetica').fillColor('#555')
-    for (const line of addressLines(data.patient.address, data.patient.city, data.patient.postalCode, data.patient.country)) doc.text(line, 50)
+    const patientLines = us
+      ? [data.patient.address, [data.patient.city, data.patient.postalCode].filter(Boolean).join(' '), data.patient.country].filter((x): x is string => !!x)
+      : addressLines(data.patient.address, data.patient.city, data.patient.postalCode, data.patient.country)
+    for (const line of patientLines) doc.text(line, 50)
     // NIF on a factura, where it is the recipient's fiscal identifier; DNI/NIE
     // on a receipt, as the patient record and Settings > Invoicing call it.
     if (data.patient.nationalId && !us && (!receipt || receipt.showNationalId)) doc.text(`${isFactura ? 'NIF' : 'DNI/NIE'}: ${data.patient.nationalId}`, 50)
-    if (receipt?.showDob && data.patient.dateOfBirth) doc.text(`${L('Fecha de nacimiento', 'Date of birth')}: ${new Date(data.patient.dateOfBirth).toLocaleDateString(regionalLocale('es-ES', data.region ?? 'eu'), { timeZone: 'UTC' })}`, 50)
+    if (receipt?.showDob && data.patient.dateOfBirth) doc.text(`${L('Fecha de nacimiento', 'Date of birth')}: ${new Date(data.patient.dateOfBirth).toLocaleDateString(us ? 'en-US' : regionalLocale('es-ES', data.region ?? 'eu'), { timeZone: 'UTC', ...(us ? { month: '2-digit', day: '2-digit', year: 'numeric' } : {}) })}`, 50)
     if (receipt?.showPractitioner && receipt.practitionerName) doc.text(`${L('Profesional', 'Provider')}: ${receipt.practitionerName}`, 50)
     doc.moveDown(1.5)
 
@@ -503,7 +508,7 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
         .font('Helvetica')
         .fontSize(9)
         .fillColor('#777')
-        .text(`${L('Tu próxima visita', 'Your next visit')}: ${data.nextAppointmentDate ? pdfDate(data.nextAppointmentDate, data.timeZone, 'long', data.region) : '—'}`, 50, footerY)
+        .text(`${L('Tu próxima visita', 'Your next visit')}: ${data.nextAppointmentDate ? pdfDate(data.nextAppointmentDate, data.timeZone, 'long', data.region, us) : '—'}`, 50, footerY)
     }
 
     doc.end()

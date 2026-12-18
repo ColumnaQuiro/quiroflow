@@ -22,6 +22,7 @@ import { NO_TIME_SUITS_NOTE, REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, closesWithW
 import { shiftDate } from '~/utils/automationTriggerMatch'
 import { callsTimeInvalid, declinedNote, declinesForDistanceOrMoney, impossibleTime, impossibleTimeNote, ownVisitsIn, ownVisitsNote } from '~/utils/receptionistAskedTimes'
 import { teamBackOnNote, withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
+import { bookedPriceNote, misstatedBookedPrice, withBookedPrice, type BookedPriceCheck } from '~/utils/receptionistBookedPrice'
 
 // How the receptionist talks to the model, for all three of its callers --
 // lead drafts, patient drafts and "Try Alba" -- so they cannot drift apart.
@@ -507,6 +508,12 @@ async function runOnce(
      * written again once, and refused the second time (unbookedClaim).
      */
     standingTimes?: Set<string>
+    /**
+     * The prices of a first visit they already have, against the clinic's
+     * other first-visit prices (bookedPriceCheck): a reply giving one of
+     * those instead is written again once and then put right in code.
+     */
+    bookedPrice?: BookedPriceCheck | null
     /** The clinic's text that is not for patients (internalNotes). */
     internalNotes: string[]
     /** The practitioners' full names (loadTeamNames): a reply calls them by first name (fixStyle). */
@@ -628,6 +635,8 @@ async function runOnce(
   let draftClaimRewritten = false
   // Whether a reply misstating the time of their own visit was sent back once.
   let timeRewritten = false
+  // Whether a reply giving their booked first visit another price was sent back once.
+  let priceRewritten = false
   // Whether a reply breaking the house style (styleProblems) was already
   // sent back once to be reworded.
   let styleRewritten = false
@@ -808,6 +817,25 @@ async function runOnce(
         messages.push({ role: 'assistant', content: message.content })
         messages.push({ role: 'user', content: unsent(misstatedVisitNote(misstated, opts.standingTimes!)) })
         continue
+      }
+      // A first visit they already have costs what its own type costs: "La
+      // primera visita cuesta 70 €" to someone booked on the 50 € offer (17
+      // Dec 2026). Back once with the right price; the second time the
+      // amount is put right here (utils/receptionistBookedPrice.ts).
+      const wrongPrice = opts.bookedPrice && text && !isNoReply(text) ? misstatedBookedPrice(text, opts.bookedPrice, styleContext.lastInbound) : null
+      if (wrongPrice !== null && opts.bookedPrice) {
+        if (!priceRewritten) {
+          priceRewritten = true
+          checks.push('booked_price_rewritten')
+          messages.push({ role: 'assistant', content: message.content })
+          messages.push({ role: 'user', content: unsent(bookedPriceNote(wrongPrice, opts.bookedPrice)) })
+          continue
+        }
+        const mended = withBookedPrice(text, wrongPrice, opts.bookedPrice)
+        if (mended !== text) {
+          text = mended
+          checks.push('booked_price_mended')
+        }
       }
       // "No tenemos huecos por la mañana hasta el 14" while the list has a
       // morning in it (24 Nov 2026): back once with the times, refused the

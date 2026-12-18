@@ -589,12 +589,12 @@ export async function loadBookedVisits(
     id: string
     starts_at: string
     practitioner_id: string | null
-    appointment_types: { id: string; name: string; duration_minutes: number; stage: string | null; online_bookable_by: string | null } | null
+    appointment_types: { id: string; name: string; duration_minutes: number; stage: string | null; online_bookable_by: string | null; default_price_cents?: number | null } | null
   }[]
   const types = new Map<string, OfferedType>()
   for (const row of rows) if (row.appointment_types) types.set(row.appointment_types.id, toOfferedType(row.appointment_types, currency))
   return {
-    visits: rows.map((row) => ({ startsAt: row.starts_at, typeName: row.appointment_types?.name ?? null })),
+    visits: rows.map((row) => ({ startsAt: row.starts_at, typeName: row.appointment_types?.name ?? null, priceCents: row.appointment_types?.default_price_cents ?? null, currency })),
     types: [...types.values()],
     practitionerIds: [...new Set(rows.map((row) => row.practitioner_id).filter((id): id is string => Boolean(id)))],
     appointments: rows.map((row) => ({ id: row.id, startsAt: row.starts_at, typeId: row.appointment_types?.id ?? null, practitionerId: row.practitioner_id })),

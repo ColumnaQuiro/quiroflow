@@ -5,7 +5,7 @@ import { CONFIDENTIALITY_SECTION, promptSafeName } from './receptionistGuard'
 import { escalationSection } from './receptionistBaseRules'
 import type { PromptClinic } from './receptionistClinic'
 import { earlierVisitPromptSection } from './earlierVisitOffer'
-import { audienceSection, CONFIRM_BEFORE_BOOKING, familySection, phoneSharersSection, type PhoneSharer, laterPricesSection, minorsSection, offeredTypesSection, rescheduleSection, repeatChangeSection, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptRelative, type PromptType, type ReceptionistAudience } from './receptionistTypes'
+import { audienceSection, CONFIRM_BEFORE_BOOKING, familySection, phoneSharersSection, type PhoneSharer, laterPricesSection, minorsSection, offeredTypesSection, promptAmount, rescheduleSection, repeatChangeSection, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptRelative, type PromptType, type ReceptionistAudience } from './receptionistTypes'
 import { receptionistBookingSection, receptionistClockSection, type ReceptionistAvailability } from './receptionistSlots'
 import { WAITLIST_SECTION } from './receptionistHistory'
 import { clinicPromptPart, ROLE_HEADING, type ReceptionistPrompt } from './receptionistPrompt'
@@ -19,7 +19,8 @@ import { clinicPromptPart, ROLE_HEADING, type ReceptionistPrompt } from './recep
 // code, so the wording the model is given can be pinned by a unit test.
 export interface PatientReplyFacts {
   firstName: string | null
-  upcoming: { startsAt: string; typeName: string | null; practitionerName: string | null }[]
+  /** priceCents: the price of the visit's type -- what this visit costs them, not the clinic's regular price. */
+  upcoming: { startsAt: string; typeName: string | null; practitionerName: string | null; priceCents?: number | null }[]
   /** Visits from today on that are already cancelled, so "anula la del jueves" can be answered. */
   cancelledAhead?: { startsAt: string; typeName: string | null }[]
   lastVisitAt: string | null
@@ -144,8 +145,12 @@ export function patientFactsSection(f: PatientReplyFacts, timeZone: string | nul
   else {
     for (const [i, v] of f.upcoming.entries()) {
       const what = [v.typeName, v.practitionerName ? `with ${v.practitionerName}` : null].filter(Boolean).join(' ')
-      lines.push(`- ${i === 0 ? 'Next visit' : 'Then'}: ${when(v.startsAt, zone)}${what ? ` (${what})` : ''}`)
+      const price = v.priceCents && v.priceCents > 0 ? `, ${promptAmount(v.priceCents, f.currency)}` : ''
+      lines.push(`- ${i === 0 ? 'Next visit' : 'Then'}: ${when(v.startsAt, zone)}${what || price ? ` (${what}${price})` : ''}`)
     }
+    // Booked on the 50 € first-visit offer, asked the price and told 70 €,
+    // the regular first visit (17 Dec 2026).
+    if (f.upcoming.some((v) => v.priceCents && v.priceCents > 0)) lines.push('- If they ask what a visit above costs ("¿precio de la sesión?"), give the price beside it: that is what this visit costs them, even where another price for that kind of visit appears in this prompt. Never name its type.')
   }
   if (f.cancelledAhead?.length) {
     lines.push(`- Already cancelled, no longer booked: ${f.cancelledAhead.map((v) => `${when(v.startsAt, zone)}${v.typeName ? ` (${v.typeName})` : ''}`).join('; ')}. If they ask to cancel or move one of these, tell them it is already cancelled, with its day and time, and offer another time only if they want one.`)

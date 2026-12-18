@@ -2,26 +2,19 @@ describe('CSV patient import (PracticeHub)', () => {
   it('previews and imports patients from a CSV file', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
-      // A clinic that has never imported or connected anything chooses the
-      // system first (canvas «Ajustes 10», B0): «Otro sistema» has one step,
-      // Patients, from a file. clickUntil (see commands.ts) rather than a
-      // plain click: the first click after a fresh visit can land before Vue
-      // finishes hydrating and attaching the handler, a silent no-op that a
-      // plain click can't detect.
+      // PracticeHub's Patients step, opened straight from the address: its
+      // panel takes PracticeHub's own patients CSV beside the API. («Otro
+      // sistema» is a different importer, which asks to match columns first.)
       cy.intercept('GET', '**/rest/v1/team_members*').as('teamMembersFetch')
-      cy.visit('/settings/import')
+      cy.visit('/settings/import?source=practicehub&type=patients')
       cy.get('[data-cy="import-settings"][data-ready="true"]')
-      // No system chosen yet. Read the DOM value: jQuery reports a selected
-      // disabled option (the «Choose the system» placeholder) as null.
-      cy.get<HTMLSelectElement>('[data-cy="import-source"]').should(($s) => expect($s[0].value).to.eq(''))
-      cy.get('[data-cy="import-source"]').select('other')
-      cy.clickUntil('[data-cy="import-next-open"]', 'input[type=file]')
+      cy.get('[data-cy="import-panel"] input[type=file]').should('exist')
       // The importer's onMounted fetches team_members before it's ready to
       // handle a file drop; selecting a file before that resolves is a
       // silent no-op, so wait for the request rather than a blind delay.
       cy.wait('@teamMembersFetch')
 
-      cy.get('input[type=file]').selectFile('cypress/fixtures/practicehub-patients.csv', { force: true })
+      cy.get('[data-cy="import-panel"] input[type=file]').selectFile('cypress/fixtures/practicehub-patients.csv', { force: true })
 
       cy.contains('Will import', { timeout: 15000 }).should('be.visible')
       cy.contains('dd', '2').should('be.visible')

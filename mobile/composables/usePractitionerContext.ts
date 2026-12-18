@@ -98,7 +98,14 @@ const clinics = ref<{ id: string; name: string; timezone: string | null }[]>([])
 // The clinic chosen on this device, as the web keeps it (stores/account.ts):
 // a practitioner at a second location saw only the alphabetically first one.
 const CLINIC_KEY = 'quiroflow_current_clinic'
-let loadedForUserId: string | null = null
+// The user AND their assurance level (twoFactorSessionKey): a load made while
+// the authenticator code was still owed read nothing, and is made again once
+// the code is in instead of being kept for that user.
+let loadedForKey: string | null = null
+// Which load is the latest. The one started before the code was typed can
+// answer after the one started once it was, and its empty answer would then
+// win: an older load stops at its first await instead.
+let loadSeq = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 // The web's account store asks the same two things (isReadOnly, trialEnded),
 // from the same shared rules in utils/billing.ts.
@@ -122,22 +129,24 @@ export function usePractitionerContext() {
   const supabase = useSupabaseClient()
   const user = useSupabaseUser()
 
-  function fail(userId: string) {
+  function fail() {
     loading.value = false
     loadFailed.value = true
     // Not marked as loaded, so the next attempt is not skipped.
-    loadedForUserId = null
+    loadedForKey = null
     clearTimeout(retryTimer)
-    retryTimer = setTimeout(() => retry(userId), 5000)
+    retryTimer = setTimeout(() => retry(), 5000)
   }
-  function retry(userId?: string) {
-    const id = userId ?? user.value?.sub
-    if (!id || loadedForUserId === id || !loadFailed.value) return
-    loadedForUserId = id
+  function retry() {
+    const key = twoFactorSessionKey(user.value)
+    const id = user.value?.sub
+    if (!key || !id || loadedForKey === key || !loadFailed.value) return
+    loadedForKey = key
     load(id)
   }
 
   async function load(userId: string) {
+    const seq = ++loadSeq
     loading.value = true
     const { data: teamMember, error: memberError } = await supabase
       .from('team_members')
@@ -145,7 +154,8 @@ export function usePractitionerContext() {
       .eq('user_id', userId)
       .is('deleted_at', null)
       .maybeSingle()
-    if (memberError) return fail(userId)
+    if (seq !== loadSeq) return
+    if (memberError) return fail()
     if (!teamMember) {
       context.value = null
       loadFailed.value = false
@@ -159,10 +169,11 @@ export function usePractitionerContext() {
       supabase.rpc('get_my_bootstrap' as never),
       supabase.from('team_member_clinics').select('clinic_id').eq('team_member_id', teamMember.id),
     ])
+    if (seq !== loadSeq) return
     // Without the role's permissions every restriction would read as absent
     // (an 'own'-diary role would be offered colleagues' free times), so a
     // failed read is a failed load, not an empty one.
-    if (clinicsError || bootError) return fail(userId)
+    if (clinicsError || bootError) return fail()
     loadFailed.value = false
     // The account's currency, for every amount the app writes (utils/money.ts).
     useMoneyRegion().value = accountRegion((boot as { account?: { region?: string | null } | null } | null)?.account?.region)
@@ -211,14 +222,16 @@ export function usePractitionerContext() {
     (u) => {
       if (!u) {
         context.value = null
-        loadedForUserId = null
+        loadedForKey = null
+        loadSeq++
         loadFailed.value = false
         clearTimeout(retryTimer)
         loading.value = false
         return
       }
-      if (loadedForUserId === u.sub) return
-      loadedForUserId = u.sub
+      const key = twoFactorSessionKey(u)
+      if (!key || loadedForKey === key) return
+      loadedForKey = key
       load(u.sub)
     },
     { immediate: true },

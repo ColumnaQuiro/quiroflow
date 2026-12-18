@@ -4,6 +4,7 @@ import { facturaTaxFor } from '~/utils/facturaTax'
 import { bonoPaymentDescription } from '~/utils/billingDescriptions'
 import { invoiceConceptFor } from '~/utils/invoiceConcept'
 import { accountCurrency } from '~/server/utils/accountMoney'
+import { issuesFacturas } from '~/utils/facturaRegion'
 
 // The server-side twin of useFacturas(). Money can also arrive without anyone
 // at a screen -- a Stripe autopay instalment on a bono, a membership renewal --
@@ -55,9 +56,11 @@ export async function issueFacturaServer(
   // changed hands. See utils/facturaTax.ts.
   const { data: taxDefaults } = await supabase
     .from('accounts')
-    .select('factura_tax_rate_bp, factura_tax_exemption_code')
+    .select('factura_tax_rate_bp, factura_tax_exemption_code, region')
     .eq('id', input.accountId)
     .maybeSingle()
+  // No facturas in the United States: see utils/facturaRegion.ts.
+  if (!issuesFacturas(taxDefaults?.region)) return null
   const tax = facturaTaxFor(
     input.amountCents,
     input.taxRateBp !== undefined ? { factura_tax_rate_bp: input.taxRateBp, factura_tax_exemption_code: null } : taxDefaults,
@@ -105,11 +108,12 @@ export async function issueRectificativaServer(
 ): Promise<string | null> {
   const corrects = input.rectifiesNumber ? `Rectificación de ${input.rectifiesNumber}` : 'Rectificación'
   const [{ data: taxDefaults }, { data: original }] = await Promise.all([
-    supabase.from('accounts').select('factura_tax_rate_bp, factura_tax_exemption_code').eq('id', input.accountId).maybeSingle(),
+    supabase.from('accounts').select('factura_tax_rate_bp, factura_tax_exemption_code, region').eq('id', input.accountId).maybeSingle(),
     input.rectifiesFacturaId
       ? supabase.from('facturas').select('tax_rate_bp, tax_exemption_code').eq('id', input.rectifiesFacturaId).maybeSingle()
       : Promise.resolve({ data: null }),
   ])
+  if (!issuesFacturas(taxDefaults?.region)) return null
   const amount = Math.abs(input.amountCents)
   const tax = facturaTaxFor(amount, original ? { factura_tax_rate_bp: original.tax_rate_bp, factura_tax_exemption_code: original.tax_exemption_code } : taxDefaults)
 

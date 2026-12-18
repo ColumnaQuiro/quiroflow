@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../types/database.types'
 import { bonoPaymentDescription } from '../utils/billingDescriptions'
 import { invoiceConceptFor } from '../utils/invoiceConcept'
+import { issuesFacturas } from '../utils/facturaRegion'
 
 // Issuing the fiscal document for a payment.
 //
@@ -141,9 +142,12 @@ export function useFacturas() {
     // same tax breakdown for the same money.
     const { data: taxDefaults } = await supabase
       .from('accounts')
-      .select('factura_tax_rate_bp, factura_tax_exemption_code')
+      .select('factura_tax_rate_bp, factura_tax_exemption_code, region')
       .eq('id', input.accountId)
       .maybeSingle()
+    // A clinic in the United States has no facturas: its receipt (INV-) is the
+    // document, and a superbill for insurance. See issuesFacturas().
+    if (!issuesFacturas(taxDefaults?.region)) return null
     const tax = facturaTaxFor(input.amountCents, taxDefaults)
     const described = await withInvoiceConcept(supabase, input)
 
@@ -205,11 +209,12 @@ export function useFacturas() {
     // carry: a product sold at 21 % (server/api/products/sell.post.ts) is
     // refunded at 21 %, not under the clinic's exemption for its services.
     const [{ data: taxDefaults }, { data: original }] = await Promise.all([
-      supabase.from('accounts').select('factura_tax_rate_bp, factura_tax_exemption_code').eq('id', input.accountId).maybeSingle(),
+      supabase.from('accounts').select('factura_tax_rate_bp, factura_tax_exemption_code, region').eq('id', input.accountId).maybeSingle(),
       input.rectifiesFacturaId
         ? supabase.from('facturas').select('tax_rate_bp, tax_exemption_code').eq('id', input.rectifiesFacturaId).maybeSingle()
         : Promise.resolve({ data: null }),
     ])
+    if (!issuesFacturas(taxDefaults?.region)) return null
     const refunded = -Math.abs(input.amountCents)
     const tax = facturaTaxFor(
       Math.abs(input.amountCents),

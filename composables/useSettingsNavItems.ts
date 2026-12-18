@@ -108,14 +108,24 @@ export function useSettingsNavItems() {
     },
     {
       key: 'billing',
-      label: t('Payments & invoices', 'Cobros y facturas'),
-      items: [
-        { label: t('Payments', 'Pagos'), to: '/settings/payments', perm: 'billing_config' },
-        { label: t('Invoicing', 'Facturación'), to: '/settings/invoicing', perm: 'billing_config' },
-        { label: t('Receipts', 'Recibos'), to: '/settings/receipts', perm: 'billing_config' },
-        { label: 'VeriFactu', to: '/settings/verifactu', ownerOnly: true },
-        { label: t('Third parties', 'Terceros'), to: '/settings/third-parties', perm: 'billing_config' },
-      ],
+      label: store.region === 'us' ? t('Payments & superbills', 'Cobros y superbills') : t('Payments & invoices', 'Cobros y facturas'),
+      // A clinic in the United States issues no facturas (utils/facturaRegion.ts):
+      // no Invoicing or VeriFactu, and Superbills in their place.
+      items:
+        store.region === 'us'
+          ? [
+              { label: t('Payments', 'Pagos'), to: '/settings/payments', perm: 'billing_config' },
+              { label: t('Receipts', 'Recibos'), to: '/settings/receipts', perm: 'billing_config' },
+              { label: t('Superbills', 'Superbills'), to: '/settings/superbills', perm: 'billing_config' },
+              { label: t('Third parties', 'Terceros'), to: '/settings/third-parties', perm: 'billing_config' },
+            ]
+          : [
+              { label: t('Payments', 'Pagos'), to: '/settings/payments', perm: 'billing_config' },
+              { label: t('Invoicing', 'Facturación'), to: '/settings/invoicing', perm: 'billing_config' },
+              { label: t('Receipts', 'Recibos'), to: '/settings/receipts', perm: 'billing_config' },
+              { label: 'VeriFactu', to: '/settings/verifactu', ownerOnly: true },
+              { label: t('Third parties', 'Terceros'), to: '/settings/third-parties', perm: 'billing_config' },
+            ],
     },
     {
       key: 'communication',

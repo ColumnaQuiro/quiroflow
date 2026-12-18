@@ -62,6 +62,7 @@ const DETAILS = computed<Record<string, { description: string; words?: string }>
   '/settings/memberships': { description: t('Recurring plans', 'Planes recurrentes'), words: 'suscripcion subscription cuota' },
   '/settings/payments': { description: t('Methods and automatic charges', 'Métodos y cobros automáticos'), words: 'stripe tarjeta card efectivo cash bizum metodo method' },
   '/settings/invoicing': { description: t('Fiscal data and numbering', 'Datos fiscales y numeración'), words: 'iva vat impuesto tax irpf serie numeracion nif cif factura invoice' },
+  '/settings/superbills': { description: t('Codes and NPI for insurance statements', 'Códigos y NPI para los extractos del seguro'), words: 'superbill cpt icd npi ein insurance seguro reembolso' },
   '/settings/receipts': { description: t('Numbering, what they show and their email', 'Numeración, lo que muestran y su correo'), words: 'recibo receipt justificante inv correo email' },
   '/settings/verifactu': { description: t('Records sent to the AEAT', 'Envío de registros a la AEAT'), words: 'aeat hacienda certificado certificate' },
   '/settings/third-parties': { description: t('Insurers and companies', 'Mutuas y empresas'), words: 'mutua aseguradora insurer' },

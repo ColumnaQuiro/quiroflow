@@ -90,6 +90,7 @@ const emit = defineEmits<{
 }>()
 
 const t = useT()
+const store = useAccountStore()
 // "Send receipt by WhatsApp" beside "Email receipt" on each receipt row.
 const whatsapp = useInvoiceWhatsApp(() => props.patientId)
 
@@ -623,6 +624,13 @@ function onCreditTransferred() {
   emit('creditsChanged')
 }
 
+// --- Superbill (US): the visits in a period, coded for insurance. ---
+const superbillOpen = ref(false)
+function openSuperbill() {
+  menuOpen.value = false
+  superbillOpen.value = true
+}
+
 // --- Statement: a PDF of this whole ledger, mirroring the invoice
 // download/send pattern (pages/billing/[id].vue, server/utils/invoiceData.ts). ---
 const statementSending = ref(false)
@@ -706,6 +714,10 @@ async function sendStatement() {
               @click="sendStatement"
             >
               {{ statementSending ? t('Sending…', 'Enviando…') : t('Send statement', 'Enviar extracto') }}
+            </button>
+            <!-- A clinic in the US: the itemized statement for insurance. -->
+            <button v-if="store.region === 'us'" type="button" data-cy="ledger-superbill" class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="openSuperbill">
+              {{ t('Superbill…', 'Superbill…') }}
             </button>
             <!-- The way OUT to the clinic's receipt list scoped to this
                  patient, for the rarer "show me all their paperwork". -->
@@ -894,6 +906,7 @@ async function sendStatement() {
     </div>
   </section>
 
+  <PatientsSuperbillDialog v-if="superbillOpen" :patient-id="patientId" @close="superbillOpen = false" />
   <PatientsCreditTransferDialog v-if="transferModalOpen" :patient-id="patientId" :spendable-credit-cents="spendableCreditCents" @transferred="onCreditTransferred" @close="transferModalOpen = false" />
   <PatientsPaymentMethodDialog v-if="methodDialog" :current="methodDialog.current" @save="saveMethod" @close="methodDialog = null" />
   <PatientsPaymentAmountDialog v-if="amountDialog" :current-cents="amountDialog.currentCents" @save="saveAmount" @close="amountDialog = null" />

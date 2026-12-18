@@ -2001,6 +2001,11 @@ export type Database = {
           stripe_publishable_key: string | null
           stripe_secret_key: string | null
           stripe_webhook_secret: string | null
+          superbill_diagnoses_adult: string[]
+          superbill_diagnoses_child: string[]
+          superbill_email_after_visit: boolean
+          superbill_group_npi: string | null
+          superbill_place_of_service: string
           verifactu_mode: string
           verifactu_production_from: string | null
           verifactu_sender: string
@@ -2148,6 +2153,11 @@ export type Database = {
           stripe_publishable_key?: string | null
           stripe_secret_key?: string | null
           stripe_webhook_secret?: string | null
+          superbill_diagnoses_adult?: string[]
+          superbill_diagnoses_child?: string[]
+          superbill_email_after_visit?: boolean
+          superbill_group_npi?: string | null
+          superbill_place_of_service?: string
           verifactu_mode?: string
           verifactu_production_from?: string | null
           verifactu_sender?: string
@@ -2296,6 +2306,11 @@ export type Database = {
           stripe_publishable_key?: string | null
           stripe_secret_key?: string | null
           stripe_webhook_secret?: string | null
+          superbill_diagnoses_adult?: string[]
+          superbill_diagnoses_child?: string[]
+          superbill_email_after_visit?: boolean
+          superbill_group_npi?: string | null
+          superbill_place_of_service?: string
           verifactu_mode?: string
           verifactu_production_from?: string | null
           verifactu_sender?: string
@@ -2687,6 +2702,8 @@ export type Database = {
           archived_at: string | null
           class_capacity: number | null
           color: string
+          cpt_code: string | null
+          cpt_units: number
           created_at: string
           default_price_cents: number
           deposit_hours_to_pay: number | null
@@ -2720,6 +2737,8 @@ export type Database = {
           archived_at?: string | null
           class_capacity?: number | null
           color?: string
+          cpt_code?: string | null
+          cpt_units?: number
           created_at?: string
           default_price_cents?: number
           deposit_hours_to_pay?: number | null
@@ -2753,6 +2772,8 @@ export type Database = {
           archived_at?: string | null
           class_capacity?: number | null
           color?: string
+          cpt_code?: string | null
+          cpt_units?: number
           created_at?: string
           default_price_cents?: number
           deposit_hours_to_pay?: number | null
@@ -8300,6 +8321,7 @@ export type Database = {
           default_practitioner_id: string | null
           default_practitioner_name: string | null
           diagnosis: string | null
+          diagnosis_codes: string[]
           do_not_contact: boolean
           app_push_opted_out: boolean
           email: string | null
@@ -8366,6 +8388,7 @@ export type Database = {
           default_practitioner_id?: string | null
           default_practitioner_name?: string | null
           diagnosis?: string | null
+          diagnosis_codes?: string[]
           do_not_contact?: boolean
           app_push_opted_out?: boolean
           email?: string | null
@@ -8432,6 +8455,7 @@ export type Database = {
           default_practitioner_id?: string | null
           default_practitioner_name?: string | null
           diagnosis?: string | null
+          diagnosis_codes?: string[]
           do_not_contact?: boolean
           app_push_opted_out?: boolean
           email?: string | null
@@ -10801,6 +10825,7 @@ export type Database = {
           business_hours: Json | null
           color: string
           created_at: string
+          credentials: string | null
           dashboard_layout: Json
           deleted_at: string | null
           first_visit_overlap_minutes: number
@@ -10809,6 +10834,7 @@ export type Database = {
           is_owner: boolean
           is_practitioner: boolean
           language_preference: string
+          npi: string | null
           online_booking_enabled: boolean
           photo_storage_path: string | null
           role: string
@@ -10821,6 +10847,7 @@ export type Database = {
           business_hours?: Json | null
           color?: string
           created_at?: string
+          credentials?: string | null
           dashboard_layout?: Json
           deleted_at?: string | null
           first_visit_overlap_minutes?: number
@@ -10829,6 +10856,7 @@ export type Database = {
           is_owner?: boolean
           is_practitioner?: boolean
           language_preference?: string
+          npi?: string | null
           online_booking_enabled?: boolean
           photo_storage_path?: string | null
           role?: string
@@ -10841,6 +10869,7 @@ export type Database = {
           business_hours?: Json | null
           color?: string
           created_at?: string
+          credentials?: string | null
           dashboard_layout?: Json
           deleted_at?: string | null
           first_visit_overlap_minutes?: number
@@ -10849,6 +10878,7 @@ export type Database = {
           is_owner?: boolean
           is_practitioner?: boolean
           language_preference?: string
+          npi?: string | null
           online_booking_enabled?: boolean
           photo_storage_path?: string | null
           role?: string

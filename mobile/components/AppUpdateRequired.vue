@@ -11,7 +11,7 @@ const storeUrl = computed(() => (Capacitor.getPlatform() === 'ios' ? appStoreUrl
 <template>
   <div
     v-if="updateRequired"
-    class="qf-plane fixed inset-0 z-[110] flex flex-col items-center justify-center px-10 text-center"
+    class="fixed inset-0 z-[110] bg-surface-page flex flex-col items-center justify-center px-10 text-center"
     style="padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom)"
     role="dialog"
     aria-modal="true"

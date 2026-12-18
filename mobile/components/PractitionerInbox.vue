@@ -1571,47 +1571,9 @@ function insertReply(text: string) {
 async function performTextSend(tempId: string, text: string, channel: string, target: Conversation) {
   sending.value = true
   try {
-    if (channel === 'in_app') {
-      if (!target.patientId) throw new Error('In-app messages require a linked patient')
-      await authedFetch('/api/patient-messages/send', { method: 'POST', body: { patientId: target.patientId, text } })
-    } else if (channel === 'instagram') {
-      // Its own route: a recipient here is an IGSID, not a phone number, so
-      // whatsapp/inbox-send has nothing to send to. Everything that was not
-      // in-app used to go there, which meant /api/instagram/send existed and
-      // shipped and was never once called -- an Instagram reply was posted to
-      // WhatsApp with no number and failed.
-      //
-      // Addressed by lead when there is one, as Messenger is below: the route
-      // files the reply under that lead, so it lands in the conversation it
-      // was written in. By IGSID alone it was stored with no lead and showed
-      // up as a separate chat beside the lead's own (21 Nov 2026).
-      if (!target.leadId && !target.externalContactId) throw new Error('This Instagram conversation has no sender id')
-      await authedFetch('/api/instagram/send', {
-        method: 'POST',
-        body: { leadId: target.leadId ?? undefined, recipientId: target.leadId ? undefined : target.externalContactId, text },
-      })
-    } else if (channel === 'messenger' || channel === 'webchat') {
-      // No phone either: addressed by lead, or by the id they wrote from.
-      if (!target.leadId && !target.externalContactId) throw new Error('This conversation has no sender id')
-      await authedFetch(channel === 'messenger' ? '/api/messenger/send' : '/api/webchat/send', {
-        method: 'POST',
-        body: { leadId: target.leadId ?? undefined, recipientId: target.leadId ? undefined : target.externalContactId, text },
-      })
-    } else {
-      // A lead's own thread is addressed by lead, as the web does
-      // (useGrowthLeadThread.reply): the route finds the number and files
-      // the message in the thread. By phone alone it depended on a message
-      // in the thread carrying one.
-      await authedFetch('/api/whatsapp/inbox-send', {
-        method: 'POST',
-        body: {
-          patientId: target.patientId ?? undefined,
-          leadId: target.patientId ? undefined : target.leadId ?? undefined,
-          phoneNumber: target.patientId || target.leadId ? undefined : target.phoneNumber,
-          text,
-        },
-      })
-    }
+    // Which route, addressed how: utils/inboxSendRequest.
+    const request = inboxTextSendRequest(channel, target, text)
+    await authedFetch(request.url, { method: 'POST', body: request.body })
     // The tick first, in place, then the re-read (useInboxOutbox says why).
     markPendingSent(tempId)
     // Quietly: a loud reload sets `loading`, which drops a thread that is
@@ -1687,18 +1649,8 @@ async function performMediaSend(
 ) {
   sending.value = true
   try {
-    await authedFetch('/api/whatsapp/inbox-send', {
-      method: 'POST',
-      body: {
-        patientId: target.patientId ?? undefined,
-        leadId: target.patientId ? undefined : target.leadId ?? undefined,
-        phoneNumber: target.patientId || target.leadId ? undefined : target.phoneNumber,
-        mediaBase64,
-        mediaMimeType,
-        mediaFilename,
-        mediaKind,
-      },
-    })
+    const request = inboxMediaSendRequest(target, { mediaBase64, mediaMimeType, mediaFilename, mediaKind })
+    await authedFetch(request.url, { method: 'POST', body: request.body })
     markPendingSent(tempId)
     // Quietly: a loud reload sets `loading`, which drops a thread that is
     // only a draft so far and skeletons the list behind it -- the sent

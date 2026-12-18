@@ -108,6 +108,64 @@ t4g.small's 2 vCPUs are.
 **The database work on the night takes about 15 minutes; budget 35.** With
 the switches and checks below, plan a 2-hour window.
 
+## Dress rehearsal on AWS, 18 Dec 2026: what was measured
+
+The first run against the real Supabase project, from the EC2 host into the
+real RDS and bucket, without the read-only switch and without DNS.
+
+| step | measured | estimate above |
+|---|---|---|
+| `pg_dump` from Supabase (1.2 GB database) | 25 – 26 s, 161 MB file | 1 – 2 min |
+| `pg_restore` into RDS t4g.small, one transaction | 59 – 73 s | 2 – 4 min |
+| `dump-db --phase all` in total | 1 min 32 s | |
+| `copy-storage`, all 48,431 objects / 20.8 GB | 8 min 39 s (41 MB/s at concurrency 32) | 10 – 30 min |
+| `verify` with all 48,431 SHA-256 checksums | 79 s | 3 – 6 min |
+| nightly `pg_dump` of RDS to S3 | ~10 s, 169 MB | |
+
+`verify` passed everything that has to be identical: 261 tables, 9013
+privileges/policies/functions/triggers/indexes/constraints, 1063 VeriFactu
+records in 14 accounts recomputed, 144 users with 2 TOTP factors, every object
+by size and SHA-256, and 20 files downloaded through the new Storage API via
+CloudFront byte for byte. Its only failures were the rows Supabase took after
+the dump (messages, leads, refresh tokens, sign-in times), which the read-only
+switch removes on the night.
+
+What it found, all fixed in the repository since:
+
+- **The deploy role refused every GitHub run.** This repository signs OIDC
+  tokens with GitHub's immutable subject (`repo:Owner@id/repo@id:…`); the role
+  now trusts both forms.
+- **The first deploy ran `:latest`, which does not exist.** deploy.sh exported
+  infra.env, and Compose prefers the shell's environment to every
+  `--env-file`; it now exports release.env's pin as well. deploy.sh is written
+  by user data, so a host that predates a change to it needs the same edit by
+  hand (or a replacement).
+- **GoTrue would not start**: per-role settings (`search_path=auth` and the API
+  roles' timeouts) are not in a dump. dump-db now carries them.
+- **PostgREST would not load its schema cache**: it exposed `graphql_public`,
+  which does not exist without pg_graphql. It exposes `public` only.
+- **Realtime could not open TLS**: an empty CA path, then a CA file its non-root
+  user could not read. It now verifies RDS with AWS's public bundle.
+- **Nothing reached the vault account.** CDK grants nothing to a replication
+  role it is handed, so every object went to `FAILED`. The role has its
+  permissions now; objects that failed before need an S3 Batch Replication job
+  (filter: replication status `FAILED`).
+
+Two things to do at every rehearsal, not only this one:
+
+- **Stop the worker and the cron consumer** right after the stack starts:
+  `docker stop quiroflow-worker-1 quiroflow-cron-1`, and
+  `update cron.job set active = false` on RDS. The copy has the real outbox and
+  the real API keys, so anything they send is sent for real, twice. A reboot
+  or a deploy starts them again.
+- **Sessions signed with Supabase's new JWT signing keys do not carry over.**
+  The project moved to asymmetric signing keys, so a browser or phone signed
+  in before the switch holds an access token the new stack (legacy HS256
+  secret) does not accept, until it refreshes (an hour at most; refresh
+  tokens are rows in `auth.refresh_tokens`, which are copied). Go/no-go 10
+  must check exactly that: a device signed in on Supabase, then pointed at
+  AWS, keeps working after its refresh.
+
 ## Before the night
 
 ### Dress rehearsal (a week before)

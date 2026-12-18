@@ -219,3 +219,18 @@ test('deploy.sh exports the release pin after infra.env, so compose runs the rel
   const ca = script.indexOf('chmod 644 rds-ca-global.pem')
   assert.ok(ca > script.indexOf('aws s3 sync') && ca < up, 'the CA bundle is made readable after the sync and before compose up')
 })
+
+test('the replication role may read prod versions and write them into both vault buckets', () => {
+  const actions = Object.values(t.prod.findResources('AWS::IAM::Policy'))
+    .filter((p) => JSON.stringify(p.Properties.Roles).includes('ReplicationRole'))
+    .flatMap((p) => p.Properties.PolicyDocument.Statement)
+  const allowed = (action: string, resource: string) => actions.some((s) =>
+    [s.Action].flat().includes(action) && JSON.stringify(s.Resource).includes(resource))
+  for (const a of ['s3:GetReplicationConfiguration', 's3:ListBucket']) assert.ok(allowed(a, 'StorageBucket') && allowed(a, 'BackupsBucket'), a)
+  for (const a of ['s3:GetObjectVersionForReplication', 's3:GetObjectVersionAcl', 's3:GetObjectVersionTagging', 's3:GetObjectRetention']) {
+    assert.ok(allowed(a, 'StorageBucket') && allowed(a, 'BackupsBucket'), a)
+  }
+  for (const a of ['s3:ReplicateObject', 's3:ObjectOwnerOverrideToBucketOwner']) {
+    assert.ok(allowed(a, `quiroflow-vault-storage-${ORG.backupsAccount}/*`) && allowed(a, `quiroflow-vault-backups-${ORG.backupsAccount}/*`), a)
+  }
+})

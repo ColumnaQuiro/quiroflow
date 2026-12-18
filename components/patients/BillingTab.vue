@@ -6,7 +6,7 @@ import { recordBonoPayment, recordBonoSale, specialBonoPriceCents } from '~/util
 import { bonoCollectPrefillCents, bonoDueCents, bonoInstallmentLine, installmentBeingPaid, installmentOptionLabel, installmentPlanOf, optionFirstCents, optionTotalCents, readInstallmentOptions, type BonoOwedPosition } from '~/utils/bonoInstallments'
 import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
 import { appliedCreditNote, owedByInvoice, owedReceiptsOf } from '~/utils/owing'
-import { canAnnulFactura, facturaOutstandingCents } from '~/utils/facturaOutstanding'
+import { canAnnulFactura } from '~/utils/facturaOutstanding'
 import { SCHEDULE_TONE, scheduleIntervalLabel, scheduleStatusLabel } from '~/utils/paymentSchedules'
 import { cardExpiryText, cardLabelText } from '~/utils/cardDetails'
 import { validSpanishTaxId } from '~/utils/spanishTaxId'
@@ -166,7 +166,7 @@ const { preference: lang } = useLang()
 // answers both (fetchLedger), so the summary is told not to start its own.
 const { balanceCents, outstandingCents, creditLedgerCents, spendableCreditCents, lifetimeCents, refresh: refreshCreditSummary, refreshWithDetail } =
   usePatientFinancialSummary(() => props.patientId, { manual: true })
-const { issueFactura, issueRectificativa, annulFactura } = useFacturas()
+const { issueFactura, issueRectificativa } = useFacturas()
 const { methods: paymentMethods, ensureLoaded: ensurePaymentMethodsLoaded, defaultMethod, labelFor: methodLabel } = usePaymentMethods()
 
 // The documents the patient has actually been given, as opposed to the charges
@@ -216,60 +216,12 @@ async function loadFacturas() {
 
 // What a factura still documents, and whether it can be annulled: utils/facturaOutstanding.
 
-// Annul a factura whose payment was recorded in error -- one of two ways.
-//
-// 'anulacion' (the default): a VERI*FACTU registro de anulación, through
-// annul_factura(). The AEAT's own procedure for a factura that should never
-// have been issued: the alta is marked annulled, nothing negative is issued.
-//
-// 'rectificativa': the original route, below. A rectificativa for the
-// outstanding amount that cancels it, kept for when the clinic prefers the
-// correction to be a document of its own.
-//
-// Removing the payment (deletePayment) leaves its factura on the series --
-// numbers in a correlative series cannot disappear -- documenting money that
-// never came in. Until now the only rectificativa the app could issue was a
-// refund's, and a refund needs a payment to refund and records money going
-// back to the patient, which here never left. So this was done by hand in
-// the database (R-2026-0006, R-2026-0007).
-//
-// It issues the rectificativa alone: no payment, no receipt, nothing on the
-// balance, because no money moves.
+// The factura being annulled, in PatientsAnnulFacturaDialog: one whose payment
+// was recorded in error, annulled with a registro de anulación or a
+// rectificativa of its own.
 const annullingFactura = ref<FacturaRow | null>(null)
-const annulReason = ref('')
-const annulBusy = ref(false)
-const annulMode = ref<'anulacion' | 'rectificativa'>('anulacion')
-async function confirmAnnulFactura() {
-  const f = annullingFactura.value
-  if (!f || !canAnnulFactura(f, facturas.value)) return
-  annulBusy.value = true
-  if (annulMode.value === 'anulacion') {
-    const ok = await annulFactura(f.id, annulReason.value.trim() || null)
-    annulBusy.value = false
-    if (!ok) return
-    annullingFactura.value = null
-    annulReason.value = ''
-    annulMode.value = 'anulacion'
-    showToast(t(`${f.number} annulled`, `${f.number} anulada`))
-    await loadFacturas()
-    return
-  }
-  const issued = await issueRectificativa({
-    accountId: store.accountId!,
-    patientId: props.patientId,
-    paymentId: null,
-    amountCents: facturaOutstandingCents(f, facturas.value),
-    rectifiesFacturaId: f.id,
-    rectifiesNumber: f.number,
-    reason: annulReason.value || t('payment recorded in error, no money was taken', 'cobro registrado por error, no se cobró nada'),
-  })
-  annulBusy.value = false
-  // useFacturas has already said why, on screen.
-  if (!issued) return
+async function onFacturaAnnulled() {
   annullingFactura.value = null
-  annulReason.value = ''
-  annulMode.value = 'anulacion'
-  showToast(t(`${f.number} annulled with ${issued.number}`, `${f.number} anulada con ${issued.number}`))
   await loadFacturas()
 }
 
@@ -1113,54 +1065,10 @@ const mandateLabel = computed(() => {
   return `${m.bank_name ?? t('Bank account', 'Cuenta bancaria')}${m.account_number_ending ? ` ••${m.account_number_ending}` : ''}`
 })
 
-// A NEW mandate: a GoCardless sign-up link the patient opens on their phone
-// (server/api/gocardless/mandates/request). Offered only while they have no
-// mandate that can collect -- a second one would be a second mandate. When
-// they sign, the webhook pairs it with this patient and it shows above.
+// A NEW mandate: a GoCardless sign-up link (PatientsDirectDebitLink), offered
+// only while they have no mandate that can collect -- a second one would be a
+// second mandate.
 const canSendDirectDebitLink = computed(() => gocardlessConnected.value && can('billing_config') && !usableMandate.value)
-const directDebitLink = ref<{ url: string; subject: string; text: string } | null>(null)
-const ddLinkBusy = ref<'' | 'create' | 'email' | 'whatsapp'>('')
-async function openDirectDebitLink(fresh = false) {
-  ddLinkBusy.value = 'create'
-  try {
-    const r = await useStaffFetch<{ url: string; subject: string; text: string }>('/api/gocardless/mandates/request', { method: 'POST', body: { patientId: props.patientId, fresh } })
-    directDebitLink.value = { url: r.url, subject: r.subject, text: r.text }
-    await loadDirectDebit(true)
-  } catch (err: any) {
-    showToast(err?.data?.statusMessage ?? t('The direct debit link could not be created. Try again.', 'No se pudo crear el enlace de domiciliación. Inténtalo de nuevo.'), 'error')
-  } finally {
-    ddLinkBusy.value = ''
-  }
-}
-async function copyDirectDebitLink() {
-  if (!directDebitLink.value) return
-  try {
-    await navigator.clipboard.writeText(directDebitLink.value.url)
-    showToast(t('Direct debit link copied. Send it to the patient.', 'Enlace de domiciliación copiado. Envíaselo al paciente.'))
-  } catch {
-    showToast(t('Could not copy. Select the link and copy it by hand.', 'No se pudo copiar. Selecciona el enlace y cópialo a mano.'), 'error')
-  }
-}
-// Through the patient's own Communications email and the Inbox's WhatsApp
-// send, so the same guards apply: a minor's email is refused, and WhatsApp
-// free text only goes inside its 24-hour window (its error says so).
-async function sendDirectDebitLink(channel: 'email' | 'whatsapp') {
-  const link = directDebitLink.value
-  if (!link) return
-  ddLinkBusy.value = channel
-  try {
-    if (channel === 'email') {
-      await useStaffFetch(`/api/patients/${props.patientId}/send-email`, { method: 'POST', body: { subject: link.subject, body: link.text } })
-    } else {
-      await useStaffFetch('/api/whatsapp/inbox-send', { method: 'POST', body: { patientId: props.patientId, text: link.text } })
-    }
-    showToast(channel === 'email' ? t('Direct debit link sent by email', 'Enlace de domiciliación enviado por email') : t('Direct debit link sent by WhatsApp', 'Enlace de domiciliación enviado por WhatsApp'))
-  } catch (err: any) {
-    showToast(err?.data?.statusMessage ?? t('The link could not be sent. Copy it and send it another way.', 'No se pudo enviar el enlace. Cópialo y envíalo de otra forma.'), 'error', 10000)
-  } finally {
-    ddLinkBusy.value = ''
-  }
-}
 
 // AccountLedger's own transfer-credit action mutates account_credits
 // directly (it's not routed through any of this file's write functions),
@@ -2713,46 +2621,12 @@ async function onBonoExpiryChanged() {
 // from any family/tutor relationship) -- shared patients can then draw down
 // sessions from this same purchase via usePackageSession/useSession
 // elsewhere, since those already just take a purchase id.
-interface SharedPatient { id: string; first_name: string; last_name: string | null }
+// One bono's panel open at a time (PatientsBonoSharesPanel); the count is
+// what it reports, for the button's "Compartir (2)".
 const openSharesPackageId = ref<string | null>(null)
-const shares = ref<Record<string, SharedPatient[]>>({})
-const shareSearch = ref('')
-
-async function loadShares(packageId: string) {
-  const { data } = await supabase
-    .from('package_purchase_shares')
-    .select('patients(id, first_name, last_name)')
-    .eq('package_purchase_id', packageId)
-  shares.value[packageId] = (data ?? []).map((r) => r.patients).filter((p): p is SharedPatient => p !== null)
-}
-
+const shareCounts = ref<Record<string, number>>({})
 function toggleShares(packageId: string) {
   openSharesPackageId.value = openSharesPackageId.value === packageId ? null : packageId
-  shareSearch.value = ''
-  shareResults.value = []
-  if (openSharesPackageId.value) loadShares(packageId)
-}
-
-const { results: shareResults } = usePatientSearch<SharedPatient>(shareSearch, { exclude: () => [props.patientId] })
-
-async function addShare(packageId: string, patient: SharedPatient) {
-  const { error } = await supabase.from('package_purchase_shares').insert({ account_id: store.accountId!, package_purchase_id: packageId, patient_id: patient.id })
-  if (error) {
-    showToast(t('This bono was not shared. Try again.', 'No se ha compartido este bono. Inténtalo de nuevo.') + ` (${error.message})`, 'error')
-    return
-  }
-  shareSearch.value = ''
-  shareResults.value = []
-  await loadShares(packageId)
-}
-
-async function removeShare(packageId: string, patientId: string) {
-  const { error } = await supabase.from('package_purchase_shares').delete().eq('package_purchase_id', packageId).eq('patient_id', patientId)
-  if (error) {
-    showToast(t('This bono is still shared. Try again.', 'Este bono sigue compartido. Inténtalo de nuevo.') + ` (${error.message})`, 'error')
-    return
-  }
-  await loadShares(packageId)
 }
 
 async function activateMembership() {
@@ -3051,37 +2925,14 @@ const fieldId = useId()
               : t('No longer active: the patient would have to sign a new one.', 'Ya no está activa: el paciente tendría que firmar una nueva.') }}
           </p>
         </div>
-        <div v-if="canSendDirectDebitLink" class="mt-3 border-t border-line-divider pt-3" data-cy="direct-debit-link">
-          <template v-if="!mandates.length">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('No direct debit', 'Sin domiciliación') }}</p>
-          </template>
-          <p class="mt-0.5 text-[12px] text-ink-muted2" data-cy="direct-debit-link-status">
-            {{ pendingDdLink
-              ? t(`Sign-up link sent ${new Date(pendingDdLink.created_at).toLocaleDateString(uiLocaleTag(lang), { day: 'numeric', month: 'short' })}, not signed yet.`, `Enlace enviado el ${new Date(pendingDdLink.created_at).toLocaleDateString(uiLocaleTag(lang), { day: 'numeric', month: 'short' })}, aún sin firmar.`)
-              : t('Send the patient a link to set it up with their bank. Nothing to fill in here.', 'Envía al paciente un enlace para domiciliar el pago en su banco. Aquí no hay que rellenar nada.') }}
-          </p>
-          <div v-if="!directDebitLink" class="mt-2 flex flex-wrap gap-2">
-            <UiBtn variant="secondary" size="sm" :disabled="ddLinkBusy === 'create'" data-cy="direct-debit-link-open" @click="openDirectDebitLink(false)">
-              {{ ddLinkBusy === 'create' ? t('Creating…', 'Creando…') : pendingDdLink ? t('Show sign-up link', 'Ver enlace') : t('Direct debit link', 'Enlace de domiciliación') }}
-            </UiBtn>
-          </div>
-          <div v-else class="mt-2 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" data-cy="direct-debit-link-panel">
-            <label :for="`${fieldId}-ddLink`" class="block text-[11px] text-ink-muted">{{ t('Sign-up link (GoCardless)', 'Enlace de alta (GoCardless)') }}</label>
-            <input :id="`${fieldId}-ddLink`" :value="directDebitLink.url" readonly class="mt-0.5 w-full rounded-ctlSm border border-line-control bg-surface px-2 py-1 tabular-nums text-[12px]" data-cy="direct-debit-link-url" @focus="($event.target as HTMLInputElement).select()" />
-            <div class="mt-2 flex flex-wrap gap-2">
-              <UiBtn variant="secondary" size="sm" data-cy="direct-debit-link-copy" @click="copyDirectDebitLink">{{ t('Copy', 'Copiar') }}</UiBtn>
-              <UiBtn variant="secondary" size="sm" :disabled="!!ddLinkBusy" data-cy="direct-debit-link-email" @click="sendDirectDebitLink('email')">
-                {{ ddLinkBusy === 'email' ? t('Sending…', 'Enviando…') : t('Send by email', 'Enviar por email') }}
-              </UiBtn>
-              <UiBtn v-if="!contactBlocked" variant="secondary" size="sm" :disabled="!!ddLinkBusy" data-cy="direct-debit-link-whatsapp" @click="sendDirectDebitLink('whatsapp')">
-                {{ ddLinkBusy === 'whatsapp' ? t('Sending…', 'Enviando…') : t('Send by WhatsApp', 'Enviar por WhatsApp') }}
-              </UiBtn>
-              <UiBtn variant="ghost" size="sm" :disabled="!!ddLinkBusy" :title="t('Closes this link and makes a new one', 'Anula este enlace y crea uno nuevo')" data-cy="direct-debit-link-new" @click="openDirectDebitLink(true)">
-                {{ t('New link', 'Nuevo enlace') }}
-              </UiBtn>
-            </div>
-          </div>
-        </div>
+        <PatientsDirectDebitLink
+          v-if="canSendDirectDebitLink"
+          :patient-id="patientId"
+          :has-mandates="mandates.length > 0"
+          :pending-since="pendingDdLink?.created_at ?? null"
+          :contact-blocked="contactBlocked"
+          @created="loadDirectDebit(true)"
+        />
         <PatientsInvoiceReminders :patient-id="patientId" :can-edit="can('patients_edit')" />
       </section>
     </div>
@@ -3401,7 +3252,7 @@ const fieldId = useId()
                 <UiBtn v-if="canManagePackages" size="sm" variant="secondary" data-cy="bono-expiry-open" @click="expiringBono = p">{{ bonoExpiryButtonLabel(p, bonoToday, t) }}…</UiBtn>
                 <UiBtn v-if="bonoRefundPlanFor(p)" size="sm" variant="secondary" data-cy="bono-refund-open" @click="openBonoRefund(p)">{{ t('Refund', 'Reembolsar') }}…</UiBtn>
                 <UiBtn v-if="canManagePackages" size="sm" variant="secondary" @click="toggleShares(p.id)">
-                  {{ t('Share', 'Compartir') }}{{ shares[p.id]?.length ? ` (${shares[p.id].length})` : '' }}…
+                  {{ t('Share', 'Compartir') }}{{ shareCounts[p.id] ? ` (${shareCounts[p.id]})` : '' }}…
                 </UiBtn>
                 <UiIconBtn v-if="canManagePackages" icon="trash" tone="danger" class="ml-auto" data-cy="bono-delete" :label="t('Delete', 'Eliminar')" @click="deletePackagePurchase(p)" />
               </template>
@@ -3424,36 +3275,7 @@ const fieldId = useId()
               <button v-if="canManagePackages" type="button" class="ml-1 font-normal underline" @click="openLogSession(p)">{{ t('Log it', 'Registrarla') }}</button>
             </p>
 
-            <div v-if="openSharesPackageId === p.id" class="mt-2.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5">
-              <ul v-if="shares[p.id]?.length" class="space-y-1">
-                <li v-for="sp in shares[p.id]" :key="sp.id" class="flex items-center justify-between text-[11.5px] text-ink-600">
-                  <span>{{ sp.first_name }} {{ sp.last_name }}</span>
-                  <button type="button" :aria-label="t(`Stop sharing with ${sp.first_name}`, `Dejar de compartir con ${sp.first_name}`)" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-danger-text focus-visible:shadow-focus touch:h-10 touch:w-10" @click="removeShare(p.id, sp.id)"><UiCloseIcon /></button>
-                </li>
-              </ul>
-              <div class="relative mt-1.5 max-w-sm">
-                <input
-                  v-model="shareSearch"
-                  type="search"
-                  autocomplete="off"
-                  name="search"
-                  data-1p-ignore
-                  data-lpignore="true"
-                  :placeholder="t('Search a patient to share with…', 'Buscar un paciente con quien compartir…')"
-                  class="w-full rounded-ctlSm border border-line-control bg-surface px-2.5 py-1.5 text-[12px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-                />
-                <ul v-if="shareResults.length" class="absolute z-10 mt-1 w-full rounded-ctlSm border border-line bg-surface shadow-popover">
-                  <li
-                    v-for="sp in shareResults"
-                    :key="sp.id"
-                    class="cursor-pointer px-2 py-1 text-[11.5px] text-ink-700 hover:bg-surface-subtle"
-                    @click="addShare(p.id, sp)"
-                  >
-                    {{ sp.first_name }} {{ sp.last_name }}
-                  </li>
-                </ul>
-              </div>
-            </div>
+            <PatientsBonoSharesPanel v-if="openSharesPackageId === p.id" :package-id="p.id" :patient-id="patientId" @count="shareCounts[p.id] = $event" />
 
             <div v-if="collectOnPackageId === p.id" class="mt-2.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5">
               <div class="flex flex-wrap items-end gap-2">
@@ -3929,68 +3751,14 @@ const fieldId = useId()
       </div>
     </div>
 
-    <UiConfirmDialog
+    <PatientsAnnulFacturaDialog
       v-if="annullingFactura"
-      tone="danger"
-      :title="t(`Annul ${annullingFactura.number}?`, `¿Anular ${annullingFactura.number}?`)"
-      :confirm-label="annulMode === 'anulacion' ? t('Annul factura', 'Anular factura') : t('Issue rectifying factura', 'Emitir rectificativa')"
-      :cancel-label="t('Cancel', 'Cancelar')"
-      :busy="annulBusy"
-      @confirm="confirmAnnulFactura"
-      @cancel="annullingFactura = null; annulReason = ''; annulMode = 'anulacion'"
-    >
-      <p class="text-[14px] leading-snug text-ink-700">
-        {{
-          t(
-            'Use this only when the payment was recorded in error and no money was taken. If money went back to the patient, record a refund instead.',
-            'Úsalo solo si el cobro se registró por error y no se cobró nada. Si se devolvió dinero al paciente, registra un reembolso.',
-          )
-        }}
-      </p>
-      <fieldset class="mt-3 space-y-2" data-cy="factura-annul-mode">
-        <legend class="sr-only">{{ t('How to annul it', 'Cómo anularla') }}</legend>
-        <label
-          class="flex cursor-pointer gap-2.5 rounded-ctl border px-3 py-2.5"
-          :class="annulMode === 'anulacion' ? 'border-brand bg-brand-tint' : 'border-line-control'"
-        >
-          <input v-model="annulMode" type="radio" value="anulacion" class="mt-0.5" data-cy="factura-annul-mode-anulacion" />
-          <span class="text-[13px] leading-snug text-ink-700">
-            <span class="block font-normal text-ink-900">{{ t('Annul it (recommended)', 'Anularla (recomendado)') }}</span>
-            {{
-              t(
-                'The factura should never have been issued. An annulment record goes to the AEAT and the number stays on the series, marked annulled.',
-                'La factura no debió emitirse. Se envía a la AEAT un registro de anulación y el número queda en la serie, marcado como anulado.',
-              )
-            }}
-          </span>
-        </label>
-        <label
-          class="flex cursor-pointer gap-2.5 rounded-ctl border px-3 py-2.5"
-          :class="annulMode === 'rectificativa' ? 'border-brand bg-brand-tint' : 'border-line-control'"
-        >
-          <input v-model="annulMode" type="radio" value="rectificativa" class="mt-0.5" data-cy="factura-annul-mode-rectificativa" />
-          <span class="text-[13px] leading-snug text-ink-700">
-            <span class="block font-normal text-ink-900">{{ t('Issue a rectifying factura', 'Emitir una rectificativa') }}</span>
-            {{
-              t(
-                `A rectifying factura for ${formatMoney(facturaOutstandingCents(annullingFactura, facturas))} that cancels it, as its own document in the R series.`,
-                `Una factura rectificativa por ${formatMoney(facturaOutstandingCents(annullingFactura, facturas))} que la anula, como documento propio en la serie R.`,
-              )
-            }}
-          </span>
-        </label>
-      </fieldset>
-      <label class="mt-3 block text-[12.5px] font-normal text-ink-700">
-        {{ annulMode === 'anulacion' ? t('Reason (kept with the factura)', 'Motivo (se guarda con la factura)') : t('Reason (on the rectifying factura)', 'Motivo (aparece en la rectificativa)') }}
-        <input
-          v-model="annulReason"
-          type="text"
-          data-cy="factura-annul-reason"
-          class="mt-1 w-full rounded-ctl border border-line-control px-2.5 py-1.5 text-[13px] focus:border-brand focus:outline-none"
-          :placeholder="t('payment recorded in error, no money was taken', 'cobro registrado por error, no se cobró nada')"
-        />
-      </label>
-    </UiConfirmDialog>
+      :factura="annullingFactura"
+      :facturas="facturas"
+      :patient-id="patientId"
+      @done="onFacturaAnnulled"
+      @close="annullingFactura = null"
+    />
 
     <UiConfirmDialog
       v-if="pendingAsk"

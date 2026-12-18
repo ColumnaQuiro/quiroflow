@@ -1,7 +1,8 @@
 import type { H3Event } from 'h3'
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
-import { clientIp, isLoopback } from './clientIp'
+import { clientIp, isLoopback, isPublicAddress, parseProxyList } from './clientIp'
+import type { ClientIpOptions } from './clientIp'
 
 // A brake on the public booking endpoints -- the ones a visitor with no
 // account reaches from /book/<slug>: booking, checking a gift code, asking
@@ -33,11 +34,22 @@ export interface PublicRateLimit {
  * reads for the booking function's own refusals.
  */
 export async function throttlePublic(event: H3Event, { scope, limit, windowSeconds }: PublicRateLimit): Promise<void> {
-  const ip = clientIp(event)
+  const ip = clientIp(event, clientIpOptions())
   // Local development and the e2e suite come from the loopback address with
   // no proxy in front, and run a whole shard of bookings from it in minutes.
   // Netlify always supplies a real address, so this never applies there.
   if (isLoopback(ip)) return
+  // A private address is a proxy of ours: whatever is in front did not pass
+  // the visitor's address on (on AWS, Caddy without X-Forwarded-For). Counting
+  // it would put every patient of every clinic in one window, so the limiter
+  // stands aside -- the same fail-open as a limiter that cannot be reached.
+  if (!isPublicAddress(ip)) {
+    if (!warnedProxyAddress) {
+      warnedProxyAddress = true
+      console.error(`[public-rate-limit] client address is ${ip}, a proxy's: check X-Forwarded-For and NUXT_TRUSTED_PROXIES. Not limiting until it is fixed.`)
+    }
+    return
+  }
 
   const supabase = serverSupabaseServiceRole<Database>(event)
   const { data, error } = await supabase.rpc('consume_public_rate_limit' as never, {
@@ -58,4 +70,22 @@ export async function throttlePublic(event: H3Event, { scope, limit, windowSecon
     statusMessage: 'Too many requests',
     data: { message: 'Demasiados intentos seguidos desde esta conexión. Espera unos minutos e inténtalo de nuevo.' },
   })
+}
+
+let cachedOptions: ClientIpOptions | null = null
+let warnedProxyAddress = false
+
+/**
+ * Where the client address is read from on this host (server/utils/clientIp.ts):
+ * Netlify's own header on a Netlify build, X-Forwarded-For through our proxies
+ * elsewhere. NUXT_CLIENT_IP_HEADER and NUXT_TRUSTED_PROXIES override.
+ */
+export function clientIpOptions(): ClientIpOptions {
+  if (cachedOptions) return cachedOptions
+  const config = useRuntimeConfig()
+  cachedOptions = {
+    trustedHeader: String(config.clientIpHeader ?? '').trim().toLowerCase() || undefined,
+    trustedProxies: parseProxyList(String(config.trustedProxies ?? '')),
+  }
+  return cachedOptions
 }

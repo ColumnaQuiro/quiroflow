@@ -211,3 +211,43 @@ export function installmentPlanOf(row: {
     sessionsUsed: row.sessions_used,
   }
 }
+
+/** Where a sold bono stands: its plan, its price, and what is owed and due on it (utils/bonoOwed, bonoDueCents). */
+export interface BonoOwedPosition {
+  plan: BonoInstallmentPlan
+  priceCents: number
+  owedCents: number
+  dueCents: number
+}
+
+/**
+ * "Plazo 1 de 2 pagado · el siguiente (250 €) tras la sesión 5", for a bono
+ * sold in plazos with one still to come; just the count once one is due or
+ * none is left; '' for a bono paid at once.
+ */
+export function bonoInstallmentLine(bono: BonoOwedPosition, t: (en: string, es: string) => string, money: (cents: number) => string): string {
+  const amounts = planAmounts(bono.plan)
+  if (!amounts) return ''
+  const n = amounts.length
+  const paidPlazos = plazosPaid(amounts, bono.priceCents - bono.owedCents)
+  const head = t(`${paidPlazos} of ${n} plazos paid`, `${paidPlazos} de ${n} plazos pagados`)
+  if (bono.owedCents <= 0 || bono.dueCents > 0) return head
+  const next = installmentsDue(bono.plan) + 1
+  if (next > n) return head
+  const afterSession = Math.floor(((next - 1) * bono.plan.sessionsTotal) / n)
+  const each = amounts[next - 1]
+  return `${head} · ${t(`next (${money(each)}) after session ${afterSession}`, `el siguiente (${money(each)}) tras la sesión ${afterSession}`)}`
+}
+
+/**
+ * What the form collecting a bono's debt starts at. A bono in plazos is
+ * collected a plazo at a time: what is due if anything is, otherwise the next
+ * plazo, paid ahead. One paid at once: everything owed.
+ */
+export function bonoCollectPrefillCents(bono: BonoOwedPosition): number {
+  const amounts = planAmounts(bono.plan)
+  if (!amounts) return bono.owedCents
+  if (bono.dueCents > 0) return bono.dueCents
+  const nextPlazo = amounts[plazosPaid(amounts, bono.priceCents - bono.owedCents)] ?? bono.owedCents
+  return Math.min(bono.owedCents, nextPlazo)
+}

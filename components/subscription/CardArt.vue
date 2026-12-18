@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { cardBrandName, cardExpiryText } from '~/utils/cardDetails'
+
 // The card QuiroFlow charges, drawn as a card: graphite whatever the brand,
 // so it reads as "your card" rather than as a logo (proposal C). Decorative
 // -- the payment card around it says the same in words for screen readers.
@@ -8,8 +10,8 @@ const props = defineProps<{
   holder: string | null
 }>()
 
-const brand = computed(() => (props.card.brand.toLowerCase() === 'visa' ? 'VISA' : props.card.brand.charAt(0).toUpperCase() + props.card.brand.slice(1)))
-const expiry = computed(() => (props.card.expMonth && props.card.expYear ? `${String(props.card.expMonth).padStart(2, '0')}/${String(props.card.expYear).slice(-2)}` : null))
+const brand = computed(() => (props.card.brand.toLowerCase() === 'visa' ? 'VISA' : cardBrandName(props.card.brand)))
+const expiry = computed(() => cardExpiryText(props.card.expMonth, props.card.expYear))
 </script>
 
 <template>

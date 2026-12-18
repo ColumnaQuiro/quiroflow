@@ -376,13 +376,9 @@ async function removeCardNow() {
 const stripeCustomer = ref<StripeCustomerRow | null>(null)
 const schedules = ref<PaymentScheduleRow[]>([])
 const stripeEvents = ref<StripeEventRow[]>([])
+// Which bono or membership has its autopay form open
+// (PatientsBonoAutopayForm, PatientsMembershipAutopayForm): one at a time.
 const autopayFormFor = ref<string | null>(null)
-const autopayInstallments = ref(1)
-const autopayIntervalCount = ref(1)
-const autopayInterval = ref<'day' | 'week' | 'month' | 'year'>('month')
-const autopayAlreadyPaid = ref(0)
-const settingUpAutopay = ref(false)
-const autopayError = ref('')
 
 const invoices = ref<InvoiceRow[]>([])
 const lineItemDescriptions = ref<Record<string, string[]>>({})
@@ -1358,155 +1354,9 @@ function chargesForSchedule(scheduleId: string) {
   return scheduleProviders.value[scheduleId] === 'gocardless' ? (directDebitCharges.value[scheduleId] ?? 0) : eventsForSchedule(scheduleId).length
 }
 
-// A membership's autopay starts from its plan's period (Settings >
-// Memberships); anything else, or a plan since removed, from one month.
-function openAutopayForm(id: string, period?: { billing_interval: string; billing_interval_count: number } | null) {
-  autopayFormFor.value = id
-  autopayError.value = ''
-  autopayInstallments.value = 1
-  autopayIntervalCount.value = period?.billing_interval_count ?? 1
-  autopayInterval.value = (period?.billing_interval as 'day' | 'week' | 'month' | 'year' | undefined) ?? 'month'
-  autopayAlreadyPaid.value = 0
-  autopayMethod.value = hasCard.value ? 'card' : 'direct_debit'
-  autopayStartDate.value = ''
-  needsNoOtherConfirm.value = false
-  confirmNoOther.value = false
-  autopayAttemptId.value = crypto.randomUUID()
-  autopayPaidUntil.value = ''
-}
-
-// The first period of a membership is usually taken at the desk when it is
-// activated. Autopay then starts from the first period nothing has paid for
-// yet, so the card is not charged a second time for the one just paid. What
-// counts as paid for it: the sale's own receipt (its line is the plan's name)
-// and periods autopay collected before ("Membership: <name> — <month>").
-const autopayPaidUntil = ref('')
-async function openMembershipAutopayForm(m: PatientMembershipRow) {
-  const period = memberPeriod(m)
-  openAutopayForm(m.id, period)
-  const { data } = await supabase
-    .from('payments')
-    .select('amount_cents, invoices!payments_invoice_id_fkey(invoice_line_items(description))')
-    .eq('patient_id', props.patientId)
-    .gte('created_at', m.started_at)
-  const paidCents = (data ?? [])
-    .filter((p) => (p.invoices?.invoice_line_items ?? []).some((l) => l.description === m.membership_name || l.description.startsWith(`Membership: ${m.membership_name} — `)))
-    .reduce((sum, p) => sum + p.amount_cents, 0)
-  const start = membershipAutopayStartDate({
-    startedOn: localIsoDay(m.started_at),
-    interval: (period?.billing_interval as MembershipBillingInterval | undefined) ?? 'month',
-    intervalCount: period?.billing_interval_count ?? 1,
-    priceCents: m.price_cents,
-    paidCents,
-    today: localIsoDay(new Date()),
-  })
-  // Only into the form it was read for, and never over a date already typed.
-  if (start && autopayFormFor.value === m.id && !autopayStartDate.value) {
-    autopayStartDate.value = start
-    autopayPaidUntil.value = start
-  }
-}
-// How a membership is collected: the saved card (Stripe) or the patient's
-// direct debit mandate (GoCardless). Direct debit takes its period from the
-// membership's plan, so it asks only when to start.
-const autopayMethod = ref<'card' | 'direct_debit'>('card')
-const autopayStartDate = ref('')
-// GoCardless does not always let QuiroFlow see another app's subscriptions,
-// and PracticeHub may still be collecting on the same mandate. Then the
-// server asks (428) and the person confirms there is none.
-const needsNoOtherConfirm = ref(false)
-const confirmNoOther = ref(false)
-// One per opening of the form: a retried click is the same request to
-// GoCardless (its idempotency key), a new opening is a new one.
-const autopayAttemptId = ref('')
-
-// A bono sold in plazos starts its autopay from its own plan: that many
-// plazos, the ones already paid skipped, so Stripe charges the plazo price.
-function openPackageAutopayForm(purchase: PackagePurchaseRow) {
-  openAutopayForm(purchase.id)
-  if (purchase.installments && purchase.installment_cents) {
-    autopayInstallments.value = purchase.installments
-    autopayAlreadyPaid.value = Math.min(purchase.installments, Math.floor((purchase.price_cents - packageOwedCents(purchase)) / purchase.installment_cents))
-  }
-}
-
-async function setUpPackageAutopay(purchase: PackagePurchaseRow) {
-  autopayError.value = ''
-  settingUpAutopay.value = true
-  try {
-    await useStaffFetch('/api/stripe/create-schedule', {
-      method: 'POST',
-      body: {
-        patientId: props.patientId,
-        packagePurchaseId: purchase.id,
-        description: purchase.package_name,
-        totalAmountCents: purchase.price_cents,
-        installments: autopayInstallments.value,
-        interval: autopayInterval.value,
-        intervalCount: autopayIntervalCount.value,
-        installmentsAlreadyPaid: autopayAlreadyPaid.value,
-      },
-    })
-    autopayFormFor.value = null
-    await loadAll()
-  } catch (err: any) {
-    autopayError.value = err?.data?.statusMessage ?? t('Could not set up autopay', 'No se pudo configurar el pago automático')
-  } finally {
-    settingUpAutopay.value = false
-  }
-}
-
-async function setUpMembershipAutopay(m: PatientMembershipRow) {
-  autopayError.value = ''
-  if (autopayMethod.value === 'direct_debit') return setUpMembershipDirectDebit(m)
-  settingUpAutopay.value = true
-  try {
-    await useStaffFetch('/api/stripe/create-schedule', {
-      method: 'POST',
-      body: {
-        patientId: props.patientId,
-        patientMembershipId: m.id,
-        description: m.membership_name,
-        totalAmountCents: m.price_cents,
-        interval: autopayInterval.value,
-        intervalCount: autopayIntervalCount.value,
-        startDate: autopayStartDate.value || undefined,
-      },
-    })
-    autopayFormFor.value = null
-    await loadAll()
-  } catch (err: any) {
-    autopayError.value = err?.data?.statusMessage ?? t('Could not set up autopay', 'No se pudo configurar el pago automático')
-  } finally {
-    settingUpAutopay.value = false
-  }
-}
-
-async function setUpMembershipDirectDebit(m: PatientMembershipRow) {
-  if (needsNoOtherConfirm.value && !confirmNoOther.value) {
-    autopayError.value = t('Confirm that nothing else is still collecting on this mandate.', 'Confirma que nada más sigue cobrando con esta domiciliación.')
-    return
-  }
-  settingUpAutopay.value = true
-  try {
-    await useStaffFetch('/api/gocardless/subscriptions/create', {
-      method: 'POST',
-      body: {
-        patientMembershipId: m.id,
-        mandateId: usableMandate.value?.gocardless_mandate_id,
-        startDate: autopayStartDate.value || undefined,
-        confirmNoOtherSubscription: confirmNoOther.value,
-        attemptId: autopayAttemptId.value,
-      },
-    })
-    autopayFormFor.value = null
-    await loadAll()
-  } catch (err: any) {
-    if (err?.statusCode === 428 || err?.response?.status === 428) needsNoOtherConfirm.value = true
-    autopayError.value = err?.data?.statusMessage ?? t('Could not set up the direct debit', 'No se pudo activar la domiciliación')
-  } finally {
-    settingUpAutopay.value = false
-  }
+function onAutopayStarted() {
+  autopayFormFor.value = null
+  return loadAll()
 }
 
 function cancelAutopay(scheduleId: string) {
@@ -2530,25 +2380,10 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
               </UiBtn>
             </div>
             <div v-else-if="hasCard" class="mt-2.5">
-              <UiBtn v-if="autopayFormFor !== p.id" size="sm" variant="ghost" @click="openPackageAutopayForm(p)">
+              <UiBtn v-if="autopayFormFor !== p.id" size="sm" variant="ghost" @click="autopayFormFor = p.id">
                 {{ t('Set up autopay', 'Configurar pago automático') }}
               </UiBtn>
-              <form v-else class="flex flex-wrap items-end gap-1.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" @submit.prevent="setUpPackageAutopay(p)">
-                <input v-model.number="autopayInstallments" type="number" min="1" :title="t('Installments', 'Plazos')" class="h-8 touch:h-11 w-14 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-                <input v-model.number="autopayIntervalCount" type="number" min="1" :title="t('Every', 'Cada')" class="h-8 touch:h-11 w-12 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-                <select v-model="autopayInterval" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]">
-                  <option value="day">{{ t('day(s)', 'día(s)') }}</option>
-                  <option value="week">{{ t('week(s)', 'semana(s)') }}</option>
-                  <option value="month">{{ t('month(s)', 'mes(es)') }}</option>
-                  <option value="year">{{ t('year(s)', 'año(s)') }}</option>
-                </select>
-                <input v-model.number="autopayAlreadyPaid" type="number" min="0" :title="t('Already paid', 'Ya pagado')" class="h-8 touch:h-11 w-14 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-                <UiBtn type="submit" size="sm" variant="primary" :disabled="settingUpAutopay">
-                  {{ settingUpAutopay ? '…' : t('Start', 'Iniciar') }}
-                </UiBtn>
-                <UiBtn size="sm" variant="ghost" @click="autopayFormFor = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-                <p v-if="autopayError" class="w-full text-[11px] text-danger-text">{{ autopayError }}</p>
-              </form>
+              <PatientsBonoAutopayForm v-else :patient-id="patientId" :purchase="p" :owed-cents="packageOwedCents(p)" @started="onAutopayStarted" @cancel="autopayFormFor = null" />
             </div>
             <div v-else class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-ctl border border-line-divider bg-surface-subtle px-3 py-2">
               <span class="text-[11.5px] text-ink-muted2">{{ t('No card on file. Add one to put the rest on autopay.', 'No hay tarjeta guardada. Añade una para pasar el resto a pago automático.') }}</span>
@@ -2631,48 +2466,20 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
               </UiBtn>
             </div>
             <div v-else-if="hasCard || usableMandate" class="mt-2.5">
-              <UiBtn v-if="autopayFormFor !== m.id" size="sm" variant="ghost" data-cy="membership-autopay-open" @click="openMembershipAutopayForm(m)">
+              <UiBtn v-if="autopayFormFor !== m.id" size="sm" variant="ghost" data-cy="membership-autopay-open" @click="autopayFormFor = m.id">
                 {{ t('Set up autopay', 'Configurar pago automático') }}
               </UiBtn>
-              <form v-else class="flex flex-wrap items-end gap-1.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" data-cy="membership-autopay-form" @submit.prevent="setUpMembershipAutopay(m)">
-                <select v-if="hasCard && usableMandate" v-model="autopayMethod" :title="t('Collect by', 'Cobrar con')" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" data-cy="membership-autopay-method">
-                  <option value="card">{{ t('Card', 'Tarjeta') }}</option>
-                  <option value="direct_debit">{{ t('Direct debit', 'Domiciliación') }}</option>
-                </select>
-                <template v-if="autopayMethod === 'card'">
-                  <input v-model.number="autopayIntervalCount" type="number" min="1" :title="t('Every', 'Cada')" class="h-8 touch:h-11 w-12 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-                  <select v-model="autopayInterval" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]">
-                    <option value="day">{{ t('day(s)', 'día(s)') }}</option>
-                    <option value="week">{{ t('week(s)', 'semana(s)') }}</option>
-                    <option value="month">{{ t('month(s)', 'mes(es)') }}</option>
-                    <option value="year">{{ t('year(s)', 'año(s)') }}</option>
-                  </select>
-                </template>
-                <label class="flex flex-col gap-0.5 text-[11px] text-ink-muted2">
-                  {{ t('First charge on or after', 'Primer cobro a partir del') }}
-                  <input v-model="autopayStartDate" type="date" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" data-cy="membership-autopay-start" />
-                </label>
-                <span v-if="autopayPaidUntil && autopayStartDate === autopayPaidUntil" class="w-full text-[11.5px] text-ink-700" data-cy="membership-autopay-paid-until">
-                  {{ t('Already paid up to that date, so autopay starts there and nothing is charged twice.', 'Ya está pagado hasta esa fecha: el pago automático empieza ahí y no se cobra dos veces.') }}
-                </span>
-                <span v-if="autopayMethod === 'card'" class="w-full text-[11.5px] text-ink-muted2">
-                  {{ t('Leave the date empty to charge the card now.', 'Deja la fecha vacía para cobrar la tarjeta ahora.') }}
-                </span>
-                <template v-else>
-                  <span class="w-full text-[11.5px] text-ink-muted2">
-                    {{ t(`From ${mandateLabel}, every period the membership’s plan sets. Leave the date empty to start as soon as GoCardless allows. Coming from PracticeHub? Start it after PracticeHub’s last charge.`, `De ${mandateLabel}, cada periodo que marca el plan de la membresía. Deja la fecha vacía para empezar en cuanto GoCardless lo permita. ¿Viene de PracticeHub? Empieza después de su último cobro allí.`) }}
-                  </span>
-                  <label v-if="needsNoOtherConfirm" class="flex w-full items-start gap-1.5 text-[11.5px] text-ink-700" data-cy="membership-autopay-confirm-other">
-                    <input v-model="confirmNoOther" type="checkbox" class="mt-0.5" />
-                    {{ t('I have checked that nothing else (for example PracticeHub) is still collecting on this mandate.', 'He comprobado que nada más (por ejemplo, PracticeHub) sigue cobrando con esta domiciliación.') }}
-                  </label>
-                </template>
-                <UiBtn type="submit" size="sm" variant="primary" :disabled="settingUpAutopay">
-                  {{ settingUpAutopay ? '…' : t('Start', 'Iniciar') }}
-                </UiBtn>
-                <UiBtn size="sm" variant="ghost" @click="autopayFormFor = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-                <p v-if="autopayError" class="w-full text-[11px] text-danger-text">{{ autopayError }}</p>
-              </form>
+              <PatientsMembershipAutopayForm
+                v-else
+                :patient-id="patientId"
+                :membership="m"
+                :period="memberPeriod(m)"
+                :has-card="hasCard"
+                :mandate-id="usableMandate?.gocardless_mandate_id ?? null"
+                :mandate-label="mandateLabel"
+                @started="onAutopayStarted"
+                @cancel="autopayFormFor = null"
+              />
             </div>
             <div v-else class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-ctl border border-line-divider bg-surface-subtle px-3 py-2">
               <span class="text-[11.5px] text-ink-muted2">

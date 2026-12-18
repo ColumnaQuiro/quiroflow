@@ -333,3 +333,52 @@ export function owingPillCents(balanceCents: number, outstandingCents: number): 
   if (outstandingCents > 0) return -outstandingCents
   return Math.max(0, balanceCents)
 }
+
+export interface OwedReceiptLine {
+  id: string
+  number: string
+  at: string
+  leftCents: number
+}
+
+/**
+ * What "Owed now" is made of, oldest first: each unpaid receipt with what the
+ * payments against it leave on it. Money that settled no receipt in particular
+ * (a bono sale, an imported payment) is not taken off any of them, so these
+ * can add up to more than outstandingCentsOf -- the Billing tab shows the
+ * difference as a line of its own.
+ */
+export function owedReceiptsOf(
+  invoices: { id: string; invoice_number: string; created_at: string; status: string; is_refund: boolean; total_cents: number }[],
+  payments: { invoice_id: string | null; amount_cents: number }[],
+): OwedReceiptLine[] {
+  const allocated = new Map<string, number>()
+  for (const p of payments) if (p.invoice_id) allocated.set(p.invoice_id, (allocated.get(p.invoice_id) ?? 0) + p.amount_cents)
+  return invoices
+    .filter((i) => i.status === 'unpaid' && !i.is_refund)
+    .map((i) => ({ id: i.id, number: i.invoice_number, at: i.created_at, leftCents: Math.max(0, i.total_cents - (allocated.get(i.id) ?? 0)) }))
+    .filter((r) => r.leftCents > 0)
+    .sort((a, b) => a.at.localeCompare(b.at))
+}
+
+/**
+ * Where credit that has already been spent went: "35,00 € de crédito aplicado
+ * a R-0012, R-0015 y 2 más." "The credit is gone" and "the credit paid for
+ * something" look identical in a balance, and the second is the one staff are
+ * usually trying to confirm. Null when none has been applied to a charge.
+ */
+export function appliedCreditNote(
+  credits: { amount_cents: number; invoice_id: string | null }[],
+  invoices: { id: string; invoice_number: string }[],
+  t: (en: string, es: string) => string,
+  money: (cents: number) => string,
+): string | null {
+  const applied = credits.filter((c) => c.amount_cents < 0 && c.invoice_id)
+  if (applied.length === 0) return null
+  const total = applied.reduce((sum, c) => sum + Math.abs(c.amount_cents), 0)
+  const refs = applied.map((c) => invoices.find((i) => i.id === c.invoice_id)?.invoice_number).filter((n): n is string => !!n)
+  if (refs.length === 0) return `${money(total)} ${t('of credit has been applied to charges.', 'de crédito se ha aplicado a cargos.')}`
+  const shown = refs.slice(0, 2).join(', ')
+  const more = refs.length > 2 ? ` ${t('and', 'y')} ${refs.length - 2} ${t('more', 'más')}` : ''
+  return `${money(total)} ${t('of credit applied to', 'de crédito aplicado a')} ${shown}${more}.`
+}

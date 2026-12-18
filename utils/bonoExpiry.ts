@@ -136,3 +136,46 @@ export function bonoExpiryLine(
   }
   return { state: left <= BONO_EXPIRY_SOON_DAYS ? 'soon' : 'active', text: t(`expires on ${date}`, `caduca el ${date}`) }
 }
+
+/** A bono a session can still come off: open, not past its date, sessions left. */
+export function bonoUsable(bono: { is_closed?: boolean; expires_at?: string | null; sessions_total: number; sessions_used: number }, today: string): boolean {
+  return !bono.is_closed && !bonoIsExpired(bono, today) && bono.sessions_used < bono.sessions_total
+}
+
+/**
+ * The words after the price line on the web Billing tab's bono card: «caduca
+ * el 14 dic 2027»; «caduca en 12 días, el 26 dic» in its last 30 days (`soon`,
+ * amber); «caduca 6 meses después de la 1.ª sesión» while it waits for that
+ * session. Null when it does not expire, and once it has: the card says
+ * "Caducado" itself. `dateText` turns a YYYY-MM-DD into the screen's format.
+ */
+export function bonoCardExpiryNote(
+  bono: { expires_at?: string | null; expires_after_count?: number | null; expires_after_unit?: string | null; expires_from?: string | null },
+  today: string,
+  t: Translate,
+  dateText: (day: string) => string,
+): { text: string; soon: boolean } | null {
+  const state = bonoExpiryState(bono, today)
+  const at = bono.expires_at ?? null
+  if (state === 'active' && at) return { text: t(`expires on ${dateText(at)}`, `caduca el ${dateText(at)}`), soon: false }
+  if (state === 'soon' && at) {
+    const days = bonoExpiryDaysLeft(at, today)
+    const date = dateText(at)
+    return {
+      text: days === 1 ? t(`expires tomorrow, ${date}`, `caduca mañana, el ${date}`) : t(`expires in ${days} days, on ${date}`, `caduca en ${days} días, el ${date}`),
+      soon: true,
+    }
+  }
+  const rule = state === 'waiting' ? readBonoExpiryRule(bono) : null
+  if (rule) {
+    const length = bonoExpiryLengthText(rule.count, rule.unit, t)
+    return { text: t(`expires ${length} after its first session`, `caduca ${length} después de la 1.ª sesión`), soon: false }
+  }
+  return null
+}
+
+/** The bono card's expiry button: to extend once it has expired, to change or set it otherwise. */
+export function bonoExpiryButtonLabel(bono: { expires_at?: string | null }, today: string, t: Translate): string {
+  if (bonoIsExpired(bono, today)) return t('Extend expiry', 'Ampliar caducidad')
+  return bono.expires_at ? t('Change expiry', 'Cambiar caducidad') : t('Expiry', 'Caducidad')
+}

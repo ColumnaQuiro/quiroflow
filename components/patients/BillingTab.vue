@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { formatMoney } from '~/utils/money'
-import { bonoExpiryDaysLeft, bonoExpiryLengthText, bonoExpiryState, bonoLocalToday, readBonoExpiryRule } from '~/utils/bonoExpiry'
+import { bonoCardExpiryNote, bonoExpiryButtonLabel, bonoIsExpired, bonoLocalToday, bonoUsable } from '~/utils/bonoExpiry'
 import { bonoOwedCents } from '~/utils/bonoOwed'
 import { recordBonoPayment, recordBonoSale, specialBonoPriceCents } from '~/utils/bonoSale'
-import { bonoDueCents, installmentBeingPaid, installmentOptionLabel, installmentPlanOf, installmentsDue, optionFirstCents, optionTotalCents, planAmounts, plazosPaid, readInstallmentOptions } from '~/utils/bonoInstallments'
+import { bonoCollectPrefillCents, bonoDueCents, bonoInstallmentLine, installmentBeingPaid, installmentOptionLabel, installmentPlanOf, optionFirstCents, optionTotalCents, readInstallmentOptions, type BonoOwedPosition } from '~/utils/bonoInstallments'
 import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
-import { owedByInvoice } from '~/utils/owing'
+import { appliedCreditNote, owedByInvoice, owedReceiptsOf } from '~/utils/owing'
+import { canAnnulFactura, facturaOutstandingCents } from '~/utils/facturaOutstanding'
+import { SCHEDULE_TONE, scheduleIntervalLabel, scheduleStatusLabel } from '~/utils/paymentSchedules'
+import { cardExpiryText, cardLabelText } from '~/utils/cardDetails'
 import { validSpanishTaxId } from '~/utils/spanishTaxId'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { onAccountShareCents, paymentRefundableCents } from '~/utils/paymentRefund'
@@ -161,7 +164,7 @@ const { preference: lang } = useLang()
 // invoices, payments, credits and bonos, and used to fetch them once each --
 // on opening, and again after every payment. One patient_ledger request now
 // answers both (fetchLedger), so the summary is told not to start its own.
-const { balanceCents, outstandingCents, creditLedgerCents, bonoValueCents, spendableCreditCents, lifetimeCents, refresh: refreshCreditSummary, refreshWithDetail } =
+const { balanceCents, outstandingCents, creditLedgerCents, spendableCreditCents, lifetimeCents, refresh: refreshCreditSummary, refreshWithDetail } =
   usePatientFinancialSummary(() => props.patientId, { manual: true })
 const { issueFactura, issueRectificativa, annulFactura } = useFacturas()
 const { methods: paymentMethods, ensureLoaded: ensurePaymentMethodsLoaded, defaultMethod, labelFor: methodLabel } = usePaymentMethods()
@@ -211,25 +214,7 @@ async function loadFacturas() {
   addresseeById.value = new Map((found.addressees ?? []).map((p) => [p.id, { name: fullNameOf(p), nif: p.national_id }]))
 }
 
-// What a factura still documents once its rectificativas are taken off. A
-// refund rectifies part or all of one; annulling it rectifies the rest.
-function facturaOutstandingCents(f: FacturaRow): number {
-  // Annulled outright: the AEAT holds it as annulled, so it documents nothing.
-  if (f.annulled_at) return 0
-  const rectified = facturas.value
-    .filter((r) => r.kind === 'rectificativa' && r.rectifies_factura_id === f.id)
-    .reduce((sum, r) => sum + r.amount_cents, 0)
-  return f.amount_cents + rectified
-}
-
-// A factura whose payment was removed, and which nothing has cancelled yet.
-// That is the only kind that can be annulled: the money it documents was
-// never taken, so it needs a rectificativa with no refund behind it. One whose
-// payment still stands documents money the clinic did receive, and the way to
-// undo that is a refund, which records the money going back as well.
-function canAnnulFactura(f: FacturaRow): boolean {
-  return !f.payment_id && f.kind !== 'rectificativa' && facturaOutstandingCents(f) > 0
-}
+// What a factura still documents, and whether it can be annulled: utils/facturaOutstanding.
 
 // Annul a factura whose payment was recorded in error -- one of two ways.
 //
@@ -256,7 +241,7 @@ const annulBusy = ref(false)
 const annulMode = ref<'anulacion' | 'rectificativa'>('anulacion')
 async function confirmAnnulFactura() {
   const f = annullingFactura.value
-  if (!f || !canAnnulFactura(f)) return
+  if (!f || !canAnnulFactura(f, facturas.value)) return
   annulBusy.value = true
   if (annulMode.value === 'anulacion') {
     const ok = await annulFactura(f.id, annulReason.value.trim() || null)
@@ -273,7 +258,7 @@ async function confirmAnnulFactura() {
     accountId: store.accountId!,
     patientId: props.patientId,
     paymentId: null,
-    amountCents: facturaOutstandingCents(f),
+    amountCents: facturaOutstandingCents(f, facturas.value),
     rectifiesFacturaId: f.id,
     rectifiesNumber: f.number,
     reason: annulReason.value || t('payment recorded in error, no money was taken', 'cobro registrado por error, no se cobró nada'),
@@ -1263,7 +1248,7 @@ async function deleteInvoice(invoice: InvoiceRow) {
     return
   }
   pendingAsk.value = {
-    title: t(`Delete receipt ${invoice.invoice_number} (${money(invoice.total_cents)})?`, `¿Eliminar el recibo ${invoice.invoice_number} (${money(invoice.total_cents)})?`),
+    title: t(`Delete receipt ${invoice.invoice_number} (${formatMoney(invoice.total_cents)})?`, `¿Eliminar el recibo ${invoice.invoice_number} (${formatMoney(invoice.total_cents)})?`),
     body: [
       t(
         "It has no payments; the charge and its lines are removed from the patient's account. This can't be undone.",
@@ -1339,8 +1324,8 @@ async function correctPaymentAmount(paymentId: string, amountCents: number, reas
   const reopened = invoice && invoice.status === 'unpaid'
   showToast(
     (rectificativa
-      ? t(`Amount corrected to ${money(amountCents)}; rectifying factura ${rectificativa} issued.`, `Importe corregido a ${money(amountCents)}; emitida la factura rectificativa ${rectificativa}.`)
-      : t(`Amount corrected to ${money(amountCents)}.`, `Importe corregido a ${money(amountCents)}.`)) +
+      ? t(`Amount corrected to ${formatMoney(amountCents)}; rectifying factura ${rectificativa} issued.`, `Importe corregido a ${formatMoney(amountCents)}; emitida la factura rectificativa ${rectificativa}.`)
+      : t(`Amount corrected to ${formatMoney(amountCents)}.`, `Importe corregido a ${formatMoney(amountCents)}.`)) +
       (reopened
         ? ' ' + t(`${invoice.invoice_number} is no longer fully paid: collect the rest or write it off.`, `${invoice.invoice_number} ya no está pagado del todo: cobra el resto o condónalo.`)
         : ''),
@@ -1385,11 +1370,11 @@ async function deletePayment(paymentId: string, invoiceId: string | null, amount
 
   pendingAsk.value = {
     title: invoice
-      ? t(`Remove this ${money(amountCents)} payment from ${invoice.invoice_number}?`, `¿Eliminar este pago de ${money(amountCents)} de ${invoice.invoice_number}?`)
-      : t(`Remove this ${money(amountCents)} payment?`, `¿Eliminar este pago de ${money(amountCents)}?`),
+      ? t(`Remove this ${formatMoney(amountCents)} payment from ${invoice.invoice_number}?`, `¿Eliminar este pago de ${formatMoney(amountCents)} de ${invoice.invoice_number}?`)
+      : t(`Remove this ${formatMoney(amountCents)} payment?`, `¿Eliminar este pago de ${formatMoney(amountCents)}?`),
     body: [
       topUpCredit
-        ? t(`The ${money(topUpCredit.amount_cents)} of credit it added comes off the patient's account too. This does not refund any money.`, `También se quitan los ${money(topUpCredit.amount_cents)} de crédito que añadió a la cuenta del paciente. Esto no reembolsa ningún importe.`)
+        ? t(`The ${formatMoney(topUpCredit.amount_cents)} of credit it added comes off the patient's account too. This does not refund any money.`, `También se quitan los ${formatMoney(topUpCredit.amount_cents)} de crédito que añadió a la cuenta del paciente. Esto no reembolsa ningún importe.`)
         : t('The receipt reopens if it is no longer fully paid. This does not refund any money.', 'El recibo se reabrirá si deja de estar pagado. Esto no reembolsa ningún importe.'),
       ...(facturaNumbers
         ? [
@@ -1437,7 +1422,7 @@ async function writeOffInvoice(invoiceId: string) {
   const openCents = owedOnReceipt.value.get(invoiceId) ?? 0
   if (openCents <= 0) return
   pendingAsk.value = {
-    title: t(`Write off ${money(openCents)} remaining on ${invoice.invoice_number}?`, `¿Condonar ${money(openCents)} restantes de ${invoice.invoice_number}?`),
+    title: t(`Write off ${formatMoney(openCents)} remaining on ${invoice.invoice_number}?`, `¿Condonar ${formatMoney(openCents)} restantes de ${invoice.invoice_number}?`),
     body: [t('This settles the receipt without collecting payment.', 'Esto salda el recibo sin cobrar el pago.')],
     confirmLabel: t('Write off', 'Condonar'),
     tone: 'neutral',
@@ -2107,35 +2092,7 @@ async function cancelAutopayNow(scheduleId: string) {
   await loadAll()
 }
 
-// The pill showed the raw status ("past_due") in either language.
-function scheduleStatusLabel(status: string) {
-  const labels: Record<string, [string, string]> = {
-    active: ['Active', 'Activo'],
-    completed: ['Completed', 'Completado'],
-    canceled: ['Stopped', 'Detenido'],
-    past_due: ['Payment failed', 'Pago fallido'],
-  }
-  const l = labels[status]
-  return l ? t(l[0], l[1]) : status
-}
-function intervalLabel(interval: string, count: number) {
-  const one = count === 1
-  const labels: Record<string, [string, string, string, string]> = {
-    day: ['day', 'days', 'día', 'días'],
-    week: ['week', 'weeks', 'semana', 'semanas'],
-    month: ['month', 'months', 'mes', 'meses'],
-    year: ['year', 'years', 'año', 'años'],
-  }
-  const l = labels[interval]
-  if (!l) return `${count} ${interval}`
-  return one ? t(l[0], l[2]) : `${count} ${t(l[1], l[3])}`
-}
-const scheduleTone: Record<string, 'success' | 'neutral' | 'danger'> = {
-  active: 'success',
-  completed: 'neutral',
-  canceled: 'neutral',
-  past_due: 'danger',
-}
+// Autopay's status and period in words, and its pill's tone: utils/paymentSchedules.
 const statusTone: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> = {
   paid: 'success',
   unpaid: 'danger',
@@ -2262,20 +2219,15 @@ function packageDueCents(purchase: PackagePurchaseRow): number {
   return bonoDueCents(packageOwedCents(purchase), installmentPlanOf(purchase))
 }
 
+// Where a bono stands, for the plazos line under it and the collect form.
+function packagePosition(purchase: PackagePurchaseRow): BonoOwedPosition {
+  return { plan: installmentPlanOf(purchase), priceCents: purchase.price_cents, owedCents: packageOwedCents(purchase), dueCents: packageDueCents(purchase) }
+}
+
 // "Plazo 1 de 2 pagado · el siguiente (250 €) tras la sesión 5", for a bono
-// sold in plazos with one still to come; '' otherwise.
+// sold in plazos with one still to come; '' otherwise (utils/bonoInstallments).
 function packageInstallmentLine(purchase: PackagePurchaseRow): string {
-  const amounts = planAmounts(installmentPlanOf(purchase))
-  if (!amounts) return ''
-  const n = amounts.length
-  const paidPlazos = plazosPaid(amounts, purchase.price_cents - packageOwedCents(purchase))
-  const head = t(`${paidPlazos} of ${n} plazos paid`, `${paidPlazos} de ${n} plazos pagados`)
-  if (packageOwedCents(purchase) <= 0 || packageDueCents(purchase) > 0) return head
-  const next = installmentsDue(installmentPlanOf(purchase)) + 1
-  if (next > n) return head
-  const afterSession = Math.floor(((next - 1) * purchase.sessions_total) / n)
-  const each = amounts[next - 1]
-  return `${head} · ${t(`next (${money(each)}) after session ${afterSession}`, `el siguiente (${money(each)}) tras la sesión ${afterSession}`)}`
+  return bonoInstallmentLine(packagePosition(purchase), t, formatMoney)
 }
 
 // Collecting the rest of a bono. It used to raise an invoice for the
@@ -2294,13 +2246,8 @@ function collectOnPackage(purchase: PackagePurchaseRow) {
   const owed = packageOwedCents(purchase)
   if (owed <= 0) return
   collectError.value = ''
-  // A bono in plazos is collected a plazo at a time: what is due if anything
-  // is, otherwise the next plazo, paid ahead.
-  const due = packageDueCents(purchase)
-  const amounts = planAmounts(installmentPlanOf(purchase))
-  const nextPlazo = amounts ? (amounts[plazosPaid(amounts, purchase.price_cents - owed)] ?? owed) : owed
-  const prefill = amounts ? (due > 0 ? due : Math.min(owed, nextPlazo)) : owed
-  collectAmount.value = (prefill / 100).toFixed(2)
+  // A bono in plazos is collected a plazo at a time (utils/bonoInstallments).
+  collectAmount.value = (bonoCollectPrefillCents(packagePosition(purchase)) / 100).toFixed(2)
   collectMethod.value = 'cash'
   collectDate.value = todayPaymentDate()
   collectOnPackageId.value = collectOnPackageId.value === purchase.id ? null : purchase.id
@@ -2750,34 +2697,12 @@ const bonoToday = bonoLocalToday()
 const expiringBono = ref<PackagePurchaseRow | null>(null)
 const bonoDate = (iso: string) => formatShortDateYear(`${iso}T12:00:00`)
 function bonoExpired(p: PackagePurchaseRow): boolean {
-  return bonoExpiryState(p, bonoToday) === 'expired'
-}
-function bonoUsable(p: PackagePurchaseRow): boolean {
-  return !p.is_closed && !bonoExpired(p) && p.sessions_used < p.sessions_total
+  return bonoIsExpired(p, bonoToday)
 }
 // The words after the price line: "caduca el 14 dic 2027", "caduca en 12 días,
-// el 26 dic", "caduca 6 meses después de la 1.ª sesión". '' when it does not.
+// el 26 dic", "caduca 6 meses después de la 1.ª sesión" (utils/bonoExpiry).
 function bonoExpiryNote(p: PackagePurchaseRow): { text: string; soon: boolean } | null {
-  const state = bonoExpiryState(p, bonoToday)
-  if (state === 'active') return { text: t(`expires on ${bonoDate(p.expires_at!)}`, `caduca el ${bonoDate(p.expires_at!)}`), soon: false }
-  if (state === 'soon') {
-    const days = bonoExpiryDaysLeft(p.expires_at!, bonoToday)
-    const date = bonoDate(p.expires_at!)
-    return {
-      text: days === 1 ? t(`expires tomorrow, ${date}`, `caduca mañana, el ${date}`) : t(`expires in ${days} days, on ${date}`, `caduca en ${days} días, el ${date}`),
-      soon: true,
-    }
-  }
-  if (state === 'waiting') {
-    const rule = readBonoExpiryRule(p)!
-    const length = bonoExpiryLengthText(rule.count, rule.unit, t)
-    return { text: t(`expires ${length} after its first session`, `caduca ${length} después de la 1.ª sesión`), soon: false }
-  }
-  return null
-}
-function bonoExpiryButton(p: PackagePurchaseRow): string {
-  if (bonoExpired(p)) return t('Extend expiry', 'Ampliar caducidad')
-  return p.expires_at ? t('Change expiry', 'Cambiar caducidad') : t('Expiry', 'Caducidad')
+  return bonoCardExpiryNote(p, bonoToday, t, bonoDate)
 }
 async function onBonoExpiryChanged() {
   expiringBono.value = null
@@ -2929,15 +2854,7 @@ const subTab = ref<'ledger' | 'documents'>('ledger')
 // receipts add up to more than is owed, and the difference is a line of its
 // own, so the list always adds up to the figure above it.
 const OWED_SHOWN = 3
-const owedReceipts = computed(() => {
-  const allocated = new Map<string, number>()
-  for (const p of ledgerPayments.value) if (p.invoice_id) allocated.set(p.invoice_id, (allocated.get(p.invoice_id) ?? 0) + p.amount_cents)
-  return invoices.value
-    .filter((i) => i.status === 'unpaid' && !i.is_refund)
-    .map((i) => ({ id: i.id, number: i.invoice_number, at: i.created_at, leftCents: Math.max(0, i.total_cents - (allocated.get(i.id) ?? 0)) }))
-    .filter((r) => r.leftCents > 0)
-    .sort((a, b) => a.at.localeCompare(b.at))
-})
+const owedReceipts = computed(() => owedReceiptsOf(invoices.value, ledgerPayments.value))
 const unallocatedCents = computed(() => Math.max(0, owedReceipts.value.reduce((sum, r) => sum + r.leftCents, 0) - outstandingCents.value))
 
 // Which card, not just whether. See server/api/stripe/card-details -- read
@@ -2962,36 +2879,12 @@ async function loadCardDetails() {
 }
 watch(hasCard, loadCardDetails, { immediate: true })
 
-/** "Visa •••• 4242" -- brand capitalised the way the issuer writes it. */
-const cardLabel = computed(() => {
-  const card = cardDetails.value
-  if (!card) return null
-  const brand = card.brand.charAt(0).toUpperCase() + card.brand.slice(1)
-  return `${brand} •••• ${card.last4}`
-})
-const cardExpiry = computed(() => {
-  const card = cardDetails.value
-  if (!card) return null
-  return `${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`
-})
+/** "Visa •••• 4242" and "04/27" (utils/cardDetails). */
+const cardLabel = computed(() => (cardDetails.value ? cardLabelText(cardDetails.value) : null))
+const cardExpiry = computed(() => (cardDetails.value ? cardExpiryText(cardDetails.value.expMonth, cardDetails.value.expYear) : null))
 
-/**
- * Where credit that has already been spent went. "The credit is gone" and
- * "the credit paid for something" look identical in a balance, and the
- * second is the one staff are usually trying to confirm.
- */
-const appliedCreditNote = computed(() => {
-  const applied = ledgerCredits.value.filter((c) => c.amount_cents < 0 && c.invoice_id)
-  if (applied.length === 0) return null
-  const total = applied.reduce((sum, c) => sum + Math.abs(c.amount_cents), 0)
-  const refs = applied
-    .map((c) => invoices.value.find((i) => i.id === c.invoice_id)?.invoice_number)
-    .filter((n): n is string => !!n)
-  if (refs.length === 0) return `${money(total)} ${t('of credit has been applied to charges.', 'de crédito se ha aplicado a cargos.')}`
-  const shown = refs.slice(0, 2).join(', ')
-  const more = refs.length > 2 ? ` ${t('and', 'y')} ${refs.length - 2} ${t('more', 'más')}` : ''
-  return `${money(total)} ${t('of credit applied to', 'de crédito aplicado a')} ${shown}${more}.`
-})
+// Where credit that has already been spent went (utils/owing).
+const creditAppliedNote = computed(() => appliedCreditNote(ledgerCredits.value, invoices.value, t, formatMoney))
 
 /** Bonos with sessions still on them -- what the patient already holds. */
 // Since the summary card stopped listing bonos, this is only asked whether
@@ -3000,10 +2893,6 @@ const appliedCreditNote = computed(() => {
 // committedBonoCents. A closed bono and no credit reads "Nothing on account",
 // which is what the figures beside it say.
 const activePurchases = computed(() => purchases.value.filter((p) => !p.is_closed && p.sessions_total - p.sessions_used > 0))
-
-function money(cents: number) {
-  return formatMoney(cents)
-}
 
 // Ties each visible <label> to the field under it (for/id), so a screen
 // reader announces the field by its name.
@@ -3025,19 +2914,19 @@ const fieldId = useId()
           {{ t('Owed now', 'Debe ahora') }}
         </h3>
         <p class="mt-1 tabular-nums text-[24px] font-semibold" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-700'">
-          {{ money(outstandingCents) }}
+          {{ formatMoney(outstandingCents) }}
         </p>
         <ul v-if="outstandingCents > 0 && owedReceipts.length" class="mt-2 space-y-1 text-[12.5px] text-danger-text" data-cy="owed-breakdown">
           <li v-for="r in owedReceipts.slice(0, OWED_SHOWN)" :key="r.id" class="flex items-baseline justify-between gap-3" data-cy="owed-receipt">
             <span class="min-w-0 truncate"><span class="tabular-nums">{{ r.number }}</span> · {{ formatShortDate(r.at) }}</span>
-            <span class="shrink-0 tabular-nums">{{ money(r.leftCents) }}</span>
+            <span class="shrink-0 tabular-nums">{{ formatMoney(r.leftCents) }}</span>
           </li>
           <li v-if="owedReceipts.length > OWED_SHOWN" class="text-danger-text/80">
             {{ t(`and ${owedReceipts.length - OWED_SHOWN} more`, `y ${owedReceipts.length - OWED_SHOWN} más`) }}
           </li>
           <li v-if="unallocatedCents > 0" class="flex items-baseline justify-between gap-3 border-t border-danger-border pt-1" data-cy="owed-unallocated">
             <span class="min-w-0">{{ t('Paid without a receipt to settle', 'Pagado sin recibo asignado') }}</span>
-            <span class="shrink-0 tabular-nums">−{{ money(unallocatedCents) }}</span>
+            <span class="shrink-0 tabular-nums">−{{ formatMoney(unallocatedCents) }}</span>
           </li>
         </ul>
         <p v-else-if="outstandingCents <= 0" class="mt-0.5 text-[12px] text-ink-muted2">{{ t('Nothing outstanding.', 'Nada pendiente.') }}</p>
@@ -3062,7 +2951,7 @@ const fieldId = useId()
         <!-- Named, not just shown. "Available" is what this figure is called
              everywhere else in the app, and an unlabelled number invites the
              reader to guess which of the account's several totals it is. -->
-        <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900">{{ money(availableCents) }}</p>
+        <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900">{{ formatMoney(availableCents) }}</p>
         <p class="text-[11px] text-ink-muted2">{{ t('Available', 'Disponible') }}</p>
         <!-- A real definition list, not prose. These four are the figures
              other screens and specs address by name, and a sentence that
@@ -3070,11 +2959,11 @@ const fieldId = useId()
         <dl class="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
           <div class="flex items-baseline gap-1.5">
             <dt class="text-[11px] text-ink-muted2">{{ t('Credit', 'Crédito') }}</dt>
-            <dd class="tabular-nums text-[12px] text-ink-700">{{ money(creditLedgerCents) }}</dd>
+            <dd class="tabular-nums text-[12px] text-ink-700">{{ formatMoney(creditLedgerCents) }}</dd>
           </div>
           <div class="flex items-baseline gap-1.5">
             <dt class="text-[11px] text-ink-muted2">{{ t('In bonos', 'En bonos') }}</dt>
-            <dd class="tabular-nums text-[12px] text-ink-700">{{ money(committedBonoCents) }}</dd>
+            <dd class="tabular-nums text-[12px] text-ink-700">{{ formatMoney(committedBonoCents) }}</dd>
           </div>
         </dl>
 
@@ -3095,8 +2984,8 @@ const fieldId = useId()
         <!-- Credit that has already been spent says where it went, because
              "the credit is gone" and "the credit paid for something" look
              identical in a balance. -->
-        <p v-if="appliedCreditNote" class="mt-2.5 border-t border-line-divider pt-2.5 text-[11.5px] text-ink-muted2">
-          {{ appliedCreditNote }}
+        <p v-if="creditAppliedNote" class="mt-2.5 border-t border-line-divider pt-2.5 text-[11.5px] text-ink-muted2">
+          {{ creditAppliedNote }}
         </p>
         <!-- "Balance" sat here, and it was Owed now again with a minus sign --
              or, with credit beside a debt, a third figure agreeing with
@@ -3105,11 +2994,11 @@ const fieldId = useId()
         <dl class="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-line-divider pt-2.5">
           <div v-if="paidAheadCents > 0" class="flex items-baseline gap-1.5" data-cy="money-paid-ahead">
             <dt class="text-[11px] text-ink-muted2">{{ t('Paid ahead', 'Pagado por adelantado') }}</dt>
-            <dd class="tabular-nums text-[12px] text-ink-700">{{ money(paidAheadCents) }}</dd>
+            <dd class="tabular-nums text-[12px] text-ink-700">{{ formatMoney(paidAheadCents) }}</dd>
           </div>
           <div class="flex items-baseline gap-1.5">
             <dt class="text-[11px] text-ink-muted2">{{ t('Lifetime', 'Total histórico') }}</dt>
-            <dd class="tabular-nums text-[12px] text-ink-700">{{ money(lifetimeCents) }}</dd>
+            <dd class="tabular-nums text-[12px] text-ink-700">{{ formatMoney(lifetimeCents) }}</dd>
           </div>
         </dl>
 
@@ -3233,7 +3122,7 @@ const fieldId = useId()
             <label :for="`${fieldId}-applyCreditInvoiceId`" class="block text-[11px] text-ink-muted">{{ t('Apply to receipt', 'Aplicar a recibo') }}</label>
             <select :id="`${fieldId}-applyCreditInvoiceId`" v-model="applyCreditInvoiceId" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
               <option value="" disabled>{{ t('Select receipt…', 'Seleccionar recibo…') }}</option>
-              <option v-for="inv in unpaidInvoices" :key="inv.id" :value="inv.id">{{ inv.invoice_number }} ({{ money(inv.total_cents) }})</option>
+              <option v-for="inv in unpaidInvoices" :key="inv.id" :value="inv.id">{{ inv.invoice_number }} ({{ formatMoney(inv.total_cents) }})</option>
             </select>
           </div>
           <div>
@@ -3253,7 +3142,7 @@ const fieldId = useId()
           <div>
             <label :for="`${fieldId}-paymentInvoiceId`" class="block text-[11px] text-ink-muted">{{ t('Receipt', 'Recibo') }}</label>
             <select :id="`${fieldId}-paymentInvoiceId`" v-model="paymentInvoiceId" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
-              <option v-for="inv in unpaidInvoices" :key="inv.id" :value="inv.id">{{ inv.invoice_number }} ({{ money(inv.total_cents) }})</option>
+              <option v-for="inv in unpaidInvoices" :key="inv.id" :value="inv.id">{{ inv.invoice_number }} ({{ formatMoney(inv.total_cents) }})</option>
             </select>
           </div>
           <div>
@@ -3296,7 +3185,7 @@ const fieldId = useId()
             <button type="button" class="text-[11.5px] font-normal text-ink-muted hover:text-brand-text" @click="addPaymentRow">
               + {{ t('Split into another method', 'Dividir en otro método') }}
             </button>
-            <span v-if="paymentRows.length > 1" class="text-[11.5px] text-ink-faint">{{ t('Total:', 'Total:') }} {{ money(paymentTotalCents) }}</span>
+            <span v-if="paymentRows.length > 1" class="text-[11.5px] text-ink-faint">{{ t('Total:', 'Total:') }} {{ formatMoney(paymentTotalCents) }}</span>
             <UiBtn variant="primary" size="sm" :disabled="!paymentInvoiceId || paymentTotalCents <= 0 || takingPayment" @click="takePayment">
               {{ takingPayment ? t('Recording…', 'Registrando…') : t('Record payment', 'Registrar pago') }}
             </UiBtn>
@@ -3348,13 +3237,13 @@ const fieldId = useId()
         the eye here too. -->
         <form v-if="canManagePackages" class="mt-3 flex flex-wrap items-end gap-2" data-cy="sell-package-form" @submit.prevent="sellPackage">
           <!-- In the clinic's order (Ajustes › Bonos › Orden), with a search. -->
-          <PatientsBonoPicker ref="sellPicker" v-model="sellPackageId" :templates="packageTemplates" :money="money" />
+          <PatientsBonoPicker ref="sellPicker" v-model="sellPackageId" :templates="packageTemplates" :money="formatMoney" />
           <div v-if="sellPackageId && sellOptions.length">
             <label :for="`${fieldId}-sellInstallments`" class="block text-[11px] text-ink-muted">{{ t('How it is paid', 'Forma de pago') }}</label>
             <select :id="`${fieldId}-sellInstallments`" v-model.number="sellInstallments" data-cy="sell-package-installments" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]">
-              <option :value="1">{{ t(`At once · ${money(sellTemplate!.price_cents)}`, `En un pago · ${money(sellTemplate!.price_cents)}`) }}</option>
+              <option :value="1">{{ t(`At once · ${formatMoney(sellTemplate!.price_cents)}`, `En un pago · ${formatMoney(sellTemplate!.price_cents)}`) }}</option>
               <option v-for="o in sellOptions" :key="o.installments" :value="o.installments">
-                {{ installmentOptionLabel(o, money, t) }} · {{ money(optionTotalCents(o)) }}
+                {{ installmentOptionLabel(o, formatMoney, t) }} · {{ formatMoney(optionTotalCents(o)) }}
               </option>
             </select>
           </div>
@@ -3392,8 +3281,8 @@ const fieldId = useId()
         <p v-if="sellTemplate && sellSpecialPriceCents !== null" class="mt-1.5 text-[11.5px] font-normal" :class="sellSpecialPriceInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="sell-package-discount-note">
           {{
             sellSpecialPriceInvalid
-              ? t(`The price can be lowered, not raised: at most ${money(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${money(sellTemplate.price_cents)}.`)
-              : t(`The bono will be sold for ${money(sellSpecialPriceCents)}, ${money(sellTemplate.price_cents - sellSpecialPriceCents)} off its ${money(sellTemplate.price_cents)}. To leave part of it owed, keep its price and lower "Paid now" instead.`, `El bono se venderá por ${money(sellSpecialPriceCents)}, con ${money(sellTemplate.price_cents - sellSpecialPriceCents)} de descuento sobre ${money(sellTemplate.price_cents)}. Para dejar parte pendiente, no pongas descuento: baja «Pagado ahora».`)
+              ? t(`The price can be lowered, not raised: at most ${formatMoney(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatMoney(sellTemplate.price_cents)}.`)
+              : t(`The bono will be sold for ${formatMoney(sellSpecialPriceCents)}, ${formatMoney(sellTemplate.price_cents - sellSpecialPriceCents)} off its ${formatMoney(sellTemplate.price_cents)}. To leave part of it owed, keep its price and lower "Paid now" instead.`, `El bono se venderá por ${formatMoney(sellSpecialPriceCents)}, con ${formatMoney(sellTemplate.price_cents - sellSpecialPriceCents)} de descuento sobre ${formatMoney(sellTemplate.price_cents)}. Para dejar parte pendiente, no pongas descuento: baja «Pagado ahora».`)
           }}
         </p>
         <p v-if="sellPackageId && sellInstallments > 1" class="mt-1.5 text-[11px] text-ink-faint" data-cy="sell-package-installments-note">
@@ -3412,7 +3301,7 @@ const fieldId = useId()
                 <UiPill v-if="bonoExpired(p)" tone="neutral" data-cy="bono-expired">{{ t('Expired', 'Caducado') }}</UiPill>
                 <UiPill v-else-if="p.is_closed" tone="neutral">{{ t('Closed', 'Cerrado') }}</UiPill>
                 <UiPill v-else-if="p.shared" tone="info">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</UiPill>
-                <UiPill v-else-if="packageDueCents(p) > 0" tone="danger" data-cy="bono-owed">{{ money(packageDueCents(p)) }} {{ t('owed', 'pendiente') }}</UiPill>
+                <UiPill v-else-if="packageDueCents(p) > 0" tone="danger" data-cy="bono-owed">{{ formatMoney(packageDueCents(p)) }} {{ t('owed', 'pendiente') }}</UiPill>
                 <!-- Sold in plazos, the ones paid so far, the next not due yet. -->
                 <UiPill v-else-if="packageOwedCents(p) > 0" tone="info" data-cy="bono-up-to-date">{{ t('Up to date', 'Al corriente') }}</UiPill>
                 <UiPill v-else tone="success">{{ t('Paid', 'Pagado') }}</UiPill>
@@ -3439,7 +3328,7 @@ const fieldId = useId()
                 <template v-if="!p.shared && !p.is_closed">
                   <span class="px-1 text-ink-faint3">&middot;</span>
                   {{ t('worth', 'valor') }}
-                  <span class="font-normal text-ink-700">{{ money(packageRemainingValueCents(p)) }}</span>
+                  <span class="font-normal text-ink-700">{{ formatMoney(packageRemainingValueCents(p)) }}</span>
                 </template>
               </p>
             </div>
@@ -3454,9 +3343,9 @@ const fieldId = useId()
             time is what made this card unreadable. -->
             <p v-if="!p.shared" class="mt-2 text-[11.5px] text-ink-muted2">
               <template v-if="packageOwedCents(p) > 0">
-                {{ money(p.price_cents - packageOwedCents(p)) }} {{ t('paid of', 'pagado de') }} {{ money(p.price_cents) }}
+                {{ formatMoney(p.price_cents - packageOwedCents(p)) }} {{ t('paid of', 'pagado de') }} {{ formatMoney(p.price_cents) }}
               </template>
-              <template v-else>{{ money(p.price_cents) }} {{ t('paid in full', 'pagado en su totalidad') }}</template>
+              <template v-else>{{ formatMoney(p.price_cents) }} {{ t('paid in full', 'pagado en su totalidad') }}</template>
               <template v-if="packageInstallmentLine(p)">
                 <span class="px-1 text-ink-faint3">&middot;</span>
                 <span data-cy="bono-installments">{{ packageInstallmentLine(p) }}</span>
@@ -3489,7 +3378,7 @@ const fieldId = useId()
                 size="sm"
                 variant="primary"
                 data-cy="log-session-open"
-                :disabled="!bonoUsable(p) || loggingSessionFor !== null"
+                :disabled="!bonoUsable(p, bonoToday) || loggingSessionFor !== null"
                 @click="openLogSession(p)"
               >
                 {{ loggingSessionFor === p.id ? t('Logging…', 'Registrando…') : t('Log session', 'Registrar sesión') }}…
@@ -3509,7 +3398,7 @@ const fieldId = useId()
                 <UiBtn v-if="canTakePayments" size="sm" variant="secondary" @click="toggleLinkPayment(p.id)">
                   {{ t('Link payment', 'Vincular pago') }}{{ linkedPaymentsFor(p).length ? ` (${linkedPaymentsFor(p).length})` : '' }}…
                 </UiBtn>
-                <UiBtn v-if="canManagePackages" size="sm" variant="secondary" data-cy="bono-expiry-open" @click="expiringBono = p">{{ bonoExpiryButton(p) }}…</UiBtn>
+                <UiBtn v-if="canManagePackages" size="sm" variant="secondary" data-cy="bono-expiry-open" @click="expiringBono = p">{{ bonoExpiryButtonLabel(p, bonoToday, t) }}…</UiBtn>
                 <UiBtn v-if="bonoRefundPlanFor(p)" size="sm" variant="secondary" data-cy="bono-refund-open" @click="openBonoRefund(p)">{{ t('Refund', 'Reembolsar') }}…</UiBtn>
                 <UiBtn v-if="canManagePackages" size="sm" variant="secondary" @click="toggleShares(p.id)">
                   {{ t('Share', 'Compartir') }}{{ shares[p.id]?.length ? ` (${shares[p.id].length})` : '' }}…
@@ -3523,7 +3412,7 @@ const fieldId = useId()
             session and no receipt for nine days. Said here, on the card the
             fix starts from, rather than left for someone to go looking. -->
             <p
-              v-if="unpaidVisits.length > 0 && bonoUsable(p)"
+              v-if="unpaidVisits.length > 0 && bonoUsable(p, bonoToday)"
               data-cy="bono-unlogged-visits"
               class="mt-2.5 rounded-ctl bg-warning-bg px-2.5 py-2 text-[12px] text-warning-text"
             >
@@ -3578,7 +3467,7 @@ const fieldId = useId()
                     <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
                     <option value="credit" :disabled="spendableCreditCents <= 0">
                       {{ t('Credit on account', 'Crédito en cuenta') }}
-                      ({{ spendableCreditCents > 0 ? `${money(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
+                      ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
                     </option>
                   </select>
                 </div>
@@ -3599,7 +3488,7 @@ const fieldId = useId()
             <div v-if="openLinkPaymentId === p.id" class="mt-2.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5">
               <ul v-if="linkedPaymentsFor(p).length" class="space-y-1">
                 <li v-for="pay in linkedPaymentsFor(p)" :key="pay.id" class="flex items-center justify-between text-[11.5px] text-ink-600">
-                  <span>{{ money(pay.amount_cents) }} &middot; {{ methodLabel(pay.method) }} &middot; {{ formatShortDateYear(pay.paid_at) }}<template v-if="paidByOtherPatient(pay)"> &middot; {{ t('paid by', 'pagado por') }} {{ paidByOtherPatient(pay) }}</template></span>
+                  <span>{{ formatMoney(pay.amount_cents) }} &middot; {{ methodLabel(pay.method) }} &middot; {{ formatShortDateYear(pay.paid_at) }}<template v-if="paidByOtherPatient(pay)"> &middot; {{ t('paid by', 'pagado por') }} {{ paidByOtherPatient(pay) }}</template></span>
                   <button type="button" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-danger-text focus-visible:shadow-focus touch:h-10 touch:w-10" :aria-label="t('Unlink this payment from the bono', 'Desvincular este pago del bono')" :title="t('Unlink', 'Desvincular')" @click="unlinkPayment(pay.id)"><UiCloseIcon /></button>
                 </li>
               </ul>
@@ -3607,7 +3496,7 @@ const fieldId = useId()
                 <select v-model="linkPaymentSelection" class="w-full max-w-sm rounded-ctlSm border border-line-control bg-surface px-2.5 py-1.5 text-[12px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand">
                   <option value="" disabled>{{ t('Select a payment…', 'Selecciona un pago…') }}</option>
                   <option v-for="pay in candidatePaymentsFor(p)" :key="pay.id" :value="pay.id">
-                    {{ money(pay.amount_cents) }} &middot; {{ methodLabel(pay.method) }} &middot; {{ formatShortDateYear(pay.paid_at) }} &middot; {{ invoiceNumberFor(pay.invoice_id) }}
+                    {{ formatMoney(pay.amount_cents) }} &middot; {{ methodLabel(pay.method) }} &middot; {{ formatShortDateYear(pay.paid_at) }} &middot; {{ invoiceNumberFor(pay.invoice_id) }}
                   </option>
                 </select>
                 <UiBtn size="sm" variant="primary" :disabled="!linkPaymentSelection || linkingPayment" @click="linkPaymentToPackage(p)">
@@ -3626,7 +3515,7 @@ const fieldId = useId()
             <template v-if="!p.shared">
             <div v-if="scheduleForPackage(p.id)" class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-ctl border border-line-divider bg-surface-subtle px-3 py-2">
               <span class="flex items-center gap-1.5 text-[11.5px] text-ink-600">
-                {{ t('Autopay', 'Pago automático') }} <UiPill :tone="scheduleTone[scheduleForPackage(p.id)!.status] ?? 'neutral'">{{ scheduleStatusLabel(scheduleForPackage(p.id)!.status) }}</UiPill>
+                {{ t('Autopay', 'Pago automático') }} <UiPill :tone="SCHEDULE_TONE[scheduleForPackage(p.id)!.status] ?? 'neutral'">{{ scheduleStatusLabel(scheduleForPackage(p.id)!.status, t) }}</UiPill>
                 {{ scheduleForPackage(p.id)!.installments_paid }}/{{ scheduleForPackage(p.id)!.installments_total }}
               </span>
               <UiBtn v-if="scheduleForPackage(p.id)!.status === 'active'" size="sm" variant="ghost" class="hover:text-danger-text" @click="cancelAutopay(scheduleForPackage(p.id)!.id)">
@@ -3694,7 +3583,7 @@ const fieldId = useId()
                 <UiPill :tone="statusTone[m.status] ?? 'neutral'">{{ m.status }}</UiPill>
               </div>
               <p class="shrink-0 text-[11.5px] text-ink-muted2">
-                <span class="font-normal text-ink-700">{{ money(m.price_cents) }}</span>/{{ t('period', 'periodo') }}
+                <span class="font-normal text-ink-700">{{ formatMoney(m.price_cents) }}</span>/{{ t('period', 'periodo') }}
                 <span class="px-1 text-ink-faint3">&middot;</span>
                 {{ t('started', 'iniciada el') }} {{ formatShortDateYear(m.started_at) }}
               </p>
@@ -3723,8 +3612,8 @@ const fieldId = useId()
 
             <div v-if="scheduleForMembership(m.id)" class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-ctl border border-line-divider bg-surface-subtle px-3 py-2">
               <span class="flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-600">
-                {{ scheduleProviders[scheduleForMembership(m.id)!.id] === 'gocardless' ? t('Direct debit', 'Domiciliación') : t('Autopay', 'Pago automático') }} <UiPill :tone="scheduleTone[scheduleForMembership(m.id)!.status] ?? 'neutral'">{{ scheduleStatusLabel(scheduleForMembership(m.id)!.status) }}</UiPill>
-                {{ t('every', 'cada') }} {{ intervalLabel(scheduleForMembership(m.id)!.interval, scheduleForMembership(m.id)!.interval_count) }} &middot;
+                {{ scheduleProviders[scheduleForMembership(m.id)!.id] === 'gocardless' ? t('Direct debit', 'Domiciliación') : t('Autopay', 'Pago automático') }} <UiPill :tone="SCHEDULE_TONE[scheduleForMembership(m.id)!.status] ?? 'neutral'">{{ scheduleStatusLabel(scheduleForMembership(m.id)!.status, t) }}</UiPill>
+                {{ t('every', 'cada') }} {{ scheduleIntervalLabel(scheduleForMembership(m.id)!.interval, scheduleForMembership(m.id)!.interval_count, t) }} &middot;
                 {{ chargesForSchedule(scheduleForMembership(m.id)!.id) }} {{ t('charge(s)', 'cobro(s)') }}
                 <template v-if="directDebitNextCharge[scheduleForMembership(m.id)!.id]">
                   &middot; <span data-cy="membership-next-charge">{{ t('next charge', 'próximo cobro') }} {{ new Date(`${directDebitNextCharge[scheduleForMembership(m.id)!.id]}T12:00:00`).toLocaleDateString(uiLocaleTag(lang), { day: 'numeric', month: 'short', year: 'numeric' }) }}</span>
@@ -3791,7 +3680,7 @@ const fieldId = useId()
         <form v-if="canManagePackages" class="mt-3 flex flex-wrap items-end gap-2 border-t border-line-divider pt-3" data-cy="activate-membership-form" @submit.prevent="activateMembership">
           <select v-model="activateMembershipId" class="bg-surface w-full flex-1 rounded-ctl border border-line-control px-2.5 py-1.5 text-[12.5px] sm:max-w-xs">
             <option value="" disabled>{{ t('Activate a membership…', 'Activar una membresía…') }}</option>
-            <option v-for="t in membershipTemplates" :key="t.id" :value="t.id">{{ t.name }} ({{ money(t.price_cents) }})</option>
+            <option v-for="t in membershipTemplates" :key="t.id" :value="t.id">{{ t.name }} ({{ formatMoney(t.price_cents) }})</option>
           </select>
           <div v-if="activateMembershipId">
             <label :for="`${fieldId}-activateAmountPaid`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) }}</label>
@@ -3978,7 +3867,7 @@ const fieldId = useId()
                   holes punched in it -- but it now documents money that is no
                   longer recorded, which needs resolving rather than ignoring.
                 -->
-                <span v-if="canAnnulFactura(f)" class="ml-1 rounded-ctlSm bg-warning-bg px-1.5 py-0.5 font-sans text-[11px] text-warning-text">
+                <span v-if="canAnnulFactura(f, facturas)" class="ml-1 rounded-ctlSm bg-warning-bg px-1.5 py-0.5 font-sans text-[11px] text-warning-text">
                   {{ t('payment removed', 'pago eliminado') }}
                 </span>
                 <!-- Resolved: a rectificativa now cancels it. -->
@@ -3994,7 +3883,7 @@ const fieldId = useId()
               <p class="text-[11.5px] text-ink-faint">{{ formatShortDateYear(f.issued_at) }}</p>
             </div>
             <div class="flex items-center gap-2">
-              <span class="tabular-nums text-[13px]" :class="f.annulled_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ money(f.amount_cents) }}</span>
+              <span class="tabular-nums text-[13px]" :class="f.annulled_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ formatMoney(f.amount_cents) }}</span>
               <a
                 :href="`/api/facturas/${f.id}/pdf`"
                 target="_blank"
@@ -4004,7 +3893,7 @@ const fieldId = useId()
                 {{ t('PDF', 'PDF') }}
               </a>
               <button
-                v-if="canAnnulFactura(f) && can('financials_edit_all') && can('payments_allocate')"
+                v-if="canAnnulFactura(f, facturas) && can('financials_edit_all') && can('payments_allocate')"
                 type="button"
                 data-cy="factura-annul"
                 class="text-[12px] font-normal text-danger-text hover:opacity-80"
@@ -4084,8 +3973,8 @@ const fieldId = useId()
             <span class="block font-normal text-ink-900">{{ t('Issue a rectifying factura', 'Emitir una rectificativa') }}</span>
             {{
               t(
-                `A rectifying factura for ${money(facturaOutstandingCents(annullingFactura))} that cancels it, as its own document in the R series.`,
-                `Una factura rectificativa por ${money(facturaOutstandingCents(annullingFactura))} que la anula, como documento propio en la serie R.`,
+                `A rectifying factura for ${formatMoney(facturaOutstandingCents(annullingFactura, facturas))} that cancels it, as its own document in the R series.`,
+                `Una factura rectificativa por ${formatMoney(facturaOutstandingCents(annullingFactura, facturas))} que la anula, como documento propio en la serie R.`,
               )
             }}
           </span>

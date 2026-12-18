@@ -17,6 +17,19 @@ describe('spinal listings', () => {
     expect(listingSummary({ L5: 'L', Knee: 'R', C5: 'R', T4: 'B' }, (x) => (x === 'Knee' ? 'Rodilla' : x))).toBe('C5 R · T4 L/R · L5 L · Rodilla R')
     expect(listingSummary(null)).toBe('')
   })
+
+  it('shows a segment marked with no side as the level alone', () => {
+    // Imported charts (Pure Chiro Notes) mark the segment without a side.
+    expect(listingSummary({ C4: 'X', OCC: 'X', T6: 'R' })).toBe('OCC · C4 · T6 R')
+    expect(listingSummary({ C4: 'X' }, (l) => l, sideLettersFor((_en: string, es: string) => es))).toBe('C4')
+    expect(listingSummary({ C4: 'Q' } as never)).toBe('')
+    expect(hasSide({ C4: 'X' }, 'C4', 'L') || hasSide({ C4: 'X' }, 'C4', 'R')).toBe(false)
+  })
+
+  it('replaces "no side" with the side tapped', () => {
+    expect(toggleListing({ C4: 'X' }, 'C4', 'L')).toEqual({ C4: 'L' })
+    expect(toggleListing({ C4: 'X' }, 'C4', 'R')).toEqual({ C4: 'R' })
+  })
 })
 
 describe('the listing in the note', () => {

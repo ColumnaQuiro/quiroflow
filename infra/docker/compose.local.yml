@@ -56,5 +56,10 @@ services:
     # and NUXT_CRON_SECRET. `--profile worker` to run it.
     profiles: [worker]
 
+  cron:
+    # Off locally: it needs an SQS queue (CRON_QUEUE_URL) and AWS credentials.
+    # Locally the crons are called by hand, or by the Supabase stack's pg_cron.
+    profiles: [cron]
+
 volumes:
   minio_data:

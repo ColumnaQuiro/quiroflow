@@ -1,0 +1,5 @@
+# The filled-in settings: secrets on the box, local copies on a laptop.
+.env
+local.env
+app.env
+auth.env

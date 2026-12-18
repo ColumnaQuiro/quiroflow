@@ -1,0 +1,110 @@
+name: Tunnel to the production database on RDS
+description: >-
+  Opens an SSM port-forwarding session through the app host to RDS and puts
+  a DB_URL for 127.0.0.1 in the job's environment, for check:migrations-applied,
+  check:crons-scheduled and apply:migrations. Needs AWS credentials for the
+  quiroflow-prod-github-deploy role already configured.
+
+# Why a tunnel: RDS sits in isolated subnets with no route in from the
+# internet (infra/cdk, "Database"), so a GitHub runner cannot reach it the way
+# it reaches Supabase's pooler. The only way in is the app host, and the only
+# way onto the host is SSM. The session uses the stack's own document,
+# quiroflow-db-tunnel, which forwards to the database endpoint and port and
+# nothing else; the deploy role may start no other kind of session, so it
+# cannot open a shell or forward to anything else the host can reach.
+#
+# The password never leaves the secret: only the host and port of the URL are
+# rewritten, the rest (user, password, database) is kept, and both the
+# password and the rewritten URL are masked before anything else runs. Keep
+# sslmode at `require` (the default when the URL has none): RDS refuses
+# plain connections (rds.force_ssl), and `require` does not check the
+# certificate's name, which is RDS's endpoint rather than 127.0.0.1.
+
+inputs:
+  db-url:
+    description: >-
+      postgres:// URL of the RDS master user (the repository secret
+      AWS_DB_URL). Its host and port are replaced with the tunnel's.
+    required: true
+  local-port:
+    description: Port on the runner the tunnel listens on.
+    required: false
+    default: "15432"
+
+runs:
+  using: composite
+  steps:
+    - name: Check the secret is set
+      shell: bash
+      env:
+        SOURCE_URL: ${{ inputs.db-url }}
+      run: |
+        # A repository secret that does not exist is an empty string, not an
+        # error: name the cause here instead of failing later on a refused
+        # connection.
+        if [ -z "$SOURCE_URL" ]; then
+          echo "::error::AWS_DB_URL is not set on this repository (Settings -> Secrets and variables -> Actions, on the REPOSITORY)."
+          exit 1
+        fi
+
+    - name: Install the Session Manager plugin
+      shell: bash
+      run: |
+        if command -v session-manager-plugin >/dev/null; then exit 0; fi
+        case "$(dpkg --print-architecture)" in
+          amd64) dir=ubuntu_64bit ;;
+          arm64) dir=ubuntu_arm64 ;;
+          *) echo "::error::no Session Manager plugin for $(dpkg --print-architecture)"; exit 1 ;;
+        esac
+        curl -fsSL -o "$RUNNER_TEMP/session-manager-plugin.deb" \
+          "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/$dir/session-manager-plugin.deb"
+        sudo dpkg -i "$RUNNER_TEMP/session-manager-plugin.deb" >/dev/null
+        session-manager-plugin --version
+
+    - name: Open the tunnel
+      shell: bash
+      env:
+        LOCAL_PORT: ${{ inputs.local-port }}
+      run: |
+        # The host's instance id comes from the same SSM parameter the host
+        # reads on every deploy, so a replaced host needs no repository change.
+        instance=$(aws ssm get-parameter --name /quiroflow/prod/infra --query Parameter.Value --output text | jq -r '.HOST_INSTANCE_ID // empty')
+        if [ -z "$instance" ]; then
+          echo "::error::/quiroflow/prod/infra has no HOST_INSTANCE_ID. Deploy the CDK stack (infra/cdk) first."
+          exit 1
+        fi
+        log="$RUNNER_TEMP/db-tunnel.log"
+        # Stays up for the rest of the job; the runner ends it with the job.
+        nohup aws ssm start-session --target "$instance" --document-name quiroflow-db-tunnel \
+          --parameters "localPortNumber=$LOCAL_PORT" >"$log" 2>&1 &
+        echo $! > "$RUNNER_TEMP/db-tunnel.pid"
+        for _ in $(seq 1 60); do
+          if grep -q 'Waiting for connections' "$log"; then
+            echo "Tunnel to the database open on 127.0.0.1:$LOCAL_PORT through $instance."
+            exit 0
+          fi
+          if ! kill -0 "$(cat "$RUNNER_TEMP/db-tunnel.pid")" 2>/dev/null; then break; fi
+          sleep 1
+        done
+        echo "::error::The tunnel did not open."
+        cat "$log"
+        exit 1
+
+    - name: Point DB_URL at the tunnel
+      shell: bash
+      env:
+        SOURCE_URL: ${{ inputs.db-url }}
+        LOCAL_PORT: ${{ inputs.local-port }}
+      run: |
+        node - <<'JS'
+        const fs = require('node:fs')
+        const url = new URL(process.env.SOURCE_URL)
+        url.hostname = '127.0.0.1'
+        url.port = process.env.LOCAL_PORT
+        if (!url.searchParams.get('sslmode')) url.searchParams.set('sslmode', 'require')
+        // GitHub masks the secret as a whole; a string built from it is a
+        // different string, so its parts are masked by hand.
+        if (url.password) console.log(`::add-mask::${decodeURIComponent(url.password)}`)
+        console.log(`::add-mask::${url.toString()}`)
+        fs.appendFileSync(process.env.GITHUB_ENV, `DB_URL=${url.toString()}\n`)
+        JS

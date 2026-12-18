@@ -124,3 +124,55 @@ test('one schedule per cron job, disabled until cutover', () => {
   const enabled = synth({ cronsEnabled: true }).t.prod
   enabled.allResourcesProperties('AWS::Scheduler::Schedule', { State: 'ENABLED' })
 })
+
+test('a release can deploy and tunnel to the database, and nothing more', () => {
+  // The tunnel document forwards to the database and nowhere else...
+  t.prod.hasResourceProperties('AWS::SSM::Document', {
+    Name: 'quiroflow-db-tunnel',
+    DocumentType: 'Session',
+    Content: Match.objectLike({
+      sessionType: 'Port',
+      properties: Match.objectLike({
+        type: 'LocalPortForwarding',
+        host: { 'Fn::GetAtt': [Match.stringLikeRegexp('^Database'), 'Endpoint.Address'] },
+      }),
+    }),
+  })
+  // ...and the deploy role may start that session only, never a shell.
+  const statements = Object.values(t.prod.findResources('AWS::IAM::Policy'))
+    .filter((p) => JSON.stringify(p).includes('GitHubDeployRole'))
+    .flatMap((p) => p.Properties.PolicyDocument.Statement)
+  const sessions = statements.filter((s) => [s.Action].flat().includes('ssm:StartSession'))
+  assert.equal(sessions.length, 1)
+  assert.deepEqual(sessions[0].Condition, { BoolIfExists: { 'ssm:SessionDocumentAccessCheck': 'true' } })
+  assert.match(JSON.stringify(sessions[0].Resource), /document\/",\{"Ref":"DbTunnelDocument/)
+  // Schedules: read, never written.
+  const scheduler = statements.flatMap((s) => [s.Action].flat()).filter((a) => a.startsWith('scheduler:'))
+  assert.deepEqual(scheduler.sort(), ['scheduler:GetSchedule', 'scheduler:ListSchedules'])
+  // The workflow finds the host through the parameter the host reads.
+  const parameter = Object.values(t.prod.findResources('AWS::SSM::Parameter'))[0]
+  assert.match(JSON.stringify(parameter.Properties.Value), /HOST_INSTANCE_ID/)
+})
+
+test('the nightly dump can report its failure, and a missing one raises an alarm', () => {
+  t.prod.hasResourceProperties('AWS::CloudWatch::Alarm', {
+    Namespace: 'QuiroFlow/Backups',
+    MetricName: 'DumpSucceeded',
+    Statistic: 'Sum',
+    Period: 21600,
+    EvaluationPeriods: 5,
+    Threshold: 1,
+    ComparisonOperator: 'LessThanThreshold',
+    TreatMissingData: 'breaching',
+  })
+  const hostPolicy = Object.values(t.prod.findResources('AWS::IAM::Policy')).find((p) => JSON.stringify(p).includes('HostRole'))
+  assert.match(JSON.stringify(hostPolicy), /"Action":"sns:Publish","Effect":"Allow","Resource":\{"Ref":"AlarmTopic/)
+})
+
+test('deploy.sh pins the release image, installs the backup timer and waits for a healthy app', async () => {
+  const { hostUserData } = await import('../lib/host-bootstrap')
+  const script = hostUserData()
+  assert.match(script, /if \[ -f release\.env \]; then env_files\+=\(--env-file release\.env\); fi/)
+  assert.match(script, /bash backup\/install\.sh/)
+  assert.match(script, /State\.Health\.Status/)
+})

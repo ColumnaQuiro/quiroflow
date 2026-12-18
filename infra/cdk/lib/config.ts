@@ -116,5 +116,6 @@ export const NAMES = {
   dbMasterSecret: 'quiroflow/prod/rds-master',
   configParameter: '/quiroflow/prod/infra',
   deployDocument: 'quiroflow-deploy',
+  dbTunnelDocument: 'quiroflow-db-tunnel',
   ecrRepository: 'quiroflow/app',
 } as const

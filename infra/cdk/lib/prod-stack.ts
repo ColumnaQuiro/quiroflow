@@ -345,6 +345,9 @@ export class ProdStack extends Stack {
     database.secret?.grantRead(hostRole)
     cronQueue.grantConsumeMessages(hostRole)
     appRepository.grantPull(hostRole)
+    // The nightly pg_dump (infra/docker/backup) emails its own failure through
+    // the alarm topic, beside its DumpSucceeded metric.
+    alarmTopic.grantPublish(hostRole)
 
     // Names the host and the compose files read; deploy.sh turns it into
     // infra.env on every deploy.
@@ -373,9 +376,22 @@ export class ProdStack extends Stack {
         API_HOST: DOMAINS.api,
         REALTIME_DB_HOST: database.dbInstanceEndpointAddress,
         REALTIME_DB_PORT: database.dbInstanceEndpointPort,
+        // For the release workflow (.github/workflows/deploy-aws.yml), which
+        // reads this parameter too: the host to send the deploy command and
+        // open the database tunnel to. A replaced host needs no repo change.
+        HOST_INSTANCE_ID: host.instanceId,
       }),
     })
-    infraConfig.grantRead(hostRole)
+    // By the parameter's fixed name, not infraConfig.grantRead(hostRole): the
+    // parameter holds the host's own instance id, the instance waits for its
+    // role's policy, and a policy that referenced the parameter would close
+    // that loop (CloudFormation refuses the cycle).
+    hostRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParameter', 'ssm:GetParameters', 'ssm:GetParameterHistory'],
+        resources: [Arn.format({ service: 'ssm', resource: 'parameter', resourceName: NAMES.configParameter.replace(/^\//, '') }, this)],
+      }),
+    )
 
     // ---------------------------------------------------------------- deploys
     // A release (GitHub Actions, OIDC, no stored keys) may push the app image,
@@ -426,6 +442,60 @@ export class ProdStack extends Stack {
     )
     deployRole.addToPolicy(
       new iam.PolicyStatement({ actions: ['ssm:GetCommandInvocation', 'ssm:ListCommandInvocations'], resources: ['*'] }),
+    )
+    // Where to deploy: the image repository, the bucket and the host's id.
+    infraConfig.grantRead(deployRole)
+    // check:crons-scheduled (CRON_SCHEDULER=eventbridge) before a release:
+    // read the schedules in the group, never change them.
+    deployRole.addToPolicy(new iam.PolicyStatement({ actions: ['scheduler:ListSchedules'], resources: ['*'] }))
+    deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['scheduler:GetSchedule'],
+        resources: [Arn.format({ service: 'scheduler', resource: 'schedule', resourceName: `${NAMES.scheduleGroup}/*` }, this)],
+      }),
+    )
+
+    // The release's migration check (and migrate.yml, once it targets RDS) reach RDS
+    // through the host: the database has no route in from anywhere else.
+    // This Session document forwards a port on the runner to the database's
+    // endpoint and port, both fixed here, so the deploy role can open this
+    // tunnel and nothing more -- no shell (SessionDocumentAccessCheck makes
+    // StartSession without a named, allowed document fail), and no forwarding
+    // to anything else the host can reach, the instance metadata service
+    // included. The password still has to come from the AWS_DB_URL secret.
+    const dbTunnelDocument = new ssm.CfnDocument(this, 'DbTunnelDocument', {
+      name: NAMES.dbTunnelDocument,
+      documentType: 'Session',
+      updateMethod: 'NewVersion',
+      content: {
+        schemaVersion: '1.0',
+        description: 'Forward a local port to the QuiroFlow database (RDS), and only to it',
+        sessionType: 'Port',
+        parameters: {
+          localPortNumber: {
+            type: 'String',
+            description: 'Port on the client the tunnel listens on',
+            allowedPattern: '^([1-9][0-9]{0,4})$',
+            default: '15432',
+          },
+        },
+        properties: {
+          type: 'LocalPortForwarding',
+          host: database.dbInstanceEndpointAddress,
+          portNumber: database.dbInstanceEndpointPort,
+          localPortNumber: '{{ localPortNumber }}',
+        },
+      },
+    })
+    deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:StartSession'],
+        resources: [
+          Arn.format({ service: 'ec2', resource: 'instance', resourceName: host.instanceId }, this),
+          Arn.format({ service: 'ssm', resource: 'document', resourceName: dbTunnelDocument.ref }, this),
+        ],
+        conditions: { BoolIfExists: { 'ssm:SessionDocumentAccessCheck': 'true' } },
+      }),
     )
 
     // ---------------------------------------------------------------- alarms
@@ -488,6 +558,20 @@ export class ProdStack extends Stack {
       metric: cronQueue.metricApproximateAgeOfOldestMessage({ period: Duration.minutes(5), statistic: 'Maximum' }),
       threshold: 600,
       evaluationPeriods: 1,
+    })
+    // The nightly pg_dump (infra/docker/backup) reports its own failures, but
+    // not a night it never ran: a stopped timer or a dead host sends nothing.
+    // So the alarm is on silence. DumpSucceeded summed over 30 hours (five
+    // 6-hour periods) below 1, with no data counted as breaching, fires a day
+    // and a bit after the last good dump. It also fires ~30 hours after this
+    // stack is first deployed if no release has installed the timer yet.
+    alarm('BackupMissing', {
+      alarmDescription: 'No successful nightly database dump in the last 30 hours',
+      metric: new cw.Metric({ namespace: 'QuiroFlow/Backups', metricName: 'DumpSucceeded', statistic: 'Sum', period: Duration.hours(6) }),
+      threshold: 1,
+      evaluationPeriods: 5,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      treatMissingData: cw.TreatMissingData.BREACHING,
     })
     alarm('CronDeadLetters', {
       alarmDescription: 'A cron tick failed three times, or could not be delivered at all',

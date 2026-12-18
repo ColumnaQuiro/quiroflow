@@ -44,21 +44,22 @@ no Lambda@Edge and no cross-Region anything.
 | `OriginSecurityGroup` | 443 **only from CloudFront's origin-facing prefix list** (`pl-4fa04526`) | The origin is unreachable except through CloudFront. |
 | `AcmeSecurityGroup` | 80 from anywhere | Let's Encrypt HTTP-01 for `origin.quiroflow.com`. Caddy answers the challenge and redirects everything else. There is no port 22: shell access is SSM Session Manager. |
 | `StorageBucket` | Patient files (Supabase Storage's S3 backend): versioned, SSE-S3, TLS only, public access blocked, old versions kept 30 days, replicated to the vault | |
-| `BackupsBucket` | Nightly `pg_dump` (its job is not written yet): kept 35 days, replicated to the vault. The host can write and read here but **not delete**. | |
+| `BackupsBucket` | Nightly `pg_dump` ([`infra/docker/backup`](../docker/backup), a systemd timer on the host): kept 35 days, replicated to the vault. The host can write and read here but **not delete**. | |
 | `DeployBucket` | What a release ships, under `compose/`. Versioned, so a bad bundle can be put back. | |
 | `ReplicationRole` | S3 replication to the vault, with no other permissions | |
 | `AppRepository` | ECR `quiroflow/app`, scan on push, keeps the last 20 images | Third-party images are pulled from their own registries. |
 | `CronQueue` and `CronDeadLetterQueue` | SQS, SSE, TLS only. Ticks live for 1 hour; after 3 failed tries a tick moves to the DLQ (kept 14 days) | |
-| `ScheduleGroup` and 17 `Cron-*` schedules | EventBridge Scheduler, one per HTTP cron, from [`lib/crons.ts`](lib/crons.ts). UTC, created **DISABLED** | See [Crons](#crons). |
+| `ScheduleGroup` and 18 `Cron-*` schedules | EventBridge Scheduler, one per HTTP cron, from [`lib/crons.ts`](lib/crons.ts). UTC, created **DISABLED** | See [Crons](#crons). |
 | `SchedulerRole` | `sqs:SendMessage` on those two queues, nothing else | |
 | `AppEnvSecret` | Secrets Manager `quiroflow/prod/app-env`: the app's environment as one JSON object | Created with a random placeholder. You fill it in (step 4). |
 | `rds-master` secret | `quiroflow/prod/rds-master`, generated, user `postgres` | The migrations own and grant objects as `postgres`, as on Supabase. |
-| `InfraConfig` | SSM parameter `/quiroflow/prod/infra`: bucket names, queue URL, DB endpoint and secret ids, as JSON | Free, and not secret. The host turns it into `infra.env` on every deploy. |
-| `HostRole` | Read/write on the storage bucket; put/read on backups; read on `deploy/compose/*`; read on its two secrets and the parameter; consume the cron queue; pull from its ECR repo; CloudWatch agent; SSM Session Manager | Least privilege. |
-| `GitHubOidc` and `GitHubDeployRole` | GitHub Actions OIDC (no stored keys) for `ColumnaQuiro/quiroflow` on **tags and `main` only**. It can push the app image, write `compose/` in the deploy bucket, and run **only** the `quiroflow-deploy` SSM document on **only** this host. | A release cannot run arbitrary commands on the host. Pull requests from forks get no token. |
+| `InfraConfig` | SSM parameter `/quiroflow/prod/infra`: bucket names, queue URL, DB endpoint, secret ids and the host's instance id, as JSON | Free, and not secret. The host turns it into `infra.env` on every deploy; the release workflow reads it to find the image repository, the bucket and the host. |
+| `HostRole` | Read/write on the storage bucket; put/read on backups; read on `deploy/compose/*`; read on its two secrets and the parameter; consume the cron queue; pull from its ECR repo; publish to the alarm topic (the backup job's failure email); CloudWatch agent; SSM Session Manager | Least privilege. |
+| `GitHubOidc` and `GitHubDeployRole` | GitHub Actions OIDC (no stored keys) for `ColumnaQuiro/quiroflow` on **tags and `main` only**. It can push the app image, write `compose/` in the deploy bucket, run **only** the `quiroflow-deploy` SSM document on **only** this host, open **only** the `quiroflow-db-tunnel` session to it, read the parameter, and list and read (never change) the cron schedules. | A release cannot run arbitrary commands on the host, open a shell, or forward to anything but the database. Pull requests from forks get no token. Used by [`deploy-aws.yml`](../../.github/workflows/deploy-aws.yml), see [Releases](#releases). |
 | `DeployDocument` | SSM command document that runs `/opt/quiroflow/bin/deploy.sh` | |
+| `DbTunnelDocument` | SSM Session document `quiroflow-db-tunnel`: forwards a port on the caller to the database's endpoint and port, both fixed in the document | The database has no route in from outside the VPC; this is how a release's checks reach it, through the host (and `migrate.yml`, once it targets RDS). |
 | `Edge` (only with `appCertificateArn`) | CloudFront for `app.quiroflow.com`, `api.quiroflow.com` (the mobile app's Supabase URL) and `*.quiroflow.com`: HTTP/2 and HTTP/3, TLS 1.2 (2021 policy) or newer, Price Class 100. The origin is `origin.quiroflow.com` over HTTPS with a 60 s timeout. Default behaviour: no caching, every viewer header except Host. `/_nuxt/*` is cached with the query string in the key. `/book/*` is cached only as the origin's `Cache-Control` allows, keyed by host, language (es/en/fr) and every query string. Two CloudFront Functions do the rest (see below). | |
-| `AlarmTopic` and 10 alarms | SNS email to hola@quiroflow.com. Host: CPU, memory, disk, system check (with automatic **EC2 recover**), instance check. Database: CPU, free storage, freeable memory. Crons: oldest tick older than 10 min (the consumer has stopped), anything in the DLQ. | 10 alarms is the free tier. |
+| `AlarmTopic` and 11 alarms | SNS email to hola@quiroflow.com. Host: CPU, memory, disk, system check (with automatic **EC2 recover**), instance check. Database: CPU, free storage, freeable memory. Crons: oldest tick older than 10 min (the consumer has stopped), anything in the DLQ. Backups: no successful dump (`QuiroFlow/Backups` `DumpSucceeded`) in 30 hours, no data counting as none. | The first 10 alarms are free; the eleventh is $0.10 a month. The backup alarm also fires ~30 hours after the first deploy if no release has installed the timer by then. |
 
 Everything is tagged `project=quiroflow`, `environment=prod`,
 `managed-by=cdk` and `data-classification=phi`, plus the repository. Stateful
@@ -100,24 +101,37 @@ runs at every boot and on every release. It does this:
    `AWS_REGION`, `APP_URL`, `ORIGIN_HOST`, `STORAGE_BUCKET`, `BACKUPS_BUCKET`,
    `DEPLOY_BUCKET`, `CRON_QUEUE_URL`, `DB_HOST`, `DB_PORT`,
    `DB_MASTER_SECRET_ID`, `APP_ENV_SECRET_ID`, `ECR_REGISTRY`, `APP_IMAGE`,
-   `API_HOST`, `REALTIME_DB_HOST`, `REALTIME_DB_PORT`.
+   `API_HOST`, `REALTIME_DB_HOST`, `REALTIME_DB_PORT`, `HOST_INSTANCE_ID`.
    `infra/docker/compose.yaml` refuses to start without `ORIGIN_HOST`,
    `STORAGE_BUCKET` and `DB_HOST`. Values with a password in them
    (`*_DATABASE_URL`, the JWT keys) belong in the app-env secret, which is
    read second and wins.
 2. Syncs `s3://quiroflow-prod-deploy-353744712717/compose/` into
    `/opt/quiroflow/compose/` with `--delete`. The bundle is `compose.yaml`
-   and `Caddyfile` from `infra/docker`; `compose.local.yml` (the developer
-   override) is skipped. With no compose file there, deploy.sh exits 0 and
-   does nothing.
+   and `Caddyfile` from `infra/docker`, the backup job's script, units and
+   installer under `backup/`, and `release.env` (`APP_IMAGE` pinned to the
+   release's commit). `compose.local.yml` (the developer override) is
+   skipped. With no compose file there, deploy.sh exits 0 and does nothing.
 3. Writes the secret `quiroflow/prod/app-env` (a JSON object) to `app.env`,
    one `KEY=value` per line. A value that contains a newline (a PEM key) must
    be stored base64-encoded.
 4. Logs in to ECR, then runs
-   `docker compose --env-file infra.env --env-file app.env pull` and
-   `up -d --remove-orphans`. The Caddyfile is a bind mount, which `up -d`
-   does not reload, so when the sync changed it deploy.sh also runs
-   `docker compose restart caddy`.
+   `docker compose --env-file infra.env --env-file app.env --env-file release.env pull`
+   and `up -d --remove-orphans`. `release.env` is read last, so the image is
+   the release's even at boot; before the first release there is none and
+   `APP_IMAGE`'s bare repository (`:latest`) stands. The Caddyfile is a bind
+   mount, which `up -d` does not reload, so when the sync changed it
+   deploy.sh also runs `docker compose restart caddy`.
+5. Runs `backup/install.sh`, which installs or updates the nightly dump's
+   systemd timer (idempotent).
+6. Waits up to three minutes for the app container's health check
+   (the image's `HEALTHCHECK`) and **fails** if it is not healthy, which fails
+   the SSM command and the release that sent it.
+
+deploy.sh is written by user data, which runs once, at the first boot: a
+change to it in [`lib/host-bootstrap.ts`](lib/host-bootstrap.ts) reaches a
+**new** host only. On a running host, replace the file by hand (Session
+Manager) or replace the host.
 
 What the compose stack is expected to do:
 
@@ -145,11 +159,14 @@ What the compose stack is expected to do:
 - **Routes:** `/auth/v1`, `/rest/v1`, `/storage/v1` (TUS resumable uploads
   included) and `/realtime/v1` (WebSocket) go to the Supabase services;
   everything else goes to the app.
-- **A cron consumer** reads `CRON_QUEUE_URL` (see below). **It is not
-  written yet:** the compose file's `worker` service is the pg_net outbox
-  replacement, not this. Keep `cronsEnabled` false until a consumer exists,
-  or the queue fills and the backlog alarm fires. The nightly `pg_dump` to
-  `BACKUPS_BUCKET` has no owner yet either.
+- **A cron consumer** reads `CRON_QUEUE_URL` (see below): the compose
+  service `cron`, running `scripts/cron-consumer.mjs` from the app image
+  (PR #1724). The `worker` service is a different thing, the pg_net outbox
+  replacement. Keep `cronsEnabled` false until the consumer runs, or the
+  queue fills and the backlog alarm fires.
+- **The nightly `pg_dump`** to `BACKUPS_BUCKET` is a systemd timer on the
+  host, not a container: [`infra/docker/backup`](../docker/backup)
+  (PR #1725), installed by deploy.sh from the bundle.
 - **Storage** uses `STORAGE_BUCKET` with the instance role's credentials (no
   keys), under the prefix `stub/` (its `STORAGE_TENANT_ID` default).
 
@@ -170,10 +187,11 @@ and `REST_DATABASE_URL` work with `sslmode=require`.
 
 ### Crons
 
-Today, 18 pg_cron jobs `net.http_post` a `*-cron` endpoint. On AWS, each one
+Today, pg_cron jobs `net.http_post` each `*-cron` endpoint. On AWS, each one
 is an EventBridge Scheduler schedule (the list is
 [`lib/crons.ts`](lib/crons.ts), copied from production's `cron.job` on
-17 Dec 2026). Each schedule puts this message on `quiroflow-prod-cron`:
+17 Dec 2026, plus `outbox-worker-minute`, the backstop for the outbox worker
+added the day after). Each schedule puts this message on `quiroflow-prod-cron`:
 
 ```json
 { "kind": "cron", "job": "verifactu-1min", "path": "/api/automations/verifactu-cron" }
@@ -322,7 +340,7 @@ CNAME for the clinic subdomains, belong to the cutover.
 
 ### 7. Cutover: crons
 
-In the same hour that the 18 HTTP pg_cron jobs are unscheduled on Supabase,
+In the same hour that the HTTP pg_cron jobs are unscheduled on Supabase,
 set `"cronsEnabled": true` in `cdk.json` (in a PR, for the same reason as the
 ARN), then:
 
@@ -345,9 +363,54 @@ The database move itself (dump, restore, roles, cutover order) belongs to
   at cutover the `app` and `*` CNAMEs.
 - The ACM certificate request in us-east-1 (step 5).
 - Turning the crons on at cutover (step 7).
-- That a GitHub release may deploy: the `quiroflow-prod-github-deploy` role
-  trusts this repository's tags and `main`. Using it needs a workflow change
-  (not in this PR).
+- That a GitHub release deploys here: the repository variable
+  `AWS_DEPLOY_ENABLED` and the secret `AWS_DB_URL` (see [Releases](#releases)),
+  at cutover.
+
+## Releases
+
+[`.github/workflows/deploy-aws.yml`](../../.github/workflows/deploy-aws.yml)
+ships a **published GitHub release** here, as
+[`deploy.yml`](../../.github/workflows/deploy.yml) ships it to Netlify. It is
+**off until cutover**: every job runs only when the repository variable
+`AWS_DEPLOY_ENABLED` is `true`. It does not touch `deploy.yml` or
+`migrate.yml`: at cutover, `deploy.yml` has to stop deploying releases to
+Netlify and `migrate.yml` has to apply migrations to RDS (through the same
+tunnel action, which sets the `DB_URL` the scripts read first). Until then a
+merged migration reaches RDS only by hand, and the release's migration check
+stops the deploy until it has.
+
+Each run, as `quiroflow-prod-github-deploy` (OIDC, no keys):
+
+1. **checks** (x64): opens an SSM tunnel to RDS through the host
+   ([`.github/actions/rds-tunnel`](../../.github/actions/rds-tunnel)), then
+   `check:migrations-applied` against RDS and `check:crons-scheduled` with
+   `CRON_SCHEDULER=eventbridge` (every `*-cron` endpoint needs an **ENABLED**
+   schedule in this group).
+2. **image** (native arm64, beside the checks): builds the Dockerfile
+   (`NITRO_PRESET=node-server`) and pushes `quiroflow/app:<commit sha>`;
+   skipped when that tag is already in ECR.
+3. **ship**: syncs `compose.yaml`, `Caddyfile`, `backup/` and `release.env` to
+   `compose/` (with `--delete`), sends `quiroflow-deploy` to the host and waits
+   for it. Any failure fails the run.
+
+What it needs at cutover:
+
+- **Variable** `AWS_DEPLOY_ENABLED` = `true`.
+- **Secret** `AWS_DB_URL`: the master user's URL,
+  `postgresql://postgres:<password>@<DatabaseEndpoint>:5432/postgres?sslmode=require`,
+  with the password from Secrets Manager `quiroflow/prod/rds-master`. Only its
+  user, password and database are used; the tunnel replaces host and port.
+  A **repository** secret, not an organization one. If the master password
+  is rotated, update it.
+
+A rollback is the same workflow run by hand from `main` with an older tag as
+`ref`: the image is already in ECR, so it only re-points `release.env`. Before
+cutover, a manual run with `skip_cron_check` deploys while the schedules are
+still DISABLED (it still needs the variable set).
+
+The host's stderr is not printed in the run's log, because the repository and
+its logs are public; the log gives the SSM command id to read it with.
 
 ## Monthly cost (eu-west-1, on demand, 730 h)
 
@@ -369,7 +432,7 @@ Prices are from the AWS Price List API on 17 Dec 2026.
 | EventBridge Scheduler, ~0.2 M invocations | first 14 M free | $0 |
 | CloudFront: transfer and requests | 1 TB and 10 M requests free | $0 |
 | CloudFront Functions | 2 M free, then $0.10/M | ~$0–0.30 |
-| CloudWatch: 10 alarms, 3 agent metrics | free tier (10 + 10) | $0 |
+| CloudWatch: 11 alarms, 5 custom metrics (3 agent, 2 backup) | 10 alarms and 10 metrics free, then $0.10 per alarm | $0.10 |
 | SNS email, SSM parameter, document and Session Manager, ACM, S3 gateway endpoint, AWS-managed KMS keys | free | $0 |
 | CDK bootstrap (2 environments) | | ~$0.05 |
 | **Total** | | **≈ $50–52** |
@@ -392,6 +455,7 @@ biggest lines, once the size has proven right.
   from CloudFront that Caddy checks). The prefix list admits any CloudFront
   distribution. A header would close that gap, and its value belongs in
   Secrets Manager, not in this public repository.
-- **The release workflow** that builds the image, uploads `compose/` and
-  sends the `quiroflow-deploy` command. The role it needs is here; the
-  workflow belongs with the compose files.
+- **A deploy that keeps the old containers until the new ones are healthy.**
+  One host means a restart: `up -d` replaces the app container, and a release
+  costs a few seconds of 502s from CloudFront. A second host behind a load
+  balancer is the fix, and the cost.

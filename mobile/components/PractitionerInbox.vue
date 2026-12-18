@@ -107,17 +107,8 @@ watch(threadEl, (el, prevEl) => {
 // drawn in the bubble's place under the bubble's key, so the clock just turns
 // into a tick; on failure it's kept and flipped to a failed status instead of
 // vanishing.
-const pendingMessages = ref<(Message & { notBefore: string | null })[]>([])
-
-// The bubble's key passes to the row it became, for good -- dropping the
-// bubble must not change the key the row is drawn under, or it remounts
-// (utils/inboxPendingMessages.ts).
-const keptKeys = ref<Record<string, string>>({})
-function settlePending(tempId: string, server: Message[]) {
-  const rowId = matchPendingToServer(server, pendingMessages.value).get(tempId)
-  if (rowId) keptKeys.value = { ...keptKeys.value, [rowId]: tempId }
-  pendingMessages.value = pendingMessages.value.filter((m) => m.id !== tempId)
-}
+// What has been sent and not yet seen back from the server (useInboxOutbox).
+const { pendingMessages, keptKeys, retryPayloads, queuePending, markPendingSent, markPendingFailed, markPendingRetrying, settlePending } = useInboxOutbox<Message>()
 
 // The list is inbox_conversations (what the web Inbox lists) and, for a Growth
 // account, its lead threads from /api/growth/conversations (what the web
@@ -1575,14 +1566,6 @@ function insertReply(text: string) {
   })
 }
 
-// What it takes to redo a send: kept per pending/failed message id so a
-// failed bubble can be retried in place (same id, same position in the
-// thread) rather than the user having to retype or reattach anything.
-// Cleared once a send actually succeeds.
-type RetryPayload =
-  | { kind: 'text'; text: string; channel: string }
-  | { kind: 'media'; mediaBase64: string; mediaMimeType: string; mediaFilename: string; mediaKind: 'image' | 'video' | 'audio' | 'document' }
-const retryPayloads = ref<Record<string, RetryPayload>>({})
 
 async function performTextSend(tempId: string, text: string, channel: string, target: Conversation) {
   sending.value = true
@@ -1628,23 +1611,17 @@ async function performTextSend(tempId: string, text: string, channel: string, ta
         },
       })
     }
-    // Flip the pending bubble to "sent" in place, same array entry and same
-    // v-for key, before the reconcile below -- Vue can patch the icon alone
-    // with no layout shift. Swapping straight to the real server row here
-    // instead would change the element's key mid-transition (tempId -> real
-    // id), forcing a full remount at the exact moment the icon changes,
-    // which is what read as a visible "jump" on the sent tick appearing.
-    pendingMessages.value = pendingMessages.value.map((m) => (m.id === tempId ? { ...m, status: 'sent' } : m))
+    // The tick first, in place, then the re-read (useInboxOutbox says why).
+    markPendingSent(tempId)
     // Quietly: a loud reload sets `loading`, which drops a thread that is
     // only a draft so far and skeletons the list behind it -- the sent
     // message blinked, and the list showed placeholders over real rows.
     await load({ silent: true })
     settlePending(tempId, threadExtra.value)
-    delete retryPayloads.value[tempId]
     return true
   } catch (err: any) {
     sendError.value = err?.data?.statusMessage ?? t('Failed to send', 'Error al enviar')
-    pendingMessages.value = pendingMessages.value.map((m) => (m.id === tempId ? { ...m, pending: false, status: 'failed' } : m))
+    markPendingFailed(tempId)
     return false
   } finally {
     sending.value = false
@@ -1667,9 +1644,7 @@ async function sendTextMessage(raw: string): Promise<boolean> {
   const target = selected.value
 
   const tempId = `pending-${Date.now()}`
-  retryPayloads.value[tempId] = { kind: 'text', text, channel }
-  pendingMessages.value = [
-    ...pendingMessages.value,
+  queuePending(
     {
       id: tempId,
       patient_id: target.patientId,
@@ -1689,7 +1664,8 @@ async function sendTextMessage(raw: string): Promise<boolean> {
       pending: true,
       notBefore: newestInThread(target.key),
     },
-  ]
+    { kind: 'text', text, channel },
+  )
   return performTextSend(tempId, text, channel, target)
 }
 
@@ -1722,16 +1698,15 @@ async function performMediaSend(
         mediaKind,
       },
     })
-    pendingMessages.value = pendingMessages.value.map((m) => (m.id === tempId ? { ...m, status: 'sent' } : m))
+    markPendingSent(tempId)
     // Quietly: a loud reload sets `loading`, which drops a thread that is
     // only a draft so far and skeletons the list behind it -- the sent
     // message blinked, and the list showed placeholders over real rows.
     await load({ silent: true })
     settlePending(tempId, threadExtra.value)
-    delete retryPayloads.value[tempId]
   } catch (err: any) {
     sendError.value = err?.data?.statusMessage ?? t('Failed to send', 'Error al enviar')
-    pendingMessages.value = pendingMessages.value.map((m) => (m.id === tempId ? { ...m, pending: false, status: 'failed' } : m))
+    markPendingFailed(tempId)
   } finally {
     sending.value = false
   }
@@ -1742,9 +1717,7 @@ async function sendMedia(mediaBase64: string, mediaMimeType: string, mediaFilena
   sendError.value = ''
   const target = selected.value
   const tempId = `pending-${Date.now()}`
-  retryPayloads.value[tempId] = { kind: 'media', mediaBase64, mediaMimeType, mediaFilename, mediaKind }
-  pendingMessages.value = [
-    ...pendingMessages.value,
+  queuePending(
     {
       id: tempId,
       patient_id: target.patientId,
@@ -1764,7 +1737,8 @@ async function sendMedia(mediaBase64: string, mediaMimeType: string, mediaFilena
       pending: true,
       notBefore: newestInThread(target.key),
     },
-  ]
+    { kind: 'media', mediaBase64, mediaMimeType, mediaFilename, mediaKind },
+  )
   await performMediaSend(tempId, mediaBase64, mediaMimeType, mediaFilename, mediaKind, target)
 }
 
@@ -1775,7 +1749,7 @@ async function retryMessage(m: Message) {
   const payload = retryPayloads.value[m.id]
   if (!payload || !selected.value) return
   sendError.value = ''
-  pendingMessages.value = pendingMessages.value.map((p) => (p.id === m.id ? { ...p, pending: true, status: 'pending' } : p))
+  markPendingRetrying(m.id)
   if (payload.kind === 'text') {
     await performTextSend(m.id, payload.text, payload.channel, selected.value)
   } else {

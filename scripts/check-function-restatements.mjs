@@ -43,6 +43,18 @@ const REQUIRED = {
     // 20261211161402: webhooks carry the API's metadata.
     "'metadata'",
   ],
+  fn_dispatch_webhook_event: [
+    // 20261214074836: sample patients and their visits fire no webhook.
+    'is_sample',
+    // 20261217210650: sent through the outbox, pg_net only as the fallback.
+    'insert into http_outbox',
+    'public.pg_net_post(',
+  ],
+  dispatch_receptionist_reply: [
+    // 20261217210650: through the outbox, pg_net only where it exists.
+    'insert into public.http_outbox',
+    'public.http_outbox_worker_live()',
+  ],
 }
 
 const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()

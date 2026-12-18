@@ -194,3 +194,16 @@ test('the vault names prod as an account narrowed to the replication role, so it
     })
   }
 })
+
+test('the deploy role trusts the immutable GitHub subject this repository signs with, for main and tags only', () => {
+  const role = Object.values(t.prod.findResources('AWS::IAM::Role'))
+    .find((r) => r.Properties.RoleName === 'quiroflow-prod-github-deploy')
+  assert.ok(role, 'the deploy role exists')
+  const subjects = role.Properties.AssumeRolePolicyDocument.Statement[0].Condition.StringLike['token.actions.githubusercontent.com:sub']
+  assert.deepEqual([...subjects].sort(), [
+    'repo:ColumnaQuiro/quiroflow:ref:refs/heads/main',
+    'repo:ColumnaQuiro/quiroflow:ref:refs/tags/*',
+    'repo:ColumnaQuiro@124619784/quiroflow@1338573834:ref:refs/heads/main',
+    'repo:ColumnaQuiro@124619784/quiroflow@1338573834:ref:refs/tags/*',
+  ])
+})

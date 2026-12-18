@@ -51,6 +51,18 @@ export const ALARM_EMAIL = 'hola@quiroflow.com'
 /** GitHub repository whose release workflow may deploy to the host. */
 export const GITHUB_REPO = 'ColumnaQuiro/quiroflow'
 
+/**
+ * The `sub` prefixes GitHub's OIDC token may carry for that repository. This
+ * repository uses GitHub's immutable subject format (owner and repository
+ * with their numeric ids: `gh api repos/{owner}/{repo}/actions/oidc/customization/sub`
+ * shows `use_immutable_subject`), so its tokens say
+ * `repo:ColumnaQuiro@124619784/quiroflow@1338573834:ref:refs/heads/main`, and a
+ * trust that names only `repo:ColumnaQuiro/quiroflow:…` refuses every run with
+ * "Not authorized to perform sts:AssumeRoleWithWebIdentity". The plain form is
+ * kept so turning that setting off does not lock the deploys out either.
+ */
+export const GITHUB_OIDC_SUBJECTS = [`repo:${GITHUB_REPO}`, 'repo:ColumnaQuiro@124619784/quiroflow@1338573834'] as const
+
 export const HOST = {
   instanceType: 't4g.small',
   /**

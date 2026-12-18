@@ -21,7 +21,7 @@ import {
   aws_ssm as ssm,
 } from 'aws-cdk-lib'
 import type { Construct } from 'constructs'
-import { ALARM_EMAIL, DATABASE, DOMAINS, GITHUB_REPO, HOST, NAMES, ORG } from './config'
+import { ALARM_EMAIL, DATABASE, DOMAINS, GITHUB_OIDC_SUBJECTS, GITHUB_REPO, HOST, NAMES, ORG } from './config'
 import { CRON_JOBS, cronMessage, toEventBridgeCron } from './crons'
 import { Edge } from './edge'
 import { hostUserData } from './host-bootstrap'
@@ -425,7 +425,7 @@ export class ProdStack extends Stack {
       assumedBy: new iam.WebIdentityPrincipal(github.oidcProviderArn, {
         StringEquals: { 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com' },
         StringLike: {
-          'token.actions.githubusercontent.com:sub': [`repo:${GITHUB_REPO}:ref:refs/tags/*`, `repo:${GITHUB_REPO}:ref:refs/heads/main`],
+          'token.actions.githubusercontent.com:sub': GITHUB_OIDC_SUBJECTS.flatMap((s) => [`${s}:ref:refs/tags/*`, `${s}:ref:refs/heads/main`]),
         },
       }),
     })

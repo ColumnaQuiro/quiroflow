@@ -1,0 +1,311 @@
+name: Deploy to AWS
+
+# Ships a published release to the AWS stack (infra/cdk, eu-west-1): the app
+# image to ECR, the compose bundle to the deploy bucket, then the host's
+# deploy.sh through the quiroflow-deploy SSM document. deploy.yml does the
+# same for Netlify; which of the two is production is one repository
+# variable.
+#
+# OFF UNTIL CUTOVER. Every job here runs only when the repository variable
+# AWS_DEPLOY_ENABLED is exactly `true` (Settings -> Secrets and variables ->
+# Actions -> Variables). Unset, a release deploys to Netlify alone, exactly as
+# before. This workflow changes nothing in deploy.yml or migrate.yml, so at
+# cutover two more switches are due, deliberately not made here: deploy.yml
+# stops deploying releases to Netlify, and migrate.yml applies to RDS (the
+# scripts already take DB_URL, and .github/actions/rds-tunnel sets it) rather
+# than to Supabase. Until migrate.yml moves, a merged migration reaches RDS
+# only by hand, and this workflow's migration check stops the release.
+#
+# What it needs, besides the CDK stack being deployed:
+#   - repository variable AWS_DEPLOY_ENABLED = true
+#   - repository secret AWS_DB_URL: the RDS master user's URL,
+#       postgresql://postgres:<password>@<RDS endpoint>:5432/postgres?sslmode=require
+#     (password from Secrets Manager quiroflow/prod/rds-master). Only its
+#     user, password and database are used: the host and port are replaced by
+#     the SSM tunnel's (.github/actions/rds-tunnel). Repository, not
+#     organization, for the reason NETLIFY_AUTH_TOKEN had to be.
+#   - the existing SENTRY_AUTH_TOKEN secret and SENTRY_ORG / SENTRY_PROJECT
+#     variables, optional exactly as on Netlify.
+# No AWS keys: the jobs assume quiroflow-prod-github-deploy through GitHub's
+# OIDC token, and that role trusts only this repository's tags and main. A
+# run started by hand from any other branch is refused by AWS.
+#
+# The repository is PUBLIC, and so are these logs. Nothing here prints a
+# secret, and the host's own output is relayed only from stdout (deploy.sh's
+# own lines): stderr can carry fragments of what failed to parse, and the
+# app's environment is among what it parses. Read stderr with
+#   aws ssm get-command-invocation --command-id <id> --instance-id <host>
+# using the id this run prints.
+
+on:
+  release:
+    types: [published]
+  # A rollback (run it with an older tag as `ref`), or a retry after fixing
+  # something outside the repository, without cutting a release. Start it
+  # from main: the deploy role trusts nothing else.
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag, branch or SHA to deploy (blank = the branch this run was started from)"
+        type: string
+        required: false
+      skip_cron_check:
+        description: "Deploy even though the EventBridge schedules are not all ENABLED (only before cutover)"
+        type: boolean
+        default: false
+
+# One production deploy at a time, never cancelled halfway: a second release
+# published mid-deploy waits for the first, so they land in order.
+concurrency:
+  group: aws-deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: eu-west-1
+  DEPLOY_ROLE: arn:aws:iam::353744712717:role/quiroflow-prod-github-deploy
+  # What to deploy: the release's tag, not main as it is now (deploy.yml
+  # explains why). Read through env, never interpolated into a script.
+  DEPLOY_REF: ${{ github.event.release.tag_name || inputs.ref || github.ref }}
+
+jobs:
+  # Stops a release whose schema or crons are not in place, before anything
+  # is shipped -- deploy.yml's two checks, against RDS and EventBridge.
+  checks:
+    if: vars.AWS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # The release's tree, whose migrations and cron endpoints are the ones
+      # to check...
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_REF }}
+      # ...checked with this workflow's own tooling. They differ only on a
+      # rollback, where the older tag may predate the tunnel or the scripts'
+      # EventBridge mode. Both scripts read paths relative to the working
+      # directory, so they check the release's tree wherever they live.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .deploy-tools
+          sparse-checkout: |
+            .github/actions
+            scripts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: release-checks-${{ github.run_id }}
+
+      - name: Tunnel to RDS
+        uses: ./.deploy-tools/.github/actions/rds-tunnel
+        with:
+          db-url: ${{ secrets.AWS_DB_URL }}
+
+      # psql only; the runner image ships it. Same check as deploy.yml's.
+      - name: Check every migration in this release is applied
+        run: node .deploy-tools/scripts/check-migrations-applied.mjs
+
+      # The schedules live in EventBridge on AWS, not in pg_cron: RDS keeps
+      # only the four SQL-only jobs (infra/cdk/README.md, "Crons").
+      - name: Check every cron endpoint has an enabled schedule
+        if: ${{ !inputs.skip_cron_check }}
+        env:
+          CRON_SCHEDULER: eventbridge
+          CRON_SCHEDULE_GROUP: quiroflow-prod
+        run: node .deploy-tools/scripts/check-crons-scheduled.mjs
+
+  # The app image, built natively on arm64 (the host is a Graviton t4g):
+  # emulating arm64 on an x64 runner would take a Nuxt build from minutes to
+  # the better part of an hour. Runs beside the checks; an image pushed for a
+  # release that then fails them is never deployed.
+  image:
+    if: vars.AWS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_REF }}
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: release-image-${{ github.run_id }}
+
+      # The repository URI comes from the stack's own parameter (APP_IMAGE),
+      # the one the host reads, so the two cannot name different repositories.
+      # Tagged with the commit, never `latest`: release.env pins the host to
+      # exactly this image, and a rollback re-points it at an older one.
+      - name: Name the image
+        id: tag
+        run: |
+          repo=$(aws ssm get-parameter --name /quiroflow/prod/infra --query Parameter.Value --output text | jq -r .APP_IMAGE)
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "image=$repo:$sha" >> "$GITHUB_OUTPUT"
+          echo "registry=${repo%%/*}" >> "$GITHUB_OUTPUT"
+          echo "Image: $repo:$sha"
+
+      # Password on stdin, never in argv or the log.
+      - name: Log in to ECR
+        env:
+          REGISTRY: ${{ steps.tag.outputs.registry }}
+        run: aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+
+      # A rollback, or a retry of a release whose image was already pushed,
+      # reuses it rather than building it again. ECR keeps the last 20.
+      - name: Is it already in ECR?
+        id: exists
+        env:
+          IMAGE: ${{ steps.tag.outputs.image }}
+        run: |
+          if docker buildx imagetools inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+            echo "$IMAGE is already in ECR; not building it again."
+          else
+            echo "built=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.exists.outputs.built != 'true'
+
+      # The Dockerfile sets NITRO_PRESET=node-server in the build stage's
+      # environment (not --preset): nuxt.config.ts reads that variable to turn
+      # off Netlify-only behaviour. Nothing to pass here.
+      - name: Build and push
+        if: steps.exists.outputs.built != 'true'
+        uses: docker/build-push-action@v6
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.tag.outputs.image }}
+          # A plain image, no attestation manifest: on a public repository the
+          # default provenance is mode=max, which records the build's inputs.
+          provenance: false
+          # Source maps for Sentry, as on Netlify; all blank -> no upload.
+          # A BuildKit secret, so the token is in no layer and no log.
+          secret-envs: |
+            sentry_auth_token=SENTRY_AUTH_TOKEN
+          build-args: |
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_PROJECT=${{ vars.SENTRY_PROJECT }}
+            GITHUB_SHA=${{ steps.tag.outputs.sha }}
+          cache-from: type=gha,scope=app-arm64
+          cache-to: type=gha,scope=app-arm64,mode=max
+
+  # Bundle up, then the host pulls it. Nothing reaches the host before both
+  # the checks and the image are through.
+  ship:
+    needs: [checks, image]
+    if: vars.AWS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_REF }}
+          sparse-checkout: infra/docker
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: release-ship-${{ github.run_id }}
+
+      - name: Read the stack's names
+        id: infra
+        run: |
+          infra=$(aws ssm get-parameter --name /quiroflow/prod/infra --query Parameter.Value --output text)
+          for key in DEPLOY_BUCKET HOST_INSTANCE_ID; do
+            value=$(jq -r --arg k "$key" '.[$k] // empty' <<<"$infra")
+            if [ -z "$value" ]; then
+              echo "::error::/quiroflow/prod/infra has no $key. Deploy the CDK stack (infra/cdk) first."
+              exit 1
+            fi
+            echo "$key=$value" >> "$GITHUB_OUTPUT"
+          done
+
+      # What deploy.sh syncs into /opt/quiroflow/compose with --delete, so the
+      # bundle is the whole truth: anything not in it is removed from the host.
+      # compose.local.yml, the examples and the backup job's test stand-ins
+      # stay behind. release.env pins the image; deploy.sh reads it last.
+      - name: Upload the compose bundle
+        env:
+          BUCKET: ${{ steps.infra.outputs.DEPLOY_BUCKET }}
+          IMAGE: ${{ needs.image.outputs.image }}
+          RELEASE: ${{ env.DEPLOY_REF }}
+        run: |
+          if [ -z "$IMAGE" ]; then echo "::error::The image job gave no image."; exit 1; fi
+          bundle="$RUNNER_TEMP/compose"
+          mkdir -p "$bundle"
+          cp infra/docker/compose.yaml infra/docker/Caddyfile "$bundle/"
+          # The nightly pg_dump (PR #1725): its script, units and installer,
+          # which deploy.sh runs.
+          if [ -d infra/docker/backup ]; then
+            mkdir "$bundle/backup"
+            find infra/docker/backup -maxdepth 1 -type f \
+              \( -name '*.sh' -o -name '*.service' -o -name '*.timer' \) \
+              ! -name 'rehearse-local.sh' -exec cp {} "$bundle/backup/" \;
+          fi
+          printf 'APP_IMAGE=%s\nQUIROFLOW_RELEASE=%s\n' "$IMAGE" "$RELEASE" > "$bundle/release.env"
+          echo "Bundle:"; (cd "$bundle" && find . -type f | sort)
+          cat "$bundle/release.env"
+          aws s3 sync "$bundle/" "s3://$BUCKET/compose/" --delete --no-progress
+
+      # The only command the deploy role may run on the host. deploy.sh
+      # fetches the bundle and environment, pulls, restarts, installs the
+      # backup timer and waits for the app to report healthy; it fails if
+      # any of that does, and so does this step.
+      - name: Deploy on the host
+        env:
+          INSTANCE: ${{ steps.infra.outputs.HOST_INSTANCE_ID }}
+          RELEASE: ${{ env.DEPLOY_REF }}
+        run: |
+          id=$(aws ssm send-command --document-name quiroflow-deploy --instance-ids "$INSTANCE" \
+            --comment "$(printf 'release %s (run %s)' "$RELEASE" "$GITHUB_RUN_ID" | cut -c1-100)" \
+            --query Command.CommandId --output text)
+          echo "SSM command $id on $INSTANCE"
+          # The document's own timeout is 900 s; a little longer here so a
+          # timeout is reported by SSM rather than guessed at by this loop.
+          status=Pending
+          deadline=$((SECONDS + 1080))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            sleep 10
+            # Right after sending, the invocation may not exist yet.
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Success|Failed|Cancelled|TimedOut) break ;; esac
+          done
+          echo "::group::deploy.sh (stdout)"
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" \
+            --query StandardOutputContent --output text || true
+          echo "::endgroup::"
+          if [ "$status" != Success ]; then
+            echo "::error::Deploy on the host ended as $status. Its stderr is not printed here (public log): aws ssm get-command-invocation --command-id $id --instance-id $INSTANCE --region $AWS_REGION"
+            exit 1
+          fi
+          echo "Deployed $RELEASE."

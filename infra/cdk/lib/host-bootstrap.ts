@@ -15,7 +15,12 @@ import { HOST, NAMES, ORG } from './config'
 //   /opt/quiroflow/compose/Caddyfile      bind-mounted, so a changed one needs `restart caddy`, which deploy.sh does
 //   /opt/quiroflow/compose/infra.env      from SSM /quiroflow/prod/infra (names this stack created)
 //   /opt/quiroflow/compose/app.env        from Secrets Manager quiroflow/prod/app-env (the app's secrets)
-// Started with `docker compose --env-file infra.env --env-file app.env up -d`.
+//   /opt/quiroflow/compose/release.env    from the bundle: APP_IMAGE pinned to the release's commit
+//   /opt/quiroflow/compose/backup/        the nightly pg_dump; deploy.sh runs its install.sh
+// Started with `docker compose --env-file infra.env --env-file app.env --env-file release.env up -d`.
+//
+// This script is written by user data, which runs once: a change here reaches
+// a NEW host only. An existing host keeps the deploy.sh it was born with.
 // Caddy listens on 80 (ACME + redirect) and 443 (origin for CloudFront).
 
 const DEPLOY_SCRIPT = `#!/bin/bash
@@ -50,15 +55,45 @@ aws secretsmanager get-secret-value --region "$AWS_REGION" --secret-id "$APP_ENV
   | jq -r 'to_entries[] | "\\(.key)=\\(.value|tostring)"' > app.env.tmp
 mv app.env.tmp app.env
 
+# release.env comes with the bundle (.github/workflows/deploy-aws.yml): APP_IMAGE
+# pinned to the commit the release built. Read last, so it decides which image
+# runs, at boot too. Before the first release there is none, and infra.env's
+# bare repository (:latest) stands.
+env_files=(--env-file infra.env --env-file app.env)
+if [ -f release.env ]; then env_files+=(--env-file release.env); fi
+compose() { docker compose "\${env_files[@]}" "$@"; }
+
 aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY" >/dev/null
-docker compose --env-file infra.env --env-file app.env pull --quiet
-docker compose --env-file infra.env --env-file app.env up -d --remove-orphans
+compose pull --quiet
+compose up -d --remove-orphans
 # The Caddyfile is a bind mount: \`up -d\` leaves a running Caddy on the old one.
 if [ -f Caddyfile ] && [ "$(sha256sum Caddyfile)" != "$caddyfile_before" ]; then
-  docker compose --env-file infra.env --env-file app.env restart caddy
+  compose restart caddy
 fi
+
+# The nightly pg_dump's systemd timer (infra/docker/backup). Idempotent, so
+# every deploy installs it or picks up a changed unit.
+if [ -f backup/install.sh ]; then
+  bash backup/install.sh
+fi
+
+# \`up -d\` returns once containers start, not once they work. A release whose
+# app never becomes healthy (the image's HEALTHCHECK) fails here, which fails
+# the SSM command and the workflow that sent it.
+app=$(compose ps -q app)
+health=missing
+for _ in $(seq 1 36); do
+  health=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$app" 2>/dev/null || echo missing)
+  case "$health" in healthy|none) break ;; esac
+  sleep 5
+done
+if [ "$health" != healthy ] && [ "$health" != none ]; then
+  echo "quiroflow: the app container is $health three minutes after the deploy started it." >&2
+  exit 1
+fi
+
 docker image prune -af --filter until=168h >/dev/null
-echo "quiroflow: stack up."
+echo "quiroflow: stack up ($(sed -n 's/^QUIROFLOW_RELEASE=//p' release.env 2>/dev/null || true))."
 `
 
 const CLOUDWATCH_AGENT = {

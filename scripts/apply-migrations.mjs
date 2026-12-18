@@ -37,10 +37,12 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 
 const DIR = 'supabase/migrations'
-const { SUPABASE_DB_URL } = process.env
+// DB_URL first, as in check-migrations-applied.mjs: the two must always read
+// the same database. SUPABASE_DB_URL is the older name migrate.yml sets.
+const DB_URL = process.env.DB_URL || process.env.SUPABASE_DB_URL
 
-if (!SUPABASE_DB_URL) {
-  console.error('apply:migrations needs SUPABASE_DB_URL (the project\'s pooler connection string).')
+if (!DB_URL) {
+  console.error('apply:migrations needs DB_URL or SUPABASE_DB_URL (a postgres:// connection string for the production database).')
   process.exit(1)
 }
 
@@ -54,7 +56,7 @@ const repo = readdirSync(DIR)
 
 // Split out of the URL rather than passed as an argument, so the password is
 // never in argv where anything else on the runner could read it out of `ps`.
-const url = new URL(SUPABASE_DB_URL)
+const url = new URL(DB_URL)
 const env = {
   ...process.env,
   PGHOST: url.hostname,

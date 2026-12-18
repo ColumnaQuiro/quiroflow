@@ -49,6 +49,11 @@ export const CRON_JOBS: readonly CronJob[] = [
     wasConditional: 'an import_jobs row queued or running',
   },
   { name: 'lead-sequence-15min', cron: '5,20,35,50 * * * *', path: '/api/automations/lead-sequence-cron' },
+  // The pg_net outbox (#1719). On AWS the worker container drains it every
+  // second; this is the backstop for when the worker is down, as
+  // outbox-worker-minute is on Supabase. Claims are FOR UPDATE SKIP LOCKED,
+  // so a tick that lands beside the worker's own call costs nothing.
+  { name: 'outbox-worker-minute', cron: '* * * * *', path: '/api/platform/outbox-cron' },
   {
     name: 'practicehub-web-1min',
     cron: '* * * * *',

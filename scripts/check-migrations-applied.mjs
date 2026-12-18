@@ -40,12 +40,15 @@ import { readdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
 const DIR = 'supabase/migrations'
-const { SUPABASE_DB_URL } = process.env
+// DB_URL is the database production runs on, wherever that is: Supabase's
+// pooler today, RDS through deploy-aws.yml's tunnel after the move to AWS.
+// SUPABASE_DB_URL is the name deploy.yml and migrate.yml have always set.
+const DB_URL = process.env.DB_URL || process.env.SUPABASE_DB_URL
 
-if (!SUPABASE_DB_URL) {
+if (!DB_URL) {
   // Not silently skipped: a check that quietly passes when it cannot run is
   // worse than no check, because the green tick still reads as "verified".
-  console.error('check:migrations-applied needs SUPABASE_DB_URL (the project\'s pooler connection string).')
+  console.error('check:migrations-applied needs DB_URL or SUPABASE_DB_URL (a postgres:// connection string for the production database).')
   console.error('Set it as a repository secret so the deploy can reach the database.')
   process.exit(1)
 }
@@ -81,7 +84,7 @@ try {
   // treats a dbname as a conninfo string when it arrives as a connection
   // parameter, not from the environment, and psql then falls through to peer
   // auth as whatever user it is running as.
-  const url = new URL(SUPABASE_DB_URL)
+  const url = new URL(DB_URL)
   rows = execFileSync(
     'psql',
     ['-X', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', 'select version from supabase_migrations.schema_migrations'],

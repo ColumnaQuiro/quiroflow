@@ -1,0 +1,13 @@
+# 03:30 UTC (04:30 / 05:30 in Madrid): after RDS's own snapshot window
+# (02:00-02:30 UTC) and before the first clinic opens.
+[Unit]
+Description=Run the QuiroFlow database backup every night
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+RandomizedDelaySec=10min
+# A night missed while the host was down or being replaced runs at boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

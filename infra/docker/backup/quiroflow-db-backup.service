@@ -1,0 +1,22 @@
+# Nightly pg_dump of the production database to the backups bucket.
+# Started by quiroflow-db-backup.timer; installed by install.sh.
+# Logs: journalctl -u quiroflow-db-backup.service
+[Unit]
+Description=QuiroFlow nightly database backup (pg_dump to S3)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Synced from the deploy bucket by deploy.sh with the rest of the compose
+# bundle, so a release updates the script without reinstalling the unit.
+ExecStart=/bin/bash /opt/quiroflow/compose/backup/db-backup.sh
+# A 95 MB database dumps in under a minute; this is the ceiling, after which
+# systemd stops it and the script reports the failure.
+TimeoutStartSec=2h
+# Stay out of the app's way on a two-core, 2 GB host.
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+PrivateTmp=yes

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# A stand-in for docker, for db-backup.sh's unit tests only (the local
+# rehearsal uses the real one).
+#
+#   FAKE_DOCKER_LOG     every call's arguments, and the PG* variables it got
+#   FAKE_DUMP_BYTES     how many bytes "pg_dump" writes (default 2 MiB)
+#   FAKE_DUMP_FAIL=1    pg_dump writes half, then fails
+#   FAKE_RESTORE_FAIL=1 pg_restore --list says the archive is unreadable
+set -euo pipefail
+echo "docker $* | PGUSER=${PGUSER:-} PGSSLMODE=${PGSSLMODE:-} pw_set=${PGPASSWORD:+yes}" >>"$FAKE_DOCKER_LOG"
+[ "$1 ${2:-}" = "image inspect" ] && exit 0
+[ "$1" = pull ] && exit 0
+# docker run ... <image> <tool> args: find the tool.
+tool=
+for a in "$@"; do case "$a" in pg_dump|pg_restore) tool=$a ;; esac; done
+bytes=${FAKE_DUMP_BYTES:-2097152}
+case "$tool" in
+  pg_dump)
+    if [ "${FAKE_DUMP_FAIL:-}" = 1 ]; then
+      head -c $((bytes / 2)) /dev/zero
+      echo 'pg_dump: error: query failed: server closed the connection unexpectedly' >&2
+      exit 1
+    fi
+    printf 'PGDMP'; head -c $((bytes - 5)) /dev/zero ;;
+  pg_restore)
+    cat >/dev/null
+    if [ "${FAKE_RESTORE_FAIL:-}" = 1 ]; then
+      echo 'pg_restore: error: input file does not appear to be a valid archive' >&2; exit 1
+    fi
+    printf ';\n; Archive created at 2026-12-18 03:30:00 UTC\n;\n3; 2615 2200 SCHEMA - public pg_database_owner\n4; 1259 16390 TABLE public patients postgres\n' ;;
+  *) echo "fake docker: unexpected call: $*" >&2; exit 2 ;;
+esac

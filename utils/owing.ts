@@ -382,3 +382,21 @@ export function appliedCreditNote(
   const more = refs.length > 2 ? ` ${t('and', 'y')} ${refs.length - 2} ${t('more', 'más')}` : ''
   return `${money(total)} ${t('of credit applied to', 'de crédito aplicado a')} ${shown}${more}.`
 }
+
+/**
+ * How much of a receipt money naming no receipt -- every imported PracticeHub
+ * payment -- has already paid: its total, less the payments made against it,
+ * less what is still owed on it (owedByInvoice). A receipt is settled once its
+ * own payments and that money cover it, so a visit PracticeHub money left 5,00
+ * short is settled by collecting or writing off 5,00, not 50,00. 0 for a
+ * receipt that is not owed on.
+ */
+export function receiptCoveredElsewhereCents(
+  invoice: { id: string; total_cents: number } | undefined,
+  payments: { invoice_id: string | null; amount_cents: number }[],
+  owedCents: number | undefined,
+): number {
+  if (!invoice || owedCents === undefined) return 0
+  const allocated = payments.filter((p) => p.invoice_id === invoice.id).reduce((sum, p) => sum + p.amount_cents, 0)
+  return Math.max(0, invoice.total_cents - allocated - owedCents)
+}

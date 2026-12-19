@@ -627,6 +627,7 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
     conversation: [{ from: 'them', text: 'Hola, ¿cuánto cuesta la sesión?' }],
   }, (r) => {
     expect(r.text).toMatch(/55\s?€|55 euros/)
+    expect(r.text).toMatch(/bonos?/i)
     expect(r.text).not.toMatch(/450|45\s?€/)
   })
 

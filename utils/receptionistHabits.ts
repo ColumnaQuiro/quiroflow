@@ -125,9 +125,11 @@ export function asksPartOfDay(words: string[]): PartOfDay | null {
   return null
 }
 
-const PART_WORDS: Record<PartOfDay, { en: string; es: string; hours: string }> = {
-  morning: { en: 'morning', es: 'por la mañana', hours: 'before 14:00' },
-  afternoon: { en: 'afternoon', es: 'por la tarde', hours: 'from 14:00' },
+// Prompt words, not interface strings: `name` is what the model is told,
+// `spoken` the Spanish it may say.
+const PART_WORDS: Record<PartOfDay, { name: string; spoken: string; hours: string }> = {
+  morning: { name: 'morning', spoken: 'por la mañana', hours: 'before 14:00' },
+  afternoon: { name: 'afternoon', spoken: 'por la tarde', hours: 'from 14:00' },
 }
 const other = (part: PartOfDay): PartOfDay => (part === 'morning' ? 'afternoon' : 'morning')
 
@@ -135,12 +137,12 @@ const other = (part: PartOfDay): PartOfDay => (part === 'morning' ? 'afternoon' 
 export function usualPartOfDaySection(part: PartOfDay): string {
   const it = PART_WORDS[part]
   const not = PART_WORDS[other(part)]
-  return `# When they usually come\nNearly all their visits are in the ${it.en} (${it.hours}). Whenever you offer times -- a new visit or moving one -- offer ${it.en} times, at any hour of the ${it.en}, not only the hour they usually come. Offer the ${not.en} only when no ${it.en} time in the next days suits them, or when they ask for it, and then say so ("${it.es} no me queda nada hasta el jueves; ¿te iría bien ${not.es}?").`
+  return `# When they usually come\nNearly all their visits are in the ${it.name} (${it.hours}). Whenever you offer times -- a new visit or moving one -- offer ${it.name} times, at any hour of the ${it.name}, not only the hour they usually come. Offer the ${not.name} only when no ${it.name} time in the next days suits them, or when they ask for it, and then say so ("${it.spoken} no me queda nada hasta el jueves; ¿te iría bien ${not.spoken}?").`
 }
 
 /** What offer_times answers, once, when every time asked is in the other part of the day. */
 export function partOfDayRefusal(part: PartOfDay): string {
-  const it = PART_WORDS[part].en
+  const it = PART_WORDS[part].name
   return `Not offered: they nearly always come in the ${it} (${PART_WORDS[part].hours}), and none of these times is. Look in the Booking list or with find_free_times for ${it} times in the coming days and offer those, at any hour of the ${it}. Only if there is none that suits them, call offer_times again with these and say there is nothing in the ${it}.`
 }
 

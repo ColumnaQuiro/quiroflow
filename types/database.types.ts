@@ -437,6 +437,57 @@ export type Database = {
           },
         ]
       }
+      note_phrases: {
+        Row: {
+          account_id: string
+          appointment_type_ids: string[]
+          body: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          section: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          appointment_type_ids?: string[]
+          body: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          section?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          appointment_type_ids?: string[]
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          section?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "note_phrases_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "note_phrases_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       note_templates: {
         Row: {
           account_id: string

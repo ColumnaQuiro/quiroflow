@@ -90,6 +90,7 @@ export function useSettingsNavItems() {
       items: [
         { label: plansWord.value, to: '/settings/care-plans', perm: 'clinic_config' },
         { label: t('Note templates', 'Plantillas de nota'), to: '/settings/note-templates', perm: 'clinic_config' },
+        { label: t('Quick text', 'Frases rápidas'), to: '/settings/note-phrases', perm: 'clinic_config' },
         { label: t('Docs', 'Documentos'), to: '/settings/docs', perm: 'communication_config' },
         { label: t('Clinical reports', 'Informes clínicos'), to: '/settings/letters', perm: 'communication_config' },
         { label: t('Readings', 'Lecturas'), to: '/settings/education', perm: 'clinic_config' },

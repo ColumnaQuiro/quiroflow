@@ -335,7 +335,7 @@ const fieldId = useId()
 
 <template>
   <div data-cy="soap-note">
-    <div v-for="f in FIELDS" :key="f.key" class="flex flex-col gap-2 border-b border-line py-4" :data-cy="`soap-field-${f.key}`">
+    <div v-for="f in FIELDS" :key="f.key" class="flex flex-col gap-2 border-b border-line py-4" :data-cy="`soap-field-${f.key}`" :data-phrase-section="f.key">
       <div class="flex items-baseline gap-3">
         <!-- The heading is bigger than the box's own text, and the hint under
              it lighter: at 12.5px the label read smaller than the placeholder

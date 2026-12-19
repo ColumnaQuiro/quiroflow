@@ -154,6 +154,8 @@ const { can, restricted } = usePermission()
 // Listings and exercises the clinic switched off (Settings › Clinic type) are not offered.
 const clinicType = useClinicType()
 const canEditNotes = computed(() => can('visit_notes_edit'))
+// The note's boxes, for quick text to write into.
+const noteRoot = ref<HTMLElement | null>(null)
 // A read-only calendar changes no appointment, its own visits included: the
 // "staff update appointments" policy refuses it outright. So for that role the
 // button signs the note and leaves completing the visit to someone who can,
@@ -279,7 +281,7 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
     </div>
 
     <section class="relative flex min-w-0 flex-1 flex-col" :class="stacked ? '' : 'lg:overflow-y-auto'" :aria-label="t(`Today's note`, 'Nota de hoy')" data-cy="myday-today">
-      <div class="w-full flex-1 px-4 pb-6 pt-3 sm:px-9">
+      <div ref="noteRoot" class="w-full flex-1 px-4 pb-6 pt-3 sm:px-9">
         <!-- Which note this is: SOAP or one of the clinic's templates. Fixed once written. -->
         <div v-if="showNoteMode" ref="templateMenu" class="relative flex items-center gap-3 border-b border-line py-4">
           <span class="text-[12.5px] font-medium text-ink-700">{{ t('Template', 'Plantilla') }}</span>
@@ -310,6 +312,17 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
           </div>
         </div>
 
+        <!-- The clinic's quick text (Settings › Quick text): a button per phrase,
+        and "/" in any box of the note. -->
+        <AppointmentsNotePhrases
+          v-if="noteMode !== null && store.accountId"
+          :class="showNoteMode ? 'pt-4' : 'pt-1'"
+          :root="noteRoot"
+          :account-id="store.accountId"
+          :appointment-type-id="appointment.appointment_type_id ?? null"
+          :editable="canEditNotes"
+          :manage-to="can('settings_access') && can('clinic_config') ? '/settings/note-phrases' : null"
+        />
         <div v-if="noteMode === null" class="space-y-3 py-4">
           <UiSkeleton v-for="i in 4" :key="i" class="h-9 w-full rounded-ctl" />
         </div>

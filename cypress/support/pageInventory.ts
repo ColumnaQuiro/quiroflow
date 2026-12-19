@@ -26,6 +26,7 @@ export const SETTINGS_PAGES = [
   '/settings/education',
   '/settings/care-plans',
   '/settings/note-templates',
+  '/settings/note-phrases',
   '/settings/fields',
   '/settings/gift-vouchers',
   '/settings/verifactu',

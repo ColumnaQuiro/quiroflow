@@ -56,6 +56,15 @@ name: Apply migrations
 # and the check that guards the deploy read the same credential: they cannot
 # end up pointed at different databases.
 
+# WHICH DATABASE. Production moved to RDS on 19 Dec 2026. The repository
+# variable AWS_DEPLOY_ENABLED is the one switch for that: `true` (as it is
+# now) applies to RDS, through the same SSM tunnel and AWS_DB_URL secret
+# deploy-aws.yml's checks use; anything else applies to Supabase through
+# SUPABASE_DB_URL, which is only right if production ever goes back there.
+# Supabase itself is read-only since the cutover, so pointing this at it
+# would fail the apply -- and leave RDS without the migration while the code
+# that needs it ships.
+
 on:
   push:
     branches: [main]
@@ -77,6 +86,12 @@ jobs:
   push:
     name: apply pending migrations
     runs-on: ubuntu-latest
+    # id-token for the OIDC role the RDS tunnel needs; nothing else is written.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ON_AWS: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -90,7 +105,24 @@ jobs:
       # now that `db push` is gone, so a migration applies without waiting on a
       # GitHub release download that had to be retried through 5xx.
 
+      # ---- RDS (production since 19 Dec 2026). The tunnel puts DB_URL in the
+      # job's environment, which both scripts read before SUPABASE_DB_URL.
+      - uses: aws-actions/configure-aws-credentials@v6
+        if: env.ON_AWS == 'true'
+        with:
+          role-to-assume: arn:aws:iam::353744712717:role/quiroflow-prod-github-deploy
+          aws-region: eu-west-1
+          role-session-name: migrate-${{ github.run_id }}
+
+      - name: Tunnel to RDS
+        if: env.ON_AWS == 'true'
+        uses: ./.github/actions/rds-tunnel
+        with:
+          db-url: ${{ secrets.AWS_DB_URL }}
+
+      # ---- Supabase (before the move, and only if production goes back).
       - name: Check the secret is actually set
+        if: env.ON_AWS != 'true'
         # A repository secret that does not exist resolves to an empty string
         # rather than failing, so the push below would run against nothing and
         # report something unrelated. Free-plan organizations do not expose
@@ -107,6 +139,8 @@ jobs:
           fi
 
       - name: Apply
+        # DB_URL (the tunnel's) wins over SUPABASE_DB_URL in the script, so
+        # on AWS the Supabase secret below is set but never read.
         # Names each migration before running it, so the log says what this
         # changed rather than only that it succeeded. Each one is applied and
         # recorded in one transaction; a failure rolls that migration back and

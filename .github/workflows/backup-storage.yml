@@ -38,6 +38,12 @@ permissions:
 
 jobs:
   backup:
+    # Supabase Storage has been frozen since the move to AWS (19 Dec 2026):
+    # the files live in the stack's S3 bucket, which replicates to the
+    # Object-Locked backup vault in another account (infra/cdk,
+    # BackupVaultStack). Nothing new reaches Supabase to copy, so the nightly
+    # run stops with AWS_DEPLOY_ENABLED=true; by hand it still runs.
+    if: vars.AWS_DEPLOY_ENABLED != 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:

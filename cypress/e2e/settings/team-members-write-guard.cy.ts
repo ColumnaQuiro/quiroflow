@@ -101,11 +101,14 @@ describe('team_members cannot be rewritten by any member', () => {
       // this one does -- which takes a second practitioner seat.
       cy.task('db:setExtraProfessionals', { accountId: account.accountId, extraProfessionals: 1 })
       staffOnRole(account, 'Front Desk', 'Desk', true).then((desk) => {
+        cy.intercept('PATCH', '**/rest/v1/team_members*').as('saveMe')
         signInAs(desk)
-        cy.get('[data-cy=account-name]').clear().type('Lucia Ferrer')
+        // Both save as they change (canvas «Ajustes 11»).
+        cy.get('[data-cy=account-name]').clear().type('Lucia Ferrer').blur()
+        cy.wait('@saveMe').its('response.statusCode').should('be.lessThan', 300)
+        cy.get('[data-cy=account-color]').click()
         cy.get('[data-cy=account-palette] [data-color="#3b82f6"]').click()
-        cy.get('[data-cy=account-save]').click()
-        cy.get('[data-cy=account-unsaved]').should('not.exist')
+        cy.wait('@saveMe').its('response.statusCode').should('be.lessThan', 300)
         teamMember(desk.teamMemberId).then((row) => {
           expect(row.full_name).to.eq('Lucia Ferrer')
           expect(row.color).to.eq('#3b82f6')

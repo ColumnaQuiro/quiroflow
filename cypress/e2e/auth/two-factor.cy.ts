@@ -32,18 +32,16 @@ describe('Two-factor login', () => {
         cy.get('[role="switch"]').should('be.disabled')
       })
 
-      cy.visit('/account')
-      // Interactive once mounted, and further down the page than it was.
+      // Mi cuenta › Seguridad: «Activar» opens the set-up in a side panel.
+      cy.visit('/account?tab=security')
       cy.get('[data-cy=account-page]').should('have.attr', 'data-ready', 'true')
-      cy.get('[data-testid="two-factor-card"]').scrollIntoView().within(() => {
-        cy.contains('Off').should('be.visible')
-        cy.contains('button', 'Set up two-factor').click()
-      })
+      cy.get('[data-testid="two-factor-card"]').should('have.attr', 'data-on', 'false').and('contain', 'Off')
+      cy.get('[data-cy=account-two-factor-on]').click()
       readSecret().then((secret) => {
         cy.task<string>('totp:code', { secret }).then((enrollCode) => {
           cy.get('#two-factor-enroll-code').type(enrollCode)
-          cy.contains('button', 'Turn on two-factor').click()
-          cy.get('[data-testid="two-factor-card"]').contains('On').should('be.visible')
+          cy.get('[data-cy=account-two-factor-activate]').click()
+          cy.get('[data-testid="two-factor-card"]').should('have.attr', 'data-on', 'true').and('contain', 'On')
 
           // The database, not the redirect: a fresh password-only session
           // sees no team, no clinics, and an empty bootstrap.
@@ -87,12 +85,10 @@ describe('Two-factor login', () => {
           cy.get('[data-cy=dashboard-choose]', { timeout: 15000 }).should('be.visible').and('not.be.disabled')
 
           // Required by the clinic, so it cannot be switched off from here.
-          cy.visit('/account')
+          cy.visit('/account?tab=security')
           cy.get('[data-cy=account-page]').should('have.attr', 'data-ready', 'true')
-          cy.get('[data-testid="two-factor-card"]').scrollIntoView().within(() => {
-            cy.contains('Your clinic requires two-factor authentication').should('be.visible')
-            cy.contains('button', 'Turn off').should('not.exist')
-          })
+          cy.get('[data-cy=account-two-factor-required]').should('be.visible').and('contain', 'Your clinic requires it')
+          cy.get('[data-cy=account-two-factor-off]').should('not.exist')
         })
       })
     })

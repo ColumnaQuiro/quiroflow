@@ -80,8 +80,10 @@ describe('Connecting an AI assistant', () => {
             }).should('eq', 403)
 
             // Account settings lists it, and Disconnect ends it at once.
-            cy.visit('/account')
-            cy.get('[data-cy=account-ai-assistant]').should('have.length', 1).and('contain', 'Cypress assistant')
+            cy.visit('/account?tab=assistants')
+            cy.get('[data-cy=account-ai-assistant]').should('have.length', 1).and('contain', 'Cypress assistant').and('contain', 'Connected')
+            // Disconnect is in the row's ⋯.
+            cy.get('[data-cy=account-ai-menu]').click()
             cy.get('[data-cy=account-ai-disconnect]').click()
             cy.get('[data-cy=account-ai-empty]').should('be.visible')
             mcp(token, { method: 'tools/list' }).its('status').should('eq', 401)

@@ -36,6 +36,8 @@ const fileInput = ref<HTMLInputElement | null>(null)
 function pick() {
   fileInput.value?.click()
 }
+// Mi cuenta has a «Cambiar» beside the photo that opens the same chooser.
+defineExpose({ pick })
 
 async function uploadFile(original: File) {
   uploading.value = true

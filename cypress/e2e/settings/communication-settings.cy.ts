@@ -82,7 +82,7 @@ describe('Communication settings', () => {
     })
   })
 
-  it('edits saved replies side by side, and saves the open one before switching', () => {
+  it('edits a saved reply in its panel, and saves it on closing', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/saved-replies')
@@ -95,15 +95,20 @@ describe('Communication settings', () => {
       // No Save button: it saves itself a moment after typing stops.
       cy.wait('@saveReply')
       cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'saved')
+      cy.get('[data-cy="side-panel-close"]').click()
       cy.contains('[data-cy="reply-row"]', 'Horario').should('be.visible')
 
+      // Each reply opens in a side panel (canvas «Ajustes 11»). Closing it
+      // straight after typing saves what is still waiting rather than
+      // dropping it.
       cy.get('[data-cy="reply-new"]').click()
       cy.get('[data-cy="reply-title"]').clear().type('Parking')
-      // Switching away saves it rather than dropping the typing.
-      cy.contains('[data-cy="reply-row"]', 'Horario').click()
+      cy.get('[data-cy="side-panel-close"]').click()
+      cy.get('[data-cy="reply-editor"]').should('not.exist')
       cy.contains('[data-cy="reply-row"]', 'Parking').should('be.visible')
-      cy.get('[data-cy="reply-body"]').should('have.value', 'Abrimos de 9 a 20.')
 
+      cy.contains('[data-cy="reply-row"]', 'Horario').click()
+      cy.get('[data-cy="reply-body"]').should('have.value', 'Abrimos de 9 a 20.')
       cy.get('[data-cy="reply-delete"]').click()
       cy.get('[data-cy="confirm-dialog"]').contains('button', 'Delete reply').click()
       cy.contains('[data-cy="reply-row"]', 'Horario').should('not.exist')

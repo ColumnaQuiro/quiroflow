@@ -212,14 +212,9 @@ describe('Hours per location', () => {
         cy.visit('/account')
         cy.get('[data-cy=account-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
         cy.get('[data-cy=account-hours-clinic]').should('have.length', 2)
-        cy.get('[data-cy=account-hours-clinic]').not(':contains("Box Norte")').within(() => {
-          cy.get('[data-cy=account-hours-mon]').should('contain', '09:00–14:00')
-          cy.get('[data-cy=account-hours-tue]').should('not.contain', '09:00')
-        })
-        cy.contains('[data-cy=account-hours-clinic]', 'Box Norte').within(() => {
-          cy.get('[data-cy=account-hours-tue]').should('contain', '09:00–14:00')
-          cy.get('[data-cy=account-hours-mon]').should('not.contain', '09:00')
-        })
+        // One line per clinic, in words (canvas «Ajustes 11»).
+        cy.get('[data-cy=account-hours-clinic]').not(':contains("Box Norte")').should('contain', 'Monday, 9:00–14:00').and('not.contain', 'Tuesday')
+        cy.contains('[data-cy=account-hours-clinic]', 'Box Norte').should('contain', 'Tuesday, 9:00–14:00').and('not.contain', 'Monday')
       })
     })
   })

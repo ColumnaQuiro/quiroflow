@@ -120,29 +120,34 @@ describe('Settings review fixes, second round', () => {
     })
   })
 
-  it('stays on a saved reply whose save failed, with the edit still there', () => {
+  it('keeps a saved reply open when its save failed, with the edit still there', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/saved-replies')
       cy.get('[data-cy="replies-settings"][data-ready="true"]')
       // Each reply saves itself a moment after typing stops.
       cy.intercept('PATCH', '**/rest/v1/saved_replies*').as('saveReply')
+      // Each reply opens in a side panel (canvas «Ajustes 11»).
       cy.get('[data-cy="reply-new"]').click()
       cy.get('[data-cy="reply-title"]').clear().type('Horario')
       cy.wait('@saveReply')
       cy.contains('[data-cy="reply-row"]', 'Horario')
+      cy.get('[data-cy="side-panel-close"]').click()
+      cy.get('[data-cy="reply-editor"]').should('not.exist')
       cy.get('[data-cy="reply-new"]').click()
       cy.get('[data-cy="reply-title"]').clear().type('Parking')
       cy.wait('@saveReply')
       cy.contains('[data-cy="reply-row"]', 'Parking')
 
+      // Closing the panel saves first; a save that fails keeps it open with the edit.
       cy.intercept('PATCH', '**/rest/v1/saved_replies*', { statusCode: 500, body: { message: 'Network down' } }).as('failSave')
       cy.get('[data-cy="reply-body"]').type('Hay un parking enfrente.')
-      cy.contains('[data-cy="reply-row"]', 'Horario').click()
+      cy.get('[data-cy="side-panel-close"]').click()
       cy.wait('@failSave')
+      cy.get('[data-cy="reply-editor"]').should('exist')
       cy.get('[data-cy="reply-title"]').should('have.value', 'Parking')
       cy.get('[data-cy="reply-body"]').should('have.value', 'Hay un parking enfrente.')
-      // The corner says it was not saved; the toast beside it says why.
+      // The panel says it was not saved; the toast beside it says why.
       cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'error')
     })
   })

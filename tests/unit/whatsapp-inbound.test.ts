@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adFromReferral, inboundNonTextBody, isReactionBody, reactionEmoji, reactionOn, skipReaction } from '../../utils/whatsappInbound'
+import { adFromReferral, inboundNonTextBody, inboundSenderPhone, isReactionBody, reactionEmoji, reactionOn, skipReaction } from '../../utils/whatsappInbound'
 import { cameFromAd } from '../../utils/receptionistLeadOrigin'
 import { isNoReplyMessage } from '../../utils/receptionistAutoReply'
 
@@ -64,5 +64,21 @@ describe('A WhatsApp message sent from an ad', () => {
     const ad = adFromReferral({ source_type: 'ad', headline: '-30% En tu Primera Visita' })
     expect(cameFromAd({ channel: 'whatsapp', source: 'Meta Ads · WhatsApp', externalSource: 'whatsapp', campaign: null, ad })).toBe(true)
     expect(cameFromAd({ channel: 'whatsapp', source: 'WhatsApp', externalSource: 'whatsapp', campaign: null, ad: null })).toBe(false)
+  })
+})
+
+// On 18 Dec 2026 inbound messages started arriving with no `from`, and the
+// webhook threw reading it (Sentry JAVASCRIPT-NUXT-47), losing the rest of the
+// batch with the one message it could not file.
+describe('The number an inbound WhatsApp message came from', () => {
+  it('is the bare digits Meta sends', () => {
+    expect(inboundSenderPhone({ from: '34600123456' })).toBe('34600123456')
+  })
+
+  it('is nothing when the message carries no number', () => {
+    expect(inboundSenderPhone({})).toBeNull()
+    expect(inboundSenderPhone({ from: '' })).toBeNull()
+    expect(inboundSenderPhone({ from: '  ' })).toBeNull()
+    expect(inboundSenderPhone({ from: null })).toBeNull()
   })
 })

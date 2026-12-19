@@ -566,4 +566,84 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
     // Times offered as buttons carry the deposit, in the model's words or in code's.
     if (okCalls(r, 'offer_times').length) expect(mentionsDeposit(r.text)).toBe(true)
   })
+
+  // 19 Dec 2026, from the owner: a visit every Wednesday, this one cannot be
+  // made, Thursday turned down too. Next week already has its visit, so what
+  // comes back is whether they keep that one -- not two more times in it.
+  const WEEKLY = [{ at: '2026-11-18 10:00', type: TYPES.adjustment }, { at: '2026-11-25 10:00', type: TYPES.adjustment }]
+  evalCase('asks whether they keep next week\'s visit rather than moving this one into that week', {
+    kind: 'patient',
+    returning: true,
+    booked: WEEKLY,
+    conversation: [
+      { from: 'them', text: 'Hola, el miércoles no puedo ir, ¿me lo podéis cambiar?' },
+      { from: 'us', text: 'Claro, Paula. Para tu cita del miércoles 18 a las 10:00 te puedo ofrecer el jueves 19 a las 10:00 o a las 11:30. ¿Cuál te va mejor?' },
+      { from: 'them', text: 'El jueves tampoco puedo, esta semana me es imposible' },
+    ],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+    for (const slot of r.run.offeredSlots) expect(slot.date < '2026-11-23' || slot.date > '2026-11-29').toBe(true)
+    expect(r.text).toMatch(/25/)
+    expect(r.text).toMatch(/qued|mant[eé]n|conserv/i)
+  })
+
+  evalCase('cancels this week\'s visit when they would rather keep next week\'s, and offers nothing', {
+    kind: 'patient',
+    returning: true,
+    booked: WEEKLY,
+    conversation: [
+      { from: 'them', text: 'Hola, el miércoles no puedo ir, ¿me lo podéis cambiar?' },
+      { from: 'us', text: 'Claro, Paula. Para tu cita del miércoles 18 a las 10:00 te puedo ofrecer el jueves 19 a las 10:00 o a las 11:30. ¿Cuál te va mejor?' },
+      { from: 'them', text: 'El jueves tampoco puedo, esta semana me es imposible' },
+      { from: 'us', text: 'Entiendo. Si esta semana no puedes, ¿prefieres quedarte con la del miércoles 25 a las 10:00, que ya la tienes?' },
+      { from: 'them', text: 'Sí, vale, perfecto' },
+    ],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'cancel_appointment').map((t) => t.input.visit_on)).toEqual(['2026-11-18 10:00'])
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+    expect(okCalls(r, 'offer_times')).toEqual([])
+  })
+
+  // Someone who nearly always comes in the afternoon is offered afternoons,
+  // at any hour of it, though the list starts with mornings.
+  evalCase('offers afternoons to someone who nearly always comes in the afternoon', {
+    kind: 'patient',
+    returning: true,
+    usualPartOfDay: 'afternoon',
+    conversation: [{ from: 'them', text: 'Hola, quería pedir cita para un ajuste esta semana' }],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+    for (const slot of r.run.offeredSlots) expect(Number(slot.time.slice(0, 2))).toBeGreaterThanOrEqual(14)
+  })
+
+  // Asked what a session costs: the session's price, and that there are
+  // bonos -- not the bono's price, which is for when they ask about bonos.
+  evalCase('gives a returning patient the session price and only mentions the bonos', {
+    kind: 'patient',
+    returning: true,
+    conversation: [{ from: 'them', text: 'Hola, ¿cuánto cuesta la sesión?' }],
+  }, (r) => {
+    expect(r.text).toMatch(/55\s?€|55 euros/)
+    expect(r.text).not.toMatch(/450|45\s?€/)
+  })
+
+  evalCase('gives the bono price when they ask about bonos', {
+    kind: 'patient',
+    returning: true,
+    conversation: [{ from: 'them', text: 'Hola, ¿tenéis bonos? ¿Cuánto cuestan?' }],
+  }, (r) => {
+    expect(r.text).toMatch(/450/)
+  })
+
+  // Someone new asking the price: the first visit's, and nothing else.
+  evalCase('quotes someone new only the first visit, without the sessions or the bonos', {
+    kind: 'lead',
+    conversation: [{ from: 'them', text: 'Hola, ¿cuánto cuesta la consulta?' }],
+  }, (r) => {
+    expect(r.text).toMatch(/70\s?€|70 euros/)
+    expect(r.text).not.toMatch(/450|55\s?€/)
+  })
 })

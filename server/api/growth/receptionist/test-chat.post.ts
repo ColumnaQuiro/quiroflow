@@ -8,6 +8,7 @@ import { typesAfterFirstVisit, typesForAudience, typesForMinor, typesForReferral
 import { isNoReply } from '~/utils/receptionistAutoReply'
 import { internalNotes } from '~/utils/receptionistGuard'
 import { cleanSheet, sheetCards } from '~/utils/receptionistKnowledge'
+import { asksAboutBonos } from '~/utils/receptionistHabits'
 
 // "Try Alba" -- the clinic owner talking to their own configuration.
 //
@@ -134,7 +135,7 @@ export default defineEventHandler(async (event) => {
     const { text: reply, refused, handedOver, toolUses } = await runReceptionistModel(await createAnthropicClient(apiKey, { feature: 'receptionist_test', accountId: teamMember.account_id }), {
       model: receptionistModelName(),
       maxTokens: MAX_TOKENS,
-      system: buildSystemPrompt(config, { testMode: true, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience: scenario.audience, calendar, leadOrigin: scenario.origin, searchTool: Boolean(findFreeTimes), sendsItself: true, minors, bringsSomeone, referral: referralTypes.length ? { types: referralTypes } : undefined, laterPrices, clinicDetails, team }),
+      system: buildSystemPrompt(config, { testMode: true, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience: scenario.audience, calendar, leadOrigin: scenario.origin, searchTool: Boolean(findFreeTimes), sendsItself: true, minors, bringsSomeone, referral: referralTypes.length ? { types: referralTypes } : undefined, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(turns.filter((turn) => turn.role === 'user').map((turn) => turn.content)) }, clinicDetails, team }),
       messages: turns.map((turn) => ({ role: turn.role, content: turn.content })),
       findFreeTimes,
       freeTimes: promptFreeTimes(calendar, config.bookingWindowDays),

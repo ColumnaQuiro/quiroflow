@@ -21,6 +21,7 @@ import { languageNote, languageProblem, theirLanguage } from '~/utils/receptioni
 import { NO_TIME_SUITS_NOTE, REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, closesWithWriteToUs, noTimeSuits, reasonAsksForTimes, rejectedTimesNote, rejectedTimesOfferedAgain, sameTimesAsLastOffer } from '~/utils/receptionistRepeatOffer'
 import { shiftDate } from '~/utils/automationTriggerMatch'
 import { callsTimeInvalid, declinedNote, declinesForDistanceOrMoney, impossibleTime, impossibleTimeNote, ownVisitsIn, ownVisitsNote } from '~/utils/receptionistAskedTimes'
+import { bookedWeeksNote, visitsInOtherWeeks, weekStartOf } from '~/utils/receptionistHabits'
 import { teamBackOnNote, withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
 import { bookedPriceNote, misstatedBookedPrice, withBookedPrice, type BookedPriceCheck } from '~/utils/receptionistBookedPrice'
 
@@ -294,8 +295,16 @@ export function freeTimesLookup(
     // "la semana que viene" with two visits that week already was offered
     // two more (11 Dec 2026).
     const theirVisits = forName ? '' : ownVisitsNote(ownVisitsIn((booked?.appointments ?? []).map((a) => ({ stamp: clinicStamp(a.startsAt, timeZone) })), query.from, shiftDate(query.from, query.days - 1), moveOn ? moveOn.replace('T', ' ') : null))
+    // A move stays in its own week (visitsInOtherWeeks): their visits in the
+    // other weeks these days reach, which offer_times will not offer into.
+    const firstWeek = weekStartOf(query.from)
+    const lastWeek = weekStartOf(shiftDate(query.from, query.days - 1))
+    const otherWeeks = moveOn && !forName
+      ? visitsInOtherWeeks((booked?.appointments ?? []).map((a) => clinicStamp(a.startsAt, timeZone)), moveOn.replace('T', ' ')).filter((stamp) => weekStartOf(stamp.slice(0, 10)) >= firstWeek && weekStartOf(stamp.slice(0, 10)) <= lastWeek)
+      : []
+    const weeksNote = moveOn ? bookedWeeksNote(moveOn.replace('T', ' '), otherWeeks) : ''
     return {
-      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}`, ...(theirVisits ? [theirVisits] : []), ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
+      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}`, ...(theirVisits ? [theirVisits] : []), ...(weeksNote ? [weeksNote] : []), ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
       isError: false,
       source: {
         from: query.from,

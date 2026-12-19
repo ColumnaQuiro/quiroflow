@@ -22,6 +22,9 @@ import { formAnswerToHandOverNow, formHandOverNote, formHandOverReason, type Lea
 import { depositBookedLine, depositConsentRefusal, depositDueAt, depositLinkText, depositNeedsConsent, depositOfferLine, type TypeDeposit } from '~/utils/depositRelease'
 import type { BookedDetails } from '~/utils/receptionistOffers'
 import { cleanSheet, sheetCards, sheetFromCards, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
+import { askedTimes, daysNamed } from '~/utils/receptionistAskedTimes'
+import { asksAboutBonos, asksPartOfDay, bookedWeekDroppedNote, bookedWeekRefusal, partOfDayOf, partOfDayRefusal, visitInWeekOf, visitToKeep, visitsInOtherWeeks } from '~/utils/receptionistHabits'
+import type { PartOfDay } from '~/utils/receptionistFullClaims'
 import { ALL_TYPES, BOOKED, CLINIC, CLINIC_DETAILS, KNOWLEDGE, NOW, PACKAGES, PRACTITIONERS, TIME_ZONE } from './fixtures'
 
 /** The model production uses (receptionistDraft.ts, patientReplyDraft.ts). */
@@ -77,6 +80,8 @@ export interface Scenario {
   booked?: { at: string; type: SlotType }[]
   /** Patients: whether they have been before (visits completed). */
   returning?: boolean
+  /** Patients: the part of the day nearly all their visits are in (usualPartOfDay). */
+  usualPartOfDay?: PartOfDay
   /** Knowledge cards the clinic has besides the usual ones (KNOWLEDGE), as it writes them. */
   knowledge?: { title: string; lines: string[] }[]
   /**
@@ -164,7 +169,8 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   const team = PRACTITIONERS.map((p) => p.name)
   const minors = { forNewChild: typesForMinor(ALL_TYPES, false), forReturningChild: typesForMinor(ALL_TYPES, true), children: [] }
   const bringsSomeone = { types: typesForSomeoneTheyBring(ALL_TYPES, Boolean(scenario.returning)), referred: Boolean(scenario.returning), canGive: false }
-  const laterPrices = { sessions: typesAfterFirstVisit(ALL_TYPES), packages: PACKAGES }
+  const laterPrices = { sessions: typesAfterFirstVisit(ALL_TYPES), packages: PACKAGES, bonosAsked: asksAboutBonos(scenario.conversation.filter((t) => t.from === 'them').map((t) => t.text)) }
+  const usualPart = scenario.usualPartOfDay ?? null
   const bookedVisits = booked.map((b) => ({ startsAt: b.startsAt, typeName: b.type.name }))
 
   // A lead from the ad's form has given their name and email there, as
@@ -172,7 +178,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   // wrote on WhatsApp has not, and is asked before being booked.
   const fromForm = scenario.leadOrigin?.source === 'Meta Ads'
   let system = scenario.kind === 'lead'
-    ? buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin: scenario.leadOrigin ?? null, leadForm: scenario.leadForm, searchTool: true, bookedVisits, draft: { personName: null }, knownDetails: { name: fromForm, email: fromForm, phone: true }, sendsItself: true, canBook: true, canWaitlist: true, minors, bringsSomeone, referral: audience === 'existing' ? undefined : { types: typesForReferral(ALL_TYPES) }, laterPrices, clinicDetails: CLINIC_DETAILS, team })
+    ? buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin: scenario.leadOrigin ?? null, leadForm: scenario.leadForm, searchTool: true, bookedVisits, draft: { personName: null }, knownDetails: { name: fromForm, email: fromForm, phone: true }, sendsItself: true, canBook: true, canWaitlist: true, minors, bringsSomeone, referral: audience === 'existing' ? undefined : { types: typesForReferral(ALL_TYPES) }, laterPrices, usualPartOfDay: usualPart, clinicDetails: CLINIC_DETAILS, team })
     : buildPatientReplyPrompt({ personaName: config.personaName, toneLine: 'Courteous and brief. Two or three sentences at most.', languages: config.languages, knowledge: config.knowledge, escalationRules: config.escalationRules, neverSays: config.neverSays, slotsPerReply: config.slotsPerReply, bookingWindowDays: config.bookingWindowDays }, {
         facts: patientFacts(scenario, booked),
         offeredTypes: types,
@@ -190,6 +196,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
         family: { forNew: bringsSomeone.types, forReturning: types, members: [] },
         bringsSomeone,
         laterPrices,
+        usualPartOfDay: usualPart,
         clinicDetails: CLINIC_DETAILS,
         team,
       })
@@ -234,6 +241,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   const clinicLastWords = lastClinic >= 0 ? scenario.conversation[lastClinic]!.text : null
   const theirWords = scenario.conversation.slice(lastClinic + 1).filter((t) => t.from === 'them').map((t) => t.text)
   const depositOf = (type: SlotType): TypeDeposit | null => scenario.deposit && scenario.deposit.typeId === type.id ? { amountCents: scenario.deposit.amountCents, hoursToPay: scenario.deposit.hoursToPay } : null
+  let partOfDayRefused = false
   const freeAt = (type: SlotType, date: string, time: string) => {
     const day = availability([type], startOfLocalDate(date, TIME_ZONE), 1, own)
     return Boolean(day?.groups.some((g) => g.days.some((d) => d.date === date && d.times.includes(time))))
@@ -302,10 +310,26 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
     // checked against the diary, and kept as an offer the code can book from.
     offerTimes: (onOffered) => async (input) => {
       const value = input as { times?: unknown; appointment_type?: string; move_visit_on?: string; for_name?: string }
-      const slots = cleanSlots(value.times, config.slotsPerReply)
+      let slots = cleanSlots(value.times, config.slotsPerReply)
       if (!slots.length) return { content: 'No valid times were given: each needs date as YYYY-MM-DD and time as HH:MM, in the future. Offer the times in words only, or call it again.', isError: true }
       const moving = value.move_visit_on ? stillBooked.find((b) => stamp(b.startsAt) === value.move_visit_on!.replace('T', ' ')) : null
       if (value.move_visit_on && !moving) return { content: `They have no booked visit at ${value.move_visit_on}. Their visits: ${stillBooked.map((b) => stamp(b.startsAt)).join(', ') || 'none'}. Call it again with the right move_visit_on, or without it for a new visit.`, isError: true }
+      // As production: a move stays in its own week, and their usual part of
+      // the day is offered first (receptionistHabits.ts).
+      let weekDropped: typeof slots = []
+      if (moving && !value.for_name) {
+        const moveOn = stamp(moving.startsAt)
+        const others = visitsInOtherWeeks(stillBooked.map((b) => stamp(b.startsAt)), moveOn)
+        const named = new Set(theirWords.flatMap((words) => daysNamed(words, today)))
+        const inBookedWeek = (slot: { date: string }) => !named.has(slot.date) && visitInWeekOf(slot.date, others) !== null
+        weekDropped = slots.filter(inBookedWeek)
+        slots = slots.filter((slot) => !inBookedWeek(slot))
+        if (!slots.length) return { content: bookedWeekRefusal(moveOn, visitToKeep(moveOn, weekDropped.map((slot) => visitInWeekOf(slot.date, others)!))!), isError: true }
+      }
+      if (usualPart && !value.for_name && !partOfDayRefused && !asksPartOfDay(theirWords) && !askedTimes(theirWords, today).length && slots.every((slot) => partOfDayOf(slot.time) !== usualPart)) {
+        partOfDayRefused = true
+        return { content: partOfDayRefusal(usualPart), isError: true }
+      }
       const type = moving ? moving.type : value.appointment_type ? findTypeByName(offeredTypes, value.appointment_type) : undefined
       const checked = Boolean(type) && !value.for_name
       const free = checked ? slots.filter((slot) => freeAt(type!, slot.date, slot.time)) : slots
@@ -314,7 +338,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
       const deposit = !moving && type ? depositOf(type) : null
       onOffered(free, { slots: free.map((slot) => ({ ...slot, practitionerName: checked ? who : null })), typeName: moving ? null : type?.name ?? null, moveVisitOn: moving ? stamp(moving.startsAt) : null, pinned: false, anyChiropractor: false, auto: checked, ...(deposit ? { deposit } : {}) })
       const depositLine = deposit ? ` ${depositOfferLine(type!.name, deposit)}` : ''
-      return { content: `These ${free.length === 1 ? 'time goes' : `${free.length} times go`} under your reply as buttons to tap, with "another day" after them.${checked ? ` They are: ${free.map((slot) => `${slot.date} ${slot.time} with ${who}`).join('; ')}. If you say who a time is with, say exactly that.` : ''}${depositLine} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
+      return { content: `These ${free.length === 1 ? 'time goes' : `${free.length} times go`} under your reply as buttons to tap, with "another day" after them.${checked ? ` They are: ${free.map((slot) => `${slot.date} ${slot.time} with ${who}`).join('; ')}. If you say who a time is with, say exactly that.` : ''}${bookedWeekDroppedNote(weekDropped)}${depositLine} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
     },
     waitlist: async () => ({ content: 'On the waiting list. Tell them the clinic will let them know if a time frees up; do not promise one.', isError: false }),
     stopFollowUps: async () => ({ content: 'Done: no more follow-ups. Say goodbye in one short sentence.', isError: false }),

@@ -4,6 +4,8 @@ import { escalationSection } from '~/utils/receptionistBaseRules'
 import type { PromptClinic } from '~/utils/receptionistClinic'
 import { CONFIRM_BEFORE_BOOKING, matchChiropractor, type PhoneSharer, audienceSection, minorsSection, newPatientDetailsSection, offeredAppointmentTypes, laterPricesSection, offeredTypesSection, referralSection, rescheduleSection, repeatChangeSection, changeDaysWithoutComing, REPEAT_CHANGE_WINDOW_DAYS, type DiaryChange, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptType, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { WAITLIST_SECTION } from '~/utils/receptionistHistory'
+import { usualPartOfDay, usualPartOfDaySection, USUAL_PART_VISITS } from '~/utils/receptionistHabits'
+import type { PartOfDay } from '~/utils/receptionistFullClaims'
 import { leadFormSection, leadOriginSection, type LeadFormAnswer, type LeadOrigin } from '~/utils/receptionistLeadOrigin'
 import { readInstallmentOptions } from '~/utils/bonoInstallments'
 import { CONFIDENTIALITY_SECTION, promptSafeName } from '~/utils/receptionistGuard'
@@ -17,7 +19,7 @@ import {
   type SlotBlock,
   type SlotType,
 } from '~/utils/receptionistSlots'
-import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, startOfLocalDate } from '~/utils/clinicClock'
+import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, clinicStamp, startOfLocalDate } from '~/utils/clinicClock'
 import { practitionerHoursAt, type BusinessHours, type DayHoursRow } from '~/utils/businessHours'
 import { hoursTheTeamAnswers } from '~/utils/receptionistHandover'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
@@ -656,6 +658,31 @@ export async function loadRepeatChanges(supabase: SupabaseClient<Database>, acco
   return { count: days.size, changedToday: days.has(clinicDateOf(new Date(now), timeZone)) }
 }
 
+/**
+ * The part of the day this person nearly always comes (usualPartOfDay), from
+ * their latest visits -- those they came to and those still booked, a
+ * no-show or a cancellation not being a time they chose to keep. Null for
+ * someone with too few, or when it cannot be read: it only orders the times
+ * offered, and must never stop one being offered.
+ */
+export async function loadUsualPartOfDay(supabase: SupabaseClient<Database>, accountId: string, patientId: string | null, timeZone: string): Promise<PartOfDay | null> {
+  if (!patientId) return null
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('starts_at')
+    .eq('account_id', accountId)
+    .eq('patient_id', patientId)
+    .in('status', ['completed', 'booked'])
+    .is('deleted_at', null)
+    .order('starts_at', { ascending: false })
+    .limit(USUAL_PART_VISITS)
+  if (error) {
+    console.error('[receptionist] could not read when they usually come:', error.message)
+    return null
+  }
+  return usualPartOfDay((data ?? []).map((row) => clinicStamp(row.starts_at, timeZone)))
+}
+
 /** A booked visit as the booking tool needs it: what to move, and its type and practitioner. */
 export interface BookedAppointment {
   id: string
@@ -1063,7 +1090,9 @@ export function buildSystemPrompt(
     /** Their own first visit as someone a patient referred (referralSection), for someone new. */
     referral?: { types: PromptType[] }
     /** What the visits after the first and the bonos cost (laterPricesSection). */
-    laterPrices?: { sessions: PromptType[]; packages: PromptPackage[] }
+    laterPrices?: { sessions: PromptType[]; packages: PromptPackage[]; bonosAsked?: boolean }
+    /** The part of the day nearly all their visits are in (usualPartOfDay), or null. */
+    usualPartOfDay?: PartOfDay | null
     /** The clinic's address, contact and hours from its settings (clinicDetailsSection). */
     clinicDetails?: PromptClinic[]
     /** The practitioners' full names (loadTeamNames, teamSection). */
@@ -1151,7 +1180,7 @@ export function buildSystemPrompt(
     // with the single-session and package prices, and "you need a first
     // visit" -- without its price, the one number they needed.
     opts.audience && opts.audience !== 'existing'
-      ? `# Prices for someone new\nThey have not been to the clinic yet, so whatever they call it -- la cita, la sesión, la visita, la consulta -- a question about the price is about their first visit: give that price only, as "What you can offer" says for them. Only if they then ask about the visits after it, give the session and bono prices from "Visits after the first (length and price), and bonos" (or the clinic knowledge, for anything not there), and add that your colleague, the chiropractor, will explain their care plan and how many sessions they need at the first visit. After giving a price, offer to send them availability.`
+      ? `# Prices for someone new\nThey have not been to the clinic yet, so whatever they call it -- la cita, la sesión, la visita, la consulta -- a question about the price is about their first visit: give that price only, as "What you can offer" says for them. Only if they then ask about the visits after it, give the session price from "Visits after the first (length and price), and bonos" (or the clinic knowledge, for anything not there) -- and about bonos only what that section says -- and add that your colleague, the chiropractor, will explain their care plan and how many sessions they need at the first visit. After giving a price, offer to send them availability.`
       : '',
     // The types come from the database at the moment of drafting, not from
     // the model's reading of the knowledge cards: an owner who withholds a
@@ -1162,6 +1191,7 @@ export function buildSystemPrompt(
     opts.minors ? minorsSection({ ...opts.minors, canBook: !!opts.canBook, sendsItself: !!opts.sendsItself, bringsSomeone: Boolean(opts.bringsSomeone) }) : '',
     opts.bringsSomeone ? someoneTheyBringSection({ types: opts.bringsSomeone.types, referred: opts.bringsSomeone.referred, canGive: opts.bringsSomeone.canGive, canBook: !!opts.canBook, sendsItself: !!opts.sendsItself }) : '',
     rescheduleSection(opts.bookedVisits ?? [], opts.calendar.timeZone, { listVisits: true, canBook: opts.canBook }),
+    opts.usualPartOfDay ? usualPartOfDaySection(opts.usualPartOfDay) : '',
     repeatChangeSection(opts.changesWithoutComing ?? 0, { canBook: opts.canBook, sendsItself: opts.sendsItself }),
     // The real free times, computed by loadReceptionistCalendar, as a list to
     // offer from. Without one -- the calendar could not be read -- the model

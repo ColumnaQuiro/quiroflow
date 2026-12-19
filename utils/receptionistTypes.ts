@@ -3,6 +3,7 @@ import { FAMILY_RELATIONS } from './familyRelations'
 import { cameFromAd, type LeadOrigin } from './receptionistLeadOrigin'
 import { clinicDateOf, clinicStamp } from './clinicClock'
 import type { MoneyCurrency } from './money'
+import { MOVE_STAYS_IN_ITS_WEEK } from './receptionistHabits'
 
 // Which appointment types the AI receptionist may offer.
 //
@@ -130,7 +131,13 @@ export function typesAfterFirstVisit<T extends PromptType>(offered: T[]): T[] {
  * someone new is quoted their first visit first, a patient with an open bono
  * no price at all.
  */
-export function laterPricesSection(opts: { sessions: PromptType[]; packages: PromptPackage[] }): string {
+/**
+ * What the visits after the first and the bonos cost. Asked what a visit
+ * costs, the answer is the visit's price, and at most that there are bonos
+ * too: a bono's sessions and price are only in the prompt once they have asked
+ * about bonos themselves (asksAboutBonos), so they cannot be volunteered.
+ */
+export function laterPricesSection(opts: { sessions: PromptType[]; packages: PromptPackage[]; bonosAsked?: boolean }): string {
   const sessions = opts.sessions.map((type) => `- ${type.name}: ${[type.durationMinutes > 0 ? `${type.durationMinutes} min` : '', typePrice(type)].filter(Boolean).join(', ')}`)
   const packages = opts.packages
     .filter((p) => p.sessions > 0 && p.priceCents > 0)
@@ -150,10 +157,15 @@ export function laterPricesSection(opts: { sessions: PromptType[]; packages: Pro
       return `- ${p.name}: ${p.sessions} sessions for ${euros(p.priceCents)} paid at once (${euros(Math.round(p.priceCents / p.sessions))} a session)${split.length ? `; or in ${split.join(', or ')}` : ''}`
     })
   if (!sessions.length && !packages.length) return ''
+  const bonos = packages.length
+    ? opts.bonosAsked
+      ? `Bonos (packages of sessions, paid up front or, where listed, in instalments ("plazos") at the price given for that number of payments):\n${packages.join('\n')}\nThey asked about bonos, so you may give these.`
+      : `The clinic also has bonos (packages of sessions). Asked what a visit or a session costs, give the visit's price and add, in a few words, that there are bonos too ("y también tenemos bonos") -- without any bono's price or number of sessions, here or from the clinic knowledge. Give those only once they ask about the bonos themselves.`
+    : ''
   return [
     `# Visits after the first (length and price), and bonos`,
     sessions.length ? `Visits:\n${sessions.join('\n')}` : '',
-    packages.length ? `Bonos (packages of sessions, paid up front or, where listed, in instalments ("plazos") at the price given for that number of payments):\n${packages.join('\n')}` : '',
+    bonos,
     `Give these only when they ask, and only what applies to them as said above. Asked how long the sessions or visits last, give these lengths along with the first visit's. They win over any price or length for these in the clinic knowledge.`,
   ].filter(Boolean).join('\n')
 }
@@ -802,6 +814,8 @@ export function rescheduleSection(visits: BookedVisit[], timeZone: string, opts:
     // 19:30 stayed booked -- the 27th's migraine at 9:30 ended as a no-show
     // the same way, two hours after she warned the clinic.
     `If they want to change the day or time of one of these, offer new times for that same type of appointment -- from the Booking list, or find_free_times with move_visit_on (its current day and time) -- and never a different type: only times listed under that type's own name, since a time free for a shorter type may not fit theirs. Look at their other booked visits first: a time the day before, the same day or the day after another of them is offered only by saying so ("ya tienes cita el miércoles 21 a las 17:30"). This holds even when that type is not under "What you can offer", which is about new appointments. ${opts.canBook ? `${CONFIRM_BEFORE_BOOKING} Then move it with book_appointment (move_visit_on = its current day and time), and only once that confirms tell them it is moved.` : 'When they pick one, say you are passing the change on and that they will get a confirmation: it is not moved until then, and their current time stands meanwhile.'} ${opts.canBook ? CANCEL_FIRST_BOOKING : CANCEL_FIRST_DRAFT}`,
+    // A move stays in its own week (receptionistHabits.ts, 19 Dec 2026).
+    visits.length > 1 ? MOVE_STAYS_IN_ITS_WEEK : '',
   ]
     .filter(Boolean)
     .join('\n')

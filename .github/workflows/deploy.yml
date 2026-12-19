@@ -51,6 +51,11 @@ concurrency:
 
 jobs:
   deploy:
+    # Netlify stopped being production on 19 Dec 2026 (deploy-aws.yml ships
+    # releases now). With AWS_DEPLOY_ENABLED=true a published release no
+    # longer deploys here: 15 credits a deploy, for a site nobody is sent to.
+    # Started by hand it still runs, which is the rollback path.
+    if: vars.AWS_DEPLOY_ENABLED != 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

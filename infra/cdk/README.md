@@ -311,14 +311,18 @@ to the `HostElasticIp` output.
 ### 5. The certificate (us-east-1, by hand)
 
 ```bash
-aws acm request-certificate --region us-east-1 --domain-name app.quiroflow.com --subject-alternative-names '*.quiroflow.com' --validation-method DNS --profile quiroflow-prod
+aws acm request-certificate --region us-east-1 --domain-name app.quiroflow.com --subject-alternative-names '*.quiroflow.com' '*.app.quiroflow.com' --validation-method DNS --profile quiroflow-prod
 ```
 
 ```bash
 aws acm describe-certificate --region us-east-1 --certificate-arn <arn> --query 'Certificate.DomainValidationOptions[].ResourceRecord' --profile quiroflow-prod
 ```
 
-Add the CNAME it prints to Netlify DNS and wait for `ISSUED`.
+Add the CNAMEs it prints to Netlify DNS and wait for `ISSUED`.
+`*.app.quiroflow.com` is not optional: clinic booking pages live at
+`<slug>.app.quiroflow.com`, and `*.quiroflow.com` matches one label only.
+The certificate in `cdk.json` (`68a46424-…`, 19 Dec 2026) has all three
+names; the first one (`7a84c1a8-…`) lacked the clinic wildcard.
 
 ### 6. CloudFront
 
@@ -334,15 +338,20 @@ npx cdk diff QuiroflowProd --profile quiroflow-prod
 npx cdk deploy QuiroflowProd --profile quiroflow-prod
 ```
 
-`app.quiroflow.com` keeps pointing at Netlify until its CNAME is changed to
-the `DistributionDomainName` output. That change, and a `*.quiroflow.com`
-CNAME for the clinic subdomains, belong to the cutover.
+`app.quiroflow.com` keeps pointing at Netlify until its record is changed to
+the `DistributionDomainName` output. That change, and `api`, `developers` and
+`*.app` CNAMEs (the clinic subdomains), belong to the cutover:
+`docs/aws/migration-runbook.md`.
 
 ### 7. Cutover: crons
 
 In the same hour that the HTTP pg_cron jobs are unscheduled on Supabase,
 set `"cronsEnabled": true` in `cdk.json` (in a PR, for the same reason as the
 ARN), then:
+
+(Done: `cdk.json` has had it since the 19 Dec 2026 cutover, when the
+schedules were enabled through the API. Without it in `cdk.json`, the next
+`cdk deploy` would quietly set every schedule back to DISABLED.)
 
 ```bash
 npx cdk deploy QuiroflowProd --profile quiroflow-prod

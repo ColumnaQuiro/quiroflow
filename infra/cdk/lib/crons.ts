@@ -73,7 +73,6 @@ export const CRON_JOBS: readonly CronJob[] = [
   },
   { name: 'receptionist-handover-reminder-15min', cron: '8,23,38,53 * * * *', path: '/api/automations/handover-reminder-cron' },
   { name: 'receptionist-overage-hourly-on-the-1st', cron: '15 * 1 * *', path: '/api/billing/receptionist-overage-cron' },
-  { name: 'supabase-usage-15min', cron: '9,24,39,54 * * * *', path: '/api/platform/supabase-usage-cron' },
   { name: 'trial-expiry-cron', cron: '5 8 * * *', path: '/api/billing/trial-expiry-cron' },
   { name: 'verifactu-1min', cron: '* * * * *', path: '/api/automations/verifactu-cron' },
   { name: 'waitlist-expire-15min', cron: '4,19,34,49 * * * *', path: '/api/waitlist/expire-cron' },

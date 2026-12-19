@@ -4,6 +4,7 @@
   "context": {
     "@aws-cdk/core:checkSecretUsage": true,
     "@aws-cdk/core:target-partitions": ["aws"],
-    "appCertificateArn": "arn:aws:acm:us-east-1:353744712717:certificate/7a84c1a8-7331-488d-bbbd-9ff1a567cfbf"
+    "appCertificateArn": "arn:aws:acm:us-east-1:353744712717:certificate/68a46424-a94a-4ade-a67f-ad186229ce29",
+    "cronsEnabled": true
   }
 }

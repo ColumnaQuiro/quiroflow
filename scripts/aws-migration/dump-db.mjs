@@ -75,7 +75,15 @@ const SETTINGS_ROLES = ['anon', 'authenticated', 'service_role', 'authenticator'
 // not exist on RDS; log_* settings are its logging choices, not ours; and
 // app.settings.* is Supabase's legacy jwt_exp, which nothing here reads and
 // RDS refuses ("permission denied to set parameter").
-const SKIPPED_SETTINGS = /^(session_preload_libraries|log_|app\.settings\.)/
+//
+// default_transaction_read_only is how the cutover freezes the SOURCE (the
+// runbook's T+5), so at dump time it is always on there. Copied, it made the
+// RDS database read-only too: on 19 Dec 2026 the restore itself went through
+// (one transaction, opened before the setting applied) and then the very
+// next step, the Realtime publication, failed with psql exit 3, as would
+// every write the app made after cutover. It is a state of the old database,
+// never a setting of the new one.
+const SKIPPED_SETTINGS = /^(session_preload_libraries|log_|app\.settings\.|default_transaction_read_only$)/
 // List-valued settings go in as written; quoting would make them one element.
 const LIST_SETTINGS = new Set(['search_path'])
 

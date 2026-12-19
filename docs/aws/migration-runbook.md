@@ -297,6 +297,20 @@ an upsert creates a new version, and so a new key.
 15. **Netlify credits** cover one more production deploy, in case the
     rollback needs one. An empty allowance shows up as `JSONHTTPError:
     Forbidden`.
+16. **No secret in `quiroflow/prod/app-env` is masked.** Netlify's CLI and
+    API return every variable marked secret as sixteen asterisks and its last
+    four characters, never the value, so anything built from
+    `netlify env:list` has them wrong. On the host,
+    `grep -c '\*\*\*\*' /opt/quiroflow/compose/app.env` must print 0, and so
+    must `env | grep -c '\*\*\*\*'` inside the app, worker and cron
+    containers. The real values come
+    from each provider, or from Netlify's own runtime: a one-off function
+    returning `process.env` encrypted to a key only you hold, from a draft
+    deploy for variables set on every context and a production deploy
+    (restored straight after) for those set on production only. On 19 Dec
+    2026 eighteen went live masked -- Stripe, Anthropic, the Meta app secret,
+    FCM, VeriFactu's key -- and Meta's webhooks answered 401 until they were
+    replaced.
 
 ## The night
 
@@ -312,8 +326,12 @@ checks.
    ```sql
    create table if not exists public._migration_cron_was_active as
      select jobid, jobname from cron.job where active;
-   update cron.job set active = false where active;
+   select cron.alter_job(jobid, active := false) from public._migration_cron_was_active;
    ```
+
+   Not `update cron.job`: on Supabase `postgres` may not write that table
+   ("permission denied"), and the MCP connector cannot either.
+   `cron.alter_job` is the API pg_cron gives it.
 
    That table is dumped and lands on RDS too; drop it there afterwards.
 3. Check that nothing is mid-flight: the http outbox has nothing pending,
@@ -335,7 +353,9 @@ select pg_terminate_backend(pid) from pg_stat_activity
 ```
 
 - **Check:** saving through the app fails (try a note), and reading still
-  works.
+  works. Check `show default_transaction_read_only` on a **fresh, direct**
+  connection: the pooler hands out backends opened before the `ALTER`, which
+  still say `off`.
   `select count(*) from pg_stat_activity where backend_xid is not null and pid <> pg_backend_pid();`
   returns 0.
 - Signing in on Supabase fails from here on, because GoTrue writes a refresh
@@ -356,6 +376,14 @@ node scripts/aws-migration/dump-db.mjs --phase all --clean     # --clean: RDS ho
 `supabase_migrations` and the publication before it restores, and touches
 nothing else. Without `--clean`, the script refuses a target that is not
 empty.
+
+`dump-db` copies the source's database and role settings, except
+`default_transaction_read_only`: T+5 has just set it on Supabase, and a copy
+that took it along (19 Dec 2026, before the fix) left RDS read-only, so the
+Realtime publication step failed with psql exit 3. If a run ever reports
+that, check `show default_transaction_read_only` on RDS and
+`alter database postgres reset default_transaction_read_only`, then rerun
+the publication and `infra/docker/rds-realtime.sql`.
 
 ### T+30: storage delta (budget 5 min)
 
@@ -387,8 +415,12 @@ These warnings are allowed:
 ### T+45: start the new stack on the restored database (10 min)
 
 1. Restart GoTrue, Storage, Realtime and PostgREST so they read the restored
-   schemas. GoTrue and Storage run their own migrations at this point, which
-   is why `auth.schema_migrations` and `storage.migrations` may end up ahead.
+   schemas: `docker restart quiroflow-auth-1 quiroflow-rest-1
+   quiroflow-storage-1 quiroflow-realtime-1`. `deploy.sh` does **not** do
+   this: it recreates only the containers whose configuration changed, so
+   after a restore they keep the schema cache of the old database. GoTrue and
+   Storage run their own migrations at this point, which is why
+   `auth.schema_migrations` and `storage.migrations` may end up ahead.
 2. Set the new app's environment in `quiroflow/prod/app-env`, then deploy:
    - `NUXT_MOBILE_MIN_VERSION=<the version from go/no-go 13>`;
    - every other `NUXT_*` the Netlify site has (compare the two lists);
@@ -400,26 +432,48 @@ These warnings are allowed:
 
 In Netlify DNS, zone quiroflow.com:
 
+Netlify DNS has no edit: each change is delete, then add. Deleting a
+`NETLIFY` record asks you to type its hostname. Set TTL 300 on what you add.
+
 - `app.quiroflow.com`: replace the `NETLIFY` record with an **ALIAS** to the
   CloudFront distribution. Not a CNAME, because a TXT record lives at the
   same name.
-- `api.quiroflow.com`: CNAME or ALIAS to the same distribution.
-- `*.quiroflow.com`: CNAME to the same distribution (clinic subdomains).
-- Leave every other record in the zone (mail, DKIM, verification) as it is.
+- `api.quiroflow.com`: CNAME to the same distribution.
+- `*.app.quiroflow.com`: CNAME to the same distribution. Clinic booking
+  pages are `<slug>.app.quiroflow.com`; a `*.quiroflow.com` record would not
+  match them (a wildcard covers one label), and the CloudFront certificate
+  must name `*.app.quiroflow.com` too (infra/cdk README, step 5).
+- **Delete every clinic's own `NETLIFY` record** (`<slug>.app.quiroflow.com`,
+  one per clinic, added when it was given a subdomain). An exact record
+  beats the wildcard, so each one left keeps that clinic on Netlify.
+- `developers.quiroflow.com`: the app serves it too. Delete its `NETLIFY`
+  record and add a CNAME to the distribution.
+- Leave every other record in the zone as it is: `admin`, `learn`, the root
+  and `www` are other Netlify sites, and mail, DKIM and verification records
+  stay.
 
 Check from outside:
 
-- `dig +short app.quiroflow.com` and `dig +short api.quiroflow.com` return
-  CloudFront;
-- `curl -sI https://app.quiroflow.com/login` returns 200 from CloudFront.
+- `dig +short app.quiroflow.com`, `api`, `developers` and a clinic's
+  `<slug>.app.quiroflow.com` return CloudFront, against the zone's own
+  name server and a public resolver;
+- `curl -sI https://app.quiroflow.com/login` returns 200 from CloudFront,
+  and a clinic subdomain redirects to its `/book/<slug>`.
 
 ### T+60: turn on the crons and watch (30 min)
 
 1. Enable the EventBridge schedules. On RDS, `select jobname, active from
    cron.job` must list the plain-SQL jobs as active.
+   Leave `supabase-usage-15min` out of it: it scraped a metrics endpoint
+   only Supabase has, and is gone from infra/cdk since.
 2. Sign in on the web, and on a phone with the store build. The phone stays
    signed in: its storage key is pinned to
    `sb-oyaprkfurtuujdfafptw-auth-token`, and the JWT secret has not changed.
+   A phone on a build older than the first one that talks to
+   `api.quiroflow.com` (1.44 in both stores) still talks to the read-only
+   Supabase: it shows the data as of the freeze, cannot save, and on
+   19 Dec 2026 an iPhone on 1.43 hung for two minutes. Those copies have no
+   update gate, so the only fix is asking that clinic to update.
 3. Watch Sentry and the worker's DLQ alarm. `verifactu-1min` should drain
    anything queued. The AEAT's four-minute window counts from when a record
    was generated, so check that no record is late.
@@ -432,7 +486,10 @@ Rollback works until clinics write on AWS, i.e. until the morning. After
 that, whatever they wrote exists only on AWS.
 
 1. Point DNS back to what go/no-go 12 wrote down: `app` back to the
-   `NETLIFY` record, `api` and `*` as they were.
+   `NETLIFY` record, `api` and `*.app` as they were. The per-clinic and
+   `developers` records come back with the site's domain aliases (Netlify
+   site → Domain management): add each one again there, or add `NETLIFY`
+   records pointing at the site in the zone.
 2. On Supabase:
 
    ```sql

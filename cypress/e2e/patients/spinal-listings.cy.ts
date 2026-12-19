@@ -1,4 +1,4 @@
-// Spinal listings beside the visit notes: tap L or R per segment, saved as
+// Spinal listings beside the visit notes: tap L, R or P per segment, saved as
 // you tap, with what was listed on the previous visit (and "same as last
 // time"). Read and written under the visit notes permissions.
 
@@ -48,6 +48,16 @@ describe('Spinal listings', () => {
           // Untapping clears it.
           cy.get('[data-cy="listing-T4"] [data-cy="listing-L"]').click()
           cy.get('[data-cy="listings-summary"]').should('have.text', 'C1 L/R')
+
+          // Posterior replaces the sides, and a side replaces posterior.
+          cy.get('[data-cy="listing-C1"] [data-cy="listing-P"]').click()
+          cy.get('[data-cy="listing-C1"] [data-cy="listing-P"]').should('have.attr', 'aria-pressed', 'true')
+          cy.get('[data-cy="listing-C1"] [data-cy="listing-L"]').should('have.attr', 'aria-pressed', 'false')
+          cy.get('[data-cy="listings-summary"]').should('have.text', 'C1 P')
+          cy.task<{ listings: Record<string, string> }[]>('db:selectRows', { table: 'visit_listings', columns: 'listings', match: { appointment_id: today.id } })
+            .its('0.listings').should('deep.equal', { C1: 'P' })
+          cy.get('[data-cy="listing-C1"] [data-cy="listing-R"]').click()
+          cy.get('[data-cy="listings-summary"]').should('have.text', 'C1 R')
         })
       })
     })

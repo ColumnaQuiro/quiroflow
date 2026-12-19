@@ -8,8 +8,16 @@ import { composeVisitNote, parseVisitNote, visitNoteEditSections } from './visit
 // chart it that way -- Pure Chiro Notes marks a segment with one tap and no
 // side -- and a note imported from one has nothing truthful to put in L, R or
 // B. It reads as the level alone ("C4"); choosing a side replaces it.
+//
+// "P" is posterior: a segment that moved straight back, with no side. It is
+// its own choice, not a side, so choosing it replaces L, R or both and
+// choosing a side replaces it. It reads "T4 P" in every language (posterior,
+// posterior, posterior, posterior).
 
-export type ListingSide = 'L' | 'R' | 'B' | 'X'
+export type ListingSide = 'L' | 'R' | 'B' | 'X' | 'P'
+/** What a practitioner can choose for a segment (X only ever comes from an import). */
+export type ListingChoice = 'L' | 'R' | 'B' | 'P'
+export const LISTING_CHOICES: readonly ListingChoice[] = ['L', 'P', 'R', 'B']
 export type Listings = Record<string, ListingSide>
 
 export const SPINE_LEVELS = [
@@ -22,14 +30,31 @@ export const EXTREMITY_LEVELS = ['TMJ', 'Shoulder', 'Elbow', 'Wrist', 'Hand', 'R
 
 const ORDER = [...SPINE_LEVELS, ...EXTREMITY_LEVELS] as string[]
 
-/** Tapping a side: on if off (or marked with no side), off if it was the only one, the other kept with "both". */
-export function toggleListing(listings: Listings, level: string, side: 'L' | 'R'): Listings {
+/**
+ * Tapping a side: on if off (or marked with no side, or posterior), off if it
+ * was the only one, the other kept with "both". Tapping posterior: on, or off
+ * if it was on.
+ */
+export function toggleListing(listings: Listings, level: string, side: 'L' | 'R' | 'P'): Listings {
   const now = listings[level]
   const next = { ...listings }
-  if (!now || now === 'X') next[level] = side
+  if (side === 'P') {
+    if (now === 'P') delete next[level]
+    else next[level] = 'P'
+    return next
+  }
+  if (!now || now === 'X' || now === 'P') next[level] = side
   else if (now === side) delete next[level]
   else if (now === 'B') next[level] = side === 'L' ? 'R' : 'L'
   else next[level] = 'B'
+  return next
+}
+
+/** The segment set to `choice`, or taken out of the listing when `choice` is null. */
+export function setListing(listings: Listings, level: string, choice: ListingChoice | null): Listings {
+  const next = { ...listings }
+  if (choice) next[level] = choice
+  else delete next[level]
   return next
 }
 
@@ -38,13 +63,13 @@ export function hasSide(listings: Listings, level: string, side: 'L' | 'R'): boo
   return v === side || v === 'B'
 }
 
-/** The letters for each side in the reader's language: L / R, or I / D (izquierda / derecha). */
-export interface SideLetters { L: string; R: string }
-export const SIDES_EN: SideLetters = { L: 'L', R: 'R' }
+/** The letters for each side in the reader's language: L / R, or I / D (izquierda / derecha); P for posterior in all. */
+export interface SideLetters { L: string; R: string; P: string }
+export const SIDES_EN: SideLetters = { L: 'L', R: 'R', P: 'P' }
 export function sideLettersFor(t: (en: string, es: string) => string): SideLetters {
-  return { L: t('L', 'I'), R: t('R', 'D') }
+  return { L: t('L', 'I'), R: t('R', 'D'), P: 'P' }
 }
-/** "L", "R", "L/R" -- and "" for a segment marked with no side. */
+/** "L", "R", "L/R", "P" -- and "" for a segment marked with no side. */
 export function sideText(side: ListingSide, letters: SideLetters = SIDES_EN): string {
   if (side === 'X') return ''
   return side === 'B' ? `${letters.L}/${letters.R}` : letters[side]
@@ -56,9 +81,9 @@ export function levelWithSide(name: string, side: ListingSide, letters: SideLett
   return s ? `${name} ${s}` : name
 }
 
-const LISTED: readonly unknown[] = ['L', 'R', 'B', 'X'] satisfies ListingSide[]
+const LISTED: readonly unknown[] = ['L', 'R', 'B', 'X', 'P'] satisfies ListingSide[]
 
-/** "C1 · C5 R · T4 L · L5 L/R" (or "C1 · C5 D · T4 I · L5 I/D"), head to foot, then the extremities. */
+/** "C1 · C5 R · T4 P · L5 L/R" (or "C1 · C5 D · T4 I · L5 I/D"), head to foot, then the extremities. */
 export function listingSummary(listings: Listings | null | undefined, extremityName: (level: string) => string = (l) => l, letters: SideLetters = SIDES_EN): string {
   if (!listings) return ''
   return Object.keys(listings)

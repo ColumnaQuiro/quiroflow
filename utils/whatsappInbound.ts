@@ -137,3 +137,15 @@ export function reactableMessage(m: { channel?: string | null; status?: string |
   if (isReactionBody(m.body_preview) && !m.media_type) return false
   return now - new Date(m.created_at).getTime() < 30 * 24 * 60 * 60 * 1000
 }
+
+/**
+ * The phone number an inbound message came from, or null when it carries
+ * none. Meta sends bare E.164 digits in `from`; on 18 Dec 2026 messages
+ * started arriving without it (most likely senders with a WhatsApp username,
+ * whom Meta identifies by a business-scoped user id instead), and the webhook,
+ * which files everything by number, threw on them and lost the rest of the
+ * batch.
+ */
+export function inboundSenderPhone(msg: { from?: string | null }): string | null {
+  return msg.from?.trim() || null
+}

@@ -1,6 +1,6 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
-import { adFromReferral, inboundNonTextBody, reactionOn, skipReaction, type InboundNonTextMessage, type InboundReferral } from '~/utils/whatsappInbound'
+import { adFromReferral, inboundNonTextBody, inboundSenderPhone, reactionOn, skipReaction, type InboundNonTextMessage, type InboundReferral } from '~/utils/whatsappInbound'
 import { whatsappSentAt } from '~/utils/receptionistAutoReply'
 import { downloadMetaMedia, extensionForMimeType, type MediaKind } from '~/server/utils/whatsappSend'
 import { notifyInboxTeamMembers } from '~/server/utils/pushNotifications'
@@ -39,7 +39,11 @@ interface MetaMedia {
 }
 interface MetaMessage {
   id: string
-  from: string
+  // The sender's number, bare E.164 digits. Optional because it has started
+  // arriving without one -- most likely a sender with a WhatsApp username,
+  // whom Meta identifies by a business-scoped user id instead; see the guard
+  // in the message loop.
+  from?: string
   type: string
   // Seconds since the epoch, when the sender sent it (whatsapp_messages.sent_at).
   timestamp?: string
@@ -443,11 +447,29 @@ export default defineEventHandler(async (event) => {
         // A reaction being taken back from a message we do not have: nothing.
         if (skipReaction(msg)) continue
 
-        const patientIds = await findPatientIdsByPhone(supabase, account.id, msg.from)
+        // Everything below -- the patient or lead it belongs to, the stored
+        // row, the push, the receptionist's reply -- is keyed by the sender's
+        // phone number. Since 18 Dec 2026 some messages arrive without one
+        // (most likely a sender with a WhatsApp username, whom Meta now
+        // identifies by a business-scoped user id), and reading it threw inside
+        // phoneMatches: the webhook answered 500, Meta redelivered the whole
+        // batch, and every message after this one in it was lost with it.
+        // Until those senders are supported, skip the one message, say so,
+        // and let the rest of the batch through.
+        const from = inboundSenderPhone(msg)
+        if (!from) {
+          console.error(
+            `[whatsapp] skipped inbound message ${msg.id} for account ${account.id}: it carries no sender phone number ` +
+              '(a WhatsApp username sender, known only by a business-scoped user id), which the inbox cannot file yet.',
+          )
+          continue
+        }
+
+        const patientIds = await findPatientIdsByPhone(supabase, account.id, from)
         // One of them, chosen by a fixed rule rather than by whichever row
         // the query returned first -- which for a family phone was usually a
         // child's record. See chooseInboundOwner (utils/inboundOwner.ts).
-        const patientId = await pickInboundPatientId(supabase, account.id, msg.from, patientIds)
+        const patientId = await pickInboundPatientId(supabase, account.id, from, patientIds)
         // Three ways to belong to somebody, in descending confidence: a
         // patient, a lead already on the board, or nobody -- which used to
         // mean the message attached to nothing and the person who sent it
@@ -456,8 +478,8 @@ export default defineEventHandler(async (event) => {
         const fromAd = adFromReferral(msg.referral)
         const leadId = patientId
           ? null
-          : ((await findLeadIdByPhone(supabase, account.id, msg.from))
-            ?? (await leadForWhatsAppSender(supabase, account.id, msg.from, profileNames.get(msg.from) ?? null, fromAd)))
+          : ((await findLeadIdByPhone(supabase, account.id, from))
+            ?? (await leadForWhatsAppSender(supabase, account.id, from, profileNames.get(from) ?? null, fromAd)))
         // Written down before the receptionist reads the lead, which is what
         // makes it offer the ad's price rather than the regular one: the
         // form behind the same ad can arrive half an hour later.
@@ -469,7 +491,7 @@ export default defineEventHandler(async (event) => {
           account_id: account.id,
           patient_id: patientId,
           lead_id: leadId,
-          phone_number: msg.from,
+          phone_number: from,
           wamid: msg.id,
           direction: 'inbound',
           status: 'received',
@@ -561,7 +583,7 @@ export default defineEventHandler(async (event) => {
           }
         }
 
-        let senderName = msg.from
+        let senderName = from
         if (patientId) {
           const { data: patient } = await supabase.from('patients').select('first_name, last_name').eq('id', patientId).maybeSingle()
           if (patient) senderName = `${patient.first_name} ${patient.last_name ?? ''}`.trim()
@@ -573,7 +595,7 @@ export default defineEventHandler(async (event) => {
           type: 'whatsapp_message',
           // The Inbox's own conversation key: a lead's row is keyed
           // lead:<id>, so a notification opens that row and finds its owner.
-          key: patientId ?? (leadId ? `lead:${leadId}` : msg.from),
+          key: patientId ?? (leadId ? `lead:${leadId}` : from),
         })
 
         // "No, gracias" / BAJA / STOP, or "Más adelante": the recall

@@ -3,8 +3,8 @@ import { openMyDayVisit } from '../../support/myday'
 
 // My Day charts a visit as one document: under each field, in grey, what it
 // said on the previous visit (reference only, nothing to copy); the listing
-// inside Action, each segment a chip that cycles left / right / both / off
-// and writes itself into Action as "Adjusted: …", with "Same as last time"
+// inside Action, each segment a chip that opens L · P · R · L/R (P is
+// posterior) and writes itself into Action as "Adjusted: …", with "Same as last time"
 // while nothing is listed. Reopening the visit loads the note already
 // written for it rather than starting a second one. "Finish visit" signs,
 // completes and opens the appointment window; closing it goes back to the day.
@@ -40,14 +40,19 @@ describe('My Day visit notes', () => {
           // Nothing to copy over any more once something is listed.
           cy.get('[data-cy=listings-copy-previous]').should('not.exist')
 
-          // A chip cycles: left, then right. Action follows, head to foot.
+          // A chip opens a bar of choices: right for C5, posterior for T4.
+          // Action follows, head to foot.
           cy.get('[data-cy=myday-today] [data-cy="listing-C5"]').click()
-          cy.get('[data-cy=myday-today] [data-cy="listing-C5"]').should('have.attr', 'data-side', 'L').click()
+          cy.get('[data-cy=myday-today] [data-cy=listing-menu]').should('contain', 'C5').find('[data-cy=listing-choice-R]').click()
+          cy.get('[data-cy=myday-today] [data-cy=listing-menu]').should('not.exist')
           cy.get('[data-cy=myday-today] [data-cy="listing-C5"]').should('have.attr', 'data-side', 'R').and('have.attr', 'aria-pressed', 'true')
-          cy.get('[data-cy=soap-action]').should('have.value', 'Adjusted: C5 R · L5 L/R · Sacrum R')
+          cy.get('[data-cy=myday-today] [data-cy="listing-T4"]').click()
+          cy.get('[data-cy=myday-today] [data-cy=listing-menu] [data-cy=listing-choice-P]').click()
+          cy.get('[data-cy=myday-today] [data-cy="listing-T4"]').should('have.attr', 'data-side', 'P').and('contain', 'T4 P')
+          cy.get('[data-cy=soap-action]').should('have.value', 'Adjusted: C5 R · T4 P · L5 L/R · Sacrum R')
           cy.wait('@noteSave')
           cy.task<{ listings: Record<string, string> }[]>('db:selectRows', { table: 'visit_listings', columns: 'listings', match: { appointment_id: today.id } })
-            .its('0.listings').should('deep.equal', { Sacrum: 'R', L5: 'B', C5: 'R' })
+            .its('0.listings').should('deep.equal', { Sacrum: 'R', L5: 'B', C5: 'R', T4: 'P' })
 
           cy.get('[data-cy=soap-plan]').type('Weekly plan, reassess at visit 6.', { delay: 0 })
           cy.wait('@noteSave')
@@ -55,7 +60,7 @@ describe('My Day visit notes', () => {
           // Reopened, it is the same note -- not a second one.
           cy.reload()
           openMyDayVisit('Iris Molina')
-          cy.get('[data-cy=soap-action]').should('have.value', 'Adjusted: C5 R · L5 L/R · Sacrum R')
+          cy.get('[data-cy=soap-action]').should('have.value', 'Adjusted: C5 R · T4 P · L5 L/R · Sacrum R')
           cy.get('[data-cy=soap-plan]').should('have.value', 'Weekly plan, reassess at visit 6.')
           cy.get('[data-cy=soap-subjective]').type('Pain 3/10.')
           cy.get('[data-cy=myday-sign]').click()
@@ -63,7 +68,7 @@ describe('My Day visit notes', () => {
           cy.task<{ body: string }[]>('db:selectRows', { table: 'visit_notes', columns: 'body', match: { appointment_id: today.id } }).then((rows) => {
             expect(rows).to.have.length(1)
             expect(rows[0]!.body).to.include('Pain 3/10.')
-            expect(rows[0]!.body).to.include('Adjusted: C5 R · L5 L/R · Sacrum R')
+            expect(rows[0]!.body).to.include('Adjusted: C5 R · T4 P · L5 L/R · Sacrum R')
             expect(rows[0]!.body).to.include('Weekly plan, reassess at visit 6.')
           })
 
@@ -81,7 +86,7 @@ describe('My Day visit notes', () => {
           cy.contains('[data-cy=myday-before-list] [data-cy=myday-row]', 'Iris Molina')
             .should('have.attr', 'data-state', 'done')
             .find('[data-cy=worklist-listing]')
-            .should('have.text', 'C5 R · L5 L/R · Sacrum R')
+            .should('have.text', 'C5 R · T4 P · L5 L/R · Sacrum R')
           cy.task('db:appointmentById', { appointmentId: today.id }).its('status').should('eq', 'completed')
 
           // Reopened once completed, it is not finished a second time: it says

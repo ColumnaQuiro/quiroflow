@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EXTREMITY_LEVELS, SPINE_LEVELS, hasSide, levelWithSide, listingSummary, sideLettersFor, sideText, toggleListing, type Listings } from '../../utils/spinalListings'
+import { EXTREMITY_LEVELS, LISTING_CHOICES, SPINE_LEVELS, hasSide, levelWithSide, listingSummary, setListing, sideLettersFor, sideText, toggleListing, type ListingChoice, type Listings } from '../../utils/spinalListings'
 
 // Spinal listings for one visit (visit_listings): a grid of segments, tap L
 // or R (I / D in Spanish), saved as you tap. Shows what was listed on the
@@ -12,10 +12,13 @@ import { EXTREMITY_LEVELS, SPINE_LEVELS, hasSide, levelWithSide, listingSummary,
 // syncListingLine). Loading a visit emits nothing: opening a visit charted
 // before must not rewrite its note.
 // `inline`: Mi Día's note, where the listing sits inside Action as rows of
-// segments (Cervical / Torácica / Lumbar · pelvis), each one a chip that
-// cycles through left, right, both and off with each tap. What was listed
-// last time is in the chip's tooltip; "Igual que la última" is the page's
-// (copyPrevious, exposed). Everywhere else it is the card it always was.
+// segments (Cervical / Torácica / Lumbar · pelvis), each one a chip. Tapping
+// a chip opens a bar under its row with L · P · R · L/R (P = posterior, moved
+// straight back), Quitar, and what it was last visit; choosing closes it.
+// That replaced a chip that cycled left -> right -> both -> off, which had no
+// room for posterior without a fourth tap. "Igual que la última" is the
+// page's (copyPrevious, exposed). Everywhere else it is the card it always
+// was, with a third button, P, beside L and R.
 // `scroll` (with inline): the staff app's phone, where each row of chips
 // scrolls sideways instead of wrapping onto three lines.
 const props = withDefaults(defineProps<{ appointmentId: string; accountId: string; teamMemberId: string | null; editable: boolean; defaultOpen?: boolean; narrow?: boolean; inline?: boolean; scroll?: boolean }>(), { defaultOpen: false, narrow: false, inline: false, scroll: false })
@@ -62,7 +65,7 @@ watch(() => props.appointmentId, load, { immediate: true })
 
 // Saved per change; a change while one is in flight waits for it, so the last one wins.
 let chain: Promise<void> = Promise.resolve()
-function tap(level: string, side: 'L' | 'R') {
+function tap(level: string, side: 'L' | 'R' | 'P') {
   if (!props.editable) return
   commit(toggleListing(listings.value, level, side))
 }
@@ -88,17 +91,26 @@ function commit(next: Listings) {
 function copyPrevious() {
   if (previous.value) setAll(previous.value.listings)
 }
-/** Tapping an inline chip: off -> left -> right -> both -> off. One marked with no side (imported) goes to left. */
-function cycle(level: string) {
+// The inline chip's bar: which segment it is open on, or none.
+const openLevel = ref<string | null>(null)
+const rootEl = ref<HTMLElement | null>(null)
+function toggleMenu(level: string) {
   if (!props.editable) return
-  const now = listings.value[level]
-  const next = { ...listings.value }
-  if (!now || now === 'X') next[level] = 'L'
-  else if (now === 'L') next[level] = 'R'
-  else if (now === 'R') next[level] = 'B'
-  else delete next[level]
-  commit(next)
+  openLevel.value = openLevel.value === level ? null : level
+  if (openLevel.value) nextTick(() => (rootEl.value?.querySelector<HTMLButtonElement>('[data-cy="listing-menu"] [aria-pressed="true"]') ?? rootEl.value?.querySelector<HTMLButtonElement>('[data-cy="listing-menu"] button'))?.focus())
 }
+function closeMenu() {
+  const level = openLevel.value
+  openLevel.value = null
+  if (level) nextTick(() => rootEl.value?.querySelector<HTMLButtonElement>(`[data-cy="listing-${level}"]`)?.focus())
+}
+function choose(choice: ListingChoice | null) {
+  const level = openLevel.value
+  if (!level || !props.editable) return
+  commit(setListing(listings.value, level, choice))
+  closeMenu()
+}
+watch(() => props.appointmentId, () => { openLevel.value = null })
 /** Whether "Igual que la última" has something to copy and nothing would be overwritten. */
 const canCopyPrevious = computed(() => props.editable && !!previous.value && !Object.keys(listings.value).length)
 defineExpose({ setAll, copyPrevious, canCopyPrevious })
@@ -122,23 +134,37 @@ function chipLabel(level: string, name = level) {
   const v = listings.value[level]
   return v ? levelWithSide(name, v, letters.value) : name
 }
+function choiceName(v: string) {
+  return v === 'L' ? t('left', 'izquierda') : v === 'R' ? t('right', 'derecha') : v === 'B' ? t('both sides', 'ambos lados') : v === 'P' ? t('posterior', 'posterior') : t('adjusted, no side', 'ajustado, sin lado')
+}
+/** The bar's buttons: L · P · R · L/R, in the reader's letters. */
+const menuChoices = computed(() => LISTING_CHOICES.map((c) => ({ value: c, label: sideText(c, letters.value), name: choiceName(c) })))
+const menuGroup = computed(() => {
+  const l = openLevel.value
+  if (!l) return null
+  return (EXTREMITY_LEVELS as readonly string[]).includes(l) ? 'extremities' : GROUPS.value.find((g) => g.levels.includes(l))?.key ?? null
+})
+const menuName = computed(() => (openLevel.value && (EXTREMITY_LEVELS as readonly string[]).includes(openLevel.value) ? extremityName(openLevel.value) : openLevel.value ?? ''))
+const menuBefore = computed(() => (openLevel.value ? prevSide(openLevel.value) : ''))
+const menuBtn = (on: boolean, i: number) =>
+  `h-9 min-w-[48px] px-3 text-[13px] first:rounded-l-[7px] last:rounded-r-[7px] ${i ? 'border-l border-line-control' : ''} ${on ? 'bg-brand font-semibold text-brand-on' : 'bg-surface text-ink-700 hover:bg-surface-subtle'}`
 function chipTitle(level: string, name = level) {
   const v = listings.value[level]
-  const now = v === 'L' ? t('left', 'izquierda') : v === 'R' ? t('right', 'derecha') : v === 'B' ? t('both sides', 'ambos lados') : v === 'X' ? t('adjusted, no side', 'ajustado, sin lado') : t('not listed', 'sin listar')
+  const now = v ? choiceName(v) : t('not listed', 'sin listar')
   const before = prevSide(level)
   return [`${name}: ${now}`, before ? t(`last time ${before}`, `la última vez ${before}`) : '', props.editable ? t('Tap to change the side', 'Pulsa para cambiar el lado') : ''].filter(Boolean).join(' · ')
 }
 const chipClass = (level: string) =>
   `inline-flex h-[26px] min-w-[32px] items-center justify-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] tabular-nums touch:h-9 ${
-    listings.value[level] ? 'bg-brand-tint font-medium text-brand-text ring-1 ring-inset ring-brand-tintDeep' : 'bg-surface-subtle text-ink-muted2 hover:bg-surface-subtle2'
-  } ${props.editable ? '' : 'cursor-default'}`
+    listings.value[level] ? 'bg-brand-tint font-medium text-brand-text' : 'bg-surface-subtle text-ink-muted2 hover:bg-surface-subtle2'
+  } ${openLevel.value === level ? 'ring-[1.5px] ring-inset ring-ink-700' : listings.value[level] ? 'ring-1 ring-inset ring-brand-tintDeep' : ''} ${props.editable ? '' : 'cursor-default'}`
 const rowClass = computed(() => (props.scroll ? 'flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'flex flex-wrap items-center gap-[3px]'))
 const sideBtn = (on: boolean) =>
   `h-7 w-7 rounded-ctlSm text-[11.5px] font-semibold ${on ? 'bg-brand text-brand-on' : 'border border-line-control bg-surface text-ink-muted'} ${props.editable ? '' : 'cursor-default'}`
 </script>
 
 <template>
-  <div v-if="inline" class="flex flex-col gap-2.5" data-cy="spinal-listings" data-variant="inline">
+  <div v-if="inline" ref="rootEl" class="flex flex-col gap-2.5" data-cy="spinal-listings" data-variant="inline">
     <div v-for="g in GROUPS" :key="g.key" class="flex flex-col gap-1.5">
       <span class="text-[11.5px] text-ink-muted2">{{ g.label }}</span>
       <div :class="rowClass">
@@ -148,12 +174,13 @@ const sideBtn = (on: boolean) =>
           type="button"
           :class="chipClass(level)"
           :aria-pressed="!!listings[level]"
+          :aria-expanded="editable ? openLevel === level : undefined"
           :aria-label="chipTitle(level)"
           :title="chipTitle(level)"
           :disabled="!editable"
           :data-cy="`listing-${level}`"
           :data-side="listings[level] ?? ''"
-          @click="cycle(level)"
+          @click="toggleMenu(level)"
         >{{ chipLabel(level) }}</button>
         <button
           v-if="g.key === 'lumbar'"
@@ -162,6 +189,31 @@ const sideBtn = (on: boolean) =>
           data-cy="listings-extremities"
           @click="showExtremities = !showExtremities"
         >{{ showExtremities ? t('Hide extremities', 'Ocultar extremidades') : t('+ Extremities', '+ Extremidades') }}</button>
+      </div>
+      <div
+        v-if="menuGroup === g.key"
+        role="group"
+        :aria-label="menuName"
+        class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-line bg-surface px-2.5 py-2 shadow-[0_6px_20px_rgba(21,23,30,0.07)]"
+        data-cy="listing-menu"
+        @keydown.esc.stop="closeMenu"
+      >
+        <span class="min-w-[40px] text-[13px] font-semibold text-ink-900">{{ menuName }}</span>
+        <div class="flex rounded-[8px] border border-line-control">
+          <button
+            v-for="(c, i) in menuChoices"
+            :key="c.value"
+            type="button"
+            :class="menuBtn(listings[openLevel!] === c.value, i)"
+            :aria-pressed="listings[openLevel!] === c.value"
+            :aria-label="c.name"
+            :title="c.name"
+            :data-cy="`listing-choice-${c.value}`"
+            @click="choose(c.value)"
+          >{{ c.label }}</button>
+        </div>
+        <button v-if="listings[openLevel!]" type="button" class="h-9 px-1 text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listing-choice-clear" @click="choose(null)">{{ t('Clear', 'Quitar') }}</button>
+        <span v-if="menuBefore" class="ml-auto text-[12px] text-ink-muted2" data-cy="listing-menu-before">{{ t('Last visit', 'Visita anterior') }}: {{ menuBefore }}</span>
       </div>
     </div>
     <div v-if="showExtremities" class="flex flex-col gap-1.5">
@@ -173,13 +225,39 @@ const sideBtn = (on: boolean) =>
           type="button"
           :class="chipClass(level)"
           :aria-pressed="!!listings[level]"
+          :aria-expanded="editable ? openLevel === level : undefined"
           :aria-label="chipTitle(level, extremityName(level))"
           :title="chipTitle(level, extremityName(level))"
           :disabled="!editable"
           :data-cy="`listing-${level}`"
           :data-side="listings[level] ?? ''"
-          @click="cycle(level)"
+          @click="toggleMenu(level)"
         >{{ chipLabel(level, extremityName(level)) }}</button>
+      </div>
+      <div
+        v-if="menuGroup === 'extremities'"
+        role="group"
+        :aria-label="menuName"
+        class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-line bg-surface px-2.5 py-2 shadow-[0_6px_20px_rgba(21,23,30,0.07)]"
+        data-cy="listing-menu"
+        @keydown.esc.stop="closeMenu"
+      >
+        <span class="min-w-[40px] text-[13px] font-semibold text-ink-900">{{ menuName }}</span>
+        <div class="flex rounded-[8px] border border-line-control">
+          <button
+            v-for="(c, i) in menuChoices"
+            :key="c.value"
+            type="button"
+            :class="menuBtn(listings[openLevel!] === c.value, i)"
+            :aria-pressed="listings[openLevel!] === c.value"
+            :aria-label="c.name"
+            :title="c.name"
+            :data-cy="`listing-choice-${c.value}`"
+            @click="choose(c.value)"
+          >{{ c.label }}</button>
+        </div>
+        <button v-if="listings[openLevel!]" type="button" class="h-9 px-1 text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listing-choice-clear" @click="choose(null)">{{ t('Clear', 'Quitar') }}</button>
+        <span v-if="menuBefore" class="ml-auto text-[12px] text-ink-muted2" data-cy="listing-menu-before">{{ t('Last visit', 'Visita anterior') }}: {{ menuBefore }}</span>
       </div>
     </div>
     <p v-if="saveError" role="alert" class="text-[12.5px] text-ink-900">{{ saveError }}</p>
@@ -208,6 +286,7 @@ const sideBtn = (on: boolean) =>
           <button type="button" :class="sideBtn(hasSide(listings, level, 'L'))" :aria-pressed="hasSide(listings, level, 'L')" :aria-label="`${level} ${t('left', 'izquierda')}`" :disabled="!editable" data-cy="listing-L" @click="tap(level, 'L')">{{ letters.L }}</button>
           <span class="w-14 text-center text-[12.5px]" :class="listings[level] === 'X' ? 'font-semibold text-ink-900' : 'font-normal text-ink-800'">{{ level }}</span>
           <button type="button" :class="sideBtn(hasSide(listings, level, 'R'))" :aria-pressed="hasSide(listings, level, 'R')" :aria-label="`${level} ${t('right', 'derecha')}`" :disabled="!editable" data-cy="listing-R" @click="tap(level, 'R')">{{ letters.R }}</button>
+          <button type="button" :class="sideBtn(listings[level] === 'P')" :aria-pressed="listings[level] === 'P'" :aria-label="`${level} ${t('posterior', 'posterior')}`" :disabled="!editable" data-cy="listing-P" @click="tap(level, 'P')">P</button>
           <span v-if="listings[level] === 'X'" class="text-[11px] text-ink-700" data-cy="listing-no-side">{{ t('adjusted, no side', 'ajustado, sin lado') }}</span>
           <span v-if="prevSide(level)" class="text-[11px] text-ink-faint" :title="t('Last visit', 'Visita anterior')" data-cy="listing-prev">{{ t('before', 'antes') }} {{ prevSide(level) }}</span>
         </div>
@@ -221,6 +300,7 @@ const sideBtn = (on: boolean) =>
           <button type="button" :class="sideBtn(hasSide(listings, level, 'L'))" :aria-pressed="hasSide(listings, level, 'L')" :aria-label="`${extremityName(level)} ${t('left', 'izquierda')}`" :disabled="!editable" data-cy="listing-L" @click="tap(level, 'L')">{{ letters.L }}</button>
           <span class="w-20 text-center text-[12.5px]" :class="listings[level] === 'X' ? 'font-semibold text-ink-900' : 'font-normal text-ink-800'">{{ extremityName(level) }}</span>
           <button type="button" :class="sideBtn(hasSide(listings, level, 'R'))" :aria-pressed="hasSide(listings, level, 'R')" :aria-label="`${extremityName(level)} ${t('right', 'derecha')}`" :disabled="!editable" data-cy="listing-R" @click="tap(level, 'R')">{{ letters.R }}</button>
+          <button type="button" :class="sideBtn(listings[level] === 'P')" :aria-pressed="listings[level] === 'P'" :aria-label="`${extremityName(level)} ${t('posterior', 'posterior')}`" :disabled="!editable" data-cy="listing-P" @click="tap(level, 'P')">P</button>
           <span v-if="listings[level] === 'X'" class="text-[11px] text-ink-700" data-cy="listing-no-side">{{ t('adjusted, no side', 'ajustado, sin lado') }}</span>
         </div>
       </div>

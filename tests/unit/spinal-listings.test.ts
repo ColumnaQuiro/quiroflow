@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasSide, listingActionLine, listingSummary, sideLettersFor, noteWithListingLine, splitListingLine, syncListingLine, toggleListing } from '../../utils/spinalListings'
+import { hasSide, listingActionLine, listingSummary, setListing, sideLettersFor, noteWithListingLine, splitListingLine, syncListingLine, toggleListing } from '../../utils/spinalListings'
 
 describe('spinal listings', () => {
   it('toggles a side on and off, and to both', () => {
@@ -24,6 +24,23 @@ describe('spinal listings', () => {
     expect(listingSummary({ C4: 'X' }, (l) => l, sideLettersFor((_en: string, es: string) => es))).toBe('C4')
     expect(listingSummary({ C4: 'Q' } as never)).toBe('')
     expect(hasSide({ C4: 'X' }, 'C4', 'L') || hasSide({ C4: 'X' }, 'C4', 'R')).toBe(false)
+  })
+
+  it('takes posterior as its own choice: it replaces the sides, and a side replaces it', () => {
+    expect(toggleListing({ C5: 'B' }, 'C5', 'P')).toEqual({ C5: 'P' })
+    expect(toggleListing({ C5: 'P' }, 'C5', 'P')).toEqual({})
+    expect(toggleListing({ C5: 'P' }, 'C5', 'L')).toEqual({ C5: 'L' })
+    expect(toggleListing({ C4: 'X' }, 'C4', 'P')).toEqual({ C4: 'P' })
+    expect(hasSide({ C5: 'P' }, 'C5', 'L') || hasSide({ C5: 'P' }, 'C5', 'R')).toBe(false)
+    // P in every language.
+    expect(listingSummary({ T4: 'P', C5: 'R' })).toBe('C5 R · T4 P')
+    expect(listingSummary({ T4: 'P', C5: 'R' }, (l) => l, sideLettersFor((_en: string, es: string) => es))).toBe('C5 D · T4 P')
+  })
+
+  it('sets or clears a segment from the bar of choices', () => {
+    expect(setListing({ C5: 'R' }, 'T4', 'P')).toEqual({ C5: 'R', T4: 'P' })
+    expect(setListing({ C5: 'R' }, 'C5', 'B')).toEqual({ C5: 'B' })
+    expect(setListing({ C5: 'R' }, 'C5', null)).toEqual({})
   })
 
   it('replaces "no side" with the side tapped', () => {

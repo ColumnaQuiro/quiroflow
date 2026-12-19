@@ -6,7 +6,9 @@ import type { NotePhrase, PhraseSection } from '../utils/notePhrases'
 // after a change, so the next note reads the new set.
 
 const phrases = ref<NotePhrase[]>([])
-let loadedFor: string | null = null
+// A ref, not a plain variable: the computed below reads it first, and a
+// plain one would leave that computed blind to the load finishing.
+const loadedFor = ref<string | null>(null)
 let loadedAt = 0
 let pending: Promise<void> | null = null
 const MAX_AGE_MS = 5 * 60 * 1000
@@ -21,7 +23,7 @@ export function useNotePhrases(accountId: () => string | null | undefined) {
   async function load(force = false) {
     const id = accountId()
     if (!id) return
-    if (!force && loadedFor === id && Date.now() - loadedAt < MAX_AGE_MS) return
+    if (!force && loadedFor.value === id && Date.now() - loadedAt < MAX_AGE_MS) return
     if (pending) return pending
     pending = (async () => {
       const { data, error } = await supabase.from('note_phrases').select('id, name, body, section, appointment_type_ids').eq('account_id', id).order('name')
@@ -33,7 +35,7 @@ export function useNotePhrases(accountId: () => string | null | undefined) {
           section: (p.section as PhraseSection | null) ?? null,
           appointment_type_ids: p.appointment_type_ids ?? [],
         }))
-        loadedFor = id
+        loadedFor.value = id
         loadedAt = Date.now()
       }
     })().finally(() => {
@@ -43,5 +45,5 @@ export function useNotePhrases(accountId: () => string | null | undefined) {
   }
 
   watch(accountId, () => void load(), { immediate: true })
-  return { phrases: computed(() => (loadedFor === accountId() ? phrases.value : [])), reload: () => load(true) }
+  return { phrases: computed(() => (loadedFor.value === accountId() ? phrases.value : [])), reload: () => load(true) }
 }

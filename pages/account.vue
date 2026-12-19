@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import type { UiLanguage } from '~/utils/uiLanguage'
 import { hasBusinessHoursConfigured, practitionerHoursAt, type BusinessHours, type LocationHours } from '~/utils/businessHours'
+import { CALENDAR_PALETTE, isPaletteColor } from '~/utils/calendarPalette'
 import { formatTime } from '~/utils/billing'
 
-// "Mi cuenta": the signed-in person's own page. Design: the "QuiroFlow Mi
-// Cuenta" canvas. Four sections in the order they are reached for --
+// "Mi cuenta": the signed-in person's own page. «Lujo y simplicidad», canvas
+// «Ajustes 11» (19 Dec 2026), proposal B: three tabs of hairline rows, the
+// name on the left and the value beside it, help in an «i».
 //
-//   Tú           photo, name, login email (read-only), role and clinics
-//   Tu agenda    practitioners only: calendar colour, their hours, whether
-//                patients can book them online
-//   Idioma       applies at once
-//   Seguridad    password, two-factor, signing out other devices
+//   Tú                 photo, name, login email, role and clinics; Tu agenda
+//                      (practitioners only: calendar colour, hours, online
+//                      booking); Preferencias (language, weekly summary)
+//   Seguridad          password, two-step login, sessions -- and, at the
+//                      end, removing your own access
+//   Asistentes de IA   the assistants connected to QuiroFlow, for a role
+//                      allowed to connect them
 //
-// -- and, set apart below them, removing your own access.
-//
-// One save rule per kind of thing, stated where it applies: name and colour
-// wait for Guardar (a bar appears only once something has changed), the
-// language applies at once, the password has its own small form, and the two
+// Everything saves as it changes, like the rest of Ajustes: the name when the
+// box is left, the colour and the language when chosen. The password is
+// changed in a dialog, two-step login is set up in a side panel, and the two
 // consequential actions ask in an in-app dialog rather than window.confirm().
 //
 // The theme is not here: the switch beside the account menu in the top bar
@@ -26,13 +28,52 @@ const supabase = useSupabaseClient()
 const authPasswordError = useAuthPasswordError()
 const user = useSupabaseUser()
 const store = useAccountStore()
+const route = useRoute()
+const router = useRouter()
+const { can } = usePermission()
+const { preference: langPreference, setPreference: setLangPreference } = useLang()
+const t = useT()
+const { formatLongDate, formatShortDate } = useDates()
+const { showToast } = useToast()
+const twoFactor = useTwoFactor()
+
+// --- Tabs, kept in the address so a link can open Seguridad ------------------
+type Tab = 'you' | 'security' | 'assistants'
+const tabs = computed(() => [
+  { key: 'you' as Tab, label: t('You', 'Tú') },
+  { key: 'security' as Tab, label: t('Security', 'Seguridad') },
+  // Hidden from a role that cannot connect one: nothing there to use.
+  ...(can('ai_assistants') ? [{ key: 'assistants' as Tab, label: t('AI assistants', 'Asistentes de IA') }] : []),
+])
+const tab = computed<Tab>(() => {
+  const asked = route.query.tab
+  return tabs.value.some((x) => x.key === asked) ? (asked as Tab) : 'you'
+})
+function chooseTab(key: Tab) {
+  router.replace({ query: { ...route.query, tab: key === 'you' ? undefined : key } })
+}
+
+// --- Saved as it changes ----------------------------------------------------------
+const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
+async function saveMine(patch: { full_name?: string; color?: string; language_preference?: string }): Promise<boolean> {
+  if (!store.teamMember) return false
+  saveState.value = 'saving'
+  const { error } = await supabase.from('team_members').update(patch).eq('id', store.teamMember.id)
+  if (error) {
+    saveState.value = 'error'
+    showToast(error.message, 'error')
+    return false
+  }
+  if (patch.full_name !== undefined || patch.color !== undefined) invalidateTeamDirectory()
+  saveState.value = 'saved'
+  return true
+}
 
 // The owner's weekly summary (server/utils/weeklyDigest.ts): their own
 // staff_push_preferences row, which the app's Avisos also writes. Only this
 // one column, so the push choices made in the app are left alone.
 const weeklyDigest = ref(true)
 const digestLoading = ref(true)
-const digestError = ref('')
 async function loadDigest() {
   if (!store.teamMember?.id) return
   const { data } = await supabase.from('staff_push_preferences').select('weekly_digest').eq('team_member_id', store.teamMember.id).maybeSingle()
@@ -44,7 +85,7 @@ async function toggleDigest() {
   if (!store.teamMember?.id || !store.accountId) return
   const next = !weeklyDigest.value
   weeklyDigest.value = next
-  digestError.value = ''
+  saveState.value = 'saving'
   const id = store.teamMember.id
   const { data: existing } = await supabase.from('staff_push_preferences').select('team_member_id').eq('team_member_id', id).maybeSingle()
   const { error } = existing
@@ -52,14 +93,12 @@ async function toggleDigest() {
     : await supabase.from('staff_push_preferences').insert({ team_member_id: id, account_id: store.accountId, weekly_digest: next })
   if (error) {
     weeklyDigest.value = !next
-    digestError.value = t('Could not save. Try again.', 'No se ha podido guardar. Inténtalo de nuevo.')
+    saveState.value = 'error'
+    showToast(t('Could not save. Try again.', 'No se ha podido guardar. Inténtalo de nuevo.'), 'error')
+    return
   }
+  saveState.value = 'saved'
 }
-const { preference: langPreference, setPreference: setLangPreference } = useLang()
-const t = useT()
-const { formatLongDate, formatShortDate } = useDates()
-const { showToast } = useToast()
-const twoFactor = useTwoFactor()
 
 // --- What the store does not carry, loaded for this page -----------------------
 interface Me {
@@ -138,48 +177,35 @@ const clinicNames = computed(() => {
   return (mine.length ? mine : store.clinics).map((c) => c.name)
 })
 
-// --- Tú + Tu agenda: edited together, saved together -------------------------
+// --- Tú: name and photo -----------------------------------------------------------
 const fullName = ref('')
 const color = ref('')
-const savedName = ref('')
-const savedColor = ref('')
 watch(
   () => store.teamMember,
   (tm) => {
     if (!tm) return
-    fullName.value = savedName.value = tm.full_name
-    color.value = savedColor.value = tm.color
+    fullName.value = tm.full_name
+    color.value = tm.color
   },
   { immediate: true },
 )
-const dirty = computed(() => fullName.value.trim() !== savedName.value || color.value !== savedColor.value)
-const savingProfile = ref(false)
 
-async function saveProfile() {
-  if (!store.teamMember || !dirty.value) return
+async function saveName() {
+  const tm = store.teamMember
+  if (!tm) return
   const name = fullName.value.trim()
+  if (name === tm.full_name) return
   if (!name) {
     showToast(t('Your name cannot be empty.', 'Tu nombre no puede quedar vacío.'), 'error')
+    fullName.value = tm.full_name
     return
   }
-  savingProfile.value = true
-  const { error } = await supabase.from('team_members').update({ full_name: name, color: color.value }).eq('id', store.teamMember.id)
-  invalidateTeamDirectory()
-  savingProfile.value = false
-  if (error) {
-    showToast(error.message, 'error')
-    return
+  if (await saveMine({ full_name: name })) {
+    tm.full_name = name
+    fullName.value = name
+  } else {
+    fullName.value = tm.full_name
   }
-  store.teamMember.full_name = name
-  store.teamMember.color = color.value
-  savedName.value = name
-  savedColor.value = color.value
-  fullName.value = name
-  showToast(t('Saved', 'Guardado'))
-}
-function discardProfile() {
-  fullName.value = savedName.value
-  color.value = savedColor.value
 }
 
 const initials = computed(
@@ -191,36 +217,62 @@ const initials = computed(
       .map((p) => p[0]?.toUpperCase())
       .join('') || '?',
 )
-const firstName = computed(() => fullName.value.trim().split(/\s+/)[0] ?? '')
+const photo = ref<{ pick: () => void } | null>(null)
 
-// Working hours: this person's own when an owner has set them; otherwise they
-// follow the clinic's, as the calendar does (practitionerWindowsForDay).
-const WEEK: { key: string; en: string; es: string }[] = [
-  { key: 'mon', en: 'Monday', es: 'Lunes' },
-  { key: 'tue', en: 'Tuesday', es: 'Martes' },
-  { key: 'wed', en: 'Wednesday', es: 'Miércoles' },
-  { key: 'thu', en: 'Thursday', es: 'Jueves' },
-  { key: 'fri', en: 'Friday', es: 'Viernes' },
-  { key: 'sat', en: 'Saturday', es: 'Sábado' },
-  { key: 'sun', en: 'Sunday', es: 'Domingo' },
-]
+// --- Tu agenda: colour, hours, online booking -------------------------------------
+// The colour is a dropdown with its dot; the palette opens under it. A preset
+// saves and closes; the system picker of «Personalizado» sends a colour per
+// drag, so those wait for it to settle.
+const colorOpen = ref(false)
+const colorRoot = ref<HTMLElement | null>(null)
+const colorName = computed(() => {
+  const c = CALENDAR_PALETTE.find((p) => p.hex.toLowerCase() === color.value.toLowerCase())
+  return c ? t(c.en, c.es) : t('Custom', 'Personalizado')
+})
+let colorTimer: ReturnType<typeof setTimeout> | undefined
+function chooseColor(value: string) {
+  color.value = value
+  clearTimeout(colorTimer)
+  if (isPaletteColor(value)) {
+    colorOpen.value = false
+    void saveColor()
+  } else {
+    colorTimer = setTimeout(saveColor, 500)
+  }
+}
+async function saveColor() {
+  const tm = store.teamMember
+  if (!tm || color.value === tm.color) return
+  const value = color.value
+  if (await saveMine({ color: value })) tm.color = value
+  else color.value = tm.color
+}
+function onColorPointer(event: PointerEvent) {
+  if (colorOpen.value && !colorRoot.value?.contains(event.target as Node)) colorOpen.value = false
+}
+function onColorKey(event: KeyboardEvent) {
+  if (colorOpen.value && event.key === 'Escape') colorOpen.value = false
+}
+onMounted(() => {
+  document.addEventListener('pointerdown', onColorPointer)
+  document.addEventListener('keydown', onColorKey)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onColorPointer)
+  document.removeEventListener('keydown', onColorKey)
+  clearTimeout(colorTimer)
+  void saveColor()
+})
+
+// Working hours in one line. This person's own when an owner has set them;
+// otherwise they follow the clinic's, as the calendar does
+// (practitionerWindowsForDay).
+const lowercaseDays = computed(() => langPreference.value === 'es' || langPreference.value === 'pt')
 const ownHours = computed(() => hasBusinessHoursConfigured(me.value?.business_hours))
 const hoursSource = computed<BusinessHours | null>(() => (ownHours.value ? (me.value?.business_hours ?? null) : (store.currentClinic?.business_hours ?? null)))
-function rowsOf(hours: BusinessHours | null | undefined) {
-  return WEEK.map((d) => {
-    const windows = hours?.[d.key] ?? []
-    return {
-      key: d.key,
-      day: t(d.en, d.es),
-      // One entry per shift, so a split day wraps between shifts on a phone,
-      // never through the middle of "16:00–21:00".
-      ranges: windows.map(([a, b]) => `${a}–${b}`),
-    }
-  })
-}
-const weekRows = computed(() => rowsOf(hoursSource.value))
+const hoursWords = computed(() => weekHoursInWords(hoursSource.value, t, lowercaseDays.value))
 // Somebody at more than one clinic with a week set for any of them works
-// different hours at each: one week per clinic, read the way booking and the
+// different hours at each: one line per clinic, read the way booking and the
 // calendar read it (practitionerHoursAt). Everybody else sees the one week.
 const hoursPerClinic = computed(() => {
   const mine = store.clinics.filter((c) => myClinicIds.value.includes(c.id))
@@ -228,26 +280,20 @@ const hoursPerClinic = computed(() => {
   return mine.map((c) => ({
     id: c.id,
     name: c.name,
-    rows: rowsOf(practitionerHoursAt(c.id, c.business_hours as BusinessHours | null, me.value?.business_hours, myLocations.value)),
+    words: weekHoursInWords(practitionerHoursAt(c.id, c.business_hours as BusinessHours | null, me.value?.business_hours, myLocations.value), t, lowercaseDays.value),
   }))
 })
-const anyHours = computed(() => hasBusinessHoursConfigured(hoursSource.value))
 
-// --- Idioma: applies at once ------------------------------------------------
+// --- Preferencias: language applies at once ------------------------------------
 const LANGUAGES = UI_LANGUAGES
-const savingLang = ref(false)
 async function chooseLanguage(value: UiLanguage) {
   if (!store.teamMember || langPreference.value === value) return
   const previous = langPreference.value
   setLangPreference(value)
-  savingLang.value = true
-  const { error } = await supabase.from('team_members').update({ language_preference: value }).eq('id', store.teamMember.id)
-  savingLang.value = false
   // The page switched language at once; a refused save switched it back on
   // the next load without a word.
-  if (error) {
+  if (!(await saveMine({ language_preference: value }))) {
     setLangPreference(previous)
-    showToast(error.message, 'error')
     return
   }
   store.teamMember.language_preference = value
@@ -258,10 +304,13 @@ const lastSignIn = computed(() => {
   const at = lastSignInAt.value
   if (!at) return null
   const d = new Date(at)
-  const sameDay = d.toDateString() === new Date().toDateString()
-  return sameDay ? t(`today at ${formatTime(d)}`, `hoy a las ${formatTime(d)}`) : t(`${formatShortDate(d)} at ${formatTime(d)}`, `${formatShortDate(d)} a las ${formatTime(d)}`)
+  const time = formatTime(d)
+  return d.toDateString() === new Date().toDateString()
+    ? t(`Last sign-in today, ${time}`, `Último inicio de sesión hoy, ${time}`)
+    : t(`Last sign-in ${formatShortDate(d)}, ${time}`, `Último inicio de sesión el ${formatShortDate(d)}, ${time}`)
 })
 
+// The password: «Cambiar» opens a dialog with the two fields.
 const passwordOpen = ref(false)
 const newPassword = ref('')
 const confirmPassword = ref('')
@@ -292,8 +341,9 @@ async function changePassword() {
   showToast(t('Password updated.', 'Contraseña actualizada.'))
 }
 
-// Two-factor. Each person sets it up on their own login; a clinic can also
-// require it of everyone (Settings > Team), in which case it stays on here.
+// Two-step login. Each person sets it up on their own login, in a side panel;
+// a clinic can also require it of everyone (Settings > Team), in which case
+// it stays on here.
 const settingUpTwoFactor = ref(false)
 const confirmingTwoFactorOff = ref(false)
 const removingTwoFactor = ref(false)
@@ -359,362 +409,304 @@ async function deleteAccount() {
   await navigateTo('/login')
 }
 
-const sections = computed(() => [
-  { id: 'tu', label: t('You', 'Tú') },
-  ...(isPractitioner.value ? [{ id: 'agenda', label: t('Your schedule', 'Tu agenda') }] : []),
-  { id: 'idioma', label: t('Language', 'Idioma') },
-  { id: 'seguridad', label: t('Security', 'Seguridad') },
-  { id: 'asistentes', label: t('AI assistants', 'Asistentes de IA') },
-  { id: 'acceso', label: t('Remove my access', 'Eliminar mi acceso') },
-])
-const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acceso'))
+const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2'
+const labelCol = 'flex w-[220px] shrink-0 items-center gap-1 text-[14.5px] text-ink-900 max-sm:w-full'
+const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
+const hint = 'text-[14px] text-ink-500'
+const value = 'min-w-0 flex-1 text-[14.5px] text-ink-900'
+const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
+const quietBtn = 'inline-flex h-[34px] shrink-0 items-center rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:cursor-not-allowed disabled:hover:bg-transparent touch:h-11'
+const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted'
 </script>
 
 <template>
   <div class="flex h-full flex-col" data-cy="account-page" :data-ready="ready ? 'true' : 'false'">
     <UiPageHeader :title="t('My account', 'Mi cuenta')" />
-    <div class="flex-1 overflow-y-auto bg-surface-page">
-      <div class="mx-auto flex max-w-[1000px] gap-10 px-4 pb-32 pt-5 sm:px-6 lg:pt-8">
-        <!-- Section index: a column of anchors on a wide screen -->
-        <nav :aria-label="t('Sections', 'Secciones')" class="sticky top-8 hidden h-fit w-[200px] shrink-0 flex-col gap-0.5 lg:flex">
-          <a
-            v-for="s in sections"
-            :key="s.id"
-            :href="`#${s.id}`"
-            class="flex min-h-10 items-center rounded-ctl px-3 text-[14px] font-normal hover:bg-surface-subtle"
-            :class="s.id === 'acceso' ? 'text-danger-text' : 'text-ink-500'"
-          >
-            {{ s.label }}
-          </a>
+    <div class="flex-1 overflow-y-auto bg-surface">
+      <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+        <!-- The tabs, drawn as the Ajustes pages draw their group -->
+        <nav :aria-label="t('My account', 'Mi cuenta')" class="-mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
+          <div role="tablist" class="flex min-w-max gap-7 border-b border-line-divider">
+            <button
+              v-for="x in tabs"
+              :key="x.key"
+              type="button"
+              role="tab"
+              :aria-selected="tab === x.key"
+              :data-cy="`account-tab-${x.key}`"
+              class="relative -mb-px whitespace-nowrap border-b-2 pb-3 pt-1 text-[14px] transition-colors touch:pb-4"
+              :class="tab === x.key ? 'border-ink-900 font-medium text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-900'"
+              @click="chooseTab(x.key)"
+            >
+              {{ x.label }}
+            </button>
+          </div>
         </nav>
 
-        <main class="flex min-w-0 max-w-[720px] flex-1 flex-col gap-4 lg:gap-6">
-          <p class="text-[13px] text-ink-muted">{{ t('Your details, your preferences and your access. They only affect you.', 'Tus datos, tus preferencias y tu acceso. Solo te afectan a ti.') }}</p>
+        <div role="tabpanel" class="flex min-w-0 max-w-[760px] flex-1 flex-col gap-9">
+          <header class="flex items-center gap-1">
+            <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('My account', 'Mi cuenta') }}</h2>
+            <UiInfoTip :text="t('Your details, your preferences and your access. They only affect you.', 'Tus datos, tus preferencias y tu acceso. Solo te afectan a ti.')" />
+          </header>
 
-          <!-- On a phone: the same anchors as chips -->
-          <nav :aria-label="t('Sections', 'Secciones')" class="-mx-4 flex gap-1.5 overflow-x-auto px-4 lg:hidden">
-            <a v-for="s in phoneSections" :key="s.id" :href="`#${s.id}`" class="flex h-9 shrink-0 items-center rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700">
-              {{ s.label }}
-            </a>
-          </nav>
-
-          <!-- 1. Tú -->
-          <section id="tu" aria-labelledby="h-tu" data-cy="account-you" class="flex scroll-mt-6 flex-col gap-5 rounded-card border border-line bg-surface p-4 sm:p-6">
-            <div>
-              <h2 id="h-tu" class="text-[16px] font-semibold text-ink-900">{{ t('You', 'Tú') }}</h2>
-              <p class="mt-1 text-[13px] text-ink-muted">{{ t('How the rest of the team sees you, and patients if they book with you.', 'Cómo te ve el resto del equipo, y los pacientes si reservan contigo.') }}</p>
-            </div>
-            <div v-if="store.teamMember" class="flex items-center gap-4">
-              <SettingsTeamMemberPhotoUpload
-                :account-id="store.accountId!"
-                :team-member-id="store.teamMember.id"
-                :photo-storage-path="store.teamMember.photo_storage_path"
-                :initials="initials"
-                :color="color"
-                :size="72"
-                @uploaded="store.load()"
-                @failed="(m) => showToast(t(`Could not change your photo: ${m}`, `No se pudo cambiar tu foto: ${m}`), 'error', 8000)"
-              />
-              <p class="text-[12.5px] text-ink-muted">{{ t('Tap your photo to change it. It shows in the sidebar and, if you see patients, on online booking.', 'Toca tu foto para cambiarla. Sale en la barra lateral y, si atiendes citas, en la reserva online.') }}</p>
-            </div>
-            <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-              {{ t('Full name', 'Nombre completo') }}
-              <input
-                v-model="fullName"
-                data-cy="account-name"
-                type="text"
-                autocomplete="name"
-                class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-              />
-            </label>
-            <div class="flex flex-col gap-1.5">
-              <span class="text-[13px] font-normal text-ink-700">{{ t('Login email', 'Correo de acceso') }}</span>
-              <div class="flex min-h-9 touch:min-h-11 items-center gap-2.5 rounded-ctl border border-line bg-surface-subtle px-3" data-cy="account-email">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-                <span class="min-w-0 break-all text-[15px] text-ink-900">{{ user?.email }}</span>
-              </div>
-              <span class="text-[12px] text-ink-muted">
-                {{ t("It's what you sign in with, so it isn't changed here. To change it, write to", 'Es tu usuario para entrar, así que no se cambia desde aquí. Para cambiarlo, escribe a') }}
-                <a href="mailto:hola@quiroflow.com" class="font-normal text-brand-text underline">hola@quiroflow.com</a>.
-              </span>
-            </div>
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div class="flex flex-col gap-1.5">
-                <span class="text-[13px] font-normal text-ink-700">{{ t('Role', 'Rol') }}</span>
-                <UiPill tone="brand" class="self-start" data-cy="account-role">{{ roleLabel }}</UiPill>
-              </div>
-              <div class="flex flex-col gap-1.5">
-                <span class="text-[13px] font-normal text-ink-700">{{ clinicNames.length === 1 ? t('Clinic', 'Clínica') : t('Clinics', 'Clínicas') }}</span>
-                <span class="flex flex-wrap gap-1.5" data-cy="account-clinics">
-                  <UiPill v-for="c in clinicNames" :key="c">{{ c }}</UiPill>
-                </span>
-              </div>
-            </div>
-            <p class="-mt-2 text-[12px] text-ink-muted">{{ t('An owner assigns your role and clinics, in Settings › Team.', 'Tu rol y tus clínicas los asigna una persona propietaria en Ajustes › Equipo.') }}</p>
-          </section>
-
-          <!-- 2. Tu agenda: practitioners only -->
-          <section v-if="isPractitioner" id="agenda" aria-labelledby="h-agenda" data-cy="account-schedule" class="flex scroll-mt-6 flex-col gap-5 rounded-card border border-line bg-surface p-4 sm:p-6">
-            <div>
-              <h2 id="h-agenda" class="text-[16px] font-semibold text-ink-900">{{ t('Your schedule', 'Tu agenda') }}</h2>
-              <p class="mt-1 text-[13px] text-ink-muted">{{ t('How you show on the calendar, and when you can be booked.', 'Cómo apareces en el calendario y cuándo se te puede reservar.') }}</p>
-            </div>
-
-            <fieldset class="flex flex-col gap-3">
-              <legend class="mb-2 text-[13px] font-semibold text-ink-700">{{ t('Your colour on the calendar', 'Tu color en el calendario') }}</legend>
-              <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
-                <div class="self-start" data-cy="account-palette">
-                  <CalendarColorPicker v-model="color" :label="t('Colour', 'Color')" />
-                </div>
-                <div class="flex flex-1 flex-col gap-1.5" aria-hidden="true">
-                  <span class="text-[12px] text-ink-muted">{{ t('How it looks on the calendar', 'Así se ve en el calendario') }}</span>
-                  <span class="flex h-8 items-center gap-1.5 self-start rounded-ctl border border-line-control pl-2 pr-3 text-[13px] font-normal text-ink-900">
-                    <span class="h-2.5 w-2.5 rounded-full" :style="{ background: color }" />{{ firstName }}
+          <!-- ── Tú ─────────────────────────────────────────────── -->
+          <template v-if="tab === 'you'">
+            <section aria-labelledby="h-tu" data-cy="account-you">
+              <h3 id="h-tu" :class="group">{{ t('You', 'Tú') }}</h3>
+              <div class="border-b border-line-row">
+                <div :class="row">
+                  <span :class="labelCol">
+                    {{ t('Photo', 'Foto') }}
+                    <UiInfoTip :text="t('It shows in the sidebar and, if you see patients, on online booking.', 'Sale en la barra lateral y, si atiendes citas, en la reserva online.')" />
                   </span>
-                  <span
-                    class="flex flex-col gap-0.5 rounded-ctlSm px-2.5 py-2"
-                    :style="{ background: `color-mix(in srgb, ${color} 16%, rgb(var(--color-surface)))`, border: `1px solid color-mix(in srgb, ${color} 50%, rgb(var(--color-surface)))` }"
-                  >
-                    <strong class="text-[13px] text-ink-900">{{ t('Your next patient', 'Tu próximo paciente') }}</strong>
-                    <span class="text-[12px] text-ink-muted">18:00 · {{ firstName }}</span>
+                  <span v-if="store.teamMember" class="flex flex-1 items-center gap-2">
+                    <SettingsTeamMemberPhotoUpload
+                      ref="photo"
+                      :account-id="store.accountId!"
+                      :team-member-id="store.teamMember.id"
+                      :photo-storage-path="store.teamMember.photo_storage_path"
+                      :initials="initials"
+                      :color="color"
+                      :size="40"
+                      @uploaded="store.load()"
+                      @failed="(m) => showToast(t(`Could not change your photo: ${m}`, `No se pudo cambiar tu foto: ${m}`), 'error', 8000)"
+                    />
+                    <button type="button" :class="quietBtn" data-cy="account-photo-change" @click="photo?.pick()">{{ t('Change', 'Cambiar') }}</button>
+                  </span>
+                </div>
+                <div :class="row">
+                  <label for="account-name" :class="labelCol">{{ t('Name', 'Nombre') }}</label>
+                  <span class="min-w-0 flex-1">
+                    <input id="account-name" v-model="fullName" data-cy="account-name" type="text" autocomplete="name" :class="inputClass" class="max-w-[320px]" @change="saveName" />
+                  </span>
+                </div>
+                <div :class="row">
+                  <span :class="labelCol">
+                    {{ t('Login email', 'Correo de acceso') }}
+                    <UiInfoTip :text="t(`It's what you sign in with, so it isn't changed here. To change it, write to hola@quiroflow.com.`, 'Es tu usuario para entrar, así que no se cambia aquí. Para cambiarlo, escribe a hola@quiroflow.com.')" />
+                  </span>
+                  <span :class="value" class="break-all" data-cy="account-email">{{ user?.email }}</span>
+                </div>
+                <div :class="row">
+                  <span :class="labelCol">
+                    {{ t('Role and clinics', 'Rol y clínicas') }}
+                    <UiInfoTip :text="t('An owner assigns them in Settings › Team.', 'Los asigna una persona propietaria en Ajustes › Equipo.')" />
+                  </span>
+                  <span :class="value">
+                    <span data-cy="account-role">{{ roleLabel }}</span>
+                    <span :class="hint" data-cy="account-clinics"><span v-for="c in clinicNames" :key="c"> · {{ c }}</span></span>
                   </span>
                 </div>
               </div>
-            </fieldset>
+            </section>
 
-            <div class="flex flex-col gap-2" data-cy="account-hours">
-              <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span class="text-[13px] font-normal text-ink-700">{{ t('Your hours', 'Tu horario') }}</span>
-                <span class="text-[12px] text-ink-muted">{{ t('An owner changes them in Settings › Team', 'Lo cambia una persona propietaria en Ajustes › Equipo') }}</span>
-              </div>
-              <template v-if="hoursPerClinic.length">
-                <div v-for="c in hoursPerClinic" :key="c.id" class="flex flex-col gap-1.5" data-cy="account-hours-clinic">
-                  <span class="text-[12.5px] font-normal text-ink-700">{{ c.name }}</span>
-                  <div class="overflow-hidden rounded-ctl border border-line">
-                    <div v-for="(r, i) in c.rows" :key="r.key" class="flex items-center gap-3 px-3.5 py-2 text-[13.5px]" :class="i ? 'border-t border-line-divider' : ''" :data-cy="`account-hours-${r.key}`">
-                      <span class="w-[90px] shrink-0 font-normal text-ink-900">{{ r.day }}</span>
-                      <span v-if="r.ranges.length" class="flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums text-[12.5px] text-ink-700">
-                        <span v-for="range in r.ranges" :key="range" class="whitespace-nowrap">{{ range }}</span>
-                      </span>
-                      <span v-else class="text-[13px] text-ink-faint">{{ t('Not working', 'No trabaja') }}</span>
+            <section v-if="isPractitioner" aria-labelledby="h-agenda" data-cy="account-schedule">
+              <h3 id="h-agenda" :class="group">
+                {{ t('Your schedule', 'Tu agenda') }}
+                <UiInfoTip :text="t('Only if you see patients. How you show on the calendar and when you can be booked.', 'Solo si atiendes citas. Cómo apareces en el calendario y cuándo se te puede reservar.')" />
+              </h3>
+              <div class="border-b border-line-row">
+                <div :class="row">
+                  <span :class="labelCol">{{ t('Colour on the calendar', 'Color en el calendario') }}</span>
+                  <span ref="colorRoot" class="relative min-w-0 flex-1">
+                    <button
+                      type="button"
+                      :class="inputClass"
+                      class="relative flex max-w-[220px] items-center gap-2 pr-8 text-left"
+                      :aria-expanded="colorOpen"
+                      aria-haspopup="dialog"
+                      data-cy="account-color"
+                      @click="colorOpen = !colorOpen"
+                    >
+                      <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: color }" aria-hidden="true" />
+                      <span class="truncate" data-cy="account-color-name">{{ colorName }}</span>
+                      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" :class="chevron"><path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    </button>
+                    <div v-if="colorOpen" class="absolute left-0 top-full z-20 mt-1 rounded-card border border-line bg-surface p-3 shadow-popover" data-cy="account-palette">
+                      <CalendarColorPicker :model-value="color" :label="t('Colour on the calendar', 'Color en el calendario')" @update:model-value="chooseColor" />
                     </div>
-                  </div>
+                  </span>
                 </div>
-              </template>
-              <template v-else>
-                <p v-if="!ownHours" class="text-[12.5px] text-ink-muted">
-                  {{ anyHours ? t("You follow the clinic's hours:", 'Sigues el horario de la clínica:') : t('No hours set yet, for you or the clinic.', 'Aún no hay horario, ni tuyo ni de la clínica.') }}
-                </p>
-                <div v-if="anyHours" class="overflow-hidden rounded-ctl border border-line">
-                  <div v-for="(r, i) in weekRows" :key="r.key" class="flex items-center gap-3 px-3.5 py-2 text-[13.5px]" :class="i ? 'border-t border-line-divider' : ''">
-                    <span class="w-[90px] shrink-0 font-normal text-ink-900">{{ r.day }}</span>
-                    <span v-if="r.ranges.length" class="flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums text-[12.5px] text-ink-700">
-                      <span v-for="range in r.ranges" :key="range" class="whitespace-nowrap">{{ range }}</span>
+                <div :class="row">
+                  <span :class="labelCol">
+                    {{ t('Hours', 'Horario') }}
+                    <UiInfoTip :text="t('An owner changes it in Settings › Team.', 'Lo cambia una persona propietaria en Ajustes › Equipo.')" />
+                  </span>
+                  <span :class="value" class="flex flex-col gap-1" data-cy="account-hours">
+                    <template v-if="hoursPerClinic.length">
+                      <span v-for="c in hoursPerClinic" :key="c.id" data-cy="account-hours-clinic">
+                        <span :class="hint">{{ c.name }} · </span>{{ c.words || t('Not working', 'No trabaja') }}
+                      </span>
+                    </template>
+                    <span v-else-if="hoursWords">
+                      {{ hoursWords }}<span v-if="!ownHours" :class="hint"> · {{ t("the clinic's hours", 'el horario de la clínica') }}</span>
                     </span>
-                    <span v-else class="text-[13px] text-ink-faint">{{ t('Not working', 'No trabaja') }}</span>
-                  </div>
+                    <span v-else :class="hint">{{ t('No hours set yet, for you or the clinic.', 'Aún no hay horario, ni tuyo ni de la clínica.') }}</span>
+                  </span>
                 </div>
-              </template>
-            </div>
-
-            <div
-              class="flex items-center gap-3 rounded-ctl border px-3.5 py-3 text-[13.5px]"
-              :class="me?.online_booking_enabled ? 'border-success-border bg-success-bg' : 'border-line bg-surface-subtle'"
-              data-cy="account-online-booking"
-            >
-              <template v-if="me?.online_booking_enabled">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-success-text" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
-                <span><strong class="text-success-text">{{ t('Patients can book you online', 'Los pacientes pueden reservarte online') }}</strong><span class="text-ink-500">{{ ' ' + t('within your hours.', 'en tu horario.') }}</span></span>
-              </template>
-              <span v-else class="text-ink-500">{{ t("Patients can't book you online. An owner turns it on in Settings › Team.", 'Los pacientes no pueden reservarte online. Lo activa una persona propietaria en Ajustes › Equipo.') }}</span>
-            </div>
-          </section>
-
-          <!-- 3. Idioma -->
-          <section id="idioma" aria-labelledby="h-idioma" class="flex scroll-mt-6 flex-col gap-4 rounded-card border border-line bg-surface p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-6">
-            <div class="flex-1">
-              <h2 id="h-idioma" class="text-[16px] font-semibold text-ink-900">{{ t('Language', 'Idioma') }}</h2>
-              <p class="mt-1 text-[13px] text-ink-muted">{{ t('Applies at once, and only to you.', 'Se aplica al momento y solo a ti.') }}</p>
-            </div>
-            <div role="radiogroup" aria-labelledby="h-idioma" class="grid grid-cols-2 gap-0.5 rounded-ctl bg-chip-bg p-[3px] min-[480px]:flex sm:w-[360px]" data-cy="account-language">
-              <button
-                v-for="opt in LANGUAGES"
-                :key="opt.value"
-                type="button"
-                role="radio"
-                :aria-checked="langPreference === opt.value"
-                :disabled="savingLang"
-                :lang="opt.value"
-                :data-lang="opt.value"
-                class="h-8 touch:h-10 flex-1 whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-normal"
-                :class="langPreference === opt.value ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
-                @click="chooseLanguage(opt.value)"
-              >
-                {{ opt.label }}
-              </button>
-            </div>
-          </section>
-
-          <!-- Owners: the Monday summary of last week, by email (and push in
-          the app, where Avisos has the same switch). -->
-          <section v-if="store.isOwner" id="resumen" aria-labelledby="h-resumen" class="flex scroll-mt-6 items-center gap-4 rounded-card border border-line bg-surface p-4 sm:gap-6 sm:p-6" data-cy="account-weekly-digest">
-            <div class="flex-1">
-              <h2 id="h-resumen" class="text-[16px] font-semibold text-ink-900">{{ t('Weekly summary', 'Resumen semanal') }}</h2>
-              <p class="mt-1 text-[13px] text-ink-muted">{{ t("Every Monday at 8:00, last week's takings and payments, visits, no-shows and new patients, by email.", 'Cada lunes a las 8:00, lo cobrado y los pagos, las visitas, quién no vino y los pacientes nuevos de la semana pasada, por email.') }}</p>
-              <p v-if="digestError" role="alert" class="mt-1 text-[12.5px] text-danger-text">{{ digestError }}</p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              data-cy="account-weekly-digest-toggle"
-              :aria-checked="weeklyDigest"
-              aria-labelledby="h-resumen"
-              :disabled="digestLoading"
-              class="relative h-[26px] w-11 shrink-0 rounded-full disabled:opacity-50"
-              :class="weeklyDigest ? 'bg-brand' : 'bg-toggle-off'"
-              @click="toggleDigest"
-            >
-              <span class="absolute top-[3px] h-5 w-5 rounded-full bg-surface shadow-card left-[3px] transition-transform" :class="weeklyDigest ? 'translate-x-[18px]' : 'translate-x-0'" />
-            </button>
-          </section>
-
-          <!-- 4. Seguridad -->
-          <section id="seguridad" aria-labelledby="h-seg" class="flex scroll-mt-6 flex-col rounded-card border border-line bg-surface">
-            <div class="px-4 pb-2 pt-4 sm:px-6 sm:pt-6">
-              <h2 id="h-seg" class="text-[16px] font-semibold text-ink-900">{{ t('Security', 'Seguridad') }}</h2>
-              <p v-if="lastSignIn" class="mt-1 text-[13px] text-ink-muted" data-cy="account-last-sign-in">{{ t('Last sign-in:', 'Último inicio de sesión:') }} {{ lastSignIn }}.</p>
-            </div>
-
-            <!-- Password -->
-            <div class="flex flex-col gap-3.5 border-t border-line-divider px-4 py-4 sm:px-6">
-              <div class="flex items-center gap-3">
-                <div class="flex-1">
-                  <p class="text-[14px] font-semibold text-ink-900">{{ t('Password', 'Contraseña') }}</p>
-                  <p class="text-[12.5px] text-ink-muted">{{ t('At least 8 characters, and not one that has appeared in known breaches.', 'Al menos 8 caracteres, y que no aparezca en filtraciones conocidas.') }}</p>
+                <div :class="row">
+                  <span :class="labelCol">
+                    {{ t('Online booking', 'Reserva online') }}
+                    <UiInfoTip :text="t('An owner turns it on or off in Settings › Team.', 'Lo enciende o apaga una persona propietaria en Ajustes › Equipo.')" />
+                  </span>
+                  <span class="flex min-w-0 flex-1 items-center gap-2 text-[14.5px]" data-cy="account-online-booking" :data-on="me?.online_booking_enabled ? 'true' : 'false'">
+                    <span class="h-[7px] w-[7px] shrink-0 rounded-full" :class="me?.online_booking_enabled ? 'bg-ink-900' : 'bg-ink-faint3'" aria-hidden="true" />
+                    <span :class="me?.online_booking_enabled ? 'text-ink-900' : 'text-ink-500'">
+                      {{ me?.online_booking_enabled ? t('Patients can book you online, within your hours', 'Pueden reservarte online, en tu horario') : t("Patients can't book you online", 'No pueden reservarte online') }}
+                    </span>
+                  </span>
                 </div>
-                <UiBtn class="shrink-0" v-if="!passwordOpen" data-cy="account-password-open" @click="passwordOpen = true">
-                  {{ t('Change…', 'Cambiar…') }}
-                </UiBtn>
               </div>
-              <form v-if="passwordOpen" class="grid grid-cols-1 gap-3 sm:grid-cols-2" data-cy="account-password-form" @submit.prevent="changePassword">
-                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                  {{ t('New password', 'Nueva contraseña') }}
-                  <input v-model="newPassword" data-cy="account-new-password" type="password" autocomplete="new-password" required minlength="8" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
-                </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                  {{ t('Repeat it', 'Repítela') }}
-                  <input v-model="confirmPassword" data-cy="account-confirm-password" type="password" autocomplete="new-password" required minlength="8" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
-                </label>
-                <p v-if="confirmPassword" class="text-[12.5px] sm:col-span-2" :class="passwordsMatch ? 'text-success-text' : 'text-warning-text'">
-                  {{ passwordsMatch ? t('They match', 'Coinciden') : t("They don't match yet", 'Aún no coinciden') }}
-                </p>
-                <div class="flex gap-2 sm:col-span-2">
-                  <UiBtn type="submit" variant="primary" data-cy="account-password-submit" :disabled="savingPassword">{{ savingPassword ? t('Saving…', 'Guardando…') : t('Change password', 'Cambiar contraseña') }}</UiBtn>
-                  <UiBtn type="button" variant="secondary" @click="closePassword">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-                </div>
-              </form>
-            </div>
+            </section>
 
-            <!-- Two-factor -->
-            <div class="flex flex-col gap-3 border-t border-line-divider px-4 py-4 sm:px-6" data-testid="two-factor-card">
-              <div class="flex items-center gap-3">
-                <div class="flex-1">
-                  <p class="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-ink-900">
+            <section aria-labelledby="h-prefs">
+              <h3 id="h-prefs" :class="group">{{ t('Preferences', 'Preferencias') }}</h3>
+              <div class="border-b border-line-row">
+                <div :class="row">
+                  <span :class="labelCol">
+                    <label for="account-language">{{ t('Language', 'Idioma') }}</label>
+                    <UiInfoTip :text="t('Applies at once, and only to you.', 'Se aplica al momento y solo a ti.')" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <select
+                      id="account-language"
+                      :value="langPreference"
+                      data-cy="account-language"
+                      :class="inputClass"
+                      class="max-w-[220px]"
+                      @change="chooseLanguage(($event.target as HTMLSelectElement).value as UiLanguage)"
+                    >
+                      <option v-for="opt in LANGUAGES" :key="opt.value" :value="opt.value" :lang="opt.value">{{ opt.label }}</option>
+                    </select>
+                  </span>
+                </div>
+                <div v-if="store.isOwner" :class="row" data-cy="account-weekly-digest">
+                  <span :class="labelCol">
+                    <span id="account-digest-label">{{ t('Weekly summary', 'Resumen semanal') }}</span>
+                    <UiInfoTip :text="t(`Last week's takings and payments, visits, no-shows and new patients.`, 'Lo cobrado y los pagos, las visitas, quién no vino y los pacientes nuevos de la semana pasada.')" />
+                  </span>
+                  <span class="flex min-w-0 flex-1 items-center gap-3">
+                    <button
+                      type="button"
+                      role="switch"
+                      data-cy="account-weekly-digest-toggle"
+                      :aria-checked="weeklyDigest"
+                      aria-labelledby="account-digest-label"
+                      :disabled="digestLoading"
+                      class="relative h-[26px] w-11 shrink-0 rounded-full disabled:opacity-50"
+                      :class="weeklyDigest ? 'bg-ink-900' : 'bg-toggle-off'"
+                      @click="toggleDigest"
+                    >
+                      <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="weeklyDigest ? 'translate-x-[18px]' : 'translate-x-0'" />
+                    </button>
+                    <span :class="hint">{{ t('Every Monday at 8:00, by email', 'Cada lunes a las 8:00, por correo') }}</span>
+                  </span>
+                </div>
+              </div>
+            </section>
+          </template>
+
+          <!-- ── Seguridad ──────────────────────────────────────── -->
+          <template v-else-if="tab === 'security'">
+            <section aria-labelledby="h-seg" data-cy="account-security">
+              <h3 id="h-seg" :class="group">{{ t('Security', 'Seguridad') }}</h3>
+              <div class="border-b border-line-row">
+                <div :class="row">
+                  <span :class="labelCol">
+                    {{ t('Password', 'Contraseña') }}
+                    <UiInfoTip :text="t('At least 8 characters, and not one that has appeared in known breaches.', 'Al menos 8 caracteres, y que no aparezca en filtraciones conocidas.')" />
+                  </span>
+                  <span class="flex min-w-0 flex-1 items-center gap-3">
+                    <span class="flex-1 tracking-[.2em] text-ink-900" aria-hidden="true">••••••••</span>
+                    <button type="button" :class="quietBtn" data-cy="account-password-open" @click="passwordOpen = true">{{ t('Change', 'Cambiar') }}</button>
+                  </span>
+                </div>
+
+                <div :class="row" data-testid="two-factor-card" :data-on="twoFactorEnabled === null ? undefined : twoFactorEnabled ? 'true' : 'false'">
+                  <span :class="labelCol">
                     {{ t('Two-factor authentication', 'Verificación en dos pasos') }}
-                    <UiPill v-if="twoFactorEnabled" tone="success">{{ t('On', 'Activada') }}</UiPill>
-                    <UiPill v-else-if="twoFactorEnabled === false" tone="neutral">{{ t('Off', 'Desactivada') }}</UiPill>
-                    <UiSkeleton v-else class="h-5 w-20 rounded-pill" />
-                  </p>
-                  <UiSkeleton v-if="twoFactorEnabled === null" class="mt-1.5 h-3.5 w-full max-w-[360px] rounded-ctlSm" />
-                  <p v-if="twoFactorEnabled && twoFactorSince" class="text-[12.5px] text-ink-muted">
-                    {{ t(`With an authenticator app since ${formatLongDate(twoFactorSince)}.`, `Con una app de autenticación desde el ${formatLongDate(twoFactorSince)}.`) }}
-                  </p>
-                  <p v-else-if="twoFactorEnabled === false" class="text-[12.5px] text-ink-muted">
-                    {{ t('Ask for a 6-digit code from an authenticator app on your phone every time you sign in, so a stolen password is not enough on its own.', 'Pide un código de 6 dígitos de una app de autenticación en tu móvil cada vez que inicias sesión, para que una contraseña robada no baste por sí sola.') }}
-                  </p>
-                  <p v-if="twoFactorEnabled && store.requireTwoFactor" class="text-[12.5px] text-ink-500">
-                    {{ t('Your clinic requires two-factor authentication, so it stays on.', 'Tu clínica exige la verificación en dos pasos, así que permanece activada.') }}
-                  </p>
+                    <UiInfoTip :text="t('Asks for a 6-digit code from an authenticator app every time you sign in, so a stolen password is not enough.', 'Pide un código de 6 dígitos de una app de autenticación cada vez que inicias sesión, para que una contraseña robada no baste.')" />
+                  </span>
+                  <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                    <UiSkeleton v-if="twoFactorEnabled === null" class="h-4 w-28 rounded-ctlSm" />
+                    <span v-else class="flex flex-1 items-center gap-2 text-[14.5px]" data-cy="account-two-factor-status">
+                      <span class="h-[7px] w-[7px] shrink-0 rounded-full" :class="twoFactorEnabled ? 'bg-ink-900' : 'bg-ink-faint3'" aria-hidden="true" />
+                      <span v-if="twoFactorEnabled" class="text-ink-900">
+                        {{ twoFactorSince ? t(`On since ${formatLongDate(twoFactorSince)}`, `Activada desde el ${formatLongDate(twoFactorSince)}`) : t('On', 'Activada') }}
+                      </span>
+                      <span v-else class="text-ink-500">{{ t('Off', 'Desactivada') }}</span>
+                    </span>
+                    <span v-if="twoFactorEnabled && store.requireTwoFactor" :class="hint" data-cy="account-two-factor-required">{{ t('Your clinic requires it', 'Tu clínica la exige') }}</span>
+                    <button v-else-if="twoFactorEnabled" type="button" :class="quietBtn" data-cy="account-two-factor-off" @click="confirmingTwoFactorOff = true">{{ t('Turn off', 'Desactivar') }}</button>
+                    <UiBtn v-else-if="twoFactorEnabled === false" data-cy="account-two-factor-on" @click="settingUpTwoFactor = true">{{ t('Turn on', 'Activar') }}</UiBtn>
+                  </span>
                 </div>
-                <UiBtn
-                  v-if="twoFactorEnabled && !store.requireTwoFactor && !settingUpTwoFactor"
-                  data-cy="account-two-factor-off"
-                  class="shrink-0"
-                  @click="confirmingTwoFactorOff = true"
+
+                <div :class="row">
+                  <span :class="labelCol">
+                    {{ t('Sessions', 'Sesiones') }}
+                    <UiInfoTip :text="t('Left yourself signed in on the front-desk iPad? Sign out everywhere except here.', '¿Dejaste la sesión abierta en el iPad de recepción? Ciérrala en todos menos en este.')" />
+                  </span>
+                  <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span class="flex-1 text-[14.5px] text-ink-900" data-cy="account-last-sign-in">{{ lastSignIn }}</span>
+                    <button type="button" :class="quietBtn" data-cy="account-sign-out-others" :disabled="signingOutOthers || signedOutOthers" @click="signOutOthers">
+                      {{ signedOutOthers ? t('Signed out', 'Sesiones cerradas') : signingOutOthers ? t('Signing out…', 'Cerrando…') : t('Sign out the others', 'Cerrar las demás') }}
+                    </button>
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            <!-- Removing your own access: a red link at the end, asked in a dialog -->
+            <section :aria-label="t('Remove my access', 'Eliminar mi acceso')" data-cy="account-remove-access" class="flex flex-col gap-2">
+              <span class="flex items-center gap-1">
+                <button
+                  type="button"
+                  data-cy="account-remove-access-open"
+                  :disabled="soleOwner"
+                  class="text-[14px] text-danger-text hover:underline disabled:cursor-not-allowed disabled:text-ink-faint disabled:no-underline"
+                  @click="confirmingDelete = true"
                 >
-                  {{ t('Turn off…', 'Desactivar…') }}
-                </UiBtn>
-                <UiBtn v-else-if="twoFactorEnabled === false && !settingUpTwoFactor" type="button" variant="primary" class="shrink-0" @click="settingUpTwoFactor = true">
-                  {{ t('Set up two-factor', 'Configurar verificación en dos pasos') }}
-                </UiBtn>
-              </div>
-              <AuthTwoFactorEnroll v-if="settingUpTwoFactor" @enabled="onTwoFactorEnabled" @cancel="settingUpTwoFactor = false" />
-            </div>
-
-            <!-- Other devices -->
-            <div class="flex flex-col gap-3 border-t border-line-divider px-4 pb-5 pt-4 sm:flex-row sm:items-center sm:px-6">
-              <div class="flex-1">
-                <p class="text-[14px] font-semibold text-ink-900">{{ t('Other devices', 'Otros dispositivos') }}</p>
-                <p class="text-[12.5px] text-ink-muted">{{ t('Left yourself signed in on the front-desk iPad? Sign out everywhere except here.', '¿Dejaste la sesión abierta en el iPad de recepción? Ciérrala en todos menos en este.') }}</p>
-              </div>
-              <button
-                type="button"
-                data-cy="account-sign-out-others"
-                :disabled="signingOutOthers || signedOutOthers"
-                class="h-9 touch:h-11 shrink-0 self-start rounded-ctl border px-3.5 text-[13.5px] font-normal sm:self-auto"
-                :class="signedOutOthers ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control bg-surface text-ink-700 hover:bg-surface-subtle'"
-                @click="signOutOthers"
-              >
-                {{ signedOutOthers ? t('Signed out', 'Sesiones cerradas') : signingOutOthers ? t('Signing out…', 'Cerrando…') : t('Sign out the others', 'Cerrar las demás') }}
-              </button>
-            </div>
-          </section>
-
-          <!-- 4b. AI assistants it connected -->
-          <AccountAiAssistants />
-
-          <!-- 5. Remove my access: set apart -->
-          <section id="acceso" aria-labelledby="h-del" data-cy="account-remove-access" class="mt-4 flex scroll-mt-6 flex-col gap-3 rounded-card border border-danger-border bg-surface p-4 sm:p-6">
-            <h2 id="h-del" class="text-[16px] font-semibold text-danger-text">{{ t('Remove my access', 'Eliminar mi acceso') }}</h2>
-            <p class="text-[13.5px] leading-relaxed text-ink-500">
-              {{
-                t(
-                  "Your login stops working at once and you're signed out of QuiroFlow. Your name stays on the appointments, payments and records that already exist: they're the clinic's history. To come back, an owner would need to invite you again.",
-                  'Tu usuario deja de funcionar al momento y sales de QuiroFlow. Tu nombre se queda en las citas, cobros y registros que ya existen: son historia de la clínica. Para volver, una persona propietaria tendría que invitarte de nuevo.',
-                )
-              }}
-            </p>
-            <div v-if="soleOwner" data-cy="account-sole-owner" class="flex items-start gap-2.5 rounded-ctl border border-warning-border bg-warning-bg px-3.5 py-3 text-[13.5px] leading-snug">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="mt-0.5 shrink-0 text-warning-accent" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17.5v.5" /></svg>
-              <span>
-                <strong class="text-warning-text">{{ t("You're the only owner.", 'Eres la única persona propietaria.') }}</strong>
-                {{ t('Make someone else an owner in Settings › Team before removing your access. To close the whole clinic account, write to', 'Nombra a otra en Ajustes › Equipo antes de eliminar tu acceso. Si quieres cerrar la cuenta de la clínica entera, escribe a') }}
-                <a href="mailto:hola@quiroflow.com" class="font-normal text-brand-text underline">hola@quiroflow.com</a>.
+                  {{ t('Remove my access…', 'Eliminar mi acceso…') }}
+                </button>
+                <UiInfoTip :text="t(`Your login stops working and you're signed out of QuiroFlow. Your name stays on the appointments, payments and records that already exist.`, 'Tu usuario deja de funcionar y sales de QuiroFlow. Tu nombre se queda en las citas, cobros y registros que ya existen.')" />
               </span>
-            </div>
-            <button
-              type="button"
-              data-cy="account-remove-access-open"
-              :disabled="soleOwner"
-              class="h-9 touch:h-11 self-start rounded-ctl border bg-surface px-4 text-[14px] font-normal disabled:cursor-not-allowed disabled:border-line disabled:text-ink-faint"
-              :class="soleOwner ? '' : 'border-danger-border text-danger-text hover:bg-danger-bg'"
-              @click="confirmingDelete = true"
-            >
-              {{ t('Remove my access…', 'Eliminar mi acceso…') }}
-            </button>
-          </section>
-        </main>
+              <p v-if="soleOwner" :class="hint" data-cy="account-sole-owner">
+                {{ t("You're the only owner. Make someone else an owner in Settings › Team first. To close the whole clinic account, write to", 'Eres la única persona propietaria. Nombra a otra en Ajustes › Equipo antes. Para cerrar la cuenta de la clínica entera, escribe a') }}
+                <a href="mailto:hola@quiroflow.com" class="text-ink-900 underline underline-offset-2">hola@quiroflow.com</a>.
+              </p>
+            </section>
+          </template>
+
+          <!-- ── Asistentes de IA ───────────────────────────────── -->
+          <AccountAiAssistants v-else-if="tab === 'assistants'" />
+        </div>
       </div>
     </div>
 
-    <!-- Unsaved changes: only "Tú" and "Tu agenda" wait for Guardar -->
-    <div v-if="dirty" role="status" data-cy="account-unsaved" class="fixed inset-x-4 bottom-[calc(1rem+var(--bottom-nav-h,0px))] z-40 mx-auto flex max-w-[720px] items-center gap-3 rounded-card bg-ink-900 py-3 pl-5 pr-3 text-surface-page shadow-popover">
-      <span class="flex-1 text-[14px] font-normal">{{ t('You have unsaved changes', 'Tienes cambios sin guardar') }}</span>
-      <button type="button" data-cy="account-discard" class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-normal text-surface-page hover:opacity-80" @click="discardProfile">{{ t('Discard', 'Descartar') }}</button>
-      <UiBtn variant="primary" data-cy="account-save" :disabled="savingProfile" @click="saveProfile">
-        {{ savingProfile ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
-      </UiBtn>
-    </div>
+    <SettingsSaveState :state="saveState" />
+
+    <UiModal v-if="passwordOpen" :title="t('Change your password', 'Cambiar tu contraseña')" size="sm" :busy="savingPassword" cy="account-password-dialog" @close="closePassword">
+      <form class="flex flex-col gap-4 pb-5" data-cy="account-password-form" @submit.prevent="changePassword">
+        <label class="flex flex-col gap-1.5 text-[13px] text-ink-500">
+          {{ t('New password', 'Nueva contraseña') }}
+          <input v-model="newPassword" data-cy="account-new-password" data-autofocus type="password" autocomplete="new-password" required minlength="8" :class="inputClass" />
+        </label>
+        <label class="flex flex-col gap-1.5 text-[13px] text-ink-500">
+          {{ t('Repeat it', 'Repítela') }}
+          <input v-model="confirmPassword" data-cy="account-confirm-password" type="password" autocomplete="new-password" required minlength="8" :class="inputClass" />
+        </label>
+        <p v-if="confirmPassword" class="-mt-1 text-[13px]" :class="passwordsMatch ? 'text-ink-500' : 'text-danger-text'">
+          {{ passwordsMatch ? t('They match', 'Coinciden') : t("They don't match yet", 'Aún no coinciden') }}
+        </p>
+        <div class="flex justify-end gap-2 pt-1">
+          <UiBtn type="button" :disabled="savingPassword" @click="closePassword">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+          <UiBtn type="submit" variant="primary" data-cy="account-password-submit" :disabled="savingPassword">{{ savingPassword ? t('Saving…', 'Guardando…') : t('Change password', 'Cambiar contraseña') }}</UiBtn>
+        </div>
+      </form>
+    </UiModal>
+
+    <AccountTwoFactorPanel v-if="settingUpTwoFactor" @enabled="onTwoFactorEnabled" @close="settingUpTwoFactor = false" />
 
     <UiConfirmDialog
       v-if="confirmingTwoFactorOff"
@@ -742,17 +734,20 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
       @confirm="deleteAccount"
       @cancel="confirmingDelete = false"
     >
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div class="flex flex-col gap-1.5 rounded-ctl border border-danger-border bg-danger-bg px-3.5 py-3">
-          <span class="text-[12px] font-semibold tracking-wide text-danger-text">{{ t('GOES', 'SE VA') }}</span>
-          <span class="text-[13.5px] leading-snug text-ink-900">{{ t("Your login and password, at once. You're signed out on all your devices.", 'Tu usuario y tu contraseña, al momento. Sales de QuiroFlow en todos tus dispositivos.') }}</span>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" data-cy="account-remove-access-what">
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[14px] font-medium text-ink-900">{{ t('Goes', 'Se va') }}</span>
+          <span :class="hint">{{ t('Your login and your password', 'Tu usuario y tu contraseña') }}</span>
+          <span :class="hint">{{ t('Your access from every device', 'Tu acceso desde todos tus dispositivos') }}</span>
+          <span :class="hint">{{ t('The AI assistants you connected', 'Los asistentes de IA que conectaste') }}</span>
         </div>
-        <div class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
-          <span class="text-[12px] font-semibold tracking-wide text-ink-muted">{{ t('STAYS', 'SE QUEDA') }}</span>
-          <span class="text-[13.5px] leading-snug text-ink-900">{{ t("Your name on appointments, payments, invoices and notes. They are the clinic's history.", 'Tu nombre en citas, cobros, facturas y notas. Son historia de la clínica.') }}</span>
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[14px] font-medium text-ink-900">{{ t('Stays', 'Se queda') }}</span>
+          <span :class="hint">{{ t('Your name on appointments, payments and notes', 'Tu nombre en citas, cobros y notas') }}</span>
+          <span :class="hint">{{ t('The patients and the clinic', 'Los pacientes y la clínica') }}</span>
+          <span :class="hint">{{ t('The activity log', 'El registro de actividad') }}</span>
         </div>
       </div>
-      <p class="text-[13px] text-ink-muted">{{ t("You can't undo this yourself. To come back, an owner would need to invite you.", 'No puedes deshacerlo tú. Para volver, una persona propietaria tendría que invitarte.') }}</p>
     </UiConfirmDialog>
   </div>
 </template>

@@ -28,6 +28,9 @@ describe('Settings › Clinic type', () => {
         cy.get('[data-cy=clinic-type-settings]').should('have.attr', 'data-ready', 'true')
 
         // A clinic from before the question is chiropractic with everything on.
+        // The kinds are a multi-pick dropdown: its pills say what is chosen.
+        cy.get('[data-cy=clinic-type-pill]').should('have.length', 1).and('contain', 'Chiropractic')
+        cy.get('[data-cy=clinic-type-kinds]').click()
         cy.get('[data-test=clinic-type-chiropractic]').should('have.attr', 'aria-checked', 'true')
         for (const key of ['pain', 'exercises', 'posture', 'listings', 'rom']) cy.get(`[data-cy=clinic-module-${key}]`).should('have.attr', 'aria-checked', 'true')
 
@@ -37,11 +40,15 @@ describe('Settings › Clinic type', () => {
         cy.get('[data-test=clinic-type-chiropractic]').click()
         cy.wait('@saveAccount').its('request.body').should('deep.equal', { clinic_types: ['psychology'], hidden_modules: ['pain', 'exercises', 'posture', 'listings', 'rom'] })
         cy.get('[data-cy=clinic-module-exercises]').should('have.attr', 'aria-checked', 'false')
-        cy.get('[data-cy=clinic-type-words]').should('contain', 'Session').and('contain', 'Treatment plan')
+        cy.get('[data-cy=clinic-type-words]').should('contain', 'Session')
+        cy.get('[data-cy=clinic-type-settings]').should('contain', 'Treatment plan')
 
         // The last kind cannot be unticked.
         cy.get('[data-test=clinic-type-psychology]').click()
         cy.get('[data-test=clinic-type-psychology]').should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-cy=clinic-type-pill]').should('have.length', 1).and('contain', 'Psychology')
+        cy.get('body').type('{esc}')
+        cy.get('[data-test=clinic-type-psychology]').should('not.exist')
 
         // One module back on, by itself.
         cy.get('[data-cy=clinic-module-exercises]').click()

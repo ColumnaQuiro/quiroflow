@@ -3,8 +3,8 @@ import { openMyDayVisit } from '../../support/myday'
 
 // My Day charts a visit as one document: under each field, in grey, what it
 // said on the previous visit (reference only, nothing to copy); the listing
-// inside Action, each segment a chip that cycles left / right / both / off
-// and writes itself into Action as "Adjusted: …", with "Same as last time"
+// inside Action, each segment a chip that opens L · P · R · L/R (P is
+// posterior) and writes itself into Action as "Adjusted: …", with "Same as last time"
 // while nothing is listed. Reopening the visit loads the note already
 // written for it rather than starting a second one. "Finish visit" signs,
 // completes and opens the appointment window; closing it goes back to the day.

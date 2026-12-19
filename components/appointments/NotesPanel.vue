@@ -18,6 +18,8 @@ const { showToast } = useToast()
 // Listings the clinic switched off (Settings › Clinic type) are not offered.
 const clinicType = useClinicType()
 
+// The boxes quick text writes into.
+const rootEl = ref<HTMLElement | null>(null)
 const notes = ref<VisitNote[]>([])
 const newNote = ref('')
 const loading = ref(true)
@@ -153,7 +155,7 @@ async function removeNote(id: string) {
 </script>
 
 <template>
-  <div>
+  <div ref="rootEl">
     <AppointmentsSpinalListings v-if="listings && clinicType.on('listings') && store.accountId" class="mb-3" :appointment-id="appointmentId" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="can('visit_notes_edit')" @change="onListingsChange" />
     <div v-if="loading" class="space-y-2">
       <UiSkeleton v-for="i in 2" :key="i" class="h-16 w-full rounded-ctl" />
@@ -201,6 +203,9 @@ async function removeNote(id: string) {
     paragraphs of subjective history, and a one-line field hid all but the
     tail of what was being typed. -->
     <div class="mt-3">
+      <!-- Quick text: the clinic's phrases for every visit type as buttons,
+      and "/" in either box finds any of them. -->
+      <AppointmentsNotePhrases v-if="store.accountId" class="mb-2" :root="rootEl" :account-id="store.accountId" :editable="can('visit_notes_edit')" />
       <textarea
         v-model="newNote"
         rows="3"

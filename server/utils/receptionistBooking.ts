@@ -28,6 +28,8 @@ import { depositBookedLine, depositConsentRefusal, depositLinkText, depositNeeds
 import { markLinkSent, requestDeposit } from '~/server/utils/depositRelease'
 import type { BookedDetails, StoredOffer, StoredOfferSlot } from '~/utils/receptionistOffers'
 import { ILL_OR_EMERGENCY_NOTE, askedPairs, askedTimes, daysNamed, endsBeforeWork, illOrEmergency, keepsOtherVisit, pairLabel, startsWorkAt } from '~/utils/receptionistAskedTimes'
+import { asksPartOfDay, bookedWeekDroppedNote, bookedWeekRefusal, partOfDayOf, partOfDayRefusal, visitInWeekOf, visitToKeep, visitsInOtherWeeks, weekStartOf } from '~/utils/receptionistHabits'
+import type { PartOfDay } from '~/utils/receptionistFullClaims'
 
 // The AI receptionist booking a visit, or moving one, on its own -- only when
 // it is answering on its own (utils/receptionistAutoReply.ts): a draft a
@@ -316,6 +318,13 @@ export interface BookingContext {
   changedToday?: boolean
   /** A returning patient's own practitioner(s); null for anyone. */
   practitionerIds: string[] | null
+  /**
+   * The part of the day nearly all their visits are in (usualPartOfDay), or
+   * null. offer_times turns down, once a reply, times all in the other part.
+   */
+  usualPartOfDay?: PartOfDay | null
+  /** offer_times has already turned down times for the other part of the day in this reply. */
+  partOfDayRefused?: boolean
   person: { kind: 'lead'; leadId: string; patientId: string | null } | { kind: 'patient'; patientId: string }
   /** Told what was booked or moved, in words, to note it in the conversation. */
   onBooked: (summary: string) => Promise<void>
@@ -1403,11 +1412,16 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
     // Another visit of theirs within a week of this one stands in for it:
     // "el lunes no puedo, me quedo con el jueves que ya tengo" was answered
     // with the Monday cancelled and two more times offered (28 Nov 2026).
+    // So does one in the week after: asked whether they would rather keep
+    // next week's than move this one (a move stays in its own week), the
+    // yes is a cancellation with that one standing, whatever the gap.
     const cancelledAt = new Date(visit.startsAt).getTime()
+    const nextWeek = weekStartOf(clinicDateOf(new Date(cancelledAt + KEPT_VISIT_WINDOW_MS), ctx.timeZone))
     const kept = ctx.booked.appointments
-      .filter((a) => a.id !== visit.id && new Date(a.startsAt).getTime() > Date.now() && Math.abs(new Date(a.startsAt).getTime() - cancelledAt) <= KEPT_VISIT_WINDOW_MS)
+      .filter((a) => a.id !== visit.id && new Date(a.startsAt).getTime() > Date.now() && (Math.abs(new Date(a.startsAt).getTime() - cancelledAt) <= KEPT_VISIT_WINDOW_MS || weekStartOf(clinicDateOf(new Date(a.startsAt), ctx.timeZone)) === nextWeek))
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
     const keeps = kept ? new Date(kept.startsAt).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone }) : null
+    const keepsEs = kept && !firstVisit ? new Date(kept.startsAt).toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone }) : null
     const asksWhy = asksWhyCancelledStage(type?.stage)
     ctx.cancelledInThisReply = { id: visit.id, firstVisit, asksWhy, keeps }
     // A change of theirs from now on: book_appointment and offer_times read
@@ -1421,7 +1435,7 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
 
     // Best-effort, as after a booking: the visit is cancelled either way.
     try {
-      await ctx.onBooked(`He cancelado su ${typeName ?? 'cita'} del ${format('es-ES')}.${late ? changeNoticeStaffNote(notice, priorLate) : ''}`)
+      await ctx.onBooked(`He cancelado su ${typeName ?? 'cita'} del ${format('es-ES')}.${keepsEs ? ` Se queda con su cita del ${keepsEs}.` : ''}${late ? changeNoticeStaffNote(notice, priorLate) : ''}`)
     } catch (err) {
       console.error('[receptionist] after cancelling:', (err as Error)?.message ?? err)
     }
@@ -1657,6 +1671,31 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         return { content: `Not offered: they already have a visit of their own on ${ownDayDropped.map((slot) => slot.date).join(', ')}, and two of their visits never go on one day. Offer times on other days.`, isError: true }
       }
     }
+    // A move stays in its own week. With a visit this Wednesday and the next,
+    // someone who could not make this one and turned down Thursday was
+    // offered next week -- two visits in that week and none in this one --
+    // where the clinic would ask whether they keep next week's instead
+    // (19 Dec 2026). A day they named themselves is theirs to have.
+    let weekDropped: OfferedSlot[] = []
+    if (moveOn && !forOther) {
+      const others = visitsInOtherWeeks(ctx.booked.appointments.map((a) => localStamp(a.startsAt, ctx.timeZone)), moveOn)
+      const named = new Set(theirWords.flatMap((words) => daysNamed(words, today)))
+      const inBookedWeek = (slot: OfferedSlot) => !named.has(slot.date) && visitInWeekOf(slot.date, others) !== null
+      weekDropped = asked.filter(inBookedWeek)
+      asked = asked.filter((slot) => !inBookedWeek(slot))
+      if (!asked.length) {
+        const keep = visitToKeep(moveOn, weekDropped.map((slot) => visitInWeekOf(slot.date, others)!))!
+        return { content: bookedWeekRefusal(moveOn, keep), isError: true }
+      }
+    }
+    // The part of the day they nearly always come, unless they asked for a
+    // time or a part of the day themselves. Once a reply: with nothing in
+    // their part, the second call goes, and they are told so.
+    const usualPart = forOther ? null : ctx.usualPartOfDay ?? null
+    if (usualPart && !ctx.partOfDayRefused && !asksPartOfDay(theirWords) && !askedTimes(theirWords, today).length && asked.every((slot) => partOfDayOf(slot.time) !== usualPart)) {
+      ctx.partOfDayRefused = true
+      return { content: partOfDayRefusal(usualPart), isError: true }
+    }
     // Over before they start work: "trabajo a partir de las 13" is a
     // morning, and was offered an afternoon (4 Dec 2026); someone who starts
     // at 14:00 was offered 13:30 (11 Dec).
@@ -1773,8 +1812,9 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
     const notFree = dropped.length ? ` Not offered, because ${dropped.length === 1 ? 'it is' : 'they are'} not free: ${dropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${dropped.length === 1 ? 'it' : 'them'}.` : ''
     const ownDay = ownDayDropped.length ? ` Not offered, because they already have a visit that day: ${ownDayDropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${ownDayDropped.length === 1 ? 'it' : 'them'}.` : ''
     const beforeWork = workDropped.length ? ` Not offered, because they start work at ${workAt}: ${workDropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${workDropped.length === 1 ? 'it' : 'them'}.` : ''
+    const bookedWeek = bookedWeekDroppedNote(weekDropped)
     const depositLine = depositType?.deposit ? ` ${depositOfferLine(depositType.name, depositType.deposit)}` : ''
-    return { content: `These ${slots.length === 1 ? 'time goes' : `${slots.length} times go`} under your reply as buttons to tap, with "another day" after them.${withWhom}${notFree}${ownDay}${beforeWork}${askedLine}${depositLine} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
+    return { content: `These ${slots.length === 1 ? 'time goes' : `${slots.length} times go`} under your reply as buttons to tap, with "another day" after them.${withWhom}${notFree}${ownDay}${bookedWeek}${beforeWork}${askedLine}${depositLine} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
   }
 }
 

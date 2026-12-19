@@ -12,7 +12,8 @@ import { historyLine, standingClockTimes, withDayMarks, withoutStaleCorrection }
 import { clinicDateOf } from '~/utils/clinicClock'
 import { autoReplyHeldBack, sentBySystem, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed, vendorPitch } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
-import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
+import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadUsualPartOfDay, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
+import { asksAboutBonos } from '~/utils/receptionistHabits'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
 import { answersLeadOnItsOwn, cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers, oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
@@ -296,6 +297,8 @@ export async function draftLeadReply(
   // Changed twice already without coming: the next change is a person's
   // (repeatChangeSection).
   const { count: changesWithoutComing, changedToday } = await loadRepeatChanges(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
+  // Mornings or afternoons, as nearly all their visits are (usualPartOfDaySection).
+  const usualPart = await loadUsualPartOfDay(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
   // Everything they wrote here: naming the chiropractor of a first visit
   // being moved is what keeps its move with her (namedByThem).
   const allTheirWords = ordered.filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? '')
@@ -406,6 +409,7 @@ export async function draftLeadReply(
           changesWithoutComing,
           changedToday,
           practitionerIds,
+          usualPartOfDay: usualPart,
           person: { kind: 'lead', leadId, patientId: lead.patient_id ?? null },
           minors,
           bringsSomeone,
@@ -489,7 +493,7 @@ export async function draftLeadReply(
     alreadyBooked: accepted?.kind === 'booked' ? { input: accepted.input, details: accepted.details } : null,
     heldTime: accepted?.kind === 'held' ? accepted.slot : null,
     maxTokens: MAX_TOKENS,
-    system: withFormHandOver(withAccepted(buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin, leadForm, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, draft: { personName: lead.full_name ?? null }, knownDetails: { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: !(NUMBERLESS_CHANNELS.includes(lead.channel) && !lead.phone) }, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, referral, laterPrices, clinicDetails, team }))),
+    system: withFormHandOver(withAccepted(buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin, leadForm, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, draft: { personName: lead.full_name ?? null }, knownDetails: { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: !(NUMBERLESS_CHANNELS.includes(lead.channel) && !lead.phone) }, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, referral, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team }))),
     // With the day each message was sent (withDayMarks): "mañana jueves" in
     // yesterday's offer is today, not a week from now.
     messages: withImages(withDayMarks(dated, calendar.timeZone).map(({ role, content }: { role: 'user' | 'assistant'; content: string }) => ({ role, content })), images),

@@ -8,6 +8,8 @@ import { earlierVisitPromptSection } from './earlierVisitOffer'
 import { audienceSection, CONFIRM_BEFORE_BOOKING, familySection, phoneSharersSection, type PhoneSharer, laterPricesSection, minorsSection, offeredTypesSection, promptAmount, rescheduleSection, repeatChangeSection, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptRelative, type PromptType, type ReceptionistAudience } from './receptionistTypes'
 import { receptionistBookingSection, receptionistClockSection, type ReceptionistAvailability } from './receptionistSlots'
 import { WAITLIST_SECTION } from './receptionistHistory'
+import { usualPartOfDaySection } from './receptionistHabits'
+import type { PartOfDay } from './receptionistFullClaims'
 import { clinicPromptPart, ROLE_HEADING, type ReceptionistPrompt } from './receptionistPrompt'
 
 // What the receptionist knows about a patient when drafting a reply to them
@@ -210,7 +212,7 @@ export function returningPatientSection(f: PatientReplyFacts, opts: { reactivati
   if (!f.lastVisitAt && left <= 0) return ''
   const lines = [
     `# They have been to the clinic before
-This person is a returning patient, not someone new. Never offer them a first visit, never quote the first-visit price or the first-visit offer, and never treat a price question as one about a first visit: answer it with the session and bono prices from "Visits after the first (length and price), and bonos" (or the clinic knowledge, for anything not there).`,
+This person is a returning patient, not someone new. Never offer them a first visit, never quote the first-visit price or the first-visit offer, and never treat a price question as one about a first visit: answer it with the session price from "Visits after the first (length and price), and bonos" (or the clinic knowledge, for anything not there), and about bonos only what that section says.`,
   ]
   if (left > 0) {
     lines.push(`They still have ${left} session${left === 1 ? '' : 's'} left on their package. A visit they book now uses one of them: offer their usual session (the type of their last visit, normally an adjustment), not a reactivation or report visit -- even if an earlier message in the conversation suggested one -- and do not quote a price for it. Offer times for it yourself rather than handing over; only hand over if they want to stop, pause or change the package.`)
@@ -349,7 +351,9 @@ export function buildPatientReplyPrompt(
     /** Booking for someone new they bring (someoneTheyBringSection); canGive: give_visit_to is on. */
     bringsSomeone?: { types: PromptType[]; referred: boolean; canGive: boolean }
     /** What the visits after the first and the bonos cost (laterPricesSection). */
-    laterPrices?: { sessions: PromptType[]; packages: PromptPackage[] }
+    laterPrices?: { sessions: PromptType[]; packages: PromptPackage[]; bonosAsked?: boolean }
+    /** The part of the day nearly all their visits are in (usualPartOfDay), or null. */
+    usualPartOfDay?: PartOfDay | null
     /** The type offered to someone back after a long break (receptionist_config.reactivation_appointment_type_id), when it is on offeredTypes. */
     reactivationType?: string | null
     /** The clinic's address, contact and hours from its settings (clinicDetailsSection). */
@@ -420,6 +424,7 @@ export function buildPatientReplyPrompt(
     returningPatientSection(opts.facts, { reactivationType: opts.reactivationType, now: opts.calendar.now }),
     // Listed under "What you already know", so not again here.
     rescheduleSection(booked, opts.calendar.timeZone || DEFAULT_CLINIC_TIMEZONE, { listVisits: false, canBook: opts.canBook }),
+    opts.usualPartOfDay ? usualPartOfDaySection(opts.usualPartOfDay) : '',
     repeatChangeSection(opts.changesWithoutComing ?? 0, { canBook: opts.canBook, sendsItself: opts.sendsItself }),
     earlierVisitPromptSection(opts.earlierVisit, opts.calendar.timeZone || DEFAULT_CLINIC_TIMEZONE, { canBook: opts.canBook, canStop: opts.canStopEarlier }),
     hasTimes

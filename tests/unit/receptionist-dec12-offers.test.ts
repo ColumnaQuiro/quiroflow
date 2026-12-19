@@ -177,22 +177,48 @@ describe('the hour they start work', () => {
 
 describe('the visits they already have', () => {
   it('are no day to offer another on', async () => {
-    // Offered Monday 14 to move a visit, with another that Monday at 17:45 (8 Dec 2026).
+    // Offered Monday 14 to move a visit, with another that Monday at 17:45
+    // (8 Dec 2026). The same, inside the week of the visit being moved.
     vi.setSystemTime(new Date('2026-12-08T09:00:00Z'))
-    free = { c1: { '2026-12-14': ['10:00'], '2026-12-15': ['10:00'] } }
+    free = { c1: { '2026-12-11': ['10:00'], '2026-12-09': ['10:00'] } }
     const appointments = [
       { id: 'v1', startsAt: '2026-12-10T09:00:00Z', typeId: 't-adj', practitionerId: 'c1' },
-      { id: 'v2', startsAt: '2026-12-14T16:45:00Z', typeId: 't-adj', practitionerId: 'c1' },
+      { id: 'v2', startsAt: '2026-12-11T16:45:00Z', typeId: 't-adj', practitionerId: 'c1' },
     ]
     const { offerTimesTool } = await import('../../server/utils/receptionistBooking')
     const offered = vi.fn()
-    const result = await offerTimesTool(ctx({ appointments }), offered)({ times: [{ date: '2026-12-14', time: '10:00' }, { date: '2026-12-15', time: '10:00' }], move_visit_on: '2026-12-10 10:00' })
-    expect(offered.mock.calls[0]![0]).toEqual([{ date: '2026-12-15', time: '10:00' }])
-    expect(result.content).toMatch(/they already have a visit that day: 2026-12-14 10:00/)
-    const none = await offerTimesTool(ctx({ appointments }), vi.fn())({ times: [{ date: '2026-12-14', time: '10:00' }], move_visit_on: '2026-12-10 10:00' })
+    const result = await offerTimesTool(ctx({ appointments }), offered)({ times: [{ date: '2026-12-11', time: '10:00' }, { date: '2026-12-09', time: '10:00' }], move_visit_on: '2026-12-10 10:00' })
+    expect(offered.mock.calls[0]![0]).toEqual([{ date: '2026-12-09', time: '10:00' }])
+    expect(result.content).toMatch(/they already have a visit that day: 2026-12-11 10:00/)
+    const none = await offerTimesTool(ctx({ appointments }), vi.fn())({ times: [{ date: '2026-12-11', time: '10:00' }], move_visit_on: '2026-12-10 10:00' })
     expect(none.isError).toBe(true)
   })
 
+  // A visit every week: the move stays in its own week, and with nothing
+  // there they are asked whether they keep next week's (19 Dec 2026).
+  it('keep a move out of a week that already has one of them', async () => {
+    vi.setSystemTime(new Date('2026-12-08T09:00:00Z'))
+    free = { c1: { '2026-12-11': ['10:00'], '2026-12-15': ['10:00'] } }
+    const appointments = [
+      { id: 'v1', startsAt: '2026-12-09T09:00:00Z', typeId: 't-adj', practitionerId: 'c1' },
+      { id: 'v2', startsAt: '2026-12-16T09:00:00Z', typeId: 't-adj', practitionerId: 'c1' },
+    ]
+    const { offerTimesTool } = await import('../../server/utils/receptionistBooking')
+    const offered = vi.fn()
+    const both = await offerTimesTool(ctx({ appointments }), offered)({ times: [{ date: '2026-12-11', time: '10:00' }, { date: '2026-12-15', time: '10:00' }], move_visit_on: '2026-12-09 10:00' })
+    expect(offered.mock.calls[0]![0]).toEqual([{ date: '2026-12-11', time: '10:00' }])
+    expect(both.content).toMatch(/a move stays in its own week: 2026-12-15 10:00/)
+
+    const nextWeek = await offerTimesTool(ctx({ appointments }), vi.fn())({ times: [{ date: '2026-12-15', time: '10:00' }], move_visit_on: '2026-12-09 10:00' })
+    expect(nextWeek.isError).toBe(true)
+    expect(nextWeek.content).toContain('keep their visit on Wednesday 16 December at 10:00')
+    expect(nextWeek.content).toContain('cancel the one on 2026-12-09 10:00 with cancel_appointment')
+
+    // A day they named themselves is theirs.
+    const named = vi.fn()
+    await offerTimesTool(ctx({ appointments, words: ['¿Me lo puedes pasar al martes 15?'] }), named)({ times: [{ date: '2026-12-15', time: '10:00' }], move_visit_on: '2026-12-09 10:00' })
+    expect(named.mock.calls[0]![0]).toEqual([{ date: '2026-12-15', time: '10:00' }])
+  })
   it('are named to a look-up of the days they fall in', () => {
     const visits = [{ stamp: '2026-12-14 17:45' }, { stamp: '2026-12-16 10:00' }, { stamp: '2026-12-29 10:00' }]
     const within = ownVisitsIn(visits, '2026-12-14', '2026-12-20')
@@ -203,6 +229,36 @@ describe('the visits they already have', () => {
     expect(note).toMatch(/never "not free" to them/)
     expect(ownVisitsNote([])).toBe('')
   })
+})
+
+describe('the part of the day they usually come', () => {
+  it('turns down, once, times all in the other part of the day', async () => {
+    vi.setSystemTime(new Date('2026-12-08T09:00:00Z'))
+    free = { c1: { '2026-12-09': ['10:00', '17:00'], '2026-12-10': ['17:30'] } }
+    const { offerTimesTool } = await import('../../server/utils/receptionistBooking')
+    const context = { ...(ctx() as object), usualPartOfDay: 'morning' } as never
+    const afternoons = { times: [{ date: '2026-12-09', time: '17:00' }, { date: '2026-12-10', time: '17:30' }], appointment_type: 'Ajuste' }
+    const tool = offerTimesTool(context, vi.fn())
+    const first = await tool(afternoons)
+    expect(first.isError).toBe(true)
+    expect(first.content).toContain('they nearly always come in the morning')
+    // Nothing in the morning suits them: the second call goes.
+    expect((await tool(afternoons)).isError).toBe(false)
+    // A morning among them is fine at once.
+    const mixed = vi.fn()
+    await offerTimesTool({ ...(ctx() as object), usualPartOfDay: 'morning' } as never, mixed)({ times: [{ date: '2026-12-09', time: '10:00' }, { date: '2026-12-09', time: '17:00' }], appointment_type: 'Ajuste' })
+    expect(mixed).toHaveBeenCalled()
+  })
+
+  it('offers what they asked for, whatever they usually do', async () => {
+    vi.setSystemTime(new Date('2026-12-08T09:00:00Z'))
+    free = { c1: { '2026-12-09': ['17:00'] } }
+    const { offerTimesTool } = await import('../../server/utils/receptionistBooking')
+    const offered = vi.fn()
+    const result = await offerTimesTool({ ...(ctx({ words: ['Esta vez mejor por la tarde'] }) as object), usualPartOfDay: 'morning' } as never, offered)({ times: [{ date: '2026-12-09', time: '17:00' }], appointment_type: 'Ajuste' })
+    expect(result.isError).toBe(false)
+  })
+
 })
 
 describe('a time chosen in words beside a tap', () => {
@@ -318,6 +374,25 @@ describe('someone ill or with an emergency', () => {
     expect(ill.content).not.toMatch(/apply it to these facts/)
     const busy = await cancelTool(ctx({ appointments, words: ['Me ha surgido una reunión, no iré'] }))({ visit_on: '2026-12-02 10:00' })
     expect(busy.content).toMatch(/apply it to these facts/)
+  })
+})
+
+describe('cancelling a visit with next week\'s kept', () => {
+  // Asked whether they keep next week's instead of moving this one, the yes
+  // is a cancellation with that one standing, even more than seven days on;
+  // and the desk's note says which one they keep (19 Dec 2026).
+  it('offers nothing and notes the visit they keep', async () => {
+    vi.setSystemTime(new Date('2026-12-07T08:00:00Z'))
+    const appointments = [
+      { id: 'v1', startsAt: '2026-12-07T15:00:00Z', typeId: 't-adj', practitionerId: 'c1' },
+      { id: 'v2', startsAt: '2026-12-18T09:00:00Z', typeId: 't-adj', practitionerId: 'c1' },
+    ]
+    const notes: string[] = []
+    const { cancelTool } = await import('../../server/utils/receptionistBooking')
+    const result = await cancelTool({ ...(ctx({ appointments }) as object), onBooked: async (note: string) => { notes.push(note) } } as never)({ visit_on: '2026-12-07 16:00' })
+    expect(result.isError).toBe(false)
+    expect(result.content).toContain('Their visit on Friday 18 December at 10:00 stands')
+    expect(notes[0]).toMatch(/Se queda con su cita del viernes, 18 de diciembre/)
   })
 })
 

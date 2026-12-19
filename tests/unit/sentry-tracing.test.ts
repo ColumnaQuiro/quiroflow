@@ -18,14 +18,14 @@ describe('Server trace sampling', () => {
   })
 
   it('samples crons at a tenth of the rate', () => {
-    expect(isCronRequest('POST /api/platform/supabase-usage-cron')).to.eq(true)
+    expect(isCronRequest('POST /api/platform/audit-archive-cron')).to.eq(true)
     expect(isCronRequest('POST /api/verifactu/send-cron')).to.eq(true)
     expect(isCronRequest('GET /patients/[id]')).to.eq(false)
     const sample = serverTracesSampler(0.1)
     expect(sample({ name: 'GET /calendar' })).to.eq(0.1)
-    expect(sample({ name: 'POST /api/platform/supabase-usage-cron' })).to.be.closeTo(0.01, 1e-9)
+    expect(sample({ name: 'POST /api/platform/audit-archive-cron' })).to.be.closeTo(0.01, 1e-9)
     // What the SDK really passes: the method as the name, the path as an attribute.
-    expect(sample({ name: 'POST', attributes: { 'url.path': '/api/platform/supabase-usage-cron' } })).to.be.closeTo(0.01, 1e-9)
+    expect(sample({ name: 'POST', attributes: { 'url.path': '/api/platform/audit-archive-cron' } })).to.be.closeTo(0.01, 1e-9)
     expect(sample({ name: 'GET', attributes: { 'url.path': '/calendar' } })).to.eq(0.1)
   })
 

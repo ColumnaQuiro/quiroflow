@@ -33,8 +33,16 @@ export const DOMAINS = {
    * subdomain (register-clinic-subdomain was Netlify's per-domain aliases; on
    * AWS a wildcard record and certificate cover them all). A name with its
    * own record in Netlify DNS (www, the marketing site) is not affected.
+   *
+   * Clinic subdomains are `<slug>.app.quiroflow.com`, two labels below the
+   * zone, and a `*.quiroflow.com` wildcard matches exactly one label -- so it
+   * does not cover them, in DNS or in the certificate. That was found at the
+   * 19 Dec 2026 cutover, when every booking page would have failed TLS; the
+   * certificate was reissued with `*.app.quiroflow.com` and the distribution
+   * updated by hand, which this line now matches. `*.quiroflow.com` still
+   * covers `developers.quiroflow.com`, which the app serves too.
    */
-  cloudFront: ['app.quiroflow.com', 'api.quiroflow.com', '*.quiroflow.com'] as const,
+  cloudFront: ['app.quiroflow.com', 'api.quiroflow.com', '*.quiroflow.com', '*.app.quiroflow.com'] as const,
   /**
    * The EC2 host's own name: an A record in Netlify DNS pointing at the Elastic
    * IP. CloudFront connects to it over HTTPS, and Caddy on the host gets its

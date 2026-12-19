@@ -1,10 +1,13 @@
-import { serviceSupabase, serverSecretKey } from './serviceSupabase'
-import { alertOps, readPlatformStatus, writePlatformStatus } from './opsAlert'
+import { serverSecretKey } from './serviceSupabase'
 
-// What the Supabase project has left, sampled every 15 minutes by
-// /api/platform/supabase-usage-cron, recorded in platform_status as
-// 'supabase.usage' for the admin panel, and emailed through alertOps when
-// something is close to its limit.
+// What the Supabase project had left. Until the move to AWS (19 Dec 2026)
+// /api/platform/supabase-usage-cron sampled it every 15 minutes, recorded it
+// in platform_status as 'supabase.usage' and emailed through alertOps when
+// something was close to its limit. That endpoint is gone: on AWS the
+// Prometheus endpoint below does not exist (every run answered 404), and the
+// database, host and queues have CloudWatch alarms instead
+// (infra/cdk/lib/prod-stack.ts). What stays is what importPressure.ts reads,
+// which falls back to its own probe when the metrics cannot be scraped.
 //
 // Two sources:
 //
@@ -234,28 +237,6 @@ export function usageAlerts(u: SupabaseUsage): UsageAlert[] {
   }
 
   return alerts
-}
-
-/** Samples, records and alerts. Best-effort: a source that cannot be read leaves its part null. */
-export async function recordSupabaseUsage(): Promise<{ usage: SupabaseUsage; alerts: string[] } | null> {
-  const service = serviceSupabase()
-  if (!service) return null
-
-  const [metrics, sql, previous] = await Promise.all([
-    scrapeMetrics(),
-    service.rpc('platform_supabase_usage').then(({ data, error }) => {
-      if (error) console.error('[supabase-usage] platform_supabase_usage failed', error.message)
-      return (data as SqlUsage | null) ?? null
-    }),
-    readPlatformStatus<SupabaseUsage>('supabase.usage'),
-  ])
-
-  const usage = buildUsage(metrics, sql, previous)
-  await writePlatformStatus('supabase.usage', usage as any)
-
-  const alerts = usageAlerts(usage)
-  for (const a of alerts) await alertOps(a.name, a.subject, a.lines, a.everyHours)
-  return { usage, alerts: alerts.map((a) => a.name) }
 }
 
 /** The project's Prometheus metrics, or null when the endpoint cannot be read (it never can locally). */

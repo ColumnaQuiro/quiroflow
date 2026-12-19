@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { NuxtLink } from '#components'
 
-// "Clinic team | I'm a patient" at the top of both sign-ins.
+// "Soy paciente | Equipo de la clínica" at the top of the app's sign-in: two
+// text tabs, the side you are on underlined in the brand colour.
 //
-// app.quiroflow.com is the address people type, and it lands on the STAFF
-// sign-in -- where a patient used to find only "Create one", which starts a
-// new clinic. Links, not a toggle: each side is its own page with its own
-// address (and RouterLink marks the one you are on with aria-current).
+// The web no longer shows it: there each side is its own page, and they link
+// to each other in text ("¿Eres paciente? Entra aquí"). In `links` mode it
+// still renders RouterLinks (which mark the one you are on with
+// aria-current), should a page want the tabs back.
 // `buttons` is the mobile app, where changing side is not a page of its own:
 // it clears or sets the stored clinic code (mobile/pages/login.vue), so the
 // page decides what a tap does.
@@ -25,14 +26,14 @@ const sides = computed(() => {
 </script>
 
 <template>
-  <nav :aria-label="t('Who is signing in', 'Quién inicia sesión')" class="grid grid-cols-2 gap-[3px] rounded-card bg-surface-subtle p-[3px]">
+  <nav :aria-label="t('Who is signing in', 'Quién inicia sesión')" class="flex gap-7 border-b border-line-divider">
     <component
       :is="props.buttons ? 'button' : NuxtLink"
       v-for="side in sides"
       :key="side.key"
       v-bind="props.buttons ? { type: 'button', 'aria-pressed': side.key === current } : { to: side.to }"
-      class="flex h-9 items-center justify-center rounded-ctl text-[13.5px] outline-none focus-visible:shadow-focus lg:h-8 lg:text-[13px]"
-      :class="side.key === current ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-normal text-ink-muted hover:text-ink-700'"
+      class="-mb-px flex min-h-11 items-center border-b-2 text-[14.5px] outline-none focus-visible:shadow-focus"
+      :class="side.key === current ? 'border-brand font-semibold text-ink-900' : 'border-transparent font-normal text-ink-muted hover:text-ink-700'"
       @click="props.buttons && side.key !== current && emit('select', side.key)"
     >
       {{ side.label }}

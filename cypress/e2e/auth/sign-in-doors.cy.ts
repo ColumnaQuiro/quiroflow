@@ -1,16 +1,15 @@
-// The staff and patient sign-ins share one shell (components/onboarding/
-// Layout.vue) and link to each other, and the patient one only asks for the
+// The staff and patient sign-ins share one frame (components/auth/Page.vue)
+// and link to each other in text, and the patient one only asks for the
 // clinic code when it does not already know it.
 describe('Sign-in: staff and patients through the same door', () => {
   it('links each sign-in to the other', () => {
     cy.visit('/login')
-    cy.contains('a', "I'm a patient").should('have.attr', 'href', '/portal/login').click()
+    cy.contains('p', 'Are you a patient?').contains('a', 'Sign in here').should('have.attr', 'href', '/portal/login').click()
     cy.location('pathname').should('eq', '/portal/login')
     cy.contains('h1', 'Patient sign in')
-    cy.contains('a', 'Clinic team').should('not.have.attr', 'aria-current')
-    cy.contains('a', 'Clinic team').click()
+    cy.contains('footer', 'Work at the clinic?').contains('a', 'Sign in as the team').should('have.attr', 'href', '/login').click()
     cy.location('pathname').should('eq', '/login')
-    cy.contains('a', 'Clinic team').should('have.attr', 'aria-current', 'page')
+    cy.contains('h1', 'Sign in')
   })
 
   it('opens in Spanish for a Spanish browser, and the switch changes it', () => {

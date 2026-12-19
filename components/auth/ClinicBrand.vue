@@ -25,12 +25,12 @@ const initials = computed(() =>
     <span
       v-else
       aria-hidden="true"
-      class="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[11px] font-semibold text-brand-on"
+      class="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-ctl bg-surface-subtle text-[11px] font-semibold text-ink-900"
     >{{ initials }}</span>
     <span class="truncate text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ shownName }}</span>
   </div>
   <div v-else class="flex items-center gap-[9px]">
     <img src="/logo/quiroflow-mark.svg" alt="" class="h-[26px] w-[26px]" />
-    <span class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Patient portal', 'Espacio del paciente') }}</span>
+    <span class="whitespace-nowrap text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Patient portal', 'Espacio del paciente') }}</span>
   </div>
 </template>

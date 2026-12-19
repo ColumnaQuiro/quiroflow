@@ -103,9 +103,9 @@ async function onSubmit() {
 <template>
   <AuthShell :portal="isPortal">
     <template #heading>
-      <h1 class="text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900 lg:text-[30px]">
+      <AuthTitle>
         {{ t('Set a new password', 'Elige una contraseña nueva') }}
-      </h1>
+      </AuthTitle>
     </template>
 
     <template #form>
@@ -119,7 +119,7 @@ async function onSubmit() {
 
       <p v-else-if="!user" class="mt-4 text-[14.5px] leading-[1.55] text-ink-muted">
         {{ t('This link is invalid or has expired.', 'Este enlace no es válido o ha caducado.') }}
-        <NuxtLink :to="isPortal ? '/forgot-password?portal=1' : '/forgot-password'" class="font-normal text-brand-text hover:text-brand-hover">{{
+        <NuxtLink :to="isPortal ? '/forgot-password?portal=1' : '/forgot-password'" class="text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900">{{
           t('Request a new one', 'Pide uno nuevo')
         }}</NuxtLink>.
       </p>

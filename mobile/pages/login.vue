@@ -169,125 +169,103 @@ async function onSubmit() {
 </script>
 
 <template>
-  <OnboardingLayout :trust="false" embedded>
+  <AuthPage embedded>
     <template v-if="side === 'patient'" #brand>
       <AuthClinicBrand :name="clinic.clinicName.value || undefined" />
     </template>
 
-    <template #heading>
-      <!-- Not while adding an account: the patient side is another sign-in
-           altogether, and would replace the session being kept. -->
-      <AuthDoorSwitch v-if="!adding" :current="side" buttons class="mb-7" @select="selectSide" />
-      <h1 class="text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900">
-        {{ adding ? t('Add another account', 'Añadir otra cuenta') : side === 'patient' ? t('Patient sign in', 'Entra como paciente') : t('Sign in', 'Inicia sesión') }}
-      </h1>
-      <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted">
-        <template v-if="adding">
-          {{ t('The account you are in stays signed in on this phone. Change between them from Profile.', 'La cuenta en la que estás sigue abierta en este móvil. Cambia de una a otra desde Perfil.') }}
-          <NuxtLink to="/profile" class="font-normal text-brand-text" data-cy="login-add-back">{{ t('Go back', 'Volver') }}</NuxtLink>
-        </template>
-        <template v-else>
-          {{
-            side === 'patient'
-              ? t('Your appointments, invoices and documents.', 'Tus citas, facturas y documentos de la clínica.')
-              : t('Your day, your patients and their visits.', 'Tu día, tus pacientes y sus visitas.')
-          }}
-        </template>
-      </p>
-    </template>
+    <!-- Not while adding an account: the patient side is another sign-in
+         altogether, and would replace the session being kept. -->
+    <AuthDoorSwitch v-if="!adding" :current="side" buttons class="mb-8" @select="selectSide" />
 
-    <template #form>
-      <!-- Logins kept on this phone: Face ID, no password. The team side
-           only, since only staff logins are ever kept. -->
-      <div v-if="side === 'staff' && savedLogins.length" class="mt-5" data-cy="saved-logins">
-        <p class="text-[13px] text-ink-muted">{{ t('Accounts on this phone', 'Cuentas en este móvil') }}</p>
-        <ul class="mt-2 divide-y divide-line-divider border-y border-line-divider">
-          <li v-for="login in savedLogins" :key="login.userId" class="flex items-center gap-3">
-            <button
-              type="button"
-              :disabled="switching || loading"
-              data-cy="saved-login"
-              class="flex min-h-12 min-w-0 flex-1 flex-col justify-center py-2 text-left disabled:opacity-60"
-              @click="openSavedLogin(login)"
-            >
-              <span class="w-full truncate text-[14.5px] text-ink-900">{{ login.clinic || login.name || login.email }}</span>
-              <span class="w-full truncate text-[12.5px] text-ink-muted">{{ login.tokens ? login.email : t('Sign in again', 'Vuelve a iniciar sesión') }}</span>
-            </button>
-            <button type="button" class="min-h-11 shrink-0 px-1 text-[13px] font-normal text-ink-muted" data-cy="saved-login-forget" @click="forget(login.userId)">
-              {{ t('Remove', 'Quitar') }}
-            </button>
-          </li>
-        </ul>
-        <p class="mt-4 text-[13px] text-ink-muted">{{ t('Or sign in to another one', 'O entra en otra') }}</p>
+    <AuthTitle>
+      {{ adding ? t('Add another account', 'Añadir otra cuenta') : side === 'patient' ? t('Patient sign in', 'Entra como paciente') : t('Sign in', 'Inicia sesión') }}
+    </AuthTitle>
+    <p v-if="adding" class="mt-2 text-[15px] leading-[1.55] text-ink-muted">
+      {{ t('The account you are in stays signed in on this phone. Change between them from Profile.', 'La cuenta en la que estás sigue abierta en este móvil. Cambia de una a otra desde Perfil.') }}
+      <NuxtLink to="/profile" class="text-ink-900 underline decoration-line-control underline-offset-[3px]" data-cy="login-add-back">{{ t('Go back', 'Volver') }}</NuxtLink>
+    </p>
+
+    <!-- Logins kept on this phone: Face ID, no password. The team side
+         only, since only staff logins are ever kept. -->
+    <div v-if="side === 'staff' && savedLogins.length" class="mt-7" data-cy="saved-logins">
+      <p class="text-[13px] text-ink-muted">{{ t('Accounts on this phone', 'Cuentas en este móvil') }}</p>
+      <ul class="mt-2 divide-y divide-line-divider border-y border-line-divider">
+        <li v-for="login in savedLogins" :key="login.userId" class="flex items-center gap-3">
+          <button
+            type="button"
+            :disabled="switching || loading"
+            data-cy="saved-login"
+            class="flex min-h-12 min-w-0 flex-1 flex-col justify-center py-2 text-left disabled:opacity-60"
+            @click="openSavedLogin(login)"
+          >
+            <span class="w-full truncate text-[14.5px] text-ink-900">{{ login.clinic || login.name || login.email }}</span>
+            <span class="w-full truncate text-[12.5px] text-ink-muted">{{ login.tokens ? login.email : t('Sign in again', 'Vuelve a iniciar sesión') }}</span>
+          </button>
+          <button type="button" class="min-h-11 shrink-0 px-1 text-[13px] font-normal text-ink-muted" data-cy="saved-login-forget" @click="forget(login.userId)">
+            {{ t('Remove', 'Quitar') }}
+          </button>
+        </li>
+      </ul>
+      <p class="mt-4 text-[13px] text-ink-muted">{{ t('Or sign in to another one', 'O entra en otra') }}</p>
+    </div>
+
+    <form class="flex flex-col gap-[18px]" :class="side === 'staff' && savedLogins.length ? 'mt-3' : 'mt-7'" @submit.prevent="onSubmit">
+      <div
+        v-if="side === 'patient' && clinic.clinicName.value"
+        class="flex items-center gap-2.5 border-y border-line-divider py-2.5"
+        data-testid="clinic-chip"
+      >
+        <img v-if="brand?.logoUrl" :src="brand.logoUrl" alt="" class="h-[34px] w-[34px] shrink-0 rounded-ctl object-contain" data-testid="clinic-chip-logo" />
+        <span
+          v-else
+          aria-hidden="true"
+          class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl bg-surface-subtle text-[12.5px] font-semibold text-ink-900"
+        >{{ nameInitials(brand?.name ?? clinic.clinicName.value) }}</span>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-[14px] font-normal text-ink-900">{{ brand?.name ?? clinic.clinicName.value }}</p>
+          <p class="truncate text-[12px] text-ink-muted">{{ t('Clinic code', 'Código') }}: {{ clinic.code.value }}</p>
+        </div>
+        <button type="button" class="min-h-11 rounded-ctlSm px-2 text-[13px] font-normal text-ink-muted" @click="backToJoin">
+          {{ t('Change', 'Cambiar') }}
+        </button>
       </div>
 
-      <form class="flex flex-col gap-[18px]" :class="side === 'staff' && savedLogins.length ? 'mt-3' : 'mt-5'" @submit.prevent="onSubmit">
-        <div
-          v-if="side === 'patient' && clinic.clinicName.value"
-          class="flex items-center gap-2.5 rounded-card border border-line bg-surface shadow-card-subtle px-3 py-2.5"
-          data-testid="clinic-chip"
-        >
-          <img v-if="brand?.logoUrl" :src="brand.logoUrl" alt="" class="h-[34px] w-[34px] shrink-0 rounded-ctl object-contain" data-testid="clinic-chip-logo" />
-          <span
-            v-else
-            aria-hidden="true"
-            class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[12.5px] font-semibold text-brand-on"
-          >{{ nameInitials(brand?.name ?? clinic.clinicName.value) }}</span>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-[14px] font-normal text-ink-900">{{ brand?.name ?? clinic.clinicName.value }}</p>
-            <p class="truncate text-[12px] text-ink-muted">{{ t('Clinic code', 'Código') }}: {{ clinic.code.value }}</p>
-          </div>
-          <button type="button" class="rounded-ctlSm px-2 py-1 text-[13px] font-normal text-brand-text" @click="backToJoin">
-            {{ t('Change', 'Cambiar') }}
-          </button>
-        </div>
+      <OnboardingFormField id="email" :label="t('Email', 'Correo electrónico')">
+        <OnboardingTextInput id="email" v-model="email" type="email" autocomplete="username" required :readonly="loading" />
+      </OnboardingFormField>
 
-        <OnboardingFormField id="email" :label="t('Email', 'Correo electrónico')">
-          <OnboardingTextInput id="email" v-model="email" type="email" autocomplete="username" required :readonly="loading" />
-        </OnboardingFormField>
+      <OnboardingFormField id="password" :label="t('Password', 'Contraseña')">
+        <template #aside>
+          <NuxtLink to="/forgot-password" class="text-[13px] font-normal text-ink-muted">
+            {{ t('Forgot your password?', '¿La has olvidado?') }}
+          </NuxtLink>
+        </template>
+        <OnboardingPasswordInput id="password" v-model="password" mode="current" :readonly="loading" />
+      </OnboardingFormField>
 
-        <OnboardingFormField id="password" :label="t('Password', 'Contraseña')">
-          <template #aside>
-            <NuxtLink to="/forgot-password" class="text-[13px] font-normal text-brand-text">
-              {{ t('Forgot your password?', '¿La has olvidado?') }}
-            </NuxtLink>
-          </template>
-          <OnboardingPasswordInput id="password" v-model="password" mode="current" :readonly="loading" />
-        </OnboardingFormField>
+      <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
 
-        <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+      <OnboardingPrimaryButton class="mt-1" :loading="loading" :loading-label="t('Signing in…', 'Entrando…')">
+        {{ t('Sign in', 'Entrar') }}
+      </OnboardingPrimaryButton>
 
-        <OnboardingPrimaryButton class="mt-1" :loading="loading" :loading-label="t('Signing in…', 'Entrando…')">
-          {{ t('Sign in', 'Entrar') }}
-        </OnboardingPrimaryButton>
+      <!-- Text, not a second button: the only coloured thing on the screen
+           stays the primary one. -->
+      <button
+        v-if="!adding && appLock.native() && appLock.enabled.value && appLock.biometry.value"
+        type="button"
+        class="min-h-11 text-[15px] font-normal text-ink-900 disabled:opacity-60"
+        :disabled="faceIdBusy"
+        data-cy="login-faceid"
+        @click="signInWithFaceId"
+      >
+        {{ t(`Sign in with ${appLock.label.value}`, `Entrar con ${appLock.label.value}`) }}
+      </button>
 
-        <button
-          v-if="!adding && appLock.native() && appLock.enabled.value && appLock.biometry.value"
-          type="button"
-          class="min-h-11 rounded-ctl border border-line-control bg-surface px-4 text-[15px] font-normal text-ink-900"
-          :disabled="faceIdBusy"
-          data-cy="login-faceid"
-          @click="signInWithFaceId"
-        >
-          {{ t(`Sign in with ${appLock.label.value}`, `Entrar con ${appLock.label.value}`) }}
-        </button>
-
-        <p v-if="side === 'patient'" class="text-center text-[13.5px] text-ink-muted">
-          {{ t('First time here?', '¿Primera vez aquí?') }}
-          <NuxtLink to="/signup" class="font-normal text-brand-text">{{ t('Create your account', 'Crea tu cuenta de paciente') }}</NuxtLink>
-        </p>
-      </form>
-    </template>
-
-
-    <template #preview>
-      <AuthPreviewPortal v-if="side === 'patient'" :clinic-name="clinic.clinicName.value || undefined" />
-      <OnboardingPreviewCalendar
-        v-else
-        eyebrow="QuiroFlow"
-        :title="t('Your clinic, in one place', 'Tu clínica, en un solo sitio')"
-        :body="t('Your day, your patients and their visits, from your phone.', 'Tu día, tus pacientes y sus visitas, desde el móvil.')"
-      />
-    </template>
-  </OnboardingLayout>
+      <AuthQuietLink v-if="side === 'patient'" to="/signup" :label="t('Create your account', 'Crea tu cuenta de paciente')">
+        {{ t('First time here?', '¿Primera vez aquí?') }}
+      </AuthQuietLink>
+    </form>
+  </AuthPage>
 </template>

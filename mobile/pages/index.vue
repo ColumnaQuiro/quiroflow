@@ -62,30 +62,23 @@ async function signOut() {
        their clinic requires two-factor and it isn't set up yet). Nothing
        below can load until then -- the database returns no rows for this
        login -- so this is the whole screen. -->
-  <OnboardingLayout :trust="false" v-else-if="twoFactor !== 'ok'" embedded>
+  <AuthPage v-else-if="twoFactor !== 'ok'" embedded>
+    <AuthTitle
+      :sub="
+        twoFactor === 'verify'
+          ? undefined
+          : t('Your clinic requires a code from an authenticator app every time you sign in. Set it up once to continue.', 'Tu clínica exige un código de una app de autenticación cada vez que inicias sesión. Configúralo una vez para continuar.')
+      "
+    >
+      {{ twoFactor === 'verify' ? t('Two-factor authentication', 'Verificación en dos pasos') : t('Set up two-factor authentication', 'Configura la verificación en dos pasos') }}
+    </AuthTitle>
 
-    <template #heading>
-      <h1 class="text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900">
-        {{
-          twoFactor === 'verify'
-            ? t('Two-factor authentication', 'Verificación en dos pasos')
-            : t('Set up two-factor authentication', 'Configura la verificación en dos pasos')
-        }}
-      </h1>
-      <p v-if="twoFactor !== 'verify'" class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted">
-        {{ t('Your clinic requires a code from an authenticator app every time you sign in. Set it up once to continue.', 'Tu clínica exige un código de una app de autenticación cada vez que inicias sesión. Configúralo una vez para continuar.') }}
-      </p>
-    </template>
-
-    <template #form>
-      <div class="mt-5">
-        <AuthTwoFactorCode v-if="twoFactor === 'verify'" @verified="reload" />
-        <AuthTwoFactorEnroll v-else required @enabled="reload" />
-        <button type="button" class="mt-6 text-[13.5px] font-normal text-ink-muted" @click="signOut">{{ t('Sign out', 'Cerrar sesión') }}</button>
-      </div>
-    </template>
-
-  </OnboardingLayout>
+    <div class="mt-7">
+      <AuthTwoFactorCode v-if="twoFactor === 'verify'" @verified="reload" />
+      <AuthTwoFactorEnroll v-else required @enabled="reload" />
+      <button type="button" class="mt-6 min-h-11 text-[13.5px] font-normal text-ink-muted" @click="signOut">{{ t('Sign out', 'Cerrar sesión') }}</button>
+    </div>
+  </AuthPage>
 
   <!-- Signed in, but claim_patient_profile() found no record to link: the
        clinic has a different email on the record, or none, or the same one

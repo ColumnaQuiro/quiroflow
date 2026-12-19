@@ -36,22 +36,22 @@ async function onSubmit() {
 <template>
   <AuthShell :portal="isPortal">
     <template #heading>
-      <h1 class="text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900 lg:text-[30px]">
+      <AuthTitle>
         {{ t('Reset your password', 'Recupera tu contraseña') }}
-      </h1>
-      <p v-if="!sent" class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted lg:text-[15px]">
+      </AuthTitle>
+      <p v-if="!sent" class="mt-2 text-[15px] leading-[1.55] text-ink-muted">
         {{ t("Tell us your email and we'll send you a link to choose a new one.", 'Dinos tu correo y te enviamos un enlace para elegir una nueva.') }}
       </p>
     </template>
 
     <template #form>
       <div v-if="sent" class="mt-5 lg:mt-[22px]">
-        <div class="rounded-card border border-brand-tintBorder bg-brand-tint px-3.5 py-3 text-[14px] leading-[1.55] text-ink-700" role="status">
+        <div class="text-[15px] leading-[1.55] text-ink-700" role="status">
           {{ t('If an account exists for', 'Si existe una cuenta con') }} <strong class="font-semibold text-ink-900">{{ email }}</strong>{{
             t(", we've sent a link to reset your password. Check your inbox.", ', te hemos enviado un enlace para cambiar la contraseña. Revisa tu bandeja de entrada.')
           }}
         </div>
-        <NuxtLink :to="signInPath" class="mt-5 block text-center text-[13.5px] font-normal text-brand-text hover:text-brand-hover">
+        <NuxtLink :to="signInPath" class="mt-5 block text-center text-[13.5px] text-ink-muted hover:text-ink-700">
           &larr; {{ t('Back to sign in', 'Volver a iniciar sesión') }}
         </NuxtLink>
       </div>

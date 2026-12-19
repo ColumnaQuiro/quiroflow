@@ -37,40 +37,29 @@ function skipAsTeamMember() {
 </script>
 
 <template>
-  <OnboardingLayout :trust="false" embedded>
+  <AuthPage embedded>
     <template #brand>
       <AuthClinicBrand :name="clinic.clinicName.value || undefined" />
     </template>
 
-    <template #heading>
-      <AuthDoorSwitch current="patient" buttons class="mb-7" @select="skipAsTeamMember" />
-      <h1 class="text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900">
-        {{ t('Join your clinic', 'Únete a tu clínica') }}
-      </h1>
-      <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted">
-        {{
-          t(
-            'Enter the code your clinic gave you. Then sign in, or create your account with the email your clinic has on file for you.',
-            'Introduce el código que te dio tu clínica. Después entra, o crea tu cuenta con el correo que tiene tu clínica.',
-          )
-        }}
-      </p>
-    </template>
+    <AuthDoorSwitch current="patient" buttons class="mb-8" @select="skipAsTeamMember" />
+    <AuthTitle
+      :sub="
+        t(
+          'Enter the code your clinic gave you. Then sign in, or create your account with the email your clinic has on file for you.',
+          'Introduce el código que te dio tu clínica. Después entra, o crea tu cuenta con el correo que tiene tu clínica.',
+        )
+      "
+    >
+      {{ t('Join your clinic', 'Únete a tu clínica') }}
+    </AuthTitle>
 
-    <template #form>
-      <form class="mt-5 flex flex-col gap-[18px]" @submit.prevent="onSubmit">
-        <AuthClinicField :clinic="clinic" :readonly="loading" />
-        <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
-        <OnboardingPrimaryButton class="mt-1" :loading="loading" :loading-label="t('Checking…', 'Comprobando…')">
-          {{ t('Continue', 'Continuar') }}
-        </OnboardingPrimaryButton>
-      </form>
-    </template>
-
-
-    <!-- Only an iPad in landscape is wide enough to show it. -->
-    <template #preview>
-      <AuthPreviewPortal :clinic-name="clinic.clinicName.value || undefined" />
-    </template>
-  </OnboardingLayout>
+    <form class="mt-7 flex flex-col gap-[18px]" @submit.prevent="onSubmit">
+      <AuthClinicField :clinic="clinic" :readonly="loading" />
+      <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+      <OnboardingPrimaryButton class="mt-1" :loading="loading" :loading-label="t('Checking…', 'Comprobando…')">
+        {{ t('Continue', 'Continuar') }}
+      </OnboardingPrimaryButton>
+    </form>
+  </AuthPage>
 </template>

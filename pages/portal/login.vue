@@ -52,8 +52,8 @@ async function onSubmit() {
     await supabase.auth.signOut({ scope: 'local' })
     loading.value = false
     error.value = t(
-      'This is a clinic team account. Choose "Clinic team" above to sign in.',
-      'Esta es una cuenta del equipo de la clínica. Elige arriba «Equipo de la clínica» para entrar.',
+      'This is a clinic team account. Use "Sign in as the team" at the bottom of the page.',
+      'Esta es una cuenta del equipo de la clínica. Usa «Entra como equipo», al pie de la página.',
     )
     return
   }
@@ -69,59 +69,48 @@ const signupTo = computed(() => (clinic.code.value ? `/portal/signup?clinic=${en
 </script>
 
 <template>
-  <OnboardingLayout :trust="false">
+  <AuthPage>
     <template #brand>
       <AuthClinicBrand :name="clinic.clinicName.value || undefined" />
     </template>
-    <template #brand-aside>
+    <template #aside>
       <AuthLangToggle />
     </template>
 
-    <template #heading>
-      <AuthDoorSwitch current="patient" class="mb-7" />
-      <h1 class="text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900 lg:text-[30px]">
-        {{ t('Patient sign in', 'Entra como paciente') }}
-      </h1>
-      <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted lg:text-[15px]">
-        {{ t('Your appointments, invoices and documents.', 'Tus citas, facturas y documentos de la clínica.') }}
-      </p>
+    <AuthTitle>{{ t('Patient sign in', 'Entra como paciente') }}</AuthTitle>
+
+    <form class="mt-7 flex flex-col gap-[18px]" @submit.prevent="onSubmit">
+      <AuthClinicField :clinic="clinic" :readonly="loading" optional />
+
+      <OnboardingFormField id="email" :label="t('Email', 'Correo electrónico')">
+        <OnboardingTextInput id="email" v-model="email" type="email" autocomplete="username" required :readonly="loading" />
+      </OnboardingFormField>
+
+      <OnboardingFormField id="password" :label="t('Password', 'Contraseña')">
+        <template #aside>
+          <!-- ?portal=1 is what sends them back to this screen afterwards
+               rather than to the staff sign-in. -->
+          <NuxtLink to="/forgot-password?portal=1" class="text-[13px] font-normal text-ink-muted hover:text-ink-900">
+            {{ t('Forgot your password?', '¿La has olvidado?') }}
+          </NuxtLink>
+        </template>
+        <OnboardingPasswordInput id="password" v-model="password" mode="current" :readonly="loading" />
+      </OnboardingFormField>
+
+      <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+
+      <OnboardingPrimaryButton class="mt-1" :loading="loading" :loading-label="t('Signing in…', 'Entrando…')">
+        {{ t('Sign in', 'Entrar') }}
+      </OnboardingPrimaryButton>
+
+      <AuthQuietLink :to="signupTo" :label="t('Create your account', 'Crea tu cuenta de paciente')">
+        {{ t('First time here?', '¿Primera vez aquí?') }}
+      </AuthQuietLink>
+    </form>
+
+    <template #footer>
+      {{ t('Work at the clinic?', '¿Trabajas en la clínica?') }}
+      <NuxtLink to="/login" class="text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900">{{ t('Sign in as the team', 'Entra como equipo') }}</NuxtLink>
     </template>
-
-    <template #form>
-      <form class="mt-5 flex flex-col gap-[18px] lg:mt-[26px]" @submit.prevent="onSubmit">
-        <AuthClinicField :clinic="clinic" :readonly="loading" optional />
-
-        <OnboardingFormField id="email" :label="t('Email', 'Correo electrónico')">
-          <OnboardingTextInput id="email" v-model="email" type="email" autocomplete="username" required :readonly="loading" />
-        </OnboardingFormField>
-
-        <OnboardingFormField id="password" :label="t('Password', 'Contraseña')">
-          <template #aside>
-            <!-- ?portal=1 is what sends them back to this screen afterwards
-                 rather than to the staff sign-in. -->
-            <NuxtLink to="/forgot-password?portal=1" class="text-[13px] font-normal text-brand-text hover:text-brand-hover">
-              {{ t('Forgot your password?', '¿La has olvidado?') }}
-            </NuxtLink>
-          </template>
-          <OnboardingPasswordInput id="password" v-model="password" mode="current" :readonly="loading" />
-        </OnboardingFormField>
-
-        <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
-
-        <OnboardingPrimaryButton class="mt-1" :loading="loading" :loading-label="t('Signing in…', 'Entrando…')">
-          {{ t('Sign in', 'Entrar') }}
-        </OnboardingPrimaryButton>
-
-        <p class="text-center text-[13.5px] text-ink-muted">
-          {{ t('First time here?', '¿Primera vez aquí?') }}
-          <NuxtLink :to="signupTo" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Create your account', 'Crea tu cuenta de paciente') }}</NuxtLink>
-        </p>
-      </form>
-    </template>
-
-
-    <template #preview>
-      <AuthPreviewPortal :clinic-name="clinic.clinicName.value || undefined" />
-    </template>
-  </OnboardingLayout>
+  </AuthPage>
 </template>

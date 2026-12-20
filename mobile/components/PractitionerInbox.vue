@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { snoozeStateOf, type SnoozeRow } from '../../utils/inboxSnooze'
+import { inboxSnoozedNotice, setInboxSnooze, snoozeStateOf, type SnoozeRow } from '../../utils/inboxSnooze'
+import { INBOX_MARKED_UNREAD_AT, writeInboxReads } from '../../utils/inboxReads'
 import { inboxMessageWindowPill, inboxPreviewText } from '../../utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '../../utils/whatsappInbound'
-import { fetchPatientAiDetails, latestHandoverReason, leadAiState, setPatientAiPaused, type InboxAiState } from '../../utils/inboxAiState'
+import { clearPatientHandover, fetchPatientAiDetails, latestHandoverReason, leadAiState, patientReplyDraftStore, setPatientAiPaused, type InboxAiState } from '../../utils/inboxAiState'
 
 const props = defineProps<{ accountId: string; teamMemberId: string; openConversationKey?: string | null }>()
 
@@ -962,7 +963,7 @@ const onLeadMarkHandled = () => selectedLeadId.value && setLeadAiState(selectedL
 async function onPatientMarkHandled() {
   const patientId = selected.value?.patientId
   if (!patientId) return
-  const { error } = await supabase.from('inbox_reply_drafts').update({ handed_over_at: null }).eq('conversation_key', patientId)
+  const error = await clearPatientHandover(supabase, patientId)
   if (error) {
     showNotice(t('Could not mark it as handled.', 'No se ha podido marcar como atendida.'))
     return
@@ -1019,15 +1020,14 @@ async function approveLeadDraft(text: string) {
 // A reply the receptionist wrote for a patient without being asked
 // (receptionist-draft-cron, inbox_reply_drafts), keyed by the conversation --
 // the patient's id -- shown by InboxReplyDraft as soon as the thread opens,
-// and marked dealt with once sent or thrown away. The web's storedReplyDraft.
+// and marked dealt with once sent or thrown away (utils/inboxAiState, as on
+// the web). Dismissing one also refreshes the row's chip.
 function storedReplyDraft(patientId: string) {
+  const store = patientReplyDraftStore(supabase, patientId)
   return {
-    load: async () => {
-      const { data } = await supabase.from('inbox_reply_drafts').select('body').eq('conversation_key', patientId).is('dismissed_at', null).maybeSingle()
-      return data?.body ?? null
-    },
+    load: store.load,
     dismiss: async () => {
-      await supabase.from('inbox_reply_drafts').update({ dismissed_at: new Date().toISOString() }).eq('conversation_key', patientId).is('dismissed_at', null)
+      await store.dismiss()
       await loadPatientAi()
     },
   }
@@ -1144,7 +1144,7 @@ const { refresh: refreshBadge } = useInboxUnread()
 async function markRead(key: string) {
   const now = new Date().toISOString()
   readTimestamps.value = { ...readTimestamps.value, [key]: now }
-  await supabase.from('inbox_reads').upsert({ account_id: props.accountId, team_member_id: props.teamMemberId, conversation_key: key, last_read_at: now } as never)
+  await writeInboxReads(supabase, props.accountId, props.teamMemberId, [key], now)
   refreshBadge()
 }
 function openConversation(c: Conversation) {
@@ -1155,11 +1155,9 @@ function openConversation(c: Conversation) {
 // Conversations are archived, never deleted: messages are part of the
 // patient's record. (Same as the web Inbox.)
 async function bulkMarkUnreadSelected() {
-  const past = new Date(0).toISOString()
-  for (const key of selectedKeys.value) {
-    readTimestamps.value = { ...readTimestamps.value, [key]: past }
-    await supabase.from('inbox_reads').upsert({ account_id: props.accountId, team_member_id: props.teamMemberId, conversation_key: key, last_read_at: past } as never)
-  }
+  const keys = [...selectedKeys.value]
+  readTimestamps.value = { ...readTimestamps.value, ...Object.fromEntries(keys.map((k) => [k, INBOX_MARKED_UNREAD_AT])) }
+  await writeInboxReads(supabase, props.accountId, props.teamMemberId, keys, INBOX_MARKED_UNREAD_AT)
   exitSelectionMode()
   refreshBadge()
 }
@@ -1198,21 +1196,15 @@ function showNotice(text: string) {
 // just left the list it was opened from.
 async function snoozeKey(key: string, at: string | null) {
   const created = new Date().toISOString()
-  const { error } = at
-    ? await supabase.from('inbox_snoozes').upsert({ account_id: props.accountId, team_member_id: props.teamMemberId, conversation_key: key, snoozed_until: at, created_at: created } as never)
-    : await supabase.from('inbox_snoozes').delete().eq('team_member_id', props.teamMemberId).eq('conversation_key', key)
-  if (error) {
-    showNotice(t("Couldn't snooze it. Try again.", 'No se ha podido posponer. Inténtalo de nuevo.'))
-  } else {
+  const error = await setInboxSnooze(supabase, { accountId: props.accountId, teamMemberId: props.teamMemberId, key, at, createdAt: created })
+  if (!error) {
     const next = { ...snoozes.value }
     if (at) next[key] = { snoozed_until: at, created_at: created }
     else delete next[key]
     snoozes.value = next
     if (at && selectedKey.value === key) selectedKey.value = null
-    showNotice(at
-      ? t(`Snoozed until ${new Date(at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`, `Pospuesta hasta el ${new Date(at).toLocaleString(regionalLocale('es-ES'), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`)
-      : t('Back in your Inbox.', 'De vuelta en tu bandeja.'))
   }
+  showNotice(inboxSnoozedNotice(at, !!error, t))
   refreshBadge()
 }
 const snoozeWhen = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
@@ -1268,9 +1260,8 @@ async function toggleUnread(c: Conversation) {
     await markRead(c.key)
     return
   }
-  const past = new Date(0).toISOString()
-  readTimestamps.value = { ...readTimestamps.value, [c.key]: past }
-  await supabase.from('inbox_reads').upsert({ account_id: props.accountId, team_member_id: props.teamMemberId, conversation_key: c.key, last_read_at: past } as never)
+  readTimestamps.value = { ...readTimestamps.value, [c.key]: INBOX_MARKED_UNREAD_AT }
+  await writeInboxReads(supabase, props.accountId, props.teamMemberId, [c.key], INBOX_MARKED_UNREAD_AT)
   refreshBadge()
 }
 

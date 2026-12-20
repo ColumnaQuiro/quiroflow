@@ -115,6 +115,33 @@ export async function setPatientAiPaused(supabase: any, accountId: string, patie
 }
 
 /**
+ * Clears a patient's handover (inbox_reply_drafts.handed_over_at,
+ * patientReplyDraft.ts): the receptionist may answer them again and the row
+ * stops saying "Needs human". Returns the error message, or null.
+ */
+export async function clearPatientHandover(supabase: any, patientId: string): Promise<string | null> {
+  const { error } = await supabase.from('inbox_reply_drafts').update({ handed_over_at: null }).eq('conversation_key', patientId)
+  return error?.message ?? null
+}
+
+/**
+ * The receptionist's draft waiting on a patient's thread
+ * (receptionist-draft-cron, inbox_reply_drafts), keyed by the conversation --
+ * the patient's id: read while it is not dismissed, and dismissed.
+ */
+export function patientReplyDraftStore(supabase: any, patientId: string) {
+  return {
+    load: async (): Promise<string | null> => {
+      const { data } = await supabase.from('inbox_reply_drafts').select('body').eq('conversation_key', patientId).is('dismissed_at', null).maybeSingle()
+      return data?.body ?? null
+    },
+    dismiss: async (): Promise<void> => {
+      await supabase.from('inbox_reply_drafts').update({ dismissed_at: new Date().toISOString() }).eq('conversation_key', patientId).is('dismissed_at', null)
+    },
+  }
+}
+
+/**
  * Why a conversation was handed to a person: the latest note the receptionist
  * left saying so (receptionistSend.ts, announceHandover), without its fixed
  * opening. Null when no such note is in the thread.

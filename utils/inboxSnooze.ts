@@ -1,8 +1,11 @@
 // Snoozing a conversation (inbox_snoozes, per person): the times offered,
-// and the rule for a lead thread, whose list is not inbox_conversations.
+// the rule for a lead thread, whose list is not inbox_conversations, and the
+// write and its notice -- the same on the web and in the app.
 //
-// Pure, with no `~` imports: the staff app auto-imports this directory too.
+// No `~` imports: the staff app auto-imports this directory too.
 import { clinicDateOf, wallClock, wallClockToUtc } from './clinicClock'
+import { regionalLocale } from './uiLanguage'
+import { clockHourOptions } from './regionalClock'
 
 export interface SnoozePreset {
   key: 'later' | 'tomorrow' | 'next_week'
@@ -50,4 +53,24 @@ export function snoozeStateOf(snooze: SnoozeRow | null | undefined, lastMessageA
   const until = Date.parse(snooze.snoozed_until)
   if (until > now.getTime()) return !lastMessageAt || Date.parse(lastMessageAt) <= Date.parse(snooze.created_at) ? 'hidden' : null
   return !lastReadAt || Date.parse(lastReadAt) < until ? 'follow_up' : null
+}
+
+/**
+ * Snoozes `key` for `teamMemberId` until `at`, or brings it back with null.
+ * `createdAt` is what the rule above compares later messages with, so a
+ * caller that keeps its own copy of the row passes the same instant.
+ * Returns the error message, or null.
+ */
+export async function setInboxSnooze(supabase: any, row: { accountId: string; teamMemberId: string; key: string; at: string | null; createdAt?: string }): Promise<string | null> {
+  const { error } = row.at
+    ? await supabase.from('inbox_snoozes').upsert({ account_id: row.accountId, team_member_id: row.teamMemberId, conversation_key: row.key, snoozed_until: row.at, created_at: row.createdAt ?? new Date().toISOString() })
+    : await supabase.from('inbox_snoozes').delete().eq('team_member_id', row.teamMemberId).eq('conversation_key', row.key)
+  return error?.message ?? null
+}
+
+/** What the screen says once a snooze is written, or failed to be. */
+export function inboxSnoozedNotice(at: string | null, failed: boolean, t: (en: string, es: string) => string): string {
+  if (failed) return t("Couldn't snooze it. Try again.", 'No se ha podido posponer. Inténtalo de nuevo.')
+  if (!at) return t('Back in your Inbox.', 'De vuelta en tu bandeja.')
+  return t(`Snoozed until ${new Date(at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`, `Pospuesta hasta el ${new Date(at).toLocaleString(regionalLocale('es-ES'), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`)
 }

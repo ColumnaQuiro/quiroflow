@@ -68,6 +68,7 @@ describe('Patient types', () => {
       cy.visit('/patients')
       cy.get('[data-cy="select-row"]').should('have.length', 2)
       cy.get('[data-cy="select-page"]').check()
+      cy.get('[data-cy="bulk-more"]').click()
       cy.get('[data-cy="bulk-patient-type"]').click()
       cy.contains('[data-cy="type-assign-option"]', 'Mayor de 65').click()
       cy.get('[data-cy="confirm-dialog"]').contains('button', 'Give the type').click()

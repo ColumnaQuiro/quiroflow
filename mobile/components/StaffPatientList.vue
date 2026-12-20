@@ -19,16 +19,16 @@ const locale = computed(() => uiLocaleTag(lang.value))
 const { context } = usePractitionerContext()
 const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
 
-// Who the list shows, as on the web's Patients page: Everyone (every patient
-// not archived, the default), Active and Inactive (utils/patientActivity.ts,
-// answered by patients_matching's `activity`), and Archived.
-type View = 'all' | 'active' | 'inactive' | 'archived'
-const view = useState<View>('staff-patient-view', () => 'all')
+// Who the list shows, as on the web's Patients page: Active (the default),
+// Inactive and Everyone -- `patients.status`, which the desk sets by hand
+// (utils/patientActivity.ts; until 20 Dec 2026 it was Active/Inactive by the
+// diary, plus Archived).
+type View = 'active' | 'inactive' | 'all'
+const view = useState<View>('staff-patient-status', () => 'active')
 const VIEWS = computed<{ value: View; label: string }[]>(() => [
-  { value: 'all', label: t('Everyone', 'Todos') },
   { value: 'active', label: t('Active', 'Activos') },
   { value: 'inactive', label: t('Inactive', 'Inactivos') },
-  { value: 'archived', label: t('Archived', 'Archivados') },
+  { value: 'all', label: t('Everyone', 'Todos') },
 ])
 // Scanning a bono pass at the desk (usePassScan).
 const passScan = usePassScan()
@@ -65,10 +65,8 @@ async function load(opts: { silent?: boolean } = {}) {
   const cols = 'id, first_name, last_name, status, photo_storage_path'
   const words = search.value.trim().split(/\s+/).map(sanitizeSearchToken).filter(Boolean)
   const narrow = <Q extends { ilike: (column: 'search_name', pattern: string) => Q }>(q: Q): Q => words.reduce((acc, w) => acc.ilike('search_name', `%${normalizeSearchTerm(w)}%`), q)
-  const { data, error } =
-    view.value === 'active' || view.value === 'inactive'
-      ? await narrow(supabase.rpc('patients_matching', { p_filters: { activity: view.value } }).select(cols)).order('first_name').limit(100)
-      : await narrow(supabase.from('patients').select(cols).eq('status', view.value === 'archived' ? 'inactive' : 'active')).order('first_name').limit(100)
+  const base = supabase.from('patients').select(cols)
+  const { data, error } = await narrow(view.value === 'all' ? base : base.eq('status', view.value)).order('first_name').limit(100)
   if (mine !== run) return
   if (error) loadError.value = true
   else patients.value = (data as Patient[] | null) ?? []
@@ -115,8 +113,8 @@ function lineFor(id: string): string | null {
 // Today's patients first, in the order they come, so the desk finds whoever
 // is at the counter without typing: from an hour ago on, the next six at
 // most, so a full day does not push the list off the screen (everyone is in
-// it below anyway). Only on the plain list: a search or the Inactive/Archived
-// views are a different question.
+// it below anyway). Only on the plain list: a search or the Inactive view is
+// a different question.
 interface TodayRow { id: string; starts_at: string; patient: Patient; type: string | null }
 const today = ref<TodayRow[]>([])
 const showToday = computed(() => !search.value.trim() && (view.value === 'all' || view.value === 'active') && today.value.length > 0)
@@ -240,7 +238,7 @@ watch(search, () => {
       >
         <PatientsAvatar :first-name="p.first_name" :last-name="p.last_name" :photo-path="p.photo_storage_path" :size="38" tone="muted" />
         <span class="flex min-w-0 flex-col">
-          <span class="truncate text-[16px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name ?? '' }}</span>
+          <span class="truncate text-[16px] font-normal" :class="p.status === 'inactive' ? 'text-ink-muted' : 'text-ink-900'">{{ p.first_name }} {{ p.last_name ?? '' }}<span v-if="p.status === 'inactive' && view !== 'inactive'" class="text-[13px] text-ink-faint"> · {{ t('Inactive', 'Inactivo') }}</span></span>
           <span v-if="lineFor(p.id)" class="truncate text-[13px] tabular-nums text-ink-muted">{{ lineFor(p.id) }}</span>
         </span>
       </NuxtLink>

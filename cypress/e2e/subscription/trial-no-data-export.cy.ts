@@ -10,7 +10,10 @@ describe('A free trial cannot export its data', () => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Olga', lastName: 'Prueba' }).then((patient) => {
         cy.login(account.email, account.password)
         cy.visit('/patients')
-        cy.get('[data-cy=patients-export]', { timeout: 20000 }).should('be.disabled')
+        // Export is in the selection's «···».
+        cy.get('[data-cy=select-page]', { timeout: 20000 }).check()
+        cy.get('[data-cy=bulk-more]').click()
+        cy.get('[data-cy=patients-export]').should('be.disabled')
         cy.get('[data-cy=export-trial-tip]').first().should('have.attr', 'aria-label').and('match', /free trial/i)
 
         cy.task<string>('db:accessTokenFor', { email: account.email, password: account.password }).then((session) => {
@@ -32,7 +35,9 @@ describe('A free trial cannot export its data', () => {
           cy.setComped(account.accountId, true)
           me().its('status').should('eq', 200)
           cy.visit('/patients')
-          cy.get('[data-cy=patients-export]', { timeout: 20000 }).should('not.be.disabled')
+          cy.get('[data-cy=select-page]', { timeout: 20000 }).check()
+          cy.get('[data-cy=bulk-more]').click()
+          cy.get('[data-cy=patients-export]').should('not.be.disabled')
           cy.get('[data-cy=export-trial-tip]').should('not.exist')
         })
       })

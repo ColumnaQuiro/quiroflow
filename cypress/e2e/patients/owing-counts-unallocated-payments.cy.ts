@@ -39,7 +39,9 @@ describe('The Owing filter', () => {
           cy.contains('Aurora Saldada').should('be.visible')
           cy.contains('Nestor Deudor').should('be.visible')
 
-          cy.get('select[aria-label="Balance"]').select('owing')
+          cy.get('[data-cy=filters-toggle]').click()
+          cy.get('[data-cy=filter-balance-owing]').click()
+          cy.get('[data-cy=filters-toggle]').click()
 
           cy.contains('Nestor Deudor').should('be.visible')
           cy.contains('Aurora Saldada').should('not.exist')

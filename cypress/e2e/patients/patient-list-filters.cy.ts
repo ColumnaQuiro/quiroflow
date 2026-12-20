@@ -26,7 +26,9 @@ describe('Filtering the patient list', () => {
       cy.contains('button', 'Clear all').should('not.exist')
 
       cy.get('input[type="search"]').type('Marisol')
-      cy.contains('button', 'Do not contact').click()
+      cy.get('[data-cy=filters-toggle]').click()
+      cy.get('[data-cy=filter-do-not-contact]').click()
+      cy.get('[data-cy=filters-toggle]').click()
 
       // Both filters are named, and the count reflects them.
       cy.contains('"Marisol"').should('be.visible')
@@ -141,6 +143,14 @@ describe('Exporting the patient list', () => {
     return cy.window().its('__csv').then((blob: Blob) => blob.text())
   }
 
+  // Export lives in the selection's «···» (20 Dec 2026): what is ticked is
+  // what goes out.
+  function exportPage() {
+    cy.get('[data-cy=select-page]').check()
+    cy.get('[data-cy=bulk-more]').click()
+    cy.get('[data-cy=patients-export]').click()
+  }
+
   it('finds an inactive patient by name, and says they are inactive', () => {
     cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Inés', lastName: 'Inactiva' }).then((patient: any) => {
@@ -159,7 +169,7 @@ describe('Exporting the patient list', () => {
         // nothing, and nothing on screen said why.
         cy.get('input[type="search"]').type('Inactiva')
         cy.contains('Inés Inactiva').should('be.visible')
-        cy.get('[data-cy=patient-row-status]').should('contain', 'Archived')
+        cy.get('[data-cy=patient-row-inactive]').should('contain', 'Inactive')
         cy.contains('Alba Activa').should('not.exist')
       })
     })
@@ -184,7 +194,7 @@ describe('Exporting the patient list', () => {
       // Unfiltered: both. Stubbed once for the whole test -- sinon refuses
       // to wrap the same method twice.
       captureCsv()
-      cy.get('[data-cy=patients-export]').click()
+      exportPage()
       csvText().then((text: string) => {
         expect(text).to.contain('Deudora')
         expect(text).to.contain('Saldada')
@@ -193,16 +203,14 @@ describe('Exporting the patient list', () => {
       // Filtered to Owing: the export has to agree with the table, which is
       // the whole point -- a CSV that quietly ignores the filter is worse
       // than one that refuses, because nobody checks.
-      cy.contains('label, div', 'Balance').should('exist')
-      cy.get('select').then(($selects) => {
-        const balance = [...$selects].find((s) => s.getAttribute('aria-label') === 'Balance')
-        expect(balance, 'balance filter').to.exist
-        cy.wrap(balance).select('owing')
-      })
+      cy.get('[data-cy=filters-toggle]').click()
+      cy.get('[data-cy=filter-balance-owing]').click()
+      cy.get('[data-cy=filters-toggle]').click()
       cy.contains('Saldada Aldia').should('not.exist')
+      cy.get('[data-cy=bulk-bar]').should('not.exist')
 
       cy.window().then((win) => { delete (win as any).__csv })
-      cy.get('[data-cy=patients-export]').click()
+      exportPage()
       cy.window().its('__csv').should('exist')
       csvText().then((text: string) => {
         expect(text, 'the filtered-out patient').to.not.contain('Saldada')
@@ -220,7 +228,7 @@ describe('Exporting the patient list', () => {
         cy.contains('Cifra Exacta').should('be.visible')
 
         captureCsv()
-        cy.get('[data-cy=patients-export]').click()
+        exportPage()
         csvText().then((text: string) => {
           // 1.234,56 would read as a thousands-separated integer to a
           // spreadsheet and as two columns to a comma-delimited parser.

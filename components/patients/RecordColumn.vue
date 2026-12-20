@@ -271,7 +271,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
         <h1 class="text-[18px] font-semibold leading-tight tracking-tightTitle text-ink-900 [overflow-wrap:anywhere]">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }} <PatientsSampleMark :patient-id="patient.id" class="relative -top-px ml-1 align-middle" /></h1>
         <p v-if="preferredName" class="text-[13px] text-ink-muted" data-cy="banner-preferred-name">“{{ preferredName }}”</p>
         <p v-if="metaLine || patient.status !== 'active' || patient.is_minor" class="mt-0.5 text-[12.5px] text-ink-muted2">
-          {{ metaLine }}<template v-if="patient.is_minor">{{ metaLine ? ' · ' : '' }}{{ t('Minor', 'Menor') }}</template><template v-if="patient.status !== 'active'">{{ metaLine || patient.is_minor ? ' · ' : '' }}<span data-cy="record-inactive">{{ t('Archived', 'Archivado') }}</span></template>
+          {{ metaLine }}<template v-if="patient.is_minor">{{ metaLine ? ' · ' : '' }}{{ t('Minor', 'Menor') }}</template><template v-if="patient.status !== 'active'">{{ metaLine || patient.is_minor ? ' · ' : '' }}<span data-cy="record-inactive">{{ patientStatusLabel(patient.status, patient.gender, t) }}</span></template>
         </p>
         <p v-if="ageLine" class="text-[12.5px] tabular-nums text-ink-muted2">{{ ageLine }}</p>
         <p v-if="!canEdit" class="text-[12.5px] text-ink-muted2">{{ t('View only', 'Solo lectura') }}</p>

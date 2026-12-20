@@ -12,7 +12,7 @@
 // raw message "violates foreign key constraint factura_records_factura_id_fkey".
 // That restriction is correct: a factura is a VeriFactu chain-signed fiscal
 // record, and removing a link would break the chain for every record after
-// it. So the dialog checks first and offers Archive instead, rather than
+// it. So the dialog checks first and offers Mark as inactive instead, rather than
 // letting a clinic press a button that cannot work.
 //
 // Visits charged to an insurer or company (third_party_charges, 20261023093754)
@@ -137,8 +137,8 @@ const lines = computed(() =>
         <p class="mt-2.5 text-[13px] leading-[1.6] text-ink-muted">
           {{
             t(
-              'Archiving takes them off the active patient list and out of recalls and campaigns, and keeps the whole record. Visits already booked keep their reminders.',
-              'Archivar lo quita de la lista de pacientes activos, de las recuperaciones y de las campañas, y conserva toda la ficha. Las citas ya reservadas mantienen sus recordatorios.',
+              'Marking them inactive takes them off the active patient list and out of recalls and campaigns, and keeps the whole record. Visits already booked keep their reminders.',
+              'Marcarlo como inactivo lo quita de la lista de pacientes activos, de las recuperaciones y de las campañas, y conserva toda la ficha. Las citas ya reservadas mantienen sus recordatorios.',
             )
           }}
         </p>
@@ -156,7 +156,7 @@ const lines = computed(() =>
             class="flex h-9 touch:h-11 items-center justify-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-normal text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus lg:h-[34px]"
             @click="emit('archive')"
           >
-            {{ t('Archive instead', 'Archivar en su lugar') }}
+            {{ t('Mark as inactive instead', 'Marcar como inactivo') }}
           </button>
         </div>
       </template>

@@ -47,9 +47,7 @@ describe('Automation audience list and export', () => {
     // Matches nothing: neither listed nor left out.
     cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ajena', tags: ['otro'] })
 
-    cy.visit('/automations/new')
-    cy.get('[data-test="setup-kind-send"]').click()
-    cy.get('[data-test="stage-flow"]').click()
+    cy.visit('/automations/new?kind=broadcast')
     // A service notice, so marketing consent does not decide who is in it.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()

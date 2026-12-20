@@ -29,45 +29,44 @@ function pick(type: string, locked: boolean) {
 </script>
 
 <template>
-  <div role="menu" :aria-label="t('Add a step', 'Añadir un paso')" class="flex max-h-[min(520px,70vh)] w-[300px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-popover" data-test="add-step-menu" @keydown.esc="emit('close')">
-    <div class="border-b border-line-divider p-2">
+  <div role="menu" :aria-label="t('Add a step', 'Añadir un paso')" class="flex max-h-[min(560px,72vh)] w-[340px] flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-popover" data-test="add-step-menu" @keydown.esc="emit('close')">
+    <label class="flex items-center gap-2 border-b border-line-row px-3.5">
+      <svg class="h-4 w-4 shrink-0 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
       <input
+        ref="input"
+        v-model="query"
         type="search"
         autocomplete="off"
         name="search"
         data-1p-ignore
         data-lpignore="true"
-        ref="input"
-        v-model="query"
         :placeholder="t('Search for a step', 'Buscar un paso')"
         :aria-label="t('Search for a step', 'Buscar un paso')"
-        class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11"
-      />
-    </div>
-    <div class="min-h-0 touch-pan-y overflow-y-auto overscroll-contain p-1.5">
+        class="h-11 w-full border-0 bg-transparent text-[14.5px] text-ink-900 placeholder:text-ink-muted focus:outline-none"
+      >
+    </label>
+    <div class="min-h-0 touch-pan-y overflow-y-auto overscroll-contain p-2">
       <template v-for="g in groups" :key="g.key">
-        <span class="block px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ say(t, g.label) }}</span>
+        <span class="block px-2.5 pb-1 pt-2.5 text-[13px] text-ink-muted">{{ say(t, g.label) }}</span>
         <button
           v-for="s in g.items"
           :key="s.type"
           type="button"
           role="menuitem"
-          class="flex w-full items-start gap-2.5 rounded-ctl px-2.5 py-2 text-left touch:min-h-11"
-          :class="s.leadOnly && !hasGrowth ? 'cursor-not-allowed opacity-60' : 'hover:bg-surface-subtle'"
+          class="flex w-full items-start gap-3 rounded-[10px] px-2.5 py-2 text-left touch:min-h-11"
+          :class="s.leadOnly && !hasGrowth ? 'cursor-not-allowed opacity-50' : 'hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none'"
           :aria-disabled="s.leadOnly && !hasGrowth"
           :data-test="`add-step-${s.type}`"
           @click="pick(s.type, !!s.leadOnly && !hasGrowth)"
         >
+          <AutomationsChannelIcon :type="s.type" :size="17" decorative class="mt-0.5" />
           <span class="flex min-w-0 flex-col">
-            <span class="flex items-center gap-1.5">
-              <strong class="text-[13px] font-semibold text-ink-900">{{ say(t, s.label) }}</strong>
-              <span v-if="s.leadOnly" class="rounded-pill bg-brand-tint px-1.5 py-px text-[11px] font-semibold tracking-[.04em] text-brand-text">GROWTH</span>
-            </span>
-            <span class="text-[11.5px] text-ink-muted">{{ say(t, s.hint) }}</span>
+            <span class="text-[14.5px] text-ink-900">{{ say(t, s.label) }}<span v-if="s.leadOnly && !hasGrowth" class="text-ink-muted"> · Growth</span></span>
+            <span class="text-[13px] text-ink-muted">{{ say(t, s.hint) }}</span>
           </span>
         </button>
       </template>
-      <p v-if="groups.length === 0" class="px-2.5 py-3 text-[12px] text-ink-muted">{{ t('No step matches.', 'Ningún paso coincide.') }}</p>
+      <p v-if="groups.length === 0" class="px-2.5 py-3 text-[13px] text-ink-muted">{{ t('No step matches.', 'Ningún paso coincide.') }}</p>
     </div>
   </div>
 </template>

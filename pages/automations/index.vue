@@ -418,6 +418,8 @@ async function bulkDelete() {
 
 // ---- «Nueva automatización»: from scratch, from a template, or with AI.
 const newOpen = ref(false)
+// «Desde cero»: a name and what starts it (AutomationsNewDialog).
+const newDialogOpen = ref(false)
 const newRoot = ref<HTMLElement | null>(null)
 function onDocPointer(e: PointerEvent) {
   if (newOpen.value && newRoot.value && !newRoot.value.contains(e.target as Node)) newOpen.value = false
@@ -531,10 +533,10 @@ function hideBanner() {
                 {{ t('New automation', 'Nueva automatización') }}
               </button>
               <div v-if="newOpen" role="menu" :aria-label="t('New automation', 'Nueva automatización')" class="absolute right-0 top-[calc(100%+6px)] z-30 w-[300px] rounded-card border border-line bg-surface p-1.5 shadow-popover">
-                <NuxtLink to="/automations/new" role="menuitem" class="flex gap-3 rounded-ctl px-3 py-2.5 outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle" data-test="new-blank" @click="newOpen = false">
+                <button type="button" role="menuitem" class="flex w-full gap-3 rounded-ctl px-3 py-2.5 text-left outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle" data-test="new-blank" @click="newOpen = false; newDialogOpen = true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="mt-0.5 h-[17px] w-[17px] shrink-0 text-ink-600"><path d="M12 5v14M5 12h14" /></svg>
                   <span><span class="block text-[14px] text-ink-900">{{ t('From scratch', 'Desde cero') }}</span><span class="mt-0.5 block text-[12.5px] text-ink-muted">{{ t('You set up the steps', 'Montas los pasos tú') }}</span></span>
-                </NuxtLink>
+                </button>
                 <button type="button" role="menuitem" class="flex w-full gap-3 rounded-ctl px-3 py-2.5 text-left outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle" data-test="open-templates" @click="pickNew(() => (templatesOpen = true))">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 h-[17px] w-[17px] shrink-0 text-ink-600"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2" /></svg>
                   <span><span class="block text-[14px] text-ink-900">{{ t('From a template', 'Desde una plantilla') }}</span><span class="mt-0.5 block text-[12.5px] text-ink-muted">{{ t('Reminder, birthday, review…', 'Recordatorio, cumpleaños, reseña…') }}</span></span>
@@ -713,6 +715,7 @@ function hideBanner() {
     </div>
 
     <AutomationsAiDraftDialog v-if="aiOpen" @cancel="aiOpen = false" />
+    <AutomationsNewDialog v-if="newDialogOpen" @close="newDialogOpen = false" />
     <AutomationsTemplatesDialog v-if="templatesOpen" :existing-names="rules.map((r) => r.name)" :has-growth="hasGrowth" @close="templatesOpen = false" @created="onCreated" />
     <AutomationsDeleteDialog
       v-if="deleteFor"

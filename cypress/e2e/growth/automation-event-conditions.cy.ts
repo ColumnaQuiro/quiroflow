@@ -37,10 +37,9 @@ describe('Event automations: conditions on the patient', () => {
   it('edits them under "And the patient" and saves them as conditions', () => {
     cy.visit('/automations/new')
     cy.get('[data-test="automation-name"]').clear().type('Alta VIP')
-    cy.get('[data-test="stage-when"]').click()
+    cy.get('[data-test="node-trigger"]').click()
     cy.get('[data-test="trigger-subject"]').select('patient')
     cy.get('[data-test="trigger-moment"]').select('created')
-    cy.get('[data-test="stage-flow"]').click()
     cy.get('[data-test="node-trigger"]').click()
 
     // A tag is a condition now, not one of the event's own filters.

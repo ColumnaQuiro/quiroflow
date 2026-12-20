@@ -61,14 +61,15 @@ export function stepKindLabel(t: Translate, type: string): string {
   return say(t, KIND_LABEL[def?.kind ?? 'action'])
 }
 
-/** The eyebrow over a node: "Mensaje · WhatsApp", "Condición · Si / si no". */
+/** The eyebrow over a node: "WhatsApp", "Espera", "Si / si no". */
 export function stepEyebrow(t: Translate, type: string): string {
   const def = stepDef(type)
   if (!def) return type
-  if (type === 'branch') return `${stepKindLabel(t, type)} · ${t('If / else', 'Si / si no')}`
-  if (type === 'wait_until') return `${stepKindLabel(t, type)} · ${t('until an event', 'hasta un evento')}`
-  if (def.kind === 'wait') return stepKindLabel(t, type)
-  return `${stepKindLabel(t, type)} · ${say(t, def.label)}`
+  // Short, as the canvas shows it beside the step's icon: «WhatsApp»,
+  // «Espera», «Esperar hasta», «Si / si no». The kind is in the icon.
+  if (type === 'wait_until') return t('Wait until', 'Esperar hasta')
+  if (type === 'delay') return stepKindLabel(t, type)
+  return say(t, def.label)
 }
 
 export function stepTitle(t: Translate, step: DraftStep, lookup: NameLookup): string {

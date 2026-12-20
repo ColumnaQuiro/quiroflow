@@ -22,18 +22,14 @@ describe('Scheduling a group send', () => {
     cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ana', tags: [tag] })
     cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Bea', tags: [tag] })
 
-    cy.visit('/automations/new')
-    // Step 1: a one-off send. Step 2: its date and time.
-    cy.get('[data-test="setup-kind-send"]').click()
-    cy.get('[data-test="setup-next"]').click()
+    // A one-off send opens on its trigger: its date and time, then who.
+    cy.visit('/automations/new?kind=broadcast')
     cy.get('[data-test="segment-once-scheduled"]').click()
     const day = new Date(Date.now() + 3 * 86_400_000)
     const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
     cy.get('[data-test="segment-once-date"]').clear().type(date).blur()
     cy.get('[data-test="segment-once-time"]').clear().type('11:30').blur()
     cy.contains('11:30').should('be.visible')
-    // Step 3: who, on the flow's entry node.
-    cy.get('[data-test="setup-next"]').click()
     // Who the filter picks, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
@@ -49,10 +45,10 @@ describe('Scheduling a group send', () => {
     autoSaved()
     cy.location('pathname').should('match', /^\/automations\/[0-9a-f-]{36}$/)
 
-    cy.get('[data-test="automation-enabled"]').click()
+    cy.get('[data-test="automation-activate"]').click()
     cy.get('[data-test="segment-activate"]').should('contain', '2 patients').and('contain', '11:30')
     cy.get('[data-test="segment-activate-test"]').click()
-    cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'true')
+    cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'true')
 
     cy.location('pathname').then((path) => {
       const ruleId = path.split('/').pop()!
@@ -71,7 +67,7 @@ describe('Scheduling a group send', () => {
         cy.get(`[data-test="rule-${ruleId}"] [data-test="send-status-scheduled"]`).should('contain', '11:30')
         cy.visit(`/automations/${ruleId}`)
         cy.get('[data-test="builder-send-status-scheduled"]').should('contain', '11:30')
-        cy.get('[data-test="stage-when"]').click()
+        cy.get('[data-test="node-trigger"]').click()
         cy.get('[data-test="segment-once-scheduled"]').should('have.attr', 'aria-pressed', 'true')
 
         // The date arrives (moved back rather than waited for): the group enters, once.
@@ -86,7 +82,7 @@ describe('Scheduling a group send', () => {
         cy.get(`[data-test="rule-${ruleId}"] [data-test="send-status-sent"]`).should('be.visible')
         cy.visit(`/automations/${ruleId}`)
         cy.get('[data-test="builder-send-status-sent"]').should('be.visible')
-        cy.get('[data-test="stage-when"]').click()
+        cy.get('[data-test="node-trigger"]').click()
         cy.get('[data-test="segment-once-sent"]').should('be.visible')
         cy.get('[data-test="segment-once-date"]').should('not.exist')
       })

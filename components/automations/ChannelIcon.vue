@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // What an automation's steps do, as one grey icon each: the list's «Canales»
-// column (canvas «Automatizaciones · propuesta», row 1, 19 Dec 2026). Grey,
+// column and the step menu behind a «+» (canvas «Automatizaciones · propuesta», row 1, 19 Dec 2026). Grey,
 // never coloured: the owner kept them quiet on purpose.
-const props = defineProps<{ type: string; size?: number }>()
+// `decorative`: beside its own name (the step menu), so no tooltip and nothing
+// more for a screen reader to read.
+const props = defineProps<{ type: string; size?: number; decorative?: boolean }>()
 const t = useT()
 
 const ICONS: Record<string, { label: [string, string]; d: string }> = {
@@ -17,6 +19,11 @@ const ICONS: Record<string, { label: [string, string]; d: string }> = {
   lead_stage: { label: ['Lead stage', 'Etapa del lead'], d: 'M4 5h16l-6 7.5V19l-4 2v-8.5z' },
   assign_exercises: { label: ['Exercises', 'Ejercicios'], d: 'M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11' },
   patient_type: { label: ['Patient type', 'Tipo de paciente'], d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21a8 8 0 0 1 16 0' },
+  // Not channels, but the step menu draws every step with the same set.
+  delay: { label: ['Wait', 'Esperar'], d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3 2' },
+  wait_until: { label: ['Wait until', 'Esperar hasta'], d: 'M6 2h12 M6 22h12 M7 2c0 5 10 5 10 10S7 17 7 22 M17 2c0 5-10 5-10 10s10 5 10 10' },
+  branch: { label: ['If / else', 'Si / si no'], d: 'M6 3v6a4 4 0 0 0 4 4h8 M14 9l4 4-4 4 M6 21v-8' },
+  lead_assign: { label: ['Assign the lead', 'Asignar el lead'], d: 'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21a7 7 0 0 1 14 0 M19 8v6 M16 11h6' },
 }
 
 const icon = computed(() => ICONS[props.type] ?? null)
@@ -24,10 +31,10 @@ const label = computed(() => (icon.value ? t(icon.value.label[0], icon.value.lab
 </script>
 
 <template>
-  <span v-if="icon" class="inline-flex text-ink-600" :data-tip="label">
+  <span v-if="icon" class="inline-flex shrink-0 text-ink-600" :data-tip="decorative ? undefined : label">
     <svg :width="size ?? 17" :height="size ?? 17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path :d="icon.d" />
     </svg>
-    <span class="sr-only">{{ label }}</span>
+    <span v-if="!decorative" class="sr-only">{{ label }}</span>
   </span>
 </template>

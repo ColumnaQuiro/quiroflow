@@ -194,20 +194,23 @@ describe('Automations list', () => {
         rowActive(row, false)
         cy.task<{ enabled: boolean }>('auto:ruleRow', { ruleId: rule.id }).its('enabled').should('eq', false)
 
-        // The builder's header has the same switch and the same dialog.
+        // The builder's header: «Activar», the same dialog, and «Pausar» in «···».
         cy.intercept('PUT', `/api/automations/${rule.id}`).as('put')
         cy.visit(`/automations/${rule.id}`)
-        cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'false').click()
+        cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'false')
+        cy.get('[data-test="automation-activate"]').click()
         cy.get('[data-test="activate-when"]').should('contain', 'Appointment · is completed')
         cy.get('[data-cy="confirm-dialog-confirm"]').click()
-        cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'true')
         // Switching is not an edit: nothing waits to be saved, and nothing
         // was auto-saved for it.
         autoSaved()
         cy.get('@put.all').should('have.length', 0)
         cy.task<{ enabled: boolean }>('auto:ruleRow', { ruleId: rule.id }).its('enabled').should('eq', true)
-        cy.get('[data-test="automation-enabled"]').click()
-        cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'false')
+        // Pausing is in «···».
+        cy.get('[data-cy="automation-menu"]').click()
+        cy.get('[data-test="menu-pause"]').click()
+        cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'false')
         cy.task<{ enabled: boolean }>('auto:ruleRow', { ruleId: rule.id }).its('enabled').should('eq', false)
       })
     })
@@ -233,7 +236,6 @@ describe('Automations list', () => {
         rowAction(`[data-test="rule-${rule.id}"]`, 'rule-toggle').should('be.disabled').and('contain', 'A WhatsApp step has no template chosen')
 
         cy.visit(`/automations/${rule.id}`)
-        cy.get('[data-test="automation-enabled"]').should('be.disabled')
         cy.get('[data-test="automation-enabled-why"]').click()
         cy.get('[data-test="problems-list"]').should('contain', 'A WhatsApp step has no template chosen')
       })
@@ -258,15 +260,14 @@ describe('Automations list', () => {
 
           cy.visit(`/automations/${lead.id}`)
           cy.get('[data-test="no-growth"]').should('contain', 'Lead automations are part of Growth')
-          cy.get('[data-test="automation-enabled"]').should('be.disabled')
+          cy.get('[data-test="automation-activate"]').should('be.disabled')
           cy.get('[data-test="insert-root-root-0"]').click({ force: true })
           cy.get('[data-test="add-step-lead_stage"]').should('have.attr', 'aria-disabled', 'true')
 
           // A patient automation offers no lead steps at all.
           cy.visit(`/automations/${patientRule.id}`)
-          cy.get('[data-test="stage-when"]').click()
+          cy.get('[data-test="node-trigger"]').click()
           cy.get('[data-test="trigger-subject"]').find('option[value="lead"]').should('be.disabled')
-          cy.get('[data-test="stage-flow"]').click()
           cy.get('[data-test="insert-root-root-0"]').click({ force: true })
           cy.get('[data-test="add-step-menu"]').should('be.visible')
           cy.get('[data-test="add-step-lead_stage"]').should('not.exist')

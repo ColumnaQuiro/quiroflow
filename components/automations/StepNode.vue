@@ -6,6 +6,8 @@
 
 const props = defineProps<{
   kind: 'trigger' | 'message' | 'wait' | 'condition' | 'action' | 'end'
+  /** The step's action type, for its own icon (AutomationsChannelIcon); the kind's otherwise. */
+  type?: string
   eyebrow: string
   title: string
   detail?: string
@@ -24,15 +26,8 @@ defineEmits<{ select: [] }>()
 
 const t = useT()
 
-// Tone carries the kind, so the shape of a flow reads before its words do.
-const ICON_TONE: Record<string, string> = {
-  trigger: 'bg-brand-tint text-brand-text',
-  message: 'bg-success-bg text-success-text',
-  wait: 'bg-warning-bg text-warning-text',
-  condition: 'bg-info-bg text-info-text',
-  action: 'bg-chip-bg text-chip-text',
-  end: 'bg-chip-bg text-chip-text',
-}
+// «Lujo y simplicidad»: one grey line icon per kind, no coloured tiles --
+// the words say what it is, and colour is kept for what went wrong.
 const ICON_PATH: Record<string, string> = {
   trigger: 'M8.9 1 3 9.2h3.6L6.2 15 13 6.4H9.3z',
   message: 'M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z',
@@ -69,7 +64,7 @@ const runNoteTone = computed(() => (props.runState === 'failed' ? 'text-danger-t
   <button
     v-if="isEnd"
     type="button"
-    class="flex h-full w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-surface text-[12.5px] font-normal text-ink-muted shadow-card"
+    class="flex h-full w-full items-center justify-center gap-1.5 rounded-pill text-[13px] font-normal text-ink-muted"
     :data-test="testId"
     @click="$emit('select')"
   >
@@ -79,9 +74,9 @@ const runNoteTone = computed(() => (props.runState === 'failed' ? 'text-danger-t
   <button
     v-else
     type="button"
-    class="flex h-full w-full flex-col gap-1 rounded-card border bg-surface px-3.5 py-2.5 text-left shadow-card transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+    class="flex h-full w-full flex-col gap-0.5 rounded-card border bg-surface px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
     :class="[
-      runState ? RUN_BORDER[runState] : selected ? 'border-brand ring-2 ring-brand/30' : 'border-line hover:border-line-controlHover',
+      runState ? RUN_BORDER[runState] : selected ? 'border-ink-900' : 'border-line hover:border-line-controlHover',
       runState && selected ? 'ring-2 ring-brand/40 ring-offset-2 ring-offset-surface-page' : '',
       locked ? 'opacity-70' : '',
       // The journey badge sits on the corner; anything else stays clipped.
@@ -92,14 +87,13 @@ const runNoteTone = computed(() => (props.runState === 'failed' ? 'text-danger-t
     :data-test="testId"
     @click="$emit('select')"
   >
-    <span class="flex items-center gap-1.5">
-      <span class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px]" :class="ICON_TONE[kind]">
-        <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path :d="ICON_PATH[kind]" />
-        </svg>
-      </span>
-      <span class="truncate text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ eyebrow }}</span>
-      <span v-if="growth" class="ml-auto shrink-0 rounded-pill bg-brand-tint px-1.5 py-px text-[11px] font-semibold tracking-[.04em] text-brand-text">GROWTH</span>
+    <span class="flex items-center gap-1.5 text-ink-muted">
+      <AutomationsChannelIcon v-if="type" :type="type" :size="14" decorative class="!text-ink-muted" />
+      <svg v-else class="shrink-0" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path :d="ICON_PATH[kind]" />
+      </svg>
+      <span class="truncate text-[12.5px]">{{ eyebrow }}</span>
+      <span v-if="growth" class="ml-auto shrink-0 text-[12.5px]">Growth</span>
       <span
         v-if="problem"
         class="shrink-0 rounded-full bg-warning-accent"
@@ -108,10 +102,10 @@ const runNoteTone = computed(() => (props.runState === 'failed' ? 'text-danger-t
         data-test="node-problem"
       />
     </span>
-    <span class="line-clamp-1 text-[13.5px] font-normal leading-snug text-ink-900">{{ title }}</span>
-    <span v-if="detail" class="line-clamp-2 text-[11.5px] leading-snug text-ink-muted">{{ detail }}</span>
-    <span v-if="runNote" class="mt-auto truncate text-[11px] font-normal" :class="runNoteTone" data-test="node-run-note">{{ runNote }}</span>
-    <span v-else-if="stats && !runState" class="mt-auto truncate tabular-nums text-[11px] text-ink-muted2" data-test="node-stats">{{ stats }}</span>
+    <span class="mt-0.5 line-clamp-1 text-[14.5px] font-medium leading-snug text-ink-900">{{ title }}</span>
+    <span v-if="detail" class="line-clamp-1 text-[12.5px] leading-snug text-ink-muted">{{ detail }}</span>
+    <span v-if="runNote" class="mt-auto truncate text-[12px] font-normal" :class="runNoteTone" data-test="node-run-note">{{ runNote }}</span>
+    <span v-else-if="stats && !runState" class="mt-auto truncate tabular-nums text-[12px] text-ink-muted" data-test="node-stats">{{ stats }}</span>
     <span
       v-if="runState && RUN_BADGE[runState]"
       class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full shadow-card"

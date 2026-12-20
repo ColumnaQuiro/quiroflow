@@ -95,7 +95,11 @@ function onWheel(e: WheelEvent) {
   if (e.ctrlKey || e.metaKey) {
     e.preventDefault()
     const rect = viewport.value!.getBoundingClientRect()
-    zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1, { x: e.clientX - rect.left, y: e.clientY - rect.top })
+    // In proportion to the gesture: a trackpad pinch sends dozens of small
+    // events, and a fixed 10 % each made it race; a mouse wheel's one big
+    // notch is capped so it still moves a step at a time.
+    const delta = Math.max(-30, Math.min(30, e.deltaY))
+    zoomBy(Math.exp(-delta * 0.008), { x: e.clientX - rect.left, y: e.clientY - rect.top })
     return
   }
   e.preventDefault()
@@ -190,7 +194,6 @@ function pickStep(type: string) {
   <div
     ref="viewport"
     class="relative h-full w-full touch-none select-none overflow-hidden bg-surface-page"
-    style="background-image: radial-gradient(rgb(var(--color-line-control)) 1px, transparent 1px); background-size: 18px 18px;"
     data-test="flow-canvas"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
@@ -209,9 +212,8 @@ function pickStep(type: string) {
       <span
         v-for="label in layout.labels"
         :key="`${label.parentId}-${label.branch}`"
-        class="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-pill border px-2 py-0.5 text-[11px] font-normal"
+        class="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-ctlSm bg-surface-page px-1.5 py-0.5 text-[13px] font-normal text-ink-muted"
         :class="[
-          label.branch === 'yes' || label.branch === 'met' ? 'border-success-border bg-success-bg text-success-text' : 'border-line bg-surface text-ink-500',
           journey ? (journey.steps[label.parentId]?.outlet === label.branch ? 'ring-2 ring-success-accent' : 'opacity-40') : '',
         ]"
         :style="{ left: `${label.x}px`, top: `${label.y}px` }"
@@ -247,6 +249,7 @@ function pickStep(type: string) {
           v-else-if="b.stepsById.value.get(node.id)"
           :kind="stepDef(b.stepsById.value.get(node.id)!.action_type)?.kind ?? 'action'"
           :eyebrow="stepEyebrow(t, b.stepsById.value.get(node.id)!.action_type)"
+          :type="b.stepsById.value.get(node.id)!.action_type"
           :title="stepTitle(t, b.stepsById.value.get(node.id)!, b.lookup.value)"
           :detail="stepDetail(t, b.stepsById.value.get(node.id)!, b.lookup.value, b.draft.value.rule)"
           :stats="statsLine(node.id, b.stepsById.value.get(node.id)!.action_type)"

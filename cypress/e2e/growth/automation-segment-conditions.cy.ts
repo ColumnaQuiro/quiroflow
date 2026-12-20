@@ -30,13 +30,11 @@ describe('Segments that hold conditions', () => {
     seed('Cuatro', [`${p}-c`])
 
     const conditions = () => {
-      cy.get('[data-test="setup-kind-send"]').click()
-      cy.get('[data-test="stage-flow"]').click()
       cy.get('[data-test="service-toggle"]').click()
       cy.get('[data-test="service-reason-clinic"]').check()
     }
 
-    cy.visit('/automations/new')
+    cy.visit('/automations/new?kind=broadcast')
     conditions()
     cy.get('[data-test="cond-add-all"]').select('tags')
     cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
@@ -75,7 +73,7 @@ describe('Segments that hold conditions', () => {
       cy.contains('tr', 'Cuatro').should('not.exist')
 
       // A new send copies them back as its own conditions.
-      cy.visit('/automations/new')
+      cy.visit('/automations/new?kind=broadcast')
       conditions()
       cy.get('[data-test="segment-load"]').click()
       cy.get(`[data-test="audience-load-segment-${id}"]`).click()

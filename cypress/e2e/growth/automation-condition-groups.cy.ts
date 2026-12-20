@@ -34,9 +34,7 @@ describe('Condition groups', () => {
     seed('Tres', [`${p}-a`, `${p}-x`])
     seed('Cuatro', [`${p}-c`])
 
-    cy.visit('/automations/new')
-    cy.get('[data-test="setup-kind-send"]').click()
-    cy.get('[data-test="stage-flow"]').click()
+    cy.visit('/automations/new?kind=broadcast')
     // Who the conditions pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
@@ -68,10 +66,10 @@ describe('Condition groups', () => {
     cy.get('[data-test="tag-input"]').type('contactado')
     autoSaved()
     cy.location('pathname').should('match', /^\/automations\/[0-9a-f-]{36}$/)
-    cy.get('[data-test="automation-enabled"]').click()
+    cy.get('[data-test="automation-activate"]').click()
     cy.get('[data-test="segment-activate"]').should('contain', '2 patients')
     cy.get('[data-test="segment-activate-test"]').click()
-    cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'true')
+    cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'true')
 
     cy.location('pathname').then((path) => {
       const ruleId = path.split('/').pop()!

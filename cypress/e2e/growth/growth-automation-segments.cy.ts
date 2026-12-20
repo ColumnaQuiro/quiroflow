@@ -40,9 +40,7 @@ describe('Segment trigger', () => {
     seed('Archivada', { status: 'inactive' })
     cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Fuera', tags: ['otro'] })
 
-    cy.visit('/automations/new')
-    cy.get('[data-test="setup-kind-send"]').click()
-    cy.get('[data-test="stage-flow"]').click()
+    cy.visit('/automations/new?kind=broadcast')
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
@@ -66,10 +64,10 @@ describe('Segment trigger', () => {
     cy.location('pathname').should('match', /^\/automations\/[0-9a-f-]{36}$/)
 
     // Switching it on says how many, and offers test mode first.
-    cy.get('[data-test="automation-enabled"]').click()
+    cy.get('[data-test="automation-activate"]').click()
     cy.get('[data-test="segment-activate"]').should('contain', '3 patients')
     cy.get('[data-test="segment-activate-test"]').click()
-    cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'true')
+    cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'true')
 
     cy.location('pathname').then((path) => {
       const ruleId = path.split('/').pop()!
@@ -118,9 +116,7 @@ describe('Segment trigger', () => {
     parked('Pospuesta', { recallSnoozedUntil: daysAgo(-30).slice(0, 10) })
     parked('Descartada', { recallDismissedAt: daysAgo(7) })
 
-    cy.visit('/automations/new')
-    cy.get('[data-test="setup-kind-send"]').click()
-    cy.get('[data-test="stage-flow"]').click()
+    cy.visit('/automations/new?kind=broadcast')
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
@@ -164,7 +160,7 @@ describe('Segment trigger', () => {
     // Auto-saved: wait for it to land rather than pressing Save.
     autoSaved()
     cy.location('pathname').should('match', /^\/automations\/[0-9a-f-]{36}$/)
-    cy.get('[data-test="automation-enabled"]').click()
+    cy.get('[data-test="automation-activate"]').click()
     cy.get('[data-test="segment-activate"]').should('contain', '1 patient')
     cy.get('[data-test="segment-activate-test"]').click()
     cy.location('pathname').then((path) => {
@@ -206,9 +202,7 @@ describe('Segment trigger', () => {
         withVisits('Reservada', [{ typeId: massage.id, daysAgo: -7, status: 'booked' }])
         cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nunca', tags: [tag] })
 
-        cy.visit('/automations/new')
-        cy.get('[data-test="setup-kind-send"]').click()
-        cy.get('[data-test="stage-flow"]').click()
+        cy.visit('/automations/new?kind=broadcast')
         // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
         cy.get('[data-test="service-toggle"]').click()
         cy.get('[data-test="service-reason-clinic"]').check()
@@ -236,10 +230,10 @@ describe('Segment trigger', () => {
         cy.get('[data-test="tag-input"]').type('contactado')
         autoSaved()
         cy.location('pathname').should('match', /^\/automations\/[0-9a-f-]{36}$/)
-        cy.get('[data-test="automation-enabled"]').click()
+        cy.get('[data-test="automation-activate"]').click()
         cy.get('[data-test="segment-activate"]').should('contain', '1 patient')
         cy.get('[data-test="segment-activate-test"]').click()
-        cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'true')
         cy.location('pathname').then((path) => {
           const ruleId = path.split('/').pop()!
           cy.task<{ segment: any }>('auto:ruleRow', { ruleId }).then((rule) => {
@@ -269,11 +263,9 @@ describe('Segment trigger', () => {
     seen('Semana', 7)
     seen('Mes', 30)
 
-    cy.visit('/automations/new')
-    cy.get('[data-test="setup-kind-send"]').click()
-    cy.get('[data-test="stage-when"]').click()
+    cy.visit('/automations/new?kind=broadcast')
+    cy.get('[data-test="node-trigger"]').click()
     cy.get('[data-test="segment-daily-limit"]').type('2')
-    cy.get('[data-test="stage-flow"]').click()
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
@@ -287,11 +279,11 @@ describe('Segment trigger', () => {
     // Auto-saved: wait for it to land rather than pressing Save.
     autoSaved()
     cy.location('pathname').should('match', /^\/automations\/[0-9a-f-]{36}$/)
-    cy.get('[data-test="automation-enabled"]').click()
+    cy.get('[data-test="automation-activate"]').click()
     // The dialog says how it will be paced.
     cy.get('[data-test="segment-activate-pace"]').should('contain', '2 per day').and('contain', '2 days')
     cy.get('[data-test="segment-activate-test"]').click()
-    cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'true')
+    cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'true')
 
     const cron = () => cy.request({ method: 'POST', url: '/api/automations/lead-sequence-cron', headers: { 'x-cron-secret': Cypress.env('CRON_SECRET') ?? '' } })
     cy.location('pathname').then((path) => {
@@ -332,9 +324,7 @@ describe('Segment trigger', () => {
     // No plan at all.
     cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Sinplan', tags: [tag] })
 
-    cy.visit('/automations/new')
-    cy.get('[data-test="setup-kind-send"]').click()
-    cy.get('[data-test="stage-flow"]').click()
+    cy.visit('/automations/new?kind=broadcast')
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
@@ -355,7 +345,7 @@ describe('Segment trigger', () => {
     // Auto-saved: wait for it to land rather than pressing Save.
     autoSaved()
     cy.location('pathname').should('match', /^\/automations\/[0-9a-f-]{36}$/)
-    cy.get('[data-test="automation-enabled"]').click()
+    cy.get('[data-test="automation-activate"]').click()
     cy.get('[data-test="segment-activate"]').should('contain', '1 patient')
     cy.get('[data-test="segment-activate-test"]').click()
     cy.location('pathname').then((path) => {

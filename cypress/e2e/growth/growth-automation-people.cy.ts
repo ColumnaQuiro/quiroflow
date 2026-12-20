@@ -167,7 +167,8 @@ describe('Automation people', () => {
       patient('Uno').then((p) => {
         fire(p.id)
         cy.visit(`/automations/${rule.id}?tab=settings`)
-        cy.get('[data-test="settings-delete"]').click()
+        cy.get('[data-cy="automation-menu"]').click()
+        cy.get('[data-test="menu-delete"]').click()
         cy.get('[data-test="delete-inside"]').should('contain', '1 person inside')
         cy.get('[data-cy="confirm-dialog-confirm"]').click()
         cy.location('pathname').should('eq', '/automations')

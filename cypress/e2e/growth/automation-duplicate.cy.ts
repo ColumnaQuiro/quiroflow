@@ -56,7 +56,8 @@ describe('Duplicate an automation', () => {
       cy.task<Step[]>('auto:actionsForRule', { ruleId: original.id }).then((originalSteps) => {
         cy.intercept('POST', `/api/automations/${original.id}/duplicate`).as('duplicate')
         cy.visit(`/automations/${original.id}?tab=settings`)
-        cy.get('[data-test="settings-duplicate"]').click()
+        cy.get('[data-cy="automation-menu"]').click()
+        cy.get('[data-test="menu-duplicate"]').click()
         cy.wait('@duplicate').its('response.body').then((copy: { id: string; name: string }) => {
           expect(copy.id).not.to.eq(original.id)
           expect(copy.name).to.eq('Seguimiento (copy)')
@@ -80,7 +81,8 @@ describe('Duplicate an automation', () => {
 
         // A second copy counts on rather than repeating the name.
         cy.visit(`/automations/${original.id}?tab=settings`)
-        cy.get('[data-test="settings-duplicate"]').click()
+        cy.get('[data-cy="automation-menu"]').click()
+        cy.get('[data-test="menu-duplicate"]').click()
         cy.wait('@duplicate').its('response.body.name').should('eq', 'Seguimiento (copy 2)')
       })
     })

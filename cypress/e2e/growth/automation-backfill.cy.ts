@@ -128,12 +128,13 @@ describe('Automations: including those who already meet the trigger', () => {
     patient('Nuevo').then((fresh) => {
       rule('Bienvenida', { subject: 'patient', moment: 'created' }).then((r) => {
         cy.visit(`/automations/${r.id}`)
-        cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'false').click()
+        cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'false')
+        cy.get('[data-test="automation-activate"]').click()
         cy.get('[data-test="activate-scope-also"]').check()
         // The seeded account's own patients count too; this one is among them.
         cy.get('[data-test="activate-backfill-count"]').should('contain', 'This will include')
         cy.get('[data-cy="confirm-dialog-confirm"]').click()
-        cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'true')
         // The pass is its own request, after the switch-on and the builder's reload.
         cy.contains('who already met it', { timeout: 20000 }).should('be.visible')
         cy.task<RunRow[]>('auto:runsForRule', { ruleId: r.id }).should((runs) => {

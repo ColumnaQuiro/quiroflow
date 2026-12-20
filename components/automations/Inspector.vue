@@ -7,7 +7,7 @@ import { subtreeIds } from '~/utils/automationTree'
 // The selected step's panel: a drawer on the right, beside the canvas on a
 // wide screen and over it on a tablet (the page decides which).
 
-const props = defineProps<{ sheet?: boolean }>()
+defineProps<{ sheet?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const b = useBuilder()
 const t = useT()
@@ -72,17 +72,19 @@ function pick(type: string) {
 
 <template>
   <div class="flex h-full min-h-0 flex-col" data-test="inspector">
-    <div class="flex items-start justify-between gap-3 border-b border-line-divider px-6 py-4">
+    <div class="flex items-start justify-between gap-3 px-6 pb-2 pt-5">
       <div class="flex min-w-0 flex-col gap-0.5">
-        <span class="truncate text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ eyebrow }}</span>
-        <strong class="truncate text-[16px] font-semibold tracking-[-.012em] text-ink-900" data-test="inspector-title">{{ title }}</strong>
+        <span class="truncate text-[13px] text-ink-muted">{{ eyebrow }}</span>
+        <strong class="truncate text-[18px] font-semibold tracking-tightTitle text-ink-900" data-test="inspector-title">{{ title }}</strong>
       </div>
-      <UiBtn v-if="sheet" variant="primary" class="shrink-0" data-test="inspector-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</UiBtn>
+      <!-- One way to close, the same in the side panel and the drawer: the
+      ×, or Esc (pages/automations/[id].vue). -->
       <button
-        v-else
         type="button"
-        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle touch:h-11 touch:w-11"
-        :aria-label="t('Close', 'Cerrar')"
+        class="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle touch:h-11 touch:w-11"
+        :aria-label="t('Close (Esc)', 'Cerrar (Esc)')"
+        :data-tip="t('Close (Esc)', 'Cerrar (Esc)')"
+        :data-test="sheet ? 'inspector-done' : 'inspector-close'"
         @click="emit('close')"
       ><UiCloseIcon /></button>
     </div>
@@ -92,7 +94,13 @@ function pick(type: string) {
         <li v-for="(p, i) in stepProblems" :key="i">{{ t(p.message[0], p.message[1]) }}</li>
       </ul>
 
-      <AutomationsTriggerPanel v-if="sel?.kind === 'trigger'" />
+      <!-- What starts it, then who it reaches: what used to be step 2 of
+      a setup wizard is the top of this panel now. -->
+      <div v-if="sel?.kind === 'trigger'" class="flex flex-col gap-6" data-test="trigger-panel">
+        <AutomationsTriggerPanel section="when" />
+        <div class="h-px bg-line-row" aria-hidden="true" />
+        <AutomationsTriggerPanel />
+      </div>
       <template v-else-if="step">
         <AutomationsPanelsWhatsAppPanel v-if="step.action_type === 'whatsapp_template'" :key="step.id" :step-id="step.id" />
         <AutomationsPanelsEmailPanel v-else-if="step.action_type === 'email'" :key="`e-${step.id}`" :step-id="step.id" />

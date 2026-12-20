@@ -34,6 +34,10 @@ describe('Care plan progress', () => {
 
         cy.login(account.email, account.password)
         cy.visit('/patients')
+        // The plan column is not one of the defaults: turn it on, as a person would.
+        cy.get('[data-cy=columns-toggle]').click()
+        cy.get('[data-cy=column-carePlan]').click()
+        cy.get('[data-cy=columns-toggle]').click()
         cy.contains('tr', 'Rosa Vuelve').should('contain.text', 'Plan lumbar').and('contain.text', '2/10')
         // The deleted visit ahead is no booking.
         cy.contains('tr', 'Rosa Vuelve').should('contain.text', 'No booking')

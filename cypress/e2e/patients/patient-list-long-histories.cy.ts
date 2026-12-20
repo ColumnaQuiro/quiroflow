@@ -34,6 +34,10 @@ describe('Patient list with long visit histories', () => {
 
       cy.login(account.email, account.password)
       cy.visit('/patients')
+      // The plan column is not one of the defaults: turn it on, as a person would.
+      cy.get('[data-cy=columns-toggle]').click()
+      cy.get('[data-cy=column-carePlan]').click()
+      cy.get('[data-cy=columns-toggle]').click()
 
       // Every visit counted, not the first thousand.
       cy.contains('tr', 'Antonia Asidua').should('contain.text', '1001/1200')

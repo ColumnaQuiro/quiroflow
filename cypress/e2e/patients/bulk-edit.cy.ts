@@ -1,4 +1,4 @@
-// Bulk edits from the patient list: tag, practitioner, archive and reactivate
+// Bulk edits from the patient list: tag, practitioner, mark inactive and active
 // a selection, or everyone the filters match (bulk_update_patients,
 // 20261113143728_patients_bulk_edit.sql). Each runs as the person clicking,
 // so a role's guards still apply row by row.
@@ -12,7 +12,7 @@ describe('Patient list bulk edits', () => {
       })
       .then((rows) => rows[0])
 
-  it('tags, assigns, archives and reactivates the ticked patients', () => {
+  it('tags, assigns, and marks the ticked patients inactive and active', () => {
     cy.seedStaffAccount().then((account) => {
       const base = { accountId: account.accountId, clinicId: account.clinicId }
       cy.task<{ teamMemberId: string }>('db:createTeamMemberWithRole', {
@@ -59,29 +59,34 @@ describe('Patient list bulk edits', () => {
         cy.get<{ id: string }>('@carla').then((c) => state(c.id).its('default_practitioner_id').should('eq', null))
       })
 
-      // Archived: they leave the default list, and nothing else changes.
+      // Marked inactive: they leave the default list (Active), and nothing
+      // else changes. "Mark as active" is not offered where nobody is inactive.
       tickAlbaAndBruno()
+      cy.get('[data-cy=bulk-more]').click()
+      cy.get('[data-cy=bulk-more-menu]').should('be.visible')
       cy.get('[data-cy=bulk-reactivate]').should('not.exist')
+      cy.get('[data-cy=bulk-more]').click()
       cy.get('[data-cy=bulk-archive]').click()
       cy.get('[data-cy=confirm-dialog-confirm]').click()
-      cy.contains('2 patients archived').should('be.visible')
+      cy.contains('2 patients marked inactive').should('be.visible')
       cy.contains('1 patients').should('be.visible')
       cy.contains('a', 'Alba Correo').should('not.exist')
       cy.get<{ id: string }>('@bruno').then((b) => state(b.id).its('status').should('eq', 'inactive'))
       cy.get<{ id: string }>('@carla').then((c) => state(c.id).its('status').should('eq', 'active'))
 
-      // Found again by search, which reaches archived patients, and brought back.
+      // Found again by search, which reaches inactive patients, and brought back.
       cy.get('input[type="search"]').type('Correo')
       cy.contains('tr', 'Alba Correo').find('[data-cy=select-row]').check()
+      cy.get('[data-cy=bulk-more]').click()
       cy.get('[data-cy=bulk-reactivate]').click()
       cy.get('[data-cy=confirm-dialog-confirm]').click()
-      cy.contains('1 patient reactivated').should('be.visible')
+      cy.contains('1 patient marked active').should('be.visible')
       cy.get<{ id: string }>('@alba').then((a) => state(a.id).its('status').should('eq', 'active'))
       cy.get<{ id: string }>('@bruno').then((b) => state(b.id).its('status').should('eq', 'inactive'))
     })
   })
 
-  it('archives everyone the filters match, past the page on screen', () => {
+  it('marks everyone the filters match inactive, past the page on screen', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:seedManyPatients', { accountId: account.accountId, clinicId: account.clinicId, count: 60 })
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Fuera', lastName: 'Delfiltro' }).as('outside')
@@ -96,7 +101,7 @@ describe('Patient list bulk edits', () => {
       cy.get('[data-cy=bulk-count]').should('have.text', '60 selected')
       cy.get('[data-cy=bulk-archive]').click()
       cy.get('[data-cy=confirm-dialog-confirm]').click()
-      cy.contains('60 patients archived').should('be.visible')
+      cy.contains('60 patients marked inactive').should('be.visible')
 
       cy.task<unknown[]>('db:selectRows', { table: 'patients', columns: 'id', match: { account_id: account.accountId, status: 'inactive' } }).should('have.length', 60)
       cy.get<{ id: string }>('@outside').then((o) => state(o.id).its('status').should('eq', 'active'))

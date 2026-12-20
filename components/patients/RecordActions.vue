@@ -4,7 +4,7 @@
 // named on hover, and everything else behind «…». They were the right end of
 // the banner, which the left column (PatientsRecordColumn) replaced.
 //
-// The menu is shown at every width: it is the only route to Archive, Merge,
+// The menu is shown at every width: it is the only route to Mark as inactive, Merge,
 // Delete and Take payment, and the phone has no row of icons.
 const props = defineProps<{
   status: string
@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
         class="block w-full px-3 py-3 text-left text-[13px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle disabled:text-ink-faint lg:py-2"
         @click="closeMenu(false); $emit('archive')"
       >
-        {{ status === 'active' ? t('Archive patient', 'Archivar paciente') : t('Unarchive patient', 'Desarchivar paciente') }}
+        {{ status === 'active' ? t('Mark as inactive', 'Marcar como inactivo') : t('Mark as active', 'Marcar como activo') }}
       </button>
       <button
         v-if="canManageRecord"

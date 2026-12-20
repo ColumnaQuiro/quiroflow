@@ -2,7 +2,7 @@
 import type { Json } from '~/types/database.types'
 import type { PatientSelection } from '~/composables/usePatientTypes'
 
-// Archive or reactivate, set the practitioner, or add or take away a tag for
+// Mark as inactive or active, set the practitioner, or add or take away a tag for
 // many patients at once, from the Patients list. One change per dialog, done
 // by bulk_update_patients (20261113143728_patients_bulk_edit.sql) as the
 // caller, so their role and patient scope apply row by row exactly as they
@@ -56,9 +56,9 @@ const patientsLabel = computed(() => patientsN(props.count))
 const title = computed(() => {
   switch (props.kind) {
     case 'archive':
-      return t(`Archive ${patientsLabel.value}?`, `¿Archivar ${patientsLabel.value}?`)
+      return t(`Mark ${patientsLabel.value} as inactive?`, `¿Marcar ${patientsLabel.value} como inactivos?`)
     case 'reactivate':
-      return t(`Reactivate ${patientsLabel.value}?`, `¿Reactivar ${patientsLabel.value}?`)
+      return t(`Mark ${patientsLabel.value} as active?`, `¿Marcar ${patientsLabel.value} como activos?`)
     case 'practitioner':
       return t(`Practitioner for ${patientsLabel.value}`, `Profesional para ${patientsLabel.value}`)
     default:
@@ -68,9 +68,9 @@ const title = computed(() => {
 const confirmLabel = computed(() => {
   switch (props.kind) {
     case 'archive':
-      return t('Archive', 'Archivar')
+      return t('Mark as inactive', 'Marcar como inactivo')
     case 'reactivate':
-      return t('Reactivate', 'Reactivar')
+      return t('Mark as active', 'Marcar como activo')
     case 'practitioner':
       return t('Assign', 'Asignar')
     default:
@@ -101,9 +101,9 @@ function doneSummary(r: { matched: number; changed: number; skipped: number }) {
   const first = (() => {
     switch (props.kind) {
       case 'archive':
-        return n === 1 ? t('1 patient archived', '1 paciente archivado') : t(`${n} patients archived`, `${n} pacientes archivados`)
+        return n === 1 ? t('1 patient marked inactive', '1 paciente marcado como inactivo') : t(`${n} patients marked inactive`, `${n} pacientes marcados como inactivos`)
       case 'reactivate':
-        return n === 1 ? t('1 patient reactivated', '1 paciente reactivado') : t(`${n} patients reactivated`, `${n} pacientes reactivados`)
+        return n === 1 ? t('1 patient marked active', '1 paciente marcado como activo') : t(`${n} patients marked active`, `${n} pacientes marcados como activos`)
       case 'practitioner':
         return t(`Practitioner changed for ${patientsN(n)}`, `Profesional cambiado a ${patientsN(n)}`)
       default:
@@ -160,8 +160,8 @@ async function confirm() {
   >
     <p v-if="kind === 'archive'" class="text-[13px] text-ink-muted">
       {{ t(
-        'They leave the default patient list and stop receiving campaigns and automations. Their history, appointments and invoices stay, and you can reactivate them at any time.',
-        'Salen de la lista de pacientes por defecto y dejan de recibir campañas y automatizaciones. Su historial, citas y facturas se quedan, y puedes reactivarlos cuando quieras.',
+        'They leave the default patient list and stop receiving campaigns and automations. Their history, appointments and invoices stay, and you can mark them active again at any time.',
+        'Salen de la lista de pacientes por defecto y dejan de recibir campañas y automatizaciones. Su historial, citas y facturas se quedan, y puedes volver a marcarlos como activos cuando quieras.',
       ) }}
     </p>
     <p v-else-if="kind === 'reactivate'" class="text-[13px] text-ink-muted">

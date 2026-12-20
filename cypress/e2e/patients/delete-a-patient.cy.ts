@@ -49,9 +49,9 @@ describe('Deleting a patient', () => {
           cy.contains('button', 'Delete permanently').should('not.exist')
 
           // The way out that does what the clinic actually wanted.
-          cy.contains('button', 'Archive instead').click()
-          cy.contains('Patient archived').should('be.visible')
-          cy.contains('Archived').should('be.visible')
+          cy.contains('button', 'Mark as inactive instead').click()
+          cy.contains('Marked as inactive').should('be.visible')
+          cy.get('[data-cy=record-inactive]').should('contain', 'Inactive')
 
           // And the record is still there, which is the whole point.
           cy.location('pathname').should('eq', `/patients/${patient.id}`)

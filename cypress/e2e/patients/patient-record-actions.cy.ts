@@ -59,14 +59,14 @@ describe('What the patient record can still do', () => {
         cy.visit(`/patients/${patient.id}`)
 
         openMenu()
-        cy.contains('button', 'Archive patient').click()
-        cy.contains('Patient archived').should('be.visible')
-        cy.contains('Archived').should('be.visible')
+        cy.contains('button', 'Mark as inactive').click()
+        cy.contains('Marked as inactive').should('be.visible')
+        cy.get('[data-cy=record-inactive]').should('contain', 'Inactive')
 
         // And back again -- the old header's button flipped its own label.
         openMenu()
-        cy.contains('button', 'Unarchive patient').click()
-        cy.contains('Patient unarchived').should('be.visible')
+        cy.contains('button', 'Mark as active').click()
+        cy.contains('Marked as active').should('be.visible')
 
         openMenu()
         cy.contains('button', 'Merge with another record').click()
@@ -217,7 +217,7 @@ describe('The patient record on a phone', () => {
         })
 
         cy.get('button[aria-label="More actions"]').click()
-        for (const item of ['Take payment', 'Archive patient', 'Merge with another record', 'Delete patient']) {
+        for (const item of ['Take payment', 'Mark as inactive', 'Merge with another record', 'Delete patient']) {
           cy.contains('button', item).should('be.visible')
         }
 

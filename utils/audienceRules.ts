@@ -138,15 +138,15 @@ export const AUDIENCE_FIELDS: FieldDef[] = [
     field: 'status',
     group: 'patient',
     label: ['Status', 'Estado'],
-    hint: ['Active or archived. Without this condition, only active patients.', 'Activo o archivado. Sin esta condición, solo los activos.'],
-    example: ['is one of Archived', 'es alguno de Archivado'],
+    hint: ['Active or inactive. Without this condition, only active patients.', 'Activo o inactivo. Sin esta condición, solo los activos.'],
+    example: ['is one of Inactive', 'es alguno de Inactivo'],
     ops: [
       { op: 'in', label: ['is one of', 'es alguno de'], value: 'enum' },
       { op: 'not_in', label: ['is none of', 'no es ninguno de'], value: 'enum' },
     ],
     choices: [
       { value: 'active', label: ['Active', 'Activo'] },
-      { value: 'inactive', label: ['Archived', 'Archivado'] },
+      { value: 'inactive', label: ['Inactive', 'Inactivo'] },
     ],
     isNew: true,
   },

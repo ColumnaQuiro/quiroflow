@@ -22,8 +22,8 @@ describe('Patient lists', () => {
       cy.visit('/patients')
       cy.contains('3 patients', { timeout: 15000 }).should('be.visible')
 
-      // A list from the Lists tab.
-      cy.get('[data-cy=audience-tab-lists]').click()
+      // A list from the Lists overview, opened from the second column.
+      cy.get('[data-cy=nav-lists]').click()
       cy.location('search').should('contain', 'view=lists')
       cy.get('[data-cy=list-create]').click()
       cy.get('[data-cy=segment-name]').type('Jornada abierta')
@@ -31,7 +31,7 @@ describe('Patient lists', () => {
       cy.contains('[data-cy=list-row]', 'Jornada abierta').find('[data-cy=list-count]').should('have.text', '0')
 
       // Two people, ticked on the patient list and added to it.
-      cy.get('[data-cy=audience-tab-patients]').click()
+      cy.get('[data-cy=status-view-active]').click()
       cy.contains('tr', 'Alba Correo').find('[data-cy=select-row]').check()
       cy.contains('tr', 'Bruno Ambos').find('[data-cy=select-row]').check()
       cy.get('[data-cy=bulk-count]').should('have.text', '2 selected')
@@ -42,7 +42,7 @@ describe('Patient lists', () => {
       cy.get('[data-cy=bulk-bar]').should('not.exist')
 
       // Counted, with consent per channel.
-      cy.get('[data-cy=audience-tab-lists]').click()
+      cy.get('[data-cy=nav-lists]').click()
       cy.contains('[data-cy=list-row]', 'Jornada abierta').within(() => {
         cy.get('[data-cy=list-count]').should('have.text', '2')
         cy.get('[data-cy=list-email-count]').should('have.text', '2')
@@ -68,6 +68,7 @@ describe('Patient lists', () => {
 
       // One taken off again, from the open list.
       cy.contains('tr', 'Bruno Ambos').find('[data-cy=select-row]').check()
+      cy.get('[data-cy=bulk-more]').click()
       cy.get('[data-cy=bulk-remove-from-list]').click()
       cy.contains('1 removed from “Jornada abierta”').should('be.visible')
       cy.contains('1 patients').should('be.visible')
@@ -78,7 +79,8 @@ describe('Patient lists', () => {
       cy.get('[data-cy=list-header]', { timeout: 15000 }).should('contain', 'Jornada abierta')
       cy.contains('1 patients').should('be.visible')
 
-      // Deleted: the list goes, the patients stay.
+      // Deleted, from its «···»: the list goes, the patients stay.
+      cy.get('[data-cy=list-menu]').click()
       cy.get('[data-cy=list-delete]').click()
       cy.get('[data-cy=confirm-dialog-confirm]').click()
       cy.contains('List deleted').should('be.visible')
@@ -104,7 +106,7 @@ describe('Patient lists', () => {
       cy.get('[data-cy=confirm-dialog-confirm]').click()
       cy.contains('60 added to “Todos los de la ciudad”').should('be.visible')
 
-      cy.get('[data-cy=audience-tab-lists]').click()
+      cy.get('[data-cy=nav-lists]').click()
       cy.contains('[data-cy=list-row]', 'Todos los de la ciudad').find('[data-cy=list-count]').should('have.text', '60')
     })
   })

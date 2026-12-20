@@ -18,12 +18,23 @@ describe('A patient list longer than one request can name', () => {
     })
   }
 
+  // The funnel's Balance row, then the panel closed again.
   function selectBalance(value: 'owing' | 'credit') {
-    cy.get('select').then(($selects) => {
-      const balance = [...$selects].find((s) => s.getAttribute('aria-label') === 'Balance')
-      expect(balance, 'balance filter').to.exist
-      cy.wrap(balance).select(value)
+    cy.get('[data-cy=filters-toggle]').click()
+    cy.get(`[data-cy=filter-balance-${value}]`).click()
+    cy.get('[data-cy=filters-toggle]').click()
+    cy.get('[data-cy=filters-panel]').should('not.exist')
+  }
+
+  // Export lives in the selection's «···» (20 Dec 2026): tick the page, then
+  // everyone the filters match when there is more than a page.
+  function exportAll() {
+    cy.get('[data-cy=select-page]').check()
+    cy.get('body').then(($body) => {
+      if ($body.find('[data-cy=bulk-select-all-matching]').length) cy.get('[data-cy=bulk-select-all-matching]').click()
     })
+    cy.get('[data-cy=bulk-more]').click()
+    cy.get('[data-cy=patients-export]').click()
   }
 
   it('exports the right balance for a debtor among 320 others', () => {
@@ -40,7 +51,7 @@ describe('A patient list longer than one request can name', () => {
       cy.contains('321 patients', { timeout: 15000 }).should('be.visible')
 
       captureCsv()
-      cy.get('[data-cy=patients-export]').click()
+      exportAll()
       cy.window()
         .its('__csv', { timeout: 20000 })
         .then((blob: Blob) => blob.text())

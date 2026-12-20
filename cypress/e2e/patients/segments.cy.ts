@@ -33,38 +33,39 @@ describe('Patient segments', () => {
       cy.visit('/patients')
       cy.contains('5 patients', { timeout: 15000 }).should('be.visible')
 
-      // Filter: tag vip, no future appointment.
-      cy.get('[data-cy=more-filters-toggle]').click()
+      // Filter, from the funnel: tag vip, no future appointment.
+      cy.get('[data-cy=filters-toggle]').click()
       cy.contains('[data-cy=tag-option]', 'vip').click()
-      cy.get('select[aria-label="Next appointment"]').select('no')
+      cy.get('[data-cy=filter-future-no]').click()
+      cy.get('[data-cy=filters-panel]').should('contain', '1 patient matches')
       cy.contains('1 patients').should('be.visible')
-      cy.contains('a', 'Alba Sinfecha').should('be.visible')
+      cy.contains('a', 'Alba Sinfecha').should('exist')
       cy.location('search').should('contain', 'tags=vip').and('contain', 'futureAppointment=no')
 
-      // Save it as a segment.
-      cy.get('[data-cy=save-segment]').click()
+      // Save it as a segment, from the panel's foot.
+      cy.get('[data-cy=filters-save-segment]').click()
       cy.get('[data-cy=segment-name]').type('VIP sin cita')
       cy.get('[data-cy=confirm-dialog-confirm]').click()
       cy.get('[data-cy=segment-header]').should('contain', 'VIP sin cita')
       cy.location('search').should('contain', 'segment=')
-      cy.get('[data-cy=audience-tab-segments]').click()
+      cy.get('[data-cy=nav-segment]').contains('VIP sin cita').should('exist')
+      cy.get('[data-cy=nav-segments]').click()
       cy.contains('[data-cy=segment-row]', 'VIP sin cita').find('[data-cy=segment-count]').should('have.text', '1')
 
       // A second one through the bono filter, so two counts are in play.
-      // "All patients" from the overview is the open segment again; pressed
-      // once more it closes it.
-      cy.get('[data-cy=audience-tab-patients]').click()
-      cy.get('[data-cy=audience-tab-patients]').click()
+      // "Active" in the second column closes the segment.
+      cy.get('[data-cy=status-view-active]').click()
       cy.contains('5 patients').should('be.visible')
-      cy.get('select[aria-label="Bono"]').select('active')
+      cy.get('[data-cy=filters-toggle]').click()
+      cy.get('[data-cy=filter-bono-active]').click()
       cy.get('[data-cy=bono-sessions-max]').type('2')
       cy.contains('1 patients').should('be.visible')
-      cy.contains('a', 'Diego Casigastado').should('be.visible')
-      cy.get('[data-cy=save-segment]').click()
+      cy.contains('a', 'Diego Casigastado').should('exist')
+      cy.get('[data-cy=filters-save-segment]').click()
       cy.get('[data-cy=segment-name]').type('Bono casi gastado')
       cy.get('[data-cy=segment-shared]').uncheck()
       cy.get('[data-cy=confirm-dialog-confirm]').click()
-      cy.get('[data-cy=audience-tab-segments]').click()
+      cy.get('[data-cy=nav-segments]').click()
       cy.contains('[data-cy=segment-row]', 'Bono casi gastado').find('[data-cy=segment-count]').should('have.text', '1')
       cy.contains('[data-cy=segment-row]', 'Bono casi gastado').should('contain', 'Private')
 
@@ -73,10 +74,10 @@ describe('Patient segments', () => {
         cy.task('db:setPatientTags', { patientId: p.id, tags: ['vip'] })
       })
 
-      // Reopen from the Segments tab: its filters come back and its count is
-      // current.
-      cy.get('[data-cy=audience-tab-patients]').click()
-      cy.get('[data-cy=audience-tab-segments]').click()
+      // Reopen from the Segments overview: its filters come back and its
+      // count is current.
+      cy.get('[data-cy=status-view-active]').click()
+      cy.get('[data-cy=nav-segments]').click()
       cy.contains('[data-cy=segment-row]', 'VIP sin cita').find('[data-cy=segment-count]').should('have.text', '2')
       cy.contains('[data-cy=segment-row]', 'VIP sin cita').find('[data-cy=segment-open]').click()
       cy.contains('2 patients').should('be.visible')
@@ -89,13 +90,14 @@ describe('Patient segments', () => {
       cy.contains('2 patients', { timeout: 15000 }).should('be.visible')
       cy.get('[data-cy=segment-header]').should('contain', 'VIP sin cita')
 
-      // Delete it. The patients stay; the segment goes.
+      // Delete it, from its «···». The patients stay; the segment goes.
+      cy.get('[data-cy=segment-menu]').click()
       cy.get('[data-cy=segment-delete]').click()
       cy.get('[data-cy=confirm-dialog-confirm]').click()
       cy.get('[data-cy=segment-header]').should('not.exist')
       cy.location('search').should('not.contain', 'segment=')
       cy.contains('2 patients').should('be.visible')
-      cy.get('[data-cy=audience-tab-segments]').click()
+      cy.get('[data-cy=nav-segments]').click()
       cy.contains('[data-cy=segment-row]', 'VIP sin cita').should('not.exist')
       cy.contains('[data-cy=segment-row]', 'Bono casi gastado').should('exist')
     })
@@ -126,21 +128,21 @@ describe('Patient segments', () => {
       cy.visit('/patients')
       cy.contains('5 patients', { timeout: 15000 }).should('be.visible')
 
-      // New segment from the Segments tab: the list, with the panel open.
-      cy.get('[data-cy=audience-tab-segments]').click()
-      cy.get('[data-cy=segment-create]').click()
+      // New segment from the second column: the list, with the panel open.
+      cy.get('[data-cy=nav-segments-create]').click()
       cy.get('[data-cy=segment-hint]').should('be.visible')
-      cy.get('select[aria-label="Family"]').select('child')
-      cy.get('select[aria-label="Marketing consent"]').select('email')
-      cy.contains('1 patients').should('be.visible')
+      cy.get('[data-cy=filters-panel]').should('be.visible')
+      // Family and marketing consent left the panel on 20 Dec 2026; a link or
+      // a segment carrying them still applies them, and their chips show.
+      cy.visit('/patients?family=child&marketing=email')
+      cy.contains('1 patients', { timeout: 15000 }).should('be.visible')
       cy.contains('a', 'Marta Madre').should('be.visible')
       cy.get('[data-cy=save-segment]').click()
       cy.get('[data-cy=segment-name]').type('Padres con publicidad')
       cy.get('[data-cy=confirm-dialog-confirm]').click()
       cy.get('[data-cy=segment-header]').should('contain', 'Padres con publicidad')
 
-      cy.get('[data-cy=audience-tab-patients]').click()
-      cy.get('[data-cy=audience-tab-segments]').click()
+      cy.get('[data-cy=nav-segments]').click()
       cy.contains('[data-cy=segment-row]', 'Padres con publicidad').within(() => {
         cy.get('[data-cy=segment-count]').should('have.text', '1')
         cy.contains('Has a child linked').should('exist')

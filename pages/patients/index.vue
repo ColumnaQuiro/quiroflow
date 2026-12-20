@@ -9,7 +9,6 @@ import {
   filtersToForm,
   filtersToQuery,
   formToFilters,
-  MORE_FILTER_KEYS,
   queryHasFilters,
   sameFilters,
   type PatientFilters,
@@ -22,6 +21,9 @@ import { audienceConditionsText, emptyLookup, type NameLookup } from '~/utils/au
 import type { BulkEditKind } from '~/components/patients/BulkEditDialog.vue'
 import type { AudienceView } from '~/components/patients/AudienceTabs.vue'
 import type { AudienceRow } from '~/components/patients/AudienceTable.vue'
+import type { NavItem, StatusView } from '~/components/patients/ListNav.vue'
+import type { UiMenuItemDef } from '~/components/ui/Menu.vue'
+import { DEFAULT_PATIENT_COLUMNS, parsePatientColumns, type PatientColumn } from '~/utils/patientColumns'
 
 type Patient = Pick<
   Tables<'patients'>,
@@ -57,7 +59,7 @@ const logAccess = useAccessLog()
 const route = useRoute()
 const router = useRouter()
 const { showToast } = useToast()
-const { can } = usePermission()
+const { can, scope } = usePermission()
 
 const PAGE_SIZE = 50
 
@@ -77,7 +79,13 @@ const form = reactive(filtersToForm(initialFilters))
 const search = ref(initialFilters.q ?? '')
 const appliedSearch = ref(initialFilters.q ?? '')
 const currentFilters = computed<PatientFilters>(() => formToFilters({ ...form, q: appliedSearch.value }))
-const showMoreFilters = ref(MORE_FILTER_KEYS.some((key) => key in initialFilters))
+// The funnel's panel (components/patients/FilterPanel.vue).
+const filtersOpen = ref(false)
+// On a wide screen the list has its second column (ListNav) instead of the
+// tabs. From 1360, not lg: below it the column left the table too narrow for
+// its default columns, and it scrolled sideways (the app's own sidebar takes
+// 232 of the width as well).
+const isWide = useMediaQuery('(min-width: 1360px)')
 
 // The segment open, if any. Its filters are in the URL too -- the URL is what
 // the list shows -- and this only says which saved one they came from, so a
@@ -379,6 +387,7 @@ watch(
   () => {
     goToPage(1)
     refreshSegmentCounts()
+    refreshStatusCounts()
   },
 )
 
@@ -398,39 +407,43 @@ const PATIENT_COLUMNS =
 // finds them whichever of the two is picked, and the Estado column says which.
 const listFilters = computed<PatientFilters>(() =>
   appliedSearch.value.trim() && form.status === 'active'
-    ? { ...currentFilters.value, status: 'any', activity: undefined }
+    ? { ...currentFilters.value, status: 'any' }
     : currentFilters.value,
 )
 
-// The four views of the Estado control. "Everyone" is today's default --
-// everyone not archived -- so a saved segment or a link without `activity`
-// opens exactly as before. Status "any" (from an old link or segment) picks
-// none of the four and keeps its chip.
-type StatusView = 'active' | 'inactive' | 'all' | 'archived'
-const statusView = computed<StatusView | null>(() => {
-  if (form.status === 'inactive') return 'archived'
-  if (form.status === 'any') return null
-  return form.activity === 'active' ? 'active' : form.activity === 'inactive' ? 'inactive' : 'all'
-})
-function setStatusView(view: StatusView) {
-  form.status = view === 'archived' ? 'inactive' : 'active'
-  form.activity = view === 'active' ? 'active' : view === 'inactive' ? 'inactive' : ''
+// Who the list shows: everyone, the active, the inactive -- `patients.status`,
+// set by hand (utils/patientActivity.ts). Active is the default, so a saved
+// segment or a link without a status opens exactly as it always did. Picking
+// one closes an open list or segment: those are the list's other views.
+const statusView = computed<StatusView | null>(() => (activeSegment.value || activeList.value ? null : form.status))
+function setStatusView(next: StatusView) {
+  if (activeSegment.value || activeList.value) showAllPatients()
+  view.value = 'patients'
+  form.status = next
+  syncUrl()
 }
 const STATUS_VIEWS = computed<{ value: StatusView; label: string }[]>(() => [
+  { value: 'any', label: t('Everyone', 'Todos') },
   { value: 'active', label: t('Active', 'Activos') },
   { value: 'inactive', label: t('Inactive', 'Inactivos') },
-  { value: 'all', label: t('Everyone', 'Todos') },
-  { value: 'archived', label: t('Archived', 'Archivados') },
 ])
-
-/** Estado for a row, from the visits the page already loads (utils/patientActivity.ts). */
-function rowActivity(patient: Patient) {
-  return patientActivity({
-    status: patient.status,
-    lastVisitAt: lastVisitByPatient.value[patient.id],
-    nextVisitAt: nextAppointmentByPatient.value[patient.id],
-  })
+// How many each holds, for the second column. Not the search, not the
+// filters: these are the whole clinic.
+const statusCounts = ref<Record<StatusView, number | null>>({ any: null, active: null, inactive: null })
+async function countMatching(filters: PatientFilters) {
+  const { count, error } = await supabase
+    .rpc('patients_matching', { p_filters: filters as Json, p_clinic_id: store.currentClinicId ?? undefined }, { count: 'exact' })
+    .select('id')
+    .range(0, 0)
+  if (error) throw error
+  return count ?? 0
 }
+async function refreshStatusCounts() {
+  const [active, inactive] = await Promise.all([countMatching({}), countMatching({ status: 'inactive' })])
+  statusCounts.value = { any: active + inactive, active, inactive }
+}
+onMounted(refreshStatusCounts)
+
 function matchingPatients(columns: typeof PATIENT_COLUMNS, options?: { count: 'exact' }) {
   return supabase
     .rpc('patients_matching', { p_filters: listFilters.value as Json, p_clinic_id: store.currentClinicId ?? undefined }, options)
@@ -477,7 +490,6 @@ function applyFilters(filters: PatientFilters) {
   Object.assign(form, filtersToForm(filters))
   search.value = filters.q ?? ''
   appliedSearch.value = filters.q ?? ''
-  if (MORE_FILTER_KEYS.some((key) => key in filters)) showMoreFilters.value = true
 }
 
 const segmentDialog = ref<null | 'create' | 'rename'>(null)
@@ -611,9 +623,9 @@ const patientTypes = usePatientTypes()
 onMounted(patientTypes.load)
 const bulkDialog = ref<'' | 'type' | 'exercises' | BulkEditKind>('')
 const bulkEditKind = computed(() => (['archive', 'reactivate', 'practitioner', 'tags'] as const).find((k) => k === bulkDialog.value) ?? null)
-// Archive only offers itself where archived patients are not all that is
-// shown, Reactivate where some can be (an "Archived"/"Any status" filter, or
-// a search, which finds archived patients too).
+// "Mark as inactive" only offers itself where the inactive are not all that
+// is shown, "Mark as active" where some can be (Inactive, Everyone, or a
+// search, which finds the inactive too).
 const canArchiveSelection = computed(() => listFilters.value.status !== 'inactive')
 const canReactivateSelection = computed(() => !!listFilters.value.status)
 const bulkSelection = computed<PatientSelection>(() =>
@@ -624,6 +636,7 @@ function onBulkDone(summary: string) {
   clearSelection()
   showToast(summary)
   loadPatients()
+  refreshStatusCounts()
 }
 
 async function onAddToList(target: { listId: string } | { newName: string; shared: boolean }) {
@@ -731,8 +744,7 @@ function filterSummary(f: PatientFilters): string {
   const parts: string[] = []
   if (f.rules) parts.push(rulesText(f.rules))
   if (f.q) parts.push(`"${f.q}"`)
-  if (f.status) parts.push(f.status === 'inactive' ? t('Archived', 'Archivado') : t('Any status', 'Cualquier estado'))
-  if (f.activity) parts.push(f.activity === 'active' ? t('Active', 'Activos') : t('Inactive', 'Inactivos'))
+  if (f.status) parts.push(f.status === 'inactive' ? t('Inactive', 'Inactivos') : t('Any status', 'Cualquier estado'))
   for (const tag of f.tags ?? []) parts.push(`#${tag}`)
   for (const id of f.types ?? []) parts.push(patientTypes.byId.value.get(id)?.name ?? t('Patient type', 'Tipo de paciente'))
   if (f.list) parts.push(t(`On ${listName(f.list)}`, `En ${listName(f.list)}`))
@@ -775,7 +787,7 @@ const segmentHint = ref(false)
 function startNewSegment() {
   showAllPatients()
   view.value = 'patients'
-  showMoreFilters.value = true
+  filtersOpen.value = true
   segmentHint.value = true
 }
 function segmentFromRow(id: string) {
@@ -793,8 +805,10 @@ function deleteSegmentRow(id: string) {
   deletingSegment.value = true
 }
 
-// Export every patient matching the current filters (not just the loaded
-// page) -- fetchAllRows pages past Supabase's 1000-row select() cap.
+// Export who is ticked: the rows on the page, or everyone the filters match
+// once "all N that match" is picked -- fetchAllRows pages past Supabase's
+// 1000-row select() cap. It lives in the selection's «···» since 20 Dec 2026;
+// Informes › Exportación de datos exports the whole clinic.
 function csvEscape(v: string) {
   return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
 }
@@ -811,9 +825,13 @@ async function exportCsv() {
     // The same query as the table, so an export cannot disagree with what is
     // on screen. Ordered down to the id: fetchAllRows pages it, and a tie
     // between two pages would repeat one patient and drop another.
-    const rows = await fetchAllRows<Patient>((from, to) =>
-      matchingPatients(PATIENT_COLUMNS).order('first_name').order('last_name').order('id').range(from, to),
-    )
+    const rows = allMatchingSelected.value
+      ? await fetchAllRows<Patient>((from, to) =>
+          matchingPatients(PATIENT_COLUMNS).order('first_name').order('last_name').order('id').range(from, to),
+        )
+      : (await fetchByIds<Patient>([...selectedIds.value], (chunk) => supabase.from('patients').select(PATIENT_COLUMNS).in('id', chunk))).sort(
+          (a, b) => `${a.first_name} ${a.last_name ?? ''}`.localeCompare(`${b.first_name} ${b.last_name ?? ''}`),
+        )
 
     const exportBalances = await fetchBalances(rows.map((p) => p.id))
 
@@ -887,12 +905,8 @@ const activeFilters = computed<ActiveFilter[]>(() => {
   if (search.value.trim()) {
     out.push({ key: 'search', label: `"${search.value.trim()}"`, clear: () => (search.value = '') })
   }
-  // Active / Inactive / Archived show on the Estado control itself; only a
-  // status the control has no button for ("any", from an older link or
-  // segment) needs a chip to be seen and undone.
-  if (form.status === 'any') {
-    out.push({ key: 'status', label: t('Any status', 'Cualquier estado'), clear: () => (form.status = 'active') })
-  }
+  // Active / Inactive / Everyone show in the second column and the funnel,
+  // so the status has no chip.
   if (form.balance) {
     const label = form.balance === 'owing' ? t('Owing', 'Con deuda') : t('In credit', 'A favor')
     out.push({ key: 'balance', label, clear: () => (form.balance = '') })
@@ -974,11 +988,8 @@ const activeFilters = computed<ActiveFilter[]>(() => {
   }
   return out
 })
-// How many of the panel's filters are on, for its button.
-const moreFiltersCount = computed(() => {
-  const f = currentFilters.value
-  return [f.tags, f.types, store.clinics.length > 1 && f.clinic, f.lastVisitFrom || f.lastVisitTo, f.futureAppointment, f.bono, f.createdFrom || f.createdTo, f.app, f.birthdayThisMonth, f.notList, f.family, f.familyBono, f.marketing].filter(Boolean).length
-})
+// How many filters are on, for the funnel's pill: every chip but the search.
+const filterCount = computed(() => activeFilters.value.filter((f) => f.key !== 'search').length)
 
 // "1 Oct 2026 – 31 Oct 2026", "from 1 Oct 2026", "until 31 Oct 2026". Built
 // from the parts rather than new Date('2026-10-01'), which is UTC midnight
@@ -1005,7 +1016,7 @@ function onRowClick(event: MouseEvent, patientId: string) {
 
 // Narrowed in any way, the Estado control included: what decides whether
 // "Clear all" and "Save as segment" are offered, and how an empty list reads.
-const filtering = computed(() => activeFilters.value.length > 0 || form.status === 'inactive' || !!form.activity)
+const filtering = computed(() => activeFilters.value.length > 0 || form.status !== 'active')
 
 function clearAllFilters() {
   Object.assign(form, emptyFilterForm())
@@ -1016,12 +1027,12 @@ function clearAllFilters() {
 // The amount is a figure and set in mono; the word after it is prose and is
 // not (DESIGN.md, the Ledger Figures Rule). All in mono, "200,00 € a favor"
 // was 183px and pushed the column off the right of a 1440px screen.
+// Money keeps its colour, as text rather than a chip («lujo y simplicidad»).
 function balancePill(cents: number) {
   const amount = formatMoney(Math.abs(cents))
-  if (cents < 0) return { amount, label: t('due', 'pendiente'), class: 'bg-danger-bg text-danger-text' }
-  if (cents > 0) return { amount, label: t('credit', 'a favor'), class: 'bg-success-bg text-success-text' }
-  // ink-muted, not muted2: on this chip muted2 measured 4.1:1 in dark mode.
-  return { amount: formatMoney(0), label: '', class: 'bg-chip-bg2 text-ink-muted' }
+  if (cents < 0) return { amount, label: t('due', 'pendiente'), class: 'text-danger-text' }
+  if (cents > 0) return { amount, label: t('credit', 'a favor'), class: 'text-success-text' }
+  return { amount: formatMoney(0), label: '', class: 'text-ink-faint' }
 }
 
 // The second, violet line under the balance (sharedBonosByPatient): sessions
@@ -1033,74 +1044,98 @@ function sharedBonoLine(s: SharedBonoSummary) {
 
 function nextVisitInfo(patientId: string) {
   const iso = nextAppointmentByPatient.value[patientId]
-  if (!iso) return { date: null as string | null, relative: t('No booking', 'Sin cita'), colorClass: 'text-warning-text' }
+  if (!iso) return { date: null as string | null, relative: t('No booking', 'Sin cita'), colorClass: 'text-ink-muted' }
 
   const visitDate = new Date(iso)
   const dateText = visitDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   const timeText = visitDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
   const diffDays = Math.round((startOfDay(visitDate).getTime() - startOfDay(new Date()).getTime()) / 86400000)
-  if (diffDays === 0) return { date: `${dateText} · ${timeText}`, relative: t('Today', 'Hoy'), colorClass: 'text-brand-text' }
+  if (diffDays === 0) return { date: `${dateText} · ${timeText}`, relative: t('Today', 'Hoy'), colorClass: 'font-medium text-ink-900' }
   if (diffDays === 1) return { date: `${dateText} · ${timeText}`, relative: t('Tomorrow', 'Mañana'), colorClass: 'text-ink-faint' }
   if (diffDays > 1 && diffDays < 7) return { date: `${dateText} · ${timeText}`, relative: t(`In ${diffDays} days`, `En ${diffDays} días`), colorClass: 'text-ink-faint' }
   return { date: `${dateText} · ${timeText}`, relative: visitDate.toLocaleDateString(undefined, { weekday: 'long' }), colorClass: 'text-ink-faint' }
 }
 
-// Tags are freeform per-clinic text, not an enum -- match both the design
-// spec's English names and the Spanish equivalents already seeded in this
-// app's demo data (e.g. "referido", "moroso"), falling back to a neutral
-// chip for anything else.
-const TAG_TONES: Record<string, 'warning' | 'brand' | 'success' | 'danger'> = {
-  vip: 'warning',
-  bono: 'brand',
-  referred: 'success',
-  referido: 'success',
-  debtor: 'danger',
-  moroso: 'danger',
+function dobText(patient: Patient) {
+  if (!patient.date_of_birth) return null
+  const [y, m, d] = patient.date_of_birth.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 }
-function tagTone(tag: string) {
-  return TAG_TONES[tag.toLowerCase()] ?? 'neutral'
+
+// -- The second column and the header ------------------------------------------
+const listNavItems = computed<NavItem[]>(() =>
+  lists.value.map((l) => ({ id: l.id, name: l.name, shared: l.shared, count: listCounts.value[l.id]?.patients, manageable: canManageList(l) })),
+)
+const segmentNavItems = computed<NavItem[]>(() =>
+  segments.value.map((s) => ({ id: s.id, name: s.name, shared: s.shared, count: segmentCounts.value[s.id], manageable: canManage(s) })),
+)
+function openListById(id: string) {
+  const list = lists.value.find((l) => l.id === id)
+  if (list) openList(list)
 }
+function openOverview(kind: 'lists' | 'segments') {
+  view.value = kind
+}
+function renameListRow(id: string) {
+  listDialog.value = { mode: 'rename', id }
+}
+
+const headerTitle = computed(() => {
+  if (activeSegment.value) return activeSegment.value.name
+  if (activeList.value) return activeList.value.name
+  return STATUS_VIEWS.value.find((v) => v.value === form.status)?.label ?? t('Patients', 'Pacientes')
+})
+const countText = computed(() => (totalCount.value === 1 ? t('1 patient', '1 paciente') : t(`${totalCount.value} patients`, `${totalCount.value} pacientes`)))
+const segmentMenu = computed<UiMenuItemDef[]>(() => [
+  { label: t('Rename or make private', 'Renombrar o hacer privado'), action: () => (segmentDialog.value = 'rename'), cy: 'segment-rename' },
+  { label: t('Delete', 'Eliminar'), action: () => (deletingSegment.value = true), danger: true, cy: 'segment-delete' },
+])
+const listMenu = computed<UiMenuItemDef[]>(() => {
+  const list = activeList.value
+  if (!list) return []
+  return [
+    ...(canImport.value ? [{ label: t('Import into this list', 'Importar a esta lista'), action: () => importIntoList(list.id), cy: 'list-header-import' }] : []),
+    { label: t('Rename or make private', 'Renombrar o hacer privado'), action: () => (listDialog.value = { mode: 'rename', id: list.id }), cy: 'list-rename' },
+    { label: t('Delete', 'Eliminar'), action: () => (deletingListId.value = list.id), danger: true, cy: 'list-delete' },
+  ]
+})
+const canAddPatient = computed(() => scope('patients_scope') !== 'none')
+
+// -- Columns -------------------------------------------------------------------
+// Chosen behind the columns icon and kept in this browser.
+const COLUMNS_KEY = 'quiroflow:patients:columns'
+const columns = ref<PatientColumn[]>([...DEFAULT_PATIENT_COLUMNS])
+onMounted(() => {
+  try {
+    columns.value = parsePatientColumns(localStorage.getItem(COLUMNS_KEY))
+  } catch {
+    // Storage switched off: the defaults it is.
+  }
+})
+watch(columns, (next) => {
+  try {
+    localStorage.setItem(COLUMNS_KEY, JSON.stringify(next))
+  } catch {
+    // As above.
+  }
+})
+const show = (column: PatientColumn) => columns.value.includes(column)
+// Each optional column's width; the table is never narrower than the columns
+// chosen, so it scrolls sideways as one unit rather than squeezing them.
+const COLUMN_WIDTH: Record<PatientColumn, number> = { dob: 120, contact: 150, status: 100, lastVisit: 110, nextVisit: 130, carePlan: 160, tags: 130, balance: 120 }
+const tableMinWidth = computed(() => `${40 + 44 + 220 + columns.value.reduce((sum, c) => sum + COLUMN_WIDTH[c], 0)}px`)
 </script>
 
 <template>
   <div class="flex h-full flex-col">
+    <!-- No actions of its own: from lg up the top bar says "Pacientes" and
+         this header is gone; below it, the title stays. The actions live in
+         the list's own header, beside what it shows. -->
     <UiPageHeader
       :title="t('Patients', 'Pacientes')"
-      :meta="loadedOnce ? (totalCount === 1 ? t('1 patient', '1 paciente') : t(`${totalCount} patients · ${patients.length} shown`, `${totalCount} pacientes · ${patients.length} en pantalla`)) : undefined"
-    >
-      <!-- Icons only, named on hover (plugins/tooltip.client.ts). New
-           patient is the + in the top bar (AppNewMenu), and /patients?new=1
-           still opens the form here. -->
-      <button
-        type="button"
-        data-cy="patients-export"
-        :disabled="exporting || exportsBlocked"
-        :aria-label="exporting ? t('Exporting…', 'Exportando…') : t('Export patients', 'Exportar pacientes')"
-        :data-tip="exporting ? t('Exporting…', 'Exportando…') : t('Export patients', 'Exportar pacientes')"
-        class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
-        @click="exportCsv"
-      >
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
-          <path d="M8 10V2.25M4.75 5.25 8 2.25l3.25 3" />
-          <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
-        </svg>
-      </button>
-      <ExportTrialTip />
-      <button
-        type="button"
-        data-cy="patients-import"
-        :aria-label="t('Import patients', 'Importar pacientes')"
-        :data-tip="t('Import patients', 'Importar pacientes')"
-        class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
-        @click="navigateTo('/settings/import')"
-      >
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
-          <path d="M8 2.25V10M4.75 7 8 10l3.25-3" />
-          <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
-        </svg>
-      </button>
-    </UiPageHeader>
+      :meta="loadedOnce ? countText : undefined"
+    />
 
     <PatientsAddPatientModal
       v-if="showAddPatient"
@@ -1182,557 +1217,523 @@ function tagTone(tag: string) {
       </p>
     </UiConfirmDialog>
 
-    <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
-      <PatientsAudienceTabs
-        :view="view"
-        :list-count="listsLoaded ? lists.length : null"
-        :segment-count="segmentsLoaded ? segments.length : null"
-        @update:view="onTab"
-      />
-
-      <PatientsAudienceTable
-        v-if="view === 'lists'"
-        kind="list"
-        :rows="listRows"
-        :loaded="listsLoaded"
-        :failed="listsFailed"
-        :counting="listsCounting"
+    <div class="flex min-h-0 flex-1">
+      <PatientsListNav
+        v-if="isWide"
+        :status="view === 'patients' ? statusView : null"
+        :status-counts="statusCounts"
+        :lists="listNavItems"
+        :segments="segmentNavItems"
+        :active-list-id="view === 'patients' ? activeList?.id ?? null : null"
+        :active-segment-id="view === 'patients' ? activeSegment?.id ?? null : null"
+        :overview="view === 'patients' ? null : view"
         :can-import="canImport"
-        @open="(id) => openList(lists.find((l) => l.id === id)!)"
-        @create="listDialog = { mode: 'create' }"
-        @rename="(id) => (listDialog = { mode: 'rename', id })"
-        @delete="(id) => (deletingListId = id)"
-        @import="importIntoList"
-        @retry="refreshLists"
+        @status="setStatusView"
+        @open-list="openListById"
+        @open-segment="segmentFromRow"
+        @overview="openOverview"
+        @create-list="listDialog = { mode: 'create' }"
+        @create-segment="startNewSegment"
+        @import-list="importIntoList"
+        @rename-list="renameListRow"
+        @delete-list="(id) => (deletingListId = id)"
+        @rename-segment="renameSegmentRow"
+        @delete-segment="deleteSegmentRow"
       />
 
-      <PatientsAudienceTable
-        v-else-if="view === 'segments'"
-        kind="segment"
-        :rows="segmentRows"
-        :loaded="segmentsLoaded"
-        :failed="segmentsFailed"
-        :counting="segmentsCounting"
-        @open="segmentFromRow"
-        @create="startNewSegment"
-        @rename="renameSegmentRow"
-        @delete="deleteSegmentRow"
-        @retry="refreshSegments"
-      />
-
-      <div v-else class="mt-4 min-w-0">
-      <p v-if="segmentHint && !activeSegment" data-cy="segment-hint" class="mb-2.5 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2 text-[12.5px] text-brand-text">
-        {{ t('Choose the filters for the segment, then press “Save as segment”. Whoever matches them later joins it by themselves.', 'Elige los filtros del segmento y pulsa «Guardar como segmento». Quien los cumpla más adelante entrará solo.') }}
-      </p>
-
-      <!-- The list open, and what can be done with it. -->
-      <div v-if="activeList" data-cy="list-header" class="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h2 class="text-[15px] font-semibold text-ink-900">{{ activeList.name }}</h2>
-        <span class="text-[12px] text-ink-muted">{{ t('List', 'Lista') }}</span>
-        <UiPill v-if="!activeList.shared">{{ t('Private', 'Privado') }}</UiPill>
-        <div v-if="canManageList(activeList)" class="flex items-center gap-1">
-          <UiBtn v-if="canImport" variant="ghost" size="sm" data-cy="list-header-import" @click="importIntoList(activeList.id)">{{ t('Import into this list', 'Importar a esta lista') }}</UiBtn>
-          <UiBtn variant="ghost" size="sm" data-cy="list-rename" @click="listDialog = { mode: 'rename', id: activeList.id }">{{ t('Rename', 'Renombrar') }}</UiBtn>
-          <UiBtn variant="ghost" size="sm" data-cy="list-delete" @click="deletingListId = activeList.id">{{ t('Delete', 'Eliminar') }}</UiBtn>
-        </div>
-      </div>
-
-      <!-- The segment open, and what can be done with it. -->
-      <div v-if="activeSegment" data-cy="segment-header" class="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h2 class="text-[15px] font-semibold text-ink-900">{{ activeSegment.name }}</h2>
-        <UiPill v-if="!activeSegment.shared">{{ t('Private', 'Privado') }}</UiPill>
-        <span v-if="segmentModified" class="text-[12px] text-warning-text">{{ t('Filters changed', 'Filtros modificados') }}</span>
-        <div v-if="canManage(activeSegment)" class="flex items-center gap-1">
-          <UiBtn v-if="segmentModified" variant="primary" size="sm" :disabled="segmentBusy" data-cy="segment-save-changes" @click="saveSegmentChanges">
-            {{ t('Save changes', 'Guardar cambios') }}
-          </UiBtn>
-          <UiBtn variant="ghost" size="sm" data-cy="segment-rename" @click="segmentDialog = 'rename'">{{ t('Rename', 'Renombrar') }}</UiBtn>
-          <UiBtn variant="ghost" size="sm" data-cy="segment-delete" @click="deletingSegment = true">{{ t('Delete', 'Eliminar') }}</UiBtn>
-        </div>
-      </div>
-
-      <!-- Toolbar. Search and the four dimensions you slice by, then the two
-      states you scan for, then the panel with the rest. -->
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="relative w-full sm:w-[250px]">
-          <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" class="pointer-events-none absolute left-[10px] top-1/2 -translate-y-1/2 text-ink-faint">
-            <circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none" />
-            <path d="M9.2 9.2L12 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-          </svg>
-          <input
-            v-model="search"
-            type="search"
-            autocomplete="off"
-            name="search"
-            data-1p-ignore
-            data-lpignore="true"
-            :aria-label="t('Search patients', 'Buscar pacientes')"
-            :placeholder="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
-            class="h-8 w-full rounded-ctl border border-line-control bg-surface pl-[30px] pr-3 text-[13px] text-ink-700 placeholder:text-ink-faint2 touch:h-11 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+      <div class="min-w-0 flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-4 sm:px-6 lg:px-8 lg:pt-6">
+        <!-- Narrower, there is no second column: the three tabs, and who to show. -->
+        <template v-if="!isWide">
+          <PatientsAudienceTabs
+            :view="view"
+            :list-count="listsLoaded ? lists.length : null"
+            :segment-count="segmentsLoaded ? segments.length : null"
+            @update:view="onTab"
           />
-        </div>
-
-        <!-- Estado: who is still coming (utils/patientActivity.ts), who is
-             not, everyone on file, and the archive. -->
-        <div role="group" :aria-label="t('Status', 'Estado')" data-cy="status-views" class="flex items-center gap-0.5">
-          <button
-            v-for="v in STATUS_VIEWS"
-            :key="v.value"
-            type="button"
-            :data-cy="`status-view-${v.value}`"
-            :aria-pressed="statusView === v.value"
-            class="h-8 rounded-pill px-3 text-[12.5px] outline-none focus-visible:shadow-focus touch:h-11"
-            :class="statusView === v.value ? 'bg-chip-bg2 font-medium text-ink-900' : 'font-normal text-ink-500 hover:text-ink-900'"
-            @click="setStatusView(v.value)"
-          >
-            {{ v.label }}
-          </button>
-        </div>
-
-        <PatientsFilterSelect v-model="form.carePlan" :label="t('Care plan', 'Plan')" :options="[
-          { value: '', label: t('Care plan: any', 'Plan: cualquiera') },
-          { value: 'on', label: t('On a care plan', 'Con plan de cuidados') },
-        ]" />
-
-        <PatientsFilterSelect v-model="form.balance" :label="t('Balance', 'Saldo')" :options="[
-          { value: '', label: t('Balance: any', 'Saldo: cualquiera') },
-          { value: 'owing', label: t('Owing', 'Con deuda') },
-          { value: 'credit', label: t('In credit', 'A favor') },
-        ]" />
-
-        <PatientsFilterSelect v-model="form.missingContact" :label="t('Missing contact', 'Sin contacto')" :options="[
-          { value: '', label: t('Missing contact', 'Sin contacto') },
-          { value: 'email', label: t('Missing email', 'Sin correo electrónico') },
-          { value: 'phone', label: t('Missing phone', 'Sin teléfono') },
-        ]" />
-
-        <PatientsFilterSelect v-model="form.practitioner" :label="t('Practitioner', 'Profesional')" :options="[
-          { value: '', label: t('Practitioner', 'Profesional') },
-          ...teamMembers.map((m) => ({ value: m.id, label: m.full_name })),
-        ]" />
-
-        <div aria-hidden="true" class="h-[22px] w-px bg-line" />
-
-        <button
-          type="button"
-          :aria-pressed="form.doNotContact"
-          class="flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
-          :class="
-            form.doNotContact
-              ? 'border-danger-border bg-danger-bg text-danger-text'
-              : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'
-          "
-          @click="form.doNotContact = !form.doNotContact"
-        >
-          <span aria-hidden="true" class="h-[6px] w-[6px] shrink-0 rounded-full" :class="form.doNotContact ? 'bg-danger-text' : 'bg-ink-faint3'" />
-          {{ t('Do not contact', 'No contactar') }}
-        </button>
-
-        <button
-          type="button"
-          :aria-pressed="form.minors"
-          class="flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
-          :class="
-            form.minors
-              ? 'border-brand-tintBorder bg-brand-tint text-brand-text'
-              : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'
-          "
-          @click="form.minors = !form.minors"
-        >
-          <span aria-hidden="true" class="h-[6px] w-[6px] shrink-0 rounded-full" :class="form.minors ? 'bg-brand' : 'bg-ink-faint3'" />
-          {{ t('Minors', 'Menores') }}
-        </button>
-
-        <button
-          type="button"
-          data-cy="more-filters-toggle"
-          :aria-expanded="showMoreFilters"
-          class="flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
-          :class="moreFiltersCount > 0 ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
-          @click="showMoreFilters = !showMoreFilters"
-        >
-          {{ t('More filters', 'Más filtros') }}
-          <span v-if="moreFiltersCount > 0" class="tabular-nums text-[11px]">{{ moreFiltersCount }}</span>
-          <svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" :class="showMoreFilters ? 'rotate-180' : ''">
-            <path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" />
-          </svg>
-        </button>
-      </div>
-
-      <PatientsMoreFilters v-if="showMoreFilters" :form="form" :lists="lists" />
-
-      <!-- What is actually being filtered on, and how to undo any one of it.
-      A filtered list and an empty one otherwise look identical. -->
-      <div v-if="filtering" class="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <span
-          v-for="filter in activeFilters"
-          :key="filter.key"
-          class="inline-flex items-center gap-1 rounded-pill border border-line bg-surface py-0.5 pl-2 pr-1 text-[12px] text-ink-600"
-        >
-          {{ filter.label }}
-          <button
-            type="button"
-            :aria-label="`${t('Remove filter', 'Quitar filtro')}: ${filter.label}`"
-            class="flex h-4 w-4 items-center justify-center rounded-full text-ink-faint outline-none hover:bg-surface-subtle hover:text-ink-700 focus-visible:shadow-focus touch:h-8 touch:w-8"
-            @click="filter.clear()"
-          >
-            <svg viewBox="0 0 10 10" aria-hidden="true" class="h-2.5 w-2.5">
-              <path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-          </button>
-        </span>
-        <button
-          type="button"
-          class="rounded-ctlSm px-1.5 py-0.5 text-[12px] font-normal text-ink-muted outline-none hover:text-ink-700 focus-visible:shadow-focus touch:min-h-11"
-          @click="clearAllFilters"
-        >
-          {{ t('Clear all', 'Quitar todo') }}
-        </button>
-        <!-- Saving is offered for a list that is filtered and not already a
-        saved segment as it stands. -->
-        <button
-          v-if="!activeSegment || segmentModified"
-          type="button"
-          data-cy="save-segment"
-          class="ml-auto inline-flex items-center gap-1 rounded-ctlSm px-1.5 py-0.5 text-[12px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus touch:min-h-11"
-          @click="segmentDialog = 'create'"
-        >
-          <svg viewBox="0 0 12 12" aria-hidden="true" class="h-3 w-3">
-            <path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-          </svg>
-          {{ activeSegment ? t('Save as new segment', 'Guardar como nuevo segmento') : t('Save as segment', 'Guardar como segmento') }}
-        </button>
-      </div>
-
-      <!-- What is ticked, and what can be done with it. -->
-      <div v-if="selectionCount > 0" data-cy="bulk-bar" class="mt-3 flex flex-wrap items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2 text-[12.5px] text-brand-text">
-        <span data-cy="bulk-count" class="font-normal">
-          {{ selectionCount === 1 ? t('1 selected', '1 seleccionado') : t(`${selectionCount} selected`, `${selectionCount} seleccionados`) }}
-        </span>
-        <button
-          v-if="pageAllSelected && !allMatchingSelected && totalCount > patients.length"
-          type="button"
-          data-cy="bulk-select-all-matching"
-          class="font-normal underline outline-none focus-visible:shadow-focus"
-          @click="allMatchingSelected = true"
-        >
-          {{ t(`Select all ${totalCount} that match`, `Seleccionar los ${totalCount} que coinciden`) }}
-        </button>
-        <div class="ml-auto flex items-center gap-1.5">
-          <template v-if="can('patients_edit')">
-            <UiBtn v-if="canArchiveSelection" variant="secondary" size="sm" data-cy="bulk-archive" :disabled="bulkBusy" @click="bulkDialog = 'archive'">{{ t('Archive', 'Archivar') }}</UiBtn>
-            <UiBtn v-if="canReactivateSelection" variant="secondary" size="sm" data-cy="bulk-reactivate" :disabled="bulkBusy" @click="bulkDialog = 'reactivate'">{{ t('Reactivate', 'Reactivar') }}</UiBtn>
-            <UiBtn variant="secondary" size="sm" data-cy="bulk-practitioner" :disabled="bulkBusy" @click="bulkDialog = 'practitioner'">{{ t('Practitioner', 'Profesional') }}</UiBtn>
-            <UiBtn variant="secondary" size="sm" data-cy="bulk-tags" :disabled="bulkBusy" @click="bulkDialog = 'tags'">{{ t('Tags', 'Etiquetas') }}</UiBtn>
-          </template>
-          <UiBtn v-if="can('patients_edit') && patientTypes.active.value.length" variant="secondary" size="sm" data-cy="bulk-patient-type" :disabled="bulkBusy" @click="bulkDialog = 'type'">{{ t('Patient type', 'Tipo de paciente') }}</UiBtn>
-          <UiBtn v-if="can('exercises_manage') && clinicType.on('exercises')" variant="secondary" size="sm" data-cy="bulk-assign-exercises" :disabled="bulkBusy" @click="bulkDialog = 'exercises'">{{ t('Assign exercises', 'Asignar ejercicios') }}</UiBtn>
-          <UiBtn variant="secondary" size="sm" data-cy="bulk-add-to-list" :disabled="bulkBusy" @click="addingToList = true">{{ t('Add to list', 'Añadir a lista') }}</UiBtn>
-          <UiBtn v-if="can('communication_config')" variant="secondary" size="sm" data-cy="bulk-send" :disabled="bulkBusy" @click="sendToSelection">{{ t('Send a message', 'Enviar un mensaje') }}</UiBtn>
-          <UiBtn v-if="activeList && canManageList(activeList)" variant="secondary" size="sm" data-cy="bulk-remove-from-list" :disabled="bulkBusy" @click="removeSelectionFromList">
-            {{ t('Remove from this list', 'Quitar de esta lista') }}
-          </UiBtn>
-          <UiBtn variant="ghost" size="sm" @click="clearSelection">{{ t('Clear', 'Deseleccionar') }}</UiBtn>
-        </div>
-      </div>
-
-      <!-- The first load failed: there are no rows to keep, and a skeleton
-      that never resolves says "wait", which is the wrong advice. -->
-      <UiEmptyState
-        v-if="!loadedOnce && loadFailed"
-        data-cy="patients-load-failed"
-        :title="t('The patient list could not be loaded', 'No se ha podido cargar la lista de pacientes')"
-        :description="t('Check the connection and try again.', 'Comprueba la conexión y vuelve a intentarlo.')"
-        class="mt-3.5 !px-0 !py-0"
-        :aria-busy="loading"
-      >
-        <template #icon>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-          </svg>
+          <div v-if="view === 'patients' && !activeSegment && !activeList" role="group" :aria-label="t('Status', 'Estado')" class="mt-3 flex items-center gap-0.5">
+            <button
+              v-for="v in STATUS_VIEWS"
+              :key="v.value"
+              type="button"
+              :data-cy="`status-tab-${v.value}`"
+              :aria-pressed="statusView === v.value"
+              class="h-8 rounded-ctl px-3 text-[13px] outline-none focus-visible:shadow-focus touch:h-11"
+              :class="statusView === v.value ? 'bg-chip-bg2 font-medium text-ink-900' : 'text-ink-500 hover:text-ink-900'"
+              @click="setStatusView(v.value)"
+            >
+              {{ v.label }}
+            </button>
+          </div>
         </template>
-        <template #actions>
-          <UiBtn :disabled="loading" @click="loadPatients">{{ loading ? t('Trying again…', 'Reintentando…') : t('Try again', 'Reintentar') }}</UiBtn>
-        </template>
-      </UiEmptyState>
 
-      <!-- Nothing to show. Outside the table rather than a row in it: the
-      table is 940px wide and scrolls sideways on a phone, so a centred row
-      put the sentence, and the way out of it, off the right of the screen. -->
-      <UiEmptyState
-        v-else-if="loadedOnce && patients.length === 0"
-        data-cy="patients-empty"
-        :title="filtering ? t('No patients match these filters.', 'Ningún paciente coincide con estos filtros.') : t('No patients yet.', 'Aún no hay pacientes.')"
-        :description="filtering ? undefined : t('Add one with the + at the top, or bring your list in with Import.', 'Añade uno con el + de arriba o trae tu lista con Importar.')"
-        class="mt-3.5 !px-0 !py-0 transition-opacity"
-        :class="loading ? 'pointer-events-none opacity-60' : ''"
-        :aria-busy="loading"
-      >
-        <template #icon>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-          </svg>
-        </template>
-        <!-- Only "Clear all": with no filters the sentence names the header's
-        New patient and Import, and repeating them here put two indigo "New
-        patient" buttons on one screen. -->
-        <template v-if="filtering" #actions>
-          <UiBtn @click="clearAllFilters">{{ t('Clear all', 'Quitar todo') }}</UiBtn>
-        </template>
-      </UiEmptyState>
-
-      <!-- A real table, so a screen reader announces the column a cell belongs
-      to. min-w below keeps it scrolling horizontally as one unit on a narrow
-      screen rather than squeezing every column unreadably thin.
-      On a tablet (md up to xl) it fits instead of scrolling: Last visit goes,
-      and Care plan too below 1160px, because the column that scrolled out of
-      sight was Balance -- the one reception looks for. -->
-      <div v-else class="mt-3.5 overflow-hidden rounded-card border border-line bg-surface shadow-card" :aria-busy="loading || enriching">
-        <div class="overflow-x-auto">
-          <table class="w-full min-w-[1060px] border-collapse text-[13px] md:max-xl:min-w-[800px]">
-            <caption class="sr-only">{{ t('Patients', 'Pacientes') }}</caption>
-            <thead>
-              <tr class="border-b border-line-row bg-surface-subtle2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
-                <!-- The label around each checkbox is its hit area: a bare
-                16px box beside a row that opens the record on a click was a
-                near miss on the iPad, and a miss opened the record. -->
-                <th scope="col" class="w-[44px] py-0 pl-1.5 pr-0 text-left">
-                  <label class="flex h-9 w-9 cursor-pointer items-center justify-center touch:h-11 touch:w-11">
-                    <input
-                      type="checkbox"
-                      data-cy="select-page"
-                      class="h-4 w-4 cursor-pointer accent-brand disabled:cursor-default"
-                      :checked="pageAllSelected"
-                      :indeterminate="selectedIds.size > 0 && !pageAllSelected"
-                      :disabled="patients.length === 0"
-                      :aria-label="t('Select every patient on this page', 'Seleccionar todos los pacientes de esta página')"
-                      @change="togglePage"
-                    />
-                  </label>
-                </th>
-                <th scope="col" class="px-5 py-2.5 text-left max-md:sticky max-md:left-0 max-md:z-[1] max-md:bg-surface-subtle2 max-md:px-3" :aria-sort="sortDir === 'asc' ? 'ascending' : 'descending'">
-                  <button
-                    type="button"
-                    class="inline-flex items-center gap-1 uppercase tracking-[.07em] outline-none hover:text-ink-600 focus-visible:shadow-focus"
-                    @click="sortDir = sortDir === 'asc' ? 'desc' : 'asc'"
-                  >
-                    {{ t('Patient', 'Paciente') }}
-                    <svg viewBox="0 0 10 10" aria-hidden="true" class="h-2.5 w-2.5" :class="sortDir === 'asc' ? '' : 'rotate-180'">
-                      <path d="M5 2.5v5M3 5l2-2.5L7 5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                    <span class="sr-only">{{ sortDir === 'asc' ? t('sorted A to Z', 'orden de A a Z') : t('sorted Z to A', 'orden de Z a A') }}</span>
-                  </button>
-                </th>
-                <th scope="col" class="w-[120px] px-3 py-2.5 text-left">{{ t('Status', 'Estado') }}</th>
-                <th scope="col" class="w-[175px] px-3 py-2.5 text-left">{{ t('Contact', 'Contacto') }}</th>
-                <th scope="col" class="md:max-xl:hidden w-[120px] px-3 py-2.5 text-left">{{ t('Last visit', 'Última visita') }}</th>
-                <th scope="col" class="w-[150px] px-3 py-2.5 text-left">{{ t('Next visit', 'Próxima visita') }}</th>
-                <th scope="col" class="md:max-[1159px]:hidden w-[165px] px-3 py-2.5 text-left">{{ t('Care plan', 'Plan de cuidados') }}</th>
-                <th scope="col" class="hidden w-[130px] px-3 py-2.5 text-left xl:table-cell">{{ t('Tags', 'Etiquetas') }}</th>
-                <th scope="col" class="w-[120px] px-3 py-2.5 text-right">{{ t('Balance', 'Saldo') }}</th>
-                <th scope="col" class="w-[48px] px-3 py-2.5"><span class="sr-only">{{ t('Actions', 'Acciones') }}</span></th>
-              </tr>
-            </thead>
-
-            <tbody v-if="!loadedOnce">
-              <tr v-for="row in 8" :key="row" class="border-b border-line-row last:border-b-0">
-                <td class="py-2.5 pl-1.5 pr-0" />
-                <td class="px-5 py-2.5">
-                  <div class="flex items-center gap-2.5">
-                    <UiSkeleton class="h-8 w-8 shrink-0 rounded-full" />
-                    <UiSkeleton class="h-3 w-36 rounded-ctlSm" />
-                  </div>
-                </td>
-                <td v-for="cell in 6" :key="cell" :class="['px-3 py-2.5', cell === 3 ? 'md:max-xl:hidden' : cell === 5 ? 'md:max-[1159px]:hidden' : '']"><UiSkeleton class="h-3 w-20 rounded-ctlSm" /></td>
-                <td class="hidden px-3 py-2.5 xl:table-cell"><UiSkeleton class="h-3 w-16 rounded-ctlSm" /></td>
-                <td class="px-3 py-2.5" />
-              </tr>
-            </tbody>
-
-            <tbody v-else class="transition-opacity" :class="loading ? 'pointer-events-none opacity-60' : ''">
-              <tr
-                v-for="patient in patients"
-                :key="patient.id"
-                class="group cursor-pointer border-b border-line-row last:border-b-0 hover:bg-surface-subtle"
-                @click="onRowClick($event, patient.id)"
-              >
-                <td class="py-0 pl-1.5 pr-0">
-                  <label class="flex h-9 w-9 cursor-pointer items-center justify-center touch:h-11 touch:w-11">
-                    <input
-                      type="checkbox"
-                      data-cy="select-row"
-                      class="h-4 w-4 cursor-pointer accent-brand"
-                      :checked="allMatchingSelected || selectedIds.has(patient.id)"
-                      :aria-label="`${t('Select', 'Seleccionar')} ${patient.first_name} ${patient.last_name ?? ''}`"
-                      @change="toggleRow(patient.id)"
-                    />
-                  </label>
-                </td>
-                <!-- Pinned on a phone, where the table scrolls sideways: the
-                     columns to the right are no use without the name they
-                     belong to. Capped there too, so one long name does not
-                     widen the column past the screen. -->
-                <td class="px-5 py-2.5 max-md:sticky max-md:left-0 max-md:z-[1] max-md:w-[200px] max-md:min-w-[200px] max-md:max-w-[200px] max-md:bg-surface max-md:px-3 max-md:group-hover:bg-surface-subtle">
-                  <div class="flex min-w-0 items-center gap-2.5">
-                    <PatientsAvatar :first-name="patient.first_name" :last-name="patient.last_name" :photo-path="patient.photo_storage_path" :size="32" />
-                    <div class="min-w-0 flex-1">
-                      <!-- On a phone the name wraps rather than truncating,
-                      and the flags drop under it: the pinned column is only
-                      200px, and three flags beside a name left it four
-                      letters and an ellipsis. -->
-                      <p class="flex min-w-0 items-center gap-x-1.5 gap-y-0.5 text-[13.5px] font-normal text-ink-900 max-md:flex-wrap">
-                        <!-- A real link: openable in a new tab, and the thing
-                        a screen reader announces as the row's subject. -->
-                        <NuxtLink :to="`/patients/${patient.id}`" class="truncate outline-none hover:underline focus-visible:shadow-focus max-md:whitespace-normal max-md:break-words">
-                          {{ patient.first_name }} {{ patient.last_name }}
-                        </NuxtLink>
-                        <PatientsSampleMark :patient-id="patient.id" />
-                        <UiPill v-if="patient.is_minor" tone="brand" class="shrink-0">{{ t('Minor', 'Menor') }}</UiPill>
-                        <!-- A sample patient is always do-not-contact (20261214074836_sample_data.sql); its mark says so already. -->
-                        <UiPill v-if="patient.do_not_contact && !sampleData.isSample(patient.id)" tone="danger" class="shrink-0">{{ t('Do not contact', 'No contactar') }}</UiPill>
-                        <!-- Quiet, not a pill: staff still call these people (utils/channels.ts). -->
-                        <span v-else-if="noAutoText(patient)" class="shrink-0 text-[11.5px] font-normal text-ink-muted2" data-cy="patient-row-no-auto-messages">{{ noAutoText(patient) }}</span>
-                      </p>
-                      <p class="w-0 min-w-full truncate text-[11.5px] text-ink-muted2">{{ secondaryLine(patient) || '—' }}</p>
-                    </div>
-                  </div>
-                </td>
-
-                <!-- Estado (utils/patientActivity.ts): a filled dot for still
-                     coming, an empty one for not, and Archived in plain grey.
-                     Archived needs no visits, so it shows while the rest load. -->
-                <td class="px-3 py-2.5" data-cy="patient-row-status">
-                  <span v-if="patient.status === 'inactive'" class="whitespace-nowrap pl-[15px] text-[12.5px] text-ink-faint">{{ patientActivityLabel('archived', patient.gender, t) }}</span>
-                  <UiSkeleton v-else-if="enriching" class="h-3 w-16 rounded-ctlSm" />
-                  <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
-                  <span
-                    v-else
-                    class="inline-flex items-center gap-2 whitespace-nowrap text-[12.5px]"
-                    :class="rowActivity(patient) === 'active' ? 'text-ink-900' : 'text-ink-muted'"
-                    :data-activity="rowActivity(patient)"
-                  >
-                    <span
-                      aria-hidden="true"
-                      class="h-[7px] w-[7px] shrink-0 rounded-full border-[1.5px]"
-                      :class="rowActivity(patient) === 'active' ? 'border-ink-900 bg-ink-900' : 'border-ink-faint bg-transparent'"
-                    />
-                    {{ patientActivityLabel(rowActivity(patient), patient.gender, t) }}
-                  </span>
-                </td>
-
-                <!-- How this patient can actually be reached. A missing
-                number is not an empty cell: it is the reason a reminder will
-                never arrive, so it says so. The two chips are the channels
-                that are switched ON -- WhatsApp consent on the number, and
-                whether invoices go out by email. -->
-                <td class="px-3 py-2.5">
-                  <UiSkeleton v-if="enriching" class="h-3 w-24 rounded-ctlSm" />
-                  <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
-                  <div v-else class="flex flex-wrap items-center gap-1.5">
-                  <span v-if="primaryPhoneByPatient[patient.id]" class="inline-flex items-center gap-1.5">
-                    <span class="whitespace-nowrap tabular-nums text-[12.5px] text-ink-700">{{ primaryPhoneByPatient[patient.id] }}</span>
-                    <UiPill v-if="whatsappConsentByPatient[patient.id]" tone="success" :title="t('This number has WhatsApp', 'Este número tiene WhatsApp')">WA</UiPill>
-                  </span>
-                  <span v-else class="inline-flex items-center gap-1 text-[12.5px] text-warning-text">
-                    <svg viewBox="0 0 12 12" aria-hidden="true" class="h-3 w-3 shrink-0">
-                      <path d="M6 1.5 11 10.5H1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
-                      <path d="M6 5v2.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
-                      <circle cx="6" cy="9" r=".6" fill="currentColor" />
-                    </svg>
-                    {{ t('No phone', 'Sin teléfono') }}
-                  </span>
-                  <UiPill
-                    v-if="patient.invoice_email_enabled"
-                    tone="brand"
-                    :title="t('Receipts are emailed to this patient', 'A este paciente se le envían los recibos por correo')"
-                  >{{ t('Email', 'Correo') }}</UiPill>
-                  </div>
-                </td>
-
-                <td class="md:max-xl:hidden px-3 py-2.5">
-                  <UiSkeleton v-if="enriching" class="h-3 w-20 rounded-ctlSm" />
-                  <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
-                  <span v-else-if="lastVisitText(patient.id)" class="whitespace-nowrap text-[13px] text-ink-700">{{ lastVisitText(patient.id) }}</span>
-                  <span v-else class="text-[12.5px] text-ink-faint2">{{ t('Never', 'Nunca') }}</span>
-                </td>
-
-                <td class="px-3 py-2.5">
-                  <UiSkeleton v-if="enriching" class="h-3 w-24 rounded-ctlSm" />
-                  <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
-                  <template v-else-if="nextVisitInfo(patient.id).date">
-                    <p class="whitespace-nowrap text-[13px] text-ink-700">{{ nextVisitInfo(patient.id).date }}</p>
-                    <p class="text-[11.5px]" :class="nextVisitInfo(patient.id).colorClass">{{ nextVisitInfo(patient.id).relative }}</p>
-                  </template>
-                  <p v-else class="text-[13px]" :class="nextVisitInfo(patient.id).colorClass">{{ nextVisitInfo(patient.id).relative }}</p>
-                </td>
-
-                <td class="md:max-[1159px]:hidden px-3 py-2.5">
-                  <UiSkeleton v-if="enriching" class="h-3 w-24 rounded-ctlSm" />
-                  <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
-                  <template v-else-if="carePlanByPatient[patient.id]">
-                    <div class="flex items-center justify-between gap-2">
-                      <p class="w-0 min-w-0 flex-1 truncate text-[12.5px] text-ink-700" :title="carePlanByPatient[patient.id].name">{{ carePlanByPatient[patient.id].name }}</p>
-                      <p class="shrink-0 tabular-nums text-[11px] text-ink-muted2">
-                        {{ carePlanByPatient[patient.id].completed }}/{{ carePlanByPatient[patient.id].totalVisits ?? '∞' }}
-                      </p>
-                    </div>
-                    <div v-if="carePlanByPatient[patient.id].totalVisits" class="mt-1 h-[3px] w-full overflow-hidden rounded-full bg-chip-bg2">
-                      <div
-                        class="h-full rounded-full bg-brand"
-                        :style="{ width: `${Math.min(100, (carePlanByPatient[patient.id].completed / carePlanByPatient[patient.id].totalVisits!) * 100)}%` }"
-                      />
-                    </div>
-                  </template>
-                  <p v-else class="text-[12.5px] text-ink-faint2">{{ t('No plan', 'Sin plan') }}</p>
-                </td>
-
-                <td class="hidden px-3 py-2.5 xl:table-cell">
-                  <div class="flex flex-wrap items-center gap-1">
-                    <UiPill v-for="tag in patient.tags" :key="tag" :tone="tagTone(tag)">{{ tag }}</UiPill>
-                  </div>
-                </td>
-
-                <td class="px-3 py-2.5 text-right">
-                  <!-- A non-breaking space before the label: Vue drops a plain
-                  one at the edge of an element, which read "200,00 €a favor". -->
-                  <UiSkeleton v-if="enriching" class="ml-auto h-4 w-16 rounded-[6px]" />
-                  <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
-                  <span v-else class="inline-block whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[12.5px]" :class="balancePill(balanceByPatient[patient.id] ?? 0).class"><span class="tabular-nums">{{ balancePill(balanceByPatient[patient.id] ?? 0).amount }}</span><span v-if="balancePill(balanceByPatient[patient.id] ?? 0).label" class="text-[12px] font-normal">&nbsp;{{ balancePill(balanceByPatient[patient.id] ?? 0).label }}</span>
-                  </span>
-                  <span
-                    v-if="!enriching && !enrichFailed && sharedBonosByPatient[patient.id]"
-                    class="mt-1 block"
-                  >
-                    <span
-                      class="inline-block whitespace-nowrap rounded-[6px] bg-info-bg px-2 py-px text-[12px] tabular-nums text-info-text"
-                      :title="sharedBonosByPatient[patient.id]!.detail"
-                      data-cy="patient-row-shared-bono"
-                    >{{ sharedBonoLine(sharedBonosByPatient[patient.id]!) }}</span>
-                  </span>
-                </td>
-
-                <td class="px-3 py-2.5 text-right">
-                  <PatientsRowActions
-                    :patient-id="patient.id"
-                    :patient-name="fullNameOf(patient)"
-                    :can-contact="!patient.is_minor"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <UiPaginationFooter
-          v-if="loadedOnce && totalCount > 0"
-          :page="page"
-          :visible-pages="visiblePages"
-          :has-prev="page > 1"
-          :has-next="page < totalPages"
-          :summary="t(`Page ${page} of ${totalPages} · ${totalCount} patients`, `Página ${page} de ${totalPages} · ${totalCount} pacientes`)"
-          @go-to-page="goToPage"
+        <PatientsAudienceTable
+          v-if="view === 'lists'"
+          kind="list"
+          :rows="listRows"
+          :loaded="listsLoaded"
+          :failed="listsFailed"
+          :counting="listsCounting"
+          :can-import="canImport"
+          @open="(id) => openList(lists.find((l) => l.id === id)!)"
+          @create="listDialog = { mode: 'create' }"
+          @rename="(id) => (listDialog = { mode: 'rename', id })"
+          @delete="(id) => (deletingListId = id)"
+          @import="importIntoList"
+          @retry="refreshLists"
         />
-      </div>
+
+        <PatientsAudienceTable
+          v-else-if="view === 'segments'"
+          kind="segment"
+          :rows="segmentRows"
+          :loaded="segmentsLoaded"
+          :failed="segmentsFailed"
+          :counting="segmentsCounting"
+          @open="segmentFromRow"
+          @create="startNewSegment"
+          @rename="renameSegmentRow"
+          @delete="deleteSegmentRow"
+          @retry="refreshSegments"
+        />
+
+        <div v-else class="min-w-0" :class="isWide ? '' : 'mt-3'">
+          <!-- What the list shows, how many, and what can be done with it.
+               A list or segment says what it is and keeps its actions behind
+               «···»; the plain list offers Import and New patient. -->
+          <div
+            :data-cy="activeList ? 'list-header' : activeSegment ? 'segment-header' : 'patients-header'"
+            class="flex flex-wrap items-center gap-x-3 gap-y-2 pb-4"
+          >
+            <h2 class="text-[16px] font-semibold text-ink-900">{{ headerTitle }}</h2>
+            <span v-if="loadedOnce" class="tabular-nums text-[13px] text-ink-muted" data-cy="patients-count">{{ countText }}</span>
+            <span v-if="activeSegment" class="text-[12.5px] text-ink-faint">· {{ t('segment', 'segmento') }}</span>
+            <span v-else-if="activeList" class="text-[12.5px] text-ink-faint">· {{ t('list', 'lista') }}</span>
+            <span v-if="(activeSegment && !activeSegment.shared) || (activeList && !activeList.shared)" class="inline-flex items-center gap-1 text-[12px] text-ink-muted">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" class="h-3 w-3"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7" /></svg>
+              {{ t('Private', 'Privado') }}
+            </span>
+            <span v-if="segmentModified" class="text-[12.5px] text-ink-muted">· {{ t('Filters changed', 'Filtros modificados') }}</span>
+
+            <div class="ml-auto flex items-center gap-1.5">
+              <template v-if="activeSegment">
+                <UiBtn v-if="segmentModified && canManage(activeSegment)" variant="primary" size="sm" :disabled="segmentBusy" data-cy="segment-save-changes" @click="saveSegmentChanges">
+                  {{ t('Save changes', 'Guardar cambios') }}
+                </UiBtn>
+                <UiMenu v-if="canManage(activeSegment)" :name="activeSegment.name" cy="segment-menu" :items="segmentMenu" />
+              </template>
+              <template v-else-if="activeList">
+                <UiMenu v-if="canManageList(activeList)" :name="activeList.name" cy="list-menu" :items="listMenu" />
+              </template>
+              <template v-else>
+                <button
+                  v-if="canImport"
+                  type="button"
+                  data-cy="patients-import"
+                  :aria-label="t('Import patients', 'Importar pacientes')"
+                  :data-tip="t('Import patients', 'Importar pacientes')"
+                  class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
+                  @click="navigateTo('/settings/import')"
+                >
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+                    <path d="M8 10V2.25M4.75 5.25 8 2.25l3.25 3" />
+                    <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
+                  </svg>
+                </button>
+                <UiBtn v-if="canAddPatient" variant="primary" size="sm" data-cy="patients-new" @click="showAddPatient = true">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" class="mr-1.5 h-3.5 w-3.5"><path d="M8 3v10M3 8h10" /></svg>
+                  {{ t('New patient', 'Nuevo paciente') }}
+                </UiBtn>
+              </template>
+            </div>
+          </div>
+
+          <p v-if="segmentHint && !activeSegment" data-cy="segment-hint" class="mb-3 text-[12.5px] text-ink-muted">
+            {{ t('Choose the filters for the segment, then press “Save as segment”. Whoever matches them later joins it by themselves.', 'Elige los filtros del segmento y pulsa «Guardar como segmento». Quien los cumpla más adelante entrará solo.') }}
+          </p>
+
+          <!-- Search, the funnel with every filter, and the columns. -->
+          <div class="flex items-center gap-2">
+            <div class="relative w-full sm:w-[300px]">
+              <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" class="pointer-events-none absolute left-[11px] top-1/2 -translate-y-1/2 text-ink-faint">
+                <circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none" />
+                <path d="M9.2 9.2L12 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+              <input
+                v-model="search"
+                type="search"
+                autocomplete="off"
+                name="search"
+                data-1p-ignore
+                data-lpignore="true"
+                :aria-label="t('Search patients', 'Buscar pacientes')"
+                :placeholder="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
+                class="h-[34px] w-full rounded-ctl border border-line-control bg-surface pl-[31px] pr-3 text-[13px] text-ink-700 outline-none placeholder:text-ink-faint2 focus:border-ink-500 focus-visible:shadow-focus touch:h-11"
+              />
+            </div>
+            <PatientsFilterPanel
+              v-model:open="filtersOpen"
+              :form="form"
+              :lists="lists"
+              :practitioners="teamMembers"
+              :match-count="loadedOnce ? totalCount : null"
+              :count="filterCount"
+              :save-label="filtering && (!activeSegment || segmentModified) ? (activeSegment ? t('Save as new segment', 'Guardar como nuevo segmento') : t('Save as segment', 'Guardar como segmento')) : null"
+              @clear="clearAllFilters"
+              @save="segmentDialog = 'create'"
+            />
+            <div class="flex-1" />
+            <PatientsColumnsMenu v-model="columns" />
+          </div>
+
+          <!-- What is actually being filtered on, and how to undo any one of
+               it. A filtered list and an empty one otherwise look identical. -->
+          <div v-if="activeFilters.length" class="mt-3 flex flex-wrap items-center gap-1.5">
+            <span
+              v-for="filter in activeFilters"
+              :key="filter.key"
+              class="inline-flex items-center gap-1 rounded-pill border border-line bg-surface py-0.5 pl-2.5 pr-1 text-[12.5px] text-ink-700"
+            >
+              {{ filter.label }}
+              <button
+                type="button"
+                :aria-label="`${t('Remove filter', 'Quitar filtro')}: ${filter.label}`"
+                class="flex h-4 w-4 items-center justify-center rounded-full text-ink-faint outline-none hover:bg-surface-subtle hover:text-ink-700 focus-visible:shadow-focus touch:h-8 touch:w-8"
+                @click="filter.clear()"
+              >
+                <svg viewBox="0 0 10 10" aria-hidden="true" class="h-2.5 w-2.5">
+                  <path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+              </button>
+            </span>
+            <button
+              type="button"
+              class="rounded-ctlSm px-1.5 py-0.5 text-[12.5px] font-normal text-ink-muted outline-none hover:text-ink-900 focus-visible:shadow-focus touch:min-h-11"
+              @click="clearAllFilters"
+            >
+              {{ t('Clear all', 'Quitar todo') }}
+            </button>
+            <button
+              v-if="!activeSegment || segmentModified"
+              type="button"
+              data-cy="save-segment"
+              class="ml-auto inline-flex items-center gap-1 rounded-ctlSm px-1.5 py-0.5 text-[12.5px] font-normal text-ink-900 outline-none hover:underline focus-visible:shadow-focus touch:min-h-11"
+              @click="segmentDialog = 'create'"
+            >
+              <svg viewBox="0 0 12 12" aria-hidden="true" class="h-3 w-3">
+                <path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+              {{ activeSegment ? t('Save as new segment', 'Guardar como nuevo segmento') : t('Save as segment', 'Guardar como segmento') }}
+            </button>
+          </div>
+
+          <!-- The first load failed: there are no rows to keep, and a skeleton
+          that never resolves says "wait", which is the wrong advice. -->
+          <UiEmptyState
+            v-if="!loadedOnce && loadFailed"
+            data-cy="patients-load-failed"
+            :title="t('The patient list could not be loaded', 'No se ha podido cargar la lista de pacientes')"
+            :description="t('Check the connection and try again.', 'Comprueba la conexión y vuelve a intentarlo.')"
+            class="mt-4 !px-0 !py-0"
+            :aria-busy="loading"
+          >
+            <template #icon>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+              </svg>
+            </template>
+            <template #actions>
+              <UiBtn :disabled="loading" @click="loadPatients">{{ loading ? t('Trying again…', 'Reintentando…') : t('Try again', 'Reintentar') }}</UiBtn>
+            </template>
+          </UiEmptyState>
+
+          <!-- Nothing to show. Outside the table rather than a row in it: the
+          table scrolls sideways on a phone, so a centred row put the sentence,
+          and the way out of it, off the right of the screen. -->
+          <UiEmptyState
+            v-else-if="loadedOnce && patients.length === 0"
+            data-cy="patients-empty"
+            :title="filtering ? t('No patients match these filters.', 'Ningún paciente coincide con estos filtros.') : t('No patients yet.', 'Aún no hay pacientes.')"
+            :description="filtering ? undefined : t('Add one with New patient, or bring your list in with Import.', 'Añade uno con Nuevo paciente o trae tu lista con Importar.')"
+            class="mt-4 !px-0 !py-0 transition-opacity"
+            :class="loading ? 'pointer-events-none opacity-60' : ''"
+            :aria-busy="loading"
+          >
+            <template #icon>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+              </svg>
+            </template>
+            <!-- Only "Clear all": with no filters the sentence names the
+            header's New patient and Import. -->
+            <template v-if="filtering" #actions>
+              <UiBtn @click="clearAllFilters">{{ t('Clear all', 'Quitar todo') }}</UiBtn>
+            </template>
+          </UiEmptyState>
+
+          <!-- A real table, so a screen reader announces the column a cell
+          belongs to. No card around it: hairlines between rows. It scrolls
+          sideways as one unit on a narrow screen rather than squeezing every
+          column unreadably thin. The columns are the ones chosen behind the
+          columns icon. -->
+          <div v-else class="mt-4" :aria-busy="loading || enriching">
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-[13px]" :style="{ minWidth: tableMinWidth }">
+                <caption class="sr-only">{{ t('Patients', 'Pacientes') }}</caption>
+                <thead>
+                  <tr class="border-b border-line-divider text-[12.5px] text-ink-muted">
+                    <!-- The label around each checkbox is its hit area: a bare
+                    16px box beside a row that opens the record on a click was
+                    a near miss on the iPad, and a miss opened the record. -->
+                    <th scope="col" class="w-[40px] py-0 pl-0 pr-0 text-left font-normal">
+                      <label class="flex h-9 w-9 cursor-pointer items-center justify-center touch:h-11 touch:w-11">
+                        <input
+                          type="checkbox"
+                          data-cy="select-page"
+                          class="h-4 w-4 cursor-pointer accent-ink-900 disabled:cursor-default"
+                          :checked="pageAllSelected"
+                          :indeterminate="selectedIds.size > 0 && !pageAllSelected"
+                          :disabled="patients.length === 0"
+                          :aria-label="t('Select every patient on this page', 'Seleccionar todos los pacientes de esta página')"
+                          @change="togglePage"
+                        />
+                      </label>
+                    </th>
+                    <th scope="col" class="px-3 py-2.5 text-left font-normal max-md:sticky max-md:left-0 max-md:z-[1] max-md:bg-surface" :aria-sort="sortDir === 'asc' ? 'ascending' : 'descending'">
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1 outline-none hover:text-ink-900 focus-visible:shadow-focus"
+                        @click="sortDir = sortDir === 'asc' ? 'desc' : 'asc'"
+                      >
+                        {{ t('Patient', 'Paciente') }}
+                        <svg viewBox="0 0 10 10" aria-hidden="true" class="h-2.5 w-2.5" :class="sortDir === 'asc' ? '' : 'rotate-180'">
+                          <path d="M5 2.5v5M3 5l2-2.5L7 5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span class="sr-only">{{ sortDir === 'asc' ? t('sorted A to Z', 'orden de A a Z') : t('sorted Z to A', 'orden de Z a A') }}</span>
+                      </button>
+                    </th>
+                    <th v-if="show('dob')" scope="col" class="w-[120px] px-3 py-2.5 text-left font-normal">{{ t('Date of birth', 'Fecha de nacimiento') }}</th>
+                    <th v-if="show('contact')" scope="col" class="w-[150px] px-3 py-2.5 text-left font-normal">{{ t('Contact', 'Contacto') }}</th>
+                    <th v-if="show('status')" scope="col" class="w-[100px] px-3 py-2.5 text-left font-normal">{{ t('Status', 'Estado') }}</th>
+                    <th v-if="show('lastVisit')" scope="col" class="w-[110px] px-3 py-2.5 text-left font-normal">{{ t('Last visit', 'Última visita') }}</th>
+                    <th v-if="show('nextVisit')" scope="col" class="w-[130px] px-3 py-2.5 text-left font-normal">{{ t('Next visit', 'Próxima cita') }}</th>
+                    <th v-if="show('carePlan')" scope="col" class="w-[160px] px-3 py-2.5 text-left font-normal">{{ t('Care plan', 'Plan de cuidados') }}</th>
+                    <th v-if="show('tags')" scope="col" class="w-[130px] px-3 py-2.5 text-left font-normal">{{ t('Tags', 'Etiquetas') }}</th>
+                    <th v-if="show('balance')" scope="col" class="w-[120px] px-3 py-2.5 text-right font-normal">{{ t('Balance', 'Saldo') }}</th>
+                    <th scope="col" class="w-[44px] px-2 py-2.5"><span class="sr-only">{{ t('Actions', 'Acciones') }}</span></th>
+                  </tr>
+                </thead>
+
+                <tbody v-if="!loadedOnce">
+                  <tr v-for="row in 8" :key="row" class="border-b border-line-row">
+                    <td class="py-3 pl-0 pr-0" />
+                    <td class="px-3 py-3">
+                      <div class="flex items-center gap-2.5">
+                        <UiSkeleton class="h-[30px] w-[30px] shrink-0 rounded-full" />
+                        <UiSkeleton class="h-3 w-36 rounded-ctlSm" />
+                      </div>
+                    </td>
+                    <td v-for="cell in columns.length" :key="cell" class="px-3 py-3"><UiSkeleton class="h-3 w-20 rounded-ctlSm" /></td>
+                    <td class="px-2 py-3" />
+                  </tr>
+                </tbody>
+
+                <tbody v-else class="transition-opacity" :class="loading ? 'pointer-events-none opacity-60' : ''">
+                  <tr
+                    v-for="patient in patients"
+                    :key="patient.id"
+                    class="group cursor-pointer border-b border-line-row"
+                    :class="selectedIds.has(patient.id) || allMatchingSelected ? 'bg-surface-subtle' : 'hover:bg-surface-subtle'"
+                    @click="onRowClick($event, patient.id)"
+                  >
+                    <td class="py-0 pl-0 pr-0">
+                      <label class="flex h-9 w-9 cursor-pointer items-center justify-center touch:h-11 touch:w-11">
+                        <input
+                          type="checkbox"
+                          data-cy="select-row"
+                          class="h-4 w-4 cursor-pointer accent-ink-900"
+                          :checked="allMatchingSelected || selectedIds.has(patient.id)"
+                          :aria-label="`${t('Select', 'Seleccionar')} ${patient.first_name} ${patient.last_name ?? ''}`"
+                          @change="toggleRow(patient.id)"
+                        />
+                      </label>
+                    </td>
+                    <!-- Pinned on a phone, where the table scrolls sideways:
+                         the columns to the right are no use without the name
+                         they belong to. -->
+                    <td class="px-3 py-2.5 max-md:sticky max-md:left-0 max-md:z-[1] max-md:w-[210px] max-md:min-w-[210px] max-md:max-w-[210px] max-md:bg-surface max-md:group-hover:bg-surface-subtle">
+                      <div class="flex min-w-0 items-center gap-3">
+                        <PatientsAvatar :first-name="patient.first_name" :last-name="patient.last_name" :photo-path="patient.photo_storage_path" :size="30" />
+                        <div class="min-w-0 flex-1">
+                          <!-- On a phone the name wraps rather than truncating,
+                          and the marks drop under it. Marks are words in grey
+                          (No contactar in red), not pills. -->
+                          <p class="flex min-w-0 items-center gap-x-2 gap-y-0.5 text-[13.5px] max-md:flex-wrap">
+                            <!-- A real link: openable in a new tab, and the
+                            thing a screen reader announces as the row's subject. -->
+                            <NuxtLink
+                              :to="`/patients/${patient.id}`"
+                              class="truncate outline-none hover:underline focus-visible:shadow-focus max-md:whitespace-normal max-md:break-words"
+                              :class="patient.status === 'inactive' ? 'text-ink-faint' : 'text-ink-900'"
+                            >
+                              {{ patient.first_name }} {{ patient.last_name }}
+                            </NuxtLink>
+                            <PatientsSampleMark :patient-id="patient.id" />
+                            <span v-if="patient.is_minor" class="shrink-0 text-[12px] text-ink-muted">{{ t('Minor', 'Menor') }}</span>
+                            <!-- A sample patient is always do-not-contact (20261214074836_sample_data.sql); its mark says so already. -->
+                            <span v-if="patient.do_not_contact && !sampleData.isSample(patient.id)" class="shrink-0 text-[12px] text-danger-text">{{ t('Do not contact', 'No contactar') }}</span>
+                            <!-- Quiet: staff still call these people (utils/channels.ts). -->
+                            <span v-else-if="noAutoText(patient)" class="shrink-0 text-[12px] text-ink-muted" data-cy="patient-row-no-auto-messages">{{ noAutoText(patient) }}</span>
+                            <span v-if="patient.status === 'inactive' && !show('status')" class="shrink-0 text-[12px] text-ink-faint" data-cy="patient-row-inactive">· {{ patientStatusLabel(patient.status, patient.gender, t) }}</span>
+                          </p>
+                          <p class="mt-0.5 w-0 min-w-full truncate text-[12px] text-ink-muted">{{ secondaryLine(patient) || '—' }}</p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td v-if="show('dob')" class="px-3 py-2.5">
+                      <span v-if="dobText(patient)" class="whitespace-nowrap text-ink-700">{{ dobText(patient) }}</span>
+                      <span v-else class="text-ink-faint2">—</span>
+                    </td>
+
+                    <!-- How this patient can be reached. A missing number is
+                    not an empty cell: it is why a reminder will never arrive.
+                    The grey words are the channels switched on -- WhatsApp
+                    on the number, receipts by email. -->
+                    <td v-if="show('contact')" class="px-3 py-2.5">
+                      <UiSkeleton v-if="enriching" class="h-3 w-24 rounded-ctlSm" />
+                      <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
+                      <div v-else class="flex items-center gap-2 text-ink-muted">
+                        <span v-if="primaryPhoneByPatient[patient.id]" class="whitespace-nowrap tabular-nums text-ink-700">{{ primaryPhoneByPatient[patient.id] }}</span>
+                        <span v-else class="whitespace-nowrap text-[12.5px] text-ink-muted">{{ t('No phone', 'Sin teléfono') }}</span>
+                        <span v-if="primaryPhoneByPatient[patient.id] && whatsappConsentByPatient[patient.id]" class="text-[12px]" :data-tip="t('This number has WhatsApp', 'Este número tiene WhatsApp')">WA</span>
+                        <span v-if="patient.invoice_email_enabled" class="text-[12px]" :data-tip="t('Receipts are emailed to this patient', 'A este paciente se le envían los recibos por correo')">{{ t('Email', 'Correo') }}</span>
+                      </div>
+                    </td>
+
+                    <!-- Estado: set by hand (utils/patientActivity.ts). -->
+                    <td v-if="show('status')" class="px-3 py-2.5" data-cy="patient-row-status">
+                      <span class="inline-flex items-center gap-2 whitespace-nowrap" :class="patient.status === 'inactive' ? 'text-ink-muted' : 'text-ink-900'">
+                        <span aria-hidden="true" class="h-[7px] w-[7px] shrink-0 rounded-full border-[1.5px]" :class="patient.status === 'inactive' ? 'border-ink-faint bg-transparent' : 'border-ink-900 bg-ink-900'" />
+                        {{ patientStatusLabel(patient.status, patient.gender, t) }}
+                      </span>
+                    </td>
+
+                    <td v-if="show('lastVisit')" class="px-3 py-2.5">
+                      <UiSkeleton v-if="enriching" class="h-3 w-20 rounded-ctlSm" />
+                      <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
+                      <span v-else-if="lastVisitText(patient.id)" class="whitespace-nowrap text-ink-700">{{ lastVisitText(patient.id) }}</span>
+                      <span v-else class="text-[12.5px] text-ink-muted">{{ t('Never', 'Nunca') }}</span>
+                    </td>
+
+                    <td v-if="show('nextVisit')" class="px-3 py-2.5">
+                      <UiSkeleton v-if="enriching" class="h-3 w-24 rounded-ctlSm" />
+                      <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
+                      <template v-else-if="nextVisitInfo(patient.id).date">
+                        <p class="whitespace-nowrap text-ink-700">{{ nextVisitInfo(patient.id).date }}</p>
+                        <p class="text-[12px]" :class="nextVisitInfo(patient.id).colorClass">{{ nextVisitInfo(patient.id).relative }}</p>
+                      </template>
+                      <p v-else class="text-[12.5px]" :class="nextVisitInfo(patient.id).colorClass">{{ nextVisitInfo(patient.id).relative }}</p>
+                    </td>
+
+                    <td v-if="show('carePlan')" class="px-3 py-2.5">
+                      <UiSkeleton v-if="enriching" class="h-3 w-24 rounded-ctlSm" />
+                      <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
+                      <template v-else-if="carePlanByPatient[patient.id]">
+                        <div class="flex items-center justify-between gap-2">
+                          <p class="w-0 min-w-0 flex-1 truncate text-[12.5px] text-ink-700" :title="carePlanByPatient[patient.id].name">{{ carePlanByPatient[patient.id].name }}</p>
+                          <p class="shrink-0 tabular-nums text-[12px] text-ink-muted">
+                            {{ carePlanByPatient[patient.id].completed }}/{{ carePlanByPatient[patient.id].totalVisits ?? '∞' }}
+                          </p>
+                        </div>
+                        <div v-if="carePlanByPatient[patient.id].totalVisits" class="mt-1 h-[2px] w-full overflow-hidden rounded-full bg-line-divider">
+                          <div
+                            class="h-full rounded-full bg-ink-900"
+                            :style="{ width: `${Math.min(100, (carePlanByPatient[patient.id].completed / carePlanByPatient[patient.id].totalVisits!) * 100)}%` }"
+                          />
+                        </div>
+                      </template>
+                      <p v-else class="text-[12.5px] text-ink-faint2">{{ t('No plan', 'Sin plan') }}</p>
+                    </td>
+
+                    <td v-if="show('tags')" class="px-3 py-2.5">
+                      <span v-if="patient.tags?.length" class="text-[12.5px] text-ink-muted">{{ patient.tags.join(', ') }}</span>
+                      <span v-else class="text-ink-faint2">—</span>
+                    </td>
+
+                    <td v-if="show('balance')" class="px-3 py-2.5 text-right">
+                      <!-- A non-breaking space before the label: Vue drops a
+                      plain one at the edge of an element. -->
+                      <UiSkeleton v-if="enriching" class="ml-auto h-3 w-16 rounded-ctlSm" />
+                      <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
+                      <span v-else class="whitespace-nowrap" :class="balancePill(balanceByPatient[patient.id] ?? 0).class"><span class="tabular-nums">{{ balancePill(balanceByPatient[patient.id] ?? 0).amount }}</span><span v-if="balancePill(balanceByPatient[patient.id] ?? 0).label" class="text-[12px]">&nbsp;{{ balancePill(balanceByPatient[patient.id] ?? 0).label }}</span></span>
+                      <span
+                        v-if="!enriching && !enrichFailed && sharedBonosByPatient[patient.id]"
+                        class="mt-0.5 block whitespace-nowrap text-[12px] tabular-nums text-ink-muted"
+                        :title="sharedBonosByPatient[patient.id]!.detail"
+                        data-cy="patient-row-shared-bono"
+                      >{{ sharedBonoLine(sharedBonosByPatient[patient.id]!) }}</span>
+                    </td>
+
+                    <td class="px-2 py-2.5 text-right">
+                      <div class="opacity-0 focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
+                        <PatientsRowActions
+                          :patient-id="patient.id"
+                          :patient-name="fullNameOf(patient)"
+                          :can-contact="!patient.is_minor"
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <UiPaginationFooter
+              v-if="loadedOnce && totalCount > 0"
+              :page="page"
+              :visible-pages="visiblePages"
+              :has-prev="page > 1"
+              :has-next="page < totalPages"
+              :summary="t(`Page ${page} of ${totalPages} · ${totalCount} patients`, `Página ${page} de ${totalPages} · ${totalCount} pacientes`)"
+              @go-to-page="goToPage"
+            />
+          </div>
+
+          <!-- What is ticked, and what can be done with it: floats at the foot
+               of the list while anything is. -->
+          <div v-if="selectionCount > 0" class="pointer-events-none sticky bottom-5 z-30 mt-4 flex justify-center">
+            <div class="pointer-events-auto max-w-full">
+              <PatientsSelectionBar
+                :count="selectionCount"
+                :matching-total="pageAllSelected && !allMatchingSelected && totalCount > patients.length ? totalCount : null"
+                :busy="bulkBusy"
+                :can="{
+                  edit: can('patients_edit'),
+                  send: can('communication_config'),
+                  type: can('patients_edit') && patientTypes.active.value.length > 0,
+                  exercises: can('exercises_manage') && clinicType.on('exercises'),
+                  inactivate: can('patients_edit') && canArchiveSelection,
+                  activate: can('patients_edit') && canReactivateSelection,
+                  removeFromList: !!activeList && canManageList(activeList),
+                }"
+                :exporting="exporting"
+                :exports-blocked="exportsBlocked"
+                @select-all-matching="allMatchingSelected = true"
+                @send="sendToSelection"
+                @add-to-list="addingToList = true"
+                @tags="bulkDialog = 'tags'"
+                @practitioner="bulkDialog = 'practitioner'"
+                @inactivate="bulkDialog = 'archive'"
+                @activate="bulkDialog = 'reactivate'"
+                @type="bulkDialog = 'type'"
+                @exercises="bulkDialog = 'exercises'"
+                @remove-from-list="removeSelectionFromList"
+                @export="exportCsv"
+                @clear="clearSelection"
+              />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

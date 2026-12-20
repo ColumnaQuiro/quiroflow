@@ -575,7 +575,7 @@ const fieldId = useId()
         </div>
         <div>
           <dt class="text-[11.5px] text-ink-muted2">{{ t('Status', 'Estado') }}</dt>
-          <dd class="mt-0.5"><UiPill :tone="patient.status === 'active' ? 'success' : 'neutral'">{{ patient.status === 'active' ? t('Active', 'Activo') : t('Archived', 'Archivado') }}</UiPill></dd>
+          <dd class="mt-0.5"><UiPill :tone="patient.status === 'active' ? 'success' : 'neutral'">{{ patientStatusLabel(patient.status, patient.gender, t) }}</UiPill></dd>
         </div>
         <div v-if="patient.is_minor">
           <dt class="text-[11.5px] text-ink-muted2">{{ t('Tutor', 'Tutor') }}</dt>
@@ -712,7 +712,7 @@ const fieldId = useId()
             <label :for="`${fieldId}-status`" :class="labelClass">{{ t('Status', 'Estado') }}</label>
             <select :id="`${fieldId}-status`" v-model="status" :class="inputClass">
               <option value="active">{{ t('Active', 'Activo') }}</option>
-              <option value="inactive">{{ t('Archived', 'Archivado') }}</option>
+              <option value="inactive">{{ t('Inactive', 'Inactivo') }}</option>
             </select>
           </div>
         </div>

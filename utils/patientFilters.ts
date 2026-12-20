@@ -21,9 +21,8 @@ import { rulesAreEmpty, sanitizeAudienceRules, type AudienceRules } from '~/util
 // exported and narrowed exactly like any other filter.
 
 export interface PatientFilters {
+  /** Left out for the default, active. Active or inactive is set by hand (utils/patientActivity.ts). */
   status?: 'inactive' | 'any'
-  /** Still coming or not (utils/patientActivity.ts), among those the status lets through. */
-  activity?: 'active' | 'inactive'
   q?: string
   tags?: string[]
   /** Patient types (patient_type_members), any of these ids. */
@@ -64,7 +63,6 @@ export const FAMILY_FILTERS: readonly PatientFamilyFilter[] = ['linked', 'none',
 
 export interface PatientFilterForm {
   status: 'active' | 'inactive' | 'any'
-  activity: '' | 'active' | 'inactive'
   q: string
   tags: string[]
   types: string[]
@@ -95,7 +93,6 @@ export interface PatientFilterForm {
 export function emptyFilterForm(): PatientFilterForm {
   return {
     status: 'active',
-    activity: '',
     q: '',
     tags: [],
     types: [],
@@ -149,9 +146,8 @@ export function normalizeFilters(input: Record<string, unknown>): PatientFilters
   const out: PatientFilters = {}
   const status = oneOf(input.status, ['inactive', 'any'] as const)
   if (status) out.status = status
-  // Archived people are neither: the filter only narrows those still on file.
-  const activity = status === 'inactive' ? undefined : oneOf(input.activity, ['active', 'inactive'] as const)
-  if (activity) out.activity = activity
+  // `activity` (the 60-day rule, 7-20 Dec 2026) is no longer read: a link or
+  // a segment saved with it opens on its status alone.
   const q = typeof input.q === 'string' ? input.q.trim() : ''
   if (q) out.q = q
   const rawTags = Array.isArray(input.tags) ? input.tags : typeof input.tags === 'string' ? input.tags.split(',') : []
@@ -222,7 +218,6 @@ export function filtersToForm(filters: PatientFilters): PatientFilterForm {
     ...emptyFilterForm(),
     ...f,
     status: f.status ?? 'active',
-    activity: f.activity ?? '',
     tags: f.tags ?? [],
     types: f.types ?? [],
     bonoSessionsMax: f.bonoSessionsMax === undefined ? '' : String(f.bonoSessionsMax),

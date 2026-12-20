@@ -280,16 +280,16 @@ async function toggleArchived() {
     const nextStatus = patient.value.status === 'active' ? 'inactive' : 'active'
     // Selected back, because an update RLS refuses is not an error: it
     // matches no rows and answers success. Without the row, a role that can
-    // read this patient but not change them saw "Patient archived" while the
+    // read this patient but not change them saw "Marked as inactive" while the
     // record stayed exactly as it was.
     const { data, error } = await supabase.from('patients').update({ status: nextStatus }).eq('id', patientId).select('id')
     if (error || !data?.length) {
-      const what = nextStatus === 'inactive' ? t("Couldn't archive the patient", 'No se ha podido archivar al paciente') : t("Couldn't unarchive the patient", 'No se ha podido desarchivar al paciente')
+      const what = nextStatus === 'inactive' ? t("Couldn't mark the patient inactive", 'No se ha podido marcar como inactivo') : t("Couldn't mark the patient active", 'No se ha podido marcar como activo')
       showToast(error ? `${what}. (${error.message})` : `${what}. ${t("You don't have permission to change this record.", 'No tienes permiso para cambiar esta ficha.')}`, 'error')
       return
     }
     patient.value.status = nextStatus
-    showToast(nextStatus === 'inactive' ? t('Patient archived', 'Paciente archivado') : t('Patient unarchived', 'Paciente desarchivado'))
+    showToast(nextStatus === 'inactive' ? t('Marked as inactive', 'Marcado como inactivo') : t('Marked as active', 'Marcado como activo'))
   } finally {
     archiving.value = false
   }

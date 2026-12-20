@@ -6,7 +6,7 @@ import type { BusinessHours } from '~/utils/businessHours'
 import { wantingPush } from './staffPush'
 import { isUnregisteredPushToken } from './pushTokenFailure'
 import { familyPushReach, familyPushTitle, guardianLinkStands } from '~/utils/familyPush'
-import { initialOf, pushMessageFor, pushSends, sharedPushTokens, type PushAccountLine, type PushNotificationContent, type PushSender } from './pushMessage'
+import { contentFreeNotification, initialOf, pushMessageFor, pushSends, sharedPushTokens, type PushAccountLine, type PushNotificationContent, type PushSender } from './pushMessage'
 
 // A read filtered by `.in(...)` carries its whole list in the URL, and past a
 // few kilobytes PostgREST's gateway answers 414 (Sentry JAVASCRIPT-NUXT-41,
@@ -164,6 +164,26 @@ async function accountLines(
   return lines
 }
 
+// The logins among these that belong to a clinic in the United States
+// (accounts.region = 'us'), as staff or as a patient. Their pushes carry no
+// patient data (contentFreeNotification). A failed read counts everyone as
+// US: a push that says less is better than one that says too much.
+async function usLogins(
+  supabase: ReturnType<typeof serverSupabaseServiceRole<Database>>,
+  userIds: string[],
+): Promise<Set<string>> {
+  const { data: accounts, error } = await supabase.from('accounts').select('id').eq('region', 'us')
+  if (error) {
+    console.error('[push] could not read which accounts are in the US', error.message)
+    return new Set(userIds)
+  }
+  const ids = (accounts ?? []).map((a) => a.id)
+  if (ids.length === 0) return new Set()
+  const staff = await readIn(userIds, IN_SLICE_UUIDS, (slice) => supabase.from('team_members').select('user_id').in('user_id', slice).in('account_id', ids), 'US staff')
+  const patients = await readIn(userIds, IN_SLICE_UUIDS, (slice) => supabase.from('patients').select('user_id').in('user_id', slice).in('account_id', ids), 'US patients')
+  return new Set([...staff, ...patients].map((r) => r.user_id as string))
+}
+
 // FCM v1 needs an OAuth access token minted from the Firebase service
 // account key, not a static server key (Google retired the legacy server-key
 // API). No dependency added for this -- just RS256-signing a JWT assertion
@@ -264,6 +284,7 @@ export async function sendPushToUsers(
   const shared = sharedPushTokens(sameDevices)
   const lines = await accountLines(supabase, [...new Set(tokens.filter((t) => shared.has(t.fcm_token)).map((t) => t.user_id))])
   const sends = pushSends(tokens, shared, lines)
+  const us = await usLogins(supabase, [...new Set(tokens.map((t) => t.user_id))])
 
   let accessToken: string
   try {
@@ -282,7 +303,9 @@ export async function sendPushToUsers(
       $fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}` },
-        body: { message: pushMessageFor(t, notification) },
+        body: {
+          message: t.userIds.some((u) => us.has(u)) ? pushMessageFor({ ...t, account: null }, contentFreeNotification(notification)) : pushMessageFor(t, notification),
+        },
       })
         .then(() => ({ ok: true as const, token: t.fcm_token }))
         // One token failing shouldn't block the others.

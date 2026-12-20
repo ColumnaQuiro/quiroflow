@@ -1,4 +1,12 @@
 import { autoSaved } from '../../support/autoSave'
+
+// Pausar/Activar is in each row's «···» now; the status cell says which it is.
+const rowAction = (row: string, test: string) => {
+  cy.get(`${row} [aria-haspopup="menu"]`).click()
+  return cy.get(`${row} [data-test="${test}"]`)
+}
+const rowActive = (row: string, on: boolean) => cy.get(`${row} [data-test="rule-status"]`).should('have.attr', 'data-active', String(on))
+
 // The Automations list -- what Campaigns and Growth > Automations were.
 //
 // The old Growth canvas spec asserted that the canvas drew the account's real
@@ -164,26 +172,26 @@ describe('Automations list', () => {
       cy.task<{ id: string }>('auto:createFlowRule', { accountId: account.accountId, name: 'Tras la visita', triggerEvent: 'appointment.completed', enabled: false, dryRun: false, steps: [{ type: 'tag', config: { tag: 'x' } }] }).then((rule) => {
         cy.visit('/automations')
         const row = `[data-test="rule-${rule.id}"]`
-        cy.get(`${row} [data-test="rule-toggle"]`).should('have.attr', 'aria-checked', 'false').and('not.be.disabled')
+        rowActive(row, false)
         cy.get(`${row} [data-test="enabled-label"]`).should('have.text', 'Paused')
 
         // On: a dialog says what starts it, and nothing changes until confirmed.
-        cy.get(`${row} [data-test="rule-toggle"]`).click()
+        rowAction(row, 'rule-toggle').click()
         cy.get('[data-test="activate-when"]').should('contain', 'Appointment · is completed')
         cy.get('[data-cy="confirm-dialog-cancel"]').click()
-        cy.get(`${row} [data-test="rule-toggle"]`).should('have.attr', 'aria-checked', 'false')
+        rowActive(row, false)
         cy.task<{ enabled: boolean }>('auto:ruleRow', { ruleId: rule.id }).its('enabled').should('eq', false)
 
-        cy.get(`${row} [data-test="rule-toggle"]`).click()
+        rowAction(row, 'rule-toggle').click()
         cy.get('[data-cy="confirm-dialog-confirm"]').click()
-        cy.get(`${row} [data-test="rule-toggle"]`).should('have.attr', 'aria-checked', 'true')
+        rowActive(row, true)
         cy.get(`${row} [data-test="enabled-label"]`).should('have.text', 'Active')
         cy.task<{ enabled: boolean }>('auto:ruleRow', { ruleId: rule.id }).its('enabled').should('eq', true)
 
         // Off: no question asked.
-        cy.get(`${row} [data-test="rule-toggle"]`).click()
+        rowAction(row, 'rule-toggle').click()
         cy.get('[data-test="activate-dialog"]').should('not.exist')
-        cy.get(`${row} [data-test="rule-toggle"]`).should('have.attr', 'aria-checked', 'false')
+        rowActive(row, false)
         cy.task<{ enabled: boolean }>('auto:ruleRow', { ruleId: rule.id }).its('enabled').should('eq', false)
 
         // The builder's header has the same switch and the same dialog.
@@ -208,11 +216,12 @@ describe('Automations list', () => {
       cy.task<{ id: string }>('auto:createFlowRule', { accountId: account.accountId, name: 'Encendida', triggerEvent: 'appointment.completed', enabled: true, steps: [{ type: 'tag', config: { tag: 'x' } }] }).then((rule) => {
         cy.intercept('POST', `/api/automations/${rule.id}/enabled`, { statusCode: 500, body: { statusMessage: 'boom' }, delay: 800 }).as('enabled')
         cy.visit('/automations')
-        const toggle = `[data-test="rule-${rule.id}"] [data-test="rule-toggle"]`
-        cy.get(toggle).should('have.attr', 'aria-checked', 'true').click()
-        cy.get(toggle).should('have.attr', 'aria-checked', 'false')
+        const row = `[data-test="rule-${rule.id}"]`
+        rowActive(row, true)
+        rowAction(row, 'rule-toggle').should('contain', 'Pause').click()
+        rowActive(row, false)
         cy.wait('@enabled')
-        cy.get(toggle).should('have.attr', 'aria-checked', 'true')
+        rowActive(row, true)
         cy.task<{ enabled: boolean }>('auto:ruleRow', { ruleId: rule.id }).its('enabled').should('eq', true)
       })
     })
@@ -220,8 +229,8 @@ describe('Automations list', () => {
     it('cannot be switched on with something missing, and says what', () => {
       cy.task<{ id: string }>('auto:createFlowRule', { accountId: account.accountId, name: 'Sin plantilla', triggerEvent: 'appointment.completed', enabled: false, steps: [{ type: 'whatsapp_template', config: {} }] }).then((rule) => {
         cy.visit('/automations')
-        cy.get(`[data-test="rule-${rule.id}"] [data-test="rule-toggle"]`).should('be.disabled')
         cy.get(`[data-test="rule-${rule.id}"] [data-test="rule-blocked"]`).should('contain', 'A WhatsApp step has no template chosen')
+        rowAction(`[data-test="rule-${rule.id}"]`, 'rule-toggle').should('be.disabled').and('contain', 'A WhatsApp step has no template chosen')
 
         cy.visit(`/automations/${rule.id}`)
         cy.get('[data-test="automation-enabled"]').should('be.disabled')
@@ -241,7 +250,8 @@ describe('Automations list', () => {
       cy.task<{ id: string }>('auto:createFlowRule', { accountId: account.accountId, name: 'Leads de Meta', triggerEvent: 'lead.created', enabled: true, steps: [{ type: 'lead_stage', config: { stage: 'contacted' } }] }).then((lead) => {
         cy.task<{ id: string }>('auto:createFlowRule', { accountId: account.accountId, name: 'Pacientes', triggerEvent: 'appointment.completed', enabled: false, steps: [{ type: 'tag', config: { tag: 'x' } }] }).then((patientRule) => {
           cy.visit('/automations')
-          cy.get(`[data-test="rule-${lead.id}"] [data-test="rule-toggle"]`).should('be.disabled').and('have.attr', 'aria-checked', 'false')
+          rowActive(`[data-test="rule-${lead.id}"]`, false)
+          rowAction(`[data-test="rule-${lead.id}"]`, 'rule-toggle').should('be.disabled')
           cy.get(`[data-test="rule-${lead.id}"]`).should('contain', 'Paused · no Growth')
           // Saved as it was: not deleted, not rewritten.
           cy.task<{ enabled: boolean }>('auto:ruleRow', { ruleId: lead.id }).its('enabled').should('eq', true)

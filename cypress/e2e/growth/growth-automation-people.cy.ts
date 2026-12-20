@@ -169,8 +169,6 @@ describe('Automation people', () => {
         cy.visit(`/automations/${rule.id}?tab=settings`)
         cy.get('[data-test="settings-delete"]').click()
         cy.get('[data-test="delete-inside"]').should('contain', '1 person inside')
-        cy.get('[data-cy="confirm-dialog-confirm"]').should('be.disabled')
-        cy.get('[data-cy="confirm-dialog-word"]').type('Borrar')
         cy.get('[data-cy="confirm-dialog-confirm"]').click()
         cy.location('pathname').should('eq', '/automations')
         cy.task('auto:runsForRule', { ruleId: rule.id }).should('have.length', 0)

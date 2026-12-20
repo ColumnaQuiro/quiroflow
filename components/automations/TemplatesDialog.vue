@@ -1,93 +1,77 @@
 <script setup lang="ts">
-import { EMAIL_TEMPLATES, FLOW_TEMPLATES, instantiateTemplate, type AutomationTemplate } from '~/utils/automationTemplates'
+import { EMAIL_TEMPLATES, FLOW_TEMPLATES, type AutomationTemplate } from '~/utils/automationTemplates'
 import { say } from '~/utils/automationCatalog'
-import { serverMessage } from '~/utils/serverMessage'
 
-// "Start from a template": a card per automation. Choosing one creates it,
-// PAUSED, with the clinic's name and address written in, and opens it in the
-// builder -- these reach real patients, and one that started sending because
-// someone wanted to see what the button did would be a bad way to find out.
+// "Start from a template": a card per automation, grouped by what it is for
+// (canvas «Automatizaciones · propuesta», row 2, 19 Dec 2026: no pills, the
+// group a grey line above). Choosing one creates it, PAUSED, with the clinic's
+// name and address written in, and opens it in the builder -- these reach
+// real patients, and one that started sending because someone wanted to see
+// what the button did would be a bad way to find out.
 
 const props = defineProps<{ existingNames: string[]; hasGrowth: boolean }>()
 const emit = defineEmits<{ close: []; created: [id: string] }>()
 const t = useT()
-const { preference } = useLang()
-const store = useAccountStore()
-
-const creating = ref<string | null>(null)
-const error = ref('')
+const { create: createFrom, creating, error } = useCreateFromTemplate()
 
 // Matched on the name in the clinic's language, because a rule records no
 // template of origin: renaming one lets it be added again, the forgiving way
 // round.
 const taken = computed(() => new Set(props.existingNames.map((n) => n.trim().toLowerCase())))
 const isAdded = (tpl: AutomationTemplate) => taken.value.has(say(t, tpl.name).trim().toLowerCase())
+const locked = (tpl: AutomationTemplate) => !!tpl.growth && !props.hasGrowth
+
+const GROUPS: { label: [string, string]; keys: string[] }[] = [
+  { label: ['Win patients back', 'Recuperar pacientes'], keys: ['win-back-after-visit', 'recall-second-visit', 'recall-maintenance-3m', 'recall-reactivation-6m', 'unfinished-care-plans'] },
+  { label: ['Before and after the visit', 'Antes y después de la visita'], keys: ['reminder-24h', 'first-visit-welcome', 'satisfaction-check', 'no-show', 'referral-thanks'] },
+  { label: ['Payments and dates', 'Pagos y fechas'], keys: ['payment-reminder', 'birthday', 'ask-for-review'] },
+]
+const groups = computed(() => {
+  const placed = new Set(GROUPS.flatMap((g) => g.keys))
+  const list = GROUPS.map((g) => ({ label: t(g.label[0], g.label[1]), items: g.keys.map((k) => FLOW_TEMPLATES.find((x) => x.key === k)).filter((x): x is AutomationTemplate => !!x) }))
+  // Anything added to the catalog later, and the lead one, still shows.
+  const rest = FLOW_TEMPLATES.filter((x) => !placed.has(x.key))
+  if (rest.length) list.push({ label: t('Leads', 'Leads'), items: rest })
+  list.push({ label: t('Emails for patients', 'Emails para pacientes'), items: EMAIL_TEMPLATES })
+  return list.filter((g) => g.items.length)
+})
 
 async function create(tpl: AutomationTemplate) {
-  if (creating.value || (tpl.growth && !props.hasGrowth)) return
-  creating.value = tpl.key
-  error.value = ''
-  try {
-    const clinic = store.clinics[0] ? { name: store.clinics[0].name, address: store.clinics[0].address } : null
-    const { rule, steps } = instantiateTemplate(tpl, preference.value === 'es' ? 'es' : 'en', clinic)
-    const res = await useStaffFetch<{ id: string }>('/api/automations', { method: 'POST', body: { rule, steps, enabled: false } })
-    emit('created', res.id)
-  } catch (e) {
-    error.value = serverMessage(e) ?? t('Could not create it.', 'No se ha podido crear.')
-  } finally {
-    creating.value = null
-  }
+  if (locked(tpl)) return
+  const id = await createFrom(tpl)
+  if (id) emit('created', id)
 }
 </script>
 
 <template>
   <UiModal :title="t('Start from a template', 'Empezar desde una plantilla')" size="xl" data-test="templates-dialog" @close="emit('close')">
-    <p class="-mt-2 mb-4 text-[13.5px] text-ink-500">{{ t("Created paused, with your clinic's details. Change them before switching them on.", 'Se crean pausadas y con los datos de tu clínica. Las cambias antes de activarlas.') }}</p>
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <button
-        v-for="tpl in FLOW_TEMPLATES"
-        :key="tpl.key"
-        type="button"
-        class="flex flex-col gap-1.5 rounded-card border border-line bg-surface p-4 text-left hover:border-brand-tintBorder hover:bg-brand-tint disabled:cursor-not-allowed disabled:opacity-60"
-        :disabled="!!creating || (tpl.growth && !hasGrowth)"
-        :data-test="`template-${tpl.key}`"
-        @click="create(tpl)"
-      >
-        <span class="flex flex-wrap items-center gap-1.5">
-          <strong class="text-[14px] text-ink-900">{{ say(t, tpl.name) }}</strong>
-          <UiPill v-if="tpl.marketing" tone="warning">{{ t('Marketing', 'Marketing') }}</UiPill>
-          <UiPill v-if="tpl.growth" tone="brand">Growth</UiPill>
-          <UiPill v-if="isAdded(tpl)" tone="neutral">{{ t('already added', 'ya añadida') }}</UiPill>
-        </span>
-        <span class="text-[12.5px] leading-snug text-ink-500">{{ say(t, tpl.description) }}</span>
-        <span class="mt-auto text-[11.5px] text-ink-muted">{{ creating === tpl.key ? t('Creating…', 'Creando…') : say(t, tpl.summary) }}</span>
-      </button>
-    </div>
-
-    <h3 class="mt-5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Patient emails', 'Emails para pacientes') }}</h3>
-    <p class="mt-1 text-[12.5px] text-ink-muted">{{ t('Written for a chiropractic clinic. None is narrowed to an appointment type -- add that yourself if you want one after a specific visit only.', 'Escritos para una clínica quiropráctica. Ninguno está limitado a un tipo de cita: añádelo tú si quieres que salga solo tras una visita concreta.') }}</p>
-    <ul class="mt-2 grid gap-2 sm:grid-cols-2">
-      <li v-for="tpl in EMAIL_TEMPLATES" :key="tpl.key">
+    <p class="-mt-2 text-[14px] text-ink-500">{{ t("It is created paused, with your clinic's details. You read it before switching it on.", 'Se crea pausada y con los datos de tu clínica. La revisas antes de activarla.') }}</p>
+    <section v-for="g in groups" :key="g.label" class="mt-5">
+      <h3 class="mb-2.5 text-[13px] font-normal text-ink-muted">{{ g.label }}</h3>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <button
+          v-for="tpl in g.items"
+          :key="tpl.key"
           type="button"
-          class="flex w-full flex-col gap-0.5 rounded-ctl border border-line-divider p-3 text-left hover:border-brand-tintBorder hover:bg-brand-tint disabled:opacity-60 touch:min-h-11"
-          :disabled="!!creating"
+          class="group flex min-h-[124px] flex-col gap-1.5 rounded-card border border-line bg-surface p-4 text-left outline-none hover:border-line-control focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-60"
+          :disabled="!!creating || locked(tpl)"
           :data-test="`template-${tpl.key}`"
           @click="create(tpl)"
         >
-          <span class="flex flex-wrap items-center gap-1.5 text-[13px] font-normal text-ink-900">
-            {{ say(t, tpl.name) }}
-            <UiPill v-if="tpl.marketing" tone="warning">{{ t('marketing', 'marketing') }}</UiPill>
-            <UiPill v-if="isAdded(tpl)" tone="neutral" data-test="template-added">{{ t('already added', 'ya añadida') }}</UiPill>
+          <span class="text-[14.5px] font-medium text-ink-900">{{ say(t, tpl.name) }}</span>
+          <span class="text-[13px] leading-snug text-ink-600">{{ say(t, tpl.description) }}</span>
+          <span class="mt-auto flex items-center justify-between gap-3 pt-1 text-[12.5px] text-ink-muted">
+            <span>{{ creating === tpl.key ? t('Creating…', 'Creando…') : say(t, tpl.summary) }}</span>
+            <span v-if="locked(tpl)" class="shrink-0 whitespace-nowrap">{{ t('Needs Growth', 'Necesita Growth') }}</span>
+            <span v-else-if="isAdded(tpl)" class="shrink-0 whitespace-nowrap" data-test="template-added">{{ t('You have it', 'Ya la tienes') }}</span>
+            <span v-else class="hidden shrink-0 items-center gap-1 whitespace-nowrap text-ink-900 group-hover:flex group-focus-visible:flex">
+              {{ t('Use', 'Usar') }}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-3.5 w-3.5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </span>
           </span>
-          <span class="text-[12px] text-ink-muted">{{ creating === tpl.key ? t('Creating…', 'Creando…') : say(t, tpl.description) }}</span>
         </button>
-      </li>
-    </ul>
+      </div>
+    </section>
     <p v-if="error" class="mt-3 text-[13px] text-danger-text">{{ error }}</p>
-    <template #footer>
-      <UiBtn @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-      <NuxtLink to="/automations/new" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-test="template-blank">{{ t('Start blank', 'Empezar en blanco') }}</NuxtLink>
-    </template>
   </UiModal>
 </template>

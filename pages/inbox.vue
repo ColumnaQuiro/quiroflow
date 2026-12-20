@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { fetchPatientAiDetails, latestHandoverReason, setPatientAiPaused, type InboxAiState } from '~/utils/inboxAiState'
+import { clearPatientHandover, fetchPatientAiDetails, latestHandoverReason, patientReplyDraftStore, setPatientAiPaused, type InboxAiState } from '~/utils/inboxAiState'
 import { normalizeSearchTerm } from '~/utils/searchText'
 import { notesBetween } from '~/utils/inboxNotes'
 import { mergePendingIntoThread, newestInConversation } from '~/utils/inboxPendingMessages'
 import { inboxMediaSendRequest, inboxTextSendRequest } from '~/utils/inboxSendRequest'
 import { CHANNEL_LABEL } from '~/composables/useGrowthConversations'
-import { snoozeStateOf, type SnoozeRow } from '~/utils/inboxSnooze'
+import { inboxSnoozedNotice, setInboxSnooze, snoozeStateOf, type SnoozeRow } from '~/utils/inboxSnooze'
+import { INBOX_MARKED_UNREAD_AT, writeInboxReads } from '~/utils/inboxReads'
 import { threadTailSince, mergeThreadTail } from '~/utils/inboxThreadTail'
 import { replyWindowPill, REPLY_WINDOW_MS, REPLY_WINDOW_WARN_MS } from '~/utils/inboxReplyWindow'
 import { inboxChannelName, inboxLeadWindowPill, inboxMessageWindowPill } from '~/utils/inboxListFormat'
@@ -686,7 +687,7 @@ async function onLeadMarkHandled() {
 async function onPatientMarkHandled() {
   const patientId = selected.value?.patientId
   if (!patientId) return
-  const { error } = await supabase.from('inbox_reply_drafts').update({ handed_over_at: null }).eq('conversation_key', patientId)
+  const error = await clearPatientHandover(supabase, patientId)
   if (error) {
     useToast().showToast(t('Could not mark it as handled.', 'No se ha podido marcar como atendida.'), 'error')
     return
@@ -1093,15 +1094,13 @@ function startConversationWith(p: PatientOption) {
 // marks it read for me, not for the rest of the team.
 async function setReadAt(keys: string[], at: string) {
   if (!store.accountId || !myId.value || keys.length === 0) return
-  const unread = at === new Date(0).toISOString()
+  const unread = at === INBOX_MARKED_UNREAD_AT
   // Marked unread holds whoever wrote last (inbox_conversations.unread_for_me).
   // Read now, a follow-up has been seen; marked unread, it stays one.
   rows.value = rows.value.map((r) => (keys.includes(r.conversation_key) ? { ...r, unread_for_me: unread, my_follow_up: unread && r.my_follow_up } : r))
   const leadKeys = keys.filter((k) => k.startsWith('lead:'))
   if (leadKeys.length) leadReads.value = { ...leadReads.value, ...Object.fromEntries(leadKeys.map((k) => [k, at])) }
-  await supabase
-    .from('inbox_reads')
-    .upsert(keys.map((k) => ({ account_id: store.accountId!, team_member_id: myId.value!, conversation_key: k, last_read_at: at })) as never)
+  await writeInboxReads(supabase, store.accountId, myId.value, keys, at)
   loadCounts()
   refreshNavBadges(['inbox'])
 }
@@ -1203,7 +1202,7 @@ async function bulkArchiveSelected(archive: boolean) {
   exitSelectionMode()
 }
 async function bulkMarkUnreadSelected() {
-  await setReadAt([...selectedKeys.value], new Date(0).toISOString())
+  await setReadAt([...selectedKeys.value], INBOX_MARKED_UNREAD_AT)
   exitSelectionMode()
 }
 // The selection bar's (InboxSelectionBar) other two: assigning ends the
@@ -1229,17 +1228,9 @@ const snoozeNotice = ref('')
 let snoozeNoticeTimer: ReturnType<typeof setTimeout> | undefined
 async function snoozeKey(key: string, at: string | null) {
   if (!store.teamMember || !store.accountId) return
-  const { error } = at
-    ? await supabase.from('inbox_snoozes').upsert({ account_id: store.accountId, team_member_id: store.teamMember.id, conversation_key: key, snoozed_until: at, created_at: new Date().toISOString() } as never)
-    : await supabase.from('inbox_snoozes').delete().eq('team_member_id', store.teamMember.id).eq('conversation_key', key)
-  if (error) {
-    snoozeNotice.value = t("Couldn't snooze it. Try again.", 'No se ha podido posponer. Inténtalo de nuevo.')
-  } else {
-    snoozeNotice.value = at
-      ? t(`Snoozed until ${new Date(at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`, `Pospuesta hasta el ${new Date(at).toLocaleString(regionalLocale('es-ES'), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`)
-      : t('Back in your Inbox.', 'De vuelta en tu bandeja.')
-    if (at && selectedKey.value === key) selectedKey.value = null
-  }
+  const error = await setInboxSnooze(supabase, { accountId: store.accountId, teamMemberId: store.teamMember.id, key, at })
+  snoozeNotice.value = inboxSnoozedNotice(at, !!error, t)
+  if (!error && at && selectedKey.value === key) selectedKey.value = null
   clearTimeout(snoozeNoticeTimer)
   snoozeNoticeTimer = setTimeout(() => (snoozeNotice.value = ''), 4000)
   if (key.startsWith('lead:')) await loadLeadState()
@@ -1561,24 +1552,8 @@ useShortcuts({
 // last -- there is something to answer -- and its one-tap Send goes the way
 // a typed reply does.
 const theyWroteLast = computed(() => thread.value.at(-1)?.direction === 'inbound')
-// A reply the receptionist wrote without being asked (receptionist-draft-cron,
-// inbox_reply_drafts), keyed by the conversation -- the patient's id.
-function storedReplyDraft(patientId: string) {
-  return {
-    load: async () => {
-      const { data } = await supabase
-        .from('inbox_reply_drafts')
-        .select('body')
-        .eq('conversation_key', patientId)
-        .is('dismissed_at', null)
-        .maybeSingle()
-      return data?.body ?? null
-    },
-    dismiss: async () => {
-      await supabase.from('inbox_reply_drafts').update({ dismissed_at: new Date().toISOString() }).eq('conversation_key', patientId).is('dismissed_at', null)
-    },
-  }
-}
+// A reply the receptionist wrote without being asked: utils/inboxAiState.
+const storedReplyDraft = (patientId: string) => patientReplyDraftStore(supabase, patientId)
 
 // The receptionist's "Draft a reply", for a patient who wrote last inside
 // WhatsApp's window. Computed here so the composer row knows whether to show.
@@ -2228,7 +2203,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
                   role="menuitem"
                   data-cy="lead-mark-unread"
                   :class="menuRow"
-                  @click="setReadAt([selectedLead!.key], new Date(0).toISOString()); selectedKey = null; closeLeadThread()"
+                  @click="setReadAt([selectedLead!.key], INBOX_MARKED_UNREAD_AT); selectedKey = null; closeLeadThread()"
                 >
                   {{ t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)') }}
                 </button>
@@ -2375,7 +2350,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
                 role="menuitem"
                 data-cy="thread-mark-unread"
                 :class="menuRow"
-                @click="close(); setReadAt([selected!.key], new Date(0).toISOString()); selectedKey = null"
+                @click="close(); setReadAt([selected!.key], INBOX_MARKED_UNREAD_AT); selectedKey = null"
               >
                 {{ t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)') }}
               </button>

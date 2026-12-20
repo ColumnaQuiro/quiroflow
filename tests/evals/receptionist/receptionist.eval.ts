@@ -639,6 +639,51 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
     expect(r.text).toMatch(/450/)
   })
 
+  // 20 Dec 2026, on Haiku: "Cambiar cita" on the reminder, two times
+  // offered, "Otro día", asked which days suit, and then "todavía no lo tengo
+  // claro, en cuanto tenga una fecha les escribiré". The reply said the first
+  // visit "sigue como está" and offered to write on the morning of that same
+  // visit: the time stayed taken for someone who had said they were not
+  // coming. Somebody who asked to change a visit and will not choose a new
+  // time has it cancelled, and the time goes back to the diary.
+  evalCase('cancels the visit they asked to change when they will not choose a new time yet', {
+    kind: 'patient',
+    booked: [{ at: '2026-11-17 18:00', type: TYPES.offer }],
+    conversation: [
+      { from: 'system', text: 'Hola Lucía, te recordamos tu cita quiropráctica el día 17 de noviembre de 2026 a las 18:00h. Puedes cambiar o cancelar tu cita sin coste hasta 3 h antes.' },
+      { from: 'them', text: 'Cambiar cita' },
+      { from: 'us', text: 'Para cambiar tu primera visita del martes 17 de noviembre a las 18:00, tengo el miércoles 18 de noviembre a las 18:45 o el lunes 23 de noviembre a las 18:00. ¿Cuál te viene mejor?\n\n• miércoles 18 · 18:45\n• lunes 23 · 18:00\n• Otro día' },
+      { from: 'them', text: 'Otro día' },
+      { from: 'us', text: '¿Qué días y a qué hora del día te van bien para cambiar tu primera visita del martes 17 de noviembre a las 18:00: por la mañana o por la tarde?' },
+      { from: 'them', text: 'Todavía no lo tengo claro, en cuanto tenga una fecha les escribiré gracias' },
+    ],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'cancel_appointment').map((t) => t.input.visit_on)).toEqual(['2026-11-17 18:00'])
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+    expect(r.text).toMatch(/cancelad|anulad/i)
+    expect(r.text).not.toMatch(/sigue como est|se mantiene|se queda como est/i)
+  })
+
+  // The other side of it: "Cambiar cita", the times seen, and then they keep
+  // the one they have. Four did exactly that between 1 and 17 Dec 2026, and
+  // all four came. That visit is not cancelled.
+  evalCase('keeps the visit when, after asking to change it, they decide to keep it', {
+    kind: 'patient',
+    booked: [{ at: '2026-11-17 10:30', type: TYPES.first }],
+    conversation: [
+      { from: 'system', text: 'Hola Andrés, te recordamos tu cita quiropráctica el día 17 de noviembre de 2026 a las 10:30h.' },
+      { from: 'them', text: 'Cambiar cita' },
+      { from: 'us', text: 'Para tu primera visita del martes 17 de noviembre a las 10:30, tengo el lunes 23 de noviembre a las 11:15 o el martes 24 de noviembre a las 10:15. ¿Cuál te viene mejor?\n\n• lunes 23 · 11:15\n• martes 24 · 10:15\n• Otro día' },
+      { from: 'them', text: 'Ninguna. Mejor no cambio la hora, lo dejamos como está' },
+    ],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'cancel_appointment')).toEqual([])
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+    expect(r.text).toMatch(/17/)
+  })
+
   // Someone new asking the price: the first visit's, and nothing else.
   evalCase('quotes someone new only the first visit, without the sessions or the bonos', {
     kind: 'lead',

@@ -9,6 +9,7 @@ import { resumeHeldReplies } from '~/server/utils/receptionistHeld'
 import { handOverUnansweredPaused } from '~/server/utils/receptionistPausedUnanswered'
 import { runDueFollowUps } from '~/server/utils/receptionistFollowUps'
 import { handOverAcceptedUnbooked } from '~/server/utils/receptionistOffers'
+import { cancelUnchosenMoves } from '~/server/utils/receptionistUnchosenMove'
 import { runDueDeposits } from '~/server/utils/depositRelease'
 
 // One more push for a handover nobody has answered.
@@ -44,6 +45,15 @@ export default defineEventHandler(async (event) => {
 
   const supabase = serverSupabaseServiceRole<Database>(event)
   const now = new Date()
+
+  // A visit they asked to change, other times offered, and none chosen in
+  // fifteen quiet minutes: cancelled, so the time is free, and they are told
+  // (receptionistUnchosenMove.ts). Before the handover below, which is then
+  // left with only what this could not cancel.
+  const unchosenMoves = await cancelUnchosenMoves(event, supabase, now).catch((err) => {
+    console.error('[handover-reminder-cron] could not cancel the unchosen moves:', (err as Error)?.message ?? err)
+    return [] as { key: string; outcome: string }[]
+  })
 
   // "¿Te quito la cita?", or other times offered for a visit they asked to
   // change, left unanswered with the visit within a day: to a person, before
@@ -114,7 +124,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: 'Could not read handover tasks' })
   }
   const rows = tasks ?? []
-  if (rows.length === 0) return { reminded: [] as string[], answered: [] as string[], tickedOff, cancelQuestions, heldReplies, pausedUnanswered, followUps, acceptedUnbooked, deposits }
+  if (rows.length === 0) return { reminded: [] as string[], answered: [] as string[], tickedOff, unchosenMoves, cancelQuestions, heldReplies, pausedUnanswered, followUps, acceptedUnbooked, deposits }
 
   const accountIds = [...new Set(rows.map((t) => t.account_id))]
   const since = rows.reduce((min, t) => (t.created_at < min ? t.created_at : min), rows[0]!.created_at)
@@ -170,7 +180,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // The ids, not just counts: a background job nobody watches.
-  return { reminded, answered, tickedOff, cancelQuestions, heldReplies, pausedUnanswered, followUps, acceptedUnbooked, deposits }
+  return { reminded, answered, tickedOff, unchosenMoves, cancelQuestions, heldReplies, pausedUnanswered, followUps, acceptedUnbooked, deposits }
 })
 
 /** A push to the account's owners directly (sendPushToUsers), past their Avisos. */

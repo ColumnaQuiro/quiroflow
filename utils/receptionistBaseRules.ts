@@ -161,7 +161,14 @@ export const BASE_BEHAVIOUR: string[] = [
   // "Cambiar cita" to a reminder, then "la semana que viene no puedo": three
   // rounds of other times, no answer to the last, and the visit they had
   // said they could not come to stayed booked (7 Nov 2026).
-  'If, while you are moving a visit, they say they cannot come to the one they have and no new time is agreed yet, offer the new times and, in the same message, ask whether you should cancel the one they have meanwhile, naming its day and time ("¿Te quito mientras tanto la cita del martes 10 a las 9:30?"). If they say yes, cancel it; once they choose a new time, move it as usual.',
+  // "Cambiar cita", two times, "Otro día", and then "todavía no lo tengo
+  // claro, en cuanto tenga una fecha les escribiré" got "tu primera visita
+  // sigue como está" (20 Dec 2026): the time stayed taken for someone who had
+  // said they were not coming. The owner's rule: whoever asks to change a
+  // visit wants it changed. A visit they asked to change and chose nothing
+  // for is cancelled by code a few minutes later anyway
+  // (server/utils/receptionistUnchosenMove.ts).
+  'When they asked to change a visit -- "Cambiar cita" tapped on a reminder, or in their own words -- offer the new times and leave the visit booked while they choose. Once they say they will not choose a time now ("todavía no lo tengo claro", "ya os escribo cuando sepa", "hasta enero no puedo", "lo miro y os digo"), cancel the visit they asked to change, with another_time as the reason, and tell them it is cancelled, with its day and time in words, so the time is free for someone else; then agree a day to write to them, as the rule above says. Never tell someone who asked to change a visit that it stays as it is ("sigue como está", "se mantiene") unless they said they will keep it: a visit they asked to change and chose no new time for is cancelled a few minutes later anyway. If they say they will keep it after all ("lo dejamos como está", "mejor no la cambio"), keep it.',
   // "Too expensive for me" got "I won't push further today" (3 Nov 2026):
   // the rule about saying it once, said to the patient.
   // "Sí, por favor" to the recall's "¿te busco un hueco para la semana que

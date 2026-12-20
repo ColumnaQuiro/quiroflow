@@ -524,6 +524,16 @@ month in a day) and `NUXT_EMAIL_TRANSACTIONAL_RESERVE` (empty = a quarter of
 the day). A provider that refuses on quota is marked exhausted for the day
 whatever the config says, so a wrong limit costs a deferral, not lost email.
 
+**Amazon SES sends for the clinics `NUXT_EMAIL_SES_REGIONS` lists**
+(`server/utils/sesEmail.ts`), by `accounts.region`: empty is nobody, `us`
+the US clinics, `us,eu` everyone. It exists for HIPAA: Resend and Brevo sign
+no BAA, SES is under QuiroFlow's AWS one. A listed clinic's email never falls
+back to Resend or Brevo, and takes no slot of the budget above. So a send to
+a patient has to say which clinic it is for -- `accountId` on
+`deliverEmail`/`sendResendEmail`, or the automation's email scope -- or it
+goes the old way. The domain, DKIM, MAIL FROM `ses.quiroflow.com` and the
+host role's `ses-send-quiroflow` policy were set up by hand, not in CDK.
+
 ## Automation triggers are atoms; `trigger_event` is only kept for old code
 
 What starts an automation is `automation_rules.trigger`

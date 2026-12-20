@@ -172,7 +172,7 @@ export async function sendOwnerWeeklyDigests(service: Service, origin: string, n
         try {
           const { data: user } = await service.auth.admin.getUserById(r.user_id)
           const email = user?.user?.email
-          if (email) await sendResendEmail({ to: email, subject: `Tu semana en ${clinicName}: ${digestPushBody(digest).split(' · ')[0]}`, html })
+          if (email) await sendResendEmail({ to: email, subject: `Tu semana en ${clinicName}: ${digestPushBody(digest).split(' · ')[0]}`, html, accountId })
         } catch (err) {
           console.error('[weekly-digest] email failed', accountId, r.id, err)
         }

@@ -2,7 +2,7 @@ import { formatMoney } from '~/utils/money'
 
 export default defineEventHandler(async (event) => {
   const facturaId = getRouterParam(event, 'id')
-  const { supabase } = await requirePermission(event, 'billing_access')
+  const { supabase, teamMember } = await requirePermission(event, 'billing_access')
 
   const data = await loadFacturaDocumentData(supabase, facturaId!)
   if (!data) {
@@ -33,6 +33,7 @@ export default defineEventHandler(async (event) => {
     subject: `${data.documentTitle}`,
     html,
     attachments: [{ filename: `${data.invoiceNumber}.pdf`, content: pdf.toString('base64') }],
+    accountId: teamMember.account_id,
   })
 
   return { sent: true }

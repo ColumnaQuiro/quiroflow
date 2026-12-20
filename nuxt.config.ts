@@ -423,6 +423,12 @@ export default defineNuxtConfig({
     // quiroflow.com authenticated, or every fallback send is refused.
     brevoApiKey: '',
     brevoSenderEmail: '',
+    // Which clinics' email goes through Amazon SES instead of Resend/Brevo,
+    // by accounts.region: empty is nobody, "us" the US clinics (HIPAA: SES is
+    // under QuiroFlow's AWS BAA, Resend and Brevo sign none), "us,eu"
+    // everyone. See server/utils/sesEmail.ts. Leave it empty until SES is out
+    // of its sandbox, which only delivers to verified addresses.
+    emailSesRegions: '',
     // Shared secret for /api/webhooks/brevo (Brevo does not sign webhooks).
     // Unset means that endpoint refuses everything.
     brevoWebhookSecret: '',

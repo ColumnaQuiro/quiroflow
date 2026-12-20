@@ -51,6 +51,7 @@ export async function notifyStaffOfNewLead(supabase: any, accountId: string, lea
         to: account.new_lead_notify_email,
         subject: `Nuevo lead: ${name}`,
         html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;color:#4A4A57;line-height:1.6;">${escapeHtml(summary)}</div>`,
+        accountId,
       })
     } catch {
       // Best-effort, see above.

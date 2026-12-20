@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialOf, pushMessageFor, pushSends, sharedPushTokens } from '../../server/utils/pushMessage'
+import { initialOf, pushMessageFor, pushSends, sharedPushTokens, contentFreeNotification, CONTENT_FREE_PUSH } from '../../server/utils/pushMessage'
 
 const message = { title: 'Laura Méndez', body: '¿Me podéis cambiar la cita del jueves?', data: { type: 'whatsapp_message', key: 'p-1' } }
 
@@ -88,5 +88,21 @@ describe('the face of the person who wrote', () => {
     expect(initialOf('(Lead) Marta')).to.equal('L')
     expect(initialOf('')).to.equal('')
     expect(initialOf(null)).to.equal('')
+  })
+})
+
+describe('content-free push (US clinics)', () => {
+  it('keeps only what a tap needs to open the right screen', () => {
+    const out = contentFreeNotification({
+      title: 'Ana García',
+      body: 'My back hurts again since Monday',
+      data: { type: 'inbox', key: '2f1c9a3e-1b2c-4d5e-8f90-1234567890ab', forPatientId: '2f1c9a3e-1b2c-4d5e-8f90-1234567890ac', patientName: 'Ana', note: 'free text with spaces' },
+      sender: { initial: 'A', photoUrl: 'https://api.quiroflow.com/storage/v1/object/public/patient-photos/x.jpg' },
+    })
+    expect(out).to.deep.eq({
+      ...CONTENT_FREE_PUSH,
+      data: { type: 'inbox', key: '2f1c9a3e-1b2c-4d5e-8f90-1234567890ab', forPatientId: '2f1c9a3e-1b2c-4d5e-8f90-1234567890ac' },
+    })
+    expect(JSON.stringify(out)).not.to.match(/Ana|back|photo/)
   })
 })

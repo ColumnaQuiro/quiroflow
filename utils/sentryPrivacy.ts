@@ -15,6 +15,14 @@ import type { Breadcrumb, DataCollection, ErrorEvent, StreamedSpanJSON } from '@
 //   * no local variables from stack frames -- on the server they are
 //     whatever the failing function held, which is often a patient row.
 //   * no IP address, and no Session Replay at all.
+//   * no record ids, email addresses, phone numbers or tokens in any text:
+//     an error's message, a page path (/patients/<id>), a breadcrumb. A
+//     patient's id is one of HIPAA's identifiers, and Sentry signs no BAA on
+//     the plan we use, so they are replaced (redactSentryText) before sending.
+//   * no visible labels of what was clicked (aria-label, title, alt...):
+//     a button's label is often a patient's name.
+//   * no component props: the Vue integration attaches the failing
+//     component's props, and a screen's props are its patient.
 //
 // The user is a team member id and the account id, set as tags: enough to
 // find who to ask, not enough to identify a patient.
@@ -43,16 +51,59 @@ export function scrubUrl(url: string): string {
   return cut === -1 ? url : url.slice(0, cut)
 }
 
+const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
+// A Supabase session or any other JWT: three base64url parts, the first
+// always starting eyJ ('{"').
+const JWT = /\beyJ[\w-]+\.[\w-]+\.[\w-]+/g
+// A phone number as people and APIs write one: +34 600 123 456, 34600123456.
+// Nine or more digits, spaces only, so a date or a time is left alone.
+const PHONE = /\+?\d(?: ?\d){8,}/g
+// What Sentry's click breadcrumbs quote from the element: its visible label.
+const ELEMENT_LABEL = /\[(?:aria-label|title|alt|name|placeholder)=(?:"[^"]*"|'[^']*'|[^\]]*)\]/gi
+
+/**
+ * Text that may go to Sentry: record ids, emails, phone numbers and tokens
+ * replaced. The same marks as mobile/utils/sentryAppPrivacy.ts, which runs
+ * after this on the app, so the two agree.
+ */
+export function redactSentryText(text: string): string {
+  return text.replace(JWT, '[token]').replace(UUID, ':id').replace(EMAIL, '[email]').replace(PHONE, '[number]')
+}
+
+/** Free-form extras: short text kept (redacted), anything structured dropped. */
+function redactExtra(extra: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(extra)) {
+    if (typeof value === 'string') out[key] = redactSentryText(scrubUrlsInText(value))
+    else if (typeof value === 'number' || typeof value === 'boolean') out[key] = value
+  }
+  return out
+}
+
 export function scrubEvent<T extends ErrorEvent>(event: T): T {
+  if (event.message) event.message = redactSentryText(scrubUrlsInText(event.message))
+  const logentry = (event as { logentry?: { message?: string; params?: unknown[] } }).logentry
+  if (logentry) {
+    if (logentry.message) logentry.message = redactSentryText(scrubUrlsInText(logentry.message))
+    delete logentry.params
+  }
+  if (event.transaction) event.transaction = redactSentryText(event.transaction)
+  for (const exception of event.exception?.values ?? []) {
+    if (exception.value) exception.value = redactSentryText(scrubUrlsInText(exception.value))
+  }
+  const vue = event.contexts?.vue as Record<string, unknown> | undefined
+  if (vue) delete vue.propsData
+  if (event.extra) event.extra = redactExtra(event.extra)
   if (event.request) {
-    if (event.request.url) event.request.url = scrubUrl(event.request.url)
+    if (event.request.url) event.request.url = redactSentryText(scrubUrl(event.request.url))
     delete event.request.query_string
     delete event.request.cookies
     delete event.request.data
     if (event.request.headers) {
       const kept: Record<string, string> = {}
       for (const [name, value] of Object.entries(event.request.headers)) {
-        if (/^(user-agent|referer|content-type|accept-language)$/i.test(name)) kept[name] = name.toLowerCase() === 'referer' ? scrubUrl(value) : value
+        if (/^(user-agent|referer|content-type|accept-language)$/i.test(name)) kept[name] = name.toLowerCase() === 'referer' ? redactSentryText(scrubUrl(value)) : value
       }
       event.request.headers = kept
     }
@@ -91,7 +142,9 @@ const SPAN_ATTRIBUTE_DROPPED = /(^|[._])(query|query_string|search|statement|bod
  * SDK from recording queries; this is the second line, as scrubEvent is.
  */
 export function scrubSpan<T extends StreamedSpanJSON>(span: T): T {
-  const scrub = (text: string) => scrubStoragePaths(scrubUrlsInText(text))
+  // Ids, emails and tokens only: a span's strings include trace ids, whose
+  // digit runs the phone rule would mangle.
+  const scrub = (text: string) => scrubStoragePaths(scrubUrlsInText(text)).replace(JWT, '[token]').replace(UUID, ':id').replace(EMAIL, '[email]')
   span.name = scrub(span.name)
   const attributes = span.attributes as Record<string, unknown>
   for (const key of Object.keys(attributes)) {
@@ -112,10 +165,13 @@ export function scrubSpan<T extends StreamedSpanJSON>(span: T): T {
 
 export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
   if (breadcrumb.category === 'console') return null
+  if (breadcrumb.message) breadcrumb.message = redactSentryText(scrubUrlsInText(breadcrumb.message.replace(ELEMENT_LABEL, '')))
   const data = breadcrumb.data
   if (data) {
-    for (const key of ['url', 'from', 'to']) {
-      if (typeof data[key] === 'string') data[key] = scrubUrl(data[key] as string)
+    for (const key of Object.keys(data)) {
+      const value = data[key]
+      if (typeof value !== 'string') continue
+      data[key] = ['url', 'from', 'to'].includes(key) ? redactSentryText(scrubUrl(value)) : redactSentryText(scrubUrlsInText(value))
     }
   }
   return breadcrumb

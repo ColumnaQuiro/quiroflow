@@ -135,3 +135,25 @@ export function pushMessageFor(send: PushSend, notification: PushNotificationCon
 
   return message
 }
+
+/**
+ * What a push to someone at a US clinic carries. A notification passes
+ * through Firebase (Google), which has signed no BAA for it, so under HIPAA
+ * nothing in it may say who a patient is or what about: no title or body
+ * written from the record, no sender's initial or photo, no account name,
+ * and of the data only what a tap needs to open the right screen -- a type
+ * and record ids, never free text. The app shows the rest once it is opened
+ * and the person is signed in.
+ */
+export const CONTENT_FREE_PUSH = { title: 'QuiroFlow', body: 'You have a new notification. Open QuiroFlow to see it.' }
+
+const ROUTING_VALUE = /^[\w:.-]{1,80}$/
+const FREE_TEXT_KEY = /name|title|body|preview|text|message|photo|url|initial/i
+
+export function contentFreeNotification(notification: PushNotificationContent): PushNotificationContent {
+  const data: Record<string, string> = {}
+  for (const [key, value] of Object.entries(notification.data ?? {})) {
+    if (!FREE_TEXT_KEY.test(key) && ROUTING_VALUE.test(value)) data[key] = value
+  }
+  return { ...CONTENT_FREE_PUSH, data }
+}

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { BUILDER_KEY, newBroadcastDraft, useAutomationBuilder } from '~/composables/useAutomationBuilder'
-import { BUILDER_STAGE_KEY, type BuilderStage } from '~/composables/useBuilderStage'
+import { BUILDER_KEY, isBroadcastRule, newBroadcastDraft, useAutomationBuilder } from '~/composables/useAutomationBuilder'
+import { oneOffSendLabel, oneOffSendStatus } from '~/utils/oneOffSendStatus'
 import { SEGMENT_PREVIEW_KEY, useSegmentPreview } from '~/composables/useSegmentPreview'
 import { OUTLETS } from '~/utils/automationCatalog'
 import { outletLabel, stepTitle } from '~/utils/automationDescribe'
 import { chainOf, type Problem } from '~/utils/automationTree'
+import { defaultAtom } from '~/utils/automationTrigger'
 import type { AutoSaveOutcome } from '~/composables/useAutoSave'
 import { serverMessage } from '~/utils/serverMessage'
 
@@ -28,12 +29,8 @@ const { showToast } = useToast()
 const b = useAutomationBuilder()
 provide(BUILDER_KEY, b)
 // How many patients a group reaches today, one count for the whole page.
-provide(SEGMENT_PREVIEW_KEY, useSegmentPreview(b))
-// The four steps: what it is, when, the flow on the canvas, the review. A
-// new automation starts at the first; a saved one (and an AI draft, which
-// already has all of it) opens on the flow.
-const stage = ref<BuilderStage>('flow')
-provide(BUILDER_STAGE_KEY, stage)
+const audience = useSegmentPreview(b)
+provide(SEGMENT_PREVIEW_KEY, audience)
 
 const idParam = computed(() => String(route.params.id))
 const wide = useMediaQuery('(min-width: 1200px)')
@@ -68,23 +65,35 @@ async function init() {
   b.loadLookups()
   b.loadTemplates()
   await loading
-  stage.value = idParam.value === 'new' && !pending ? 'type' : 'flow'
+  // From «Nueva automatización» (AutomationsNewDialog): its name, and a
+  // segment instead of an event when asked. Then the trigger's panel, open,
+  // is where the rest is chosen.
+  if (idParam.value === 'new' && !pending) {
+    if (!recipients && typeof route.query.name === 'string' && route.query.name.trim()) b.updateRule({ name: route.query.name.trim() })
+    if (!recipients && route.query.start === 'segment' && b.draft.value.rule.trigger.subject !== 'group') {
+      b.setTrigger(defaultAtom('group', 'scheduled'))
+      const segment = b.draft.value.rule.segment ?? { filters: {} }
+      b.updateRule({ segment: { ...segment, schedule: { kind: 'daily', time: '10:00' } } })
+    }
+    b.selection.value = { kind: 'trigger' }
+  }
   if (typeof route.query.step === 'string' && b.stepsById.value.has(route.query.step)) b.selection.value = { kind: 'step', id: route.query.step }
 }
 onMounted(async () => {
   await init()
   // On a tablet the panel is a drawer over the canvas: start with it closed.
-  if (!wide.value && !route.query.step) b.selection.value = null
+  // A new one keeps its trigger open: choosing it is the next thing to do.
+  if (!wide.value && !route.query.step && idParam.value !== 'new') b.selection.value = null
 })
 // Saving a new automation moves the URL to its id; that is the same draft.
 watch(idParam, (id) => {
   if (id === 'new') {
     if (b.ruleId.value) {
       b.initNew()
-      stage.value = 'type'
+      b.selection.value = { kind: 'trigger' }
     }
   } else if (id !== b.ruleId.value) {
-    b.load(id).then(() => (stage.value = 'flow'))
+    b.load(id)
   }
 })
 
@@ -140,7 +149,7 @@ async function persist(opts: { enabled?: boolean; removedPolicy?: 'move_on' | 't
     held.value = null
     if (!auto) showToast(t('Saved', 'Guardado'))
     // Not while leaving: the move to its id would cancel the way out.
-    if (wasNew && b.ruleId.value && !leaving) router.replace({ path: `/automations/${b.ruleId.value}`, query: route.query })
+    if (wasNew && b.ruleId.value && !leaving) router.replace({ path: `/automations/${b.ruleId.value}`, query: { ...route.query, start: undefined, name: undefined } })
     return { ok: true }
   }
   if ('conflict' in result) {
@@ -216,6 +225,18 @@ async function loadLatest() {
 async function keepMine() {
   if (await saveWith({ force: true })) autosave.resolve()
 }
+// Esc closes the step's panel, as its × does -- unless something on top of
+// it (a dialog, a menu, a picker) took the key first.
+function onEscape(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || e.defaultPrevented || !b.selection.value) return
+  // The step menu inside the panel is the panel's own content, not on top of it.
+  const above = [...document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="menu"], [role="listbox"]')]
+    .some((el) => !el.closest('[data-test="inspector"]'))
+  if (above) return
+  b.selection.value = null
+}
+onMounted(() => document.addEventListener('keydown', onEscape))
+onBeforeUnmount(() => document.removeEventListener('keydown', onEscape))
 function onFocusOut() {
   if (b.dirty.value) autosave.flush()
 }
@@ -228,6 +249,11 @@ function onVisibility() {
   } else if (b.ruleId.value && !b.dirty.value && autosave.state.value === 'saved') {
     b.load(b.ruleId.value, { silent: true })
   }
+}
+/** Under a missing thing: which step it is, as the canvas names it. */
+function stepWhere(stepId: string) {
+  const step = b.stepsById.value.get(stepId)
+  return step ? stepTitle(t, step, b.lookup.value) : ''
 }
 function originalTitle(stepId: string) {
   const saved = b.savedStep(stepId)
@@ -243,7 +269,6 @@ function saveAsDraft() {
 function gotoStep(stepId: string | null) {
   problems.value = null
   setTab('flow')
-  stage.value = 'flow'
   b.selection.value = stepId ? { kind: 'step', id: stepId } : { kind: 'trigger' }
 }
 
@@ -436,10 +461,26 @@ onUnmounted(() => {
 })
 
 // ---- header
-const statusLabel = computed(() => {
+const isOn = computed(() => b.draft.value.enabled && !noGrowth.value)
+// A saved one-off send says where it stands -- scheduled, going out, sent --
+// as the Campaigns list does (utils/oneOffSendStatus.ts).
+const { timeZone } = useAccountTimeZone()
+const sendStatus = computed(() => {
+  if (b.isNew.value || !isBroadcastRule(b.draft.value.rule)) return null
+  const live = b.stats.value.rule
+  return oneOffSendStatus(
+    { enabled: b.draft.value.enabled, segment: b.draft.value.rule.segment, segment_last_run_at: b.lastRunAt.value },
+    { running: (live?.inside ?? 0) - (live?.failedRuns ?? 0) },
+  )
+})
+// How many patients a group reaches today (an event has no population to count).
+const groupCount = computed(() => (audience.isGroup.value ? audience.preview.value?.count : undefined))
+// «Borrador» while something is missing to switch it on; «Pausada» once complete.
+const statusText = computed(() => {
+  if (isOn.value) return t('Active', 'Activa')
   if (noGrowth.value) return t('Paused · no Growth', 'Pausada · sin Growth')
-  if (b.isNew.value) return t('Draft', 'Borrador')
-  return ''
+  if (b.isNew.value || b.problems.value.length) return t('Draft', 'Borrador')
+  return t('Paused', 'Pausada')
 })
 // What paused means, on hover: it stops the people inside too, not only the door.
 const statusHint = computed(() =>
@@ -503,37 +544,34 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
     </UiEmptyState>
 
     <template v-else>
-      <header class="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-line bg-surface px-4 py-2.5 sm:px-5">
-        <NuxtLink to="/automations" class="flex h-9 w-9 items-center justify-center rounded-ctl border border-line-control text-ink-700 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Back to automations', 'Volver a Automatizaciones')" data-test="back"><UiChevron dir="left" /></NuxtLink>
+      <!-- «Lujo y simplicidad»: the name, its state in words, and one
+      primary action -- Activar while it is off. Pausing, launching for one
+      patient, duplicating and deleting are rarer, so they live in «···». -->
+      <header class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-surface px-4 pb-1 pt-3 sm:px-6">
+        <NuxtLink to="/automations" class="-ml-2 flex h-9 w-9 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Back to automations', 'Volver a Automatizaciones')" data-test="back"><UiChevron dir="left" /></NuxtLink>
         <input
           :value="b.draft.value.rule.name"
-          class="h-9 min-w-[12rem] flex-1 rounded-ctl border border-transparent bg-transparent px-2 text-[16px] font-semibold tracking-tightTitle text-ink-900 hover:border-line-control focus:border-brand focus:outline-none sm:max-w-[420px] touch:h-11"
+          :size="Math.min(40, Math.max(8, Math.ceil(b.draft.value.rule.name.length * 0.9)))"
+          class="h-9 min-w-0 max-w-[460px] rounded-ctl border border-transparent bg-transparent px-1.5 text-[18px] [field-sizing:content] font-semibold tracking-tightTitle text-ink-900 hover:border-line-control focus:border-brand focus:outline-none touch:h-11"
           :aria-label="t('Automation name', 'Nombre de la automatización')"
           data-test="automation-name"
           @input="b.updateRule({ name: ($event.target as HTMLInputElement).value })"
         />
-        <AutomationsEnabledSwitch
-          :on="b.draft.value.enabled && !noGrowth"
-          :label="statusLabel"
-          :disabled="!b.loaded.value || !!switchReason"
-          :reason="switchReason"
-          :hint="statusHint"
-          :busy="toggling || b.saving.value"
-          data-test="automation-enabled"
-          @toggle="toggleEnabled"
-        />
-        <!-- Why it cannot be switched on, one click away: hover is no help on a tablet. -->
-        <button
-          v-if="b.loaded.value && switchReason && !noGrowth"
-          type="button"
-          class="h-8 rounded-ctl border border-warning-border bg-warning-bg px-2.5 text-[12.5px] font-normal text-warning-text touch:h-11"
-          data-test="automation-enabled-why"
-          @click="problems = b.problems.value"
-        >{{ t('What is missing?', '¿Qué falta?') }}</button>
-        <UiPill v-if="b.draft.value.rule.dry_run" tone="info">{{ t('Test mode', 'Modo prueba') }}</UiPill>
+        <span
+          class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13.5px]"
+          :class="isOn ? 'text-ink-900' : 'text-ink-muted'"
+          :data-tip="statusHint"
+          data-test="automation-status"
+          :data-active="String(isOn)"
+        >
+          <span class="h-1.5 w-1.5 rounded-full" :class="isOn ? 'bg-ink-900' : 'border border-current'" aria-hidden="true" />
+          <span v-if="sendStatus" :data-test="`builder-send-status-${sendStatus.state}`">{{ oneOffSendLabel(sendStatus, t, timeZone) }}</span>
+          <span v-else data-test="enabled-label">{{ statusText }}</span>
+        </span>
+        <span v-if="groupCount !== undefined" class="whitespace-nowrap text-[13.5px] text-ink-muted" data-test="builder-count">· <span class="tabular-nums">{{ groupCount }}</span> {{ t('patients', 'pacientes') }}</span>
+        <span v-if="b.draft.value.rule.dry_run" class="whitespace-nowrap text-[13.5px] text-ink-muted" data-test="badge-test">· {{ t('Test mode', 'Modo prueba') }}</span>
         <!-- In place of a Save button: it saves itself, and says when it
-        could not. The name keeps a floor (min-w above) so on a phone this
-        wraps under it: squeezed onto one row the name read "Rec". -->
+        could not. -->
         <UiAutoSaveStatus class="ml-auto" :state="autosave.state.value" :message="autosave.message.value" :saved-label="savedText" @retry="autosave.flush()">
           <button
             v-if="autosave.state.value === 'held' && held"
@@ -547,10 +585,48 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
             <button type="button" class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="conflict-keep" @click="keepMine">{{ t('Keep mine', 'Quedarme con la mía') }}</button>
           </template>
         </UiAutoSaveStatus>
+        <!-- Why it cannot be switched on, in words and one click from the
+        list of what is missing: hover is no help on a tablet. -->
+        <button
+          v-if="b.loaded.value && !isOn && switchReason"
+          type="button"
+          class="inline-flex max-w-[320px] items-center gap-1.5 truncate text-[13px] text-ink-muted hover:text-ink-900 touch:min-h-11"
+          :data-tip="switchReason"
+          data-test="automation-enabled-why"
+          @click="noGrowth ? undefined : (problems = b.problems.value)"
+        >
+          <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z M12 9v4 M12 17h.01" /></svg>
+          <!-- Narrower than a wide screen, the icon alone, with the reason on hover. -->
+          <span class="truncate max-2xl:sr-only">{{ switchReason }}</span>
+        </button>
         <UiBtn class="hidden sm:inline-flex" data-test="send-test" @click="sendTestOpen = true">{{ t('Send test', 'Enviar prueba') }}</UiBtn>
+        <UiBtn
+          v-if="!isOn"
+          variant="primary"
+          :class="switchReason ? 'opacity-50' : ''"
+          :disabled="!b.loaded.value || noGrowth || toggling || b.saving.value"
+          :aria-busy="toggling || undefined"
+          data-test="automation-activate"
+          @click="toggleEnabled"
+        >{{ t('Switch on', 'Activar') }}</UiBtn>
+        <UiMenu v-if="b.loaded.value" :label="t('More actions', 'Más acciones')" cy="automation-menu">
+          <UiMenuItem v-if="isOn" data-test="menu-pause" :disabled="toggling" @select="toggleEnabled">{{ t('Pause', 'Pausar') }}</UiMenuItem>
+          <UiMenuItem
+            data-test="menu-launch"
+            :disabled="!b.ruleId.value || b.isLead.value || !isOn"
+            :note="b.ruleId.value && !b.isLead.value && !isOn ? t('Switch it on first: nobody can enter it while it is paused.', 'Actívala antes: en pausa no puede entrar nadie.') : undefined"
+            @select="launchOpen = true"
+          >{{ t('Launch for one patient…', 'Lanzar para un paciente…') }}</UiMenuItem>
+          <UiMenuItem class="sm:hidden" data-test="menu-send-test" @select="sendTestOpen = true">{{ t('Send test', 'Enviar prueba') }}</UiMenuItem>
+          <UiMenuItem v-if="b.ruleId.value" data-test="menu-duplicate" :disabled="duplicating" @select="duplicate">{{ duplicating ? t('Duplicating…', 'Duplicando…') : t('Duplicate', 'Duplicar') }}</UiMenuItem>
+          <template v-if="b.ruleId.value">
+            <div class="my-1 h-px bg-line-divider" />
+            <UiMenuItem danger data-test="menu-delete" @select="deleteOpen = true">{{ t('Delete…', 'Eliminar…') }}</UiMenuItem>
+          </template>
+        </UiMenu>
       </header>
 
-      <nav role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-4 sm:px-5">
+      <nav role="tablist" class="flex shrink-0 gap-7 border-b border-line bg-surface px-4 sm:px-6">
         <button
           v-for="x in [
             { key: 'flow', label: t('Flow', 'Flujo') },
@@ -563,11 +639,11 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
           role="tab"
           :aria-selected="tab === x.key"
           :disabled="x.key !== 'flow' && x.key !== 'settings' && b.isNew.value"
-          class="-mb-px h-10 border-b-2 px-3 text-[13px] font-normal disabled:cursor-not-allowed disabled:opacity-50 touch:h-11"
-          :class="tab === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
+          class="-mb-px flex h-11 items-baseline gap-1.5 border-b-2 pt-3 text-[14.5px] font-normal disabled:cursor-not-allowed disabled:opacity-50"
+          :class="tab === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-900'"
           :data-test="`tab-${x.key}`"
           @click="setTab(x.key as 'flow')"
-        >{{ x.label }} <span v-if="'count' in x && x.count" class="tabular-nums text-[11px] font-normal text-ink-muted">{{ x.count }}</span></button>
+        >{{ x.label }} <span v-if="'count' in x && x.count" class="tabular-nums text-[13px] text-ink-muted">{{ x.count }}</span></button>
       </nav>
 
       <!-- The trigger and the first steps, in place. This was the page colour
@@ -579,11 +655,6 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
       </div>
 
       <template v-else-if="tab === 'flow'">
-        <AutomationsStepper v-model="stage" />
-        <AutomationsSetupType v-if="stage === 'type'" @next="stage = 'when'" />
-        <AutomationsSetupWhen v-else-if="stage === 'when'" @back="stage = 'type'" @next="stage = 'flow'" />
-        <AutomationsReviewStep v-else-if="stage === 'review'" @activate="toggleEnabled" @send-test="sendTestOpen = true" @goto="gotoStep" />
-        <template v-else>
         <p v-if="fromAi" class="shrink-0 border-b border-warning-border bg-warning-bg px-5 py-2 text-[12.5px] text-warning-text" role="note" data-test="ai-draft-note">
           {{ t('Drafted by AI and switched off. Check every step and message, fill in anything in [square brackets], and complete what it could not choose for you. Nothing is sent until you switch it on.', 'Creada con IA y desactivada. Revisa cada paso y cada mensaje, completa lo que esté [entre corchetes] y lo que no ha podido elegir por ti. No se envía nada hasta que la actives.') }}
         </p>
@@ -619,7 +690,6 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
             <AutomationsInspector sheet @close="b.selection.value = null" />
           </div>
         </div>
-        </template>
       </template>
 
       <AutomationsPeopleTab
@@ -629,7 +699,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
         @open-run="(id) => router.replace({ query: { ...route.query, run: id ?? undefined } })"
       />
       <AutomationsHistoryTab v-else-if="tab === 'history'" />
-      <AutomationsSettingsTab v-else-if="tab === 'settings'" :duplicating="duplicating" @send-test="sendTestOpen = true" @launch="launchOpen = true" @toggle-enabled="toggleEnabled" @remove="deleteOpen = true" @duplicate="duplicate" />
+      <AutomationsSettingsTab v-else-if="tab === 'settings'" />
 
     </template>
 
@@ -639,7 +709,8 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
     <AutomationsProblemsDialog
       v-if="problems"
       :problems="problems"
-      :draft-label="b.dirty.value || b.isNew.value ? (live ? t('Pause it and save', 'Pausarla y guardar') : null) : t('Keep it paused', 'Dejarla pausada')"
+      :where="stepWhere"
+      :draft-label="live && (b.dirty.value || b.isNew.value) ? t('Pause it and save', 'Pausarla y guardar') : null"
       :busy="b.saving.value"
       @draft="b.dirty.value || b.isNew.value ? saveAsDraft() : (problems = null)"
       @review="gotoStep(problems![0]?.stepId ?? null)"

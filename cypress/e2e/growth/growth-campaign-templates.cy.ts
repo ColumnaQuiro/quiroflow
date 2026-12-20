@@ -26,7 +26,7 @@ describe('Automation templates', () => {
       cy.get('[data-test="template-first-visit-booked"]').click()
       // Straight into the builder, to read it before switching it on.
       cy.location('pathname').should('match', /^\/automations\/[0-9a-f-]{36}$/)
-      cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'false')
+      cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'false')
 
       cy.task<Row[]>('db:latestAutomationRules', { accountId: account.accountId }).then((rows) => {
         expect(rows, 'only the one chosen').to.have.length(1)

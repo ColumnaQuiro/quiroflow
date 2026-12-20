@@ -34,13 +34,15 @@ describe('Condition groups', () => {
     seed('Tres', [`${p}-a`, `${p}-x`])
     seed('Cuatro', [`${p}-c`])
 
-    cy.visit('/automations/new')
-    cy.get('[data-test="setup-kind-send"]').click()
-    cy.get('[data-test="stage-flow"]').click()
+    cy.visit('/automations/new?kind=broadcast')
+    // A send starts with an empty email; this one builds its own steps.
+    cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-remove"]').click()
+    cy.get('[data-test="node-trigger"]').click()
     // Who the conditions pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
-    cy.get('[data-test="cond-empty"]').should('be.visible')
+    cy.get('[data-test="cond-empty"]').scrollIntoView().should('be.visible')
 
     // All of these: tagged "a" -- Uno and Tres.
     cy.get('[data-test="cond-add-all"]').select('tags')
@@ -68,10 +70,10 @@ describe('Condition groups', () => {
     cy.get('[data-test="tag-input"]').type('contactado')
     autoSaved()
     cy.location('pathname').should('match', /^\/automations\/[0-9a-f-]{36}$/)
-    cy.get('[data-test="automation-enabled"]').click()
+    cy.get('[data-test="automation-activate"]').click()
     cy.get('[data-test="segment-activate"]').should('contain', '2 patients')
     cy.get('[data-test="segment-activate-test"]').click()
-    cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'true')
+    cy.get('[data-test="automation-status"]').should('have.attr', 'data-active', 'true')
 
     cy.location('pathname').then((path) => {
       const ruleId = path.split('/').pop()!

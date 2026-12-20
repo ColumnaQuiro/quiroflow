@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ENTRY_MODES, LEAD_STAGE_OPTIONS, LEAD_STOP_STAGES, say, weekdayName, type FilterKey } from '~/utils/automationCatalog'
 import { TRIGGER_SUBJECTS, defaultAtom, momentDef, momentsOf, type TimingUnit, type TriggerAtom, type TriggerSubject, type TriggerTiming } from '~/utils/automationTrigger'
-import { atomTitle, timingText } from '~/utils/automationTriggerText'
+import { timingText } from '~/utils/automationTriggerText'
 import { FIELD, FIELD_NUMBER, HINT, LABEL, NOTE, SECTION, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 import type { AudienceRef } from '~/utils/automationAudience'
 import { emptyAudienceRules, rulesAreEmpty, sanitizeAudienceRules, segmentConditions, type AudienceRules } from '~/utils/audienceRules'
@@ -11,18 +11,16 @@ import { emptyAudienceRules, rulesAreEmpty, sanitizeAudienceRules, segmentCondit
 // filters, and who can enter again; or, for a segment, which patients and
 // when, with a live count of who matches today.
 //
-// In two halves, shown in two places:
-// - `when`: what starts it and how often -- step 2 of the builder
-//   (AutomationsSetupWhen), where `hideGroup` leaves the group out of the
-//   subject list because that step offers it as its own card;
-// - `who`: who it reaches, with the count first -- the entry node's panel on
-//   the canvas (AutomationsInspector).
+// In two halves, both in the trigger's panel on the canvas
+// (AutomationsInspector), one above the other:
+// - `when`: what starts it and how often (`hideGroup` leaves the group out of
+//   the subject list, for a place that offers it on its own);
+// - `who`: who it reaches, with the count first.
 
 const props = withDefaults(defineProps<{ section?: 'when' | 'who'; hideGroup?: boolean }>(), { section: 'who', hideGroup: false })
 const b = useBuilder()
 const t = useT()
 const exportsBlocked = useExportsBlocked()
-const stage = useBuilderStage()
 
 const rule = computed(() => b.draft.value.rule)
 const atom = computed(() => rule.value.trigger)
@@ -206,17 +204,6 @@ function applyAudience(patch: Record<string, any>) {
   setSegment(patch)
 }
 
-// What starts it, in a line, at the top of the entry panel -- edited in step 2.
-const whenText = computed(() => {
-  if (!isSegment.value) return atomTitle(t, atom.value, rule.value.filters)
-  const s = segment.value.schedule
-  if (s?.kind === 'once') return t('Once', 'Una vez')
-  if (s?.kind === 'daily') return t(`Every day at ${s.time ?? '10:00'}`, `Cada día a las ${s.time ?? '10:00'}`)
-  return t(`Every ${weekdayName(t, s?.weekday ?? 1)} at ${s?.time ?? '10:00'}`, `Cada ${weekdayName(t, s?.weekday ?? 1)} a las ${s?.time ?? '10:00'}`)
-})
-function editWhen() {
-  if (stage) stage.value = 'when'
-}
 const subjects = computed(() => TRIGGER_SUBJECTS)
 </script>
 
@@ -449,10 +436,7 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
 
     <!-- ================================================ WHO (entry node) -->
     <template v-else>
-      <div class="flex items-center justify-between gap-2 rounded-ctl border border-line bg-surface-subtle px-3 py-2" data-test="entry-when">
-        <span class="min-w-0 text-[12.5px] text-ink-700"><span class="font-normal text-ink-900">{{ t('When', 'Cuándo') }}:</span> {{ whenText }}</span>
-        <button v-if="stage" type="button" class="shrink-0 rounded-ctl px-2 py-1 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:min-h-11" data-test="entry-change-when" @click="editWhen">{{ t('Change', 'Cambiar') }}</button>
-      </div>
+
 
       <template v-if="isSegment">
         <!-- The total first: it is what every choice below changes. -->

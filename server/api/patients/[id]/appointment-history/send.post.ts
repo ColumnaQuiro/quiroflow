@@ -1,7 +1,7 @@
 export default defineEventHandler(async (event) => {
   // Was requirePermission('patients_access') -- a key no role has ever had,
   // so everyone but an owner got a 403. Seeing the patient is the gate.
-  const { supabase, patientId } = await requirePatientAccess(event, getRouterParam(event, 'id'))
+  const { supabase, patientId, teamMember } = await requirePatientAccess(event, getRouterParam(event, 'id'))
 
   const data = await loadAppointmentHistoryData(supabase, patientId)
   if (!data) {
@@ -34,6 +34,7 @@ export default defineEventHandler(async (event) => {
     subject: 'Your appointment history',
     html,
     attachments: [{ filename: 'appointment-history.pdf', content: pdf.toString('base64') }],
+    accountId: teamMember.account_id,
   })
 
   return { sent: true }

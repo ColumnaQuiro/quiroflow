@@ -1648,9 +1648,12 @@ async function runEmailAction(
   }
 
   try {
-    // Resend first, Brevo when Resend is over its quota -- see deliverEmail.
+    // Resend first, Brevo when Resend is over its quota; SES for the
+    // clinics NUXT_EMAIL_SES_REGIONS lists -- see deliverEmail. Outside an
+    // automation's scope the clinic comes from the record.
     const sent = await deliverEmail({
       to,
+      accountId: record?.accountId ?? null,
       subject: mergedSubject,
       html,
       // As the clinic (or the patient's practitioner, or a name the step

@@ -85,6 +85,7 @@ export default defineEventHandler(async (event) => {
     subject: data.email?.subject ? fill(data.email.subject) : `${us ? 'Receipt' : 'Recibo'} ${data.invoiceNumber}`,
     html,
     attachments: [{ filename: `${data.invoiceNumber}.pdf`, content: pdf.toString('base64') }, ...(superbill ? [superbill] : [])],
+    accountId: data.accountId,
   })
 
   return { sent: true }

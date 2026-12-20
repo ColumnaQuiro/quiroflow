@@ -451,7 +451,7 @@ async function sendEmail(ctx: AppointmentContext, recipient: MessageRecipient, s
       </div>
     </div>
   `
-  await sendResendEmail({ to: recipient.email, subject: mergeText(subject, ctx), html })
+  await sendResendEmail({ to: recipient.email, subject: mergeText(subject, ctx), html, accountId: ctx.accountId })
   return true
 }
 
@@ -675,7 +675,7 @@ export async function notifyStaffOfOnlineBooking(supabase: any, accountId: strin
 
   if (account.online_booking_notify_email) {
     try {
-      await sendResendEmail({ to: account.online_booking_notify_email, subject: alert.subject, html: alert.html })
+      await sendResendEmail({ to: account.online_booking_notify_email, subject: alert.subject, html: alert.html, accountId })
     } catch {
       // Best-effort, see comment above.
     }
@@ -804,7 +804,7 @@ export async function sendSeriesConfirmation(
       </div>
     </div>`
       const subject = recipient.isTutor ? `Próximas citas de ${ctx.patientFirstName} en ${ctx.clinicName}` : `Tus próximas citas en ${ctx.clinicName}`
-      await sendResendEmail({ to: recipient.email, subject, html })
+      await sendResendEmail({ to: recipient.email, subject, html, accountId })
       out.list.push('email')
     } catch {
       // Best-effort.

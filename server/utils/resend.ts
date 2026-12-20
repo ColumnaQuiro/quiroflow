@@ -20,6 +20,9 @@
 // none left it throws EmailDeferred and the automation run waits for
 // tomorrow, rather than failing three times and stopping.
 import { alertOps, writePlatformStatus } from './opsAlert'
+import { sendViaSes, sesRegionsFrom } from './sesEmail'
+import { serviceSupabase } from './serviceSupabase'
+import { accountRegion } from '~/utils/money'
 import {
   EmailDeferred,
   claimBulkEmail,
@@ -53,6 +56,14 @@ export interface OutgoingEmail {
   fromName?: string | null
   /** Where a reply goes -- the clinic's own inbox, since nobody reads notifications@. */
   replyTo?: string | null
+  /**
+   * The clinic the email is for. It decides the provider: a clinic in a
+   * region listed in NUXT_EMAIL_SES_REGIONS sends through Amazon SES
+   * (sesEmail.ts). Inside an automation's scope the scope's account is used
+   * when this is unset. Unset everywhere is QuiroFlow's own mail -- alerts,
+   * sign-up notices -- which goes as before.
+   */
+  accountId?: string | null
 }
 
 export class EmailSendError extends Error {
@@ -303,6 +314,27 @@ async function sendWithFallback(email: OutgoingEmail): Promise<{ id: string | nu
  */
 export async function deliverEmail(email: OutgoingEmail): Promise<{ id: string | null; provider: EmailProvider }> {
   const scope = currentEmailScope()
+  // SES first, and never a fallback from it: an email that must not pass
+  // through Resend or Brevo fails rather than going there. It takes no slot
+  // of the daily budget, which is Resend's and Brevo's.
+  if (await sendsThroughSes(email.accountId ?? scope?.accountId ?? null)) {
+    try {
+      const { id } = await sendViaSes({
+        fromName: emailFromName(email.fromName),
+        fromAddress: FROM_EMAIL,
+        to: email.to,
+        replyTo: emailReplyToAddress(email.replyTo),
+        subject: email.subject,
+        html: email.html,
+        attachments: email.attachments,
+        headers: email.headers,
+      })
+      return { id, provider: 'ses' }
+    } catch (e) {
+      const detail = e instanceof Error ? `${e.name}: ${e.message}` : String(e)
+      throw new EmailSendError(`Amazon SES rejected the email: ${detail}`, 'ses', { cause: e })
+    }
+  }
   const bulk = scope?.kind === 'bulk'
   if (bulk) {
     const claim = await claimBulkEmail(scope.accountId)
@@ -324,11 +356,30 @@ export async function deliverEmail(email: OutgoingEmail): Promise<{ id: string |
 }
 
 /**
+ * Whether this clinic's email goes through Amazon SES: its region
+ * (accounts.region) is listed in NUXT_EMAIL_SES_REGIONS. A region that cannot
+ * be read counts as listed when SES is on at all, so a failed read never
+ * sends a US clinic's patient email through a provider without a BAA.
+ */
+async function sendsThroughSes(accountId: string | null): Promise<boolean> {
+  const regions = sesRegionsFrom(useRuntimeConfig().emailSesRegions)
+  if (regions.size === 0 || !accountId) return false
+  const service = serviceSupabase()
+  if (!service) return true
+  const { data, error } = await service.from('accounts').select('region').eq('id', accountId).maybeSingle()
+  if (error || !data) {
+    console.error('[email] could not read the clinic\'s region; sending through SES', error?.message ?? 'no account')
+    return true
+  }
+  return regions.has(accountRegion((data as { region?: string | null }).region))
+}
+
+/**
  * Returns the provider's id for the message, so a caller can record it in
  * email_messages and have the delivery webhook find the row again. Callers
  * that only care whether it threw can keep ignoring the return.
  */
-export async function sendResendEmail(options: { to: string; subject: string; html: string; attachments?: ResendAttachment[] }): Promise<{ id: string | null }> {
+export async function sendResendEmail(options: { to: string; subject: string; html: string; attachments?: ResendAttachment[]; accountId?: string | null }): Promise<{ id: string | null }> {
   try {
     const { id } = await deliverEmail(options)
     return { id }

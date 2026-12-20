@@ -1,7 +1,7 @@
 export default defineEventHandler(async (event) => {
   const patientId = getRouterParam(event, 'id')
   // billing_history_view too: see statement.get.ts.
-  const { supabase } = await requireAllPermissions(event, ['billing_access', 'billing_history_view'])
+  const { supabase, teamMember } = await requireAllPermissions(event, ['billing_access', 'billing_history_view'])
 
   const data = await loadStatementDocumentData(supabase, patientId!)
   if (!data) {
@@ -35,6 +35,7 @@ export default defineEventHandler(async (event) => {
     subject: 'Your account statement',
     html,
     attachments: [{ filename: 'statement.pdf', content: pdf.toString('base64') }],
+    accountId: teamMember.account_id,
   })
 
   return { sent: true }

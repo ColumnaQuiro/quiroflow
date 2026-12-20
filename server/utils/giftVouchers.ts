@@ -187,6 +187,7 @@ export async function deliverGiftVoucher(supabase: any, v: GiftVoucher, origin: 
     to: holder,
     subject: v.deliver_to === 'recipient' ? `${v.from_name} te regala un bono en ${clinic}` : `Tu bono regalo para ${v.to_name} · ${clinic}`,
     html: `<div style="font-family:system-ui,sans-serif;max-width:520px">${v.deliver_to === 'recipient' ? `<p>Hola ${esc(v.to_name)},</p><p>${esc(v.from_name)} te regala un bono en ${esc(clinic)}.</p>` : `<p>Aquí tienes el bono regalo para ${esc(v.to_name)}, listo para dárselo.</p>`}${card}</div>`,
+    accountId: v.account_id,
   })
   await supabase.from('gift_vouchers').update({ sent_at: new Date().toISOString() }).eq('id', v.id)
   if (v.deliver_to === 'recipient') {
@@ -195,6 +196,7 @@ export async function deliverGiftVoucher(supabase: any, v: GiftVoucher, origin: 
         to: v.buyer_email,
         subject: `Hemos enviado tu bono regalo a ${v.to_name}`,
         html: `<div style="font-family:system-ui,sans-serif;max-width:520px"><p>Tu bono regalo para ${esc(v.to_name)} se ha enviado a ${esc(v.recipient_email ?? '')}.</p>${card}</div>`,
+        accountId: v.account_id,
       })
     } catch (err) {
       console.error('[gift-voucher] buyer copy failed', v.id, err)

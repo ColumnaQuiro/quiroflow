@@ -93,6 +93,7 @@ export default defineEventHandler(async (event) => {
             <p>En ${esc(clinic)} te hemos preparado ${sends.length === 1 ? 'esta lectura' : 'estas lecturas'}:</p>
             ${items}
           </div>`,
+          accountId: teamMember.account_id,
         })
         channel = 'email'
       } catch (e) {

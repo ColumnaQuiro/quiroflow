@@ -33,7 +33,8 @@ import { isBulkAtom, ruleAtom } from '~/utils/automationTrigger'
 // underneath, and those are what this exists to stay clear of, not replace.
 
 export type EmailKind = 'transactional' | 'bulk'
-export type EmailProvider = 'resend' | 'brevo'
+// 'ses' sends never touch the budget below, which is Resend's and Brevo's.
+export type EmailProvider = 'resend' | 'brevo' | 'ses'
 
 /** Why a send was put off rather than made. */
 export type DeferralReason = 'full' | 'share' | 'quota'

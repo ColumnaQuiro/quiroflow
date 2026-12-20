@@ -61,7 +61,7 @@ export default defineEventHandler(async (event) => {
       <p>${escaped}</p>
     </div>`
 
-  const sent = await sendResendEmail({ to: patient.email, subject, html })
+  const sent = await sendResendEmail({ to: patient.email, subject, html, accountId: teamMember.account_id })
 
   // Recorded after the send and never allowed to fail it: the mail has gone
   // by this point, and throwing over a bookkeeping row would tell the caller

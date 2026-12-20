@@ -3,7 +3,7 @@ import { parseDiagnosisCodes } from '~/utils/superbill'
 // Emails a patient their superbill (US) for a period. Body: { from, to, codes? }.
 export default defineEventHandler(async (event) => {
   const patientId = getRouterParam(event, 'id')!
-  const { supabase } = await requireAllPermissions(event, ['billing_access', 'billing_history_view'])
+  const { supabase, teamMember } = await requireAllPermissions(event, ['billing_access', 'billing_history_view'])
   const body = await readBody<{ from?: string; to?: string; codes?: string }>(event)
   const from = body?.from ?? ''
   const to = body?.to ?? ''
@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
     subject: `Your superbill from ${data.clinic?.name ?? 'your clinic'}`,
     html: superbillEmailHtml(data),
     attachments: [{ filename: `superbill-${from}-${to}.pdf`, content: pdf.toString('base64') }],
+    accountId: teamMember.account_id,
   })
   return { sent: true }
 })

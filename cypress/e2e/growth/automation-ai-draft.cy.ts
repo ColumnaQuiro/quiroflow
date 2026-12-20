@@ -47,11 +47,12 @@ describe('Creating an automation with AI', () => {
     cy.seedStaffAccount().then((account) => cy.login(account.email, account.password))
     cy.visit('/automations')
     // Enabled once the page is hydrated: a click before that would do nothing.
-    cy.get('[data-test="open-ai-draft"]', { timeout: 15000 }).should('be.visible').and('not.be.disabled')
+    cy.get('[data-test="new-automation"]', { timeout: 15000 }).should('be.visible').and('not.be.disabled')
   })
 
   it('opens the draft in the builder switched off, and saves it paused on its own', () => {
     cy.intercept('POST', '/api/automations/draft-automation', { statusCode: 200, body: DRAFT }).as('draft')
+    cy.get('[data-test="new-automation"]').click()
     cy.get('[data-test="open-ai-draft"]').click()
     cy.get('[data-cy="confirm-dialog-confirm"]').should('be.disabled')
     cy.contains('[data-test="automation-ai-dialog"] button', 'Check-up reminder').click()
@@ -76,6 +77,7 @@ describe('Creating an automation with AI', () => {
 
   it('keeps the draft when the person leaves straight away', () => {
     cy.intercept('POST', '/api/automations/draft-automation', { statusCode: 200, body: DRAFT }).as('draft')
+    cy.get('[data-test="new-automation"]').click()
     cy.get('[data-test="open-ai-draft"]').click()
     cy.get('[data-test="automation-ai-description"]').type('Recordatorio de revisión a los tres meses')
     cy.get('[data-cy="confirm-dialog-confirm"]').click()
@@ -90,6 +92,7 @@ describe('Creating an automation with AI', () => {
 
   it('says so when creating with AI is unavailable', () => {
     // Not stubbed: without an Anthropic key (as in CI) the route says it is not available.
+    cy.get('[data-test="new-automation"]').click()
     cy.get('[data-test="open-ai-draft"]').click()
     cy.get('[data-test="automation-ai-description"]').type('Avisar a quien no viene a su cita')
     cy.get('[data-cy="confirm-dialog-confirm"]').click()

@@ -327,6 +327,12 @@ function onDeleted() {
   router.push('/automations')
 }
 
+// «Pausar en su lugar», from the delete dialog.
+async function pauseInstead() {
+  deleteOpen.value = false
+  await setEnabled(false)
+}
+
 // "Duplicate" (Settings): a paused copy of what is stored, opened in its
 // place. Anything still unsaved is written first, so the copy is what the
 // screen shows; what cannot be written (held, failed, in conflict) stops it.
@@ -667,7 +673,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
     />
     <AutomationsSendTestDialog v-if="sendTestOpen" @close="sendTestOpen = false" />
     <AutomationsLaunchDialog v-if="launchOpen && b.ruleId.value" :rule-id="b.ruleId.value" @close="launchOpen = false" @launched="launchOpen = false" />
-    <AutomationsDeleteDialog v-if="deleteOpen && b.ruleId.value" :rule-id="b.ruleId.value" :name="b.draft.value.rule.name" :inside="inside" @deleted="onDeleted" @cancel="deleteOpen = false" />
+    <AutomationsDeleteDialog v-if="deleteOpen && b.ruleId.value" :rule-id="b.ruleId.value" :name="b.draft.value.rule.name" :inside="inside" :enabled="b.draft.value.enabled" @deleted="onDeleted" @cancel="deleteOpen = false" @pause="pauseInstead" />
     <UiConfirmDialog
       v-if="leaveTo"
       :title="t('Leave without saving?', '¿Salir sin guardar?')"

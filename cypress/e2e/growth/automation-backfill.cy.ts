@@ -8,6 +8,14 @@
 // The rules are in test mode with one email step, so a run that walks is
 // visible as the email it records.
 
+
+// Pausar/Activar is in each row's «···» now; the status cell says which it is.
+const rowAction = (row: string, test: string) => {
+  cy.get(`${row} [aria-haspopup="menu"]`).click()
+  return cy.get(`${row} [data-test="${test}"]`)
+}
+const rowActive = (row: string, on: boolean) => cy.get(`${row} [data-test="rule-status"]`).should('have.attr', 'data-active', String(on))
+
 interface SeededAccount {
   email: string
   password: string
@@ -63,7 +71,7 @@ describe('Automations: including those who already meet the trigger', () => {
           rule('No vino a su cita', { subject: 'appointment', moment: 'no_show' }).then((r) => {
             cy.visit('/automations')
             const row = `[data-test="rule-${r.id}"]`
-            cy.get(`${row} [data-test="rule-toggle"]`).click()
+            rowAction(row, 'rule-toggle').click()
 
             // "Only from now on" is the default, and counts nothing.
             cy.get('[data-test="activate-backfill"]').should('be.visible')
@@ -81,7 +89,7 @@ describe('Automations: including those who already meet the trigger', () => {
             cy.get('[data-cy="confirm-dialog-confirm"]').click()
             // The pass is its own request after switching on: its toast says it is done.
             cy.contains('with 2 patients who already met it', { timeout: 20000 }).should('be.visible')
-            cy.get(`${row} [data-test="rule-toggle"]`).should('have.attr', 'aria-checked', 'true')
+            rowActive(row, true)
 
             cy.task<RunRow[]>('auto:runsForRule', { ruleId: r.id }).then((runs) => {
               expect(runs.map((x) => x.patient_id).sort()).to.deep.eq([recent.id, older.id].sort())
@@ -100,15 +108,15 @@ describe('Automations: including those who already meet the trigger', () => {
 
             // Paused and switched on again the same way: everyone in the
             // window is already in, so nobody is counted or enrolled twice.
-            cy.get(`${row} [data-test="rule-toggle"]`).click()
-            cy.get(`${row} [data-test="rule-toggle"]`).should('have.attr', 'aria-checked', 'false')
-            cy.get(`${row} [data-test="rule-toggle"]`).click()
+            rowAction(row, 'rule-toggle').click()
+            rowActive(row, false)
+            rowAction(row, 'rule-toggle').click()
             cy.get('[data-test="activate-scope-also"]').check()
             cy.get('[data-test="activate-backfill-days"]').select('90')
             cy.get('[data-test="activate-backfill-count"]').should('have.text', 'Nobody met it in that time.')
             cy.get('[data-cy="confirm-dialog-confirm"]').click()
             cy.contains('Nobody else met it', { timeout: 20000 }).should('be.visible')
-            cy.get(`${row} [data-test="rule-toggle"]`).should('have.attr', 'aria-checked', 'true')
+            rowActive(row, true)
             cy.task<RunRow[]>('auto:runsForRule', { ruleId: r.id }).should('have.length', 2)
           })
         })
@@ -144,7 +152,7 @@ describe('Automations: including those who already meet the trigger', () => {
   it('is not offered where the moment cannot be looked back on', () => {
     rule('Recordatorio', { subject: 'appointment', moment: 'start', timing: { amount: 24, unit: 'hours', direction: 'before' } }).then((r) => {
       cy.visit('/automations')
-      cy.get(`[data-test="rule-${r.id}"] [data-test="rule-toggle"]`).click()
+      rowAction(`[data-test="rule-${r.id}"]`, 'rule-toggle').click()
       cy.get('[data-test="activate-when"]').should('be.visible')
       cy.get('[data-test="activate-backfill"]').should('not.exist')
       cy.get('[data-cy="confirm-dialog-cancel"]').click()

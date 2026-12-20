@@ -75,6 +75,8 @@ function confirm() {
         </label>
       </div>
       <div class="flex flex-wrap justify-end gap-2 px-6 pb-6 pt-4">
+        <!-- A way out that is neither: «Pausar en su lugar» beside «Eliminar». -->
+        <div v-if="$slots.aside" class="mr-auto flex items-center"><slot name="aside" /></div>
         <button
           ref="cancelBtn"
           type="button"

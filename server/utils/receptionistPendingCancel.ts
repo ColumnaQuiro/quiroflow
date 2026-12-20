@@ -17,7 +17,10 @@ import { isFollowUpMessage } from '~/utils/receptionistConversion'
 // cita", "la semana que viene no puedo"), the receptionist offered other
 // times, and they stopped answering. The visit they said they could not come
 // to stayed booked (7 Nov 2026). Once it is within a day, a person gets that
-// too.
+// too. Since 20 Dec 2026 such a visit is cancelled first, fifteen quiet
+// minutes after the offer (receptionistUnchosenMove.ts), and they are told;
+// what reaches this is only what that could not cancel -- a person wrote,
+// the receptionist was not answering, WhatsApp's 24 hours were over.
 //
 // Run from handover-reminder-cron (every 15 minutes): no new pg_cron job.
 

@@ -192,8 +192,16 @@ describe('7 Nov 2026 review', () => {
     expect(offersTimes('¿Qué día y franja te vendría mejor?')).toBe(false)
   })
 
-  it('asks whether to cancel the visit meanwhile, in words the hand-over reads', () => {
-    expect(BASE_BEHAVIOUR.some((line) => line.includes('cancel the one they have meanwhile'))).toBe(true)
+  // 20 Dec 2026: a visit they asked to change is no longer asked about. Once
+  // they will not choose a new time it is cancelled (receptionistUnchosenMove.ts
+  // does it in code a few minutes later anyway). "¿Te quito la cita?" stays
+  // for a visit they only said they may not make, and the hand-over still
+  // reads it.
+  it('cancels a visit they asked to change once they will not choose a time, and the hand-over still reads "¿te quito la cita?"', () => {
+    const rule = BASE_BEHAVIOUR.find((line) => line.startsWith('When they asked to change a visit'))
+    expect(rule).toContain('cancel the visit they asked to change, with another_time as the reason')
+    expect(rule).toContain('If they say they will keep it after all')
+    expect(BASE_BEHAVIOUR.some((line) => line.includes('ask in one sentence whether you should cancel that visit'))).toBe(true)
     expect(asksWhetherToCancel('El martes 17 tengo las 15:00. ¿Te quito mientras tanto la cita del martes 10 a las 9:30?')).toBe(true)
     expect(asksWhetherToCancel('¿Te quito la del martes 10?')).toBe(true)
   })

@@ -609,7 +609,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
           data-test="automation-activate"
           @click="toggleEnabled"
         >{{ t('Switch on', 'Activar') }}</UiBtn>
-        <UiMenu :label="t('More actions', 'Más acciones')" cy="automation-menu">
+        <UiMenu v-if="b.loaded.value" :label="t('More actions', 'Más acciones')" cy="automation-menu">
           <UiMenuItem v-if="isOn" data-test="menu-pause" :disabled="toggling" @select="toggleEnabled">{{ t('Pause', 'Pausar') }}</UiMenuItem>
           <UiMenuItem
             data-test="menu-launch"

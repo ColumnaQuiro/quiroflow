@@ -48,6 +48,10 @@ describe('Automation audience list and export', () => {
     cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ajena', tags: ['otro'] })
 
     cy.visit('/automations/new?kind=broadcast')
+    // A send starts with an empty email; this one builds its own steps.
+    cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-remove"]').click()
+    cy.get('[data-test="node-trigger"]').click()
     // A service notice, so marketing consent does not decide who is in it.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()

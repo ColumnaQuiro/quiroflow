@@ -41,6 +41,10 @@ describe('Segment trigger', () => {
     cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Fuera', tags: ['otro'] })
 
     cy.visit('/automations/new?kind=broadcast')
+    // A send starts with an empty email; this one builds its own steps.
+    cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-remove"]').click()
+    cy.get('[data-test="node-trigger"]').click()
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
@@ -117,6 +121,10 @@ describe('Segment trigger', () => {
     parked('Descartada', { recallDismissedAt: daysAgo(7) })
 
     cy.visit('/automations/new?kind=broadcast')
+    // A send starts with an empty email; this one builds its own steps.
+    cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-remove"]').click()
+    cy.get('[data-test="node-trigger"]').click()
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
@@ -203,6 +211,10 @@ describe('Segment trigger', () => {
         cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nunca', tags: [tag] })
 
         cy.visit('/automations/new?kind=broadcast')
+        // A send starts with an empty email; this one builds its own steps.
+        cy.get('[data-test^="node-"]').contains('Email').click()
+        cy.get('[data-test="step-remove"]').click()
+        cy.get('[data-test="node-trigger"]').click()
         // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
         cy.get('[data-test="service-toggle"]').click()
         cy.get('[data-test="service-reason-clinic"]').check()
@@ -264,6 +276,10 @@ describe('Segment trigger', () => {
     seen('Mes', 30)
 
     cy.visit('/automations/new?kind=broadcast')
+    // A send starts with an empty email; this one builds its own steps.
+    cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-remove"]').click()
+    cy.get('[data-test="node-trigger"]').click()
     cy.get('[data-test="node-trigger"]').click()
     cy.get('[data-test="segment-daily-limit"]').type('2')
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
@@ -325,6 +341,10 @@ describe('Segment trigger', () => {
     cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Sinplan', tags: [tag] })
 
     cy.visit('/automations/new?kind=broadcast')
+    // A send starts with an empty email; this one builds its own steps.
+    cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-remove"]').click()
+    cy.get('[data-test="node-trigger"]').click()
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()

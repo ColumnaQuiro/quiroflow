@@ -92,7 +92,7 @@ describe('Automation auto-save', () => {
       // What is missing is one click away.
       cy.get('[data-test="save-review"]').click()
       cy.get('[data-test="problems-list"]').should('contain', 'A tag step has no tag')
-      cy.get('[data-cy="confirm-dialog-cancel"]').click()
+      cy.get('[data-test="problems-review"]').click()
 
       // Complete again: it saves, and stays on.
       cy.get('[data-test="tag-input"]').type('nuevo')

@@ -35,6 +35,10 @@ describe('Segments that hold conditions', () => {
     }
 
     cy.visit('/automations/new?kind=broadcast')
+    // A send starts with an empty email; this one builds its own steps.
+    cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-remove"]').click()
+    cy.get('[data-test="node-trigger"]').click()
     conditions()
     cy.get('[data-test="cond-add-all"]').select('tags')
     cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
@@ -74,6 +78,10 @@ describe('Segments that hold conditions', () => {
 
       // A new send copies them back as its own conditions.
       cy.visit('/automations/new?kind=broadcast')
+      // A send starts with an empty email; this one builds its own steps.
+      cy.get('[data-test^="node-"]').contains('Email').click()
+      cy.get('[data-test="step-remove"]').click()
+      cy.get('[data-test="node-trigger"]').click()
       conditions()
       cy.get('[data-test="segment-load"]').click()
       cy.get(`[data-test="audience-load-segment-${id}"]`).click()

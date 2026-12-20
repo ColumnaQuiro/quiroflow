@@ -24,6 +24,10 @@ describe('Scheduling a group send', () => {
 
     // A one-off send opens on its trigger: its date and time, then who.
     cy.visit('/automations/new?kind=broadcast')
+    // A send starts with an empty email; this one builds its own steps.
+    cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-remove"]').click()
+    cy.get('[data-test="node-trigger"]').click()
     cy.get('[data-test="segment-once-scheduled"]').click()
     const day = new Date(Date.now() + 3 * 86_400_000)
     const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`

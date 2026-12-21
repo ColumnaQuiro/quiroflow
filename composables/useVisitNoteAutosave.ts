@@ -28,6 +28,10 @@
 //
 // The caller marks a change with `changed()` (on input). Nothing is saved
 // without one, so loading a note into the box never rewrites it.
+//
+// The write itself, the failure kinds and the retry timing are shared with
+// the app's engine: utils/visitNoteWrites.ts.
+import { nextVisitNoteRetryMs, updateVisitNote, visitNoteFailureKind, VISIT_NOTE_DEBOUNCE_MS, VISIT_NOTE_FIRST_RETRY_MS } from '../utils/visitNoteWrites'
 
 export type VisitNoteAutosaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
 
@@ -36,9 +40,6 @@ export interface AutosavedVisitNote {
   body: string
   created_at: string
 }
-
-const DEBOUNCE_MS = 800
-const MAX_RETRY_MS = 30_000
 
 export function useVisitNoteAutosave(opts: {
   appointmentId: () => string
@@ -65,7 +66,7 @@ export function useVisitNoteAutosave(opts: {
   let dirty = false
   let debounce: ReturnType<typeof setTimeout> | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
-  let retryMs = 2000
+  let retryMs = VISIT_NOTE_FIRST_RETRY_MS
   let chain: Promise<void> = Promise.resolve()
   // Bumped by reset(): a save that started before it must not hand its row
   // to whatever the box holds now (a stale id here once turned a save for one
@@ -87,7 +88,7 @@ export function useVisitNoteAutosave(opts: {
     if (state.value !== 'saving') state.value = 'dirty'
     errorKind.value = null
     clearTimeout(debounce)
-    if (schedule) debounce = setTimeout(() => void save(), DEBOUNCE_MS)
+    if (schedule) debounce = setTimeout(() => void save(), VISIT_NOTE_DEBOUNCE_MS)
     listen()
   }
 
@@ -111,7 +112,7 @@ export function useVisitNoteAutosave(opts: {
     unconfirmedInserts = []
     clearTimeout(debounce)
     clearTimeout(retry)
-    retryMs = 2000
+    retryMs = VISIT_NOTE_FIRST_RETRY_MS
     state.value = opts.noteId.value ? 'saved' : 'idle'
     errorKind.value = null
     savedAt.value = null
@@ -162,15 +163,12 @@ export function useVisitNoteAutosave(opts: {
         }
       }
       if (opts.noteId.value) {
-        const id = opts.noteId.value
-        const { data, error } = await supabase.from('visit_notes').update({ ...extra, body }).eq('id', id).select('id, body, created_at')
-        if (error) throw error
-        row = (data as AutosavedVisitNote[] | null)?.[0] ?? null
+        const updated = await updateVisitNote<AutosavedVisitNote>(supabase, opts.noteId.value, { ...extra, body }, 'id, body, created_at')
+        row = updated.row
         if (!row) {
           // No row changed: deleted elsewhere, or this person may not change
           // it. Deleted means the text becomes a new note again.
-          const { data: still } = await supabase.from('visit_notes').select('id').eq('id', id).maybeSingle()
-          if (!still && gen === generation) {
+          if (updated.gone && gen === generation) {
             opts.noteId.value = null
             dirty = true
             return await saveNow()
@@ -189,7 +187,7 @@ export function useVisitNoteAutosave(opts: {
         created = true
       }
     } catch (err) {
-      errorKind.value = failureKind(err)
+      errorKind.value = visitNoteFailureKind(err)
     }
 
     if (gen !== generation) return
@@ -198,14 +196,14 @@ export function useVisitNoteAutosave(opts: {
       unconfirmedInserts = []
       opts.noteId.value = row.id
       savedAt.value = new Date()
-      retryMs = 2000
+      retryMs = VISIT_NOTE_FIRST_RETRY_MS
       opts.onSaved?.(row, created)
       // Typed more while this was in flight: that part is still to save.
       if (opts.body().trim() !== body) {
         dirty = true
         state.value = 'dirty'
         clearTimeout(debounce)
-        debounce = setTimeout(() => void save(), unmounted ? 0 : DEBOUNCE_MS)
+        debounce = setTimeout(() => void save(), unmounted ? 0 : VISIT_NOTE_DEBOUNCE_MS)
       } else {
         state.value = 'saved'
       }
@@ -220,14 +218,7 @@ export function useVisitNoteAutosave(opts: {
       return
     }
     retry = setTimeout(() => void save(), retryMs)
-    retryMs = Math.min(retryMs * 2, MAX_RETRY_MS)
-  }
-
-  /** Offline, refused by RLS (42501), or anything else. */
-  function failureKind(err: unknown): 'offline' | 'refused' | 'failed' {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline'
-    if ((err as { code?: string } | null)?.code === '42501' || (err as { code?: string } | null)?.code === 'PT423') return 'refused'
-    return 'failed'
+    retryMs = nextVisitNoteRetryMs(retryMs)
   }
 
   /** Text that would be lost if the page went now. */

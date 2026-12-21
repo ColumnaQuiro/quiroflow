@@ -1,4 +1,10 @@
-"""Renders the QuiroFlow exercise catalogue's demonstration videos.
+"""Draws the QuiroFlow exercise catalogue's movements with a flat figure.
+
+The videos the app ships are rendered in 3D from the same exercises.py, by
+scripts/exercise-catalog/3d/ (see its README.md). This flat version takes
+seconds, so it is still the quick way to check a new or changed movement:
+--sheet shows its key poses. Without --sheet it overwrites the shipped files
+with flat drawings.
 
   python3 scripts/exercise-catalog/render.py                 every exercise
   python3 scripts/exercise-catalog/render.py bridge plank    just these

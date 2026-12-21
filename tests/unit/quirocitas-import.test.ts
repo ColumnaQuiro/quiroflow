@@ -308,6 +308,48 @@ describe('quirocitas rows', () => {
     expect(invoiceNotes[0]!.note).toContain('[Factura Quirocitas 13/2026]')
   })
 
+  describe('a bono paid in plazos', () => {
+    // 435 EUR in three plazos of 160 / 160 / 115, two of them paid: Quirocitas
+    // says 320 paid and 115 owed. Each plazo is a cash-ledger row of its own
+    // naming the bono and nothing else.
+    const plazos = (...more: { date: string; card: number; id: string; note?: string }[]) => {
+      const s = snapshot()
+      s.patients[101]!.ficha.bonos[0] = { ...s.patients[101]!.ficha.bonos[0]!, paid: 320, owed: 115 }
+      s.ledger[1]!.date = '01-09-2026'
+      s.ledger[1]!.card = 160
+      for (const m of more) s.ledger.push({ ...s.ledger[1]!, date: m.date, card: m.card, bonoPaymentId: m.id, note: m.note ?? 'Bono 12' })
+      return s
+    }
+    const bonoOf = (s: QuirocitasSnapshot) => {
+      const { payments } = quirocitasLedgerRows(s, quirocitasBonoRows(s, zone).bonoOfSale, zone)
+      return Object.fromEntries(payments.filter((p) => p.ref.startsWith('QC-pay-pb')).map((p) => [p.ref, p.bonoRef]))
+    }
+
+    it('links every plazo after the sale to the bono, not only the sale', () => {
+      expect(bonoOf(plazos({ date: '02-11-2026', card: 160, id: '701' }))).toEqual({
+        'QC-pay-pb700-card': 'QC-bono-900',
+        'QC-pay-pb701-card': 'QC-bono-900',
+      })
+    })
+
+    it('never links more than Quirocitas says was paid for it, nor a row before the sale', () => {
+      expect(bonoOf(plazos(
+        { date: '15-08-2026', card: 160, id: '699' },
+        { date: '02-11-2026', card: 160, id: '701' },
+        { date: '03-12-2026', card: 160, id: '702' },
+      ))).toEqual({
+        'QC-pay-pb699-card': null,
+        'QC-pay-pb700-card': 'QC-bono-900',
+        'QC-pay-pb701-card': 'QC-bono-900',
+        'QC-pay-pb702-card': null,
+      })
+    })
+
+    it('leaves a row naming another bono alone', () => {
+      expect(bonoOf(plazos({ date: '02-11-2026', card: 160, id: '701', note: 'Masaje 1h' }))['QC-pay-pb701-card']).toBeNull()
+    })
+  })
+
   it('brings a refund in as a negative payment on the patient, tied to no visit or bono', () => {
     const s = snapshot()
     s.ledger[1]!.card = 450

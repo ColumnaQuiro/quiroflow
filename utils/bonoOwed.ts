@@ -99,12 +99,13 @@ export const BONO_PAYMENTS_EMBED =
  * brings in reads its imported payments off twice. The home widget restates
  * this in SQL (get_home_widget, bonos_owed_cents).
  */
-export const IMPORTED_PAYMENT_PREFIXES = ['phpay-', 'QC-pay-'] as const
+// A pattern rather than a two-string list, which the i18n extractor would
+// read as a t(en, es) pair.
+const IMPORTED_PAYMENT_REFERENCE = /^(?:phpay-|QC-pay-)/
 
 /** A payment that came across from another system rather than one taken here. */
 export function wasImportedPayment(payment: { external_reference: string | null }): boolean {
-  const ref = payment.external_reference
-  return !!ref && IMPORTED_PAYMENT_PREFIXES.some((p) => ref.startsWith(p))
+  return IMPORTED_PAYMENT_REFERENCE.test(payment.external_reference ?? '')
 }
 
 export function bonoOwedCents(input: BonoOwedInput): number {

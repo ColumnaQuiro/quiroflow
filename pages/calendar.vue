@@ -3908,7 +3908,7 @@ const rangeIncludesToday = computed(() => {
 // The toolbar's print icon, or Ctrl+P, prints what is on screen under the same
 // clinic and practitioner: a day as a sheet per practitioner (A), a week as
 // one sheet with a row per practitioner (E). A month has no sheet, and the
-// phone has no toolbar. CalendarPrintSheets is mounted only while printing,
+// phone has no toolbar. PrintCalendarSheets (components/print) is mounted only while printing,
 // from what this page has already read: no request of its own.
 const printMode = computed<'day' | 'week' | null>(() => {
   if (isPhone.value) return null
@@ -4244,7 +4244,7 @@ function showNowLineOn(day: Date) {
       @new-class="newClassOpen = true"
       @cash-shift="cashShiftOpen = true"
     />
-    <CalendarPrintSheets
+    <PrintCalendarSheets
       v-if="printing && printMode"
       :mode="printMode"
       :days="printDays"

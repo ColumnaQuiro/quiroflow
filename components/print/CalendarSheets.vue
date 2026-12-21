@@ -8,6 +8,11 @@
 // only thing there: the print rules below hide every other child of <body>,
 // the app included, and lift the app's fixed height so a long day runs onto a
 // second page instead of being cut at the first. On screen it never shows.
+//
+// Its colours are literals, not theme tokens, and that is why it lives here
+// and not under components/calendar (which check:theme-tokens keeps to
+// tokens): paper is white whatever the theme, and the dark palette's tokens
+// would print light grey ink on it.
 import { formatTime } from '~/utils/billing'
 import { formatMoney } from '~/utils/money'
 import { uiLocaleTag } from '~/utils/uiLanguage'

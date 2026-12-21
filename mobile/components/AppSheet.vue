@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The app's bottom sheet: dims the screen, rises from the bottom on a phone,
 // sits centred as a card on a tablet, closes on the backdrop and on a drag
-// down (v-sheet-drag), and carries the grab handle. Twenty-one sheets wrote
+// down (v-sheet-drag), and carries the grab handle. Twenty-two sheets wrote
 // this by hand, with the same classes copied into each, and drifted apart a
 // little (three scrim strengths, four gaps under the handle). A sheet that is
 // built differently on purpose says why with `app-sheet-ok:`; see

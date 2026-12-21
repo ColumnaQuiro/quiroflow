@@ -12,6 +12,22 @@ function weekAhead() {
   wed.setDate(wed.getDate() + 2)
   return { mon, wed: madridDate(wed) }
 }
+/**
+ * The same days, but in this year: the people list counts this year's
+ * holiday, and late in December the week after next is already January.
+ * Then it is this week's Monday and Wednesday instead.
+ */
+function weekThisYear() {
+  const { mon, wed } = weekAhead()
+  const year = madridDate(new Date()).slice(0, 4)
+  if (mon.slice(0, 4) === year && wed.slice(0, 4) === year) return { mon, wed }
+  const back = (day: string) => {
+    const d = new Date(`${day}T12:00:00Z`)
+    d.setUTCDate(d.getUTCDate() - 14)
+    return d.toISOString().slice(0, 10)
+  }
+  return { mon: back(mon), wed: back(wed) }
+}
 
 describe('Personal', () => {
   function clinicWithTwo() {
@@ -34,7 +50,7 @@ describe('Personal', () => {
 
   it('shows the team, and an owner decides a request from its cell in the year view', () => {
     clinicWithTwo().then(({ account, lucia }) => {
-      const { mon, wed } = weekAhead()
+      const { mon, wed } = weekThisYear()
       cy.task('db:insertRows', { table: 'staff_absences', rows: [{ account_id: account.accountId, team_member_id: lucia.id, kind: 'vacation', starts_on: mon, ends_on: wed, status: 'pending' }] })
 
       cy.login(account.email, account.password)

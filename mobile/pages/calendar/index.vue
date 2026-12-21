@@ -384,7 +384,7 @@ async function load(quiet = false) {
     supabase.from('class_sessions').select('id, starts_at, ends_at, practitioner_id, room_id, appointment_type_id, capacity, appointment_types(name, color)').eq('clinic_id', clinicId).is('cancelled_at', null).lt('starts_at', to).gt('ends_at', from),
     // One-off days around today (shift_days): an extra Friday is a working
     // day, as on the web calendar. If it fails, their usual week.
-    needStatic ? supabase.from('shift_days').select('team_member_id, day, ranges').gte('day', clinicDaysAgo(120)) : none,
+    needStatic ? supabase.from('shift_days').select('team_member_id, day, ranges, like_weekday').gte('day', clinicDaysAgo(120)) : none,
     // Each practitioner's own price for a type, for "Cobrar 45 €" on the
     // unprocessed list (the checkout itself reads its own).
     needStatic ? supabase.from('appointment_type_overrides').select('appointment_type_id, team_member_id, price_cents') : none,

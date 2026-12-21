@@ -9994,6 +9994,7 @@ export type Database = {
         Row: {
           account_id: string
           day: string
+          like_weekday: string | null
           ranges: Json
           team_member_id: string
           updated_at: string
@@ -10001,6 +10002,7 @@ export type Database = {
         Insert: {
           account_id: string
           day: string
+          like_weekday?: string | null
           ranges?: Json
           team_member_id: string
           updated_at?: string
@@ -10008,6 +10010,7 @@ export type Database = {
         Update: {
           account_id?: string
           day?: string
+          like_weekday?: string | null
           ranges?: Json
           team_member_id?: string
           updated_at?: string

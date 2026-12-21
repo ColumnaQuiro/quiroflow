@@ -243,71 +243,68 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
       <span class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-normal text-surface shadow-popover" data-cy="waitlist-notice">{{ notice }}</span>
     </div>
 
-    <div v-if="addOpen" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="waitlist-add-sheet" v-backdrop-close="() => { addOpen = false }">
-      <form v-sheet-drag="() => (addOpen = false)" class="flex max-h-[92%] w-full flex-col gap-3 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[460px] md:rounded-[18px] md:pt-5" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)" role="dialog" aria-modal="true" :aria-label="t('Add to the waitlist', 'Añadir a la lista de espera')" @submit.prevent="add">
-        <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-        <p class="text-[17px] font-semibold text-ink-900">{{ t('Add to the waitlist', 'Añadir a la lista de espera') }}</p>
+    <AppSheet v-if="addOpen" as="form" :width="460" cy="waitlist-add-sheet" :label="t('Add to the waitlist', 'Añadir a la lista de espera')" @close="addOpen = false" @submit.prevent="add">
+      <p class="text-[17px] font-semibold text-ink-900">{{ t('Add to the waitlist', 'Añadir a la lista de espera') }}</p>
 
-        <div class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('Patient', 'Paciente') }}
-          <div v-if="picked" class="flex h-11 items-center justify-between rounded-ctl border-[1.5px] border-brand bg-brand-tint px-3">
-            <span class="truncate text-[15px] font-normal text-ink-900" data-cy="waitlist-picked">{{ picked.first_name }} {{ picked.last_name }}</span>
-            <button type="button" class="text-[13px] font-normal text-brand-text" @click="picked = null">{{ t('Change', 'Cambiar') }}</button>
-          </div>
-          <template v-else>
-            <input v-model="query" type="search" name="search" data-1p-ignore data-lpignore="true" autocomplete="off" :placeholder="t('Search by name…', 'Busca por nombre…')" :class="field" data-cy="waitlist-search" />
-            <div v-if="query.trim()" class="max-h-56 divide-y divide-line-row overflow-y-auto rounded-ctl border border-line">
-              <button v-for="p in results" :key="p.id" type="button" class="flex min-h-11 w-full items-center px-3 text-left text-[14.5px] font-normal text-ink-900" data-cy="waitlist-result" @click="pick(p)">{{ p.first_name }} {{ p.last_name }}</button>
-              <p v-if="!results.length && !searching" class="px-3 py-2.5 text-[13px] font-normal text-ink-faint">{{ t('No matches', 'Sin resultados') }}</p>
-            </div>
-          </template>
+      <div class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+        {{ t('Patient', 'Paciente') }}
+        <div v-if="picked" class="flex h-11 items-center justify-between rounded-ctl border-[1.5px] border-brand bg-brand-tint px-3">
+          <span class="truncate text-[15px] font-normal text-ink-900" data-cy="waitlist-picked">{{ picked.first_name }} {{ picked.last_name }}</span>
+          <button type="button" class="text-[13px] font-normal text-brand-text" @click="picked = null">{{ t('Change', 'Cambiar') }}</button>
         </div>
+        <template v-else>
+          <input v-model="query" type="search" name="search" data-1p-ignore data-lpignore="true" autocomplete="off" :placeholder="t('Search by name…', 'Busca por nombre…')" :class="field" data-cy="waitlist-search" />
+          <div v-if="query.trim()" class="max-h-56 divide-y divide-line-row overflow-y-auto rounded-ctl border border-line">
+            <button v-for="p in results" :key="p.id" type="button" class="flex min-h-11 w-full items-center px-3 text-left text-[14.5px] font-normal text-ink-900" data-cy="waitlist-result" @click="pick(p)">{{ p.first_name }} {{ p.last_name }}</button>
+            <p v-if="!results.length && !searching" class="px-3 py-2.5 text-[13px] font-normal text-ink-faint">{{ t('No matches', 'Sin resultados') }}</p>
+          </div>
+        </template>
+      </div>
 
-        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('Appointment type', 'Tipo de cita') }}
-          <select v-model="typeId" :class="field" class="px-2.5" data-cy="waitlist-type">
-            <option value="">{{ t('Any type', 'Cualquier tipo') }}</option>
-            <option v-for="a in types" :key="a.id" :value="a.id">{{ a.name }}</option>
-          </select>
-        </label>
-        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('Practitioner', 'Profesional') }}
-          <select v-model="practitionerId" :class="field" class="px-2.5" data-cy="waitlist-practitioner">
-            <option value="">{{ t('Any practitioner', 'Cualquier profesional') }}</option>
-            <option v-for="m in team" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-          </select>
-        </label>
-        <div class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted" data-cy="waitlist-time">
-          <span id="waitlist-time-label">{{ t('When they can come', 'Cuándo puede venir') }}</span>
-          <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="waitlist-time-label">
-            <label
-              v-for="o in timeOptions"
-              :key="o.key"
-              class="flex h-11 cursor-pointer items-center justify-center rounded-ctl px-1.5 text-center text-[14px] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand"
-              :class="timeMode === o.key ? 'border-[1.5px] border-brand bg-brand-tint text-brand-text' : 'border border-line-control bg-surface text-ink-900'"
-              :data-cy="`waitlist-time-${o.key}`"
-            >
-              <input v-model="timeMode" type="radio" :value="o.key" class="sr-only" />
-              {{ o.label }}
-            </label>
-          </div>
-          <input v-if="timeMode === 'at'" v-model="timeFrom" type="time" step="300" :aria-label="t('Time', 'Hora')" :class="field" class="mt-1" data-cy="waitlist-time-at-input" />
-          <div v-else-if="timeMode === 'between'" class="mt-1 flex items-center gap-2">
-            <input v-model="timeFrom" type="time" step="300" :aria-label="t('From', 'Desde')" :class="field" class="min-w-0 flex-1" data-cy="waitlist-time-from" />
-            <span class="shrink-0 text-[14px] text-ink-muted">{{ t('and', 'y') }}</span>
-            <input v-model="timeTo" type="time" step="300" :aria-label="t('To', 'Hasta')" :class="field" class="min-w-0 flex-1" data-cy="waitlist-time-to" />
-          </div>
-          <span v-if="timeMode === 'at'" class="text-[12px] leading-snug">{{ t('Only a slot starting exactly at this time is offered to them.', 'Solo se le ofrece un hueco que empiece justo a esa hora.') }}</span>
-          <span v-else-if="timeMode === 'between'" class="text-[12px] leading-snug">{{ t('The whole visit has to fit: it starts at or after the first time and is over by the second.', 'La cita entera tiene que caber: empieza a partir de la primera hora y termina como tarde a la segunda.') }}</span>
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+        {{ t('Appointment type', 'Tipo de cita') }}
+        <select v-model="typeId" :class="field" class="px-2.5" data-cy="waitlist-type">
+          <option value="">{{ t('Any type', 'Cualquier tipo') }}</option>
+          <option v-for="a in types" :key="a.id" :value="a.id">{{ a.name }}</option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+        {{ t('Practitioner', 'Profesional') }}
+        <select v-model="practitionerId" :class="field" class="px-2.5" data-cy="waitlist-practitioner">
+          <option value="">{{ t('Any practitioner', 'Cualquier profesional') }}</option>
+          <option v-for="m in team" :key="m.id" :value="m.id">{{ m.full_name }}</option>
+        </select>
+      </label>
+      <div class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted" data-cy="waitlist-time">
+        <span id="waitlist-time-label">{{ t('When they can come', 'Cuándo puede venir') }}</span>
+        <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="waitlist-time-label">
+          <label
+            v-for="o in timeOptions"
+            :key="o.key"
+            class="flex h-11 cursor-pointer items-center justify-center rounded-ctl px-1.5 text-center text-[14px] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand"
+            :class="timeMode === o.key ? 'border-[1.5px] border-brand bg-brand-tint text-brand-text' : 'border border-line-control bg-surface text-ink-900'"
+            :data-cy="`waitlist-time-${o.key}`"
+          >
+            <input v-model="timeMode" type="radio" :value="o.key" class="sr-only" />
+            {{ o.label }}
+          </label>
         </div>
-        <p class="text-[12px] leading-snug text-ink-muted">{{ t('When a matching visit is cancelled, they are offered the slot automatically (oldest entry first), with a link to claim it.', 'Cuando se cancela una cita que encaja, se le ofrece el hueco automáticamente (por orden de antigüedad), con un enlace para reservarlo.') }}</p>
+        <input v-if="timeMode === 'at'" v-model="timeFrom" type="time" step="300" :aria-label="t('Time', 'Hora')" :class="field" class="mt-1" data-cy="waitlist-time-at-input" />
+        <div v-else-if="timeMode === 'between'" class="mt-1 flex items-center gap-2">
+          <input v-model="timeFrom" type="time" step="300" :aria-label="t('From', 'Desde')" :class="field" class="min-w-0 flex-1" data-cy="waitlist-time-from" />
+          <span class="shrink-0 text-[14px] text-ink-muted">{{ t('and', 'y') }}</span>
+          <input v-model="timeTo" type="time" step="300" :aria-label="t('To', 'Hasta')" :class="field" class="min-w-0 flex-1" data-cy="waitlist-time-to" />
+        </div>
+        <span v-if="timeMode === 'at'" class="text-[12px] leading-snug">{{ t('Only a slot starting exactly at this time is offered to them.', 'Solo se le ofrece un hueco que empiece justo a esa hora.') }}</span>
+        <span v-else-if="timeMode === 'between'" class="text-[12px] leading-snug">{{ t('The whole visit has to fit: it starts at or after the first time and is over by the second.', 'La cita entera tiene que caber: empieza a partir de la primera hora y termina como tarde a la segunda.') }}</span>
+      </div>
+      <p class="text-[12px] leading-snug text-ink-muted">{{ t('When a matching visit is cancelled, they are offered the slot automatically (oldest entry first), with a link to claim it.', 'Cuando se cancela una cita que encaja, se le ofrece el hueco automáticamente (por orden de antigüedad), con un enlace para reservarlo.') }}</p>
 
-        <p v-if="addError" role="alert" class="text-[13px] text-danger-text">{{ addError }}</p>
-        <AppButton variant="primary" type="submit" :disabled="saving || !picked" data-cy="waitlist-save">
-          {{ saving ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}
-        </AppButton>
-        <AppButton variant="quiet" @click="addOpen = false">{{ t('Cancel', 'Cancelar') }}</AppButton>
-      </form>
-    </div>
+      <p v-if="addError" role="alert" class="text-[13px] text-danger-text">{{ addError }}</p>
+      <AppButton variant="primary" type="submit" :disabled="saving || !picked" data-cy="waitlist-save">
+        {{ saving ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}
+      </AppButton>
+      <AppButton variant="quiet" @click="addOpen = false">{{ t('Cancel', 'Cancelar') }}</AppButton>
+    </AppSheet>
   </div>
 </template>

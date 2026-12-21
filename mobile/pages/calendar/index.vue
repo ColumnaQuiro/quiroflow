@@ -1716,30 +1716,27 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       @close="cancelFor = null"
     />
     <!-- The filter's sheet: the day's counters, one at a time. "No vino" is in the gear's «Qué citas se ven» since 14 Dec, as on the web. -->
-    <div v-if="filterOpen" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="agenda-filter-sheet" v-backdrop-close="() => (filterOpen = false)">
-      <div class="rounded-t-[22px] bg-surface pb-[max(env(safe-area-inset-bottom),1rem)] pt-2 md:w-[400px] md:rounded-[18px]" role="dialog" :aria-label="t('Filter visits', 'Filtrar citas')">
-        <div class="mx-auto mb-1 h-1 w-[38px] rounded-full bg-line-control md:hidden" />
-        <p class="px-4 pb-2 pt-1 text-[17px] font-semibold text-ink-900">{{ t('Filter visits', 'Filtrar citas') }}</p>
-        <button type="button" role="menuitemradio" :aria-checked="!counterFilter" class="flex min-h-12 w-full items-center gap-3 border-b border-line-row px-4 text-left text-[14.5px]" :class="!counterFilter ? 'text-brand-text' : 'text-ink-900'" data-cy="agenda-filter-all" @click="pickCounter(null)">
-          <span class="flex-1">{{ t('All visits', 'Todas las citas') }}</span>
-          <span class="tabular-nums text-[13px] text-ink-muted">{{ dayVisits.length }}</span>
-        </button>
-        <button
-          v-for="c in counters"
-          :key="c.key"
-          type="button"
-          role="menuitemradio"
-          :aria-checked="counterFilter === c.key"
-          class="flex min-h-12 w-full items-center gap-3 border-b border-line-row px-4 text-left text-[14.5px]"
-          :class="counterFilter === c.key ? 'bg-brand-tint text-brand-text' : 'text-ink-900'"
-          :data-cy="`agenda-counter-${c.key}`"
-          @click="pickCounter(c.key)"
-        >
-          <span class="flex-1">{{ c.label }}</span>
-          <span class="tabular-nums text-[13px]" :class="counterFilter === c.key ? '' : 'text-ink-muted'">{{ c.n }}</span>
-        </button>
-      </div>
-    </div>
+    <AppSheet v-if="filterOpen" framed :width="400" cy="agenda-filter-sheet" class="pb-[max(env(safe-area-inset-bottom),1rem)]" :label="t('Filter visits', 'Filtrar citas')" @close="filterOpen = false">
+      <p class="px-4 pb-2 pt-1 text-[17px] font-semibold text-ink-900">{{ t('Filter visits', 'Filtrar citas') }}</p>
+      <button type="button" role="menuitemradio" :aria-checked="!counterFilter" class="flex min-h-12 w-full items-center gap-3 border-b border-line-row px-4 text-left text-[14.5px]" :class="!counterFilter ? 'text-brand-text' : 'text-ink-900'" data-cy="agenda-filter-all" @click="pickCounter(null)">
+        <span class="flex-1">{{ t('All visits', 'Todas las citas') }}</span>
+        <span class="tabular-nums text-[13px] text-ink-muted">{{ dayVisits.length }}</span>
+      </button>
+      <button
+        v-for="c in counters"
+        :key="c.key"
+        type="button"
+        role="menuitemradio"
+        :aria-checked="counterFilter === c.key"
+        class="flex min-h-12 w-full items-center gap-3 border-b border-line-row px-4 text-left text-[14.5px]"
+        :class="counterFilter === c.key ? 'bg-brand-tint text-brand-text' : 'text-ink-900'"
+        :data-cy="`agenda-counter-${c.key}`"
+        @click="pickCounter(c.key)"
+      >
+        <span class="flex-1">{{ c.label }}</span>
+        <span class="tabular-nums text-[13px]" :class="counterFilter === c.key ? '' : 'text-ink-muted'">{{ c.n }}</span>
+      </button>
+    </AppSheet>
     <!-- "Sin procesar" (design E2): the day's unprocessed visits, highlighted
          on the timeline and processed from here -- each button charges it as
          its checkout would ("Con bono", "Cobrar 45 €"), which marks that the

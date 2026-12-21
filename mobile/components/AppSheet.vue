@@ -1,8 +1,11 @@
 <script setup lang="ts">
 // The app's bottom sheet: dims the screen, rises from the bottom on a phone,
 // sits centred as a card on a tablet, closes on the backdrop and on a drag
-// down (v-sheet-drag), and carries the grab handle. Fifteen sheets wrote this
-// by hand, with the same classes copied into each.
+// down (v-sheet-drag), and carries the grab handle. Twenty-one sheets wrote
+// this by hand, with the same classes copied into each, and drifted apart a
+// little (three scrim strengths, four gaps under the handle). A sheet that is
+// built differently on purpose says why with `app-sheet-ok:`; see
+// scripts/check-ui-primitives.mjs.
 //
 // Two shapes:
 // - default: the sheet itself pads and scrolls; its content is a column with
@@ -23,10 +26,10 @@ const props = withDefaults(
   defineProps<{
     label: string
     /** The card's width on a tablet; on a phone it is the whole width. */
-    width?: 440 | 460 | 480 | 500 | 520
+    width?: 400 | 420 | 440 | 460 | 480 | 500 | 520 | 640
     framed?: boolean
     tall?: boolean
-    gap?: '3' | '3.5'
+    gap?: '1' | '3' | '3.5'
     /** Above another sheet (z-60 rather than 50). */
     stacked?: boolean
     /** Keeps the edge swipe from going back while it is open. */
@@ -40,19 +43,23 @@ defineOptions({ inheritAttrs: false })
 const emit = defineEmits<{ close: [] }>()
 
 const WIDTH = {
+  400: 'md:max-w-[400px]',
+  420: 'md:max-w-[420px]',
   440: 'md:max-w-[440px]',
   460: 'md:max-w-[460px]',
   480: 'md:max-w-[480px]',
   500: 'md:max-w-[500px]',
   520: 'md:max-w-[520px]',
+  640: 'md:max-w-[640px]',
 } as const
+const GAP = { '1': 'gap-1', '3': 'gap-3', '3.5': 'gap-3.5' } as const
 
 const panelClass = computed(() => [
   'flex w-full flex-col rounded-t-[22px] bg-surface shadow-popover md:rounded-[18px]',
   WIDTH[props.width],
   props.framed
     ? ['overflow-hidden', props.tall ? 'h-[92%] md:h-[88%]' : 'max-h-[calc(100%-24px)] md:max-h-[88%]']
-    : ['max-h-[92%] overflow-y-auto px-4 pt-2.5 md:pt-5', props.gap === '3.5' ? 'gap-3.5' : 'gap-3'],
+    : ['max-h-[92%] overflow-y-auto px-4 pt-2.5 md:pt-5', GAP[props.gap]],
 ])
 const close = () => emit('close')
 </script>

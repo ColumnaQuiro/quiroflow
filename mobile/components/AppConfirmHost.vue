@@ -6,6 +6,7 @@ const t = useT()
 </script>
 
 <template>
+  <!-- app-sheet-ok: an alert, not a sheet: no handle, it asks and closes -->
   <div v-if="current" class="fixed inset-0 z-[60] flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="app-confirm" v-backdrop-close="() => answer(false)">
     <div
       v-sheet-drag="() => answer(false)"

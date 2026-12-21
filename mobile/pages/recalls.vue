@@ -400,27 +400,24 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
     </div>
 
     <!-- More: log a call, book, snooze, dismiss; and, back from a call, how it went -->
-    <div v-if="menuFor || calledFor" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="recall-sheet" v-backdrop-close="() => { menuFor = null; calledFor = null }">
-      <div v-sheet-drag="() => { menuFor = null; calledFor = null }" class="flex max-h-[92%] w-full flex-col gap-1 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[440px] md:rounded-[18px] md:pt-5" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)" role="dialog" aria-modal="true" :aria-label="nameOf((menuFor ?? calledFor)!)">
-        <div class="mx-auto mb-1.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-        <p class="px-1 text-[16px] font-semibold text-ink-900">{{ nameOf((menuFor ?? calledFor)!) }}</p>
-        <p class="px-1 pb-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ calledFor ? t('How did the call go?', '¿Cómo ha ido la llamada?') : t('Log a call', 'Registrar llamada') }}</p>
-        <div class="grid grid-cols-1 gap-1.5">
-          <button v-for="a in (['called_no_answer', 'called_left_message', 'booked'] as const)" :key="a" type="button" class="flex min-h-11 items-center rounded-ctl border border-line-control px-3.5 text-left text-[14px] text-ink-900 disabled:opacity-50" :disabled="busy" :data-cy="`recall-log-${a}`" @click="logCall((menuFor ?? calledFor)!, a)">
-            {{ t(ACTIONS[a][0], ACTIONS[a][1]) }}
-          </button>
-        </div>
-        <template v-if="menuFor">
-          <AppButton variant="primary" v-if="canBook" :to="`/patients/${menuFor.patient_id}?book=1`" class="mt-2" data-cy="recall-book">{{ t('Book a visit', 'Reservar cita') }}</AppButton>
-          <p class="px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Snooze', 'Posponer') }}</p>
-          <div class="grid grid-cols-4 gap-1.5">
-            <button v-for="s in SNOOZES" :key="s.days" type="button" class="h-11 rounded-card border border-line-control text-[13px] font-normal text-ink-700 disabled:opacity-50" :disabled="busy" :data-cy="`recall-snooze-${s.days}`" @click="snooze(menuFor, s.days)">{{ s.label }}</button>
-          </div>
-          <AppButton variant="danger" class="mt-3" data-cy="recall-dismiss" @click="dismiss(menuFor)">{{ t('Dismiss from recalls', 'Descartar de recordatorios') }}</AppButton>
-        </template>
-        <AppButton variant="quiet" @click="menuFor = null; calledFor = null">{{ calledFor ? t('Not now', 'Ahora no') : t('Close', 'Cerrar') }}</AppButton>
+    <AppSheet v-if="menuFor || calledFor" :width="440" gap="1" cy="recall-sheet" :label="nameOf((menuFor ?? calledFor)!)" @close="menuFor = null; calledFor = null">
+      <p class="px-1 text-[16px] font-semibold text-ink-900">{{ nameOf((menuFor ?? calledFor)!) }}</p>
+      <p class="px-1 pb-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ calledFor ? t('How did the call go?', '¿Cómo ha ido la llamada?') : t('Log a call', 'Registrar llamada') }}</p>
+      <div class="grid grid-cols-1 gap-1.5">
+        <button v-for="a in (['called_no_answer', 'called_left_message', 'booked'] as const)" :key="a" type="button" class="flex min-h-11 items-center rounded-ctl border border-line-control px-3.5 text-left text-[14px] text-ink-900 disabled:opacity-50" :disabled="busy" :data-cy="`recall-log-${a}`" @click="logCall((menuFor ?? calledFor)!, a)">
+          {{ t(ACTIONS[a][0], ACTIONS[a][1]) }}
+        </button>
       </div>
-    </div>
+      <template v-if="menuFor">
+        <AppButton variant="primary" v-if="canBook" :to="`/patients/${menuFor.patient_id}?book=1`" class="mt-2" data-cy="recall-book">{{ t('Book a visit', 'Reservar cita') }}</AppButton>
+        <p class="px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Snooze', 'Posponer') }}</p>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button v-for="s in SNOOZES" :key="s.days" type="button" class="h-11 rounded-card border border-line-control text-[13px] font-normal text-ink-700 disabled:opacity-50" :disabled="busy" :data-cy="`recall-snooze-${s.days}`" @click="snooze(menuFor, s.days)">{{ s.label }}</button>
+        </div>
+        <AppButton variant="danger" class="mt-3" data-cy="recall-dismiss" @click="dismiss(menuFor)">{{ t('Dismiss from recalls', 'Descartar de recordatorios') }}</AppButton>
+      </template>
+      <AppButton variant="quiet" @click="menuFor = null; calledFor = null">{{ calledFor ? t('Not now', 'Ahora no') : t('Close', 'Cerrar') }}</AppButton>
+    </AppSheet>
 
     <WhatsAppTemplateSheet
       v-if="sendingTo"

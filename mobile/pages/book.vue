@@ -3,6 +3,7 @@
 // pages/book/[slug].vue (the public/anonymous flow), but backed by
 // get_patient_booking_info/create_patient_booking, which resolve the patient
 // via auth.uid() server-side and skip contact capture entirely.
+import { blockedRangesFor, readBookingBlockedTimes, readBookingBusyTimes, readOnlineBookingMinNotice, readPractitionerDayHours, readPractitionerLocationHours, readTypeBookingWindows, type LocationHoursRow, type PractitionerDayHoursRow } from '../../utils/bookingAvailability'
 
 interface BookingClinic {
   id: string
@@ -106,11 +107,11 @@ const teamMemberId = ref('')
 
 // The week per location of whoever works at more than one clinic
 // (get_practitioner_location_hours). Empty for everybody else.
-const locationHours = ref<{ team_member_id: string; clinic_id: string; business_hours: Record<string, [string, string][]> | null }[]>([])
+const locationHours = ref<LocationHoursRow[]>([])
 // Practitioners' one-off days from today on (get_practitioner_day_hours): an
 // extra Friday is offered, a day off is not, as assert_booking_slot_open
 // judges them.
-const dayHours = ref<{ team_member_id: string; day: string; ranges: [string, string][]; like_weekday?: string | null }[]>([])
+const dayHours = ref<PractitionerDayHoursRow[]>([])
 // The times each type can be booked online, for the types that have them
 // (get_appointment_type_booking_windows); a move reads its own type's. Either
 // way they narrow the practitioner's hours to the times the type is offered,
@@ -220,37 +221,26 @@ onMounted(async () => {
 // before, and assert_booking_slot_open still refuses a time they are not there.
 async function loadLocationHours(parsed: BookingInfo) {
   const shared = parsed.team_members.filter((m) => m.clinic_ids.length > 1).map((m) => m.id)
-  if (!shared.length) return
-  const { data } = await supabase.rpc('get_practitioner_location_hours' as never, { p_team_member_ids: shared } as never)
-  locationHours.value = (data as unknown as typeof locationHours.value | null) ?? []
+  locationHours.value = await readPractitionerLocationHours(supabase, shared)
 }
 
 // If this fails (or the database predates 20261125125008) the app offers their
 // usual week, and assert_booking_slot_open still refuses a day they took off.
 async function loadDayHours(parsed: BookingInfo) {
-  const ids = parsed.team_members.map((m) => m.id)
-  if (!ids.length) return
-  const from = clinicDaysAgo(1)
-  const to = clinicDaysAgo(-400)
-  const { data } = await supabase.rpc('get_practitioner_day_hours' as never, { p_team_member_ids: ids, p_from: from, p_to: to } as never)
-  dayHours.value = (data as unknown as typeof dayHours.value | null) ?? []
+  dayHours.value = await readPractitionerDayHours(supabase, parsed.team_members.map((m) => m.id), clinicDaysAgo(1), clinicDaysAgo(-400))
 }
 
 // If this fails (or the database predates 20261122184746) every free time is
 // offered as before, and create_patient_booking refuses one outside a window.
 async function loadTypeWindows(parsed: BookingInfo) {
-  const ids = parsed.appointment_types.map((t) => t.id)
-  if (!ids.length) return
-  const { data } = await supabase.rpc('get_appointment_type_booking_windows', { p_type_ids: ids })
-  typeWindows.value = Object.fromEntries((data ?? []).map((r) => [r.appointment_type_id, r.online_booking_windows as OnlineBookingWindows]))
+  typeWindows.value = await readTypeBookingWindows(supabase, parsed.appointment_types.map((t) => t.id))
 }
 
 // If this fails (or the database predates 20261123101508) the soonest free
 // time is offered as before, and the booking functions refuse one inside the
 // notice.
 async function loadMinNotice(parsed: BookingInfo) {
-  const { data } = await supabase.rpc('get_online_booking_min_notice' as never, { p_clinic_id: parsed.clinics[0].id } as never)
-  minNoticeHours.value = typeof data === 'number' ? data : 0
+  minNoticeHours.value = await readOnlineBookingMinNotice(supabase, parsed.clinics[0].id)
 }
 
 function onClinicChange() {
@@ -375,25 +365,19 @@ async function selectDate(day: { date: Date; bookable: boolean }) {
   // outside it when the two zones differ.
   const from = new Date(day.date.getTime() - 86400000).toISOString()
   const to = new Date(day.date.getTime() + 2 * 86400000).toISOString()
-  const [{ data, error: busyError }, { data: blocked, error: blockedError }] = await Promise.all([
-    // For the type being booked: a visit of it with a place left at its start
-    // (appointment_types.places_per_slot) can be joined there.
-    supabase.rpc('get_booking_busy_times_for_type', {
-      p_clinic_id: clinicId.value,
-      p_team_member_id: teamMemberId.value,
-      p_from: from,
-      p_to: to,
-      p_appointment_type_id: appointmentTypeId.value,
-    }),
-    // Closures and time blocked off, which the app never asked for: a bank
-    // holiday or a practitioner's afternoon off was offered like any other.
-    // One naming nobody closes the clinic for everyone, as on the web page.
-    supabase.rpc('get_booking_blocked_times', { p_clinic_id: clinicId.value, p_from: from, p_to: to }),
+  // utils/bookingAvailability, the same reads as the web page. The type being
+  // booked matters: a visit of it with a place left at its start
+  // (appointment_types.places_per_slot) can be joined there. Closures and
+  // time blocked off count too: a bank holiday or a practitioner's afternoon
+  // off was once offered like any other.
+  const [busy, blocked] = await Promise.all([
+    readBookingBusyTimes(supabase, { clinicId: clinicId.value, teamMemberId: teamMemberId.value, appointmentTypeId: appointmentTypeId.value, from, to }),
+    readBookingBlockedTimes(supabase, clinicId.value, from, to),
   ])
   if (mine !== slotsRun) return
   // A failed read is not a free day: with no busy times every slot looked
   // open, and the patient only learned otherwise at the last step.
-  if (busyError || blockedError) {
+  if (busy.failed || blocked.failed) {
     busyRanges.value = []
     slotsError.value = true
     slotsLoading.value = false
@@ -401,12 +385,10 @@ async function selectDate(day: { date: Date; bookable: boolean }) {
   }
   // The appointment being moved is busy time on this practitioner's
   // calendar, but not in its own way: reschedule_patient_appointment skips it.
-  const appointments = ((data as { starts_at: string; ends_at: string; joinable: boolean }[]) ?? []).filter(
+  const appointments = busy.rows.filter(
     (b) => !rescheduleTarget.value || new Date(b.starts_at).getTime() !== new Date(rescheduleTarget.value.starts_at).getTime() || new Date(b.ends_at).getTime() !== new Date(rescheduleTarget.value.ends_at).getTime(),
   )
-  const blocks = ((blocked as { starts_at: string; ends_at: string; practitioner_id: string | null }[]) ?? []).filter(
-    (b) => b.practitioner_id === null || b.practitioner_id === teamMemberId.value,
-  )
+  const blocks = blockedRangesFor(blocked.rows, teamMemberId.value)
   busyRanges.value = [...appointments, ...blocks]
   slotsLoading.value = false
 }

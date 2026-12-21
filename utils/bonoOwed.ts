@@ -9,11 +9,14 @@
 //
 // There are two ways a bono records what it costs, and the rule differs:
 //
-//  - MIGRATED from PracticeHub (external_reference set). owed_cents is
-//    PracticeHub's own outstanding figure, already net of everything paid
-//    over there -- including payments that came across into this ledger. So
-//    only money taken on THIS side comes off it; subtracting an imported
-//    payment as well would clear a debt that is real.
+//  - MIGRATED from PracticeHub or Quirocitas (external_reference set).
+//    owed_cents is the old system's own outstanding figure, already net of
+//    everything paid over there -- including payments that came across into
+//    this ledger. So only money taken on THIS side comes off it; subtracting
+//    an imported payment as well would clear a debt that is real. Until
+//    21 Dec 2026 only PracticeHub's payments were recognised as imported, so
+//    every Quirocitas bono had its first plazo taken off a second time: one
+//    clinic's open bonos read 7,831 EUR owed where Quirocitas said 24,152.
 //
 //  - SOLD here. owed_cents is the full price and every payment against the
 //    bono comes off it -- one imported from PracticeHub too: nothing was
@@ -88,9 +91,20 @@ export interface BonoOwedInput {
 export const BONO_PAYMENTS_EMBED =
   'payments!payments_package_purchase_id_fkey(id, invoice_id, amount_cents, method, paid_at, package_purchase_id, external_reference, purpose, patient_id, patients!payments_patient_id_fkey(first_name, last_name))' as const
 
-/** A payment that came across from PracticeHub rather than one taken here. */
-export function wasImportedFromPracticeHub(payment: { external_reference: string | null }): boolean {
-  return !!payment.external_reference?.startsWith('phpay-')
+/**
+ * The references a payment brought in by an importer carries, for the
+ * importers whose bonos come with the old system's own owed figure:
+ * PracticeHub (`phpay-`) and Quirocitas (`QC-pay-`). An importer that writes
+ * owed_cents net of payments it also imports belongs here, or every bono it
+ * brings in reads its imported payments off twice. The home widget restates
+ * this in SQL (get_home_widget, bonos_owed_cents).
+ */
+export const IMPORTED_PAYMENT_PREFIXES = ['phpay-', 'QC-pay-'] as const
+
+/** A payment that came across from another system rather than one taken here. */
+export function wasImportedPayment(payment: { external_reference: string | null }): boolean {
+  const ref = payment.external_reference
+  return !!ref && IMPORTED_PAYMENT_PREFIXES.some((p) => ref.startsWith(p))
 }
 
 export function bonoOwedCents(input: BonoOwedInput): number {
@@ -107,7 +121,7 @@ export function bonoOwedCents(input: BonoOwedInput): number {
     if (!countsViaInvoice && !countsViaBono) continue
     paidCents += p.amount_cents
     hasAnyLinkedPayment = true
-    if (!importedBono || !wasImportedFromPracticeHub(p)) paidHereCents += p.amount_cents
+    if (!importedBono || !wasImportedPayment(p)) paidHereCents += p.amount_cents
   }
 
   if (input.owedCents !== null && input.owedCents !== undefined) {

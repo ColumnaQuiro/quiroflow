@@ -554,8 +554,13 @@ export function quirocitasBonoRows(s: QuirocitasSnapshot, timeZone: string, toda
 
   const rows: QuirocitasBonoRow[] = []
   const skippedDebt: string[] = []
-  /** The ledger row each bono was sold on, for the payment to point at its bono. */
+  /**
+   * The ledger rows that paid for each bono -- its sale, and the plazos paid
+   * after it -- for each payment to point at its bono.
+   */
   const bonoOfSale = new Map<QuirocitasLedgerRow, string>()
+  /** Bonos matched to a sale, for their later plazos (below). */
+  const sold: { ref: string; bono: QuirocitasPatient['bonos'][number]; ids: string[]; saleRow: QuirocitasLedgerRow; saleDate: string }[] = []
   for (const [bonoId, { bono, ids }] of [...holders].sort((a, b) => Number(a[0]) - Number(b[0]))) {
     const type = types.get(bono.name.toLowerCase())
     if (type?.kind === 'debt') { skippedDebt.push(bonoId); continue }
@@ -588,6 +593,7 @@ export function quirocitasBonoRows(s: QuirocitasSnapshot, timeZone: string, toda
     if (sale) {
       sales.get(sale.owner)!.find((x) => x.row === sale!.row)!.used = true
       bonoOfSale.set(sale.row, `QC-bono-${bonoId}`)
+      sold.push({ ref: `QC-bono-${bonoId}`, bono, ids, saleRow: sale.row, saleDate: quirocitasDate(sale.row.date)! })
     }
     const owner = sale?.owner ?? ids[0]!
     const purchasedAt = sale
@@ -608,6 +614,42 @@ export function quirocitasBonoRows(s: QuirocitasSnapshot, timeZone: string, toda
       isClosed: bono.remaining <= 0 || (bono.status === 'pasado' && !stillUsed(bonoId, bono, ids)),
       dateFromLedger: !!sale,
     })
+  }
+
+  // The plazos. A bono sold in plazos ("Mant. 12 Aj Plazos") is one sale row
+  // and then a row of its own for each later plazo, every one naming the
+  // bono in its note and none saying which bono it was: Quirocitas' cash
+  // page links a bono payment (idpagobono) to nothing else. Only the sale
+  // used to be linked, so every later plazo came in as loose money on the
+  // patient -- 160 EUR paid towards a bono, shown as paid towards nothing.
+  //
+  // So after every sale is placed (a later bono's sale cannot be taken for an
+  // earlier one's plazo), each bono takes the rows after its sale that name
+  // it, oldest first, up to what Quirocitas says was paid for it -- never
+  // past that, and never on or after the sale of the next bono of the same
+  // name for the same people. A row that would overshoot is left loose,
+  // which is how every plazo came in before: no money is moved, only linked.
+  const nextSale = (b: (typeof sold)[number]) => sold
+    .filter((o) => o !== b && o.bono.name.toLowerCase() === b.bono.name.toLowerCase() && o.ids.some((i) => b.ids.includes(i)) && o.saleDate > b.saleDate)
+    .map((o) => o.saleDate).sort()[0] ?? null
+  for (const b of [...sold].sort((x, y) => x.saleDate.localeCompare(y.saleDate))) {
+    let left = cents(b.bono.paid) - cents(ledgerAmount(b.saleRow))
+    if (left <= 0) continue
+    const before = nextSale(b)
+    const name = b.bono.name.toLowerCase()
+    const plazos = b.ids.flatMap((id) => sales.get(id) ?? []).filter((c) => {
+      if (c.used || c.row.citaId || !c.row.bonoPaymentId || !c.row.note.toLowerCase().includes(name)) return false
+      const at = quirocitasDate(c.row.date)
+      return !!at && at >= b.saleDate && (!before || at < before)
+    }).sort((x, y) => quirocitasDate(x.row.date)!.localeCompare(quirocitasDate(y.row.date)!) || Number(x.row.bonoPaymentId) - Number(y.row.bonoPaymentId))
+    for (const c of plazos) {
+      const paid = cents(ledgerAmount(c.row))
+      if (paid > left) continue
+      c.used = true
+      bonoOfSale.set(c.row, b.ref)
+      left -= paid
+      if (left <= 0) break
+    }
   }
   return { rows, skippedDebt, bonoOfSale }
 }

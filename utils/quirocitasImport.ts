@@ -636,7 +636,8 @@ export function quirocitasImporter(ctx: QuirocitasImportContext) {
     const appts = new Map((await readAll<{ id: string; external_reference: string }>('appointments', 'id, external_reference', 'QC-')).map((a) => [a.external_reference, a.id]))
     const bonoIds = new Map((await readAll<{ id: string; external_reference: string }>('package_purchases', 'id, external_reference', 'QC-bono-')).map((b) => [b.external_reference, b.id]))
     const haveInvoices = new Map((await readAll<{ id: string; external_reference: string }>('invoices', 'id, external_reference', 'QC-inv-')).map((i) => [i.external_reference, i.id]))
-    const havePayments = new Set((await readAll<{ external_reference: string }>('payments', 'external_reference', 'QC-pay-')).map((p) => p.external_reference))
+    const paymentsHere = await readAll<{ id: string; external_reference: string; package_purchase_id: string | null }>('payments', 'id, external_reference, package_purchase_id', 'QC-pay-')
+    const havePayments = new Set(paymentsHere.map((p) => p.external_reference))
     const logged = new Set((await readAll<{ external_reference: string }>('contact_log', 'external_reference', 'QC-factura-')).map((l) => l.external_reference))
     const { data: methods } = await supabase.from('payment_methods').select('key').eq('account_id', accountId)
 
@@ -659,6 +660,16 @@ export function quirocitasImporter(ctx: QuirocitasImportContext) {
     const invoiceNotes = ledger.invoiceNotes.filter((n) => patients.has(n.patientRef) && !logged.has(n.ref))
     const bonosMissing = payments.filter((p) => p.bonoRef && !bonoIds.has(p.bonoRef)).length
     const refunds = payments.filter((p) => p.amountCents < 0)
+    // Plazos already here with no bono: brought in before the ledger linked a
+    // bono's later plazos to it (quirocitasBonoRows), each sat on the patient
+    // as money paid towards nothing. Linked now, on a payment nobody has
+    // linked since -- one linked by hand is left as it is.
+    const hereByRef = new Map(paymentsHere.map((p) => [p.external_reference, p]))
+    const relinks = ledger.payments.flatMap((p) => {
+      const here = hereByRef.get(p.ref)
+      const bonoId = p.bonoRef ? bonoIds.get(p.bonoRef) : undefined
+      return here && bonoId && !here.package_purchase_id && p.amountCents > 0 ? [{ id: here.id, bonoId }] : []
+    })
 
     // What it leaves each patient with: payments less charges, as the
     // patient list will show it.
@@ -696,6 +707,7 @@ export function quirocitasImporter(ctx: QuirocitasImportContext) {
         { label: t('Payments', 'Pagos'), value: nf.format(payments.length), tone: 'good' },
         { label: t('Quirocitas invoices', 'Facturas de Quirocitas'), value: nf.format(charges.filter((c) => c.invoice).length + invoiceNotes.length) },
         { label: t('Money in', 'Cobrado'), value: eur(payments.reduce((a, p) => a + p.amountCents, 0)) },
+        ...(relinks.length ? [{ label: t('Plazos linked to their bono', 'Plazos enlazados a su bono'), value: nf.format(relinks.length), tone: 'good' as const }] : []),
       ],
       columns: [{ key: 'when', label: t('Date', 'Fecha') }, { key: 'what', label: t('What', 'Qué') }, { key: 'amount', label: t('Amount', 'Importe') }],
       rows: [
@@ -721,7 +733,7 @@ export function quirocitasImporter(ctx: QuirocitasImportContext) {
         ...(bonosMissing ? [t(`${nf.format(bonosMissing)} bono payments will not be linked to their bono: run Bonos first.`, `${nf.format(bonosMissing)} pagos de bono no quedarán enlazados a su bono: ejecuta Bonos antes.`)] : []),
         ...(missingMethods.length ? [t(`This clinic has no payment method for ${missingMethods.map(methodName).join(', ')}: add it under Settings → Payments → Payment methods first.`, `Esta clínica no tiene método de pago para ${missingMethods.map(methodName).join(', ')}: añádelo antes en Ajustes → Pagos → Métodos de pago.`)] : []),
       ],
-      total: charges.length + payments.length + invoiceNotes.length,
+      total: charges.length + payments.length + invoiceNotes.length + relinks.length,
       async apply(progress, shouldStop) {
         if (blocked.length) return { written: 0, errors: blocked }
         if (missingMethods.length) return { written: 0, errors: [t('Nothing was written: a payment method is missing (see above).', 'No se escribió nada: falta un método de pago (ver arriba).')] }
@@ -747,6 +759,15 @@ export function quirocitasImporter(ctx: QuirocitasImportContext) {
           const { error } = await supabase.from('contact_log').insert(chunk.map((n) => ({ account_id: accountId, patient_id: patients.get(n.patientRef)!, action: 'other', note: n.note, external_reference: n.ref, created_at: n.at ?? new Date().toISOString() })))
           if (error) errors.push(error.message); else written += chunk.length
         }, (n) => progress(charges.length + payments.length + n), shouldStop)
+        await inChunks(relinks, CHUNK, async (chunk) => {
+          const byBono = new Map<string, string[]>()
+          for (const r of chunk) byBono.set(r.bonoId, [...(byBono.get(r.bonoId) ?? []), r.id])
+          for (const [bonoId, ids] of byBono) {
+            const { data, error } = await supabase.from('payments').update({ package_purchase_id: bonoId })
+              .eq('account_id', accountId).in('id', ids).is('package_purchase_id', null).select('id')
+            if (error) errors.push(error.message); else written += data.length
+          }
+        }, (n) => progress(charges.length + payments.length + invoiceNotes.length + n), shouldStop)
         return { written, errors }
       },
     }

@@ -63,40 +63,31 @@ function clearAll() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="patient-type-sheet" data-no-swipe-back v-backdrop-close="() => emit('close')">
-    <div
-      v-sheet-drag="() => emit('close')"
-      class="flex max-h-[calc(100%-24px)] w-full flex-col overflow-hidden rounded-t-[22px] bg-surface shadow-popover md:max-h-[88%] md:max-w-[480px] md:rounded-[18px]"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t('Patient type', 'Tipo de paciente')"
-    >
-      <div class="mx-auto mb-1 mt-2 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <div class="flex shrink-0 items-center gap-2 pl-5 pr-2">
-        <h2 class="min-w-0 flex-1 truncate text-[18px] font-semibold tracking-[-0.01em] text-ink-900">{{ t('Patient type', 'Tipo de paciente') }}</h2>
-        <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle" :aria-label="t('Close', 'Cerrar')" data-cy="patient-type-close" @click="emit('close')">
-          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
-        </button>
-      </div>
-      <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-2" style="padding-bottom: max(env(safe-area-inset-bottom), 1rem)">
-        <div v-if="loading" class="space-y-2 px-2 pt-2"><UiSkeleton v-for="i in 4" :key="i" class="h-11 w-full rounded-[10px]" /></div>
-        <p v-else-if="!choices.length" class="px-2 py-6 text-center text-[14px] text-ink-muted">{{ t('The clinic has no patient types yet. They are created on the web, in Settings.', 'La clínica aún no tiene tipos de paciente. Se crean en la web, en Ajustes.') }}</p>
-        <ul v-else role="group" :aria-label="t('Patient type', 'Tipo de paciente')">
-          <li v-for="ty in choices" :key="ty.id">
-            <button type="button" class="flex min-h-[52px] w-full items-center gap-3 rounded-[12px] px-2.5 text-left active:bg-surface-subtle disabled:opacity-60" :aria-pressed="mine.includes(ty.id)" :disabled="busy" data-cy="patient-type-option" @click="toggle(ty.id)">
-              <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: PATIENT_TYPE_DOT[ty.color] }" aria-hidden="true" />
-              <span class="min-w-0 flex-1 truncate text-[16px] text-ink-900">{{ ty.name }}</span>
-              <svg v-if="mine.includes(ty.id)" class="h-5 w-5 shrink-0 text-ink-900" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            </button>
-          </li>
-          <li class="mt-1 border-t border-line-row pt-1">
-            <button type="button" class="flex min-h-[52px] w-full items-center gap-3 rounded-[12px] px-2.5 text-left active:bg-surface-subtle disabled:opacity-60" :aria-pressed="!mine.length" :disabled="busy || !mine.length" data-cy="patient-type-none" @click="clearAll">
-              <span class="min-w-0 flex-1 text-[16px] text-ink-700">{{ t('No type', 'Sin tipo') }}</span>
-              <svg v-if="!mine.length" class="h-5 w-5 shrink-0 text-ink-900" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            </button>
-          </li>
-        </ul>
-      </div>
+  <AppSheet :label="t('Patient type', 'Tipo de paciente')" framed no-swipe-back cy="patient-type-sheet" @close="emit('close')">
+    <div class="flex shrink-0 items-center gap-2 pl-5 pr-2">
+      <h2 class="min-w-0 flex-1 truncate text-[18px] font-semibold tracking-[-0.01em] text-ink-900">{{ t('Patient type', 'Tipo de paciente') }}</h2>
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle" :aria-label="t('Close', 'Cerrar')" data-cy="patient-type-close" @click="emit('close')">
+        <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+      </button>
     </div>
-  </div>
+    <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-2" style="padding-bottom: max(env(safe-area-inset-bottom), 1rem)">
+      <div v-if="loading" class="space-y-2 px-2 pt-2"><UiSkeleton v-for="i in 4" :key="i" class="h-11 w-full rounded-[10px]" /></div>
+      <p v-else-if="!choices.length" class="px-2 py-6 text-center text-[14px] text-ink-muted">{{ t('The clinic has no patient types yet. They are created on the web, in Settings.', 'La clínica aún no tiene tipos de paciente. Se crean en la web, en Ajustes.') }}</p>
+      <ul v-else role="group" :aria-label="t('Patient type', 'Tipo de paciente')">
+        <li v-for="ty in choices" :key="ty.id">
+          <button type="button" class="flex min-h-[52px] w-full items-center gap-3 rounded-[12px] px-2.5 text-left active:bg-surface-subtle disabled:opacity-60" :aria-pressed="mine.includes(ty.id)" :disabled="busy" data-cy="patient-type-option" @click="toggle(ty.id)">
+            <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: PATIENT_TYPE_DOT[ty.color] }" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate text-[16px] text-ink-900">{{ ty.name }}</span>
+            <svg v-if="mine.includes(ty.id)" class="h-5 w-5 shrink-0 text-ink-900" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+        </li>
+        <li class="mt-1 border-t border-line-row pt-1">
+          <button type="button" class="flex min-h-[52px] w-full items-center gap-3 rounded-[12px] px-2.5 text-left active:bg-surface-subtle disabled:opacity-60" :aria-pressed="!mine.length" :disabled="busy || !mine.length" data-cy="patient-type-none" @click="clearAll">
+            <span class="min-w-0 flex-1 text-[16px] text-ink-700">{{ t('No type', 'Sin tipo') }}</span>
+            <svg v-if="!mine.length" class="h-5 w-5 shrink-0 text-ink-900" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+        </li>
+      </ul>
+    </div>
+  </AppSheet>
 </template>

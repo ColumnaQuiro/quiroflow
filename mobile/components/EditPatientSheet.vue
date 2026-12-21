@@ -243,169 +243,158 @@ const field = 'rounded-ctl border border-line-control bg-surface px-3 text-[15px
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="edit-patient-sheet" v-backdrop-close="() => emit('close')">
-    <form
-      v-sheet-drag="() => emit('close')"
-      class="flex max-h-[92%] w-full flex-col gap-3 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[500px] md:rounded-[18px] md:pt-5"
-      style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t('Edit patient', 'Editar paciente')"
-      @submit.prevent="save"
-    >
-      <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <p class="text-[17px] font-semibold text-ink-900">{{ t('Edit patient', 'Editar paciente') }}</p>
+  <AppSheet :label="t('Edit patient', 'Editar paciente')" :width="500" as="form" cy="edit-patient-sheet" @submit.prevent="save" @close="emit('close')">
+    <p class="text-[17px] font-semibold text-ink-900">{{ t('Edit patient', 'Editar paciente') }}</p>
 
-      <p class="mt-1 text-[14px] font-semibold text-ink-900">{{ t('Patient details', 'Datos del paciente') }}</p>
-      <UiSkeleton v-if="loading" class="h-11 rounded-ctl" />
-      <p v-else-if="detailsError" class="text-[13px] text-danger-text" data-cy="edit-details-error">{{ detailsError }}</p>
-      <template v-else>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ t('First name', 'Nombre') }}
-            <input v-model="form.first_name" type="text" autocomplete="off" autocapitalize="words" required class="h-11" :class="field" data-cy="edit-first-name" />
-          </label>
-          <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ t('Last name', 'Apellidos') }}
-            <input v-model="form.last_name" type="text" autocomplete="off" autocapitalize="words" class="h-11" :class="field" data-cy="edit-last-name" />
-          </label>
-        </div>
+    <p class="mt-1 text-[14px] font-semibold text-ink-900">{{ t('Patient details', 'Datos del paciente') }}</p>
+    <UiSkeleton v-if="loading" class="h-11 rounded-ctl" />
+    <p v-else-if="detailsError" class="text-[13px] text-danger-text" data-cy="edit-details-error">{{ detailsError }}</p>
+    <template v-else>
+      <div class="grid grid-cols-2 gap-3">
         <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('Preferred name', 'Nombre preferido') }}
-          <input v-model="form.preferred_name" type="text" autocomplete="off" class="h-11" :class="field" :placeholder="t('What they like to be called', 'Cómo le gusta que le llamen')" data-cy="edit-preferred-name" />
+          {{ t('First name', 'Nombre') }}
+          <input v-model="form.first_name" type="text" autocomplete="off" autocapitalize="words" required class="h-11" :class="field" data-cy="edit-first-name" />
         </label>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ t('Date of birth', 'Fecha de nacimiento') }}
-            <input v-model="form.date_of_birth" type="date" class="h-11 min-w-0" :class="field" data-cy="edit-date-of-birth" />
-            <span v-if="birthDateCheck" class="text-[12px] text-warning-text">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</span>
-            <span v-else-if="typedAge !== null" class="text-[12px] text-ink-muted2">{{ ageText(typedAge) }}</span>
-          </label>
-          <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ t('National ID', 'DNI/NIE') }}
-            <input v-model="form.national_id" type="text" autocomplete="off" autocapitalize="characters" class="h-11 min-w-0" :class="field" data-cy="edit-national-id" />
-          </label>
-        </div>
-        <p v-if="nationalIdMessage" class="-mt-1 text-[12px]" :class="nationalIdCheck.kind === 'invalid' ? 'text-danger-text' : 'text-warning-text'" data-cy="edit-national-id-warning">{{ nationalIdMessage }}</p>
-      </template>
-
-      <p class="mt-2 text-[14px] font-semibold text-ink-900">{{ t('Contact details', 'Datos de contacto') }}</p>
-      <div>
-        <p class="text-[12.5px] font-normal text-ink-muted">{{ t('Phone numbers', 'Teléfonos') }}</p>
-        <UiSkeleton v-if="loading" class="mt-1.5 h-11 rounded-ctl" />
-        <p v-else-if="loadError" class="mt-1.5 text-[13px] text-danger-text">{{ loadError }}</p>
-        <template v-else>
-          <div v-for="(r, i) in rows" :key="r.id ?? `new-${i}`" class="mt-1.5" data-cy="edit-phone-row">
-            <div class="flex items-center gap-2">
-              <input
-                v-model="r.number"
-                type="tel"
-                inputmode="tel"
-                autocomplete="off"
-                :disabled="r.removed"
-                :placeholder="r.country_code === 'ES' ? '612 345 678' : ''"
-                class="h-11 min-w-0 flex-1 disabled:opacity-40"
-                :class="[field, r.removed ? 'line-through' : '']"
-                :aria-label="t('Phone number', 'Teléfono')"
-                data-cy="edit-phone"
-              />
-              <button type="button" role="switch" :aria-checked="r.is_whatsapp" :disabled="r.removed" class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal disabled:opacity-40" :class="r.is_whatsapp ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control text-ink-muted'" data-cy="edit-phone-whatsapp" @click="r.is_whatsapp = !r.is_whatsapp">
-                WhatsApp
-              </button>
-              <button type="button" class="flex h-11 w-10 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="r.removed ? t('Keep this number', 'Mantener este número') : t('Remove this number', 'Quitar este número')" data-cy="edit-phone-remove" @click="removeRow(i)">
-                <svg v-if="!r.removed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                <span v-else class="text-[12px] font-normal text-brand-text">{{ t('Undo', 'Deshacer') }}</span>
-              </button>
-            </div>
-            <p v-if="rowErrors[i]" class="mt-1 text-[12.5px] text-danger-text">{{ rowErrors[i] }}</p>
-          </div>
-          <button type="button" class="mt-1.5 flex h-10 items-center gap-1.5 text-[13.5px] font-normal text-brand-text" data-cy="edit-phone-add" @click="addRow">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            {{ t('Add a number', 'Añadir un número') }}
-          </button>
-        </template>
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+          {{ t('Last name', 'Apellidos') }}
+          <input v-model="form.last_name" type="text" autocomplete="off" autocapitalize="words" class="h-11" :class="field" data-cy="edit-last-name" />
+        </label>
       </div>
-
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Email', 'Correo electrónico') }}
-        <input v-model="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" :disabled="!stored" class="h-11 disabled:opacity-40" :class="field" data-cy="edit-email" />
+        {{ t('Preferred name', 'Nombre preferido') }}
+        <input v-model="form.preferred_name" type="text" autocomplete="off" class="h-11" :class="field" :placeholder="t('What they like to be called', 'Cómo le gusta que le llamen')" data-cy="edit-preferred-name" />
       </label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+          {{ t('Date of birth', 'Fecha de nacimiento') }}
+          <input v-model="form.date_of_birth" type="date" class="h-11 min-w-0" :class="field" data-cy="edit-date-of-birth" />
+          <span v-if="birthDateCheck" class="text-[12px] text-warning-text">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</span>
+          <span v-else-if="typedAge !== null" class="text-[12px] text-ink-muted2">{{ ageText(typedAge) }}</span>
+        </label>
+        <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+          {{ t('National ID', 'DNI/NIE') }}
+          <input v-model="form.national_id" type="text" autocomplete="off" autocapitalize="characters" class="h-11 min-w-0" :class="field" data-cy="edit-national-id" />
+        </label>
+      </div>
+      <p v-if="nationalIdMessage" class="-mt-1 text-[12px]" :class="nationalIdCheck.kind === 'invalid' ? 'text-danger-text' : 'text-warning-text'" data-cy="edit-national-id-warning">{{ nationalIdMessage }}</p>
+    </template>
 
-      <template v-if="stored">
-        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('Street address', 'Dirección') }}
-          <input v-model="form.address" type="text" autocomplete="off" class="h-11" :class="field" data-cy="edit-address" />
-        </label>
-        <div class="grid grid-cols-[2fr_3fr] gap-3">
-          <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ t('Postal code', 'Código postal') }}
-            <input v-model="form.postal_code" type="text" inputmode="numeric" autocomplete="off" class="h-11 min-w-0" :class="field" data-cy="edit-postal-code" />
-          </label>
-          <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ t('City', 'Ciudad') }}
-            <input v-model="form.city" type="text" autocomplete="off" class="h-11 min-w-0" :class="field" data-cy="edit-city" />
-          </label>
+    <p class="mt-2 text-[14px] font-semibold text-ink-900">{{ t('Contact details', 'Datos de contacto') }}</p>
+    <div>
+      <p class="text-[12.5px] font-normal text-ink-muted">{{ t('Phone numbers', 'Teléfonos') }}</p>
+      <UiSkeleton v-if="loading" class="mt-1.5 h-11 rounded-ctl" />
+      <p v-else-if="loadError" class="mt-1.5 text-[13px] text-danger-text">{{ loadError }}</p>
+      <template v-else>
+        <div v-for="(r, i) in rows" :key="r.id ?? `new-${i}`" class="mt-1.5" data-cy="edit-phone-row">
+          <div class="flex items-center gap-2">
+            <input
+              v-model="r.number"
+              type="tel"
+              inputmode="tel"
+              autocomplete="off"
+              :disabled="r.removed"
+              :placeholder="r.country_code === 'ES' ? '612 345 678' : ''"
+              class="h-11 min-w-0 flex-1 disabled:opacity-40"
+              :class="[field, r.removed ? 'line-through' : '']"
+              :aria-label="t('Phone number', 'Teléfono')"
+              data-cy="edit-phone"
+            />
+            <button type="button" role="switch" :aria-checked="r.is_whatsapp" :disabled="r.removed" class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal disabled:opacity-40" :class="r.is_whatsapp ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control text-ink-muted'" data-cy="edit-phone-whatsapp" @click="r.is_whatsapp = !r.is_whatsapp">
+              WhatsApp
+            </button>
+            <button type="button" class="flex h-11 w-10 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="r.removed ? t('Keep this number', 'Mantener este número') : t('Remove this number', 'Quitar este número')" data-cy="edit-phone-remove" @click="removeRow(i)">
+              <svg v-if="!r.removed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              <span v-else class="text-[12px] font-normal text-brand-text">{{ t('Undo', 'Deshacer') }}</span>
+            </button>
+          </div>
+          <p v-if="rowErrors[i]" class="mt-1 text-[12.5px] text-danger-text">{{ rowErrors[i] }}</p>
         </div>
-        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('Country', 'País') }}
-          <input v-model="form.country" type="text" autocomplete="off" class="h-11" :class="field" data-cy="edit-country" />
-        </label>
-        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('Emergency contact', 'Contacto de emergencia') }}
-          <input v-model="form.emergency_contact" type="text" autocomplete="off" class="h-11" :class="field" data-cy="edit-emergency-contact" />
-        </label>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ t('Occupation', 'Profesión') }}
-            <input v-model="form.occupation" type="text" autocomplete="off" class="h-11 min-w-0" :class="field" data-cy="edit-occupation" />
-          </label>
-          <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ t('Preferred language', 'Idioma preferido') }}
-            <select v-model="preferredLanguage" class="h-11 min-w-0" :class="field" data-cy="edit-preferred-language">
-              <option v-for="l in LANGUAGES" :key="l.code" :value="l.code">{{ l.label }}</option>
-              <option v-if="!LANGUAGES.some((l) => l.code === preferredLanguage)" :value="preferredLanguage">{{ preferredLanguage }}</option>
-            </select>
-          </label>
-        </div>
-        <label class="flex items-center justify-between gap-3 py-1 text-[14px] text-ink-900">
-          {{ t('Do not contact', 'No contactar') }}
-          <input v-model="doNotContact" type="checkbox" class="h-5 w-5 shrink-0 accent-ink-900" data-cy="edit-do-not-contact" />
-        </label>
+        <button type="button" class="mt-1.5 flex h-10 items-center gap-1.5 text-[13.5px] font-normal text-brand-text" data-cy="edit-phone-add" @click="addRow">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          {{ t('Add a number', 'Añadir un número') }}
+        </button>
       </template>
+    </div>
 
-      <p class="mt-2 text-[14px] font-semibold text-ink-900">{{ t('Clinical summary', 'Resumen clínico') }}</p>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Email', 'Correo electrónico') }}
+      <input v-model="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" :disabled="!stored" class="h-11 disabled:opacity-40" :class="field" data-cy="edit-email" />
+    </label>
 
+    <template v-if="stored">
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Chief complaint', 'Motivo de consulta') }}
-        <textarea v-model="chiefComplaint" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-chief-complaint" />
+        {{ t('Street address', 'Dirección') }}
+        <input v-model="form.address" type="text" autocomplete="off" class="h-11" :class="field" data-cy="edit-address" />
+      </label>
+      <div class="grid grid-cols-[2fr_3fr] gap-3">
+        <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+          {{ t('Postal code', 'Código postal') }}
+          <input v-model="form.postal_code" type="text" inputmode="numeric" autocomplete="off" class="h-11 min-w-0" :class="field" data-cy="edit-postal-code" />
+        </label>
+        <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+          {{ t('City', 'Ciudad') }}
+          <input v-model="form.city" type="text" autocomplete="off" class="h-11 min-w-0" :class="field" data-cy="edit-city" />
+        </label>
+      </div>
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+        {{ t('Country', 'País') }}
+        <input v-model="form.country" type="text" autocomplete="off" class="h-11" :class="field" data-cy="edit-country" />
       </label>
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Working diagnosis', 'Diagnóstico de trabajo') }}
-        <textarea v-model="diagnosis" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-diagnosis" />
+        {{ t('Emergency contact', 'Contacto de emergencia') }}
+        <input v-model="form.emergency_contact" type="text" autocomplete="off" class="h-11" :class="field" data-cy="edit-emergency-contact" />
       </label>
-      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Goals', 'Objetivos') }}
-        <input v-model="goals" type="text" class="h-11" :class="field" :placeholder="t('Separated by commas', 'Separados por comas')" data-cy="edit-goals" />
+      <div class="grid grid-cols-2 gap-3">
+        <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+          {{ t('Occupation', 'Profesión') }}
+          <input v-model="form.occupation" type="text" autocomplete="off" class="h-11 min-w-0" :class="field" data-cy="edit-occupation" />
+        </label>
+        <label class="flex min-w-0 flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+          {{ t('Preferred language', 'Idioma preferido') }}
+          <select v-model="preferredLanguage" class="h-11 min-w-0" :class="field" data-cy="edit-preferred-language">
+            <option v-for="l in LANGUAGES" :key="l.code" :value="l.code">{{ l.label }}</option>
+            <option v-if="!LANGUAGES.some((l) => l.code === preferredLanguage)" :value="preferredLanguage">{{ preferredLanguage }}</option>
+          </select>
+        </label>
+      </div>
+      <label class="flex items-center justify-between gap-3 py-1 text-[14px] text-ink-900">
+        {{ t('Do not contact', 'No contactar') }}
+        <input v-model="doNotContact" type="checkbox" class="h-5 w-5 shrink-0 accent-ink-900" data-cy="edit-do-not-contact" />
       </label>
+    </template>
 
-      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-danger-text">
-        {{ t('Red flags', 'Señales rojas') }}
-        <textarea v-model="redFlags" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-red-flags" />
-      </label>
-      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-warning-text">
-        {{ t('Yellow flags', 'Señales amarillas') }}
-        <textarea v-model="yellowFlags" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-yellow-flags" />
-      </label>
-      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Sticky note', 'Nota fija') }}
-        <textarea v-model="stickyNote" rows="2" class="py-2 leading-snug" :class="field" :placeholder="t('Shown on the record and the visit', 'Se ve en la ficha y en la cita')" data-cy="edit-sticky-note" />
-      </label>
+    <p class="mt-2 text-[14px] font-semibold text-ink-900">{{ t('Clinical summary', 'Resumen clínico') }}</p>
 
-      <p v-if="error" role="alert" class="text-[13px] text-danger-text" data-cy="edit-patient-error">{{ error }}</p>
-      <AppButton variant="primary" type="submit" :disabled="saving || loading || !stored" data-cy="edit-patient-save">
-        {{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
-      </AppButton>
-      <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
-    </form>
-  </div>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Chief complaint', 'Motivo de consulta') }}
+      <textarea v-model="chiefComplaint" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-chief-complaint" />
+    </label>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Working diagnosis', 'Diagnóstico de trabajo') }}
+      <textarea v-model="diagnosis" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-diagnosis" />
+    </label>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Goals', 'Objetivos') }}
+      <input v-model="goals" type="text" class="h-11" :class="field" :placeholder="t('Separated by commas', 'Separados por comas')" data-cy="edit-goals" />
+    </label>
+
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-danger-text">
+      {{ t('Red flags', 'Señales rojas') }}
+      <textarea v-model="redFlags" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-red-flags" />
+    </label>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-warning-text">
+      {{ t('Yellow flags', 'Señales amarillas') }}
+      <textarea v-model="yellowFlags" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-yellow-flags" />
+    </label>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Sticky note', 'Nota fija') }}
+      <textarea v-model="stickyNote" rows="2" class="py-2 leading-snug" :class="field" :placeholder="t('Shown on the record and the visit', 'Se ve en la ficha y en la cita')" data-cy="edit-sticky-note" />
+    </label>
+
+    <p v-if="error" role="alert" class="text-[13px] text-danger-text" data-cy="edit-patient-error">{{ error }}</p>
+    <AppButton variant="primary" type="submit" :disabled="saving || loading || !stored" data-cy="edit-patient-save">
+      {{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
+    </AppButton>
+    <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
+  </AppSheet>
 </template>

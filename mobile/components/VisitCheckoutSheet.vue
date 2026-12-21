@@ -898,560 +898,552 @@ async function run() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="visit-checkout-sheet" v-backdrop-close="() => emit('close')">
-    <div
-      v-sheet-drag="() => emit('close')"
-      class="relative flex max-h-[calc(100%-24px)] w-full flex-col overflow-hidden rounded-t-[22px] bg-surface shadow-popover md:max-h-[88%] md:max-w-[520px] md:rounded-[18px]"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t(`Visit · ${name}`, `Cita · ${name}`)"
-    >
-      <div class="mx-auto mb-1 mt-2 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <!-- Who, the visit, and its tools -->
-      <div class="flex shrink-0 items-center justify-end gap-0.5 px-2">
-        <button
-          type="button"
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40"
-          :disabled="!showCertificate || certificateBusy"
-          :title="t('Certificate of attendance', 'Justificante de asistencia')"
-          :aria-label="certificateBusy ? t('Preparing the certificate…', 'Preparando el justificante…') : t('Certificate of attendance', 'Justificante de asistencia')"
-          data-cy="visit-checkout-certificate"
-          @click="certificate"
-        >
-          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z" /><path d="M9.5 1.5v3h3M6.5 8.5l1.5 1.5 2.5-3" /></svg>
-        </button>
-        <NuxtLink
-          :to="`/patients/${a.patient_id}`"
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle"
-          :aria-label="t('Open the record', 'Abrir la ficha')"
-          data-cy="visit-checkout-record"
-        >
-          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 14c.6-2.6 2.75-4.25 5.25-4.25S12.65 11.4 13.25 14" /></svg>
-        </NuxtLink>
-        <button
-          type="button"
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle"
-          :class="moreOpen ? 'bg-surface-subtle' : ''"
-          :title="t('More actions', 'Más acciones')"
-          :aria-label="t('More actions', 'Más acciones')"
-          :aria-expanded="moreOpen"
-          aria-haspopup="menu"
-          data-cy="visit-checkout-more"
-          @click="moreOpen = !moreOpen"
-        >
-          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
-        </button>
-        <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle" :title="t('Close', 'Cerrar')" :aria-label="t('Close', 'Cerrar')" data-cy="visit-checkout-close" @click="emit('close')">
-          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
-        </button>
-      </div>
-      <div class="shrink-0 px-5">
-        <h2 class="break-words text-[21px] font-semibold leading-tight tracking-[-0.015em] text-ink-900" data-cy="visit-checkout-name">{{ name }}</h2>
-        <p class="pt-1 text-[14px] tabular-nums text-ink-900" data-cy="visit-checkout-when">{{ whenLine }}</p>
-        <p class="text-[13px] text-ink-muted">{{ whatLine }}</p>
-      </div>
+  <AppSheet :label="t(`Visit · ${name}`, `Cita · ${name}`)" :width="520" framed class="relative" cy="visit-checkout-sheet" @close="emit('close')">
+    <!-- Who, the visit, and its tools -->
+    <div class="flex shrink-0 items-center justify-end gap-0.5 px-2">
+      <button
+        type="button"
+        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40"
+        :disabled="!showCertificate || certificateBusy"
+        :title="t('Certificate of attendance', 'Justificante de asistencia')"
+        :aria-label="certificateBusy ? t('Preparing the certificate…', 'Preparando el justificante…') : t('Certificate of attendance', 'Justificante de asistencia')"
+        data-cy="visit-checkout-certificate"
+        @click="certificate"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z" /><path d="M9.5 1.5v3h3M6.5 8.5l1.5 1.5 2.5-3" /></svg>
+      </button>
+      <NuxtLink
+        :to="`/patients/${a.patient_id}`"
+        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle"
+        :aria-label="t('Open the record', 'Abrir la ficha')"
+        data-cy="visit-checkout-record"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 14c.6-2.6 2.75-4.25 5.25-4.25S12.65 11.4 13.25 14" /></svg>
+      </NuxtLink>
+      <button
+        type="button"
+        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle"
+        :class="moreOpen ? 'bg-surface-subtle' : ''"
+        :title="t('More actions', 'Más acciones')"
+        :aria-label="t('More actions', 'Más acciones')"
+        :aria-expanded="moreOpen"
+        aria-haspopup="menu"
+        data-cy="visit-checkout-more"
+        @click="moreOpen = !moreOpen"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
+      </button>
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle" :title="t('Close', 'Cerrar')" :aria-label="t('Close', 'Cerrar')" data-cy="visit-checkout-close" @click="emit('close')">
+        <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+      </button>
+    </div>
+    <div class="shrink-0 px-5">
+      <h2 class="break-words text-[21px] font-semibold leading-tight tracking-[-0.015em] text-ink-900" data-cy="visit-checkout-name">{{ name }}</h2>
+      <p class="pt-1 text-[14px] tabular-nums text-ink-900" data-cy="visit-checkout-when">{{ whenLine }}</p>
+      <p class="text-[13px] text-ink-muted">{{ whatLine }}</p>
+    </div>
 
-      <!-- Más acciones -->
-      <template v-if="moreOpen">
-        <button type="button" class="absolute inset-0 z-10 cursor-default" :aria-label="t('Close the menu', 'Cerrar el menú')" tabindex="-1" @click="moreOpen = false" />
-        <div class="absolute right-3 top-[58px] z-20 min-w-[230px] overflow-hidden rounded-[12px] border border-line bg-surface py-1 shadow-popover" role="menu" data-cy="visit-checkout-actions">
-          <NuxtLink v-if="!fromVisit" :to="`/calendar/${a.id}`" role="menuitem" class="flex min-h-11 items-center px-4 text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-open">{{ t('Open the visit', 'Abrir la visita') }}</NuxtLink>
-          <NuxtLink :to="`/patients/${a.patient_id}?tab=files`" role="menuitem" class="flex min-h-11 items-center px-4 text-[15px] text-ink-900 active:bg-surface-subtle">{{ t('Forms', 'Formularios') }}</NuxtLink>
-          <button type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-plan" @click="openPlan">{{ t('Care plan', 'Plan de cuidado') }}</button>
-          <button v-if="canConfirm" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-confirm" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</button>
-          <button v-if="canCancel" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-cancel" @click="moreOpen = false; cancelOpen = true">{{ t('Cancel the visit', 'Cancelar la cita') }}</button>
-          <button v-if="canUndo" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-undo" @click="undoVisit">{{ t('Undo visit', 'Deshacer visita') }}</button>
-        </div>
-      </template>
+    <!-- Más acciones -->
+    <template v-if="moreOpen">
+      <button type="button" class="absolute inset-0 z-10 cursor-default" :aria-label="t('Close the menu', 'Cerrar el menú')" tabindex="-1" @click="moreOpen = false" />
+      <div class="absolute right-3 top-[58px] z-20 min-w-[230px] overflow-hidden rounded-[12px] border border-line bg-surface py-1 shadow-popover" role="menu" data-cy="visit-checkout-actions">
+        <NuxtLink v-if="!fromVisit" :to="`/calendar/${a.id}`" role="menuitem" class="flex min-h-11 items-center px-4 text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-open">{{ t('Open the visit', 'Abrir la visita') }}</NuxtLink>
+        <NuxtLink :to="`/patients/${a.patient_id}?tab=files`" role="menuitem" class="flex min-h-11 items-center px-4 text-[15px] text-ink-900 active:bg-surface-subtle">{{ t('Forms', 'Formularios') }}</NuxtLink>
+        <button type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-plan" @click="openPlan">{{ t('Care plan', 'Plan de cuidado') }}</button>
+        <button v-if="canConfirm" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-confirm" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</button>
+        <button v-if="canCancel" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-cancel" @click="moreOpen = false; cancelOpen = true">{{ t('Cancel the visit', 'Cancelar la cita') }}</button>
+        <button v-if="canUndo" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-undo" @click="undoVisit">{{ t('Undo visit', 'Deshacer visita') }}</button>
+      </div>
+    </template>
 
-      <!-- Where it stands: the note signed, the arrival; then the red flag and the rest in grey -->
-      <div v-if="signedNoteAt || optionalSteps.length" class="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-2" data-cy="visit-checkout-steps">
-        <span v-if="signedNoteAt" class="inline-flex h-8 items-center gap-1 rounded-pill bg-brand-tint px-3 text-[13px] text-brand-text" data-cy="visit-checkout-note-signed">
-          <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          {{ t('Note signed', 'Nota firmada') }} · <span class="tabular-nums">{{ timeLabel(signedNoteAt) }}</span>
+    <!-- Where it stands: the note signed, the arrival; then the red flag and the rest in grey -->
+    <div v-if="signedNoteAt || optionalSteps.length" class="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-2" data-cy="visit-checkout-steps">
+      <span v-if="signedNoteAt" class="inline-flex h-8 items-center gap-1 rounded-pill bg-brand-tint px-3 text-[13px] text-brand-text" data-cy="visit-checkout-note-signed">
+        <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        {{ t('Note signed', 'Nota firmada') }} · <span class="tabular-nums">{{ timeLabel(signedNoteAt) }}</span>
+      </span>
+      <template v-for="st in optionalSteps" :key="st.key">
+        <span v-if="st.at || !canMark" class="inline-flex h-8 items-center gap-1.5 rounded-pill bg-surface-subtle px-3 text-[13px] text-ink-700" :data-cy="`visit-checkout-step-${st.key}`">
+          <span class="flex h-4 w-4 items-center justify-center rounded-full bg-line text-ink-900" aria-hidden="true"><svg class="h-2.5 w-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+          {{ st.label }} <span class="tabular-nums">{{ st.at ? timeLabel(st.at) : '—' }}</span>
         </span>
-        <template v-for="st in optionalSteps" :key="st.key">
-          <span v-if="st.at || !canMark" class="inline-flex h-8 items-center gap-1.5 rounded-pill bg-surface-subtle px-3 text-[13px] text-ink-700" :data-cy="`visit-checkout-step-${st.key}`">
-            <span class="flex h-4 w-4 items-center justify-center rounded-full bg-line text-ink-900" aria-hidden="true"><svg class="h-2.5 w-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
-            {{ st.label }} <span class="tabular-nums">{{ st.at ? timeLabel(st.at) : '—' }}</span>
-          </span>
-          <button v-else type="button" class="inline-flex h-11 items-center rounded-pill px-1 text-[13px] text-ink-700 disabled:opacity-60" :disabled="busy" :data-cy="`visit-checkout-step-${st.key}`" @click="mark(st.key)">
-            <span class="inline-flex h-8 items-center rounded-pill border border-dashed border-line-control px-3">+ {{ st.label }}</span>
-          </button>
-        </template>
-      </div>
-      <div v-if="a.patients?.red_flags?.trim() || formsLine" class="flex shrink-0 flex-col gap-1.5 px-5 pt-2" data-cy="visit-checkout-flags">
-        <p v-if="a.patients?.red_flags?.trim()" class="flex items-start gap-2 rounded-[10px] border border-danger-border bg-danger-bg px-3 py-2 text-[13px] leading-snug text-danger-text">
-          <svg class="mt-px h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5M4 3h7.5l-1.5 2.75L11.5 8.5H4" /></svg>
-          <span class="line-clamp-2 min-w-0">{{ a.patients.red_flags.trim() }}</span>
-        </p>
-        <p v-if="formsLine" class="text-[13px] text-ink-muted">{{ formsLine }}</p>
-      </div>
+        <button v-else type="button" class="inline-flex h-11 items-center rounded-pill px-1 text-[13px] text-ink-700 disabled:opacity-60" :disabled="busy" :data-cy="`visit-checkout-step-${st.key}`" @click="mark(st.key)">
+          <span class="inline-flex h-8 items-center rounded-pill border border-dashed border-line-control px-3">+ {{ st.label }}</span>
+        </button>
+      </template>
+    </div>
+    <div v-if="a.patients?.red_flags?.trim() || formsLine" class="flex shrink-0 flex-col gap-1.5 px-5 pt-2" data-cy="visit-checkout-flags">
+      <p v-if="a.patients?.red_flags?.trim()" class="flex items-start gap-2 rounded-[10px] border border-danger-border bg-danger-bg px-3 py-2 text-[13px] leading-snug text-danger-text">
+        <svg class="mt-px h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5M4 3h7.5l-1.5 2.75L11.5 8.5H4" /></svg>
+        <span class="line-clamp-2 min-w-0">{{ a.patients.red_flags.trim() }}</span>
+      </p>
+      <p v-if="formsLine" class="text-[13px] text-ink-muted">{{ formsLine }}</p>
+    </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-        <!-- Saldo and bono -->
-        <div v-if="balanceCard || bonoCard" class="grid gap-2 pt-3" :class="balanceCard && bonoCard ? 'grid-cols-2' : 'grid-cols-1'" data-cy="visit-checkout-cards">
-          <div v-if="balanceCard" class="rounded-[12px] border px-3.5 py-2.5" :class="balanceCard.owing ? 'border-danger-border bg-danger-bg' : 'border-success-border bg-success-bg'" data-cy="visit-checkout-balance">
-            <p class="text-[11px] font-medium uppercase tracking-[.08em]" :class="balanceCard.owing ? 'text-danger-text' : 'text-success-text'">{{ t('Balance', 'Saldo') }}</p>
-            <p class="text-[17px] font-semibold tabular-nums" :class="balanceCard.owing ? 'text-danger-text' : 'text-success-text'">
-              {{ balanceCard.owing ? t(`Owes ${formatMoney(balanceCard.cents)}`, `Debe ${formatMoney(balanceCard.cents)}`) : t(`${formatMoney(balanceCard.cents)} in credit`, `${formatMoney(balanceCard.cents)} a favor`) }}
-            </p>
-          </div>
-          <div v-if="bonoCard" class="rounded-[12px] border border-line-control px-3.5 py-2.5" data-cy="visit-checkout-bono-card">
-            <p class="truncate text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ bonoCard.name || t('Bono', 'Bono') }}</p>
-            <p class="text-[17px] font-semibold tabular-nums text-ink-900">{{ t(`${bonoCard.left} of ${bonoCard.total} left`, `Quedan ${bonoCard.left} de ${bonoCard.total}`) }}</p>
-            <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-subtle" aria-hidden="true"><div class="h-full rounded-full bg-ink-900" :style="{ width: `${bonoCard.total ? Math.max(0, Math.min(100, (bonoCard.left / bonoCard.total) * 100)) : 0}%` }" /></div>
-          </div>
+    <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+      <!-- Saldo and bono -->
+      <div v-if="balanceCard || bonoCard" class="grid gap-2 pt-3" :class="balanceCard && bonoCard ? 'grid-cols-2' : 'grid-cols-1'" data-cy="visit-checkout-cards">
+        <div v-if="balanceCard" class="rounded-[12px] border px-3.5 py-2.5" :class="balanceCard.owing ? 'border-danger-border bg-danger-bg' : 'border-success-border bg-success-bg'" data-cy="visit-checkout-balance">
+          <p class="text-[11px] font-medium uppercase tracking-[.08em]" :class="balanceCard.owing ? 'text-danger-text' : 'text-success-text'">{{ t('Balance', 'Saldo') }}</p>
+          <p class="text-[17px] font-semibold tabular-nums" :class="balanceCard.owing ? 'text-danger-text' : 'text-success-text'">
+            {{ balanceCard.owing ? t(`Owes ${formatMoney(balanceCard.cents)}`, `Debe ${formatMoney(balanceCard.cents)}`) : t(`${formatMoney(balanceCard.cents)} in credit`, `${formatMoney(balanceCard.cents)} a favor`) }}
+          </p>
         </div>
-        <!-- Cobro -->
-        <section v-if="can('billing_access') && !readOnly" :aria-label="t('Charge', 'Cobro')">
-          <div class="flex items-baseline justify-between pb-2.5 pt-4">
-            <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Charge', 'Cobro') }}</h3>
-            <p v-if="checkoutOffered && !charged && dueCents > 0" class="text-[15px] tabular-nums text-ink-900">{{ formatMoney(dueCents) }}</p>
-          </div>
-          <div v-if="!chargingReady" class="space-y-2">
-            <UiSkeleton v-for="i in 2" :key="i" class="h-[52px] w-full rounded-[12px]" />
-          </div>
-          <div v-else-if="checkoutOffered && !charged" role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="flex flex-col gap-2" data-cy="visit-checkout-options">
-            <button
-              v-for="p in activePackages"
-              :key="p.id"
-              type="button"
-              role="radio"
-              :aria-checked="checkoutChoice === p.id"
-              :disabled="busy"
-              :class="optClass(checkoutChoice === p.id)"
-              data-cy="checkout-bono"
-              @click="pickCheckout(p.id)"
-            >
-              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(checkoutChoice === p.id)" aria-hidden="true" />
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-[15px] text-ink-900">{{ p.package_name }}</span>
-                <span v-if="p.shared" class="block text-[12.5px] text-ink-muted">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</span>
-                <span v-if="bonoExpiryNote(p)" class="block text-[12.5px]" :class="bonoExpiryNote(p)!.state === 'soon' ? 'text-warning-text' : 'text-ink-muted'" data-cy="checkout-bono-expiry">{{ bonoExpiryNote(p)!.text }}</span>
+        <div v-if="bonoCard" class="rounded-[12px] border border-line-control px-3.5 py-2.5" data-cy="visit-checkout-bono-card">
+          <p class="truncate text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ bonoCard.name || t('Bono', 'Bono') }}</p>
+          <p class="text-[17px] font-semibold tabular-nums text-ink-900">{{ t(`${bonoCard.left} of ${bonoCard.total} left`, `Quedan ${bonoCard.left} de ${bonoCard.total}`) }}</p>
+          <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-subtle" aria-hidden="true"><div class="h-full rounded-full bg-ink-900" :style="{ width: `${bonoCard.total ? Math.max(0, Math.min(100, (bonoCard.left / bonoCard.total) * 100)) : 0}%` }" /></div>
+        </div>
+      </div>
+      <!-- Cobro -->
+      <section v-if="can('billing_access') && !readOnly" :aria-label="t('Charge', 'Cobro')">
+        <div class="flex items-baseline justify-between pb-2.5 pt-4">
+          <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Charge', 'Cobro') }}</h3>
+          <p v-if="checkoutOffered && !charged && dueCents > 0" class="text-[15px] tabular-nums text-ink-900">{{ formatMoney(dueCents) }}</p>
+        </div>
+        <div v-if="!chargingReady" class="space-y-2">
+          <UiSkeleton v-for="i in 2" :key="i" class="h-[52px] w-full rounded-[12px]" />
+        </div>
+        <div v-else-if="checkoutOffered && !charged" role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="flex flex-col gap-2" data-cy="visit-checkout-options">
+          <button
+            v-for="p in activePackages"
+            :key="p.id"
+            type="button"
+            role="radio"
+            :aria-checked="checkoutChoice === p.id"
+            :disabled="busy"
+            :class="optClass(checkoutChoice === p.id)"
+            data-cy="checkout-bono"
+            @click="pickCheckout(p.id)"
+          >
+            <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(checkoutChoice === p.id)" aria-hidden="true" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-[15px] text-ink-900">{{ p.package_name }}</span>
+              <span v-if="p.shared" class="block text-[12.5px] text-ink-muted">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</span>
+              <span v-if="bonoExpiryNote(p)" class="block text-[12.5px]" :class="bonoExpiryNote(p)!.state === 'soon' ? 'text-warning-text' : 'text-ink-muted'" data-cy="checkout-bono-expiry">{{ bonoExpiryNote(p)!.text }}</span>
+            </span>
+            <span class="shrink-0 text-right text-[12.5px] leading-tight tabular-nums text-ink-muted">{{ bonoLeftLabel(p) }}</span>
+          </button>
+          <!-- The visit's price, changeable here (web: VisitCheckout). -->
+          <div v-if="canChangePrice && canTakeMoney && checkoutChoice === 'money'" class="flex flex-col gap-2" data-cy="checkout-visit-price">
+            <div class="flex min-h-11 items-center justify-between gap-2 text-[14px] text-ink-600">
+              <!-- Flex with a gap, not spaces: Vue drops the whitespace
+              between the struck price and the new one. -->
+              <span class="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                <span class="min-w-0 truncate">{{ a.appointment_types?.name || t('Visit', 'Visita') }} ·</span>
+                <s v-if="specialVisitCents != null" class="tabular-nums text-ink-faint">{{ formatMoney(normalVisitCents) }}</s>
+                <span class="tabular-nums">{{ formatMoney(specialVisitCents ?? normalVisitCents) }}</span>
+                <span v-if="specialVisitCents != null && visitLine?.price_change_reason" class="text-ink-muted">· {{ visitLine.price_change_reason }}</span>
               </span>
-              <span class="shrink-0 text-right text-[12.5px] leading-tight tabular-nums text-ink-muted">{{ bonoLeftLabel(p) }}</span>
-            </button>
-            <!-- The visit's price, changeable here (web: VisitCheckout). -->
-            <div v-if="canChangePrice && canTakeMoney && checkoutChoice === 'money'" class="flex flex-col gap-2" data-cy="checkout-visit-price">
-              <div class="flex min-h-11 items-center justify-between gap-2 text-[14px] text-ink-600">
-                <!-- Flex with a gap, not spaces: Vue drops the whitespace
-                between the struck price and the new one. -->
-                <span class="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-                  <span class="min-w-0 truncate">{{ a.appointment_types?.name || t('Visit', 'Visita') }} ·</span>
-                  <s v-if="specialVisitCents != null" class="tabular-nums text-ink-faint">{{ formatMoney(normalVisitCents) }}</s>
-                  <span class="tabular-nums">{{ formatMoney(specialVisitCents ?? normalVisitCents) }}</span>
-                  <span v-if="specialVisitCents != null && visitLine?.price_change_reason" class="text-ink-muted">· {{ visitLine.price_change_reason }}</span>
-                </span>
-                <button v-if="!priceOpen" type="button" :disabled="busy" class="h-11 shrink-0 px-1 text-[14px] text-brand-text disabled:opacity-60" data-cy="checkout-change-price" @click="openPrice">
-                  {{ t('Change price', 'Cambiar precio') }}
-                </button>
-              </div>
-              <form v-if="priceOpen" class="flex flex-col gap-2.5 rounded-[12px] border border-line-control p-3" data-cy="appt-line-price-editor" @submit.prevent="savePrice">
-                <label class="flex items-center gap-3 text-[14px] text-ink-600">
-                  <span class="flex-1">{{ withCurrencySymbol(t('Special price (€)', 'Precio especial (€)')) }}</span>
-                  <input
-                    v-model="priceInput"
-                    type="text"
-                    inputmode="decimal"
-                    autocomplete="off"
-                    :placeholder="(normalVisitCents / 100).toFixed(2).replace('.', ',')"
-                    class="h-11 w-28 rounded-[12px] border border-line-control bg-surface px-3 text-right text-[15px] tabular-nums text-ink-900"
-                    data-cy="appt-special-price-input"
-                  />
-                </label>
-                <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Reason', 'Motivo')">
-                  <button v-for="r in SPECIAL_PRICE_REASONS" :key="r.value" type="button" :aria-pressed="priceReason === r.value" :class="chipClass(priceReason === r.value)" :data-cy="`appt-special-price-reason-${r.value}`" @click="priceReason = r.value">
-                    {{ t(r.en, r.es) }}
-                  </button>
-                  <button type="button" :aria-pressed="priceReason === 'other'" :class="chipClass(priceReason === 'other')" @click="priceReason = 'other'">{{ t('Other', 'Otro') }}</button>
-                </div>
-                <input
-                  v-if="priceReason === 'other'"
-                  v-model="priceReasonOther"
-                  type="text"
-                  maxlength="80"
-                  :aria-label="t('Reason for the special price', 'Motivo del precio especial')"
-                  :placeholder="t('Why this price? It shows on the receipt', '¿Por qué este precio? Sale en el recibo')"
-                  class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[15px] text-ink-900"
-                />
-                <p v-if="priceNeedsReason" class="text-[13px] text-ink-muted">{{ t('Pick a reason to save it: it shows on the receipt.', 'Elige un motivo para guardarlo: sale en el recibo.') }}</p>
-                <div class="flex flex-wrap items-center gap-2">
-                  <button type="submit" :disabled="busy || !priceReady" class="h-11 rounded-[12px] bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-50" data-cy="appt-special-price-save">
-                    {{ saving ? t('Saving…', 'Guardando…') : t('Save price', 'Guardar precio') }}
-                  </button>
-                  <button type="button" class="h-11 px-3 text-[15px] text-ink-600" @click="priceOpen = false">{{ t('Cancel', 'Cancelar') }}</button>
-                  <button v-if="specialVisitCents != null" type="button" :disabled="busy" class="ml-auto h-11 px-1 text-[14px] text-ink-muted disabled:opacity-50" @click="restorePrice">
-                    {{ t('Back to the normal price', 'Volver al precio normal') }}
-                  </button>
-                </div>
-              </form>
-            </div>
-            <!-- Money: one option per method, two to a row -->
-            <div v-if="canTakeMoney && !(splitting && checkoutChoice === 'money')" class="grid grid-cols-2 gap-2">
-              <button
-                v-for="m in shownMethods"
-                :key="m.key"
-                type="button"
-                role="radio"
-                :aria-checked="checkoutChoice === 'money' && checkoutMethod === m.key"
-                :disabled="busy"
-                :class="optClass(checkoutChoice === 'money' && checkoutMethod === m.key)"
-                :data-cy="`checkout-method-${m.key}`"
-                @click="pickMethod(m.key)"
-              >
-                <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(checkoutChoice === 'money' && checkoutMethod === m.key)" aria-hidden="true" />
-                <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ m.name }}</span>
-                <!-- With credit spent first, what this method still takes. -->
-                <span v-if="checkoutChoice === 'money' && checkoutMethod === m.key && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted" data-cy="checkout-method-rest">{{ formatMoney(restCents) }}</span>
+              <button v-if="!priceOpen" type="button" :disabled="busy" class="h-11 shrink-0 px-1 text-[14px] text-brand-text disabled:opacity-60" data-cy="checkout-change-price" @click="openPrice">
+                {{ t('Change price', 'Cambiar precio') }}
               </button>
-              <!-- «Otro ▾»: every other method, as one option -->
-              <label v-if="otherMethods.length" class="relative col-span-2" :class="optClass(otherPicked)" data-cy="checkout-method-other">
-                <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(otherPicked)" aria-hidden="true" />
-                <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ otherPicked ? (otherMethods.find((m) => m.key === checkoutMethod)?.name ?? '') : t('Other', 'Otro') }}</span>
-                <AppChevron dir="down" :size="16" class="shrink-0 text-ink-muted" />
-                <select :value="otherPicked ? checkoutMethod : ''" :disabled="busy" :aria-label="t('Other method', 'Otro método')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" @change="onOtherMethod">
-                  <option value="" disabled>{{ t('Other method…', 'Otro método…') }}</option>
-                  <option v-for="m in otherMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-                </select>
-              </label>
             </div>
-            <!-- Credit on account comes off first; the method takes the rest
-                 (useVisitCheckout useCredit). Under the methods, so ticking
-                 one never moves them. -->
-            <label v-if="checkoutChoice === 'money' && creditOffered" class="flex min-h-11 items-center gap-2.5 text-[14px] text-ink-900" data-cy="checkout-use-credit">
-              <input v-model="useCredit" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" />
-              <span class="min-w-0 tabular-nums">
-                {{ t(`Use the ${formatMoney(Math.min(spendableCreditCents, moneyCents))} of credit`, `Usar los ${formatMoney(Math.min(spendableCreditCents, moneyCents))} de saldo`) }}
-                <span class="text-ink-muted">· {{ moneyCents > spendableCreditCents ? t(`the method charges ${formatMoney(moneyCents - spendableCreditCents)}`, `el método cobra ${formatMoney(moneyCents - spendableCreditCents)}`) : t('covers the visit', 'cubre la visita') }}</span>
-              </span>
-            </label>
-            <!-- «Dividir el pago» (canvas CtDChVYB…, A): the rest split between
-                 methods, the last part always the rest (useVisitCheckout split). -->
-            <div v-if="canTakeMoney && splitting && checkoutChoice === 'money'" class="flex flex-col gap-2 rounded-[12px] border border-brand px-3.5 py-3 ring-[3px] ring-brand-tint" data-cy="checkout-split">
-              <p class="text-[14px] font-medium tabular-nums text-ink-900">{{ t(`Split ${formatMoney(restCents)}`, `Dividir ${formatMoney(restCents)}`) }}</p>
-              <div v-for="(p, i) in splitParts" :key="i" class="flex items-center gap-2" data-cy="checkout-split-part">
+            <form v-if="priceOpen" class="flex flex-col gap-2.5 rounded-[12px] border border-line-control p-3" data-cy="appt-line-price-editor" @submit.prevent="savePrice">
+              <label class="flex items-center gap-3 text-[14px] text-ink-600">
+                <span class="flex-1">{{ withCurrencySymbol(t('Special price (€)', 'Precio especial (€)')) }}</span>
                 <input
-                  v-if="i < splitParts.length - 1"
-                  v-model="p.amount"
+                  v-model="priceInput"
                   type="text"
                   inputmode="decimal"
-                  placeholder="0,00"
-                  :disabled="busy"
-                  :aria-label="t('Amount', 'Importe')"
-                  data-cy="checkout-split-amount"
-                  class="h-11 w-28 shrink-0 rounded-[12px] border border-line-control bg-surface px-3 text-right text-[14px] tabular-nums text-ink-700"
+                  autocomplete="off"
+                  :placeholder="(normalVisitCents / 100).toFixed(2).replace('.', ',')"
+                  class="h-11 w-28 rounded-[12px] border border-line-control bg-surface px-3 text-right text-[15px] tabular-nums text-ink-900"
+                  data-cy="appt-special-price-input"
                 />
-                <span v-else class="flex h-11 w-28 shrink-0 items-center justify-end border-b border-line-control px-3 text-[14px] tabular-nums" :class="split.restCents > 0 ? 'text-ink-700' : 'text-ink-muted'" data-cy="checkout-split-rest">{{ formatMoney(Math.max(0, split.restCents)) }}</span>
-                <select v-model="p.method" :disabled="busy" :aria-label="t('Method', 'Método')" data-cy="checkout-split-method" class="h-11 min-w-0 flex-1 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
-                  <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-                </select>
-                <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-muted active:bg-surface-subtle" :aria-label="t('Take off this part', 'Quitar esta parte')" data-cy="checkout-split-remove" @click="removePart(i)">
-                  <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </label>
+              <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Reason', 'Motivo')">
+                <button v-for="r in SPECIAL_PRICE_REASONS" :key="r.value" type="button" :aria-pressed="priceReason === r.value" :class="chipClass(priceReason === r.value)" :data-cy="`appt-special-price-reason-${r.value}`" @click="priceReason = r.value">
+                  {{ t(r.en, r.es) }}
+                </button>
+                <button type="button" :aria-pressed="priceReason === 'other'" :class="chipClass(priceReason === 'other')" @click="priceReason = 'other'">{{ t('Other', 'Otro') }}</button>
+              </div>
+              <input
+                v-if="priceReason === 'other'"
+                v-model="priceReasonOther"
+                type="text"
+                maxlength="80"
+                :aria-label="t('Reason for the special price', 'Motivo del precio especial')"
+                :placeholder="t('Why this price? It shows on the receipt', '¿Por qué este precio? Sale en el recibo')"
+                class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[15px] text-ink-900"
+              />
+              <p v-if="priceNeedsReason" class="text-[13px] text-ink-muted">{{ t('Pick a reason to save it: it shows on the receipt.', 'Elige un motivo para guardarlo: sale en el recibo.') }}</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="submit" :disabled="busy || !priceReady" class="h-11 rounded-[12px] bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-50" data-cy="appt-special-price-save">
+                  {{ saving ? t('Saving…', 'Guardando…') : t('Save price', 'Guardar precio') }}
+                </button>
+                <button type="button" class="h-11 px-3 text-[15px] text-ink-600" @click="priceOpen = false">{{ t('Cancel', 'Cancelar') }}</button>
+                <button v-if="specialVisitCents != null" type="button" :disabled="busy" class="ml-auto h-11 px-1 text-[14px] text-ink-muted disabled:opacity-50" @click="restorePrice">
+                  {{ t('Back to the normal price', 'Volver al precio normal') }}
                 </button>
               </div>
-              <p v-if="split.error" role="alert" class="text-[12.5px] text-danger-text" data-cy="checkout-split-error">
-                {{ split.error === 'over' ? t(`The parts add up to more than ${formatMoney(restCents)}.`, `Las partes suman más de ${formatMoney(restCents)}.`) : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.') }}
-              </p>
-              <p v-else class="text-[12.5px] text-ink-muted">{{ t('The last part is always the rest: no adding up.', 'La última parte es siempre el resto: no hay que sumar.') }}</p>
-              <button type="button" :disabled="busy" class="min-h-11 self-start text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" data-cy="checkout-split-add" @click="addPart">{{ t('+ Another method', '+ Otro método') }}</button>
-            </div>
+            </form>
+          </div>
+          <!-- Money: one option per method, two to a row -->
+          <div v-if="canTakeMoney && !(splitting && checkoutChoice === 'money')" class="grid grid-cols-2 gap-2">
             <button
-              v-else-if="canTakeMoney && checkoutChoice === 'money' && restCents > 0 && paymentMethods.length > 1"
-              type="button"
-              :disabled="busy"
-              class="min-h-11 self-start text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]"
-              data-cy="checkout-split-add"
-              @click="addPart"
-            >
-              {{ t('Split between methods', 'Dividir entre métodos') }}
-            </button>
-            <!-- Services and products charged with the visit; on a visit that
-                 costs nothing, what is charged at all. -->
-            <div v-if="canAddService" class="flex flex-col gap-1.5 pt-1" data-cy="checkout-extras">
-              <p v-if="freeVisit && !extras.length" class="text-[13px] text-ink-muted">
-                {{ t('This visit has no price. Add what is charged at it, or sell a bono.', 'Esta visita no tiene precio. Añade lo que se cobra en ella, o vende un bono.') }}
-              </p>
-              <ul v-if="extras.length" class="flex flex-col">
-                <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex min-h-11 items-center gap-2 border-b border-line-row text-[14px] text-ink-900" data-cy="checkout-extra">
-                  <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
-                  <span class="shrink-0 text-[13px] tabular-nums text-ink-700">{{ formatMoney(s.price_cents) }}</span>
-                  <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-muted active:bg-surface-subtle" :title="t(`Take off ${s.name}`, `Quitar ${s.name}`)" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" @click="takeOffExtra(i)">
-                    <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                  </button>
-                </li>
-              </ul>
-              <select :disabled="busy" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" data-cy="checkout-add-service" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" @change="onAddPick">
-                <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
-                <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatMoney(s.price_cents) }})</option>
-              </select>
-            </div>
-            <!-- Selling a bono, this visit its first session -->
-            <button v-if="canOfferSell && !choosingSell" type="button" role="radio" :aria-checked="false" :disabled="busy" :class="optClass(false)" data-cy="visit-checkout-sell" @click="sellBono">
-              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(false)" aria-hidden="true" />
-              <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ activePackages.length ? t('Sell another bono', 'Vender otro bono') : t('Sell a bono', 'Vender un bono') }}</span>
-            </button>
-            <div v-if="choosingSell" ref="sellBox" class="flex flex-col gap-2 rounded-[12px] border border-brand px-3.5 py-3 ring-[3px] ring-brand-tint" data-cy="checkout-sell">
-              <p class="text-[14px] font-medium text-ink-900">{{ t('Sell a bono · this visit is its first session', 'Vender un bono · esta visita es su primera sesión') }}</p>
-              <select v-model="sellId" :aria-label="t('Bono', 'Bono')" :disabled="busy" data-cy="checkout-sell-select" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
-                <option value="" disabled>{{ bonoTemplates.length ? t('Choose a bono…', 'Elige un bono…') : t('No bonos set up', 'No hay bonos configurados') }}</option>
-                <option v-for="b in bonoTemplates" :key="b.id" :value="b.id">{{ b.name }} ({{ b.session_count }}, {{ formatMoney(b.price_cents) }})</option>
-              </select>
-              <template v-if="sellTemplate">
-                <label v-if="sellDiscounting" class="flex flex-col gap-1 text-[12.5px] text-ink-muted">
-                  {{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}
-                  <input v-model="sellPrice" type="text" inputmode="decimal" :disabled="busy" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" />
-                </label>
-                <button type="button" :disabled="busy" class="min-h-11 self-start text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" @click="sellDiscounting = !sellDiscounting">{{ sellDiscounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}</button>
-                <p v-if="sellSpecialInvalid" class="text-[12.5px] text-ink-900">{{ t(`The price can be lowered, not raised: at most ${formatMoney(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatMoney(sellTemplate.price_cents)}.`) }}</p>
-                <div class="flex gap-2">
-                  <input v-model="sellAmount" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)'))" :disabled="busy" class="h-11 w-28 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" />
-                  <select v-if="sellAmountCents > 0" v-model="sellMethod" :aria-label="t('Method', 'Método')" :disabled="busy" class="h-11 min-w-0 flex-1 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
-                    <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-                  </select>
-                </div>
-                <p v-if="sellSpecialCents === null && sellAmountCents < sellPriceCents" class="text-[12.5px] text-ink-muted">{{ t('The rest stays owed on the bono.', 'El resto queda pendiente en el bono.') }}</p>
-              </template>
-            </div>
-          </div>
-          <div v-else-if="aheadOffered && !charged" class="flex items-center gap-3 rounded-[12px] bg-surface-subtle px-3.5 py-3" data-cy="visit-checkout-ahead">
-            <span class="min-w-0 flex-1 text-[13.5px] text-ink-700">{{ t('This visit has not happened yet.', 'Esta cita todavía no ha ocurrido.') }}</span>
-            <button type="button" :disabled="busy" class="flex h-11 shrink-0 items-center rounded-[12px] border border-line-control bg-surface px-3.5 text-[13.5px] text-ink-900 disabled:opacity-60" data-cy="checkout-charge-ahead" @click="startChargeAhead">
-              {{ t(`Charge ${formatMoney(dueCents)} ahead`, `Cobrar ${formatMoney(dueCents)} por adelantado`) }}
-            </button>
-          </div>
-          <p v-else-if="paidAhead && !charged" class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="visit-checkout-paid-ahead">
-            {{ t('Paid ahead. The visit closes when they come.', 'Pagada por adelantado. La visita se cierra cuando venga.') }}
-          </p>
-          <p v-else-if="finishable && !charged" class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="visit-checkout-finish">
-            {{ t('Already paid. All that is left is to close the visit.', 'Ya está pagada. Solo falta cerrar la visita.') }}
-          </p>
-          <p v-else class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="visit-checkout-nothing">
-            {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
-          </p>
-          <!-- Their older unpaid charges, in the same press -->
-          <div v-if="otherDebtCents > 0" class="pt-2" data-cy="visit-checkout-debt">
-            <label class="flex min-h-11 items-center gap-2.5 text-[14px] text-ink-900">
-              <input v-model="payDebt" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" data-cy="visit-checkout-debt-toggle" />
-              <span>{{ t('Also charge what they owe', 'Cobrar también lo que debe') }} · <span class="tabular-nums">{{ formatMoney(otherDebtCents) }}</span></span>
-            </label>
-            <select v-if="payDebt && debtNeedsMethod" v-model="debtMethod" :aria-label="t('Method for what they owe', 'Método para lo que debe')" :disabled="busy" class="mt-1 h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" data-cy="visit-checkout-debt-method">
-              <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-            </select>
-          </div>
-        </section>
-
-        <!-- Qué sigue: the plan ends with this visit -->
-        <section v-if="planChoiceShown" :aria-label="t('What comes next', 'Qué sigue')" data-cy="visit-checkout-plan-next">
-          <div class="flex items-baseline justify-between pb-2.5 pt-5">
-            <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('What comes next', 'Qué sigue') }}</h3>
-            <p class="text-[13px] text-ink-muted">{{ t('the plan ends today', 'el plan acaba hoy') }}</p>
-          </div>
-          <div role="radiogroup" :aria-label="t('What comes next', 'Qué sigue')" class="grid grid-cols-3 gap-2">
-            <button
-              v-for="c in PLAN_CHOICES"
-              :key="c.key"
+              v-for="m in shownMethods"
+              :key="m.key"
               type="button"
               role="radio"
-              :aria-checked="planChoice === c.key"
-              :disabled="busy || planApplied"
-              class="flex min-h-[52px] min-w-0 items-center gap-2 rounded-[12px] border px-3 text-left disabled:opacity-60"
-              :class="planChoice === c.key ? 'border-brand ring-[3px] ring-brand-tint' : 'border-line-control'"
-              :data-cy="`checkout-plan-${c.key}`"
-              @click="choosePlan(c.key)"
+              :aria-checked="checkoutChoice === 'money' && checkoutMethod === m.key"
+              :disabled="busy"
+              :class="optClass(checkoutChoice === 'money' && checkoutMethod === m.key)"
+              :data-cy="`checkout-method-${m.key}`"
+              @click="pickMethod(m.key)"
             >
-              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(planChoice === c.key)" aria-hidden="true" />
-              <span class="min-w-0 truncate text-[14px] text-ink-900">{{ c.label }}</span>
+              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(checkoutChoice === 'money' && checkoutMethod === m.key)" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ m.name }}</span>
+              <!-- With credit spent first, what this method still takes. -->
+              <span v-if="checkoutChoice === 'money' && checkoutMethod === m.key && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted" data-cy="checkout-method-rest">{{ formatMoney(restCents) }}</span>
             </button>
+            <!-- «Otro ▾»: every other method, as one option -->
+            <label v-if="otherMethods.length" class="relative col-span-2" :class="optClass(otherPicked)" data-cy="checkout-method-other">
+              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(otherPicked)" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ otherPicked ? (otherMethods.find((m) => m.key === checkoutMethod)?.name ?? '') : t('Other', 'Otro') }}</span>
+              <AppChevron dir="down" :size="16" class="shrink-0 text-ink-muted" />
+              <select :value="otherPicked ? checkoutMethod : ''" :disabled="busy" :aria-label="t('Other method', 'Otro método')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" @change="onOtherMethod">
+                <option value="" disabled>{{ t('Other method…', 'Otro método…') }}</option>
+                <option v-for="m in otherMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
+              </select>
+            </label>
           </div>
-          <select
-            v-if="planChoice === 'new_plan' && renewal.templates.value.length > 0"
-            :value="renewal.templateId.value"
-            :aria-label="t('Which plan', 'Qué plan')"
-            :disabled="busy || planApplied"
-            class="mt-2 h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700"
-            data-cy="checkout-plan-template"
-            @change="renewal.chooseTemplate(($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="tpl in renewal.templates.value" :key="tpl.id" :value="tpl.id">{{ tpl.name }} · {{ carePlanTemplateSummary(tpl, t) }}</option>
-          </select>
-          <p v-if="discharging" class="pt-2 text-[13px] text-ink-muted" data-cy="checkout-plan-discharge">{{ renewal.describeDischarge.value }}</p>
-          <label v-if="planFollows && renewal.offerMembership.value && renewal.membership.value" class="flex min-h-11 items-start gap-2.5 pt-2 text-[13.5px] text-ink-700">
-            <input v-model="renewal.withMembership.value" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--color-brand))]" :disabled="planApplied" data-cy="checkout-plan-membership" />
-            <span>{{ t(`Paid by ${renewal.membership.value.name}`, `Con ${renewal.membership.value.name}`) }} · {{ formatMoney(renewal.membership.value.price_cents) }}{{ renewal.membershipPeriod.value }}</span>
+          <!-- Credit on account comes off first; the method takes the rest
+               (useVisitCheckout useCredit). Under the methods, so ticking
+               one never moves them. -->
+          <label v-if="checkoutChoice === 'money' && creditOffered" class="flex min-h-11 items-center gap-2.5 text-[14px] text-ink-900" data-cy="checkout-use-credit">
+            <input v-model="useCredit" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" />
+            <span class="min-w-0 tabular-nums">
+              {{ t(`Use the ${formatMoney(Math.min(spendableCreditCents, moneyCents))} of credit`, `Usar los ${formatMoney(Math.min(spendableCreditCents, moneyCents))} de saldo`) }}
+              <span class="text-ink-muted">· {{ moneyCents > spendableCreditCents ? t(`the method charges ${formatMoney(moneyCents - spendableCreditCents)}`, `el método cobra ${formatMoney(moneyCents - spendableCreditCents)}`) : t('covers the visit', 'cubre la visita') }}</span>
+            </span>
           </label>
-          <label v-if="planChoice && renewal.offerHabits.value && renewal.newHabits.value.length" class="flex min-h-11 items-center gap-2.5 text-[13.5px] text-ink-700">
-            <input v-model="renewal.withHabits.value" type="checkbox" class="h-5 w-5 shrink-0 accent-[rgb(var(--color-brand))]" :disabled="planApplied" data-cy="checkout-plan-habits" />
-            {{ t('Send the habits pack', 'Enviar el paquete de hábitos') }}
-          </label>
-        </section>
-
-        <!-- Próxima cita -->
-        <section v-if="canBook" :aria-label="t('Next visit', 'Próxima cita')">
-          <div class="flex items-center justify-between gap-3 pb-2.5 pt-4">
-            <div class="min-w-0">
-              <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted" data-cy="visit-checkout-next-title">
-                {{ t('Next visit', 'Próxima cita') }}<span v-if="picked.length > 1" class="normal-case tracking-normal text-ink-900"> · {{ t(`${picked.length} picked`, `${picked.length} elegidas`) }}</span>
-              </h3>
-              <p class="truncate text-[13px] text-ink-muted">{{ discharging ? t('discharged: none', 'alta: ninguna') : nextHint }}</p>
+          <!-- «Dividir el pago» (canvas CtDChVYB…, A): the rest split between
+               methods, the last part always the rest (useVisitCheckout split). -->
+          <div v-if="canTakeMoney && splitting && checkoutChoice === 'money'" class="flex flex-col gap-2 rounded-[12px] border border-brand px-3.5 py-3 ring-[3px] ring-brand-tint" data-cy="checkout-split">
+            <p class="text-[14px] font-medium tabular-nums text-ink-900">{{ t(`Split ${formatMoney(restCents)}`, `Dividir ${formatMoney(restCents)}`) }}</p>
+            <div v-for="(p, i) in splitParts" :key="i" class="flex items-center gap-2" data-cy="checkout-split-part">
+              <input
+                v-if="i < splitParts.length - 1"
+                v-model="p.amount"
+                type="text"
+                inputmode="decimal"
+                placeholder="0,00"
+                :disabled="busy"
+                :aria-label="t('Amount', 'Importe')"
+                data-cy="checkout-split-amount"
+                class="h-11 w-28 shrink-0 rounded-[12px] border border-line-control bg-surface px-3 text-right text-[14px] tabular-nums text-ink-700"
+              />
+              <span v-else class="flex h-11 w-28 shrink-0 items-center justify-end border-b border-line-control px-3 text-[14px] tabular-nums" :class="split.restCents > 0 ? 'text-ink-700' : 'text-ink-muted'" data-cy="checkout-split-rest">{{ formatMoney(Math.max(0, split.restCents)) }}</span>
+              <select v-model="p.method" :disabled="busy" :aria-label="t('Method', 'Método')" data-cy="checkout-split-method" class="h-11 min-w-0 flex-1 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
+                <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
+              </select>
+              <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-muted active:bg-surface-subtle" :aria-label="t('Take off this part', 'Quitar esta parte')" data-cy="checkout-split-remove" @click="removePart(i)">
+                <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
             </div>
-            <button v-if="!discharging && !booked.length" type="button" class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-line-control px-3 text-[13px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-calendar" @click="toCalendar()">
-              <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.6h11M5.6 2v2M10.4 2v2" /></svg>
-              {{ t('Calendar', 'Calendario') }}
-            </button>
-          </div>
-          <template v-if="!discharging">
-            <div v-if="proposalsLoading" class="grid grid-cols-2 gap-2">
-              <UiSkeleton v-for="i in 4" :key="i" class="h-12 w-full rounded-[10px]" />
-            </div>
-            <p v-else-if="booked.length" class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-900" data-cy="visit-checkout-booked">
-              {{ booked.length === 1 ? t(`Booked ${whenShort(booked[0]!)}`, `Reservada ${whenShort(booked[0]!)}`) : t(`${booked.length} visits booked, from ${whenShort(booked[0]!)}`, `${booked.length} citas reservadas, desde ${whenShort(booked[0]!)}`) }}
+            <p v-if="split.error" role="alert" class="text-[12.5px] text-danger-text" data-cy="checkout-split-error">
+              {{ split.error === 'over' ? t(`The parts add up to more than ${formatMoney(restCents)}.`, `Las partes suman más de ${formatMoney(restCents)}.`) : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.') }}
             </p>
-            <template v-else>
-              <!-- Who with: this visit's practitioner first, the others, «Cualquiera» -->
-              <div v-if="showWho" role="tablist" :aria-label="t('Who with', 'Con quién')" class="-mx-1 mb-2 flex gap-1 overflow-x-auto px-1" data-cy="checkout-next-who">
-                <button
-                  v-for="m in [...team, { id: ANY_PRACTITIONER, full_name: t('Anyone', 'Cualquiera') }]"
-                  :key="m.id"
-                  type="button"
-                  role="tab"
-                  :aria-selected="nextWho === m.id"
-                  :disabled="busy"
-                  class="flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-[14px]"
-                  :class="nextWho === m.id ? 'border-ink-900 text-ink-900' : 'border-transparent text-ink-muted'"
-                  :data-cy="m.id === ANY_PRACTITIONER ? 'checkout-next-who-any' : `checkout-next-who-${m.id}`"
-                  @click="chooseWho(m.id)"
-                >
-                  {{ m.full_name }}
-                </button>
-              </div>
-              <div role="group" :aria-label="t('Next visit', 'Próxima cita')" class="grid grid-cols-2 gap-2" data-cy="visit-checkout-slots">
-                <button
-                  v-for="s in slots"
-                  :key="s.getTime()"
-                  type="button"
-                  :aria-pressed="picked.includes(s.getTime())"
-                  :disabled="busy"
-                  class="flex h-12 min-w-0 items-center justify-between gap-1.5 rounded-[10px] border px-3 text-[14px] tabular-nums"
-                  :class="picked.includes(s.getTime()) ? 'border-brand bg-brand-tint text-brand-text ring-1 ring-brand' : 'border-line-control text-ink-900'"
-                  :data-who="(picked.includes(s.getTime()) ? pickedWho[s.getTime()] : whoFor(s.getTime())) ?? ''"
-                  data-cy="visit-checkout-slot"
-                  @click="pick(s.getTime())"
-                >
-                  <span class="flex min-w-0 flex-col items-start leading-tight">
-                    <span class="min-w-0 max-w-full truncate">{{ slotDay(s) }} <b class="font-semibold">{{ timeLabel(s) }}</b></span>
-                    <span v-if="slotInitials(s.getTime())" class="max-w-full truncate text-[11px] text-ink-muted" data-cy="visit-checkout-slot-who">{{ slotInitials(s.getTime()) }}</span>
-                  </span>
-                  <span v-if="picked.includes(s.getTime())" class="shrink-0" aria-hidden="true">✓</span>
-                </button>
-                <button type="button" class="flex h-12 items-center justify-center rounded-[10px] border border-dashed border-line-control text-[14px] text-ink-700" data-cy="visit-checkout-agenda" @click="agendaOpen = true">{{ t('See the diary', 'Ver agenda') }}</button>
-              </div>
-              <!-- Each picked time and the room it goes in: the free ones then, and «Sin asignar». -->
-              <ul v-if="nextRooms.length && pickedDates.length" class="flex flex-col pt-2" data-cy="visit-checkout-rooms">
-                <li v-for="d in pickedDates" :key="d.getTime()" class="flex min-h-12 items-center gap-2.5 border-b border-line py-1.5 last:border-b-0">
-                  <span class="flex min-w-0 flex-1 flex-col leading-tight">
-                    <span class="truncate text-[14px] text-ink-900"><span class="capitalize">{{ whenShort(d) }}</span><template v-if="showWho && pickedWho[d.getTime()]"> · {{ nameOf(pickedWho[d.getTime()]) }}</template></span>
-                    <span v-if="roomWhy(d)" class="truncate text-[12px] text-ink-muted" data-cy="visit-checkout-room-why">{{ roomWhy(d) }}</span>
-                  </span>
-                  <select
-                    :disabled="busy"
-                    class="h-11 max-w-[9rem] shrink-0 rounded-[10px] border border-line-control bg-surface px-2.5 text-[14px] text-ink-900"
-                    :aria-label="t(`Room for ${whenShort(d)}`, `Sala de ${whenShort(d)}`)"
-                    :data-room="roomOf(d) ?? ''"
-                    data-cy="visit-checkout-room"
-                    @change="chooseRoom(d, ($event.target as HTMLSelectElement).value)"
-                  >
-                    <option v-for="r in roomOptions(d)" :key="r.id" :value="r.id" :selected="r.id === roomOf(d)">{{ r.name }}</option>
-                    <option value="" :selected="!roomOf(d)">{{ t('Unassigned', 'Sin asignar') }}</option>
-                  </select>
-                </li>
-              </ul>
-              <label v-if="restOffered" class="flex min-h-11 items-center gap-2.5 pt-1.5 text-[14px] text-ink-900" data-cy="visit-checkout-rest-of-plan">
-                <input v-model="restOfPlan" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" />
-                <span class="min-w-0">{{ restLabel }}</span>
-              </label>
-              <p v-if="!proposalsLoading && futures.length && !picked.length" class="pt-2 text-[12.5px] text-ink-muted">{{ t('They already have a visit booked; pick a time to book another.', 'Ya tiene próxima cita; elige una hora para reservar otra.') }}</p>
-            </template>
-          </template>
-        </section>
-
-        <!-- Sus próximas citas -->
-        <section v-if="futures.length" :aria-label="t('Their upcoming visits', 'Sus próximas citas')">
-          <h3 class="pb-1 pt-5 text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</h3>
-          <ul data-cy="visit-checkout-futures">
-            <li v-for="f in futures" :key="f.id" class="flex min-h-12 items-center gap-2.5 border-b border-line-row">
-              <span class="w-[64px] shrink-0 text-[14px] text-ink-900">{{ dayLabel(f.starts_at) }}</span>
-              <span class="w-12 shrink-0 text-[14px] tabular-nums text-ink-900">{{ timeLabel(f.starts_at) }}</span>
-              <span class="min-w-0 flex-1 truncate text-[13px] text-ink-muted">{{ f.appointment_types?.name ?? t('Appointment', 'Cita') }}</span>
-              <button v-if="canBook" type="button" class="flex h-11 shrink-0 items-center rounded-[12px] px-3 text-[13.5px] text-ink-700 active:bg-surface-subtle" :data-cy="`visit-checkout-move-${f.id}`" @click="moveVisit(f)">{{ t('Move', 'Mover') }}</button>
-            </li>
-          </ul>
-        </section>
-        <p v-if="notice" class="pt-3 text-[13px] text-ink-muted" role="status">{{ notice }}</p>
-      </div>
-
-      <!-- No vino / Mover, and the one button -->
-      <div class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
-        <p v-if="error || blockedReason" role="alert" class="px-1 pb-2 text-[13px]" :class="error ? 'text-ink-900' : 'text-ink-muted'" data-cy="visit-checkout-error">{{ error || blockedReason }}</p>
-        <div class="flex items-center gap-1">
-          <button v-if="canNoShow" type="button" class="flex h-[50px] w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40" :disabled="busy" :title="t('No-show', 'No vino')" :aria-label="t('No-show', 'No vino')" data-cy="visit-checkout-no-show" @click="markNoShow">
-            <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="5.5" r="2.75" /><path d="M1.75 13.5c.7-2.6 2.8-4 5.25-4 .9 0 1.7.2 2.4.5M11 10.5l3 3M14 10.5l-3 3" /></svg>
-          </button>
-          <button v-if="canMove" type="button" class="flex h-[50px] w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40" :disabled="busy" :title="t('Move the visit', 'Mover la cita')" :aria-label="t('Move the visit', 'Mover la cita')" data-cy="visit-checkout-move" @click="moveVisit(a)">
-            <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v2M10.5 2v2M5.5 10h5M9 8.5l1.5 1.5L9 11.5" /></svg>
-          </button>
-          <template v-if="leadsWithCheckin">
-            <button type="button" class="ml-auto flex h-[50px] min-w-0 flex-1 items-center justify-center rounded-[12px] px-3 text-[15px] text-ink-700 active:bg-surface-subtle disabled:opacity-60" :disabled="busy || !!blockedReason" :title="primaryDescription" data-cy="visit-checkout-charge" @click="run">
-              <span class="truncate">{{ primaryLabel }}</span>
-              <span class="sr-only">: {{ primaryDescription }}</span>
-            </button>
-            <button type="button" class="flex h-[50px] min-w-0 flex-1 items-center justify-center rounded-[12px] bg-brand px-3 text-[16px] font-medium text-brand-on disabled:opacity-60" :disabled="busy" data-cy="visit-checkout-checkin" @click="checkIn">
-              <span class="truncate">{{ marking ? t('One moment…', 'Un momento…') : t('Mark arrived', 'Marcar llegada') }}</span>
-            </button>
-          </template>
+            <p v-else class="text-[12.5px] text-ink-muted">{{ t('The last part is always the rest: no adding up.', 'La última parte es siempre el resto: no hay que sumar.') }}</p>
+            <button type="button" :disabled="busy" class="min-h-11 self-start text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" data-cy="checkout-split-add" @click="addPart">{{ t('+ Another method', '+ Otro método') }}</button>
+          </div>
           <button
-            v-else
+            v-else-if="canTakeMoney && checkoutChoice === 'money' && restCents > 0 && paymentMethods.length > 1"
             type="button"
-            class="ml-auto flex h-[50px] min-w-0 flex-1 items-center justify-center rounded-[12px] bg-brand px-4 text-[16px] font-medium text-brand-on disabled:opacity-60"
-            :disabled="busy || !!blockedReason"
-            :title="primaryDescription"
-            data-cy="visit-checkout-primary"
-            @click="run"
+            :disabled="busy"
+            class="min-h-11 self-start text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]"
+            data-cy="checkout-split-add"
+            @click="addPart"
           >
+            {{ t('Split between methods', 'Dividir entre métodos') }}
+          </button>
+          <!-- Services and products charged with the visit; on a visit that
+               costs nothing, what is charged at all. -->
+          <div v-if="canAddService" class="flex flex-col gap-1.5 pt-1" data-cy="checkout-extras">
+            <p v-if="freeVisit && !extras.length" class="text-[13px] text-ink-muted">
+              {{ t('This visit has no price. Add what is charged at it, or sell a bono.', 'Esta visita no tiene precio. Añade lo que se cobra en ella, o vende un bono.') }}
+            </p>
+            <ul v-if="extras.length" class="flex flex-col">
+              <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex min-h-11 items-center gap-2 border-b border-line-row text-[14px] text-ink-900" data-cy="checkout-extra">
+                <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
+                <span class="shrink-0 text-[13px] tabular-nums text-ink-700">{{ formatMoney(s.price_cents) }}</span>
+                <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-muted active:bg-surface-subtle" :title="t(`Take off ${s.name}`, `Quitar ${s.name}`)" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" @click="takeOffExtra(i)">
+                  <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+                </button>
+              </li>
+            </ul>
+            <select :disabled="busy" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" data-cy="checkout-add-service" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" @change="onAddPick">
+              <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
+              <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatMoney(s.price_cents) }})</option>
+            </select>
+          </div>
+          <!-- Selling a bono, this visit its first session -->
+          <button v-if="canOfferSell && !choosingSell" type="button" role="radio" :aria-checked="false" :disabled="busy" :class="optClass(false)" data-cy="visit-checkout-sell" @click="sellBono">
+            <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(false)" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ activePackages.length ? t('Sell another bono', 'Vender otro bono') : t('Sell a bono', 'Vender un bono') }}</span>
+          </button>
+          <div v-if="choosingSell" ref="sellBox" class="flex flex-col gap-2 rounded-[12px] border border-brand px-3.5 py-3 ring-[3px] ring-brand-tint" data-cy="checkout-sell">
+            <p class="text-[14px] font-medium text-ink-900">{{ t('Sell a bono · this visit is its first session', 'Vender un bono · esta visita es su primera sesión') }}</p>
+            <select v-model="sellId" :aria-label="t('Bono', 'Bono')" :disabled="busy" data-cy="checkout-sell-select" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
+              <option value="" disabled>{{ bonoTemplates.length ? t('Choose a bono…', 'Elige un bono…') : t('No bonos set up', 'No hay bonos configurados') }}</option>
+              <option v-for="b in bonoTemplates" :key="b.id" :value="b.id">{{ b.name }} ({{ b.session_count }}, {{ formatMoney(b.price_cents) }})</option>
+            </select>
+            <template v-if="sellTemplate">
+              <label v-if="sellDiscounting" class="flex flex-col gap-1 text-[12.5px] text-ink-muted">
+                {{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}
+                <input v-model="sellPrice" type="text" inputmode="decimal" :disabled="busy" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" />
+              </label>
+              <button type="button" :disabled="busy" class="min-h-11 self-start text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px]" @click="sellDiscounting = !sellDiscounting">{{ sellDiscounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}</button>
+              <p v-if="sellSpecialInvalid" class="text-[12.5px] text-ink-900">{{ t(`The price can be lowered, not raised: at most ${formatMoney(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatMoney(sellTemplate.price_cents)}.`) }}</p>
+              <div class="flex gap-2">
+                <input v-model="sellAmount" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)'))" :disabled="busy" class="h-11 w-28 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" />
+                <select v-if="sellAmountCents > 0" v-model="sellMethod" :aria-label="t('Method', 'Método')" :disabled="busy" class="h-11 min-w-0 flex-1 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
+                  <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
+                </select>
+              </div>
+              <p v-if="sellSpecialCents === null && sellAmountCents < sellPriceCents" class="text-[12.5px] text-ink-muted">{{ t('The rest stays owed on the bono.', 'El resto queda pendiente en el bono.') }}</p>
+            </template>
+          </div>
+        </div>
+        <div v-else-if="aheadOffered && !charged" class="flex items-center gap-3 rounded-[12px] bg-surface-subtle px-3.5 py-3" data-cy="visit-checkout-ahead">
+          <span class="min-w-0 flex-1 text-[13.5px] text-ink-700">{{ t('This visit has not happened yet.', 'Esta cita todavía no ha ocurrido.') }}</span>
+          <button type="button" :disabled="busy" class="flex h-11 shrink-0 items-center rounded-[12px] border border-line-control bg-surface px-3.5 text-[13.5px] text-ink-900 disabled:opacity-60" data-cy="checkout-charge-ahead" @click="startChargeAhead">
+            {{ t(`Charge ${formatMoney(dueCents)} ahead`, `Cobrar ${formatMoney(dueCents)} por adelantado`) }}
+          </button>
+        </div>
+        <p v-else-if="paidAhead && !charged" class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="visit-checkout-paid-ahead">
+          {{ t('Paid ahead. The visit closes when they come.', 'Pagada por adelantado. La visita se cierra cuando venga.') }}
+        </p>
+        <p v-else-if="finishable && !charged" class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="visit-checkout-finish">
+          {{ t('Already paid. All that is left is to close the visit.', 'Ya está pagada. Solo falta cerrar la visita.') }}
+        </p>
+        <p v-else class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="visit-checkout-nothing">
+          {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
+        </p>
+        <!-- Their older unpaid charges, in the same press -->
+        <div v-if="otherDebtCents > 0" class="pt-2" data-cy="visit-checkout-debt">
+          <label class="flex min-h-11 items-center gap-2.5 text-[14px] text-ink-900">
+            <input v-model="payDebt" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" data-cy="visit-checkout-debt-toggle" />
+            <span>{{ t('Also charge what they owe', 'Cobrar también lo que debe') }} · <span class="tabular-nums">{{ formatMoney(otherDebtCents) }}</span></span>
+          </label>
+          <select v-if="payDebt && debtNeedsMethod" v-model="debtMethod" :aria-label="t('Method for what they owe', 'Método para lo que debe')" :disabled="busy" class="mt-1 h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700" data-cy="visit-checkout-debt-method">
+            <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Qué sigue: the plan ends with this visit -->
+      <section v-if="planChoiceShown" :aria-label="t('What comes next', 'Qué sigue')" data-cy="visit-checkout-plan-next">
+        <div class="flex items-baseline justify-between pb-2.5 pt-5">
+          <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('What comes next', 'Qué sigue') }}</h3>
+          <p class="text-[13px] text-ink-muted">{{ t('the plan ends today', 'el plan acaba hoy') }}</p>
+        </div>
+        <div role="radiogroup" :aria-label="t('What comes next', 'Qué sigue')" class="grid grid-cols-3 gap-2">
+          <button
+            v-for="c in PLAN_CHOICES"
+            :key="c.key"
+            type="button"
+            role="radio"
+            :aria-checked="planChoice === c.key"
+            :disabled="busy || planApplied"
+            class="flex min-h-[52px] min-w-0 items-center gap-2 rounded-[12px] border px-3 text-left disabled:opacity-60"
+            :class="planChoice === c.key ? 'border-brand ring-[3px] ring-brand-tint' : 'border-line-control'"
+            :data-cy="`checkout-plan-${c.key}`"
+            @click="choosePlan(c.key)"
+          >
+            <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(planChoice === c.key)" aria-hidden="true" />
+            <span class="min-w-0 truncate text-[14px] text-ink-900">{{ c.label }}</span>
+          </button>
+        </div>
+        <select
+          v-if="planChoice === 'new_plan' && renewal.templates.value.length > 0"
+          :value="renewal.templateId.value"
+          :aria-label="t('Which plan', 'Qué plan')"
+          :disabled="busy || planApplied"
+          class="mt-2 h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700"
+          data-cy="checkout-plan-template"
+          @change="renewal.chooseTemplate(($event.target as HTMLSelectElement).value)"
+        >
+          <option v-for="tpl in renewal.templates.value" :key="tpl.id" :value="tpl.id">{{ tpl.name }} · {{ carePlanTemplateSummary(tpl, t) }}</option>
+        </select>
+        <p v-if="discharging" class="pt-2 text-[13px] text-ink-muted" data-cy="checkout-plan-discharge">{{ renewal.describeDischarge.value }}</p>
+        <label v-if="planFollows && renewal.offerMembership.value && renewal.membership.value" class="flex min-h-11 items-start gap-2.5 pt-2 text-[13.5px] text-ink-700">
+          <input v-model="renewal.withMembership.value" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--color-brand))]" :disabled="planApplied" data-cy="checkout-plan-membership" />
+          <span>{{ t(`Paid by ${renewal.membership.value.name}`, `Con ${renewal.membership.value.name}`) }} · {{ formatMoney(renewal.membership.value.price_cents) }}{{ renewal.membershipPeriod.value }}</span>
+        </label>
+        <label v-if="planChoice && renewal.offerHabits.value && renewal.newHabits.value.length" class="flex min-h-11 items-center gap-2.5 text-[13.5px] text-ink-700">
+          <input v-model="renewal.withHabits.value" type="checkbox" class="h-5 w-5 shrink-0 accent-[rgb(var(--color-brand))]" :disabled="planApplied" data-cy="checkout-plan-habits" />
+          {{ t('Send the habits pack', 'Enviar el paquete de hábitos') }}
+        </label>
+      </section>
+
+      <!-- Próxima cita -->
+      <section v-if="canBook" :aria-label="t('Next visit', 'Próxima cita')">
+        <div class="flex items-center justify-between gap-3 pb-2.5 pt-4">
+          <div class="min-w-0">
+            <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted" data-cy="visit-checkout-next-title">
+              {{ t('Next visit', 'Próxima cita') }}<span v-if="picked.length > 1" class="normal-case tracking-normal text-ink-900"> · {{ t(`${picked.length} picked`, `${picked.length} elegidas`) }}</span>
+            </h3>
+            <p class="truncate text-[13px] text-ink-muted">{{ discharging ? t('discharged: none', 'alta: ninguna') : nextHint }}</p>
+          </div>
+          <button v-if="!discharging && !booked.length" type="button" class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-line-control px-3 text-[13px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-calendar" @click="toCalendar()">
+            <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.6h11M5.6 2v2M10.4 2v2" /></svg>
+            {{ t('Calendar', 'Calendario') }}
+          </button>
+        </div>
+        <template v-if="!discharging">
+          <div v-if="proposalsLoading" class="grid grid-cols-2 gap-2">
+            <UiSkeleton v-for="i in 4" :key="i" class="h-12 w-full rounded-[10px]" />
+          </div>
+          <p v-else-if="booked.length" class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-900" data-cy="visit-checkout-booked">
+            {{ booked.length === 1 ? t(`Booked ${whenShort(booked[0]!)}`, `Reservada ${whenShort(booked[0]!)}`) : t(`${booked.length} visits booked, from ${whenShort(booked[0]!)}`, `${booked.length} citas reservadas, desde ${whenShort(booked[0]!)}`) }}
+          </p>
+          <template v-else>
+            <!-- Who with: this visit's practitioner first, the others, «Cualquiera» -->
+            <div v-if="showWho" role="tablist" :aria-label="t('Who with', 'Con quién')" class="-mx-1 mb-2 flex gap-1 overflow-x-auto px-1" data-cy="checkout-next-who">
+              <button
+                v-for="m in [...team, { id: ANY_PRACTITIONER, full_name: t('Anyone', 'Cualquiera') }]"
+                :key="m.id"
+                type="button"
+                role="tab"
+                :aria-selected="nextWho === m.id"
+                :disabled="busy"
+                class="flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-[14px]"
+                :class="nextWho === m.id ? 'border-ink-900 text-ink-900' : 'border-transparent text-ink-muted'"
+                :data-cy="m.id === ANY_PRACTITIONER ? 'checkout-next-who-any' : `checkout-next-who-${m.id}`"
+                @click="chooseWho(m.id)"
+              >
+                {{ m.full_name }}
+              </button>
+            </div>
+            <div role="group" :aria-label="t('Next visit', 'Próxima cita')" class="grid grid-cols-2 gap-2" data-cy="visit-checkout-slots">
+              <button
+                v-for="s in slots"
+                :key="s.getTime()"
+                type="button"
+                :aria-pressed="picked.includes(s.getTime())"
+                :disabled="busy"
+                class="flex h-12 min-w-0 items-center justify-between gap-1.5 rounded-[10px] border px-3 text-[14px] tabular-nums"
+                :class="picked.includes(s.getTime()) ? 'border-brand bg-brand-tint text-brand-text ring-1 ring-brand' : 'border-line-control text-ink-900'"
+                :data-who="(picked.includes(s.getTime()) ? pickedWho[s.getTime()] : whoFor(s.getTime())) ?? ''"
+                data-cy="visit-checkout-slot"
+                @click="pick(s.getTime())"
+              >
+                <span class="flex min-w-0 flex-col items-start leading-tight">
+                  <span class="min-w-0 max-w-full truncate">{{ slotDay(s) }} <b class="font-semibold">{{ timeLabel(s) }}</b></span>
+                  <span v-if="slotInitials(s.getTime())" class="max-w-full truncate text-[11px] text-ink-muted" data-cy="visit-checkout-slot-who">{{ slotInitials(s.getTime()) }}</span>
+                </span>
+                <span v-if="picked.includes(s.getTime())" class="shrink-0" aria-hidden="true">✓</span>
+              </button>
+              <button type="button" class="flex h-12 items-center justify-center rounded-[10px] border border-dashed border-line-control text-[14px] text-ink-700" data-cy="visit-checkout-agenda" @click="agendaOpen = true">{{ t('See the diary', 'Ver agenda') }}</button>
+            </div>
+            <!-- Each picked time and the room it goes in: the free ones then, and «Sin asignar». -->
+            <ul v-if="nextRooms.length && pickedDates.length" class="flex flex-col pt-2" data-cy="visit-checkout-rooms">
+              <li v-for="d in pickedDates" :key="d.getTime()" class="flex min-h-12 items-center gap-2.5 border-b border-line py-1.5 last:border-b-0">
+                <span class="flex min-w-0 flex-1 flex-col leading-tight">
+                  <span class="truncate text-[14px] text-ink-900"><span class="capitalize">{{ whenShort(d) }}</span><template v-if="showWho && pickedWho[d.getTime()]"> · {{ nameOf(pickedWho[d.getTime()]) }}</template></span>
+                  <span v-if="roomWhy(d)" class="truncate text-[12px] text-ink-muted" data-cy="visit-checkout-room-why">{{ roomWhy(d) }}</span>
+                </span>
+                <select
+                  :disabled="busy"
+                  class="h-11 max-w-[9rem] shrink-0 rounded-[10px] border border-line-control bg-surface px-2.5 text-[14px] text-ink-900"
+                  :aria-label="t(`Room for ${whenShort(d)}`, `Sala de ${whenShort(d)}`)"
+                  :data-room="roomOf(d) ?? ''"
+                  data-cy="visit-checkout-room"
+                  @change="chooseRoom(d, ($event.target as HTMLSelectElement).value)"
+                >
+                  <option v-for="r in roomOptions(d)" :key="r.id" :value="r.id" :selected="r.id === roomOf(d)">{{ r.name }}</option>
+                  <option value="" :selected="!roomOf(d)">{{ t('Unassigned', 'Sin asignar') }}</option>
+                </select>
+              </li>
+            </ul>
+            <label v-if="restOffered" class="flex min-h-11 items-center gap-2.5 pt-1.5 text-[14px] text-ink-900" data-cy="visit-checkout-rest-of-plan">
+              <input v-model="restOfPlan" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" />
+              <span class="min-w-0">{{ restLabel }}</span>
+            </label>
+            <p v-if="!proposalsLoading && futures.length && !picked.length" class="pt-2 text-[12.5px] text-ink-muted">{{ t('They already have a visit booked; pick a time to book another.', 'Ya tiene próxima cita; elige una hora para reservar otra.') }}</p>
+          </template>
+        </template>
+      </section>
+
+      <!-- Sus próximas citas -->
+      <section v-if="futures.length" :aria-label="t('Their upcoming visits', 'Sus próximas citas')">
+        <h3 class="pb-1 pt-5 text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</h3>
+        <ul data-cy="visit-checkout-futures">
+          <li v-for="f in futures" :key="f.id" class="flex min-h-12 items-center gap-2.5 border-b border-line-row">
+            <span class="w-[64px] shrink-0 text-[14px] text-ink-900">{{ dayLabel(f.starts_at) }}</span>
+            <span class="w-12 shrink-0 text-[14px] tabular-nums text-ink-900">{{ timeLabel(f.starts_at) }}</span>
+            <span class="min-w-0 flex-1 truncate text-[13px] text-ink-muted">{{ f.appointment_types?.name ?? t('Appointment', 'Cita') }}</span>
+            <button v-if="canBook" type="button" class="flex h-11 shrink-0 items-center rounded-[12px] px-3 text-[13.5px] text-ink-700 active:bg-surface-subtle" :data-cy="`visit-checkout-move-${f.id}`" @click="moveVisit(f)">{{ t('Move', 'Mover') }}</button>
+          </li>
+        </ul>
+      </section>
+      <p v-if="notice" class="pt-3 text-[13px] text-ink-muted" role="status">{{ notice }}</p>
+    </div>
+
+    <!-- No vino / Mover, and the one button -->
+    <div class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
+      <p v-if="error || blockedReason" role="alert" class="px-1 pb-2 text-[13px]" :class="error ? 'text-ink-900' : 'text-ink-muted'" data-cy="visit-checkout-error">{{ error || blockedReason }}</p>
+      <div class="flex items-center gap-1">
+        <button v-if="canNoShow" type="button" class="flex h-[50px] w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40" :disabled="busy" :title="t('No-show', 'No vino')" :aria-label="t('No-show', 'No vino')" data-cy="visit-checkout-no-show" @click="markNoShow">
+          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="5.5" r="2.75" /><path d="M1.75 13.5c.7-2.6 2.8-4 5.25-4 .9 0 1.7.2 2.4.5M11 10.5l3 3M14 10.5l-3 3" /></svg>
+        </button>
+        <button v-if="canMove" type="button" class="flex h-[50px] w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40" :disabled="busy" :title="t('Move the visit', 'Mover la cita')" :aria-label="t('Move the visit', 'Mover la cita')" data-cy="visit-checkout-move" @click="moveVisit(a)">
+          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v2M10.5 2v2M5.5 10h5M9 8.5l1.5 1.5L9 11.5" /></svg>
+        </button>
+        <template v-if="leadsWithCheckin">
+          <button type="button" class="ml-auto flex h-[50px] min-w-0 flex-1 items-center justify-center rounded-[12px] px-3 text-[15px] text-ink-700 active:bg-surface-subtle disabled:opacity-60" :disabled="busy || !!blockedReason" :title="primaryDescription" data-cy="visit-checkout-charge" @click="run">
             <span class="truncate">{{ primaryLabel }}</span>
             <span class="sr-only">: {{ primaryDescription }}</span>
           </button>
-        </div>
+          <button type="button" class="flex h-[50px] min-w-0 flex-1 items-center justify-center rounded-[12px] bg-brand px-3 text-[16px] font-medium text-brand-on disabled:opacity-60" :disabled="busy" data-cy="visit-checkout-checkin" @click="checkIn">
+            <span class="truncate">{{ marking ? t('One moment…', 'Un momento…') : t('Mark arrived', 'Marcar llegada') }}</span>
+          </button>
+        </template>
+        <button
+          v-else
+          type="button"
+          class="ml-auto flex h-[50px] min-w-0 flex-1 items-center justify-center rounded-[12px] bg-brand px-4 text-[16px] font-medium text-brand-on disabled:opacity-60"
+          :disabled="busy || !!blockedReason"
+          :title="primaryDescription"
+          data-cy="visit-checkout-primary"
+          @click="run"
+        >
+          <span class="truncate">{{ primaryLabel }}</span>
+          <span class="sr-only">: {{ primaryDescription }}</span>
+        </button>
       </div>
     </div>
-
-    <NextVisitAgendaSheet
-      v-if="agendaOpen"
-      :next="next"
-      :due-date="dueDate"
-      :sub="`${name} · ${nextHint}`"
-      :what="agendaWhat"
-      @pick="onAgendaPick"
-      @calendar="toCalendar"
-      @close="agendaOpen = false"
-    />
-    <CancelVisitSheet
-      v-if="cancelOpen"
-      :appointment="{
-        id: a.id,
-        patient_id: a.patient_id,
-        clinic_id: a.clinic_id ?? context?.clinicId ?? null,
-        practitioner_id: a.practitioner_id,
-        appointment_type_id: a.appointment_type_id,
-        starts_at: a.starts_at,
-        ends_at: a.ends_at,
-        patientName: name,
-        typeName: a.appointment_types?.name ?? null,
-        practitionerName: practitionerName,
-      }"
-      @done="onCancelled"
-      @close="cancelOpen = false"
-    />
-    <CarePlanSheet v-if="planOpen" :patient-id="a.patient_id" :plan="fullPlan as never" :today="clinicDateOf(new Date(), tz)" @saved="onPlanSaved" @close="planOpen = false" />
-  </div>
+    <template #after>
+      <NextVisitAgendaSheet
+        v-if="agendaOpen"
+        :next="next"
+        :due-date="dueDate"
+        :sub="`${name} · ${nextHint}`"
+        :what="agendaWhat"
+        @pick="onAgendaPick"
+        @calendar="toCalendar"
+        @close="agendaOpen = false"
+      />
+      <CancelVisitSheet
+        v-if="cancelOpen"
+        :appointment="{
+          id: a.id,
+          patient_id: a.patient_id,
+          clinic_id: a.clinic_id ?? context?.clinicId ?? null,
+          practitioner_id: a.practitioner_id,
+          appointment_type_id: a.appointment_type_id,
+          starts_at: a.starts_at,
+          ends_at: a.ends_at,
+          patientName: name,
+          typeName: a.appointment_types?.name ?? null,
+          practitionerName: practitionerName,
+        }"
+        @done="onCancelled"
+        @close="cancelOpen = false"
+      />
+      <CarePlanSheet v-if="planOpen" :patient-id="a.patient_id" :plan="fullPlan as never" :today="clinicDateOf(new Date(), tz)" @saved="onPlanSaved" @close="planOpen = false" />
+    </template>
+  </AppSheet>
 </template>

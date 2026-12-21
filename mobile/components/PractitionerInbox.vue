@@ -2587,6 +2587,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
     <!-- What the composer's + holds: everything that is not typing or a
          voice note, as in WhatsApp. Same list as the web's + menu, plus the
          camera, which the web has no use for. -->
+    <!-- app-sheet-ok: drawn inside the inbox pane (absolute), not over the whole app -->
     <div v-if="attachSheet" class="absolute inset-0 z-40 flex flex-col justify-end bg-black/30 md:items-center md:justify-center" data-cy="inbox-attach-sheet" v-backdrop-close="() => { attachSheet = null }">
       <div v-sheet-drag="() => (attachSheet = null)" role="dialog" aria-modal="true" :aria-label="attachSheet === 'saved' ? t('Saved replies', 'Respuestas guardadas') : t('Attach', 'Adjuntar')" class="flex max-h-[80%] w-full flex-col gap-1 overflow-y-auto rounded-t-[22px] bg-surface px-3 pt-2.5 shadow-popover md:max-w-[440px] md:rounded-[18px] md:pt-4" style="padding-bottom: max(env(safe-area-inset-bottom), 1rem)">
         <div class="mx-auto mb-1.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
@@ -2622,6 +2623,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
 
     <!-- The filters behind the Filters button: who it is assigned to, who is
          writing, the narrower ones, labels, and the snoozed and archived. -->
+    <!-- app-sheet-ok: drawn inside the inbox pane (absolute), not over the whole app -->
     <div v-if="filtersOpen" class="absolute inset-0 z-40 flex flex-col justify-end bg-black/30 md:items-center md:justify-center" data-cy="inbox-filters-sheet" v-backdrop-close="() => { filtersOpen = false }">
       <div v-sheet-drag="() => (filtersOpen = false)" role="dialog" aria-modal="true" :aria-label="t('Filters', 'Filtros')" class="flex max-h-[88%] w-full flex-col gap-4 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[440px] md:rounded-[18px] md:pt-5" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)">
         <div class="mx-auto h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
@@ -2694,6 +2696,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
     </div>
 
     <!-- Assign the open conversation -->
+    <!-- app-sheet-ok: drawn inside the inbox pane (absolute), not over the whole app -->
     <div v-if="assignOpen && selected" class="absolute inset-0 z-40 flex flex-col justify-end bg-black/30 md:items-center md:justify-center" data-cy="inbox-assign-sheet" v-backdrop-close="() => { assignOpen = false }">
       <div v-sheet-drag="() => (assignOpen = false)" class="flex max-h-[80%] w-full flex-col gap-1 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-3 shadow-popover md:max-w-[380px] md:rounded-[18px] md:pt-4" style="padding-bottom: max(env(safe-area-inset-bottom), 1rem)" role="dialog" aria-modal="true" :aria-label="t('Assign', 'Asignar')">
         <p class="px-1 pb-1 text-[16px] font-semibold text-ink-900">{{ t('Assign to', 'Asignar a') }}</p>

@@ -689,189 +689,179 @@ async function book() {
 
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="book-visit-sheet" v-backdrop-close="() => emit('close')">
-    <div
-      v-sheet-drag="() => emit('close')"
-      class="flex max-h-[92%] w-full flex-col gap-3 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[520px] md:rounded-[18px] md:pt-5"
-      style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="heading"
-    >
-      <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <slot name="header" />
+  <AppSheet :label="heading" :width="520" cy="book-visit-sheet" @close="emit('close')">
+    <slot name="header" />
 
-      <template v-if="loading">
-        <UiSkeleton class="h-[58px] w-full rounded-card" />
-        <div class="flex gap-1.5"><UiSkeleton v-for="i in 5" :key="i" class="h-[50px] flex-1 rounded-card" /></div>
-        <div class="grid grid-cols-4 gap-1.5"><UiSkeleton v-for="i in 8" :key="i" class="h-[38px] rounded-ctl" /></div>
-      </template>
+    <template v-if="loading">
+      <UiSkeleton class="h-[58px] w-full rounded-card" />
+      <div class="flex gap-1.5"><UiSkeleton v-for="i in 5" :key="i" class="h-[50px] flex-1 rounded-card" /></div>
+      <div class="grid grid-cols-4 gap-1.5"><UiSkeleton v-for="i in 8" :key="i" class="h-[38px] rounded-ctl" /></div>
+    </template>
 
-      <p v-else-if="loadError" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text">{{ loadError }}</p>
+    <p v-else-if="loadError" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text">{{ loadError }}</p>
 
-      <p v-else-if="practitioners.length === 0 || types.length === 0" class="rounded-card border border-line bg-surface shadow-card-page px-3.5 py-3 text-[13.5px] text-ink-muted">
-        {{ practitioners.length === 0 ? t('No practitioner to book with at this clinic.', 'No hay ningún profesional con quien reservar en esta clínica.') : t('No appointment types set up yet.', 'Aún no hay tipos de cita.') }}
-      </p>
+    <p v-else-if="practitioners.length === 0 || types.length === 0" class="rounded-card border border-line bg-surface shadow-card-page px-3.5 py-3 text-[13.5px] text-ink-muted">
+      {{ practitioners.length === 0 ? t('No practitioner to book with at this clinic.', 'No hay ningún profesional con quien reservar en esta clínica.') : t('No appointment types set up yet.', 'Aún no hay tipos de cita.') }}
+    </p>
 
+    <template v-else>
+      <div class="rounded-card border border-line bg-surface shadow-card-page px-3.5 py-2.5">
+        <p class="text-[14px] font-normal text-ink-900">{{ heading }}</p>
+        <p class="mt-0.5 text-[12.5px] leading-snug text-ink-muted2" data-cy="book-visit-context">
+          <template v-if="suggestionLead">{{ suggestionLead }} · </template>
+          {{ type?.name }} {{ duration }} min, {{ practitioner?.full_name }}<template v-if="roomName"> · <span data-cy="book-visit-room">{{ roomName }}</span></template>
+          <button type="button" class="ml-1 font-normal text-brand-text" @click="changing = !changing">{{ changing ? t('Done', 'Listo') : t('Change', 'Cambiar') }}</button>
+        </p>
+        <div v-if="changing" class="mt-2.5 grid gap-2" :class="ownDiaryOnly ? 'grid-cols-1' : 'grid-cols-2'">
+          <select v-model="typeId" data-cy="book-type" class="h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" :aria-label="t('Type', 'Tipo')">
+            <option v-for="x in types" :key="x.id" :value="x.id">{{ x.name }}</option>
+          </select>
+          <select v-if="!ownDiaryOnly" v-model="practitionerId" class="h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" :aria-label="t('Practitioner', 'Profesional')">
+            <option v-for="m in practitioners" :key="m.id" :value="m.id">{{ m.full_name }}</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Placed on the agenda: the moment itself, large, instead of the grid -->
+      <div v-if="placed && selectedStart" class="px-0.5" data-cy="book-visit-placed">
+        <p class="text-[20px] font-semibold capitalize tracking-[-0.015em] text-ink-900">{{ longDay(selectedDate) }} · <span class="tabular-nums">{{ clockLabel(clinicTimeLabel(selectedStart, timeZone)) }}</span></p>
+        <p class="text-[13.5px] text-ink-muted">{{ practitioner?.full_name }}<template v-if="roomName"> · {{ roomName }}</template></p>
+        <p v-if="forcing" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">
+          {{ selectedState === 'busy' ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.') : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.') }}
+        </p>
+      </div>
       <template v-else>
-        <div class="rounded-card border border-line bg-surface shadow-card-page px-3.5 py-2.5">
-          <p class="text-[14px] font-normal text-ink-900">{{ heading }}</p>
-          <p class="mt-0.5 text-[12.5px] leading-snug text-ink-muted2" data-cy="book-visit-context">
-            <template v-if="suggestionLead">{{ suggestionLead }} · </template>
-            {{ type?.name }} {{ duration }} min, {{ practitioner?.full_name }}<template v-if="roomName"> · <span data-cy="book-visit-room">{{ roomName }}</span></template>
-            <button type="button" class="ml-1 font-normal text-brand-text" @click="changing = !changing">{{ changing ? t('Done', 'Listo') : t('Change', 'Cambiar') }}</button>
-          </p>
-          <div v-if="changing" class="mt-2.5 grid gap-2" :class="ownDiaryOnly ? 'grid-cols-1' : 'grid-cols-2'">
-            <select v-model="typeId" data-cy="book-type" class="h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" :aria-label="t('Type', 'Tipo')">
-              <option v-for="x in types" :key="x.id" :value="x.id">{{ x.name }}</option>
-            </select>
-            <select v-if="!ownDiaryOnly" v-model="practitionerId" class="h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" :aria-label="t('Practitioner', 'Profesional')">
-              <option v-for="m in practitioners" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-            </select>
-          </div>
-        </div>
+      <div class="flex gap-1.5" role="listbox" :aria-label="t('Day', 'Día')">
+        <button
+          v-for="d in dayChips"
+          :key="d"
+          type="button"
+          role="option"
+          :aria-selected="d === selectedDate"
+          class="flex-1 rounded-card py-1.5 text-center"
+          :class="d === selectedDate ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'"
+          :data-cy="`book-day-${d}`"
+          @click="pickDay(d)"
+        >
+          <span class="block text-[12px] capitalize text-ink-muted2">{{ chipWeekday(d) }}</span>
+          <span class="block text-[15px] font-normal text-ink-900">{{ chipDay(d) }}</span>
+        </button>
+      </div>
 
-        <!-- Placed on the agenda: the moment itself, large, instead of the grid -->
-        <div v-if="placed && selectedStart" class="px-0.5" data-cy="book-visit-placed">
-          <p class="text-[20px] font-semibold capitalize tracking-[-0.015em] text-ink-900">{{ longDay(selectedDate) }} · <span class="tabular-nums">{{ clockLabel(clinicTimeLabel(selectedStart, timeZone)) }}</span></p>
-          <p class="text-[13.5px] text-ink-muted">{{ practitioner?.full_name }}<template v-if="roomName"> · {{ roomName }}</template></p>
-          <p v-if="forcing" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">
-            {{ selectedState === 'busy' ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.') : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.') }}
-          </p>
-        </div>
+      <div class="min-h-[86px]">
+        <div v-if="slotsLoading" class="grid grid-cols-4 gap-1.5"><UiSkeleton v-for="i in 8" :key="i" class="h-[38px] rounded-ctl" /></div>
+        <p v-else-if="slotsError" class="text-[13px] text-danger-text">{{ slotsError }}</p>
         <template v-else>
-        <div class="flex gap-1.5" role="listbox" :aria-label="t('Day', 'Día')">
-          <button
-            v-for="d in dayChips"
-            :key="d"
-            type="button"
-            role="option"
-            :aria-selected="d === selectedDate"
-            class="flex-1 rounded-card py-1.5 text-center"
-            :class="d === selectedDate ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'"
-            :data-cy="`book-day-${d}`"
-            @click="pickDay(d)"
-          >
-            <span class="block text-[12px] capitalize text-ink-muted2">{{ chipWeekday(d) }}</span>
-            <span class="block text-[15px] font-normal text-ink-900">{{ chipDay(d) }}</span>
-          </button>
-        </div>
-
-        <div class="min-h-[86px]">
-          <div v-if="slotsLoading" class="grid grid-cols-4 gap-1.5"><UiSkeleton v-for="i in 8" :key="i" class="h-[38px] rounded-ctl" /></div>
-          <p v-else-if="slotsError" class="text-[13px] text-danger-text">{{ slotsError }}</p>
-          <template v-else>
-            <p v-if="freeCount === 0" class="pb-2 text-[12.5px] text-ink-muted" data-cy="book-no-free">
-              {{ isWorkingDay(selectedDate) ? t('No free times left on this day.', 'No quedan horas libres este día.') : t(`${practitioner?.full_name ?? 'They'} doesn't work this day.`, `${practitioner?.full_name ?? 'No'} no trabaja este día.`) }}
-              {{ times.length ? t('You can still choose a grey time.', 'Aún puedes elegir una hora en gris.') : '' }}
-            </p>
-            <div v-if="times.length" class="grid grid-cols-4 gap-1.5">
-              <button
-                v-for="s in times"
-                :key="s.at.getTime()"
-                type="button"
-                class="h-[38px] rounded-ctl text-[14px] tabular-nums"
-                :class="slotClass(s)"
-                :aria-pressed="selectedSlot === s.at.getTime()"
-                :aria-label="`${clockLabel(clinicTimeLabel(s.at, timeZone))}${s.state === 'busy' ? ` (${t('blocked', 'bloqueada')})` : s.state === 'closed' ? ` (${t('outside hours', 'fuera de horario')})` : ''}`"
-                :data-cy="`book-slot-${clinicTimeLabel(s.at, timeZone)}`"
-                :data-state="s.state"
-                @click="selectedSlot = s.at.getTime()"
-              >
-                {{ clockLabel(clinicTimeLabel(s.at, timeZone)) }}
-              </button>
-            </div>
-            <p v-if="freeCount > 0 && freeCount < times.length" class="mt-2 text-[11.5px] text-ink-faint">
-              {{ t('Grey times are blocked or outside working hours. You can still choose one.', 'Las horas en gris están bloqueadas o fuera de horario. Aun así puedes elegir una.') }}
-            </p>
-            <p v-if="forcing" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">
-              {{
-                selectedState === 'busy'
-                  ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.')
-                  : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.')
-              }}
-            </p>
-          </template>
-          <p v-if="!hoursConfigured" class="mt-2 text-[11.5px] text-ink-faint">{{ t('No working hours set up, so 08:00–20:00 counts as open.', 'No hay horario configurado; se toma de 08:00 a 20:00.') }}</p>
-        </div>
-        </template>
-
-        <template v-if="moving">
-          <div v-if="reasons.length" class="flex flex-wrap gap-1.5" role="radiogroup" :aria-label="t('Reason', 'Motivo')">
+          <p v-if="freeCount === 0" class="pb-2 text-[12.5px] text-ink-muted" data-cy="book-no-free">
+            {{ isWorkingDay(selectedDate) ? t('No free times left on this day.', 'No quedan horas libres este día.') : t(`${practitioner?.full_name ?? 'They'} doesn't work this day.`, `${practitioner?.full_name ?? 'No'} no trabaja este día.`) }}
+            {{ times.length ? t('You can still choose a grey time.', 'Aún puedes elegir una hora en gris.') : '' }}
+          </p>
+          <div v-if="times.length" class="grid grid-cols-4 gap-1.5">
             <button
-              v-for="r in reasons"
-              :key="r.id"
+              v-for="s in times"
+              :key="s.at.getTime()"
               type="button"
-              role="radio"
-              :aria-checked="reasonId === r.id"
-              class="h-8 rounded-ctl px-3 text-[13px]"
-              :class="reasonId === r.id ? 'bg-brand-tint font-semibold text-brand-text ring-1 ring-brand' : 'bg-chip-bg text-ink-700'"
-              @click="reasonId = reasonId === r.id ? null : r.id"
+              class="h-[38px] rounded-ctl text-[14px] tabular-nums"
+              :class="slotClass(s)"
+              :aria-pressed="selectedSlot === s.at.getTime()"
+              :aria-label="`${clockLabel(clinicTimeLabel(s.at, timeZone))}${s.state === 'busy' ? ` (${t('blocked', 'bloqueada')})` : s.state === 'closed' ? ` (${t('outside hours', 'fuera de horario')})` : ''}`"
+              :data-cy="`book-slot-${clinicTimeLabel(s.at, timeZone)}`"
+              :data-state="s.state"
+              @click="selectedSlot = s.at.getTime()"
             >
-              {{ r.name }}
+              {{ clockLabel(clinicTimeLabel(s.at, timeZone)) }}
             </button>
           </div>
-          <label v-if="canNotify" class="flex items-center justify-between gap-3 text-[13.5px] text-ink-700">
-            {{ t('Tell the patient the new time', 'Avisar al paciente de la nueva hora') }}
-            <input v-model="notifyPatient" type="checkbox" class="h-5 w-5 accent-brand" data-cy="move-notify" />
-          </label>
-        </template>
-
-        <!-- The rest of the care plan in one go -->
-        <div v-if="seriesAvailable" class="rounded-card border border-line bg-surface px-3.5 py-2.5" data-cy="book-plan-series">
-          <label class="flex items-center justify-between gap-3 text-[13.5px] font-normal text-ink-800">
-            <span>
-              <template v-if="plan?.total_visits === null">{{ t(`Book the next ${planRemaining} visits`, `Reservar las próximas ${planRemaining} visitas`) }}</template>
-              <template v-else>{{ t(`Book the rest of the plan (${Math.min(planRemaining, MAX_PLAN_SERIES)} visits)`, `Reservar el resto del plan (${Math.min(planRemaining, MAX_PLAN_SERIES)} visitas)`) }}</template>
-              <span class="block text-[12px] font-normal text-ink-muted2">{{ plan ? cadenceLabel(plan, t) : '' }}</span>
-            </span>
-            <input v-model="seriesOn" type="checkbox" class="h-5 w-5 shrink-0 accent-brand" data-cy="book-plan-series-toggle" />
-          </label>
-          <p v-if="series.length > 1" class="mt-1.5 text-[12px] leading-snug text-ink-muted" data-cy="book-plan-series-dates">{{ seriesPreview }}</p>
-          <p v-if="seriesOn && planRemaining > MAX_PLAN_SERIES" class="mt-1 text-[11.5px] text-ink-faint">{{ t(`The first ${MAX_PLAN_SERIES}; book the rest later.`, `Las primeras ${MAX_PLAN_SERIES}; el resto, más adelante.`) }}</p>
-        </div>
-
-        <div v-if="pendingSeries" role="alert" class="flex flex-col gap-2 rounded-card border border-warning-border bg-warning-bg px-3.5 py-2.5 text-[13px]" data-cy="book-series-conflicts">
-          <p class="font-normal text-warning-text">
-            {{ t(`${pendingSeries.problems.length} of ${pendingSeries.starts.length} dates don’t fit`, `${pendingSeries.problems.length} de ${pendingSeries.starts.length} fechas no caben`) }}
+          <p v-if="freeCount > 0 && freeCount < times.length" class="mt-2 text-[11.5px] text-ink-faint">
+            {{ t('Grey times are blocked or outside working hours. You can still choose one.', 'Las horas en gris están bloqueadas o fuera de horario. Aun así puedes elegir una.') }}
           </p>
-          <ul class="space-y-0.5">
-            <li v-for="p in pendingSeries.problems" :key="p.index" class="text-ink-700" data-cy="book-series-conflict">
-              <span class="font-normal">{{ longDay(clinicDateOf(p.start, timeZone)) }}, {{ clockLabel(clinicTimeLabel(p.start, timeZone)) }}</span> · {{ p.reason }}
-            </li>
-          </ul>
-          <div class="flex flex-wrap gap-2">
-            <AppButton variant="primary" v-if="pendingSeries.problems.length < pendingSeries.starts.length" data-cy="book-series-skip" @click="resolveSeries('skip')">
-              {{ t(`Book the other ${pendingSeries.starts.length - pendingSeries.problems.length}`, `Reservar las otras ${pendingSeries.starts.length - pendingSeries.problems.length}`) }}
-            </AppButton>
-            <AppButton data-cy="book-series-anyway" @click="resolveSeries('all')">
-              {{ t('Book all anyway', 'Reservar todas igualmente') }}
-            </AppButton>
-            <AppButton variant="quiet" @click="pendingSeries = null">{{ t('Back', 'Volver') }}</AppButton>
-          </div>
-        </div>
-
-        <p v-if="bookError" class="text-[13px] text-danger-text" data-cy="book-visit-error">{{ bookError }}</p>
-
-        <AppButton
-          variant="primary"
-          :disabled="!selectedStart || booking"
-          data-cy="book-visit-confirm"
-          @click="book"
-        >
-          {{ ctaLabel }}
-        </AppButton>
+          <p v-if="forcing" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">
+            {{
+              selectedState === 'busy'
+                ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.')
+                : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.')
+            }}
+          </p>
+        </template>
+        <p v-if="!hoursConfigured" class="mt-2 text-[11.5px] text-ink-faint">{{ t('No working hours set up, so 08:00–20:00 counts as open.', 'No hay horario configurado; se toma de 08:00 a 20:00.') }}</p>
+      </div>
       </template>
 
-      <!-- Opaque and kept at the bottom, so the times scroll under it rather
-           than show through it (8 Dec 2026). Placed: Cancel only. -->
-      <div class="sticky -bottom-5 -mx-4 flex items-center justify-center gap-5 bg-surface px-4 pb-1 pt-1">
-        <label v-if="!loading && !loadError && !placed" class="relative text-[13.5px] font-normal text-brand-text">
-          {{ t('Other date…', 'Otra fecha…') }}
-          <input type="date" :min="todayKey" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="book-other-date" @change="onOtherDate" />
+      <template v-if="moving">
+        <div v-if="reasons.length" class="flex flex-wrap gap-1.5" role="radiogroup" :aria-label="t('Reason', 'Motivo')">
+          <button
+            v-for="r in reasons"
+            :key="r.id"
+            type="button"
+            role="radio"
+            :aria-checked="reasonId === r.id"
+            class="h-8 rounded-ctl px-3 text-[13px]"
+            :class="reasonId === r.id ? 'bg-brand-tint font-semibold text-brand-text ring-1 ring-brand' : 'bg-chip-bg text-ink-700'"
+            @click="reasonId = reasonId === r.id ? null : r.id"
+          >
+            {{ r.name }}
+          </button>
+        </div>
+        <label v-if="canNotify" class="flex items-center justify-between gap-3 text-[13.5px] text-ink-700">
+          {{ t('Tell the patient the new time', 'Avisar al paciente de la nueva hora') }}
+          <input v-model="notifyPatient" type="checkbox" class="h-5 w-5 accent-brand" data-cy="move-notify" />
         </label>
-        <AppButton variant="quiet" @click="emit('close')">{{ placed ? t('Cancel', 'Cancelar') : t('Not now', 'Ahora no') }}</AppButton>
+      </template>
+
+      <!-- The rest of the care plan in one go -->
+      <div v-if="seriesAvailable" class="rounded-card border border-line bg-surface px-3.5 py-2.5" data-cy="book-plan-series">
+        <label class="flex items-center justify-between gap-3 text-[13.5px] font-normal text-ink-800">
+          <span>
+            <template v-if="plan?.total_visits === null">{{ t(`Book the next ${planRemaining} visits`, `Reservar las próximas ${planRemaining} visitas`) }}</template>
+            <template v-else>{{ t(`Book the rest of the plan (${Math.min(planRemaining, MAX_PLAN_SERIES)} visits)`, `Reservar el resto del plan (${Math.min(planRemaining, MAX_PLAN_SERIES)} visitas)`) }}</template>
+            <span class="block text-[12px] font-normal text-ink-muted2">{{ plan ? cadenceLabel(plan, t) : '' }}</span>
+          </span>
+          <input v-model="seriesOn" type="checkbox" class="h-5 w-5 shrink-0 accent-brand" data-cy="book-plan-series-toggle" />
+        </label>
+        <p v-if="series.length > 1" class="mt-1.5 text-[12px] leading-snug text-ink-muted" data-cy="book-plan-series-dates">{{ seriesPreview }}</p>
+        <p v-if="seriesOn && planRemaining > MAX_PLAN_SERIES" class="mt-1 text-[11.5px] text-ink-faint">{{ t(`The first ${MAX_PLAN_SERIES}; book the rest later.`, `Las primeras ${MAX_PLAN_SERIES}; el resto, más adelante.`) }}</p>
       </div>
+
+      <div v-if="pendingSeries" role="alert" class="flex flex-col gap-2 rounded-card border border-warning-border bg-warning-bg px-3.5 py-2.5 text-[13px]" data-cy="book-series-conflicts">
+        <p class="font-normal text-warning-text">
+          {{ t(`${pendingSeries.problems.length} of ${pendingSeries.starts.length} dates don’t fit`, `${pendingSeries.problems.length} de ${pendingSeries.starts.length} fechas no caben`) }}
+        </p>
+        <ul class="space-y-0.5">
+          <li v-for="p in pendingSeries.problems" :key="p.index" class="text-ink-700" data-cy="book-series-conflict">
+            <span class="font-normal">{{ longDay(clinicDateOf(p.start, timeZone)) }}, {{ clockLabel(clinicTimeLabel(p.start, timeZone)) }}</span> · {{ p.reason }}
+          </li>
+        </ul>
+        <div class="flex flex-wrap gap-2">
+          <AppButton variant="primary" v-if="pendingSeries.problems.length < pendingSeries.starts.length" data-cy="book-series-skip" @click="resolveSeries('skip')">
+            {{ t(`Book the other ${pendingSeries.starts.length - pendingSeries.problems.length}`, `Reservar las otras ${pendingSeries.starts.length - pendingSeries.problems.length}`) }}
+          </AppButton>
+          <AppButton data-cy="book-series-anyway" @click="resolveSeries('all')">
+            {{ t('Book all anyway', 'Reservar todas igualmente') }}
+          </AppButton>
+          <AppButton variant="quiet" @click="pendingSeries = null">{{ t('Back', 'Volver') }}</AppButton>
+        </div>
+      </div>
+
+      <p v-if="bookError" class="text-[13px] text-danger-text" data-cy="book-visit-error">{{ bookError }}</p>
+
+      <AppButton
+        variant="primary"
+        :disabled="!selectedStart || booking"
+        data-cy="book-visit-confirm"
+        @click="book"
+      >
+        {{ ctaLabel }}
+      </AppButton>
+    </template>
+
+    <!-- Opaque and kept at the bottom, so the times scroll under it rather
+         than show through it (8 Dec 2026). Placed: Cancel only. -->
+    <div class="sticky -bottom-5 -mx-4 flex items-center justify-center gap-5 bg-surface px-4 pb-1 pt-1">
+      <label v-if="!loading && !loadError && !placed" class="relative text-[13.5px] font-normal text-brand-text">
+        {{ t('Other date…', 'Otra fecha…') }}
+        <input type="date" :min="todayKey" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="book-other-date" @change="onOtherDate" />
+      </label>
+      <AppButton variant="quiet" @click="emit('close')">{{ placed ? t('Cancel', 'Cancelar') : t('Not now', 'Ahora no') }}</AppButton>
     </div>
-  </div>
+  </AppSheet>
 </template>

@@ -259,35 +259,23 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
     </template>
 
     <Teleport to="body">
-      <div v-if="renaming" class="fixed inset-0 z-[60] flex flex-col justify-end bg-black/40 md:items-center md:justify-center" v-backdrop-close="() => { renaming = null }">
-        <form
-          v-sheet-drag="() => (renaming = null)"
-          class="flex w-full flex-col gap-3 rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[480px] md:rounded-[18px] md:pt-5"
-          style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)"
-          role="dialog"
-          aria-modal="true"
-          :aria-label="t('Rename file', 'Renombrar archivo')"
-          data-cy="patient-file-rename-sheet"
-          @submit.prevent="saveRename"
-        >
-          <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-          <p class="text-[17px] font-semibold text-ink-900">{{ t('Rename file', 'Renombrar archivo') }}</p>
-          <input
-            v-model="renameInput"
-            type="text"
-            maxlength="200"
-            enterkeyhint="done"
-            class="h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none"
-            :aria-label="t('File name', 'Nombre del archivo')"
-            data-cy="patient-file-rename-input"
-          />
-          <p v-if="renameError" class="text-[12.5px] text-danger-text">{{ renameError }}</p>
-          <div class="grid grid-cols-2 gap-2">
-            <AppButton type="button" variant="secondary" @click="renaming = null">{{ t('Cancel', 'Cancelar') }}</AppButton>
-            <AppButton type="submit" variant="primary" :disabled="renameSaving" data-cy="patient-file-rename-save">{{ renameSaving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</AppButton>
-          </div>
-        </form>
-      </div>
+      <AppSheet v-if="renaming" as="form" stacked :width="480" data-cy="patient-file-rename-sheet" :label="t('Rename file', 'Renombrar archivo')" @close="renaming = null" @submit.prevent="saveRename">
+        <p class="text-[17px] font-semibold text-ink-900">{{ t('Rename file', 'Renombrar archivo') }}</p>
+        <input
+          v-model="renameInput"
+          type="text"
+          maxlength="200"
+          enterkeyhint="done"
+          class="h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none"
+          :aria-label="t('File name', 'Nombre del archivo')"
+          data-cy="patient-file-rename-input"
+        />
+        <p v-if="renameError" class="text-[12.5px] text-danger-text">{{ renameError }}</p>
+        <div class="grid grid-cols-2 gap-2">
+          <AppButton type="button" variant="secondary" @click="renaming = null">{{ t('Cancel', 'Cancelar') }}</AppButton>
+          <AppButton type="submit" variant="primary" :disabled="renameSaving" data-cy="patient-file-rename-save">{{ renameSaving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</AppButton>
+        </div>
+      </AppSheet>
       <div v-if="lightbox" class="fixed inset-0 z-[60] flex flex-col bg-black/95" data-cy="patient-file-lightbox" @click="lightbox = null">
         <div class="flex items-center gap-3 px-3 py-2" style="padding-top: calc(env(safe-area-inset-top) + 8px)">
           <p class="min-w-0 flex-1 truncate text-[13.5px] font-normal text-white">{{ lightbox.file_name }}</p>

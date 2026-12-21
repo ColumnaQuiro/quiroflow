@@ -199,101 +199,91 @@ async function confirmCancel() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="cancel-visit-sheet" v-backdrop-close="() => emit('close')">
-    <div
-      v-sheet-drag="() => emit('close')"
-      class="flex max-h-[92%] w-full flex-col gap-3 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[480px] md:rounded-[18px] md:pt-5"
-      style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t('Cancel the visit', 'Cancelar la cita')"
-    >
-      <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <p class="text-[17px] font-semibold text-ink-900">{{ t('Cancel the visit', 'Cancelar la cita') }}</p>
+  <AppSheet :label="t('Cancel the visit', 'Cancelar la cita')" cy="cancel-visit-sheet" @close="emit('close')">
+    <p class="text-[17px] font-semibold text-ink-900">{{ t('Cancel the visit', 'Cancelar la cita') }}</p>
 
-      <div class="flex items-center gap-3 rounded-card border border-line bg-surface shadow-card-subtle px-3.5 py-3">
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-[15px] font-normal text-ink-900">{{ appointment.patientName }}</p>
-          <p class="text-[12.5px] text-ink-muted">
-            {{ time(appointment.starts_at) }}–{{ time(appointment.ends_at) }}<template v-if="appointment.typeName"> · {{ appointment.typeName }}</template><template v-if="appointment.practitionerName"> · {{ appointment.practitionerName }}</template>
-          </p>
-        </div>
-        <span class="shrink-0 rounded-pill border border-warning-border bg-warning-bg px-2.5 py-1 text-[12px] font-normal text-warning-text" data-cy="cancel-notice">{{ startsIn }}</span>
+    <div class="flex items-center gap-3 rounded-card border border-line bg-surface shadow-card-subtle px-3.5 py-3">
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-[15px] font-normal text-ink-900">{{ appointment.patientName }}</p>
+        <p class="text-[12.5px] text-ink-muted">
+          {{ time(appointment.starts_at) }}–{{ time(appointment.ends_at) }}<template v-if="appointment.typeName"> · {{ appointment.typeName }}</template><template v-if="appointment.practitionerName"> · {{ appointment.practitionerName }}</template>
+        </p>
       </div>
-
-      <template v-if="loading">
-        <UiSkeleton class="h-12 rounded-card" />
-        <UiSkeleton class="h-12 rounded-card" />
-      </template>
-      <template v-else>
-        <fieldset v-if="feeCents > 0" class="flex flex-col gap-2" data-cy="cancel-fee">
-          <legend class="mb-1.5 text-[13.5px] font-semibold text-ink-900">{{ t('Is the cancellation charged?', '¿Se cobra la cancelación?') }}</legend>
-          <label
-            v-for="o in feeOptions"
-            :key="o.key"
-            class="flex min-h-11 cursor-pointer items-center gap-3 rounded-card px-3.5 py-2.5"
-            :class="fee === o.key ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'"
-            :data-cy="`cancel-fee-${o.key}`"
-          >
-            <input v-model="fee" type="radio" name="fee" :value="o.key" class="accent-brand" />
-            <span class="text-[14px] font-normal text-ink-900">{{ o.title }}</span>
-          </label>
-        </fieldset>
-
-        <fieldset v-if="prepaidCents > 0" class="flex flex-col gap-2" data-cy="cancel-prepaid">
-          <legend class="mb-1.5 text-[13.5px] font-normal text-ink-900">
-            {{ prepaidAllCard ? t(`They paid ${prepaidText} ahead by card`, `Pagó ${prepaidText} por adelantado con tarjeta`) : t(`They paid ${prepaidText} ahead`, `Pagó ${prepaidText} por adelantado`) }}
-          </legend>
-          <label
-            v-for="o in [
-              { key: 'refund', title: prepaidAllCard ? t(`Refund ${prepaidText} to their card`, `Devolver ${prepaidText} a su tarjeta`) : t(`Give ${prepaidText} back`, `Devolverle ${prepaidText}`) },
-              { key: 'credit', title: t(`Keep ${prepaidText} as credit`, `Dejar ${prepaidText} como saldo`) },
-            ]"
-            :key="o.key"
-            class="flex min-h-11 cursor-pointer items-center gap-3 rounded-card px-3.5 py-2.5"
-            :class="prepaid === o.key ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'"
-            :data-cy="`cancel-prepaid-${o.key}`"
-          >
-            <input v-model="prepaid" type="radio" name="prepaid" :value="o.key" class="accent-brand" />
-            <span class="text-[14px] font-normal text-ink-900">{{ o.title }}</span>
-          </label>
-        </fieldset>
-
-        <fieldset class="flex flex-col gap-2" data-cy="cancel-slot">
-          <legend class="mb-1.5 text-[13.5px] font-semibold text-ink-900">{{ t(`The ${time(appointment.starts_at)} slot`, `El hueco de las ${time(appointment.starts_at)}`) }}</legend>
-          <template v-if="matches.length">
-            <label
-              class="flex min-h-11 items-start gap-3 rounded-card px-3.5 py-2.5"
-              :class="[offer ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface', deadline ? 'cursor-pointer' : 'opacity-60']"
-              data-cy="cancel-offer"
-            >
-              <input v-model="offer" type="radio" name="slot" :value="true" :disabled="!deadline" class="mt-1 accent-brand" />
-              <span class="flex flex-col gap-0.5">
-                <span class="text-[14px] font-normal text-ink-900">{{ toAll && offeredCount > 1 ? t(`Offer it to the ${offeredCount} people who fit`, `Ofrecérselo a las ${offeredCount} personas que encajan`) : t(`Offer it to ${matches[0].name} by WhatsApp`, `Ofrecérselo a ${matches[0].name} por WhatsApp`) }}</span>
-                <span class="text-[12.5px] text-ink-muted">
-                  <template v-if="deadline">
-                    {{ t(`Until ${time(deadline)} to accept.`, `Tiene hasta las ${time(deadline)} para aceptar.`) }}
-                    <template v-if="toAll && offeredCount > 1">{{ t(' The first to accept gets it.', ' El primero que acepte se lo queda.') }}</template>
-                    <template v-else-if="matches[1]">{{ t(` If not, it goes to ${matches[1].name}.`, ` Si no, pasa a ${matches[1].name}.`) }}</template>
-                  </template>
-                  <template v-else>{{ t('It starts too soon for anyone to take it.', 'Empieza demasiado pronto para que alguien lo aproveche.') }}</template>
-                </span>
-              </span>
-            </label>
-            <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-card px-3.5 py-2.5" :class="!offer ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'" data-cy="cancel-leave-free">
-              <input v-model="offer" type="radio" name="slot" :value="false" class="accent-brand" />
-              <span class="text-[14px] font-normal text-ink-900">{{ t('Leave the slot free', 'Dejar el hueco libre') }}</span>
-            </label>
-          </template>
-          <p v-else class="text-[13px] text-ink-muted" data-cy="cancel-no-waitlist">{{ t('Nobody on the waitlist fits this slot. It stays free to book.', 'Nadie en la lista de espera encaja con este hueco. Queda libre para reservar.') }}</p>
-        </fieldset>
-      </template>
-
-      <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
-      <AppButton variant="strong" :disabled="busy || loading" data-cy="confirm-cancel" @click="confirmCancel">
-        {{ busy ? t('Cancelling…', 'Cancelando…') : cta }}
-      </AppButton>
-      <AppButton variant="quiet" @click="emit('close')">{{ t('Don’t cancel', 'No cancelar') }}</AppButton>
+      <span class="shrink-0 rounded-pill border border-warning-border bg-warning-bg px-2.5 py-1 text-[12px] font-normal text-warning-text" data-cy="cancel-notice">{{ startsIn }}</span>
     </div>
-  </div>
+
+    <template v-if="loading">
+      <UiSkeleton class="h-12 rounded-card" />
+      <UiSkeleton class="h-12 rounded-card" />
+    </template>
+    <template v-else>
+      <fieldset v-if="feeCents > 0" class="flex flex-col gap-2" data-cy="cancel-fee">
+        <legend class="mb-1.5 text-[13.5px] font-semibold text-ink-900">{{ t('Is the cancellation charged?', '¿Se cobra la cancelación?') }}</legend>
+        <label
+          v-for="o in feeOptions"
+          :key="o.key"
+          class="flex min-h-11 cursor-pointer items-center gap-3 rounded-card px-3.5 py-2.5"
+          :class="fee === o.key ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'"
+          :data-cy="`cancel-fee-${o.key}`"
+        >
+          <input v-model="fee" type="radio" name="fee" :value="o.key" class="accent-brand" />
+          <span class="text-[14px] font-normal text-ink-900">{{ o.title }}</span>
+        </label>
+      </fieldset>
+
+      <fieldset v-if="prepaidCents > 0" class="flex flex-col gap-2" data-cy="cancel-prepaid">
+        <legend class="mb-1.5 text-[13.5px] font-normal text-ink-900">
+          {{ prepaidAllCard ? t(`They paid ${prepaidText} ahead by card`, `Pagó ${prepaidText} por adelantado con tarjeta`) : t(`They paid ${prepaidText} ahead`, `Pagó ${prepaidText} por adelantado`) }}
+        </legend>
+        <label
+          v-for="o in [
+            { key: 'refund', title: prepaidAllCard ? t(`Refund ${prepaidText} to their card`, `Devolver ${prepaidText} a su tarjeta`) : t(`Give ${prepaidText} back`, `Devolverle ${prepaidText}`) },
+            { key: 'credit', title: t(`Keep ${prepaidText} as credit`, `Dejar ${prepaidText} como saldo`) },
+          ]"
+          :key="o.key"
+          class="flex min-h-11 cursor-pointer items-center gap-3 rounded-card px-3.5 py-2.5"
+          :class="prepaid === o.key ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'"
+          :data-cy="`cancel-prepaid-${o.key}`"
+        >
+          <input v-model="prepaid" type="radio" name="prepaid" :value="o.key" class="accent-brand" />
+          <span class="text-[14px] font-normal text-ink-900">{{ o.title }}</span>
+        </label>
+      </fieldset>
+
+      <fieldset class="flex flex-col gap-2" data-cy="cancel-slot">
+        <legend class="mb-1.5 text-[13.5px] font-semibold text-ink-900">{{ t(`The ${time(appointment.starts_at)} slot`, `El hueco de las ${time(appointment.starts_at)}`) }}</legend>
+        <template v-if="matches.length">
+          <label
+            class="flex min-h-11 items-start gap-3 rounded-card px-3.5 py-2.5"
+            :class="[offer ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface', deadline ? 'cursor-pointer' : 'opacity-60']"
+            data-cy="cancel-offer"
+          >
+            <input v-model="offer" type="radio" name="slot" :value="true" :disabled="!deadline" class="mt-1 accent-brand" />
+            <span class="flex flex-col gap-0.5">
+              <span class="text-[14px] font-normal text-ink-900">{{ toAll && offeredCount > 1 ? t(`Offer it to the ${offeredCount} people who fit`, `Ofrecérselo a las ${offeredCount} personas que encajan`) : t(`Offer it to ${matches[0].name} by WhatsApp`, `Ofrecérselo a ${matches[0].name} por WhatsApp`) }}</span>
+              <span class="text-[12.5px] text-ink-muted">
+                <template v-if="deadline">
+                  {{ t(`Until ${time(deadline)} to accept.`, `Tiene hasta las ${time(deadline)} para aceptar.`) }}
+                  <template v-if="toAll && offeredCount > 1">{{ t(' The first to accept gets it.', ' El primero que acepte se lo queda.') }}</template>
+                  <template v-else-if="matches[1]">{{ t(` If not, it goes to ${matches[1].name}.`, ` Si no, pasa a ${matches[1].name}.`) }}</template>
+                </template>
+                <template v-else>{{ t('It starts too soon for anyone to take it.', 'Empieza demasiado pronto para que alguien lo aproveche.') }}</template>
+              </span>
+            </span>
+          </label>
+          <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-card px-3.5 py-2.5" :class="!offer ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'" data-cy="cancel-leave-free">
+            <input v-model="offer" type="radio" name="slot" :value="false" class="accent-brand" />
+            <span class="text-[14px] font-normal text-ink-900">{{ t('Leave the slot free', 'Dejar el hueco libre') }}</span>
+          </label>
+        </template>
+        <p v-else class="text-[13px] text-ink-muted" data-cy="cancel-no-waitlist">{{ t('Nobody on the waitlist fits this slot. It stays free to book.', 'Nadie en la lista de espera encaja con este hueco. Queda libre para reservar.') }}</p>
+      </fieldset>
+    </template>
+
+    <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+    <AppButton variant="strong" :disabled="busy || loading" data-cy="confirm-cancel" @click="confirmCancel">
+      {{ busy ? t('Cancelling…', 'Cancelando…') : cta }}
+    </AppButton>
+    <AppButton variant="quiet" @click="emit('close')">{{ t('Don’t cancel', 'No cancelar') }}</AppButton>
+  </AppSheet>
 </template>

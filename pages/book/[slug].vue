@@ -2,9 +2,10 @@
 import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { looksLikePhoneNumber } from '~/utils/phone'
 import { effectiveDuration, effectivePriceCents, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
-import { practitionerHoursAt, practitionerWindowsForDay, withDayHours, type DayHoursRow } from '~/utils/businessHours'
+import { practitionerHoursAt, practitionerWindowsForDay, withDayHours } from '~/utils/businessHours'
 import { bookingPractitionerUnasked, bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows, type BookingBusyRange } from '~/utils/bookingSlots'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
+import { blockedRangesFor, readBookingBlockedTimes, readBookingBusyTimes, readOnlineBookingMinNotice, readPractitionerDayHours, readPractitionerLocationHours, readTypeBookingWindows, type BookingBlockedRange, type LocationHoursRow, type PractitionerDayHoursRow } from '~/utils/bookingAvailability'
 import { BOOKING_LANGUAGES, bookingLanguageFromAcceptLanguage, bookingLanguageFromList, bookingLanguageOfTag, type BookingLanguage } from '~/utils/bookingLanguage'
 import { bookingLinkIds, bookingLinkPick, narrowUnlessEmpty } from '~/utils/bookingLink'
 import { CLINIC_BRAND_VARIABLES, clinicBrandPalette, type ClinicBrandShades } from '~/utils/clinicBrandPalette'
@@ -246,12 +247,12 @@ const ownTypeName = () => info.value?.appointment_types.find((t) => t.id === app
 const summaryDescription = computed(() => (offeredTypes.value.length > 1 ? null : (appointmentType.value?.online_description ?? null)))
 // The week each practitioner works at a location, for those who have one
 // per location (get_practitioner_location_hours). Empty for everybody else.
-const locationHours = ref<{ team_member_id: string; clinic_id: string; business_hours: Record<string, [string, string][]> | null }[]>([])
+const locationHours = ref<LocationHoursRow[]>([])
 // Each practitioner's one-off days in the month on screen
 // (get_practitioner_day_hours): read live beside the busy times
 // (loadMonthAvailability) rather than with the page, whose HTML the CDN keeps
 // -- a Friday opened this morning is offered this morning.
-const monthDayHours = ref<(DayHoursRow & { team_member_id: string })[]>([])
+const monthDayHours = ref<PractitionerDayHoursRow[]>([])
 // The times each type can be booked online, for types that have them
 // (get_appointment_type_booking_windows). A type missing here is offered
 // whenever its practitioner is free.
@@ -721,12 +722,12 @@ const monthBusyByMember = ref<Record<string, BookingBusyRange[]>>({})
 // patient pick a room -- so any block for the clinic counts as unavailable
 // for every practitioner rather than risk double-booking whichever room
 // turns out to be assigned.
-const monthBlocked = ref<{ starts_at: string; ends_at: string; practitioner_id: string | null }[]>([])
+const monthBlocked = ref<BookingBlockedRange[]>([])
 // A block with no practitioner_id applies to everyone (matches the staff
 // calendar's "whole clinic" block); one with a specific practitioner_id
 // only counts as busy for that practitioner.
 function blocksForMember(memberId: string) {
-  return monthBlocked.value.filter((b) => b.practitioner_id === null || b.practitioner_id === memberId)
+  return blockedRangesFor(monthBlocked.value, memberId)
 }
 const monthAvailabilityLoading = ref(false)
 const monthAvailabilityLoaded = ref(false)
@@ -841,31 +842,24 @@ async function loadMonthAvailability() {
   const fromIso = new Date(gridStart.getTime() - 86400000).toISOString()
   const toIso = new Date(gridEnd.getTime() + 86400000).toISOString()
   const memberIds = anyPractitionerMode.value ? availablePractitioners.value.map((m) => m.id) : teamMemberId.value ? [teamMemberId.value] : []
-  const [busyEntries, blockedResult, dayHoursResult] = await Promise.all([
+  // utils/bookingAvailability: the same reads as the patient app. A failed
+  // busy or blocked read counts as none here, as it always has; the server
+  // still refuses a time that is taken.
+  const [busyEntries, blocked, dayHours] = await Promise.all([
     Promise.all(
       memberIds.map(async (id) => {
-        // For the type being booked: a visit of it with a place left at its
-        // start (appointment_types.places_per_slot) can be joined there.
-        const { data } = await supabase.rpc('get_booking_busy_times_for_type', {
-          p_clinic_id: clinicId.value,
-          p_team_member_id: id,
-          p_from: fromIso,
-          p_to: toIso,
-          p_appointment_type_id: appointmentTypeId.value,
-        })
-        return [id, (data as BookingBusyRange[]) ?? []] as const
+        const busy = await readBookingBusyTimes(supabase, { clinicId: clinicId.value, teamMemberId: id, appointmentTypeId: appointmentTypeId.value, from: fromIso, to: toIso })
+        return [id, busy.rows] as const
       }),
     ),
-    supabase.rpc('get_booking_blocked_times', { p_clinic_id: clinicId.value, p_from: fromIso, p_to: toIso }),
+    readBookingBlockedTimes(supabase, clinicId.value, fromIso, toIso),
     // Failing offers their usual week, as before one-off days existed, and
     // assert_booking_slot_open still refuses a day they took off.
-    memberIds.length
-      ? supabase.rpc('get_practitioner_day_hours' as never, { p_team_member_ids: memberIds, p_from: fromIso.slice(0, 10), p_to: toIso.slice(0, 10) } as never)
-      : Promise.resolve({ data: [] }),
+    readPractitionerDayHours(supabase, memberIds, fromIso.slice(0, 10), toIso.slice(0, 10)),
   ])
   monthBusyByMember.value = Object.fromEntries(busyEntries)
-  monthBlocked.value = (blockedResult.data as { starts_at: string; ends_at: string; practitioner_id: string | null }[]) ?? []
-  monthDayHours.value = ((dayHoursResult as { data: unknown }).data as (DayHoursRow & { team_member_id: string })[] | null) ?? []
+  monthBlocked.value = blocked.rows
+  monthDayHours.value = dayHours
   monthAvailabilityLoading.value = false
   monthAvailabilityLoaded.value = true
 }
@@ -1359,14 +1353,9 @@ const { data: booking, refresh: refreshBooking } = await useAsyncData<BookingPay
   const shared = parsed.team_members.filter((m) => m.clinic_ids.length > 1).map((m) => m.id)
   const typeIds = parsed.appointment_types.map((t) => t.id)
   const [perLocation, windows, noticeHours, perDay, translated] = await Promise.all([
-    shared.length
-      ? supabase.rpc('get_practitioner_location_hours' as never, { p_team_member_ids: shared } as never).then(({ data }) => (data as unknown as typeof locationHours.value | null) ?? [])
-      : Promise.resolve([] as typeof locationHours.value),
-    typeIds.length
-      ? supabase.rpc('get_appointment_type_booking_windows', { p_type_ids: typeIds }).then(({ data }) => Object.fromEntries((data ?? []).map((r) => [r.appointment_type_id, r.online_booking_windows as OnlineBookingWindows])))
-      : Promise.resolve({} as typeof typeWindows.value),
-    // Every location is the same account, so any of them answers.
-    supabase.rpc('get_online_booking_min_notice', { p_clinic_id: parsed.clinics[0].id }).then(({ data }) => data ?? 0),
+    readPractitionerLocationHours(supabase, shared),
+    readTypeBookingWindows(supabase, typeIds),
+    readOnlineBookingMinNotice(supabase, parsed.clinics[0].id),
     // Failing shows every free time, as before the setting existed.
     typeIds.length
       ? supabase.rpc('get_appointment_type_slots_per_day', { p_type_ids: typeIds }).then(({ data }) => Object.fromEntries((data ?? []).map((r) => [r.appointment_type_id, r.online_slots_per_day])))

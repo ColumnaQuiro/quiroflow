@@ -2,7 +2,7 @@
 import { formatTime } from '~/utils/billing'
 import { formatMoney } from '~/utils/money'
 import type { BusinessHours, DayHoursRow } from '~/utils/businessHours'
-import { dateKeyFor, dayHoursOn, dayKeyFor, hasBusinessHoursConfigured, hoursKnownOn, outsideWorkingHours, practitionerHoursAt, practitionerWindowsForDay, practitionerWindowsOn, unionWorkingWindows, windowsForDay, withDayHours, withinWindows } from '~/utils/businessHours'
+import { dateKeyFor, dayHoursOn, dayKeyFor, hasBusinessHoursConfigured, hoursKnownOn, likeWeekdayOn, outsideWorkingHours, practitionerHoursAt, practitionerWindowsForDay, practitionerWindowsOn, unionWorkingWindows, windowsForDay, withDayHours, withinWindows } from '~/utils/businessHours'
 import type { AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { isBirthdayOn } from '~/utils/birthday'
 import { appointmentStage, isProcessedVisit, isUnprocessedVisit, matchesFilter, needsNextBookingFlag, nextStepWithin, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
@@ -1938,6 +1938,7 @@ function practitionerDaysFor(date: Date, clinicId: string | null): PractitionerD
   return members.map((m) => ({
     id: m.id,
     working: hoursKnownOn(date, clinicHours, m.business_hours) ? practitionerWindowsOn(date, clinicHours, m.business_hours) : null,
+    typeDay: likeWeekdayOn(m.business_hours, dateKeyFor(date)) ?? null,
   }))
 }
 function hhmmMinutes(hhmm: string) {
@@ -2477,7 +2478,7 @@ const dayPlaceOffers = computed<PlaceOffer[]>(() => {
   const member = clinicTeamMembers.value.find((m) => m.id === pid)
   if (!member || !hoursKnownOn(date, clinicHours, member.business_hours)) return []
   const working = practitionerWindowsOn(date, clinicHours, member.business_hours)
-  const weekday = dayKeyFor(date)
+  const weekday = likeWeekdayOn(member.business_hours, dateKeyFor(date)) ?? dayKeyFor(date)
   const offset = startHour.value * 60
   const out: PlaceOffer[] = []
   for (const type of multiPlaceTypes.value) {

@@ -37,6 +37,11 @@ export interface BookingWindowType {
 export interface PractitionerDay {
   id: string
   working: [string, string][] | null
+  /**
+   * The weekday whose windows they keep that day, when it is a one-off day
+   * opened "like a Thursday" (likeWeekdayOn); missing for the day's own.
+   */
+  typeDay?: string | null
 }
 
 /** One tinted stretch of a day, and every type kept for all of it. */
@@ -71,7 +76,7 @@ export function onlineBookingBands(types: BookingWindowType[], dayKey: string, p
     const windows: [string, string][] = []
     for (const p of practitioners) {
       if (allowed && !allowed.has(p.id)) continue
-      const own = typeWindowsOn(type.online_booking_windows, dayKey, p.id) ?? []
+      const own = typeWindowsOn(type.online_booking_windows, p.typeDay ?? dayKey, p.id) ?? []
       windows.push(...(p.working === null ? own : intersectWindows(own, p.working)))
     }
     for (const [from, to] of mergeWindows(windows)) kept.push({ from, to, type: { id: type.id, name: type.name, color: type.color } })

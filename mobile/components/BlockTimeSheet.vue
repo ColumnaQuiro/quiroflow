@@ -134,66 +134,55 @@ async function save() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="block-time-sheet" v-backdrop-close="() => emit('close')">
-    <form
-      v-sheet-drag="() => emit('close')"
-      class="flex max-h-[92%] w-full flex-col gap-3 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[440px] md:rounded-[18px] md:pt-5"
-      style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t('Block time', 'Bloquear tiempo')"
-      @submit.prevent="save"
-    >
-      <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <p class="text-[17px] font-semibold text-ink-900">{{ t('Block time', 'Bloquear tiempo') }}</p>
-      <p class="-mt-1.5 text-[12.5px] leading-snug text-ink-muted">{{ t('Nothing can be booked in it, online or at the desk.', 'No se puede reservar en ese tiempo, ni online ni desde recepción.') }}</p>
+  <AppSheet :label="t('Block time', 'Bloquear tiempo')" :width="440" as="form" cy="block-time-sheet" @submit.prevent="save" @close="emit('close')">
+    <p class="text-[17px] font-semibold text-ink-900">{{ t('Block time', 'Bloquear tiempo') }}</p>
+    <p class="-mt-1.5 text-[12.5px] leading-snug text-ink-muted">{{ t('Nothing can be booked in it, online or at the desk.', 'No se puede reservar en ese tiempo, ni online ni desde recepción.') }}</p>
 
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Day', 'Día') }}
+      <input v-model="day" type="date" required class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" />
+    </label>
+    <label class="flex items-center justify-between gap-3 text-[14px] text-ink-700">
+      {{ t('Whole day', 'Todo el día') }}
+      <input v-model="wholeDay" type="checkbox" class="h-5 w-5 accent-brand" data-cy="block-whole-day" />
+    </label>
+    <div v-if="!wholeDay" class="grid grid-cols-2 gap-2">
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Day', 'Día') }}
-        <input v-model="day" type="date" required class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" />
-      </label>
-      <label class="flex items-center justify-between gap-3 text-[14px] text-ink-700">
-        {{ t('Whole day', 'Todo el día') }}
-        <input v-model="wholeDay" type="checkbox" class="h-5 w-5 accent-brand" data-cy="block-whole-day" />
-      </label>
-      <div v-if="!wholeDay" class="grid grid-cols-2 gap-2">
-        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('From', 'Desde') }}
-          <input v-model="from" type="time" step="300" required class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" data-cy="block-from" />
-        </label>
-        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('To', 'Hasta') }}
-          <input v-model="to" type="time" step="300" required class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" data-cy="block-to" />
-        </label>
-      </div>
-      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('For', 'Para') }}
-        <select v-model="who" class="h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="block-who">
-          <option v-for="p in options" :key="p.id" :value="p.id">{{ p.full_name }}</option>
-          <option v-if="!ownDiaryOnly" value="">{{ t('The whole clinic', 'Toda la clínica') }}</option>
-        </select>
+        {{ t('From', 'Desde') }}
+        <input v-model="from" type="time" step="300" required class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" data-cy="block-from" />
       </label>
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Note', 'Nota') }}
-        <input v-model="note" type="text" :placeholder="t('Training, lunch, holiday…', 'Formación, comida, vacaciones…')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" data-cy="block-note" />
+        {{ t('To', 'Hasta') }}
+        <input v-model="to" type="time" step="300" required class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" data-cy="block-to" />
       </label>
+    </div>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('For', 'Para') }}
+      <select v-model="who" class="h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="block-who">
+        <option v-for="p in options" :key="p.id" :value="p.id">{{ p.full_name }}</option>
+        <option v-if="!ownDiaryOnly" value="">{{ t('The whole clinic', 'Toda la clínica') }}</option>
+      </select>
+    </label>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Note', 'Nota') }}
+      <input v-model="note" type="text" :placeholder="t('Training, lunch, holiday…', 'Formación, comida, vacaciones…')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" data-cy="block-note" />
+    </label>
 
-      <div v-if="clashes.length" role="status" class="rounded-card border border-warning-border bg-warning-bg px-3.5 py-3 text-[13px]" data-cy="block-clashes">
-        <p class="font-normal text-warning-text">
-          {{ clashes.length === 1 ? t('There is already a visit booked in this time', 'Ya hay una cita reservada en este horario') : t(`There are already ${clashes.length} visits booked in this time`, `Ya hay ${clashes.length} citas reservadas en este horario`) }}
-        </p>
-        <ul class="mt-1.5 flex flex-col gap-0.5 text-ink-700">
-          <li v-for="v in clashes.slice(0, 6)" :key="v.id" class="truncate" data-cy="block-clash">{{ clockLabel(clinicTimeLabel(new Date(v.starts_at), tz)) }} · {{ clashName(v) }}</li>
-          <li v-if="clashes.length > 6" class="text-ink-muted">{{ t(`and ${clashes.length - 6} more`, `y ${clashes.length - 6} más`) }}</li>
-        </ul>
-        <p class="mt-1.5 text-[12.5px] text-ink-muted">{{ t('Blocking does not move or cancel them: they stay booked.', 'Bloquear no las mueve ni las cancela: siguen reservadas.') }}</p>
-      </div>
+    <div v-if="clashes.length" role="status" class="rounded-card border border-warning-border bg-warning-bg px-3.5 py-3 text-[13px]" data-cy="block-clashes">
+      <p class="font-normal text-warning-text">
+        {{ clashes.length === 1 ? t('There is already a visit booked in this time', 'Ya hay una cita reservada en este horario') : t(`There are already ${clashes.length} visits booked in this time`, `Ya hay ${clashes.length} citas reservadas en este horario`) }}
+      </p>
+      <ul class="mt-1.5 flex flex-col gap-0.5 text-ink-700">
+        <li v-for="v in clashes.slice(0, 6)" :key="v.id" class="truncate" data-cy="block-clash">{{ clockLabel(clinicTimeLabel(new Date(v.starts_at), tz)) }} · {{ clashName(v) }}</li>
+        <li v-if="clashes.length > 6" class="text-ink-muted">{{ t(`and ${clashes.length - 6} more`, `y ${clashes.length - 6} más`) }}</li>
+      </ul>
+      <p class="mt-1.5 text-[12.5px] text-ink-muted">{{ t('Blocking does not move or cancel them: they stay booked.', 'Bloquear no las mueve ni las cancela: siguen reservadas.') }}</p>
+    </div>
 
-      <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
-      <AppButton variant="primary" type="submit" :disabled="saving" data-cy="block-save">
-        {{ saving ? t('Saving…', 'Guardando…') : clashes.length ? t('Block anyway', 'Bloquear igualmente') : t('Block', 'Bloquear') }}
-      </AppButton>
-      <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
-    </form>
-  </div>
+    <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+    <AppButton variant="primary" type="submit" :disabled="saving" data-cy="block-save">
+      {{ saving ? t('Saving…', 'Guardando…') : clashes.length ? t('Block anyway', 'Bloquear igualmente') : t('Block', 'Bloquear') }}
+    </AppButton>
+    <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
+  </AppSheet>
 </template>

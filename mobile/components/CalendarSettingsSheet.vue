@@ -163,180 +163,171 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="agenda-settings-sheet" v-backdrop-close="() => emit('close')">
-    <div
-      v-sheet-drag="() => emit('close')"
-      class="flex max-h-[calc(100%-24px)] w-full flex-col overflow-hidden rounded-t-[22px] bg-surface shadow-popover md:max-h-[88%] md:max-w-[460px] md:rounded-[18px]"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="title"
-    >
-      <div class="mx-auto mb-1 mt-2 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <div class="flex shrink-0 items-center gap-2 border-b border-line px-4 pb-2.5 pt-1">
-        <button v-if="page !== 'view'" type="button" class="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-900" :aria-label="t('Back', 'Atrás')" data-cy="agenda-settings-back" @click="page = 'view'">
-          <AppChevron dir="left" :size="20" />
-        </button>
-        <div class="min-w-0 flex-1">
-          <p class="text-[19px] font-semibold text-ink-900">{{ title }}</p>
-          <p v-if="page === 'view'" class="text-[12.5px] leading-snug text-ink-muted">{{ t('Your view is yours alone. Clinic settings change it for everyone.', 'Tu vista la ves solo tú. Lo de la clínica cambia para todos.') }}</p>
-          <p v-else-if="page === 'clinic'" class="text-[12.5px] leading-snug text-ink-muted">{{ t('These change the calendar for everyone in the clinic.', 'Esto cambia el calendario para toda la clínica.') }}</p>
-        </div>
-        <button type="button" class="h-11 shrink-0 rounded-ctl bg-brand px-4 text-[14px] font-normal text-brand-on" data-cy="agenda-settings-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</button>
+  <AppSheet :label="title" :width="460" framed cy="agenda-settings-sheet" @close="emit('close')">
+    <div class="flex shrink-0 items-center gap-2 border-b border-line px-4 pb-2.5 pt-1">
+      <button v-if="page !== 'view'" type="button" class="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-900" :aria-label="t('Back', 'Atrás')" data-cy="agenda-settings-back" @click="page = 'view'">
+        <AppChevron dir="left" :size="20" />
+      </button>
+      <div class="min-w-0 flex-1">
+        <p class="text-[19px] font-semibold text-ink-900">{{ title }}</p>
+        <p v-if="page === 'view'" class="text-[12.5px] leading-snug text-ink-muted">{{ t('Your view is yours alone. Clinic settings change it for everyone.', 'Tu vista la ves solo tú. Lo de la clínica cambia para todos.') }}</p>
+        <p v-else-if="page === 'clinic'" class="text-[12.5px] leading-snug text-ink-muted">{{ t('These change the calendar for everyone in the clinic.', 'Esto cambia el calendario para toda la clínica.') }}</p>
       </div>
-
-      <div class="min-h-0 flex-1 overflow-y-auto" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)">
-        <!-- ===== Tu vista ===== -->
-        <template v-if="page === 'view'">
-          <p class="px-4 pb-2 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Visit size · your view', 'Tamaño de las citas · tu vista') }}</p>
-          <div class="px-4">
-            <div role="group" :aria-label="t('Visit size', 'Tamaño de las citas')" class="grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px]">
-              <button
-                v-for="s in sizes"
-                :key="s.key"
-                type="button"
-                class="h-10 rounded-ctlSm text-[14px] font-normal"
-                :class="view.size === s.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
-                :aria-pressed="view.size === s.key"
-                :data-cy="`agenda-size-${s.key}`"
-                @click="set({ size: s.key })"
-              >
-                {{ s.label }}
-              </button>
-            </div>
-          </div>
-          <p class="px-4 pb-2 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Visit colour', 'Color de las citas') }}</p>
-          <div class="px-4">
-            <div role="group" :aria-label="t('Visit colour', 'Color de las citas')" class="grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px]" data-cy="agenda-color">
-              <button
-                v-for="c in colors"
-                :key="c.key"
-                type="button"
-                class="h-10 rounded-ctlSm text-[14px] font-normal"
-                :class="view.color === c.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
-                :aria-pressed="view.color === c.key"
-                :data-cy="`agenda-color-${c.key}`"
-                @click="set({ color: c.key })"
-              >
-                {{ c.label }}
-              </button>
-            </div>
-          </div>
-          <!-- The grid's own block, with invented patients: what it draws is exactly what the agenda will. -->
-          <div class="mx-4 mt-2.5 flex flex-col gap-2 rounded-card bg-surface-subtle p-2.5" data-cy="agenda-settings-preview">
-            <div class="flex gap-2" aria-hidden="true">
-              <div v-for="v in previews" :key="v.id" class="min-w-0 flex-1" :style="{ height: `${PREVIEW_HEIGHT[view.size]}px` }">
-                <CalendarAppointmentBlock :view="v" density="day" :height="PREVIEW_HEIGHT[view.size]" :size="view.size" :color="view.color" />
-              </div>
-            </div>
-            <p class="text-[12px] leading-snug text-ink-muted">{{ sizes.find((s) => s.key === view.size)?.note }}</p>
-          </div>
-
-          <!-- What a visit shows: one list, each flag with its icon and switch. -->
-          <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('What a visit shows', 'Qué se ve en la cita') }}</p>
-          <ul data-cy="agenda-avisos">
-            <li v-for="a in avisos" :key="a.key">
-              <button type="button" role="switch" :aria-checked="a.on" :class="row" :data-cy="`agenda-aviso-${a.key}`" @click="toggleAviso(a.key)">
-                <span class="flex w-6 shrink-0 justify-center text-ink-700"><CalendarFlagIcon :kind="a.icon" :size="18" /></span>
-                <span class="flex-1">{{ a.label }}</span>
-                <AppToggleKnob :on="a.on" />
-              </button>
-            </li>
-            <li>
-              <button type="button" role="switch" :aria-checked="view.practitionerBadge" :class="row" data-cy="agenda-settings-practitioner-badge" @click="set({ practitionerBadge: !view.practitionerBadge })">
-                <!-- The initial in its ring, as the block draws it. -->
-                <span class="flex w-6 shrink-0 justify-center text-ink-700" aria-hidden="true"><span class="flex h-[17px] w-[17px] items-center justify-center rounded-full border-[1.25px] border-current text-[9.5px] font-semibold leading-none">M</span></span>
-                <span class="flex-1">{{ t('Practitioner initial on the visit', 'Inicial del profesional en la cita') }}</span>
-                <AppToggleKnob :on="view.practitionerBadge" />
-              </button>
-            </li>
-          </ul>
-
-          <!-- Qué citas se ven -->
-          <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Which visits show', 'Qué citas se ven') }}</p>
-          <button type="button" role="switch" :aria-checked="!hideNoShows" :class="row" data-cy="agenda-settings-show-noshows" @click="emit('update:hideNoShows', !hideNoShows)">
-            <span class="flex-1">{{ t('No-shows', 'No vino') }}</span>
-            <AppToggleKnob :on="!hideNoShows" />
-          </button>
-          <button type="button" role="switch" :aria-checked="!hideProcessed" :class="row" data-cy="agenda-settings-show-processed" @click="emit('update:hideProcessed', !hideProcessed)">
-            <span class="flex-1">{{ t('Processed', 'Procesadas') }}</span>
-            <AppToggleKnob :on="!hideProcessed" />
-          </button>
-
-          <!-- Calendario · tu vista -->
-          <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Calendar · your view', 'Calendario · tu vista') }}</p>
-          <label :class="row" class="relative">
-            <span class="flex-1">{{ t('View on opening', 'Vista al abrir') }}</span>
-            <span class="text-[13px] text-ink-muted">{{ viewLabel(startView) }} ›</span>
-            <select :value="startView" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" :aria-label="t('View on opening', 'Vista al abrir')" data-cy="agenda-settings-start-view" @change="emit('update:startView', ($event.target as HTMLSelectElement).value as AgendaView)">
-              <option v-for="v in viewOptions" :key="v" :value="v">{{ viewLabel(v) }}</option>
-            </select>
-          </label>
-          <label v-if="who !== null && whoOptions.length" :class="row" class="relative">
-            <span class="flex-1">{{ t('Showing', 'Ver a') }}</span>
-            <span class="max-w-[55%] truncate text-[13px] text-ink-muted">{{ whoLabel }} ›</span>
-            <select :value="who" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" :aria-label="t('Showing', 'Ver a')" data-cy="agenda-settings-who" @change="emit('update:who', ($event.target as HTMLSelectElement).value)">
-              <option v-for="o in whoOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-            </select>
-          </label>
-          <button type="button" role="switch" :aria-checked="workWeek" :class="row" data-cy="agenda-settings-workweek" @click="emit('update:workWeek', !workWeek)">
-            <span class="flex-1">{{ t('Working week only', 'Semana laboral (lun–vie)') }}</span>
-            <AppToggleKnob :on="workWeek" />
-          </button>
-          <button type="button" role="switch" :aria-checked="rowsMode" :class="row" data-cy="agenda-stack-rows" @click="emit('update:rowsMode', !rowsMode)">
-            <span class="flex-1">{{ t('Visits at the same time one under the other', 'Citas a la misma hora, en filas') }}</span>
-            <AppToggleKnob :on="rowsMode" />
-          </button>
-          <button v-if="roomColumns !== null && roomColumns !== undefined" type="button" role="switch" :aria-checked="roomColumns" :class="row" data-cy="agenda-settings-rooms" @click="emit('update:roomColumns', !roomColumns)">
-            <span class="min-w-0 flex-1">
-              <span class="block">{{ t('A column per room', 'Una columna por sala') }}</span>
-              <span class="block text-[12px] leading-snug text-ink-muted">{{ t('On the day, when most visits have a room and the rooms fit across', 'En el día, si la mayoría de citas tiene sala y caben las salas') }}</span>
-            </span>
-            <AppToggleKnob :on="roomColumns" />
-          </button>
-
-          <button v-if="canSteps || canCash" type="button" class="mx-3 mt-3.5 flex min-h-14 w-[calc(100%-1.5rem)] items-center gap-3 rounded-card bg-surface-subtle px-3.5 py-2.5 text-left" data-cy="agenda-settings-clinic" @click="page = 'clinic'">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg>
-            <span class="min-w-0 flex-1">
-              <span class="block text-[14.5px] font-normal text-ink-900">{{ t('Clinic settings', 'De la clínica') }}</span>
-              <span class="block text-[12.5px] text-ink-muted">{{ t('Marking arrivals, closing the cash · for everyone', 'Marcar la llegada, cierre de caja · para todos') }}</span>
-            </span>
-            <AppChevron :size="14" class="shrink-0 text-ink-muted" />
-          </button>
-        </template>
-
-        <!-- ===== De la clínica ===== -->
-        <template v-else>
-          <p class="px-4 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('The visit', 'La visita') }}</p>
-          <button
-            v-for="s in steps"
-            :key="s.key"
-            type="button"
-            role="switch"
-            :aria-checked="settings.flowSteps.includes(s.key)"
-            :disabled="!canSteps || saving"
-            :class="row"
-            class="disabled:opacity-60"
-            :data-cy="`agenda-step-${s.key}`"
-            @click="toggleStep(s.key)"
-          >
-            <span class="flex-1">{{ s.label }}</span>
-            <AppToggleKnob :on="settings.flowSteps.includes(s.key)" />
-          </button>
-          <p class="px-4 pt-2 text-[12px] leading-snug text-ink-muted">{{ t('Charging is always there, and charging a visit marks that the patient came.', 'Cobrar está siempre, y cobrar una visita ya marca que el paciente vino.') }}</p>
-
-          <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Closing the cash', 'Cierre de caja') }}</p>
-          <button type="button" role="switch" :aria-checked="settings.requiresProcessed" :disabled="!canCash || saving" :class="row" class="disabled:opacity-60" data-cy="agenda-cash-requires-processed" @click="apply({ requiresProcessed: !settings.requiresProcessed })">
-            <span class="flex-1">{{ t('Do not close with visits left unprocessed', 'No dejar cerrar con visitas sin procesar') }}</span>
-            <AppToggleKnob :on="settings.requiresProcessed" />
-          </button>
-          <button type="button" role="switch" :aria-checked="settings.countCash" :disabled="!canCash || saving" :class="row" class="disabled:opacity-60" data-cy="agenda-cash-count" @click="apply({ countCash: !settings.countCash })">
-            <span class="flex-1">{{ t('Count the cash when closing', 'Cuadrar el efectivo al cerrar') }}</span>
-            <AppToggleKnob :on="settings.countCash" />
-          </button>
-          <p class="px-4 pt-2 text-[12px] leading-snug text-ink-muted">{{ t("Only today's cash is counted, never the change already in the drawer.", 'Solo se cuenta el efectivo de hoy, nunca el cambio que ya estaba en el cajón.') }}</p>
-          <p v-if="error" role="alert" class="px-4 pt-2 text-[13px] text-danger-text">{{ error }}</p>
-        </template>
-      </div>
+      <button type="button" class="h-11 shrink-0 rounded-ctl bg-brand px-4 text-[14px] font-normal text-brand-on" data-cy="agenda-settings-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</button>
     </div>
-  </div>
+
+    <div class="min-h-0 flex-1 overflow-y-auto" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)">
+      <!-- ===== Tu vista ===== -->
+      <template v-if="page === 'view'">
+        <p class="px-4 pb-2 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Visit size · your view', 'Tamaño de las citas · tu vista') }}</p>
+        <div class="px-4">
+          <div role="group" :aria-label="t('Visit size', 'Tamaño de las citas')" class="grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px]">
+            <button
+              v-for="s in sizes"
+              :key="s.key"
+              type="button"
+              class="h-10 rounded-ctlSm text-[14px] font-normal"
+              :class="view.size === s.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
+              :aria-pressed="view.size === s.key"
+              :data-cy="`agenda-size-${s.key}`"
+              @click="set({ size: s.key })"
+            >
+              {{ s.label }}
+            </button>
+          </div>
+        </div>
+        <p class="px-4 pb-2 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Visit colour', 'Color de las citas') }}</p>
+        <div class="px-4">
+          <div role="group" :aria-label="t('Visit colour', 'Color de las citas')" class="grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px]" data-cy="agenda-color">
+            <button
+              v-for="c in colors"
+              :key="c.key"
+              type="button"
+              class="h-10 rounded-ctlSm text-[14px] font-normal"
+              :class="view.color === c.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
+              :aria-pressed="view.color === c.key"
+              :data-cy="`agenda-color-${c.key}`"
+              @click="set({ color: c.key })"
+            >
+              {{ c.label }}
+            </button>
+          </div>
+        </div>
+        <!-- The grid's own block, with invented patients: what it draws is exactly what the agenda will. -->
+        <div class="mx-4 mt-2.5 flex flex-col gap-2 rounded-card bg-surface-subtle p-2.5" data-cy="agenda-settings-preview">
+          <div class="flex gap-2" aria-hidden="true">
+            <div v-for="v in previews" :key="v.id" class="min-w-0 flex-1" :style="{ height: `${PREVIEW_HEIGHT[view.size]}px` }">
+              <CalendarAppointmentBlock :view="v" density="day" :height="PREVIEW_HEIGHT[view.size]" :size="view.size" :color="view.color" />
+            </div>
+          </div>
+          <p class="text-[12px] leading-snug text-ink-muted">{{ sizes.find((s) => s.key === view.size)?.note }}</p>
+        </div>
+
+        <!-- What a visit shows: one list, each flag with its icon and switch. -->
+        <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('What a visit shows', 'Qué se ve en la cita') }}</p>
+        <ul data-cy="agenda-avisos">
+          <li v-for="a in avisos" :key="a.key">
+            <button type="button" role="switch" :aria-checked="a.on" :class="row" :data-cy="`agenda-aviso-${a.key}`" @click="toggleAviso(a.key)">
+              <span class="flex w-6 shrink-0 justify-center text-ink-700"><CalendarFlagIcon :kind="a.icon" :size="18" /></span>
+              <span class="flex-1">{{ a.label }}</span>
+              <AppToggleKnob :on="a.on" />
+            </button>
+          </li>
+          <li>
+            <button type="button" role="switch" :aria-checked="view.practitionerBadge" :class="row" data-cy="agenda-settings-practitioner-badge" @click="set({ practitionerBadge: !view.practitionerBadge })">
+              <!-- The initial in its ring, as the block draws it. -->
+              <span class="flex w-6 shrink-0 justify-center text-ink-700" aria-hidden="true"><span class="flex h-[17px] w-[17px] items-center justify-center rounded-full border-[1.25px] border-current text-[9.5px] font-semibold leading-none">M</span></span>
+              <span class="flex-1">{{ t('Practitioner initial on the visit', 'Inicial del profesional en la cita') }}</span>
+              <AppToggleKnob :on="view.practitionerBadge" />
+            </button>
+          </li>
+        </ul>
+
+        <!-- Qué citas se ven -->
+        <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Which visits show', 'Qué citas se ven') }}</p>
+        <button type="button" role="switch" :aria-checked="!hideNoShows" :class="row" data-cy="agenda-settings-show-noshows" @click="emit('update:hideNoShows', !hideNoShows)">
+          <span class="flex-1">{{ t('No-shows', 'No vino') }}</span>
+          <AppToggleKnob :on="!hideNoShows" />
+        </button>
+        <button type="button" role="switch" :aria-checked="!hideProcessed" :class="row" data-cy="agenda-settings-show-processed" @click="emit('update:hideProcessed', !hideProcessed)">
+          <span class="flex-1">{{ t('Processed', 'Procesadas') }}</span>
+          <AppToggleKnob :on="!hideProcessed" />
+        </button>
+
+        <!-- Calendario · tu vista -->
+        <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Calendar · your view', 'Calendario · tu vista') }}</p>
+        <label :class="row" class="relative">
+          <span class="flex-1">{{ t('View on opening', 'Vista al abrir') }}</span>
+          <span class="text-[13px] text-ink-muted">{{ viewLabel(startView) }} ›</span>
+          <select :value="startView" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" :aria-label="t('View on opening', 'Vista al abrir')" data-cy="agenda-settings-start-view" @change="emit('update:startView', ($event.target as HTMLSelectElement).value as AgendaView)">
+            <option v-for="v in viewOptions" :key="v" :value="v">{{ viewLabel(v) }}</option>
+          </select>
+        </label>
+        <label v-if="who !== null && whoOptions.length" :class="row" class="relative">
+          <span class="flex-1">{{ t('Showing', 'Ver a') }}</span>
+          <span class="max-w-[55%] truncate text-[13px] text-ink-muted">{{ whoLabel }} ›</span>
+          <select :value="who" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" :aria-label="t('Showing', 'Ver a')" data-cy="agenda-settings-who" @change="emit('update:who', ($event.target as HTMLSelectElement).value)">
+            <option v-for="o in whoOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
+        </label>
+        <button type="button" role="switch" :aria-checked="workWeek" :class="row" data-cy="agenda-settings-workweek" @click="emit('update:workWeek', !workWeek)">
+          <span class="flex-1">{{ t('Working week only', 'Semana laboral (lun–vie)') }}</span>
+          <AppToggleKnob :on="workWeek" />
+        </button>
+        <button type="button" role="switch" :aria-checked="rowsMode" :class="row" data-cy="agenda-stack-rows" @click="emit('update:rowsMode', !rowsMode)">
+          <span class="flex-1">{{ t('Visits at the same time one under the other', 'Citas a la misma hora, en filas') }}</span>
+          <AppToggleKnob :on="rowsMode" />
+        </button>
+        <button v-if="roomColumns !== null && roomColumns !== undefined" type="button" role="switch" :aria-checked="roomColumns" :class="row" data-cy="agenda-settings-rooms" @click="emit('update:roomColumns', !roomColumns)">
+          <span class="min-w-0 flex-1">
+            <span class="block">{{ t('A column per room', 'Una columna por sala') }}</span>
+            <span class="block text-[12px] leading-snug text-ink-muted">{{ t('On the day, when most visits have a room and the rooms fit across', 'En el día, si la mayoría de citas tiene sala y caben las salas') }}</span>
+          </span>
+          <AppToggleKnob :on="roomColumns" />
+        </button>
+
+        <button v-if="canSteps || canCash" type="button" class="mx-3 mt-3.5 flex min-h-14 w-[calc(100%-1.5rem)] items-center gap-3 rounded-card bg-surface-subtle px-3.5 py-2.5 text-left" data-cy="agenda-settings-clinic" @click="page = 'clinic'">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg>
+          <span class="min-w-0 flex-1">
+            <span class="block text-[14.5px] font-normal text-ink-900">{{ t('Clinic settings', 'De la clínica') }}</span>
+            <span class="block text-[12.5px] text-ink-muted">{{ t('Marking arrivals, closing the cash · for everyone', 'Marcar la llegada, cierre de caja · para todos') }}</span>
+          </span>
+          <AppChevron :size="14" class="shrink-0 text-ink-muted" />
+        </button>
+      </template>
+
+      <!-- ===== De la clínica ===== -->
+      <template v-else>
+        <p class="px-4 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('The visit', 'La visita') }}</p>
+        <button
+          v-for="s in steps"
+          :key="s.key"
+          type="button"
+          role="switch"
+          :aria-checked="settings.flowSteps.includes(s.key)"
+          :disabled="!canSteps || saving"
+          :class="row"
+          class="disabled:opacity-60"
+          :data-cy="`agenda-step-${s.key}`"
+          @click="toggleStep(s.key)"
+        >
+          <span class="flex-1">{{ s.label }}</span>
+          <AppToggleKnob :on="settings.flowSteps.includes(s.key)" />
+        </button>
+        <p class="px-4 pt-2 text-[12px] leading-snug text-ink-muted">{{ t('Charging is always there, and charging a visit marks that the patient came.', 'Cobrar está siempre, y cobrar una visita ya marca que el paciente vino.') }}</p>
+
+        <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Closing the cash', 'Cierre de caja') }}</p>
+        <button type="button" role="switch" :aria-checked="settings.requiresProcessed" :disabled="!canCash || saving" :class="row" class="disabled:opacity-60" data-cy="agenda-cash-requires-processed" @click="apply({ requiresProcessed: !settings.requiresProcessed })">
+          <span class="flex-1">{{ t('Do not close with visits left unprocessed', 'No dejar cerrar con visitas sin procesar') }}</span>
+          <AppToggleKnob :on="settings.requiresProcessed" />
+        </button>
+        <button type="button" role="switch" :aria-checked="settings.countCash" :disabled="!canCash || saving" :class="row" class="disabled:opacity-60" data-cy="agenda-cash-count" @click="apply({ countCash: !settings.countCash })">
+          <span class="flex-1">{{ t('Count the cash when closing', 'Cuadrar el efectivo al cerrar') }}</span>
+          <AppToggleKnob :on="settings.countCash" />
+        </button>
+        <p class="px-4 pt-2 text-[12px] leading-snug text-ink-muted">{{ t("Only today's cash is counted, never the change already in the drawer.", 'Solo se cuenta el efectivo de hoy, nunca el cambio que ya estaba en el cajón.') }}</p>
+        <p v-if="error" role="alert" class="px-4 pt-2 text-[13px] text-danger-text">{{ error }}</p>
+      </template>
+    </div>
+  </AppSheet>
 </template>

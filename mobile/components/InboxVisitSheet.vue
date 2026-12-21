@@ -122,82 +122,74 @@ function onCancelled(message: string) {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="inbox-visit-sheet" v-backdrop-close="() => emit('close')">
-    <div
-      v-sheet-drag="() => emit('close')"
-      class="relative flex max-h-[calc(100%-24px)] w-full flex-col overflow-hidden rounded-t-[22px] bg-surface shadow-popover md:max-h-[88%] md:max-w-[480px] md:rounded-[18px]"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t(`Next visit · ${patientName}`, `Próxima cita · ${patientName}`)"
-    >
-      <div class="mx-auto mb-1 mt-2 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-2 pt-3">
-        <AppSkeletonList v-if="loading" :rows="3" />
-        <p v-else-if="failed" class="py-6 text-[14px] text-ink-muted" role="alert">{{ t('Could not load their visits.', 'No se pudieron cargar sus citas.') }}</p>
-        <p v-else-if="!next" class="py-6 text-[14px] text-ink-muted" data-cy="inbox-visit-none">{{ t('They have no visit booked any more.', 'Ya no tiene ninguna cita reservada.') }}</p>
-        <template v-else>
-          <p class="text-[12.5px] text-ink-muted" data-cy="inbox-visit-label">
-            {{ unconfirmed ? t('Next visit · unconfirmed', 'Próxima cita · sin confirmar') : t('Next visit', 'Próxima cita') }}
-          </p>
-          <h2 class="pt-0.5 text-[21px] font-semibold leading-tight tracking-[-0.015em] text-ink-900 tabular-nums" data-cy="inbox-visit-when">{{ whenLine(next) }}</h2>
-          <p class="pt-1 text-[14px] text-ink-muted" data-cy="inbox-visit-what">{{ whatLine(next) }}</p>
+  <AppSheet :label="t(`Next visit · ${patientName}`, `Próxima cita · ${patientName}`)" framed class="relative" cy="inbox-visit-sheet" @close="emit('close')">
+    <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-2 pt-3">
+      <AppSkeletonList v-if="loading" :rows="3" />
+      <p v-else-if="failed" class="py-6 text-[14px] text-ink-muted" role="alert">{{ t('Could not load their visits.', 'No se pudieron cargar sus citas.') }}</p>
+      <p v-else-if="!next" class="py-6 text-[14px] text-ink-muted" data-cy="inbox-visit-none">{{ t('They have no visit booked any more.', 'Ya no tiene ninguna cita reservada.') }}</p>
+      <template v-else>
+        <p class="text-[12.5px] text-ink-muted" data-cy="inbox-visit-label">
+          {{ unconfirmed ? t('Next visit · unconfirmed', 'Próxima cita · sin confirmar') : t('Next visit', 'Próxima cita') }}
+        </p>
+        <h2 class="pt-0.5 text-[21px] font-semibold leading-tight tracking-[-0.015em] text-ink-900 tabular-nums" data-cy="inbox-visit-when">{{ whenLine(next) }}</h2>
+        <p class="pt-1 text-[14px] text-ink-muted" data-cy="inbox-visit-what">{{ whatLine(next) }}</p>
 
-          <div v-if="canChange" class="grid grid-cols-2 gap-2 pt-[18px]">
-            <button type="button" class="flex h-[52px] items-center justify-center rounded-[14px] bg-brand text-[15px] font-medium text-brand-on active:bg-brand-hover" data-cy="inbox-visit-move" @click="move(next)">
-              {{ t('Move', 'Mover') }}
-            </button>
-            <button type="button" class="flex h-[52px] items-center justify-center rounded-[14px] border border-line-control text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="inbox-visit-cancel" @click="cancelOpen = true">
-              {{ t('Cancel the visit', 'Cancelar la cita') }}
-            </button>
-          </div>
+        <div v-if="canChange" class="grid grid-cols-2 gap-2 pt-[18px]">
+          <button type="button" class="flex h-[52px] items-center justify-center rounded-[14px] bg-brand text-[15px] font-medium text-brand-on active:bg-brand-hover" data-cy="inbox-visit-move" @click="move(next)">
+            {{ t('Move', 'Mover') }}
+          </button>
+          <button type="button" class="flex h-[52px] items-center justify-center rounded-[14px] border border-line-control text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="inbox-visit-cancel" @click="cancelOpen = true">
+            {{ t('Cancel the visit', 'Cancelar la cita') }}
+          </button>
+        </div>
 
-          <section v-if="rest.length" :aria-label="t('Their upcoming visits', 'Sus próximas citas')" class="pt-6">
-            <h3 class="pb-0.5 text-[13px] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</h3>
-            <ul data-cy="inbox-visit-futures">
-              <li v-for="v in rest" :key="v.id" class="flex min-h-12 items-center gap-2 border-b border-line-row">
-                <span class="min-w-0 flex-1 truncate text-[14.5px] tabular-nums text-ink-900">{{ shortWhen(v) }} <span class="text-ink-muted">· {{ v.appointment_types?.name ?? t('Appointment', 'Cita') }}</span></span>
-                <button
-                  v-if="canChange"
-                  type="button"
-                  class="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle"
-                  :title="t('Move', 'Mover')"
-                  :aria-label="t(`Move the visit on ${shortWhen(v)}`, `Mover la cita del ${shortWhen(v)}`)"
-                  :data-cy="`inbox-visit-move-${v.id}`"
-                  @click="move(v)"
-                >
-                  <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M6 10h4M8.5 8.5L10 10l-1.5 1.5" /></svg>
-                </button>
-              </li>
-            </ul>
-          </section>
-        </template>
-      </div>
-
-      <!-- Where to go for more: the visit screen, as the link used to open, and its day -->
-      <div v-if="next" class="flex shrink-0 items-center px-3 pt-1" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
-        <NuxtLink :to="`/calendar/${next.id}`" class="flex h-11 flex-1 items-center justify-center text-[14px] text-ink-900" data-cy="inbox-visit-open" @click="emit('close')">{{ t('Open the visit', 'Abrir la visita') }}</NuxtLink>
-        <span class="h-4 w-px bg-line" aria-hidden="true" />
-        <NuxtLink :to="{ path: '/calendar', query: next.practitioner_id ? { day: dayOf(next), practitioner: next.practitioner_id } : { day: dayOf(next) } }" class="flex h-11 flex-1 items-center justify-center text-[14px] text-ink-900" data-cy="inbox-visit-calendar" @click="emit('close')">{{ t('See it in the calendar', 'Ver en el calendario') }}</NuxtLink>
-      </div>
-      <div v-else class="shrink-0" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)" />
+        <section v-if="rest.length" :aria-label="t('Their upcoming visits', 'Sus próximas citas')" class="pt-6">
+          <h3 class="pb-0.5 text-[13px] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</h3>
+          <ul data-cy="inbox-visit-futures">
+            <li v-for="v in rest" :key="v.id" class="flex min-h-12 items-center gap-2 border-b border-line-row">
+              <span class="min-w-0 flex-1 truncate text-[14.5px] tabular-nums text-ink-900">{{ shortWhen(v) }} <span class="text-ink-muted">· {{ v.appointment_types?.name ?? t('Appointment', 'Cita') }}</span></span>
+              <button
+                v-if="canChange"
+                type="button"
+                class="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle"
+                :title="t('Move', 'Mover')"
+                :aria-label="t(`Move the visit on ${shortWhen(v)}`, `Mover la cita del ${shortWhen(v)}`)"
+                :data-cy="`inbox-visit-move-${v.id}`"
+                @click="move(v)"
+              >
+                <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M6 10h4M8.5 8.5L10 10l-1.5 1.5" /></svg>
+              </button>
+            </li>
+          </ul>
+        </section>
+      </template>
     </div>
 
-    <CancelVisitSheet
-      v-if="cancelOpen && next"
-      :appointment="{
-        id: next.id,
-        patient_id: next.patient_id,
-        clinic_id: next.clinic_id ?? context?.clinicId ?? null,
-        practitioner_id: next.practitioner_id,
-        appointment_type_id: next.appointment_type_id,
-        starts_at: next.starts_at,
-        ends_at: next.ends_at,
-        patientName,
-        typeName: next.appointment_types?.name ?? null,
-        practitionerName: next.practitioner_id ? (names[next.practitioner_id] ?? null) : null,
-      }"
-      @done="onCancelled"
-      @close="cancelOpen = false"
-    />
-  </div>
+    <!-- Where to go for more: the visit screen, as the link used to open, and its day -->
+    <div v-if="next" class="flex shrink-0 items-center px-3 pt-1" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
+      <NuxtLink :to="`/calendar/${next.id}`" class="flex h-11 flex-1 items-center justify-center text-[14px] text-ink-900" data-cy="inbox-visit-open" @click="emit('close')">{{ t('Open the visit', 'Abrir la visita') }}</NuxtLink>
+      <span class="h-4 w-px bg-line" aria-hidden="true" />
+      <NuxtLink :to="{ path: '/calendar', query: next.practitioner_id ? { day: dayOf(next), practitioner: next.practitioner_id } : { day: dayOf(next) } }" class="flex h-11 flex-1 items-center justify-center text-[14px] text-ink-900" data-cy="inbox-visit-calendar" @click="emit('close')">{{ t('See it in the calendar', 'Ver en el calendario') }}</NuxtLink>
+    </div>
+    <div v-else class="shrink-0" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)" />
+    <template #after>
+      <CancelVisitSheet
+        v-if="cancelOpen && next"
+        :appointment="{
+          id: next.id,
+          patient_id: next.patient_id,
+          clinic_id: next.clinic_id ?? context?.clinicId ?? null,
+          practitioner_id: next.practitioner_id,
+          appointment_type_id: next.appointment_type_id,
+          starts_at: next.starts_at,
+          ends_at: next.ends_at,
+          patientName,
+          typeName: next.appointment_types?.name ?? null,
+          practitionerName: next.practitioner_id ? (names[next.practitioner_id] ?? null) : null,
+        }"
+        @done="onCancelled"
+        @close="cancelOpen = false"
+      />
+    </template>
+  </AppSheet>
 </template>

@@ -171,117 +171,107 @@ async function writeOff() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="record-money-sheet" v-backdrop-close="() => emit('close')">
-    <div
-      v-sheet-drag="() => emit('close')"
-      class="flex max-h-[92%] w-full flex-col gap-3 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[480px] md:rounded-[18px] md:pt-5"
-      style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="tab === 'pay' ? t('Take payment', 'Cobrar') : t('Sell a bono', 'Vender bono')"
-    >
-      <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <p v-if="tabs.length === 1" class="text-[17px] font-semibold text-ink-900">{{ tab === 'pay' ? t('Take payment', 'Cobrar') : t('Sell a bono', 'Vender bono') }}</p>
-      <div v-else role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
-        <button v-for="k in tabs" :key="k" type="button" role="tab" :aria-selected="tab === k" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="tab === k ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`money-tab-${k}`" @click="tab = k">
-          {{ k === 'pay' ? t('Take payment', 'Cobrar') : t('Sell a bono', 'Vender bono') }}
+  <AppSheet :label="tab === 'pay' ? t('Take payment', 'Cobrar') : t('Sell a bono', 'Vender bono')" cy="record-money-sheet" @close="emit('close')">
+    <p v-if="tabs.length === 1" class="text-[17px] font-semibold text-ink-900">{{ tab === 'pay' ? t('Take payment', 'Cobrar') : t('Sell a bono', 'Vender bono') }}</p>
+    <div v-else role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
+      <button v-for="k in tabs" :key="k" type="button" role="tab" :aria-selected="tab === k" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="tab === k ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`money-tab-${k}`" @click="tab = k">
+        {{ k === 'pay' ? t('Take payment', 'Cobrar') : t('Sell a bono', 'Vender bono') }}
+      </button>
+    </div>
+
+    <template v-if="loading">
+      <UiSkeleton class="h-12 rounded-card" />
+      <UiSkeleton class="h-12 rounded-card" />
+    </template>
+    <p v-else-if="loadError" class="text-[13.5px] text-danger-text">{{ loadError }}</p>
+
+    <template v-else-if="tab === 'pay'">
+      <p v-if="!invoices.length" class="rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="money-nothing-due">{{ t('Nothing unpaid. Up to date.', 'No hay nada pendiente. Al día.') }}</p>
+      <div v-else class="flex flex-col gap-1.5" role="radiogroup" :aria-label="t('Charge', 'Cargo')">
+        <button
+          v-for="i in invoices"
+          :key="i.id"
+          type="button"
+          role="radio"
+          :aria-checked="invoiceId === i.id"
+          class="flex min-h-12 items-center justify-between gap-3 rounded-card px-3.5 py-2 text-left"
+          :class="invoiceId === i.id ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'"
+          data-cy="money-invoice"
+          @click="pickInvoice(i.id)"
+        >
+          <span class="min-w-0">
+            <span class="block truncate tabular-nums text-[13px] text-ink-900">{{ i.invoice_number }}</span>
+            <span class="block text-[12px] text-ink-muted">{{ dateOf(i.created_at) }}</span>
+          </span>
+          <span class="shrink-0 text-[14px] font-normal text-danger-text">{{ formatMoney(i.dueCents) }}</span>
         </button>
       </div>
+    </template>
 
-      <template v-if="loading">
-        <UiSkeleton class="h-12 rounded-card" />
-        <UiSkeleton class="h-12 rounded-card" />
+    <template v-else>
+      <p v-if="!bonos.length" class="rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-muted">{{ t('No bonos set up. They are created on the web, in Settings.', 'No hay bonos creados. Se crean en la web, en Ajustes.') }}</p>
+      <label v-else class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+        {{ t('Bono', 'Bono') }}
+        <select v-model="packageId" class="h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="money-bono">
+          <option value="" disabled>{{ t('Choose a bono', 'Elige un bono') }}</option>
+          <option v-for="b in bonos" :key="b.id" :value="b.id">{{ b.name }} · {{ b.session_count }} · {{ formatMoney(b.price_cents) }}</option>
+        </select>
+      </label>
+    </template>
+
+    <template v-if="!loading && !loadError && (tab === 'pay' ? !!selectedInvoice : !!selectedBono)">
+      <template v-if="tab === 'sell' && selectedBono">
+        <label v-if="discounting" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+          {{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}
+          <input v-model="price" type="text" inputmode="decimal" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none" data-cy="money-price" />
+        </label>
+        <button type="button" class="self-start text-[13px] font-normal text-brand" data-cy="money-discount-toggle" @click="discounting = !discounting">
+          {{ discounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
+        </button>
+        <p v-if="specialCents !== null" class="-mt-1 text-[12px] font-normal" :class="specialInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="money-discount-note">
+          {{
+            specialInvalid
+              ? t(`The price can be lowered, not raised: at most ${formatMoney(selectedBono.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatMoney(selectedBono.price_cents)}.`)
+              : t(`The bono will be sold for ${formatMoney(specialCents)}, ${formatMoney(selectedBono.price_cents - specialCents)} off its ${formatMoney(selectedBono.price_cents)}. To leave part of it owed, keep its price and lower the amount instead.`, `El bono se venderá por ${formatMoney(specialCents)}, con ${formatMoney(selectedBono.price_cents - specialCents)} de descuento sobre ${formatMoney(selectedBono.price_cents)}. Para dejar parte pendiente, no pongas descuento: baja el importe.`)
+          }}
+        </p>
       </template>
-      <p v-else-if="loadError" class="text-[13.5px] text-danger-text">{{ loadError }}</p>
-
-      <template v-else-if="tab === 'pay'">
-        <p v-if="!invoices.length" class="rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="money-nothing-due">{{ t('Nothing unpaid. Up to date.', 'No hay nada pendiente. Al día.') }}</p>
-        <div v-else class="flex flex-col gap-1.5" role="radiogroup" :aria-label="t('Charge', 'Cargo')">
-          <button
-            v-for="i in invoices"
-            :key="i.id"
-            type="button"
-            role="radio"
-            :aria-checked="invoiceId === i.id"
-            class="flex min-h-12 items-center justify-between gap-3 rounded-card px-3.5 py-2 text-left"
-            :class="invoiceId === i.id ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'"
-            data-cy="money-invoice"
-            @click="pickInvoice(i.id)"
-          >
-            <span class="min-w-0">
-              <span class="block truncate tabular-nums text-[13px] text-ink-900">{{ i.invoice_number }}</span>
-              <span class="block text-[12px] text-ink-muted">{{ dateOf(i.created_at) }}</span>
-            </span>
-            <span class="shrink-0 text-[14px] font-normal text-danger-text">{{ formatMoney(i.dueCents) }}</span>
-          </button>
-        </div>
-      </template>
-
-      <template v-else>
-        <p v-if="!bonos.length" class="rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-muted">{{ t('No bonos set up. They are created on the web, in Settings.', 'No hay bonos creados. Se crean en la web, en Ajustes.') }}</p>
-        <label v-else class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('Bono', 'Bono') }}
-          <select v-model="packageId" class="h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="money-bono">
-            <option value="" disabled>{{ t('Choose a bono', 'Elige un bono') }}</option>
-            <option v-for="b in bonos" :key="b.id" :value="b.id">{{ b.name }} · {{ b.session_count }} · {{ formatMoney(b.price_cents) }}</option>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+          {{ tab === 'sell' ? withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) : withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}
+          <input v-model="amount" type="text" inputmode="decimal" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none" data-cy="money-amount" />
+        </label>
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+          {{ t('Method', 'Método') }}
+          <select v-model="method" class="h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="money-method">
+            <option v-for="m in methods" :key="m.key" :value="m.key">{{ m.name }}</option>
           </select>
         </label>
-      </template>
+      </div>
+      <p v-if="tab === 'sell' && selectedBono && !specialInvalid && cents < salePriceCents" class="-mt-1 text-[12px] text-ink-muted">
+        {{ t(`${formatMoney(salePriceCents - cents)} stays owed on the bono.`, `Quedan ${formatMoney(salePriceCents - cents)} pendientes en el bono.`) }}
+      </p>
+    </template>
 
-      <template v-if="!loading && !loadError && (tab === 'pay' ? !!selectedInvoice : !!selectedBono)">
-        <template v-if="tab === 'sell' && selectedBono">
-          <label v-if="discounting" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}
-            <input v-model="price" type="text" inputmode="decimal" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none" data-cy="money-price" />
-          </label>
-          <button type="button" class="self-start text-[13px] font-normal text-brand" data-cy="money-discount-toggle" @click="discounting = !discounting">
-            {{ discounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
-          </button>
-          <p v-if="specialCents !== null" class="-mt-1 text-[12px] font-normal" :class="specialInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="money-discount-note">
-            {{
-              specialInvalid
-                ? t(`The price can be lowered, not raised: at most ${formatMoney(selectedBono.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatMoney(selectedBono.price_cents)}.`)
-                : t(`The bono will be sold for ${formatMoney(specialCents)}, ${formatMoney(selectedBono.price_cents - specialCents)} off its ${formatMoney(selectedBono.price_cents)}. To leave part of it owed, keep its price and lower the amount instead.`, `El bono se venderá por ${formatMoney(specialCents)}, con ${formatMoney(selectedBono.price_cents - specialCents)} de descuento sobre ${formatMoney(selectedBono.price_cents)}. Para dejar parte pendiente, no pongas descuento: baja el importe.`)
-            }}
-          </p>
-        </template>
-        <div class="grid grid-cols-2 gap-2">
-          <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ tab === 'sell' ? withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) : withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}
-            <input v-model="amount" type="text" inputmode="decimal" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none" data-cy="money-amount" />
-          </label>
-          <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-            {{ t('Method', 'Método') }}
-            <select v-model="method" class="h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="money-method">
-              <option v-for="m in methods" :key="m.key" :value="m.key">{{ m.name }}</option>
-            </select>
-          </label>
-        </div>
-        <p v-if="tab === 'sell' && selectedBono && !specialInvalid && cents < salePriceCents" class="-mt-1 text-[12px] text-ink-muted">
-          {{ t(`${formatMoney(salePriceCents - cents)} stays owed on the bono.`, `Quedan ${formatMoney(salePriceCents - cents)} pendientes en el bono.`) }}
-        </p>
-      </template>
-
-      <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
-      <AppButton
-        variant="primary"
-        :disabled="saving || (tab === 'pay' ? !selectedInvoice || cents <= 0 : !selectedBono || specialInvalid)"
-        data-cy="money-save"
-        @click="save"
-      >
-        <template v-if="saving">{{ t('Saving…', 'Guardando…') }}</template>
-        <template v-else-if="tab === 'pay'">{{ t(`Record ${formatMoney(cents)}`, `Registrar ${formatMoney(cents)}`) }}</template>
-        <template v-else>{{ cents > 0 ? t(`Sell and record ${formatMoney(cents)}`, `Vender y registrar ${formatMoney(cents)}`) : t('Sell without payment now', 'Vender sin cobrar ahora') }}</template>
+    <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+    <AppButton
+      variant="primary"
+      :disabled="saving || (tab === 'pay' ? !selectedInvoice || cents <= 0 : !selectedBono || specialInvalid)"
+      data-cy="money-save"
+      @click="save"
+    >
+      <template v-if="saving">{{ t('Saving…', 'Guardando…') }}</template>
+      <template v-else-if="tab === 'pay'">{{ t(`Record ${formatMoney(cents)}`, `Registrar ${formatMoney(cents)}`) }}</template>
+      <template v-else>{{ cents > 0 ? t(`Sell and record ${formatMoney(cents)}`, `Vender y registrar ${formatMoney(cents)}`) : t('Sell without payment now', 'Vender sin cobrar ahora') }}</template>
+    </AppButton>
+    <template v-if="tab === 'pay' && canWriteOff && selectedInvoice && !loading && !loadError">
+      <p v-if="writingOff" class="text-[12.5px] text-ink-muted" data-cy="money-write-off-note">
+        {{ t(`This settles ${selectedInvoice.invoice_number} without collecting the ${formatMoney(selectedInvoice.dueCents)} still owed on it.`, `Esto salda ${selectedInvoice.invoice_number} sin cobrar los ${formatMoney(selectedInvoice.dueCents)} que quedan pendientes.`) }}
+      </p>
+      <AppButton :variant="writingOff ? 'primary' : 'quiet'" :disabled="saving" data-cy="money-write-off" @click="writeOff">
+        {{ writingOff ? t(`Write off ${formatMoney(selectedInvoice.dueCents)}`, `Condonar ${formatMoney(selectedInvoice.dueCents)}`) : t(`Write off ${formatMoney(selectedInvoice.dueCents)}…`, `Condonar ${formatMoney(selectedInvoice.dueCents)}…`) }}
       </AppButton>
-      <template v-if="tab === 'pay' && canWriteOff && selectedInvoice && !loading && !loadError">
-        <p v-if="writingOff" class="text-[12.5px] text-ink-muted" data-cy="money-write-off-note">
-          {{ t(`This settles ${selectedInvoice.invoice_number} without collecting the ${formatMoney(selectedInvoice.dueCents)} still owed on it.`, `Esto salda ${selectedInvoice.invoice_number} sin cobrar los ${formatMoney(selectedInvoice.dueCents)} que quedan pendientes.`) }}
-        </p>
-        <AppButton :variant="writingOff ? 'primary' : 'quiet'" :disabled="saving" data-cy="money-write-off" @click="writeOff">
-          {{ writingOff ? t(`Write off ${formatMoney(selectedInvoice.dueCents)}`, `Condonar ${formatMoney(selectedInvoice.dueCents)}`) : t(`Write off ${formatMoney(selectedInvoice.dueCents)}…`, `Condonar ${formatMoney(selectedInvoice.dueCents)}…`) }}
-        </AppButton>
-      </template>
-      <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
-    </div>
-  </div>
+    </template>
+    <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
+  </AppSheet>
 </template>

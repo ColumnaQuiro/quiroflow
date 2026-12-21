@@ -98,39 +98,36 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="inbox-link-sheet" v-backdrop-close="() => emit('close')">
-    <div v-sheet-drag="() => emit('close')" class="flex max-h-[92%] w-full flex-col gap-3 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[440px] md:rounded-[18px] md:pt-5" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)" role="dialog" aria-modal="true" :aria-label="t('Link to a patient', 'Vincular a un paciente')">
-      <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <div>
-        <p class="text-[17px] font-semibold text-ink-900">{{ t('Link to a patient', 'Vincular a un paciente') }}</p>
-        <p class="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{{ t(`The conversation with ${phoneNumber} moves onto the patient, and the number is saved on their record.`, `La conversación con ${phoneNumber} pasa a su ficha y el número se guarda en ella.`) }}</p>
-      </div>
-
-      <div v-if="suggestions.length" class="flex flex-col gap-1.5">
-        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Same number', 'Mismo número') }}</p>
-        <button v-for="c in suggestions" :key="c.id" type="button" class="flex min-h-11 items-center justify-between rounded-ctl border-[1.5px] border-brand bg-brand-tint px-3 text-left text-[14.5px] font-normal text-ink-900 disabled:opacity-50" :disabled="busy" data-cy="inbox-link-suggestion" @click="link(c.id)">
-          {{ nameOf(c) }}<span class="text-[12.5px] font-normal text-brand-text">{{ t('Link', 'Vincular') }}</span>
-        </button>
-      </div>
-
-      <template v-if="!creating">
-        <input v-model="query" type="search" name="search" data-1p-ignore data-lpignore="true" autocomplete="off" :placeholder="t('Search a patient…', 'Busca un paciente…')" :class="field" data-cy="inbox-link-search" />
-        <div v-if="query.trim()" class="max-h-56 divide-y divide-line-row overflow-y-auto rounded-ctl border border-line">
-          <button v-for="c in results" :key="c.id" type="button" class="flex min-h-11 w-full items-center px-3 text-left text-[14.5px] text-ink-900 disabled:opacity-50" :disabled="busy" data-cy="inbox-link-result" @click="link(c.id)">{{ nameOf(c) }}</button>
-          <p v-if="!results.length" class="px-3 py-2.5 text-[13px] text-ink-faint">{{ t('No matches', 'Sin resultados') }}</p>
-        </div>
-        <button type="button" class="self-start text-[13.5px] font-normal text-brand-text" data-cy="inbox-link-new" @click="creating = true">{{ t('+ New patient with this number', '+ Paciente nuevo con este número') }}</button>
-      </template>
-      <form v-else class="flex flex-col gap-2" @submit.prevent="createAndLink">
-        <div class="grid grid-cols-2 gap-2">
-          <input v-model="firstName" type="text" :placeholder="t('First name', 'Nombre')" :class="field" data-cy="inbox-link-first" />
-          <input v-model="lastName" type="text" :placeholder="t('Surname', 'Apellidos')" :class="field" />
-        </div>
-        <AppButton variant="primary" type="submit" :disabled="busy || !firstName.trim()" data-cy="inbox-link-create">{{ busy ? t('Saving…', 'Guardando…') : t('Create and link', 'Crear y vincular') }}</AppButton>
-      </form>
-
-      <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
-      <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
+  <AppSheet :label="t('Link to a patient', 'Vincular a un paciente')" :width="440" cy="inbox-link-sheet" @close="emit('close')">
+    <div>
+      <p class="text-[17px] font-semibold text-ink-900">{{ t('Link to a patient', 'Vincular a un paciente') }}</p>
+      <p class="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{{ t(`The conversation with ${phoneNumber} moves onto the patient, and the number is saved on their record.`, `La conversación con ${phoneNumber} pasa a su ficha y el número se guarda en ella.`) }}</p>
     </div>
-  </div>
+
+    <div v-if="suggestions.length" class="flex flex-col gap-1.5">
+      <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Same number', 'Mismo número') }}</p>
+      <button v-for="c in suggestions" :key="c.id" type="button" class="flex min-h-11 items-center justify-between rounded-ctl border-[1.5px] border-brand bg-brand-tint px-3 text-left text-[14.5px] font-normal text-ink-900 disabled:opacity-50" :disabled="busy" data-cy="inbox-link-suggestion" @click="link(c.id)">
+        {{ nameOf(c) }}<span class="text-[12.5px] font-normal text-brand-text">{{ t('Link', 'Vincular') }}</span>
+      </button>
+    </div>
+
+    <template v-if="!creating">
+      <input v-model="query" type="search" name="search" data-1p-ignore data-lpignore="true" autocomplete="off" :placeholder="t('Search a patient…', 'Busca un paciente…')" :class="field" data-cy="inbox-link-search" />
+      <div v-if="query.trim()" class="max-h-56 divide-y divide-line-row overflow-y-auto rounded-ctl border border-line">
+        <button v-for="c in results" :key="c.id" type="button" class="flex min-h-11 w-full items-center px-3 text-left text-[14.5px] text-ink-900 disabled:opacity-50" :disabled="busy" data-cy="inbox-link-result" @click="link(c.id)">{{ nameOf(c) }}</button>
+        <p v-if="!results.length" class="px-3 py-2.5 text-[13px] text-ink-faint">{{ t('No matches', 'Sin resultados') }}</p>
+      </div>
+      <button type="button" class="self-start text-[13.5px] font-normal text-brand-text" data-cy="inbox-link-new" @click="creating = true">{{ t('+ New patient with this number', '+ Paciente nuevo con este número') }}</button>
+    </template>
+    <form v-else class="flex flex-col gap-2" @submit.prevent="createAndLink">
+      <div class="grid grid-cols-2 gap-2">
+        <input v-model="firstName" type="text" :placeholder="t('First name', 'Nombre')" :class="field" data-cy="inbox-link-first" />
+        <input v-model="lastName" type="text" :placeholder="t('Surname', 'Apellidos')" :class="field" />
+      </div>
+      <AppButton variant="primary" type="submit" :disabled="busy || !firstName.trim()" data-cy="inbox-link-create">{{ busy ? t('Saving…', 'Guardando…') : t('Create and link', 'Crear y vincular') }}</AppButton>
+    </form>
+
+    <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+    <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
+  </AppSheet>
 </template>

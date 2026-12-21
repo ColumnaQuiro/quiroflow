@@ -100,50 +100,39 @@ async function save() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="new-patient-sheet" v-backdrop-close="() => emit('close')">
-    <form
-      v-sheet-drag="() => emit('close')"
-      class="flex max-h-[92%] w-full flex-col gap-3 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[460px] md:rounded-[18px] md:pt-5"
-      style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t('New patient', 'Paciente nuevo')"
-      @submit.prevent="save"
-    >
-      <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <p class="text-[17px] font-semibold text-ink-900">{{ t('New patient', 'Paciente nuevo') }}</p>
+  <AppSheet :label="t('New patient', 'Paciente nuevo')" :width="460" as="form" cy="new-patient-sheet" @submit.prevent="save" @close="emit('close')">
+    <p class="text-[17px] font-semibold text-ink-900">{{ t('New patient', 'Paciente nuevo') }}</p>
 
-      <div class="grid grid-cols-2 gap-2">
-        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('First name', 'Nombre') }}
-          <input v-model="firstName" required autocomplete="off" autocapitalize="words" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="new-patient-first" />
-        </label>
-        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-          {{ t('Last name', 'Apellidos') }}
-          <input v-model="lastName" autocomplete="off" autocapitalize="words" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="new-patient-last" />
-        </label>
-      </div>
+    <div class="grid grid-cols-2 gap-2">
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Phone', 'Teléfono') }}
-        <input v-model="phone" type="tel" inputmode="tel" autocomplete="off" :placeholder="phoneCountry === 'ES' ? '612 345 678' : ''" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="new-patient-phone" />
+        {{ t('First name', 'Nombre') }}
+        <input v-model="firstName" required autocomplete="off" autocapitalize="words" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="new-patient-first" />
       </label>
-      <label v-if="visible('email')" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Email', 'Correo electrónico') }}
-        <input v-model="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" :required="required('email')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" />
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+        {{ t('Last name', 'Apellidos') }}
+        <input v-model="lastName" autocomplete="off" autocapitalize="words" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="new-patient-last" />
       </label>
-      <label v-if="visible('date_of_birth')" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Date of birth', 'Fecha de nacimiento') }}
-        <input v-model="dateOfBirth" type="date" :required="required('date_of_birth')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" />
-        <span v-if="birthDateCheck" class="text-[12px] text-warning-text" data-cy="new-patient-birth-date-check">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</span>
-      </label>
-      <p class="text-[12px] leading-snug text-ink-faint">{{ t('The rest of the record can be filled in later.', 'El resto de la ficha se puede completar después.') }}</p>
+    </div>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Phone', 'Teléfono') }}
+      <input v-model="phone" type="tel" inputmode="tel" autocomplete="off" :placeholder="phoneCountry === 'ES' ? '612 345 678' : ''" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="new-patient-phone" />
+    </label>
+    <label v-if="visible('email')" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Email', 'Correo electrónico') }}
+      <input v-model="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" :required="required('email')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" />
+    </label>
+    <label v-if="visible('date_of_birth')" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Date of birth', 'Fecha de nacimiento') }}
+      <input v-model="dateOfBirth" type="date" :required="required('date_of_birth')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" />
+      <span v-if="birthDateCheck" class="text-[12px] text-warning-text" data-cy="new-patient-birth-date-check">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</span>
+    </label>
+    <p class="text-[12px] leading-snug text-ink-faint">{{ t('The rest of the record can be filled in later.', 'El resto de la ficha se puede completar después.') }}</p>
 
-      <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+    <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
 
-      <AppButton variant="primary" type="submit" :disabled="saving" data-cy="new-patient-save">
-        {{ saving ? t('Saving…', 'Guardando…') : t('Create patient', 'Crear paciente') }}
-      </AppButton>
-      <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
-    </form>
-  </div>
+    <AppButton variant="primary" type="submit" :disabled="saving" data-cy="new-patient-save">
+      {{ saving ? t('Saving…', 'Guardando…') : t('Create patient', 'Crear paciente') }}
+    </AppButton>
+    <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
+  </AppSheet>
 </template>

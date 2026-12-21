@@ -127,113 +127,102 @@ const stepBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="care-plan-sheet" v-backdrop-close="() => emit('close')">
-    <form
-      v-sheet-drag="() => emit('close')"
-      class="flex max-h-[92%] w-full flex-col gap-3.5 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[460px] md:rounded-[18px] md:pt-5"
-      style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="plan ? t('Edit plan', 'Editar plan') : t('New care plan', 'Nuevo plan de cuidados')"
-      @submit.prevent="save"
-    >
-      <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <p class="text-[17px] font-semibold text-ink-900">{{ plan ? t('Edit plan', 'Editar plan') : t('New care plan', 'Nuevo plan de cuidados') }}</p>
+  <AppSheet :label="plan ? t('Edit plan', 'Editar plan') : t('New care plan', 'Nuevo plan de cuidados')" :width="460" gap="3.5" as="form" cy="care-plan-sheet" @submit.prevent="save" @close="emit('close')">
+    <p class="text-[17px] font-semibold text-ink-900">{{ plan ? t('Edit plan', 'Editar plan') : t('New care plan', 'Nuevo plan de cuidados') }}</p>
 
-      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Name', 'Nombre') }}
-        <input v-model="name" type="text" :class="field" data-cy="plan-name" />
-      </label>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Name', 'Nombre') }}
+      <input v-model="name" type="text" :class="field" data-cy="plan-name" />
+    </label>
 
-      <div class="flex flex-col gap-1.5">
-        <p class="text-[12.5px] font-normal text-ink-muted">{{ t('How often', 'Frecuencia') }}</p>
-        <div class="flex flex-wrap gap-1.5">
-          <button
-            v-for="p in PRESETS"
-            :key="p.label"
-            type="button"
-            class="h-9 rounded-ctl border px-3 text-[13px] font-normal"
-            :class="every === p.every && unit === p.unit && perPeriod === p.per ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'"
-            :aria-pressed="every === p.every && unit === p.unit && perPeriod === p.per"
-            :data-cy="`plan-preset-${p.per}-${p.every}-${p.unit}`"
-            @click="every = p.every; unit = p.unit; perPeriod = p.per"
-          >
-            {{ p.label }}
-          </button>
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" :class="stepBtn" :disabled="perPeriod <= 1" :aria-label="t('Fewer visits', 'Menos visitas')" @click="perPeriod = clamp(perPeriod - 1, 1, 7)">−</button>
-          <span class="w-8 text-center text-[16px] font-semibold tabular-nums text-ink-900" data-cy="plan-per-period">{{ perPeriod }}</span>
-          <button type="button" :class="stepBtn" :disabled="perPeriod >= 7" :aria-label="t('More visits', 'Más visitas')" @click="perPeriod = clamp(perPeriod + 1, 1, 7)">+</button>
-          <span class="text-[14px] text-ink-700">{{ perPeriod === 1 ? t('visit', 'visita') : t('visits', 'visitas') }}</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="shrink-0 text-[14px] text-ink-700">{{ t('every', 'cada') }}</span>
-          <button type="button" :class="stepBtn" :disabled="every <= 1" :aria-label="t('Less', 'Menos')" @click="every = clamp(every - 1, 1, 52)">−</button>
-          <span class="w-8 text-center text-[16px] font-semibold tabular-nums text-ink-900" data-cy="plan-every">{{ every }}</span>
-          <button type="button" :class="stepBtn" :aria-label="t('More', 'Más')" @click="every = clamp(every + 1, 1, 52)">+</button>
-          <select v-model="unit" class="h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="plan-unit">
-            <option value="week">{{ every === 1 ? t('week', 'semana') : t('weeks', 'semanas') }}</option>
-            <option value="month">{{ every === 1 ? t('month', 'mes') : t('months', 'meses') }}</option>
-          </select>
-        </div>
+    <div class="flex flex-col gap-1.5">
+      <p class="text-[12.5px] font-normal text-ink-muted">{{ t('How often', 'Frecuencia') }}</p>
+      <div class="flex flex-wrap gap-1.5">
+        <button
+          v-for="p in PRESETS"
+          :key="p.label"
+          type="button"
+          class="h-9 rounded-ctl border px-3 text-[13px] font-normal"
+          :class="every === p.every && unit === p.unit && perPeriod === p.per ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'"
+          :aria-pressed="every === p.every && unit === p.unit && perPeriod === p.per"
+          :data-cy="`plan-preset-${p.per}-${p.every}-${p.unit}`"
+          @click="every = p.every; unit = p.unit; perPeriod = p.per"
+        >
+          {{ p.label }}
+        </button>
       </div>
-
-      <div class="flex items-center justify-between gap-3">
-        <span class="text-[14px] text-ink-700">{{ t('Visits in the plan', 'Visitas en el plan') }}</span>
-        <div class="flex items-center gap-2">
-          <button type="button" :class="stepBtn" :disabled="noEnd || total <= 1" :aria-label="t('Fewer visits', 'Menos visitas')" @click="total = clamp(total - 1, 1, 200)">−</button>
-          <input v-model.number="total" type="number" inputmode="numeric" min="1" max="200" :disabled="noEnd" class="h-11 w-16 rounded-ctl border border-line-control bg-surface text-center text-[16px] font-semibold tabular-nums text-ink-900 disabled:opacity-50" :aria-label="t('Visits in the plan', 'Visitas en el plan')" data-cy="plan-total" />
-          <button type="button" :class="stepBtn" :disabled="noEnd" :aria-label="t('More visits', 'Más visitas')" @click="total = clamp(total + 1, 1, 200)">+</button>
-        </div>
+      <div class="flex items-center gap-2">
+        <button type="button" :class="stepBtn" :disabled="perPeriod <= 1" :aria-label="t('Fewer visits', 'Menos visitas')" @click="perPeriod = clamp(perPeriod - 1, 1, 7)">−</button>
+        <span class="w-8 text-center text-[16px] font-semibold tabular-nums text-ink-900" data-cy="plan-per-period">{{ perPeriod }}</span>
+        <button type="button" :class="stepBtn" :disabled="perPeriod >= 7" :aria-label="t('More visits', 'Más visitas')" @click="perPeriod = clamp(perPeriod + 1, 1, 7)">+</button>
+        <span class="text-[14px] text-ink-700">{{ perPeriod === 1 ? t('visit', 'visita') : t('visits', 'visitas') }}</span>
       </div>
-      <label class="-mt-1 flex min-h-11 items-center gap-2.5 text-[14px] text-ink-700">
-        <input v-model="noEnd" type="checkbox" class="h-5 w-5 accent-brand" data-cy="plan-no-end" />
-        {{ t('No end · until someone closes it', 'Sin fin · sigue hasta que alguien lo cierre') }}
-      </label>
-
-      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Starts', 'Empieza') }}
-        <input v-model="startedAt" type="date" :class="field" data-cy="plan-start" />
-      </label>
-
-      <div class="flex flex-col gap-1.5" data-cy="plan-payment">
-        <p class="text-[12.5px] font-normal text-ink-muted">{{ t('How it is paid', 'Cómo se paga') }}</p>
-        <div class="flex gap-1.5" role="radiogroup" :aria-label="t('How it is paid', 'Cómo se paga')">
-          <button
-            v-for="k in (['per_visit', 'bono', 'membership'] as const)"
-            :key="k"
-            type="button"
-            role="radio"
-            class="h-10 flex-1 rounded-ctl border text-[13.5px] font-normal"
-            :class="paymentKind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'"
-            :aria-checked="paymentKind === k"
-            :data-cy="`plan-pay-${k}`"
-            @click="paymentKind = k"
-          >
-            {{ PAY_LABEL[k] }}
-          </button>
-        </div>
-        <select v-if="paymentKind === 'bono'" v-model="bonoId" :class="field" data-cy="plan-pay-bono-select">
-          <option value="" disabled>{{ bonos.length ? t('Choose a bono…', 'Elige un bono…') : t('No open bono — sell one first', 'Sin bono abierto — véndelo primero') }}</option>
-          <option v-for="b in bonos" :key="b.id" :value="b.id">{{ b.label }}</option>
+      <div class="flex items-center gap-2">
+        <span class="shrink-0 text-[14px] text-ink-700">{{ t('every', 'cada') }}</span>
+        <button type="button" :class="stepBtn" :disabled="every <= 1" :aria-label="t('Less', 'Menos')" @click="every = clamp(every - 1, 1, 52)">−</button>
+        <span class="w-8 text-center text-[16px] font-semibold tabular-nums text-ink-900" data-cy="plan-every">{{ every }}</span>
+        <button type="button" :class="stepBtn" :aria-label="t('More', 'Más')" @click="every = clamp(every + 1, 1, 52)">+</button>
+        <select v-model="unit" class="h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="plan-unit">
+          <option value="week">{{ every === 1 ? t('week', 'semana') : t('weeks', 'semanas') }}</option>
+          <option value="month">{{ every === 1 ? t('month', 'mes') : t('months', 'meses') }}</option>
         </select>
-        <select v-if="paymentKind === 'membership'" v-model="membershipId" :class="field" data-cy="plan-pay-membership-select">
-          <option value="" disabled>{{ memberships.length ? t('Choose a membership…', 'Elige una membresía…') : t('No active membership — start one first', 'Sin membresía activa — empiézala primero') }}</option>
-          <option v-for="m in memberships" :key="m.id" :value="m.id">{{ m.label }}</option>
-        </select>
-        <p v-if="paymentKind === 'per_visit'" class="text-[12px] text-ink-muted">{{ t('Each visit is charged at its normal price.', 'Cada visita se cobra a su precio habitual.') }}</p>
       </div>
+    </div>
 
-      <p v-if="plan" class="text-[12px] leading-snug text-ink-muted">
-        {{ t('Saving keeps the current plan in the history and starts this one; progress counts from its start date.', 'Al guardar, el plan actual queda en el historial y empieza este; el progreso se cuenta desde su fecha de inicio.') }}
-      </p>
+    <div class="flex items-center justify-between gap-3">
+      <span class="text-[14px] text-ink-700">{{ t('Visits in the plan', 'Visitas en el plan') }}</span>
+      <div class="flex items-center gap-2">
+        <button type="button" :class="stepBtn" :disabled="noEnd || total <= 1" :aria-label="t('Fewer visits', 'Menos visitas')" @click="total = clamp(total - 1, 1, 200)">−</button>
+        <input v-model.number="total" type="number" inputmode="numeric" min="1" max="200" :disabled="noEnd" class="h-11 w-16 rounded-ctl border border-line-control bg-surface text-center text-[16px] font-semibold tabular-nums text-ink-900 disabled:opacity-50" :aria-label="t('Visits in the plan', 'Visitas en el plan')" data-cy="plan-total" />
+        <button type="button" :class="stepBtn" :disabled="noEnd" :aria-label="t('More visits', 'Más visitas')" @click="total = clamp(total + 1, 1, 200)">+</button>
+      </div>
+    </div>
+    <label class="-mt-1 flex min-h-11 items-center gap-2.5 text-[14px] text-ink-700">
+      <input v-model="noEnd" type="checkbox" class="h-5 w-5 accent-brand" data-cy="plan-no-end" />
+      {{ t('No end · until someone closes it', 'Sin fin · sigue hasta que alguien lo cierre') }}
+    </label>
 
-      <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
-      <AppButton variant="primary" type="submit" :disabled="saving" data-cy="plan-save">
-        {{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
-      </AppButton>
-      <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
-    </form>
-  </div>
+    <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+      {{ t('Starts', 'Empieza') }}
+      <input v-model="startedAt" type="date" :class="field" data-cy="plan-start" />
+    </label>
+
+    <div class="flex flex-col gap-1.5" data-cy="plan-payment">
+      <p class="text-[12.5px] font-normal text-ink-muted">{{ t('How it is paid', 'Cómo se paga') }}</p>
+      <div class="flex gap-1.5" role="radiogroup" :aria-label="t('How it is paid', 'Cómo se paga')">
+        <button
+          v-for="k in (['per_visit', 'bono', 'membership'] as const)"
+          :key="k"
+          type="button"
+          role="radio"
+          class="h-10 flex-1 rounded-ctl border text-[13.5px] font-normal"
+          :class="paymentKind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'"
+          :aria-checked="paymentKind === k"
+          :data-cy="`plan-pay-${k}`"
+          @click="paymentKind = k"
+        >
+          {{ PAY_LABEL[k] }}
+        </button>
+      </div>
+      <select v-if="paymentKind === 'bono'" v-model="bonoId" :class="field" data-cy="plan-pay-bono-select">
+        <option value="" disabled>{{ bonos.length ? t('Choose a bono…', 'Elige un bono…') : t('No open bono — sell one first', 'Sin bono abierto — véndelo primero') }}</option>
+        <option v-for="b in bonos" :key="b.id" :value="b.id">{{ b.label }}</option>
+      </select>
+      <select v-if="paymentKind === 'membership'" v-model="membershipId" :class="field" data-cy="plan-pay-membership-select">
+        <option value="" disabled>{{ memberships.length ? t('Choose a membership…', 'Elige una membresía…') : t('No active membership — start one first', 'Sin membresía activa — empiézala primero') }}</option>
+        <option v-for="m in memberships" :key="m.id" :value="m.id">{{ m.label }}</option>
+      </select>
+      <p v-if="paymentKind === 'per_visit'" class="text-[12px] text-ink-muted">{{ t('Each visit is charged at its normal price.', 'Cada visita se cobra a su precio habitual.') }}</p>
+    </div>
+
+    <p v-if="plan" class="text-[12px] leading-snug text-ink-muted">
+      {{ t('Saving keeps the current plan in the history and starts this one; progress counts from its start date.', 'Al guardar, el plan actual queda en el historial y empieza este; el progreso se cuenta desde su fecha de inicio.') }}
+    </p>
+
+    <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+    <AppButton variant="primary" type="submit" :disabled="saving" data-cy="plan-save">
+      {{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
+    </AppButton>
+    <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
+  </AppSheet>
 </template>

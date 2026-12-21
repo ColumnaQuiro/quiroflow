@@ -2,19 +2,16 @@ name: Deploy to AWS
 
 # Ships a published release to the AWS stack (infra/cdk, eu-west-1): the app
 # image to ECR, the compose bundle to the deploy bucket, then the host's
-# deploy.sh through the quiroflow-deploy SSM document. deploy.yml does the
-# same for Netlify; which of the two is production is one repository
-# variable.
+# deploy.sh through the quiroflow-deploy SSM document.
 #
-# OFF UNTIL CUTOVER. Every job here runs only when the repository variable
-# AWS_DEPLOY_ENABLED is exactly `true` (Settings -> Secrets and variables ->
-# Actions -> Variables). Unset, a release deploys to Netlify alone, exactly as
-# before. This workflow changes nothing in deploy.yml or migrate.yml, so at
-# cutover two more switches are due, deliberately not made here: deploy.yml
-# stops deploying releases to Netlify, and migrate.yml applies to RDS (the
-# scripts already take DB_URL, and .github/actions/rds-tunnel sets it) rather
-# than to Supabase. Until migrate.yml moves, a merged migration reaches RDS
-# only by hand, and this workflow's migration check stops the release.
+# THIS IS PRODUCTION since the 19 Dec 2026 cutover. Every job here runs only
+# when the repository variable AWS_DEPLOY_ENABLED is exactly `true`
+# (Settings -> Secrets and variables -> Actions -> Variables), as it has been
+# since then. The same variable switches the other two workflows (#1761):
+# deploy.yml no longer deploys releases to Netlify (started by hand it still
+# does, as the rollback path), and migrate.yml applies migrations to RDS
+# through .github/actions/rds-tunnel and AWS_DB_URL. Unsetting it sends
+# releases back to Netlify and migrations to Supabase, which is read-only.
 #
 # What it needs, besides the CDK stack being deployed:
 #   - repository variable AWS_DEPLOY_ENABLED = true

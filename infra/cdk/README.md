@@ -1,8 +1,10 @@
 # QuiroFlow on AWS: the CDK app
 
-The production stack for app.quiroflow.com on AWS, as code. Nothing here has
-been deployed. Running `cdk deploy` is the owner's decision; the exact
-commands are under [Deploying](#deploying).
+The production stack for app.quiroflow.com on AWS, as code. It is deployed,
+and it has been production since the 19 Dec 2026 cutover. Running
+`cdk deploy` is still the owner's decision; the exact commands are under
+[Deploying](#deploying), which reads as the first-time setup it was written
+for.
 
 This is its own npm package. It has its own `node_modules`, `tsconfig.json`
 and tests, and the root app's typecheck, lint and build never see it
@@ -187,8 +189,8 @@ and `REST_DATABASE_URL` work with `sslmode=require`.
 
 ### Crons
 
-Today, pg_cron jobs `net.http_post` each `*-cron` endpoint. On AWS, each one
-is an EventBridge Scheduler schedule (the list is
+On Supabase, pg_cron jobs called each `*-cron` endpoint with `net.http_post`.
+On AWS, each one is an EventBridge Scheduler schedule (the list is
 [`lib/crons.ts`](lib/crons.ts), copied from production's `cron.job` on
 17 Dec 2026, plus `outbox-worker-minute`, the backstop for the outbox worker
 added the day after). Each schedule puts this message on `quiroflow-prod-cron`:
@@ -219,14 +221,17 @@ Differences from pg_cron:
 A test fails if a `*-cron.post.ts` is added under `server/api` without an
 entry in `lib/crons.ts`, or if an entry names an endpoint that does not exist.
 
-**The schedules are created DISABLED.** While Supabase's pg_cron still calls
-the same endpoints, both firing would send every reminder twice. They are
-switched on at cutover (step 7).
+**The schedules were created DISABLED**, so that they and Supabase's pg_cron
+would not both send every reminder. They were switched on at the cutover
+(step 7), and `"cronsEnabled": true` in `cdk.json` keeps them on. To add a
+cron: an entry in `lib/crons.ts`, then `cdk deploy QuiroflowProd`. Until that
+deploy, `deploy-aws.yml` refuses any release that ships the endpoint.
 
 ## Deploying
 
-Nothing below has been run. Each step needs the owner's go-ahead. Run the
-commands from `infra/cdk`.
+All of this was run for the 19 Dec 2026 cutover; it stays as the record of
+how the stack was set up, and for rebuilding it. Each `cdk deploy` still needs
+the owner's go-ahead. Run the commands from `infra/cdk`.
 
 ### 0. Credentials for the two accounts
 

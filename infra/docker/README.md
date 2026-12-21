@@ -5,9 +5,10 @@ single EC2 t4g.small (2 GB, arm64, with swap) in eu-west-1. Postgres is RDS
 and files are S3, both outside this stack. CloudFront sits in front. The plan
 and its reasons are in the migration doc (Claude Doc `HcLTwKcqpgQVZosf9ckqA1`).
 
-**Production is still Supabase + Netlify.** Nothing here is used by the
-current build or deploy: `npm run build` still builds the `netlify` preset,
-and this stack only exists where someone runs `docker compose`.
+**This is production since 19 Dec 2026.** A published release builds the
+image and runs this stack on the host (`.github/workflows/deploy-aws.yml`).
+A plain `npm run build` still defaults to the `netlify` preset; the image sets
+`NITRO_PRESET=node-server` itself.
 
 | File | What it is |
 | --- | --- |

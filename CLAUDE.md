@@ -3,7 +3,8 @@
 ## Git workflow — always branch + PR, never push straight to `main`
 
 `main` is the trunk everything merges into, and a **published GitHub release**
-is what ships it to production (**https://app.quiroflow.com** via Netlify).
+is what ships it to production (**https://app.quiroflow.com**, on AWS since
+19 Dec 2026; see "Production runs on AWS" below).
 A direct push to `main` puts unreviewed code in the next release with no CI
 gate behind it. Because of that:
 
@@ -598,16 +599,22 @@ model on every pull request that touches the receptionist; it needs the
 repository secret `EVAL_ANTHROPIC_API_KEY` (a key kept for evals, not
 production's) and skips with a warning without it.
 
-## A top-level import in `server/utils` runs on every cold start
+## A top-level import in `server/utils` loads for every route
 
 Nitro bundles every module under `server/utils` into the one chunk the
-Netlify function evaluates before answering anything
-(`chunks/nitro/nitro.mjs`), whichever route is being served. So a
+server evaluates before answering anything (`chunks/nitro/nitro.mjs`),
+whichever route is being served. On Netlify that chunk ran on every cold
+start of the function. So a
 `import sharp from 'sharp'` at the top of `compressPatientFile.ts` loaded
 19 MB of native code -- ~800 ms on a fast machine, more on a Lambda -- for a
 login page that would never touch a file. pdfkit, pdf-lib, qrcode, Stripe
 and the Anthropic SDK rode in the same way, and a cold `/login` measured
 1.9 s to first byte on 17 Oct 2026 (warm: 0.5-0.8 s).
+
+On AWS the app is one long-lived Node process in a container on a 2 GB host,
+so a heavy top-level import no longer slows every cold request. It still
+costs startup time on every deploy and restart. It also costs memory inside
+the app container's 640 MiB limit (`infra/docker/README.md`). The rule stays.
 
 A library that only some requests need is loaded inside the function that
 needs it:
@@ -619,10 +626,14 @@ const { default: PDFDocument } = await import('pdfkit')
 with `import type` kept at the top for its types. The factories that hand
 out a client (`stripeForPlatform()`, `createAnthropicClient()`) are async
 for this reason. To check a change has not pulled something back in, build
-and grep the startup chunk:
+what production runs and grep the startup chunk:
 
 ```bash
-grep -o "from '\(sharp\|pdfkit\|pdf-lib\|stripe\|@anthropic-ai/sdk\|qrcode\)'" .netlify/functions-internal/server/chunks/nitro/nitro.mjs
+NITRO_PRESET=node-server npm run build
+```
+
+```bash
+grep -o "from '\(sharp\|pdfkit\|pdf-lib\|stripe\|@anthropic-ai/sdk\|qrcode\)'" .output/server/chunks/nitro/nitro.mjs
 ```
 
 It prints nothing when the chunk is clean.
@@ -645,64 +656,104 @@ their dates, times and types, which checks in code rewrote or withheld it,
 and its tokens. Count from there, not from impressions, when asking whether
 a change made it better.
 
-## A function calling its own site stops after about nine hops
+## A job that calls its own site needs a cron behind it
 
-Netlify treats a function's HTTP call to its own site as a loop after about
-nine hops and drops the next one silently: it never reaches the function, no
-log line, no status. A job that "calls the next run itself" therefore stops
-every ~45 seconds however healthy it is. The PracticeHub website jobs (signed
-forms, invoice originals) were built that way and crawled for weeks before it
-was noticed -- the first invoice-originals run stopped at exactly nine runs,
-twice. A call from pg_cron starts a fresh count, so a self-chaining job needs
-a cron that restarts it every minute (`practicehub-web-cron`,
-`server/utils/practicehubWebChain.ts`), not a fifteen-minute safety net.
+On Netlify, a function's HTTP call to its own site was treated as a loop after
+about nine hops, and the next call was dropped silently. It never reached the
+function, and there was no log line and no status. A job that "calls the next
+run itself" therefore stopped every ~45 seconds, however healthy it was. The
+PracticeHub website jobs (signed forms, invoice originals) were built that way
+and crawled for weeks before anyone noticed. The first invoice-originals run
+stopped at exactly nine runs, twice. A call from the scheduler starts a fresh
+count, so a self-chaining job has a cron that restarts it every minute
+(`practicehub-web-cron`, `server/utils/practicehubWebChain.ts`), not a
+fifteen-minute safety net.
+
+That limit was Netlify's, and it was measured there. On AWS the every-minute
+schedule still does the restarting. Keep that pattern rather than relying on
+an unbroken chain.
+
+## Production runs on AWS
+
+Since the cutover on 19 Dec 2026, production is AWS in eu-west-1. It is no
+longer Netlify and hosted Supabase:
+
+- **RDS Postgres** for the database, and **S3** for patient files. The S3
+  bucket is replicated to a separate backups account.
+- **One EC2 host** (t4g.small, arm64) runs the Docker Compose stack in
+  `infra/docker`:
+  - the app (Nuxt built with the `node-server` preset)
+  - a worker and a cron consumer
+  - Caddy
+  - Supabase's own open-source services, self-hosted: GoTrue (auth),
+    PostgREST, Storage and Realtime.
+
+  So supabase-js, RLS, `auth.uid()` and the migrations work as before.
+- **CloudFront** in front of `app.quiroflow.com`, `api.quiroflow.com` (the
+  mobile app's API URL) and the clinic subdomains. DNS is still Netlify DNS
+  (zone quiroflow.com).
+- **Crons** run as EventBridge Scheduler → SQS → the cron consumer (below).
+
+The infrastructure is code in `infra/cdk`; start with its README.
+`cdk deploy` is run by hand from local AWS profiles, and only with the
+owner's go-ahead. The move itself, and the rollback, are in
+`docs/aws/migration-runbook.md`.
+
+The old Supabase project (`oyaprkfurtuujdfafptw`) is read-only and stale,
+and will be deleted. Its MCP tools still answer, but they return old data,
+and every write fails without saying why. Do not use them for anything about
+production.
+
+**Locally nothing changed.** `supabase start` still runs the database, auth
+and API for development and for Cypress. `npm run build` still defaults to
+the `netlify` preset. What ships is the Docker image, which sets
+`NITRO_PRESET=node-server` (`Dockerfile`).
 
 ## Deploying — a published release, via GitHub Actions
 
-**Merging does not deploy.** `.github/workflows/deploy.yml` runs when a
-GitHub release is **published**, builds with `npm run build`, and ships the
-result with `netlify-cli deploy --prod`. Netlify's own git-based CD is not
-what does it: that is gated behind its Pro plan for a private,
-organization-owned repo.
+**Merging does not deploy.** `.github/workflows/deploy-aws.yml` runs when a
+GitHub release is **published**:
 
-It used to run on every push to `main`. It no longer does, because **a
-production deploy costs 15 Netlify credits**, charged per deploy however
-small the change. One deploy per merge spends that on every typo fix — three
-merges on 13 Sep cost 45 credits between them and exhausted the allowance.
-Once it is exhausted, deploys are refused with a bare
-`JSONHTTPError: Forbidden` and no other explanation, which is the *same*
-error the "Enforce deployment methods" setting produces — so check usage
-before assuming a setting changed. Batching merges into deliberate releases
-is what keeps that spend down.
+1. **Checks.** Every migration in the release is applied on RDS, and every
+   `*-cron` endpoint has an enabled EventBridge schedule.
+2. **Image.** It builds the app image natively on an arm64 runner and pushes
+   it to ECR, tagged with the commit. A tag already in ECR is reused rather
+   than rebuilt.
+3. **Ship.** It uploads the compose bundle and runs the host's `deploy.sh`
+   through SSM. That fails the release if the app container is not healthy
+   within three minutes.
 
-**So `main` and production are different things now.** Whatever is merged is
+What makes this the production path is the repository variable
+`AWS_DEPLOY_ENABLED`, `true` since the cutover. While it is set,
+`deploy.yml` (Netlify) ignores releases. Started by hand, `deploy.yml` still
+deploys to Netlify, and that is the rollback path in the runbook.
+
+Releases, rather than a deploy on every merge, date from Netlify: each
+production deploy there cost 15 credits, and three merges on 13 Sep 2026
+exhausted the allowance. That cost no longer applies. Batching merges into
+deliberate releases stays.
+
+**So `main` and production are different things.** Whatever is merged is
 not live until someone publishes a release, and that applies to a security
-fix exactly as much as to a feature. Before concluding a merged fix is in
-effect, check what production is actually running — the live deploy is
-listed under the Netlify project, and its `published_at` tells you which
-merge it predates.
+fix exactly as much as to a feature. Before concluding that a merged fix is in
+effect, check what production is actually running. The last successful
+"Deploy to AWS" run names the tag it shipped:
 
-The workflow checks out **the release's tag**, not `main`, so a release
-ships the commit it names rather than anything merged since. A manual
-`workflow_dispatch` run takes an optional `ref` to build, and defaults to a
-draft (non-production) deploy unless `prod` is ticked — which is the safe
-way to verify SSR and the API routes without publishing.
+```bash
+gh run list --workflow deploy-aws.yml --status success --limit 1
+```
 
-Two things about that setup cost hours to work out, and neither is
-guessable from the code:
+The workflow checks out **the release's tag**, not `main`, so a release ships
+the commit it names rather than anything merged since. A manual
+`workflow_dispatch` run takes an optional `ref`. Pass an older tag to roll
+back. Start it from `main`: the deploy role it assumes through GitHub's OIDC
+token trusts only this repository's tags and `main`.
 
-- **`netlify deploy --prod` is refused unless the site's "Enforce
-  deployment methods" setting allows it.** Under Build & deploy settings,
-  "Only Git-based production branches can deploy to the production
-  context" blocks every CLI/API deploy from reaching production while
-  leaving draft deploys working. It presents as a bare
-  `JSONHTTPError: Forbidden` with no hint about the cause. If production
-  deploys start failing while drafts succeed, check that box first.
-- **`NETLIFY_AUTH_TOKEN` must be a repository secret, not an
-  organization one.** Free-plan organizations don't expose org-level
-  secrets to private repositories: the secret silently resolves to an
-  empty string and the deploy fails with
-  `Unauthorized: could not retrieve project`.
+**Secrets are repository secrets, not organization ones**, for example
+`AWS_DB_URL`. A Free-plan organization does not expose org secrets to a
+private repository. The secret then silently resolves to an empty string, and
+the step fails with an error that names something else. That cost hours with
+`NETLIFY_AUTH_TOKEN` (`Unauthorized: could not retrieve project`).
 
 **A release does not apply migrations, and never has.** The workflow builds
 and uploads; nothing runs `supabase db push`. So a migration can merge, pass
@@ -712,15 +763,15 @@ v1.9.0 went live with a Billing tab reading `payments.created_by` against a
 table that had no such column, and every patient's ledger failed with
 `42703: column "created_by" does not exist` until someone noticed.
 
-`npm run check:migrations-applied` runs as the first step of the deploy and
+`npm run check:migrations-applied` runs as the first check of the deploy and
 fails it when the database is behind the code. It is a check, not a push: a
 failed deploy leaves production as it was, an applied migration does not.
 
 **Applying is no longer a human step.** `.github/workflows/migrate.yml` runs
 `npm run apply:migrations` on every push to `main` that touches
-`supabase/migrations/`, so the schema goes live when a PR merges and a release
-later ships code onto a schema that is already there. The deploy check above
-stays exactly where it is and should now never fire.
+`supabase/migrations/`. So the schema goes live when a PR merges, and a
+release later ships code onto a schema that is already there. The deploy
+check above stays exactly where it is and should never fire.
 
 **It does not use `supabase db push`, and must not.** That was the first
 attempt and it cannot work on this database. `db push` refuses unless the
@@ -752,14 +803,13 @@ manual route had: applying through an MCP tool stamps that tool's OWN
 timestamp into `schema_migrations`, which is the drift described below and had
 to be hand-corrected every time. The script records the repo's version.
 
-It uses **`SUPABASE_DB_URL`**, the repository secret `deploy.yml` already
-passes to `check:migrations-applied` — so the apply and the check that guards
-the deploy read the same credential and cannot end up pointed at different
-databases. Nothing new to set up. Repository, not organization: a Free-plan
-org does not expose org secrets to a private repo, and the secret silently
-resolves to an empty string, which is the trap `NETLIFY_AUTH_TOKEN` fell into.
-The workflow checks it is non-empty before doing anything, so that failure
-names itself.
+It reaches RDS through an SSM tunnel (`.github/actions/rds-tunnel`) with the
+repository secret `AWS_DB_URL`. That is the same tunnel and the same secret
+`deploy-aws.yml`'s checks use, so the apply and the check that guards the
+deploy cannot end up pointed at different databases. `AWS_DEPLOY_ENABLED`
+switches this too. Unset, `migrate.yml` would apply to Supabase through
+`SUPABASE_DB_URL`. That is only right if production ever moves back, and
+today it would fail, because Supabase is read-only.
 
 **The cost: between a merge and the next release, production runs the code
 that is ALREADY LIVE against the new schema.** A migration that drops a
@@ -803,51 +853,39 @@ recorded at its repo version, so the two now line up. If the check reports
 something you are sure is applied, suspect that drift has restarted, and
 confirm against the objects before recording anything by hand.
 
-**Scheduling a cron is a manual step too, and it is easy to forget.** New
-`*-cron.post.ts` endpoints are called by pg_cron jobs that are created by
-hand against the production database -- `cron.schedule` needs the real URL
-and `NUXT_CRON_SECRET`, which is why `0081_enable_pg_cron.sql` says the
-schedule "is applied separately there". So an endpoint can be written,
-reviewed, tested, merged and deployed while nothing ever calls it, and
-nothing looks wrong: an endpoint nobody calls is indistinguishable from one
+**Scheduling a cron is a manual step too, and it is easy to forget.** On
+Supabase, each `*-cron.post.ts` endpoint was called by a pg_cron job created
+by hand against the production database -- `cron.schedule` needed the real
+URL and `NUXT_CRON_SECRET`, which is why `0081_enable_pg_cron.sql` says the
+schedule "is applied separately there". So an endpoint could be written,
+reviewed, tested, merged and deployed while nothing ever called it, and
+nothing looked wrong: an endpoint nobody calls is indistinguishable from one
 with nothing to do. `lead-sequence-cron` shipped on 14 Sep and had still
 never run on the 16th -- every lead drip would have started, sent its first
 message, parked at the first delay and stayed there. It went unnoticed for
 two days only because a separate bug cancelled every run before it reached a
 delay; one failure hid another.
 
-`npm run check:crons-scheduled` now runs in the deploy beside
-`check:migrations-applied` and fails it when an endpoint has no active job.
-To add one, clone an existing job so the URL and secret header stay
-identical and only the path differs:
+**On AWS a cron is a line in `infra/cdk/lib/crons.ts`, plus a `cdk deploy`.**
+pg_net does not exist on RDS. Each HTTP cron is an EventBridge Scheduler
+schedule that puts a message on the `quiroflow-prod-cron` SQS queue. The cron
+consumer on the host takes it and POSTs the endpoint on the app container,
+with the `NUXT_CRON_SECRET` header the endpoints already check. The four
+SQL-only jobs (`close-expired-bonos`, `prune-api-request-logs`,
+`prune-cron-run-details`, `refresh-segment-members`) stay in pg_cron on RDS.
 
-```sql
-select cron.schedule(
-  'lead-sequence-15min',
-  '*/15 * * * *',
-  (select replace(command, 'same-day-cron', 'lead-sequence-cron')
-   from cron.job where jobname = 'appointment-same-day-15min')
-);
-```
+To add a cron:
 
-That form also keeps the secret out of anything that reads the statement.
-Job names are descriptive rather than derived (`same-day-cron` is scheduled
-as `appointment-same-day-15min`), so the check matches on the endpoint path
-inside the command, not on the name.
+1. Add an entry to `crons.ts`. `cd infra/cdk && npm test` fails on a
+   `*-cron.post.ts` with no entry, but CI does not run that test.
+2. Merge it.
+3. Have the owner run `npx cdk deploy QuiroflowProd --profile quiroflow-prod`.
 
-**A release builds once, inside `netlify deploy`.** netlify-cli builds by
-default now: the deploy step runs `@netlify/build` on the GitHub runner
-(`netlify.toml`'s `npm run build`, with the site's environment variables)
-and uploads what that produced. The workflow used to run its own
-`npm run build` first, from when the CLI only uploaded, so every release
-built the app twice and threw the first build away. Do not add a build step
-back in front of the deploy; and do not pass `--no-build` without also
-removing that expectation here, since what ships would then be a different
-artifact from the one every release so far has shipped. This build runs on
-the runner, not on Netlify's servers, so it is not the paid-plan build
-infrastructure that refused `--build` with a 403. Nitro's `netlify` preset
-emits `dist/` plus the `.netlify/functions-internal/server` function that
-serves every SSR page and `/api/*` route.
+Until that deploy, the schedule does not exist. `deploy-aws.yml` runs
+`check:crons-scheduled` with `CRON_SCHEDULER=eventbridge`, so any release
+that ships the endpoint is refused until then. Keep `"cronsEnabled": true` in
+`infra/cdk/cdk.json`. Without it, the next `cdk deploy` would quietly
+disable every schedule.
 
 ## Releasing the mobile app to the stores
 

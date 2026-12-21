@@ -8,8 +8,9 @@ import { visitValues, type VisitInvoiceRow, type VisitSessionRow } from '../util
 import { payFactsByMember, type PayFacts, type PayPlan, type PayTierMode } from '../utils/payPlan'
 
 // One month's pay figures for the team: everyone's pay plan and the facts it
-// is worked out from. Shared by Reports › Commissions and the Retribución tab
-// of a person's file, so the two can never disagree about what someone earned.
+// is worked out from. Shared by Reports › Commissions (web and app) and the
+// Retribución tab of a person's file, so they can never disagree about what
+// someone earned.
 //
 // The figures are the reports' own: money is receipts on non-void invoices
 // (utils/paymentReceipts), attributed to a practitioner as Income attributes
@@ -60,8 +61,7 @@ export function payPlanFromRow(r: PlanRow): PayPlan {
 /**
  * What each of these appointments was worth (utils/visitValue): the bono
  * session it used, else its non-void invoices. Read by appointment id, in
- * chunks, so a visit's value does not depend on when it was paid. Shared with
- * the app's Comisiones (mobile/pages/reports/commissions.vue).
+ * chunks, so a visit's value does not depend on when it was paid.
  */
 export async function loadVisitValues(supabase: Supabase, appointmentIds: string[]): Promise<Map<string, number>> {
   const sessions: VisitSessionRow[] = []
@@ -80,25 +80,45 @@ export async function loadVisitValues(supabase: Supabase, appointmentIds: string
   return visitValues(sessions, invoices)
 }
 
-export async function loadPayMonth(supabase: Supabase, month: string, tz: string): Promise<PayMonth> {
+export interface LoadPayMonthOptions {
+  /**
+   * Where the team comes from. The app passes its cached directory
+   * (useTeamDirectory().read('active'): the same rows, without one more
+   * request); the default reads team_members, which is all the server can do.
+   */
+  readMembers?: () => PromiseLike<{ data: PayMonthMember[] | null; error: unknown }>
+}
+
+/**
+ * The month's pay figures, for web (Comisiones, Rentabilidad, a person's
+ * Retribución), app (Comisiones) and the server's gestoría pack. Every read
+ * throws when it fails: a refused read would otherwise come back as "nobody
+ * earned anything", which on a pay screen is worse than no answer.
+ */
+export async function loadPayMonth(supabase: Supabase, month: string, tz: string, opts: LoadPayMonthOptions = {}): Promise<PayMonth> {
   const { from, to } = payMonthBounds(month, tz)
   const f0 = from.toISOString()
   const t0 = to.toISOString()
   type Pay = { amount_cents: number; method: string; invoices: { status: string; appointments: { practitioner_id: string | null } | null } | null; patients: { default_practitioner_id: string | null } | null }
   const [m, p, pays, visits, bonos, memberships] = await Promise.all([
-    // team-directory-ok: loadPayMonth also runs on the server (gestoria pack), where there is no directory
-    supabase.from('team_members').select('id, full_name, is_practitioner').is('deleted_at', null).order('full_name'),
+    opts.readMembers
+      ? opts.readMembers()
+      : // team-directory-ok: loadPayMonth also runs on the server (gestoria pack), where there is no directory
+        supabase.from('team_members').select('id, full_name, is_practitioner').is('deleted_at', null).order('full_name'),
     supabase.from('pay_plans').select(PAY_PLAN_COLUMNS),
     fetchAllRows<Pay>((f, tt) => supabase.from('payments').select('amount_cents, method, invoices!payments_invoice_id_fkey(status, appointments!invoices_appointment_id_fkey(practitioner_id)), patients!payments_patient_id_fkey(default_practitioner_id)').gte('paid_at', f0).lt('paid_at', t0).range(f, tt) as never),
     fetchAllRows<{ id: string; practitioner_id: string | null; patient_id: string | null }>((f, tt) => supabase.from('appointments').select('id, practitioner_id, patient_id').eq('status', 'completed').is('deleted_at', null).gte('starts_at', f0).lt('starts_at', t0).range(f, tt) as never),
     fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('package_purchases').select('price_cents, created_by').gte('purchased_at', f0).lt('purchased_at', t0).range(f, tt) as never),
     fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('patient_memberships').select('price_cents, created_by').gte('started_at', f0).lt('started_at', t0).range(f, tt) as never),
   ])
+  if (m.error) throw m.error
+  if (p.error) throw p.error
   // Who had been in before the month: their visit this month is not a first.
   const patientIds = [...new Set(visits.map((v) => v.patient_id).filter((x): x is string => !!x))]
   const seenBefore = new Set<string>()
   for (let i = 0; i < patientIds.length; i += 200) {
-    const { data } = await supabase.from('appointments').select('patient_id').eq('status', 'completed').is('deleted_at', null).lt('starts_at', f0).in('patient_id', patientIds.slice(i, i + 200))
+    const { data, error } = await supabase.from('appointments').select('patient_id').eq('status', 'completed').is('deleted_at', null).lt('starts_at', f0).in('patient_id', patientIds.slice(i, i + 200))
+    if (error) throw error
     for (const r of (data as { patient_id: string }[] | null) ?? []) seenBefore.add(r.patient_id)
   }
   const values = await loadVisitValues(supabase, visits.map((v) => v.id))

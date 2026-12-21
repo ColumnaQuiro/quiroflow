@@ -11,14 +11,28 @@ function madridAt(date: string, hhmm: string) {
   const offset = name === 'GMT' ? '+00:00' : name.replace('GMT', '')
   return new Date(`${date}T${hhmm}:00${offset}`).toISOString()
 }
-/** The Monday after next, and the Friday of that week (YYYY-MM-DD). */
+/**
+ * The Monday after next, and the Friday of that week (YYYY-MM-DD). A week
+ * that would run from one year into the next is skipped for the one after,
+ * so the five days come out of one year's holiday.
+ */
 function weekAhead() {
   const d = new Date()
   d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7) + 7)
-  const mon = madridDate(d)
   const fri = new Date(d)
   fri.setDate(fri.getDate() + 4)
-  return { mon, fri: madridDate(fri) }
+  if (madridDate(d).slice(0, 4) !== madridDate(fri).slice(0, 4)) {
+    d.setDate(d.getDate() + 7)
+    fri.setDate(fri.getDate() + 7)
+  }
+  return { mon: madridDate(d), fri: madridDate(fri) }
+}
+/** How many weeks the Monday `mon` is after this week's Monday, in Madrid. */
+function weeksAway(mon: string) {
+  const day = 86_400_000
+  const today = Date.parse(`${madridDate(new Date())}T00:00:00Z`)
+  const thisMonday = today - ((new Date(today).getUTCDay() + 6) % 7) * day
+  return Math.round((Date.parse(`${mon}T00:00:00Z`) - thisMonday) / (7 * day))
 }
 
 describe('Shifts and leave', () => {
@@ -77,7 +91,17 @@ describe('Shifts and leave', () => {
         expect(blocks[0]!.practitioner_id).to.eq(fisio.id)
         expect(blocks[0]!.note).to.contain('Vacaciones')
       })
-      // The days off come out of what is left.
+      // The days off come out of what is left. That table counts the year of
+      // the week on show, and late in December the week asked for is already
+      // in January: go to it. Monday to Friday are the holiday now, drawn as
+      // the absence rather than as a shift cell, so the week is recognised by
+      // its Saturday.
+      if (mon.slice(0, 4) !== madridDate(new Date()).slice(0, 4)) {
+        const sat = new Date(`${fri}T12:00:00Z`)
+        sat.setUTCDate(sat.getUTCDate() + 1)
+        for (let i = 0; i < weeksAway(mon); i++) cy.get('[data-cy=shifts-next]').click()
+        cy.get(`[data-cy=shifts-row][data-name="Lucía Fisio"] [data-cy=shift-cell-${sat.toISOString().slice(0, 10)}]`).should('exist')
+      }
       cy.get('[data-cy=leave-allowance-row][data-name="Lucía Fisio"]').should('contain', '17')
 
       // The visits that were booked those days, straight into "Ausencia imprevista".
@@ -91,9 +115,7 @@ describe('Shifts and leave', () => {
       // somewhere below the column's end on most days.
       cy.visit('/calendar')
       cy.get('[data-cy=calendar-view][data-view=workweek]').should('exist')
-      // weekAhead() is always two weeks after this one.
-      cy.get('button[aria-label="Next"]:visible').click()
-      cy.get('button[aria-label="Next"]:visible').click()
+      for (let i = 0; i < weeksAway(mon); i++) cy.get('button[aria-label="Next"]:visible').click()
       cy.contains('button', 'Lucía Fisio').click()
       cy.get('[data-cy=cal-blocked]', { timeout: 15000 }).should('have.length.at.least', 5).each(($b) => {
         expect($b.text()).to.contain('Vacaciones').and.contain('Lucía Fisio')

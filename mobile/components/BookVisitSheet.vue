@@ -106,7 +106,7 @@ const types = ref<TypeRow[]>([])
 const allPractitioners = ref<PractitionerRow[]>([])
 // Every practitioner's links to a clinic, each with the week they work there when they have one.
 const clinicLinks = ref<{ team_member_id: string; clinic_id: string; business_hours: BusinessHours | null }[]>([])
-const dayHours = ref<{ team_member_id: string; day: string; ranges: [string, string][] }[]>([])
+const dayHours = ref<{ team_member_id: string; day: string; ranges: [string, string][]; like_weekday?: string | null }[]>([])
 const overrides = ref<AppointmentTypeOverride[]>([])
 const clinic = ref<ClinicRow | null>(null)
 const plan = ref<PlanRow | null>(null)
@@ -374,7 +374,7 @@ async function load() {
       .limit(1),
     // One-off days from today on (shift_days): an extra Friday is a working
     // day here too, a day off is not. If it fails, their usual week.
-    supabase.from('shift_days').select('team_member_id, day, ranges').gte('day', nowIso.slice(0, 10)),
+    supabase.from('shift_days').select('team_member_id, day, ranges, like_weekday').gte('day', nowIso.slice(0, 10)),
   ])
   dayHours.value = (dh.data as typeof dayHours.value | null) ?? []
   const failed = [p, ty, pr, cl].find((r) => r.error)

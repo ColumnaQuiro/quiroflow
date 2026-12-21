@@ -13,7 +13,7 @@
 //
 // Pure, with no `~` imports: the app auto-imports this directory too, and in
 // its build `~` resolves to mobile/.
-import { practitionerWindowsForDay, type BusinessHours } from './businessHours'
+import { likeWeekdayOn, practitionerWindowsForDay, type BusinessHours } from './businessHours'
 import { DEFAULT_CLINIC_TIMEZONE, wallClock, wallClockToUtc } from './clinicClock'
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
@@ -155,7 +155,8 @@ export function bookingWindowsFor(date: string, clinicHours: BusinessHours | nul
   // `date` is the clinic's calendar date, the key a one-off day is filed under
   // (withDayHours), so a day set for that date wins over the week.
   const working = practitionerWindowsForDay(clinicHours?.[day] ?? [], practitionerHours, day, date)
-  const only = type ? typeWindowsOn(type.windows, day, type.practitionerId) : null
+  // A one-off day opened "like a Thursday" offers a Thursday's special slots.
+  const only = type ? typeWindowsOn(type.windows, likeWeekdayOn(practitionerHours, date) ?? day, type.practitionerId) : null
   return only ? intersectWindows(working, only) : working
 }
 

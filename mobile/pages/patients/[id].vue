@@ -277,7 +277,8 @@ const receptionOpen = ref(false)
 const goalChips = computed(() => patientGoalItems(patient.value?.goals))
 const hasClinical = computed(() => !!(patient.value?.chief_complaint?.trim() || patient.value?.diagnosis?.trim() || goalChips.value.length))
 
-// "Editar": numbers, email, flags and the sticky note (EditPatientSheet).
+// "Editar": details, numbers, email, clinical summary, flags and the sticky
+// note (EditPatientSheet).
 // patients_edit is what the web's details and panels need too.
 const canEdit = computed(() => can('patients_edit'))
 const editOpen = ref(false)

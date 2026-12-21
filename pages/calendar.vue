@@ -16,6 +16,7 @@ import { raiseInvoice } from '~/utils/raiseInvoice'
 import { CALENDAR_RETURN_DAY_KEY, calendarDayFromQuery } from '~/utils/patientBackLink'
 import { effectivePriceCents } from '~/utils/appointmentOverrides'
 import { orderTypes } from '~/utils/appointmentTypes'
+import { readCalendarReference } from '~/utils/calendarReference'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
 import { gridBandMinutes, gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
@@ -840,22 +841,14 @@ useShortcuts({
 // database. loadRooms() stays for a clinic change, which needs only the rooms.
 async function loadReferenceData() {
   const token = ++roomsToken
-  const { data, error } = await supabase.rpc('calendar_reference' as never, { p_clinic_id: store.currentClinicId } as never)
-  if (error) throw error
-  const ref = (data ?? {}) as unknown as {
-    appointment_types: AppointmentType[]
-    team_members: TeamMember[]
-    overrides: AppointmentTypeOverride[]
-    team_member_clinics: TeamMemberClinic[]
-    rooms: Room[]
-    day_hours?: (DayHoursRow & { team_member_id: string })[]
-  }
-  appointmentTypes.value = orderTypes(ref.appointment_types ?? [])
-  loadedTeamMembers.value = ref.team_members ?? []
-  overrides.value = ref.overrides ?? []
-  teamMemberClinics.value = ref.team_member_clinics ?? []
-  dayHours.value = ref.day_hours ?? []
-  if (token === roomsToken) loadedRooms.value = (ref.rooms ?? []).map((r) => ({ ...r, clinic_id: store.currentClinicId ?? undefined }))
+  // Shared with the app's calendar (utils/calendarReference); throws on failure.
+  const ref = await readCalendarReference(supabase, store.currentClinicId)
+  appointmentTypes.value = orderTypes(ref.appointment_types)
+  loadedTeamMembers.value = ref.team_members
+  overrides.value = ref.overrides
+  teamMemberClinics.value = ref.team_member_clinics
+  dayHours.value = ref.day_hours
+  if (token === roomsToken) loadedRooms.value = ref.rooms.map((r) => ({ ...r, clinic_id: store.currentClinicId ?? undefined }))
 }
 
 // Each practitioner with the hours they work at the clinic on screen

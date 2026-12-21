@@ -31,6 +31,7 @@ definePageMeta({ layout: 'practitioner', keepalive: true })
 // of calendar/[id].vue, and with no <NuxtPage /> in it the child never
 // rendered.
 import type { BusinessHours } from '../../../utils/businessHours'
+import { readCalendarReference, type CalendarReference } from '../../../utils/calendarReference'
 import { isBirthdayOn } from '../../../utils/birthday'
 import { appointmentStage, isProcessedVisit, isUnconfirmedStage, isUnprocessedVisit, needsNextBookingFlag, pendingFormsFlag, type StageFilter } from '../../../utils/appointmentStage'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, defaultCalendarView, loadCalendarView, saveCalendarView } from '../../../utils/calendarView'
@@ -363,7 +364,7 @@ async function load(quiet = false) {
   const clinicId = context.value.clinicId
   const needStatic = !quiet || staticFor !== clinicId
   const none = Promise.resolve({ data: null, error: null })
-  const [ap, bl, pr, links, cl, cs, dh, ov, rm] = await Promise.all([
+  const [ap, bl, reads, cl, cs] = await Promise.all([
     supabase
       .from('appointments')
       .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, note, patients(first_name, last_name, sticky_note, pending_forms, red_flags, date_of_birth), appointment_types(name, color, default_price_cents)')
@@ -375,24 +376,18 @@ async function load(quiet = false) {
       .gt('ends_at', from)
       .order('starts_at'),
     supabase.from('availability_blocks').select('id, starts_at, ends_at, practitioner_id, room_id, note, kind').eq('clinic_id', clinicId).lt('starts_at', to).gt('ends_at', from),
-    needStatic ? supabase.from('team_members').select('id, full_name, color, business_hours').is('deleted_at', null).eq('is_practitioner', true).order('full_name') : none,
-    // Every location's links, not only this clinic's: the week somebody works
-    // at their OTHER location is what takes that time out of this one.
-    needStatic ? supabase.from('team_member_clinics').select('team_member_id, clinic_id, business_hours') : none,
+    // The team, every location's links (the week somebody works at their
+    // OTHER location takes that time out of this one), their one-off days
+    // (an extra Friday is a working day), each practitioner's own price for a
+    // type ("Cobrar 45 €" on the unprocessed list) and the clinic's rooms: one
+    // request, as the web calendar reads them (utils/calendarReference).
+    needStatic ? readCalendarReference(supabase, clinicId).then((data) => ({ data, error: null }), (error) => ({ data: null, error })) : none,
     needStatic ? supabase.from('clinics').select('business_hours').eq('id', clinicId).maybeSingle() : none,
     // Group classes on in the range, drawn as one tile each (shownAppointments).
     supabase.from('class_sessions').select('id, starts_at, ends_at, practitioner_id, room_id, appointment_type_id, capacity, appointment_types(name, color)').eq('clinic_id', clinicId).is('cancelled_at', null).lt('starts_at', to).gt('ends_at', from),
-    // One-off days around today (shift_days): an extra Friday is a working
-    // day, as on the web calendar. If it fails, their usual week.
-    needStatic ? supabase.from('shift_days').select('team_member_id, day, ranges, like_weekday').gte('day', clinicDaysAgo(120)) : none,
-    // Each practitioner's own price for a type, for "Cobrar 45 €" on the
-    // unprocessed list (the checkout itself reads its own).
-    needStatic ? supabase.from('appointment_type_overrides').select('appointment_type_id, team_member_id, price_cents') : none,
-    // The clinic's rooms, for the day's room columns. If it fails, no columns.
-    needStatic ? supabase.from('calendar_resources').select('id, name').eq('clinic_id', clinicId) : none,
   ])
   if (run !== loadRun) return
-  const failed = [ap, bl, pr, links, cl, cs].find((r) => r.error)
+  const failed = [ap, bl, reads, cl, cs].find((r) => r.error)
   if (failed) {
     // A failed read keeps what is on screen; a quiet refresh says nothing.
     if (!quiet) loadError.value = failed.error!.message
@@ -405,13 +400,14 @@ async function load(quiet = false) {
   classSessions.value = (cs.data as unknown as ClassSession[] | null) ?? []
   blocks.value = (bl.data as Block[] | null) ?? []
   if (needStatic) {
-    const allLinks = (links.data as { team_member_id: string; clinic_id: string; business_hours: BusinessHours | null }[] | null) ?? []
+    const reference = reads.data as CalendarReference
+    const allLinks = reference.team_member_clinics
     const linked = new Set(allLinks.filter((l) => l.clinic_id === clinicId).map((l) => l.team_member_id))
-    const everyone = (pr.data as Practitioner[] | null) ?? []
+    const everyone = reference.team_members as Practitioner[]
     const hours = ((cl.data as { business_hours: BusinessHours | null } | null)?.business_hours ?? null)
     // Each with the hours they work at the clinic on screen (practitionerHoursAt),
     // as the web calendar: the day's reach reads business_hours off this list.
-    const days = (dh.data as { team_member_id: string; day: string; ranges: [string, string][] }[] | null) ?? []
+    const days = reference.day_hours
     practitioners.value = (linked.size ? everyone.filter((p) => linked.has(p.id)) : everyone).map((p) => ({
       ...p,
       business_hours: withDayHours(
@@ -420,9 +416,9 @@ async function load(quiet = false) {
       ),
     }))
     clinicHours.value = hours
-    priceOverrides.value = (ov.data as { appointment_type_id: string; team_member_id: string; price_cents: number | null }[] | null) ?? []
+    priceOverrides.value = reference.overrides
     // "Camilla 2" before "Camilla 10".
-    rooms.value = ((rm.data as Room[] | null) ?? []).sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }))
+    rooms.value = [...reference.rooms].sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }))
     staticFor = clinicId
   }
   loading.value = false

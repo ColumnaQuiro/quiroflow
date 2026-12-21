@@ -110,7 +110,7 @@ const locationHours = ref<{ team_member_id: string; clinic_id: string; business_
 // Practitioners' one-off days from today on (get_practitioner_day_hours): an
 // extra Friday is offered, a day off is not, as assert_booking_slot_open
 // judges them.
-const dayHours = ref<{ team_member_id: string; day: string; ranges: [string, string][] }[]>([])
+const dayHours = ref<{ team_member_id: string; day: string; ranges: [string, string][]; like_weekday?: string | null }[]>([])
 // The times each type can be booked online, for the types that have them
 // (get_appointment_type_booking_windows); a move reads its own type's. Either
 // way they narrow the practitioner's hours to the times the type is offered,

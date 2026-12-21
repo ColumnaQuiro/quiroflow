@@ -94,7 +94,7 @@ export async function computeAvailability(supabase: SupabaseClient<Database>, ac
   // of the week's, as online booking's check (assert_booking_slot_open) reads
   // them.
   const { data: dayRows } = (practitioners ?? []).length
-    ? await supabase.from('shift_days').select('team_member_id, day, ranges').in('team_member_id', (practitioners ?? []).map((p) => p.id)).gte('day', from).lte('day', to)
+    ? await supabase.from('shift_days').select('team_member_id, day, ranges, like_weekday').in('team_member_id', (practitioners ?? []).map((p) => p.id)).gte('day', from).lte('day', to)
     : { data: [] }
   const dayHours = (dayRows ?? []) as unknown as (DayHoursRow & { team_member_id: string })[]
 

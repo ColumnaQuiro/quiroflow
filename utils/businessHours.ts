@@ -41,18 +41,48 @@ export function dateKeyFor(date: Date): string {
 export interface DayHoursRow {
   day: string
   ranges: [string, string][]
+  /**
+   * The weekday whose special slots (an appointment type's online windows) the
+   * day takes: the Wednesday opened "like a Thursday". Null or missing for its
+   * own weekday. 20261221115204_special_day_like_weekday.sql.
+   */
+  like_weekday?: string | null
 }
+
+const WEEKDAY_KEYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
 
 /**
  * `hours` with these days filed under their dates. Null hours stay "no week of
  * their own" (hasBusinessHoursConfigured ignores date keys), so the clinic's
  * week still stands in on every other day.
+ *
+ * A worked day that stands in for another weekday also files an empty entry
+ * under '<date>~<weekday>' (likeWeekdayOn). Empty, so nothing that reads hours
+ * as windows -- or counts whether any are set -- sees anything in it, and no
+ * weekday or date lookup can land on it.
  */
 export function withDayHours(hours: BusinessHours | null | undefined, days: DayHoursRow[] | null | undefined): BusinessHours | null {
   if (!days?.length) return hours ?? null
   const out: BusinessHours = { ...(hours ?? {}) }
-  for (const d of days) out[d.day] = d.ranges ?? []
+  for (const d of days) {
+    out[d.day] = d.ranges ?? []
+    if (d.like_weekday && WEEKDAY_KEYS.has(d.like_weekday) && d.ranges?.length) out[`${d.day}~${d.like_weekday}`] = []
+  }
   return out
+}
+
+/**
+ * The weekday a one-off day stands in for (withDayHours), or undefined when it
+ * keeps its own. What an appointment type's online windows are read for on
+ * that date; assert_booking_type_window reads shift_days.like_weekday the same way.
+ */
+export function likeWeekdayOn(hours: BusinessHours | null | undefined, dateKey: string | null | undefined): string | undefined {
+  if (!hours || !dateKey) return undefined
+  const prefix = `${dateKey}~`
+  for (const key of Object.keys(hours)) {
+    if (key.startsWith(prefix)) return key.slice(prefix.length)
+  }
+  return undefined
 }
 
 /** The hours set for this one date, or undefined when the week applies. */

@@ -247,13 +247,13 @@ export async function loadOneOffDays(supabase: SupabaseClient<Database>, account
   if (!ids.length) return out
   const from = now.toISOString().slice(0, 10)
   const to = new Date(now.getTime() + ONE_OFF_DAYS_AHEAD * 86_400_000).toISOString().slice(0, 10)
-  const { data, error } = await (supabase as any).from('shift_days').select('team_member_id, day, ranges').eq('account_id', accountId).in('team_member_id', ids).gte('day', from).lte('day', to)
+  const { data, error } = await (supabase as any).from('shift_days').select('team_member_id, day, ranges, like_weekday').eq('account_id', accountId).in('team_member_id', ids).gte('day', from).lte('day', to)
   if (error) {
     console.error('[receptionist] could not read one-off days:', error.message)
     return out
   }
-  for (const row of (data ?? []) as { team_member_id: string; day: string; ranges: [string, string][] | null }[]) {
-    out.set(row.team_member_id, [...(out.get(row.team_member_id) ?? []), { day: row.day, ranges: row.ranges ?? [] }])
+  for (const row of (data ?? []) as { team_member_id: string; day: string; ranges: [string, string][] | null; like_weekday?: string | null }[]) {
+    out.set(row.team_member_id, [...(out.get(row.team_member_id) ?? []), { day: row.day, ranges: row.ranges ?? [], like_weekday: row.like_weekday ?? null }])
   }
   return out
 }
@@ -867,7 +867,7 @@ export async function loadReceptionistCalendar(
       (staffIds
         ? supabase
             .from('team_members')
-            .select('id, full_name, business_hours, first_visit_overlap_minutes, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges)')
+            .select('id, full_name, business_hours, first_visit_overlap_minutes, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges, like_weekday)')
             .eq('account_id', accountId)
             .eq('is_practitioner', true)
             .eq('online_booking_enabled', true)
@@ -876,7 +876,7 @@ export async function loadReceptionistCalendar(
             .in('id', staffIds)
         : supabase
             .from('team_members')
-            .select('id, full_name, business_hours, first_visit_overlap_minutes, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges)')
+            .select('id, full_name, business_hours, first_visit_overlap_minutes, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges, like_weekday)')
             .eq('account_id', accountId)
             .eq('is_practitioner', true)
             .eq('online_booking_enabled', true)
@@ -950,7 +950,7 @@ export async function loadReceptionistCalendar(
         clinicIds: (p.team_member_clinics ?? []).map((tmc) => tmc.clinic_id),
         locationHours: (p.team_member_clinics ?? []).map((tmc) => ({ clinic_id: tmc.clinic_id, business_hours: tmc.business_hours as BusinessHours | null })),
         // ranges is Json to the generated types; day_ranges_valid holds it to [["HH:MM","HH:MM"], …].
-        dayHours: ((p as unknown as { shift_days?: { day: string; ranges: [string, string][] }[] | null }).shift_days ?? []),
+        dayHours: ((p as unknown as { shift_days?: { day: string; ranges: [string, string][]; like_weekday?: string | null }[] | null }).shift_days ?? []),
         // A first visit in the last minutes of another visit of theirs (visitsWithFirstVisitTail).
         firstVisitOverlapMinutes: p.first_visit_overlap_minutes ?? 0,
       })),

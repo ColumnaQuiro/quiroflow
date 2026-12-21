@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Retención, on the phone: the web's pages/reports/retention.vue, with the
-// same reads and the same arithmetic (utils/retentionStats.ts), so a figure
-// here is the figure there. Reshaped for a phone: the four tables become
-// lists -- a month of first visits is one row with its three percentages
+// same read and the same figures (composables/useReportRetention.ts, over
+// utils/retentionStats.ts), so a figure here is the figure there. Reshaped
+// for a phone: the four tables become lists -- a month of first visits is one row with its three percentages
 // side by side under it instead of a five-column grid, a practitioner's
 // rebooking is one row -- and the unfinished plans list the first 50 with
 // "Ver más" for the rest. Left out: the PDF button (no PDF on the app yet)
@@ -10,43 +10,13 @@
 // (BulkSendWhatsAppModal) reads the web's account store; the app's own
 // Planes con retraso (/plan-alerts) sends to each of those patients, and is
 // linked from here for whoever may open it.
-import { computePresetRange, rangeBounds } from '../../../composables/useDateRangePresets'
-import { fetchAllRows } from '../../../composables/useFetchAllRows'
-import { DEFAULT_CLINIC_TIMEZONE } from '../../../utils/clinicClock'
-import { careStopCounts, cohortRetention, rebookingByPractitioner, retentionPct, winBackStats, type CareStopRow, type RetentionVisit, type WinBackContact } from '../../../utils/retentionStats'
+import { computePresetRange } from '../../../composables/useDateRangePresets'
+import { readReportRetentionRows, useReportRetention, type ReportRetentionPlan } from '../../../composables/useReportRetention'
+import { retentionPct, type CareStopRow, type RetentionVisit, type WinBackContact } from '../../../utils/retentionStats'
 
 definePageMeta({ layout: 'practitioner' })
 
-// Retention: do patients come back, and do they finish what they started.
-//
-//   1. Care plans left unfinished: plans with visits to go and nothing booked,
-//      overdue on their own cadence (care_plan_continuity_alerts, the view
-//      behind "Plans behind schedule").
-//   2. By the month of the first visit: how many came back for a second, and
-//      how many were still coming three and six months later.
-//   3. By practitioner: how many visits left with the next one booked, and
-//      how many came back within 30 days.
-//   4. Win-back: of the patients someone reached out to, how many booked
-//      within 30 days (winBackStats).
-//   5. Why patients stopped: the reasons recorded in the period
-//      (patient_care_stops, careStopCounts), by practitioner of the last
-//      visit before they stopped.
-//
-// Every visit is read, not only the range's: "first visit" means the first
-// ever, so a patient returning after a year is not counted as new. What a
-// practitioner who sees only their own patients may read is what RLS gives
-// them, as in every report.
-interface PlanAlert {
-  patient_id: string
-  default_practitioner_id: string | null
-  first_name: string | null
-  last_name: string | null
-  care_plan_name: string | null
-  total_visits: number | null
-  completed_in_plan: number
-  last_appointment_at: string | null
-  days_overdue: number
-}
+type PlanAlert = ReportRetentionPlan
 
 const PATH = '/reports/retention'
 const supabase = useSupabaseClient()
@@ -65,8 +35,7 @@ const failed = ref(false)
 const visits = ref<RetentionVisit[]>([])
 const plans = ref<PlanAlert[]>([])
 const contacts = ref<WinBackContact[]>([])
-// contact_log is behind recalls_access; a role without it reads nothing, and
-// is shown nothing rather than "nobody contacted".
+// Whether this role reads the contact log at all (see readReportRetentionRows).
 const seesContacts = ref(false)
 const stops = ref<CareStopRow[]>([])
 const { load: loadStopReasons, nameOf: stopReasonName } = useCareStopReasons()
@@ -77,34 +46,15 @@ async function load() {
   loading.value = true
   failed.value = false
   try {
-    const [all, alerts, contactRows] = await Promise.all([
-      fetchAllRows<RetentionVisit>((f, tt) => {
-        let q = supabase.from('appointments').select('patient_id, practitioner_id, starts_at, ends_at, status, created_at').is('deleted_at', null).not('patient_id', 'is', null).order('starts_at')
-        if (clinicFilter.value) q = q.eq('clinic_id', clinicFilter.value)
-        return q.range(f, tt)
-      }),
-      supabase
-        .from('care_plan_continuity_alerts')
-        .select('patient_id, default_practitioner_id, first_name, last_name, care_plan_name, total_visits, completed_in_plan, last_appointment_at, days_overdue')
-        .gt('days_overdue', 0)
-        .order('days_overdue', { ascending: false })
-        .limit(200),
-      // Reaching out, not appointment reminders: those carry the appointment.
-      fetchAllRows<WinBackContact>((f, tt) => supabase.from('contact_log').select('patient_id, created_at').is('appointment_id', null).order('created_at').range(f, tt)).then(
-        (rows) => ({ rows, ok: true }),
-        () => ({ rows: [] as WinBackContact[], ok: false }),
-      ),
-    ])
-    if (alerts.error) throw alerts.error
-    // A small table: every stop, narrowed below like the visits. As on the
-    // web, a refused read is "no reasons recorded", not a failed report.
-    const stopRows = await fetchAllRows<CareStopRow>((f, tt) => supabase.from('patient_care_stops').select('reason_id, practitioner_id, clinic_id, recorded_at').order('recorded_at').range(f, tt)).catch(() => [] as CareStopRow[])
+    // One request for the four sources, as on the web; it was a page per
+    // thousand visits and contacts, the plans, then the care stops.
+    const rows = await readReportRetentionRows(supabase, clinicFilter.value || null)
     if (mine !== run) return
-    stops.value = stopRows
-    visits.value = all
-    plans.value = (alerts.data as PlanAlert[] | null) ?? []
-    contacts.value = contactRows.rows
-    seesContacts.value = contactRows.ok && contactRows.rows.length > 0
+    stops.value = rows.stops
+    visits.value = rows.visits
+    plans.value = rows.plans
+    contacts.value = rows.contacts
+    seesContacts.value = rows.seesContacts
   } catch (e) {
     console.error('[retention report]', e)
     if (mine === run) failed.value = true
@@ -128,44 +78,19 @@ watch(
 )
 watch(clinicFilter, () => { if (ready.value) load() })
 
-const bounds = computed(() => rangeBounds(range.value))
-const now = new Date()
-const cohorts = computed(() => {
-  // Cohorts are about who a practitioner saw first.
-  const firstBy = new Map<string, string | null>()
-  for (const v of visits.value) if (v.status === 'completed' && !firstBy.has(v.patient_id)) firstBy.set(v.patient_id, v.practitioner_id)
-  const keep = practitionerFilter.value ? visits.value.filter((v) => firstBy.get(v.patient_id) === practitionerFilter.value) : visits.value
-  return cohortRetention(keep, { from: bounds.value.from, to: bounds.value.to, now, timeZone: DEFAULT_CLINIC_TIMEZONE }).reverse()
+const { cohorts, rebooking, totals, visiblePlans, longGone, winBack, stopCounts } = useReportRetention({
+  visits,
+  plans,
+  contacts,
+  stops,
+  range,
+  practitionerId: practitionerFilter,
+  clinicId: clinicFilter,
 })
-// The practitioner filter narrows the visits the figures are about; who
-// came back is still read across every practitioner they saw since.
-const rebooking = computed(() => {
-  const rows = rebookingByPractitioner(visits.value, { from: bounds.value.from, to: bounds.value.to, now })
-  return practitionerFilter.value ? rows.filter((r) => r.practitionerId === practitionerFilter.value) : rows
-})
-const totals = computed(() => {
-  const c = cohorts.value
-  const sum = (f: (r: (typeof c)[number]) => number) => c.reduce((s, r) => s + f(r), 0)
-  const r = rebooking.value
-  return {
-    newPatients: sum((x) => x.patients),
-    cameBack: retentionPct(sum((x) => x.cameBack), sum((x) => x.patients)),
-    at90: retentionPct(sum((x) => x.at90?.still ?? 0), sum((x) => x.at90?.of ?? 0)),
-    rebooked: retentionPct(r.reduce((s, x) => s + x.rebooked, 0), r.reduce((s, x) => s + x.visits, 0)),
-  }
-})
-// With a practitioner chosen, the plans of their patients.
-const visiblePlans = computed(() => (practitionerFilter.value ? plans.value.filter((p) => p.default_practitioner_id === practitionerFilter.value) : plans.value))
-const longGone = computed(() => visiblePlans.value.filter((p) => p.days_overdue > 30).length)
 const planLimit = ref(50)
 watch(visiblePlans, () => { planLimit.value = 50 })
 const shownPlans = computed(() => visiblePlans.value.slice(0, planLimit.value))
 
-// Win-back over the period. Bookings are the visits already read: any
-// appointment made after the contact counts, whoever it is with.
-const winBack = computed(() => winBackStats(contacts.value, visits.value.map((v) => ({ patient_id: v.patient_id, created_at: v.created_at })), { from: bounds.value.from, to: bounds.value.to, now }))
-
-const stopCounts = computed(() => careStopCounts(stops.value, { from: bounds.value.from, to: bounds.value.to, practitionerId: practitionerFilter.value || null, clinicId: clinicFilter.value || null }))
 const stopSummary = (rows: { reasonId: string | null; count: number }[]) => rows.map((r) => `${stopReasonName(r.reasonId)} ${r.count}`).join(' · ')
 
 const show = (n: number | null) => (n === null ? '–' : `${n}%`)

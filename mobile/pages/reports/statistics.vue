@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Estadísticas, on the phone: the web's pages/reports/statistics.vue with the
 // same data logic -- one all-time load of appointments and appointment types,
-// then every count, rate and PVA computed from it exactly as the web does, so
-// a tile here is the tile there. Reshaped for a phone: the nine figure tiles
-// and the three rates are ReportsStat cards two to a row (three on an iPad),
+// then every count, rate and PVA computed from it by the same code as the web
+// (composables/useReportStatistics), so a tile here is the tile there.
+// Reshaped for a phone: the nine figure tiles and the three rates are
+// ReportsStat cards two to a row (three on an iPad),
 // and the twelve-month trend keeps its two-axis line chart, a little taller
 // than other report charts because its four-series legend sits underneath.
 // Left out: the PDF button (no PDF on the app yet) and the link to
@@ -11,30 +12,15 @@
 // types still names them and says where to tag them.
 import { Line } from 'vue-chartjs'
 import '../../../utils/chartSetup'
-import { computePresetRange, rangeBounds, type DateRange } from '../../../composables/useDateRangePresets'
-import { fetchAllRows } from '../../../composables/useFetchAllRows'
+import { computePresetRange, type DateRange } from '../../../composables/useDateRangePresets'
+import { readReportStatisticsRows, reportStatisticsDelta as delta, useReportStatistics, type ReportStatisticsAppointment, type ReportStatisticsType } from '../../../composables/useReportStatistics'
 import { useReportFilterOptions } from '../../../composables/useReportFilterOptions'
 
 definePageMeta({ layout: 'practitioner' })
 
-interface ApptRow {
-  id: string
-  patient_id: string
-  starts_at: string
-  status: string
-  appointment_type_id: string | null
-  practitioner_id: string | null
-  clinic_id: string | null
-  /** starts_at as epoch ms -- parsed once, not in every comparison below. */
-  at: number
-  /** The stage of its appointment type, resolved once at load. */
-  stage: string | null
-}
-interface TypeRow { id: string; name: string; stage: string | null }
 
 const supabase = useSupabaseClient()
 
-const typeDir = useAppointmentTypeDirectory()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 const t = useT()
 const { canOpen, context, reportsPractitionerId } = useReportAccess()
@@ -54,44 +40,20 @@ const failed = ref(false)
 // in range; every status because the tiles report what was attended against
 // what is still booked, which is the difference the clinic sees when they
 // compare this page with their calendar.
-const allAppointments = ref<ApptRow[]>([])
-const types = ref<TypeRow[]>([])
+const allAppointments = ref<ReportStatisticsAppointment[]>([])
+const types = ref<ReportStatisticsType[]>([])
 
 // None of this depends on the date range -- it is every appointment there has
 // ever been -- so it is fetched once, and changing the range only re-computes.
-//
-// Ordered by id because fetchAllRows asks for its pages in parallel, and
-// offset paging is only stable over a stable order.
+// One request (report_statistics_rows), as on the web; it was a count and a
+// page per thousand appointments, plus the types.
 async function loadAppointments() {
   appointmentsLoading.value = true
   failed.value = false
   try {
-    // Counted alongside the first page, so the other nine-odd pages of a
-    // clinic's history go out together rather than four at a time (see
-    // fetchAllRows).
-    const [appts, typeRows] = await Promise.all([
-      fetchAllRows<Omit<ApptRow, 'at' | 'stage'>>(
-        (f, to) =>
-          supabase
-            .from('appointments')
-            .select('id, patient_id, starts_at, status, appointment_type_id, practitioner_id, clinic_id')
-            .is('deleted_at', null)
-            .order('id')
-            .range(f, to),
-        { total: supabase.from('appointments').select('id', { count: 'exact', head: true }).is('deleted_at', null) },
-      ),
-      // A refused types read would leave every visit stage-less and every
-      // figure zero, which reads as a quiet month rather than a failure.
-      typeDir.read().then((r) => {
-        if (r.error) throw r.error
-        return (r.data ?? []) as TypeRow[]
-      }),
-    ])
-    const stageOf = new Map(typeRows.map((type) => [type.id, type.stage]))
-    allAppointments.value = appts
-      .map((a) => ({ ...a, at: Date.parse(a.starts_at), stage: stageOf.get(a.appointment_type_id ?? '') ?? null }))
-      .sort((a, b) => a.at - b.at)
-    types.value = typeRows
+    const rows = await readReportStatisticsRows(supabase)
+    allAppointments.value = rows.appointments
+    types.value = rows.types
   } catch {
     failed.value = true
   }
@@ -111,318 +73,32 @@ watch(
   { immediate: true },
 )
 
-// practitioner/clinic filters apply to the full-history set before anything
-// else touches it, so every metric below (conversion, retention, ...) is
-// automatically scoped without needing its own filter logic.
-const filteredAppointments = computed(() => {
-  if (!practitionerFilter.value && !clinicFilter.value) return allAppointments.value
-  return allAppointments.value.filter((a) => {
-    if (practitionerFilter.value && a.practitioner_id !== practitionerFilter.value) return false
-    if (clinicFilter.value && a.clinic_id !== clinicFilter.value) return false
-    return true
-  })
+// Every count, rate and PVA on the page, the same figures the web shows.
+const {
+  tiles,
+  conversionToAdjustment,
+  retentionToMaintenance,
+  previousConversionToAdjustment,
+  previousRetentionToMaintenance,
+  retentionRate,
+  pva,
+  pvaPartsLabel,
+  previousRangeLabel,
+  trendLabels,
+  trendRates,
+  unclassifiedTypeNames,
+} = useReportStatistics({
+  appointments: allAppointments,
+  types,
+  range,
+  practitionerId: practitionerFilter,
+  clinicId: clinicFilter,
+  t,
+  locale,
 })
-
-// Every metric below this line counts attended visits only -- a booking
-// nobody turned up to is not a first visit, and never a conversion.
-const filteredCompleted = computed(() => filteredAppointments.value.filter((a) => a.status === 'completed'))
-
-// patient -> stage -> their attended visits at that stage, oldest first.
-// The funnel questions below are all "this patient's first X, and did a Y
-// follow it", and the chart asks them for twelve months as well as for the
-// range and the one before it. Built once, each one is a lookup.
-const completedByPatientStage = computed(() => {
-  const index = new Map<string, Map<string, ApptRow[]>>()
-  for (const a of filteredCompleted.value) {
-    if (!a.stage) continue
-    let byStage = index.get(a.patient_id)
-    if (!byStage) index.set(a.patient_id, (byStage = new Map()))
-    const list = byStage.get(a.stage)
-    if (list) list.push(a)
-    else byStage.set(a.stage, [a])
-  }
-  return index
-})
-
-const rangeStart = computed(() => rangeBounds(range.value).from)
-const rangeEnd = computed(() => rangeBounds(range.value).to)
-const inRange = computed(() => {
-  const from = rangeStart.value.getTime()
-  const to = rangeEnd.value.getTime()
-  return filteredCompleted.value.filter((a) => a.at >= from && a.at <= to)
-})
-
-function countByStage(stage: string) {
-  return inRange.value.filter((a) => a.stage === stage).length
-}
-
-const firstVisits = computed(() => countByStage('first_visit'))
-const firstVisitOffers = computed(() => countByStage('first_visit_offer'))
-// What the practitioner has actually delivered: one completed "report /
-// exam findings" visit per informe given.
-const reports = computed(() => countByStage('report'))
-const adjustments = computed(() => countByStage('adjustment'))
-const maintenance = computed(() => countByStage('maintenance'))
-
-// Ordinal revision count needs each patient's FULL history (not just the
-// range) to know which occurrence is "1st" vs "2nd" -- then we count how
-// many of those land inside the selected range.
-function revisionOrdinalsIn(from: Date, to: Date) {
-  const inWindow = (a: ApptRow) => a.at >= from.getTime() && a.at <= to.getTime()
-  let revision1 = 0
-  let revision2 = 0
-  for (const byStage of completedByPatientStage.value.values()) {
-    const list = byStage.get('revision')
-    if (!list) continue
-    if (list[0] && inWindow(list[0])) revision1++
-    if (list[1] && inWindow(list[1])) revision2++
-  }
-  return { revision1, revision2 }
-}
-
-const revisionOrdinals = computed(() => revisionOrdinalsIn(rangeStart.value, rangeEnd.value))
-const previousRevisionOrdinals = computed(() => revisionOrdinalsIn(previousRange.value.from, previousRange.value.to))
-
-// The clinic's funnel, as the clinic describes it:
-//
-//   primera visita -> informe -> ajuste -> ... -> revisión 1 -> mantenimiento
-//
-// Both rates below ask the same shape of question: of the patients who
-// reached one step inside this range, how many went on to actually attend
-// the next one? Attended, not booked -- every appointment counted here is
-// already status = 'completed', so a booking nobody turned up to never
-// counts as a conversion.
-//
-// The next step is looked for in the patient's FULL history, not just the
-// range: a report given on the 30th converts when the adjustment happens in
-// the following month, and that conversion belongs to the report's month.
-function stepConversion(fromStage: string, toStage: string, from: Date, to: Date) {
-  const fromMs = from.getTime()
-  const toMs = to.getTime()
-  let reached = 0
-  let converted = 0
-  for (const byStage of completedByPatientStage.value.values()) {
-    const start = byStage.get(fromStage)?.[0] // oldest first, so this is their first
-    if (!start || start.at < fromMs || start.at > toMs) continue
-    reached++
-    if (byStage.get(toStage)?.some((a) => a.at > start.at)) converted++
-  }
-  if (reached === 0) return null
-  return { pct: Math.round((converted / reached) * 100), converted, reached }
-}
-
-// "Conversion to 3rd visit": of the patients given their informe in this
-// range, how many came back for their first chiropractic adjustment -- the
-// visit after the report, third in the sequence above.
-const conversionToAdjustment = computed(() => stepConversion('report', 'adjustment', rangeStart.value, rangeEnd.value))
-
-// "Retention post-revision": of the patients who had their revisión 1 in
-// this range, how many went on to their first maintenance visit.
-//
-// Revisión 1 is the patient's first revision-staged visit, which is what
-// makes this work for a clinic with one "Revisión" type and for a clinic
-// with separate "Revisión 1"/"Revisión 2" types alike.
-const retentionToMaintenance = computed(() => stepConversion('revision', 'maintenance', rangeStart.value, rangeEnd.value))
-
-// Overall retention: of patients seen in this range, how many had also
-// been seen before it started (i.e. are returning, not brand new).
-const retentionRate = computed(() => {
-  const beforeRange = new Set(filteredCompleted.value.filter((a) => a.at < rangeStart.value.getTime()).map((a) => a.patient_id))
-  const patientsInRange = new Set(inRange.value.map((a) => a.patient_id))
-  if (patientsInRange.size === 0) return null
-  const returning = [...patientsInRange].filter((id) => beforeRange.has(id)).length
-  return Math.round((returning / patientsInRange.size) * 100)
-})
-
-// PVA, "patient visit average": visits in the period divided by the new
-// patients who started in it -- how many visits each new patient turns
-// into. Not euros per visit: a bono session is a visit with no money taken
-// at it, so a money-based figure read low for any clinic selling bonos.
-const pva = computed(() => pvaIn(rangeStart.value, rangeEnd.value))
-
-// --- Comparison with the period before this one -------------------------
-//
-// The same dates one calendar month earlier: 1-15 Sep compares with
-// 1-15 Aug, "last month" with the month before it. A same-length window
-// slid back instead (15 days -> the previous 15 days) compared the first
-// half of a month with the second half of the one before, which is a
-// comparison nobody asked for and reads as noise.
-function shiftMonths(d: Date, months: number): Date {
-  const shifted = new Date(d)
-  shifted.setMonth(shifted.getMonth() + months)
-  // Clamp: 31 Mar shifted back a month is 31 Feb, which JS rolls into
-  // March. Landing on the last day of the shorter month is what a person
-  // means by "the same dates last month".
-  if (shifted.getDate() !== d.getDate()) shifted.setDate(0)
-  return shifted
-}
-
-const previousRange = computed(() => ({
-  from: shiftMonths(rangeStart.value, -1),
-  to: shiftMonths(rangeEnd.value, -1),
-}))
-
-const inPreviousRange = computed(() => {
-  const from = previousRange.value.from.getTime()
-  const to = previousRange.value.to.getTime()
-  return filteredCompleted.value.filter((a) => a.at >= from && a.at <= to)
-})
-
-function previousCountByStage(stage: string) {
-  return inPreviousRange.value.filter((a) => a.stage === stage).length
-}
-
-// null when there is nothing to compare against -- a brand new clinic, or a
-// range that reaches back before the clinic's first visit. Showing "+100%"
-// against zero would read as growth where there is only a starting point.
-function delta(current: number, previous: number): { pct: number; up: boolean } | null {
-  if (previous === 0) return null
-  const pct = Math.round(((current - previous) / previous) * 100)
-  return { pct: Math.abs(pct), up: pct >= 0 }
-}
-
-interface Tile {
-  key: string
-  label: string
-  value: number
-  previous: number
-  /** Still in the diary for this range -- the difference between this page and the calendar. */
-  booked?: number
-  /** Cancelled or no-show in this range: on the calendar, never attended. */
-  missed?: number
-}
-
-// What the calendar shows and this page doesn't: a month can read 5 first
-// visits here against 9 on the calendar -- 5 attended, 2 still booked later
-// in the month, 2 cancelled. Nothing is miscounted; the tile says so.
-function stageStatusCounts(stage: string) {
-  const from = rangeStart.value.getTime()
-  const to = rangeEnd.value.getTime()
-  const rows = filteredAppointments.value.filter((a) => a.stage === stage && a.at >= from && a.at <= to)
-  return {
-    booked: rows.filter((a) => a.status === 'booked').length,
-    missed: rows.filter((a) => a.status === 'cancelled' || a.status === 'no_show').length,
-  }
-}
-
-const tiles = computed<Tile[]>(() => [
-  { key: 'first_visit', label: t('First visits', 'Primeras visitas'), value: firstVisits.value, previous: previousCountByStage('first_visit'), ...stageStatusCounts('first_visit') },
-  { key: 'first_visit_offer', label: t('First visit offers', 'Ofertas de primera visita'), value: firstVisitOffers.value, previous: previousCountByStage('first_visit_offer'), ...stageStatusCounts('first_visit_offer') },
-  { key: 'report', label: t('Reports', 'Informes'), value: reports.value, previous: previousCountByStage('report'), ...stageStatusCounts('report') },
-  { key: 'adjustment', label: t('Adjustments', 'Ajustes quiroprácticos'), value: adjustments.value, previous: previousCountByStage('adjustment'), ...stageStatusCounts('adjustment') },
-  { key: 'revision1', label: t('Revision 1', 'Revisión 1'), value: revisionOrdinals.value.revision1, previous: previousRevisionOrdinals.value.revision1 },
-  { key: 'revision2', label: t('Revision 2', 'Revisión 2'), value: revisionOrdinals.value.revision2, previous: previousRevisionOrdinals.value.revision2 },
-  { key: 'maintenance', label: t('Maintenance visits', 'Visitas de mantenimiento'), value: maintenance.value, previous: previousCountByStage('maintenance'), ...stageStatusCounts('maintenance') },
-  { key: 'total', label: t('Total completed visits', 'Total de visitas completadas'), value: inRange.value.length, previous: inPreviousRange.value.length },
-])
-
-const previousConversionToAdjustment = computed(() => stepConversion('report', 'adjustment', previousRange.value.from, previousRange.value.to))
-const previousRetentionToMaintenance = computed(() => stepConversion('revision', 'maintenance', previousRange.value.from, previousRange.value.to))
-
-const previousRangeLabel = computed(() => {
-  const fmt = (d: Date) => d.toLocaleDateString(locale.value, { day: 'numeric', month: 'short' })
-  return `${fmt(previousRange.value.from)} – ${fmt(previousRange.value.to)}`
-})
-
-// --- Twelve-month trend --------------------------------------------------
-//
-// Deliberately not tied to the range picker: the tiles answer "how is this
-// period doing", and this answers "which way has the clinic been going",
-// which needs more than one period to be visible at all.
-const TREND_MONTHS = 12
-
-const trendMonthKeys = computed(() => {
-  const keys: string[] = []
-  const cursor = new Date()
-  cursor.setDate(1)
-  cursor.setMonth(cursor.getMonth() - (TREND_MONTHS - 1))
-  for (let i = 0; i < TREND_MONTHS; i++) {
-    keys.push(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`)
-    cursor.setMonth(cursor.getMonth() + 1)
-  }
-  return keys
-})
-
-function monthLabel(key: string) {
-  const [y, m] = key.split('-').map(Number)
-  return new Date(y, m - 1, 1).toLocaleDateString(locale.value, { month: 'short', year: '2-digit' })
-}
-
-// The rates, month by month -- which is the comparison the clinic actually
-// wants to look at. Counts already have their own tiles; what a curve adds
-// is whether the *percentages* are moving, and PVA alongside them because
-// it is what those rates add up to: how many visits a new patient becomes.
-//
-// Each month is computed the same way the tiles are, just with that month
-// as the window, so a point on this chart and the tile for that month agree.
-function monthBounds(key: string): { from: Date; to: Date } {
-  const [y, m] = key.split('-').map(Number)
-  return { from: new Date(y, m - 1, 1, 0, 0, 0, 0), to: new Date(y, m, 0, 23, 59, 59, 999) }
-}
-
-function overallRetentionIn(from: Date, to: Date): number | null {
-  const fromMs = from.getTime()
-  const toMs = to.getTime()
-  const before = new Set<string>()
-  const seen = new Set<string>()
-  for (const a of filteredCompleted.value) {
-    if (a.at < fromMs) before.add(a.patient_id)
-    else if (a.at <= toMs) seen.add(a.patient_id)
-  }
-  if (seen.size === 0) return null
-  return Math.round(([...seen].filter((id) => before.has(id)).length / seen.size) * 100)
-}
-
-// A new patient is one who had a first visit -- a "Primera visita" or a
-// "Oferta de primera visita" -- in the period: the same visits the First
-// visits and First visit offers tiles count, so PVA's denominator is a number
-// on this page. Counted as patients, not visits, so the rare patient booked
-// into both counts once.
-//
-// Not "each patient's earliest visit ever", which reads the same on the whole
-// clinic but not for a practitioner limited to their own figures: they cannot
-// see anyone else's visits, so every patient who moved to them from a
-// colleague would look new.
-function pvaParts(from: Date, to: Date): { visits: number; newPatients: number } {
-  const fromMs = from.getTime()
-  const toMs = to.getTime()
-  let visits = 0
-  const newPatients = new Set<string>()
-  for (const a of filteredCompleted.value) {
-    if (a.at < fromMs || a.at > toMs) continue
-    visits++
-    if (a.stage === 'first_visit' || a.stage === 'first_visit_offer') newPatients.add(a.patient_id)
-  }
-  return { visits, newPatients: newPatients.size }
-}
-
-function pvaIn(from: Date, to: Date): number | null {
-  const { visits, newPatients } = pvaParts(from, to)
-  return newPatients === 0 ? null : visits / newPatients
-}
-const pvaNow = computed(() => pvaParts(rangeStart.value, rangeEnd.value))
-const pvaPartsLabel = computed(() => {
-  const { visits, newPatients } = pvaNow.value
-  const en = `${visits} ${visits === 1 ? 'visit' : 'visits'} · ${newPatients} new ${newPatients === 1 ? 'patient' : 'patients'}`
-  const es = `${visits} ${visits === 1 ? 'visita' : 'visitas'} · ${newPatients} ${newPatients === 1 ? 'paciente nuevo' : 'pacientes nuevos'}`
-  return t(en, es)
-})
-
-const trendRates = computed(() =>
-  trendMonthKeys.value.map((key) => {
-    const { from, to } = monthBounds(key)
-    return {
-      key,
-      conversion: stepConversion('report', 'adjustment', from, to)?.pct ?? null,
-      retention: stepConversion('revision', 'maintenance', from, to)?.pct ?? null,
-      overall: overallRetentionIn(from, to),
-      pva: pvaIn(from, to),
-    }
-  }),
-)
 
 const trendChartData = computed(() => ({
-  labels: trendMonthKeys.value.map(monthLabel),
+  labels: trendLabels.value,
   datasets: [
     {
       label: t('Conversion to 3rd visit', 'Conversión a 3ª visita'),
@@ -484,9 +160,6 @@ const trendChartOptions = {
 // this page, and "2 appointment types aren't tagged" gives no clue which --
 // when the untagged ones are the revision types, the revision and retention
 // figures both read zero while the clinic runs revisions every week.
-const unclassifiedTypeNames = computed(() =>
-  types.value.filter((type) => !type.stage).map((type) => type.name).sort((a, b) => a.localeCompare(b)),
-)
 </script>
 
 <template>

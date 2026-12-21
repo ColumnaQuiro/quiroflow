@@ -23,7 +23,7 @@ const props = withDefaults(
   defineProps<{
     label: string
     /** The card's width on a tablet; on a phone it is the whole width. */
-    width?: 420 | 440 | 460 | 480 | 500 | 520 | 640
+    width?: 440 | 460 | 480 | 500 | 520
     framed?: boolean
     tall?: boolean
     gap?: '3' | '3.5'
@@ -40,13 +40,11 @@ defineOptions({ inheritAttrs: false })
 const emit = defineEmits<{ close: [] }>()
 
 const WIDTH = {
-  420: 'md:max-w-[420px]',
   440: 'md:max-w-[440px]',
   460: 'md:max-w-[460px]',
   480: 'md:max-w-[480px]',
   500: 'md:max-w-[500px]',
   520: 'md:max-w-[520px]',
-  640: 'md:max-w-[640px]',
 } as const
 
 const panelClass = computed(() => [

@@ -27,17 +27,26 @@ const plans = ref<Map<string, PayPlan>>(new Map())
 const facts = ref<Map<string, PayFacts>>(new Map())
 const unattributedCents = ref(0)
 const loading = ref(true)
+// A read that failed says so: an empty table would read as "nobody earned
+// anything", and the spinner it used to leave never stopped.
+const failed = ref(false)
 
 let run = 0
 async function load() {
   const mine = ++run
   loading.value = true
-  const r = await loadPayMonth(supabase, month.value, tz)
-  if (mine !== run) return
-  members.value = r.members
-  plans.value = r.plans
-  facts.value = r.facts
-  unattributedCents.value = r.unattributedCents
+  failed.value = false
+  try {
+    const r = await loadPayMonth(supabase, month.value, tz)
+    if (mine !== run) return
+    members.value = r.members
+    plans.value = r.plans
+    facts.value = r.facts
+    unattributedCents.value = r.unattributedCents
+  } catch {
+    if (mine !== run) return
+    failed.value = true
+  }
   loading.value = false
 }
 onMounted(load)
@@ -91,7 +100,7 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
     <UiPageHeader :title="t('Commissions', 'Comisiones')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
-        <UiBtn :disabled="loading || exportsBlocked" data-cy="commissions-csv" @click="exportCsv">{{ t('Export CSV', 'Exportar CSV') }}</UiBtn>
+        <UiBtn :disabled="loading || failed || exportsBlocked" data-cy="commissions-csv" @click="exportCsv">{{ t('Export CSV', 'Exportar CSV') }}</UiBtn>
         <ExportTrialTip />
       </div>
     </UiPageHeader>
@@ -103,7 +112,11 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
         <span class="ml-auto text-[13px] text-ink-700">{{ t('Total', 'Total') }}: <strong class="tabular-nums text-[15px] text-ink-900" data-cy="commissions-total">{{ formatMoney(totalCents) }}</strong></span>
       </div>
 
-      <div class="mt-4 overflow-x-auto border-t border-line-divider">
+      <p v-if="failed" class="mt-4 rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="commissions-failed">
+        {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
+        <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      </p>
+      <div v-else class="mt-4 overflow-x-auto border-t border-line-divider">
         <div v-if="loading" class="space-y-2 p-4"><UiSkeleton v-for="i in 4" :key="i" class="h-10 w-full rounded-ctl" /></div>
         <table v-else class="w-full min-w-[720px]">
           <thead class="border-b border-line bg-surface-subtle">
@@ -149,7 +162,7 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
           </tbody>
         </table>
       </div>
-      <p v-if="!loading && unattributedCents" class="mt-3 text-[12.5px] text-ink-muted" data-cy="commissions-unattributed">
+      <p v-if="!loading && !failed && unattributedCents" class="mt-3 text-[12.5px] text-ink-muted" data-cy="commissions-unattributed">
         {{ t(`${formatMoney(unattributedCents)} of payments could not be attributed to anyone (no visit and no practitioner on the patient), so no % counts them.`, `${formatMoney(unattributedCents)} de cobros no se pueden atribuir a nadie (sin visita ni profesional en el paciente), así que ningún % los cuenta.`) }}
       </p>
     </div>

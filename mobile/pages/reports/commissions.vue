@@ -1,31 +1,23 @@
 <script setup lang="ts">
-// Comisiones, on the phone: the web's pages/reports/commissions.vue, with the
-// same reads and the same calculation (utils/payPlan's payFactsByMember and
-// computePay, receipts per utils/paymentReceipts, attribution per
-// utils/incomeAttribution), so what a person earned here is what the web
+// Comisiones, on the phone: the web's pages/reports/commissions.vue, reading
+// through the same loadPayMonth (composables/usePayMonth.ts) and working pay
+// out with the same computePay, so what a person earned here is what the web
 // says. Owners only -- ReportScreen applies the web's route rule and
 // pay_plans' RLS says the same. Reshaped for a phone: the month is a chip,
 // the table is a list of people with their earnings, and tapping one opens
 // the breakdown by line. Read-only: pay plans are edited on the web
 // (ReportsPayPlanEditor needs the account store, which the app does not
 // have), and the CSV export is left out (no file download on the app).
-import { fetchAllRows } from '../../../composables/useFetchAllRows'
-import { PAY_LINE_LABELS, PAY_PLAN_COLUMNS, loadVisitValues, payPlanFromRow } from '../../../composables/usePayMonth'
+import { EMPTY_PAY_FACTS, PAY_LINE_LABELS, loadPayMonth, type PayMonthMember } from '../../../composables/usePayMonth'
 import { formatMoney } from '../../../utils/money'
-import { DEFAULT_CLINIC_TIMEZONE, startOfLocalDate } from '../../../utils/clinicClock'
-import { practitionerForPayment } from '../../../utils/incomeAttribution'
-import { isReceipt } from '../../../utils/paymentReceipts'
-import { computePay, payFactsByMember, payPlanIsEmpty, type PayFacts, type PayPlan } from '../../../utils/payPlan'
+import { DEFAULT_CLINIC_TIMEZONE } from '../../../utils/clinicClock'
+import { computePay, payPlanIsEmpty, type PayFacts, type PayPlan } from '../../../utils/payPlan'
 
 definePageMeta({ layout: 'practitioner' })
 
-// The figures are the reports' own: money is receipts on non-void invoices
-// (utils/paymentReceipts), attributed to a practitioner as Income attributes
-// it (visit's practitioner, else the patient's own); a visit is an attended
-// appointment and belongs to its practitioner; a new patient is one whose
-// first attended visit ever is in the month; a sale is a bono or membership,
-// to whoever recorded it. The month is the clinic's calendar month -- in the
-// same zone the web uses (DEFAULT_CLINIC_TIMEZONE), so the two agree.
+// What counts as a payment, a visit, a new patient and a sale is written
+// down in usePayMonth. The month is the clinic's calendar month, in the same
+// zone the web uses (DEFAULT_CLINIC_TIMEZONE), so the two agree.
 const PATH = '/reports/commissions'
 const t = useT()
 const supabase = useSupabaseClient()
@@ -56,15 +48,8 @@ const monthOptions = computed(() => {
     return { id: monthKey(m), name: labelOf(monthKey(m)) }
   })
 })
-const bounds = computed(() => {
-  const [y, m] = month.value.split('-').map(Number)
-  const next = m === 12 ? `${y! + 1}-01` : `${y}-${String(m! + 1).padStart(2, '0')}`
-  return { from: startOfLocalDate(`${month.value}-01`, tz), to: startOfLocalDate(`${next}-01`, tz) }
-})
 
-interface Member { id: string; full_name: string; is_practitioner: boolean }
-type PlanRow = PayPlan & { team_member_id: string }
-const members = ref<Member[]>([])
+const members = ref<PayMonthMember[]>([])
 const plans = ref<Map<string, PayPlan>>(new Map())
 const facts = ref<Map<string, PayFacts>>(new Map())
 const unattributedCents = ref(0)
@@ -77,44 +62,13 @@ async function load() {
   loading.value = true
   failed.value = false
   try {
-    const { from, to } = bounds.value
-    const f0 = from.toISOString()
-    const t0 = to.toISOString()
-    type Pay = { amount_cents: number; method: string; invoices: { status: string; appointments: { practitioner_id: string | null } | null } | null; patients: { default_practitioner_id: string | null } | null }
-    const [m, p, pays, visits, bonos, memberships] = await Promise.all([
-      teamDir.read('active'),
-      supabase.from('pay_plans').select(PAY_PLAN_COLUMNS),
-      fetchAllRows<Pay>((f, tt) => supabase.from('payments').select('amount_cents, method, invoices!payments_invoice_id_fkey(status, appointments!invoices_appointment_id_fkey(practitioner_id)), patients!payments_patient_id_fkey(default_practitioner_id)').gte('paid_at', f0).lt('paid_at', t0).range(f, tt) as never),
-      fetchAllRows<{ id: string; practitioner_id: string | null; patient_id: string | null }>((f, tt) => supabase.from('appointments').select('id, practitioner_id, patient_id').eq('status', 'completed').is('deleted_at', null).gte('starts_at', f0).lt('starts_at', t0).range(f, tt) as never),
-      fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('package_purchases').select('price_cents, created_by').gte('purchased_at', f0).lt('purchased_at', t0).range(f, tt) as never),
-      fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('patient_memberships').select('price_cents, created_by').gte('started_at', f0).lt('started_at', t0).range(f, tt) as never),
-    ])
-    if (m.error) throw m.error
-    if (p.error) throw p.error
-    // Who had been in before the month: their visit this month is not a first.
-    const patientIds = [...new Set(visits.map((v) => v.patient_id).filter((x): x is string => !!x))]
-    const seenBefore = new Set<string>()
-    for (let i = 0; i < patientIds.length; i += 200) {
-      const { data, error } = await supabase.from('appointments').select('patient_id').eq('status', 'completed').is('deleted_at', null).lt('starts_at', from.toISOString()).in('patient_id', patientIds.slice(i, i + 200))
-      if (error) throw error
-      for (const r of (data as { patient_id: string }[] | null) ?? []) seenBefore.add(r.patient_id)
-    }
-    const values = await loadVisitValues(supabase, visits.map((v) => v.id))
+    // The team from the app's directory (cached), the rest as the web reads it.
+    const r = await loadPayMonth(supabase, month.value, tz, { readMembers: () => teamDir.read('active') })
     if (mine !== run) return
-    const receipts = pays.filter((x) => x.invoices?.status !== 'void' && isReceipt(x.method))
-    const attributed = receipts.map((x) => ({
-      cents: x.amount_cents,
-      practitionerId: practitionerForPayment({ appointment: x.invoices?.appointments ? { practitioner_id: x.invoices.appointments.practitioner_id, clinic_id: null } : null, patient: x.patients ? { default_practitioner_id: x.patients.default_practitioner_id, clinic_id: null } : null }),
-    }))
-    unattributedCents.value = attributed.filter((x) => !x.practitionerId).reduce((s, x) => s + x.cents, 0)
-    members.value = (m.data as Member[] | null) ?? []
-    plans.value = new Map(((p.data as unknown as PlanRow[] | null) ?? []).map((r) => [r.team_member_id, payPlanFromRow(r)]))
-    facts.value = payFactsByMember({
-      payments: attributed,
-      visits: visits.map((v) => ({ practitionerId: v.practitioner_id, patientId: v.patient_id, valueCents: values.get(v.id) })),
-      seenBefore,
-      sales: [...bonos, ...memberships].map((s) => ({ cents: s.price_cents, soldBy: s.created_by })),
-    })
+    members.value = r.members
+    plans.value = r.plans
+    facts.value = r.facts
+    unattributedCents.value = r.unattributedCents
   } catch {
     if (mine !== run) return
     failed.value = true
@@ -126,14 +80,13 @@ async function load() {
 watch(() => !!context.value && canOpen(PATH), (ok) => { if (ok) load() }, { immediate: true })
 watch(month, () => { if (context.value && canOpen(PATH)) load() })
 
-const EMPTY_FACTS: PayFacts = { paymentsCents: 0, visits: 0, sessionValueCents: 0, newPatients: 0, salesCents: 0 }
 // Everyone with a plan, and every practitioner without one.
 const rows = computed(() =>
   members.value
     .filter((mm) => plans.value.has(mm.id) || mm.is_practitioner)
     .map((mm) => {
       const plan = plans.value.get(mm.id) ?? null
-      const f = facts.value.get(mm.id) ?? EMPTY_FACTS
+      const f = facts.value.get(mm.id) ?? EMPTY_PAY_FACTS
       const pay = plan && !payPlanIsEmpty(plan) ? computePay(plan, f) : null
       return { member: mm, plan, facts: f, pay }
     }),

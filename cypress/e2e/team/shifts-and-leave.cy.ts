@@ -93,15 +93,13 @@ describe('Shifts and leave', () => {
       })
       // The days off come out of what is left. That table counts the year of
       // the week on show, and late in December the week asked for is already
-      // in January: go to it.
+      // in January: go to it. Monday to Friday are the holiday now, drawn as
+      // the absence rather than as a shift cell, so the week is recognised by
+      // its Saturday.
       if (mon.slice(0, 4) !== madridDate(new Date()).slice(0, 4)) {
+        const sat = new Date(`${fri}T12:00:00Z`)
+        sat.setUTCDate(sat.getUTCDate() + 1)
         for (let i = 0; i < weeksAway(mon); i++) cy.get('[data-cy=shifts-next]').click()
-        // The Saturday of that week: Monday to Friday are the holiday just
-        // approved, and once the week's absences load a holiday day shows the
-        // absence instead of a shift cell -- looking for Monday's passed only
-        // when it was looked for before they had.
-        const sat = new Date(`${mon}T12:00:00Z`)
-        sat.setUTCDate(sat.getUTCDate() + 5)
         cy.get(`[data-cy=shifts-row][data-name="Lucía Fisio"] [data-cy=shift-cell-${sat.toISOString().slice(0, 10)}]`).should('exist')
       }
       cy.get('[data-cy=leave-allowance-row][data-name="Lucía Fisio"]').should('contain', '17')

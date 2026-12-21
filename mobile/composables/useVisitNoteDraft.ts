@@ -37,6 +37,11 @@
 //     loses nothing. It is removed as soon as the database has it.
 //   - A refused update returns no rows rather than an error, so every write
 //     is read back (.select) and "no row" counts as a failure.
+//
+// The update, the failure kinds and the retry timing are shared with the
+// web's useVisitNoteAutosave: utils/visitNoteWrites.ts.
+import { nextVisitNoteRetryMs, updateVisitNote, visitNoteFailureKind, VISIT_NOTE_DEBOUNCE_MS, VISIT_NOTE_FIRST_RETRY_MS } from '../../utils/visitNoteWrites'
+
 export interface VisitNoteRow {
   id: string
   body: string
@@ -54,9 +59,6 @@ interface LocalCopy {
   base: string
   body: string
 }
-
-const DEBOUNCE_MS = 800
-const MAX_RETRY_MS = 30_000
 
 const DRAFT_PREFIX = 'quiroflow-visit-note:'
 
@@ -226,13 +228,13 @@ export function useVisitNoteDraft(opts: {
   // -- Saving --------------------------------------------------------------------
   let debounce: ReturnType<typeof setTimeout> | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
-  let retryMs = 2000
+  let retryMs = VISIT_NOTE_FIRST_RETRY_MS
   let chain: Promise<void> = Promise.resolve()
   let disposed = false
   /** Edit mode: an insert was sent and not confirmed, so it may have landed. */
   let insertTried = false
 
-  function scheduleSave(ms = DEBOUNCE_MS) {
+  function scheduleSave(ms = VISIT_NOTE_DEBOUNCE_MS) {
     clearTimeout(debounce)
     debounce = setTimeout(() => void save(), ms)
   }
@@ -308,13 +310,11 @@ export function useVisitNoteDraft(opts: {
         }
       }
       if (noteId.value) {
-        const { data, error } = await supabase.from('visit_notes').update({ body }).eq('id', noteId.value).select('id')
-        if (error) throw error
-        if (!data || data.length === 0) {
+        const updated = await updateVisitNote<{ id: string }>(supabase, noteId.value, { body }, 'id')
+        if (!updated.row) {
           // No row changed: the note was deleted elsewhere, or this person
           // may no longer change it. Deleted -> write it as a new note.
-          const { data: still } = await supabase.from('visit_notes').select('id').eq('id', noteId.value).maybeSingle()
-          if (!still) {
+          if (updated.gone) {
             const goneId = noteId.value
             notes.value = notes.value.filter((n) => n.id !== goneId)
             noteId.value = null
@@ -339,7 +339,7 @@ export function useVisitNoteDraft(opts: {
         ok = true
       }
     } catch (err) {
-      errorKind.value = failureKind(err)
+      errorKind.value = visitNoteFailureKind(err)
     }
 
     if (ok) {
@@ -347,7 +347,7 @@ export function useVisitNoteDraft(opts: {
       savedBody = body
       base = body
       savedAt.value = new Date()
-      retryMs = 2000
+      retryMs = VISIT_NOTE_FIRST_RETRY_MS
       const row = notes.value.find((n) => n.id === noteId.value)
       if (row) row.body = body
       // Typed more while this was in flight: that text is still unsaved.
@@ -367,7 +367,7 @@ export function useVisitNoteDraft(opts: {
     // A refused write will be refused again; it is reported, not retried.
     if (errorKind.value !== 'refused' && !disposed) {
       retry = setTimeout(() => void save(), retryMs)
-      retryMs = Math.min(retryMs * 2, MAX_RETRY_MS)
+      retryMs = nextVisitNoteRetryMs(retryMs)
     }
   }
 
@@ -409,7 +409,7 @@ export function useVisitNoteDraft(opts: {
         row = data as unknown as VisitNoteRow
       }
     } catch (err) {
-      errorKind.value = failureKind(err)
+      errorKind.value = visitNoteFailureKind(err)
     }
 
     if (row) {
@@ -417,7 +417,7 @@ export function useVisitNoteDraft(opts: {
       if (!notes.value.some((n) => n.id === row!.id)) notes.value = [...notes.value, row]
       savedBody = body
       savedAt.value = new Date()
-      retryMs = 2000
+      retryMs = VISIT_NOTE_FIRST_RETRY_MS
       addAttempts = 0
       submitted = false
       addOpen.value = false
@@ -431,15 +431,8 @@ export function useVisitNoteDraft(opts: {
     writeLocal()
     if (errorKind.value !== 'refused' && !disposed) {
       retry = setTimeout(() => void save(), retryMs)
-      retryMs = Math.min(retryMs * 2, MAX_RETRY_MS)
+      retryMs = nextVisitNoteRetryMs(retryMs)
     }
-  }
-
-  /** Offline, refused by RLS (42501: a write the role may not make), or anything else. */
-  function failureKind(err: unknown): 'offline' | 'refused' | 'failed' {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline'
-    if ((err as { code?: string } | null)?.code === '42501' || (err as { code?: string } | null)?.code === 'PT423') return 'refused'
-    return 'failed'
   }
 
   /** Whether a save is wanted: always in edit mode, only after Save note in add mode. */

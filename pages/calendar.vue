@@ -33,6 +33,7 @@ import type { Database } from '~/types/database.types'
 import { CALENDAR_ALL_PRACTITIONERS, CALENDAR_APPOINTMENT_SELECT, CALENDAR_UNASSIGNED_PRACTITIONER, calendarRangeBounds, practitionerScope, useCalendarRange, type CalendarAvailabilityBlock, type LoadedRange } from '~/composables/useCalendarRange'
 import { printPeople, printShortName, type PrintPerson, type PrintVisit } from '~/utils/calendarPrint'
 import { patientAge } from '~/utils/patientAge'
+import { fetchByIds } from '~/composables/useFetchAllRows'
 
 const DEFAULT_START_HOUR = 8
 
@@ -187,7 +188,7 @@ interface AppointmentRow {
   same_day_info_sent_at: string | null
   created_at: string
   /** pending_forms: the computed field (20261020065435_patient_pending_forms.sql). */
-  patients: { first_name: string; last_name: string | null; sticky_note: string | null; photo_storage_path?: string | null; pending_forms?: number; red_flags?: string | null; tags?: string[]; date_of_birth?: string | null; phone?: string | null } | null
+  patients: { first_name: string; last_name: string | null; sticky_note: string | null; photo_storage_path?: string | null; pending_forms?: number; red_flags?: string | null; tags?: string[]; date_of_birth?: string | null } | null
   appointment_types: { name: string; color: string; default_price_cents: number } | null
   team_members: { full_name: string; color: string } | null
   /**
@@ -3937,7 +3938,7 @@ function toPrintVisit(a: AppointmentRow): PrintVisit {
     note: a.note?.trim() || null,
     patientNote: a.patients?.sticky_note?.trim() || null,
     age: patientAge(a.patients?.date_of_birth, printDays.value[0]),
-    phone: a.patients?.phone ?? null,
+    phone: printPhones.value[a.patient_id] ?? null,
     bono: bono ? { packageName: bono.packageName, remaining: bono.remaining, total: bono.total, choices: bono.choices } : null,
     owesCents: owesCents(a.patient_id),
   }
@@ -3963,8 +3964,29 @@ const printPeopleShown = computed<PrintPerson[]>(() => {
         : null
   return printPeople(printVisits.value, clinicTeamMembers.value, only)
 })
+// Phone numbers are not on the patient row (patient_contact_numbers), and the
+// grid has no use for them, so the print button reads them for the people on
+// the sheet before it prints: one request, only then. Ctrl+P cannot wait for
+// it, and prints the numbers a press of the button already read, or none.
+const printPhones = ref<Record<string, string>>({})
+async function loadPrintPhones() {
+  const ids = [...new Set(printDays.value.flatMap((d) => appointmentsByDay.value.get(toDateKey(d)) ?? []).map((a) => a.patient_id))].filter((id) => !(id in printPhones.value))
+  if (!ids.length) return
+  try {
+    const rows = await fetchByIds<{ patient_id: string; number: string }>(ids, (chunk) =>
+      supabase.from('patient_contact_numbers').select('patient_id, number').in('patient_id', chunk).order('id'),
+    )
+    const phones = { ...printPhones.value }
+    for (const r of rows) if (r.number && !phones[r.patient_id]) phones[r.patient_id] = r.number
+    printPhones.value = phones
+  } catch (e) {
+    // The sheet is still worth printing without them.
+    console.error('calendar: print phones failed', e)
+  }
+}
 async function printCalendar() {
   if (!printMode.value) return
+  await loadPrintPhones()
   printing.value = true
   await nextTick()
   window.print()

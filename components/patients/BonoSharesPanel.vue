@@ -51,7 +51,7 @@ async function remove(patientId: string) {
   <div class="mt-2.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5">
     <ul v-if="shares.length" class="space-y-1">
       <li v-for="sp in shares" :key="sp.id" class="flex items-center justify-between text-[11.5px] text-ink-600">
-        <span>{{ sp.first_name }} {{ sp.last_name }}</span>
+        <span><span class="pii">{{ sp.first_name }} {{ sp.last_name }}</span></span>
         <button type="button" :aria-label="t(`Stop sharing with ${sp.first_name}`, `Dejar de compartir con ${sp.first_name}`)" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-danger-text focus-visible:shadow-focus touch:h-10 touch:w-10" @click="remove(sp.id)"><UiCloseIcon /></button>
       </li>
     </ul>
@@ -67,7 +67,7 @@ async function remove(patientId: string) {
         class="w-full rounded-ctlSm border border-line-control bg-surface px-2.5 py-1.5 text-[12px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
       />
       <ul v-if="results.length" class="absolute z-10 mt-1 w-full rounded-ctlSm border border-line bg-surface shadow-popover">
-        <li v-for="sp in results" :key="sp.id" class="cursor-pointer px-2 py-1 text-[11.5px] text-ink-700 hover:bg-surface-subtle" @click="add(sp)">{{ sp.first_name }} {{ sp.last_name }}</li>
+        <li v-for="sp in results" :key="sp.id" class="cursor-pointer px-2 py-1 text-[11.5px] text-ink-700 hover:bg-surface-subtle" @click="add(sp)"><span class="pii">{{ sp.first_name }} {{ sp.last_name }}</span></li>
       </ul>
     </div>
   </div>

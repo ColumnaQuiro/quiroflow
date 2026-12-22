@@ -175,7 +175,7 @@ const fieldId = useId()
             class="flex h-9 w-full min-w-0 items-center px-3 text-left text-[13px] text-ink-700 hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none touch:h-11"
             @click="pickPatient(p)"
           >
-            <span class="truncate">{{ p.first_name }} {{ p.last_name }}</span>
+            <span class="truncate"><span class="pii">{{ p.first_name }} {{ p.last_name }}</span></span>
           </button>
         </li>
         <li v-if="!searchingPatients && patientResults.length === 0" class="px-3 py-2 text-[13px] text-ink-muted2">{{ t('No matches', 'Sin coincidencias') }}</li>

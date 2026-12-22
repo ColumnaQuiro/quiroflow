@@ -37,7 +37,7 @@ function euros(cents: number) {
     <template v-else>
       <ul class="divide-y divide-line-row2">
         <li v-for="p in debtors.slice(0, 5)" :key="p.id" class="flex items-center gap-2 py-1.5 text-[13px] first:pt-0">
-          <span class="min-w-0 flex-1 truncate text-ink-700">{{ patientName(p) }}</span>
+          <span class="min-w-0 flex-1 truncate text-ink-700"><span class="pii">{{ patientName(p) }}</span></span>
           <span class="shrink-0 tabular-nums text-[12.5px] text-danger-text">{{ euros(p.owedCents) }}</span>
         </li>
       </ul>

@@ -268,8 +268,8 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
       </NuxtLink>
       <PatientsPhotoUpload class="shrink-0" :patient-id="patient.id" :photo-storage-path="patient.photo_storage_path" :initials="initials" @uploaded="emit('photoUpdated')" />
       <div class="min-w-0 flex-1">
-        <h1 class="text-[18px] font-semibold leading-tight tracking-tightTitle text-ink-900 [overflow-wrap:anywhere]">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }} <PatientsSampleMark :patient-id="patient.id" class="relative -top-px ml-1 align-middle" /></h1>
-        <p v-if="preferredName" class="text-[13px] text-ink-muted" data-cy="banner-preferred-name">“{{ preferredName }}”</p>
+        <h1 class="text-[18px] font-semibold leading-tight tracking-tightTitle text-ink-900 [overflow-wrap:anywhere]"><span class="pii">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }}</span> <PatientsSampleMark :patient-id="patient.id" class="relative -top-px ml-1 align-middle" /></h1>
+        <p v-if="preferredName" class="text-[13px] text-ink-muted" data-cy="banner-preferred-name">“<span class="pii">{{ preferredName }}</span>”</p>
         <p v-if="metaLine || patient.status !== 'active' || patient.is_minor" class="mt-0.5 text-[12.5px] text-ink-muted2">
           {{ metaLine }}<template v-if="patient.is_minor">{{ metaLine ? ' · ' : '' }}{{ t('Minor', 'Menor') }}</template><template v-if="patient.status !== 'active'">{{ metaLine || patient.is_minor ? ' · ' : '' }}<span data-cy="record-inactive">{{ patientStatusLabel(patient.status, patient.gender, t) }}</span></template>
         </p>
@@ -314,7 +314,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
         </li>
         <li v-if="patient.is_minor && tutor" class="text-ink-900">
           {{ t('Messages go to', 'Los mensajes van a') }}
-          <NuxtLink :to="`/patients/${tutor.id}`" class="underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700">{{ fullNameOf(tutor) }}</NuxtLink>
+          <NuxtLink :to="`/patients/${tutor.id}`" class="underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700"><span class="pii">{{ fullNameOf(tutor) }}</span></NuxtLink>
         </li>
         <li v-else-if="patient.is_minor" class="text-danger-text">{{ t('No tutor linked: their messages reach nobody', 'Sin tutor vinculado: sus mensajes no llegan a nadie') }}</li>
         <template v-if="failed">
@@ -393,8 +393,8 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><path d="M5.2 2.8 6.6 5.4 5.3 6.7a7.6 7.6 0 0 0 4 4l1.3-1.3 2.6 1.4-.5 2.2c-4.6.6-8.9-3.7-8.3-8.3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
           <!-- The flag reads before the dial code in a clinic with patients from several countries. -->
           <span v-if="primaryNumber" aria-hidden="true">{{ countryByCode(primaryNumber.country_code).flag }}</span>
-          <a v-if="telHref && canMessage" :href="telHref" class="tabular-nums text-ink-900 hover:underline">{{ phone }}</a>
-          <span v-else class="tabular-nums text-ink-900">{{ phone }}</span>
+          <a v-if="telHref && canMessage" :href="telHref" class="tabular-nums text-ink-900 hover:underline"><span class="pii">{{ phone }}</span></a>
+          <span v-else class="tabular-nums text-ink-900"><span class="pii">{{ phone }}</span></span>
           <button type="button" :aria-label="t('Copy phone number', 'Copiar teléfono')" :title="t('Copy phone number', 'Copiar teléfono')" class="flex h-5 w-5 items-center justify-center rounded text-ink-faint outline-none hover:text-ink-700 focus-visible:shadow-focus" @click="copy(phone, 'phone')">
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="M10.5 5.5v-1a1.6 1.6 0 0 0-1.6-1.6H4a1.6 1.6 0 0 0-1.6 1.6v4.9c0 .9.7 1.6 1.6 1.6h1" stroke="currentColor" stroke-width="1.3" /></svg>
           </button>
@@ -402,7 +402,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
         </li>
         <li v-if="patient.email" class="flex min-w-0 items-center gap-2.5">
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><rect x="2" y="3.8" width="12" height="8.4" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="m2.4 4.6 5.6 3.8 5.6-3.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-          <span class="truncate text-ink-900" :title="patient.email">{{ patient.email }}</span>
+          <span class="truncate text-ink-900" :title="patient.email"><span class="pii">{{ patient.email }}</span></span>
           <button type="button" :aria-label="t('Copy email address', 'Copiar correo')" :title="t('Copy email address', 'Copiar correo')" class="flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-faint outline-none hover:text-ink-700 focus-visible:shadow-focus" @click="copy(patient.email!, 'email')">
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="M10.5 5.5v-1a1.6 1.6 0 0 0-1.6-1.6H4a1.6 1.6 0 0 0-1.6 1.6v4.9c0 .9.7 1.6 1.6 1.6h1" stroke="currentColor" stroke-width="1.3" /></svg>
           </button>

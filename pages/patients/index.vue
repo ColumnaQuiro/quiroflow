@@ -1575,7 +1575,7 @@ const tableMinWidth = computed(() => `${40 + 44 + 220 + columns.value.reduce((su
                               class="truncate outline-none hover:underline focus-visible:shadow-focus max-md:whitespace-normal max-md:break-words"
                               :class="patient.status === 'inactive' ? 'text-ink-faint' : 'text-ink-900'"
                             >
-                              {{ patient.first_name }} {{ patient.last_name }}
+                              <span class="pii">{{ patient.first_name }} {{ patient.last_name }}</span>
                             </NuxtLink>
                             <PatientsSampleMark :patient-id="patient.id" />
                             <span v-if="patient.is_minor" class="shrink-0 text-[12px] text-ink-muted">{{ t('Minor', 'Menor') }}</span>

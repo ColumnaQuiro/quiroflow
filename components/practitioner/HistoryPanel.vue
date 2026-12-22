@@ -85,7 +85,7 @@ const searchId = useId()
   >
     <div class="flex items-center gap-3 px-6 pb-3 pt-5">
       <h3 class="text-[17px] font-semibold text-ink-900">{{ t('History', 'Historial') }}</h3>
-      <span class="min-w-0 truncate text-[13px] text-ink-muted2">{{ patientName }}<template v-if="since"> · {{ t(`since ${since}`, `desde ${since}`) }}</template></span>
+      <span class="min-w-0 truncate text-[13px] text-ink-muted2"><span class="pii">{{ patientName }}</span><template v-if="since"> · {{ t(`since ${since}`, `desde ${since}`) }}</template></span>
       <button
         type="button"
         class="ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-11 touch:w-11"

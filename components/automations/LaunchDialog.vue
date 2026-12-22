@@ -54,10 +54,10 @@ async function launch() {
     </label>
     <ul v-if="results.length && !chosen" class="max-h-48 overflow-y-auto rounded-ctl border border-line">
       <li v-for="p in results" :key="p.id">
-        <button type="button" class="w-full px-3 py-2 text-left text-[13.5px] text-ink-700 hover:bg-surface-subtle touch:min-h-11" :data-test="`launch-patient-${p.id}`" @click="chosen = p">{{ p.first_name }} {{ p.last_name }}</button>
+        <button type="button" class="w-full px-3 py-2 text-left text-[13.5px] text-ink-700 hover:bg-surface-subtle touch:min-h-11" :data-test="`launch-patient-${p.id}`" @click="chosen = p"><span class="pii">{{ p.first_name }} {{ p.last_name }}</span></button>
       </li>
     </ul>
-    <p v-if="chosen" class="rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2 text-[13.5px] font-normal text-brand-text">{{ chosen.first_name }} {{ chosen.last_name }}</p>
+    <p v-if="chosen" class="rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2 text-[13.5px] font-normal text-brand-text"><span class="pii">{{ chosen.first_name }} {{ chosen.last_name }}</span></p>
     <p class="text-[13px] text-ink-muted">{{ t('Their marketing consent and "do not contact" are respected.', 'Respeta su consentimiento de marketing y «no contactar».') }}</p>
     <p v-if="error" class="text-[13px] text-danger-text">{{ error }}</p>
   </UiConfirmDialog>

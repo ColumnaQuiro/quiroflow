@@ -13,7 +13,7 @@ const referFriendsOpen = ref(false)
 // WpY2444XemkX7Rz3JaokXj), to keep the sidebar to the clinic's work and the
 // top bar to icons: Novedades (it was a top-bar button), Personal and
 // Registro de jornada (sidebar rows). "Turno de caja" went the other way, to
-// the calendar's own menu, where the cash is counted.
+// the calendar's cash panel, where the cash is counted.
 const { unread: newsUnread } = useProductNews()
 const { unreadTotal: teamUnread } = useTeamChat()
 // The news count comes from a login's metadata and today's date, which the

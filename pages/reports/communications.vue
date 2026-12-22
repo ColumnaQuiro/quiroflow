@@ -181,7 +181,7 @@ const dropdown = (on: boolean) => ['h-8 cursor-pointer rounded-ctl border-0 px-2
               </tr>
               <tr v-for="r in loading ? [] : rows" :key="`${r.channel}-${r.id}`" data-cy="comms-row">
                 <td class="max-w-[180px] px-4 py-2 [&>*]:block [&>*]:truncate">
-                  <NuxtLink v-if="r.patient_id" :to="`/patients/${r.patient_id}`" class="font-normal text-ink-900 hover:text-brand-text">{{ r.contact_name ?? t('Patient', 'Paciente') }}</NuxtLink>
+                  <NuxtLink v-if="r.patient_id" :to="`/patients/${r.patient_id}`" class="font-normal text-ink-900 hover:text-brand-text"><span class="pii">{{ r.contact_name ?? t('Patient', 'Paciente') }}</span></NuxtLink>
                   <span v-else-if="r.contact_name" class="text-ink-900">{{ r.contact_name }} <span class="text-[11px] text-ink-faint">· lead</span></span>
                   <span v-else class="text-ink-faint">{{ r.kind === 'broadcast' ? t('Everyone with the app', 'Todos con la app') : '–' }}</span>
                 </td>

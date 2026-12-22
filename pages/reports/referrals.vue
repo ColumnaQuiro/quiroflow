@@ -139,8 +139,8 @@ const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07e
           </thead>
           <tbody class="divide-y divide-line-divider">
             <tr v-for="r in rows" :key="r.id" data-cy="referrals-row">
-              <td class="px-3 py-2.5 text-[13.5px]"><NuxtLink :to="`/patients/${r.referred_by_patient_id}`" class="font-normal text-ink-900 hover:text-brand-text">{{ name(r.referrer) }}</NuxtLink></td>
-              <td class="px-3 py-2.5 text-[13.5px]"><NuxtLink :to="`/patients/${r.id}`" class="text-ink-700 hover:text-brand-text">{{ name(r) }}</NuxtLink></td>
+              <td class="px-3 py-2.5 text-[13.5px]"><NuxtLink :to="`/patients/${r.referred_by_patient_id}`" class="font-normal text-ink-900 hover:text-brand-text"><span class="pii">{{ name(r.referrer) }}</span></NuxtLink></td>
+              <td class="px-3 py-2.5 text-[13.5px]"><NuxtLink :to="`/patients/${r.id}`" class="text-ink-700 hover:text-brand-text"><span class="pii">{{ name(r) }}</span></NuxtLink></td>
               <td class="px-3 py-2.5 text-[13px] text-ink-muted">{{ when(r.created_at) }}</td>
               <td class="px-3 py-2.5 text-[13px]" :class="firstVisit.get(r.id) ? 'text-success-text' : 'text-ink-faint'">{{ firstVisit.get(r.id) ? when(firstVisit.get(r.id)!) : t('Not yet', 'Aún no') }}</td>
               <td class="px-3 py-2.5 text-[13px]">

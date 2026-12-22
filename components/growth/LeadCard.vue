@@ -23,7 +23,7 @@ defineEmits<{ open: []; dragstart: []; dragend: [] }>()
     <!-- On white, a hairline and no shadow (canvas MxDXfys64T6RGM8rmFAVMe):
     the name, then where it came from and how long it has sat here. Whether
     the AI receptionist is talking to them is the Inbox's to show. -->
-    <span class="min-w-0 truncate text-[13px] text-ink-900">{{ lead.name }}</span>
+    <span class="min-w-0 truncate text-[13px] text-ink-900"><span class="pii">{{ lead.name }}</span></span>
     <span class="text-[12px] leading-snug text-ink-muted">{{ lead.source }} · {{ lead.timeInStage }}</span>
     <span v-if="lead.appointment" class="text-[12px] leading-snug text-ink-700">{{ lead.appointment }}</span>
   </button>

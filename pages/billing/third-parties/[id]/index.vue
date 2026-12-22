@@ -245,7 +245,7 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2 text-[
                  from sm: in one row the patient's name had no room left at all. -->
             <div v-for="c in openChargesOldestFirst" :key="c.id" class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-1.5 text-[13px] sm:flex" data-cy="tp-payment-line">
               <span class="shrink-0 text-ink-muted sm:w-24">{{ fmtDate(c.service_date) }}</span>
-              <span class="min-w-0 truncate text-ink-900 sm:flex-1">{{ patientName(c) }} · {{ c.description }}</span>
+              <span class="min-w-0 truncate text-ink-900 sm:flex-1"><span class="pii">{{ patientName(c) }}</span> · {{ c.description }}</span>
               <div class="col-span-2 flex items-center justify-end gap-3 sm:contents">
                 <span class="shrink-0 whitespace-nowrap tabular-nums text-ink-muted">{{ formatMoney(chargeOutstandingCents(c)) }}</span>
                 <input v-model="apply[c.id]" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Apply (€)', 'Aplicar (€)'))" :class="field" class="w-24 text-right tabular-nums" />
@@ -286,7 +286,7 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2 text-[
             </tr>
             <tr v-for="c in loading ? [] : visibleCharges" :key="c.id" data-cy="tp-charge-row" :class="c.status === 'void' ? 'text-ink-faint2 line-through' : ''">
               <td class="whitespace-nowrap px-4 py-2">{{ fmtDate(c.service_date) }}</td>
-              <td class="px-4 py-2"><NuxtLink :to="`/patients/${c.patient_id}`" class="hover:text-brand-text">{{ patientName(c) }}</NuxtLink></td>
+              <td class="px-4 py-2"><NuxtLink :to="`/patients/${c.patient_id}`" class="hover:text-brand-text"><span class="pii">{{ patientName(c) }}</span></NuxtLink></td>
               <td class="px-4 py-2">{{ c.description }}</td>
               <td class="px-4 py-2 text-ink-muted">{{ [c.policy_number, c.authorization_number].filter(Boolean).join(' / ') || '—' }}</td>
               <td class="whitespace-nowrap px-4 py-2 text-right tabular-nums">{{ formatMoney(c.amount_cents) }}</td>

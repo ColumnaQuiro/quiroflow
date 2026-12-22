@@ -33,18 +33,25 @@ import { usualAppointmentTypeId } from '~/utils/usualAppointmentType'
 // moves this booking there. There is no status or confirmation field: a new
 // booking is booked, and whether the patient confirms is theirs to say.
 //
+// A type with places (a group session) is one more type here, not a dialog of
+// its own: the patient becomes optional, and the session is put on the
+// calendar or, when it is already there, given one more person
+// (composables/useGroupSessionBooking.ts).
+//
 // Repeat, collect payment, the note and blocking the slot instead are all
 // still here, under "More options" -- used less often than the four above,
 // not less important.
 
 interface RoomOption { id: string; name: string }
-interface AppointmentTypeOption { id: string; name: string; duration_minutes: number; color: string; default_price_cents: number }
+interface AppointmentTypeOption { id: string; name: string; duration_minutes: number; color: string; default_price_cents: number; class_capacity?: number | null }
 interface TeamMemberOption { id: string; full_name: string; color: string; business_hours?: unknown }
 interface PatientOption { id: string; first_name: string; last_name: string | null; preferred_name?: string | null }
 
 const props = defineProps<{
   rooms: RoomOption[]
   appointmentTypes: AppointmentTypeOption[]
+  /** The types with places (group sessions), offered after the visits. */
+  groupTypes?: AppointmentTypeOption[]
   teamMembers: TeamMemberOption[]
   prefillDate?: string
   prefillTime?: string
@@ -163,7 +170,9 @@ onMounted(async () => {
   overrides.value = data ?? []
 })
 
-const selectedAppointmentType = computed(() => props.appointmentTypes.find((x) => x.id === appointmentTypeId.value))
+const allTypes = computed(() => [...props.appointmentTypes, ...(props.groupTypes ?? [])])
+const selectedAppointmentType = computed(() => allTypes.value.find((x) => x.id === appointmentTypeId.value))
+const isGroup = computed(() => selectedAppointmentType.value?.class_capacity != null)
 
 // A type that asks for a deposit on every booking (Settings › Appointment
 // types › payment): the desk can send the link by WhatsApp with the booking,
@@ -184,11 +193,11 @@ watch(
   { immediate: true },
 )
 const durationFor = (typeId: string, practId: string) => {
-  const type = props.appointmentTypes.find((x) => x.id === typeId)
+  const type = allTypes.value.find((x) => x.id === typeId)
   return type ? effectiveDuration(type.duration_minutes, typeId, practId, overrides.value) : 30
 }
 const priceFor = (typeId: string, practId: string) => {
-  const type = props.appointmentTypes.find((x) => x.id === typeId)
+  const type = allTypes.value.find((x) => x.id === typeId)
   return type ? effectivePriceCents(type.default_price_cents, typeId, practId, overrides.value) : 0
 }
 const duration = computed(() => durationFor(appointmentTypeId.value, practitionerId.value))
@@ -197,6 +206,18 @@ const effectivePrice = computed(() => priceFor(appointmentTypeId.value, practiti
 const startsAt = computed(() => new Date(`${date.value}T${time.value}`))
 const endsAt = computed(() => new Date(startsAt.value.getTime() + duration.value * 60000))
 const validTime = computed(() => !Number.isNaN(startsAt.value.getTime()))
+const {
+  places: groupPlaces,
+  weeks: groupWeeks,
+  weekCount: groupWeekCount,
+  placeCount: groupPlaceCount,
+  existing: groupSession,
+  left: groupPlacesLeft,
+  save: saveGroupSession,
+} = useGroupSessionBooking({
+  slot: () => (isGroup.value && practitionerId.value && validTime.value ? { typeId: appointmentTypeId.value, practitionerId: practitionerId.value, startsAt: startsAt.value } : null),
+  typeCapacity: () => selectedAppointmentType.value?.class_capacity ?? null,
+})
 const roomLabel = computed(() => props.rooms.find((r) => r.id === roomId.value)?.name ?? null)
 const whenLabel = computed(() => (validTime.value ? `${formatWeekdayDate(startsAt.value)} · ${formatTime(startsAt.value)}–${formatTime(endsAt.value)}` : ''))
 
@@ -591,7 +612,7 @@ async function markersFor(patientId: string, starts: Date[]): Promise<BookingMar
 let markerRun = 0
 watch(
   () => {
-    const pid = patientMode.value === 'existing' ? selectedPatient.value?.id : null
+    const pid = patientMode.value === 'existing' && !isGroup.value ? selectedPatient.value?.id : null
     return pid && validTime.value ? `${pid}|${seriesStarts(startsAt.value, repeatRule()).map((d) => d.getTime()).join(',')}` : ''
   },
   async (key) => {
@@ -660,6 +681,8 @@ const MAX_CARE_PLAN_OCCURRENCES = 26
 // "Daily" steps over days the practitioner does not work -- their own hours,
 // or the clinic's for someone who never set any -- and still books eight.
 function repeatRule(): RepeatRule {
+  // A group session repeats by weeks, and one already on is not put on again.
+  if (isGroup.value) return { unit: 'week', every: 1, count: groupSession.value ? 1 : groupWeekCount.value }
   if (repeat.value === 'care_plan' && carePlan.value) {
     return { unit: carePlan.value.frequency_unit, every: carePlan.value.frequency_value, perPeriod: planVisitsPerPeriod(carePlan.value), count: Math.max(1, Math.min(carePlanRemaining.value, MAX_CARE_PLAN_OCCURRENCES)) }
   }
@@ -693,24 +716,29 @@ async function busyOverSeries(starts: Date[]): Promise<Busy[]> {
 // skip those dates, book them anyway, or go back. Nothing has been written
 // while it waits -- not even a new patient.
 const pendingSeries = ref<{ starts: Date[]; problems: SeriesProblem[] } | null>(null)
-watch([startsAt, practitionerId, roomId, repeat, appointmentTypeId, allowDoubleBooking], () => (pendingSeries.value = null))
-const pendingKeepCount = computed(() => (pendingSeries.value ? pendingSeries.value.starts.length - pendingSeries.value.problems.length : 0))
-function problemReason(p: SeriesProblem) {
-  const reasons: string[] = []
-  if (p.clash) reasons.push(t(`With ${p.clash.label} at ${formatTime(new Date(p.clash.start))}`, `Con ${p.clash.label} a las ${formatTime(new Date(p.clash.start))}`))
-  if (p.outOfHours) reasons.push(t('Not working then', 'Fuera de horario'))
-  return reasons.join(' · ')
-}
+watch([startsAt, practitionerId, roomId, repeat, appointmentTypeId, allowDoubleBooking, groupWeeks], () => (pendingSeries.value = null))
 
 // -- Submit ------------------------------------------------------------------
 const hasPatient = computed(() => (patientMode.value === 'existing' ? !!selectedPatient.value : !!newPatientFirstName.value.trim()))
-const blockedByClash = computed(() => !!clash.value && !allowDoubleBooking.value)
-const canBook = computed(() => hasPatient.value && practitionerAnswered.value && validTime.value && !blockedByClash.value && !saving.value)
+// Joining a session already on asks nothing about the time: it is on.
+const blockedByClash = computed(() => !!clash.value && !allowDoubleBooking.value && !groupSession.value)
+const groupPast = computed(() => isGroup.value && !groupSession.value && validTime.value && startsAt.value.getTime() < Date.now())
+const canBook = computed(() => {
+  if (!validTime.value || blockedByClash.value || saving.value) return false
+  if (!isGroup.value) return hasPatient.value && practitionerAnswered.value
+  if (groupSession.value) return hasPatient.value && groupPlacesLeft.value > 0
+  return !!practitionerId.value && groupPlaceCount.value > 0 && !groupPast.value
+})
 const cta = computed(() => {
   if (saving.value) return t('Booking…', 'Reservando…')
-  if (!hasPatient.value) return t('Choose a patient to book', 'Elige paciente para reservar')
-  if (!practitionerAnswered.value) return t('Choose a practitioner to book', 'Elige profesional para reservar')
+  const joins = isGroup.value && !!groupSession.value
+  if (joins && !groupPlacesLeft.value) return t('The session is full', 'La sesión está completa')
+  if (!hasPatient.value && (!isGroup.value || joins)) return t('Choose a patient to book', 'Elige paciente para reservar')
+  if (isGroup.value ? !practitionerId.value : !practitionerAnswered.value) return t('Choose a practitioner to book', 'Elige profesional para reservar')
   if (blockedByClash.value) return t('Choose another time', 'Elige otra hora')
+  if (groupPast.value) return t('That time has passed', 'Esa hora ya ha pasado')
+  if (isGroup.value && !joins && groupWeekCount.value > 1) return t(`Create ${groupWeekCount.value} sessions · from ${formatWeekdayDate(startsAt.value)} ${formatTime(startsAt.value)}`, `Crear ${groupWeekCount.value} sesiones · desde ${formatWeekdayDate(startsAt.value)} ${formatTime(startsAt.value)}`)
+  if (isGroup.value && !joins) return t(`Create the session · ${formatWeekdayDate(startsAt.value)} ${formatTime(startsAt.value)}`, `Crear la sesión · ${formatWeekdayDate(startsAt.value)} ${formatTime(startsAt.value)}`)
   return t(`Book · ${formatWeekdayDate(startsAt.value)} ${formatTime(startsAt.value)}`, `Reservar · ${formatWeekdayDate(startsAt.value)} ${formatTime(startsAt.value)}`)
 })
 
@@ -724,7 +752,7 @@ async function save() {
   if (!canBook.value) return
   // Before anything is written: once the visit is booked, a refused payment
   // can only be reported, not fixed from here.
-  if (collectPayment.value && paymentMethod.value === 'credit') {
+  if (collectPayment.value && !isGroup.value && paymentMethod.value === 'credit') {
     const creditCents = Math.round((parseFloat(paymentAmount.value) || 0) * 100)
     if (!canSpendCredit.value || creditExceedsSpendable(creditCents, bookingSpendableCreditCents.value)) {
       error.value = t(
@@ -764,7 +792,7 @@ async function save() {
         pendingSeries.value = { starts, problems }
         return
       }
-    } else if (outOfHours.value) {
+    } else if (outOfHours.value && !groupSession.value) {
       // Asked in UiConfirmDialog; bookOutOfHours carries on from the answer.
       outOfHoursAsk.value = starts
       return
@@ -846,6 +874,12 @@ const bookedHere = new Map<string, string>()
 const bookedKey = (patientId: string, at: Date) => `${patientId}|${at.getTime()}`
 
 async function book(requested: Date[]) {
+  if (isGroup.value) {
+    error.value =
+      (await saveGroupSession(requested, duration.value, { clinicId: clinicId.value!, roomId: roomId.value || null }, hasPatient.value ? { id: bookingPatientId, note: note.value.trim() || null, sendConfirmation: sendConfirmation.value } : null)) ?? error.value
+    if (!error.value) emit('saved')
+    return
+  }
   const patientId = await bookingPatientId()
   if (!patientId) return
   const starts = requested.filter((at) => !bookedHere.has(bookedKey(patientId, at)))
@@ -997,11 +1031,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       <div class="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4 sm:px-6">
         <!-- 1. Who -->
         <section>
-          <label for="patient-q" class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Patient', 'Paciente') }}</label>
+          <label for="patient-q" class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ isGroup && !groupSession ? t('Patient (optional)', 'Paciente (opcional)') : t('Patient', 'Paciente') }}</label>
           <div v-if="selectedPatient && patientMode === 'existing'" class="flex items-center gap-3 rounded-card border-[1.5px] border-brand bg-brand-tint px-3 py-2.5" data-cy="create-patient-selected">
             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-[13px] font-semibold text-brand-text">{{ initials(selectedPatient) }}</span>
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate text-[14px] font-normal text-ink-900">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</span>
+              <span class="truncate text-[14px] font-normal text-ink-900"><span class="pii">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</span></span>
               <span class="truncate text-[12px] text-ink-muted">{{ selectedPatient.sub }}<template v-for="f in selectedPatient.flags" :key="f"> · {{ f }}</template></span>
             </span>
             <button type="button" class="h-9 touch:h-11 shrink-0 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-surface" @click="clearPatient">{{ t('Change', 'Cambiar') }}</button>
@@ -1032,7 +1066,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             >
               <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-semibold text-ink-500">{{ initials(p) }}</span>
               <span class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate text-[14px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name }}<span v-if="distinctPreferredName(p.first_name, p.last_name, p.preferred_name)" class="text-ink-muted" data-cy="create-patient-preferred-name"> “{{ distinctPreferredName(p.first_name, p.last_name, p.preferred_name) }}”</span></span>
+                <span class="truncate text-[14px] font-normal text-ink-900"><span class="pii">{{ p.first_name }} {{ p.last_name }}</span><span v-if="distinctPreferredName(p.first_name, p.last_name, p.preferred_name)" class="text-ink-muted" data-cy="create-patient-preferred-name"> “{{ distinctPreferredName(p.first_name, p.last_name, p.preferred_name) }}”</span></span>
                 <span class="truncate text-[12px] text-ink-muted">{{ p.sub }}</span>
               </span>
               <UiPill v-for="f in p.flags" :key="f" tone="brand" class="shrink-0" data-cy="create-patient-flag">{{ f }}</UiPill>
@@ -1072,7 +1106,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           <span class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Type', 'Tipo') }}</span>
           <div role="radiogroup" :aria-label="t('Appointment type', 'Tipo de cita')" class="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
             <button
-              v-for="ty in appointmentTypes"
+              v-for="ty in allTypes"
               :key="ty.id"
               type="button"
               role="radio"
@@ -1085,7 +1119,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" :style="{ background: ty.color || 'rgb(var(--color-brand))' }" aria-hidden="true" />
               <span class="flex min-w-0 flex-col">
                 <span class="truncate text-[14px] font-normal">{{ ty.name }}</span>
-                <span class="text-[12px] text-ink-muted">{{ durationFor(ty.id, practitionerId) }} min<template v-if="priceFor(ty.id, practitionerId)"> · {{ formatMoney(priceFor(ty.id, practitionerId)) }}</template></span>
+                <span class="text-[12px] text-ink-muted">{{ durationFor(ty.id, practitionerId) }} min<template v-if="priceFor(ty.id, practitionerId)"> · {{ formatMoney(priceFor(ty.id, practitionerId)) }}</template><template v-if="ty.class_capacity"> · {{ t(`${ty.class_capacity} places`, `${ty.class_capacity} plazas`) }}</template></span>
               </span>
             </button>
           </div>
@@ -1134,7 +1168,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <span class="text-[14px] font-normal">{{ p.name }}</span>
               <span class="text-[12px]" :class="p.off ? 'font-semibold text-warning-text' : 'font-semibold text-success-text'" :data-cy="p.off ? 'create-practitioner-off-hours' : undefined">{{ p.note }}</span>
             </button>
+            <!-- Somebody always gives a group session. -->
             <button
+              v-if="!isGroup"
               type="button"
               role="radio"
               data-cy="create-practitioner"
@@ -1162,6 +1198,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </label>
           </div>
 
+          <CalendarGroupSessionFields v-if="isGroup" v-model:places="groupPlaces" v-model:weeks="groupWeeks" :existing="groupSession" :left="groupPlacesLeft" :starts-at="startsAt" :week-count="groupWeekCount" />
+
+          <!-- A session already on has said its time is fine; the rest is for a new booking. -->
+          <template v-if="!groupSession">
           <!-- Free of bookings but outside the practitioner's hours (a closed day, an
                early start): not "free", and booking will ask before it goes ahead. -->
           <div v-if="validTime && !clash && outOfHours" class="mt-3 flex items-start gap-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[13px]" data-cy="create-off-hours">
@@ -1193,6 +1233,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               </button>
             </div>
           </template>
+          </template>
         </section>
 
         <details class="rounded-card border border-line" data-cy="create-more">
@@ -1201,6 +1242,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Note (optional)', 'Nota (opcional)') }}
               <textarea v-model="note" rows="2" :placeholder="t('Any additional notes…', 'Notas adicionales…')" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
             </label>
+            <template v-if="!isGroup">
             <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Repeat', 'Repetir') }}
               <select v-model="repeat" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
                 <option value="none">{{ t('Does not repeat', 'No se repite') }}</option>
@@ -1231,6 +1273,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                 </select>
               </label>
             </div>
+            </template>
             <button type="button" class="text-[12.5px] font-normal text-brand-text" @click="activeTab = 'availability'">{{ t('Block this time instead…', 'Bloquear este horario en su lugar…') }}</button>
           </div>
         </details>
@@ -1238,7 +1281,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       </div>
 
       <div class="create-footer flex shrink-0 flex-col gap-3 border-t border-line bg-surface px-5 py-3 sm:px-6">
-        <div class="flex flex-col">
+        <div v-if="!isGroup || hasPatient" class="flex flex-col">
           <label class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
             <input v-model="sendConfirmation" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-send-confirmation" />
             {{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}
@@ -1248,7 +1291,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             {{ sendConfirmation ? t(`Also sent: ${bookedAutomationList}`, `También se envía: ${bookedAutomationList}`) : t(`Not sent either: ${bookedAutomationList}`, `Tampoco se enviará: ${bookedAutomationList}`) }}
           </p>
         </div>
-        <label v-if="typeDeposit && !collectPayment && repeat === 'none'" class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
+        <label v-if="typeDeposit && !isGroup && !collectPayment && repeat === 'none'" class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
           <input v-model="askDeposit" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-ask-deposit" />
           <span>
             {{ t(`Ask for the ${formatMoney(typeDeposit.amountCents)} deposit by WhatsApp`, `Pedir el depósito de ${formatMoney(typeDeposit.amountCents)} por WhatsApp`) }}
@@ -1261,37 +1304,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <!-- In the footer, beside the button it answers for: the body scrolls
         and the Repeat field that caused this is folded away under More
         options. -->
-        <div v-if="pendingSeries" role="alert" class="flex flex-col gap-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[13px]" data-cy="create-series-conflicts">
-          <strong class="text-warning-text">{{
-            t(
-              `${pendingSeries.problems.length} of ${pendingSeries.starts.length} dates don’t fit`,
-              `${pendingSeries.problems.length} de ${pendingSeries.starts.length} fechas no caben`,
-            )
-          }}</strong>
-          <ul class="flex max-h-32 flex-col gap-1 overflow-y-auto">
-            <li v-for="p in pendingSeries.problems" :key="p.index" class="flex flex-wrap gap-x-2 text-ink-700" data-cy="create-series-conflict">
-              <span class="font-normal">{{ formatWeekdayDate(p.start) }} · {{ formatTime(p.start) }}</span>
-              <span class="text-ink-500">{{ problemReason(p) }}</span>
-            </li>
-          </ul>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-if="pendingKeepCount > 0"
-              type="button"
-              class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on hover:bg-brand-hover"
-              data-cy="create-series-skip"
-              @click="resolveSeries('skip')"
-            >
-              {{ t(`Skip them, book the other ${pendingKeepCount}`, `Saltarlas y reservar las otras ${pendingKeepCount}`) }}
-            </button>
-            <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="create-series-anyway" @click="resolveSeries('all')">
-              {{ t('Book all anyway', 'Reservar todas igualmente') }}
-            </button>
-            <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-surface" data-cy="create-series-back" @click="pendingSeries = null">
-              {{ t('Go back', 'Volver') }}
-            </button>
-          </div>
-        </div>
+        <CalendarSeriesConflicts v-if="pendingSeries" :problems="pendingSeries.problems" :total="pendingSeries.starts.length" @skip="resolveSeries('skip')" @all="resolveSeries('all')" @back="pendingSeries = null" />
         <button
           v-else
           type="submit"

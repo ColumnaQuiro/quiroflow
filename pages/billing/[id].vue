@@ -400,7 +400,7 @@ const fieldId = useId()
             <div class="min-w-0">
               <p class="tabular-nums text-[13px] text-ink-muted2">{{ invoice.invoice_number }}</p>
               <p class="mt-1 text-[17px] font-semibold text-ink-900">
-                {{ invoice.patients?.first_name }} {{ invoice.patients?.last_name }}
+                <span class="pii">{{ invoice.patients?.first_name }} {{ invoice.patients?.last_name }}</span>
               </p>
               <p v-for="(line, i) in patientAddressLines(invoice.patients)" :key="i" class="mt-0.5 text-[12.5px] text-ink-muted2">{{ line }}</p>
               <p v-if="invoice.patients?.national_id" class="mt-0.5 text-[12.5px] text-ink-muted2">{{ t('ID', 'DNI/NIE') }}: {{ invoice.patients.national_id }}</p>

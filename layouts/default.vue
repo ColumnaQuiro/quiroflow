@@ -249,6 +249,7 @@ watch(supabaseFailure, (f) => {
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M15 15l4.5 4.5" /></svg>
             </button>
+            <AppPrivacyToggle />
             <!-- The red "Ayuda" alarm (TeamAlertButton) was taken out of the
             top bar on 28 Nov 2026: it read as a help button. An alert is
             raised from the phone app (mobile/components/StaffHelpButton.vue)

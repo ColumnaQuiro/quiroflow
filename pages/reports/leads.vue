@@ -654,7 +654,7 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
               <tbody class="divide-y divide-line-divider">
                 <tr v-for="l in shownRows" :key="l.id" data-cy="leads-report-row">
                   <td :class="td" class="text-ink-muted">{{ dayLabel(localDayOf(l.at)) }}</td>
-                  <td :class="td"><NuxtLink :to="`/growth/leads?lead=${l.id}`" class="font-normal text-ink-900 hover:text-brand-text">{{ l.name }}</NuxtLink></td>
+                  <td :class="td"><NuxtLink :to="`/growth/leads?lead=${l.id}`" class="font-normal text-ink-900 hover:text-brand-text"><span class="pii">{{ l.name }}</span></NuxtLink></td>
                   <td :class="td">{{ leadChannel(l.source) }}</td>
                   <td :class="td" class="text-ink-muted">{{ l.campaign ? (l.adSet ? `${l.campaign} · ${l.adSet}` : l.campaign) : '—' }}</td>
                   <td :class="td"><UiPill :tone="stageOf(l).tone">{{ t(stageOf(l).en, stageOf(l).es) }}</UiPill></td>

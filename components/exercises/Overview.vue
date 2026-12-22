@@ -336,7 +336,7 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
           <tr v-for="r in rows" :key="r.id" class="border-b border-line-row" data-cy="overview-row">
             <td class="py-2.5 pl-1"><input type="checkbox" class="h-[15px] w-[15px] accent-ink-900" :checked="allMatching || selected.has(r.id)" :aria-label="t(`Select ${r.first_name}`, `Seleccionar a ${r.first_name}`)" data-cy="overview-row-select" @change="toggle(r.id)" /></td>
             <td class="py-2.5 pr-3">
-              <NuxtLink :to="`/patients/${r.id}?tab=clinical`" class="text-[13.5px] font-normal text-ink-900 hover:underline" data-cy="overview-row-name">{{ r.first_name }} {{ r.last_name }}</NuxtLink>
+              <NuxtLink :to="`/patients/${r.id}?tab=clinical`" class="text-[13.5px] font-normal text-ink-900 hover:underline" data-cy="overview-row-name"><span class="pii">{{ r.first_name }} {{ r.last_name }}</span></NuxtLink>
               <span v-if="!r.has_app" class="ml-1.5 text-[12px] text-ink-muted">· {{ t('no app', 'sin app') }}</span>
             </td>
             <td class="py-2.5 pr-3">

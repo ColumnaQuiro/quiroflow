@@ -125,7 +125,7 @@ async function createAndLink() {
     <div v-if="suggestions.length" class="flex flex-col gap-1 border-t border-line-row pt-3">
       <span class="text-[12px] text-ink-muted">{{ t('Maybe it is', 'Quizá es') }}</span>
       <button v-for="c in suggestions" :key="c.id" type="button" data-cy="unknown-suggestion" class="flex min-h-9 touch:min-h-11 items-center gap-2 rounded-ctlSm px-2 text-left text-[14px] text-ink-900 hover:bg-surface-subtle disabled:opacity-60" :disabled="busy" @click="link(c.id)">
-        <span class="flex-1 font-normal">{{ c.first_name }} {{ c.last_name ?? '' }}</span>
+        <span class="flex-1 font-normal"><span class="pii">{{ c.first_name }} {{ c.last_name ?? '' }}</span></span>
         <span class="text-[13px] font-normal text-ink-900 underline decoration-line-controlHover underline-offset-[3px]">{{ t('Link', 'Vincular') }}</span>
       </button>
     </div>
@@ -145,7 +145,7 @@ async function createAndLink() {
     </label>
     <div v-if="results.length" class="flex flex-col border-y border-line-row py-1">
       <button v-for="c in results" :key="c.id" type="button" data-cy="unknown-result" class="flex min-h-9 touch:min-h-11 items-center gap-2 rounded-ctlSm px-2.5 text-left text-[14px] text-ink-900 hover:bg-surface-subtle disabled:opacity-60" :disabled="busy" @click="link(c.id)">
-        <span class="flex-1">{{ c.first_name }} {{ c.last_name ?? '' }}</span>
+        <span class="flex-1"><span class="pii">{{ c.first_name }} {{ c.last_name ?? '' }}</span></span>
         <span class="text-[13px] font-normal text-ink-900 underline decoration-line-controlHover underline-offset-[3px]">{{ t('Link', 'Vincular') }}</span>
       </button>
     </div>

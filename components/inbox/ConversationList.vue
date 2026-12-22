@@ -78,14 +78,14 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
       </span>
       <div class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line-row pb-3">
         <div class="flex items-baseline justify-between gap-2">
-          <span class="truncate text-[13.5px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'">{{ row.c.name }}</span>
+          <span class="truncate text-[13.5px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'"><span class="pii">{{ row.c.name }}</span></span>
           <span class="shrink-0 text-[11.5px] tabular-nums text-ink-faint">{{ listTime(row.c.lastMessageAt) }}</span>
         </div>
         <div class="flex items-center gap-2">
           <p class="min-w-0 flex-1 truncate text-[13px]" :class="row.c.unread ? 'text-ink-900' : 'text-ink-muted'">
             <!-- Said before the message, not after: the row is truncated,
             and a marker at the end is the part that gets cut off. -->
-            <span v-if="row.c.previewWasNotSent" class="text-ink-900">{{ t('Not sent ·', 'No enviado ·') }} </span>{{ row.c.preview }}
+            <span v-if="row.c.previewWasNotSent" class="text-ink-900">{{ t('Not sent ·', 'No enviado ·') }} </span><span class="pii">{{ row.c.preview }}</span>
           </p>
           <span v-if="row.c.unread" role="img" class="h-[7px] w-[7px] shrink-0 rounded-full bg-brand" :aria-label="t('Unread', 'No leída')" />
         </div>
@@ -145,7 +145,7 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
       </span>
       <div class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line-row pb-3">
         <div class="flex items-baseline justify-between gap-2">
-          <p class="truncate text-[13.5px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'">{{ row.c.name }}</p>
+          <p class="truncate text-[13.5px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'"><span class="pii">{{ row.c.name }}</span></p>
           <span class="shrink-0 text-[11.5px] tabular-nums text-ink-faint">{{ listTime(row.c.lastMessage!.created_at) }}</span>
         </div>
         <div class="flex items-center gap-2">

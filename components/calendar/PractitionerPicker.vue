@@ -98,7 +98,7 @@ const itemClass = 'flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[1
       ref="menu"
       role="menu"
       :aria-label="t('Whose agenda', 'Agenda de')"
-      class="absolute left-0 top-[calc(100%+6px)] z-40 max-h-[min(70vh,28rem)] w-64 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface py-1 shadow-popover"
+      class="absolute right-0 top-[calc(100%+6px)] z-40 max-h-[min(70vh,28rem)] w-64 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface py-1 shadow-popover"
       data-cy="practitioner-picker-menu"
       @keydown="onMenuKey"
     >

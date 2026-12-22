@@ -169,7 +169,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
             <p>{{ t(`${preview.visits.missingDniCount} patients seen in this period have no DNI/NIE on their record; their rows will have it blank.`, `${preview.visits.missingDniCount} pacientes atendidos en este periodo no tienen DNI/NIE en su ficha; sus filas saldrán sin él.`) }}</p>
             <ul class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
               <li v-for="p in preview.visits.missingDni" :key="p.patientId">
-                <NuxtLink :to="`/patients/${p.patientId}`" class="font-normal underline-offset-2 hover:underline" data-cy="gestoria-missing-dni-patient">{{ p.name || t('No name', 'Sin nombre') }}</NuxtLink>
+                <NuxtLink :to="`/patients/${p.patientId}`" class="font-normal underline-offset-2 hover:underline" data-cy="gestoria-missing-dni-patient"><span class="pii">{{ p.name || t('No name', 'Sin nombre') }}</span></NuxtLink>
                 <span class="text-ink-muted"> · <span class="tabular-nums">{{ p.visits }}</span></span>
               </li>
               <li v-if="preview.visits.missingDniCount > preview.visits.missingDni.length" class="text-ink-muted">{{ t(`and ${preview.visits.missingDniCount - preview.visits.missingDni.length} more`, `y ${preview.visits.missingDniCount - preview.visits.missingDni.length} más`) }}</li>

@@ -142,7 +142,7 @@ function invoiceStatusLabel(status: string | undefined) {
             </tr>
             <tr v-for="p in loading ? [] : debtors" :key="p.id">
               <td class="px-4 py-2.5 text-ink-900">
-                <NuxtLink :to="`/patients/${p.patient_id}`" class="hover:text-brand-text">{{ patientName(p.patient_id) }}</NuxtLink>
+                <NuxtLink :to="`/patients/${p.patient_id}`" class="hover:text-brand-text"><span class="pii">{{ patientName(p.patient_id) }}</span></NuxtLink>
               </td>
               <td class="px-4 py-2.5 text-ink-muted2">{{ p.package_name }}</td>
               <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-[12.5px] text-ink-muted2">{{ new Date(p.purchased_at).toLocaleDateString() }}</td>

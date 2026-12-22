@@ -891,7 +891,7 @@ defineExpose({
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-semibold text-brand-text">{{ initials }}</span>
         <div class="flex min-w-0 flex-1 flex-col">
           <div class="flex min-w-0 items-center gap-2">
-            <h2 id="appt-name" class="truncate text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ view.name }}</h2>
+            <h2 id="appt-name" class="truncate text-[18px] font-semibold tracking-tightTitle text-ink-900"><span class="pii">{{ view.name }}</span></h2>
             <PatientsSampleMark :patient-id="appointment.patient_id" />
           </div>
           <span class="truncate text-[12.5px] text-ink-muted" data-cy="appt-sheet-facts">{{ headerSub }}</span>

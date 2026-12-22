@@ -72,7 +72,7 @@ useFocusTrap(panel, () => emit('close'))
       <div class="mt-3">
         <label class="block text-[11px] text-ink-muted">{{ t('To patient', 'Al paciente') }}</label>
         <div v-if="target" class="mt-0.5 flex items-center justify-between rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]">
-          <span>{{ target.first_name }} {{ target.last_name }}</span>
+          <span><span class="pii">{{ target.first_name }} {{ target.last_name }}</span></span>
           <button type="button" :aria-label="t('Choose another patient', 'Elegir otro paciente')" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-danger-text focus-visible:shadow-focus touch:h-10 touch:w-10" @click="target = null"><UiCloseIcon /></button>
         </div>
         <div v-else class="relative mt-0.5">
@@ -88,7 +88,7 @@ useFocusTrap(panel, () => emit('close'))
           />
           <ul v-if="results.length" class="absolute z-10 mt-1 w-full rounded-ctlSm border border-line bg-surface shadow-popover">
             <li v-for="p in results" :key="p.id" class="cursor-pointer px-2 py-1.5 text-[13px] text-ink-700 hover:bg-surface-subtle" @click="selectTarget(p)">
-              {{ p.first_name }} {{ p.last_name }}
+              <span class="pii">{{ p.first_name }} {{ p.last_name }}</span>
             </li>
           </ul>
         </div>

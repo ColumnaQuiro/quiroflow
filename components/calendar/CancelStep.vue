@@ -312,7 +312,7 @@ async function confirmCancel() {
     <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
       <div class="flex items-center gap-3 rounded-card border border-line bg-surface-subtle px-3.5 py-3">
         <div class="flex min-w-0 flex-1 flex-col">
-          <span class="truncate text-[15px] font-semibold text-ink-900">{{ nameOf(appointment.patients) }}</span>
+          <span class="truncate text-[15px] font-semibold text-ink-900"><span class="pii">{{ nameOf(appointment.patients) }}</span></span>
           <span class="text-[12.5px] text-ink-muted">
             {{ formatWeekdayDate(appointment.starts_at) }} · <span class="tabular-nums">{{ formatTime(appointment.starts_at) }}–{{ formatTime(appointment.ends_at) }}</span>
             <template v-if="appointment.appointment_types"> · {{ appointment.appointment_types.name }}</template>

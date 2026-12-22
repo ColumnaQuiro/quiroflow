@@ -413,12 +413,12 @@ const selectCls = 'h-8 rounded-ctl border border-line-control bg-surface px-2 te
                   <span v-if="r.date === today" class="ml-1.5 rounded-full bg-info-bg px-1.5 py-0.5 text-[11px] font-medium text-info-text">{{ t('Today', 'Hoy') }}</span>
                 </td>
                 <td class="px-3 py-2 text-[13px]">
-                  <NuxtLink :to="`/patients/${r.id}`" class="font-normal text-ink-900 hover:text-brand-text" data-cy="birthday-patient">{{ r.name }}</NuxtLink>
+                  <NuxtLink :to="`/patients/${r.id}`" class="font-normal text-ink-900 hover:text-brand-text" data-cy="birthday-patient"><span class="pii">{{ r.name }}</span></NuxtLink>
                 </td>
                 <td :class="td" class="tabular-nums" data-cy="birthday-turns">{{ r.turns }}</td>
                 <td :class="td" class="tabular-nums">
                   <UiSkeleton v-if="detailsLoading && !visits.has(r.id)" class="h-3.5 w-24 rounded-ctlSm" />
-                  <template v-else>{{ r.phone || '–' }}</template>
+                  <template v-else><span class="pii">{{ r.phone || '–' }}</span></template>
                 </td>
                 <td :class="td" class="tabular-nums text-ink-muted">
                   <UiSkeleton v-if="detailsLoading && !visits.has(r.id)" class="h-3.5 w-20 rounded-ctlSm" />

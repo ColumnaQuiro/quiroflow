@@ -22,13 +22,14 @@ function selectClinic(id: string) {
 // more horizontal room" toggle, same spirit as the calendar's Display
 // toggles, so it doesn't need to sync across devices.
 const collapsedPref = ref(false)
-// The calendar's "Expand" folds the sidebar too, on that page only and only
-// where the sidebar is a column (lg up; below it is a drawer that opens over
-// the page). Elsewhere it is back to the person's own choice.
-const { wide: calendarWide, setWide: setCalendarWide } = useCalendarWide()
-const isDesktop = useMediaQuery('(min-width: 1024px)')
-const foldedForCalendar = computed(() => calendarWide.value && isDesktop.value && (route.path === '/calendar' || route.path.startsWith('/calendar/')))
-const collapsed = computed(() => collapsedPref.value || foldedForCalendar.value)
+// The calendar's months stand at the left of its grid (useCalendarMonths), so
+// there the sidebar folds to its icons to make room. Its button at the bottom
+// opens it again on the calendar alone, and that is remembered apart: on
+// every other page it is the person's own choice. No check of the screen's
+// width: the sidebar only shows from lg up, and so do the months.
+const { months: calendarMonths, navOpen: calendarNavOpen, setNavOpen: setCalendarNavOpen } = useCalendarMonths()
+const besideMonths = computed(() => calendarMonths.value > 0 && (route.path === '/calendar' || route.path.startsWith('/calendar/')))
+const collapsed = computed(() => (besideMonths.value ? !calendarNavOpen.value : collapsedPref.value))
 // Server-rendered links work before hydration; the buttons here (collapse,
 // group headings, clinic switcher) do not, so this says when they will.
 const hydrated = ref(false)
@@ -42,12 +43,11 @@ onMounted(() => {
   }
 })
 function toggleCollapsed() {
-  // Folded by the calendar's "Expand": opening the sidebar here undoes that,
-  // rather than flipping a preference the page would go on overriding.
-  if (foldedForCalendar.value) {
-    setCalendarWide(false)
-    collapsedPref.value = false
-  } else collapsedPref.value = !collapsedPref.value
+  if (besideMonths.value) {
+    setCalendarNavOpen(!calendarNavOpen.value)
+    return
+  }
+  collapsedPref.value = !collapsedPref.value
   localStorage.setItem('quiroflow-sidebar-collapsed', collapsedPref.value ? '1' : '0')
 }
 

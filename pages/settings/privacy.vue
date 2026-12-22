@@ -269,7 +269,7 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
               <p v-else-if="!due.length" :class="[row, hint]">{{ t('None. Nothing is past its period.', 'Ninguna. Nada ha pasado el plazo.') }}</p>
               <div v-for="r in loading ? [] : due" :key="r.patient_id" :class="row" class="!flex-nowrap max-sm:!flex-wrap" data-cy="retention-row" :data-id="r.patient_id">
                 <input v-model="selected" type="checkbox" :value="r.patient_id" :aria-label="fullNameOf(r)" class="h-4 w-4 shrink-0 accent-ink-900" data-cy="retention-select" />
-                <NuxtLink :to="`/patients/${r.patient_id}`" class="w-[190px] shrink-0 truncate text-[14.5px] text-ink-900 hover:underline max-sm:w-auto">{{ fullNameOf(r) }}</NuxtLink>
+                <NuxtLink :to="`/patients/${r.patient_id}`" class="w-[190px] shrink-0 truncate text-[14.5px] text-ink-900 hover:underline max-sm:w-auto"><span class="pii">{{ fullNameOf(r) }}</span></NuxtLink>
                 <span class="w-[160px] shrink-0" :class="hint">{{ t(`Last ${day(r.last_activity)}`, `Última vez ${day(r.last_activity)}`) }}</span>
                 <span class="min-w-0 flex-1 truncate" :class="hint">{{ holds(r) }}</span>
                 <span class="w-[100px] shrink-0" :class="hint">{{ facturasWord(r.facturas) }}</span>

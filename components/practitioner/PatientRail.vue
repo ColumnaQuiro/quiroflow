@@ -234,7 +234,7 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
           <template v-else>{{ initials }}</template>
         </span>
         <div class="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 class="break-words text-[16px] font-semibold leading-tight tracking-[-.01em] text-ink-900" data-cy="rail-name">{{ fullName }}</h2>
+          <h2 class="break-words text-[16px] font-semibold leading-tight tracking-[-.01em] text-ink-900" data-cy="rail-name"><span class="pii">{{ fullName }}</span></h2>
           <p v-if="meta" class="truncate text-[13px] text-ink-muted2 tabular-nums">{{ meta }}</p>
         </div>
         <button

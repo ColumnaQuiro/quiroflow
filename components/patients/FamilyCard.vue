@@ -166,7 +166,7 @@ async function remove(link: Link) {
       <li v-for="l in links" :key="l.id" data-cy="family-link">
        <div class="flex items-center gap-2 text-[13.5px]">
         <span class="w-24 shrink-0 text-[12px] text-ink-muted2">{{ relationLabel(l.relation, l.related?.gender, t) }}</span>
-        <NuxtLink :to="`/patients/${l.related_patient_id}`" class="min-w-0 flex-1 truncate text-brand-text hover:underline">{{ nameOf(l.related) }}</NuxtLink>
+        <NuxtLink :to="`/patients/${l.related_patient_id}`" class="min-w-0 flex-1 truncate text-brand-text hover:underline"><span class="pii">{{ nameOf(l.related) }}</span></NuxtLink>
         <span v-if="patientAge(l.related?.date_of_birth) !== null" class="shrink-0 text-[12px] text-ink-muted">{{ t(`${patientAge(l.related?.date_of_birth)} years`, `${patientAge(l.related?.date_of_birth)} años`) }}</span>
         <button
           v-if="can('patients_edit')"
@@ -203,7 +203,7 @@ async function remove(link: Link) {
 
     <form v-if="adding" class="mt-3 space-y-2 border-t border-line-divider pt-3" data-cy="family-form" @submit.prevent="add">
       <div v-if="picked" class="flex items-center gap-2 text-[13.5px]">
-        <span class="min-w-0 flex-1 truncate text-ink-900">{{ nameOf(picked) }}</span>
+        <span class="min-w-0 flex-1 truncate text-ink-900"><span class="pii">{{ nameOf(picked) }}</span></span>
         <button type="button" class="text-[12px] text-ink-muted hover:underline" @click="picked = null">{{ t('Change', 'Cambiar') }}</button>
       </div>
       <div v-else class="relative">
@@ -220,7 +220,7 @@ async function remove(link: Link) {
         />
         <ul v-if="results.length" class="absolute z-10 mt-1 w-full rounded-ctl border border-line bg-surface py-1 shadow-popover">
           <li v-for="p in results" :key="p.id">
-            <button type="button" class="block w-full px-3 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" data-cy="family-result" @click="picked = p; results = []">{{ nameOf(p) }}</button>
+            <button type="button" class="block w-full px-3 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" data-cy="family-result" @click="picked = p; results = []"><span class="pii">{{ nameOf(p) }}</span></button>
           </li>
         </ul>
       </div>

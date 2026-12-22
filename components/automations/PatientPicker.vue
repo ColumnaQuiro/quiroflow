@@ -66,7 +66,7 @@ function remove(id: string) {
       />
       <ul v-if="results.length" class="absolute left-0 right-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-ctl border border-line bg-surface py-1 shadow-popover" role="listbox">
         <li v-for="p in results" :key="p.id">
-          <button type="button" class="w-full px-3 py-2 text-left text-[13px] text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="segment-patients-result" @click="add(p)">{{ fullName(p) }}</button>
+          <button type="button" class="w-full px-3 py-2 text-left text-[13px] text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="segment-patients-result" @click="add(p)"><span class="pii">{{ fullName(p) }}</span></button>
         </li>
       </ul>
     </div>

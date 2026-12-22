@@ -191,6 +191,8 @@ describe('Growth in the shared Inbox', () => {
         cy.contains('AI paused').should('be.visible')
       })
       cy.get('[data-test="lead-composer"]').should('be.visible')
+      // The banner changes on the click; the toast is what says it saved.
+      cy.contains("You have taken over. The AI won't reply here until someone hands it back.").should('be.visible')
 
       // Persisted, and it records WHO -- two people on one escalated thread
       // is the failure the control exists to prevent.
@@ -204,6 +206,7 @@ describe('Growth in the shared Inbox', () => {
 
       cy.get('[data-test="hand-back"]').click()
       cy.contains('AI is handling this conversation').should('be.visible')
+      cy.contains('Handed back to the AI.').should('be.visible')
       cy.task('db:leadAiState', { id: leadId }).should((row) => {
         expect((row as { ai_state: string }).ai_state).to.eq('handling')
         expect((row as { ai_taken_over_by: string | null }).ai_taken_over_by, 'cleared on hand back').to.eq(null)
@@ -782,6 +785,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
       // Handed back: the AI's again.
       cy.get('[data-test="ai-banner"] [data-test="hand-back"]').click()
       cy.get('[data-test="ai-banner"][data-state="handling"]').should('be.visible')
+      cy.contains('Handed back to the AI.').should('be.visible')
       cy.task('db:leadAiState', { id: leadId }).should((row) => {
         expect((row as { ai_state: string }).ai_state).to.eq('handling')
       })
@@ -796,6 +800,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.get('[data-test="ai-banner"] [data-test="mark-handled"]').click()
       cy.get('[data-test="ai-banner"]').should('not.exist')
       cy.contains('[data-test="lead-row"]', 'Dealt With Lead').should('not.contain', 'Needs a person')
+      cy.contains('Marked as handled.').should('be.visible')
       cy.task('db:leadAiState', { id: leadId }).should((row) => {
         expect((row as { ai_state: string }).ai_state).to.eq('none')
       })
@@ -893,6 +898,8 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.get('[data-test="ai-banner"][data-state="handling"] [data-test="take-over"]').click()
       cy.get('[data-test="ai-banner"][data-state="paused"]').should('be.visible').and('contain', 'took over')
       cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').find('[data-cy=inbox-row-ai-paused]').should('be.visible')
+      // The banner changes on the click; the toast is what says it saved.
+      cy.contains("You have taken over. The AI won't reply here until someone hands it back.").should('be.visible')
       cy.task('db:patientAiPausedBy', { patientId: patient.id }).should('not.be.null')
 
       // Still paused after a reload: it is the database's, not the page's.
@@ -900,6 +907,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').click()
       cy.get('[data-test="ai-banner"][data-state="paused"] [data-test="hand-back"]').click()
       cy.get('[data-test="ai-banner"][data-state="handling"]').should('be.visible')
+      cy.contains('Handed back to the AI.').should('be.visible')
       cy.task('db:patientAiPausedBy', { patientId: patient.id }).should('be.null')
     })
   })
@@ -911,6 +919,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.contains('[data-cy=inbox-row]', 'Paciente Sin IA').click()
       cy.get('[data-test="ai-banner"][data-state="none"] [data-test="take-over"]').click()
       cy.get('[data-test="ai-banner"][data-state="paused"]').should('be.visible')
+      cy.contains("You have taken over. The AI won't reply here until someone hands it back.").should('be.visible')
       cy.task('db:patientAiPausedBy', { patientId: patient.id }).should('not.be.null')
     })
   })

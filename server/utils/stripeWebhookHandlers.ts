@@ -358,70 +358,92 @@ export async function handleStripeEvent(
       await recordAppVisitPayment(supabase, accountId, intent, origin)
       return
     }
-    const invoiceId = intent.metadata?.invoice_id
-    if (invoiceId) {
-      const { data: existingPayment } = await supabase
-        .from('payments')
-        .select('id')
-        .eq('stripe_payment_intent_id', intent.id)
-        .eq('account_id', accountId)
-        .maybeSingle()
-      if (!existingPayment) {
-        // Read the invoice BEFORE inserting: a payment names its own patient
-        // since 0170, and this branch starts from nothing but an invoice id.
-        // Only one of THIS account's: the id comes from the event's metadata,
-        // and on the legacy per-clinic route the clinic itself holds the
-        // signing secret, so it can sign any event it likes. Read by id
-        // alone, an invoice of another clinic was marked paid by one.
-        const { data: invoice } = await supabase
-          .from('invoices')
-          .select('total_cents, patient_id')
-          .eq('id', invoiceId)
-          .eq('account_id', accountId)
-          .maybeSingle()
-        if (!invoice) return
-
-        const { data: payment } = await supabase
-          .from('payments')
-          .insert({
-            account_id: accountId,
-            patient_id: invoice.patient_id,
-            invoice_id: invoiceId,
-            amount_cents: intent.amount_received,
-            method: 'card',
-            stripe_payment_intent_id: intent.id,
-            purpose: 'visit',
-          })
-          .select('id')
-          .single()
-        if (payment) {
-          await issueFacturaServer(supabase, {
-            accountId,
-            patientId: invoice.patient_id,
-            paymentId: payment.id,
-            amountCents: intent.amount_received,
-            purpose: 'visit',
-          })
-        }
-        const { data: payments } = await supabase.from('payments').select('amount_cents').eq('invoice_id', invoiceId).eq('account_id', accountId)
-        const paidCents = (payments ?? []).reduce((sum, p) => sum + p.amount_cents, 0)
-        if (paidCents >= invoice.total_cents) {
-          await supabase.from('invoices').update({ status: 'paid' }).eq('id', invoiceId).eq('account_id', accountId)
-        }
-        // Paid by the patient from the app or the portal ("Pagar"): tell the
-        // clinic, as nobody at the desk took this money.
-        if (payment && intent.metadata?.source === 'patient_pay' && invoice.patient_id) {
-          const { data: who } = await supabase.from('patients').select('first_name, last_name').eq('id', invoice.patient_id).eq('account_id', accountId).maybeSingle()
-          const name = who ? `${who.first_name} ${who.last_name ?? ''}`.trim() : 'Un paciente'
-          await pushPatientAction(supabase, {
-            patientId: invoice.patient_id,
-            title: 'Pago online recibido',
-            body: `${name} · ${formatMoney(intent.amount_received, { currency: stripeMoneyCurrency(intent.currency) })}`,
-          })
-        }
-      }
-    }
+    // A card paid against a receipt: online booking, the patient's own
+    // "Pagar", a payment link, or Tap to Pay at the clinic (source 'terminal').
+    if (intent.metadata?.invoice_id) await recordInvoiceCardPayment(supabase, accountId, intent)
   }
+}
+
+// A card payment against one of the clinic's receipts, recorded once: the
+// payment (keyed by its PaymentIntent, so the webhook and Tap to Pay's own
+// "record" call -- whichever comes first -- write it once), its factura, and
+// the receipt marked paid once covered. Returns the payment's id, also when
+// it was already recorded; null when the intent names no receipt of this
+// account.
+//
+// `createdBy`: the team member who took it, for Tap to Pay; a payment the
+// patient made online has none.
+export async function recordInvoiceCardPayment(
+  supabase: SupabaseClient<Database>,
+  accountId: string,
+  intent: Stripe.PaymentIntent,
+  createdBy: string | null = null,
+): Promise<{ paymentId: string; invoiceId: string } | null> {
+  const invoiceId = intent.metadata?.invoice_id
+  if (!invoiceId) return null
+  const findExisting = async () =>
+    (await supabase.from('payments').select('id').eq('stripe_payment_intent_id', intent.id).eq('account_id', accountId).maybeSingle()).data
+  const existingPayment = await findExisting()
+  if (existingPayment) return { paymentId: existingPayment.id, invoiceId }
+
+  // Read the invoice BEFORE inserting: a payment names its own patient
+  // since 0170, and this branch starts from nothing but an invoice id.
+  // Only one of THIS account's: the id comes from the event's metadata,
+  // and on the legacy per-clinic route the clinic itself holds the
+  // signing secret, so it can sign any event it likes. Read by id
+  // alone, an invoice of another clinic was marked paid by one.
+  const { data: invoice } = await supabase
+    .from('invoices')
+    .select('total_cents, patient_id')
+    .eq('id', invoiceId)
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!invoice) return null
+
+  const { data: payment } = await supabase
+    .from('payments')
+    .insert({
+      account_id: accountId,
+      patient_id: invoice.patient_id,
+      invoice_id: invoiceId,
+      amount_cents: intent.amount_received,
+      method: 'card',
+      stripe_payment_intent_id: intent.id,
+      purpose: 'visit',
+      created_by: createdBy,
+    })
+    .select('id')
+    .single()
+  // Not inserted: the other path got there between the read above and this
+  // insert (the unique index on stripe_payment_intent_id refused the second).
+  if (!payment) {
+    const raced = await findExisting()
+    return raced ? { paymentId: raced.id, invoiceId } : null
+  }
+  await issueFacturaServer(supabase, {
+    accountId,
+    patientId: invoice.patient_id,
+    paymentId: payment.id,
+    amountCents: intent.amount_received,
+    purpose: 'visit',
+  })
+  const { data: payments } = await supabase.from('payments').select('amount_cents').eq('invoice_id', invoiceId).eq('account_id', accountId)
+  const paidCents = (payments ?? []).reduce((sum, p) => sum + p.amount_cents, 0)
+  if (paidCents >= invoice.total_cents) {
+    await supabase.from('invoices').update({ status: 'paid' }).eq('id', invoiceId).eq('account_id', accountId)
+  }
+  // Paid by the patient from the app or the portal ("Pagar"): tell the
+  // clinic, as nobody at the desk took this money.
+  if (intent.metadata?.source === 'patient_pay' && invoice.patient_id) {
+    const { data: who } = await supabase.from('patients').select('first_name, last_name').eq('id', invoice.patient_id).eq('account_id', accountId).maybeSingle()
+    const name = who ? `${who.first_name} ${who.last_name ?? ''}`.trim() : 'Un paciente'
+    await pushPatientAction(supabase, {
+      patientId: invoice.patient_id,
+      title: 'Pago online recibido',
+      body: `${name} · ${formatMoney(intent.amount_received, { currency: stripeMoneyCurrency(intent.currency) })}`,
+    })
+  }
+  return { paymentId: payment.id, invoiceId }
 }
 
 async function giftVoucherPaid(supabase: SupabaseClient<Database>, accountId: string, intent: Stripe.PaymentIntent, origin: string) {

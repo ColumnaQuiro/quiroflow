@@ -683,6 +683,35 @@ export type Database = {
           },
         ]
       }
+      platform_payment_fees: {
+        Row: {
+          account_id: string
+          in_person_bps: number
+          in_person_fixed_cents: number
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          in_person_bps?: number
+          in_person_fixed_cents?: number
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          in_person_bps?: number
+          in_person_fixed_cents?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_payment_fees_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_status: {
         Row: {
           key: string
@@ -700,6 +729,61 @@ export type Database = {
           value?: Json
         }
         Relationships: []
+      }
+      stripe_terminal_locations: {
+        Row: {
+          account_id: string
+          clinic_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          livemode: boolean
+          location_id: string
+          stripe_account: string
+        }
+        Insert: {
+          account_id: string
+          clinic_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          livemode: boolean
+          location_id: string
+          stripe_account: string
+        }
+        Update: {
+          account_id?: string
+          clinic_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          livemode?: boolean
+          location_id?: string
+          stripe_account?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stripe_terminal_locations_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stripe_terminal_locations_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: true
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stripe_terminal_locations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       third_parties: {
         Row: {

@@ -922,6 +922,40 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     return purchase.id
   }
 
+  // A receipt just covered: the visit happened. Shared by recordPayment and a
+  // card taken by Tap to Pay, which the server records (finishCardTaken).
+  async function afterSettled(invoiceId: string) {
+    // Recording full payment implies the visit happened -- mirrors PracticeHub's
+    // "Process" button, which finalizes the invoice and completes the visit
+    // in one action rather than requiring a separate status change.
+    // Paying a visit that was already finished does not complete it again,
+    // so 'appointment.completed' is not fired a second time.
+    const { completedNow } = await completeUnlessAhead()
+    ctx.onCompleted?.()
+    fire('invoice.paid', { patientId: patientId(), appointmentId: appointmentId(), invoiceId })
+    if (completedNow) fire('appointment.completed', { patientId: patientId(), appointmentId: appointmentId() })
+
+    const { data: patient } = await supabase.from('patients').select('invoice_email_enabled, email').eq('id', patientId()).maybeSingle()
+    if (patient?.invoice_email_enabled && patient.email) {
+      // Best-effort -- a failed auto-send shouldn't block having just
+      // completed the visit and taken payment.
+      useStaffFetch(`/api/invoices/${invoiceId}/send`, { method: 'POST' }).catch(() => {})
+    }
+  }
+
+  /**
+   * After a card taken by Tap to Pay (mobile/composables/useTapToPay.ts): the
+   * server has already recorded the payment and its factura, so what is left
+   * is what recordPayment does once the receipt is covered, and the reload.
+   */
+  async function finishCardTaken() {
+    if (!invoice.value) return
+    error.value = ''
+    if (await settleInvoiceIfCovered(supabase, invoice.value.id)) await afterSettled(invoice.value.id)
+    await loadInvoice()
+    await refreshSummary()
+  }
+
   async function recordPayment() {
     if (!invoice.value) return
     error.value = ''
@@ -996,24 +1030,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
 
     // Decided from the database, not from the totals this screen loaded when it
     // opened -- see utils/settleInvoice.
-    if (await settleInvoiceIfCovered(supabase, invoice.value.id)) {
-      // Recording full payment implies the visit happened -- mirrors PracticeHub's
-      // "Process" button, which finalizes the invoice and completes the visit
-      // in one action rather than requiring a separate status change.
-      // Paying a visit that was already finished does not complete it again,
-      // so 'appointment.completed' is not fired a second time.
-      const { completedNow } = await completeUnlessAhead()
-      ctx.onCompleted?.()
-      fire('invoice.paid', { patientId: patientId(), appointmentId: appointmentId(), invoiceId: invoice.value.id })
-      if (completedNow) fire('appointment.completed', { patientId: patientId(), appointmentId: appointmentId() })
-
-      const { data: patient } = await supabase.from('patients').select('invoice_email_enabled, email').eq('id', patientId()).maybeSingle()
-      if (patient?.invoice_email_enabled && patient.email) {
-        // Best-effort -- a failed auto-send shouldn't block having just
-        // completed the visit and taken payment.
-        useStaffFetch(`/api/invoices/${invoice.value.id}/send`, { method: 'POST' }).catch(() => {})
-      }
-    }
+    if (await settleInvoiceIfCovered(supabase, invoice.value.id)) await afterSettled(invoice.value.id)
 
     saving.value = false
     await loadInvoice()
@@ -1089,6 +1106,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     sellBonoForVisit,
     sellNextBono,
     recordPayment,
+    finishCardTaken,
     afterThirdPartyChange,
   }
 }

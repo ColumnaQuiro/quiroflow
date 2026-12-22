@@ -46,3 +46,12 @@
 # ignore; the library is kept whole in case it reads its model reflectively.
 -dontwarn com.google.gson.annotations.SerializedName
 -keep class com.outsystems.plugins.barcode.** { *; }
+
+# Stripe Terminal (Tap to Pay, @capacitor-community/stripe-terminal): the SDK
+# runs part of itself in a separate process and serialises its own types
+# across it. Kept whole rather than trusting its consumer rules, after what
+# R8 full mode did to Capacitor above; a crash here would only show on a
+# release build, on a device, at the moment a patient is paying.
+-keep class com.stripe.stripeterminal.** { *; }
+-keep class com.stripe.core.** { *; }
+-dontwarn com.stripe.**

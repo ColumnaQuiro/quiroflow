@@ -21,7 +21,7 @@
   "mobile/pages/book.vue": 709,
   "mobile/pages/calendar/[id].vue": 750,
   "mobile/pages/calendar/index.vue": 1836,
-  "mobile/pages/cash.vue": 614,
+  "mobile/pages/cash.vue": 612,
   "mobile/pages/my-day.vue": 791,
   "mobile/pages/patients/[id].vue": 770,
   "pages/account.vue": 753,
@@ -35,7 +35,7 @@
   "pages/patients/index.vue": 1740,
   "pages/practitioner.vue": 821,
   "pages/recalls.vue": 1191,
-  "pages/reports/leads.vue": 676,
+  "pages/reports/leads.vue": 675,
   "pages/settings/activity.vue": 886,
   "pages/settings/appointment-types/[id].vue": 1461,
   "pages/settings/education/[id].vue": 665,
@@ -46,5 +46,5 @@
   "pages/settings/packages.vue": 655,
   "pages/settings/team/[id].vue": 815,
   "pages/settings/verifactu.vue": 827,
-  "pages/subscription.vue": 999
+  "pages/subscription.vue": 996
 }

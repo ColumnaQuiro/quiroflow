@@ -1,5 +1,6 @@
 import type { ShallowRef } from 'vue'
-import type { Tables } from '~/types/database.types'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database, Tables } from '~/types/database.types'
 import type { ImportJobStepResult, ImportSource, PracticeHubLocationResult } from '~/utils/importJobReport'
 
 // The newest server-side import job (import_jobs) for this clinic, per source,
@@ -104,7 +105,7 @@ export function useImportJob(source: ImportSource, onFinished?: () => unknown): 
  * step found, each with the clinic it was put in. Settings › Import shows
  * them so each can be moved to another clinic.
  */
-export async function readPracticeHubLocations(supabase: ReturnType<typeof useSupabaseClient>, accountId: string): Promise<PracticeHubLocationResult[]> {
+export async function readPracticeHubLocations(supabase: SupabaseClient<Database>, accountId: string): Promise<PracticeHubLocationResult[]> {
   const { data } = await supabase
     .from('import_jobs')
     .select('results')

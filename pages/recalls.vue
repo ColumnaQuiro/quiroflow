@@ -957,7 +957,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                 <div class="min-w-0">
                   <!-- Wraps rather than truncates: a cut-off surname is the one
                        thing the front desk needs to read before ringing. -->
-                  <NuxtLink :to="`/patients/${r.patient_id}`" class="block break-words text-[13.5px] leading-snug text-ink-900 hover:underline">{{ fullName(r) }}</NuxtLink>
+                  <NuxtLink :to="`/patients/${r.patient_id}`" class="block break-words text-[13.5px] leading-snug text-ink-900 hover:underline"><span class="pii">{{ fullName(r) }}</span></NuxtLink>
                   <p v-if="subParts(r).length" class="mt-0.5 text-[12px] leading-snug text-ink-muted">
                     <template v-for="(part, i) in subParts(r)" :key="i">
                       <span v-if="i > 0" aria-hidden="true"> · </span>
@@ -1074,7 +1074,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
             <div v-for="p in parked" v-else :key="p.patient_id!" data-cy="parked-row" class="flex flex-wrap items-center gap-3 border-b border-line-row px-1 py-3">
               <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[11.5px] font-medium text-ink-600" aria-hidden="true">{{ initials(p) }}</span>
               <div class="min-w-0 flex-1">
-                <NuxtLink :to="`/patients/${p.patient_id}`" class="block break-words text-[13.5px] leading-snug text-ink-900 hover:underline">{{ fullName(p) }}</NuxtLink>
+                <NuxtLink :to="`/patients/${p.patient_id}`" class="block break-words text-[13.5px] leading-snug text-ink-900 hover:underline"><span class="pii">{{ fullName(p) }}</span></NuxtLink>
                 <span class="text-[12px] text-ink-muted">{{ t('Last visit', 'Última visita') }} {{ longDate(p.last_appointment_at) }} · {{ practitionerName(p.default_practitioner_id) }}</span>
               </div>
               <span class="text-[13px] text-ink-700" data-cy="parked-when">

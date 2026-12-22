@@ -1,12 +1,11 @@
 <script setup lang="ts">
 // Relative, not ~/: mobile/ imports this directory too.
-import { calendarBlockColors } from '../../utils/calendarPalette'
+import { markedDayStyle, monthDayKey as key, monthDayNumber as dayNumber, type PatientMonth } from '../../utils/calendarMonths'
 import type { MonthStripClose } from '../../utils/calendarList'
 
-// The month as one row over the grid, shown while the calendar is expanded
-// (useCalendarWide). A row and not the little month square beside the grid:
-// that took a column's width, which is exactly what the week's room columns
-// are short of. It is 44px of height instead.
+// The month as one row over the grid, where the months are not at its left
+// (useCalendarMonths: a screen under 1024px, or someone who hid them to give
+// the week's room columns that width). It is 44px of height instead.
 //
 // The days of the week on screen are banded. Hovering a visit marks the days
 // that patient comes this month, each in its visit's appointment-type colour
@@ -32,21 +31,16 @@ const props = withDefaults(defineProps<{
   patientName: string | null
   /** Whether the marked patient's visits have arrived. */
   markedState: 'ready' | 'loading' | 'failed'
-  /** Of the month's visits for the marked patient, those still ahead of now. */
-  remaining?: number
-  /** All of the month's visits for the marked patient. */
-  total?: number
+  /** The marked patient's visits of the month, counted. */
+  counts?: PatientMonth[]
   /** The calendar's privacy mode: the name is blurred as on the blocks. */
   privacy?: boolean
   /** How the cash closed on each day of the week on screen, by date key. */
   closes?: Map<string, MonthStripClose>
-}>(), { privacy: false, remaining: 0, total: 0, closes: () => new Map() })
+}>(), { privacy: false, counts: () => [], closes: () => new Map() })
 const emit = defineEmits<{ pick: [day: Date]; shift: [months: -1 | 1] }>()
 
 const t = useT()
-
-const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-const dayNumber = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)
 
 // The close in words, for the day's accessible name and its tooltip.
 const CLOSE_WORDS: Record<MonthStripClose, () => string> = {
@@ -86,39 +80,14 @@ const days = computed(() => {
       past: n < today,
       onScreen: n >= from && n <= to,
       marked: props.marked.has(key(d)),
-      markStyle: markStyle(props.marked.get(key(d)) ?? null, n < today),
+      markStyle: markedDayStyle(props.marked.get(key(d)) ?? null, n < today),
       label: d.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'long' }),
     }
   })
 })
 
-// A marked day in its type's colour, as the grid paints the visit: solid
-// ahead of today with the text the block would use on it, a pale tint of it
-// before today. No usable colour: the brand classes in the template.
-function markStyle(color: string | null, past: boolean): Record<string, string> | null {
-  const c = calendarBlockColors(color)
-  if (!c) return null
-  if (past) return { background: `color-mix(in srgb, ${c.fill} 32%, rgb(var(--color-surface)))`, color: 'rgb(var(--color-ink-900))' }
-  // The text colour goes through a variable (as AppointmentBlock's --appt-on),
-  // read by the class in the template.
-  return { background: c.fill, '--mark-on': c.text }
-}
-
-// "Faltan 2 citas en dic": the visits still ahead this month. A month that is
-// already over has none left, so it says how many it had instead.
-const monthOver = computed(() => days.value.every((d) => d.past))
-const summary = computed(() => {
-  if (props.markedState === 'loading') return t('Looking up their visits…', 'Buscando sus citas…')
-  if (props.markedState === 'failed') return t('Could not load their visits', 'No se han podido cargar sus citas')
-  const m = monthLabel.value
-  if (monthOver.value) {
-    const n = props.total
-    return t(`${n} ${n === 1 ? 'visit' : 'visits'} in ${m}`, `${n} ${n === 1 ? 'cita' : 'citas'} en ${m}`)
-  }
-  const n = props.remaining
-  if (n === 0) return t(`No visits left in ${m}`, `No le quedan citas en ${m}`)
-  return t(`${n} ${n === 1 ? 'visit' : 'visits'} left in ${m}`, `${n === 1 ? 'Falta' : 'Faltan'} ${n} ${n === 1 ? 'cita' : 'citas'} en ${m}`)
-})
+const patientSummary = usePatientMonthsSummary()
+const summary = computed(() => patientSummary(props.counts, props.markedState))
 </script>
 
 <template>

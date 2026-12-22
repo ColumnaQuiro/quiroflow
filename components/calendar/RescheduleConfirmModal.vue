@@ -132,7 +132,7 @@ const fieldId = useId()
       </div>
 
       <div class="mt-4 space-y-1 text-[13px]">
-        <p><span class="font-normal text-ink-900">{{ t('Patient:', 'Paciente:') }}</span> {{ patientName }}</p>
+        <p><span class="font-normal text-ink-900">{{ t('Patient:', 'Paciente:') }}</span> <span class="pii">{{ patientName }}</span></p>
         <p><span class="font-normal text-ink-900">{{ t('Booked for:', 'Reservada para:') }}</span> {{ formatFullDate(origStartsAt) }}</p>
         <p v-if="appointmentTypeName"><span class="font-normal text-ink-900">{{ t('Type:', 'Tipo:') }}</span> {{ appointmentTypeName }}</p>
       </div>

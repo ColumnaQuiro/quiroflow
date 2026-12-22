@@ -1877,7 +1877,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <ul class="mt-1 max-h-64 overflow-y-auto">
             <li v-for="p in filteredComposePatients" :key="p.id">
               <button type="button" class="flex min-h-9 touch:min-h-11 w-full items-center rounded-ctlSm px-2.5 text-left text-[14px] text-ink-700 hover:bg-surface-subtle" @click="startConversationWith(p)">
-                {{ p.first_name }} {{ p.last_name ?? '' }}
+                <span class="pii">{{ p.first_name }} {{ p.last_name ?? '' }}</span>
               </button>
             </li>
             <li v-if="filteredComposePatients.length === 0" class="px-2.5 py-2 text-[13px] text-ink-faint">{{ t('No matches', 'Sin coincidencias') }}</li>
@@ -2257,12 +2257,12 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             <svg width="8" height="13" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M7 1L1 6.5L7 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
           <div class="mr-2 flex min-w-0 flex-1 flex-col gap-0.5">
-            <p class="truncate text-[15px] font-semibold text-ink-900" data-cy="thread-name">{{ selected.name }}</p>
+            <p class="truncate text-[15px] font-semibold text-ink-900 pii" data-cy="thread-name">{{ selected.name }}</p>
             <p class="truncate text-[12.5px] tabular-nums text-ink-muted">
               <!-- Named from the channel itself: anything that was not
               WhatsApp used to be labelled "In-app", Instagram included. -->
               <span data-cy="thread-channel">{{ channelName(replyChannel) }}</span>
-              <template v-if="selected.phoneNumber"> · {{ selected.phoneNumber }}</template>
+              <template v-if="selected.phoneNumber"> · <span class="pii">{{ selected.phoneNumber }}</span></template>
               <template v-else-if="!selected.patientId && !ID_CHANNELS.has(replyChannel)"> · {{ t('No patient linked', 'Sin paciente vinculado') }}</template>
               <!-- What a reply is usually about: their next visit, or none. -->
               <span v-if="selected.patientId && nextVisitLoaded" :class="nextVisit ? '' : 'text-ink-900'" data-cy="thread-next-visit"> · {{ nextVisit ? `${t('Next', 'Próxima')}: ${nextVisitWhen(nextVisit.starts_at)}` : t('Nothing booked', 'Sin cita') }}</span>

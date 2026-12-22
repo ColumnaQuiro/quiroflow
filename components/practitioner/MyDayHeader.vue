@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Mi Día's one header row: the title, ‹ Hoy › and the day, then on the right
-// the viewer's clock, whose day it is (for roles that see everyone's), the
-// privacy eye and whatever the page adds at the end (the unsigned notes).
+// the viewer's clock, whose day it is (for roles that see everyone's) and
+// whatever the page adds at the end (the unsigned notes).
 // Quiet: ghost buttons, no borders, grey only on hover. Below lg it wraps.
 // With a visit open (`visitOpen`) it is the title and the day, and on the
 // right only what the visit needs (the #visit slot: Ver ficha and the button
@@ -17,7 +17,6 @@ const props = defineProps<{
   visitOpen?: boolean
 }>()
 const practitionerId = defineModel<string>('practitionerId', { required: true })
-const privacyMode = defineModel<boolean>('privacyMode', { required: true })
 const emit = defineEmits<{ prev: []; today: []; next: [] }>()
 const t = useT()
 const memberName = computed(() => props.teamMembers.find((m) => m.id === practitionerId.value)?.full_name ?? '')
@@ -58,22 +57,6 @@ const memberName = computed(() => props.teamMembers.find((m) => m.id === practit
           <path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" />
         </svg>
       </div>
-      <button
-        type="button"
-        class="flex h-9 w-9 items-center justify-center rounded-ctl touch:h-11 touch:w-11"
-        :class="privacyMode ? 'bg-brand-tint text-brand-text' : 'text-ink-600 hover:bg-surface-subtle'"
-        :aria-pressed="privacyMode"
-        :title="privacyMode ? t('Show names', 'Mostrar nombres') : t('Privacy: hide names', 'Privacidad: ocultar nombres')"
-        :aria-label="t('Privacy', 'Privacidad')"
-        data-cy="myday-privacy"
-        @click="privacyMode = !privacyMode"
-      >
-        <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-          <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" />
-          <circle cx="8" cy="8" r="2" />
-          <path v-if="privacyMode" d="M2.5 2.5l11 11" stroke-linecap="round" />
-        </svg>
-      </button>
       <slot />
     </div>
   </header>

@@ -351,7 +351,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
                 <td :class="td">
                   <!-- The ellipsis on the link, not the cell: a table cell ignores
                   max-width, so the name was clipped mid-letter instead. -->
-                  <NuxtLink :to="`/patients/${r.patient_id}?tab=billing`" class="block max-w-[220px] truncate hover:underline" :title="recipientOf(r) || undefined">{{ recipientOf(r) || '—' }}</NuxtLink>
+                  <NuxtLink :to="`/patients/${r.patient_id}?tab=billing`" class="block max-w-[220px] truncate hover:underline" :title="recipientOf(r) || undefined"><span class="pii">{{ recipientOf(r) || '—' }}</span></NuxtLink>
                 </td>
                 <td :class="td" class="tabular-nums">{{ nifOf(r) }}</td>
                 <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="tabular-nums">{{ formatMoney(r.tax_base_cents ?? r.amount_cents) }}</td>

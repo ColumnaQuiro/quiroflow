@@ -156,7 +156,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
           <ul class="mt-1.5 space-y-1">
             <li v-for="a in unprocessed" :key="a.appointmentId">
               <NuxtLink :to="`/patients/${a.patientId}?tab=billing`" class="underline hover:text-warning-accent" @click="emit('close')">
-                {{ new Date(a.startsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }} — {{ a.patientName }}
+                {{ new Date(a.startsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }} — <span class="pii">{{ a.patientName }}</span>
               </NuxtLink>
             </li>
           </ul>
@@ -171,7 +171,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
           <ul class="mt-1.5 space-y-1">
             <li v-for="a in unpaid" :key="a.appointmentId">
               <NuxtLink :to="`/patients/${a.patientId}?tab=billing`" class="underline hover:text-ink-900" @click="emit('close')">
-                {{ new Date(a.startsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }} — {{ a.patientName }}
+                {{ new Date(a.startsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }} — <span class="pii">{{ a.patientName }}</span>
               </NuxtLink>
             </li>
           </ul>

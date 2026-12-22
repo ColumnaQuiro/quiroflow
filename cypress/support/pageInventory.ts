@@ -218,6 +218,8 @@ export function sweepAuthenticatedPages(paths: string[]) {
     cy.visit(path)
     cy.location('pathname').should('eq', path)
     cy.location('search').should('not.eq', '?denied=1')
-    cy.contains('a', 'Dashboard').should('be.visible')
+    // By its link, not its words: beside the calendar's months the sidebar is
+    // folded to its icons.
+    cy.get('[data-cy=nav-item][data-to="/dashboard"]').should('be.visible')
   }
 }

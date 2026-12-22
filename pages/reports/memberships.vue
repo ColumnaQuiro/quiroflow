@@ -137,7 +137,7 @@ function membershipStatusLabel(status: string) {
             </tr>
             <tr v-for="m in loading ? [] : memberships" :key="m.id">
               <td class="px-4 py-2.5 text-ink-900">
-                <NuxtLink :to="`/patients/${m.patient_id}`" class="hover:text-brand-text">{{ patientName(m.patient_id) }}</NuxtLink>
+                <NuxtLink :to="`/patients/${m.patient_id}`" class="hover:text-brand-text"><span class="pii">{{ patientName(m.patient_id) }}</span></NuxtLink>
               </td>
               <td class="px-4 py-2.5 text-ink-muted2">{{ m.membership_name }}</td>
               <td class="px-4 py-2.5">

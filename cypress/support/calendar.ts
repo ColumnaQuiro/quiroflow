@@ -88,7 +88,7 @@ export function yesterday(): Date {
  */
 /**
  * Chooses an item from the calendar toolbar's "more" menu (Block time,
- * Unplanned absence, New class, Cash shift) and waits for what it opens.
+ * Unplanned absence, Print) and waits for what it opens.
  *
  * The menu closes as an item is chosen and the panel it opens is
  * lazy-loaded, so this cannot be clickUntil: a retry has to reopen the menu
@@ -107,6 +107,12 @@ export function chooseFromCalendarMore(item: string, until: string, attempt = 0)
     if (attempt >= 10) throw new Error(`"${item}" in the calendar's more menu never opened ${until}`)
     chooseFromCalendarMore(item, until, attempt + 1)
   })
+}
+
+/** The cash shift, from the cash icon's panel (the week's closes, in any week view). */
+export function openCashShift() {
+  cy.clickUntil('[data-cy=calendar-cash-toggle]', '[data-cy=list-week-panel]')
+  cy.clickUntil('[data-cy=list-week-open-cash]', '[role=dialog]:contains("Cash shift")')
 }
 
 /**

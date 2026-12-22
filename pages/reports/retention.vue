@@ -241,7 +241,7 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
             <tbody class="divide-y divide-line-divider">
               <tr v-for="p in shownPlans" :key="p.patient_id" data-cy="retention-plan-row">
                 <td class="px-3 py-2" data-pdf-skip><input type="checkbox" class="h-4 w-4 accent-brand" :checked="picked.has(p.patient_id)" :aria-label="t('Select', 'Seleccionar')" data-cy="retention-plan-pick" @change="togglePick(p.patient_id)" /></td>
-                <td class="px-3 py-2 text-[13px]"><NuxtLink :to="`/patients/${p.patient_id}`" class="font-normal text-ink-900 hover:text-brand-text">{{ fullNameOf(p) }}</NuxtLink></td>
+                <td class="px-3 py-2 text-[13px]"><NuxtLink :to="`/patients/${p.patient_id}`" class="font-normal text-ink-900 hover:text-brand-text"><span class="pii">{{ fullNameOf(p) }}</span></NuxtLink></td>
                 <td class="px-3 py-2 text-[13px] text-ink-700">{{ p.care_plan_name }}</td>
                 <td :class="td">{{ p.total_visits === null ? t(`${p.completed_in_plan} · no end`, `${p.completed_in_plan} · sin fin`) : `${p.completed_in_plan} / ${p.total_visits}` }}</td>
                 <td class="px-3 py-2 text-[13px] text-ink-muted">{{ when(p.last_appointment_at) }}</td>

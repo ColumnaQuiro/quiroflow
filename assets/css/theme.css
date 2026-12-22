@@ -369,6 +369,16 @@ html[data-theme='light'] {
   color-scheme: light;
 }
 
+/* Privacy mode (composables/useAppPrivacy): what identifies a patient carries
+   `.pii` and is blurred while the eye in the top bar is pressed. On paper it
+   prints as it is. */
+@media screen {
+  html[data-privacy] .pii {
+    filter: blur(4px);
+    user-select: none;
+  }
+}
+
 /* Skeleton loading placeholders (UiSkeleton.vue) -- a moving highlight
    sweeping across the base chip-bg color, same idea as LinkedIn/Slack-style
    loading states. Kept as a plain CSS animation rather than a Tailwind

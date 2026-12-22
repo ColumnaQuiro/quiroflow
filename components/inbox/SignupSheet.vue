@@ -204,7 +204,7 @@ const label = 'flex flex-col gap-1 text-[12.5px] text-ink-muted'
             @click="linkTo(c.id)"
           >
             <span class="flex min-w-0 flex-col">
-              <span class="truncate text-[14px] text-ink-900">{{ c.name }}</span>
+              <span class="truncate text-[14px] text-ink-900 pii">{{ c.name }}</span>
               <span class="text-[12px] text-ink-muted">{{ c.reason }}</span>
             </span>
             <span class="shrink-0 text-[13px] text-brand-text">{{ t('Link', 'Vincular') }}</span>

@@ -147,7 +147,7 @@ const finishLabel = computed(() => (viewRef.value?.signing || ending.value ? t('
       <!-- Who, when, and the two actions. -->
       <header class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-5 py-3">
         <div class="min-w-0">
-          <h1 class="truncate text-[16px] font-semibold text-ink-900" data-cy="video-staff-patient">{{ patientName }}</h1>
+          <h1 class="truncate text-[16px] font-semibold text-ink-900" data-cy="video-staff-patient"><span class="pii">{{ patientName }}</span></h1>
           <p class="text-[12.5px] text-ink-muted2">{{ visitMeta }} · {{ when }}</p>
         </div>
         <div class="ml-auto flex items-center gap-2">

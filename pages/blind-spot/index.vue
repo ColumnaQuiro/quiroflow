@@ -111,7 +111,7 @@ async function useWholeProduct() {
           <ul v-if="found.length" class="flex flex-col divide-y divide-line-row overflow-hidden rounded-card border border-line">
             <li v-for="p in found" :key="p.id">
               <button type="button" class="flex h-11 w-full items-center px-3.5 text-left text-[13.5px] text-ink-900 hover:bg-surface-subtle" @click="startFor(p.id)">
-                {{ fullNameOf(p) }}
+                <span class="pii">{{ fullNameOf(p) }}</span>
               </button>
             </li>
           </ul>

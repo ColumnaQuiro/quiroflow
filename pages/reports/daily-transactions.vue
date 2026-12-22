@@ -347,7 +347,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
               <td class="px-4 py-2.5 tabular-nums text-[12.5px] text-ink-muted2">{{ time(row.paid_at) }}</td>
               <td class="px-4 py-2.5 text-ink-900">
                 <NuxtLink :to="`/patients/${row.patient_id}`" class="hover:text-brand-text">
-                  {{ patientName(row.patient_id) }}
+                  <span class="pii">{{ patientName(row.patient_id) }}</span>
                 </NuxtLink>
               </td>
               <td class="px-4 py-2.5 text-ink-muted2">

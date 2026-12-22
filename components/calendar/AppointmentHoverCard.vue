@@ -126,7 +126,7 @@ const lineClass = computed(() => {
         :tone="inBuilding ? 'brand' : 'muted'"
       />
       <div class="flex min-w-0 flex-col gap-px">
-        <span class="flex min-w-0 items-center gap-1.5"><span class="truncate text-[15px] font-semibold text-ink-900">{{ view.name }}</span><PatientsSampleMark :patient-id="appointment.patient_id" /></span>
+        <span class="flex min-w-0 items-center gap-1.5"><span class="truncate text-[15px] font-semibold text-ink-900 pii">{{ view.name }}</span><PatientsSampleMark :patient-id="appointment.patient_id" /></span>
         <span class="truncate text-[12px] text-ink-muted" data-cy="appt-hover-visits">{{ visitsLine || '\u00A0' }}</span>
       </div>
     </div>

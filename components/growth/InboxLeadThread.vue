@@ -166,9 +166,9 @@ watch(
       onto a second row, as on a patient thread, instead of squeezing the
       name to its first letter. -->
       <div class="min-w-[11rem] flex-1 md:min-w-0">
-        <p class="truncate text-[15px] font-semibold text-ink-900">{{ thread.name }}</p>
+        <p class="truncate text-[15px] font-semibold text-ink-900 pii">{{ thread.name }}</p>
         <p class="truncate text-[12.5px] text-ink-muted2">
-          {{ t('Lead', 'Contacto') }}<template v-if="thread.phone"> · {{ thread.phone }}</template>
+          {{ t('Lead', 'Contacto') }}<template v-if="thread.phone"> · <span class="pii">{{ thread.phone }}</span></template>
           <template v-if="thread.source"> · {{ thread.source }}</template>
         </p>
       </div>

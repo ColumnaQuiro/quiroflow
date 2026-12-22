@@ -1,7 +1,7 @@
-import { chooseFromCalendarMore, dateInputValue } from '../../support/calendar'
+import { dateInputValue, openNewAppointmentPanel } from '../../support/calendar'
 
 // Group classes: an appointment type with places, put on the calendar as
-// sessions ("Nueva clase"), shown as one block "taken/places"; each place an
+// sessions from "Nueva cita", shown as one block "taken/places"; each place an
 // ordinary appointment linked to its session, with attendance in one tap;
 // places enforced by the database; online booking offering the sessions with
 // the places left.
@@ -58,21 +58,62 @@ describe('Group classes', () => {
         const tomorrow = new Date()
         tomorrow.setDate(tomorrow.getDate() + 1)
         cy.login(account.email, account.password)
-        cy.visit('/calendar')
-        cy.get('[data-cy=calendar-more]', { timeout: 20000 })
-        chooseFromCalendarMore('new-class-open', '[data-cy=new-class]')
-        cy.get('[data-cy=new-class-type]').should('contain', 'Escuela de espalda')
-        cy.get('[data-cy=new-class-date]').clear().type(dateInputValue(tomorrow))
-        cy.get('[data-cy=new-class-time]').clear().type('19:00')
-        cy.get('[data-cy=new-class-weeks]').clear().type('3')
-        cy.get('[data-cy=new-class-capacity]').should('have.value', '8')
-        cy.get('[data-cy=new-class-create]').click()
-        cy.get('[data-cy=new-class]').should('not.exist')
+        cy.visit('/calendar', { onBeforeLoad: (win) => win.localStorage.setItem('quiroflow-calendar-view-mode', 'day') })
+        cy.get('[data-cy=calendar-next]').click()
+        openNewAppointmentPanel()
+        // One more type in "Nueva cita", and with it the patient is optional.
+        cy.contains('[data-cy=create-type]', 'Escuela de espalda').should('contain', '8 places').click()
+        cy.contains('[data-cy=create-practitioner]', 'No practitioner').should('not.exist')
+        cy.contains('[data-cy=create-practitioner]', 'Test Owner').click()
+        cy.get('[data-cy=create-sheet] input[type=date]').clear().type(dateInputValue(tomorrow))
+        cy.get('[data-cy=create-sheet] input[type=time]').clear().type('19:00')
+        cy.get('[data-cy=create-weeks]').clear().type('3')
+        cy.get('[data-cy=create-places]').should('have.value', '8')
+        cy.get('[data-cy=create-submit]').should('contain', 'Create 3 sessions').click()
+        cy.get('[data-cy=create-sheet]').should('not.exist')
+        // Drawn at once, without reloading the page.
+        cy.get('[data-cy=class-block]', { timeout: 15000 }).should('contain', '0/8')
         cy.task<{ starts_at: string; capacity: number; appointment_type_id: string }[]>('db:selectRows', { table: 'class_sessions', columns: 'starts_at, capacity, appointment_type_id', match: { account_id: account.accountId } }).then((rows) => {
           expect(rows).to.have.length(3)
           const starts = rows.map((r) => Date.parse(r.starts_at)).sort()
           expect(starts[1]! - starts[0]!).to.be.within(7 * 86400_000 - 3600_000, 7 * 86400_000 + 3600_000)
           expect(rows.every((r) => r.capacity === 8 && r.appointment_type_id === type.id)).to.eq(true)
+        })
+      })
+    })
+  })
+
+  it('gives a patient a place in a session already on, from the same panel', () => {
+    cy.seedStaffAccount().then((account) => {
+      classType(account.accountId).then((type) => {
+        const tomorrow10 = new Date()
+        tomorrow10.setDate(tomorrow10.getDate() + 1)
+        tomorrow10.setHours(10, 0, 0, 0)
+        session(account, type.id, tomorrow10, 2).then((s) => {
+          place(account, type.id, s.id, 'Ana').then(() => {
+            cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Diego', lastName: 'Nuevo' }).then((diego) => {
+              cy.login(account.email, account.password)
+              cy.visit('/calendar')
+              openNewAppointmentPanel()
+              cy.contains('[data-cy=create-type]', 'Escuela de espalda').click()
+              cy.contains('[data-cy=create-practitioner]', 'Test Owner').click()
+              cy.get('[data-cy=create-sheet] input[type=date]').clear().type(dateInputValue(tomorrow10))
+              cy.get('[data-cy=create-sheet] input[type=time]').clear().type('10:00')
+              // It is on, with one place left: nothing to create, somebody to add.
+              cy.get('[data-cy=create-session-existing]').should('contain', '1 of 2 places taken')
+              cy.get('[data-cy=create-weeks]').should('not.exist')
+              cy.get('[data-cy=create-submit]').should('be.disabled')
+              cy.get('[data-cy=create-patient-search]').type('Diego')
+              cy.contains('[data-cy=create-patient-result]', 'Diego Nuevo').click()
+              cy.get('[data-cy=create-submit]').should('not.be.disabled').click()
+              cy.get('[data-cy=create-sheet]').should('not.exist')
+              cy.task('db:selectRows', { table: 'class_sessions', columns: 'id', match: { account_id: account.accountId } }).should('have.length', 1)
+              cy.task<{ class_session_id: string }[]>('db:selectRows', { table: 'appointments', columns: 'class_session_id', match: { patient_id: diego.id } }).then((rows) => {
+                expect(rows).to.have.length(1)
+                expect(rows[0]!.class_session_id).to.eq(s.id)
+              })
+            })
+          })
         })
       })
     })

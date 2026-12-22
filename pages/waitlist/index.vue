@@ -324,8 +324,8 @@ const SHOW_OPTIONS = computed(() => [
               </template>
               <tr v-for="row in loading ? [] : visibleRows" :key="row.id" class="border-b border-line-row align-top">
                 <td class="px-3 py-3">
-                  <NuxtLink v-if="row.patients" :to="`/patients/${row.patients.id}`" class="text-[13.5px] text-ink-900 hover:underline">{{ patientName(row) }}</NuxtLink>
-                  <span v-else class="text-[13.5px] text-ink-900">{{ patientName(row) }}</span>
+                  <NuxtLink v-if="row.patients" :to="`/patients/${row.patients.id}`" class="text-[13.5px] text-ink-900 hover:underline"><span class="pii">{{ patientName(row) }}</span></NuxtLink>
+                  <span v-else class="text-[13.5px] text-ink-900 pii">{{ patientName(row) }}</span>
                   <!-- Its own line: run on after the name, it wrapped mid-phrase
                        under it in a narrow column. -->
                   <span v-if="row.source === 'patient'" class="block text-[12px] text-ink-muted" data-cy="waitlist-self-added">{{ t('Joined themselves', 'Se apuntó el paciente') }}</span>

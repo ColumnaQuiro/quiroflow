@@ -1,7 +1,7 @@
 {
   "components/calendar/AppointmentPanel.vue": 1310,
   "components/calendar/CheckoutDialog.vue": 1866,
-  "components/calendar/NewAppointmentPanel.vue": 1379,
+  "components/calendar/NewAppointmentPanel.vue": 1391,
   "components/calendar/VisitCheckout.vue": 802,
   "components/DocBlocks.vue": 737,
   "components/exercises/Library.vue": 871,
@@ -28,7 +28,7 @@
   "pages/automations/[id].vue": 763,
   "pages/automations/index.vue": 765,
   "pages/book/[slug].vue": 2083,
-  "pages/calendar.vue": 5633,
+  "pages/calendar.vue": 5575,
   "pages/inbox.vue": 2681,
   "pages/onboarding.vue": 1085,
   "pages/patients/[id].vue": 602,

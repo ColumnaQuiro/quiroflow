@@ -309,7 +309,7 @@ const emptyState = computed(() => {
            three for this patient, not three for the clinic. -->
       <div v-if="patientId" class="mb-3 flex flex-wrap items-center gap-2">
         <span class="flex h-7 items-center gap-2 rounded-pill bg-chip-bg2 pl-3 pr-1.5 text-[12.5px] font-normal text-ink-900">
-          {{ patientName || t('This patient', 'Este paciente') }}
+          <span class="pii">{{ patientName || t('This patient', 'Este paciente') }}</span>
           <button
             type="button"
             class="relative flex h-5 w-5 items-center justify-center rounded-full text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
@@ -489,7 +489,7 @@ const emptyState = computed(() => {
                 <td class="whitespace-nowrap px-3 py-2.5 tabular-nums text-ink-600">{{ formatDate(invoice.created_at) }}</td>
                 <td class="max-w-0 px-3 py-2.5">
                   <NuxtLink :to="`/billing/${invoice.id}`" class="block truncate text-ink-900 outline-none hover:underline focus-visible:shadow-focus" @click.stop>
-                    {{ invoice.patients?.first_name }} {{ invoice.patients?.last_name }}
+                    <span class="pii">{{ invoice.patients?.first_name }} {{ invoice.patients?.last_name }}</span>
                   </NuxtLink>
                 </td>
                 <!-- Status as a dot and a word: filled ink = paid, hollow =

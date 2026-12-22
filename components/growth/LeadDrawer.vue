@@ -89,7 +89,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
               {{ lead.initials }}
             </span>
             <div class="flex min-w-0 flex-col">
-              <span class="break-words text-[15px] font-normal tracking-tightTitle text-ink-900">{{ lead.name }}</span>
+              <span class="break-words text-[15px] font-normal tracking-tightTitle text-ink-900 pii">{{ lead.name }}</span>
               <span class="tabular-nums text-[11px] text-ink-faint">{{ lead.reference }} · {{ lead.createdAt }}</span>
             </div>
           </div>

@@ -193,7 +193,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           <ul class="mt-2 divide-y divide-line-row text-[13px]">
             <li v-for="m in failedMessages" :key="m.id" class="flex items-baseline justify-between gap-3 py-1.5">
               <NuxtLink v-if="m.patient_id" :to="`/patients/${m.patient_id}`" class="text-ink-600 hover:text-brand-text">
-                {{ patientById.get(m.patient_id) ?? t('Unknown patient', 'Paciente desconocido') }}
+                <span class="pii">{{ patientById.get(m.patient_id) ?? t('Unknown patient', 'Paciente desconocido') }}</span>
               </NuxtLink>
               <span v-else class="text-ink-faint2">{{ t('Unknown patient', 'Paciente desconocido') }}</span>
               <span class="text-right text-[12px] text-danger-text">{{ failureReason(m) }}</span>
@@ -222,7 +222,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             <p class="text-[11px] font-medium uppercase tracking-[.07em] text-success-text">{{ t(`Confirmed (${confirmed.length})`, `Confirmadas (${confirmed.length})`) }}</p>
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in confirmed" :key="a.id">
-                <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text">{{ patientById.get(a.patient_id) }}</NuxtLink>
+                <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text"><span class="pii">{{ patientById.get(a.patient_id) }}</span></NuxtLink>
                 <span class="text-[12px] text-ink-faint2"> — {{ fmt(a.starts_at) }}</span>
               </li>
             </ul>
@@ -231,7 +231,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             <p class="text-[11px] font-medium uppercase tracking-[.07em] text-warning-text">{{ t(`Pending (${pending.length})`, `Pendientes (${pending.length})`) }}</p>
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in pending" :key="a.id">
-                <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text">{{ patientById.get(a.patient_id) }}</NuxtLink>
+                <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text"><span class="pii">{{ patientById.get(a.patient_id) }}</span></NuxtLink>
                 <span class="text-[12px] text-ink-faint2"> — {{ fmt(a.starts_at) }}</span>
               </li>
             </ul>
@@ -240,7 +240,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             <p class="text-[11px] font-medium uppercase tracking-[.07em] text-info-text">{{ t(`Wants to reschedule (${rescheduleRequested.length})`, `Quiere reprogramar (${rescheduleRequested.length})`) }}</p>
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in rescheduleRequested" :key="a.id">
-                <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text">{{ patientById.get(a.patient_id) }}</NuxtLink>
+                <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text"><span class="pii">{{ patientById.get(a.patient_id) }}</span></NuxtLink>
                 <span class="text-[12px] text-ink-faint2"> — {{ fmt(a.starts_at) }}</span>
               </li>
             </ul>

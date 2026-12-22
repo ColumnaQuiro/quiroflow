@@ -68,7 +68,8 @@ const canSeeAll = computed(() => scope('calendar_scope') === 'all')
 
 const anchorDate = ref(new Date())
 const practitionerId = ref(store.teamMember?.id ?? '')
-const privacyMode = ref(false)
+// The eye in the top bar, for the whole app.
+const { privacy: privacyMode } = useAppPrivacy()
 const selectedAppointment = ref<AppointmentRow | null>(null)
 // An online visit is charted from its videoconsulta screen, call beside the note.
 const videoVisit = useVideoVisit(() => selectedAppointment.value?.id)
@@ -504,7 +505,6 @@ onMounted(() => warmChunks(() => [
   <div class="flex h-full flex-col overflow-y-auto bg-surface lg:overflow-hidden">
     <PractitionerMyDayHeader
       v-model:practitioner-id="practitionerId"
-      v-model:privacy-mode="privacyMode"
       :day-label="dayLabel"
       :can-see-all="canSeeAll"
       :reference-loaded="referenceLoaded"

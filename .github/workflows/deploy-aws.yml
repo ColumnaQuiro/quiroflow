@@ -270,8 +270,20 @@ jobs:
               ! -name 'rehearse-local.sh' -exec cp {} "$bundle/backup/" \;
           fi
           printf 'APP_IMAGE=%s\nQUIROFLOW_RELEASE=%s\n' "$IMAGE" "$RELEASE" > "$bundle/release.env"
+          # The host's deploy.sh fetches this with a plain `aws s3 sync`, which
+          # skips a file whose size has not changed, however new it is. The pin
+          # is as long for v1.164.0 as for v1.163.0, so the host kept running
+          # v1.163.0 through the next two releases, and both runs were green.
+          # A trailing comment gives these two a size no other run has.
+          # (The Caddyfile is left alone: any change to it restarts Caddy.)
+          size=$((20000 + GITHUB_RUN_NUMBER * 20 + GITHUB_RUN_ATTEMPT))
+          for file in release.env compose.yaml; do
+            pad=$((size - $(wc -c < "$bundle/$file") - 3))
+            if [ "$pad" -lt 1 ]; then echo "::error::$file has outgrown its padding: raise the 20000 above."; exit 1; fi
+            { printf '\n#'; head -c "$pad" /dev/zero | tr '\0' '.'; echo; } >> "$bundle/$file"
+          done
           echo "Bundle:"; (cd "$bundle" && find . -type f | sort)
-          cat "$bundle/release.env"
+          grep -v '^#' "$bundle/release.env"
           aws s3 sync "$bundle/" "s3://$BUCKET/compose/" --delete --no-progress
 
       # The only command the deploy role may run on the host. deploy.sh
@@ -298,12 +310,19 @@ jobs:
               --query Status --output text 2>/dev/null || echo Pending)
             case "$status" in Success|Failed|Cancelled|TimedOut) break ;; esac
           done
+          out=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" \
+            --query StandardOutputContent --output text || true)
           echo "::group::deploy.sh (stdout)"
-          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" \
-            --query StandardOutputContent --output text || true
+          echo "$out"
           echo "::endgroup::"
           if [ "$status" != Success ]; then
             echo "::error::Deploy on the host ended as $status. Its stderr is not printed here (public log): aws ssm get-command-invocation --command-id $id --instance-id $INSTANCE --region $AWS_REGION"
+            exit 1
+          fi
+          # Success only says the stack is up. Which release is up is what the
+          # host itself reports, from the release.env it started with.
+          if ! grep -qF "stack up ($RELEASE)." <<<"$out"; then
+            echo "::error::The host is not running $RELEASE. It reported: $(grep -F 'stack up (' <<<"$out" || echo nothing)"
             exit 1
           fi
           echo "Deployed $RELEASE."

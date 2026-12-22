@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Debug builds only (the App target's Debug configuration points here;
+     Release, which Xcode Cloud archives for the App Store, keeps
+     App.entitlements). Everything in App.entitlements, plus Tap to Pay on
+     iPhone: Apple grants the development entitlement first, and an App Store
+     profile cannot carry it until the distribution one is granted, so adding
+     it to App.entitlements would fail every release archive. Keep the two in
+     step; once distribution is granted the key moves to App.entitlements and
+     this file goes. -->
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>production</string>
+	<!-- Capacitor serves the app from capacitor://localhost, so iOS has no
+	     idea it is the same product as app.quiroflow.com and never offers the
+	     password saved there. Claiming the domain here (paired with the
+	     webcredentials entry in public/.well-known/apple-app-site-association
+	     on that domain) is what makes AutoFill treat them as one, so the
+	     saved login shows above the keyboard on the app's sign-in screen. -->
+	<!-- The app's own keychain group first, so secure storage keeps writing
+	     where it always has; then the group shared with the home-screen
+	     widget extension (SharedSnapshot.swift). A team keychain group needs
+	     nothing registered in the developer portal, unlike an App Group. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)com.quiroflow.app</string>
+		<string>$(AppIdentifierPrefix)com.quiroflow.shared</string>
+	</array>
+	<!-- Communication Notifications: an Inbox message shows the face of the
+	     person who wrote, with the clinic's logo on a phone that several
+	     logins use (QuiroFlowNotifications/NotificationService.swift). -->
+	<key>com.apple.developer.usernotifications.communication</key>
+	<true/>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>webcredentials:app.quiroflow.com</string>
+		<string>applinks:app.quiroflow.com</string>
+	</array>
+	<key>com.apple.developer.proximity-reader.payment.acceptance</key>
+	<true/>
+</dict>
+</plist>

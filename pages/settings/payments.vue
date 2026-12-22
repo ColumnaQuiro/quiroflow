@@ -449,6 +449,8 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
               </button>
             </div>
             <div v-else class="border-b border-line-row" />
+            <!-- Tap to Pay: the phone as the card reader, per clinic. -->
+            <SettingsTapToPay v-if="!loading && (stripeAccountId || stripeOnKeys)" class="border-b border-line-row" :connect-account="!!stripeAccountId" @saving="saveState = $event" />
           </section>
         </div>
       </div>

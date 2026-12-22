@@ -332,8 +332,12 @@ const otherMethods = computed(() => paymentMethods.value.filter((m) => !shownMet
 const otherPicked = computed(() => checkoutChoice.value === 'money' && otherMethods.value.some((m) => m.key === checkoutMethod.value))
 function onOtherMethod(e: Event) {
   const v = (e.target as HTMLSelectElement).value
-  if (v) pickMethod(v)
+  if (v) pickMoneyMethod(v)
 }
+
+// Tap to Pay: the phone takes the card (useTapToPay, Android or iPhone, where the clinic has it on).
+const tap = useCheckoutTapToPay(co, { clinicId: () => a.value.clinic_id ?? context.value?.clinicId, onWritten: () => emit('changed') })
+const { methodPicked, pickMoneyMethod } = tap
 const choosingSell = computed(() => checkoutChoice.value === 'sell')
 // The add-a-service picker is a plain select that adds and goes back to its prompt.
 function onAddPick(e: Event) {
@@ -873,10 +877,11 @@ async function run() {
   try {
     if (willCharge.value) {
       const byBono = activePackages.value.some((p) => p.id === checkoutChoice.value)
-      const ok = await co.processCheckout()
-      if (!ok) return stop(chargeError.value || t('Could not charge the visit.', 'No se ha podido cobrar la visita.'))
+      const byTap = tap.chosen.value
+      const ok = byTap ? await tap.chargeByTap() : await co.processCheckout()
+      if (!ok) return stop(byTap ? tap.error.value : chargeError.value || t('Could not charge the visit.', 'No se ha podido cobrar la visita.'))
       charged.value = true
-      done.push(byBono ? t('charged with a bono', 'cobrada con bono') : t('charged', 'cobrada'))
+      done.push(byBono ? t('charged with a bono', 'cobrada con bono') : byTap ? t('charged by Tap to Pay', 'cobrada con Tap to Pay') : t('charged', 'cobrada'))
       emit('changed')
     }
     if (willFinish.value) {
@@ -1127,21 +1132,28 @@ async function run() {
           </div>
           <!-- Money: one option per method, two to a row -->
           <div v-if="canTakeMoney && !(splitting && checkoutChoice === 'money')" class="grid grid-cols-2 gap-2">
+            <!-- Tap to Pay: the card on this phone. Its own row, first of all
+                 (Apple's App Requirements 5.2), never greyed out (5.3). -->
+            <button v-if="tap.offered.value" type="button" role="radio" :aria-checked="tap.chosen.value" :disabled="busy" class="col-span-2" :class="optClass(tap.chosen.value)" data-cy="checkout-method-tap-to-pay" @click="tap.pickTap()">
+              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(tap.chosen.value)" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ tap.label.value }}</span>
+              <span v-if="tap.chosen.value && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted">{{ formatMoney(restCents) }}</span>
+            </button>
             <button
               v-for="m in shownMethods"
               :key="m.key"
               type="button"
               role="radio"
-              :aria-checked="checkoutChoice === 'money' && checkoutMethod === m.key"
+              :aria-checked="methodPicked(m.key)"
               :disabled="busy"
-              :class="optClass(checkoutChoice === 'money' && checkoutMethod === m.key)"
+              :class="optClass(methodPicked(m.key))"
               :data-cy="`checkout-method-${m.key}`"
-              @click="pickMethod(m.key)"
+              @click="pickMoneyMethod(m.key)"
             >
-              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(checkoutChoice === 'money' && checkoutMethod === m.key)" aria-hidden="true" />
+              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(methodPicked(m.key))" aria-hidden="true" />
               <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ m.name }}</span>
               <!-- With credit spent first, what this method still takes. -->
-              <span v-if="checkoutChoice === 'money' && checkoutMethod === m.key && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted" data-cy="checkout-method-rest">{{ formatMoney(restCents) }}</span>
+              <span v-if="methodPicked(m.key) && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted" data-cy="checkout-method-rest">{{ formatMoney(restCents) }}</span>
             </button>
             <!-- «Otro ▾»: every other method, as one option -->
             <label v-if="otherMethods.length" class="relative col-span-2" :class="optClass(otherPicked)" data-cy="checkout-method-other">
@@ -1430,6 +1442,7 @@ async function run() {
 
     <!-- No vino / Mover, and the one button -->
     <div class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
+      <TapToPayFooter :tap="tap" />
       <p v-if="error || blockedReason" role="alert" class="px-1 pb-2 text-[13px]" :class="error ? 'text-ink-900' : 'text-ink-muted'" data-cy="visit-checkout-error">{{ error || blockedReason }}</p>
       <div class="flex items-center gap-1">
         <button v-if="canNoShow" type="button" class="flex h-[50px] w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40" :disabled="busy" :title="t('No-show', 'No vino')" :aria-label="t('No-show', 'No vino')" data-cy="visit-checkout-no-show" @click="markNoShow">

@@ -99,6 +99,30 @@ export async function fetchPatientAiDetails(supabase: any, patientIds: string[])
 }
 
 /**
+ * Pauses being written right now, laid over what a read found. A read that
+ * began before the write landed would otherwise put the old state back, and
+ * "Tomar el control" looked as if it had done nothing. `pending` maps a
+ * patient to whether they are being paused (true) or handed back (false);
+ * `myName` is who is pausing, for the banner.
+ */
+export function withPendingPauses(details: PatientAiDetails, pending: ReadonlyMap<string, boolean>, myName: string | null): PatientAiDetails {
+  if (pending.size === 0) return details
+  const states = { ...details.states }
+  const pausedBy = { ...details.pausedBy }
+  for (const [id, paused] of pending) {
+    if (paused) {
+      states[id] = 'paused'
+      pausedBy[id] = pausedBy[id] ?? myName
+    } else {
+      // What it is underneath is read again once the hand-back lands.
+      if (states[id] === 'paused') delete states[id]
+      delete pausedBy[id]
+    }
+  }
+  return { ...details, states, pausedBy }
+}
+
+/**
  * Takes a patient's conversation off the receptionist, in the name of
  * `teamMemberId` (the policy refuses anyone else's), or hands it back.
  * Both idempotent: pausing a paused one, or handing back one that is not,
@@ -152,4 +176,34 @@ export function latestHandoverReason(notes: { author_id: string | null; body: st
   if (!latest) return null
   const match = /motivo:\s*(.+)$/is.exec(latest.body)
   return (match?.[1] ?? latest.body).trim()
+}
+
+/**
+ * Who-answers changes not yet confirmed by a read that began after them,
+ * keyed by conversation. A refresh already on its way when someone clicked
+ * "Tomar el control" brought the old state back over the new one, so the
+ * click looked as if it had done nothing.
+ */
+export function aiStateSettling<T>() {
+  const settling = new Map<string, { value: T; seq: number }>()
+  let reads = 0
+  return {
+    /** Call as a read starts; hand what it returns to `over`. */
+    reading: () => ++reads,
+    /** A change being saved: laid over every read until `saved` or `failed`. Returns it. */
+    saving: (key: string, value: T): T => (settling.set(key, { value, seq: Infinity }), value),
+    /** Saved as `value`: laid over the reads that began before now. Returns it. */
+    saved: (key: string, value: T): T => (settling.set(key, { value, seq: ++reads }), value),
+    failed: (key: string) => void settling.delete(key),
+    /** What a read that began at `readAt` found, with a change still settling laid over it. */
+    over<R>(key: string, read: R, readAt: number, lay: (read: R, value: T) => R): R {
+      const s = settling.get(key)
+      if (!s) return read
+      if (s.seq < readAt) {
+        settling.delete(key)
+        return read
+      }
+      return lay(read, s.value)
+    },
+  }
 }

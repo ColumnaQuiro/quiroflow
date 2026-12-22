@@ -421,16 +421,16 @@ onMounted(() => {
     <AppPageHeader title="" back back-hidden-class="lg:hidden" lip="surface" @back="goBack">
       <div v-if="patient" class="flex items-center gap-0.5" data-cy="patient-actions">
         <a v-if="primaryNumber" :href="telHref(primaryNumber)" :class="headIcon" :aria-label="t('Call', 'Llamar')" data-cy="patient-call">
-          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3.2 2h2.4l1.2 3-1.6 1a8 8 0 004.8 4.8l1-1.6 3 1.2v2.4A1.2 1.2 0 0112.8 14 10.8 10.8 0 012 3.2 1.2 1.2 0 013.2 2z" stroke-linejoin="round" /></svg>
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 2h2.4l1.2 3-1.6 1a8 8 0 004.8 4.8l1-1.6 3 1.2v2.4A1.2 1.2 0 0112.8 14 10.8 10.8 0 012 3.2 1.2 1.2 0 013.2 2z" /></svg>
         </a>
         <button v-if="canWhatsApp" type="button" :class="headIcon" :aria-label="t('Message', 'Mensaje')" data-cy="patient-whatsapp" @click="openWhatsApp">
-          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 13.5l.8-2.6A5.8 5.8 0 118 13.8a5.8 5.8 0 01-2.9-.8z" stroke-linejoin="round" /></svg>
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5l.8-2.6A5.8 5.8 0 118 13.8a5.8 5.8 0 01-2.9-.8z" /></svg>
         </button>
         <button v-if="canBook" type="button" :class="headIcon" :aria-label="t('Book', 'Reservar')" data-cy="patient-book" @click="book()">
-          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.6h11M5.6 2v2M10.4 2v2M8 8.4v3.4M6.3 10.1h3.4" /></svg>
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.6h11M5.6 2v2M10.4 2v2M8 8.4v3.4M6.3 10.1h3.4" /></svg>
         </button>
         <button v-if="showMoney && canTakePayments" type="button" :class="headIcon" :aria-label="t('Charge', 'Cobrar')" data-cy="patient-charge" @click="moneyMode = 'pay'">
-          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12v8H2zM2 6.8h12M4.8 9.6h2.4" stroke-linejoin="round" /></svg>
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="12" height="8" rx="1.5" /><path d="M2 6.8h12M4.8 9.6h2.4" /></svg>
         </button>
         <button v-if="canEdit" type="button" :class="headIcon" :aria-label="t('Edit', 'Editar')" data-cy="patient-edit" @click="editOpen = true">
           <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 2.6l2.8 2.8L5.6 13.2l-3.4.6.6-3.4z" /><path d="M9.2 4l2.8 2.8" /></svg>

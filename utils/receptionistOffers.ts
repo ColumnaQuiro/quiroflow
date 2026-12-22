@@ -32,6 +32,9 @@ import type { MoneyCurrency } from './money'
 export interface StoredOfferSlot extends OfferedSlot {
   practitionerId?: string | null
   practitionerName?: string | null
+  /** Where, for an account with several clinics: booked there, and said. */
+  clinicId?: string | null
+  clinicName?: string | null
 }
 
 /** An offer as receptionist_offers keeps it. */
@@ -85,6 +88,7 @@ export function acceptedBookingInput(
     ...(offer.moveVisitOn ? { move_visit_on: offer.moveVisitOn } : { appointment_type: offer.typeName }),
     ...(pinnedNew || movedToSomeoneElse ? { chiropractor: slot.practitionerName } : {}),
     ...(!offer.moveVisitOn && offer.anyChiropractor ? { any_chiropractor: true } : {}),
+    ...(!offer.moveVisitOn && slot.clinicName ? { clinic: slot.clinicName } : {}),
   }
 }
 
@@ -304,11 +308,15 @@ export function offerInWords(slots: StoredOfferSlot[], language: SlotLanguage): 
   const withWhom = names.length === 1 ? names[0]! : ''
   const or = { es: ' o ', en: ' or ', fr: ' ou ' }[language]
   const article = language === 'es' ? 'el ' : language === 'fr' ? 'le ' : ''
-  const times = slots.map((slot) => `${article}${slotInWords(slot, language)}`)
+  // The clinic, once when they are all at one and beside each time otherwise.
+  const at = { es: 'en', en: 'at', fr: 'à' }[language]
+  const clinics = [...new Set(slots.map((slot) => slot.clinicName ?? ''))]
+  const where = clinics.length === 1 && clinics[0] ? `, ${at} ${clinics[0]}` : ''
+  const times = slots.map((slot) => `${article}${slotInWords(slot, language)}${clinics.length > 1 && slot.clinicName ? ` ${at} ${slot.clinicName}` : ''}`)
   const list = times.length <= 2 ? times.join(or) : `${times.slice(0, -1).join(', ')}${or}${times[times.length - 1]}`
-  if (language === 'en') return `I have ${list}${withWhom ? `, with ${withWhom}` : ''}. ${slots.length === 1 ? 'Does that suit you?' : 'Which suits you best?'}`
-  if (language === 'fr') return `J'ai ${list}${withWhom ? `, avec ${withWhom}` : ''}. ${slots.length === 1 ? 'Cela vous convient ?' : 'Lequel vous convient le mieux ?'}`
-  return `Tengo ${list}${withWhom ? `, con ${withWhom}` : ''}. ${slots.length === 1 ? '¿Te viene bien?' : '¿Cuál te viene mejor?'}`
+  if (language === 'en') return `I have ${list}${withWhom ? `, with ${withWhom}` : ''}${where}. ${slots.length === 1 ? 'Does that suit you?' : 'Which suits you best?'}`
+  if (language === 'fr') return `J'ai ${list}${withWhom ? `, avec ${withWhom}` : ''}${where}. ${slots.length === 1 ? 'Cela vous convient ?' : 'Lequel vous convient le mieux ?'}`
+  return `Tengo ${list}${withWhom ? `, con ${withWhom}` : ''}${where}. ${slots.length === 1 ? '¿Te viene bien?' : '¿Cuál te viene mejor?'}`
 }
 
 const firstLine = (text: string) => fold(text.split('\n').find((line) => line.trim()) ?? '')
@@ -409,6 +417,8 @@ export interface BookedDetails {
   /** The clinic's local day and clock of the visit now. */
   slot: OfferedSlot
   practitionerName: string | null
+  /** Where it is: only for an account with several clinics. */
+  clinicName?: string | null
   /** They asked for no automatic messages: no confirmation is promised. */
   quiet: boolean
   /** A first visit: where the clinic is. */
@@ -461,10 +471,11 @@ export function confirmationInWords(details: BookedDetails, language: SlotLangua
   const visit = visitInWords(details, language)
   const when = slotInWords(details.slot, language)
   const who = firstName(details.practitionerName)
+  const where = details.clinicName ? `, ${{ es: 'en', en: 'at', fr: 'à' }[language]} ${details.clinicName}` : ''
   const near = details.near.map((slot) => slotInWords(slot, language))
   if (language === 'en') {
     return [
-      details.moved ? `Done: your visit is now on ${when}${who ? `, with ${who}` : ''}.` : `Booked: ${visit} on ${when}${who ? `, with ${who}` : ''}.`,
+      details.moved ? `Done: your visit is now on ${when}${who ? `, with ${who}` : ''}${where}.` : `Booked: ${visit} on ${when}${who ? `, with ${who}` : ''}${where}.`,
       details.address ? `We are at ${details.address}.` : '',
       !details.moved && !details.quiet ? 'You will get our confirmation too.' : '',
       details.earlierOffer ? 'If an earlier time frees up, I will write to you.' : '',
@@ -474,7 +485,7 @@ export function confirmationInWords(details: BookedDetails, language: SlotLangua
   }
   if (language === 'fr') {
     return [
-      details.moved ? `C'est fait : votre rendez-vous est déplacé au ${when}${who ? `, avec ${who}` : ''}.` : `C'est réservé : ${visit} le ${when}${who ? `, avec ${who}` : ''}.`,
+      details.moved ? `C'est fait : votre rendez-vous est déplacé au ${when}${who ? `, avec ${who}` : ''}${where}.` : `C'est réservé : ${visit} le ${when}${who ? `, avec ${who}` : ''}${where}.`,
       details.address ? `Nous sommes au ${details.address}.` : '',
       !details.moved && !details.quiet ? 'Vous recevrez aussi notre confirmation.' : '',
       details.earlierOffer ? 'Si un créneau se libère plus tôt, je vous écris.' : '',
@@ -483,7 +494,7 @@ export function confirmationInWords(details: BookedDetails, language: SlotLangua
     ].filter(Boolean).join(' ')
   }
   return [
-    details.moved ? `Hecho: tu cita queda cambiada al ${when}${who ? `, con ${who}` : ''}.` : `Reservado: ${visit} el ${when}${who ? `, con ${who}` : ''}.`,
+    details.moved ? `Hecho: tu cita queda cambiada al ${when}${who ? `, con ${who}` : ''}${where}.` : `Reservado: ${visit} el ${when}${who ? `, con ${who}` : ''}${where}.`,
     details.address ? `Estamos en ${details.address}.` : '',
     !details.moved && !details.quiet ? 'Te llegará también la confirmación.' : '',
     details.earlierOffer ? 'Si se libera algo antes, te escribo.' : '',

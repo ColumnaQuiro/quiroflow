@@ -1,4 +1,6 @@
 import type { InjectionKey } from 'vue'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '../types/database.types'
 // Relative, not ~/: the app (mobile/) loads report pages with this too, and
 // there ~ is mobile/.
 import { fetchAllByIdRange, fetchAllRows, type IdRangeQuery } from './useFetchAllRows'
@@ -301,7 +303,8 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
               .range(f, t),
           )
         : Promise.resolve([]),
-      supabase.from('channel_spend').select('channel, amount_cents, period_month'),
+      // A failed read counts no spend, as it always has here.
+      readChannelSpend(supabase).catch(() => [] as SpendRow[]),
       store.accountId ? supabase.from('accounts').select('lead_default_value_cents').eq('id', store.accountId).maybeSingle() : Promise.resolve({ data: null }),
     ])
     const progressById = new Map(progress.map((p) => [p.lead_id, p]))
@@ -314,7 +317,7 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
         estimated_value_cents: l.estimated_value_cents,
         reached: leadReach(l.furthest_stage, progressById.get(l.id)),
       })),
-      spend: (spend.data ?? []) as SpendRow[],
+      spend,
       defaultValueCents: (account.data as { lead_default_value_cents: number | null } | null)?.lead_default_value_cents ?? null,
     })
   }
@@ -427,4 +430,11 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
   }
 
   return { ensure, data, version, reset, generation }
+}
+
+/** Ad spend by channel and month (channel_spend), for the leads figures. Throws when the read fails. */
+export async function readChannelSpend(supabase: SupabaseClient<Database>): Promise<SpendRow[]> {
+  const { data, error } = await supabase.from('channel_spend').select('channel, amount_cents, period_month')
+  if (error) throw error
+  return (data ?? []) as SpendRow[]
 }

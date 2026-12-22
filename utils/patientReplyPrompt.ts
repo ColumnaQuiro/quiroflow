@@ -3,7 +3,7 @@ import { formatMoney, type MoneyCurrency } from './money'
 import { DEFAULT_CLINIC_TIMEZONE } from './clinicClock'
 import { CONFIDENTIALITY_SECTION, promptSafeName } from './receptionistGuard'
 import { escalationSection } from './receptionistBaseRules'
-import type { PromptClinic } from './receptionistClinic'
+import type { PromptClinic, SeparateWork } from './receptionistClinic'
 import { earlierVisitPromptSection } from './earlierVisitOffer'
 import { audienceSection, CONFIRM_BEFORE_BOOKING, familySection, phoneSharersSection, type PhoneSharer, laterPricesSection, minorsSection, offeredTypesSection, promptAmount, rescheduleSection, repeatChangeSection, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptRelative, type PromptType, type ReceptionistAudience } from './receptionistTypes'
 import { receptionistBookingSection, receptionistClockSection, type ReceptionistAvailability } from './receptionistSlots'
@@ -360,6 +360,8 @@ export function buildPatientReplyPrompt(
     clinicDetails?: PromptClinic[]
     /** The practitioners' full names (teamSection). */
     team?: string[]
+    /** Those of them who only do visits nobody else does (separateWork). */
+    separate?: SeparateWork[]
     /** What the patient app holds for them (patientAppSection); absent, nothing is said about it. */
     app?: PatientAppFacts
     /** Other patients on the same mobile, with their next visits (phoneSharersSection). */
@@ -377,6 +379,7 @@ export function buildPatientReplyPrompt(
     languages: config.languages,
     clinicDetails: opts.clinicDetails ?? [],
     team: opts.team ?? [],
+    separate: opts.separate,
     knowledge: config.knowledge,
     noKnowledge: '',
     sendsItself: Boolean(opts.sendsItself),

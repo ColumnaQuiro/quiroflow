@@ -1,7 +1,8 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import { createAnthropicClient } from '~/server/utils/anthropicClient'
 import { requireReceptionist } from '~/server/utils/requireGrowth'
-import { buildSystemPrompt, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadReceptionistCalendar, loadReceptionistConfig, type LeadOrigin } from '~/server/utils/receptionist'
+import { questionsFirst } from '~/utils/receptionistQuestionsFirst'
+import { buildSystemPrompt, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadSeparateWork, loadPackagePrices, loadReceptionistCalendar, loadReceptionistConfig, type LeadOrigin } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistModelName, runReceptionistModel, type ReceptionistToolUse } from '~/server/utils/receptionistModel'
 import { modelFailureMessage } from '~/utils/modelFailure'
 import { typesAfterFirstVisit, typesForAudience, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
@@ -121,8 +122,8 @@ export default defineEventHandler(async (event) => {
   const referred = scenario.audience === 'existing'
   const bringsSomeone = { types: typesForSomeoneTheyBring(offered, referred), referred, canGive: false }
   const laterPrices = { sessions: typesAfterFirstVisit(offered), packages: await loadPackagePrices(supabase, teamMember.account_id) }
-  const clinicDetails = await loadClinicDetails(supabase, teamMember.account_id)
-  const team = await loadTeamNames(supabase, teamMember.account_id)
+  const clinicDetails = await loadClinicDetails(supabase, teamMember.account_id, config)
+  const [team, separate] = await Promise.all([loadTeamNames(supabase, teamMember.account_id), loadSeparateWork(supabase, teamMember.account_id)])
   const referralTypes = scenario.audience === 'existing' ? [] : typesForReferral(offered)
   const bookable = [...new Set([...types, ...adOnly, ...minors.forNewChild, ...bringsSomeone.types, ...referralTypes])]
   // And the same free times, read with the service role for the reason given
@@ -131,16 +132,19 @@ export default defineEventHandler(async (event) => {
   const calendar = await loadReceptionistCalendar(service, teamMember.account_id, config, bookable)
   const findFreeTimes = calendar.availability ? freeTimesLookup(service, teamMember.account_id, config, bookable, calendar.timeZone) : null
 
+  const first = questionsFirst(config, scenario.audience, turns, scenario.origin)
+
   try {
     const { text: reply, refused, handedOver, toolUses } = await runReceptionistModel(await createAnthropicClient(apiKey, { feature: 'receptionist_test', accountId: teamMember.account_id }), {
       model: receptionistModelName(),
       maxTokens: MAX_TOKENS,
-      system: buildSystemPrompt(config, { testMode: true, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience: scenario.audience, calendar, leadOrigin: scenario.origin, searchTool: Boolean(findFreeTimes), sendsItself: true, minors, bringsSomeone, referral: referralTypes.length ? { types: referralTypes } : undefined, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(turns.filter((turn) => turn.role === 'user').map((turn) => turn.content)) }, clinicDetails, team }),
+      system: buildSystemPrompt(config, { testMode: true, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience: scenario.audience, calendar, leadOrigin: scenario.origin, searchTool: Boolean(findFreeTimes), sendsItself: true, minors, bringsSomeone, referral: referralTypes.length ? { types: referralTypes } : undefined, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(turns.filter((turn) => turn.role === 'user').map((turn) => turn.content)) }, clinicDetails, team, separate, questionsFirst: first }),
       messages: turns.map((turn) => ({ role: turn.role, content: turn.content })),
       findFreeTimes,
       freeTimes: promptFreeTimes(calendar, config.bookingWindowDays),
       // Offered as when it answers on its own; here it only reports.
       handOver: true,
+      questionsFirst: Boolean(first?.ask.length),
       internalNotes: internalNotes(config),
       teamNames: team,
       logLabel: `Try ${config.personaName} (account ${teamMember.account_id})`,

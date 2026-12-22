@@ -262,10 +262,7 @@ async function loadReceptionistTrialReplies() {
     receptionistTrialReplies.value = null
     return
   }
-  let query = supabase.from('receptionist_replies').select('id', { count: 'exact', head: true }).eq('account_id', store.accountId)
-  if (subscription.value?.created_at) query = query.gte('created_at', subscription.value.created_at)
-  const { count } = await query
-  receptionistTrialReplies.value = count ?? 0
+  receptionistTrialReplies.value = await countReceptionistTrialReplies(supabase, store.accountId, subscription.value?.created_at)
 }
 watch(onTrialAllowance, loadReceptionistTrialReplies)
 

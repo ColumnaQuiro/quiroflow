@@ -2839,6 +2839,7 @@ export type Database = {
           account_id: string
           archived_at: string | null
           class_capacity: number | null
+          clinic_ids: string[]
           color: string
           cpt_code: string | null
           cpt_units: number
@@ -2876,6 +2877,7 @@ export type Database = {
           account_id: string
           archived_at?: string | null
           class_capacity?: number | null
+          clinic_ids?: string[]
           color?: string
           cpt_code?: string | null
           cpt_units?: number
@@ -2913,6 +2915,7 @@ export type Database = {
           account_id?: string
           archived_at?: string | null
           class_capacity?: number | null
+          clinic_ids?: string[]
           color?: string
           cpt_code?: string | null
           cpt_units?: number
@@ -9213,6 +9216,7 @@ export type Database = {
           ad_leads_only: boolean
           answers_patients: boolean
           bookable_appointment_type_ids: string[]
+          clinic_ids: string[]
           booking_window_days: number
           created_at: string
           enabled: boolean
@@ -9225,6 +9229,7 @@ export type Database = {
           never_says: string
           persona_name: string
           qualification_questions: Json
+          questions_first: boolean
           slots_per_reply: number
           tone: string
           updated_at: string
@@ -9239,6 +9244,7 @@ export type Database = {
           ad_leads_only?: boolean
           answers_patients?: boolean
           bookable_appointment_type_ids?: string[]
+          clinic_ids?: string[]
           booking_window_days?: number
           created_at?: string
           enabled?: boolean
@@ -9251,6 +9257,7 @@ export type Database = {
           never_says?: string
           persona_name?: string
           qualification_questions?: Json
+          questions_first?: boolean
           slots_per_reply?: number
           tone?: string
           updated_at?: string
@@ -9265,6 +9272,7 @@ export type Database = {
           ad_leads_only?: boolean
           answers_patients?: boolean
           bookable_appointment_type_ids?: string[]
+          clinic_ids?: string[]
           booking_window_days?: number
           created_at?: string
           enabled?: boolean
@@ -9277,6 +9285,7 @@ export type Database = {
           never_says?: string
           persona_name?: string
           qualification_questions?: Json
+          questions_first?: boolean
           slots_per_reply?: number
           tone?: string
           updated_at?: string
@@ -12825,6 +12834,13 @@ export type Database = {
       generate_unique_account_slug: {
         Args: { base_name: string }
         Returns: string
+      }
+      get_appointment_type_clinics: {
+        Args: { p_type_ids: string[] }
+        Returns: {
+          appointment_type_id: string
+          clinic_ids: string[]
+        }[]
       }
       get_appointment_type_booking_windows: {
         Args: { p_type_ids: string[] }

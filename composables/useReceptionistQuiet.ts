@@ -1,5 +1,7 @@
 // Relative, not `~`: the staff app auto-imports this directory too, and
 // there `~` is mobile/.
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '../types/database.types'
 import { RECEPTIONIST_TRIAL_REPLIES, receptionistLimitReached, receptionistOnTrialAllowance } from '../utils/receptionistAllowance'
 
 // Whether the AI receptionist is writing in this clinic at all right now,
@@ -32,7 +34,7 @@ export function useReceptionistQuiet(enabled: Ref<boolean> | ComputedRef<boolean
       // No row yet: the defaults, which are off.
       if (!config?.enabled) quiet.value = 'off'
       else if (receptionistLimitReached(Number(count ?? 0), config.monthly_reply_limit)) quiet.value = 'limit'
-      else if (receptionistOnTrialAllowance(subscription) && (await trialReplies(id, subscription?.created_at)) >= RECEPTIONIST_TRIAL_REPLIES) quiet.value = 'trial'
+      else if (receptionistOnTrialAllowance(subscription) && (await countReceptionistTrialReplies(supabase, id, subscription?.created_at)) >= RECEPTIONIST_TRIAL_REPLIES) quiet.value = 'trial'
       else quiet.value = null
     } catch {
       // Unknown is said as nothing rather than as a false alarm.
@@ -40,16 +42,18 @@ export function useReceptionistQuiet(enabled: Ref<boolean> | ComputedRef<boolean
     }
   }
 
-  // The trial's replies so far, as server/utils/receptionistUsage.ts counts
-  // them: since the subscription began.
-  async function trialReplies(id: string, since: string | null | undefined): Promise<number> {
-    let query = supabase.from('receptionist_replies').select('id', { count: 'exact', head: true }).eq('account_id', id)
-    if (since) query = query.gte('created_at', since)
-    const { count } = await query
-    return count ?? 0
-  }
-
   watch([enabled, accountId], load, { immediate: true })
 
   return { quiet, reload: load }
+}
+
+/**
+ * A trial's AI receptionist replies so far, as server/utils/receptionistUsage.ts
+ * counts them: since the subscription began. The Inbox and Subscription both ask.
+ */
+export async function countReceptionistTrialReplies(supabase: SupabaseClient<Database>, accountId: string, since: string | null | undefined): Promise<number> {
+  let query = supabase.from('receptionist_replies').select('id', { count: 'exact', head: true }).eq('account_id', accountId)
+  if (since) query = query.gte('created_at', since)
+  const { count } = await query
+  return count ?? 0
 }

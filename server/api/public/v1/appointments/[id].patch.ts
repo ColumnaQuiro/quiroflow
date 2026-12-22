@@ -42,7 +42,7 @@ export default defineApiHandler({ scope: 'appointments:write' }, async ({ event,
   }
   if (roomId) await assertBelongsToAccount(supabase, 'calendar_resources', roomId, accountId, 'room_id')
   // Only a type being given now; keeping the one it has is always allowed.
-  if (appointmentTypeId && appointmentTypeId !== existing.appointment_type_id) await assertTypeBookable(supabase, accountId, appointmentTypeId)
+  if (appointmentTypeId && appointmentTypeId !== existing.appointment_type_id) await assertTypeBookable(supabase, accountId, appointmentTypeId, existing.clinic_id)
 
   const startsAt = isoDateTime(body, 'starts_at')
   const endsAt = isoDateTime(body, 'ends_at')

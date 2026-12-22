@@ -5,7 +5,7 @@ import { effectiveDuration, effectivePriceCents, type AppointmentTypeOverride } 
 import { practitionerHoursAt, practitionerWindowsForDay, withDayHours } from '~/utils/businessHours'
 import { bookingPractitionerUnasked, bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows, type BookingBusyRange } from '~/utils/bookingSlots'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
-import { blockedRangesFor, readBookingBlockedTimes, readBookingBusyTimes, readOnlineBookingMinNotice, readOpenRoomTimes, readOpenRoomTypes, readPractitionerDayHours, readPractitionerLocationHours, readTypeBookingWindows, type BookingBlockedRange, type LocationHoursRow, type OpenRoomTypeRow, type PractitionerDayHoursRow } from '~/utils/bookingAvailability'
+import { blockedRangesFor, readBookingBlockedTimes, readBookingBusyTimes, readOnlineBookingMinNotice, readOpenRoomTimes, readOpenRoomTypes, readPractitionerDayHours, readPractitionerLocationHours, readTypeBookingWindows, readTypeClinics, type BookingBlockedRange, type LocationHoursRow, type OpenRoomTypeRow, type PractitionerDayHoursRow } from '~/utils/bookingAvailability'
 import { BOOKING_LANGUAGES, bookingLanguageFromAcceptLanguage, bookingLanguageFromList, bookingLanguageOfTag, type BookingLanguage } from '~/utils/bookingLanguage'
 import { bookingLinkIds, bookingLinkPick, narrowUnlessEmpty } from '~/utils/bookingLink'
 import { CLINIC_BRAND_VARIABLES, clinicBrandPalette, type ClinicBrandShades } from '~/utils/clinicBrandPalette'
@@ -195,9 +195,15 @@ const linkTypeIds = bookingLinkIds(route.query.type)
 const linkedPractitionerIds = computed(() => bookingLinkPick(info.value?.team_members ?? [], linkPractitionerIds)?.map((m) => m.id) ?? null)
 // The locations offered: those the link names, and of those, where its
 // practitioners work.
+// The clinics each type is offered at, for the types not offered at all of
+// them (get_appointment_type_clinics); the trigger on appointments refuses the rest.
+const typeClinics = ref<Record<string, string[]>>({})
 const offeredClinics = computed(() => {
   const all = info.value?.clinics ?? []
-  const named = bookingLinkPick(all, linkClinicIds) ?? all
+  const types = info.value?.appointment_types ?? []
+  const linkedTypes = bookingLinkPick(types, linkTypeIds) ?? types
+  // Not one where nothing this link offers can be booked.
+  const named = narrowUnlessEmpty(bookingLinkPick(all, linkClinicIds) ?? all, (c) => linkedTypes.some((ty) => offeredAtClinic(typeClinics.value[ty.id], c.id)))
   const who = linkedPractitionerIds.value
   if (!who) return named
   return narrowUnlessEmpty(named, (c) => (info.value?.team_members ?? []).some((m) => who.includes(m.id) && m.clinic_ids.includes(c.id)))
@@ -219,7 +225,7 @@ const localTypes = computed(() =>
   }),
 )
 const offeredTypes = computed(() => {
-  const all = localTypes.value
+  const all = localTypes.value.filter((ty) => offeredAtClinic(typeClinics.value[ty.id], clinicId.value))
   const named = bookingLinkPick(all, linkTypeIds) ?? all
   const who = linkedPractitionerIds.value
   if (!who) return named
@@ -602,6 +608,8 @@ onUnmounted(() => {
 })
 
 function onClinicChange() {
+  // A type not offered at this one is no longer a choice.
+  if (!offeredTypes.value.some((ty) => ty.id === appointmentTypeId.value)) appointmentTypeId.value = offeredTypes.value.length === 1 ? offeredTypes.value[0].id : ''
   teamMemberId.value = practitionerWithoutAsking()
 }
 
@@ -1351,7 +1359,7 @@ if (import.meta.client) {
 // way down, and nothing after an await here may call a composable.
 type BookingPolicy = NonNullable<typeof policy.value>
 type BookingPayload =
-  | { status: 'ok'; info: BookingInfo; policy: BookingPolicy | null; giftsSold: boolean; credit?: boolean; locationHours?: typeof locationHours.value; typeWindows?: typeof typeWindows.value; minNoticeHours?: number; slotsPerDay?: typeof slotsPerDay.value; translations?: Record<string, ServiceTranslations>; openRoomTypes?: OpenRoomTypeRow[] }
+  | { status: 'ok'; info: BookingInfo; policy: BookingPolicy | null; giftsSold: boolean; credit?: boolean; locationHours?: typeof locationHours.value; typeWindows?: typeof typeWindows.value; typeClinics?: Record<string, string[]>; minNoticeHours?: number; slotsPerDay?: typeof slotsPerDay.value; translations?: Record<string, ServiceTranslations>; openRoomTypes?: OpenRoomTypeRow[] }
   | { status: 'not_found' }
   // The RPC itself failed (database, network), as opposed to answering that
   // there is no such clinic. Kept apart so that a blip is not cached as
@@ -1403,9 +1411,10 @@ const { data: booking, refresh: refreshBooking } = await useAsyncData<BookingPay
   // a window -- a wasted form, never a booking at the wrong time.
   const shared = parsed.team_members.filter((m) => m.clinic_ids.length > 1).map((m) => m.id)
   const typeIds = parsed.appointment_types.map((t) => t.id)
-  const [perLocation, windows, noticeHours, perDay, translated, onDuty] = await Promise.all([
+  const [perLocation, windows, atClinics, noticeHours, perDay, translated, onDuty] = await Promise.all([
     readPractitionerLocationHours(supabase, shared),
     readTypeBookingWindows(supabase, typeIds),
+    parsed.clinics.length > 1 ? readTypeClinics(supabase, typeIds) : Promise.resolve({}),
     readOnlineBookingMinNotice(supabase, parsed.clinics[0].id),
     // Failing shows every free time, as before the setting existed.
     typeIds.length
@@ -1424,7 +1433,7 @@ const { data: booking, refresh: refreshBooking } = await useAsyncData<BookingPay
       : Promise.resolve({} as Record<string, ServiceTranslations>),
     readOpenRoomTypes(supabase, parsed.clinics.map((c) => c.id)),
   ])
-  return { status: 'ok', info: parsed, policy: (policyResult.data as BookingPolicy | null) ?? null, giftsSold, credit, locationHours: perLocation, typeWindows: windows, minNoticeHours: noticeHours, slotsPerDay: perDay, translations: translated, openRoomTypes: onDuty }
+  return { status: 'ok', info: parsed, policy: (policyResult.data as BookingPolicy | null) ?? null, giftsSold, credit, locationHours: perLocation, typeWindows: windows, typeClinics: atClinics, minNoticeHours: noticeHours, slotsPerDay: perDay, translations: translated, openRoomTypes: onDuty }
 })
 
 if (import.meta.server) {
@@ -1452,6 +1461,7 @@ function applyBooking(payload: BookingPayload | null | undefined) {
   info.value = parsed
   locationHours.value = payload.locationHours ?? []
   typeWindows.value = payload.typeWindows ?? {}
+  typeClinics.value = payload.typeClinics ?? {}
   minNoticeHours.value = payload.minNoticeHours ?? 0
   slotsPerDay.value = payload.slotsPerDay ?? {}
   typeTranslations.value = payload.translations ?? {}

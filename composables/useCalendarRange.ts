@@ -68,6 +68,9 @@ export interface CalendarRangeOptions<A> {
   clinicIds: () => string[]
   bounds: () => { start: Date; end: Date }
   practitioner: () => string
+  /** Types seen by whoever is on duty here («Sala abierta»): they are on every
+   *  practitioner's tab, being nobody's until somebody attends them. */
+  dutyTypeIds?: () => string[]
   /** A block being dragged into the next week keeps the grid drawn while it loads. */
   holdsGrid?: () => boolean
   /** The rows as they will be shown; the page puts back a block mid-drag. */
@@ -91,6 +94,18 @@ export function useCalendarRange<A extends { id: string; patient_id: string }, C
   // drawn over a failed read invites booking on top of visits that are there.
   // What used to say so was nothing -- the skeleton simply never resolved.
   const rangeFailed = ref(false)
+
+  // The practitioner tab, asked of a query: their visits, and with «Sala
+  // abierta» those of whoever is on duty.
+  interface TabQuery<Q> { or: (f: string) => Q; eq: (c: string, v: string) => Q; is: (c: string, v: null) => Q }
+  function onTab<Q>(q: Q): Q {
+    const query = q as TabQuery<Q>
+    const scope = practitionerScope(options.practitioner())
+    const duty = options.dutyTypeIds?.() ?? []
+    if (scope.kind === 'unassigned') return query.is('practitioner_id', null)
+    if (scope.kind !== 'one') return q
+    return duty.length ? query.or(`practitioner_id.eq.${scope.id},appointment_type_id.in.(${duty.join(',')})`) : query.eq('practitioner_id', scope.id)
+  }
 
   // Bumped on every load, so a slow response for a range the user has already
   // navigated away from cannot land on top of the current one.
@@ -126,8 +141,7 @@ export function useCalendarRange<A extends { id: string; patient_id: string }, C
     let query = supabase.from('appointments').select(CALENDAR_APPOINTMENT_SELECT)
     query = clinicIds.length === 1 ? query.eq('clinic_id', clinicIds[0]) : query.in('clinic_id', clinicIds)
     query = query.gte('starts_at', start.toISOString()).lt('starts_at', end.toISOString()).order('starts_at')
-    if (scope.kind === 'unassigned') query = query.is('practitioner_id', null)
-    else if (scope.kind === 'one') query = query.eq('practitioner_id', scope.id)
+    query = onTab(query)
     // The group classes on in the range, drawn as one block each (classBlocks).
     let classQuery = supabase
       .from('class_sessions')
@@ -171,12 +185,9 @@ export function useCalendarRange<A extends { id: string; patient_id: string }, C
   function fetchAppointmentsByIds(ids: string[]): Promise<A[]> {
     return fetchByIds(ids, (chunk) => {
       const clinicIds = options.clinicIds()
-      const scope = practitionerScope(options.practitioner())
       let q = supabase.from('appointments').select(CALENDAR_APPOINTMENT_SELECT)
       q = (clinicIds.length === 1 ? q.eq('clinic_id', clinicIds[0]) : q.in('clinic_id', clinicIds)).in('id', chunk)
-      if (scope.kind === 'unassigned') q = q.is('practitioner_id', null)
-      else if (scope.kind === 'one') q = q.eq('practitioner_id', scope.id)
-      return q
+      return onTab(q)
     }) as unknown as Promise<A[]>
   }
 

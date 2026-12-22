@@ -28,6 +28,9 @@ export interface CalendarReferenceType {
   online_booking_windows?: OnlineBookingWindows | null
   practitioner_ids?: string[] | null
   places_per_slot?: number | null
+  /** Seen by whoever is on duty, at the locations in open_room_clinic_ids. */
+  on_duty?: boolean | null
+  on_duty_choice?: boolean | null
 }
 
 /** A practitioner who is not deleted, ordered by name. */
@@ -57,6 +60,8 @@ export interface CalendarReference {
   team_member_clinics: CalendarReferenceLink[]
   rooms: CalendarReferenceRoom[]
   day_hours: CalendarReferenceDay[]
+  /** The locations with Sala abierta switched on (utils/openRoom.ts). */
+  open_room_clinic_ids: string[]
 }
 
 /** The reference data of `clinicId` (rooms are that clinic's; the rest is the account's). Throws when the read fails. */
@@ -71,5 +76,6 @@ export async function readCalendarReference(supabase: any, clinicId: string | nu
     team_member_clinics: ref.team_member_clinics ?? [],
     rooms: ref.rooms ?? [],
     day_hours: ref.day_hours ?? [],
+    open_room_clinic_ids: ref.open_room_clinic_ids ?? [],
   }
 }

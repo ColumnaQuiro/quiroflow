@@ -2766,6 +2766,8 @@ export type Database = {
           id: string
           invoice_concept: string | null
           name: string
+          on_duty: boolean
+          on_duty_choice: boolean
           online_bookable_by: string
           online_booking_enabled: boolean
           online_booking_windows: Json | null
@@ -2801,6 +2803,8 @@ export type Database = {
           id?: string
           invoice_concept?: string | null
           name: string
+          on_duty?: boolean
+          on_duty_choice?: boolean
           online_bookable_by?: string
           online_booking_enabled?: boolean
           online_booking_windows?: Json | null
@@ -2836,6 +2840,8 @@ export type Database = {
           id?: string
           invoice_concept?: string | null
           name?: string
+          on_duty?: boolean
+          on_duty_choice?: boolean
           online_bookable_by?: string
           online_booking_enabled?: boolean
           online_booking_windows?: Json | null
@@ -2890,6 +2896,7 @@ export type Database = {
           note: string | null
           patient_id: string
           practitioner_id: string | null
+          practitioner_by_flow: boolean
           practitioner_name: string | null
           reminder_claimed_at: string | null
           reminder_sent_at: string | null
@@ -2927,6 +2934,7 @@ export type Database = {
           note?: string | null
           patient_id: string
           practitioner_id?: string | null
+          practitioner_by_flow?: boolean
           practitioner_name?: string | null
           reminder_claimed_at?: string | null
           reminder_sent_at?: string | null
@@ -2964,6 +2972,7 @@ export type Database = {
           note?: string | null
           patient_id?: string
           practitioner_id?: string | null
+          practitioner_by_flow?: boolean
           practitioner_name?: string | null
           reminder_claimed_at?: string | null
           reminder_sent_at?: string | null
@@ -4522,6 +4531,7 @@ export type Database = {
           logo_storage_path: string | null
           name: string
           online_booking_enabled: boolean
+          open_room: boolean
           phone: string | null
           slot_duration_minutes: number
           tax_id: string | null
@@ -4544,6 +4554,7 @@ export type Database = {
           logo_storage_path?: string | null
           name: string
           online_booking_enabled?: boolean
+          open_room?: boolean
           phone?: string | null
           slot_duration_minutes?: number
           tax_id?: string | null
@@ -4566,6 +4577,7 @@ export type Database = {
           logo_storage_path?: string | null
           name?: string
           online_booking_enabled?: boolean
+          open_room?: boolean
           phone?: string | null
           slot_duration_minutes?: number
           tax_id?: string | null
@@ -12781,6 +12793,40 @@ export type Database = {
         }[]
       }
       get_my_bootstrap: { Args: never; Returns: Json }
+      get_open_room_calendar: {
+        Args: { p_clinic_id: string; p_from: string; p_to: string }
+        Returns: {
+          appointment_type_id: string
+          busy_ids: string[]
+          ends_at: string
+          free_ids: string[]
+          places: number
+          starts_at: string
+          taken: number
+        }[]
+      }
+      get_open_room_times: {
+        Args: {
+          p_appointment_type_id: string
+          p_clinic_id: string
+          p_from: string
+          p_moving_id?: string
+          p_team_member_id?: string
+          p_to: string
+        }
+        Returns: {
+          ends_at: string
+          starts_at: string
+        }[]
+      }
+      get_open_room_types: {
+        Args: { p_clinic_ids: string[] }
+        Returns: {
+          appointment_type_id: string
+          clinic_id: string
+          patient_may_choose: boolean
+        }[]
+      }
       get_my_open_invite: {
         Args: never
         Returns: {

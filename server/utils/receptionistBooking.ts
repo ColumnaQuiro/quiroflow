@@ -1,3 +1,4 @@
+import { ON_DUTY_OFFER_NOTE } from '~/utils/receptionistSlots'
 import type Anthropic from '@anthropic-ai/sdk'
 import type { H3Event } from 'h3'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -630,7 +631,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     // Free now, and with whom: the visit's own practitioner first for a move,
     // then the patient's own, then anyone the list was built from.
     const dayStart = startOfLocalDate(date, ctx.timeZone)
-    let chosen: { practitionerId: string; clinicId: string } | null = null
+    let chosen: { practitionerId: string | null; clinicId: string } | null = null
     // A relative's or a child's times are with their own practitioner, not
     // the writer's: children who see one practitioner while their parent
     // sees another.
@@ -669,12 +670,17 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       named = found
       own = [found.id]
     }
-    chosen = await freeWith(ctx, type, date, time, await candidatePractitioners(ctx, firstVisitMove && named ? null : moving, own))
+    // On duty («Sala abierta»), nobody's unless they asked, or the visit being
+    // moved was already somebody's.
+    const onDutyWith = named?.id ?? (firstVisitMove ? null : (moving?.practitionerId ?? null))
+    chosen = await freeWith(ctx, type, date, time, await candidatePractitioners(ctx, firstVisitMove && named ? null : moving, own), undefined, onDutyWith, moving?.clinicId)
     if (!chosen) {
-      const day = await loadReceptionistCalendar(ctx.service, ctx.accountId, ctx.config, [type], new Date(), { from: dayStart, days: 1 }, own)
+      const day = await loadReceptionistCalendar(ctx.service, ctx.accountId, ctx.config, [type], new Date(), { from: dayStart, days: 1 }, own, undefined, onDutyWith)
       const free = [...new Set(day.availability?.groups.flatMap((g) => g.days.filter((d) => d.date === date).flatMap((d) => d.times)) ?? [])].sort()
       return {
-        content: named
+        content: named && type.onDuty && !type.onDutyChoice && !free.length
+          ? `${type.name} is seen by whoever is on duty, and nobody in particular can be asked for. Tell them, and book it without a chiropractor only if that suits them; do not say it is booked.`
+          : named
           ? `${time} on ${date} is not free with ${named.fullName}. ${free.length ? `Free with ${named.fullName} that day: ${free.join(', ')}.` : `${named.fullName} has nothing free that day.`} Tell them, offer one of those or another day with ${named.fullName}, and ask whether another chiropractor would do before you book with anyone else; do not say it is booked.`
           : `${time} on ${date} is not free for ${type.name}. ${free.length ? `Free that day: ${free.join(', ')}.` : 'Nothing is free that day.'} Offer one of those or another day; do not say it is booked.`,
         isError: true,
@@ -709,9 +715,9 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     if (referrer) await recordReferral(writer, ctx.accountId, tutor.patientId, referrer.id)
     if (relative && type.forReferrals && ctx.person.patientId) await recordReferral(writer, ctx.accountId, relative.id, ctx.person.patientId)
 
-    const { data: practitioner } = await ctx.service.from('team_members').select('full_name').eq('id', chosen.practitionerId).maybeSingle()
+    const { data: practitioner } = chosen.practitionerId ? await ctx.service.from('team_members').select('full_name').eq('id', chosen.practitionerId).maybeSingle() : { data: null }
     const practitionerName = (practitioner as { full_name: string | null } | null)?.full_name ?? null
-    const window = await resolveWindow(ctx.service, ctx.accountId, { startsAt: start.toISOString(), appointmentTypeId: type.id, practitionerId: chosen.practitionerId })
+    const window = await resolveWindow(ctx.service, ctx.accountId, { startsAt: start.toISOString(), appointmentTypeId: type.id, practitionerId: chosen.practitionerId ?? undefined })
 
     // A visit moved to another day less than a week before it: the model is
     // given the notice and their earlier changes, and the clinic's own rule
@@ -866,8 +872,24 @@ async function freeWith(
   practitionerIds: string[],
   // One read of a practitioner's day, however many of its times are asked about.
   cache?: Map<string, { clinicId: string; times: string[] }[]>,
-): Promise<{ practitionerId: string; clinicId: string } | null> {
+  // For a type seen by whoever is on duty: the one person they want, or null.
+  onDutyWith: string | null = null,
+  // And the clinic of the visit being moved, which a move does not change.
+  onDutyAt: string | null = null,
+): Promise<{ practitionerId: string | null; clinicId: string } | null> {
   const dayStart = startOfLocalDate(date, ctx.timeZone)
+  // «Sala abierta» first: a place with whoever is on duty is nobody's visit.
+  if (type.onDuty) {
+    const key = `${type.id}|${date}|on duty`
+    let groups = cache?.get(key)
+    if (!groups) {
+      const calendar = await loadReceptionistCalendar(ctx.service, ctx.accountId, ctx.config, [type], new Date(), { from: dayStart, days: 1, maxTimesPerList: 1000 }, null, undefined, onDutyWith)
+      groups = (calendar.availability?.groups ?? []).filter((g) => g.onDuty).map((g) => ({ clinicId: g.clinicId, times: g.days.filter((d) => d.date === date).flatMap((d) => d.times) }))
+      cache?.set(key, groups)
+    }
+    const group = groups.find((g) => g.times.includes(time) && (!onDutyAt || g.clinicId === onDutyAt))
+    if (group) return { practitionerId: onDutyWith, clinicId: group.clinicId }
+  }
   for (const practitionerId of practitionerIds) {
     // One who does not do this type: the calendar would widen to those who
     // do, and the time would be booked in her name with someone else's hours.
@@ -876,7 +898,7 @@ async function freeWith(
     let groups = cache?.get(key)
     if (!groups) {
       const calendar = await loadReceptionistCalendar(ctx.service, ctx.accountId, ctx.config, [type], new Date(), { from: dayStart, days: 1, maxTimesPerList: 1000 }, [practitionerId])
-      groups = (calendar.availability?.groups ?? []).map((g) => ({ clinicId: g.clinicId, times: g.days.filter((d) => d.date === date).flatMap((d) => d.times) }))
+      groups = (calendar.availability?.groups ?? []).filter((g) => !g.onDuty).map((g) => ({ clinicId: g.clinicId, times: g.days.filter((d) => d.date === date).flatMap((d) => d.times) }))
       cache?.set(key, groups)
     }
     const group = groups.find((g) => g.times.includes(time))
@@ -1020,7 +1042,7 @@ export async function linkChild(writer: Supa, accountId: string, tutorId: string
  * (appointmentNotifications.ts), and the same number on two records would
  * file the tutor's replies under the child.
  */
-async function createChild(writer: Supa, ctx: BookingContext, tutorId: string, name: string, at: { practitionerId: string; clinicId: string }): Promise<string | null> {
+async function createChild(writer: Supa, ctx: BookingContext, tutorId: string, name: string, at: { practitionerId: string | null; clinicId: string }): Promise<string | null> {
   const [firstName, ...rest] = name.split(' ')
   const id = randomUUID()
   // Not read back in the same statement: RLS checks the returned row against
@@ -1727,6 +1749,8 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         const firstVisitMove = Boolean(moving) && movesWithAnyone(type)
         if (moving?.practitionerId) own = firstVisitMove ? null : [moving.practitionerId]
         let pinned = anyone
+        // Whose place, for a type seen by whoever is on duty (freeWith).
+        let onDutyWith = firstVisitMove ? null : (moving?.practitionerId ?? null)
         const askedFor = (!moving || firstVisitMove) && typeof hints.chiropractor === 'string' ? hints.chiropractor.trim() : ''
         if (askedFor) {
           const found = await findChiropractor(ctx.service, ctx.accountId, askedFor)
@@ -1735,6 +1759,7 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
           if (!('error' in found) && !(firstVisitMove && found.id === moving?.practitionerId)) {
             own = [found.id]
             pinned = true
+            onDutyWith = found.id
           }
         }
         // Pinned to another chiropractor, a first visit's own is not put first.
@@ -1742,7 +1767,7 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         const cache = new Map<string, { clinicId: string; times: string[] }[]>()
         const free: StoredOfferSlot[] = []
         for (const slot of asked) {
-          const with_ = await freeWith(ctx, type, slot.date, slot.time, candidates, cache)
+          const with_ = await freeWith(ctx, type, slot.date, slot.time, candidates, cache, onDutyWith, moving?.clinicId)
           if (with_) free.push({ ...slot, practitionerId: with_.practitionerId })
           else dropped.push(slot)
         }
@@ -1762,7 +1787,7 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
           const freeAsked: { date: string; time: string }[] = []
           const takenAsked: { date: string; time: string }[] = []
           for (const pair of pairs.filter((p) => !isOffered(p))) {
-            if (await freeWith(ctx, type, pair.date, pair.time, candidates, cache)) freeAsked.push(pair)
+            if (await freeWith(ctx, type, pair.date, pair.time, candidates, cache, onDutyWith, moving?.clinicId)) freeAsked.push(pair)
             else takenAsked.push(pair)
           }
           if (freeAsked.length && !ctx.askedTimeRefused) {
@@ -1773,9 +1798,9 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
           if (inOffer.length) askedLine += ` They asked for ${inOffer.map(pairLabel).join(' or ')}: free, and among these -- say that first.`
           if (takenAsked.length) askedLine += ` They asked for ${takenAsked.map(pairLabel).join(' or ')}: not free. Begin the reply by saying so in a few words, then offer these.`
         }
-        const { data: team } = await ctx.service.from('team_members').select('id, full_name').in('id', [...new Set(free.map((slot) => slot.practitionerId!))])
+        const { data: team } = await ctx.service.from('team_members').select('id, full_name').in('id', [...new Set(free.map((slot) => slot.practitionerId).filter((id): id is string => Boolean(id)))])
         const nameOf = new Map(((team ?? []) as { id: string; full_name: string | null }[]).map((m) => [m.id, m.full_name]))
-        slots = free.map((slot) => ({ ...slot, practitionerName: nameOf.get(slot.practitionerId!) ?? null }))
+        slots = free.map((slot) => ({ ...slot, practitionerName: (slot.practitionerId && nameOf.get(slot.practitionerId)) || null }))
         offer = { slots, typeName: moving ? null : type.name, moveVisitOn: moving ? moveOn : null, pinned, anyChiropractor: anyone, auto: true }
       } catch (err) {
         // The diary could not be read: offered as the model gave them, and
@@ -1808,7 +1833,7 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         console.error('[receptionist] could not hold the offered times:', (err as Error)?.message ?? err)
       }
     }
-    const withWhom = slots.some((slot) => slot.practitionerName) ? ` They are: ${slots.map((slot) => `${slot.date} ${slot.time}${slot.practitionerName ? ` with ${slot.practitionerName}` : ''}`).join('; ')}. If you say who a time is with, say exactly that.` : ''
+    const withWhom = slots.some((slot) => slot.practitionerName) ? ` They are: ${slots.map((slot) => `${slot.date} ${slot.time}${slot.practitionerName ? ` with ${slot.practitionerName}` : ''}`).join('; ')}. If you say who a time is with, say exactly that.` : (type ?? named)?.onDuty ? ON_DUTY_OFFER_NOTE : ''
     const notFree = dropped.length ? ` Not offered, because ${dropped.length === 1 ? 'it is' : 'they are'} not free: ${dropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${dropped.length === 1 ? 'it' : 'them'}.` : ''
     const ownDay = ownDayDropped.length ? ` Not offered, because they already have a visit that day: ${ownDayDropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${ownDayDropped.length === 1 ? 'it' : 'them'}.` : ''
     const beforeWork = workDropped.length ? ` Not offered, because they start work at ${workAt}: ${workDropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${workDropped.length === 1 ? 'it' : 'them'}.` : ''

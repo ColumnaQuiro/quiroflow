@@ -27,6 +27,7 @@ describe('readCalendarReference', () => {
       team_member_clinics: [{ team_member_id: 'm1', clinic_id: 'clinic-1', business_hours: null }],
       rooms: [{ id: 'r1', name: 'Camilla 1' }],
       day_hours: [{ team_member_id: 'm1', day: '2027-01-08', ranges: [['09:00', '14:00']], like_weekday: null }],
+      open_room_clinic_ids: ['clinic-1'],
     }
     const sb = fakeSupabase({ data: answer, error: null })
     expect(await readCalendarReference(sb, 'clinic-1')).toEqual(answer)
@@ -42,7 +43,7 @@ describe('readCalendarReference', () => {
 
   it('answers empty lists when the function answers nothing', async () => {
     const ref = await readCalendarReference(fakeSupabase({ data: null, error: null }), 'clinic-1')
-    expect(ref).toEqual({ appointment_types: [], team_members: [], overrides: [], team_member_clinics: [], rooms: [], day_hours: [] })
+    expect(ref).toEqual({ appointment_types: [], team_members: [], overrides: [], team_member_clinics: [], rooms: [], day_hours: [], open_room_clinic_ids: [] })
   })
 
   it('throws when the read fails, rather than answering a team with no hours', async () => {

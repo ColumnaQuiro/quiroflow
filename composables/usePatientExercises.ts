@@ -26,7 +26,7 @@ export function usePatientExercises(patientId: () => string) {
     const weekAgo = clinicDaysAgo(8)
     const { data, error: readError } = await supabase
       .from('patient_exercises')
-      .select('id, sets, reps, frequency, notes, progressive, created_at, exercises(id, name, instructions, media_url, media_path, starter_key, language, translations), patient_exercise_logs(done_on)')
+      .select('id, sets, reps, frequency, notes, progressive, created_at, instructions_updated_at, exercises(id, name, instructions, media_url, media_path, starter_key, language, translations), patient_exercise_logs(done_on)')
       .eq('patient_id', id)
       .is('ended_at', null)
       .gte('patient_exercise_logs.done_on', weekAgo)

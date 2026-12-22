@@ -1,3 +1,4 @@
+import { aiStateSettling } from '~/utils/inboxAiState'
 // Lead conversations, read from the database.
 //
 // These are rows in whatsapp_messages carrying a lead_id -- the same table
@@ -60,6 +61,9 @@ export function useGrowthConversations(enabled: Ref<boolean> | ComputedRef<boole
   const { showToast } = useToast()
   const t = useT()
 
+  // A click on "Tomar el control" stays on screen over reads already on their way.
+  const settling = aiStateSettling<{ aiState: AiState; takenOverBy: string | null }>()
+
   // `silent` is the Inbox's live refresh (realtime and its minute poll),
   // which used to leave this list alone: a new lead's first WhatsApp only
   // appeared once the page was reloaded. A failed background refresh keeps
@@ -67,9 +71,10 @@ export function useGrowthConversations(enabled: Ref<boolean> | ComputedRef<boole
   async function load(opts: { silent?: boolean } = {}) {
     if (!enabled.value) return
     if (!opts.silent) loading.value = true
+    const started = settling.reading()
     try {
       const data = await useStaffFetch<{ conversations: LeadConversation[] }>('/api/growth/conversations')
-      conversations.value = data.conversations
+      conversations.value = data.conversations.map((c) => settling.over(c.leadId, c, started, (read, ai) => ({ ...read, ...ai })))
     } catch {
       // Deliberately quiet. This list is merged into an Inbox that works
       // perfectly well without it -- a failure here must not take the
@@ -84,31 +89,36 @@ export function useGrowthConversations(enabled: Ref<boolean> | ComputedRef<boole
   // first run `enabled` is still false.
   watch(enabled, (on) => { if (on) load() }, { immediate: true })
 
-  async function setAiState(leadId: string, state: AiState) {
-    const convo = conversations.value.find((c) => c.leadId === leadId)
-    const previous = convo?.aiState
-    if (convo) convo.aiState = state
+  /**
+   * Hands a lead between the AI and a person. Shown at once; returns what
+   * the route saved (which records WHO took over), or null when it refused
+   * -- after saying so.
+   */
+  async function setAiState(leadId: string, state: AiState, myName: string | null = null): Promise<{ aiState: AiState; takenOverBy: string | null } | null> {
+    const find = () => conversations.value.find((c) => c.leadId === leadId)
+    const before = find()
+    const previous = before ? { aiState: before.aiState, takenOverBy: before.takenOverBy } : null
+    const shown = { aiState: state, takenOverBy: state === 'paused' ? myName : null }
+    settling.saving(leadId, shown)
+    if (before) Object.assign(before, shown)
     try {
       const result = await useStaffFetch<{ aiState: AiState; takenOverBy: string | null }>(
         `/api/growth/leads/${leadId}/ai-state`,
         { method: 'POST', body: { state } },
       )
-      if (convo) {
-        convo.aiState = result.aiState
-        convo.takenOverBy = result.takenOverBy
-      }
+      const saved = { aiState: result.aiState, takenOverBy: result.takenOverBy }
+      settling.saved(leadId, saved)
+      const convo = find()
+      if (convo) Object.assign(convo, saved)
+      return saved
     } catch {
-      if (convo && previous) convo.aiState = previous
+      settling.failed(leadId)
+      const convo = find()
+      if (convo && previous) Object.assign(convo, previous)
       showToast(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'), 'error')
+      return null
     }
   }
 
-  const takeOver = (leadId: string) => setAiState(leadId, 'paused')
-  const handBack = (leadId: string) => setAiState(leadId, 'handling')
-  // A handover a person has dealt with: nobody's now, neither the AI's nor
-  // flagged. Until this existed a lead handed over stayed "Needs human" for
-  // ever, whoever had answered it since.
-  const markHandled = (leadId: string) => setAiState(leadId, 'none')
-
-  return { conversations, loading, reload: load, takeOver, handBack, markHandled }
+  return { conversations, loading, reload: load, setAiState }
 }

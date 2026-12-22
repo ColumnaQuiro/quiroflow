@@ -10,6 +10,8 @@ const props = defineProps<{
   appointmentTypeName: string | null
   origStartsAt: string
   newStartsAt: string
+  /** Who sees them now, when the move changes that too. */
+  newPractitioner?: string
 }>()
 
 const emit = defineEmits<{ close: []; confirm: [payload: { reasonId: string | null; note: string; applyFee: boolean; resendConfirmation: boolean }] }>()
@@ -141,7 +143,7 @@ const fieldId = useId()
 
       <p class="mt-4 text-[13px] text-ink-600">
         {{ t('Move it to', 'Moverla a') }}<br />
-        <span class="font-normal text-ink-900">{{ formatFullDate(newStartsAt) }}</span>
+        <span class="font-normal text-ink-900">{{ formatFullDate(newStartsAt) }}<template v-if="newPractitioner">{{ t(`, with ${newPractitioner}`, `, con ${newPractitioner}`) }}</template></span>
       </p>
 
       <div class="mt-4">

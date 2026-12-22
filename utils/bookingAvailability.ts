@@ -90,3 +90,64 @@ export async function readBookingBlockedTimes(supabase: any, clinicId: string, f
 export function blockedRangesFor(blocked: BookingBlockedRange[], memberId: string): BookingBlockedRange[] {
   return blocked.filter((b) => b.practitioner_id === null || b.practitioner_id === memberId)
 }
+
+/**
+ * Every row of an RPC, past PostgREST's cap of 1000: six weeks of starts every
+ * ten minutes go over it, and the days after the cap would read as full.
+ */
+export async function readEveryPage(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<{ rows: unknown[]; failed: boolean }> {
+  const PAGE = 1000
+  const rows: unknown[] = []
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1)
+    if (error) return { rows, failed: true }
+    const batch = (data as unknown[] | null) ?? []
+    rows.push(...batch)
+    if (batch.length < PAGE) return { rows, failed: false }
+  }
+}
+
+/** A type booked with whoever is on duty at a location (get_open_room_types). */
+export interface OpenRoomTypeRow {
+  clinic_id: string
+  appointment_type_id: string
+  /** Whether the patient may ask for somebody all the same. */
+  patient_may_choose: boolean
+}
+
+/**
+ * The types seen by whoever is on duty («Sala abierta») at these locations.
+ * Failing answers none: the page then asks for a practitioner as it always
+ * did, and the booking functions still count the places.
+ */
+export async function readOpenRoomTypes(supabase: any, clinicIds: string[]): Promise<OpenRoomTypeRow[]> {
+  if (!clinicIds.length) return []
+  const { data } = await supabase.rpc('get_open_room_types', { p_clinic_ids: clinicIds })
+  return (data as OpenRoomTypeRow[] | null) ?? []
+}
+
+/**
+ * The starts with a place left for such a type, already counted by the
+ * database: nothing here is worked out from anybody's hours. With
+ * `teamMemberId`, those that person has a place at; with `movingId`, as if the
+ * visit being moved were not there.
+ */
+export async function readOpenRoomTimes(
+  supabase: any,
+  range: { clinicId: string; appointmentTypeId: string; from: string; to: string; teamMemberId?: string | null; movingId?: string | null },
+): Promise<{ times: Date[]; failed: boolean }> {
+  const { rows, failed } = await readEveryPage((from, to) =>
+    supabase
+      .rpc('get_open_room_times', {
+        p_clinic_id: range.clinicId,
+        p_appointment_type_id: range.appointmentTypeId,
+        p_from: range.from,
+        p_to: range.to,
+        ...(range.teamMemberId ? { p_team_member_id: range.teamMemberId } : {}),
+        ...(range.movingId ? { p_moving_id: range.movingId } : {}),
+      })
+      .order('starts_at')
+      .range(from, to),
+  )
+  return { times: (rows as { starts_at: string }[]).map((r) => new Date(r.starts_at)), failed }
+}

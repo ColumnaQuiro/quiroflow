@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { normalizeSearchTerm, sanitizeSearchToken } from '../../utils/searchText'
+import type { Json } from '../../types/database.types'
 // The patients list: the Patients tab on a phone, and the left column of the
 // record on a wide iPad (pages/patients/[id].vue), with the open one marked.
 defineProps<{ selectedId?: string }>()
@@ -50,23 +50,30 @@ function created(p: { id: string }) {
   navigateTo(`/patients/${p.id}`)
 }
 
-// Every word has to match the name -- search_name, the accent-folded
-// "first last" the web searches too, so "Martin" finds "Martín" (ilike on
-// the columns did not, and the desk created a duplicate) -- so "Elena Martín"
-// finds her (the whole phrase was matched against each column and found
-// nobody). Characters PostgREST reads as filter syntax are dropped -- a comma
-// used to invalidate the query, which then read as "No patients found". Only
-// the newest search's answer is kept. The same rules as NewVisitSheet.
+// The same search as the web's Patients page: patients_matching, where every
+// word must match the accent-folded name, the email, the DNI or a phone
+// number -- and a search that is only a number is reduced to its digits, so
+// "612 34 56 78", "612345678" and "+34 612 345 678" pasted from WhatsApp all
+// find the patient however the number was stored. The app used to read
+// search_name alone, so a phone number found nobody.
+//
+// As on the web, a search finds the patient whatever their status unless
+// Inactive is picked: in Active, someone marked inactive would otherwise be
+// missing with nothing on screen saying why (their row says "Inactive").
+// Every clinic the person can see, as this list always showed. Only the
+// newest search's answer is kept.
 let run = 0
 async function load(opts: { silent?: boolean } = {}) {
   const mine = ++run
   if (!opts.silent) loading.value = true
   loadError.value = false
-  const cols = 'id, first_name, last_name, status, photo_storage_path'
-  const words = search.value.trim().split(/\s+/).map(sanitizeSearchToken).filter(Boolean)
-  const narrow = <Q extends { ilike: (column: 'search_name', pattern: string) => Q }>(q: Q): Q => words.reduce((acc, w) => acc.ilike('search_name', `%${normalizeSearchTerm(w)}%`), q)
-  const base = supabase.from('patients').select(cols)
-  const { data, error } = await narrow(view.value === 'all' ? base : base.eq('status', view.value)).order('first_name').limit(100)
+  const q = search.value.trim()
+  const status = view.value === 'all' || (q && view.value === 'active') ? 'any' : view.value
+  const { data, error } = await supabase
+    .rpc('patients_matching', { p_filters: { q, status, clinic: 'all' } as Json })
+    .select('id, first_name, last_name, status, photo_storage_path')
+    .order('first_name')
+    .limit(100)
   if (mine !== run) return
   if (error) loadError.value = true
   else patients.value = (data as Patient[] | null) ?? []
@@ -178,13 +185,13 @@ watch(search, () => {
       </div>
       <input
         v-model="search"
-        :aria-label="t('Search patients…', 'Buscar pacientes…')"
+        :aria-label="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
         type="search"
         autocomplete="off"
         name="search"
         data-1p-ignore
         data-lpignore="true"
-        :placeholder="t('Search patients…', 'Buscar pacientes…')"
+        :placeholder="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
         class="mr-3 block h-10 w-[calc(100%-0.75rem)] rounded-[10px] border-0 bg-surface-subtle px-3 text-[16px] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30"
       />
       <p v-if="passScan.error.value" role="alert" class="mt-2 text-[12.5px] text-danger-text" data-cy="patients-scan-error">{{ passScan.error.value }}</p>

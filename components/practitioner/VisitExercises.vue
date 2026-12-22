@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { exerciseDoseLabel } from '../../utils/exerciseDose'
 import { normalizeSearchTerm } from '../../utils/searchText'
+import type { AssignedExercise } from '../../composables/useStaffExercises'
+import { exerciseInstructionsDraft, exerciseInstructionsFromDraft, type ExerciseInstructionsDraft } from '../../utils/exerciseInstructions'
 
 // "Ejercicios en su app" under Plan in Mi Día's note: what the patient has
 // on their app now, each with × to take it away, "+ Añadir ejercicio" (a
 // small window: the clinic's library, sets and reps) and "o una pauta",
 // which opens the history panel on Ejercicios where programmes and schedules
-// by visit live (ExercisesStaff). Same reads and writes as the record's
-// exercises (useStaffExercises), so both stay in step.
+// by visit live (ExercisesStaff). Tapping an exercise's name changes its note
+// or dose ("hazlo de pie"), keeping its ticks and telling the patient. Same
+// reads and writes as the record's exercises (useStaffExercises), so both
+// stay in step.
 const props = defineProps<{ accountId: string; patientId: string; teamMemberId: string | null; editable: boolean }>()
 const emit = defineEmits<{ plan: [] }>()
 const t = useT()
 
-const { assigned, library, loading, saving, error, assign, end } = useStaffExercises({
+const { assigned, library, loading, saving, error, assign, end, update } = useStaffExercises({
   accountId: () => props.accountId,
   patientId: () => props.patientId,
   teamMemberId: () => props.teamMemberId,
@@ -45,6 +49,18 @@ async function confirmAdd() {
   if (ok) adding.value = false
 }
 const searchId = useId()
+
+const editing = ref<AssignedExercise | null>(null)
+const editDraft = ref<ExerciseInstructionsDraft>({ notes: '', sets: '', reps: '', frequency: '', progressive: false })
+function openEdit(a: AssignedExercise) {
+  error.value = ''
+  editDraft.value = exerciseInstructionsDraft(a)
+  editing.value = a
+}
+async function confirmEdit() {
+  if (!editing.value) return
+  if (await update(editing.value.id, exerciseInstructionsFromDraft(editDraft.value))) editing.value = null
+}
 </script>
 
 <template>
@@ -61,7 +77,16 @@ const searchId = useId()
         class="inline-flex h-[30px] min-w-0 max-w-full items-center gap-1 rounded-pill bg-surface-subtle pl-3 pr-1 text-[12.5px] text-ink-800"
         data-cy="visit-exercise"
       >
-        <span class="min-w-0 truncate">{{ a.exercises?.name }}<template v-if="exerciseDoseLabel(a, t)"> · {{ exerciseDoseLabel(a, t) }}</template></span>
+        <button
+          v-if="editable"
+          type="button"
+          class="min-w-0 truncate text-left hover:text-ink-900 hover:underline hover:decoration-line-control hover:underline-offset-[3px]"
+          :title="t('Edit the note or the dose', 'Editar la nota o la dosis')"
+          :aria-label="t(`Edit ${a.exercises?.name ?? ''}`, `Editar ${a.exercises?.name ?? ''}`)"
+          data-cy="visit-exercise-edit"
+          @click="openEdit(a)"
+        >{{ a.exercises?.name }}<template v-if="exerciseDoseLabel(a, t)"> · {{ exerciseDoseLabel(a, t) }}</template></button>
+        <span v-else class="min-w-0 truncate">{{ a.exercises?.name }}<template v-if="exerciseDoseLabel(a, t)"> · {{ exerciseDoseLabel(a, t) }}</template></span>
         <button
           v-if="editable"
           type="button"
@@ -79,7 +104,7 @@ const searchId = useId()
       <button type="button" class="ml-1 text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="visit-exercise-add" @click="openAdd">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</button>
       <button type="button" class="text-[12.5px] text-ink-muted2 underline decoration-line-control underline-offset-[3px] hover:text-ink-900" data-cy="visit-exercise-plan" @click="emit('plan')">{{ t('or a programme', 'o una pauta') }}</button>
     </template>
-    <p v-if="error && !adding" role="alert" class="w-full text-[12.5px] text-ink-900">{{ error }}</p>
+    <p v-if="error && !adding && !editing" role="alert" class="w-full text-[12.5px] text-ink-900">{{ error }}</p>
 
     <UiConfirmDialog
       v-if="adding"
@@ -123,6 +148,19 @@ const searchId = useId()
           <input v-model="reps" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" data-cy="visit-exercise-reps" />
         </label>
       </div>
+      <p v-if="error" role="alert" class="text-[12.5px] text-ink-900">{{ error }}</p>
+    </UiConfirmDialog>
+
+    <UiConfirmDialog
+      v-if="editing"
+      :title="editing.exercises?.name ?? t('Edit the exercise', 'Editar el ejercicio')"
+      :confirm-label="saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar')"
+      :cancel-label="t('Cancel', 'Cancelar')"
+      :busy="saving"
+      @confirm="confirmEdit"
+      @cancel="editing = null"
+    >
+      <ExercisesInstructionsFields v-model="editDraft" />
       <p v-if="error" role="alert" class="text-[12.5px] text-ink-900">{{ error }}</p>
     </UiConfirmDialog>
   </div>

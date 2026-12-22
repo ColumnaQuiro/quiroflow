@@ -28,6 +28,8 @@ const props = defineProps<{
   /** The clinic, or «Todas las clínicas». */
   clinicLabel: string
   accountName: string
+  /** The visits with nobody on them, where that means on duty («Sala abierta»). */
+  noOneName?: string
 }>()
 
 const t = useT()
@@ -43,7 +45,7 @@ const printedLabel = computed(() => {
   const time = formatTime(printedAt)
   return t(`Printed on ${day} at ${time}`, `Impreso el ${day} a las ${time}`)
 })
-const personName = (p: PrintPerson) => p.name || t('No practitioner', 'Sin profesional')
+const personName = (p: PrintPerson) => p.name || props.noOneName || t('No practitioner', 'Sin profesional')
 
 // --- Sheet A: the day ---
 const dayTitle = computed(() =>

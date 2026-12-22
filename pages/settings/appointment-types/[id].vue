@@ -26,7 +26,10 @@ const supabase = useSupabaseClient()
 const teamDir = useTeamDirectory()
 // This screen changes the clinic's appointment types: whatever it did, the
 // shared list is read again the next time a screen needs it.
-onBeforeUnmount(invalidateAppointmentTypeDirectory)
+onBeforeUnmount(() => {
+  invalidateAppointmentTypeDirectory()
+  invalidateOnDuty()
+})
 const store = useAccountStore()
 const route = useRoute()
 const router = useRouter()
@@ -82,6 +85,10 @@ interface Form {
   places: string | number
   /** appointment_types.places_per_slot: patients the same practitioner takes at one start; '' or 1 for one. */
   perSlot: string | number
+  /** appointment_types.on_duty: seen by whoever is on duty, at the locations with Sala abierta. */
+  onDuty: boolean
+  /** appointment_types.on_duty_choice: the patient may still ask for someone. */
+  onDutyChoice: boolean
   payment: boolean
   deposit: string
   /** appointment_types.deposit_hours_to_pay set: unpaid after that long, the visit is released. */
@@ -105,6 +112,8 @@ const archivedAt = ref<string | null>(null)
 const practitioners = ref<Practitioner[]>([])
 const otherActive = ref<{ id: string; name: string }[]>([])
 const accountMaxDays = ref(90)
+// The locations with Sala abierta switched on: without one, «Con quién» is not shown.
+const openRoomClinics = ref<string[]>([])
 const stripeConfigured = ref(false)
 const usage = ref<Usage | null>(null)
 // The receptionist's stored list, read directly rather than from the usage
@@ -153,6 +162,8 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
     slotsPerDay: row.online_slots_per_day != null ? String(row.online_slots_per_day) : '',
     places: row.class_capacity != null ? String(row.class_capacity) : '',
     perSlot: (row.places_per_slot ?? 1) > 1 ? String(row.places_per_slot) : '',
+    onDuty: !!row.on_duty,
+    onDutyChoice: row.on_duty_choice !== false,
     payment: !!row.online_payment_required,
     deposit: centsToInput(row.online_deposit_cents),
     release: row.deposit_hours_to_pay != null,
@@ -170,7 +181,7 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
 
 async function load() {
   if (!store.accountId) await store.load()
-  const [typeRes, peopleRes, ovrRes, othersRes, accountRes] = await Promise.all([
+  const [typeRes, peopleRes, ovrRes, othersRes, accountRes, openRoomRes] = await Promise.all([
     supabase.from('appointment_types').select('*').eq('id', typeId).maybeSingle(),
     // Active practitioners only: an override for someone who has left or does
     // not treat would be a price nobody can be booked at.
@@ -178,6 +189,7 @@ async function load() {
     supabase.from('appointment_type_overrides').select('team_member_id, duration_minutes, price_cents, places_per_slot').eq('appointment_type_id', typeId),
     supabase.from('appointment_types').select('id, name').is('archived_at', null).neq('id', typeId),
     supabase.from('accounts').select('online_booking_max_days_ahead, stripe_publishable_key').eq('id', store.accountId!).maybeSingle(),
+    supabase.from('clinics').select('name').eq('open_room', true).is('archived_at', null).order('name'),
   ])
   const firstError = typeRes.error ?? peopleRes.error ?? ovrRes.error ?? othersRes.error
   if (firstError || !typeRes.data) {
@@ -186,6 +198,7 @@ async function load() {
     loaded.value = true
     return
   }
+  openRoomClinics.value = (openRoomRes.data ?? []).map((c) => c.name)
   practitioners.value = peopleRes.data ?? []
   otherActive.value = othersRes.data ?? []
   accountMaxDays.value = accountRes.data?.online_booking_max_days_ahead ?? 90
@@ -282,6 +295,8 @@ const changes = computed(() => {
   if (!same(f.slotsPerDay, before.slotsPerDay)) out.online_slots_per_day = String(f.slotsPerDay).trim() === '' ? null : Number(f.slotsPerDay)
   if (!same(f.places, before.places)) out.class_capacity = String(f.places).trim() === '' ? null : Number(f.places)
   if (!same(f.perSlot, before.perSlot)) out.places_per_slot = String(f.perSlot).trim() === '' ? 1 : Number(f.perSlot)
+  if (f.onDuty !== before.onDuty) out.on_duty = f.onDuty
+  if (f.onDutyChoice !== before.onDutyChoice) out.on_duty_choice = f.onDutyChoice
   if (f.payment !== before.payment) out.online_payment_required = f.payment
   // A deposit only means something while payment is taken at booking, and
   // the field is hidden otherwise. So: written as typed while payment is on;
@@ -432,6 +447,7 @@ const problems = computed(() =>
 )
 // A class: its places are the class's, so nobody has places of their own.
 const classType = computed(() => String(form.value?.places ?? '').trim() !== '')
+const isOnDuty = computed(() => !!form.value?.onDuty && openRoomClinics.value.length > 0 && !classType.value)
 // The type's own places at one start, shown where a practitioner has none.
 const typePlaces = computed(() => {
   const n = Number(String(form.value?.perSlot ?? '').trim() || 1)
@@ -938,6 +954,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
               <span :class="labelCol">
                 {{ t('Patients at a time', 'Pacientes a la vez') }}
                 <span v-if="perSlotProblem" :class="errorText" data-cy="type-error-per-slot">{{ t('Between 1 and 50.', 'Entre 1 y 50.') }}</span>
+                <span v-else-if="isOnDuty" :class="hint" data-cy="type-per-slot-duty">{{ t(`For each practitioner on duty. With 2 on duty, ${typePlaces * 2} fit.`, `Por cada profesional de turno. Con 2 de turno caben ${typePlaces * 2}.`) }}</span>
                 <span v-else :class="hint">{{ t('With the same practitioner and at the same time. Empty: one.', 'Con el mismo profesional y a la misma hora. Vacío: uno.') }}</span>
               </span>
               <input v-model="form.perSlot" data-cy="type-per-slot" type="number" min="1" max="50" inputmode="numeric" placeholder="1" :class="[inputClass, 'w-[100px] text-right', perSlotProblem ? 'border-danger-text' : 'border-line-control']" />
@@ -953,6 +970,30 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <span class="text-[14px] text-ink-500">{{ t('places', 'plazas') }}</span>
               </span>
             </label>
+            <fieldset v-if="openRoomClinics.length && !classType" class="flex flex-col border-t border-line-row py-3.5" data-cy="type-who">
+              <legend class="float-left w-full text-[14.5px] text-ink-900">{{ t('Who with', 'Con quién') }}</legend>
+              <label class="flex cursor-pointer items-start gap-3 border-b border-line-row py-3">
+                <input v-model="form.onDuty" type="radio" name="type-who" :value="false" data-cy="type-who-one" class="mt-0.5 h-[18px] w-[18px] shrink-0 accent-ink-900" />
+                <span :class="labelCol">
+                  {{ t('With one practitioner', 'Con un profesional concreto') }}
+                  <span :class="hint">{{ t('As today: in one person’s diary.', 'Como hoy: en la agenda de una persona.') }}</span>
+                </span>
+              </label>
+              <label class="flex cursor-pointer items-start gap-3 pt-3">
+                <input v-model="form.onDuty" type="radio" name="type-who" :value="true" data-cy="type-who-duty" class="mt-0.5 h-[18px] w-[18px] shrink-0 accent-ink-900" />
+                <span :class="labelCol">
+                  {{ t('With whoever is on duty', 'Con quien esté de turno') }}
+                  <span :class="hint">{{ t(`At the locations with Open room (${openRoomClinics.join(', ')}). At the others it goes with a practitioner, as today.`, `En las sedes con Sala abierta (${openRoomClinics.join(', ')}). En las demás va con un profesional, como hoy.`) }}</span>
+                </span>
+              </label>
+              <label v-if="form.onDuty" class="flex cursor-pointer items-start gap-3 pl-[30px] pt-4">
+                <input v-model="form.onDutyChoice" type="checkbox" data-cy="type-duty-choice" class="mt-0.5 h-[18px] w-[18px] shrink-0 accent-ink-900" />
+                <span :class="labelCol">
+                  {{ t('The patient can ask for someone', 'El paciente puede pedir a alguien') }}
+                  <span :class="hint">{{ t('When booking they see “Anyone” first and, below, each practitioner.', 'Al reservar ve «Cualquiera» primero y, debajo, cada profesional.') }}</span>
+                </span>
+              </label>
+            </fieldset>
             <SettingsSwitchRow
               v-model="form.forMinors"
               tone="ink"

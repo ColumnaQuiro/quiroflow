@@ -43,9 +43,10 @@ export function noRoomColumn(clinicId: string | null | undefined, grouped: boole
 export function isNoRoomColumn(columnId: string): boolean {
   return columnId === NO_ROOM || columnId.startsWith(NO_ROOM_PREFIX)
 }
-/** The room a column stands for; null for «Sin asignar». */
+/** The room a column stands for; null for «Sin asignar», and for the columns
+ *  that are not rooms at all («De turno», a practitioner's: utils/openRoom). */
 export function roomOfColumn(columnId: string): string | null {
-  return isNoRoomColumn(columnId) ? null : columnId
+  return columnId.startsWith('__') ? null : columnId
 }
 /** The column a visit with this room, at this clinic, is drawn in. */
 export function columnOf(roomId: string | null | undefined, clinicId: string | null | undefined, grouped: boolean): string {

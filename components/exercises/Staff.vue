@@ -4,6 +4,7 @@ import { EXERCISE_CATALOG, EXERCISE_CATALOG_PROGRAMS, EXERCISE_CATALOG_REGIONS, 
 import { normalizeSearchTerm } from '../../utils/searchText'
 import { exerciseDoseLabel } from '../../utils/exerciseDose'
 import type { AssignedExercise } from '../../composables/useStaffExercises'
+import { exerciseInstructionsDraft, exerciseInstructionsFromDraft, type ExerciseInstructionsDraft } from '../../utils/exerciseInstructions'
 
 // "Ejercicios en casa" on a patient's record, in the web app and the staff
 // app: what they have been given, how this week has gone (their ticks), and
@@ -26,11 +27,25 @@ import type { AssignedExercise } from '../../composables/useStaffExercises'
 const props = defineProps<{ accountId: string; patientId: string; teamMemberId: string | null }>()
 
 const t = useT()
-const { assigned, library, loading, loadError, saving, error, load, assign, assignProgram, end } = useStaffExercises({
+const { assigned, library, loading, loadError, saving, error, load, assign, assignProgram, end, update } = useStaffExercises({
   accountId: () => props.accountId,
   patientId: () => props.patientId,
   teamMemberId: () => props.teamMemberId,
 })
+
+// "Editar" on an exercise the patient already has: its note and dose change
+// in place, the ticks stay, and the patient is told.
+const editingId = ref<string | null>(null)
+const editDraft = ref<ExerciseInstructionsDraft>({ notes: '', sets: '', reps: '', frequency: '', progressive: false })
+function startEdit(pe: AssignedExercise) {
+  error.value = ''
+  editDraft.value = exerciseInstructionsDraft(pe)
+  editingId.value = pe.id
+}
+async function saveEdit() {
+  if (!editingId.value) return
+  if (await update(editingId.value, exerciseInstructionsFromDraft(editDraft.value))) editingId.value = null
+}
 
 const exercisePrograms = useExercisePrograms({ accountId: () => props.accountId })
 const programs = exercisePrograms.programs
@@ -356,18 +371,32 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
         <div class="min-w-0 flex-1">
           <div class="flex items-start justify-between gap-2">
             <p class="min-w-0 text-[13.5px] font-normal leading-snug text-ink-900">{{ pe.exercises?.name }}</p>
-            <button type="button" class="shrink-0 text-[12px] font-normal text-ink-muted hover:text-ink-700" :data-cy="`exercise-end-${pe.id}`" @click="end(pe.id)">{{ t('Remove', 'Quitar') }}</button>
+            <span v-if="editingId !== pe.id" class="flex shrink-0 gap-3">
+              <button type="button" class="text-[12px] font-normal text-ink-muted hover:text-ink-700" :data-cy="`exercise-edit-${pe.id}`" @click="startEdit(pe)">{{ t('Edit', 'Editar') }}</button>
+              <button type="button" class="text-[12px] font-normal text-ink-muted hover:text-ink-700" :data-cy="`exercise-end-${pe.id}`" @click="end(pe.id)">{{ t('Remove', 'Quitar') }}</button>
+            </span>
           </div>
-          <p v-if="dose(pe) || pe.patient_schedule_id" class="text-[12.5px] text-ink-muted" data-cy="exercise-row-dose">
-            {{ dose(pe) }}<span v-if="pe.patient_schedule_id" class="ml-1 rounded-full bg-brand-tint px-1.5 py-px text-[11px] font-normal text-brand-text" data-cy="exercise-row-scheduled">{{ t('By visit', 'Por visitas') }}</span>
-          </p>
-          <!-- Where it came from: a patient type, or someone on the team. Removing
-               one a type gave is remembered, so updating the type does not put it back. -->
-          <p v-if="origin(pe)" class="text-[11.5px] text-ink-faint" data-cy="exercise-row-origin">{{ origin(pe) }}</p>
-          <div class="mt-1.5 flex flex-wrap items-center gap-1" :aria-label="t('Last seven days', 'Últimos siete días')">
-            <span v-for="d in daysDone(pe)" :key="d.date" class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-normal" :class="d.done ? 'bg-success-accent text-success-on' : 'bg-chip-bg text-ink-faint'" :title="d.date">{{ d.initial }}</span>
-            <span class="ml-1.5 text-[11.5px] text-ink-muted2" data-cy="exercise-adherence">{{ t(`${daysDone(pe).filter((d) => d.done).length} of 7 days`, `${daysDone(pe).filter((d) => d.done).length} de 7 días`) }}</span>
-          </div>
+          <form v-if="editingId === pe.id" class="mt-2" data-cy="exercise-edit-form" @submit.prevent="saveEdit">
+            <ExercisesInstructionsFields v-model="editDraft" />
+            <p v-if="error" role="alert" class="mt-1.5 text-[12.5px] text-danger-text">{{ error }}</p>
+            <div class="mt-2 flex gap-2">
+              <UiBtn type="submit" variant="primary" size="sm" :disabled="saving" data-cy="exercise-edit-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
+              <UiBtn type="button" variant="secondary" size="sm" @click="editingId = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+            </div>
+          </form>
+          <template v-else>
+            <p v-if="dose(pe) || pe.patient_schedule_id" class="text-[12.5px] text-ink-muted" data-cy="exercise-row-dose">
+              {{ dose(pe) }}<span v-if="pe.patient_schedule_id" class="ml-1 rounded-full bg-brand-tint px-1.5 py-px text-[11px] font-normal text-brand-text" data-cy="exercise-row-scheduled">{{ t('By visit', 'Por visitas') }}</span>
+            </p>
+            <p v-if="pe.notes" class="mt-0.5 whitespace-pre-line text-[12.5px] text-ink-700" data-cy="exercise-row-note">{{ pe.notes }}</p>
+            <!-- Where it came from: a patient type, or someone on the team. Removing
+                 one a type gave is remembered, so updating the type does not put it back. -->
+            <p v-if="origin(pe)" class="text-[11.5px] text-ink-faint" data-cy="exercise-row-origin">{{ origin(pe) }}</p>
+            <div class="mt-1.5 flex flex-wrap items-center gap-1" :aria-label="t('Last seven days', 'Últimos siete días')">
+              <span v-for="d in daysDone(pe)" :key="d.date" class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-normal" :class="d.done ? 'bg-success-accent text-success-on' : 'bg-chip-bg text-ink-faint'" :title="d.date">{{ d.initial }}</span>
+              <span class="ml-1.5 text-[11.5px] text-ink-muted2" data-cy="exercise-adherence">{{ t(`${daysDone(pe).filter((d) => d.done).length} of 7 days`, `${daysDone(pe).filter((d) => d.done).length} de 7 días`) }}</span>
+            </div>
+          </template>
         </div>
       </li>
     </ul>

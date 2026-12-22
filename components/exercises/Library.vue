@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { readSteps } from '~/utils/exerciseSchedule'
+import { readScheduledExerciseIds } from '~/composables/useExerciseSchedules'
 import { videoEmbedUrl, videoThumbnailUrl } from '~/utils/learn'
 import { LANGUAGES } from '~/utils/languages'
 import { EXERCISE_EQUIPMENT_OPTIONS, EXERCISE_LEVEL_OPTIONS, EXERCISE_REGION_OPTIONS, exerciseLanguageLabel, exerciseLanguages, exerciseMediaPaths, readExerciseTranslations } from '~/utils/exerciseTranslations'
@@ -122,13 +122,7 @@ const everCount = (e: LibraryExercise) => e.ever?.[0]?.count ?? 0
 // rather than deleted, so the step does not silently lose it.
 const inSchedules = ref(new Set<string>())
 async function loadScheduled() {
-  const [{ data: templates }, { data: patients }] = await Promise.all([
-    supabase.from('exercise_schedules').select('steps'),
-    supabase.from('patient_exercise_schedules').select('steps').is('ended_at', null),
-  ])
-  inSchedules.value = new Set(
-    [...((templates as { steps: unknown }[] | null) ?? []), ...((patients as { steps: unknown }[] | null) ?? [])].flatMap((r) => readSteps(r.steps).flatMap((st) => st.items.map((i) => i.exercise_id))),
-  )
+  inSchedules.value = await readScheduledExerciseIds(supabase)
 }
 const deletable = (e: LibraryExercise) => everCount(e) === 0 && (e.in_programs?.[0]?.count ?? 0) === 0 && !inSchedules.value.has(e.id)
 const programsSection = ref<{ reload: () => Promise<void>; count: number } | null>(null)

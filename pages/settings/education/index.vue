@@ -50,13 +50,13 @@ async function load() {
   const [a, s, p] = await Promise.all([
     supabase.from('learn_articles').select('id, title, video_url, media_path, cover_path, asset_paths, translations, visible_to_patients, tags, minutes, exercise_program_id, starter_key, archived_at').eq('account_id', store.accountId).order('title'),
     supabase.from('learn_sends').select('article_id').eq('account_id', store.accountId),
-    supabase.from('exercise_programs').select('id, name').eq('account_id', store.accountId).order('name'),
+    readExerciseProgramNames(supabase, store.accountId),
   ])
   articles.value = (a.data as Article[] | null) ?? []
   const counts: Record<string, number> = {}
   for (const r of (s.data as { article_id: string }[] | null) ?? []) counts[r.article_id] = (counts[r.article_id] ?? 0) + 1
   sentCounts.value = counts
-  programs.value = (p.data as { id: string; name: string }[] | null) ?? []
+  programs.value = p
   loading.value = false
   covers.value = await learnMedia.signedUrls(articles.value.map((x) => x.cover_path).filter((x): x is string => !!x))
 }

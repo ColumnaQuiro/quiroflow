@@ -53,7 +53,7 @@ const feeLine = computed(() => {
   if (!parts) return t("Stripe's in-person card fee applies, taken by Stripe from each payment.", 'Se aplica la comisión de Stripe por pago presencial, que Stripe descuenta de cada cobro.')
   const fixed = parts.fixedCents > 0 ? ` + ${formatMoney(parts.fixedCents, { currency: currency.value })}` : ''
   // "0.5 %" in English, "0,5 %" in Spanish.
-  const percent = (fee.value!.in_person_bps / 100).toLocaleString(t('en-GB', 'es-ES'), { maximumFractionDigits: 2 })
+  const percent = (fee.value!.in_person_bps / 100).toLocaleString(t('en-GB', 'es-ES'), { maximumFractionDigits: 2 }) // local-formatter-ok: formatPercent rounds to whole percents, and a fee is 0.5 %
   const ours = parts.percent !== '0' ? `${percent} %${fixed}` : formatMoney(parts.fixedCents, { currency: currency.value })
   return t(
     `Stripe's in-person card fee, plus ${ours} per payment for Tap to Pay. Both are taken from each payment.`,

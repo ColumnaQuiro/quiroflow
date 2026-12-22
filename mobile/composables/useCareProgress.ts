@@ -1,5 +1,6 @@
 import { achievements, careStreak, dayOf, isoWeekday, type Day } from '../../utils/careStreak'
 import { remindersOn } from '../../utils/habits'
+import { readCareActivity, type HabitTick } from '../../utils/careActivity'
 
 // Cuidarme's streak, week, month and achievements for the signed-in patient
 // (utils/careStreak.ts does the counting). A day counts when they ticked a
@@ -13,7 +14,7 @@ export function useCareProgress(patientId: () => string) {
   // No pain achievement when the clinic switched "Pain on arrival" off.
   const { features } = usePatientAppExtras()
   const active = ref<Set<Day>>(new Set())
-  const habitTicks = ref<{ habit: string; day: Day }[]>([])
+  const habitTicks = ref<HabitTick[]>([])
   const learn = ref({ videosWatched: 0, sentTotal: 0, sentRead: 0 })
   const pain = ref<{ first: number | null; latest: number | null; latestOn: Day | null }>({ first: null, latest: null, latestOn: null })
   const loaded = ref(false)
@@ -21,20 +22,13 @@ export function useCareProgress(patientId: () => string) {
   async function load() {
     const id = patientId()
     if (!id) return
-    // A year and a bit: enough for "un año cuidándote" and any streak worth showing.
-    const since = new Date(Date.now() - 400 * 86400_000)
-    const [ex, hb, ls, pt] = await Promise.all([
-      supabase.from('patient_exercise_logs').select('done_on, patient_exercises!inner(patient_id)').eq('patient_exercises.patient_id', id).gte('done_on', since.toISOString().slice(0, 10)),
-      supabase.from('habit_checkins').select('habit, done_at').eq('patient_id', id).gte('done_at', since.toISOString()),
+    const [care, ls, pt] = await Promise.all([
+      readCareActivity(supabase, id),
       supabase.from('learn_sends').select('opened_at, channel, learn_articles(video_url, media_path)').eq('patient_id', id),
       supabase.rpc('my_pain_trend', { p_patient_id: id }),
     ])
-    const days = new Set<Day>()
-    for (const r of (ex.data as { done_on: string }[] | null) ?? []) days.add(r.done_on)
-    const ticks = ((hb.data as { habit: string; done_at: string }[] | null) ?? []).map((r) => ({ habit: r.habit, day: dayOf(new Date(r.done_at)) }))
-    for (const tk of ticks) days.add(tk.day)
-    active.value = days
-    habitTicks.value = ticks
+    active.value = care.days
+    habitTicks.value = care.habitTicks
     const sends = (ls.data as unknown as { opened_at: string | null; channel: string | null; learn_articles: { video_url: string | null; media_path: string | null } | null }[] | null) ?? []
     const sent = sends.filter((s) => s.channel !== 'library')
     learn.value = {

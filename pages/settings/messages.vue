@@ -3,7 +3,7 @@ import type { TablesUpdate } from '~/types/database.types'
 import type { EditedTemplateResult } from '~/utils/whatsappTemplateDraft'
 import { clampReminderDays, REMINDER_SEND_HOUR } from '~/utils/appointmentReminderDue'
 import { DEFAULT_TEMPLATES, DEFAULT_TEMPLATE_GROUPS, defaultTemplateBody, type DefaultTemplate, type DefaultTemplateKey, type DefaultTemplateResult } from '~/utils/whatsappDefaultTemplates'
-import { ruleAtom, isBulkAtom } from '~/utils/automationTrigger'
+import { readWhatsappTemplateUses, type TemplateUse } from '~/utils/automationUses'
 import { AUTO_MESSAGE_COLUMNS, autoMessageState, messagesUsingTemplates, type AutoMessageAccount, type ListedTemplate, type TemplateUses } from '~/utils/autoMessages'
 
 // Settings › Mensajes («lujo y simplicidad», canvas 3, 11 Dec 2026): every
@@ -37,7 +37,7 @@ const templatesLoaded = ref(false)
 const templatesFailed = ref(false)
 
 /** Each automation step that sends a template, and whether its rule is a campaign. */
-const automationUses = ref<{ name: string; ruleId: string; campaign: boolean }[]>([])
+const automationUses = ref<TemplateUse[]>([])
 
 async function load() {
   const tokens = useStaffFetch<{ whatsapp: boolean }>('/api/whatsapp/tokens').then(
@@ -73,13 +73,7 @@ async function loadTemplates() {
 }
 
 async function loadAutomationUses() {
-  const { data } = await supabase.from('automation_actions').select('rule_id, config, automation_rules(trigger, trigger_event, filters)').eq('action_type', 'whatsapp_template')
-  automationUses.value = (data ?? []).flatMap((step) => {
-    const name = (step.config as { template_name?: string } | null)?.template_name
-    if (!name) return []
-    const rule = step.automation_rules as { trigger?: unknown; trigger_event?: string | null; filters?: unknown } | null
-    return [{ name, ruleId: step.rule_id, campaign: rule ? isBulkAtom(ruleAtom(rule)) : false }]
-  })
+  automationUses.value = await readWhatsappTemplateUses(supabase)
 }
 
 const uses = computed(() => {

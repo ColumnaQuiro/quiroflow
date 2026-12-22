@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { listingSummary, sideLettersFor, type Listings } from '../../utils/spinalListings'
+import { readVisitPain } from '../../utils/visitPain'
 
 // Progreso: the patient's pain 0-10 visit by visit (visit_pain_scores, the
 // practitioner's score over the patient's own when there are both), as a
@@ -46,23 +47,19 @@ async function load() {
     .neq('status', 'cancelled')
     .order('starts_at')
   const list = (appts as unknown as { id: string; starts_at: string; appointment_types: { name: string } | null; team_members: { full_name: string } | null }[] | null) ?? []
-  const pain = new Map<string, { practitioner_score: number | null; patient_score: number | null }>()
   const listed = new Map<string, Listings>()
   const ids = list.map((a) => a.id)
-  for (let i = 0; i < ids.length; i += 200) {
-    const chunk = ids.slice(i, i + 200)
-    const [{ data: p }, { data: l }] = await Promise.all([
-      supabase.from('visit_pain_scores').select('appointment_id, practitioner_score, patient_score').in('appointment_id', chunk),
-      supabase.from('visit_listings').select('appointment_id, listings').in('appointment_id', chunk),
-    ])
-    for (const r of (p as { appointment_id: string; practitioner_score: number | null; patient_score: number | null }[] | null) ?? []) pain.set(r.appointment_id, r)
-    for (const r of (l as { appointment_id: string; listings: Listings }[] | null) ?? []) listed.set(r.appointment_id, r.listings)
+  const readListings = async () => {
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data: l } = await supabase.from('visit_listings').select('appointment_id, listings').in('appointment_id', ids.slice(i, i + 200))
+      for (const r of (l as { appointment_id: string; listings: Listings }[] | null) ?? []) listed.set(r.appointment_id, r.listings)
+    }
   }
+  const [pain] = await Promise.all([readVisitPain(supabase, ids), readListings()])
   const letters = sideLettersFor(t)
   rows.value = list.map((a) => {
     const s = pain.get(a.id)
-    const score = s?.practitioner_score ?? s?.patient_score ?? null
-    return { id: a.id, startsAt: a.starts_at, type: a.appointment_types?.name ?? null, practitioner: a.team_members?.full_name ?? null, score, byPatient: s?.practitioner_score == null && s?.patient_score != null, listing: listingSummary(listed.get(a.id), (x) => x, letters) }
+    return { id: a.id, startsAt: a.starts_at, type: a.appointment_types?.name ?? null, practitioner: a.team_members?.full_name ?? null, score: s?.score ?? null, byPatient: !!s?.byPatient, listing: listingSummary(listed.get(a.id), (x) => x, letters) }
   })
 
   const { data: cp } = await supabase.from('care_plans').select('name, total_visits, started_at').eq('patient_id', props.patientId).order('started_at', { ascending: false }).limit(1).maybeSingle()

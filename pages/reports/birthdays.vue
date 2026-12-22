@@ -5,6 +5,7 @@ import { isBirthdayOn } from '~/utils/birthday'
 import { birthdayPeriodSpan, birthdaysInSpan, isMonthDay, type BirthdayPeriod } from '~/utils/birthdayReport'
 import { formatPhoneDisplay } from '~/utils/phone'
 import { ruleAtom } from '~/utils/automationTrigger'
+import { readRuleActionTypes } from '~/utils/automationUses'
 
 // Birthdays: whose birthday falls in the period, how old they turn, how to
 // reach them, when they last came and when they are next booked -- with the
@@ -208,10 +209,7 @@ async function loadRules() {
   }
   const rules = (data ?? []).filter((r) => !r.dry_run && onBirthday(r))
   birthdayRules.value = rules.map((r) => ({ id: r.id, name: r.name }))
-  if (rules.length) {
-    const { data: actions } = await supabase.from('automation_actions').select('action_type').in('rule_id', rules.map((r) => r.id))
-    birthdayChannels.value = new Set((actions ?? []).map((a) => a.action_type))
-  }
+  if (rules.length) birthdayChannels.value = await readRuleActionTypes(supabase, rules.map((r) => r.id))
   rulesLoaded.value = true
 }
 const greetedBy = computed(() => {

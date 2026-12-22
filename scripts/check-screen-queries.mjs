@@ -26,6 +26,7 @@ const ROOTS = ['components', 'pages', 'layouts', 'mobile/components', 'mobile/pa
 
 // table -> where its reads and writes live now.
 const OWNED = {
+  automation_actions: 'composables/useAutomationBuilder.ts (the builder) or utils/automationUses.ts (what rules send)',
   calendar_bands: 'composables/useCalendarRange.ts',
   channel_spend: 'composables/useReportData.ts (readChannelSpend)',
   email_templates: 'composables/useEmailTemplates.ts',
@@ -48,6 +49,7 @@ const OWNED = {
   receptionist_replies: 'composables/useReceptionistQuiet.ts (countReceptionistTrialReplies)',
   team_message_reads: 'composables/useTeamChat.ts (web) or mobile/composables/useStaffTeamChat.ts (app)',
   team_messages: 'composables/useTeamChat.ts (web) or mobile/composables/useStaffTeamChat.ts (app)',
+  visit_pain_scores: 'utils/visitPain.ts (readVisitPain)',
 }
 
 const QUERY = new RegExp(String.raw`\.from\(\s*['"\x60](${Object.keys(OWNED).join('|')})['"\x60]`, 'g')

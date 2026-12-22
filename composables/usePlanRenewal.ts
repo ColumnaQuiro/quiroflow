@@ -1,6 +1,7 @@
 import { dischargeRecallDate, MAINTENANCE_COLUMNS, maintenanceConfig, maintenancePreset, previousCadence, renewalDue, type MaintenanceConfig, type MaintenanceRow, type PlanShape, type RenewalKind } from '../utils/planRenewal'
 import { optionTotalCents, purchasePlanColumns, readInstallmentOptions } from '../utils/bonoInstallments'
 import { CARE_PLAN_TEMPLATE_COLUMNS, readCarePlanTemplate, sortCarePlanTemplates, type CarePlanTemplate } from '../utils/carePlanTemplates'
+import { readVisitPain } from '../utils/visitPain'
 
 // What comes after a care plan, read and done in one place: the review card
 // on the staff app's visit (AppointmentsPlanRenewal) and "Qué sigue" in the
@@ -96,8 +97,8 @@ export function usePlanRenewal(o: {
         return
       }
       const ids = list.map((a) => a.id)
-      const [{ data: scores }, { data: account }, { data: tpls }] = await Promise.all([
-        ids.length ? supabase.from('visit_pain_scores').select('appointment_id, practitioner_score, patient_score').in('appointment_id', ids) : Promise.resolve({ data: [] }),
+      const [scores, { data: account }, { data: tpls }] = await Promise.all([
+        readVisitPain(supabase, ids),
         supabase.from('accounts').select(MAINTENANCE_COLUMNS).eq('id', o.accountId()).maybeSingle(),
         // The clinic's templates (Settings > Care plans): its maintenance, if
         // it has one, and the rest for "Nuevo plan".
@@ -105,8 +106,7 @@ export function usePlanRenewal(o: {
       ])
       const allTemplates = ((tpls as Record<string, unknown>[] | null) ?? []).map(readCarePlanTemplate)
       const tpl = allTemplates.find((x) => x.is_maintenance) ?? null
-      const byAppt = new Map(((scores as { appointment_id: string; practitioner_score: number | null; patient_score: number | null }[] | null) ?? []).map((s) => [s.appointment_id, s.practitioner_score ?? s.patient_score]))
-      const scored = list.map((a) => byAppt.get(a.id)).filter((v): v is number => v !== null && v !== undefined)
+      const scored = list.map((a) => scores.get(a.id)?.score).filter((v): v is number => v !== undefined)
       pain.value = { first: scored[0] ?? null, latest: scored[scored.length - 1] ?? null }
       config.value = maintenanceConfig(account as MaintenanceRow | null, tpl)
       templates.value = sortCarePlanTemplates(allTemplates.filter((x) => !x.is_maintenance))

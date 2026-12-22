@@ -99,7 +99,10 @@ async function send() {
       }
     : undefined
   for (const target of props.targets) {
-    const variables = [target.firstName, ...sharedVariables.value]
+    // A template with no {{n}} takes no body parameters at all: Meta refuses
+    // one sent the first name anyway as "(#132000) Number of parameters does
+    // not match", for every patient in the batch.
+    const variables = selectedTemplate.value.variableCount > 0 ? [target.firstName, ...sharedVariables.value] : []
     try {
       await useStaffFetch('/api/whatsapp/send', {
         method: 'POST',
@@ -150,7 +153,7 @@ const fieldId = useId()
 
           <template v-if="selectedTemplate">
             <p class="mt-3 whitespace-pre-wrap rounded-ctl bg-surface-subtle p-2.5 text-xs text-ink-muted">{{ selectedTemplate.bodyText }}</p>
-            <p class="mt-2 text-xs text-ink-faint">{{ slot(1) }} {{ t("is filled with each patient's own first name.", 'se rellena con el nombre de cada paciente.') }}</p>
+            <p v-if="selectedTemplate.variableCount > 0" class="mt-2 text-xs text-ink-faint">{{ slot(1) }} {{ t("is filled with each patient's own first name.", 'se rellena con el nombre de cada paciente.') }}</p>
 
             <div v-if="sharedVariables.length > 0" class="mt-3 space-y-2">
               <div v-for="(v, i) in sharedVariables" :key="i">

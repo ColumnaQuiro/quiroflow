@@ -6,7 +6,10 @@ watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 
 const supabase = useSupabaseClient()
 const t = useT()
-const { context, loading, clinics, setClinic } = usePractitionerContext()
+const { context, loading, clinics, setClinic, can } = usePractitionerContext()
+// Tap to Pay on this phone (pages/tap-to-pay.vue): to anyone who charges
+// visits, on a phone that can take it.
+const tapToPay = computed(() => tapToPayPlatform(useRuntimeConfig().public.tapToPayIphone === true) && can('billing_access'))
 const { unregister: unregisterPush } = usePushNotifications()
 const { ask, notify } = useAppConfirm()
 const authedFetch = useAuthedFetch()
@@ -120,6 +123,10 @@ async function deleteAccount() {
       </div>
       <StaffAccountsSetting v-if="context" />
       <StaffPushSettings v-if="context" />
+      <NuxtLink v-if="context && tapToPay" to="/tap-to-pay" class="flex min-h-12 items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3.5" data-cy="profile-tap-to-pay">
+        <span class="text-[13.5px] text-ink-900">{{ onIphone() ? t('Tap to Pay on iPhone', 'Tap to Pay en iPhone') : 'Tap to Pay' }}</span>
+        <AppChevron dir="right" :size="16" class="shrink-0 text-ink-faint" />
+      </NuxtLink>
       <StaffSecuritySettings v-if="context" :account-id="context.accountId" />
       <LanguageSetting />
       <ThemeSetting />

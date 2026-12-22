@@ -1132,6 +1132,13 @@ async function run() {
           </div>
           <!-- Money: one option per method, two to a row -->
           <div v-if="canTakeMoney && !(splitting && checkoutChoice === 'money')" class="grid grid-cols-2 gap-2">
+            <!-- Tap to Pay: the card on this phone. Its own row, first of all
+                 (Apple's App Requirements 5.2), never greyed out (5.3). -->
+            <button v-if="tap.offered.value" type="button" role="radio" :aria-checked="tap.chosen.value" :disabled="busy" class="col-span-2" :class="optClass(tap.chosen.value)" data-cy="checkout-method-tap-to-pay" @click="tap.pickTap()">
+              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(tap.chosen.value)" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ tap.label.value }}</span>
+              <span v-if="tap.chosen.value && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted">{{ formatMoney(restCents) }}</span>
+            </button>
             <button
               v-for="m in shownMethods"
               :key="m.key"
@@ -1147,12 +1154,6 @@ async function run() {
               <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ m.name }}</span>
               <!-- With credit spent first, what this method still takes. -->
               <span v-if="methodPicked(m.key) && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted" data-cy="checkout-method-rest">{{ formatMoney(restCents) }}</span>
-            </button>
-            <!-- Tap to Pay: the card on this phone. Its own row, under the methods. -->
-            <button v-if="tap.offered.value" type="button" role="radio" :aria-checked="tap.chosen.value" :disabled="busy" class="col-span-2" :class="optClass(tap.chosen.value)" data-cy="checkout-method-tap-to-pay" @click="tap.pickTap()">
-              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(tap.chosen.value)" aria-hidden="true" />
-              <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ tap.label.value }}</span>
-              <span v-if="tap.chosen.value && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted">{{ formatMoney(restCents) }}</span>
             </button>
             <!-- «Otro ▾»: every other method, as one option -->
             <label v-if="otherMethods.length" class="relative col-span-2" :class="optClass(otherPicked)" data-cy="checkout-method-other">
@@ -1441,10 +1442,7 @@ async function run() {
 
     <!-- No vino / Mover, and the one button -->
     <div class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
-      <div v-if="tap.status.value" class="flex items-center gap-2 px-1 pb-2" role="status" data-cy="tap-to-pay-status">
-        <p class="min-w-0 flex-1 text-[14px] text-ink-900">{{ tap.status.value }}</p>
-        <button v-if="tap.waiting.value" type="button" class="h-11 shrink-0 px-2 text-[14px] text-ink-600" @click="tap.cancel()">{{ t('Cancel', 'Cancelar') }}</button>
-      </div>
+      <TapToPayFooter :tap="tap" />
       <p v-if="error || blockedReason" role="alert" class="px-1 pb-2 text-[13px]" :class="error ? 'text-ink-900' : 'text-ink-muted'" data-cy="visit-checkout-error">{{ error || blockedReason }}</p>
       <div class="flex items-center gap-1">
         <button v-if="canNoShow" type="button" class="flex h-[50px] w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40" :disabled="busy" :title="t('No-show', 'No vino')" :aria-label="t('No-show', 'No vino')" data-cy="visit-checkout-no-show" @click="markNoShow">

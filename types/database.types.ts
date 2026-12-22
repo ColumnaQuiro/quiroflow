@@ -733,6 +733,7 @@ export type Database = {
       stripe_terminal_locations: {
         Row: {
           account_id: string
+          apple_terms_accepted_at: string | null
           clinic_id: string
           created_at: string
           created_by: string | null
@@ -743,6 +744,7 @@ export type Database = {
         }
         Insert: {
           account_id: string
+          apple_terms_accepted_at?: string | null
           clinic_id: string
           created_at?: string
           created_by?: string | null
@@ -753,6 +755,7 @@ export type Database = {
         }
         Update: {
           account_id?: string
+          apple_terms_accepted_at?: string | null
           clinic_id?: string
           created_at?: string
           created_by?: string | null

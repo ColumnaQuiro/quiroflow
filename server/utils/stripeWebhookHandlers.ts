@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import type Stripe from 'stripe'
 import { bookMembershipPeriod, countScheduleInstallment, fireMembershipPaymentProcessed } from '~/server/utils/membershipCharges'
-import { pushPatientAction } from '~/server/utils/staffPush'
+import { pushPatientAction, pushTapToPayNotApproved } from '~/server/utils/staffPush'
 import { formatMoney } from '~/utils/money'
 import { stripeMoneyCurrency } from '~/server/utils/accountMoney'
 import { installmentBeingPaid } from '~/utils/bonoInstallments'
@@ -361,6 +361,22 @@ export async function handleStripeEvent(
     // A card paid against a receipt: online booking, the patient's own
     // "Pagar", a payment link, or Tap to Pay at the clinic (source 'terminal').
     if (intent.metadata?.invoice_id) await recordInvoiceCardPayment(supabase, accountId, intent)
+  }
+
+  // A Tap to Pay card that was not approved: whoever took it hears so even
+  // with the app closed (staffPush.ts, pushTapToPayNotApproved). Nothing to
+  // record -- no money moved; the receipt stays unpaid.
+  if (stripeEvent.type === 'payment_intent.payment_failed') {
+    const intent = stripeEvent.data.object as Stripe.PaymentIntent
+    if (intent.metadata?.source === 'terminal' && intent.metadata.account_id === accountId && intent.metadata.taken_by && intent.metadata.invoice_id) {
+      await pushTapToPayNotApproved(supabase, {
+        accountId,
+        teamMemberId: intent.metadata.taken_by,
+        amountCents: intent.amount,
+        invoiceId: intent.metadata.invoice_id,
+        reason: intent.last_payment_error?.message ?? null,
+      })
+    }
   }
 }
 

@@ -25,6 +25,13 @@ create table public.stripe_terminal_locations (
   -- through Stripe's simulated reader, so the app can be tried end to end
   -- without a card; the app reads this to tell the Terminal SDK which.
   livemode boolean not null,
+  -- When someone allowed to change the payment settings accepted Apple's Tap
+  -- to Pay on iPhone terms for this Stripe account, from the app
+  -- (/api/terminal/apple-terms). Apple asks once per Stripe account, on
+  -- whichever iPhone connects first, and only such a person may accept: the
+  -- app tells everyone else to ask them (App Requirements 3.8). Null until
+  -- then; Android needs no such step.
+  apple_terms_accepted_at timestamptz,
   created_by uuid references public.team_members(id) on delete set null,
   created_at timestamptz not null default now(),
   unique (clinic_id)

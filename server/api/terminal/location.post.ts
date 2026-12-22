@@ -62,13 +62,25 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: err?.message ?? 'Stripe refused the location' })
   }
 
+  // Apple's terms are accepted per Stripe account: a second clinic on the
+  // same account has them already.
+  const stripeAccount = terminalStripeAccountKey(account)
+  const { data: accepted } = await service
+    .from('stripe_terminal_locations')
+    .select('apple_terms_accepted_at')
+    .eq('account_id', account.id)
+    .eq('stripe_account', stripeAccount)
+    .not('apple_terms_accepted_at', 'is', null)
+    .limit(1)
+    .maybeSingle()
   const { error } = await service.from('stripe_terminal_locations').upsert(
     {
       account_id: account.id,
       clinic_id: clinic.id,
-      stripe_account: terminalStripeAccountKey(account),
+      stripe_account: stripeAccount,
       location_id: location.id,
       livemode: location.livemode,
+      apple_terms_accepted_at: accepted?.apple_terms_accepted_at ?? null,
       created_by: teamMember.id,
     },
     { onConflict: 'clinic_id' },

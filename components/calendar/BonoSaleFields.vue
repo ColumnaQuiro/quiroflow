@@ -63,7 +63,7 @@ const t = useT()
         {{ withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) }}
         <input v-model="amount" data-cy="checkout-sell-amount" type="number" min="0" step="0.01" inputmode="decimal" :disabled="disabled" class="h-9 touch:h-11 w-24 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
       </label>
-      <label v-if="amountCents > 0" class="flex min-w-0 flex-1 items-center gap-2">
+      <label v-if="amountCents > 0" class="flex min-w-[12rem] flex-1 items-center gap-2">
         {{ t('Method', 'Método') }}
         <select v-model="method" data-cy="checkout-sell-method" :disabled="disabled" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
           <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>

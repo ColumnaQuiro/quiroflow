@@ -39,8 +39,10 @@
 	<string>QuiroFlow uses the camera to take photos and videos for the Inbox and posture assessments, and to scan a patient's bono card.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>QuiroFlow needs access to your microphone to record voice notes and video to send in the Inbox.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>QuiroFlow uses Bluetooth only to connect to a card reader when the clinic takes a card payment.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>QuiroFlow uses your location only to save a place, such as home, for a habit reminder. It never leaves your phone.</string>
+	<string>QuiroFlow uses your location to save a place, such as home, for a habit reminder, which stays on your phone; and, when a clinic takes a card with Tap to Pay, to confirm where the payment is taken, as card payments require.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>QuiroFlow reminds you of a habit only while you are at a place you chose, such as home, even with the app closed. Your location never leaves your phone.</string>
 	<key>NSFaceIDUsageDescription</key>

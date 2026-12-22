@@ -467,6 +467,39 @@ export function useVisitCheckout(opts: {
     }
   }
 
+  /**
+   * Tap to Pay (useTapToPay): everything processCheckout does before the
+   * money -- the receipt raised, the extras put on it, credit on account
+   * spent first -- and then the receipt the card is to pay. 'settled' when
+   * credit covered it all; null when nothing can be charged (see `error`).
+   * The card itself is recorded by the server, then charging.finishCardTaken()
+   * completes the visit as recordPayment would.
+   */
+  async function prepareCardCharge(): Promise<string | 'settled' | null> {
+    if (saving.value || processing.value) return null
+    if (checkoutChoice.value !== 'money' || splitting.value || !canProcess.value) return null
+    processing.value = true
+    try {
+      if (!invoice.value || visitMissing.value) await charging.chargeVisit()
+      if (!invoice.value) return null
+      while (extraIds.value.length > 0) {
+        if (!(await charging.addService(extraIds.value[0]!))) return null
+        extraIds.value = extraIds.value.slice(1)
+      }
+      if (balanceDueCents.value <= 0) return error.value ? null : 'settled'
+      const fromCreditCents = creditOffered.value && useCredit.value ? spendableCreditCents.value : 0
+      const creditRows = openingPaymentRows(balanceDueCents.value, fromCreditCents, checkoutMethod.value).filter((r) => r.method === 'credit')
+      if (creditRows.length > 0) {
+        paymentRows.value = creditRows.map((r) => ({ method: r.method, amount: (r.cents / 100).toFixed(2) }))
+        await charging.recordPayment()
+        if (error.value) return null
+      }
+      return balanceDueCents.value > 0 ? invoice.value.id : 'settled'
+    } finally {
+      processing.value = false
+    }
+  }
+
   return {
     ...charging,
     readOnlyCalendar,
@@ -477,6 +510,7 @@ export function useVisitCheckout(opts: {
     chargingReady,
     bonoRateLabel,
     processing,
+    prepareCardCharge,
     checkoutMethod,
     dueCents,
     visitLine,

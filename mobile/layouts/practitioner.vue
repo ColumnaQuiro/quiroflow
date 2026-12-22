@@ -29,10 +29,23 @@ onMounted(startInboxBadge)
 const homeWidget = useStaffHomeWidget()
 const { privacy } = usePrivacyMode()
 watch(privacy, () => homeWidget.refresh({ force: true }))
+// Tap to Pay connects the phone ahead of a charge, at launch and on coming
+// back (composables/useTapToPay.ts, warmUpTapToPay), and tells an iPhone's
+// user once that it can take cards. Only for whoever charges visits.
+const nuxtApp = useNuxtApp()
+async function warmTapToPay() {
+  if (!can('billing_access')) return
+  const clinicId = context.value?.clinicId ?? null
+  await offerTapToPayAwareness(await warmUpTapToPay(nuxtApp, clinicId), clinicId)
+}
 let appState: PluginListenerHandle | null = null
 onMounted(async () => {
   if (!Capacitor.isNativePlatform()) return
-  appState = await App.addListener('appStateChange', ({ isActive }) => { if (isActive) homeWidget.refresh() })
+  appState = await App.addListener('appStateChange', ({ isActive }) => {
+    if (!isActive) return
+    homeWidget.refresh()
+    void warmTapToPay()
+  })
 })
 onBeforeUnmount(() => appState?.remove())
 
@@ -46,8 +59,9 @@ const { keyboardHeight } = useKeyboardInset()
 // On an iPad (md and up) the sections are a side menu instead of the tab bar.
 // Chosen in CSS, so the phone is untouched and nothing swaps on load.
 const { items, isActive } = useStaffNav()
-const { context, loadFailed, retry, clinics } = usePractitionerContext()
+const { context, loadFailed, retry, clinics, can } = usePractitionerContext()
 watch(context, (ctx) => { if (ctx) homeWidget.refresh() }, { immediate: true })
+watch(() => context.value?.clinicId, (id) => { if (id) void warmTapToPay() }, { immediate: true })
 // Once this phone keeps logins (composables/useSavedLogins.ts), the one in use
 // belongs on the list: that is how a login just added gets there, and how a
 // renamed clinic gets its new name. Waits for the context, which names the
@@ -156,5 +170,6 @@ const initials = computed(() => (context.value?.fullName ?? '').split(/\s+/).fil
     </div>
     <AppTabBar v-if="keyboardHeight === 0" class="md:hidden" />
     <AppToastHost />
+    <TapToPayOverlay />
   </div>
 </template>

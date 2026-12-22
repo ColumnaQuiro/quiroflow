@@ -4,7 +4,7 @@ import { wholeWeek, withDayHours, type BusinessHours, type DayHoursRow } from '~
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, localDay, startOfLocalDate, nextDate } from '~/utils/clinicClock'
 import { outsideHoursInZone } from '~/utils/staffQuietHours'
 import { clinicModuleOn } from '~/utils/clinicTypes'
-import { accountRegion, type AccountRegion } from '~/utils/money'
+import { accountRegion, currencyForRegion, formatMoney, type AccountRegion } from '~/utils/money'
 import { regionalLocale } from '~/utils/uiLanguage'
 import { clockHourOptions } from '~/utils/regionalClock'
 import { sendPushToUsers } from './pushNotifications'
@@ -323,4 +323,34 @@ export async function sendStaffMorningSummaries(service: Service, now = new Date
     console.error('[staff-push] morning summary failed', err)
   }
   return sent
+}
+
+/**
+ * A Tap to Pay charge the phone started was not approved, told to whoever
+ * took it (`taken_by` on the PaymentIntent). Apple requires a notification
+ * when a payment is not approved after the app was closed (Tap to Pay on
+ * iPhone App Requirements 5.12); the checkout shows the same at once when the
+ * app is still open, so this one is for the phone that is not. Not one of the
+ * kinds in Profile > Avisos: a card that did not pass is the person's own
+ * charge, and always theirs to know. Best-effort: never throws.
+ */
+export async function pushTapToPayNotApproved(service: Service, opts: { accountId: string; teamMemberId: string; amountCents: number; invoiceId: string; reason: string | null }) {
+  try {
+    const [{ data: member }, { data: account }, { data: invoice }] = await Promise.all([
+      service.from('team_members').select('user_id').eq('id', opts.teamMemberId).eq('account_id', opts.accountId).is('deleted_at', null).maybeSingle(),
+      service.from('accounts').select('region').eq('id', opts.accountId).maybeSingle(),
+      service.from('invoices').select('invoice_number').eq('id', opts.invoiceId).eq('account_id', opts.accountId).maybeSingle(),
+    ])
+    if (!member?.user_id) return
+    const en = accountRegion(account?.region) === 'us'
+    const money = formatMoney(opts.amountCents, { currency: currencyForRegion(account?.region) })
+    const receipt = invoice?.invoice_number ? ` · ${invoice.invoice_number}` : ''
+    await sendPushToUsers(service, [member.user_id], {
+      title: en ? 'Tap to Pay: payment not approved' : 'Tap to Pay: pago no aprobado',
+      body: `${money}${receipt}${opts.reason ? ` · ${opts.reason}` : ''}. ${en ? 'Charge it again from the visit.' : 'Vuelve a cobrarlo desde la cita.'}`,
+      data: { type: 'tap_to_pay_declined', invoiceId: opts.invoiceId },
+    })
+  } catch (err) {
+    console.error('[staff-push] tap to pay not approved failed', opts.invoiceId, err)
+  }
 }

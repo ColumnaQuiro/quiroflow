@@ -51,7 +51,7 @@ const props = defineProps<{
   todayOpen: boolean
   todayLabel: string
   settingsOpen: boolean
-  /** The months stand at the left of the grid (from lg up): the date is small
+  /** The months stand at the left of the grid (from xl up): the date is small
    *  here, and "Today" is under them instead of behind an icon. */
   monthsColumn: boolean
   /** What "Imprimir" prints ("Imprimir el día"), or null where there is nothing to print (a month). */
@@ -137,7 +137,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
       :aria-pressed="months > 0"
       :aria-label="t('Months at the left', 'Meses a la izquierda')"
       :title="months > 0 ? t('Hide the months', 'Ocultar los meses') : t('Show the months at the left', 'Mostrar los meses a la izquierda')"
-      class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-ctl lg:flex touch:h-11 touch:w-11"
+      class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-ctl xl:flex touch:h-11 touch:w-11"
       :class="months > 0 ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
       @click="toggleMonths"
     >
@@ -166,7 +166,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
         :aria-expanded="openPop === 'date'"
         :aria-label="t(`Pick a date: ${rangeLabel}`, `Elegir fecha: ${rangeLabel}`)"
         class="ml-1.5 flex h-8 items-center gap-1.5 rounded-ctl px-1.5 text-[18px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle touch:h-11"
-        :class="[openPop === 'date' ? 'bg-surface-subtle' : '', monthsColumn ? 'lg:text-[14px] lg:font-medium lg:tracking-normal' : '']"
+        :class="[openPop === 'date' ? 'bg-surface-subtle' : '', monthsColumn ? 'xl:text-[14px] xl:font-medium xl:tracking-normal' : '']"
         @click="togglePop('date')"
       >
         <span class="hidden whitespace-nowrap first-letter:uppercase xl:inline">{{ rangeLabel }}</span>
@@ -230,8 +230,8 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
           >
             <span class="w-3.5 shrink-0" aria-hidden="true">{{ listMode === v[0] ? '✓' : '' }}</span>{{ v[1] }}
           </button>
-          <!-- Only where they fit: under lg the month is always a row. -->
-          <div class="hidden lg:block">
+          <!-- Only where they fit: under xl the month is always a row. -->
+          <div class="hidden xl:block">
             <div class="my-1 h-px bg-line-divider" />
             <p class="px-3.5 pb-0.5 pt-1.5 text-[11.5px] text-ink-muted">{{ t('Months at the left', 'Meses a la izquierda') }}</p>
             <button
@@ -351,7 +351,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
       :aria-label="todayLabel"
       :title="todayLabel"
       class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-      :class="[todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900', monthsColumn ? 'lg:hidden' : '']"
+      :class="[todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900', monthsColumn ? 'xl:hidden' : '']"
       @click="emit('toggle-today')"
     >
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg>

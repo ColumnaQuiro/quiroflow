@@ -6,7 +6,7 @@
 // visit can carry two receipts, one voided and raised again; it is judged by
 // the one that stands, never by whichever the query returned last.
 
-import { chooseFromCalendarMore } from '../../support/calendar'
+import { openCashShift } from '../../support/calendar'
 
 function todayAt(h: number) {
   const d = new Date()
@@ -37,7 +37,7 @@ describe('The cash shift, a visit with a voided receipt', () => {
 
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      chooseFromCalendarMore('cash-shift-open', '[role=dialog]:contains("Cash shift")')
+      openCashShift()
       cy.get('[data-cy=shift-unprocessed]').should('contain', 'Anulada Caja').and('not.contain', 'Rehecha Caja')
       cy.get('[data-cy=shift-unpaid]').should('contain', 'Rehecha Caja').and('not.contain', 'Anulada Caja')
       cy.contains('li', 'Pagada Caja').should('not.exist')

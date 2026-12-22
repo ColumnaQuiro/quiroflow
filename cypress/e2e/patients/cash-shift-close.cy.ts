@@ -11,7 +11,7 @@
 //   left the calendar's settings on 6 Dec 2026).
 //
 // Amounts carry a non-breaking space before €, as formatEur prints them.
-import { chooseFromCalendarMore } from '../../support/calendar'
+import { openCashShift } from '../../support/calendar'
 
 // A visit of today that has already ended: 40 minutes ago for 30 minutes,
 // kept inside today so the shift (opened at the start of the day) holds it.
@@ -23,7 +23,7 @@ function endedToday(): string {
 
 function openCash() {
   cy.visit('/calendar')
-  chooseFromCalendarMore('cash-shift-open', '[role=dialog]:contains("Cash shift")')
+  openCashShift()
 }
 
 describe('Closing the cash', () => {

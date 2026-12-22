@@ -1,10 +1,10 @@
 import type { StaffAccount } from '../../support/commands'
 
-// The calendar's info panel about TODAY: "Today at a glance", and the flow
-// tracker above it -- who is in the building, and the one step each needs
-// next: charging. The arrival is a visit's only step since 6 Dec 2026, so a
-// visit marked "En consulta" or "Pasa a cobro" before that is in the same
-// column.
+// "Today in the clinic", under the months at the calendar's left: who is in
+// the building, one row each with how long they have waited or been in
+// session, and the one step each needs next; and the day in one bar, with its
+// figures under it. Below 1280px, or with the months hidden, the same block is
+// in the toolbar's "Today" drawer (the last two tests).
 // Both describe the real calendar day whatever the grid is navigated to.
 
 /** Today at hh:mm, local -- the calendar's day starts at local midnight. */
@@ -63,12 +63,11 @@ function seedDay(): Cypress.Chainable<StaffAccount> {
   )
 }
 
-function column(stage: 'arrived' | 'withp') {
-  return cy.get(`[data-cy=flow-${stage}]`)
-}
 function rowIn(stage: 'arrived' | 'withp', name: string) {
-  return column(stage).contains('[data-cy=flow-row]', name)
+  return cy.contains(`[data-cy=flow-row][data-stage=${stage}]`, name)
 }
+/** The months hidden: the row of days over the grid, and today in its drawer. */
+const withoutMonths = (win: Cypress.AUTWindow) => win.localStorage.setItem('quiroflow-calendar-months', '0')
 
 describe('Calendar: today at a glance and the flow tracker', () => {
   it("counts today's visits, whatever day the grid shows", () => {
@@ -77,19 +76,16 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.visit('/calendar')
       cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
-      // The tracker and the day's numbers are in the toolbar's "Today" drawer.
-      cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
-
       // 8 = seven live visits today + the one moved away; Borja's deletion is not counted.
-      cy.get('[data-cy=glance-booked]').should('contain.text', '8')
-      cy.get('[data-cy=glance-seen]').should('contain.text', '1 (13 %)')
-      cy.get('[data-cy=glance-rescheduled]').should('contain.text', '1 (13 %)')
-      cy.get('[data-cy=glance-cancelled]').should('contain.text', '1 (13 %)')
-      cy.get('[data-cy=glance-missed]').should('contain.text', '1 (13 %)')
+      cy.get('[data-cy=glance-seen]').should('contain.text', '1 of 8 seen')
+      cy.get('[data-cy=glance-pct]').should('contain.text', '13')
+      cy.get('[data-cy=glance-rescheduled]').should('contain.text', '1')
+      cy.get('[data-cy=glance-cancelled]').should('contain.text', '1')
+      cy.get('[data-cy=glance-missed]').should('contain.text', '1')
 
       // Stepping the grid to tomorrow leaves today's numbers alone.
       cy.get('button[aria-label="Next"]').first().click()
-      cy.get('[data-cy=glance-booked]').should('contain.text', '8')
+      cy.get('[data-cy=glance-seen]').should('contain.text', '1 of 8 seen')
       rowIn('arrived', 'Laura Gómez').should('exist')
     })
   })
@@ -100,17 +96,15 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.visit('/calendar')
       cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
-      // The tracker and the day's numbers are in the toolbar's "Today" drawer.
-      cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
-      cy.get('[data-cy=flow-tracker]').should('be.visible')
-      rowIn('arrived', 'Laura Gómez').should('contain.text', 'arrived 10:16 · booked 10:30')
+      cy.get('[data-cy=calendar-month-column] [data-cy=flow-tracker]').should('be.visible')
+      // The row says how long; when they came and what they owe is its tooltip.
+      rowIn('arrived', 'Laura Gómez').should('contain.text', 'Waiting').find('[data-cy=flow-open]').should('have.attr', 'title').and('contain', 'arrived 10:16 · booked 10:30')
       // Marked «En consulta» and not out of the room: in session, since then
-      // -- its own column, even at a clinic that has the step switched off.
-      rowIn('withp', 'Jordi Mas').should('contain.text', 'since 10:02 · booked 10:00')
-      rowIn('arrived', 'Íñigo Romero').should('contain.text', 'owes 40,00')
-      column('arrived').find('[data-cy=flow-count]').should('have.text', '2')
-      column('withp').find('[data-cy=flow-count]').should('have.text', '1')
-      cy.get('[data-cy=flow-checkout]').should('not.exist')
+      // -- even at a clinic that has the step switched off.
+      rowIn('withp', 'Jordi Mas').should('contain.text', 'In session').find('[data-cy=flow-open]').should('have.attr', 'title').and('contain', 'since 10:02 · booked 10:00')
+      rowIn('arrived', 'Íñigo Romero').find('[data-cy=flow-open]').should('have.attr', 'title').and('contain', 'owes 40,00')
+      cy.get('[data-cy=flow-count]').should('contain.text', '3')
+      cy.get('[data-cy=flow-row]').should('have.length', 3)
       // Not in the building: waiting to come, done, gone, or deleted.
       cy.get('[data-cy=flow-tracker]').should('not.contain.text', 'Sergio Navarro').and('not.contain.text', 'Pablo Ferrer').and('not.contain.text', 'Borja Borrado')
 
@@ -137,17 +131,15 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       cy.get('button[aria-label="Next"]').first().click()
-      // The tracker and the day's numbers are in the toolbar's "Today" drawer.
-      cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
       rowIn('withp', 'Jordi Mas').find('[data-cy=flow-open]').click()
       cy.get('[data-cy=appt-sheet]').should('contain.text', 'Jordi Mas')
     })
   })
 
-  it('opens from the toolbar, counting who is in, and stays as it was left', () => {
+  it('without the months, opens from the toolbar, counting who is in, and stays as it was left', () => {
     seedDay().then((account) => {
       cy.login(account.email, account.password)
-      cy.visit('/calendar')
+      cy.visit('/calendar', { onBeforeLoad: withoutMonths })
       cy.get('[data-cy=flow-tracker]').should('not.exist')
       // Laura, Jordi and Íñigo: three in the building.
       cy.get('[data-cy=calendar-today-toggle]').should('have.attr', 'title').and('contain', '3 in')
@@ -191,6 +183,7 @@ describe('Calendar: today at a glance and the flow tracker', () => {
               onBeforeLoad: (win) => {
                 win.localStorage.setItem('quiroflow-calendar-view-mode', 'day')
                 win.localStorage.setItem('quiroflow-calendar-click-opens-panel', '0')
+                withoutMonths(win)
               },
             })
             cy.contains('[data-cy=appt-block]', 'Pagó Llegando', { timeout: 20000 }).click()
@@ -203,7 +196,7 @@ describe('Calendar: today at a glance and the flow tracker', () => {
             cy.task<{ status: string }[]>('db:selectRows', { table: 'appointments', columns: 'status', match: { id: appt.id } }).its('0.status').should('eq', 'booked')
 
             cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
-            rowIn('arrived', 'Pagó Llegando').should('contain.text', 'paid')
+            rowIn('arrived', 'Pagó Llegando').find('[data-cy=flow-open]').should('have.attr', 'title').and('contain', 'paid')
             rowIn('arrived', 'Pagó Llegando').find('[data-cy=flow-advance]').click()
             rowIn('withp', 'Pagó Llegando').find('[data-cy=flow-advance]').should('contain.text', 'Finish').click()
             cy.task<{ status: string }[]>('db:selectRows', { table: 'appointments', columns: 'status', match: { id: appt.id } }).its('0.status').should('eq', 'completed')

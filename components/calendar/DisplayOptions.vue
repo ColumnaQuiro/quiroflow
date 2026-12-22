@@ -3,12 +3,12 @@ import type { FlagIconKind } from './FlagIcon.vue'
 
 // How the calendar draws itself, and what its marks mean, inside the "Today"
 // drawer on a phone. On a tablet or a computer the same switches are in the
-// calendar's settings panel (CalendarSettingsPanel), the privacy eye and the
-// filter in the toolbar. It used to be two cards in a permanent 238px column
+// calendar's settings panel (CalendarSettingsPanel) and the filter beside the
+// month column. It used to be two cards in a permanent 238px column
 // beside the grid; nobody reads a legend all day, so it no longer costs the
 // grid that width.
 
-export type DisplayKey = 'privacyMode' | 'showCancelled' | 'hideNoShows' | 'hideRescheduled' | 'hideDeleted' | 'openHoursOnly' | 'hideProcessed'
+export type DisplayKey = 'showCancelled' | 'hideNoShows' | 'hideRescheduled' | 'hideDeleted' | 'openHoursOnly' | 'hideProcessed'
 
 defineProps<{
   settings: Record<DisplayKey, boolean>

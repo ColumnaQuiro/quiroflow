@@ -4,7 +4,7 @@
 // one switch on the calendar and another on Mi Día.
 //
 // On: patients' names, phones and emails are blurred. A component that draws
-// a name marks it `.private` (assets/css/theme.css blurs those while <html>
+// a name marks it `.pii` (assets/css/theme.css blurs those while <html>
 // carries data-privacy); the calendar's blocks and Mi Día take it as a prop,
 // because they also leave the name out of labels and tooltips.
 //

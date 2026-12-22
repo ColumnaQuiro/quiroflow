@@ -351,7 +351,7 @@ const showList = computed(() => listMode.value && viewMode.value !== 'month' && 
 // --- The column at the left: months, today, filters ---
 // Canvas 4RvjrkfM…, option B (22 Dec 2026): the months stand at the left of
 // the grid, as in PracticeHub, with who is in the clinic and the filters
-// under them (useCalendarMonths: two, one or none, per device). From lg up;
+// under them (useCalendarMonths: two, one or none, per device). From xl up, where the toolbar still fits beside it;
 // under that, or with none, the month is a row over the grid and "Today" a
 // drawer, as they were.
 //
@@ -360,7 +360,7 @@ const showList = computed(() => listMode.value && viewMode.value !== 'month' && 
 // must exist only once (the drawer, the row of days) or act on the grid (a
 // room hidden from the column).
 const { months: monthsShown } = useCalendarMonths()
-const isWide = useMediaQuery('(min-width: 1024px)')
+const isWide = useMediaQuery('(min-width: 1280px)')
 const monthsColumn = computed(() => monthsShown.value > 0 && viewMode.value !== 'month' && !!store.currentClinicId)
 const columnShown = computed(() => monthsColumn.value && isWide.value)
 
@@ -1197,11 +1197,11 @@ let todayTakingsStale = true
  * today's and theirs -- where it was the whole first load over again.
  * `money: false` when the write cannot have taken or charged anything.
  */
-function reloadAfterChange({ money = true }: { money?: boolean } = {}) {
+function reloadAfterChange({ money = true, all = false }: { money?: boolean; all?: boolean } = {}) {
   listRefreshKey.value++
   todayStale = true
   if (money) todayTakingsStale = true
-  return loadAppointments(true, true)
+  return Promise.all([loadAppointments(true, !all), all && loadAvailabilityBlocks().catch((e) => console.error('calendar: availability failed', e))])
 }
 
 const visitPaymentById = ref<Record<string, VisitPayment>>({})
@@ -2827,17 +2827,15 @@ function openEditModal(appointment: AppointmentRow, tab: 'summary' | 'billing' =
   modalMode.value = 'edit'
   modalOpen.value = true
 }
-async function onSaved() {
-  modalOpen.value = false
-  await reloadAfterChange()
-}
 async function onCreated(booked?: { patientId: string; practitionerId: string; appointmentTypeId: string }) {
   // Only a booking that started on a patient offers another: one opened from
   // an empty slot was not "this patient's visits".
   const pinned = !!(bookNext.value || bookingFor.value)
   if (bookingFor.value) stopBookingFor()
   bookAgain.value = null
-  await onSaved()
+  modalOpen.value = false
+  // Nobody named: a group session or a block, which a visit's reload leaves out.
+  await reloadAfterChange({ all: !booked })
   if (!pinned || !booked?.patientId || readOnly.value) return
   const { data } = await supabase.from('patients').select('first_name, last_name').eq('id', booked.patientId).maybeSingle()
   if (!data) return
@@ -4157,7 +4155,7 @@ function showNowLineOn(day: Date) {
     <aside
       v-if="monthsColumn"
       :aria-label="t('Months and today', 'Meses y hoy')"
-      class="hidden w-[232px] shrink-0 flex-col gap-3.5 overflow-y-auto border-r print:!hidden border-line bg-surface px-2.5 pb-3 pt-2.5 [scrollbar-width:thin] lg:flex"
+      class="hidden w-[232px] shrink-0 flex-col gap-3.5 overflow-y-auto border-r print:!hidden border-line bg-surface px-2.5 pb-3 pt-2.5 [scrollbar-width:thin] xl:flex"
       data-cy="calendar-month-column"
     >
       <CalendarMonthColumn
@@ -4456,7 +4454,7 @@ function showNowLineOn(day: Date) {
     <div
       v-if="store.currentClinicId && !showAgenda && (showMonthStrip || isPhone || (viewMode === 'month' && takingsRows.length))"
       class="relative flex h-11 shrink-0 items-center gap-3 border-b border-line bg-surface pr-4 lg:pr-5 touch:h-14"
-      :class="[showMonthStrip ? 'pl-2.5' : 'pl-4 lg:pl-5', monthsColumn ? 'lg:hidden' : '']"
+      :class="[showMonthStrip ? 'pl-2.5' : 'pl-4 lg:pl-5', monthsColumn ? 'xl:hidden' : '']"
       data-cy="calendar-foot"
     >
       <CalendarMonthStrip

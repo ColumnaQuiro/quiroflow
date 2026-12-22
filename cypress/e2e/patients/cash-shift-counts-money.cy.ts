@@ -7,7 +7,7 @@
 //
 // The till's total is a register figure, not a balance -- nothing here
 // touches how a patient's balance is worked out.
-import { chooseFromCalendarMore } from '../../support/calendar'
+import { openCashShift } from '../../support/calendar'
 
 describe('The cash shift', () => {
   it('counts money that came in, and charges that still stand', () => {
@@ -25,12 +25,12 @@ describe('The cash shift', () => {
 
         cy.login(account.email, account.password)
         cy.visit('/calendar')
-        chooseFromCalendarMore('cash-shift-open', '[role=dialog]:contains("Cash shift")')
+        openCashShift()
 
-        cy.contains('Charged this shift').parent().should('contain', '60,00 €')
+        cy.contains('[role=dialog] *', 'Charged this shift').parent().should('contain', '60,00 €')
         // 30 in cash. Not 60: 20 of it was credit spent and 10 was forgiven.
-        cy.contains('Total collected').parent().should('contain', '30,00 €')
-        cy.contains('Cash payments').parent().should('contain', '30,00 €')
+        cy.contains('[role=dialog] *', 'Total collected').parent().should('contain', '30,00 €')
+        cy.contains('[role=dialog] *', 'Cash payments').parent().should('contain', '30,00 €')
         // Still shown, so the shift's settlements add up -- but apart.
         cy.get('[data-cy="shift-settled-without-money"]').should('contain', '20,00 €').and('contain', '10,00 €')
       })

@@ -28,7 +28,7 @@
   "pages/automations/[id].vue": 763,
   "pages/automations/index.vue": 765,
   "pages/book/[slug].vue": 2019,
-  "pages/calendar.vue": 5344,
+  "pages/calendar.vue": 5342,
   "pages/inbox.vue": 2681,
   "pages/onboarding.vue": 1085,
   "pages/patients/[id].vue": 602,

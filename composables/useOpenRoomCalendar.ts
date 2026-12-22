@@ -58,12 +58,18 @@ export function useOpenRoomCalendar(options: OpenRoomCalendarOptions) {
       return
     }
     const { start, end } = options.bounds()
-    const { data, error } = await options.supabase.rpc('get_open_room_calendar', { p_clinic_id: clinicId, p_from: start.toISOString(), p_to: end.toISOString() })
+    const { rows: read, failed } = await readEveryPage((a, b) =>
+      options.supabase
+        .rpc('get_open_room_calendar', { p_clinic_id: clinicId, p_from: start.toISOString(), p_to: end.toISOString() })
+        .order('starts_at')
+        .order('appointment_type_id')
+        .range(a, b),
+    )
     if (run !== token) return
     // The visits are on screen all the same: what is missing is how many more
     // fit, and the starts say so by drawing no free place.
-    if (error) console.error('calendar: open room places failed', error)
-    rows.value = data ?? []
+    if (failed) console.error('calendar: open room places failed')
+    rows.value = read as typeof rows.value
   }
 
   const byDay = computed(() => {

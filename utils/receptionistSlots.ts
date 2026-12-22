@@ -49,6 +49,13 @@ export interface SlotType extends PromptType {
   placesPerSlot?: number | null
   /** appointment_type_overrides.places_per_slot, by practitioner: theirs instead of the type's. */
   placesByPractitioner?: Record<string, number>
+  /**
+   * «Sala abierta»: at these clinics (by id) the type is seen by whoever is on
+   * duty, and these are its starts with a place left, already counted by the
+   * database -- nobody's diary is read for it there. Null: seen on duty, but
+   * nobody in particular can be asked for, so not listed for the person named.
+   */
+  dutyStarts?: Record<string, string[] | null>
 }
 
 export interface SlotAppointment extends BookingBusyRange {
@@ -84,6 +91,8 @@ export interface SlotGroup {
   types: PromptType[]
   /** Days with at least one free time; a day with none is left out. */
   days: SlotDay[]
+  /** Seen by whoever is on duty («Sala abierta»): the times are with nobody in particular. */
+  onDuty?: boolean
   /** The last day listed, when the list was cut short; later days are not shown. */
   truncatedAfter: string | null
 }
@@ -155,7 +164,7 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
   const notAfter = new Date(start.getTime() + q.bookingWindowDays * 86400000)
   const maxTimes = q.maxTimesPerList ?? MAX_TIMES_PER_LIST
 
-  const perClinic: { clinic: SlotClinic; lists: { types: PromptType[]; days: SlotDay[]; truncatedAfter: string | null }[] }[] = []
+  const perClinic: { clinic: SlotClinic; lists: { types: PromptType[]; days: SlotDay[]; truncatedAfter: string | null; onDuty?: boolean }[] }[] = []
   for (const clinic of q.clinics) {
     const timeZone = clinic.timeZone || DEFAULT_CLINIC_TIMEZONE
     // With the hours each works at THIS clinic (practitionerHoursAt): somebody
@@ -165,7 +174,9 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
     const staff = q.practitioners
       .filter((p) => p.clinicIds.includes(clinic.id))
       .map((p) => ({ ...p, businessHours: withDayHours(practitionerHoursAt(clinic.id, clinic.businessHours, p.businessHours, p.locationHours), p.dayHours) }))
-    if (staff.length === 0) continue
+    const here = clinic.id
+    const duty = q.types.some((type) => type.dutyStarts?.[here])
+    if (staff.length === 0 && !duty) continue
     const visits = new Map(staff.map((p) => [p.id, q.appointments.filter((a) => a.practitionerId === p.id) as TypedBusyRange[]]))
     const blocked = new Map(staff.map((p) => [p.id, q.blocks.filter((b) => b.practitionerId === p.id || (b.practitionerId === null && b.clinicId === clinic.id)) as TypedBusyRange[]]))
     // Where each practitioner's visits start and end, for cluster booking:
@@ -186,16 +197,26 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
     for (let date = clinicDateOf(start, timeZone); date <= lastDate; date = nextDate(date)) dates.push(date)
     // Nobody works on any day of the window: hours not set up, not booked solid.
     const anyHours = dates.some((date) => staff.some((p) => bookingWindowsFor(date, clinic.businessHours, p.businessHours).length > 0))
-    if (!anyHours) continue
+    if (!anyHours && !duty) continue
 
-    const lists = q.types.map((type) => {
+    // Without hours, only what is on duty has times to speak of: a list for
+    // the rest would read as full when it is unknown.
+    const listed = q.types.filter((type) => (type.dutyStarts && here in type.dutyStarts ? type.dutyStarts[here] !== null : anyHours))
+    const lists = listed.map((type) => {
+      const onDuty = type.dutyStarts?.[here] ?? null
       const days: SlotDay[] = []
       let count = 0
       let truncatedAfter: string | null = null
       for (const date of dates) {
         const starts = new Set<number>()
         const packed = new Set<number>()
-        for (const p of staff) {
+        if (onDuty) {
+          for (const start of onDuty) {
+            const at = new Date(start)
+            if (at >= notBefore && at < windowEnd && clinicDateOf(at, timeZone) === date) starts.add(at.getTime())
+          }
+        }
+        for (const p of onDuty ? [] : staff) {
           if (type.practitionerIds?.length && !type.practitionerIds.includes(p.id)) continue
           const durationMinutes = type.durationByPractitioner?.[p.id] ?? type.durationMinutes
           const edge = edges.get(p.id)!
@@ -228,14 +249,16 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
         const nextTo = [...packed].sort((a, b) => a - b).map(label)
         days.push({ date, times: [...starts].sort((a, b) => a - b).map(label), ...(nextTo.length ? { nextTo } : {}) })
       }
-      return { types: [{ name: type.name, durationMinutes: type.durationMinutes }], days, truncatedAfter }
+      return { types: [{ name: type.name, durationMinutes: type.durationMinutes }], days, truncatedAfter, ...(onDuty ? { onDuty: true } : {}) }
     })
+
+    if (lists.length === 0) continue
 
     // Types whose lists come out identical (the same length, say) are listed
     // once under all their names: the same times twice is tokens for nothing.
     const merged: typeof lists = []
     for (const list of lists) {
-      const twin = merged.find((m) => m.truncatedAfter === list.truncatedAfter && JSON.stringify(m.days) === JSON.stringify(list.days))
+      const twin = merged.find((m) => m.truncatedAfter === list.truncatedAfter && m.onDuty === list.onDuty && JSON.stringify(m.days) === JSON.stringify(list.days))
       if (twin) twin.types.push(...list.types)
       else merged.push(list)
     }
@@ -319,7 +342,7 @@ export function receptionistCalendarGuide(now: Date, timeZone: string): string {
 export function availabilityLists(availability: ReceptionistAvailability, emptyWindow: string): string[] {
   return availability.groups.map((group) => {
     const names = group.types.map((type) => `${type.name} (${type.durationMinutes} min)`).join(', ')
-    const heading = `## ${names}${group.clinicName ? ` at ${group.clinicName}` : ''}`
+    const heading = `## ${names}${group.clinicName ? ` at ${group.clinicName}` : ''}${group.onDuty ? ', seen by whoever is on duty' : ''}`
     if (group.days.length === 0) return `${heading}\nNo free times ${emptyWindow}.`
     const days = group.days.map((day) => `- ${dayLabel(day.date)}: ${day.times.map((time) => (day.nextTo?.includes(time) ? `${time}*` : time)).join(', ')}`).join('\n')
     const more = group.truncatedAfter ? `\n(This list stops at ${group.truncatedAfter}. Later days may have free times; they are just not shown.)` : ''
@@ -354,6 +377,7 @@ export function receptionistBookingSection(opts: {
   const lists = availabilityLists(opts.availability, `in the next ${opts.bookingWindowDays} days`)
   const n = opts.slotsPerReply
   const multiClinic = opts.availability.groups.some((group) => group.clinicName)
+  const onDuty = opts.availability.groups.some((group) => group.onDuty)
   return [
     `# Booking\nThese are the free start times in the clinic's calendar for the next ${opts.bookingWindowDays} days, in the clinic's local time. A day missing from a list has nothing free for those appointments, unless the list says it stops before that day.`,
     // A returning patient is seen by their own practitioner, so the list is
@@ -363,6 +387,10 @@ export function receptionistBookingSection(opts: {
       : opts.insteadOf?.length
         ? `This patient is usually seen by ${opts.insteadOf.join(' or ')}, who has no free time in the next ${opts.bookingWindowDays} days, so these times are with other practitioners at the clinic. When you offer one, say plainly that ${opts.insteadOf.join(' or ')} has no free time these weeks and that this time is with a colleague -- never why, which you do not know. If they would rather wait for ${opts.insteadOf.join(' or ')}, say your colleague will arrange it.`
         : '',
+    // «Sala abierta»: nobody's name goes with these times.
+    onDuty
+      ? `The lists headed "seen by whoever is on duty" are with nobody in particular, whoever usually sees this patient: never say or promise who will see them. If they ask who it is with, say whoever is on duty at that moment. What is said above about who the times are with is only for the other lists.`
+      : '',
     ...lists,
     [
       `Offer times ONLY from this list${opts.searchTool ? ' or from what find_free_times returns' : ''}, at exactly the listed times, and at most ${n} time${n === 1 ? '' : 's'} per reply. Never offer a day, time or type that is not listed, never shift a listed time, and never say a time is free unless it is listed.`,

@@ -33,11 +33,17 @@ export function useDutyTimes(options: {
       times.value = []
       return
     }
-    const { data, error } = await options.supabase.rpc('get_open_room_calendar', { p_clinic_id: clinicId, p_from: from.toISOString(), p_to: addDays(from, options.days ?? 14).toISOString() })
+    const { rows, failed } = await readEveryPage((a, b) =>
+      options.supabase
+        .rpc('get_open_room_calendar', { p_clinic_id: clinicId, p_from: from.toISOString(), p_to: addDays(from, options.days ?? 14).toISOString() })
+        .order('starts_at')
+        .order('appointment_type_id')
+        .range(a, b),
+    )
     if (run !== token) return
-    if (error) console.error('on duty: places failed', error)
-    times.value = (data ?? []).filter((r) => r.appointment_type_id === typeId)
-    loaded.value = !error
+    if (failed) console.error('on duty: places failed')
+    times.value = (rows as DutyTime[]).filter((r) => r.appointment_type_id === typeId)
+    loaded.value = !failed
   }
   watch(() => [options.clinicId(), options.typeId(), startOfDay(options.from()).getTime()], load, { immediate: true })
 

@@ -2,7 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { readOpenRoomNeeds, readOpenRoomSlots } from '~/server/utils/openRoomSlots'
 import { escalationSection } from '~/utils/receptionistBaseRules'
-import type { PromptClinic } from '~/utils/receptionistClinic'
+import { separateWork, type PromptClinic, type SeparateWork } from '~/utils/receptionistClinic'
+import { QUESTIONS_ASKED_LINE, questionsFirstSection, type QuestionsFirst } from '~/utils/receptionistQuestionsFirst'
 import { CONFIRM_BEFORE_BOOKING, matchChiropractor, type PhoneSharer, audienceSection, minorsSection, newPatientDetailsSection, offeredAppointmentTypes, laterPricesSection, offeredTypesSection, referralSection, rescheduleSection, repeatChangeSection, changeDaysWithoutComing, REPEAT_CHANGE_WINDOW_DAYS, type DiaryChange, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptType, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { WAITLIST_SECTION } from '~/utils/receptionistHistory'
 import { usualPartOfDay, usualPartOfDaySection, USUAL_PART_VISITS } from '~/utils/receptionistHabits'
@@ -74,6 +75,8 @@ export interface ReceptionistConfig {
   bookableAppointmentTypeIds: string[]
   /** receptionist_config.clinic_ids: the clinics whose visits it arranges; empty for every clinic. */
   clinicIds: string[]
+  /** Greets someone new and asks qualificationQuestions before any price or time (utils/receptionistQuestionsFirst.ts). */
+  questionsFirst: boolean
   afterHours: boolean
   missedCallTextBack: boolean
   answerDuringHours: boolean
@@ -149,6 +152,7 @@ export function toConfig(row: Row | null): ReceptionistConfig {
     slotsPerReply: row?.slots_per_reply ?? 2,
     bookableAppointmentTypeIds: row?.bookable_appointment_type_ids ?? [],
     clinicIds: row?.clinic_ids ?? [],
+    questionsFirst: row?.questions_first ?? false,
     afterHours: row?.after_hours ?? false,
     missedCallTextBack: row?.missed_call_text_back ?? true,
     answerDuringHours: row?.answer_during_hours ?? false,
@@ -290,6 +294,22 @@ export async function loadTeamNames(supabase: SupabaseClient<Database>, accountI
     return []
   }
   return ((data ?? []) as { full_name: string | null }[]).map((m) => m.full_name ?? '').filter(Boolean)
+}
+
+/** Who of them only does visits nobody else does (separateWork): empty when it cannot be read. */
+export async function loadSeparateWork(supabase: SupabaseClient<Database>, accountId: string): Promise<SeparateWork[]> {
+  const [{ data: members, error }, { data: types, error: typesError }] = await Promise.all([
+    supabase.from('team_members').select('id, full_name').eq('account_id', accountId).eq('is_practitioner', true).eq('online_booking_enabled', true).is('deleted_at', null),
+    supabase.from('appointment_types').select('name, practitioner_ids').eq('account_id', accountId).is('archived_at', null).order('sort_order'),
+  ])
+  if (error || typesError) {
+    console.error('[receptionist] could not read who does which visits:', (error ?? typesError)?.message)
+    return []
+  }
+  return separateWork(
+    (members ?? []).filter((m) => m.full_name).map((m) => ({ id: m.id, fullName: m.full_name })),
+    (types ?? []).map((type) => ({ name: type.name, practitionerIds: type.practitioner_ids })),
+  )
 }
 
 /**
@@ -1179,11 +1199,19 @@ export function buildSystemPrompt(
     clinicDetails?: PromptClinic[]
     /** The practitioners' full names (loadTeamNames, teamSection). */
     team?: string[]
+    /** Those of them who only do visits nobody else does (loadSeparateWork). */
+    separate?: SeparateWork[]
+    /** What this clinic asks them before any price or time (questionsFirst); null where it does not. */
+    questionsFirst?: QuestionsFirst | null
   },
 ): ReceptionistPrompt {
   const personName = promptSafeName(opts.draft?.personName)
   const adOnly = opts.adOnlyTypes ?? []
-  const questions = config.qualificationQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n')
+  // Asked before anything else (questionsFirstSection), or worked in later.
+  const first = opts.questionsFirst ?? null
+  // The role part is the same for every conversation, so it goes by the
+  // clinic's setting; who is asked first is said with what comes first.
+  const questions = config.questionsFirst ? '' : config.qualificationQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n')
   // Only when there are types to offer: with none, the types section already
   // says booking goes to a colleague, and a list would contradict it.
   // Times are listed when there is something to book or a visit to move.
@@ -1202,6 +1230,7 @@ export function buildSystemPrompt(
     languages: config.languages,
     clinicDetails: opts.clinicDetails ?? [],
     team: opts.team ?? [],
+    separate: opts.separate,
     knowledge: config.knowledge,
     noKnowledge: `# What you know about this clinic\n\nNothing ${opts.clinicDetails?.length ? 'else ' : ''}has been configured yet. For anything ${opts.clinicDetails?.length ? 'not under "The clinic"' : 'about the clinic'}, say you will check with your colleague rather than guessing.`,
     sendsItself: Boolean(opts.sendsItself),
@@ -1257,7 +1286,7 @@ export function buildSystemPrompt(
     // Booking outranks qualifying. A patient who writes "quiero una cita" and
     // gets "¿qué te ocurre?" back has been handed a form before they were
     // handed an appointment, and that is where enquiries go quiet.
-    `# What comes first\nThe aim of every conversation is to get the patient booked. If they ask for an appointment, move towards booking in this same reply: ${availability ? 'offer times from the Booking list below, or ask which days suit them if you need to know first' : 'ask which days or times suit them'}. Do not ask about their symptoms, how long they have had them or how they heard about the clinic first -- none of that is a condition for booking. If they asked a question, answer it before anything else.`,
+    first?.ask.length ? questionsFirstSection(config.personaName, first) : `# What comes first\nThe aim of every conversation is to get the patient booked. If they ask for an appointment, move towards booking in this same reply: ${availability ? 'offer times from the Booking list below, or ask which days suit them if you need to know first' : 'ask which days or times suit them'}. Do not ask about their symptoms, how long they have had them or how they heard about the clinic first -- none of that is a condition for booking. If they asked a question, answer it before anything else.${first ? ` ${QUESTIONS_ASKED_LINE}` : ''}`,
     // "¿Cuánto cuesta la sesión?" from someone who has never been was answered
     // with the single-session and package prices, and "you need a first
     // visit" -- without its price, the one number they needed.

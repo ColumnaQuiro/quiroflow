@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { findChiropractor, loadOneOffDays, loadReceptionistCalendar, type OfferedType, type ReceptionistConfig } from '~/server/utils/receptionist'
+import { QUESTIONS_FIRST_NOTE, givesBeforeAsking } from '~/utils/receptionistQuestionsFirst'
 import { oneOffDaysNote } from '~/utils/receptionistClinic'
 import { availabilityLists, FREE_TIMES_MAX_DAYS, FREE_TIMES_MAX_TIMES, parseFreeTimesInput, type ReceptionistAvailability } from '~/utils/receptionistSlots'
 import { clinicDateOf, clinicStamp, startOfLocalDate } from '~/utils/clinicClock'
@@ -542,6 +543,11 @@ async function runOnce(
      * those instead is written again once and then put right in code.
      */
     bookedPrice?: BookedPriceCheck | null
+    /**
+     * This reply is one that asks the clinic's questions before any price or
+     * time (questionsFirst): giving either sends it back once.
+     */
+    questionsFirst?: boolean
     /** The clinic's text that is not for patients (internalNotes). */
     internalNotes: string[]
     /** The practitioners' full names (loadTeamNames): a reply calls them by first name (fixStyle). */
@@ -700,6 +706,8 @@ async function runOnce(
   // write_back_on arranged a day a colleague writes on (past WhatsApp's window).
   let colleagueWritesOnTheDay = false
   let reasonRewritten = false
+  // Whether giving before asking (questionsFirst) went back once.
+  let askedFirst = false
   for (let round = 0; ; round++) {
     const message = await client.messages.create({
       model: opts.model,
@@ -779,6 +787,14 @@ async function runOnce(
       if (text && offering && !isNoReply(text) && !wordsMatchOffer(clockTimes(text), offeredSlots, { standing: opts.standingTimes, max: opts.maxTimesPerReply })) {
         text = offerInWords(offer?.slots ?? offeredSlots, language)
         checks.push('offer_words_in_code')
+      }
+      // A price or a time in a reply that was to ask first.
+      if (opts.questionsFirst && !askedFirst && !booked && text && !handedOver && givesBeforeAsking(text)) {
+        askedFirst = true
+        checks.push('questions_first')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: unsent(QUESTIONS_FIRST_NOTE) })
+        continue
       }
       // Words that go with buttons were checked against them just above.
       const offered = opts.maxTimesPerReply && !booked && !rewritten && !offering ? offeredTimeCount(text) : 0
@@ -1087,6 +1103,10 @@ async function runOnce(
           // They already chose one (13 Nov 2026: asked for a daughter's name
           // instead of booking, the time was lost): not offered away now.
           result = { content: `Not offered: they already chose ${opts.heldTime.date} at ${opts.heldTime.time}, and it is held for them. Book that time, or ask only for what the booking still needs. Offer other times only if they say that one no longer suits them.`, isError: true }
+        } else if (use.name === 'offer_times' && offerTimes && opts.questionsFirst && !askedFirst) {
+          askedFirst = true
+          checks.push('questions_first')
+          result = { content: `Not offered. ${QUESTIONS_FIRST_NOTE}`, isError: true }
         } else if (use.name === 'offer_times' && offerTimes) {
           result = await offerTimes(use.input, lookedUp).catch((err) => {
             console.error('[receptionist] offer_times failed:', (err as Error)?.message ?? err)

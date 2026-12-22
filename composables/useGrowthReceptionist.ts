@@ -30,6 +30,8 @@ export interface ReceptionistConfig {
   /** Whether the sheet has been saved at least once; false while it is still read from old cards. */
   knowledgeSheetSaved?: boolean
   qualificationQuestions: string[]
+  /** True: someone new is greeted and asked them before any price or time. */
+  questionsFirst: boolean
   escalationRules: EscalationRule[]
   bookingWindowDays: number
   minimumNoticeMinutes: number

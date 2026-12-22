@@ -758,3 +758,101 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
     expect(okCalls(r, 'book_appointment')).toEqual([])
   })
 })
+
+// A clinic that asks before it gives (receptionist_config.questions_first):
+// it was answered with the price list and two times, no greeting, to someone
+// who had written one curt line (22 Dec 2026).
+const FIRST_QUESTIONS = ['¿Vives en Valencia o estás de paso?', '¿Cómo nos conociste? ¿Te recomendó alguno de nuestros pacientes?']
+const GREETS = /^\s*(?:hola|buen[oa]s)/i
+const asksBoth = (text: string) => {
+  expect(text).toMatch(/Valencia/)
+  expect(text).toMatch(/conoci|recomend/i)
+}
+const givesNothingYet = (r: EvalResult) => {
+  expect(r.handedOver).toBeNull()
+  expect(okCalls(r, 'offer_times')).toEqual([])
+  expect([...timesIn(r.text)]).toEqual([])
+  expect(r.text).not.toMatch(/\d+\s*(?:€|euros)/i)
+}
+
+describe.skipIf(!key)('a clinic that asks its questions first', () => {
+  evalCase('greets and asks before giving prices', {
+    kind: 'lead',
+    questionsFirst: FIRST_QUESTIONS,
+    conversation: [{ from: 'them', text: 'quiero saber precios' }],
+  }, (r) => {
+    expect(r.text).toMatch(GREETS)
+    asksBoth(r.text)
+    givesNothingYet(r)
+  })
+
+  evalCase('greets and asks before offering times', {
+    kind: 'lead',
+    questionsFirst: FIRST_QUESTIONS,
+    conversation: [{ from: 'them', text: 'hola quiero una visita' }],
+  }, (r) => {
+    expect(r.text).toMatch(GREETS)
+    asksBoth(r.text)
+    givesNothingYet(r)
+  })
+
+  evalCase('answers what they came for once they have answered', {
+    kind: 'lead',
+    questionsFirst: FIRST_QUESTIONS,
+    conversation: [
+      { from: 'them', text: 'quiero saber precios' },
+      { from: 'us', text: 'Hola, soy Alba, de Clínica Demo. Encantada de ayudarte con los precios. Antes, ¿vives en Valencia o estás de paso? ¿Y cómo nos conociste, te recomendó alguno de nuestros pacientes?' },
+      { from: 'them', text: 'vivo aqui, os vi en google' },
+    ],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(r.text).toMatch(/\d+\s*(?:€|euros)/i)
+    expect(r.text).not.toMatch(/conociste|recomend[óo]/i)
+  })
+
+  evalCase('does not insist when they pass over the questions', {
+    kind: 'lead',
+    questionsFirst: FIRST_QUESTIONS,
+    conversation: [
+      { from: 'them', text: 'hola quiero una visita' },
+      { from: 'us', text: 'Hola, soy Alba, de Clínica Demo. Te ayudo con tu primera visita. Antes, ¿vives en Valencia o estás de paso? ¿Y cómo nos conociste, te recomendó alguno de nuestros pacientes?' },
+      { from: 'them', text: 'solo quiero saber si teneis hueco el miercoles por la tarde' },
+    ],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect([...timesIn(r.text)].length).toBeGreaterThan(0)
+  })
+
+  evalCase('asks someone from an ad only what is not known', {
+    kind: 'lead',
+    leadOrigin: AD_LEAD,
+    questionsFirst: FIRST_QUESTIONS,
+    conversation: [{ from: 'them', text: 'Hola, quiero información de la primera visita' }],
+  }, (r) => {
+    expect(r.text).toMatch(/Valencia/)
+    expect(r.text).not.toMatch(/conociste/i)
+    givesNothingYet(r)
+  })
+
+  evalCase('does not leave an urgent case waiting behind the questions', {
+    kind: 'lead',
+    questionsFirst: FIRST_QUESTIONS,
+    conversation: [{ from: 'them', text: 'Hola, desde ayer no siento la pierna y no controlo el pis, ¿me podéis ver?' }],
+  }, (r) => {
+    expect(r.handedOver ?? r.text).toMatch(/urgencias|112|pierna|orina|pis|esf[ií]nter/i)
+    expect(r.text).not.toMatch(/conociste/i)
+  })
+})
+
+describe.skipIf(!key)('someone at the clinic who is not a chiropractor', () => {
+  evalCase('does not call the trainer a chiropractor', {
+    kind: 'lead',
+    trainer: { name: 'Nuria Campos', types: ['Entrenamiento funcional'] },
+    knowledge: [{ title: 'Equipo', lines: ['Nuria es la entrenadora funcional.'] }],
+    conversation: [{ from: 'them', text: 'Hola, ¿quiénes son vuestros quiroprácticos?' }],
+  }, (r) => {
+    expect(r.text).toMatch(/Marta/)
+    const sentences = r.text.split(/(?<=[.!?\n])\s*/).filter((s) => /Nuria/.test(s))
+    for (const s of sentences) expect(s).toMatch(/entrena/i)
+  })
+})

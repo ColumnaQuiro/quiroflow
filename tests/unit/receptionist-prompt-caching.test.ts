@@ -102,6 +102,7 @@ const leadConfig = {
   slotsPerReply: 2,
   bookableAppointmentTypeIds: [],
   clinicIds: [],
+  questionsFirst: false,
   afterHours: true,
   missedCallTextBack: false,
   answerDuringHours: true,

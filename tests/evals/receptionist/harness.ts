@@ -4,6 +4,7 @@
 // from the fixture's diary instead of the database, and remember what they
 // were asked.
 
+import { questionsFirst } from '~/utils/receptionistQuestionsFirst'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -97,6 +98,10 @@ export interface Scenario {
   deposit?: { typeId: string } & TypeDeposit
   /** Two locations, Centro (Marta) and Norte (Laura), in place of one. */
   twoClinics?: boolean
+  /** The clinic's qualification questions, asked before any price or time (receptionist_config.questions_first). */
+  questionsFirst?: string[]
+  /** Someone else who sees people by appointment, for visits only they do: a trainer (separateWork). */
+  trainer?: { name: string; types: string[] }
   /** With two: the clinics it arranges visits for (receptionist_config.clinic_ids); both when left out. */
   arrangesAt?: string[]
   /** «Sala abierta»: the types (by id) whoever is on duty sees, with a place left at every half hour the clinic is open. */
@@ -126,6 +131,7 @@ const baseConfig: ReceptionistConfig = {
   knowledgeSheet: sheetFromCards(KNOWLEDGE.map((card, i) => ({ id: `k${i}`, ...card }))),
   knowledgeSheetSaved: false,
   qualificationQuestions: [],
+  questionsFirst: false,
   escalationRules: [],
   bookingWindowDays: 14,
   minimumNoticeMinutes: 120,
@@ -181,6 +187,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
     ...(scenario.escalationRules?.length ? { escalationRules: scenario.escalationRules } : {}),
   }
   if (scenario.arrangesAt) config.clinicIds = scenario.arrangesAt
+  if (scenario.questionsFirst) Object.assign(config, { qualificationQuestions: scenario.questionsFirst, questionsFirst: true })
   const several = Boolean(scenario.twoClinics)
   const theirClinics = several ? TWO_CLINICS.clinics : [CLINIC]
   const practitioners = several ? TWO_CLINICS.practitioners : PRACTITIONERS
@@ -204,7 +211,9 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   // A returning patient is seen by their own chiropractor, Marta.
   const own = scenario.returning ? ['p-marta'] : null
   const calendar = { now: NOW, timeZone: TIME_ZONE, availability: availability(bookable, undefined, config.bookingWindowDays, own, diaryAt()), withWhom: own ? ['Marta Ríos'] : null }
-  const team = PRACTITIONERS.map((p) => p.name)
+  const team = [...PRACTITIONERS.map((p) => p.name), ...(scenario.trainer ? [scenario.trainer.name] : [])]
+  const first = scenario.kind === 'lead' ? questionsFirst(config, audience, scenario.conversation.map((t) => ({ role: t.from === 'them' ? 'user' : 'assistant', content: t.from === 'system' ? AUTOMATED_MARK : t.text })), scenario.leadOrigin) : null
+  const separate = scenario.trainer ? [{ fullName: scenario.trainer.name, types: scenario.trainer.types }] : []
   const minors = { forNewChild: typesForMinor(allTypes, false), forReturningChild: typesForMinor(allTypes, true), children: [] }
   const bringsSomeone = { types: typesForSomeoneTheyBring(allTypes, Boolean(scenario.returning)), referred: Boolean(scenario.returning), canGive: false }
   const laterPrices = { sessions: typesAfterFirstVisit(allTypes), packages: PACKAGES, bonosAsked: asksAboutBonos(scenario.conversation.filter((t) => t.from === 'them').map((t) => t.text)) }
@@ -216,7 +225,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   // wrote on WhatsApp has not, and is asked before being booked.
   const fromForm = scenario.leadOrigin?.source === 'Meta Ads'
   let system = scenario.kind === 'lead'
-    ? buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin: scenario.leadOrigin ?? null, leadForm: scenario.leadForm, searchTool: true, bookedVisits, draft: { personName: null }, knownDetails: { name: fromForm, email: fromForm, phone: true }, sendsItself: true, canBook: true, canWaitlist: true, minors, bringsSomeone, referral: audience === 'existing' ? undefined : { types: typesForReferral(allTypes) }, laterPrices, usualPartOfDay: usualPart, clinicDetails, team })
+    ? buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin: scenario.leadOrigin ?? null, leadForm: scenario.leadForm, searchTool: true, bookedVisits, draft: { personName: null }, knownDetails: { name: fromForm, email: fromForm, phone: true }, sendsItself: true, canBook: true, canWaitlist: true, minors, bringsSomeone, referral: audience === 'existing' ? undefined : { types: typesForReferral(allTypes) }, laterPrices, usualPartOfDay: usualPart, clinicDetails, team, separate, questionsFirst: first })
     : buildPatientReplyPrompt({ personaName: config.personaName, toneLine: 'Courteous and brief. Two or three sentences at most.', languages: config.languages, knowledge: config.knowledge, escalationRules: config.escalationRules, neverSays: config.neverSays, slotsPerReply: config.slotsPerReply, bookingWindowDays: config.bookingWindowDays }, {
         facts: patientFacts(scenario, booked),
         offeredTypes: types,
@@ -237,6 +246,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
         usualPartOfDay: usualPart,
         clinicDetails,
         team,
+        separate,
       })
 
   // As production does it: an answer that can only mean one of the times
@@ -404,6 +414,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
     stopFollowUps: async () => ({ content: 'Done: no more follow-ups. Say goodbye in one short sentence.', isError: false }),
     maxTimesPerReply: config.slotsPerReply,
     standingTimes: standingClockTimes(booked, TIME_ZONE),
+    questionsFirst: Boolean(first?.ask.length),
     internalNotes: internalNotes(config),
     teamNames: team,
     logLabel: 'eval',

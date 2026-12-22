@@ -24,6 +24,7 @@ interface Body {
   slotsPerReply?: unknown
   bookableAppointmentTypeIds?: unknown
   clinicIds?: unknown
+  questionsFirst?: unknown
   afterHours?: unknown
   missedCallTextBack?: unknown
   answerDuringHours?: unknown
@@ -145,6 +146,7 @@ export default defineEventHandler(async (event) => {
   if (body.missedCallTextBack !== undefined) patch.missed_call_text_back = Boolean(body.missedCallTextBack)
   if (body.answerDuringHours !== undefined) patch.answer_during_hours = Boolean(body.answerDuringHours)
   if (body.answersPatients !== undefined) patch.answers_patients = Boolean(body.answersPatients)
+  if (body.questionsFirst !== undefined) patch.questions_first = Boolean(body.questionsFirst)
   if (body.adLeadsOnly !== undefined) patch.ad_leads_only = Boolean(body.adLeadsOnly)
   if (body.noReplyPhrases !== undefined) {
     if (!Array.isArray(body.noReplyPhrases)) throw createError({ statusCode: 400, statusMessage: 'noReplyPhrases must be a list' })

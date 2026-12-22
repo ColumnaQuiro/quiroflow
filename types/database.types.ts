@@ -9142,6 +9142,7 @@ export type Database = {
           never_says: string
           persona_name: string
           qualification_questions: Json
+          questions_first: boolean
           slots_per_reply: number
           tone: string
           updated_at: string
@@ -9169,6 +9170,7 @@ export type Database = {
           never_says?: string
           persona_name?: string
           qualification_questions?: Json
+          questions_first?: boolean
           slots_per_reply?: number
           tone?: string
           updated_at?: string
@@ -9196,6 +9198,7 @@ export type Database = {
           never_says?: string
           persona_name?: string
           qualification_questions?: Json
+          questions_first?: boolean
           slots_per_reply?: number
           tone?: string
           updated_at?: string

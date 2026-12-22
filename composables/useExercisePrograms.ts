@@ -1,3 +1,6 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '../types/database.types'
+
 // Exercise programmes: a named set of library exercises with their usual
 // dose, assigned to a patient in one go. Edited in Settings > Exercise
 // Library (ExercisesPrograms) and picked on a patient's record
@@ -60,4 +63,13 @@ export function useExercisePrograms(opts: { accountId: () => string | null | und
   }
 
   return { programs, loading, load, save, remove }
+}
+
+/**
+ * The clinic's programmes by name only, for a picker or a label (Settings ›
+ * Education links an article to one). Without the items load() reads.
+ */
+export async function readExerciseProgramNames(supabase: SupabaseClient<Database>, accountId: string): Promise<{ id: string; name: string }[]> {
+  const { data } = await supabase.from('exercise_programs').select('id, name').eq('account_id', accountId).order('name')
+  return (data as { id: string; name: string }[] | null) ?? []
 }

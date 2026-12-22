@@ -1,4 +1,5 @@
-import type { Json } from '../types/database.types'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database, Json } from '../types/database.types'
 import { readSteps, type ScheduleStep } from '../utils/exerciseSchedule'
 
 // Exercises by visit (the exercise_schedules migration). Templates are the
@@ -119,4 +120,20 @@ export function usePatientExerciseSchedule(opts: { accountId: () => string | nul
 
   watch(opts.patientId, (id) => id && load(), { immediate: true })
   return { schedule, attended, loading, load, save, end }
+}
+
+/**
+ * Every exercise a schedule still names: the clinic's templates and the
+ * patients' schedules that have not ended. Steps hold exercises by id,
+ * which no foreign key sees, so the library archives these rather than
+ * deleting them (ExercisesLibrary).
+ */
+export async function readScheduledExerciseIds(supabase: SupabaseClient<Database>): Promise<Set<string>> {
+  const [{ data: templates }, { data: patients }] = await Promise.all([
+    supabase.from('exercise_schedules').select('steps'),
+    supabase.from('patient_exercise_schedules').select('steps').is('ended_at', null),
+  ])
+  return new Set(
+    [...((templates as { steps: unknown }[] | null) ?? []), ...((patients as { steps: unknown }[] | null) ?? [])].flatMap((r) => readSteps(r.steps).flatMap((st) => st.items.map((i) => i.exercise_id))),
+  )
 }

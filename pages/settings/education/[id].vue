@@ -97,11 +97,11 @@ const dirty = computed(() => phase.value === 'ready' && current() !== snapshot.v
 async function load() {
   if (!store.accountId) return
   const [p, lib, n] = await Promise.all([
-    supabase.from('exercise_programs').select('id, name').eq('account_id', store.accountId).order('name'),
+    readExerciseProgramNames(supabase, store.accountId),
     supabase.from('learn_articles').select('tags').eq('account_id', store.accountId).is('archived_at', null),
     supabase.from('patients').select('id', { count: 'exact', head: true }).eq('account_id', store.accountId).not('user_id', 'is', null).eq('do_not_contact', false).eq('app_push_opted_out', false),
   ])
-  programs.value = (p.data as { id: string; name: string }[] | null) ?? []
+  programs.value = p
   libraryTags.value = learnTagsInUse((lib.data as { tags: string[] }[] | null) ?? [], { allBuiltIn: true })
   appPatients.value = n.count ?? 0
   if (articleId.value) {

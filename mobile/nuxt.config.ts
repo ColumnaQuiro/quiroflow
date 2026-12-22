@@ -44,6 +44,13 @@ export default defineNuxtConfig({
       // it is public by design, like the Supabase publishable key.
       sentryDsn: '',
       sentryEnvironment: 'production',
+      // Tap to Pay on iPhone (composables/useTapToPay.ts). Off until Apple
+      // grants the distribution entitlement: only the Debug build carries
+      // the development one (ios/App/App/App.debug.entitlements), so a
+      // Release build offering it would fail at the first card. For a test
+      // build on an iPhone set NUXT_PUBLIC_TAP_TO_PAY_IPHONE=true and run
+      // the Debug scheme.
+      tapToPayIphone: false,
     },
   },
   // Source maps only for Sentry: hidden (no sourceMappingURL in the bundle),

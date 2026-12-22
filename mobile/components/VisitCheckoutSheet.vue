@@ -304,7 +304,7 @@ function onOtherMethod(e: Event) {
   if (v) pickMoneyMethod(v)
 }
 
-// Tap to Pay: the phone takes the card (useTapToPay, Android, where the clinic has it on).
+// Tap to Pay: the phone takes the card (useTapToPay, Android or iPhone, where the clinic has it on).
 const tap = useCheckoutTapToPay(co, { clinicId: () => a.value.clinic_id ?? context.value?.clinicId, onWritten: () => emit('changed') })
 const { methodPicked, pickMoneyMethod } = tap
 const choosingSell = computed(() => checkoutChoice.value === 'sell')
@@ -1105,7 +1105,7 @@ async function run() {
             <!-- Tap to Pay: the card on this phone. Its own row, under the methods. -->
             <button v-if="tap.offered.value" type="button" role="radio" :aria-checked="tap.chosen.value" :disabled="busy" class="col-span-2" :class="optClass(tap.chosen.value)" data-cy="checkout-method-tap-to-pay" @click="tap.pickTap()">
               <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(tap.chosen.value)" aria-hidden="true" />
-              <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ t('Tap to Pay on this phone', 'Tap to Pay en este teléfono') }}</span>
+              <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ tap.label.value }}</span>
               <span v-if="tap.chosen.value && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted">{{ formatMoney(restCents) }}</span>
             </button>
             <!-- «Otro ▾»: every other method, as one option -->

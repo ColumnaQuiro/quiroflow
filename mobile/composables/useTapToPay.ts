@@ -21,10 +21,14 @@ import type { NuxtApp } from '#app'
 //      records it instead: both go through the same function, keyed by the
 //      charge, so it is written once.
 //
-// Android only for now. On iPhone Tap to Pay needs Apple's entitlement
-// (com.apple.developer.proximity-reader.payment.acceptance), which Apple
-// grants on request; until it is in the app's profile the SDK refuses, so the
-// button is not offered there.
+// Android 13+, and iPhone XS or later where the build carries Apple's
+// entitlement (com.apple.developer.proximity-reader.payment.acceptance).
+// Apple has granted the development one, which only the Debug build signs
+// with (ios/App/App/App.debug.entitlements); an App Store build cannot carry
+// it until the distribution one is granted, so iPhone is offered only when
+// runtimeConfig.public.tapToPayIphone says the build has it. On iPhone Apple
+// asks each clinic's owner to accept its Tap to Pay terms, with an Apple ID,
+// the first time a phone connects; the SDK shows that itself.
 
 export interface TerminalLocation {
   clinicId: string
@@ -36,7 +40,13 @@ interface TerminalSetup {
   locations: TerminalLocation[]
 }
 
-export const tapToPayPlatform = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'
+export const tapToPayPlatform = (iphone: boolean) => {
+  if (!Capacitor.isNativePlatform()) return false
+  const platform = Capacitor.getPlatform()
+  return platform === 'android' || (platform === 'ios' && iphone)
+}
+/** On iPhone the feature has to be called by Apple's own name. */
+export const onIphone = () => Capacitor.getPlatform() === 'ios'
 
 // Once per app run: the SDK is a singleton and is initialised in one mode.
 let initializing: Promise<void> | null = null
@@ -77,15 +87,16 @@ export type TapToPayStep = 'idle' | 'connecting' | 'waiting' | 'processing' | 'd
 export function useTapToPay() {
   const t = useT()
   tokenNuxtApp = useNuxtApp()
+  const iphone = useRuntimeConfig().public.tapToPayIphone === true
 
   const setup = ref<TerminalSetup | null>(null)
   const step = ref<TapToPayStep>('idle')
   const error = ref('')
   let openIntentId: string | null = null
 
-  /** Whether the clinic has Tap to Pay on, read once per sheet. Nothing on web or iPhone. */
+  /** Whether the clinic has Tap to Pay on, read once per sheet. Nothing on web, or on an iPhone build without the entitlement. */
   async function load() {
-    if (!tapToPayPlatform()) return
+    if (!tapToPayPlatform(iphone)) return
     try {
       setup.value = await useStaffFetch<TerminalSetup>('/api/terminal/setup')
     } catch {
@@ -110,7 +121,13 @@ export function useTapToPay() {
         'Tap to Pay no funciona con las Opciones de desarrollador o la depuración USB activadas. Desactívalas en los ajustes del teléfono.',
       )
     }
-    if (/UNSUPPORTED|not supported|NFC/i.test(raw)) {
+    if (/UNSUPPORTED|not supported|NFC|passcode|iOS version/i.test(raw)) {
+      if (onIphone()) {
+        return t(
+          'This iPhone cannot take Tap to Pay. It needs an iPhone XS or later, on an up-to-date iOS, with a passcode set.',
+          'Este iPhone no puede cobrar con Tap to Pay. Necesita un iPhone XS o posterior, con iOS actualizado y un código de desbloqueo.',
+        )
+      }
       return t(
         'This phone cannot take Tap to Pay. It needs Android 13 or newer, with NFC turned on.',
         'Este teléfono no puede cobrar con Tap to Pay. Necesita Android 13 o posterior, con el NFC activado.',
@@ -195,7 +212,7 @@ export function useTapToPay() {
 
 /**
  * Tap to Pay as one more way to pay in the agenda's checkout sheet
- * (components/VisitCheckoutSheet.vue): offered on Android where the clinic
+ * (components/VisitCheckoutSheet.vue): offered on the phone where the clinic
  * has it on for the visit's clinic, picked like a method, and charged by the
  * sheet's run() through `chargeByTap` instead of processCheckout.
  */
@@ -238,5 +255,7 @@ export function useCheckoutTapToPay(co: ReturnType<typeof useVisitCheckout>, opt
     await co.finishCardTaken()
     return !co.error.value
   }
-  return { offered, chosen, methodPicked, pickMoneyMethod, pickTap, status, chargeByTap, waiting: computed(() => tap.step.value === 'waiting'), cancel: tap.cancel, error: tap.error }
+  // Apple's name for it on iPhone is a condition of the entitlement.
+  const label = computed(() => (onIphone() ? t('Tap to Pay on iPhone', 'Tap to Pay en el iPhone') : t('Tap to Pay on this phone', 'Tap to Pay en este teléfono')))
+  return { offered, chosen, label, methodPicked, pickMoneyMethod, pickTap, status, chargeByTap, waiting: computed(() => tap.step.value === 'waiting'), cancel: tap.cancel, error: tap.error }
 }

@@ -1,3 +1,4 @@
+import { ON_DUTY_OFFER_NOTE } from '~/utils/receptionistSlots'
 import type Anthropic from '@anthropic-ai/sdk'
 import type { H3Event } from 'h3'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -1832,7 +1833,7 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         console.error('[receptionist] could not hold the offered times:', (err as Error)?.message ?? err)
       }
     }
-    const withWhom = slots.some((slot) => slot.practitionerName) ? ` They are: ${slots.map((slot) => `${slot.date} ${slot.time}${slot.practitionerName ? ` with ${slot.practitionerName}` : ''}`).join('; ')}. If you say who a time is with, say exactly that.` : ''
+    const withWhom = slots.some((slot) => slot.practitionerName) ? ` They are: ${slots.map((slot) => `${slot.date} ${slot.time}${slot.practitionerName ? ` with ${slot.practitionerName}` : ''}`).join('; ')}. If you say who a time is with, say exactly that.` : (type ?? named)?.onDuty ? ON_DUTY_OFFER_NOTE : ''
     const notFree = dropped.length ? ` Not offered, because ${dropped.length === 1 ? 'it is' : 'they are'} not free: ${dropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${dropped.length === 1 ? 'it' : 'them'}.` : ''
     const ownDay = ownDayDropped.length ? ` Not offered, because they already have a visit that day: ${ownDayDropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${ownDayDropped.length === 1 ? 'it' : 'them'}.` : ''
     const beforeWork = workDropped.length ? ` Not offered, because they start work at ${workAt}: ${workDropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${workDropped.length === 1 ? 'it' : 'them'}.` : ''

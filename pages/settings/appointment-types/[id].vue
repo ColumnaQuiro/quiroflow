@@ -447,8 +447,8 @@ const problems = computed(() =>
 )
 // A class: its places are the class's, so nobody has places of their own.
 const classType = computed(() => String(form.value?.places ?? '').trim() !== '')
-// The type's own places at one start, shown where a practitioner has none.
 const isOnDuty = computed(() => !!form.value?.onDuty && openRoomClinics.value.length > 0 && !classType.value)
+// The type's own places at one start, shown where a practitioner has none.
 const typePlaces = computed(() => {
   const n = Number(String(form.value?.perSlot ?? '').trim() || 1)
   return Number.isInteger(n) && n >= 1 ? n : 1

@@ -382,14 +382,14 @@ export function receptionistBookingSection(opts: {
     `# Booking\nThese are the free start times in the clinic's calendar for the next ${opts.bookingWindowDays} days, in the clinic's local time. A day missing from a list has nothing free for those appointments, unless the list says it stops before that day.`,
     // A returning patient is seen by their own practitioner, so the list is
     // theirs alone, and "con Natacha" is part of the answer.
-    opts.withWhom?.length
-      ? `These times are only with ${opts.withWhom.join(' or ')}, who sees this patient${opts.searchTool ? ', and so is everything find_free_times returns' : ''}. Say who the time is with. If they ask to see someone else, say your colleague will arrange it.`
+    opts.withWhom?.length && !opts.availability.groups.every((group) => group.onDuty)
+      ? `${onDuty ? 'The times in the lists that do not say "seen by whoever is on duty"' : 'These times'} are only with ${opts.withWhom.join(' or ')}, who sees this patient${opts.searchTool && !onDuty ? ', and so is everything find_free_times returns' : ''}. Say who ${onDuty ? 'those times are' : 'the time is'} with. If they ask to see someone else, say your colleague will arrange it.`
       : opts.insteadOf?.length
         ? `This patient is usually seen by ${opts.insteadOf.join(' or ')}, who has no free time in the next ${opts.bookingWindowDays} days, so these times are with other practitioners at the clinic. When you offer one, say plainly that ${opts.insteadOf.join(' or ')} has no free time these weeks and that this time is with a colleague -- never why, which you do not know. If they would rather wait for ${opts.insteadOf.join(' or ')}, say your colleague will arrange it.`
         : '',
     // «Sala abierta»: nobody's name goes with these times.
     onDuty
-      ? `The lists headed "seen by whoever is on duty" are with nobody in particular, whoever usually sees this patient: never say or promise who will see them. If they ask who it is with, say whoever is on duty at that moment. What is said above about who the times are with is only for the other lists.`
+      ? `The lists headed "seen by whoever is on duty" are with nobody in particular, whoever usually sees this patient: never say or promise who will see them. If they ask who it is with, say whoever is on duty at that moment.`
       : '',
     ...lists,
     [
@@ -412,6 +412,9 @@ export function receptionistBookingSection(opts: {
     .filter(Boolean)
     .join('\n\n')
 }
+
+/** What offer_times says of the times it kept that are nobody's: seen by whoever is on duty («Sala abierta»). */
+export const ON_DUTY_OFFER_NOTE = ' These are seen by whoever is on duty, not by anyone in particular: do not write who they are with, not even who usually sees this patient.'
 
 /** At most this many days per find_free_times call: a month reads in one answer. */
 export const FREE_TIMES_MAX_DAYS = 31

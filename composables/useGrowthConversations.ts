@@ -64,12 +64,24 @@ export function useGrowthConversations(enabled: Ref<boolean> | ComputedRef<boole
   // which used to leave this list alone: a new lead's first WhatsApp only
   // appeared once the page was reloaded. A failed background refresh keeps
   // what is on screen rather than emptying it.
+  // Who-answers changes not yet confirmed by a read that began after them.
+  // A refresh already on its way when someone clicked "Tomar el control"
+  // brought the old state back over the new one, so the click looked as if
+  // it had done nothing. `seq` is Infinity while the write is in flight.
+  const settling = new Map<string, { aiState: AiState; takenOverBy: string | null; seq: number }>()
+  let reads = 0
+
   async function load(opts: { silent?: boolean } = {}) {
     if (!enabled.value) return
     if (!opts.silent) loading.value = true
+    const started = ++reads
     try {
       const data = await useStaffFetch<{ conversations: LeadConversation[] }>('/api/growth/conversations')
-      conversations.value = data.conversations
+      conversations.value = data.conversations.map((c) => {
+        const s = settling.get(c.leadId)
+        return s ? { ...c, aiState: s.aiState, takenOverBy: s.takenOverBy } : c
+      })
+      for (const [id, s] of settling) if (s.seq < started) settling.delete(id)
     } catch {
       // Deliberately quiet. This list is merged into an Inbox that works
       // perfectly well without it -- a failure here must not take the
@@ -84,31 +96,36 @@ export function useGrowthConversations(enabled: Ref<boolean> | ComputedRef<boole
   // first run `enabled` is still false.
   watch(enabled, (on) => { if (on) load() }, { immediate: true })
 
-  async function setAiState(leadId: string, state: AiState) {
-    const convo = conversations.value.find((c) => c.leadId === leadId)
-    const previous = convo?.aiState
-    if (convo) convo.aiState = state
+  /**
+   * Hands a lead between the AI and a person. Shown at once; returns what
+   * the route saved (which records WHO took over), or null when it refused
+   * -- after saying so.
+   */
+  async function setAiState(leadId: string, state: AiState, myName: string | null = null): Promise<{ aiState: AiState; takenOverBy: string | null } | null> {
+    const find = () => conversations.value.find((c) => c.leadId === leadId)
+    const before = find()
+    const previous = before ? { aiState: before.aiState, takenOverBy: before.takenOverBy } : null
+    const shown = { aiState: state, takenOverBy: state === 'paused' ? myName : null }
+    settling.set(leadId, { ...shown, seq: Infinity })
+    if (before) Object.assign(before, shown)
     try {
       const result = await useStaffFetch<{ aiState: AiState; takenOverBy: string | null }>(
         `/api/growth/leads/${leadId}/ai-state`,
         { method: 'POST', body: { state } },
       )
-      if (convo) {
-        convo.aiState = result.aiState
-        convo.takenOverBy = result.takenOverBy
-      }
+      const saved = { aiState: result.aiState, takenOverBy: result.takenOverBy }
+      settling.set(leadId, { ...saved, seq: ++reads })
+      const convo = find()
+      if (convo) Object.assign(convo, saved)
+      return saved
     } catch {
-      if (convo && previous) convo.aiState = previous
+      settling.delete(leadId)
+      const convo = find()
+      if (convo && previous) Object.assign(convo, previous)
       showToast(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'), 'error')
+      return null
     }
   }
 
-  const takeOver = (leadId: string) => setAiState(leadId, 'paused')
-  const handBack = (leadId: string) => setAiState(leadId, 'handling')
-  // A handover a person has dealt with: nobody's now, neither the AI's nor
-  // flagged. Until this existed a lead handed over stayed "Needs human" for
-  // ever, whoever had answered it since.
-  const markHandled = (leadId: string) => setAiState(leadId, 'none')
-
-  return { conversations, loading, reload: load, takeOver, handBack, markHandled }
+  return { conversations, loading, reload: load, setAiState }
 }

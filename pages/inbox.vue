@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { clearPatientHandover, fetchPatientAiDetails, latestHandoverReason, patientReplyDraftStore, setPatientAiPaused, type InboxAiState } from '~/utils/inboxAiState'
+import { clearPatientHandover, fetchPatientAiDetails, latestHandoverReason, patientReplyDraftStore, setPatientAiPaused, withPendingPauses, type InboxAiState, type PatientAiDetails } from '~/utils/inboxAiState'
+import type { AiState } from '~/composables/useGrowthConversations'
 import { normalizeSearchTerm } from '~/utils/searchText'
 import { notesBetween } from '~/utils/inboxNotes'
 import { mergePendingIntoThread, newestInConversation } from '~/utils/inboxPendingMessages'
@@ -209,6 +210,8 @@ onMounted(async () => {
   team.value = teamDirectory.active.value
 })
 const myId = computed(() => store.teamMember?.id ?? null)
+// Who is taking a conversation over, for its banner before the save answers.
+const myName = computed(() => store.teamMember?.full_name ?? null)
 function memberName(id: string | null | undefined) {
   if (!id) return null
   if (id === myId.value) return t('You', 'Tú')
@@ -450,7 +453,7 @@ onMounted(async () => {
 // The receptionist answers patients with or without Growth (it is also sold
 // on its own); the lead threads, which are Growth's, still ask hasGrowth.
 const { hasGrowth, hasReceptionist } = useGrowthTier()
-const { conversations: leadConversations, reload: reloadLeadConversations, takeOver, handBack, markHandled: markLeadHandled } = useGrowthConversations(hasGrowth)
+const { conversations: leadConversations, reload: reloadLeadConversations, setAiState: setLeadAiState } = useGrowthConversations(hasGrowth)
 const {
   thread: leadThread,
   failed: leadThreadFailed,
@@ -458,6 +461,7 @@ const {
   sending: leadSending,
   drafting: leadDrafting,
   load: loadLeadThread,
+  showAiState: showLeadAiState,
   patchStatus: patchLeadMessageStatus,
   patchReaction: patchLeadMessageReaction,
   react: reactInLeadThread,
@@ -573,17 +577,32 @@ const patientDrafts = ref<Set<string>>(new Set())
 // Who took each paused conversation off the receptionist, for the banner.
 const patientPausedBy = ref<Record<string, string | null>>({})
 let patientAiToken = 0
+// Pauses being written (patient -> paused?), laid over every read until they
+// land, so a refresh already on its way cannot put the old state back.
+const patientAiWrites = new Map<string, boolean>()
 async function loadPatientAiStates(ids: string[]) {
   const token = ++patientAiToken
   const details = hasReceptionist.value ? await fetchPatientAiDetails(supabase, ids) : { states: {}, drafts: new Set<string>(), pausedBy: {} }
   if (token !== patientAiToken) return
-  patientAiStates.value = details.states
-  patientDrafts.value = details.drafts
-  patientPausedBy.value = details.pausedBy
+  showPatientAi(details)
 }
-const reloadPatientAiStates = () => loadPatientAiStates(rows.value.map((r) => r.patient_id).filter((id): id is string => Boolean(id)))
-watch(() => rows.value.map((r) => r.patient_id).filter(Boolean).join(','), (ids) => loadPatientAiStates(ids ? ids.split(',') : []), { immediate: true })
-watch(hasReceptionist, () => loadPatientAiStates(rows.value.map((r) => r.patient_id).filter((id): id is string => Boolean(id))))
+function showPatientAi(details: PatientAiDetails) {
+  const shown = withPendingPauses(details, patientAiWrites, myName.value)
+  patientAiStates.value = shown.states
+  patientDrafts.value = shown.drafts
+  patientPausedBy.value = shown.pausedBy
+}
+// The list's patients, and the open one's even when the list does not hold
+// it (opened from a search, a filter or the patient's record): its banner
+// read nothing, so a conversation taken over there never said it was.
+let openPatientId: string | null = null
+function patientAiIds() {
+  const ids = rows.value.map((r) => r.patient_id).filter((id): id is string => Boolean(id))
+  return openPatientId && !ids.includes(openPatientId) ? [...ids, openPatientId] : ids
+}
+const reloadPatientAiStates = () => loadPatientAiStates(patientAiIds())
+watch(() => rows.value.map((r) => r.patient_id).filter(Boolean).join(','), () => reloadPatientAiStates(), { immediate: true })
+watch(hasReceptionist, () => reloadPatientAiStates())
 
 const aiHandlingCount = computed(() => leadConversations.value.filter((c) => c.aiState === 'handling').length + Object.values(patientAiStates.value).filter((s) => s === 'handling').length)
 const needsHumanCount = computed(() => leadConversations.value.filter((c) => c.aiState === 'needs_human' || c.aiState === 'blocked').length + Object.values(patientAiStates.value).filter((s) => s === 'needs_human').length)
@@ -666,21 +685,28 @@ function selectLeadConversation(c: { key: string; leadId: string }) {
   loadLeadThread(c.leadId)
 }
 
-async function onLeadTakeOver() {
-  if (!selectedLead.value) return
-  await takeOver(selectedLead.value.leadId)
-  await loadLeadThread(selectedLead.value.leadId, { silent: true })
+// Hands the open lead between the AI and a person. The banner changes on
+// the click and a toast says it is done: it used to wait for the route AND a
+// re-read of the whole thread, so nothing moved for seconds, and a re-read
+// that failed left it saying the AI still had it although the change was
+// saved. A refusal puts back what was there, and says so.
+async function changeLeadAiState(state: AiState, done: string) {
+  const leadId = selectedLead.value?.leadId
+  if (!leadId) return
+  const before = leadThread.value?.id === leadId ? { aiState: leadThread.value.aiState, takenOverBy: leadThread.value.takenOverBy } : null
+  showLeadAiState(leadId, { aiState: state, takenOverBy: state === 'paused' ? myName.value : null })
+  const saved = await setLeadAiState(leadId, state, myName.value)
+  if (saved) useToast().showToast(done, 'success')
+  showLeadAiState(leadId, saved ?? before)
+  await loadLeadThread(leadId, { silent: true })
+  showLeadAiState(leadId, null)
 }
-async function onLeadHandBack() {
-  if (!selectedLead.value) return
-  await handBack(selectedLead.value.leadId)
-  await loadLeadThread(selectedLead.value.leadId, { silent: true })
-}
-async function onLeadMarkHandled() {
-  if (!selectedLead.value) return
-  await markLeadHandled(selectedLead.value.leadId)
-  await loadLeadThread(selectedLead.value.leadId, { silent: true })
-}
+const onLeadTakeOver = () => changeLeadAiState('paused', t("You have taken over. The AI won't reply here until someone hands it back.", 'Has tomado el control. La IA no responderá aquí hasta que alguien se la devuelva.'))
+const onLeadHandBack = () => changeLeadAiState('handling', t('Handed back to the AI.', 'Devuelta a la IA.'))
+// A handover a person has dealt with: nobody's now, neither the AI's nor
+// flagged. Until this existed a lead handed over stayed "Needs human" for
+// ever, whoever had answered it since.
+const onLeadMarkHandled = () => changeLeadAiState('none', t('Marked as handled.', 'Marcada como atendida.'))
 // A patient's handover lives on inbox_reply_drafts.handed_over_at
 // (patientReplyDraft.ts): cleared, the receptionist may answer them again
 // and the row stops saying "Needs human".
@@ -698,11 +724,18 @@ async function onPatientMarkHandled() {
 // receptionist writes nothing there until somebody hands it back, as for a
 // lead. The reload after it is what the banner and the row then show, so a
 // refused change reads as unchanged.
+// The banner changes on the click and a toast says it is done; nothing moved
+// until the re-read came back before, and a refresh already on its way could
+// put the old state back.
 async function setSelectedPatientPaused(paused: boolean) {
   const patientId = selected.value?.patientId
   if (!patientId || !store.accountId) return
+  patientAiWrites.set(patientId, paused)
+  showPatientAi({ states: patientAiStates.value, drafts: patientDrafts.value, pausedBy: patientPausedBy.value })
   const error = await setPatientAiPaused(supabase, store.accountId, patientId, paused, myId.value)
+  patientAiWrites.delete(patientId)
   if (error) useToast().showToast(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'), 'error')
+  else useToast().showToast(paused ? t("You have taken over. The AI won't reply here until someone hands it back.", 'Has tomado el control. La IA no responderá aquí hasta que alguien se la devuelva.') : t('Handed back to the AI.', 'Devuelta a la IA.'), 'success')
   await reloadPatientAiStates()
 }
 const onPatientTakeOver = () => setSelectedPatientPaused(true)
@@ -849,6 +882,12 @@ const selected = computed<Conversation | null>(() => {
   if (draftConversation.value?.key === selectedKey.value) return draftConversation.value
   return keptSelected.value?.key === selectedKey.value && !notKept.value.has(keptSelected.value.key) ? keptSelected.value : null
 })
+// An open patient the list does not hold gets its receptionist state read too
+// (patientAiIds), or its banner could never say it had been taken over.
+watch(() => selected.value?.patientId ?? null, (id) => {
+  openPatientId = id
+  if (id && !rows.value.some((r) => r.patient_id === id)) reloadPatientAiStates()
+}, { immediate: true })
 
 // The open conversation's own messages, oldest first, with this tab's
 // unconfirmed sends at the end.

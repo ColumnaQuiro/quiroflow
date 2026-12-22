@@ -146,7 +146,26 @@ export function useGrowthLeadThread() {
   function withoutApproved(t: LeadThread): LeadThread
   function withoutApproved(t: LeadThread | null): LeadThread | null
   function withoutApproved(t: LeadThread | null) {
-    return t && approving.has(t.id) && t.draft ? { ...t, draft: null, draftAt: null } : t
+    const ai = t ? aiShown.get(t.id) : undefined
+    const shown = t && ai ? { ...t, ...ai } : t
+    return shown && approving.has(shown.id) && shown.draft ? { ...shown, draft: null, draftAt: null } : shown
+  }
+
+  // Who is answering a lead, as the person who just changed it sees it,
+  // over whatever a read brings, until \`showAiState(id, null)\` lifts it.
+  // "Tomar el control" used to change nothing on screen until the route
+  // answered AND the whole thread was read again, and a re-read that failed
+  // left the banner saying the AI had it.
+  const aiShown = new Map<string, Pick<LeadThread, 'aiState' | 'takenOverBy'>>()
+  function showAiState(leadId: string, ai: Pick<LeadThread, 'aiState' | 'takenOverBy'> | null) {
+    if (!ai) {
+      aiShown.delete(leadId)
+      return
+    }
+    aiShown.set(leadId, ai)
+    if (thread.value?.id === leadId) thread.value = { ...thread.value, ...ai }
+    const cached = cache.get(leadId)
+    if (cached) cache.set(leadId, { ...cached, ...ai })
   }
 
   /**
@@ -368,5 +387,5 @@ export function useGrowthLeadThread() {
     failed.value = false
   }
 
-  return { thread, loading, failed, sending, drafting, load, prefetch, patchStatus, patchReaction, react, reply, sendMedia, draftReply, discardDraft, approveDraft, close }
+  return { thread, loading, failed, sending, drafting, load, showAiState, prefetch, patchStatus, patchReaction, react, reply, sendMedia, draftReply, discardDraft, approveDraft, close }
 }

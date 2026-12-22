@@ -99,6 +99,30 @@ export async function fetchPatientAiDetails(supabase: any, patientIds: string[])
 }
 
 /**
+ * Pauses being written right now, laid over what a read found. A read that
+ * began before the write landed would otherwise put the old state back, and
+ * "Tomar el control" looked as if it had done nothing. `pending` maps a
+ * patient to whether they are being paused (true) or handed back (false);
+ * `myName` is who is pausing, for the banner.
+ */
+export function withPendingPauses(details: PatientAiDetails, pending: ReadonlyMap<string, boolean>, myName: string | null): PatientAiDetails {
+  if (pending.size === 0) return details
+  const states = { ...details.states }
+  const pausedBy = { ...details.pausedBy }
+  for (const [id, paused] of pending) {
+    if (paused) {
+      states[id] = 'paused'
+      pausedBy[id] = pausedBy[id] ?? myName
+    } else {
+      // What it is underneath is read again once the hand-back lands.
+      if (states[id] === 'paused') delete states[id]
+      delete pausedBy[id]
+    }
+  }
+  return { ...details, states, pausedBy }
+}
+
+/**
  * Takes a patient's conversation off the receptionist, in the name of
  * `teamMemberId` (the policy refuses anyone else's), or hands it back.
  * Both idempotent: pausing a paused one, or handing back one that is not,

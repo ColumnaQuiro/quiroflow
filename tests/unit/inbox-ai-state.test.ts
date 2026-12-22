@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aiStatesFromMessages, leadAiState, withPauses } from '../../utils/inboxAiState'
+import { aiStatesFromMessages, leadAiState, withPauses, withPendingPauses } from '../../utils/inboxAiState'
 
 // Only leads carried an ai_state, so the receptionist answering a patient
 // left no sign on the row.
@@ -39,5 +39,32 @@ describe('Whether the receptionist has a conversation', () => {
   it('reads a patient a person took over as paused, whatever the messages say', () => {
     const states = withPauses({ a: 'handling', b: 'needs_human', c: 'handling' }, ['a', 'b', 'd'])
     expect(states).toEqual({ a: 'paused', b: 'paused', c: 'handling', d: 'paused' })
+  })
+})
+
+// "Tomar el control" shows on the click, and a read that began before the
+// save landed cannot put the old state back.
+describe('Pauses still being saved', () => {
+  const read = { states: { a: 'handling' as const, b: 'paused' as const }, drafts: new Set(['a']), pausedBy: { b: 'Ana' } }
+
+  it('shows a conversation being taken over as paused, by whoever is taking it', () => {
+    const shown = withPendingPauses(read, new Map([['a', true], ['c', true]]), 'Luis')
+    expect(shown.states).toEqual({ a: 'paused', b: 'paused', c: 'paused' })
+    expect(shown.pausedBy).toEqual({ a: 'Luis', b: 'Ana', c: 'Luis' })
+    expect(shown.drafts).toBe(read.drafts)
+  })
+
+  it('keeps the name already recorded for a conversation paused again', () => {
+    expect(withPendingPauses(read, new Map([['b', true]]), 'Luis').pausedBy.b).toBe('Ana')
+  })
+
+  it('shows one being handed back as no longer paused, leaving other states alone', () => {
+    const shown = withPendingPauses(read, new Map([['b', false], ['a', false]]), 'Luis')
+    expect(shown.states).toEqual({ a: 'handling' })
+    expect(shown.pausedBy).toEqual({})
+  })
+
+  it('is what was read when nothing is being saved', () => {
+    expect(withPendingPauses(read, new Map(), 'Luis')).toBe(read)
   })
 })

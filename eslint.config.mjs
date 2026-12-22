@@ -51,6 +51,23 @@ export default createConfigForNuxt({
       // Unused locals are worth a warning in the editor, not a failed push:
       // most of the twenty today are leftovers of a refactor.
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
+      // The browser's own dialogs: unstyled, untranslated, blocking, and
+      // blank inside the iOS/Android web view. Every one was replaced by an
+      // in-app dialog (useConfirm, UiConfirmDialog, a toast); this keeps
+      // them from coming back. A local function that happens to be called
+      // `confirm` is not the global and is not reported.
+      'no-restricted-globals': [
+        'error',
+        { name: 'confirm', message: 'Ask in an in-app dialog (useConfirm / UiConfirmDialog), not the browser\'s confirm().' },
+        { name: 'alert', message: 'Say it in the page or a toast, not the browser\'s alert().' },
+        { name: 'prompt', message: 'Ask in an in-app dialog with a field, not the browser\'s prompt().' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'confirm', message: 'Ask in an in-app dialog (useConfirm / UiConfirmDialog), not the browser\'s confirm().' },
+        { object: 'window', property: 'alert', message: 'Say it in the page or a toast, not the browser\'s alert().' },
+        { object: 'window', property: 'prompt', message: 'Ask in an in-app dialog with a field, not the browser\'s prompt().' },
+      ],
     },
   })
   .append({

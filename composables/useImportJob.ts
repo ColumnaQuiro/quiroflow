@@ -1,6 +1,6 @@
 import type { ShallowRef } from 'vue'
 import type { Tables } from '~/types/database.types'
-import type { ImportSource } from '~/utils/importJobReport'
+import type { ImportJobStepResult, ImportSource, PracticeHubLocationResult } from '~/utils/importJobReport'
 
 // The newest server-side import job (import_jobs) for this clinic, per source,
 // kept up to date while any screen watches it. Quirocitas, PracticeHub, QuiroHiro and Mindbody
@@ -97,4 +97,23 @@ export function useImportJob(source: ImportSource, onFinished?: () => unknown): 
   }
 
   return { job, refresh, start, cancel }
+}
+
+/**
+ * The PracticeHub locations the newest import that reached its appointments
+ * step found, each with the clinic it was put in. Settings › Import shows
+ * them so each can be moved to another clinic.
+ */
+export async function readPracticeHubLocations(supabase: ReturnType<typeof useSupabaseClient>, accountId: string): Promise<PracticeHubLocationResult[]> {
+  const { data } = await supabase
+    .from('import_jobs')
+    .select('results')
+    .eq('account_id', accountId)
+    .eq('source', 'practicehub')
+    .filter('results', 'cs', JSON.stringify([{ step: 'appointments' }]))
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  const results = (data?.results ?? []) as unknown as ImportJobStepResult[]
+  return results.find((r) => r.step === 'appointments')?.locations ?? []
 }

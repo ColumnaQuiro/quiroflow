@@ -2,6 +2,7 @@
 import { parseEurosToCents } from '../../utils/appointmentTypes'
 import type { Json } from '~/types/database.types'
 import { cleanTiers, EMPTY_PAY_PLAN, type PayPlan, type PayTierMode } from '../../utils/payPlan'
+import { savePayPlan } from '../../composables/usePayMonth'
 
 // One person's pay plan (pay_plans), from Reports > Commissions. Every part is
 // optional; what is left at zero simply does not count. Owners only (RLS).
@@ -63,19 +64,16 @@ async function save() {
     return
   }
   saving.value = true
-  const { error: failed } = await supabase.from('pay_plans').upsert(
-    {
-      team_member_id: props.teamMemberId,
-      account_id: store.accountId!,
-      ...(plan as Record<string, number>),
-      tier_mode: mode.value,
-      // Plain objects, which is all a jsonb column holds.
-      tiers: cleanTiers(tierRows as { from: number; cents: number }[]).map((x) => ({ from: x.from, cents: x.cents })) as unknown as Json,
-      updated_at: new Date().toISOString(),
-      updated_by: store.teamMember?.id ?? null,
-    },
-    { onConflict: 'team_member_id' },
-  )
+  const failed = await savePayPlan(supabase, {
+    team_member_id: props.teamMemberId,
+    account_id: store.accountId!,
+    ...(plan as Record<string, number>),
+    tier_mode: mode.value,
+    // Plain objects, which is all a jsonb column holds.
+    tiers: cleanTiers(tierRows as { from: number; cents: number }[]).map((x) => ({ from: x.from, cents: x.cents })) as unknown as Json,
+    updated_at: new Date().toISOString(),
+    updated_by: store.teamMember?.id ?? null,
+  })
   saving.value = false
   if (failed) {
     error.value = t('Could not save. Try again.', 'No se ha podido guardar. Inténtalo de nuevo.')

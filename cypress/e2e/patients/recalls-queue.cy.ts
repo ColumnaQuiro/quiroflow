@@ -177,4 +177,29 @@ describe('Recalls', () => {
       })
     })
   })
+
+  // A template with no {{1}} takes no body parameters: sending the first name
+  // anyway was refused by Meta for every patient in the batch with
+  // "(#132000) Number of parameters does not match".
+  it('sends a template without variables in bulk with no body parameters', () => {
+    seed().then(({ account, ids }) => {
+      cy.intercept('GET', '/api/whatsapp/templates*', {
+        templates: [
+          { name: 'aviso_festivo', language: 'es', category: 'MARKETING', status: 'APPROVED', bodyText: 'La clínica cierra el día 24.', headerText: null, variableCount: 0, urlButtonCount: 0, mediaHeaderFormat: null, buttons: [] },
+        ],
+      }).as('templates')
+      cy.intercept('POST', '/api/whatsapp/send', { ok: true }).as('send')
+      openRecalls(account)
+      row(ids.laura).find('input[type=checkbox]').check()
+      cy.get('[data-cy=recalls-bulk-whatsapp]').click()
+      cy.wait('@templates')
+      cy.get('[data-cy=whatsapp-template-card]').contains('La clínica cierra el día 24.').click()
+      cy.get('[role=dialog]').should('not.contain.text', "is filled with each patient's own first name")
+      cy.get('[role=dialog]').contains('button', 'Send to 1').click()
+      cy.wait('@send').its('request.body').should((body) => {
+        expect(body.templateName).to.equal('aviso_festivo')
+        expect(body.variables).to.deep.equal([])
+      })
+    })
+  })
 })

@@ -26,6 +26,16 @@ function openMedia(url: string) {
 }
 const embedId = ref<string | null>(null)
 
+// "Actualizado el 22 dic.": for two weeks after the clinic changed the note
+// or the dose, so the patient who got the push sees which one, and what.
+const { preference } = useLang()
+const UPDATED_SHOWN_MS = 14 * 24 * 60 * 60 * 1000
+function updatedOn(pe: { instructions_updated_at?: string | null }): string {
+  const at = pe.instructions_updated_at
+  if (!at || Date.now() - new Date(at).getTime() > UPDATED_SHOWN_MS) return ''
+  return new Date(at).toLocaleDateString(uiLocaleTag(preference.value), { day: 'numeric', month: 'short' })
+}
+
 const exerciseMedia = useExerciseMedia()
 const playingId = ref<string | null>(null)
 const mediaSrc = ref<Record<string, string>>({})
@@ -56,6 +66,7 @@ async function toggleUpload(pe: { id: string; exercises: { media_path?: string |
           <div class="min-w-0">
             <p class="text-[15px] font-normal text-ink-900">{{ pe.exercises?.name }}</p>
             <p v-if="dose(pe)" class="mt-0.5 text-[13px] text-ink-muted" data-cy="exercise-dose">{{ dose(pe) }}</p>
+            <p v-if="updatedOn(pe)" class="mt-0.5 text-[12px] text-ink-muted" data-cy="exercise-updated">{{ t(`Updated ${updatedOn(pe)}`, `Actualizado el ${updatedOn(pe)}`) }}</p>
           </div>
           <button
             type="button"
@@ -70,7 +81,7 @@ async function toggleUpload(pe: { id: string; exercises: { media_path?: string |
           </button>
         </div>
         <p v-if="pe.progressive" class="mt-2 text-[12.5px] leading-relaxed text-ink-700" data-cy="exercise-progressive-hint">{{ exerciseProgressiveHint(t) }}</p>
-        <p v-if="pe.notes" class="mt-2 rounded-ctl bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-700">{{ pe.notes }}</p>
+        <p v-if="pe.notes" class="mt-2 whitespace-pre-line rounded-ctl bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-700" data-cy="exercise-note">{{ pe.notes }}</p>
         <div class="mt-2.5 flex gap-1" :aria-label="t('Last seven days', 'Últimos siete días')">
           <span v-for="d in exerciseWeek(pe.patient_exercise_logs.map((l) => l.done_on))" :key="d.date" class="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-normal" :class="[d.done ? 'bg-success-accent text-success-on' : 'bg-chip-bg text-ink-faint', d.isToday ? 'ring-2 ring-brand/40' : '']">{{ d.initial }}</span>
         </div>

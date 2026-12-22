@@ -5239,6 +5239,7 @@ export type Database = {
           exercise_id: string
           frequency: string | null
           id: string
+          instructions_updated_at: string | null
           notes: string | null
           patient_id: string
           patient_schedule_id: string | null
@@ -5256,6 +5257,7 @@ export type Database = {
           exercise_id: string
           frequency?: string | null
           id?: string
+          instructions_updated_at?: string | null
           notes?: string | null
           patient_id: string
           patient_schedule_id?: string | null
@@ -5273,6 +5275,7 @@ export type Database = {
           exercise_id?: string
           frequency?: string | null
           id?: string
+          instructions_updated_at?: string | null
           notes?: string | null
           patient_id?: string
           patient_schedule_id?: string | null

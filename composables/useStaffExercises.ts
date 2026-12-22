@@ -3,6 +3,8 @@
 // assigning another -- from the clinic's library or new. Plain table reads
 // and writes under RLS (staff manage patient_exercises within their patient
 // scope; see the home_exercises migration).
+import { exerciseInstructionsChanged, type ExerciseInstructions } from '../utils/exerciseInstructions'
+
 export interface ExerciseRow {
   id: string
   name: string
@@ -25,6 +27,8 @@ export interface AssignedExercise {
   /** No fixed sets or reps: the patient builds up as they can. */
   progressive: boolean
   created_at: string
+  /** When the clinic last changed its note or dose after giving it (a trigger sets it); the patient's card says "Actualizado". */
+  instructions_updated_at?: string | null
   /** Given by the patient's schedule by visit (ExercisesPatientSchedule), not by hand. */
   patient_schedule_id?: string | null
   /** Given by a patient type (usePatientTypes): its name says where it came from. */
@@ -164,10 +168,45 @@ export function useStaffExercises(opts: { accountId: () => string | null | undef
     assigned.value = assigned.value.filter((x) => x.id !== id)
   }
 
+  /**
+   * Changes the note or the dose of an exercise already given, keeping its
+   * ticks (removing and assigning again would lose them: the logs hang off
+   * this row). When something did change, the patient gets "Tu fisio ha
+   * actualizado las indicaciones". Returns false only on failure.
+   */
+  async function update(id: string, changes: ExerciseInstructions): Promise<boolean> {
+    const before = assigned.value.find((x) => x.id === id)
+    if (!before) return false
+    const next: ExerciseInstructions = {
+      notes: changes.notes?.trim() || null,
+      sets: changes.sets,
+      reps: changes.reps?.trim() || null,
+      frequency: changes.frequency?.trim() || null,
+      progressive: !!changes.progressive,
+    }
+    if (!exerciseInstructionsChanged(before, next)) return true
+    saving.value = true
+    error.value = ''
+    try {
+      const { error: e } = await supabase.from('patient_exercises').update(next as never).eq('id', id).select('id')
+      if (e) throw e
+      Object.assign(before, next)
+      // The patient's push; never holds this up. The database stamped the
+      // change, which is what the endpoint checks before sending.
+      authedFetch('/api/exercises/notify-updated', { method: 'POST', body: { patientExerciseId: id } }).catch(() => {})
+      return true
+    } catch {
+      error.value = t("Couldn't save the changes. Try again.", 'No se han podido guardar los cambios. Inténtalo de nuevo.')
+      return false
+    } finally {
+      saving.value = false
+    }
+  }
+
   watch(opts.patientId, (id) => id && load(), { immediate: true })
   // A patient type given or taken on the record's banner (PatientsTypesInline)
   // brings or ends exercises; the list here catches up.
   const bump = useState<number>('patientExercisesBump', () => 0)
   watch(bump, () => opts.patientId() && load())
-  return { assigned, library, loading, loadError, saving, error, load, assign, assignProgram, end }
+  return { assigned, library, loading, loadError, saving, error, load, assign, assignProgram, end, update }
 }

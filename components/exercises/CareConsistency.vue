@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { careStreak, dayOf } from '../../utils/careStreak'
-import { addDaysToDate } from '../../utils/clinicClock'
+import { readCareActivity } from '../../utils/careActivity'
 
 // How the patient is doing at home, on the record under "Ejercicios en
 // casa": the streak their app shows them (Cuidarme, utils/careStreak.ts),
@@ -14,18 +14,10 @@ const supabase = useSupabaseClient()
 const active = ref<Set<string>>(new Set())
 const habitsThisWeek = ref(0)
 async function load() {
-  const since = addDaysToDate(dayOf(new Date()), -400)
   const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString()
-  const [ex, hb] = await Promise.all([
-    supabase.from('patient_exercise_logs').select('done_on, patient_exercises!inner(patient_id)').eq('patient_exercises.patient_id', props.patientId).gte('done_on', since),
-    supabase.from('habit_checkins').select('done_at').eq('patient_id', props.patientId).gte('done_at', `${since}T00:00:00Z`),
-  ])
-  const days = new Set<string>()
-  for (const r of (ex.data as { done_on: string }[] | null) ?? []) days.add(r.done_on)
-  const ticks = (hb.data as { done_at: string }[] | null) ?? []
-  for (const r of ticks) days.add(dayOf(new Date(r.done_at)))
+  const { days, habitTicks } = await readCareActivity(supabase, props.patientId)
   active.value = days
-  habitsThisWeek.value = ticks.filter((r) => r.done_at >= weekAgo).length
+  habitsThisWeek.value = habitTicks.filter((r) => r.doneAt >= weekAgo).length
 }
 watch(() => props.patientId, load, { immediate: true })
 

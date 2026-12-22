@@ -3,7 +3,8 @@ import { inboxSnoozedNotice, setInboxSnooze, snoozeStateOf, type SnoozeRow } fro
 import { INBOX_MARKED_UNREAD_AT, writeInboxReads } from '../../utils/inboxReads'
 import { inboxMessageWindowPill, inboxPreviewText } from '../../utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '../../utils/whatsappInbound'
-import { clearPatientHandover, fetchPatientAiDetails, latestHandoverReason, leadAiState, patientReplyDraftStore, setPatientAiPaused, type InboxAiState } from '../../utils/inboxAiState'
+import { aiStateSettling, clearPatientHandover, latestHandoverReason, leadAiState, patientReplyDraftStore, type InboxAiState } from '../../utils/inboxAiState'
+import { usePatientAiStates } from '../../utils/inboxPatientAi'
 
 const props = defineProps<{ accountId: string; teamMemberId: string; openConversationKey?: string | null }>()
 
@@ -257,12 +258,13 @@ const loadingMore = ref(false)
 
 // Every conversation, newest first, whatever the message window above holds.
 async function fetchSummaries() {
+  const readAt = leadAiSettling.reading()
   const size = Math.max(SUMMARY_LIMIT, summaryCount.value)
   const [{ data: rows }, leads] = await Promise.all([
     supabase.from('inbox_conversations').select(SUMMARY_COLUMNS).eq('account_id', props.accountId).order('last_at', { ascending: false }).range(0, size),
     leadThreadsAreSeparate.value ? authedFetch<{ conversations: LeadSummary[] }>('/api/growth/conversations').catch(() => null) : Promise.resolve(null),
   ])
-  return { size, rows: (rows ?? []) as SummaryRow[], leads }
+  return { size, rows: (rows ?? []) as SummaryRow[], leads, readAt }
 }
 // Whether the AI receptionist has each conversation, as the web Inbox shows
 // it: a lead's own ai_state, and for a patient what happened in the thread
@@ -272,25 +274,20 @@ interface LeadAi { aiState: LeadAiFullState; takenOverBy: string | null; hasDraf
 // Each lead's state as the list reports it, kept whole: the banner on an open
 // thread tells "paused" from "handling", and names who took over.
 const leadAi = ref<Record<string, LeadAi>>({})
+// A tap on "Tomar el control" stays on screen over reads already on their way.
+const leadAiSettling = aiStateSettling<Pick<LeadAi, 'aiState' | 'takenOverBy'>>()
+const settledLeadAi = (leadId: string, read: LeadAi, readAt: number) => leadAiSettling.over(leadId, read, readAt, (r, v) => ({ ...r, ...v }))
 const leadAiStates = computed<Record<string, InboxAiState>>(() =>
   Object.fromEntries(Object.entries(leadAi.value).flatMap(([id, l]) => (leadAiState(l.aiState) ? [[id, leadAiState(l.aiState)!]] : []))),
 )
-const patientAiStates = ref<Record<string, InboxAiState>>({})
-// Patients with a receptionist draft waiting (inbox_reply_drafts), so the
-// "Draft ready" chip and badge count them as they count leads.
-const patientDrafts = ref<Set<string>>(new Set())
-// Who took each paused patient conversation off the receptionist, for the banner.
-const patientPausedBy = ref<Record<string, string | null>>({})
-let patientAiToken = 0
-async function loadPatientAi() {
-  const ids = [...new Set(summaries.value.map((c) => c.patientId).filter((id): id is string => Boolean(id)))]
-  const token = ++patientAiToken
-  const details = hasReceptionist.value && ids.length ? await fetchPatientAiDetails(supabase, ids) : { states: {}, drafts: new Set<string>(), pausedBy: {} }
-  if (token !== patientAiToken) return
-  patientAiStates.value = details.states
-  patientDrafts.value = details.drafts
-  patientPausedBy.value = details.pausedBy
-}
+// Also which have a draft waiting, and who took each paused one. The open
+// patient is read even when the list does not hold them (a notification).
+const myName = computed(() => teamNames.value.find((m) => m.id === props.teamMemberId)?.full_name ?? null)
+const { states: patientAiStates, drafts: patientDrafts, pausedBy: patientPausedBy, load: loadPatientAi, setPaused: setPatientPaused } = usePatientAiStates(supabase, {
+  enabled: () => hasReceptionist.value,
+  ids: () => [...new Set([...summaries.value.map((c) => c.patientId), selected.value?.patientId].filter((id): id is string => Boolean(id)))],
+  myName: () => myName.value,
+})
 watch(
   // The entitlement is read after the first list may have arrived.
   () => [hasReceptionist.value, [...new Set(summaries.value.map((c) => c.patientId).filter(Boolean))].join(',')] as const,
@@ -306,7 +303,7 @@ function hasDraftOf(c: Conversation): boolean {
   return !!c.patientId && patientDrafts.value.has(c.patientId)
 }
 
-function applySummaries({ size, rows: page, leads }: Awaited<ReturnType<typeof fetchSummaries>>) {
+function applySummaries({ size, rows: page, leads, readAt }: Awaited<ReturnType<typeof fetchSummaries>>) {
   // The list carries each patient's name, so the window's messages need no
   // lookup of their own for anyone in it.
   const names = { ...patientNames.value }
@@ -315,7 +312,7 @@ function applySummaries({ size, rows: page, leads }: Awaited<ReturnType<typeof f
   hasMoreSummaries.value = page.length > size
   summaryCount.value = Math.min(page.length, size)
   const list: Conversation[] = page.slice(0, size).map(fromSummaryRow)
-  if (leads) leadAi.value = Object.fromEntries(leads.conversations.map((l) => [l.leadId, { aiState: (l.aiState ?? 'none') as LeadAiFullState, takenOverBy: l.takenOverBy ?? null, hasDraft: !!l.hasDraft }]))
+  if (leads) leadAi.value = Object.fromEntries(leads.conversations.map((l) => [l.leadId, settledLeadAi(l.leadId, { aiState: (l.aiState ?? 'none') as LeadAiFullState, takenOverBy: l.takenOverBy ?? null, hasDraft: !!l.hasDraft }, readAt)]))
   for (const l of leads?.conversations ?? []) {
     if (l.leadId && !leadNames.value[l.leadId]) leadNames.value = { ...leadNames.value, [l.leadId]: l.name }
     list.push(summaryConversation({ key: l.key, patientId: null, phone: l.phone, externalId: null, leadId: l.leadId, name: l.name, channel: l.channel, direction: l.lastDirection ?? (l.unread ? 'inbound' : 'outbound'), status: l.previewWasNotSent ? 'would_send' : 'sent', body: l.preview, template: null, media: l.lastMediaType ?? null, at: l.lastMessageAt }))
@@ -924,6 +921,7 @@ watch(selectedKey, () => {
   sendError.value = ''
 })
 async function loadLeadDraft(leadId: string) {
+  const readAt = leadAiSettling.reading()
   const { data } = await supabase
     .from('leads')
     .select('ai_state, ai_draft_body, ai_draft_created_at, team_members:ai_taken_over_by(full_name)')
@@ -931,7 +929,7 @@ async function loadLeadDraft(leadId: string) {
     .maybeSingle()
   if (!data) return
   const row = data as { ai_state: string | null; ai_draft_body: string | null; ai_draft_created_at: string | null; team_members: { full_name: string } | null }
-  leadAi.value = { ...leadAi.value, [leadId]: { aiState: (row.ai_state ?? 'none') as LeadAiFullState, takenOverBy: row.team_members?.full_name ?? null, hasDraft: !!row.ai_draft_body } }
+  leadAi.value = { ...leadAi.value, [leadId]: settledLeadAi(leadId, { aiState: (row.ai_state ?? 'none') as LeadAiFullState, takenOverBy: row.team_members?.full_name ?? null, hasDraft: !!row.ai_draft_body }, readAt) }
   if (selectedLeadId.value !== leadId) return
   // Approved and on its way: the row keeps the draft until the send is
   // through, and a refresh in between must not put the card back.
@@ -939,24 +937,26 @@ async function loadLeadDraft(leadId: string) {
   leadDraft.value = row.ai_draft_body ? { leadId, body: row.ai_draft_body, at: row.ai_draft_created_at } : null
 }
 
-// Hands a lead between the AI and a person. Shown at once; the route's
-// answer (which records WHO took over) confirms it.
-async function setLeadAiState(leadId: string, state: LeadAiFullState) {
+// Hands a lead between the AI and a person: shown at once, said once saved.
+async function setLeadAiState(leadId: string, state: LeadAiFullState, done: string) {
   const before = leadAi.value[leadId]
-  leadAi.value = { ...leadAi.value, [leadId]: { aiState: state, takenOverBy: before?.takenOverBy ?? null, hasDraft: before?.hasDraft ?? false } }
+  const shown = leadAiSettling.saving(leadId, { aiState: state, takenOverBy: state === 'paused' ? myName.value : null })
+  leadAi.value = { ...leadAi.value, [leadId]: { ...shown, hasDraft: before?.hasDraft ?? false } }
   try {
     const result = await authedFetch<{ aiState: LeadAiFullState; takenOverBy: string | null }>(`/api/growth/leads/${leadId}/ai-state`, { method: 'POST', body: { state } })
-    leadAi.value = { ...leadAi.value, [leadId]: { ...leadAi.value[leadId]!, aiState: result.aiState, takenOverBy: result.takenOverBy } }
+    leadAi.value = { ...leadAi.value, [leadId]: { ...leadAi.value[leadId]!, ...leadAiSettling.saved(leadId, { aiState: result.aiState, takenOverBy: result.takenOverBy }) } }
+    showNotice(done)
   } catch {
+    leadAiSettling.failed(leadId)
     if (before) leadAi.value = { ...leadAi.value, [leadId]: before }
     showNotice(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'))
   }
 }
-const onLeadTakeOver = () => selectedLeadId.value && setLeadAiState(selectedLeadId.value, 'paused')
-const onLeadHandBack = () => selectedLeadId.value && setLeadAiState(selectedLeadId.value, 'handling')
+const onLeadTakeOver = () => selectedLeadId.value && setLeadAiState(selectedLeadId.value, 'paused', t("You have taken over. The AI won't reply here until someone hands it back.", 'Has tomado el control. La IA no responderá aquí hasta que alguien se la devuelva.'))
+const onLeadHandBack = () => selectedLeadId.value && setLeadAiState(selectedLeadId.value, 'handling', t('Handed back to the AI.', 'Devuelta a la IA.'))
 // A handover a person has dealt with: nobody's now, neither the AI's nor
 // flagged. Without it a lead handed over stayed "Needs human" for ever.
-const onLeadMarkHandled = () => selectedLeadId.value && setLeadAiState(selectedLeadId.value, 'none')
+const onLeadMarkHandled = () => selectedLeadId.value && setLeadAiState(selectedLeadId.value, 'none', t('Marked as handled.', 'Marcada como atendida.'))
 // A patient's handover lives on inbox_reply_drafts.handed_over_at
 // (patientReplyDraft.ts): cleared, the receptionist may answer them again
 // and the row stops saying "Needs human".
@@ -972,14 +972,14 @@ async function onPatientMarkHandled() {
 }
 // "Tomar el control" on a patient's conversation (inbox_ai_pauses), as the
 // web Inbox does it: the receptionist writes nothing there until somebody
-// hands it back.
+// hands it back. Shown on the tap, and said once saved.
 async function setSelectedPatientPaused(paused: boolean) {
   const patientId = selected.value?.patientId
   if (!patientId) return
-  const error = await setPatientAiPaused(supabase, props.accountId, patientId, paused, props.teamMemberId)
-  if (error) showNotice(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'))
-  await loadPatientAi()
+  const error = await setPatientPaused(props.accountId, patientId, paused, props.teamMemberId)
+  showNotice(error ? t('Could not change who is answering.', 'No se ha podido cambiar quién responde.') : paused ? t("You have taken over. The AI won't reply here until someone hands it back.", 'Has tomado el control. La IA no responderá aquí hasta que alguien se la devuelva.') : t('Handed back to the AI.', 'Devuelta a la IA.'))
 }
+watch(() => selected.value?.patientId, (id) => id && !summaries.value.some((c) => c.patientId === id) && loadPatientAi())
 const onPatientTakeOver = () => setSelectedPatientPaused(true)
 const onPatientHandBack = () => setSelectedPatientPaused(false)
 

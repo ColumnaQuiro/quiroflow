@@ -63,7 +63,7 @@ const people = computed(() =>
   }),
 )
 
-const pct = computed(() => (props.counts.booked > 0 ? Math.round((props.counts.seen / props.counts.booked) * 100) : 0))
+const seenShare = computed(() => (props.counts.booked > 0 ? Math.round((props.counts.seen / props.counts.booked) * 100) : 0))
 const figures = computed(() => [
   { key: 'rescheduled', label: t('Rescheduled', 'Reprogramadas'), n: props.counts.rescheduled, bad: false },
   { key: 'cancelled', label: t('Cancelled', 'Canceladas'), n: props.counts.cancelled, bad: true },
@@ -126,11 +126,11 @@ function toggleFigures() {
         <UiSkeleton v-if="loading" class="h-3.5 w-28 rounded-ctlSm" />
         <span v-else class="flex-1 text-[12.5px] tabular-nums text-ink-900" data-cy="glance-seen">{{ t(`${counts.seen} of ${counts.booked} seen`, `${counts.seen} de ${counts.booked} atendidas`) }}</span>
         <span v-if="loading" class="flex-1" />
-        <span v-else class="text-[12px] tabular-nums text-ink-muted" data-cy="glance-pct">{{ pct }}&nbsp;%</span>
+        <span v-else class="text-[12px] tabular-nums text-ink-muted" data-cy="glance-pct">{{ formatPercent(seenShare) }}</span>
         <svg width="9" height="6" viewBox="0 0 11 7" fill="none" class="shrink-0 text-ink-muted transition-transform" :class="figuresOpen ? 'rotate-180' : ''" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
-      <div class="mx-1 mt-0.5 h-[5px] overflow-hidden rounded-pill bg-line" role="progressbar" :aria-valuenow="pct" aria-valuemin="0" aria-valuemax="100" :aria-label="t('Visits seen today', 'Citas atendidas hoy')">
-        <div class="h-full rounded-pill bg-ink-700 transition-[width] duration-300" :style="{ width: `${loading ? 0 : pct}%` }" data-cy="glance-bar" />
+      <div class="mx-1 mt-0.5 h-[5px] overflow-hidden rounded-pill bg-line" role="progressbar" :aria-valuenow="seenShare" aria-valuemin="0" aria-valuemax="100" :aria-label="t('Visits seen today', 'Citas atendidas hoy')">
+        <div class="h-full rounded-pill bg-ink-700 transition-[width] duration-300" :style="{ width: `${loading ? 0 : seenShare}%` }" data-cy="glance-bar" />
       </div>
       <div v-if="figuresOpen" class="px-1 pt-3" data-cy="glance-figures">
         <NuxtLink v-if="takings.length" to="/reports/daily-transactions" class="-mx-1 mb-2 grid grid-cols-2 rounded-ctlSm px-1 py-1 hover:bg-surface-subtle" data-cy="glance-takings" :title="t('Open Daily transactions', 'Abrir Transacciones del día')">

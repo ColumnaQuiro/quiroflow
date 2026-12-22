@@ -151,5 +151,5 @@ export function usePatientLists() {
     return data ?? 0
   }
 
-  return { lists, counts, loaded, failed, counting, refresh, refreshCounts, canManage, create, update, remove, addPatients, addMatching, removePatients, removeMatching }
+  return { lists, counts, loaded, failed, counting, load, refresh, refreshCounts, canManage, create, update, remove, addPatients, addMatching, removePatients, removeMatching }
 }

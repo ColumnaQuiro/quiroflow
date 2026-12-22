@@ -98,5 +98,5 @@ export function usePatientSegments() {
     await refresh()
   }
 
-  return { segments, counts, loaded, failed, counting, refresh, refreshCounts, canManage, create, update, remove }
+  return { segments, counts, loaded, failed, counting, load, refresh, refreshCounts, canManage, create, update, remove }
 }

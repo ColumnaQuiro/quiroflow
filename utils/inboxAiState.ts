@@ -177,3 +177,33 @@ export function latestHandoverReason(notes: { author_id: string | null; body: st
   const match = /motivo:\s*(.+)$/is.exec(latest.body)
   return (match?.[1] ?? latest.body).trim()
 }
+
+/**
+ * Who-answers changes not yet confirmed by a read that began after them,
+ * keyed by conversation. A refresh already on its way when someone clicked
+ * "Tomar el control" brought the old state back over the new one, so the
+ * click looked as if it had done nothing.
+ */
+export function aiStateSettling<T>() {
+  const settling = new Map<string, { value: T; seq: number }>()
+  let reads = 0
+  return {
+    /** Call as a read starts; hand what it returns to `over`. */
+    reading: () => ++reads,
+    /** A change being saved: laid over every read until `saved` or `failed`. Returns it. */
+    saving: (key: string, value: T): T => (settling.set(key, { value, seq: Infinity }), value),
+    /** Saved as `value`: laid over the reads that began before now. Returns it. */
+    saved: (key: string, value: T): T => (settling.set(key, { value, seq: ++reads }), value),
+    failed: (key: string) => void settling.delete(key),
+    /** What a read that began at `readAt` found, with a change still settling laid over it. */
+    over<R>(key: string, read: R, readAt: number, lay: (read: R, value: T) => R): R {
+      const s = settling.get(key)
+      if (!s) return read
+      if (s.seq < readAt) {
+        settling.delete(key)
+        return read
+      }
+      return lay(read, s.value)
+    },
+  }
+}

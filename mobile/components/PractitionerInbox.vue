@@ -3,7 +3,8 @@ import { inboxSnoozedNotice, setInboxSnooze, snoozeStateOf, type SnoozeRow } fro
 import { INBOX_MARKED_UNREAD_AT, writeInboxReads } from '../../utils/inboxReads'
 import { inboxMessageWindowPill, inboxPreviewText } from '../../utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '../../utils/whatsappInbound'
-import { clearPatientHandover, fetchPatientAiDetails, latestHandoverReason, leadAiState, patientReplyDraftStore, setPatientAiPaused, withPendingPauses, type InboxAiState, type PatientAiDetails } from '../../utils/inboxAiState'
+import { aiStateSettling, clearPatientHandover, latestHandoverReason, leadAiState, patientReplyDraftStore, type InboxAiState } from '../../utils/inboxAiState'
+import { usePatientAiStates } from '../../utils/inboxPatientAi'
 
 const props = defineProps<{ accountId: string; teamMemberId: string; openConversationKey?: string | null }>()
 
@@ -257,7 +258,7 @@ const loadingMore = ref(false)
 
 // Every conversation, newest first, whatever the message window above holds.
 async function fetchSummaries() {
-  const readAt = ++leadAiReads
+  const readAt = leadAiSettling.reading()
   const size = Math.max(SUMMARY_LIMIT, summaryCount.value)
   const [{ data: rows }, leads] = await Promise.all([
     supabase.from('inbox_conversations').select(SUMMARY_COLUMNS).eq('account_id', props.accountId).order('last_at', { ascending: false }).range(0, size),
@@ -273,52 +274,20 @@ interface LeadAi { aiState: LeadAiFullState; takenOverBy: string | null; hasDraf
 // Each lead's state as the list reports it, kept whole: the banner on an open
 // thread tells "paused" from "handling", and names who took over.
 const leadAi = ref<Record<string, LeadAi>>({})
-// Who-answers changes not yet confirmed by a read that began after them. A
-// refresh already on its way when someone tapped "Tomar el control" put the
-// old state back over the new one, so the tap looked as if it had done
-// nothing. `seq` is Infinity while the change is being saved.
-const leadAiSettling = new Map<string, { aiState: LeadAiFullState; takenOverBy: string | null; seq: number }>()
-let leadAiReads = 0
-function settledLeadAi(leadId: string, read: LeadAi, readAt: number): LeadAi {
-  const s = leadAiSettling.get(leadId)
-  if (!s) return read
-  if (s.seq < readAt) {
-    leadAiSettling.delete(leadId)
-    return read
-  }
-  return { ...read, aiState: s.aiState, takenOverBy: s.takenOverBy }
-}
+// A tap on "Tomar el control" stays on screen over reads already on their way.
+const leadAiSettling = aiStateSettling<Pick<LeadAi, 'aiState' | 'takenOverBy'>>()
+const settledLeadAi = (leadId: string, read: LeadAi, readAt: number) => leadAiSettling.over(leadId, read, readAt, (r, v) => ({ ...r, ...v }))
 const leadAiStates = computed<Record<string, InboxAiState>>(() =>
   Object.fromEntries(Object.entries(leadAi.value).flatMap(([id, l]) => (leadAiState(l.aiState) ? [[id, leadAiState(l.aiState)!]] : []))),
 )
-const patientAiStates = ref<Record<string, InboxAiState>>({})
-// Patients with a receptionist draft waiting (inbox_reply_drafts), so the
-// "Draft ready" chip and badge count them as they count leads.
-const patientDrafts = ref<Set<string>>(new Set())
-// Who took each paused patient conversation off the receptionist, for the banner.
-const patientPausedBy = ref<Record<string, string | null>>({})
-let patientAiToken = 0
-// Pauses being written (patient -> paused?), laid over every read until they
-// land, so a refresh already on its way cannot put the old state back.
-const patientAiWrites = new Map<string, boolean>()
-// The open patient even when the list does not hold them (opened from a
-// notification or a search): their banner read nothing, so a conversation
-// taken over there never said it was.
-let openPatientId: string | null = null
-async function loadPatientAi() {
-  const ids = [...new Set([...summaries.value.map((c) => c.patientId), openPatientId].filter((id): id is string => Boolean(id)))]
-  const token = ++patientAiToken
-  const details = hasReceptionist.value && ids.length ? await fetchPatientAiDetails(supabase, ids) : { states: {}, drafts: new Set<string>(), pausedBy: {} }
-  if (token !== patientAiToken) return
-  showPatientAi(details)
-}
+// Also which have a draft waiting, and who took each paused one. The open
+// patient is read even when the list does not hold them (a notification).
 const myName = computed(() => teamNames.value.find((m) => m.id === props.teamMemberId)?.full_name ?? null)
-function showPatientAi(details: PatientAiDetails) {
-  const shown = withPendingPauses(details, patientAiWrites, myName.value)
-  patientAiStates.value = shown.states
-  patientDrafts.value = shown.drafts
-  patientPausedBy.value = shown.pausedBy
-}
+const { states: patientAiStates, drafts: patientDrafts, pausedBy: patientPausedBy, load: loadPatientAi, setPaused: setPatientPaused } = usePatientAiStates(supabase, {
+  enabled: () => hasReceptionist.value,
+  ids: () => [...new Set([...summaries.value.map((c) => c.patientId), selected.value?.patientId].filter((id): id is string => Boolean(id)))],
+  myName: () => myName.value,
+})
 watch(
   // The entitlement is read after the first list may have arrived.
   () => [hasReceptionist.value, [...new Set(summaries.value.map((c) => c.patientId).filter(Boolean))].join(',')] as const,
@@ -952,7 +921,7 @@ watch(selectedKey, () => {
   sendError.value = ''
 })
 async function loadLeadDraft(leadId: string) {
-  const readAt = ++leadAiReads
+  const readAt = leadAiSettling.reading()
   const { data } = await supabase
     .from('leads')
     .select('ai_state, ai_draft_body, ai_draft_created_at, team_members:ai_taken_over_by(full_name)')
@@ -968,21 +937,17 @@ async function loadLeadDraft(leadId: string) {
   leadDraft.value = row.ai_draft_body ? { leadId, body: row.ai_draft_body, at: row.ai_draft_created_at } : null
 }
 
-// Hands a lead between the AI and a person. Shown at once, and said once the
-// route has saved it (recording WHO took over): a tap used to give no sign
-// it had worked, and a refresh on its way could undo it on screen.
+// Hands a lead between the AI and a person: shown at once, said once saved.
 async function setLeadAiState(leadId: string, state: LeadAiFullState, done: string) {
   const before = leadAi.value[leadId]
-  const shown = { aiState: state, takenOverBy: state === 'paused' ? myName.value : null }
-  leadAiSettling.set(leadId, { ...shown, seq: Infinity })
+  const shown = leadAiSettling.saving(leadId, { aiState: state, takenOverBy: state === 'paused' ? myName.value : null })
   leadAi.value = { ...leadAi.value, [leadId]: { ...shown, hasDraft: before?.hasDraft ?? false } }
   try {
     const result = await authedFetch<{ aiState: LeadAiFullState; takenOverBy: string | null }>(`/api/growth/leads/${leadId}/ai-state`, { method: 'POST', body: { state } })
-    leadAiSettling.set(leadId, { aiState: result.aiState, takenOverBy: result.takenOverBy, seq: ++leadAiReads })
-    leadAi.value = { ...leadAi.value, [leadId]: { ...leadAi.value[leadId]!, aiState: result.aiState, takenOverBy: result.takenOverBy } }
+    leadAi.value = { ...leadAi.value, [leadId]: { ...leadAi.value[leadId]!, ...leadAiSettling.saved(leadId, { aiState: result.aiState, takenOverBy: result.takenOverBy }) } }
     showNotice(done)
   } catch {
-    leadAiSettling.delete(leadId)
+    leadAiSettling.failed(leadId)
     if (before) leadAi.value = { ...leadAi.value, [leadId]: before }
     showNotice(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'))
   }
@@ -1007,24 +972,14 @@ async function onPatientMarkHandled() {
 }
 // "Tomar el control" on a patient's conversation (inbox_ai_pauses), as the
 // web Inbox does it: the receptionist writes nothing there until somebody
-// hands it back.
-// Shown on the tap and said once saved: nothing moved until the re-read came
-// back before, and a refresh already on its way could put the old state back.
+// hands it back. Shown on the tap, and said once saved.
 async function setSelectedPatientPaused(paused: boolean) {
   const patientId = selected.value?.patientId
   if (!patientId) return
-  patientAiWrites.set(patientId, paused)
-  showPatientAi({ states: patientAiStates.value, drafts: patientDrafts.value, pausedBy: patientPausedBy.value })
-  const error = await setPatientAiPaused(supabase, props.accountId, patientId, paused, props.teamMemberId)
-  patientAiWrites.delete(patientId)
-  if (error) showNotice(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'))
-  else showNotice(paused ? t("You have taken over. The AI won't reply here until someone hands it back.", 'Has tomado el control. La IA no responderá aquí hasta que alguien se la devuelva.') : t('Handed back to the AI.', 'Devuelta a la IA.'))
-  await loadPatientAi()
+  const error = await setPatientPaused(props.accountId, patientId, paused, props.teamMemberId)
+  showNotice(error ? t('Could not change who is answering.', 'No se ha podido cambiar quién responde.') : paused ? t("You have taken over. The AI won't reply here until someone hands it back.", 'Has tomado el control. La IA no responderá aquí hasta que alguien se la devuelva.') : t('Handed back to the AI.', 'Devuelta a la IA.'))
 }
-watch(() => selected.value?.patientId ?? null, (id) => {
-  openPatientId = id
-  if (id && !summaries.value.some((c) => c.patientId === id)) loadPatientAi()
-}, { immediate: true })
+watch(() => selected.value?.patientId, (id) => id && !summaries.value.some((c) => c.patientId === id) && loadPatientAi())
 const onPatientTakeOver = () => setSelectedPatientPaused(true)
 const onPatientHandBack = () => setSelectedPatientPaused(false)
 

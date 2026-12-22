@@ -169,6 +169,22 @@ export function useGrowthLeadThread() {
   }
 
   /**
+   * Hands a lead between the AI and a person through `save` (the list's
+   * setAiState, which says so itself when it is refused): shown on the click,
+   * `done` said once saved, kept on screen if the re-read after it fails, and
+   * what was there put back on a refusal.
+   */
+  async function changeAiState(leadId: string, state: LeadThread['aiState'], myName: string | null, done: string, save: () => Promise<Pick<LeadThread, 'aiState' | 'takenOverBy'> | null>) {
+    const before = thread.value?.id === leadId ? { aiState: thread.value.aiState, takenOverBy: thread.value.takenOverBy } : null
+    showAiState(leadId, { aiState: state, takenOverBy: state === 'paused' ? myName : null })
+    const saved = await save()
+    if (saved) showToast(done, 'success')
+    showAiState(leadId, saved ?? before)
+    await load(leadId, { silent: true })
+    showAiState(leadId, null)
+  }
+
+  /**
    * Opens a lead's thread, or with `silent` re-reads the one already open.
    *
    * Silent keeps what is on screen until the answer lands. Every re-read used
@@ -387,5 +403,5 @@ export function useGrowthLeadThread() {
     failed.value = false
   }
 
-  return { thread, loading, failed, sending, drafting, load, showAiState, prefetch, patchStatus, patchReaction, react, reply, sendMedia, draftReply, discardDraft, approveDraft, close }
+  return { thread, loading, failed, sending, drafting, load, changeAiState, prefetch, patchStatus, patchReaction, react, reply, sendMedia, draftReply, discardDraft, approveDraft, close }
 }

@@ -1,3 +1,4 @@
+import { aiStateSettling } from '~/utils/inboxAiState'
 // Lead conversations, read from the database.
 //
 // These are rows in whatsapp_messages carrying a lead_id -- the same table
@@ -60,28 +61,20 @@ export function useGrowthConversations(enabled: Ref<boolean> | ComputedRef<boole
   const { showToast } = useToast()
   const t = useT()
 
+  // A click on "Tomar el control" stays on screen over reads already on their way.
+  const settling = aiStateSettling<{ aiState: AiState; takenOverBy: string | null }>()
+
   // `silent` is the Inbox's live refresh (realtime and its minute poll),
   // which used to leave this list alone: a new lead's first WhatsApp only
   // appeared once the page was reloaded. A failed background refresh keeps
   // what is on screen rather than emptying it.
-  // Who-answers changes not yet confirmed by a read that began after them.
-  // A refresh already on its way when someone clicked "Tomar el control"
-  // brought the old state back over the new one, so the click looked as if
-  // it had done nothing. `seq` is Infinity while the write is in flight.
-  const settling = new Map<string, { aiState: AiState; takenOverBy: string | null; seq: number }>()
-  let reads = 0
-
   async function load(opts: { silent?: boolean } = {}) {
     if (!enabled.value) return
     if (!opts.silent) loading.value = true
-    const started = ++reads
+    const started = settling.reading()
     try {
       const data = await useStaffFetch<{ conversations: LeadConversation[] }>('/api/growth/conversations')
-      conversations.value = data.conversations.map((c) => {
-        const s = settling.get(c.leadId)
-        return s ? { ...c, aiState: s.aiState, takenOverBy: s.takenOverBy } : c
-      })
-      for (const [id, s] of settling) if (s.seq < started) settling.delete(id)
+      conversations.value = data.conversations.map((c) => settling.over(c.leadId, c, started, (read, ai) => ({ ...read, ...ai })))
     } catch {
       // Deliberately quiet. This list is merged into an Inbox that works
       // perfectly well without it -- a failure here must not take the
@@ -106,7 +99,7 @@ export function useGrowthConversations(enabled: Ref<boolean> | ComputedRef<boole
     const before = find()
     const previous = before ? { aiState: before.aiState, takenOverBy: before.takenOverBy } : null
     const shown = { aiState: state, takenOverBy: state === 'paused' ? myName : null }
-    settling.set(leadId, { ...shown, seq: Infinity })
+    settling.saving(leadId, shown)
     if (before) Object.assign(before, shown)
     try {
       const result = await useStaffFetch<{ aiState: AiState; takenOverBy: string | null }>(
@@ -114,12 +107,12 @@ export function useGrowthConversations(enabled: Ref<boolean> | ComputedRef<boole
         { method: 'POST', body: { state } },
       )
       const saved = { aiState: result.aiState, takenOverBy: result.takenOverBy }
-      settling.set(leadId, { ...saved, seq: ++reads })
+      settling.saved(leadId, saved)
       const convo = find()
       if (convo) Object.assign(convo, saved)
       return saved
     } catch {
-      settling.delete(leadId)
+      settling.failed(leadId)
       const convo = find()
       if (convo && previous) Object.assign(convo, previous)
       showToast(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'), 'error')

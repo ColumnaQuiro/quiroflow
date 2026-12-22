@@ -14,6 +14,10 @@ const { can } = usePractitionerContext()
 const iphone = onIphone()
 const name = computed(() => (iphone ? t('Tap to Pay on iPhone', 'Tap to Pay en iPhone') : 'Tap to Pay'))
 const admin = computed(() => can('settings_access') && can('billing_config'))
+// Apple's artwork exists in Spanish and US English; Portuguese and German
+// readers get the English one, as the rest of the copy falls back to English.
+const { preference } = useLang()
+const hero = computed(() => (preference.value === 'es' ? '/apple/tap-to-pay-hero-es.jpg' : '/apple/tap-to-pay-hero-en.jpg'))
 </script>
 
 <template>
@@ -26,19 +30,21 @@ const admin = computed(() => can('settings_access') && can('billing_config'))
     :data-cy="`tap-to-pay-${screen}`"
   >
     <div class="mx-auto flex w-full max-w-[28rem] flex-1 flex-col justify-center gap-4 overflow-y-auto">
-      <svg class="h-12 w-12 text-ink-900" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-        <rect x="13" y="4" width="22" height="40" rx="4" />
-        <path d="M30 16c2.2 2.2 2.2 5.8 0 8M34 13c3.9 3.9 3.9 10.1 0 14" />
-      </svg>
-
       <template v-if="screen === 'awareness'">
-        <h1 class="text-[24px] font-semibold leading-tight text-ink-900">{{ t('Accept contactless payments with Tap to Pay on iPhone', 'Acepta pagos sin contacto con Tap to Pay en iPhone') }}</h1>
-        <p class="text-[16px] leading-relaxed text-ink-700">
-          {{ t('Take contactless cards, Apple Pay and other digital wallets on this iPhone when you charge a visit, with no extra hardware.', 'Cobra con tarjetas sin contacto, Apple Pay y otras carteras digitales en este iPhone al cobrar una cita, sin ningún aparato más.') }}
+        <!-- Apple's own artwork and approved copy (Marketing Guide, in-app
+             banners "Hero"): no drawings of our own of the iPhone or of Tap to
+             Pay, and no claims of our own. Headline is part of the image. -->
+        <h1 class="sr-only">{{ name }}</h1>
+        <div class="overflow-hidden rounded-card bg-white">
+          <img :src="hero" alt="" class="block w-full" />
+        </div>
+        <p class="text-[17px] leading-relaxed text-ink-900">
+          {{ t('Accept physical debit and credit cards as well as Apple Pay and other digital wallets. Right on your iPhone.', 'Acepta tarjetas de crédito o débito físicas, Apple Pay y otras carteras digitales. Directamente en el iPhone.') }}
         </p>
         <p v-if="!admin" class="text-[15px] leading-relaxed text-ink-muted">
           {{ t('An owner, or whoever manages the payment settings, enables it once for the clinic.', 'Lo activa una vez para la clínica un propietario o quien gestione los ajustes de pagos.') }}
         </p>
+        <p class="text-[13px] text-ink-muted">{{ t('Terms apply.', 'Sujeto a condiciones.') }}</p>
       </template>
 
       <template v-else-if="screen === 'location'">
@@ -74,7 +80,7 @@ const admin = computed(() => can('settings_access') && can('billing_config'))
 
     <div class="mx-auto flex w-full max-w-[28rem] flex-col gap-1 pt-4">
       <AppButton variant="primary" class="w-full" data-cy="tap-to-pay-overlay-yes" @click="answer(true)">
-        {{ screen === 'awareness' ? (admin ? t('Enable now', 'Activar ahora') : t('See how it works', 'Ver cómo funciona')) : screen === 'location' ? t('Continue', 'Continuar') : t('Got it', 'Entendido') }}
+        {{ screen === 'awareness' ? (admin ? t('Enable now', 'Activar ahora') : t('Learn more', 'Más información')) : screen === 'location' ? t('Continue', 'Continuar') : t('Got it', 'Entendido') }}
       </AppButton>
       <AppButton v-if="screen !== 'education'" variant="quiet" class="w-full" data-cy="tap-to-pay-overlay-no" @click="answer(false)">{{ t('Not now', 'Ahora no') }}</AppButton>
     </div>

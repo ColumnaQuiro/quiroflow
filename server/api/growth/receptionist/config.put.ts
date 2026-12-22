@@ -1,5 +1,5 @@
 import { requireReceptionist } from '~/server/utils/requireGrowth'
-import { loadReceptionistConfig, loadTypeChoices, readAccountTypes } from '~/server/utils/receptionist'
+import { loadReceptionistConfig, loadTypeChoices, readAccountTypes, readOpenClinics } from '~/server/utils/receptionist'
 import { checkBookableIds } from '~/utils/receptionistTypes'
 // The languages the prompt can be told the clinic supports: a closed list,
 // so the sentence it builds names real languages.
@@ -23,6 +23,7 @@ interface Body {
   minimumNoticeMinutes?: unknown
   slotsPerReply?: unknown
   bookableAppointmentTypeIds?: unknown
+  clinicIds?: unknown
   afterHours?: unknown
   missedCallTextBack?: unknown
   answerDuringHours?: unknown
@@ -121,6 +122,13 @@ export default defineEventHandler(async (event) => {
     const checked = checkBookableIds(body.bookableAppointmentTypeIds, types ?? [])
     if ('error' in checked) throw createError({ statusCode: 400, statusMessage: checked.error })
     patch.bookable_appointment_type_ids = checked.ids
+  }
+  // [] is every clinic, one opened later included.
+  if (body.clinicIds !== undefined) {
+    const open = new Set((await readOpenClinics(supabase, teamMember.account_id)).map((clinic) => clinic.id))
+    const ids = Array.isArray(body.clinicIds) ? [...new Set(body.clinicIds)] : null
+    if (!ids || !ids.every((id): id is string => typeof id === 'string' && open.has(id))) throw createError({ statusCode: 400, statusMessage: 'clinicIds must be a list of your open clinics' })
+    patch.clinic_ids = ids
   }
   // null clears it. One of the account's own active types, or refused.
   if (body.reactivationAppointmentTypeId !== undefined) {

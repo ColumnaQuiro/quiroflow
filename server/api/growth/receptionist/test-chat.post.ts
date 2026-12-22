@@ -121,7 +121,7 @@ export default defineEventHandler(async (event) => {
   const referred = scenario.audience === 'existing'
   const bringsSomeone = { types: typesForSomeoneTheyBring(offered, referred), referred, canGive: false }
   const laterPrices = { sessions: typesAfterFirstVisit(offered), packages: await loadPackagePrices(supabase, teamMember.account_id) }
-  const clinicDetails = await loadClinicDetails(supabase, teamMember.account_id)
+  const clinicDetails = await loadClinicDetails(supabase, teamMember.account_id, config)
   const team = await loadTeamNames(supabase, teamMember.account_id)
   const referralTypes = scenario.audience === 'existing' ? [] : typesForReferral(offered)
   const bookable = [...new Set([...types, ...adOnly, ...minors.forNewChild, ...bringsSomeone.types, ...referralTypes])]

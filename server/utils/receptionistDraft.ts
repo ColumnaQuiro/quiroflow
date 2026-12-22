@@ -272,7 +272,7 @@ export async function draftLeadReply(
     .maybeSingle()
   const leadForm = leadFormAnswers(formEvent?.body ?? null)
   // Where the clinic is and when it sees patients, from its settings.
-  const clinicDetails = await loadClinicDetails(supabase, accountId)
+  const clinicDetails = await loadClinicDetails(supabase, accountId, config)
   // Who sees patients, by name: the prompt reads their gender from it, and a
   // reply calls them by first name (teamSection, fixStyle).
   const team = await loadTeamNames(supabase, accountId)

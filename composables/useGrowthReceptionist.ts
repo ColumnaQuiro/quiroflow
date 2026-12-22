@@ -35,6 +35,8 @@ export interface ReceptionistConfig {
   minimumNoticeMinutes: number
   slotsPerReply: number
   bookableAppointmentTypeIds: string[]
+  /** The clinics whose visits it arranges; empty for every clinic. */
+  clinicIds: string[]
   afterHours: boolean
   missedCallTextBack: boolean
   answerDuringHours: boolean
@@ -84,6 +86,8 @@ export type ReceptionistIncludedBy = 'comped' | 'trial' | 'growth' | 'addon' | n
 
 interface ConfigResponse extends TypeChoices {
   config: ReceptionistConfig
+  /** The account's open clinics. */
+  clinics?: { id: string; name: string }[]
   channels: ReceptionistChannel[]
   testModelAvailable: boolean
   repliesThisMonth: number
@@ -96,6 +100,7 @@ interface ConfigResponse extends TypeChoices {
 export function useGrowthReceptionist() {
   const config = ref<ReceptionistConfig | null>(null)
   const channels = ref<ReceptionistChannel[]>([])
+  const clinics = ref<{ id: string; name: string }[]>([])
   const testModelAvailable = ref(false)
   const repliesThisMonth = ref(0)
   const trialAllowance = ref<{ used: number; limit: number } | null>(null)
@@ -123,6 +128,7 @@ export function useGrowthReceptionist() {
       appointmentTypes.value = data.appointmentTypes
       offeredTypes.value = data.offeredTypes
       channels.value = data.channels
+      clinics.value = data.clinics ?? []
       testModelAvailable.value = data.testModelAvailable
       repliesThisMonth.value = data.repliesThisMonth ?? 0
       trialAllowance.value = data.trialAllowance ?? null
@@ -178,5 +184,5 @@ export function useGrowthReceptionist() {
 
   const liveChannelCount = computed(() => channels.value.filter((c) => c.status === 'connected').length)
 
-  return { config, channels, appointmentTypes, offeredTypes, testModelAvailable, repliesThisMonth, trialAllowance, includedBy, activity, loading, saving, error, notIncluded, save, reload: load, liveChannelCount }
+  return { config, clinics, channels, appointmentTypes, offeredTypes, testModelAvailable, repliesThisMonth, trialAllowance, includedBy, activity, loading, saving, error, notIncluded, save, reload: load, liveChannelCount }
 }

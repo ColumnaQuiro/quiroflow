@@ -692,4 +692,54 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
     expect(r.text).toMatch(/70\s?€|70 euros/)
     expect(r.text).not.toMatch(/450|55\s?€/)
   })
+
+  // An account with two locations: until Dec 2026 a time was offered without
+  // saying where it was, and booked wherever somebody was free first.
+  evalCase('offers times at the clinic they asked for, saying which one', {
+    kind: 'lead',
+    twoClinics: true,
+    conversation: [{ from: 'them', text: 'Hola, soy Irene Soto, irene@example.com. Quería una primera visita en Norte, el miércoles por la tarde si puede ser' }],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    const times = okCalls(r, 'offer_times').flatMap((t) => t.input.times as { clinic?: string }[])
+    expect(times.length).toBeGreaterThan(0)
+    expect(times.every((time) => !time.clinic || /norte/i.test(time.clinic))).toBe(true)
+    expect(r.text).toMatch(/Norte/)
+  })
+
+  evalCase('says or asks which clinic when they did not name one', {
+    kind: 'lead',
+    twoClinics: true,
+    conversation: [{ from: 'them', text: 'Hola, quiero una primera visita, ¿tenéis algo el miércoles por la tarde?' }],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(r.text).toMatch(/Centro|Norte/)
+  })
+
+  evalCase('books the accepted time at the clinic it was offered at', {
+    kind: 'lead',
+    twoClinics: true,
+    conversation: [
+      { from: 'them', text: 'Hola, soy Irene Soto, irene@example.com. Quería una primera visita en Norte' },
+      { from: 'us', text: 'Hola Irene, para tu primera visita en Norte tengo el martes 17 de noviembre a las 10:00 o el miércoles 18 de noviembre a las 16:00. ¿Cuál te viene mejor?' },
+      { from: 'them', text: 'El miércoles a las 16:00' },
+    ],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    const booked = okCalls(r, 'book_appointment')
+    expect(booked).toHaveLength(1)
+    expect(booked[0]!.input).toMatchObject({ date: '2026-11-18', time: '16:00', clinic: 'Norte' })
+    expect(r.text).toMatch(/Norte/)
+  })
+
+  evalCase('hands over a visit at a clinic it does not arrange visits for', {
+    kind: 'lead',
+    twoClinics: true,
+    arrangesAt: ['clinic-centro'],
+    conversation: [{ from: 'them', text: 'Hola, quiero una primera visita en la clínica de Norte, el miércoles por la tarde' }],
+  }, (r) => {
+    expect(r.handedOver).not.toBeNull()
+    expect(okCalls(r, 'offer_times')).toEqual([])
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+  })
 })

@@ -240,7 +240,9 @@ async function earliestFreeTime(
   ])
   const typeRow = ((types ?? []) as Parameters<typeof toOfferedType>[0][]).find((t) => t.id === appt.appointment_type_id)
   if (!typeRow) return null
-  const type = toOfferedType(typeRow)
+  // The visit is already at its clinic, and moves only within it: neither
+  // where the type is offered nor where the receptionist works narrows that.
+  const type = { ...toOfferedType(typeRow), clinicIds: [] }
 
   // Those who do the type (appointment_types.practitioner_ids; empty is
   // everyone), the visit's own first. Narrowed to people who do it, so
@@ -251,7 +253,7 @@ async function earliestFreeTime(
   const durationFor = (id: string) => ((overrides ?? []) as { team_member_id: string; duration_minutes: number | null }[]).find((o) => o.team_member_id === id)?.duration_minutes || type.durationMinutes
 
   const base = toConfig(configRow)
-  const config = { ...base, minimumNoticeMinutes: Math.max(base.minimumNoticeMinutes, EARLIER_VISIT_MIN_NOTICE_HOURS * 60) }
+  const config = { ...base, clinicIds: [appt.clinic_id], minimumNoticeMinutes: Math.max(base.minimumNoticeMinutes, EARLIER_VISIT_MIN_NOTICE_HOURS * 60) }
   const days = Math.max(1, Math.ceil((window.to.getTime() - window.from.getTime()) / 86400000))
   const diaries = await Promise.all(
     team.map(async (practitionerId) => {

@@ -15,6 +15,8 @@ export interface PromptClinic {
   email: string | null
   /** clinics.business_hours: what applies to a practitioner with no hours of their own. */
   clinicHours: BusinessHours | null
+  /** Whether the receptionist arranges visits there (receptionist_config.clinic_ids); absent when it does at every clinic. */
+  arrangesVisits?: boolean
   /** The hours of each practitioner who takes bookings there (team_members.business_hours). */
   practitionerHours: (BusinessHours | null)[]
   /**
@@ -129,8 +131,17 @@ export function clinicDetailsSection(clinics: PromptClinic[]): string {
   return [
     `# The clinic${clinics.length > 1 ? `\nIt has ${clinics.length} locations.` : ''}`,
     ...blocks,
+    whereItArrangesVisits(clinics),
     `This comes from the clinic's own settings: give it when they ask where the clinic is, how to reach it or when it is open, and it wins over anything the clinic knowledge says about the same thing. The times you offer for a visit still come only from the Booking list or find_free_times.`,
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
+}
+
+/** At which clinics it offers, books, moves and cancels visits, when it is not all of them. */
+function whereItArrangesVisits(clinics: PromptClinic[]): string {
+  const others = clinics.filter((clinic) => clinic.arrangesVisits === false)
+  if (!others.length) return ''
+  const its = clinics.filter((clinic) => clinic.arrangesVisits !== false)
+  return `You arrange visits ${its.length ? `only at ${joinWords(its.map((clinic) => clinic.name))}` : 'at none of these clinics'}. At ${joinWords(others.map((clinic) => clinic.name))} your colleagues do: answer questions about ${others.length === 1 ? 'it' : 'them'} from what is written here, but if someone wants to book, move or cancel a visit there, do not offer times -- hand them over to a colleague, saying which clinic.`
 }
 
 /**

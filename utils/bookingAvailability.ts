@@ -55,6 +55,13 @@ export async function readTypeBookingWindows(supabase: any, typeIds: string[]): 
   return Object.fromEntries(((data ?? []) as { appointment_type_id: string; online_booking_windows: unknown }[]).map((r) => [r.appointment_type_id, r.online_booking_windows as OnlineBookingWindows]))
 }
 
+/** The clinics each type is offered at (offeredAtClinic), by type id: only the types that are not offered at all of them. */
+export async function readTypeClinics(supabase: any, typeIds: string[]): Promise<Record<string, string[]>> {
+  if (!typeIds.length) return {}
+  const { data } = await supabase.rpc('get_appointment_type_clinics', { p_type_ids: typeIds })
+  return Object.fromEntries(((data ?? []) as { appointment_type_id: string; clinic_ids: string[] }[]).map((r) => [r.appointment_type_id, r.clinic_ids]))
+}
+
 /** Hours of notice an online booking needs. Every location is the same account, so any of them answers. */
 export async function readOnlineBookingMinNotice(supabase: any, clinicId: string): Promise<number> {
   const { data } = await supabase.rpc('get_online_booking_min_notice', { p_clinic_id: clinicId })

@@ -9,6 +9,7 @@ import { briefingLeak } from '~/utils/receptionistGuard'
 import { isNoReply, replyActed } from '~/utils/receptionistAutoReply'
 import { FIXED_IN_CODE, draftBookingClaim, draftClaimNote, fixStyle, styleNote, styleProblems, withoutDraftClaim, type StyleContext } from '~/utils/receptionistStyle'
 import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt } from '~/utils/receptionistPrompt'
+import { clinicForCall, configAtClinic, typeForItsClinic } from '~/server/utils/receptionistClinics'
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
 import { confirmationInWords, confirmationIsPlain, depositWords, offerInWords, slotClock, withOfferLead, withoutRestartedParagraphs, withoutSelfCorrection, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
@@ -96,6 +97,7 @@ const FIND_FREE_TIMES: Anthropic.Tool = {
         type: 'string',
         description: 'When they asked for one chiropractor by name ("con Natacha"): that name. The times are then only that chiropractor\'s; book them with the same chiropractor. Leave out otherwise -- and never just because a visit they have is with them.',
       },
+      clinic: { type: 'string', description: 'Only when the clinic has several locations and they want one of them: its name, as the Booking list writes it. Leave out to look at all of them, and when moving a visit.' },
     },
     required: ['from_date'],
     additionalProperties: false,
@@ -167,7 +169,7 @@ export type FreeTimesForWhom = (name: string) => { practitionerIds: string[] | n
 export function freeTimesLookup(
   calendarClient: SupabaseClient<Database>,
   accountId: string,
-  config: ReceptionistConfig,
+  itsConfig: ReceptionistConfig,
   types: OfferedType[],
   timeZone: string,
   // The same narrowing as the prompt's list: a returning patient's own
@@ -178,7 +180,7 @@ export function freeTimesLookup(
   // The conversation the times are offered in (loadReceptionistCalendar's offeredTo).
   offeredTo?: string | null,
   // Their booked visits and those visits' types, for move_visit_on (typeForMove).
-  booked: { appointments: { startsAt: string; typeId: string | null; practitionerId?: string | null }[]; types: OfferedType[] } | null = null,
+  booked: { appointments: { startsAt: string; typeId: string | null; practitionerId?: string | null; clinicId?: string | null; clinicName?: string | null }[]; types: OfferedType[] } | null = null,
   // Everything they wrote in the conversation, when known: a first visit
   // being moved stays with its chiropractor only if they named her (namedByThem).
   theirWords: string[] | null = null,
@@ -206,6 +208,7 @@ export function freeTimesLookup(
     // own chiropractor first at the same time (movesWithAnyone, 10 Dec 2026).
     let movingFrom: string | null = null
     let firstVisitMove = false
+    let movingVisit: { clinicId?: string | null; clinicName?: string | null } | null = null
     if (moveOn) {
       if (forName) return { content: 'move_visit_on is only for a visit of the person writing. Leave it out when looking up times for someone else.', isError: true }
       const found = typeForMove(moveOn, booked?.appointments ?? [], booked?.types ?? [], timeZone, Date.now())
@@ -213,9 +216,18 @@ export function freeTimesLookup(
       moving = found.type
       firstVisitMove = movesWithAnyone(moving)
       const wanted = moveOn.replace('T', ' ')
-      movingFrom = booked?.appointments.find((a) => clinicStamp(a.startsAt, timeZone) === wanted)?.practitionerId ?? null
+      const visit = booked?.appointments.find((a) => clinicStamp(a.startsAt, timeZone) === wanted) ?? null
+      movingFrom = visit?.practitionerId ?? null
+      movingVisit = visit
+      if (visit) moving = typeForItsClinic(moving, visit)
       if (firstVisitMove) whose = { ...whose, practitionerIds: null }
     }
+
+    // At the clinic they want, or the one of the visit being moved.
+    const where = await clinicForCall(calendarClient, accountId, itsConfig, (input as { clinic?: unknown } | null)?.clinic, movingVisit)
+    if ('error' in where) return { content: where.error, isError: true }
+    const config = configAtClinic(itsConfig, where.clinic?.id)
+    const atClinic = !moving && where.clinic?.name ? where.clinic.name : null
 
     const named = !moving && query.typeName ? findTypeByName(whose.types, query.typeName) : null
     let chosen = moving ? [moving] : query.typeName ? (named ? [named] : []) : whose.types
@@ -282,6 +294,9 @@ export function freeTimesLookup(
         widened = true
       }
     }
+    if (!calendar.availability && atClinic) {
+      return { content: `Nothing can be offered at ${atClinic} in ${span}: ${chosen.map((type) => type.name).join(', ')} ${chosen.length === 1 ? 'is' : 'are'} not offered there, or nobody sees patients there on those days. Look up other days there, or another clinic by leaving clinic out, and say which clinic a time is at.`, isError: true }
+    }
     if (!calendar.availability) {
       const ids = askedId ? [askedId] : whose.practitionerIds
       const days = ids ? await workingDaysOf(calendarClient, accountId, ids) : null
@@ -304,13 +319,13 @@ export function freeTimesLookup(
       : []
     const weeksNote = moveOn ? bookedWeeksNote(moveOn.replace('T', ' '), otherWeeks) : ''
     return {
-      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}`, ...(theirVisits ? [theirVisits] : []), ...(weeksNote ? [weeksNote] : []), ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
+      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''}${atClinic ? ` at ${atClinic} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}`, ...(theirVisits ? [theirVisits] : []), ...(weeksNote ? [weeksNote] : []), ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
       isError: false,
       source: {
         from: query.from,
         to: shiftDate(query.from, query.days - 1),
         groups: calendar.availability.groups.map((group) => ({ days: group.days, truncatedAfter: group.truncatedAfter })),
-        scoped: Boolean(forName || withWhom),
+        scoped: Boolean(forName || withWhom || atClinic),
       },
     }
   }

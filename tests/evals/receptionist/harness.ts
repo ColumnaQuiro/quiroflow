@@ -25,7 +25,8 @@ import { cleanSheet, sheetCards, sheetFromCards, type KnowledgeSheet } from '~/u
 import { askedTimes, daysNamed } from '~/utils/receptionistAskedTimes'
 import { asksAboutBonos, asksPartOfDay, bookedWeekDroppedNote, bookedWeekRefusal, partOfDayOf, partOfDayRefusal, visitInWeekOf, visitToKeep, visitsInOtherWeeks } from '~/utils/receptionistHabits'
 import type { PartOfDay } from '~/utils/receptionistFullClaims'
-import { ALL_TYPES, BOOKED, CLINIC, CLINIC_DETAILS, KNOWLEDGE, NOW, PACKAGES, PRACTITIONERS, TIME_ZONE } from './fixtures'
+import { matchClinicName, offeredAtClinic } from '~/utils/typeClinics'
+import { ALL_TYPES, BOOKED, CLINIC, CLINIC_DETAILS, KNOWLEDGE, NOW, PACKAGES, PRACTITIONERS, TIME_ZONE, TWO_CLINICS } from './fixtures'
 
 /** The model production uses (receptionistDraft.ts, patientReplyDraft.ts). */
 export const MODEL = process.env.EVAL_MODEL || 'claude-sonnet-5'
@@ -94,6 +95,10 @@ export interface Scenario {
   escalationRules?: { rule: string; action: string }[]
   /** A type that asks for a deposit on every booking (utils/depositRelease.ts): its id, and the deposit. */
   deposit?: { typeId: string } & TypeDeposit
+  /** Two locations, Centro (Marta) and Norte (Laura), in place of one. */
+  twoClinics?: boolean
+  /** With two: the clinics it arranges visits for (receptionist_config.clinic_ids); both when left out. */
+  arrangesAt?: string[]
 }
 
 /** The pay link the stand-in book_appointment hands out for a deposit. */
@@ -124,6 +129,7 @@ const baseConfig: ReceptionistConfig = {
   minimumNoticeMinutes: 120,
   slotsPerReply: 2,
   bookableAppointmentTypeIds: [],
+  clinicIds: [],
   afterHours: true,
   missedCallTextBack: false,
   answerDuringHours: true,
@@ -135,11 +141,12 @@ const baseConfig: ReceptionistConfig = {
   updatedAt: null,
 }
 
-function availability(types: SlotType[], from?: Date, days = baseConfig.bookingWindowDays, practitionerIds: string[] | null = null): ReceptionistAvailability | null {
+function availability(types: SlotType[], from?: Date, days = baseConfig.bookingWindowDays, practitionerIds: string[] | null = null, at: { clinics: typeof TWO_CLINICS.clinics; practitioners: typeof PRACTITIONERS; several: boolean } = { clinics: [CLINIC], practitioners: PRACTITIONERS, several: false }): ReceptionistAvailability | null {
   return receptionistSlotGroups({
     now: NOW,
-    clinics: [CLINIC],
-    practitioners: PRACTITIONERS.filter((p) => !practitionerIds || practitionerIds.includes(p.id)).map((p) => ({ id: p.id, businessHours: p.businessHours, clinicIds: p.clinicIds })),
+    clinics: at.clinics,
+    nameClinics: at.several,
+    practitioners: at.practitioners.filter((p) => !practitionerIds || practitionerIds.includes(p.id)).map((p) => ({ id: p.id, businessHours: p.businessHours, clinicIds: p.clinicIds })),
     types,
     appointments: BOOKED,
     blocks: [],
@@ -159,13 +166,29 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
     ...(scenario.knowledge?.length ? { knowledge: [...baseConfig.knowledge, ...scenario.knowledge.map((card, i) => ({ id: `s${i}`, ...card }))] } : {}),
     ...(scenario.escalationRules?.length ? { escalationRules: scenario.escalationRules } : {}),
   }
+  if (scenario.arrangesAt) config.clinicIds = scenario.arrangesAt
+  const several = Boolean(scenario.twoClinics)
+  const theirClinics = several ? TWO_CLINICS.clinics : [CLINIC]
+  const practitioners = several ? TWO_CLINICS.practitioners : PRACTITIONERS
+  const covered = theirClinics.filter((c) => offeredAtClinic(config.clinicIds, c.id))
+  /** The diary at every clinic it works for, or at the one named. */
+  const diaryAt = (clinicId?: string | null) => ({ clinics: covered.filter((c) => !clinicId || c.id === clinicId), practitioners, several })
+  // As production's clinicForCall (receptionistClinics.ts).
+  const clinicNamed = (named?: string): { id: string; name: string } | null | { error: string } => {
+    if (!several || !named) return null
+    const found = matchClinicName(theirClinics, named)
+    if (!found || found === 'ambiguous') return { error: `"${named}" is not one of the clinics. Name it exactly as one of: ${covered.map((c) => c.name).join(', ')}.` }
+    if (!covered.includes(found)) return { error: `What they want is at ${found.name}, and you do not arrange visits there. Call hand_over_to_colleague saying which clinic it is and the day and time they want; do not offer times there and do not say anything is booked, moved or cancelled.` }
+    return found
+  }
+  const clinicDetails = several ? TWO_CLINICS.details.map((d, i) => ({ ...d, ...(config.clinicIds.length ? { arrangesVisits: covered.includes(theirClinics[i]!) } : {}) })) : CLINIC_DETAILS
   const audience: ReceptionistAudience = scenario.kind === 'patient' && scenario.returning ? 'existing' : scenario.leadOrigin?.source === 'Meta Ads' ? 'new_from_ad' : 'new'
   const { types, adOnly, regular } = typesForAudience(ALL_TYPES, audience)
   const booked = (scenario.booked ?? []).map((visit) => ({ ...visit, startsAt: new Date(wallClockToUtc(visit.at.slice(0, 10), visit.at.slice(11), TIME_ZONE)).toISOString() }))
   const bookable = [...new Map([...types, ...adOnly, ...booked.map((b) => b.type)].map((t) => [t.id, t])).values()] as SlotType[]
   // A returning patient is seen by their own chiropractor, Marta.
   const own = scenario.returning ? ['p-marta'] : null
-  const calendar = { now: NOW, timeZone: TIME_ZONE, availability: availability(bookable, undefined, config.bookingWindowDays, own), withWhom: own ? ['Marta Ríos'] : null }
+  const calendar = { now: NOW, timeZone: TIME_ZONE, availability: availability(bookable, undefined, config.bookingWindowDays, own, diaryAt()), withWhom: own ? ['Marta Ríos'] : null }
   const team = PRACTITIONERS.map((p) => p.name)
   const minors = { forNewChild: typesForMinor(ALL_TYPES, false), forReturningChild: typesForMinor(ALL_TYPES, true), children: [] }
   const bringsSomeone = { types: typesForSomeoneTheyBring(ALL_TYPES, Boolean(scenario.returning)), referred: Boolean(scenario.returning), canGive: false }
@@ -178,7 +201,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   // wrote on WhatsApp has not, and is asked before being booked.
   const fromForm = scenario.leadOrigin?.source === 'Meta Ads'
   let system = scenario.kind === 'lead'
-    ? buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin: scenario.leadOrigin ?? null, leadForm: scenario.leadForm, searchTool: true, bookedVisits, draft: { personName: null }, knownDetails: { name: fromForm, email: fromForm, phone: true }, sendsItself: true, canBook: true, canWaitlist: true, minors, bringsSomeone, referral: audience === 'existing' ? undefined : { types: typesForReferral(ALL_TYPES) }, laterPrices, usualPartOfDay: usualPart, clinicDetails: CLINIC_DETAILS, team })
+    ? buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin: scenario.leadOrigin ?? null, leadForm: scenario.leadForm, searchTool: true, bookedVisits, draft: { personName: null }, knownDetails: { name: fromForm, email: fromForm, phone: true }, sendsItself: true, canBook: true, canWaitlist: true, minors, bringsSomeone, referral: audience === 'existing' ? undefined : { types: typesForReferral(ALL_TYPES) }, laterPrices, usualPartOfDay: usualPart, clinicDetails, team })
     : buildPatientReplyPrompt({ personaName: config.personaName, toneLine: 'Courteous and brief. Two or three sentences at most.', languages: config.languages, knowledge: config.knowledge, escalationRules: config.escalationRules, neverSays: config.neverSays, slotsPerReply: config.slotsPerReply, bookingWindowDays: config.bookingWindowDays }, {
         facts: patientFacts(scenario, booked),
         offeredTypes: types,
@@ -197,7 +220,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
         bringsSomeone,
         laterPrices,
         usualPartOfDay: usualPart,
-        clinicDetails: CLINIC_DETAILS,
+        clinicDetails,
         team,
       })
 
@@ -242,10 +265,12 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   const theirWords = scenario.conversation.slice(lastClinic + 1).filter((t) => t.from === 'them').map((t) => t.text)
   const depositOf = (type: SlotType): TypeDeposit | null => scenario.deposit && scenario.deposit.typeId === type.id ? { amountCents: scenario.deposit.amountCents, hoursToPay: scenario.deposit.hoursToPay } : null
   let partOfDayRefused = false
-  const freeAt = (type: SlotType, date: string, time: string) => {
-    const day = availability([type], startOfLocalDate(date, TIME_ZONE), 1, own)
-    return Boolean(day?.groups.some((g) => g.days.some((d) => d.date === date && d.times.includes(time))))
+  /** The clinics that time is free at. */
+  const freeClinics = (type: SlotType, date: string, time: string, clinicId?: string | null) => {
+    const day = availability([type], startOfLocalDate(date, TIME_ZONE), 1, own, diaryAt(clinicId))
+    return (day?.groups ?? []).filter((g) => g.days.some((d) => d.date === date && d.times.includes(time))).map((g) => theirClinics.find((c) => c.id === g.clinicId)!)
   }
+  const freeAt = (type: SlotType, date: string, time: string, clinicId?: string | null) => freeClinics(type, date, time, clinicId).length > 0
 
   // The API itself, whatever ANTHROPIC_BASE_URL the shell carries: a proxy
   // or gateway in front of it refuses this key (the trap
@@ -259,16 +284,20 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
     handOver: true,
     mustHandOver: formAnswer ? formHandOverReason(formAnswer) : null,
     findFreeTimes: async (input) => {
-      const value = input as { from_date?: string; to_date?: string; appointment_type?: string }
+      const value = input as { from_date?: string; to_date?: string; appointment_type?: string; clinic?: string }
+      const clinic = clinicNamed(value.clinic)
+      if (clinic && 'error' in clinic) return { content: clinic.error, isError: true }
       if (!value.from_date) return { content: 'from_date is required.', isError: true }
       const days = value.to_date ? Math.round((Date.parse(value.to_date) - Date.parse(value.from_date)) / 86_400_000) + 1 : 1
       const chosen = value.appointment_type ? [findTypeByName(bookable, value.appointment_type)].filter((t): t is SlotType => Boolean(t)) : bookable
       if (!chosen.length) return { content: `Use one of: ${bookable.map((t) => t.name).join(', ')}.`, isError: true }
-      const found = availability(chosen, startOfLocalDate(value.from_date, TIME_ZONE), Math.min(Math.max(days, 1), 14), own)
+      const found = availability(chosen, startOfLocalDate(value.from_date, TIME_ZONE), Math.min(Math.max(days, 1), 14), own, diaryAt(clinic?.id))
       return { content: found ? availabilityLists(found, `from ${value.from_date}`).join('\n\n') : 'Nothing free.', isError: false }
     },
     book: async (input) => {
-      const value = input as { appointment_type?: string; date?: string; time?: string; move_visit_on?: string }
+      const value = input as { appointment_type?: string; date?: string; time?: string; move_visit_on?: string; clinic?: string }
+      const clinic = clinicNamed(value.clinic)
+      if (clinic && 'error' in clinic) return { content: clinic.error, isError: true }
       const moving = value.move_visit_on ? stillBooked.find((b) => stamp(b.startsAt) === value.move_visit_on) : null
       if (value.move_visit_on && !moving) return { content: `They have no booked visit at ${value.move_visit_on}. Their visits: ${stillBooked.map((b) => stamp(b.startsAt)).join(', ') || 'none'}.`, isError: true }
       const type = moving ? moving.type : findTypeByName(offeredTypes, value.appointment_type)
@@ -276,8 +305,11 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
       // As production: a deposit nobody has told them about is asked first.
       const deposit = moving ? null : depositOf(type)
       if (deposit && value.date && value.time && depositNeedsConsent(deposit, clinicLastWords, theirWords)) return { content: depositConsentRefusal(type.name, value.date, value.time, deposit), isError: true }
-      if (!value.date || !value.time || !freeAt(type, value.date, value.time)) return { content: `${value.time} on ${value.date} is not free for ${type.name}. Offer another free time; do not say it is booked.`, isError: true }
-      const who = own ? 'Marta Ríos' : 'Laura Vidal'
+      if (!value.date || !value.time || !freeAt(type, value.date, value.time, clinic?.id)) return { content: `${value.time} on ${value.date} is not free for ${type.name}. Offer another free time; do not say it is booked.`, isError: true }
+      const where = freeClinics(type, value.date, value.time, clinic?.id)
+      if (several && where.length > 1) return { content: `${value.time} on ${value.date} is free at ${where.map((c) => c.name).join(' and at ')}. Ask which clinic they want, then book with clinic; do not say anything is booked.`, isError: true }
+      const clinicName = several ? where[0]!.name : null
+      const who = own || clinicName === 'Centro' ? 'Marta Ríos' : 'Laura Vidal'
       const dueAt = deposit ? depositDueAt(NOW, new Date(wallClockToUtc(value.date, value.time, TIME_ZONE)), deposit.hoursToPay)?.toISOString() ?? null : null
       const words = (language: 'es' | 'en') => depositLinkText({ amountCents: deposit!.amountCents, link: EVAL_PAY_LINK, dueAt, timeZone: TIME_ZONE, language })
       const booked: BookedDetails = {
@@ -285,6 +317,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
         typeName: type.name,
         slot: { date: value.date, time: value.time },
         practitionerName: who,
+        ...(clinicName ? { clinicName } : {}),
         quiet: false,
         address: null,
         near: [],
@@ -294,7 +327,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
         deposit: deposit ? { link: EVAL_PAY_LINK, words: { es: words('es'), en: words('en') } } : null,
       }
       const depositLine = deposit ? ` ${depositBookedLine({ amountCents: deposit.amountCents, link: EVAL_PAY_LINK, dueAt, timeZone: TIME_ZONE })}` : ''
-      return { content: `${moving ? 'Moved' : 'Booked'}: ${type.name}, ${value.date} ${value.time}, with ${who}. Tell them, with the day and time in words.${depositLine}`, isError: false, booked }
+      return { content: `${moving ? 'Moved' : 'Booked'}: ${type.name}, ${value.date} ${value.time}, with ${who}${clinicName ? `, at ${clinicName}` : ''}. Tell them, with the day and time in words${clinicName ? ', and the clinic' : ''}.${depositLine}`, isError: false, booked }
     },
     cancel: async (input) => {
       const value = input as { visit_on?: string }
@@ -332,13 +365,25 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
       }
       const type = moving ? moving.type : value.appointment_type ? findTypeByName(offeredTypes, value.appointment_type) : undefined
       const checked = Boolean(type) && !value.for_name
-      const free = checked ? slots.filter((slot) => freeAt(type!, slot.date, slot.time)) : slots
+      // As production: each time at the clinic named beside it, or at the only one it is free at.
+      const namedAt = new Map(((value.times as { date?: string; time?: string; clinic?: string }[]) ?? []).map((raw) => [`${raw.date} ${raw.time}`, raw.clinic]))
+      const whereOf = new Map<string, string>()
+      for (const slot of several && !moving && type ? slots : []) {
+        const key = `${slot.date} ${slot.time}`
+        const clinic = clinicNamed(namedAt.get(key))
+        if (clinic && 'error' in clinic) return { content: clinic.error, isError: true }
+        const at = freeClinics(type!, slot.date, slot.time, clinic?.id)
+        if (at.length > 1) return { content: `Not offered: free at more than one clinic: ${key} (${at.map((c) => c.name).join(', ')}). Call offer_times again with clinic on each time -- the one they want; if they have not said, ask which clinic suits them instead of offering.`, isError: true }
+        if (at.length) whereOf.set(key, at[0]!.name)
+      }
+      const clinicOf = (slot: { date: string; time: string }) => whereOf.get(`${slot.date} ${slot.time}`)
+      const free = checked ? slots.filter((slot) => (several && !moving ? Boolean(clinicOf(slot)) : freeAt(type!, slot.date, slot.time))) : slots
       if (!free.length) return { content: `None of those times is free for ${type!.name}. Do not offer them: look at the Booking list or call find_free_times again, and offer times that are listed.`, isError: true }
-      const who = own ? 'Marta Ríos' : 'Laura Vidal'
+      const whoAt = (slot: { date: string; time: string }) => (own || clinicOf(slot) === 'Centro' ? 'Marta Ríos' : 'Laura Vidal')
       const deposit = !moving && type ? depositOf(type) : null
-      onOffered(free, { slots: free.map((slot) => ({ ...slot, practitionerName: checked ? who : null })), typeName: moving ? null : type?.name ?? null, moveVisitOn: moving ? stamp(moving.startsAt) : null, pinned: false, anyChiropractor: false, auto: checked, ...(deposit ? { deposit } : {}) })
+      onOffered(free, { slots: free.map((slot) => ({ ...slot, practitionerName: checked ? whoAt(slot) : null, ...(clinicOf(slot) ? { clinicName: clinicOf(slot) } : {}) })), typeName: moving ? null : type?.name ?? null, moveVisitOn: moving ? stamp(moving.startsAt) : null, pinned: false, anyChiropractor: false, auto: checked, ...(deposit ? { deposit } : {}) })
       const depositLine = deposit ? ` ${depositOfferLine(type!.name, deposit)}` : ''
-      return { content: `These ${free.length === 1 ? 'time goes' : `${free.length} times go`} under your reply as buttons to tap, with "another day" after them.${checked ? ` They are: ${free.map((slot) => `${slot.date} ${slot.time} with ${who}`).join('; ')}. If you say who a time is with, say exactly that.` : ''}${bookedWeekDroppedNote(weekDropped)}${depositLine} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
+      return { content: `These ${free.length === 1 ? 'time goes' : `${free.length} times go`} under your reply as buttons to tap, with "another day" after them.${checked ? ` They are: ${free.map((slot) => `${slot.date} ${slot.time} with ${whoAt(slot)}${clinicOf(slot) ? ` at ${clinicOf(slot)}` : ''}`).join('; ')}. If you say who a time is with, say exactly that.${whereOf.size ? ' Say which clinic each one is at.' : ''}` : ''}${bookedWeekDroppedNote(weekDropped)}${depositLine} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
     },
     waitlist: async () => ({ content: 'On the waiting list. Tell them the clinic will let them know if a time frees up; do not promise one.', isError: false }),
     stopFollowUps: async () => ({ content: 'Done: no more follow-ups. Say goodbye in one short sentence.', isError: false }),

@@ -23,7 +23,7 @@ import { sheetIsEmpty, type KnowledgeSheet } from '~/utils/receptionistKnowledge
 const t = useT()
 const { can } = usePermission()
 const { hasReceptionist, resolved } = useGrowthTier()
-const { config, channels, appointmentTypes, offeredTypes, testModelAvailable, repliesThisMonth, trialAllowance, includedBy, activity, loading, saving, error, notIncluded, save, reload, liveChannelCount } = useGrowthReceptionist()
+const { config, clinics, channels, appointmentTypes, offeredTypes, testModelAvailable, repliesThisMonth, trialAllowance, includedBy, activity, loading, saving, error, notIncluded, save, reload, liveChannelCount } = useGrowthReceptionist()
 const route = useRoute()
 const router = useRouter()
 
@@ -234,7 +234,7 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
             <GrowthReceptionistQuestionsCard :config="config" :saving="saving" :save="save" />
             <GrowthReceptionistEscalationCard :config="config" :saving="saving" :save="save" />
             <GrowthReceptionistNoReplyCard :config="config" :saving="saving" :save="save" />
-            <GrowthReceptionistBookingRulesCard :config="config" :offered-types="offeredTypes" :saving="saving" :save="save" />
+            <GrowthReceptionistBookingRulesCard :config="config" :clinics="clinics" :offered-types="offeredTypes" :saving="saving" :save="save" />
             <GrowthBookableTypesEditor
               :types="appointmentTypes"
               :selected-ids="config.bookableAppointmentTypeIds"

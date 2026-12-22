@@ -298,7 +298,7 @@ export async function draftPatientReply(
   // What the visits and the clinic's bonos cost, from the types and Settings > Bonos.
   const laterPrices = { sessions: typesAfterFirstVisit(offered), packages: await loadPackagePrices(supabase, accountId) }
   // Where the clinic is and when it sees patients, from its settings.
-  const clinicDetails = await loadClinicDetails(supabase, accountId)
+  const clinicDetails = await loadClinicDetails(supabase, accountId, config)
   // Who sees patients, by name (teamSection, fixStyle).
   const team = await loadTeamNames(supabase, accountId)
   // What the app holds for them (patientAppSection): the exercises they ask

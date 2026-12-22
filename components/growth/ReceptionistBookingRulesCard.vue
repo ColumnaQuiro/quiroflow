@@ -7,6 +7,8 @@ import type { ReceptionistConfig, ReceptionistType } from '~/composables/useGrow
 // the owner should be the one setting them.
 const props = defineProps<{
   config: ReceptionistConfig
+  /** The account's open clinics; the switches show with two or more. */
+  clinics: { id: string; name: string }[]
   offeredTypes: ReceptionistType[]
   saving: boolean
   save: (patch: Partial<ReceptionistConfig>) => Promise<boolean>
@@ -82,6 +84,16 @@ const mayBook = computed(() => {
           <option v-for="type in offeredTypes" :key="type.id" :value="type.id">{{ type.name }}</option>
         </select>
       </label>
+      <SettingsClinicSwitches
+        class="border-t border-line-divider pt-2"
+        data-test="receptionist-clinics"
+        :model-value="config.clinicIds"
+        :clinics="clinics"
+        :disabled="saving"
+        :title="t('Clinics where it arranges visits', 'Clínicas donde organiza las citas')"
+        :description="t('At the others it answers questions and passes bookings, moves and cancellations to your team.', 'En las demás contesta preguntas y pasa las reservas, los cambios y las cancelaciones a tu equipo.')"
+        @update:model-value="save({ clinicIds: $event })"
+      />
       <div class="flex items-baseline justify-between gap-2 border-t border-line-divider pt-2 text-[11.5px]">
         <span class="text-ink-700">{{ t('May offer', 'Puede ofrecer') }}</span>
         <!-- The server's count of what the drafts are given, not the length

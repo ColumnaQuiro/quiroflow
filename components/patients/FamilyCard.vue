@@ -203,7 +203,7 @@ async function remove(link: Link) {
 
     <form v-if="adding" class="mt-3 space-y-2 border-t border-line-divider pt-3" data-cy="family-form" @submit.prevent="add">
       <div v-if="picked" class="flex items-center gap-2 text-[13.5px]">
-        <span class="min-w-0 flex-1 truncate text-ink-900"><span class="pii">{{ nameOf(picked) }}</span></span>
+        <span class="min-w-0 flex-1 truncate text-ink-900 pii">{{ nameOf(picked) }}</span>
         <button type="button" class="text-[12px] text-ink-muted hover:underline" @click="picked = null">{{ t('Change', 'Cambiar') }}</button>
       </div>
       <div v-else class="relative">

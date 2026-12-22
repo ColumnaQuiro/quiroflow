@@ -4349,6 +4349,11 @@ function showNowLineOn(day: Date) {
 
 <template>
   <div class="flex h-full">
+    <!-- The page's headings, for a screen reader's outline: the toolbar has
+         no visible title (the sidebar already says where you are), and the
+         headings of the column and the drawer come under them. -->
+    <h1 class="sr-only">{{ t('Calendar', 'Calendario') }}</h1>
+    <h2 class="sr-only" data-cy="calendar-range-heading">{{ rangeLabel }}</h2>
     <!-- The months, who is in the clinic and the filters (monthsColumn). Its
          own scroller: on a short screen the grid keeps its height. -->
     <aside
@@ -4462,11 +4467,6 @@ function showNowLineOn(day: Date) {
     </header>
 
     <!-- Tablets and computers: one 48px row (components/calendar/Toolbar.vue). -->
-    <!-- The page's headings, for a screen reader's outline: the toolbar has
-         no visible title (the sidebar already says where you are), and the
-         flow tracker's h2s are in a drawer that starts closed. -->
-    <h1 class="sr-only">{{ t('Calendar', 'Calendario') }}</h1>
-    <h2 class="sr-only" data-cy="calendar-range-heading">{{ rangeLabel }}</h2>
     <CalendarToolbar
       v-model:practitioner="practitionerFilter"
       :range-label="rangeLabel"

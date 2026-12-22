@@ -1297,7 +1297,7 @@ watch(billingOpen, (isOpen) => {
         <PatientsAvatar :first-name="a.patients?.first_name" :last-name="a.patients?.last_name" :photo-path="a.patients?.photo_storage_path" :size="44" />
         <div class="min-w-0 flex-1">
           <h2 class="flex flex-wrap items-center gap-2 text-[18px] font-semibold tracking-[-0.012em] text-ink-900">
-            <span class="truncate" data-cy="checkout-dialog-name"><span class="pii">{{ patientName }}</span></span>
+            <span class="truncate pii" data-cy="checkout-dialog-name">{{ patientName }}</span>
             <span v-if="owesCents > 0" class="rounded-pill border border-danger-border bg-danger-bg px-2 py-0.5 text-[12px] font-normal tracking-normal text-danger-text">{{ t(`Owes ${formatMoney(owesCents)}`, `Debe ${formatMoney(owesCents)}`) }}</span>
           </h2>
           <p class="mt-0.5 truncate text-[12.5px] text-ink-muted" data-cy="checkout-dialog-facts">

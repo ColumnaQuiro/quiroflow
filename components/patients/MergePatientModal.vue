@@ -195,7 +195,7 @@ const money = (cents: number) => formatMoney(cents)
       <ul v-if="results.length && !selected" class="mt-2 divide-y divide-line rounded-card border border-line">
         <li v-for="r in results" :key="r.id">
           <button type="button" class="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-surface-sidebarHover" @click="choose(r)">
-            <span class="text-[13px] font-normal text-ink-900"><span class="pii">{{ fullName(r) }}</span></span>
+            <span class="text-[13px] font-normal text-ink-900 pii">{{ fullName(r) }}</span>
             <span class="text-[12px] text-ink-muted2">
               {{ r.external_reference || t('no reference', 'sin referencia') }}
               <template v-if="r.email"> · {{ r.email }}</template>
@@ -215,7 +215,7 @@ const money = (cents: number) => formatMoney(cents)
               @click="keep = 'current'"
             >
               <span class="block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ keep === 'current' ? t('Keeps everything', 'Conserva todo') : t('Moves across, then deleted', 'Se traslada y se elimina') }}</span>
-              <span class="block text-[13px] font-normal text-ink-900"><span class="pii">{{ fullName(patient) }}</span></span>
+              <span class="block text-[13px] font-normal text-ink-900 pii">{{ fullName(patient) }}</span>
               <span class="block text-[12px] text-ink-muted2">{{ patient.external_reference || t('no reference', 'sin referencia') }}</span>
             </button>
             <button
@@ -225,7 +225,7 @@ const money = (cents: number) => formatMoney(cents)
               @click="keep = 'other'"
             >
               <span class="block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ keep === 'other' ? t('Keeps everything', 'Conserva todo') : t('Moves across, then deleted', 'Se traslada y se elimina') }}</span>
-              <span class="block text-[13px] font-normal text-ink-900"><span class="pii">{{ fullName(selected) }}</span></span>
+              <span class="block text-[13px] font-normal text-ink-900 pii">{{ fullName(selected) }}</span>
               <span class="block text-[12px] text-ink-muted2">{{ selected.external_reference || t('no reference', 'sin referencia') }}</span>
             </button>
           </div>

@@ -1059,7 +1059,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           <div v-if="selectedPatient && patientMode === 'existing'" class="flex items-center gap-3 rounded-card border-[1.5px] border-brand bg-brand-tint px-3 py-2.5" data-cy="create-patient-selected">
             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-[13px] font-semibold text-brand-text">{{ initials(selectedPatient) }}</span>
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate text-[14px] font-normal text-ink-900"><span class="pii">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</span></span>
+              <span class="truncate text-[14px] font-normal text-ink-900 pii">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</span>
               <span class="truncate text-[12px] text-ink-muted">{{ selectedPatient.sub }}<template v-for="f in selectedPatient.flags" :key="f"> · {{ f }}</template></span>
             </span>
             <button type="button" class="h-9 touch:h-11 shrink-0 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-surface" @click="clearPatient">{{ t('Change', 'Cambiar') }}</button>

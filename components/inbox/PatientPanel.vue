@@ -73,7 +73,7 @@ const rowLabel = 'text-[12px] text-ink-muted'
   <aside :aria-label="t('Patient', 'Paciente')" class="w-[280px] shrink-0 flex-col overflow-y-auto border-l border-line bg-surface px-[22px] py-[18px] 2xl:w-[320px]" data-cy="inbox-patient-panel" :data-ready="ready ? 'true' : undefined">
     <div class="flex items-start gap-0.5">
       <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 pt-1.5">
-        <strong class="text-[15px] font-semibold text-ink-900"><span class="pii">{{ name }}</span></strong>
+        <strong class="text-[15px] font-semibold text-ink-900 pii">{{ name }}</strong>
         <UiBalancePill class="whitespace-nowrap" :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="activePackages.filter((p) => p.shared)" :patient-id="patientId" />
       </div>
       <NuxtLink
@@ -95,7 +95,7 @@ const rowLabel = 'text-[12px] text-ink-muted'
         <PatientsLedgerIcon name="open" class="h-4 w-4" />
       </NuxtLink>
     </div>
-    <p v-if="phone" class="mb-1.5 mt-1.5 text-[12.5px] tabular-nums text-ink-muted"><span class="pii">{{ phone }}</span></p>
+    <p v-if="phone" class="mb-1.5 mt-1.5 text-[12.5px] tabular-nums text-ink-muted pii">{{ phone }}</p>
     <div :class="row" data-cy="inbox-panel-next">
       <span :class="rowLabel">{{ t('Next visit', 'Próxima cita') }}</span>
       <template v-if="next">

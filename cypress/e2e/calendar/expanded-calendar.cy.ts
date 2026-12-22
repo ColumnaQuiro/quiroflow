@@ -96,6 +96,17 @@ describe('The months at the left of the calendar', () => {
     })
   })
 
+  it('leaves a narrower screen as it was: the row of days, and the sidebar as chosen', () => {
+    cy.viewport(1024, 768)
+    cy.seedStaffAccount().then((account) => {
+      cy.login(account.email, account.password)
+      cy.visit('/calendar', { onBeforeLoad: inWeek })
+      cy.get('[data-cy=calendar-month-strip]').should('be.visible')
+      cy.get('[data-cy=calendar-month-column]').should('not.be.visible')
+      cy.get('[data-cy=sidebar]').should('have.attr', 'data-collapsed', 'false')
+    })
+  })
+
   it('hides names across the app from the top bar', () => {
     cy.viewport(1440, 900)
     cy.seedStaffAccount().then((account) => {
@@ -119,6 +130,8 @@ describe('The months at the left of the calendar', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar', { onBeforeLoad: (win) => win.localStorage.setItem('quiroflow-calendar-view-mode', 'week') })
       cy.get('[data-cy=calendar-today]').should('be.disabled')
+      // Its placeholder is wider than it, and stands to the right of the view.
+      cy.get('[data-cy=practitioner-picker]').should('exist')
 
       const xOf = (sel: string) => cy.get(sel).then(($el) => Math.round($el[0]!.getBoundingClientRect().x))
       xOf('[data-cy=calendar-prev]').then((prevX) => {

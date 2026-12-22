@@ -244,7 +244,7 @@ useFocusTrap(panel, () => emit('close'))
             </span>
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="truncate"><span class="pii">{{ row.patient.first_name }} {{ row.patient.last_name }}</span><span v-if="row.patient.preferred_name" class="text-ink-muted" data-cy="palette-patient-preferred-name"> “<span class="pii">{{ row.patient.preferred_name }}</span>”</span></span>
-              <span v-if="detailOf(row.patient)" class="truncate text-[12px] text-ink-muted" data-cy="palette-patient-detail"><span class="pii">{{ detailOf(row.patient) }}</span></span>
+              <span v-if="detailOf(row.patient)" class="truncate text-[12px] text-ink-muted pii" data-cy="palette-patient-detail">{{ detailOf(row.patient) }}</span>
             </span>
           </button>
         </div>

@@ -394,7 +394,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
           <!-- The flag reads before the dial code in a clinic with patients from several countries. -->
           <span v-if="primaryNumber" aria-hidden="true">{{ countryByCode(primaryNumber.country_code).flag }}</span>
           <a v-if="telHref && canMessage" :href="telHref" class="tabular-nums text-ink-900 hover:underline"><span class="pii">{{ phone }}</span></a>
-          <span v-else class="tabular-nums text-ink-900"><span class="pii">{{ phone }}</span></span>
+          <span v-else class="tabular-nums text-ink-900 pii">{{ phone }}</span>
           <button type="button" :aria-label="t('Copy phone number', 'Copiar teléfono')" :title="t('Copy phone number', 'Copiar teléfono')" class="flex h-5 w-5 items-center justify-center rounded text-ink-faint outline-none hover:text-ink-700 focus-visible:shadow-focus" @click="copy(phone, 'phone')">
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="M10.5 5.5v-1a1.6 1.6 0 0 0-1.6-1.6H4a1.6 1.6 0 0 0-1.6 1.6v4.9c0 .9.7 1.6 1.6 1.6h1" stroke="currentColor" stroke-width="1.3" /></svg>
           </button>
@@ -402,7 +402,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
         </li>
         <li v-if="patient.email" class="flex min-w-0 items-center gap-2.5">
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><rect x="2" y="3.8" width="12" height="8.4" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="m2.4 4.6 5.6 3.8 5.6-3.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-          <span class="truncate text-ink-900" :title="patient.email"><span class="pii">{{ patient.email }}</span></span>
+          <span class="truncate text-ink-900 pii" :title="patient.email">{{ patient.email }}</span>
           <button type="button" :aria-label="t('Copy email address', 'Copiar correo')" :title="t('Copy email address', 'Copiar correo')" class="flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-faint outline-none hover:text-ink-700 focus-visible:shadow-focus" @click="copy(patient.email!, 'email')">
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="M10.5 5.5v-1a1.6 1.6 0 0 0-1.6-1.6H4a1.6 1.6 0 0 0-1.6 1.6v4.9c0 .9.7 1.6 1.6 1.6h1" stroke="currentColor" stroke-width="1.3" /></svg>
           </button>

@@ -340,7 +340,7 @@ async function onMovePicked(key: string) {
               @click="onOpen(row.lead)"
             >
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="break-words text-[14px] font-normal text-ink-900"><span class="pii">{{ row.lead.name }}</span></span>
+                <span class="break-words text-[14px] font-normal text-ink-900 pii">{{ row.lead.name }}</span>
                 <span class="truncate text-[12px] text-ink-faint">{{ row.lead.source }} · {{ row.lead.timeInStage }}</span>
               </span>
               <span class="flex shrink-0 flex-col items-end gap-1">

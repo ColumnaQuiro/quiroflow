@@ -2257,7 +2257,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             <svg width="8" height="13" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M7 1L1 6.5L7 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
           <div class="mr-2 flex min-w-0 flex-1 flex-col gap-0.5">
-            <p class="truncate text-[15px] font-semibold text-ink-900" data-cy="thread-name"><span class="pii">{{ selected.name }}</span></p>
+            <p class="truncate text-[15px] font-semibold text-ink-900 pii" data-cy="thread-name">{{ selected.name }}</p>
             <p class="truncate text-[12.5px] tabular-nums text-ink-muted">
               <!-- Named from the channel itself: anything that was not
               WhatsApp used to be labelled "In-app", Instagram included. -->

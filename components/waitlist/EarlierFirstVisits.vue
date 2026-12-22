@@ -125,7 +125,7 @@ async function remove() {
           <tr v-for="row in loading ? [] : rows" :key="row.id" class="border-b border-line-row align-top" data-cy="earlier-first-visit-row">
             <td class="px-3 py-3">
               <NuxtLink v-if="row.appointments?.patients" :to="`/patients/${row.appointments.patients.id}`" class="whitespace-nowrap text-[13.5px] text-ink-900 hover:underline"><span class="pii">{{ patientName(row) }}</span></NuxtLink>
-              <span v-else class="whitespace-nowrap text-[13.5px] text-ink-900"><span class="pii">{{ patientName(row) }}</span></span>
+              <span v-else class="whitespace-nowrap text-[13.5px] text-ink-900 pii">{{ patientName(row) }}</span>
             </td>
             <td class="px-3 py-3 text-ink-700">
               <span class="whitespace-nowrap">{{ formatDate(row.appointments?.starts_at) }}</span>

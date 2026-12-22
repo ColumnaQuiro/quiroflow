@@ -78,7 +78,7 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
       </span>
       <div class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line-row pb-3">
         <div class="flex items-baseline justify-between gap-2">
-          <span class="truncate text-[13.5px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'"><span class="pii">{{ row.c.name }}</span></span>
+          <span class="truncate text-[13.5px] text-ink-900 pii" :class="row.c.unread ? 'font-semibold' : 'font-normal'">{{ row.c.name }}</span>
           <span class="shrink-0 text-[11.5px] tabular-nums text-ink-faint">{{ listTime(row.c.lastMessageAt) }}</span>
         </div>
         <div class="flex items-center gap-2">
@@ -145,7 +145,7 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
       </span>
       <div class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line-row pb-3">
         <div class="flex items-baseline justify-between gap-2">
-          <p class="truncate text-[13.5px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'"><span class="pii">{{ row.c.name }}</span></p>
+          <p class="truncate text-[13.5px] text-ink-900 pii" :class="row.c.unread ? 'font-semibold' : 'font-normal'">{{ row.c.name }}</p>
           <span class="shrink-0 text-[11.5px] tabular-nums text-ink-faint">{{ listTime(row.c.lastMessage!.created_at) }}</span>
         </div>
         <div class="flex items-center gap-2">

@@ -27,11 +27,11 @@ function stageName(stage: string) {
   lead's own page. -->
   <aside class="hidden w-[248px] shrink-0 flex-col gap-4 overflow-y-auto border-l border-line bg-surface px-4 py-4 xl:flex" data-test="lead-rail">
     <div class="flex flex-col gap-1.5">
-      <span class="text-[12.5px] font-normal text-ink-900"><span class="pii">{{ thread.name }}</span></span>
+      <span class="text-[12.5px] font-normal text-ink-900 pii">{{ thread.name }}</span>
       <span class="text-[11px] text-ink-muted">
         {{ t('Lead', 'Contacto') }} · {{ stageName(thread.stage) }}<template v-if="thread.source"> · {{ thread.source }}</template>
       </span>
-      <span v-if="thread.phone" class="text-[11.5px] text-ink-700"><span class="pii">{{ thread.phone }}</span></span>
+      <span v-if="thread.phone" class="text-[11.5px] text-ink-700 pii">{{ thread.phone }}</span>
       <span v-if="thread.email" class="break-words text-[11.5px] text-ink-700">{{ thread.email }}</span>
       <span v-if="thread.clinic" class="text-[11.5px] text-ink-muted">{{ thread.clinic }}</span>
     </div>

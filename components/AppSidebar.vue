@@ -22,17 +22,19 @@ function selectClinic(id: string) {
 // more horizontal room" toggle, same spirit as the calendar's Display
 // toggles, so it doesn't need to sync across devices.
 const collapsedPref = ref(false)
-// The calendar's months stand at the left of its grid (useCalendarMonths), so
-// there the sidebar folds to its icons to make room. Its button at the bottom
-// opens it again on the calendar alone, and that is remembered apart: on
-// every other page it is the person's own choice. No check of the screen's
-// width: the sidebar only shows from lg up, and so do the months.
-const { months: calendarMonths, navOpen: calendarNavOpen, setNavOpen: setCalendarNavOpen } = useCalendarMonths()
-const besideMonths = computed(() => calendarMonths.value > 0 && (route.path === '/calendar' || route.path.startsWith('/calendar/')))
-const collapsed = computed(() => (besideMonths.value ? !calendarNavOpen.value : collapsedPref.value))
 // Server-rendered links work before hydration; the buttons here (collapse,
 // group headings, clinic switcher) do not, so this says when they will.
 const hydrated = ref(false)
+// The calendar's months stand at the left of its grid (useCalendarMonths), so
+// there the sidebar folds to its icons to make room. Its button at the bottom
+// opens it again on the calendar alone, and that is remembered apart: on
+// every other page it is the person's own choice, and so it is on the calendar
+// under xl, where the months do not show. The server cannot tell the width, so
+// it draws the sidebar folded, as it is on most screens.
+const { months: calendarMonths, navOpen: calendarNavOpen, setNavOpen: setCalendarNavOpen } = useCalendarMonths()
+const fitsMonths = useMediaQuery('(min-width: 1280px)')
+const besideMonths = computed(() => calendarMonths.value > 0 && (fitsMonths.value || !hydrated.value) && (route.path === '/calendar' || route.path.startsWith('/calendar/')))
+const collapsed = computed(() => (besideMonths.value ? !calendarNavOpen.value : collapsedPref.value))
 onMounted(() => {
   hydrated.value = true
   collapsedPref.value = localStorage.getItem('quiroflow-sidebar-collapsed') === '1'

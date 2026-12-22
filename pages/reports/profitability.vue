@@ -40,14 +40,30 @@ async function load() {
   if (!store.accountId) await store.load()
   const accountId = store.accountId!
   const { first, last } = workdayMonthBounds(month.value)
-  const [p, c, con, es] = await Promise.all([
-    loadPayMonth(supabase, month.value, tz.value),
-    supabase.from('staff_monthly_costs').select('team_member_id, cost_cents').eq('account_id', accountId).eq('month', first),
-    supabase.from('staff_contracts').select('id, team_member_id, employment_type, modality, starts_on, ends_on, weekly_hours, job_title, convenio, created_at').eq('account_id', accountId),
-    supabase.from('time_entries').select('id, team_member_id, kind, at, work_date').eq('account_id', accountId).is('superseded_by', null).gte('work_date', first).lte('work_date', last).order('at'),
-  ])
+  // loadPayMonth throws when the team, the pay plans or the visits cannot be
+  // read (an empty month would read as "nobody brought anything in"). Caught
+  // here, the page says so and shows no table, instead of a skeleton that
+  // never stops.
+  let loaded
+  try {
+    loaded = await Promise.all([
+      loadPayMonth(supabase, month.value, tz.value),
+      supabase.from('staff_monthly_costs').select('team_member_id, cost_cents').eq('account_id', accountId).eq('month', first),
+      supabase.from('staff_contracts').select('id, team_member_id, employment_type, modality, starts_on, ends_on, weekly_hours, job_title, convenio, created_at').eq('account_id', accountId),
+      supabase.from('time_entries').select('id, team_member_id, kind, at, work_date').eq('account_id', accountId).is('superseded_by', null).gte('work_date', first).lte('work_date', last).order('at'),
+    ])
+  } catch {
+    if (mine !== run) return
+    error.value = t("Couldn't load the month.", 'No se ha podido cargar el mes.')
+    pay.value = null
+    loading.value = false
+    return
+  }
   if (mine !== run) return
-  error.value = c.error || es.error ? t("Couldn't load the month.", 'No se ha podido cargar el mes.') : ''
+  const [p, c, con, es] = loaded
+  // Contracts too: without them everyone reads as an employee, and the cost
+  // column offers to type a coste empresa for an autónomo.
+  error.value = c.error || con.error || es.error ? t("Couldn't load the month.", 'No se ha podido cargar el mes.') : ''
   pay.value = p
   costs.value = new Map(((c.data as { team_member_id: string; cost_cents: number }[] | null) ?? []).map((r) => [r.team_member_id, Number(r.cost_cents)]))
   const byMember = new Map<string, StaffContract[]>()

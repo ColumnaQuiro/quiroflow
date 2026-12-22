@@ -38,7 +38,8 @@ import { carePlanTemplateSummary } from '../../utils/carePlanTemplates'
 import type { PlanNextChoice } from '../../composables/usePlanRenewal'
 import { shareReportFile, shareReportMessage } from '../utils/shareReportFile'
 import type { VisitBono } from '../../utils/visitPayment'
-import { ANY_PRACTITIONER } from '../composables/useNextVisitProposals'
+import { ANY_PRACTITIONER, ON_DUTY_NOW } from '../composables/useNextVisitProposals'
+import type { AttendedRow } from '../../utils/attendVisit'
 import { SPECIAL_PRICE_REASONS } from '../../utils/visitCharging'
 import { parseEurosToCents } from '../../utils/appointmentTypes'
 
@@ -51,6 +52,7 @@ export interface CheckoutSheetVisit {
   status: string
   checked_in_at: string | null
   flow_with_practitioner_at: string | null
+  practitioner_by_flow?: boolean | null
   flow_checkout_at: string | null
   confirmation_status: string | null
   source: string | null
@@ -94,7 +96,9 @@ const { ask } = useAppConfirm()
 const { context, can, restricted } = usePractitionerContext()
 const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
 const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
-const a = computed(() => props.appointment)
+// Who saw them can be said here («Atendido por»), ahead of the caller's reload.
+const attended = ref<AttendedRow | null>(null)
+const a = computed<CheckoutSheetVisit>(() => (attended.value ? { ...props.appointment, ...attended.value } : props.appointment))
 const readOnly = computed(() => restricted('calendar_read_only'))
 const canBook = computed(() => !!context.value && !readOnly.value && (context.value.isOwner || context.value.permissions.calendar_scope !== 'none'))
 
@@ -109,7 +113,7 @@ const whenLine = computed(() => {
   return `${capital(day)} · ${timeLabel(a.value.starts_at)} – ${timeLabel(a.value.ends_at)}`
 })
 // "Ajuste · <profesional>"
-const whatLine = computed(() => [a.value.appointment_types?.name ?? t('Appointment', 'Cita'), props.practitionerName].filter(Boolean).join(' · '))
+const whatLine = computed(() => [a.value.appointment_types?.name ?? t('Appointment', 'Cita'), attended.value ? nameOf(attended.value.practitioner_id) : (props.practitionerName ?? (isDutyVisit.value ? t('On duty', 'De turno') : null))].filter(Boolean).join(' · '))
 // "Mar 16 dic": a proposed time's day, whole.
 const slotDay = (d: Date) => capital(d.toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz.value }).replace(/\./g, '').replace(',', ''))
 const stage = computed(() => appointmentStage(a.value))
@@ -248,6 +252,25 @@ const {
 onMounted(() => {
   if (can('billing_access') && !readOnly.value) void co.openBilling()
 })
+// -- Atendido por («Sala abierta») --------------------------------------------
+// A visit seen by whoever is on duty is charged to somebody: its reports and
+// commissions are theirs. With nobody down for it, charging asks first.
+const onDuty = useOnDuty(supabase, () => context.value?.accountId)
+onMounted(() => void onDuty.ensure())
+const isDutyVisit = computed(() => onDuty.isDuty(a.value.clinic_id ?? context.value?.clinicId, a.value.appointment_type_id))
+const askingWho = ref(false)
+function asksWho(): boolean {
+  askingWho.value = isDutyVisit.value && !a.value.practitioner_id && !readOnly.value
+  return askingWho.value
+}
+function onAttended(row: AttendedRow) {
+  const before = a.value.practitioner_id
+  attended.value = row
+  askingWho.value = false
+  // Their own price for the type.
+  if (before !== row.practitioner_id && chargingReady.value && !charged.value) void co.openBilling()
+  emit('changed')
+}
 // Two cards under the header (canvas C1): the balance -- real money only,
 // what they owe in red or credit on account in green, and nothing when it is
 // zero -- and the bono, with what is left of it. A bono's unused sessions are
@@ -447,13 +470,15 @@ const agendaTimes = ref<number[]>([])
 // tab it was picked on, or under «Cualquiera» this visit's practitioner when
 // free then, else the first who is. Booked with them (bookMany).
 const pickedWho = ref<Record<number, string | null>>({})
-const showWho = computed(() => team.value.length > 1)
+const showWho = computed(() => team.value.length > 1 || next.nextOnDuty.value)
+const whoTabs = computed(() => [...(next.nextOnDuty.value ? [{ id: ON_DUTY_NOW, full_name: t('On duty', 'De turno') }] : []), ...team.value, { id: ANY_PRACTITIONER, full_name: t('Anyone', 'Cualquiera') }])
 const nameOf = (id: string | null | undefined) => team.value.find((m) => m.id === id)?.full_name ?? ''
 function initialsOf(id: string) {
   const words = nameOf(id).split(/\s+/).filter((w) => w && !/^dra?\.?$/i.test(w))
   return words.slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('')
 }
 function whoFor(ms: number): string | null {
+  if (nextWho.value === ON_DUTY_NOW) return null
   if (nextWho.value !== ANY_PRACTITIONER) return nextWho.value
   const free = proposalWho.value.get(ms) ?? []
   const own = a.value.practitioner_id
@@ -533,7 +558,8 @@ function roomOptions(d: Date) {
 function roomWhy(d: Date): string {
   const ms = d.getTime()
   const c = roomChoices.value.get(ms)
-  if (ms in pickedRoom.value || !c) return ''
+  // On duty, the place is what counts, not the room.
+  if (ms in pickedRoom.value || !c || (next.nextOnDuty.value && !pickedWho.value[ms])) return ''
   if (c.reason === 'theirs' && pickedWho.value[ms] !== a.value.practitioner_id) return t('Their room', 'Su sala')
   if (c.reason === 'none') return t('No room is free then', 'No hay ninguna sala libre a esa hora')
   if (c.reason === 'free' && c.takenRoomId) {
@@ -582,7 +608,7 @@ const toBookLabel = computed(() => (toBook.value.length === 1 ? whenShort(toBook
 const agendaOpen = ref(false)
 const { place } = usePlaceInCalendar()
 const dueDate = computed(() => clinicDateOf(proposals.value[0] ?? new Date(), tz.value))
-const agendaWhat = computed(() => [nameOf(next.whoNow.value) || props.practitionerName, a.value.appointment_types?.name, `${next.durationMin.value} min`].filter(Boolean).join(' · '))
+const agendaWhat = computed(() => [nextWho.value === ON_DUTY_NOW ? t('On duty', 'De turno') : nameOf(next.whoNow.value) || props.practitionerName, a.value.appointment_types?.name, `${next.durationMin.value} min`].filter(Boolean).join(' · '))
 function onAgendaPick(at: Date) {
   agendaOpen.value = false
   const ms = at.getTime()
@@ -823,6 +849,7 @@ function sentence(parts: string[]) {
 
 async function run() {
   if (busy.value || blockedReason.value) return
+  if ((willCharge.value || willFinish.value) && asksWho()) return
   if (nothingToDo.value) {
     emit('close')
     return
@@ -981,6 +1008,17 @@ async function run() {
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+      <AttendedBy
+        v-if="isDutyVisit && a.status !== 'cancelled' && a.status !== 'no_show'"
+        :appointment="a"
+        :practitioners="team"
+        :me="context?.teamMemberId ?? null"
+        :is-today="isToday"
+        :time-label="timeLabel"
+        :asking="askingWho"
+        :read-only="readOnly || (a.status === 'completed' && !!a.practitioner_id)"
+        @changed="onAttended"
+      />
       <!-- Saldo and bono -->
       <div v-if="balanceCard || bonoCard" class="grid gap-2 pt-3" :class="balanceCard && bonoCard ? 'grid-cols-2' : 'grid-cols-1'" data-cy="visit-checkout-cards">
         <div v-if="balanceCard" class="rounded-[12px] border px-3.5 py-2.5" :class="balanceCard.owing ? 'border-danger-border bg-danger-bg' : 'border-success-border bg-success-bg'" data-cy="visit-checkout-balance">
@@ -1303,7 +1341,7 @@ async function run() {
             <!-- Who with: this visit's practitioner first, the others, «Cualquiera» -->
             <div v-if="showWho" role="tablist" :aria-label="t('Who with', 'Con quién')" class="-mx-1 mb-2 flex gap-1 overflow-x-auto px-1" data-cy="checkout-next-who">
               <button
-                v-for="m in [...team, { id: ANY_PRACTITIONER, full_name: t('Anyone', 'Cualquiera') }]"
+                v-for="m in whoTabs"
                 :key="m.id"
                 type="button"
                 role="tab"
@@ -1342,7 +1380,7 @@ async function run() {
             <ul v-if="nextRooms.length && pickedDates.length" class="flex flex-col pt-2" data-cy="visit-checkout-rooms">
               <li v-for="d in pickedDates" :key="d.getTime()" class="flex min-h-12 items-center gap-2.5 border-b border-line py-1.5 last:border-b-0">
                 <span class="flex min-w-0 flex-1 flex-col leading-tight">
-                  <span class="truncate text-[14px] text-ink-900"><span class="capitalize">{{ whenShort(d) }}</span><template v-if="showWho && pickedWho[d.getTime()]"> · {{ nameOf(pickedWho[d.getTime()]) }}</template></span>
+                  <span class="truncate text-[14px] text-ink-900"><span class="capitalize">{{ whenShort(d) }}</span><template v-if="showWho && pickedWho[d.getTime()]"> · {{ nameOf(pickedWho[d.getTime()]) }}</template><template v-else-if="next.nextOnDuty.value"> · {{ t('On duty', 'De turno') }}</template></span>
                   <span v-if="roomWhy(d)" class="truncate text-[12px] text-ink-muted" data-cy="visit-checkout-room-why">{{ roomWhy(d) }}</span>
                 </span>
                 <select

@@ -83,6 +83,7 @@ const { privacy } = usePrivacyMode()
 const { preference: lang } = useLang()
 
 const appointment = ref<Appointment | null>(null)
+const onDuty = useOnDuty(supabase, () => context.value?.accountId)
 const roomName = ref<string | null>(null)
 const loading = ref(true)
 
@@ -90,7 +91,7 @@ async function loadAppointment() {
   const { data } = await supabase
     .from('appointments')
     .select(
-      'id, patient_id, starts_at, ends_at, status, note, checked_in_at, flow_with_practitioner_at, flow_checkout_at, confirmation_status, source, appointment_type_id, practitioner_id, clinic_id, room_id, team_members(full_name), patients(first_name, last_name, red_flags, yellow_flags, sticky_note, chief_complaint, date_of_birth), appointment_types(name, default_price_cents), clinics(timezone)',
+      'id, patient_id, starts_at, ends_at, status, note, checked_in_at, flow_with_practitioner_at, practitioner_by_flow, flow_checkout_at, confirmation_status, source, appointment_type_id, practitioner_id, clinic_id, room_id, team_members(full_name), patients(first_name, last_name, red_flags, yellow_flags, sticky_note, chief_complaint, date_of_birth), appointment_types(name, default_price_cents), clinics(timezone)',
     )
     .eq('id', appointmentId)
     .maybeSingle()
@@ -376,6 +377,9 @@ async function finishVisit() {
       )
       return
     }
+    // On duty and nobody's yet («Sala abierta»): whoever signs it saw them.
+    await onDuty.ensure()
+    if (!a.practitioner_id && onDuty.isDuty(a.clinic_id, a.appointment_type_id)) await attendVisit(supabase, a.id)
     const { completedNow, error: err } = await completeVisit(supabase, a.id)
     if (err) {
       actionError.value = err

@@ -89,6 +89,8 @@ export interface CheckoutAppointment {
   checked_in_at: string | null
   /** The retired "En consulta" step's time, on visits marked before 6 Dec 2026. */
   flow_with_practitioner_at?: string | null
+  /** «Atender» is what put the practitioner on it («Sala abierta»). */
+  practitioner_by_flow?: boolean | null
   /** The retired "Pasa a cobro" step's time, on visits marked before 6 Dec 2026. */
   flow_checkout_at?: string | null
   room_id: string | null
@@ -293,7 +295,7 @@ const pickedPlaces = new Map<number, NextPick>()
 for (const p of props.initialPicks ?? []) pickedPlaces.set(new Date(p.at).getTime(), p)
 // Who each ticked time is with, by its time: the tab's practitioner, or under
 // «Cualquiera» whoever is free then (this visit's own first).
-const pickedWho = ref<Record<number, string | null>>(Object.fromEntries((props.initialPicks ?? []).map((p) => [new Date(p.at).getTime(), p.practitionerId ?? props.appointment.practitioner_id])))
+const pickedWho = ref<Record<number, string | null>>(Object.fromEntries((props.initialPicks ?? []).map((p) => [new Date(p.at).getTime(), p.practitionerId === undefined ? props.appointment.practitioner_id : p.practitionerId])))
 const whoOf = (d: Date) => (d.getTime() in pickedWho.value ? pickedWho.value[d.getTime()]! : a.value.practitioner_id)
 const isPicked = (d: Date, who?: string | null) => picked.value.some((p) => p.getTime() === d.getTime() && (who === undefined || whoOf(p) === who))
 
@@ -307,7 +309,13 @@ const whoOptions = computed(() => {
   const team = (props.panel?.teamMembers ?? []).filter((m) => !!m.id)
   return [...team.filter((m) => m.id === own), ...team.filter((m) => m.id !== own)].map((m) => ({ id: m.id, name: m.full_name }))
 })
-const showWho = computed(() => whoOptions.value.length > 1)
+// «Sala abierta»: a next visit seen by whoever is on duty goes with nobody,
+// in a first tab of its own; asking for somebody is still one tab away.
+const DUTY = 'duty'
+const onDuty = useOnDuty(supabase, () => store.accountId)
+const visitClinicId = computed(() => a.value.clinic_id ?? store.currentClinicId ?? null)
+const showWho = computed(() => whoOptions.value.length > 1 || nextOnDuty.value)
+const whoTabs = computed(() => [...(nextOnDuty.value ? [{ id: DUTY, name: t('On duty', 'De turno') }] : []), ...whoOptions.value, { id: ANY, name: t('Anyone', 'Cualquiera') }])
 // From the calendar, the tab the last time was picked with; else this visit's
 // practitioner; with none, everyone.
 const lastInitial = (props.initialPicks ?? [])[(props.initialPicks ?? []).length - 1]
@@ -330,6 +338,7 @@ const sendConfirmation = ref(true)
 // same type as this visit keeps this visit's length, as booking it always has.
 const nextTypeId = ref('')
 const nextTypeTouched = ref(false)
+const nextOnDuty = computed(() => onDuty.isDuty(visitClinicId.value, nextTypeId.value))
 const nextTypes = computed(() => props.panel?.appointmentTypes ?? [])
 const nextType = computed(() => nextTypes.value.find((x) => x.id === nextTypeId.value) ?? null)
 const nextTypeName = computed(() => nextType.value?.name ?? (nextTypeId.value && nextTypeId.value === a.value.appointment_type_id ? (a.value.appointment_types?.name ?? '') : ''))
@@ -379,6 +388,7 @@ onMounted(async () => {
   plan.value = (data?.plan?.care_plan as unknown as Plan | null | undefined) ?? null
   futures.value = (data?.plan?.future ?? []) as typeof futures.value
   roomName.value = data?.appointment?.room_name ?? null
+  await onDuty.ensure()
   await Promise.all([proposeSlots(), readPlanPosition(data?.plan?.visit_number ?? 0)])
 })
 
@@ -486,6 +496,16 @@ watch(gapDays, (gap) => {
 const weekStart = ref<Date | null>(null)
 type BusyRow = Busy & RoomBusyRow
 const weekRows = ref<BusyRow[]>([])
+const dutyWeek = useNextOnDuty({ supabase, clinicId: () => visitClinicId.value, typeId: () => (nextOnDuty.value ? nextTypeId.value : null), weekStart: () => weekStart.value })
+watch(nextOnDuty, (duty) => {
+  if (duty) nextWho.value = lastInitial?.practitionerId ?? DUTY
+  else {
+    if (nextWho.value === DUTY) nextWho.value = a.value.practitioner_id ?? ANY
+    // Ticked with nobody: that was for the type on duty.
+    pickedWho.value = Object.fromEntries(Object.entries(pickedWho.value).map(([at, who]) => [at, who ?? a.value.practitioner_id]))
+  }
+  if (!slotsLoading.value) void proposeSlots()
+})
 let weekRead = 0
 // The rooms of this visit's clinic, in the calendar's order (by name, as
 // online booking picks a free one). Each ticked time says which it goes in
@@ -605,6 +625,14 @@ async function proposeSlots() {
     // free time's (inside the three weeks from the proposal's Monday), or the
     // one picked on the calendar when it is near -- so showing it reads nothing.
     const fromCalendar = !props.readOnly ? (props.initialPicks ?? []).map((p) => new Date(p.at)) : []
+    if (nextOnDuty.value) {
+      const free = await dutyWeek.firstFree(proposed)
+      if (run !== proposeRun) return
+      target.value = free
+      if (!picked.value.length) picked.value = [...fromCalendar].sort((x, y) => x.getTime() - y.getTime())
+      await showWeek(mondayOf(fromCalendar[fromCalendar.length - 1] ?? picked.value[0] ?? free ?? proposed))
+      return
+    }
     const from = mondayOf(proposed)
     const to = new Date(from)
     to.setDate(to.getDate() + 21)
@@ -676,6 +704,7 @@ const hasMoreTimes = computed(() => slotCount(weekAll.value) > slotCount(weekFew
 function weekWith(max: number): DaySlots[] {
   const monday = weekStart.value
   if (!monday) return []
+  if (nextWho.value === DUTY) return weekOnDuty(monday, max)
   if (nextWho.value === ANY && showWho.value) return weekForAnyone(monday, max)
   const who = nextWho.value === ANY ? a.value.practitioner_id : nextWho.value
   const busy = busyOf(weekRows.value, who)
@@ -723,6 +752,12 @@ function weekWith(max: number): DaySlots[] {
   }
   return out
 }
+function weekOnDuty(monday: Date, max: number): DaySlots[] {
+  const own = new Date(a.value.starts_at)
+  return dutyWeek
+    .week(monday, { anchorMin: own.getHours() * 60 + own.getMinutes(), max, picked: picked.value.filter((p) => whoOf(p) === null), plan: target.value })
+    .map((d) => ({ day: d.day, slots: d.slots.map((s) => ({ ...s, who: null, initials: '' })) }))
+}
 /** «Cualquiera»: every practitioner's free times together, with who has each. */
 function weekForAnyone(monday: Date, max: number): DaySlots[] {
   const now = Date.now()
@@ -762,7 +797,7 @@ function weekForAnyone(monday: Date, max: number): DaySlots[] {
 }
 const weekLabel = computed(() => {
   if (!weekStart.value) return ''
-  const who = showWho.value ? (nextWho.value === ANY ? t('everyone', 'todos') : nameOf(nextWho.value)) : a.value.team_members?.full_name
+  const who = showWho.value ? (nextWho.value === DUTY ? t('on duty', 'de turno') : nextWho.value === ANY ? t('everyone', 'todos') : nameOf(nextWho.value)) : a.value.team_members?.full_name
   return [t(`Week of ${formatShortDate(weekStart.value)}`, `Semana del ${formatShortDate(weekStart.value)}`), who].filter(Boolean).join(' · ')
 })
 const weekHasTimes = computed(() => week.value.some((d) => d.slots.some((s) => s.state !== 'busy')))
@@ -833,7 +868,8 @@ function roomWhy(d: Date): string {
   const ms = d.getTime()
   if (ms in pickedRoom.value || pickedPlaces.has(ms)) return ''
   const c = pickedRooms.value.get(ms)
-  if (!c) return ''
+  // On duty, the place is what counts, not the room.
+  if (!c || (nextOnDuty.value && !whoOf(d))) return ''
   if (c.reason === 'theirs' && whoOf(d) !== a.value.practitioner_id) return t('Their room', 'Su sala')
   if (c.reason === 'none') return t('No room is free then', 'No hay ninguna sala libre a esa hora')
   if (c.reason === 'free' && c.takenRoomId) {
@@ -851,7 +887,7 @@ function bookOnCalendar() {
   emit(
     'book-on-calendar',
     picked.value.map((d) => ({ ...(pickedPlaces.get(d.getTime()) ?? { at: d.toISOString(), clinicId: a.value.clinic_id ?? null }), roomId: roomOf(d), practitionerId: whoOf(d) })),
-    nextWho.value === ANY ? a.value.practitioner_id : nextWho.value,
+    nextWho.value === DUTY ? null : nextWho.value === ANY ? a.value.practitioner_id : nextWho.value,
   )
 }
 
@@ -994,6 +1030,7 @@ async function bookPicked(): Promise<boolean> {
 /** Does what is ticked, in order: charge, sell the renewal, what comes after the plan, book. */
 async function run() {
   if (busy.value || chargeBlocked.value) return
+  if ((willCharge.value || willFinish.value) && asksWho()) return
   const booking = willBook.value
   if (nothingToDo.value) {
     emit('close')
@@ -1054,6 +1091,33 @@ function onKeydown(e: KeyboardEvent) {
   else if (cancelling.value) cancelling.value = false
   else emit('close')
 }
+
+// -- Who saw them («Sala abierta») ----------------------------------------
+// A visit on duty is charged to somebody: its reports and commissions are
+// theirs. Nobody down for it, the charge asks first (CalendarAttendedBy). A
+// calendar this person cannot change is charged as it is.
+const isDutyVisit = computed(() => onDuty.isDuty(visitClinicId.value, a.value.appointment_type_id))
+const askingWho = ref(false)
+function asksWho(): boolean {
+  askingWho.value = isDutyVisit.value && !a.value.practitioner_id && !props.readOnly
+  return askingWho.value
+}
+function openBilling() {
+  if (!asksWho()) billingOpen.value = true
+}
+function finishVisit() {
+  if (!asksWho()) return citaPanel.value?.markDone()
+}
+// Their own price for the type: the quick charge is drawn again with it.
+watch(() => a.value.practitioner_id, () => {
+  askingWho.value = false
+  if (!isDutyVisit.value || charged.value || billingOpen.value) return
+  open.forget(a.value.id)
+  checkoutKey.value++
+})
+watch(isDutyVisit, () => {
+  if (billingOpen.value && asksWho()) billingOpen.value = false
+})
 
 // -- One view, no tabs ---------------------------------------------------
 // The detailed charge (split payment, changed price) opens inside the Cobro
@@ -1291,7 +1355,7 @@ watch(billingOpen, (isOpen) => {
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r=".9" /><circle cx="8" cy="8" r=".9" /><circle cx="12.5" cy="8" r=".9" /></svg>
           </button>
           <div v-if="moreOpen && moreItems" class="absolute right-10 top-full z-30 mt-1.5 flex min-w-[240px] flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover" role="menu">
-            <button v-if="citaPanel?.canMarkDone" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="mark-done" @click="menu(citaPanel.markDone)">
+            <button v-if="citaPanel?.canMarkDone" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="mark-done" @click="menu(finishVisit)">
               {{ t('Done, nothing to charge', 'Hecha, sin cobro') }}
             </button>
             <button v-if="citaPanel?.undoable" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="undo-stage" @click="menu(citaPanel.undo)">
@@ -1411,6 +1475,14 @@ watch(billingOpen, (isOpen) => {
             @changed="emit('changed')"
             @reschedule="emit('reschedule', a.id)"
           />
+          <CalendarAttendedBy
+            v-if="isDutyVisit && a.status !== 'cancelled' && a.status !== 'no_show'"
+            :appointment="a"
+            :team-members="panel?.teamMembers ?? []"
+            :asking="askingWho"
+            :read-only="readOnly || a.status === 'completed' && !!a.practitioner_id"
+            @changed="emit('changed')"
+          />
           <CalendarCheckoutPending
             :parts="['forms']"
             :appointment-id="a.id"
@@ -1455,11 +1527,11 @@ watch(billingOpen, (isOpen) => {
               :starts-at="a.starts_at"
               @offered="(v: boolean) => (checkoutOffered = v)"
               @completed="emit('changed')"
-              @details="billingOpen = true"
+              @details="openBilling"
             />
             <p v-if="!checkoutOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
               {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
-              <button type="button" class="ml-1 font-normal text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="billingOpen = true">{{ t('Open billing', 'Abrir el cobro') }}</button>
+              <button type="button" class="ml-1 font-normal text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="openBilling">{{ t('Open billing', 'Abrir el cobro') }}</button>
             </p>
             <CalendarCheckoutPending
               ref="pending"
@@ -1563,14 +1635,14 @@ watch(billingOpen, (isOpen) => {
           <!-- Who with: this visit's practitioner first, others, then «Cualquiera» (canvas B, 14 Dec 2026). -->
           <div v-if="showWho && !readOnly && !booked.length" role="tablist" :aria-label="t('Who with', 'Con quién')" class="-mb-1 flex shrink-0 gap-4 overflow-x-auto border-b border-line" data-cy="checkout-next-who">
             <button
-              v-for="o in [...whoOptions, { id: ANY, name: t('Anyone', 'Cualquiera') }]"
+              v-for="o in whoTabs"
               :key="o.id"
               type="button"
               role="tab"
               :aria-selected="nextWho === o.id"
               class="-mb-px shrink-0 whitespace-nowrap border-b-2 py-1.5 text-[12.5px] touch:py-2.5"
               :class="nextWho === o.id ? 'border-ink-900 font-medium text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-900'"
-              :data-cy="o.id === ANY ? 'checkout-next-who-any' : `checkout-next-who-${o.id}`"
+              :data-cy="o.id === ANY ? 'checkout-next-who-any' : o.id === DUTY ? 'checkout-next-who-duty' : `checkout-next-who-${o.id}`"
               @click="nextWho = o.id"
             >
               {{ o.name }}
@@ -1628,7 +1700,7 @@ watch(billingOpen, (isOpen) => {
             >
               {{ moreTimes ? t('Fewer times', 'Menos horas') : t('More times', 'Más horas') }}
             </button>
-            <p v-if="!weekHasTimes" class="text-[13px] text-ink-muted" data-cy="checkout-week-empty">{{ nextWho === ANY && showWho ? t('Nobody has free time this week.', 'Nadie tiene huecos libres esta semana.') : t('No free time this week for this practitioner.', 'No hay huecos libres esta semana para este profesional.') }}</p>
+            <p v-if="!weekHasTimes" class="text-[13px] text-ink-muted" data-cy="checkout-week-empty">{{ nextWho === DUTY ? t('No places left this week.', 'No quedan plazas esta semana.') : nextWho === ANY && showWho ? t('Nobody has free time this week.', 'Nadie tiene huecos libres esta semana.') : t('No free time this week for this practitioner.', 'No hay huecos libres esta semana para este profesional.') }}</p>
           </template>
           <p v-if="!readOnly && !booked.length && !picked.length" class="text-[12px] text-ink-muted" data-cy="checkout-pick-hint">
             {{ hasNext ? t('They already have a visit booked; tick a time to book another.', 'Ya tiene próxima cita; marca una hora para reservar otra.') : t('No time ticked: tick one to book it.', 'Ninguna hora marcada: marca una para reservarla.') }}
@@ -1680,7 +1752,7 @@ watch(billingOpen, (isOpen) => {
               <!-- Two lines, as the visits already booked above: when, then what and who with. -->
               <div class="min-w-0 flex-1">
                 <p class="text-[13px] font-normal text-brand-text"><span class="capitalize">{{ slotDay(p) }}</span> · <span class="tabular-nums">{{ formatTime(p) }}</span></p>
-                <p class="truncate text-[12px] text-ink-muted" data-cy="checkout-dialog-new-what">{{ [nextTypeName, showWho ? nameOf(whoOf(p)) : '', roomChoosable(p) ? '' : roomNameOf(roomOf(p))].filter(Boolean).join(' · ') }}</p>
+                <p class="truncate text-[12px] text-ink-muted" data-cy="checkout-dialog-new-what">{{ [nextTypeName, showWho ? (whoOf(p) ? nameOf(whoOf(p)) : nextOnDuty ? t('On duty', 'De turno') : '') : '', roomChoosable(p) ? '' : roomNameOf(roomOf(p))].filter(Boolean).join(' · ') }}</p>
                 <p v-if="roomChoosable(p) && roomWhy(p)" class="truncate text-[12px] text-ink-muted" data-cy="checkout-dialog-new-room-why">{{ roomWhy(p) }}</p>
               </div>
               <!-- Its room, changeable: the free ones then, and «Sin asignar». -->

@@ -165,3 +165,33 @@ export function shortHours(windows: [string, string][], and: string): string {
   }
   return windows.map(([a, b]) => `${at(a)}–${at(b)}`).join(` ${and} `)
 }
+
+export interface DutyDaySlot {
+  at: Date
+  state: 'free' | 'busy' | 'picked' | 'plan'
+}
+
+/**
+ * The times the checkout offers on one day for a next visit on duty: this
+ * visit's own time of day (struck through when it is full) and the starts with
+ * a place nearest to it. What is ticked, and the plan's own time, always show.
+ */
+export function dutyDaySlots(q: { starts: { at: Date; left: number }[]; anchorMin: number; now: number; max: number; picked: Date[]; plan: Date | null }): DutyDaySlot[] {
+  const minuteOf = (d: Date) => d.getHours() * 60 + d.getMinutes()
+  const far = (d: Date) => Math.abs(minuteOf(d) - q.anchorMin)
+  const ahead = q.starts.filter((s) => s.at.getTime() > q.now)
+  const isPicked = (d: Date) => q.picked.some((p) => p.getTime() === d.getTime())
+  const isPlan = (d: Date) => q.plan?.getTime() === d.getTime()
+  const chosen = new Map<number, DutyDaySlot>()
+  const add = (at: Date, state: DutyDaySlot['state']) => chosen.set(at.getTime(), { at, state })
+  for (const p of q.picked) add(p, 'picked')
+  for (const s of ahead) if (isPlan(s.at) && s.left > 0 && !isPicked(s.at)) add(s.at, 'plan')
+  const nearest = ahead
+    .filter((s) => s.left > 0 || minuteOf(s.at) === q.anchorMin)
+    .sort((a, b) => far(a.at) - far(b.at) || a.at.getTime() - b.at.getTime())
+  for (const s of nearest) {
+    if (chosen.size >= q.max) break
+    if (!chosen.has(s.at.getTime())) add(s.at, s.left > 0 ? 'free' : 'busy')
+  }
+  return [...chosen.values()].sort((a, b) => a.at.getTime() - b.at.getTime())
+}

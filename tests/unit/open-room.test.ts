@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dutyStartsOf, foldDuty, mainDutySlots, planDuty, practitionerColumn, practitionerOfColumn, shortHours, type DutySlot } from '../../utils/openRoom'
+import { dutyDaySlots, dutyStartsOf, foldDuty, mainDutySlots, planDuty, practitionerColumn, practitionerOfColumn, shortHours, type DutySlot } from '../../utils/openRoom'
 import { readEveryPage, readOpenRoomTimes } from '../../utils/bookingAvailability'
 import { availabilityLists, receptionistBookingSection, receptionistSlotGroups, type ReceptionistSlotQuery } from '../../utils/receptionistSlots'
 
@@ -114,5 +114,31 @@ describe('what the receptionist offers of a type on duty', () => {
       receptionistBookingSection({ availability: receptionistSlotGroups(dutyStarts ? query(dutyStarts) : { ...query({}), types: [{ id: 'first', name: 'Primera visita', durationMinutes: 60 }] }), slotsPerReply: 2, bookingWindowDays: 1, withWhom: ['Ana Ruiz'] })
     expect(section({ c1: ['2026-10-06T07:00:00Z'] })).toContain('never say or promise who will see them')
     expect(section()).not.toContain('on duty')
+  })
+})
+
+describe('dutyDaySlots: the next visit on duty, in the checkout', () => {
+  const at = (h: number, m = 0) => new Date(2027, 0, 4, h, m)
+  const starts = [
+    { at: at(9), left: 2 },
+    { at: at(15, 45), left: 1 },
+    { at: at(16), left: 0 },
+    { at: at(16, 15), left: 3 },
+    { at: at(19), left: 3 },
+  ]
+  const base = { starts, anchorMin: 16 * 60, now: at(8).getTime(), max: 3, picked: [] as Date[], plan: null }
+  const said = (q: Partial<typeof base>) => dutyDaySlots({ ...base, ...q }).map((s) => `${s.at.getHours()}:${String(s.at.getMinutes()).padStart(2, '0')} ${s.state}`)
+
+  it('offers the nearest starts with a place, and shows its own time full', () => {
+    expect(said({})).toEqual(['15:45 free', '16:00 busy', '16:15 free'])
+  })
+  it('leaves out a full start that is not the visit’s own time', () => {
+    expect(said({ anchorMin: 16 * 60 + 15 })).toEqual(['15:45 free', '16:15 free', '19:00 free'])
+  })
+  it('offers nothing that has already started', () => {
+    expect(said({ now: at(16, 5).getTime() })).toEqual(['16:15 free', '19:00 free'])
+  })
+  it('keeps what is ticked and the plan’s time however far they are', () => {
+    expect(said({ picked: [at(19)] as Date[], plan: at(9) as never })).toEqual(['9:00 plan', '16:00 busy', '19:00 picked'])
   })
 })

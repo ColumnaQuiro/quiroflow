@@ -243,13 +243,14 @@ const closures = ref<{ startAdding: () => void } | null>(null)
 // would change nothing anywhere, so the first time asks for them, with the
 // repeat visits ticked and the ones that need one person left out.
 interface DutyType { id: string; name: string; stage: string | null; on_duty: boolean }
-const PROPOSED_STAGES = ['adjustment', 'revision']
+const goesOnDuty = (stage: string | null) => stage === 'adjustment' || stage === 'revision'
 const dutyTypes = ref<DutyType[]>([])
 const dutyPicked = ref<string[]>([])
 const dutyDialog = ref(false)
 const dutyBusy = ref(false)
 async function setOpenRoom(on: boolean) {
   if (dutyBusy.value) return
+  invalidateOnDuty()
   if (!on) {
     if (await write({ open_room: false })) openRoom.value = false
     return
@@ -267,7 +268,7 @@ async function setOpenRoom(on: boolean) {
     return
   }
   dutyTypes.value = types
-  dutyPicked.value = types.filter((x) => PROPOSED_STAGES.includes(x.stage ?? '')).map((x) => x.id)
+  dutyPicked.value = types.filter((x) => goesOnDuty(x.stage)).map((x) => x.id)
   dutyDialog.value = true
 }
 async function confirmOpenRoom() {

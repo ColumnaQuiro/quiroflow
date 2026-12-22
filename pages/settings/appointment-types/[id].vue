@@ -26,7 +26,10 @@ const supabase = useSupabaseClient()
 const teamDir = useTeamDirectory()
 // This screen changes the clinic's appointment types: whatever it did, the
 // shared list is read again the next time a screen needs it.
-onBeforeUnmount(invalidateAppointmentTypeDirectory)
+onBeforeUnmount(() => {
+  invalidateAppointmentTypeDirectory()
+  invalidateOnDuty()
+})
 const store = useAccountStore()
 const route = useRoute()
 const router = useRouter()

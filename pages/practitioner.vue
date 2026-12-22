@@ -31,6 +31,7 @@ interface TeamMember { id: string; full_name: string; color: string }
 interface AppointmentRow {
   id: string
   patient_id: string
+  clinic_id: string | null
   room_id: string | null
   practitioner_id: string | null
   appointment_type_id: string | null
@@ -103,6 +104,7 @@ function windowsFor(day: Date): [string, string][] | null {
 }
 
 const teamDirectory = useTeamDirectory()
+const onDuty = useOnDuty(supabase, () => store.accountId)
 async function loadReferenceData() {
   const [{ data: types }] = await Promise.all([
     typeDir.read(),
@@ -154,25 +156,27 @@ async function loadDay(silent = false) {
   const rangeStart = startOfDay(anchorDate.value)
   const rangeEnd = addDays(rangeStart, 1)
 
-  const { data } = await supabase
+  // With the ones on duty nobody has yet («Sala abierta»): whoever presses
+  // «Empezar visita», or signs its note, is who saw them.
+  const [{ data }] = await Promise.all([supabase
     .from('appointments')
     .select(
-      'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, confirmation_status, source, note, patients(first_name, last_name, pending_forms, red_flags, sticky_note, date_of_birth), appointment_types(name, color), visit_notes(appointment_id), visit_listings(listings)',
+      'id, patient_id, clinic_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, confirmation_status, source, note, patients(first_name, last_name, pending_forms, red_flags, sticky_note, date_of_birth), appointment_types(name, color), visit_notes(appointment_id), visit_listings(listings)',
     )
     .eq('clinic_id', store.currentClinicId)
-    .eq('practitioner_id', practitionerId.value)
+    .or(`practitioner_id.eq.${practitionerId.value},practitioner_id.is.null`)
     .neq('status', 'cancelled')
     .is('deleted_at', null)
     .gte('starts_at', rangeStart.toISOString())
     .lt('starts_at', rangeEnd.toISOString())
-    .order('starts_at')
+    .order('starts_at'), onDuty.ensure()])
 
   if (token !== loadDayToken) return
 
   // Whether each visit has a note comes embedded in the same request, rather
   // than as a second round trip once the list is back.
   type Row = AppointmentRow & { visit_notes: { appointment_id: string }[] | null; visit_listings: { listings: Listings } | { listings: Listings }[] | null }
-  const rows = (data as unknown as Row[]) ?? []
+  const rows = ((data as unknown as Row[]) ?? []).filter((r) => r.practitioner_id === practitionerId.value || onDuty.awaits(r, practitionerId.value))
   // One-to-one on appointment_id, so PostgREST may embed an object or a list.
   const listingOf = (r: Row) => (Array.isArray(r.visit_listings) ? r.visit_listings[0]?.listings : r.visit_listings?.listings) ?? null
   appointments.value = rows.map((r) => {
@@ -315,6 +319,18 @@ function selectAppointment(appointment: AppointmentRow) {
   // The chart beside the list is the patient's record, as much as their own
   // page is.
   if (appointment.patient_id) logAccess('record_opened', appointment.patient_id)
+}
+// «Empezar visita» on one nobody has yet is «Atender»: it becomes theirs.
+async function startVisit(a: AppointmentRow) {
+  if (canAct.value && !a.practitioner_id) {
+    const { row, error } = await attendVisit(supabase, a.id)
+    if (!row && !error) {
+      showToast(t('Somebody else is already seeing them.', 'Ya le está atendiendo otra persona.'), 'info')
+      return void refreshDay()
+    }
+    if (row) Object.assign(a, { practitioner_id: row.practitioner_id, flow_with_practitioner_at: row.flow_with_practitioner_at })
+  }
+  selectAppointment(a)
 }
 function byId(id: string) {
   return appointments.value.find((a) => a.id === id) ?? null
@@ -681,7 +697,7 @@ onMounted(() => warmChunks(() => [
               :can-read-flags="canReadFlags"
               :can-act="canAct"
               :opening="openingPanelId === nowVisit.id"
-              @start="selectAppointment(nowVisit!)"
+              @start="startVisit(nowVisit!)"
               @details="openEditModal(nowVisit!)"
               @no-show="openEditModal(nowVisit!)"
               @open="(w) => openById(w.id)"

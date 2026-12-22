@@ -18,7 +18,7 @@ import { effectivePriceCents } from '~/utils/appointmentOverrides'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { readCalendarReference } from '~/utils/calendarReference'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
-import { gridBandMinutes, gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
+import { gridBandMinutes, gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/utils/bookingSlots'
 import { assignOverlapLayout, assignPlaceLayout, assignRowLayout, laneStyle, runRowsToTheirEnd, type Lanes, type RowBox } from '~/utils/calendarLayout'
@@ -3545,7 +3545,8 @@ async function pickNextVisitSlot(day: Date, time: string, pickedRoom: string | n
   }
   const endsAt = new Date(startsAt.getTime() + (new Date(src.ends_at).getTime() - new Date(src.starts_at).getTime()))
   // With whoever the window's tab was on, which need not be this visit's practitioner.
-  const practitionerId = pickedPractitioner ?? pickNextPractitioner ?? src.practitioner_id
+  // On duty («Sala abierta») and nobody asked for: whoever is there then.
+  const practitionerId = pickedPractitioner ?? pickNextPractitioner ?? (openRoom.isDuty(src) ? null : src.practitioner_id)
   if (apptOutsideWorkingHours(startsAt, practitionerId, clinicId) || apptOutsideWorkingHours(new Date(endsAt.getTime() - 1), practitionerId, clinicId)) {
     if (!(await askOutOfHours('save'))) return
     if (pickingNextFor.value !== src) return
@@ -4472,6 +4473,7 @@ function showNowLineOn(day: Date) {
       :people="printPeopleShown"
       :clinic-label="clinicButtonLabel"
       :account-name="store.accountName"
+      :no-one-name="openRoom.on.value ? t('On duty', 'De turno') : undefined"
     />
 
     <!-- Booking for a patient (from their record, a plan or a lead): a
@@ -5562,6 +5564,7 @@ function showNowLineOn(day: Date) {
       ref="hoverCardEl"
       :appointment="hoveredRow!"
       :view="blockView(hoveredRow!)"
+      :on-duty="openRoom.isDuty(hoveredRow!)"
       :room-name="hoveredRoomName"
       :price-cents="priceFor(hoveredRow!)"
       :paid="paymentFor(hoveredRow!).kind !== 'none'"

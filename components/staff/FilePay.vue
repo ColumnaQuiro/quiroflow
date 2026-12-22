@@ -21,13 +21,24 @@ const lastMonth = () => {
 const month = ref(lastMonth())
 const data = ref<PayMonth | null>(null)
 const loading = ref(true)
+// loadPayMonth throws when the team, the pay plans or the visits cannot be
+// read. Uncaught, the skeleton never stopped; read as empty, it would say
+// "No pay plan yet" and offer to set one up over the plan already there.
+const failed = ref(false)
 let run = 0
 async function load() {
   const mine = ++run
   loading.value = true
-  const r = await loadPayMonth(supabase, month.value, props.timeZone)
-  if (mine !== run) return
-  data.value = r
+  failed.value = false
+  try {
+    const r = await loadPayMonth(supabase, month.value, props.timeZone)
+    if (mine !== run) return
+    data.value = r
+  } catch {
+    if (mine !== run) return
+    data.value = null
+    failed.value = true
+  }
   loading.value = false
 }
 onMounted(load)
@@ -49,10 +60,14 @@ const monthLabel = computed(() => {
       <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="file-pay-month" />
       <span class="text-[13px] text-ink-muted">{{ monthLabel }}</span>
       <span class="flex-1" />
-      <UiBtn size="sm" :disabled="loading" data-cy="file-pay-edit" @click="editing = true">{{ plan ? t('Edit pay plan', 'Editar retribución') : t('Set up pay plan', 'Configurar retribución') }}</UiBtn>
+      <UiBtn size="sm" :disabled="loading || failed" data-cy="file-pay-edit" @click="editing = true">{{ plan ? t('Edit pay plan', 'Editar retribución') : t('Set up pay plan', 'Configurar retribución') }}</UiBtn>
     </div>
 
     <div v-if="loading" aria-busy="true"><UiSkeleton class="h-40 w-full rounded-card" /></div>
+    <p v-else-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="file-pay-failed">
+      {{ t("Couldn't load the month.", 'No se ha podido cargar el mes.') }}
+      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+    </p>
     <UiEmptyState v-else-if="!pay" :title="t('No pay plan yet.', 'Todavía no tiene retribución.')" :description="t('A fixed amount, a share of payments, an amount per visit with tiers, or any mix: each month works out from the clinic’s own figures.', 'Un fijo, una parte de los cobros, un importe por visita con tramos, o una mezcla: cada mes se calcula con las cifras de la clínica.')" data-cy="file-pay-empty" />
     <section v-else class="flex flex-col gap-3 rounded-card border border-line bg-surface px-4 py-4">
       <div class="flex flex-wrap items-baseline gap-x-3">

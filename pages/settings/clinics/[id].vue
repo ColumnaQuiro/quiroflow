@@ -243,7 +243,9 @@ const closures = ref<{ startAdding: () => void } | null>(null)
 // would change nothing anywhere, so the first time asks for them, with the
 // repeat visits ticked and the ones that need one person left out.
 interface DutyType { id: string; name: string; stage: string | null; on_duty: boolean }
-const goesOnDuty = (stage: string | null) => stage === 'adjustment' || stage === 'revision'
+// A type nobody gave a stage goes by its name.
+const goesOnDuty = (x: { name: string; stage: string | null }) =>
+  x.stage ? x.stage === 'adjustment' || x.stage === 'revision' : /^(ajuste|adjust|revisi[oó]n|review)/i.test(x.name.trim())
 const dutyTypes = ref<DutyType[]>([])
 const dutyPicked = ref<string[]>([])
 const dutyDialog = ref(false)
@@ -268,7 +270,7 @@ async function setOpenRoom(on: boolean) {
     return
   }
   dutyTypes.value = types
-  dutyPicked.value = types.filter((x) => goesOnDuty(x.stage)).map((x) => x.id)
+  dutyPicked.value = types.filter(goesOnDuty).map((x) => x.id)
   dutyDialog.value = true
 }
 async function confirmOpenRoom() {
@@ -586,6 +588,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
       :confirm-label="t('Switch on open room', 'Encender Sala abierta')"
       :cancel-label="t('Cancel', 'Cancelar')"
       :busy="dutyBusy"
+      :disabled="dutyPicked.length === 0"
       @confirm="confirmOpenRoom"
       @cancel="dutyDialog = false"
     >

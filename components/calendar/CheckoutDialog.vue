@@ -1457,6 +1457,14 @@ watch(billingOpen, (isOpen) => {
         <!-- La cita -->
         <section class="flex min-w-0 flex-col gap-3 p-5 md:overflow-y-auto" :aria-label="t('The visit', 'La cita')" data-cy="checkout-dialog-cita">
           <h3 class="text-[14px] font-semibold tracking-[-0.012em] text-ink-900">{{ t('The visit', 'La cita') }}</h3>
+          <CalendarAttendedBy
+            v-if="isDutyVisit && a.status !== 'cancelled' && a.status !== 'no_show'"
+            :appointment="a"
+            :team-members="panel?.teamMembers ?? []"
+            :asking="askingWho"
+            :read-only="readOnly || a.status === 'completed' && !!a.practitioner_id"
+            @changed="emit('changed')"
+          />
           <CalendarAppointmentPanel
             v-if="panel"
             ref="citaPanel"
@@ -1474,14 +1482,6 @@ watch(billingOpen, (isOpen) => {
             @close="emit('close')"
             @changed="emit('changed')"
             @reschedule="emit('reschedule', a.id)"
-          />
-          <CalendarAttendedBy
-            v-if="isDutyVisit && a.status !== 'cancelled' && a.status !== 'no_show'"
-            :appointment="a"
-            :team-members="panel?.teamMembers ?? []"
-            :asking="askingWho"
-            :read-only="readOnly || a.status === 'completed' && !!a.practitioner_id"
-            @changed="emit('changed')"
           />
           <CalendarCheckoutPending
             :parts="['forms']"

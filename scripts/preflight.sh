@@ -46,6 +46,7 @@ node scripts/check-local-formatters.mjs || { echo "preflight: check-local-format
 node scripts/check-team-directory.mjs || { echo "preflight: check-team-directory failed" >&2; exit 1; }
 node scripts/check-appointment-type-directory.mjs || { echo "preflight: check-appointment-type-directory failed" >&2; exit 1; }
 node scripts/check-local-dates.mjs || { echo "preflight: check-local-dates failed" >&2; exit 1; }
+node scripts/check-vue-size.mjs || { echo "preflight: check-vue-size failed" >&2; exit 1; }
 
 # --- The three slow ones, in parallel. ---------------------------------------
 cache_dir=node_modules/.cache/quiroflow-preflight

@@ -21,6 +21,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ booked: [{ appointmentId: string; startsAt: string; endsAt: string }]; block: []; close: [] }>()
 
+const supabase = useSupabaseClient()
 const t = useT()
 const { context } = usePractitionerContext()
 
@@ -37,12 +38,41 @@ const chosen = ref<{ id: string; name: string } | null>(null)
 const input = ref<HTMLInputElement | null>(null)
 onMounted(() => nextTick(() => input.value?.focus()))
 
-// Every word has to match the name (search_name, accent-folded, as the web
-// and the patients list search), so "Elena Mar" finds Elena Martín.
+// The Patients tab's search: name, phone, email or DNI. It used to read the
+// name alone, so a phone number found nobody here.
+const COLUMNS = 'id, first_name, last_name, patient_contact_numbers(country_code, number)'
 const { results, searching } = usePatientSearch<Found>(term, {
-  select: 'id, first_name, last_name, patient_contact_numbers(country_code, number)',
+  select: COLUMNS,
   activeOnly: true,
+  anyField: true,
 })
+
+// Before anything is typed: whoever came last, the ones most often booked
+// again from here. The sheet used to open on an empty box, which read as a
+// search that did not work.
+const RECENT_SHOWN = 8
+const recent = ref<Found[]>([])
+async function loadRecent(clinicId: string) {
+  const { data } = await supabase
+    .from('appointments')
+    .select(`patient_id, patients!inner(${COLUMNS}, status)`)
+    .eq('clinic_id', clinicId)
+    .in('status', ['booked', 'completed'])
+    .is('deleted_at', null)
+    .eq('patients.status', 'active')
+    .lte('starts_at', new Date().toISOString())
+    .order('starts_at', { ascending: false })
+    .limit(40)
+  const seen = new Set<string>()
+  recent.value = ((data ?? []) as unknown as { patient_id: string; patients: Found | null }[])
+    .filter((a) => a.patients && !seen.has(a.patient_id) && seen.add(a.patient_id))
+    .slice(0, RECENT_SHOWN)
+    .map((a) => a.patients as Found)
+}
+watch(() => context.value?.clinicId, (id) => { if (id) void loadRecent(id) }, { immediate: true })
+
+const showRecent = computed(() => !term.value.trim() && recent.value.length > 0)
+const shown = computed(() => (term.value.trim() ? results.value : recent.value))
 
 const nameOf = (p: { first_name: string; last_name: string | null }) => fullNameOf(p)
 const initials = (p: Found) => nameInitials(p)
@@ -98,14 +128,16 @@ const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`
       data-lpignore="true"
       autocomplete="off"
       autocapitalize="words"
-      :placeholder="t('Search the patient…', 'Busca el paciente…')"
+      :aria-label="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
+      :placeholder="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
       class="h-11 shrink-0 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-tint"
       data-cy="new-visit-search"
     />
 
-    <div class="min-h-0 flex-1 overflow-y-auto rounded-card border border-line" :class="term.trim() || results.length ? '' : 'border-transparent'">
+    <div class="min-h-0 flex-1 overflow-y-auto rounded-card border border-line" :class="term.trim() || shown.length ? '' : 'border-transparent'">
+      <p v-if="showRecent" class="px-3 pb-1 pt-3 text-[13px] text-ink-muted" data-cy="new-visit-recent">{{ t('Recent visits', 'Visitas recientes') }}</p>
       <button
-        v-for="p in results"
+        v-for="p in shown"
         :key="p.id"
         type="button"
         class="flex w-full items-center gap-3 border-b border-line-row px-3 py-2.5 text-left active:bg-surface-subtle"
@@ -118,7 +150,7 @@ const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`
           <span v-if="phoneOf(p)" class="block text-[12px] text-ink-muted">{{ phoneOf(p) }}</span>
         </span>
       </button>
-      <p v-if="term.trim() && !searching && !results.length" class="px-3 py-3 text-[13px] text-ink-muted">{{ t('Nobody by that name.', 'Nadie con ese nombre.') }}</p>
+      <p v-if="term.trim() && !searching && !results.length" class="px-3 py-3 text-[13px] text-ink-muted">{{ t('No patients found.', 'No se encontraron pacientes.') }}</p>
       <button
         v-if="term.trim()"
         type="button"

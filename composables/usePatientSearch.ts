@@ -1,4 +1,5 @@
 import type { Ref } from 'vue'
+import type { Json } from '../types/database.types'
 
 // A patient search box: what the person types, the patients it finds.
 //
@@ -26,6 +27,13 @@ export interface PatientSearchOptions {
   order?: 'first_name' | 'last_name' | null
   /** Leave out inactive patients. */
   activeOnly?: boolean
+  /**
+   * Match a phone number, an email or a DNI as well as the name, through
+   * patients_matching, the search of the Patients page on the web and in the
+   * app: a number finds its patient however it was typed or stored. Every
+   * clinic the person can see, as the name search.
+   */
+  anyField?: boolean
   /** Fewer characters than this read nothing. Default 1. */
   minLength?: number
   /** Ids not to offer (the patient being edited, those already chosen). Read when the answer arrives. */
@@ -42,12 +50,22 @@ export function usePatientSearch<T extends { id: string } = PatientSearchHit>(qu
 
   async function search(term: string, mine: number) {
     const skip = new Set([...(options.exclude?.() ?? [])].filter((id): id is string => !!id))
-    let q = supabase.from('patients').select(options.select ?? 'id, first_name, last_name').or(searchNameFilter(term))
-    if (options.activeOnly) q = q.eq('status', 'active')
+    const columns = options.select ?? 'id, first_name, last_name'
     const order = options.order === undefined ? 'first_name' : options.order
-    if (order) q = q.order(order)
     // Read enough that leaving out the excluded still fills the list.
-    const { data } = await q.limit(limit + skip.size)
+    const wanted = limit + skip.size
+    let data: unknown[] | null
+    if (options.anyField) {
+      const filters = { q: term, status: options.activeOnly ? 'active' : 'any', clinic: 'all' }
+      let q = supabase.rpc('patients_matching', { p_filters: filters as Json }).select(columns)
+      if (order) q = q.order(order)
+      data = (await q.limit(wanted)).data
+    } else {
+      let q = supabase.from('patients').select(columns).or(searchNameFilter(term))
+      if (options.activeOnly) q = q.eq('status', 'active')
+      if (order) q = q.order(order)
+      data = (await q.limit(wanted)).data
+    }
     if (mine !== run) return
     results.value = ((data ?? []) as unknown as T[]).filter((p) => !skip.has(p.id)).slice(0, limit)
     searching.value = false

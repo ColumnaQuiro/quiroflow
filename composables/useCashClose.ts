@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 import type { Tables } from '~/types/database.types'
-import { isReceipt } from '~/utils/paymentReceipts'
-import { cashDifferenceCents, expectedCashCents, freeForClose, paidOpenForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '~/utils/cashClose'
+import { cashDifferenceCents, expectedCashCents, parseCountedCents } from '~/utils/cashClose'
+import { readCashShiftWindow, visitsForClose, type CashCloseVisit, type CashMovementRow } from '~/utils/cashShiftWindow'
 import { completeVisit } from '~/utils/completeVisit'
 
 // Today's cash shift: the open shift, what came in during it, which of its
@@ -21,13 +21,6 @@ import { completeVisit } from '~/utils/completeVisit'
 // with the count and the note (20261130181418_cash_shift_late_close.sql). A
 // day with no shift at all (nobody opened the cash that day) gets one
 // inserted, already closed.
-
-export interface CashCloseVisit {
-  appointmentId: string
-  patientId: string
-  patientName: string
-  startsAt: string
-}
 
 export function useCashClose(day?: Ref<Date | null>) {
   const supabase = useSupabaseClient()
@@ -56,7 +49,7 @@ export function useCashClose(day?: Ref<Date | null>) {
   const bonoSessions = ref<number | null>(null)
 
   const cashPaymentsCents = ref(0)
-  const movements = ref<Tables<'cash_movements'>[]>([])
+  const movements = ref<CashMovementRow[]>([])
 
   const closeNote = ref('')
   const closing = ref(false)
@@ -154,16 +147,6 @@ export function useCashClose(day?: Ref<Date | null>) {
     }
   }
 
-  function toVisit(a: { id: string; patient_id: string; starts_at: string; patients: unknown }): CashCloseVisit {
-    const patient = a.patients as { first_name: string; last_name: string | null } | null
-    return {
-      appointmentId: a.id,
-      patientId: a.patient_id,
-      patientName: patient ? fullNameOf(patient) : t('Unknown patient', 'Paciente desconocido'),
-      startsAt: a.starts_at,
-    }
-  }
-
   async function load() {
     if (!store.accountId) return
     loading.value = true
@@ -183,58 +166,31 @@ export function useCashClose(day?: Ref<Date | null>) {
     const until = pastDayEnd.value ? pastDayEnd.value.toISOString() : '9999-12-31T00:00:00Z'
     const endedBy = pastDayEnd.value && pastDayEnd.value < new Date() ? pastDayEnd.value.toISOString() : new Date().toISOString()
 
-    const [{ data: invoices }, { data: payments }, { data: appointments }, { data: moves }, sessions] = await Promise.all([
-      // A void receipt was cancelled: it charges nobody anything.
-      supabase.from('invoices').select('total_cents').eq('account_id', store.accountId!).neq('status', 'void').gte('created_at', openedAt).lt('created_at', until),
-      supabase.from('payments').select('amount_cents, method, invoice_id').eq('account_id', store.accountId!).gte('paid_at', openedAt).lt('paid_at', until),
-      // Every visit of the shift that has ended, whatever its status: one nobody
-      // touched is the likeliest to be forgotten (utils/cashClose).
-      supabase
-        .from('appointments')
-        .select('id, starts_at, ends_at, status, class_session_id, deleted_at, checked_in_at, patient_id, appointment_type_id, appointment_types(default_price_cents), patients(first_name, last_name)')
-        .eq('account_id', store.accountId!)
-        .in('status', ['booked', 'completed'])
-        .is('deleted_at', null)
-        .gte('starts_at', openedAt)
-        .lte('ends_at', endedBy),
-      supabase.from('cash_movements').select('*').eq('account_id', store.accountId!).gte('created_at', openedAt).lt('created_at', until).order('created_at', { ascending: false }),
-      supabase.from('package_sessions').select('id', { count: 'exact', head: true }).eq('account_id', store.accountId!).gte('used_at', openedAt).lt('used_at', until),
+    const [read] = await Promise.all([
+      readCashShiftWindow(supabase, store.accountId!, { openedAt, until, endedBy }),
       clinicSettings.ensure(),
       ensureMethods().catch(() => {}),
       shift.value ? loadOpenedBy(shift.value.opened_by) : Promise.resolve(),
     ])
+    invoicedCents.value = read.invoicedCents
+    paidByMethod.value = read.paidByMethod
+    settledWithoutMoney.value = read.settledWithoutMoney
+    cashPaymentsCents.value = read.cashPaymentsCents
+    bonoSessions.value = read.bonoSessions
 
-    invoicedCents.value = (invoices ?? []).reduce((sum, i) => sum + i.total_cents, 0)
-
-    // "Collected" is money that came in -- utils/paymentReceipts. A 'credit'
-    // row spends a balance paid in (and counted) earlier, and a 'write_off'
-    // forgives a debt; both settle receipts, neither is takings. They are listed
-    // apart so the shift's settlements still add up.
-    const methodTotals = new Map<string, number>()
-    for (const p of payments ?? []) methodTotals.set(p.method, (methodTotals.get(p.method) ?? 0) + p.amount_cents)
-    const byMethod = [...methodTotals.entries()].map(([method, cents]) => ({ method, cents })).sort((a, b) => b.cents - a.cents)
-    paidByMethod.value = byMethod.filter((m) => isReceipt(m.method))
-    settledWithoutMoney.value = byMethod.filter((m) => !isReceipt(m.method))
-    cashPaymentsCents.value = methodTotals.get('cash') ?? 0
-    bonoSessions.value = sessions.error ? null : (sessions.count ?? 0)
-
-    const rows = appointments ?? []
     let visitPayments: Awaited<ReturnType<typeof fetchVisitPayments>> = {}
     try {
-      visitPayments = await fetchVisitPayments(rows.map((a) => a.id))
+      visitPayments = await fetchVisitPayments(read.visits.map((a) => a.id))
     } catch {
       // Read failed: every ended visit shows as still to process, which errs
       // on the side of looking again rather than closing over a forgotten one.
     }
-    const pending = new Set(unprocessedForClose(rows.map((a) => ({ ...a, free: freeForClose(a) })), visitPayments))
-    const owed = new Set(unpaidForClose(rows, visitPayments))
-    const byTime = (a: CashCloseVisit, b: CashCloseVisit) => a.startsAt.localeCompare(b.startsAt)
-    unpaid.value = rows.filter((a) => owed.has(a.id)).map(toVisit).sort(byTime)
-    unprocessed.value = rows.filter((a) => pending.has(a.id)).map(toVisit).sort(byTime)
-    const paidOpen = new Set(paidOpenForClose(rows, visitPayments))
-    closesWithShift.value = rows.filter((a) => paidOpen.has(a.id)).map(toVisit).sort(byTime)
+    const lists = visitsForClose(read.visits, visitPayments, t('Unknown patient', 'Paciente desconocido'))
+    unpaid.value = lists.unpaid
+    unprocessed.value = lists.unprocessed
+    closesWithShift.value = lists.closesWithShift
 
-    movements.value = moves ?? []
+    movements.value = read.movements
     loading.value = false
   }
 

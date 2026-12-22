@@ -25,8 +25,9 @@
 // day or late, it only reads. Today's screen points at a recent day left
 // unclosed (utils/calendarList listDayCloseState's rule).
 import { formatMoney } from '../../utils/money'
-import { isReceipt } from '../../utils/paymentReceipts'
-import { cashDifferenceCents, expectedCashCents, freeForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
+import { cashDifferenceCents, expectedCashCents, parseCountedCents } from '../../utils/cashClose'
+import { readCashShiftWindow, visitsForClose, type CashCloseVisit, type CashMovementRow } from '../../utils/cashShiftWindow'
+import { completeVisit } from '../../utils/completeVisit'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -35,7 +36,6 @@ watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 
 interface Shift { id: string; opened_at: string; opened_by: string | null; note: string | null; closed_at: string | null; late_closed_at: string | null }
 const SHIFT_COLUMNS = 'id, opened_at, opened_by, note, closed_at, late_closed_at'
-interface Movement { id: string; type: 'cash_in' | 'cash_out'; amount_cents: number; note: string | null; created_at: string }
 
 const supabase = useSupabaseClient()
 const t = useT()
@@ -55,13 +55,15 @@ const invoicedCents = ref(0)
 const paidByMethod = ref<{ method: string; cents: number }[]>([])
 const settledWithoutMoney = ref<{ method: string; cents: number }[]>([])
 const cashPaymentsCents = ref(0)
-const movements = ref<Movement[]>([])
-const unprocessed = ref<{ appointmentId: string; patientId: string; name: string; startsAt: string }[]>([])
-const unpaid = ref<{ appointmentId: string; patientId: string; name: string; startsAt: string }[]>([])
+const movements = ref<CashMovementRow[]>([])
+const unprocessed = ref<CashCloseVisit[]>([])
+const unpaid = ref<CashCloseVisit[]>([])
+// Paid on arrival and never finished: the close finishes them, as the web's does.
+const closesWithShift = ref<CashCloseVisit[]>([])
 // Who opened the shift, for the header (design E4), and the bono sessions
 // drawn today: visits paid with no money coming in.
 const openedByName = ref<string | null>(null)
-const bonoSessions = ref(0)
+const bonoSessions = ref<number | null>(0)
 
 const METHOD_LABEL = computed<Record<string, string>>(() => ({
   card: t('Card', 'Tarjeta'),
@@ -178,67 +180,37 @@ async function load() {
   const nowIso = new Date().toISOString()
   const endedBy = past && new Date(until) < new Date() ? until : nowIso
   const openedBy = shift.value?.opened_by ?? null
-  const [inv, pays, appts, moves, sessions, opener] = await Promise.all([
-    // A void receipt charges nobody anything.
-    supabase.from('invoices').select('total_cents').eq('account_id', accountId).neq('status', 'void').gte('created_at', openedAt).lt('created_at', until),
-    supabase.from('payments').select('amount_cents, method').eq('account_id', accountId).gte('paid_at', openedAt).lt('paid_at', until),
-    // Every visit of the shift that has ended: one nobody touched is the
-    // likeliest to be forgotten (utils/cashClose).
-    supabase
-      .from('appointments')
-      .select('id, starts_at, ends_at, status, class_session_id, deleted_at, patient_id, appointment_type_id, appointment_types(default_price_cents), patients(first_name, last_name)')
-      .eq('account_id', accountId)
-      .in('status', ['booked', 'completed'])
-      .is('deleted_at', null)
-      .gte('starts_at', openedAt)
-      .lte('ends_at', endedBy),
-    supabase.from('cash_movements').select('id, type, amount_cents, note, created_at').eq('account_id', accountId).gte('created_at', openedAt).lt('created_at', until).order('created_at', { ascending: false }),
-    supabase.from('package_sessions').select('id', { count: 'exact', head: true }).eq('account_id', accountId).gte('used_at', openedAt).lt('used_at', until),
+  const [read, opener] = await Promise.all([
+    readCashShiftWindow(supabase, accountId, { openedAt, until, endedBy }),
     openedBy ? supabase.from('team_members').select('full_name').eq('id', openedBy).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ])
   if (mine !== run) return
-  if (inv.error || pays.error || appts.error || moves.error) {
+  if (read.failed) {
     loadError.value = t('Could not load the shift.', 'No se ha podido cargar el turno.')
     loading.value = false
     return
   }
-  invoicedCents.value = ((inv.data as { total_cents: number }[]) ?? []).reduce((s, i) => s + i.total_cents, 0)
-  // Collected is money that came in (utils/paymentReceipts): credit spent
-  // and debts written off settle receipts but are not takings.
-  const totals = new Map<string, number>()
-  for (const p of (pays.data as { amount_cents: number; method: string }[]) ?? []) totals.set(p.method, (totals.get(p.method) ?? 0) + p.amount_cents)
-  const byMethod = [...totals.entries()].map(([method, cents]) => ({ method, cents })).sort((a, b) => b.cents - a.cents)
-  paidByMethod.value = byMethod.filter((m) => isReceipt(m.method))
-  settledWithoutMoney.value = byMethod.filter((m) => !isReceipt(m.method))
-  cashPaymentsCents.value = totals.get('cash') ?? 0
-  movements.value = (moves.data as Movement[]) ?? []
-  bonoSessions.value = sessions.error ? 0 : (sessions.count ?? 0)
+  invoicedCents.value = read.invoicedCents
+  paidByMethod.value = read.paidByMethod
+  settledWithoutMoney.value = read.settledWithoutMoney
+  cashPaymentsCents.value = read.cashPaymentsCents
+  movements.value = read.movements
+  bonoSessions.value = read.bonoSessions
   openedByName.value = (opener.data as { full_name: string } | null)?.full_name ?? null
 
-  // Still to process: ended, not a no-show, and not completed with its charge
-  // recorded (a bono session or a receipt that stands) -- the calendar's rule.
-  const ended = (appts.data as unknown as { id: string; starts_at: string; ends_at: string; status: string; class_session_id: string | null; deleted_at: string | null; patient_id: string; appointment_type_id: string | null; appointment_types: { default_price_cents: number | null } | null; patients: { first_name: string; last_name: string | null } | null }[]) ?? []
   let visitPayments: Awaited<ReturnType<typeof fetchVisitPayments>> = {}
   try {
-    visitPayments = await fetchVisitPayments(ended.map((a) => a.id))
+    visitPayments = await fetchVisitPayments(read.visits.map((a) => a.id))
   } catch {
     // Unreadable: every ended visit shows as still to process -- better to
     // look again than to close over a forgotten one.
   }
   await clinicSettings.ensure()
   if (mine !== run) return
-  const pending = new Set(unprocessedForClose(ended.map((a) => ({ ...a, free: freeForClose(a) })), visitPayments))
-  // Charged and still owed: listed, as the close always listed them, but
-  // they do not hold it -- the money is the patient's balance now.
-  const owed = new Set(unpaidForClose(ended, visitPayments))
-  unpaid.value = ended
-    .filter((a) => owed.has(a.id))
-    .map((a) => ({ appointmentId: a.id, patientId: a.patient_id, name: a.patients ? fullNameOf(a.patients) : t('Unknown patient', 'Paciente desconocido'), startsAt: a.starts_at }))
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-  unprocessed.value = ended
-    .filter((a) => pending.has(a.id))
-    .map((a) => ({ appointmentId: a.id, patientId: a.patient_id, name: a.patients ? fullNameOf(a.patients) : t('Unknown patient', 'Paciente desconocido'), startsAt: a.starts_at }))
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+  const lists = visitsForClose(read.visits, visitPayments, t('Unknown patient', 'Paciente desconocido'))
+  unprocessed.value = lists.unprocessed
+  unpaid.value = lists.unpaid
+  closesWithShift.value = lists.closesWithShift
   loading.value = false
 }
 // Kept on the same page instance between /cash and /cash?day=: a new day is a
@@ -380,6 +352,21 @@ async function addMovement() {
 }
 
 // -- Close ---------------------------------------------------------------------
+// The visits paid on arrival and never finished: completed before the shift
+// closes, as «Terminar» would have, so the day ends with nothing open -- the
+// web's close does the same (useCashClose). A failure stops the close and says so.
+const { fire } = useAutomations()
+async function completePaidOpen(): Promise<boolean> {
+  for (const v of closesWithShift.value) {
+    const { completedNow, error: e } = await completeVisit(supabase, v.appointmentId)
+    if (e) {
+      error.value = e
+      return false
+    }
+    if (completedNow) fire('appointment.completed', { patientId: v.patientId, appointmentId: v.appointmentId })
+  }
+  return true
+}
 const closeNote = ref('')
 const closing = ref(false)
 const closed = ref(false)
@@ -392,6 +379,10 @@ async function closeShift() {
     return
   }
   closing.value = true
+  if (!(await completePaidOpen())) {
+    closing.value = false
+    return
+  }
   const { error: e } = await supabase
     .from('cash_shifts')
     .update({
@@ -424,6 +415,10 @@ async function closeDayLate(key: string) {
     return
   }
   closing.value = true
+  if (!(await completePaidOpen())) {
+    closing.value = false
+    return
+  }
   const me = context.value.teamMemberId
   const now = new Date().toISOString()
   const values = {
@@ -501,7 +496,7 @@ async function closeDayLate(key: string) {
               </p>
               <div class="flex flex-wrap gap-1.5">
                 <NuxtLink v-for="a in unprocessed.slice(0, 6)" :key="a.appointmentId" :to="`/calendar/${a.appointmentId}`" class="flex h-11 items-center">
-                  <span class="flex h-[30px] items-center gap-1.5 rounded-ctl border border-line bg-surface px-3 text-[13px] font-normal text-ink-700">{{ a.name }} <span class="tabular-nums text-[12px] font-normal text-ink-muted">{{ hhmm(a.startsAt) }}</span></span>
+                  <span class="flex h-[30px] items-center gap-1.5 rounded-ctl border border-line bg-surface px-3 text-[13px] font-normal text-ink-700">{{ a.patientName }} <span class="tabular-nums text-[12px] font-normal text-ink-muted">{{ hhmm(a.startsAt) }}</span></span>
                 </NuxtLink>
                 <span v-if="unprocessed.length > 6" class="flex h-11 items-center px-1 text-[13px] font-normal text-warning-text">{{ t(`and ${unprocessed.length - 6} more`, `y ${unprocessed.length - 6} más`) }}</span>
               </div>
@@ -533,10 +528,13 @@ async function closeDayLate(key: string) {
               <p class="px-1 pt-1.5 text-[12px] text-ink-faint" data-cy="cash-collected">{{ t(`Total taken ${formatMoney(totalCollected)} · charged ${formatMoney(invoicedCents)}`, `Total cobrado ${formatMoney(totalCollected)} · cargado ${formatMoney(invoicedCents)}`) }}</p>
             </section>
 
+            <p v-if="closesWithShift.length && !pastClosed" class="px-1 text-[13px] text-ink-muted" data-cy="cash-closes-paid-open">
+              {{ closesWithShift.length === 1 ? t('1 visit paid on arrival was not finished: closing the shift finishes it.', '1 visita cobrada al llegar no se ha terminado: al cerrar el turno se termina.') : t(`${closesWithShift.length} visits paid on arrival were not finished: closing the shift finishes them.`, `${closesWithShift.length} visitas cobradas al llegar no se han terminado: al cerrar el turno se terminan.`) }}
+            </p>
             <section v-if="unpaid.length" class="rounded-card border border-line bg-surface px-3.5 py-3" data-cy="cash-unpaid">
               <p class="text-[13px] font-normal text-ink-700">{{ unpaid.length === 1 ? t('1 visit charged and not paid yet (does not stop the close):', '1 visita cobrada y sin pagar todavía (no impide cerrar):') : t(`${unpaid.length} visits charged and not paid yet (do not stop the close):`, `${unpaid.length} visitas cobradas y sin pagar todavía (no impiden cerrar):`) }}</p>
               <NuxtLink v-for="a in unpaid" :key="a.appointmentId" :to="`/calendar/${a.appointmentId}`" class="mt-1 flex min-h-11 items-center justify-between gap-2 text-[13.5px] text-ink-700">
-                <span class="truncate">{{ hhmm(a.startsAt) }} · {{ a.name }}</span>
+                <span class="truncate">{{ hhmm(a.startsAt) }} · {{ a.patientName }}</span>
                 <AppChevron :size="12" />
               </NuxtLink>
             </section>

@@ -40,7 +40,9 @@ set -a; source ./infra.env; set +a
 
 # compose.local.yml is the developer override; it never runs here.
 caddyfile_before=$(sha256sum Caddyfile 2>/dev/null || true)
-aws s3 sync "s3://$DEPLOY_BUCKET/compose/" . --delete --only-show-errors \\
+# --exact-timestamps: without it a file whose size has not changed is skipped,
+# and release.env is as long for one version as for the next.
+aws s3 sync "s3://$DEPLOY_BUCKET/compose/" . --delete --exact-timestamps --only-show-errors \\
   --exclude infra.env --exclude app.env --exclude compose.local.yml
 rm -f compose.local.yml
 # RDS's public CA bundle, read by Realtime, which does not run as root: the

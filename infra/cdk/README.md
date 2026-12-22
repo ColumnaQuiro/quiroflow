@@ -406,7 +406,16 @@ Each run, as `quiroflow-prod-github-deploy` (OIDC, no keys):
    skipped when that tag is already in ECR.
 3. **ship**: syncs `compose.yaml`, `Caddyfile`, `backup/` and `release.env` to
    `compose/` (with `--delete`), sends `quiroflow-deploy` to the host and waits
-   for it. Any failure fails the run.
+   for it. Any failure fails the run, and so does a host that reports another
+   release than the one being shipped.
+
+   `release.env` and `compose.yaml` are padded with a comment to a size no
+   other run has. The host born on the cutover syncs without
+   `--exact-timestamps`, so it skips a file whose size has not changed: it
+   stayed on v1.163.0 through v1.164.0 and v1.165.0, with both runs green.
+   `host-bootstrap.ts` has the flag now, but that reaches a **new** host only.
+   Until this one is replaced, an edit to the `Caddyfile` or `backup/` that
+   keeps the file's length is still skipped.
 
 What it needs at cutover:
 

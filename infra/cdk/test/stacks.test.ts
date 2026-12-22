@@ -215,6 +215,9 @@ test('deploy.sh exports the release pin after infra.env, so compose runs the rel
   const pin = script.indexOf('source ./release.env')
   const up = script.indexOf('compose up -d')
   assert.ok(infra > 0 && pin > infra && up > pin, 'release.env is exported after infra.env and before compose up')
+  // A plain sync skips a file of the same size, and one release's pin is as
+  // long as the next one's: v1.164.0 and v1.165.0 never reached the host.
+  assert.match(script, /aws s3 sync "s3:\/\/\$DEPLOY_BUCKET\/compose\/" \. .*--exact-timestamps/)
   // Realtime is not root, so the CA bundle it verifies RDS with stays readable.
   const ca = script.indexOf('chmod 644 rds-ca-global.pem')
   assert.ok(ca > script.indexOf('aws s3 sync') && ca < up, 'the CA bundle is made readable after the sync and before compose up')

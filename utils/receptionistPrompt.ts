@@ -1,7 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { NO_REPLY } from './receptionistAutoReply'
 import { baseBehaviourSection } from './receptionistBaseRules'
-import { clinicDetailsSection, teamSection, type PromptClinic } from './receptionistClinic'
+import { clinicDetailsSection, teamSection, type PromptClinic, type SeparateWork } from './receptionistClinic'
 import { CARD_ANSWERS_LINE, historyMarkersSection, INFORMAL_ADDRESS_LINE, LATER_ANSWER_LINE, NO_INVENTION_LINE, NOT_CHIROPRACTIC_SYMPTOM_LINE, PART_OF_DAY_ANSWER_LINE, REPLY_DETAILS_LINE, replyLanguageLine, SENT_FILES_LINE, STATED_LIMITS_LINE } from './receptionistHistory'
 
 // A receptionist briefing comes in three parts, so the expensive one is paid
@@ -57,6 +57,8 @@ export function clinicPromptPart(opts: {
   languages: string[]
   clinicDetails: PromptClinic[]
   team: string[]
+  /** Those of the team who are there for visits nobody else does (separateWork). */
+  separate?: SeparateWork[]
   knowledge: { title: string; lines: string[] }[]
   /** What stands in for the knowledge when the clinic has written none ('' for nothing). */
   noKnowledge: string
@@ -78,7 +80,7 @@ export function clinicPromptPart(opts: {
     `Write dates in words, in the patient's language, with the weekday: "el lunes 20 de octubre", "Monday 20 October". Never "20/10" or "2026-10-20".`,
     replyLanguageLine(opts.languages),
     clinicDetailsSection(opts.clinicDetails),
-    teamSection(opts.team),
+    teamSection(opts.team, opts.separate),
     baseBehaviourSection(),
     knowledge ? `# What you know about this clinic\n\n${knowledge}` : opts.noKnowledge,
     // Not every message wants an answer: a "Confirmar" tapped on the reminder,

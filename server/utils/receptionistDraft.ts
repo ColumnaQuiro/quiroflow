@@ -12,7 +12,8 @@ import { historyLine, standingClockTimes, withDayMarks, withoutStaleCorrection }
 import { clinicDateOf } from '~/utils/clinicClock'
 import { autoReplyHeldBack, sentBySystem, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed, vendorPitch } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
-import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadUsualPartOfDay, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
+import { questionsFirst } from '~/utils/receptionistQuestionsFirst'
+import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadUsualPartOfDay, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadSeparateWork, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
 import { asksAboutBonos } from '~/utils/receptionistHabits'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
@@ -272,10 +273,10 @@ export async function draftLeadReply(
     .maybeSingle()
   const leadForm = leadFormAnswers(formEvent?.body ?? null)
   // Where the clinic is and when it sees patients, from its settings.
-  const clinicDetails = await loadClinicDetails(supabase, accountId)
+  const clinicDetails = await loadClinicDetails(supabase, accountId, config)
   // Who sees patients, by name: the prompt reads their gender from it, and a
   // reply calls them by first name (teamSection, fixStyle).
-  const team = await loadTeamNames(supabase, accountId)
+  const [team, separate] = await Promise.all([loadTeamNames(supabase, accountId), loadSeparateWork(supabase, accountId)])
   const referralTypes = audience === 'existing' ? [] : typesForReferral(offered)
   const referral = referralTypes.length ? { types: referralTypes } : undefined
   // A lead who has booked their first visit and wants to move it is offered
@@ -487,13 +488,15 @@ export async function draftLeadReply(
   const withHeld = <P extends { conversation: string }>(prompt: P): P => (stillHeld ? { ...prompt, conversation: `${prompt.conversation}\n\n${stillHeld}` } : prompt)
   const withAccepted = <P extends { conversation: string }>(prompt: P): P => (accepted?.kind === 'booked' ? { ...prompt, conversation: `${prompt.conversation}\n\n${alreadyBookedNote(accepted.note)}` } : accepted?.kind === 'held' ? { ...prompt, conversation: `${prompt.conversation}\n\n${accepted.note}` } : withHeld(withChosenTime(prompt)))
 
+  // What this clinic asks someone new before any price or time.
+  const first = questionsFirst(config, audience, dated, leadOrigin)
   const run = accepted?.kind === 'reply' ? accepted.run : await runReceptionistModel(await createAnthropicClient(apiKey, { feature: 'receptionist_lead', accountId }), {
     model: receptionistModelName(),
     fallbackModel: receptionistFallbackModel(),
     alreadyBooked: accepted?.kind === 'booked' ? { input: accepted.input, details: accepted.details } : null,
     heldTime: accepted?.kind === 'held' ? accepted.slot : null,
     maxTokens: MAX_TOKENS,
-    system: withFormHandOver(withAccepted(buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin, leadForm, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, draft: { personName: lead.full_name ?? null }, knownDetails: { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: !(NUMBERLESS_CHANNELS.includes(lead.channel) && !lead.phone) }, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, referral, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team }))),
+    system: withFormHandOver(withAccepted(buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin, leadForm, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, draft: { personName: lead.full_name ?? null }, knownDetails: { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: !(NUMBERLESS_CHANNELS.includes(lead.channel) && !lead.phone) }, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, referral, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, questionsFirst: first }))),
     // With the day each message was sent (withDayMarks): "mañana jueves" in
     // yesterday's offer is today, not a week from now.
     messages: withImages(withDayMarks(dated, calendar.timeZone).map(({ role, content }: { role: 'user' | 'assistant'; content: string }) => ({ role, content })), images),
@@ -516,6 +519,7 @@ export async function draftLeadReply(
     maxTimesPerReply: config.slotsPerReply,
     standingTimes: standingClockTimes(booked.appointments, calendar.timeZone),
     bookedPrice: bookedPriceCheck(booked.types, offered),
+    questionsFirst: Boolean(first?.ask.length),
     internalNotes: internalNotes(config),
     teamNames: team,
     logLabel: `lead ${leadId}`,

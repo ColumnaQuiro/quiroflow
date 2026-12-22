@@ -74,3 +74,11 @@ export function inboxSnoozedNotice(at: string | null, failed: boolean, t: (en: s
   if (!at) return t('Back in your Inbox.', 'De vuelta en tu bandeja.')
   return t(`Snoozed until ${new Date(at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`, `Pospuesta hasta el ${new Date(at).toLocaleString(regionalLocale('es-ES'), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })}.`)
 }
+
+/** `teamMemberId`'s snoozes, by conversation key. `prefix` as readInboxReads takes it. */
+export async function readInboxSnoozes(supabase: any, teamMemberId: string, prefix?: string): Promise<Record<string, SnoozeRow>> {
+  let query = supabase.from('inbox_snoozes').select('conversation_key, snoozed_until, created_at').eq('team_member_id', teamMemberId)
+  if (prefix) query = query.like('conversation_key', `${prefix}%`)
+  const { data } = await query
+  return Object.fromEntries(((data ?? []) as (SnoozeRow & { conversation_key: string })[]).map((r) => [r.conversation_key, { snoozed_until: r.snoozed_until, created_at: r.created_at }]))
+}

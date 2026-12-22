@@ -58,6 +58,12 @@ export function payPlanFromRow(r: PlanRow): PayPlan {
   return { ...r, payments_pct: Number(r.payments_pct), sessions_pct: Number(r.sessions_pct ?? 0), sales_pct: Number(r.sales_pct), tier_mode: r.tier_mode as PayTierMode, tiers: Array.isArray(r.tiers) ? r.tiers : [] }
 }
 
+/** Saves one person's pay plan, their whole row replaced. Returns the error, or null. */
+export async function savePayPlan(supabase: Supabase, row: Database['public']['Tables']['pay_plans']['Insert']) {
+  const { error } = await supabase.from('pay_plans').upsert(row, { onConflict: 'team_member_id' })
+  return error
+}
+
 /**
  * What each of these appointments was worth (utils/visitValue): the bono
  * session it used, else its non-void invoices. Read by appointment id, in

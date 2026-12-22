@@ -3,7 +3,8 @@
 // pages/book/[slug].vue (the public/anonymous flow), but backed by
 // get_patient_booking_info/create_patient_booking, which resolve the patient
 // via auth.uid() server-side and skip contact capture entirely.
-import { blockedRangesFor, readBookingBlockedTimes, readBookingBusyTimes, readOnlineBookingMinNotice, readOpenRoomTimes, readOpenRoomTypes, readPractitionerDayHours, readPractitionerLocationHours, readTypeBookingWindows, type LocationHoursRow, type OpenRoomTypeRow, type PractitionerDayHoursRow } from '../../utils/bookingAvailability'
+import { blockedRangesFor, readBookingBlockedTimes, readBookingBusyTimes, readOnlineBookingMinNotice, readOpenRoomTimes, readOpenRoomTypes, readPractitionerDayHours, readPractitionerLocationHours, readTypeBookingWindows, readTypeClinics, type LocationHoursRow, type OpenRoomTypeRow, type PractitionerDayHoursRow } from '../../utils/bookingAvailability'
+import { offeredAtClinic } from '../../utils/typeClinics'
 
 interface BookingClinic {
   id: string
@@ -146,6 +147,11 @@ const dayHours = ref<PractitionerDayHoursRow[]>([])
 // way they narrow the practitioner's hours to the times the type is offered,
 // as assert_booking_type_window does when it books.
 const typeWindows = ref<Record<string, OnlineBookingWindows>>({})
+// The clinics each type is offered at, for the types not offered at all of
+// them; the database refuses the rest.
+const typeClinics = ref<Record<string, string[]>>({})
+const typesAt = (id: string) => (info.value?.appointment_types ?? []).filter((type) => offeredAtClinic(typeClinics.value[type.id], id))
+const offeredTypes = computed(() => typesAt(clinicId.value))
 // accounts.online_booking_min_notice_hours: nothing sooner than this many
 // hours from now is offered, and the database refuses it too.
 const minNoticeHours = ref(0)
@@ -236,15 +242,15 @@ onMounted(async () => {
     return
   }
   info.value = parsed
-  await Promise.all([loadLocationHours(parsed), loadDayHours(parsed), loadTypeWindows(parsed), loadMinNotice(parsed), loadOpenRoom(parsed)])
+  await Promise.all([loadLocationHours(parsed), loadDayHours(parsed), loadTypeWindows(parsed), loadTypeClinics(parsed), loadMinNotice(parsed), loadOpenRoom(parsed)])
 
   if (rescheduleId.value) {
     await startReschedule(parsed)
     return
   }
 
-  clinicId.value = parsed.clinics[0].id
-  if (parsed.appointment_types.length === 1) appointmentTypeId.value = parsed.appointment_types[0].id
+  clinicId.value = (parsed.clinics.find((c) => typesAt(c.id).length > 0) ?? parsed.clinics[0]).id
+  if (offeredTypes.value.length === 1) appointmentTypeId.value = offeredTypes.value[0].id
   teamMemberId.value = practitionerWithoutAsking()
   phase.value = 'select'
 })
@@ -270,6 +276,12 @@ async function loadTypeWindows(parsed: BookingInfo) {
   typeWindows.value = await readTypeBookingWindows(supabase, parsed.appointment_types.map((t) => t.id))
 }
 
+// If this fails every type is listed at every clinic, and the database refuses
+// one that is not offered there.
+async function loadTypeClinics(parsed: BookingInfo) {
+  if (parsed.clinics.length > 1) typeClinics.value = await readTypeClinics(supabase, parsed.appointment_types.map((type) => type.id))
+}
+
 // If this fails (or the database predates 20261123101508) the soonest free
 // time is offered as before, and the booking functions refuse one inside the
 // notice.
@@ -282,6 +294,7 @@ async function loadOpenRoom(parsed: BookingInfo) {
 }
 
 function onClinicChange() {
+  if (!offeredTypes.value.some((type) => type.id === appointmentTypeId.value)) appointmentTypeId.value = offeredTypes.value.length === 1 ? offeredTypes.value[0].id : ''
   teamMemberId.value = practitionerWithoutAsking()
 }
 
@@ -554,9 +567,9 @@ async function submitBooking() {
         <label class="block text-[12.5px] font-normal text-ink-700">{{ t('Appointment type', 'Tipo de cita') }}</label>
         <!-- Where some types are seen by whoever is on duty, each says who: a
              list, because a select's options are one line. -->
-        <div v-if="hasDutyTypes && info!.appointment_types.length > 0" role="radiogroup" :aria-label="t('Appointment type', 'Tipo de cita')" class="mt-1 divide-y divide-line-divider overflow-hidden rounded-ctl border border-line-control">
+        <div v-if="hasDutyTypes && offeredTypes.length > 0" role="radiogroup" :aria-label="t('Appointment type', 'Tipo de cita')" class="mt-1 divide-y divide-line-divider overflow-hidden rounded-ctl border border-line-control">
           <button
-            v-for="type in info!.appointment_types"
+            v-for="type in offeredTypes"
             :key="type.id"
             type="button"
             role="radio"
@@ -572,11 +585,11 @@ async function submitBooking() {
             </span>
           </button>
         </div>
-        <select v-else-if="info!.appointment_types.length > 0" v-model="appointmentTypeId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-[13.5px]">
-          <option v-for="type in info!.appointment_types" :key="type.id" :value="type.id">{{ type.name }} ({{ type.duration_minutes }} min)</option>
+        <select v-else-if="offeredTypes.length > 0" v-model="appointmentTypeId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-[13.5px]">
+          <option v-for="type in offeredTypes" :key="type.id" :value="type.id">{{ type.name }} ({{ type.duration_minutes }} min)</option>
         </select>
-        <p v-if="info!.appointment_types.length > 0 && appointmentType?.online_description" class="mt-1.5 whitespace-pre-line break-words text-[12.5px] text-ink-700">{{ appointmentType.online_description }}</p>
-        <p v-if="info!.appointment_types.length === 0" class="mt-1 text-[12.5px] text-ink-muted">{{ t("None of this clinic's appointments can be booked from the app.", 'Ninguna de las citas de esta clínica se puede reservar desde la app.') }}</p>
+        <p v-if="offeredTypes.length > 0 && appointmentType?.online_description" class="mt-1.5 whitespace-pre-line break-words text-[12.5px] text-ink-700">{{ appointmentType.online_description }}</p>
+        <p v-if="offeredTypes.length === 0" class="mt-1 text-[12.5px] text-ink-muted">{{ t("None of this clinic's appointments can be booked from the app.", 'Ninguna de las citas de esta clínica se puede reservar desde la app.') }}</p>
       </div>
 
       <!-- Types the clinic takes payment for when they are booked. The app

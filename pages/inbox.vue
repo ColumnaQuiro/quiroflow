@@ -7,8 +7,8 @@ import { notesBetween } from '~/utils/inboxNotes'
 import { mergePendingIntoThread, newestInConversation } from '~/utils/inboxPendingMessages'
 import { inboxMediaSendRequest, inboxTextSendRequest } from '~/utils/inboxSendRequest'
 import { CHANNEL_LABEL } from '~/composables/useGrowthConversations'
-import { inboxSnoozedNotice, setInboxSnooze, snoozeStateOf, type SnoozeRow } from '~/utils/inboxSnooze'
-import { INBOX_MARKED_UNREAD_AT, writeInboxReads } from '~/utils/inboxReads'
+import { inboxSnoozedNotice, readInboxSnoozes, setInboxSnooze, snoozeStateOf, type SnoozeRow } from '~/utils/inboxSnooze'
+import { INBOX_MARKED_UNREAD_AT, readInboxReads, writeInboxReads } from '~/utils/inboxReads'
 import { threadTailSince, mergeThreadTail } from '~/utils/inboxThreadTail'
 import { replyWindowPill, REPLY_WINDOW_MS, REPLY_WINDOW_WARN_MS } from '~/utils/inboxReplyWindow'
 import { inboxChannelName, inboxLeadWindowPill, inboxMessageWindowPill } from '~/utils/inboxListFormat'
@@ -618,13 +618,13 @@ function leadSnoozeState(c: { key: string; lastMessageAt: string }) {
 async function loadLeadState() {
   if (!hasGrowth.value || !store.accountId || !myId.value) return
   const [reads, owners, snoozes] = await Promise.all([
-    supabase.from('inbox_reads').select('conversation_key, last_read_at').eq('team_member_id', myId.value).like('conversation_key', 'lead:%'),
+    readInboxReads(supabase, myId.value, 'lead:'),
     supabase.from('inbox_assignments').select('conversation_key, team_member_id').eq('account_id', store.accountId).like('conversation_key', 'lead:%'),
-    supabase.from('inbox_snoozes').select('conversation_key, snoozed_until, created_at').eq('team_member_id', myId.value).like('conversation_key', 'lead:%'),
+    readInboxSnoozes(supabase, myId.value, 'lead:'),
   ])
-  leadReads.value = Object.fromEntries((reads.data ?? []).map((r) => [r.conversation_key, r.last_read_at]))
+  leadReads.value = reads
   leadOwners.value = Object.fromEntries((owners.data ?? []).map((r) => [r.conversation_key, r.team_member_id]))
-  leadSnoozes.value = Object.fromEntries(((snoozes.data ?? []) as (SnoozeRow & { conversation_key: string })[]).map((r) => [r.conversation_key, r]))
+  leadSnoozes.value = snoozes
 }
 watch([hasGrowth, () => store.teamMember], () => loadLeadState(), { immediate: true })
 // The endpoint calls a lead unread whenever they wrote last; read since then

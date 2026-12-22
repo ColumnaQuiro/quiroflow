@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { inboxSnoozedNotice, setInboxSnooze, snoozeStateOf, type SnoozeRow } from '../../utils/inboxSnooze'
-import { INBOX_MARKED_UNREAD_AT, writeInboxReads } from '../../utils/inboxReads'
+import { inboxSnoozedNotice, readInboxSnoozes, setInboxSnooze, snoozeStateOf, type SnoozeRow } from '../../utils/inboxSnooze'
+import { INBOX_MARKED_UNREAD_AT, readInboxReads, writeInboxReads } from '../../utils/inboxReads'
 import { inboxMessageWindowPill, inboxPreviewText } from '../../utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '../../utils/whatsappInbound'
 import { aiStateSettling, clearPatientHandover, latestHandoverReason, leadAiState, patientReplyDraftStore, type InboxAiState } from '../../utils/inboxAiState'
@@ -134,10 +134,7 @@ const readTimestamps = ref<Record<string, string>>({})
 // Read status is each person's own (inbox_reads), the same as on the web:
 // opening a conversation marks it read for me, not for the whole team.
 async function loadReadTimestamps() {
-  const { data } = await supabase.from('inbox_reads').select('conversation_key, last_read_at').eq('team_member_id', props.teamMemberId)
-  const next: Record<string, string> = {}
-  for (const r of data ?? []) next[r.conversation_key] = r.last_read_at
-  readTimestamps.value = next
+  readTimestamps.value = await readInboxReads(supabase, props.teamMemberId)
 }
 onMounted(loadReadTimestamps)
 // "Mark as unread" writes the epoch, and that holds whoever wrote last -- the
@@ -157,14 +154,14 @@ const labels = ref<LabelDef[]>([])
 // the device: out of sight until due, then a follow-up until opened.
 const snoozes = ref<Record<string, SnoozeRow>>({})
 async function loadArchivesAndLabels() {
-  const [{ data: archives }, { data: assigns }, { data: labelRows }, { data: snoozeRows }] = await Promise.all([
+  const [{ data: archives }, { data: assigns }, { data: labelRows }, snoozeRows] = await Promise.all([
     supabase.from('whatsapp_conversation_archives').select('conversation_key').eq('team_member_id', props.teamMemberId),
     supabase.from('whatsapp_conversation_labels').select('conversation_key, label_id').eq('team_member_id', props.teamMemberId),
     supabase.from('whatsapp_labels').select('id, name, color').order('name'),
-    supabase.from('inbox_snoozes').select('conversation_key, snoozed_until, created_at').eq('team_member_id', props.teamMemberId),
+    readInboxSnoozes(supabase, props.teamMemberId),
   ])
   archivedKeys.value = new Set((archives ?? []).map((a) => a.conversation_key))
-  snoozes.value = Object.fromEntries(((snoozeRows ?? []) as (SnoozeRow & { conversation_key: string })[]).map((r) => [r.conversation_key, r]))
+  snoozes.value = snoozeRows
   const byKey: Record<string, string[]> = {}
   for (const a of assigns ?? []) (byKey[a.conversation_key] ??= []).push(a.label_id)
   myLabelsByKey.value = byKey

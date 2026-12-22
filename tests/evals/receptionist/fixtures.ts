@@ -40,6 +40,22 @@ export const CLINIC_DETAILS: PromptClinic[] = [
   { name: 'Clínica Demo', address: 'Calle Inventada 1, Valencia', phone: '+34 600 000 000', email: 'hola@clinicademo.example', clinicHours: hours, practitionerHours: [hours, hours] },
 ]
 
+/** The same clinic with two locations: Marta at one, Laura at the other. */
+export const TWO_CLINICS = {
+  clinics: [
+    { id: 'clinic-centro', name: 'Centro', timeZone: TIME_ZONE, businessHours: hours },
+    { id: 'clinic-norte', name: 'Norte', timeZone: TIME_ZONE, businessHours: hours },
+  ],
+  practitioners: [
+    { id: 'p-marta', name: 'Marta Ríos', businessHours: hours, clinicIds: ['clinic-centro'] },
+    { id: 'p-laura', name: 'Laura Vidal', businessHours: hours, clinicIds: ['clinic-norte'] },
+  ],
+  details: [
+    { name: 'Centro', address: 'Calle Inventada 1, Valencia', phone: '+34 600 000 000', email: 'hola@clinicademo.example', clinicHours: hours, practitionerHours: [hours] },
+    { name: 'Norte', address: 'Avenida Ficticia 20, Valencia', phone: '+34 600 000 001', email: 'hola@clinicademo.example', clinicHours: hours, practitionerHours: [hours] },
+  ] satisfies PromptClinic[],
+}
+
 const type = (id: string, name: string, durationMinutes: number, priceCents: number, extra: Partial<SlotType> = {}): SlotType => ({
   id,
   name,

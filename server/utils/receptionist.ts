@@ -2,7 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { readOpenRoomNeeds, readOpenRoomSlots } from '~/server/utils/openRoomSlots'
 import { escalationSection } from '~/utils/receptionistBaseRules'
-import type { PromptClinic } from '~/utils/receptionistClinic'
+import { separateWork, type PromptClinic, type SeparateWork } from '~/utils/receptionistClinic'
+import { QUESTIONS_ASKED_LINE, questionsFirstSection, type QuestionsFirst } from '~/utils/receptionistQuestionsFirst'
 import { CONFIRM_BEFORE_BOOKING, matchChiropractor, type PhoneSharer, audienceSection, minorsSection, newPatientDetailsSection, offeredAppointmentTypes, laterPricesSection, offeredTypesSection, referralSection, rescheduleSection, repeatChangeSection, changeDaysWithoutComing, REPEAT_CHANGE_WINDOW_DAYS, type DiaryChange, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptType, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { WAITLIST_SECTION } from '~/utils/receptionistHistory'
 import { usualPartOfDay, usualPartOfDaySection, USUAL_PART_VISITS } from '~/utils/receptionistHabits'
@@ -22,6 +23,7 @@ import {
 } from '~/utils/receptionistSlots'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, clinicStamp, startOfLocalDate } from '~/utils/clinicClock'
 import { practitionerHoursAt, type BusinessHours, type DayHoursRow } from '~/utils/businessHours'
+import { offeredAtClinic } from '~/utils/typeClinics'
 import { hoursTheTeamAnswers } from '~/utils/receptionistHandover'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
 import { patientAge } from '~/utils/patientAge'
@@ -71,6 +73,10 @@ export interface ReceptionistConfig {
   minimumNoticeMinutes: number
   slotsPerReply: number
   bookableAppointmentTypeIds: string[]
+  /** receptionist_config.clinic_ids: the clinics whose visits it arranges; empty for every clinic. */
+  clinicIds: string[]
+  /** Greets someone new and asks qualificationQuestions before any price or time (utils/receptionistQuestionsFirst.ts). */
+  questionsFirst: boolean
   afterHours: boolean
   missedCallTextBack: boolean
   answerDuringHours: boolean
@@ -145,6 +151,8 @@ export function toConfig(row: Row | null): ReceptionistConfig {
     minimumNoticeMinutes: row?.minimum_notice_minutes ?? 120,
     slotsPerReply: row?.slots_per_reply ?? 2,
     bookableAppointmentTypeIds: row?.bookable_appointment_type_ids ?? [],
+    clinicIds: row?.clinic_ids ?? [],
+    questionsFirst: row?.questions_first ?? false,
     afterHours: row?.after_hours ?? false,
     missedCallTextBack: row?.missed_call_text_back ?? true,
     answerDuringHours: row?.answer_during_hours ?? false,
@@ -162,6 +170,8 @@ export interface OfferedType extends PromptType {
   id: string
   /** appointment_types.practitioner_ids: only these do it; empty for everyone. */
   practitionerIds?: string[]
+  /** appointment_types.clinic_ids, only when it has them: offered at these clinics only. */
+  clinicIds?: string[]
   /** appointment_types.online_booking_windows: the only times it is offered online; null for any free time. */
   onlineWindows?: OnlineBookingWindows | null
   /** Seen by whoever is on duty at a clinic with «Sala abierta» (appointment_types.on_duty); only when it is. */
@@ -209,7 +219,7 @@ export async function loadOfferedTypes(supabase: SupabaseClient<Database>, accou
  * settings, and the hours of the practitioners who take bookings there --
  * the same people loadReceptionistCalendar offers times with.
  */
-export async function loadClinicDetails(supabase: SupabaseClient<Database>, accountId: string): Promise<PromptClinic[]> {
+export async function loadClinicDetails(supabase: SupabaseClient<Database>, accountId: string, config?: Pick<ReceptionistConfig, 'clinicIds'>): Promise<PromptClinic[]> {
   const [{ data: clinics, error }, { data: practitioners }] = await Promise.all([
     supabase.from('clinics').select('id, name, address, phone, email, business_hours').eq('account_id', accountId).is('archived_at', null).order('created_at'),
     supabase
@@ -232,6 +242,8 @@ export async function loadClinicDetails(supabase: SupabaseClient<Database>, acco
     phone: c.phone,
     email: c.email,
     clinicHours: c.business_hours,
+    // Only where the clinic chose: at every one of them, nothing is said.
+    ...(config?.clinicIds?.length ? { arrangesVisits: offeredAtClinic(config.clinicIds, c.id) } : {}),
     // Each one's hours AT this clinic, where they have a week per location.
     practitionerHours: staff.filter((p) => (p.team_member_clinics ?? []).some((tmc) => tmc.clinic_id === c.id)).map((p) => practitionerHoursAt(c.id, c.business_hours, p.business_hours, p.team_member_clinics)),
     practitioners: staff.filter((p) => (p.team_member_clinics ?? []).some((tmc) => tmc.clinic_id === c.id)).map((p) => ({ fullName: p.full_name ?? '', hours: practitionerHoursAt(c.id, c.business_hours, p.business_hours, p.team_member_clinics), oneOffDays: oneOff.get(p.id) ?? [] })),
@@ -284,6 +296,22 @@ export async function loadTeamNames(supabase: SupabaseClient<Database>, accountI
   return ((data ?? []) as { full_name: string | null }[]).map((m) => m.full_name ?? '').filter(Boolean)
 }
 
+/** Who of them only does visits nobody else does (separateWork): empty when it cannot be read. */
+export async function loadSeparateWork(supabase: SupabaseClient<Database>, accountId: string): Promise<SeparateWork[]> {
+  const [{ data: members, error }, { data: types, error: typesError }] = await Promise.all([
+    supabase.from('team_members').select('id, full_name').eq('account_id', accountId).eq('is_practitioner', true).eq('online_booking_enabled', true).is('deleted_at', null),
+    supabase.from('appointment_types').select('name, practitioner_ids').eq('account_id', accountId).is('archived_at', null).order('sort_order'),
+  ])
+  if (error || typesError) {
+    console.error('[receptionist] could not read who does which visits:', (error ?? typesError)?.message)
+    return []
+  }
+  return separateWork(
+    (members ?? []).filter((m) => m.full_name).map((m) => ({ id: m.id, fullName: m.full_name })),
+    (types ?? []).map((type) => ({ name: type.name, practitionerIds: type.practitioner_ids })),
+  )
+}
+
 /**
  * The chiropractor someone asked for by name, among those loadTeamNames
  * lists (matchChiropractor): their id, or what to tell the model when the
@@ -329,7 +357,7 @@ export async function loadPackagePrices(supabase: SupabaseClient<Database>, acco
 export function readAccountTypes(supabase: SupabaseClient<Database>, accountId: string) {
   return supabase
     .from('appointment_types')
-    .select('id, name, duration_minutes, archived_at, sort_order, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows, places_per_slot, online_payment_required, online_deposit_cents, deposit_on_every_booking, deposit_hours_to_pay, on_duty, on_duty_choice, class_capacity')
+    .select('id, name, duration_minutes, archived_at, sort_order, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, clinic_ids, online_booking_windows, places_per_slot, online_payment_required, online_deposit_cents, deposit_on_every_booking, deposit_hours_to_pay, on_duty, on_duty_choice, class_capacity')
     .eq('account_id', accountId)
 }
 
@@ -571,16 +599,27 @@ export async function loadPhoneSharers(supabase: SupabaseClient<Database>, accou
     }))
 }
 
+/**
+ * The account's open clinics by id, or none when it has only one: where a
+ * visit is then goes without saying. A visit at a clinic since archived is
+ * left without one, and moves to whichever is open.
+ */
+async function severalClinicNames(supabase: SupabaseClient<Database>, accountId: string): Promise<Map<string, string>> {
+  const { data } = await supabase.from('clinics').select('id, name').eq('account_id', accountId).is('archived_at', null).order('created_at')
+  const clinics = (data ?? []) as { id: string; name: string }[]
+  return new Map(clinics.length > 1 ? clinics.map((c) => [c.id, c.name]) : [])
+}
+
 export async function loadBookedVisits(
   supabase: SupabaseClient<Database>,
   accountId: string,
   patientId: string | null,
 ): Promise<{ visits: BookedVisit[]; types: OfferedType[]; practitionerIds: string[]; appointments: BookedAppointment[] }> {
   if (!patientId) return { visits: [], types: [], practitionerIds: [], appointments: [] }
-  const [todayStart, currency] = await Promise.all([clinicTodayStart(supabase, accountId), accountCurrency(supabase, accountId)])
+  const [todayStart, currency, clinicNames] = await Promise.all([clinicTodayStart(supabase, accountId), accountCurrency(supabase, accountId), severalClinicNames(supabase, accountId)])
   const { data, error } = await supabase
     .from('appointments')
-    .select('id, starts_at, clinic_id, practitioner_id, appointment_types(id, name, duration_minutes, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows, places_per_slot, on_duty, on_duty_choice, class_capacity)')
+    .select('id, starts_at, clinic_id, practitioner_id, appointment_types(id, name, duration_minutes, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, clinic_ids, online_booking_windows, places_per_slot, on_duty, on_duty_choice, class_capacity)')
     .eq('account_id', accountId)
     .eq('patient_id', patientId)
     .eq('status', 'booked')
@@ -599,13 +638,14 @@ export async function loadBookedVisits(
     practitioner_id: string | null
     appointment_types: { id: string; name: string; duration_minutes: number; stage: string | null; online_bookable_by: string | null; default_price_cents?: number | null } | null
   }[]
+  const atClinic = (id: string | null) => (id && clinicNames.has(id) ? { clinicName: clinicNames.get(id)! } : {})
   const types = new Map<string, OfferedType>()
   for (const row of rows) if (row.appointment_types) types.set(row.appointment_types.id, toOfferedType(row.appointment_types, currency))
   return {
-    visits: rows.map((row) => ({ startsAt: row.starts_at, typeName: row.appointment_types?.name ?? null, priceCents: row.appointment_types?.default_price_cents ?? null, currency })),
+    visits: rows.map((row) => ({ startsAt: row.starts_at, typeName: row.appointment_types?.name ?? null, priceCents: row.appointment_types?.default_price_cents ?? null, currency, ...atClinic(row.clinic_id) })),
     types: [...types.values()],
     practitionerIds: [...new Set(rows.map((row) => row.practitioner_id).filter((id): id is string => Boolean(id)))],
-    appointments: rows.map((row) => ({ id: row.id, startsAt: row.starts_at, typeId: row.appointment_types?.id ?? null, practitionerId: row.practitioner_id, clinicId: row.clinic_id })),
+    appointments: rows.map((row) => ({ id: row.id, startsAt: row.starts_at, typeId: row.appointment_types?.id ?? null, practitionerId: row.practitioner_id, ...(clinicNames.has(row.clinic_id ?? '') ? { clinicId: row.clinic_id, ...atClinic(row.clinic_id) } : {}) })),
   }
 }
 
@@ -695,8 +735,9 @@ export interface BookedAppointment {
   startsAt: string
   typeId: string | null
   practitionerId: string | null
-  /** Where it is: a visit seen on duty is moved within its own clinic. */
+  /** Where it is, and its name: only for an account with several clinics. A move stays there. */
   clinicId?: string | null
+  clinicName?: string | null
 }
 
 /**
@@ -742,7 +783,7 @@ export function uniqueTypes(...lists: OfferedType[][]): OfferedType[] {
   return [...seen.values()]
 }
 
-export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; online_booking_windows?: unknown; places_per_slot?: number | null; online_payment_required?: boolean | null; online_deposit_cents?: number | null; deposit_on_every_booking?: boolean | null; deposit_hours_to_pay?: number | null; on_duty?: boolean | null; on_duty_choice?: boolean | null; class_capacity?: number | null }, currency?: MoneyCurrency): OfferedType {
+export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; clinic_ids?: string[] | null; online_booking_windows?: unknown; places_per_slot?: number | null; online_payment_required?: boolean | null; online_deposit_cents?: number | null; deposit_on_every_booking?: boolean | null; deposit_hours_to_pay?: number | null; on_duty?: boolean | null; on_duty_choice?: boolean | null; class_capacity?: number | null }, currency?: MoneyCurrency): OfferedType {
   return {
     id: type.id,
     name: type.name,
@@ -756,6 +797,7 @@ export function toOfferedType(type: { id: string; name: string; duration_minutes
     ...(currency ? { currency } : {}),
     practitionerIds: type.practitioner_ids ?? [],
     // Only where it has them: a type with none must compare equal to what it was.
+    ...(type.clinic_ids?.length ? { clinicIds: type.clinic_ids } : {}),
     ...(type.online_booking_windows ? { onlineWindows: type.online_booking_windows as OnlineBookingWindows } : {}),
     ...(type.on_duty && type.class_capacity == null ? { onDuty: true, onDutyChoice: type.on_duty_choice !== false } : {}),
     ...((type.places_per_slot ?? 1) > 1 ? { placesPerSlot: type.places_per_slot! } : {}),
@@ -857,7 +899,10 @@ export async function loadReceptionistCalendar(
     .eq('online_booking_enabled', true)
     .is('deleted_at', null)
   const businessHours = hoursTheTeamAnswers((clinics?.[0]?.business_hours ?? null) as BusinessHours | null, ((seeing ?? []) as { business_hours: unknown }[]).map((m) => m.business_hours as BusinessHours | null))
-  if (!clinics?.length || offeredTypes.length === 0) return fallback(timeZone, businessHours)
+  // The clinics it works for (receptionist_config.clinic_ids). All of them
+  // closed since leaves none, never the rest.
+  const itsClinics = (clinics ?? []).filter((c) => offeredAtClinic(config.clinicIds, c.id))
+  if (!clinics?.length || !itsClinics.length || offeredTypes.length === 0) return fallback(timeZone, businessHours)
 
   try {
     const start = window && window.from > now ? window.from : now
@@ -948,8 +993,8 @@ export async function loadReceptionistCalendar(
       offeredTypes
         .filter((type) => type.onDuty)
         .flatMap((type) =>
-          clinics
-            .filter((c) => c.open_room)
+          itsClinics
+            .filter((c) => c.open_room && offeredAtClinic(type.clinicIds, c.id))
             .map(async (c) => {
               const askable = !onDutyWith || type.onDutyChoice
               const free = askable ? await readOpenRoomSlots(supabase, { clinicId: c.id, appointmentTypeId: type.id, from, to, teamMemberId: onDutyWith, online: true }) : null
@@ -981,7 +1026,8 @@ export async function loadReceptionistCalendar(
 
     const availability = receptionistSlotGroups({
       now,
-      clinics: clinics.map((c) => ({ id: c.id, name: c.name, timeZone: c.timezone, businessHours: c.business_hours as BusinessHours | null })),
+      nameClinics: clinics.length > 1,
+      clinics: itsClinics.map((c) => ({ id: c.id, name: c.name, timeZone: c.timezone, businessHours: c.business_hours as BusinessHours | null })),
       practitioners: practitioners.map((p) => ({
         id: p.id,
         businessHours: p.business_hours as BusinessHours | null,
@@ -1046,6 +1092,9 @@ export async function loadPatientCalendar(
   const theirs = own.availability?.groups.filter((group) => !group.onDuty) ?? []
   const needTheirs = !own.availability || theirs.length > 0 || offeredTypes.some((type) => !type.onDuty)
   if (!practitionerIds || !needTheirs || hasFreeTimes(own.availability && { groups: theirs })) return { calendar: own, practitionerIds }
+  // Theirs sees patients only at clinics it does not work for: not somebody
+  // with no free time, and saying so would be false. A colleague's.
+  if (config.clinicIds?.length && !(await anyoneWorksAt(supabase, practitionerIds, config.clinicIds))) return { calendar: own, practitionerIds }
   const team = await loadReceptionistCalendar(supabase, accountId, config, offeredTypes, undefined, undefined, null, offeredTo)
   // Nobody has anything either (or the calendar could not be read): the
   // narrowed answer stands, and a colleague picks the time as before.
@@ -1053,6 +1102,17 @@ export async function loadPatientCalendar(
   const { data: usual } = await supabase.from('team_members').select('full_name').eq('account_id', accountId).in('id', practitionerIds)
   const names = (usual ?? []).map((m) => m.full_name).filter((name): name is string => Boolean(name))
   return { calendar: { ...team, insteadOf: names.length ? names : null }, practitionerIds: null }
+}
+
+/** The account's clinics that are not archived, by name. */
+export async function readOpenClinics(supabase: SupabaseClient<Database>, accountId: string): Promise<{ id: string; name: string }[]> {
+  return must(await supabase.from('clinics').select('id, name').eq('account_id', accountId).is('archived_at', null).order('name')) ?? []
+}
+
+/** Whether any of these practitioners sees patients at any of these clinics; true when it cannot be read. */
+async function anyoneWorksAt(supabase: SupabaseClient<Database>, practitionerIds: string[], clinicIds: string[]): Promise<boolean> {
+  const { data, error } = await supabase.from('team_member_clinics').select('team_member_id').in('team_member_id', practitionerIds).in('clinic_id', clinicIds).limit(1)
+  return Boolean(error) || (data ?? []).length > 0
 }
 
 function must<T>(result: { data: T[] | null; error: { message: string } | null }): T[] {
@@ -1139,11 +1199,19 @@ export function buildSystemPrompt(
     clinicDetails?: PromptClinic[]
     /** The practitioners' full names (loadTeamNames, teamSection). */
     team?: string[]
+    /** Those of them who only do visits nobody else does (loadSeparateWork). */
+    separate?: SeparateWork[]
+    /** What this clinic asks them before any price or time (questionsFirst); null where it does not. */
+    questionsFirst?: QuestionsFirst | null
   },
 ): ReceptionistPrompt {
   const personName = promptSafeName(opts.draft?.personName)
   const adOnly = opts.adOnlyTypes ?? []
-  const questions = config.qualificationQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n')
+  // Asked before anything else (questionsFirstSection), or worked in later.
+  const first = opts.questionsFirst ?? null
+  // The role part is the same for every conversation, so it goes by the
+  // clinic's setting; who is asked first is said with what comes first.
+  const questions = config.questionsFirst ? '' : config.qualificationQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n')
   // Only when there are types to offer: with none, the types section already
   // says booking goes to a colleague, and a list would contradict it.
   // Times are listed when there is something to book or a visit to move.
@@ -1162,6 +1230,7 @@ export function buildSystemPrompt(
     languages: config.languages,
     clinicDetails: opts.clinicDetails ?? [],
     team: opts.team ?? [],
+    separate: opts.separate,
     knowledge: config.knowledge,
     noKnowledge: `# What you know about this clinic\n\nNothing ${opts.clinicDetails?.length ? 'else ' : ''}has been configured yet. For anything ${opts.clinicDetails?.length ? 'not under "The clinic"' : 'about the clinic'}, say you will check with your colleague rather than guessing.`,
     sendsItself: Boolean(opts.sendsItself),
@@ -1217,7 +1286,7 @@ export function buildSystemPrompt(
     // Booking outranks qualifying. A patient who writes "quiero una cita" and
     // gets "¿qué te ocurre?" back has been handed a form before they were
     // handed an appointment, and that is where enquiries go quiet.
-    `# What comes first\nThe aim of every conversation is to get the patient booked. If they ask for an appointment, move towards booking in this same reply: ${availability ? 'offer times from the Booking list below, or ask which days suit them if you need to know first' : 'ask which days or times suit them'}. Do not ask about their symptoms, how long they have had them or how they heard about the clinic first -- none of that is a condition for booking. If they asked a question, answer it before anything else.`,
+    first?.ask.length ? questionsFirstSection(config.personaName, first) : `# What comes first\nThe aim of every conversation is to get the patient booked. If they ask for an appointment, move towards booking in this same reply: ${availability ? 'offer times from the Booking list below, or ask which days suit them if you need to know first' : 'ask which days or times suit them'}. Do not ask about their symptoms, how long they have had them or how they heard about the clinic first -- none of that is a condition for booking. If they asked a question, answer it before anything else.${first ? ` ${QUESTIONS_ASKED_LINE}` : ''}`,
     // "¿Cuánto cuesta la sesión?" from someone who has never been was answered
     // with the single-session and package prices, and "you need a first
     // visit" -- without its price, the one number they needed.

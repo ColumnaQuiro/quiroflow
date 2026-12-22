@@ -3,6 +3,7 @@ import { clinicDateOf, nextDate, wallClockToUtc } from '~/utils/clinicClock'
 import { readOpenRoomNeeds, readOpenRoomSlots } from '~/server/utils/openRoomSlots'
 import { ApiError, badRequest } from '~/server/utils/publicApi'
 import { assertBelongsToAccount } from '~/server/utils/publicApiHandlers'
+import { assertTypeOfferedAt } from '~/server/utils/publicApiAppointments'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 
@@ -46,6 +47,8 @@ export async function computeAvailability(supabase: SupabaseClient<Database>, ac
   // Not an archived type: availability is asked for in order to book, and an
   // archived type is not offered for booking anywhere else either.
   const appointmentType = await assertBelongsToAccount(supabase, 'appointment_types', appointmentTypeId, accountId, 'appointment_type_id', { archived_at: null })
+  // Not offered there (appointment_types.clinic_ids): said, not an empty list.
+  assertTypeOfferedAt(appointmentType, clinicId)
   const timezone = (clinic.timezone as string) || 'Europe/Madrid'
 
   // Practitioners considered: those who work at THIS clinic (Settings ->

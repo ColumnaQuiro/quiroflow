@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ImportJobStepResult, PracticeHubLocationResult } from '~/utils/importJobReport'
+import type { PracticeHubLocationResult } from '~/utils/importJobReport'
 
 // «Sedes de PracticeHub»: which clinic each PracticeHub location's
 // appointments go into (utils/practicehubImport/locations.ts), for a clinic
@@ -28,17 +28,7 @@ const choice = reactive<Record<string, string>>({})
 
 async function load() {
   if (!store.accountId) return
-  const { data } = await supabase
-    .from('import_jobs')
-    .select('results')
-    .eq('account_id', store.accountId)
-    .eq('source', 'practicehub')
-    .filter('results', 'cs', JSON.stringify([{ step: 'appointments' }]))
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  const results = ((data?.results ?? []) as unknown as ImportJobStepResult[])
-  const found = results.find((r) => r.step === 'appointments')?.locations ?? []
+  const found = await readPracticeHubLocations(supabase, store.accountId)
   locations.value = found
   for (const key of Object.keys(choice)) delete choice[key]
   for (const l of found) choice[l.id] = l.clinicId

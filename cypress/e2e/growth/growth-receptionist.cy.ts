@@ -565,6 +565,11 @@ describe('Growth AI receptionist', () => {
       cy.reload()
       cy.get('[data-test="qualification-question"]').first().should('contain', 'Since when?')
       cy.get('[data-test="qualification-question"]').last().should('contain', 'What brings you in?')
+
+      // Off until the clinic asks for it: then they come before prices and times.
+      cy.get('[data-test="questions-first"]').should('have.attr', 'aria-checked', 'false').click()
+      cy.get('[data-test="questions-first"]').should('have.attr', 'aria-checked', 'true').and('not.be.disabled')
+      apiRequest({ url: '/api/growth/receptionist/config' }).its('body.config.questionsFirst').should('eq', true)
     })
 
     it('takes an escalation rule, needs both halves of it, and lets it be edited', () => {

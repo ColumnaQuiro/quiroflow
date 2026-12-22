@@ -45,6 +45,20 @@ export function normalizeHours(hours: BusinessHours | null | undefined): Busines
   return out
 }
 
+/**
+ * "13:00" for a range that starts at 01:00, or null when the start is one a
+ * clinic could mean. A browser in English shows a time field in twelve hours,
+ * and typing 13 into it gives 1 AM: a practitioner's afternoon was saved as
+ * 01:00-16:00, which is a valid range and so passed every check, and visits
+ * would have been offered from one in the morning (22 Dec 2026).
+ */
+export function afternoonStart(range: [string, string]): string | null {
+  const start = /^0([1-5]):([0-5]\d)$/.exec(range[0])
+  if (!start || !/^\d{2}:\d{2}$/.test(range[1])) return null
+  const later = `${Number(start[1]) + 12}:${start[2]}`
+  return minutes(later) < minutes(range[1]) ? later : null
+}
+
 export type HoursProblem = 'incomplete' | 'backwards' | 'overlap'
 
 /** What is wrong with each day, if anything. An empty object means it can be saved. */

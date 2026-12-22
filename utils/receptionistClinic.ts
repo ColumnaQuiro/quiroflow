@@ -15,6 +15,8 @@ export interface PromptClinic {
   email: string | null
   /** clinics.business_hours: what applies to a practitioner with no hours of their own. */
   clinicHours: BusinessHours | null
+  /** Whether the receptionist arranges visits there (receptionist_config.clinic_ids); absent when it does at every clinic. */
+  arrangesVisits?: boolean
   /** The hours of each practitioner who takes bookings there (team_members.business_hours). */
   practitionerHours: (BusinessHours | null)[]
   /**
@@ -129,8 +131,17 @@ export function clinicDetailsSection(clinics: PromptClinic[]): string {
   return [
     `# The clinic${clinics.length > 1 ? `\nIt has ${clinics.length} locations.` : ''}`,
     ...blocks,
+    whereItArrangesVisits(clinics),
     `This comes from the clinic's own settings: give it when they ask where the clinic is, how to reach it or when it is open, and it wins over anything the clinic knowledge says about the same thing. The times you offer for a visit still come only from the Booking list or find_free_times.`,
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
+}
+
+/** At which clinics it offers, books, moves and cancels visits, when it is not all of them. */
+function whereItArrangesVisits(clinics: PromptClinic[]): string {
+  const others = clinics.filter((clinic) => clinic.arrangesVisits === false)
+  if (!others.length) return ''
+  const its = clinics.filter((clinic) => clinic.arrangesVisits !== false)
+  return `You arrange visits ${its.length ? `only at ${joinWords(its.map((clinic) => clinic.name))}` : 'at none of these clinics'}. At ${joinWords(others.map((clinic) => clinic.name))} your colleagues do: answer questions about ${others.length === 1 ? 'it' : 'them'} from what is written here, but if someone wants to book, move or cancel a visit there, do not offer times -- hand them over to a colleague, saying which clinic.`
 }
 
 /**
@@ -147,6 +158,31 @@ export function teamCallNames(fullNames: string[]): Map<string, string> {
   return new Map(names.map((name) => [name, count.get(first(name))! > 1 ? name : first(name)]))
 }
 
+/** Someone who takes bookings for visits none of the others does, and which. */
+export interface SeparateWork {
+  fullName: string
+  types: string[]
+}
+
+/**
+ * Who does only visits nobody else does, from the types' own practitioners:
+ * a trainer beside the chiropractors, listed with them until now and so
+ * called one (22 Dec 2026). Nothing on a team member says their profession,
+ * so what they do is given to the model rather than a label.
+ *
+ * None when nobody shares a visit: a clinic where each chiropractor has
+ * their own types ("Ajuste Ana", "Ajuste Bea") says nothing by it.
+ */
+export function separateWork(members: { id: string; fullName: string }[], types: { name: string; practitionerIds: string[] | null }[]): SeparateWork[] {
+  const ids = new Set(members.map((m) => m.id))
+  const doneBy = types.map((type) => ({ name: type.name, by: (type.practitionerIds ?? []).filter((id) => ids.has(id)) })).filter((type) => type.by.length)
+  if (!doneBy.some((type) => type.by.length > 1)) return []
+  return members.flatMap((m) => {
+    const theirs = doneBy.filter((type) => type.by.includes(m.id))
+    return theirs.length && theirs.every((type) => type.by.length === 1) ? [{ fullName: m.fullName, types: theirs.map((type) => type.name) }] : []
+  })
+}
+
 /**
  * The practitioners who see patients, by the name the receptionist calls them.
  *
@@ -155,12 +191,18 @@ export function teamCallNames(fullNames: string[]): Map<string, string> {
  * a colleague's name. Without the list it could not answer "¿tenéis chico y
  * chica?" (31 Oct 2026), and wrote "mi compañera" for whoever was next.
  */
-export function teamSection(fullNames: string[]): string {
-  const names = [...new Set(teamCallNames(fullNames).values())]
+export function teamSection(fullNames: string[], separate: SeparateWork[] = []): string {
+  const called = teamCallNames(fullNames)
+  const apart = separate.filter((s) => called.has(s.fullName.replace(/\s+/g, ' ').trim()))
+  const apartNames = new Set(apart.map((s) => s.fullName.replace(/\s+/g, ' ').trim()))
+  const names = [...new Set([...called].filter(([full]) => !apartNames.has(full)).map(([, name]) => name))]
   if (!names.length) return ''
   return [
     '# The team',
     `The chiropractors who see patients: ${names.join(', ')}.`,
+    apart.length
+      ? `Others with a diary of their own, for visits nobody else does: ${apart.map((s) => `${called.get(s.fullName.replace(/\s+/g, ' ').trim())} (${s.types.join(', ')})`).join('; ')}. Say what each of them does as the clinic knowledge or those visits put it (a trainer, a physiotherapist). Unless that says they are a chiropractor, never call them one, never count them when asked about the chiropractors, and never offer them for a chiropractic visit.`
+      : '',
     'Work out from each name whether that person is a woman or a man, and make every word about them agree in Spanish: "mi compañera Marta, la quiropráctica", "mi compañero Óscar, el quiropráctico". When they ask who sees patients, or whether there is a man or a woman, answer from this list. Call each of them only by the name given here, never with a surname. A name that could be either is used without a gendered word.',
-  ].join('\n')
+  ].filter(Boolean).join('\n')
 }

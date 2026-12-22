@@ -1,7 +1,7 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import { receptionistIncludedBy, requireReceptionist } from '~/server/utils/requireGrowth'
 import { loadReceptionistActivity } from '~/server/utils/receptionistActivity'
-import { loadReceptionistConfig, loadTypeChoices } from '~/server/utils/receptionist'
+import { loadReceptionistConfig, loadTypeChoices, readOpenClinics } from '~/server/utils/receptionist'
 import { repliesThisMonth, trialAllowance } from '~/server/utils/receptionistUsage'
 
 export default defineEventHandler(async (event) => {
@@ -38,8 +38,10 @@ export default defineEventHandler(async (event) => {
   // server/api tips Nitro's typed route map into TS2589 ("excessively
   // deep") in an unrelated $fetch call, as it did for #791.
   const activityRead = loadReceptionistActivity(service, accountId)
+  // Where it can work, for the switches of an account with several clinics.
+  const clinicsRead = readOpenClinics(supabase, accountId)
   // The first failure is thrown, as it was; Promise.all handles the rest.
-  const [config, account, typeChoices, replies, trial, activity] = await Promise.all([configRead, accountRead, typesRead, repliesRead, trialRead, activityRead])
+  const [config, account, typeChoices, replies, trial, activity, clinics] = await Promise.all([configRead, accountRead, typesRead, repliesRead, trialRead, activityRead, clinicsRead])
 
   const whatsappReady = Boolean(account?.whatsapp_phone_number_id && account?.whatsapp_access_token)
   // Receiving needs only the account id -- the webhook is shared with
@@ -53,6 +55,7 @@ export default defineEventHandler(async (event) => {
   return {
     config,
     ...typeChoices,
+    clinics,
     channels: [
       {
         key: 'whatsapp',

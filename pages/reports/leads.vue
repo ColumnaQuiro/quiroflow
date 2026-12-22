@@ -152,7 +152,7 @@ async function load() {
     const [now, then, spend, account, metaA, metaB] = await Promise.all([
       loadLeads(range.value),
       compare.value === 'previous' ? loadLeads(before.value) : Promise.resolve([]),
-      supabase.from('channel_spend').select('channel, amount_cents, period_month'),
+      readChannelSpend(supabase),
       supabase.from('accounts').select('lead_default_value_cents').eq('id', store.accountId).maybeSingle(),
       loadMeta(range.value),
       compare.value === 'previous' ? loadMeta(before.value) : Promise.resolve({ rows: null, problem: null }),
@@ -167,11 +167,10 @@ async function load() {
               clinics.value = data ?? []
             }),
     ])
-    if (spend.error) throw spend.error
     if (mine !== run) return
     current.value = now
     previous.value = then
-    monthlySpend.value = (spend.data ?? []) as SpendRow[]
+    monthlySpend.value = spend
     defaultValueCents.value = (account.data as { lead_default_value_cents: number | null } | null)?.lead_default_value_cents ?? null
     metaNow.value = metaA.rows
     metaBefore.value = metaB.rows

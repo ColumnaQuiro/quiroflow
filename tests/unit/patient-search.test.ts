@@ -9,9 +9,23 @@ interface Read { filter: string; limit: number; eq: [string, string][]; order: s
 let reads: Read[] = []
 // How long each read takes, and what it finds, by the first typed word.
 let answers: Record<string, { ms: number; rows: Row[] }> = {}
+let matching: { filters: unknown; limit: number }[] = []
 
 function fakeClient() {
   return {
+    // patients_matching, the search by any field.
+    rpc: (name: string, args: { p_filters: unknown }) => {
+      expect(name).toBe('patients_matching')
+      const builder = {
+        select: () => builder,
+        order: () => builder,
+        limit(n: number) {
+          matching.push({ filters: args.p_filters, limit: n })
+          return Promise.resolve({ data: [{ id: 'p', first_name: 'Ana', last_name: null }], error: null })
+        },
+      }
+      return builder
+    },
     from: () => ({
       select: () => {
         const read: Read = { filter: '', limit: 0, eq: [], order: null }
@@ -42,6 +56,7 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.useFakeTimers()
   reads = []
+  matching = []
   answers = {}
 })
 afterEach(() => vi.useRealTimers())
@@ -113,6 +128,16 @@ describe('usePatientSearch', () => {
     await nextTick()
     await vi.advanceTimersByTimeAsync(500)
     expect(reads).toHaveLength(1)
+  })
+
+  it('finds a phone number through patients_matching when any field counts', async () => {
+    const { query, results } = setup({ anyField: true, activeOnly: true })
+    query.value = ' 612 34 56 78 '
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(matching).toEqual([{ filters: { q: '612 34 56 78', status: 'active', clinic: 'all' }, limit: 8 }])
+    expect(reads).toHaveLength(0)
+    expect(results.value.map((r) => r.id)).toEqual(['p'])
   })
 
   it('stops waiting when its scope is disposed', async () => {

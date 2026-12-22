@@ -13,7 +13,8 @@
 // - the number in patient_contact_numbers, a typed "+44…" winning over the
 //   country, and checked before anything is written.
 const props = defineProps<{
-  /** What was typed into the search: split into first name and surname. */
+  /** What was typed into the search: a phone number goes to the phone,
+   *  anything else is split into first name and surname. */
   initialName?: string
   /** Becomes their default practitioner (the visit's, when booking). */
   practitionerId?: string | null
@@ -26,11 +27,13 @@ const t = useT()
 const { phoneProblem } = usePhoneValidation()
 const { context } = usePractitionerContext()
 
-const words = (props.initialName ?? '').trim().split(/\s+/).filter(Boolean)
+const typed = (props.initialName ?? '').trim()
+const typedPhone = /^[+\d][\d\s().-]{5,}$/.test(typed) ? typed : ''
+const words = (typedPhone ? '' : typed).split(/\s+/).filter(Boolean)
 const capital = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : '')
 const firstName = ref(capital(words[0] ?? ''))
 const lastName = ref(words.slice(1).map(capital).join(' '))
-const phone = ref('')
+const phone = ref(typedPhone)
 const email = ref('')
 const dateOfBirth = ref('')
 const birthDateCheck = computed(() => birthDateToCheck(dateOfBirth.value))

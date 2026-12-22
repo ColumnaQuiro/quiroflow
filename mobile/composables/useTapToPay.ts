@@ -255,7 +255,8 @@ export function useCheckoutTapToPay(co: ReturnType<typeof useVisitCheckout>, opt
     await co.finishCardTaken()
     return !co.error.value
   }
-  // Apple's name for it on iPhone is a condition of the entitlement.
-  const label = computed(() => (onIphone() ? t('Tap to Pay on iPhone', 'Tap to Pay en el iPhone') : t('Tap to Pay on this phone', 'Tap to Pay en este teléfono')))
+  // Apple's name for it on iPhone is a condition of the entitlement, in its
+  // own wording per language (Tap to Pay on iPhone App Requirements, v1.8).
+  const label = computed(() => (onIphone() ? t('Tap to Pay on iPhone', 'Tap to Pay en iPhone') : t('Tap to Pay on this phone', 'Tap to Pay en este teléfono')))
   return { offered, chosen, label, methodPicked, pickMoneyMethod, pickTap, status, chargeByTap, waiting: computed(() => tap.step.value === 'waiting'), cancel: tap.cancel, error: tap.error }
 }

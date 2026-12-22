@@ -52,6 +52,8 @@ const props = defineProps<{
   todayOpen: boolean
   todayLabel: string
   settingsOpen: boolean
+  /** What the print icon prints ("Imprimir el día"), or null where there is nothing to print (a month). */
+  printLabel: string | null
 }>()
 const emit = defineEmits<{
   step: [dir: -1 | 1]
@@ -63,6 +65,7 @@ const emit = defineEmits<{
   'toggle-cash': []
   'toggle-today': []
   'open-settings': []
+  print: []
   'block-time': []
   absence: []
   'new-class': []
@@ -325,6 +328,21 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
       @click="emit('toggle-today')"
     >
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg>
+    </button>
+
+    <!-- Print what is on screen (canvas XtMqJBHB, 21 Dec 2026): the day as
+         a sheet per practitioner, the week as one sheet. An icon like its
+         neighbours, borderless until hovered. -->
+    <button
+      v-if="printLabel"
+      type="button"
+      data-cy="calendar-print-button"
+      :aria-label="printLabel"
+      :title="printLabel"
+      class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
+      @click="fromToolbarMenu(() => emit('print'))"
+    >
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v6H7z" /></svg>
     </button>
 
     <button

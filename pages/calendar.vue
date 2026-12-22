@@ -30,7 +30,10 @@ import type { ShowKey } from '~/components/calendar/SettingsPanel.vue'
 import type { FlowRow } from '~/components/calendar/FlowTracker.vue'
 import { isRouteAllowed } from '~/utils/routePermissions'
 import type { Database } from '~/types/database.types'
-import { CALENDAR_ALL_PRACTITIONERS, CALENDAR_APPOINTMENT_SELECT, CALENDAR_UNASSIGNED_PRACTITIONER, calendarRangeBounds, useCalendarRange, type CalendarAvailabilityBlock, type LoadedRange } from '~/composables/useCalendarRange'
+import { CALENDAR_ALL_PRACTITIONERS, CALENDAR_APPOINTMENT_SELECT, CALENDAR_UNASSIGNED_PRACTITIONER, calendarRangeBounds, practitionerScope, useCalendarRange, type CalendarAvailabilityBlock, type LoadedRange } from '~/composables/useCalendarRange'
+import { printPeople, printShortName, type PrintPerson, type PrintVisit } from '~/utils/calendarPrint'
+import { patientAge } from '~/utils/patientAge'
+import { fetchByIds } from '~/composables/useFetchAllRows'
 
 const DEFAULT_START_HOUR = 8
 
@@ -3902,6 +3905,110 @@ const rangeIncludesToday = computed(() => {
   return visibleWeekDays.value.some((d) => isSameDay(d, n))
 })
 
+// --- Printing (canvas XtMqJBHB, sheets A and E, 21 Dec 2026) ---
+// The toolbar's print icon, or Ctrl+P, prints what is on screen under the same
+// clinic and practitioner: a day as a sheet per practitioner (A), a week as
+// one sheet with a row per practitioner (E). A month has no sheet, and the
+// phone has no toolbar. PrintCalendarSheets (components/print) is mounted only while printing,
+// from what this page has already read: no request of its own.
+const printMode = computed<'day' | 'week' | null>(() => {
+  if (isPhone.value) return null
+  if (viewMode.value === 'day') return 'day'
+  return viewMode.value === 'month' ? null : 'week'
+})
+const printLabel = computed(() => {
+  if (printMode.value === 'day') return t('Print the day', 'Imprimir el día')
+  if (printMode.value === 'week') return t('Print the week', 'Imprimir la semana')
+  return null
+})
+const printing = ref(false)
+const printDays = computed(() => (printMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value))
+function toPrintVisit(a: AppointmentRow): PrintVisit {
+  const bono = bonoForVisit(visitPaymentById.value[a.id] ?? { kind: 'none' }, packagesByPatient.value[a.patient_id])
+  return {
+    id: a.id,
+    startsAt: a.starts_at,
+    endsAt: a.ends_at,
+    practitionerId: a.practitioner_id,
+    practitionerName: a.team_members?.full_name ?? null,
+    patientName: fullNameOf(a.patients),
+    shortName: printShortName(a.patients?.first_name, a.patients?.last_name),
+    typeName: a.appointment_types?.name ?? null,
+    typeColor: a.appointment_types?.color ?? null,
+    note: a.note?.trim() || null,
+    patientNote: a.patients?.sticky_note?.trim() || null,
+    age: patientAge(a.patients?.date_of_birth, printDays.value[0]),
+    phone: printPhones.value[a.patient_id] ?? null,
+    bono: bono ? { packageName: bono.packageName, remaining: bono.remaining, total: bono.total, choices: bono.choices } : null,
+    owesCents: owesCents(a.patient_id),
+  }
+}
+// The visits as the grid draws them, less the cancelled (struck through on
+// screen, noise on paper), the markers a move leaves behind, and the places
+// in a group class, which the grid draws as the class's one block.
+const printVisits = computed<PrintVisit[]>(() => {
+  if (!printing.value) return []
+  return printDays.value
+    .flatMap((d) => appointmentsByDay.value.get(toDateKey(d)) ?? [])
+    .filter((a) => !a.deleted_at && !a._movedFrom && !a._class && !a.class_session_id && a.status !== 'cancelled' && isApptOnDiary(a))
+    .map(toPrintVisit)
+})
+const printPeopleShown = computed<PrintPerson[]>(() => {
+  if (!printing.value) return []
+  const scope = practitionerScope(practitionerFilter.value)
+  const only: PrintPerson | null =
+    scope.kind === 'one'
+      ? { id: scope.id, name: clinicTeamMembers.value.find((m) => m.id === scope.id)?.full_name ?? '' }
+      : scope.kind === 'unassigned'
+        ? { id: null, name: '' }
+        : null
+  return printPeople(printVisits.value, clinicTeamMembers.value, only)
+})
+// Phone numbers are not on the patient row (patient_contact_numbers), and the
+// grid has no use for them, so the print button reads them for the people on
+// the sheet before it prints: one request, only then. Ctrl+P cannot wait for
+// it, and prints the numbers a press of the button already read, or none.
+const printPhones = ref<Record<string, string>>({})
+async function loadPrintPhones() {
+  const ids = [...new Set(printDays.value.flatMap((d) => appointmentsByDay.value.get(toDateKey(d)) ?? []).map((a) => a.patient_id))].filter((id) => !(id in printPhones.value))
+  if (!ids.length) return
+  try {
+    const rows = await fetchByIds<{ patient_id: string; number: string }>(ids, (chunk) =>
+      supabase.from('patient_contact_numbers').select('patient_id, number').in('patient_id', chunk).order('id'),
+    )
+    const phones = { ...printPhones.value }
+    for (const r of rows) if (r.number && !phones[r.patient_id]) phones[r.patient_id] = r.number
+    printPhones.value = phones
+  } catch (e) {
+    // The sheet is still worth printing without them.
+    console.error('calendar: print phones failed', e)
+  }
+}
+async function printCalendar() {
+  if (!printMode.value) return
+  await loadPrintPhones()
+  printing.value = true
+  await nextTick()
+  window.print()
+}
+// Ctrl+P, or the browser's own menu: the same sheets. Vue renders them before
+// the page is laid out for paper, because its update runs as a microtask at
+// the end of this handler.
+function onBeforePrint() {
+  if (printMode.value) printing.value = true
+}
+function onAfterPrint() {
+  printing.value = false
+}
+onMounted(() => {
+  window.addEventListener('beforeprint', onBeforePrint)
+  window.addEventListener('afterprint', onAfterPrint)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeprint', onBeforePrint)
+  window.removeEventListener('afterprint', onAfterPrint)
+})
+
 // "Expand the calendar" (useCalendarWide): the sidebar folds to its icons and
 // the month shows as one row over the grid (CalendarMonthStrip). Hovering a
 // visit then marks, in that row, the days the patient comes this month, and
@@ -4143,6 +4250,7 @@ function showNowLineOn(day: Date) {
       :today-open="todayOpen"
       :today-label="todayToggleLabel"
       :settings-open="settingsPanelOpen"
+      :print-label="printLabel"
       @step="stepDate"
       @today="goToday"
       @pick-date="(d: Date) => (anchorDate = d)"
@@ -4152,10 +4260,20 @@ function showNowLineOn(day: Date) {
       @toggle-cash="toggleCashSide"
       @toggle-today="toggleToday"
       @open-settings="settingsPanelOpen = true"
+      @print="printCalendar"
       @block-time="openBlockCreateModal()"
       @absence="absenceOpen = true"
       @new-class="newClassOpen = true"
       @cash-shift="cashShiftOpen = true"
+    />
+    <PrintCalendarSheets
+      v-if="printing && printMode"
+      :mode="printMode"
+      :days="printDays"
+      :visits="printVisits"
+      :people="printPeopleShown"
+      :clinic-label="clinicButtonLabel"
+      :account-name="store.accountName"
     />
 
     <!-- Booking for a patient (from their record, a plan or a lead): a

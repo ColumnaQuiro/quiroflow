@@ -231,6 +231,9 @@ watch(
 )
 // The visit's own clinic's hours, which need not be the sidebar's clinic.
 const visitClinicId = computed(() => props.appointment.clinic_id ?? store.currentClinicId)
+// «Sala abierta»: with nobody on it, a type on duty is whoever is there then.
+const onDuty = useOnDuty(supabase, () => store.accountId)
+onMounted(() => void onDuty.ensure())
 function outsideHours(at: Date) {
   const clinicHours = store.clinics.find((c) => c.id === visitClinicId.value)?.business_hours as BusinessHours | null | undefined
   const practitionerHours = (props.teamMembers.find((m) => m.id === form.practitionerId)?.business_hours ?? null) as BusinessHours | null
@@ -911,7 +914,7 @@ defineExpose({
         <span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" :style="{ background: typeColor }" aria-hidden="true" />
         <div class="flex min-w-0 flex-1 flex-col text-[13px]">
           <span class="font-normal text-ink-900" data-cy="appt-sheet-when">{{ formatWeekdayDate(appointment.starts_at) }} · <span class="tabular-nums font-normal">{{ formatTime(appointment.starts_at) }}–{{ formatTime(appointment.ends_at) }}</span></span>
-          <span class="truncate text-ink-muted">{{ [appointment.appointment_types?.name, appointment.team_members?.full_name, roomName].filter(Boolean).join(' · ') }}</span>
+          <span class="truncate text-ink-muted">{{ [appointment.appointment_types?.name, appointment.team_members?.full_name ?? (onDuty.isDuty(visitClinicId, appointment.appointment_type_id) ? t('On duty', 'De turno') : null), roomName].filter(Boolean).join(' · ') }}</span>
         </div>
         <button v-if="canAct" type="button" data-cy="appt-edit" class="h-9 touch:h-11 shrink-0 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-brand-tint" @click="startEdit">{{ t('Change', 'Cambiar') }}</button>
       </div>
@@ -933,7 +936,7 @@ defineExpose({
         </label>
         <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Practitioner', 'Profesional') }}
           <select v-model="form.practitionerId" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
-            <option value="">{{ t('No practitioner', 'Sin profesional') }}</option>
+            <option value="">{{ onDuty.isDuty(visitClinicId, form.typeId) ? t('On duty', 'De turno') : t('No practitioner', 'Sin profesional') }}</option>
             <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
           </select>
         </label>

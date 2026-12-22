@@ -68,6 +68,8 @@ const props = defineProps<{
   prefillAppointmentTypeId?: string
   /** The clinic's slot size, for the next-free-times search. */
   slotMinutes?: number
+  /** Types seen by whoever is on duty here («Sala abierta»). */
+  dutyTypeIds?: string[]
   /**
    * The clinic the visit is booked at: the column's, when the calendar shows
    * every clinic («Todas las clínicas»). The sidebar's when not given.
@@ -124,7 +126,7 @@ const practitionerChosen = ref(false)
 watch(
   () => props.prefillPractitionerId,
   (id) => {
-    if (id && !practitionerChosen.value) practitionerId.value = id
+    if (id && !practitionerChosen.value && !onDuty.value) practitionerId.value = id
   },
 )
 function choosePractitioner(id: string) {
@@ -137,7 +139,7 @@ function choosePractitioner(id: string) {
 // nobody's My Day, both of which list one practitioner's visits only, so the
 // patient was booked and still never seen. Until someone is picked, or "No
 // practitioner" is picked on purpose, the question stays open.
-const practitionerAnswered = computed(() => !!practitionerId.value || practitionerChosen.value)
+const practitionerAnswered = computed(() => !!practitionerId.value || practitionerChosen.value || onDuty.value)
 
 const prefilledType = props.appointmentTypes.find((x) => x.id === props.prefillAppointmentTypeId)
 const appointmentTypeId = ref((prefilledType ?? props.appointmentTypes[0])?.id ?? '')
@@ -146,6 +148,16 @@ const appointmentTypeId = ref((prefilledType ?? props.appointmentTypes[0])?.id ?
 // a place of one type). Choosing the patient only moves the type while it is
 // still the default (applyUsualType).
 const typeChosen = ref(!!prefilledType)
+// «Sala abierta»: a type seen by whoever is on duty goes with nobody unless the
+// patient asks for somebody, so that is its answer until one is picked.
+const onDuty = computed(() => !!props.dutyTypeIds?.includes(appointmentTypeId.value))
+watch(
+  onDuty,
+  (duty) => {
+    if (!practitionerChosen.value) practitionerId.value = duty ? '' : (props.prefillPractitionerId ?? '')
+  },
+  { immediate: true },
+)
 function chooseType(id: string) {
   appointmentTypeId.value = id
   typeChosen.value = true
@@ -353,7 +365,19 @@ const outOfHours = computed(() => validTime.value && !!practitionerId.value && o
 const allowDoubleBooking = ref(false)
 watch([startsAt, practitionerId, roomId], () => (allowDoubleBooking.value = false))
 
+// The places of that start, and the next ones with any (composables/useDutyTimes).
+const dutyTimes = useDutyTimes({ supabase, clinicId: () => clinicId.value, typeId: () => (onDuty.value ? appointmentTypeId.value : null), from: () => startsAt.value, days: SEARCH_DAYS })
+const dutyAnswer = computed(() => {
+  if (!onDuty.value || !validTime.value || !dutyTimes.loaded.value) return null
+  const at = dutyTimes.at(startsAt.value)
+  if (!at?.places) return { ok: false, note: t('Nobody on duty then', 'Nadie de turno a esa hora') }
+  const left = at.places - at.taken
+  return left > 0
+    ? { ok: true, note: t(`${at.taken} of ${at.places} booked`, `${at.taken} de ${at.places} ocupadas`) }
+    : { ok: false, note: t(`Full: ${at.taken} of ${at.places}`, `Lleno: ${at.taken} de ${at.places}`) }
+})
 const alternatives = computed(() => {
+  if (onDuty.value && !practitionerId.value) return validTime.value ? dutyTimes.free(6, startsAt.value) : []
   if (!validTime.value || !practitionerId.value) return []
   const from = new Date(startsAt.value)
   from.setHours(0, 0, 0, 0)
@@ -1151,6 +1175,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           <span class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Practitioner', 'Profesional') }}</span>
           <div role="radiogroup" :aria-label="t('Practitioner', 'Profesional')" class="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
             <button
+              v-if="onDuty"
+              type="button"
+              role="radio"
+              data-cy="create-on-duty"
+              :aria-checked="practitionerId === ''"
+              class="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-ctl px-3 py-1.5 text-left text-ink-900"
+              :class="practitionerId === '' ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface hover:border-line-controlHover'"
+              @click="choosePractitioner('')"
+            >
+              <span class="text-[14px] font-normal">{{ t('Whoever is on duty', 'Quien esté de turno') }}</span>
+              <span v-if="dutyAnswer" class="text-[12px]" :class="dutyAnswer.ok ? 'text-ink-muted' : 'text-warning-text'" data-cy="create-on-duty-places">{{ dutyAnswer.note }}</span>
+            </button>
+            <button
               v-for="p in practitionerCards"
               :key="p.id"
               type="button"
@@ -1170,7 +1207,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </button>
             <!-- Somebody always gives a group session. -->
             <button
-              v-if="!isGroup"
+              v-if="!isGroup && !onDuty"
               type="button"
               role="radio"
               data-cy="create-practitioner"
@@ -1208,6 +1245,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" class="mt-0.5 shrink-0 text-warning-accent" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" /></svg>
             <span><strong class="text-warning-text">{{ t(`${practitionerFirst} is not working ${formatTime(startsAt)}–${formatTime(endsAt)}`, `${practitionerFirst} no trabaja de ${formatTime(startsAt)} a ${formatTime(endsAt)}`) }}</strong><span class="text-ink-700">{{ t('. You can still book it: you will be asked first.', '. Puedes reservarla igualmente: te lo preguntaremos antes.') }}</span></span>
           </div>
+          <div v-else-if="validTime && !clash && dutyAnswer && !dutyAnswer.ok" class="mt-3 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[13px]" data-cy="create-duty-full">
+            <strong class="text-warning-text">{{ dutyAnswer.note }}</strong><span class="text-ink-700">{{ t('. You can still book it.', '. Puedes reservarla igualmente.') }}</span>
+          </div>
           <div v-else-if="validTime && !clash" class="mt-3 flex items-center gap-2 rounded-ctl border border-success-border bg-success-bg px-3 py-2.5 text-[13px]" data-cy="create-free">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-success-accent" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
             <span><strong class="text-success-text">{{ t(`${formatTime(startsAt)}–${formatTime(endsAt)} is free`, `${formatTime(startsAt)}–${formatTime(endsAt)} está libre`) }}</strong><span class="text-ink-500"><template v-if="roomLabel">{{ t(` in ${roomLabel}`, ` en ${roomLabel}`) }}</template><template v-if="practitionerFirst">{{ t(` with ${practitionerFirst}`, ` con ${practitionerFirst}`) }}</template></span></span>
@@ -1225,7 +1265,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           </div>
 
           <template v-if="alternatives.length">
-            <span class="mt-3 block text-[12px] text-ink-muted">{{ t(`Other free times for ${selectedAppointmentType?.name ?? 'this appointment'} with ${practitionerFirst}`, `Otros huecos para ${selectedAppointmentType?.name ?? 'esta cita'} con ${practitionerFirst}`) }}</span>
+            <span class="mt-3 block text-[12px] text-ink-muted">{{ t(`Other free times for ${selectedAppointmentType?.name ?? 'this appointment'}`, `Otros huecos para ${selectedAppointmentType?.name ?? 'esta cita'}`) }}<template v-if="practitionerFirst">{{ t(` with ${practitionerFirst}`, ` con ${practitionerFirst}`) }}</template></span>
             <div class="mt-1.5 grid grid-cols-3 gap-2" data-cy="create-alternatives">
               <button v-for="a in alternatives" :key="a.getTime()" type="button" class="flex min-h-9 touch:min-h-11 flex-col items-start justify-center rounded-ctl border border-line-control bg-surface px-2.5 py-1 text-left hover:border-brand" @click="pickAlternative(a)">
                 <span class="text-[11.5px] text-ink-muted">{{ altDayLabel(a) }}</span>

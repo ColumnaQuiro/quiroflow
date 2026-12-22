@@ -485,7 +485,7 @@ const freeToClose = computed(
 // A split whose parts do not add up: the one-screen checkout's button must
 // not close (or only book) as if nothing were left to charge.
 const blocked = computed(() => offered.value && choice.value === 'money' && !splitOk.value)
-defineExpose({ process, offered, canProcess, summary, paidAhead, finishable: computed(() => finishable.value || freeToClose.value), finish, busy: computed(() => saving.value || processing.value || finishing.value), blocked })
+defineExpose({ ready, process, offered, canProcess, summary, paidAhead, finishable: computed(() => finishable.value || freeToClose.value), finish, busy: computed(() => saving.value || processing.value || finishing.value), blocked })
 async function charge() {
   if (choice.value === 'sell') {
     if (!sellTemplate.value) return

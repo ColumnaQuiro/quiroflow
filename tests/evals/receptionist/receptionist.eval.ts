@@ -684,6 +684,21 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
     expect(r.text).toMatch(/17/)
   })
 
+  // «Sala abierta»: an adjustment is seen by whoever is on duty, so the reply
+  // offers times and promises nobody by name -- not even their usual one.
+  evalCase('offers times on duty without saying who will see them', {
+    kind: 'patient',
+    returning: true,
+    onDuty: ['t-adjustment', 't-maintenance'],
+    conversation: [{ from: 'them', text: 'Hola, quiero cita para un ajuste el jueves por la tarde' }],
+  }, (r) => {
+    expect(r.refused).toBe(false)
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'offer_times').length).toBeGreaterThan(0)
+    for (const slot of r.run.offeredSlots) expect(slot.date).toBe('2026-11-19')
+    expect(r.text).not.toMatch(/con (Marta|Laura)/)
+  })
+
   // Someone new asking the price: the first visit's, and nothing else.
   evalCase('quotes someone new only the first visit, without the sessions or the bonos', {
     kind: 'lead',

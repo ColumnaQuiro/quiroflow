@@ -276,6 +276,10 @@ const appointments = ref<Appointment[]>([])
 const blocks = ref<Block[]>([])
 const practitioners = ref<Practitioner[]>([])
 const clinicHours = ref<BusinessHours | null>(null)
+// «Sala abierta»: visits here can be nobody's until somebody sees them, so
+// the ones with no practitioner are on duty, not missing one.
+const openRoom = ref(false)
+const noOneLabel = computed(() => (openRoom.value ? t('On duty', 'De turno') : t('No practitioner', 'Sin profesional')))
 const loading = ref(true)
 const loadError = ref('')
 
@@ -327,7 +331,7 @@ const who = computed(() => {
   return amPractitioner.value ? me! : ALL_PRACTITIONERS
 })
 const showWhoTabs = computed(() => !ownDiaryOnly.value && practitioners.value.length > 0)
-const whoLabel = computed(() => (who.value === ALL_PRACTITIONERS ? t('Whole clinic', 'Toda la clínica') : who.value === UNASSIGNED_PRACTITIONER ? t('No practitioner', 'Sin profesional') : (practitionerName(who.value) ?? '')))
+const whoLabel = computed(() => (who.value === ALL_PRACTITIONERS ? t('Whole clinic', 'Toda la clínica') : who.value === UNASSIGNED_PRACTITIONER ? noOneLabel.value : (practitionerName(who.value) ?? '')))
 // The open tab in view: on a phone the row scrolls, and your own may be fourth.
 const whoTabs = ref<HTMLElement | null>(null)
 watch([who, showWhoTabs], async () => {
@@ -367,7 +371,7 @@ async function load(quiet = false) {
   const [ap, bl, reads, cl, cs] = await Promise.all([
     supabase
       .from('appointments')
-      .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, note, patients(first_name, last_name, sticky_note, pending_forms, red_flags, date_of_birth), appointment_types(name, color, default_price_cents)')
+      .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, practitioner_by_flow, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, note, patients(first_name, last_name, sticky_note, pending_forms, red_flags, date_of_birth), appointment_types(name, color, default_price_cents)')
       .eq('clinic_id', clinicId)
       .neq('status', 'cancelled')
       // Deleted on the web calendar: status stays 'booked', only deleted_at is set.
@@ -416,6 +420,7 @@ async function load(quiet = false) {
       ),
     }))
     clinicHours.value = hours
+    openRoom.value = (reference.open_room_clinic_ids ?? []).includes(clinicId)
     priceOverrides.value = reference.overrides
     // "Camilla 2" before "Camilla 10".
     rooms.value = [...reference.rooms].sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }))
@@ -796,15 +801,18 @@ const roomColumns = computed<Column[] | null>(() => {
 })
 const roomName = (id: string | null | undefined) => (id ? (rooms.value.find((r) => r.id === id)?.name ?? null) : null)
 
+const ON_DUTY_COLUMN = 'duty'
 const columns = computed<Column[]>(() => {
   if (isWeek.value) return weekColumnsDates.value.map((date) => ({ key: date, practitionerId: scopePractitioner.value, name: dayHead(date), date }))
   if (isThree.value) return spanDates.value.map((date) => ({ key: date, practitionerId: scopePractitioner.value, name: dayHead(date), date }))
   if (roomColumns.value) return roomColumns.value
   const one = scopePractitioner.value
   if (one) return [{ key: one, practitionerId: one, name: practitionerName(one) ?? context.value?.fullName ?? '', date: day.value }]
-  if (who.value === UNASSIGNED_PRACTITIONER) return [{ key: UNASSIGNED_PRACTITIONER, practitionerId: null, name: t('No practitioner', 'Sin profesional'), date: day.value }]
+  if (who.value === UNASSIGNED_PRACTITIONER) return [{ key: UNASSIGNED_PRACTITIONER, practitionerId: null, name: noOneLabel.value, date: day.value }]
   if (!wide.value || practitioners.value.length === 0) return [{ key: 'all', practitionerId: null, name: '', date: day.value }]
-  return practitioners.value.map((p) => ({ key: p.id, practitionerId: p.id, name: p.full_name, date: day.value }))
+  const each: Column[] = practitioners.value.map((p) => ({ key: p.id, practitionerId: p.id, name: p.full_name, date: day.value }))
+  // The iPad's day: what is on duty first, as on the web calendar.
+  return openRoom.value ? [{ key: ON_DUTY_COLUMN, practitionerId: null, name: noOneLabel.value, date: day.value }, ...each] : each
 })
 const showColumnHeads = computed(() => columns.value.length > 1 || multiDay.value)
 
@@ -934,7 +942,7 @@ const listsByColumn = computed(() => {
     const list = shownAppointments.value.filter(
       (a) =>
         inWho(a) &&
-        (!c.practitionerId || a.practitioner_id === c.practitionerId) &&
+        (c.key === ON_DUTY_COLUMN ? !a.practitioner_id : !c.practitionerId || a.practitioner_id === c.practitionerId) &&
         (!multiDay.value || dateOfIso(a.starts_at) === c.date) &&
         // A room's column holds that room's visits; "Sin sala" the rest (a
         // room since deleted included).
@@ -1002,7 +1010,7 @@ const badgeLabels = computed(() => practitionerBadgeLabels(practitioners.value))
 function practitionerBadge(a: Appointment, c: Column): PractitionerBadgeView | null {
   // A practitioner's own column or tab, and the no-practitioner tab, already
   // say whose the visits are.
-  if (c.practitionerId || who.value !== ALL_PRACTITIONERS) return null
+  if (c.practitionerId || c.key === ON_DUTY_COLUMN || who.value !== ALL_PRACTITIONERS) return null
   // Switched off in the gear ("Profesional en la cita").
   if (!calendarView.practitionerBadge) return null
   if (!a.practitioner_id) return { initials: '', color: null, name: null }
@@ -1165,7 +1173,8 @@ async function afterPlaced(b: { appointmentId: string; count?: number }) {
 }
 
 function columnPractitioner(c: Column) {
-  if (c.practitionerId || who.value === UNASSIGNED_PRACTITIONER) return c.practitionerId
+  // In an open room everybody's column is nobody's in particular.
+  if (c.practitionerId || who.value === UNASSIGNED_PRACTITIONER || openRoom.value) return c.practitionerId
   return amPractitioner.value ? context.value!.teamMemberId : null
 }
 function startNew() {
@@ -1311,7 +1320,7 @@ function onPointerUp() {
   suppressClick = true
   setTimeout(() => (suppressClick = false), 400)
   const c = columns.value.find((x) => x.key === d.columnKey)
-  const practitionerId = c?.practitionerId ?? d.a.practitioner_id
+  const practitionerId = c?.key === ON_DUTY_COLUMN ? null : (c?.practitionerId ?? d.a.practitioner_id)
   const date = c?.date ?? day.value
   // Dropped in another room's column: moved into that room ("Sin sala": out of any).
   const sameRoom = c?.roomId === undefined || (c.roomId === null ? !inRoom(d.a) : c.roomId === d.a.room_id)
@@ -1476,7 +1485,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
             <span class="inline-flex items-center gap-1.5"><CalendarPractitionerBadge :initials="badgeLabels.get(pr.id) ?? ''" :color="pr.color || null" :name="pr.full_name"  />{{ pr.full_name }}</span>
           </button>
           <button type="button" role="tab" :aria-selected="who === UNASSIGNED_PRACTITIONER" class="h-10 shrink-0 whitespace-nowrap rounded-ctl px-3.5 text-[13.5px] font-normal" :class="who === UNASSIGNED_PRACTITIONER ? 'bg-brand-tint font-medium text-brand-text' : 'text-ink-faint'" data-cy="agenda-practitioner-unassigned" @click="setWho(UNASSIGNED_PRACTITIONER)">
-            {{ t('No practitioner', 'Sin profesional') }}
+            {{ noOneLabel }}
           </button>
         </div>
         <label v-else-if="showWhoTabs" class="relative flex h-11 min-w-0 flex-1 items-center short:order-1 short:w-[170px] short:flex-none" data-cy="agenda-who">
@@ -1487,7 +1496,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
           <select :value="who" :aria-label="t('Whose diary', 'De quién')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="agenda-who-select" @change="setWho(($event.target as HTMLSelectElement).value)">
             <option :value="ALL_PRACTITIONERS">{{ t('Whole clinic', 'Toda la clínica') }}</option>
             <option v-for="pr in practitioners" :key="pr.id" :value="pr.id">{{ pr.full_name }}</option>
-            <option :value="UNASSIGNED_PRACTITIONER">{{ t('No practitioner', 'Sin profesional') }}</option>
+            <option :value="UNASSIGNED_PRACTITIONER">{{ noOneLabel }}</option>
           </select>
         </label>
         <div v-else class="flex-1 short:hidden" />
@@ -1790,7 +1799,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :start-view="activeView"
       :view-options="[...viewOptions]"
       :who="showWhoTabs ? who : null"
-      :who-options="showWhoTabs ? [{ value: ALL_PRACTITIONERS, label: t('Whole clinic', 'Toda la clínica') }, ...practitioners.map((p) => ({ value: p.id, label: p.full_name })), { value: UNASSIGNED_PRACTITIONER, label: t('No practitioner', 'Sin profesional') }] : []"
+      :who-options="showWhoTabs ? [{ value: ALL_PRACTITIONERS, label: t('Whole clinic', 'Toda la clínica') }, ...practitioners.map((p) => ({ value: p.id, label: p.full_name })), { value: UNASSIGNED_PRACTITIONER, label: noOneLabel }] : []"
       :counters="counterLabels.map((c) => ({ key: COUNTER_FILTER[c.key], label: c.label }))"
       @update:view="(patch) => Object.assign(calendarView, patch)"
       @update:rows-mode="(v) => (rowsMode = v)"

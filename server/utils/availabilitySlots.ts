@@ -1,5 +1,6 @@
 import { practitionerHoursAt, practitionerWindowsForDay, withDayHours, type BusinessHours, type DayHoursRow } from '~/utils/businessHours'
-import { wallClockToUtc } from '~/utils/clinicClock'
+import { clinicDateOf, nextDate, wallClockToUtc } from '~/utils/clinicClock'
+import { readOpenRoomNeeds, readOpenRoomSlots } from '~/server/utils/openRoomSlots'
 import { ApiError, badRequest } from '~/server/utils/publicApi'
 import { assertBelongsToAccount } from '~/server/utils/publicApiHandlers'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -138,6 +139,9 @@ export async function computeAvailability(supabase: SupabaseClient<Database>, ac
     if (!row.practitioner_id) continue
     push(busyByPractitioner, row.practitioner_id, row)
   }
+  // Needed on duty by people already booked with whoever is there («Sala
+  // abierta»), at whichever clinic: not free for a visit of their own.
+  for (const row of await readOpenRoomNeeds(supabase, (practitioners ?? []).map((p) => p.id), rangeStart.toISOString(), rangeEnd.toISOString())) push(busyByPractitioner, row.practitionerId, row)
   // A block with no practitioner_id closes the clinic for everyone (a bank
   // holiday, say), so it applies to every practitioner rather than none.
   const clinicWideBlocks: BusyInterval[] = []
@@ -153,7 +157,23 @@ export async function computeAvailability(supabase: SupabaseClient<Database>, ac
 
   const clinicHours = clinic.business_hours as BusinessHours | null
   const now = Date.now()
-  const days: { date: string; slots: { starts_at: string; ends_at: string; practitioner_id: string }[] }[] = []
+  const days: { date: string; slots: { starts_at: string; ends_at: string; practitioner_id: string | null }[] }[] = []
+
+  // «Sala abierta»: a type seen by whoever is on duty has places at the
+  // clinic, not in anybody's diary, so its slots name nobody -- unless one
+  // practitioner was asked about. Its online windows are not applied, as
+  // below: an integration books for the clinic.
+  const onDuty = Boolean(clinic.open_room && appointmentType.on_duty && appointmentType.class_capacity == null)
+  const dutySlots = onDuty
+    ? await readOpenRoomSlots(supabase, {
+        clinicId,
+        appointmentTypeId,
+        from: new Date(Math.max(now, wallClockToUtc(from, '00:00', timezone))).toISOString(),
+        to: new Date(wallClockToUtc(nextDate(to), '00:00', timezone)).toISOString(),
+        teamMemberId: practitionerFilter,
+        online: false,
+      })
+    : []
 
   for (let offset = 0; offset < dayCount; offset++) {
     const dayMs = Date.parse(`${from}T00:00:00Z`) + offset * 86400000
@@ -164,9 +184,11 @@ export async function computeAvailability(supabase: SupabaseClient<Database>, ac
     const dayKey = DAY_KEYS[new Date(dayMs).getUTCDay()]
     const clinicWindows = clinicHours?.[dayKey] ?? []
 
-    const slots: { starts_at: string; ends_at: string; practitioner_id: string }[] = []
+    const slots: { starts_at: string; ends_at: string; practitioner_id: string | null }[] = dutySlots
+      .filter((slot) => clinicDateOf(new Date(slot.starts_at), timezone) === date)
+      .map((slot) => ({ starts_at: new Date(slot.starts_at).toISOString(), ends_at: new Date(slot.ends_at).toISOString(), practitioner_id: practitionerFilter ?? null }))
 
-    for (const practitioner of practitioners ?? []) {
+    for (const practitioner of onDuty ? [] : (practitioners ?? [])) {
       const duration = overrideDuration.get(practitioner.id) ?? (appointmentType.duration_minutes as number)
       const hoursHere = withDayHours(
         practitionerHoursAt(clinicId, clinicHours, practitioner.business_hours as BusinessHours | null, locationHours.filter((l) => l.team_member_id === practitioner.id)),

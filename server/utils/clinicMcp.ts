@@ -494,7 +494,7 @@ async function findFreeSlots(context: ClinicMcpContext, args: Record<string, unk
     listed += slots.length
     return {
       date: day.date,
-      free: slots.map((slot) => ({ starts: clinicStamp(slot.starts_at, timezone).slice(11), practitioner: names.get(slot.practitioner_id) ?? null, practitioner_id: slot.practitioner_id })),
+      free: slots.map((slot) => ({ starts: clinicStamp(slot.starts_at, timezone).slice(11), practitioner: slot.practitioner_id ? (names.get(slot.practitioner_id) ?? null) : 'whoever is on duty', practitioner_id: slot.practitioner_id })),
       ...(slots.length < day.slots.length ? { more_not_listed: day.slots.length - slots.length } : {}),
     }
   })

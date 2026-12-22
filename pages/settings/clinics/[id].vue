@@ -53,6 +53,7 @@ const form = ref<Form | null>(null)
 // What is stored, field by field: the baseline each autosave compares with.
 const saved = ref<Form | null>(null)
 const onlineBooking = ref(false)
+const openRoom = ref(false)
 const logoPath = ref<string | null>(null)
 const archivedAt = ref<string | null>(null)
 const fiscal = ref<{ legal_name: string | null; tax_id: string | null; invoice_footer_text: string | null }>({ legal_name: null, tax_id: null, invoice_footer_text: null })
@@ -83,7 +84,7 @@ function toForm(c: any): Form {
 async function load() {
   const { data: c, error } = await supabase
     .from('clinics')
-    .select('id, name, address, country, phone, email, business_hours, timezone, slot_duration_minutes, legal_name, tax_id, invoice_footer_text, logo_storage_path, online_booking_enabled, archived_at, account_id')
+    .select('id, name, address, country, phone, email, business_hours, timezone, slot_duration_minutes, legal_name, tax_id, invoice_footer_text, logo_storage_path, online_booking_enabled, open_room, archived_at, account_id')
     .eq('id', clinicId)
     .maybeSingle()
   if (error || !c) {
@@ -95,6 +96,7 @@ async function load() {
   saved.value = toForm(c)
   fiscal.value = { legal_name: c.legal_name, tax_id: c.tax_id, invoice_footer_text: c.invoice_footer_text }
   onlineBooking.value = c.online_booking_enabled
+  openRoom.value = c.open_room
   logoPath.value = c.logo_storage_path
   archivedAt.value = c.archived_at
   loaded.value = true
@@ -327,7 +329,7 @@ const TABS = computed<{ id: Tab; label: string }[]>(() => [
   { id: 'sede', label: t('The location', 'La sede') },
   { id: 'horario', label: t('Hours and calendar', 'Horario y calendario') },
 ])
-const tab = computed<Tab>(() => (['#horario', '#cierres', '#zona'].includes(route.hash) ? 'horario' : 'sede'))
+const tab = computed<Tab>(() => (['#horario', '#cierres', '#zona', '#sala-abierta'].includes(route.hash) ? 'horario' : 'sede'))
 function openTab(id: string) {
   router.replace({ hash: id === 'sede' ? '' : `#${id}` })
 }
@@ -514,6 +516,9 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
                     {{ m }} min
                   </button>
                 </span>
+              </div>
+              <div v-if="!archivedAt" id="sala-abierta" class="border-b border-line-row">
+                <SettingsOpenRoom v-model="openRoom" :save="write" />
               </div>
             </section>
           </template>

@@ -11,6 +11,8 @@ const props = defineProps<{
   // shown it on the service cards (one type, or one fixed by the link).
   description?: string | null
   teamMember: { full_name: string } | null
+  // Nobody chosen because whoever is on duty sees them («Sala abierta»).
+  onDuty?: boolean
   slot: Date | null
   formatPrice: (cents: number) => string
   onlinePaymentRequired?: boolean
@@ -72,6 +74,12 @@ const initials = computed(() =>
       <div v-if="teamMember" class="flex items-center gap-3 py-3">
         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-normal text-brand-text" aria-hidden="true">{{ initials }}</span>
         <p class="font-normal text-ink-900">{{ teamMember.full_name }}</p>
+      </div>
+      <div v-else-if="onDuty" class="flex items-center gap-3 py-3" data-cy="booking-summary-on-duty">
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand-text" aria-hidden="true">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.5" /><path stroke-linecap="round" stroke-linejoin="round" d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" /></svg>
+        </span>
+        <p class="font-normal text-ink-900">{{ say({ es: 'Profesional de turno', en: 'Whoever is on duty', fr: 'Praticien de service' }) }}</p>
       </div>
       <div v-if="slot || awaitingSlot" class="flex items-center gap-3 py-3">
         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand-text" aria-hidden="true">

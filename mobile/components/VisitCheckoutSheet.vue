@@ -263,13 +263,21 @@ function asksWho(): boolean {
   askingWho.value = isDutyVisit.value && !a.value.practitioner_id && !readOnly.value
   return askingWho.value
 }
-function onAttended(row: AttendedRow) {
+// Read again at their price; the button waits for it.
+const recharging = ref(false)
+async function onAttended(row: AttendedRow) {
   const before = a.value.practitioner_id
   attended.value = row
   askingWho.value = false
   // Their own price for the type.
-  if (before !== row.practitioner_id && chargingReady.value && !charged.value) void co.openBilling()
   emit('changed')
+  if (before === row.practitioner_id || !chargingReady.value || charged.value) return
+  recharging.value = true
+  try {
+    await co.openBilling()
+  } finally {
+    recharging.value = false
+  }
 }
 // Two cards under the header (canvas C1): the balance -- real money only,
 // what they owe in red or credit on account in green, and nothing when it is
@@ -785,7 +793,7 @@ const willPayDebt = computed(() => payDebt.value && otherDebtCents.value > 0)
 const willFinish = computed(() => finishable.value && !charged.value)
 const willPlan = computed(() => planChoiceShown.value && !!planChoice.value && !planApplied.value)
 const willBook = computed(() => toBook.value.length > 0)
-const busy = computed(() => working.value || saving.value || processing.value || marking.value || finishing.value || renewal.busy.value)
+const busy = computed(() => working.value || recharging.value || saving.value || processing.value || marking.value || finishing.value || renewal.busy.value)
 const nothingToDo = computed(() => !willCharge.value && !willFinish.value && !willPayDebt.value && !willPlan.value && !willBook.value)
 
 function joined(parts: string[], and: string) {

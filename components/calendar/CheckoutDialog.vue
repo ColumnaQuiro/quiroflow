@@ -253,6 +253,7 @@ async function checkIn() {
 
 // ---- Cobro -------------------------------------------------------------
 const checkout = ref<{
+  ready: boolean
   process: () => Promise<boolean>
   offered: boolean
   canProcess: boolean
@@ -264,6 +265,7 @@ const checkout = ref<{
   blocked: boolean
 } | null>(null)
 const checkoutOffered = ref(false)
+const recharging = ref(false)
 const charged = ref(false)
 const pending = ref<{ renewal: { name: string } | null; sellRenewal: () => Promise<boolean>; busy: boolean } | null>(null)
 
@@ -966,7 +968,7 @@ const primaryLabel = computed(() =>
 )
 /** What "Procesar" is about to do, as a sentence: its tooltip. */
 const primaryDescription = computed(() => label())
-const busy = computed(() => working.value || marking.value || !!checkout.value?.busy || !!pending.value?.busy || renewal.busy.value)
+const busy = computed(() => working.value || marking.value || recharging.value || !!checkout.value?.busy || !!pending.value?.busy || renewal.busy.value)
 // The quick charge's split does not add up: the button waits for it rather
 // than closing, or booking without charging (VisitCheckout `blocked`).
 const chargeBlocked = computed(() => !billingOpen.value && !charged.value && !!checkout.value?.blocked)
@@ -1113,7 +1115,13 @@ watch(() => a.value.practitioner_id, () => {
   askingWho.value = false
   if (!isDutyVisit.value || charged.value || billingOpen.value) return
   open.forget(a.value.id)
+  recharging.value = true
   checkoutKey.value++
+})
+// Drawn again it has nothing to charge until it has read the visit: a press in
+// that moment booked the next visit and left this one unpaid, so the button waits.
+watch(() => checkout.value?.ready, (ready) => {
+  if (ready) recharging.value = false
 })
 watch(isDutyVisit, () => {
   if (billingOpen.value && asksWho()) billingOpen.value = false
@@ -1529,7 +1537,7 @@ watch(billingOpen, (isOpen) => {
               @completed="emit('changed')"
               @details="openBilling"
             />
-            <p v-if="!checkoutOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
+            <p v-if="!recharging && !checkoutOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
               {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
               <button type="button" class="ml-1 font-normal text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="openBilling">{{ t('Open billing', 'Abrir el cobro') }}</button>
             </p>

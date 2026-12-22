@@ -85,6 +85,21 @@ const iconBtn = 'flex h-6 w-6 items-center justify-center rounded-ctlSm text-[11
       </li>
     </ol>
 
+    <label v-if="config.qualificationQuestions.length || config.questionsFirst" class="flex min-h-[40px] touch:min-h-[44px] items-center justify-between gap-3 border-t border-line-divider pt-2.5">
+      <span class="flex flex-col gap-0.5">
+        <span class="text-[14.5px] text-ink-900">{{ t('Ask them before prices and times', 'Preguntarlas antes de dar precios y horas') }}</span>
+        <span class="text-[13px] leading-snug text-ink-500">{{ t('It greets someone new, says who it is and asks these first.', 'A quien escribe por primera vez le saluda, se presenta y le pregunta esto antes.') }}</span>
+      </span>
+      <UiSwitch
+        tone="ink"
+        data-test="questions-first"
+        :aria-label="t('Ask them before prices and times', 'Preguntarlas antes de dar precios y horas')"
+        :model-value="config.questionsFirst"
+        :disabled="saving"
+        @update:model-value="save({ questionsFirst: $event })"
+      />
+    </label>
+
     <div class="flex flex-col gap-1.5 border-t border-line-divider pt-2.5">
       <input
         v-model="draft"
@@ -98,7 +113,9 @@ const iconBtn = 'flex h-6 w-6 items-center justify-center rounded-ctlSm text-[11
         {{ t('Add question', 'Añadir pregunta') }}
       </UiBtn>
       <p class="text-[11px] leading-[1.5] text-ink-muted">
-        {{ t('Asked in this order, one at a time, and only once the patient\'s own question has been dealt with.', 'Se preguntan en este orden, de una en una, y solo cuando ya se ha atendido lo que preguntaba el paciente.') }}
+        {{ config.questionsFirst
+          ? t('Asked in this order in its first reply, once each. Whoever does not answer them still gets the price or the times.', 'Se preguntan en este orden en la primera respuesta, una sola vez. A quien no las conteste le da igualmente el precio o las horas.')
+          : t('Asked in this order, one at a time, and only once the patient\'s own question has been dealt with.', 'Se preguntan en este orden, de una en una, y solo cuando ya se ha atendido lo que preguntaba el paciente.') }}
       </p>
     </div>
   </GrowthSettingCard>

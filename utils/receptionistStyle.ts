@@ -209,6 +209,7 @@ export function fixStyle(text: string, teamNames: string[] = [], context: StyleC
   if (greeting) out = `${greeting[1]!.trim()}. ${out.slice(greeting[0].length)}`
   const opener = out.match(OPENER)
   if (opener && out.slice(opener[0].length).trim()) out = capitalise(out.slice(opener[0].length))
+  if (context.lastInbound) out = withoutStrayNo(out, context.lastInbound)
   for (const [full, called] of teamCallNames(teamNames)) {
     if (full !== called) out = out.replace(new RegExp(`(?<!\\p{L})${escape(full)}(?!\\p{L})`, 'gu'), called)
   }
@@ -217,6 +218,22 @@ export function fixStyle(text: string, teamNames: string[] = [], context: StyleC
   if (context.visitType) out = withOwnType(out, context.visitType)
   out = tidyOffer(out)
   return out.split('\n').map((line) => line.trimEnd()).join('\n').trim()
+}
+
+const ACCEPTS = /^\s*(?:ok(?:ey|ay)?|vale|s[ií]|perfecto|genial|de acuerdo|yes|fine)(?!\p{L})/iu
+const STRAY_NO = /^\s*No\s*[:,.]\s*(?=(?:el|la|los|para|te|on|for|your)\s[^.?!]*\d{1,2}[:.]\d{2})/u
+
+/**
+ * "No: el miércoles 23 a las 09:00 con...", to someone who had just written
+ * "ok el miercoles" (22 Dec 2026). What follows is the time they accepted,
+ * so the "No" answers nothing. Only then: to a question it is an answer.
+ */
+export function withoutStrayNo(text: string, lastInbound: string): string {
+  if (!ACCEPTS.test(lastInbound) || lastInbound.includes('?')) return text
+  // "No, el miércoles a las 09:00 ya no está libre": that one is a no.
+  const sentence = text.split(/(?<=[.?!])\s/)[0] ?? ''
+  if (/(?<!\p{L})(?:no|not|ya|ocupad[oa]|taken)(?!\p{L})/iu.test(sentence.replace(/^\s*No/, ''))) return text
+  return capitalise(text.replace(STRAY_NO, ''))
 }
 
 function surnamesUsed(text: string, teamNames: string[]): string[] {

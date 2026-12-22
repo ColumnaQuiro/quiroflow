@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BusinessHours } from '~/utils/businessHours'
-import { WEEK, type HoursProblem } from '~/utils/clinicHours'
+import { WEEK, afternoonStart, type HoursProblem } from '~/utils/clinicHours'
 
 // The compact week (canvas Ajustes 4, decision 5): one hairline row a day, a
 // black switch, its ranges as two times each, and a «+» for another range.
@@ -41,6 +41,12 @@ function addRange(day: string) {
 function removeRange(day: string, i: number) {
   set(day, (props.modelValue[day] ?? []).filter((_, j) => j !== i))
 }
+
+// Ranges that start in the small hours and most likely mean the afternoon.
+const smallHours = (day: string) => (props.modelValue[day] ?? []).flatMap((r, i) => {
+  const later = afternoonStart(r)
+  return later ? [{ i, start: r[0], later }] : []
+})
 
 function problemText(p: HoursProblem) {
   if (p === 'incomplete') return t('Fill in both times.', 'Completa las dos horas.')
@@ -123,6 +129,10 @@ const timeInput = 'h-9 w-[92px] rounded-ctl border border-line-control bg-surfac
       </div>
       <span v-else class="flex-1 text-[14px] text-ink-500">{{ t('Closed', 'Cerrado') }}</span>
       <p v-if="problems[d.key]" class="w-full text-[13px] text-danger-text" data-cy="hours-problem">{{ problemText(problems[d.key]!) }}</p>
+      <p v-for="s in disabled ? [] : smallHours(d.key)" :key="`small-${s.i}`" class="w-full text-[13px] text-ink-500" data-cy="hours-small-hours">
+        {{ t(`It starts at ${s.start}, in the middle of the night.`, `Empieza a las ${s.start}, de madrugada.`) }}
+        <button type="button" class="text-ink-900 underline decoration-line-control underline-offset-[3px] touch:min-h-[44px]" data-cy="hours-use-afternoon" @click="edit(d.key, s.i, 0, s.later)">{{ t(`Change it to ${s.later}`, `Cambiar a las ${s.later}`) }}</button>
+      </p>
     </div>
   </div>
 </template>

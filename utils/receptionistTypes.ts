@@ -736,6 +736,8 @@ export interface BookedVisit {
   /** The price of its type: what this visit costs them (utils/receptionistBookedPrice.ts). */
   priceCents?: number | null
   currency?: MoneyCurrency
+  /** Where it is: only for an account with several clinics. */
+  clinicName?: string | null
 }
 
 /**
@@ -798,6 +800,9 @@ export function rescheduleSection(visits: BookedVisit[], timeZone: string, opts:
       return `- ${when}${what ? ` (${what})` : ''}`
     })
     .join('\n')
+  const where = visits
+    .filter((visit) => visit.clinicName)
+    .map((visit) => `${new Date(visit.startsAt).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone })} at ${visit.clinicName}`)
   return [
     `# Moving a visit they already have`,
     opts.listVisits ? `They have booked:\n${list}` : '',
@@ -808,6 +813,7 @@ export function rescheduleSection(visits: BookedVisit[], timeZone: string, opts:
     // Booked on the 50 € first-visit offer, asked the price and told 70 €,
     // the regular first visit (17 Dec 2026).
     opts.listVisits && visits.some((v) => v.priceCents && v.priceCents > 0) ? `If they ask what one of these costs, give the price beside it: that is what this visit costs them, even where another price for that kind of visit appears in this prompt. Never name its type.` : '',
+    where.length ? `Where each is: ${where.join('; ')}. A move stays at the visit's own clinic: offer only times listed at that one. If they want it at another clinic, hand it over to a colleague.` : '',
     // Two slips of 28 Oct 2026. A revisión was offered 10:15, a time only a
     // shorter visit fitted, and had to be taken back once chosen. And a
     // patient stuck on the motorway at 19:17 was offered other days while her

@@ -13,6 +13,7 @@ import { bookingSlotsForDay, bookingWindowsFor, busyForType, clinicTimeLabel, vi
 import { practitionerHoursAt, withDayHours, type BusinessHours, type DayHoursRow, type LocationHours } from './businessHours'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, nextDate, startOfLocalDate } from './clinicClock'
 import type { PromptType } from './receptionistTypes'
+import { offeredAtClinic } from './typeClinics'
 
 export interface SlotClinic {
   id: string
@@ -40,6 +41,8 @@ export interface SlotType extends PromptType {
   durationByPractitioner?: Record<string, number>
   /** appointment_types.practitioner_ids: only these do it; empty or absent for everyone. */
   practitionerIds?: string[] | null
+  /** appointment_types.clinic_ids: offered at these only; empty or absent for every clinic (offeredAtClinic). */
+  clinicIds?: string[] | null
   /**
    * appointment_types.online_booking_windows: offered only at these times, as
    * on the booking page; null or absent for any free time.
@@ -86,7 +89,7 @@ export interface SlotDay {
 export interface SlotGroup {
   /** Which clinic the times are at -- what a booking from them is made at. */
   clinicId: string
-  /** Set only when the account has more than one clinic with times. */
+  /** Set only when the account has more than one clinic. */
   clinicName: string | null
   types: PromptType[]
   /** Days with at least one free time; a day with none is left out. */
@@ -139,6 +142,11 @@ export interface ReceptionistSlotQuery {
   from?: Date
   /** Overrides MAX_TIMES_PER_LIST. */
   maxTimesPerList?: number
+  /**
+   * Name the clinic over each list even when only one of them is here: the
+   * account has others, and "at 10:00" without saying where is half an answer.
+   */
+  nameClinics?: boolean
 }
 
 /**
@@ -175,8 +183,11 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
       .filter((p) => p.clinicIds.includes(clinic.id))
       .map((p) => ({ ...p, businessHours: withDayHours(practitionerHoursAt(clinic.id, clinic.businessHours, p.businessHours, p.locationHours), p.dayHours) }))
     const here = clinic.id
-    const duty = q.types.some((type) => type.dutyStarts?.[here])
-    if (staff.length === 0 && !duty) continue
+    // Not a full calendar but one with nothing of it here: no list at all, so
+    // the prompt never says "no free times" of a clinic that does not offer it.
+    const offeredHere = q.types.filter((type) => offeredAtClinic(type.clinicIds, here))
+    const duty = offeredHere.some((type) => type.dutyStarts?.[here])
+    if (offeredHere.length === 0 || (staff.length === 0 && !duty)) continue
     const visits = new Map(staff.map((p) => [p.id, q.appointments.filter((a) => a.practitionerId === p.id) as TypedBusyRange[]]))
     const blocked = new Map(staff.map((p) => [p.id, q.blocks.filter((b) => b.practitionerId === p.id || (b.practitionerId === null && b.clinicId === clinic.id)) as TypedBusyRange[]]))
     // Where each practitioner's visits start and end, for cluster booking:
@@ -201,7 +212,7 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
 
     // Without hours, only what is on duty has times to speak of: a list for
     // the rest would read as full when it is unknown.
-    const listed = q.types.filter((type) => (type.dutyStarts && here in type.dutyStarts ? type.dutyStarts[here] !== null : anyHours))
+    const listed = offeredHere.filter((type) => (type.dutyStarts && here in type.dutyStarts ? type.dutyStarts[here] !== null : anyHours))
     const lists = listed.map((type) => {
       const onDuty = type.dutyStarts?.[here] ?? null
       const days: SlotDay[] = []
@@ -266,7 +277,7 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
   }
 
   if (perClinic.length === 0) return null
-  const named = perClinic.length > 1
+  const named = q.nameClinics || perClinic.length > 1
   return {
     groups: perClinic.flatMap(({ clinic, lists }) => lists.map((list) => ({ clinicId: clinic.id, clinicName: named ? clinic.name : null, ...list }))),
   }
@@ -401,7 +412,7 @@ export function receptionistBookingSection(opts: {
       // practitioner's day in one block instead of islands with gaps nobody
       // can fill.
       `Choose times that fit what the patient has said about when suits them; if they have not said, offer the earliest ones, on different days where possible. A time marked * starts right as another visit ends, or ends right as one starts: among the times that suit them, offer those first, so the day has no gaps. The * is not part of the time -- never write it to the patient, and book the time without it.`,
-      multiClinic ? `Times are per clinic: offer the clinic the patient wants, and ask which one if it is not clear.` : '',
+      multiClinic ? `The clinic has several locations and each list is for one of them: a time is free only at the clinic in its heading. Offer times at the clinic they want, and ask which one if it is not clear. Always say which clinic a time is at, and give that clinic's name to the tools as clinic. A visit they already have moves only to times at its own clinic.` : '',
       opts.searchTool
         ? `If they ask about a date after this list, or the list stops before the day they want, call find_free_times for those dates before answering -- never say a later day is free or full without it. If nothing found suits them, ask which days and whether mornings or afternoons suit them, and say your colleague will confirm an exact time shortly.`
         : `If nothing listed suits them, or they want a day that is not listed, do not invent one: ask which days and whether mornings or afternoons suit them, and say your colleague will confirm an exact time shortly.`,

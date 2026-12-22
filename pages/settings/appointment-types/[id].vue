@@ -57,6 +57,8 @@ interface Form {
   videoOpens: string | number
   /** appointment_types.practitioner_ids: who does it; empty for everyone. */
   practitionerIds: string[]
+  /** appointment_types.clinic_ids: where it is offered; empty for every clinic. */
+  clinicIds: string[]
   online: boolean
   /** appointment_types.online_description: what patients read under the name; '' for none. */
   description: string
@@ -145,6 +147,7 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
     videoOpens: String(row.video_opens_minutes_before ?? 10),
     // Only people still on the team: someone who left is no choice to show.
     practitionerIds: ((row.practitioner_ids ?? []) as string[]).filter((id) => people.some((p) => p.id === id)),
+    clinicIds: row.clinic_ids ?? [],
     online: !!row.online_booking_enabled,
     description: row.online_description ?? '',
     ...translationsForm(parseServiceTranslations(row.online_translations)),
@@ -283,6 +286,7 @@ const changes = computed(() => {
   if (f.visitMode !== before.visitMode) out.visit_mode = f.visitMode
   if (!same(f.videoOpens, before.videoOpens)) out.video_opens_minutes_before = Math.min(60, Math.max(0, Math.round(Number(f.videoOpens) || 0)))
   if (!same([...f.practitionerIds].sort(), [...before.practitionerIds].sort())) out.practitioner_ids = f.practitionerIds
+  if (!same([...f.clinicIds].sort(), [...before.clinicIds].sort())) out.clinic_ids = f.clinicIds
   if (f.online !== before.online) out.online_booking_enabled = f.online
   if (f.description.trim() !== before.description.trim()) out.online_description = f.description.trim() || null
   const translations = translationsValue(f)
@@ -970,6 +974,14 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <span class="text-[14px] text-ink-500">{{ t('places', 'plazas') }}</span>
               </span>
             </label>
+            <SettingsClinicSwitches
+              v-model="form.clinicIds"
+              class="border-t border-line-row py-3.5"
+              data-cy="type-clinics"
+              :clinics="store.clinics"
+              :title="t('Clinics that offer it', 'Clínicas que la ofrecen')"
+              :description="t('Patients are only offered it there: on the booking page, in the app, through the API and by the AI receptionist. The team can still book it anywhere from the calendar.', 'A los pacientes solo se les ofrece ahí: en la página de reservas, en la app, por la API y con la recepcionista IA. Desde la agenda el equipo puede reservarla en cualquiera.')"
+            />
             <fieldset v-if="openRoomClinics.length && !classType" class="flex flex-col border-t border-line-row py-3.5" data-cy="type-who">
               <legend class="float-left w-full text-[14.5px] text-ink-900">{{ t('Who with', 'Con quién') }}</legend>
               <label class="flex cursor-pointer items-start gap-3 border-b border-line-row py-3">

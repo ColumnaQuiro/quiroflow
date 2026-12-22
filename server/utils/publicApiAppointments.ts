@@ -1,5 +1,6 @@
 import { ApiError, badRequest, notFound } from '~/server/utils/publicApi'
 import { assertBelongsToAccount } from '~/server/utils/publicApiHandlers'
+import { offeredAtClinic } from '~/utils/typeClinics'
 
 // Booking rules shared by POST /appointments and PATCH /appointments/{id},
 // so a reschedule is held to exactly the same checks as an original booking.
@@ -49,12 +50,19 @@ export async function assertPractitionerWorksAt(supabase: unknown, practitionerI
  * Not applied to an appointment keeping the type it already has: moving an
  * existing visit whose type was archived since must still work.
  */
-export async function assertTypeBookable(supabase: unknown, accountId: string, appointmentTypeId: string) {
+export async function assertTypeBookable(supabase: unknown, accountId: string, appointmentTypeId: string, clinicId: string) {
   const type = await assertBelongsToAccount(supabase, 'appointment_types', appointmentTypeId, accountId, 'appointment_type_id')
   if (type.archived_at) {
     throw badRequest(`Appointment type "${type.name}" is archived and can no longer be booked. Reactivate it in QuiroFlow, or use another type.`, 'appointment_type_id')
   }
+  assertTypeOfferedAt(type, clinicId)
   return type
+}
+
+/** A type the clinic offers only at some of its locations (appointment_types.clinic_ids). */
+export function assertTypeOfferedAt(type: Record<string, unknown>, clinicId: string) {
+  if (offeredAtClinic(type.clinic_ids as string[] | null | undefined, clinicId)) return
+  throw badRequest(`Appointment type "${type.name}" is not offered at this clinic.`, 'appointment_type_id')
 }
 
 export async function resolveWindow(

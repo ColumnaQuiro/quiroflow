@@ -24,7 +24,7 @@ export default defineApiHandler({ scope: 'appointments:write' }, async ({ event,
   const patient = await assertBelongsToAccount(supabase, 'patients', patientId, accountId, 'patient_id')
   await assertBelongsToAccount(supabase, 'clinics', clinicId, accountId, 'clinic_id')
   if (roomId) await assertBelongsToAccount(supabase, 'calendar_resources', roomId, accountId, 'room_id')
-  if (appointmentTypeId) await assertTypeBookable(supabase, accountId, appointmentTypeId)
+  if (appointmentTypeId) await assertTypeBookable(supabase, accountId, appointmentTypeId, clinicId)
 
   let practitionerName: string | undefined
   if (practitionerId) {

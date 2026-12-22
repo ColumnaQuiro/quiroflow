@@ -101,6 +101,8 @@ const leadConfig = {
   minimumNoticeMinutes: 120,
   slotsPerReply: 2,
   bookableAppointmentTypeIds: [],
+  clinicIds: [],
+  questionsFirst: false,
   afterHours: true,
   missedCallTextBack: false,
   answerDuringHours: true,

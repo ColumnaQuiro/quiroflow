@@ -304,45 +304,9 @@ function onOtherMethod(e: Event) {
   if (v) pickMoneyMethod(v)
 }
 
-// Tap to Pay (mobile/composables/useTapToPay.ts): the phone takes the card.
-// Offered as one more way to pay, on Android, where the clinic has switched
-// it on for the visit's clinic. Charged by run(), like any other method.
-const tap = useTapToPay()
-onMounted(() => void tap.load())
-const tapLocation = computed(() => tap.locationFor(a.value.clinic_id ?? context.value?.clinicId))
-const tapOffered = computed(() => !!tapLocation.value && canTakeMoney.value && !ahead.value)
-const tapPicked = ref(false)
-const tapChosen = computed(() => tapPicked.value && tapOffered.value && checkoutChoice.value === 'money' && !splitting.value)
-const methodPicked = (key: string) => checkoutChoice.value === 'money' && checkoutMethod.value === key && !tapChosen.value
-function pickMoneyMethod(key: string) {
-  tapPicked.value = false
-  pickMethod(key)
-}
-function pickTap() {
-  // Recorded as a card payment: the method under it is 'card'.
-  pickMethod(paymentMethods.value.find((m) => m.key === 'card')?.key ?? checkoutMethod.value)
-  tapPicked.value = true
-}
-const tapStatus = computed(() => {
-  if (tap.step.value === 'connecting') return t('Getting the phone ready…', 'Preparando el teléfono…')
-  if (tap.step.value === 'waiting') return t('Hold the card, phone or watch against the back of this phone.', 'Acerca la tarjeta, el móvil o el reloj a la parte de atrás de este teléfono.')
-  if (tap.step.value === 'processing') return t('Confirming the payment…', 'Confirmando el pago…')
-  return ''
-})
-// Everything up to the card as the money path does it, then the card on the
-// phone, then the visit completed as a payment at the desk would.
-async function chargeByTap(): Promise<boolean> {
-  const target = await co.prepareCardCharge()
-  if (target === null) {
-    tap.error.value = chargeError.value || t('Could not charge the visit.', 'No se ha podido cobrar la visita.')
-    return false
-  }
-  // The receipt is raised: whatever happens to the card, the caller reloads.
-  emit('changed')
-  if (target !== 'settled' && !(await tap.charge(target, tapLocation.value!))) return false
-  await co.finishCardTaken()
-  return !chargeError.value
-}
+// Tap to Pay: the phone takes the card (useTapToPay, Android, where the clinic has it on).
+const tap = useCheckoutTapToPay(co, { clinicId: () => a.value.clinic_id ?? context.value?.clinicId, onWritten: () => emit('changed') })
+const { methodPicked, pickMoneyMethod } = tap
 const choosingSell = computed(() => checkoutChoice.value === 'sell')
 // The add-a-service picker is a plain select that adds and goes back to its prompt.
 function onAddPick(e: Event) {
@@ -878,8 +842,8 @@ async function run() {
   try {
     if (willCharge.value) {
       const byBono = activePackages.value.some((p) => p.id === checkoutChoice.value)
-      const byTap = tapChosen.value
-      const ok = byTap ? await chargeByTap() : await co.processCheckout()
+      const byTap = tap.chosen.value
+      const ok = byTap ? await tap.chargeByTap() : await co.processCheckout()
       if (!ok) return stop(byTap ? tap.error.value : chargeError.value || t('Could not charge the visit.', 'No se ha podido cobrar la visita.'))
       charged.value = true
       done.push(byBono ? t('charged with a bono', 'cobrada con bono') : byTap ? t('charged by Tap to Pay', 'cobrada con Tap to Pay') : t('charged', 'cobrada'))
@@ -1139,20 +1103,10 @@ async function run() {
               <span v-if="methodPicked(m.key) && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted" data-cy="checkout-method-rest">{{ formatMoney(restCents) }}</span>
             </button>
             <!-- Tap to Pay: the card on this phone. Its own row, under the methods. -->
-            <button
-              v-if="tapOffered"
-              type="button"
-              role="radio"
-              :aria-checked="tapChosen"
-              :disabled="busy"
-              class="col-span-2"
-              :class="optClass(tapChosen)"
-              data-cy="checkout-method-tap-to-pay"
-              @click="pickTap"
-            >
-              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(tapChosen)" aria-hidden="true" />
+            <button v-if="tap.offered.value" type="button" role="radio" :aria-checked="tap.chosen.value" :disabled="busy" class="col-span-2" :class="optClass(tap.chosen.value)" data-cy="checkout-method-tap-to-pay" @click="tap.pickTap()">
+              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(tap.chosen.value)" aria-hidden="true" />
               <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ t('Tap to Pay on this phone', 'Tap to Pay en este teléfono') }}</span>
-              <span v-if="tapChosen && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted">{{ formatMoney(restCents) }}</span>
+              <span v-if="tap.chosen.value && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted">{{ formatMoney(restCents) }}</span>
             </button>
             <!-- «Otro ▾»: every other method, as one option -->
             <label v-if="otherMethods.length" class="relative col-span-2" :class="optClass(otherPicked)" data-cy="checkout-method-other">
@@ -1441,9 +1395,9 @@ async function run() {
 
     <!-- No vino / Mover, and the one button -->
     <div class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
-      <div v-if="tapStatus" class="flex items-center gap-2 px-1 pb-2" role="status" data-cy="tap-to-pay-status">
-        <p class="min-w-0 flex-1 text-[14px] text-ink-900">{{ tapStatus }}</p>
-        <button v-if="tap.step.value === 'waiting'" type="button" class="h-11 shrink-0 px-2 text-[14px] text-ink-600" @click="tap.cancel()">{{ t('Cancel', 'Cancelar') }}</button>
+      <div v-if="tap.status.value" class="flex items-center gap-2 px-1 pb-2" role="status" data-cy="tap-to-pay-status">
+        <p class="min-w-0 flex-1 text-[14px] text-ink-900">{{ tap.status.value }}</p>
+        <button v-if="tap.waiting.value" type="button" class="h-11 shrink-0 px-2 text-[14px] text-ink-600" @click="tap.cancel()">{{ t('Cancel', 'Cancelar') }}</button>
       </div>
       <p v-if="error || blockedReason" role="alert" class="px-1 pb-2 text-[13px]" :class="error ? 'text-ink-900' : 'text-ink-muted'" data-cy="visit-checkout-error">{{ error || blockedReason }}</p>
       <div class="flex items-center gap-1">

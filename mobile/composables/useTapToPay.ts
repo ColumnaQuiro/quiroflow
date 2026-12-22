@@ -192,3 +192,51 @@ export function useTapToPay() {
 
   return { setup, load, locationFor, charge, cancel, step, error }
 }
+
+/**
+ * Tap to Pay as one more way to pay in the agenda's checkout sheet
+ * (components/VisitCheckoutSheet.vue): offered on Android where the clinic
+ * has it on for the visit's clinic, picked like a method, and charged by the
+ * sheet's run() through `chargeByTap` instead of processCheckout.
+ */
+export function useCheckoutTapToPay(co: ReturnType<typeof useVisitCheckout>, opts: { clinicId: () => string | null | undefined; onWritten: () => void }) {
+  const t = useT()
+  const tap = useTapToPay()
+  onMounted(() => void tap.load())
+  const location = computed(() => tap.locationFor(opts.clinicId()))
+  const offered = computed(() => !!location.value && co.canTakeMoney.value && !co.ahead.value)
+  const picked = ref(false)
+  const chosen = computed(() => picked.value && offered.value && co.checkoutChoice.value === 'money' && !co.splitting.value)
+  /** A plain method tile is ticked only while Tap to Pay is not. */
+  const methodPicked = (key: string) => co.checkoutChoice.value === 'money' && co.checkoutMethod.value === key && !chosen.value
+  function pickMoneyMethod(key: string) {
+    picked.value = false
+    co.pickMethod(key)
+  }
+  function pickTap() {
+    // Recorded as a card payment: the method under it is 'card'.
+    co.pickMethod(co.paymentMethods.value.find((m) => m.key === 'card')?.key ?? co.checkoutMethod.value)
+    picked.value = true
+  }
+  const status = computed(() => {
+    if (tap.step.value === 'connecting') return t('Getting the phone ready…', 'Preparando el teléfono…')
+    if (tap.step.value === 'waiting') return t('Hold the card, phone or watch against the back of this phone.', 'Acerca la tarjeta, el móvil o el reloj a la parte de atrás de este teléfono.')
+    if (tap.step.value === 'processing') return t('Confirming the payment…', 'Confirmando el pago…')
+    return ''
+  })
+  // Everything up to the card as the money path does it, then the card on
+  // the phone, then the visit completed as a payment at the desk would be.
+  async function chargeByTap(): Promise<boolean> {
+    const target = await co.prepareCardCharge()
+    if (target === null) {
+      tap.error.value = co.error.value || t('Could not charge the visit.', 'No se ha podido cobrar la visita.')
+      return false
+    }
+    // The receipt is raised: whatever happens to the card, the caller reloads.
+    opts.onWritten()
+    if (target !== 'settled' && !(await tap.charge(target, location.value!))) return false
+    await co.finishCardTaken()
+    return !co.error.value
+  }
+  return { offered, chosen, methodPicked, pickMoneyMethod, pickTap, status, chargeByTap, waiting: computed(() => tap.step.value === 'waiting'), cancel: tap.cancel, error: tap.error }
+}

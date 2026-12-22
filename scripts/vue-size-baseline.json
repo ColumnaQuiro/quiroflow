@@ -17,7 +17,7 @@
   "components/settings/WhatsAppTemplateDialog.vue": 733,
   "mobile/components/BookVisitSheet.vue": 867,
   "mobile/components/PractitionerInbox.vue": 2768,
-  "mobile/components/VisitCheckoutSheet.vue": 1449,
+  "mobile/components/VisitCheckoutSheet.vue": 1464,
   "mobile/pages/book.vue": 621,
   "mobile/pages/calendar/[id].vue": 746,
   "mobile/pages/calendar/index.vue": 1827,

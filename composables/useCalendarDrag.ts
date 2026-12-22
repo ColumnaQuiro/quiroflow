@@ -21,6 +21,7 @@ export interface DraggableRow {
   ends_at: string
   room_id: string | null
   clinic_id?: string | null
+  practitioner_id?: string | null
 }
 
 /** A column of the grid: one room (or person) on one day, in one clinic. */
@@ -28,6 +29,9 @@ export interface DragColumn {
   roomId: string | null
   dayKey: string
   clinicId: string | null
+  /** The column is a person, not a room («Sala abierta»): the row keeps its
+   *  room and goes with them, or stays with whoever it is with (null). */
+  person?: { practitionerId: string | null }
 }
 
 export interface CalendarDragState {
@@ -40,6 +44,7 @@ export interface CalendarDragState {
   origEndsAt: string
   origRoomId: string | null
   origClinicId: string | null
+  origPractitionerId?: string | null
   // The grid scrolls under a drag (the edge auto-scroll below, or the
   // wheel), so the time is measured from where the pointer is in the grid,
   // not on the screen.
@@ -95,7 +100,7 @@ export function dragDeltaMinutes(startY: number, dy: number, tops: HourTops, slo
  * column, lands at the same clock time on that column's day, room and clinic.
  */
 export function draggedPosition(
-  s: Pick<CalendarDragState, 'mode' | 'origStartsAt' | 'origEndsAt'>,
+  s: Pick<CalendarDragState, 'mode' | 'origStartsAt' | 'origEndsAt'> & Partial<Pick<CalendarDragState, 'origRoomId' | 'origPractitionerId'>>,
   deltaMin: number,
   slotMin: number,
   col: DragColumn | null,
@@ -109,7 +114,12 @@ export function draggedPosition(
   let start = newStart
   const at: Partial<DraggableRow> = {}
   if (col) {
-    at.room_id = col.roomId
+    if (col.person) {
+      at.room_id = s.origRoomId ?? null
+      at.practitioner_id = col.person.practitionerId ?? s.origPractitionerId ?? null
+    } else {
+      at.room_id = col.roomId
+    }
     // Dropped in another clinic's column (all clinics on screen): that clinic's now.
     at.clinic_id = col.clinicId
     const [y, m, d] = col.dayKey.split('-').map(Number)
@@ -224,6 +234,7 @@ export function useCalendarDrag<T extends DraggableRow>(options: CalendarDragOpt
       origEndsAt: row.ends_at,
       origRoomId: row.room_id,
       origClinicId: row.clinic_id ?? options.currentClinicId(),
+      origPractitionerId: row.practitioner_id ?? null,
       startScrollTop: options.scroller()?.scrollTop ?? 0,
       startGridY: col ? e.clientY - col.rect.top : 0,
       lastCol: null,
@@ -364,6 +375,7 @@ export function useCalendarDrag<T extends DraggableRow>(options: CalendarDragOpt
       row.ends_at = s.origEndsAt
       row.room_id = s.origRoomId
       row.clinic_id = s.origClinicId
+      if ('practitioner_id' in row) row.practitioner_id = s.origPractitionerId ?? null
     }
     moved.value = false
   }
@@ -398,7 +410,7 @@ export function useCalendarDrag<T extends DraggableRow>(options: CalendarDragOpt
     const deltaMin = dragDeltaMinutes(s.startGridY, lastY - s.startClientY + scrolled, options.tops(), options.slotMin())
     if (s.mode === 'move') {
       const over = columnAtPoint(lastX, lastY)
-      if (over) s.lastCol = { roomId: over.roomId, dayKey: over.dayKey, clinicId: over.clinicId }
+      if (over) s.lastCol = { roomId: over.roomId, dayKey: over.dayKey, clinicId: over.clinicId, ...(over.person ? { person: over.person } : {}) }
     }
     Object.assign(row, draggedPosition(s, deltaMin, options.slotMin(), s.mode === 'move' ? s.lastCol : null))
   }

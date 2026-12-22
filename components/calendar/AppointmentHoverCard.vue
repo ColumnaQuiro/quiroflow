@@ -42,6 +42,8 @@ const props = defineProps<{
   roomName?: string | null
   /** This visit's price, for "nothing owed · 45 € at checkout". */
   priceCents?: number | null
+  /** Seen by whoever is on duty («Sala abierta»). */
+  onDuty?: boolean
   /** The visit has already been paid for or drawn from a bono. */
   paid?: boolean
 }>()
@@ -131,7 +133,7 @@ const lineClass = computed(() => {
 
     <div class="px-3.5 pb-3 text-[12.5px] leading-normal text-ink-700">
       <div><strong class="tabular-nums font-normal">{{ formatTime(appointment.starts_at) }}–{{ formatTime(appointment.ends_at) }}</strong><template v-if="appointment.appointment_types"> · {{ appointment.appointment_types.name }}</template></div>
-      <div class="text-ink-muted">{{ appointment.team_members?.full_name ?? t('No practitioner', 'Sin profesional') }} · {{ roomName ?? t('No room', 'Sin sala') }}</div>
+      <div class="text-ink-muted">{{ appointment.team_members?.full_name ?? (onDuty ? t('On duty', 'De turno') : t('No practitioner', 'Sin profesional')) }} · {{ roomName ?? t('No room', 'Sin sala') }}</div>
     </div>
 
     <div class="flex flex-col border-t border-line-divider">

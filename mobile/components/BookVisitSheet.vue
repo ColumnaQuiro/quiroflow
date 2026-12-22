@@ -92,9 +92,9 @@ const authedFetch = useAuthedFetch()
 const t = useT()
 const { context, ownDiaryOnly } = usePractitionerContext()
 
-interface TypeRow { id: string; name: string; duration_minutes: number; sort_order: number | null }
+interface TypeRow { id: string; name: string; duration_minutes: number; sort_order: number | null; on_duty: boolean }
 interface PractitionerRow { id: string; full_name: string; business_hours: BusinessHours | null }
-interface ClinicRow { id: string; timezone: string | null; business_hours: BusinessHours | null }
+interface ClinicRow { id: string; timezone: string | null; business_hours: BusinessHours | null; open_room: boolean }
 interface VisitRow { starts_at: string; appointment_type_id: string | null; practitioner_id: string | null }
 interface PlanRow { frequency_value: number; frequency_unit: 'week' | 'month'; visits_per_period: number | null; total_visits: number | null; started_at: string }
 interface PatientRow { first_name: string; default_practitioner_id: string | null; clinic_id: string | null; is_minor: boolean; do_not_contact: boolean }
@@ -153,12 +153,38 @@ const practitioner = computed(() => {
   }
 })
 const type = computed(() => types.value.find((x) => x.id === typeId.value) ?? null)
+// «Sala abierta»: a type seen by whoever is on duty is booked at the clinic
+// with nobody's name, unless somebody is chosen. practitionerId is then
+// ON_DUTY, saved as null, and its times and what is left of them are the
+// database's (get_open_room_calendar), as on the web.
+const ON_DUTY = '__on_duty__'
+const isDutyType = computed(() => !!clinic.value?.open_room && !!type.value?.on_duty)
+const onDuty = computed(() => isDutyType.value && practitionerId.value === ON_DUTY)
+const savedPractitionerId = computed(() => (practitionerId.value === ON_DUTY ? null : practitionerId.value || null))
+const whoName = computed(() => (onDuty.value ? t('whoever is on duty', 'quien esté de turno') : practitioner.value?.full_name))
+const dutyTimes = ref<{ starts_at: string; places: number; taken: number }[]>([])
+async function readDuty(fromIso: string, toIso: string) {
+  const { data, error } = await supabase.rpc('get_open_room_calendar', { p_clinic_id: clinic.value!.id, p_from: fromIso, p_to: toIso })
+  return { rows: ((data ?? []) as { appointment_type_id: string; starts_at: string; places: number; taken: number }[]).filter((r) => r.appointment_type_id === typeId.value), error }
+}
+/** A place left at that start; the visit being moved does not take one from itself. */
+function dutyFree(row: { starts_at: string; places: number; taken: number } | undefined) {
+  if (!row) return false
+  const own = props.move && !typeChanged.value && Date.parse(props.move.startsAt) === Date.parse(row.starts_at) ? 1 : 0
+  return row.taken - own < row.places
+}
+/** Whether one start has a place, asked now. */
+async function dutyPlaceAt(start: Date): Promise<{ free: boolean; error: boolean }> {
+  const { rows, error } = await readDuty(start.toISOString(), new Date(start.getTime() + 60000).toISOString())
+  return { free: dutyFree(rows.find((r) => Date.parse(r.starts_at) === start.getTime())), error: !!error }
+}
 // A moved visit keeps its own length, as a drag on the web calendar does.
 // A move can change the visit's type too (the web's "Cambiar"): kept at its
 // own length unless the type is changed, then the new type's length.
 const typeChanged = computed(() => !!props.move && !!props.typeId && typeId.value !== props.typeId)
 const duration = computed(() => {
   if (props.move && !typeChanged.value) return Math.max(5, Math.round((Date.parse(props.move.endsAt) - Date.parse(props.move.startsAt)) / 60000))
+  if (isDutyType.value) return type.value!.duration_minutes
   return type.value ? effectiveDuration(type.value.duration_minutes, type.value.id, practitionerId.value, overrides.value) : 30
 })
 const timeZone = computed(() => clinic.value?.timezone || DEFAULT_CLINIC_TIMEZONE)
@@ -265,6 +291,14 @@ async function loadBusy() {
   slotsError.value = ''
   const from = startOfLocalDate(selectedDate.value, timeZone.value).toISOString()
   const to = startOfLocalDate(nextDate(selectedDate.value), timeZone.value).toISOString()
+  if (onDuty.value) {
+    const { rows, error } = await readDuty(from, to)
+    if (run !== busyRun) return
+    if (error) slotsError.value = t('Could not load the free times.', 'No se han podido cargar las horas libres.')
+    dutyTimes.value = rows
+    slotsLoading.value = false
+    return
+  }
   const { blocks, error } = await fetchBusy(from, to, practitionerId.value)
   if (run !== busyRun) return
   if (error) slotsError.value = t('Could not load the free times.', 'No se han podido cargar las horas libres.')
@@ -283,6 +317,14 @@ const preferredMs = computed(() => (props.preferredStart ? Date.parse(props.pref
 const times = computed<StaffTime[]>(() => {
   if (!selectedDate.value || !practitionerId.value) return []
   const p = preferredMs.value
+  if (onDuty.value) {
+    const list: StaffTime[] = dutyTimes.value
+      .filter((r) => Date.parse(r.starts_at) > Date.now())
+      .map((r) => ({ at: new Date(r.starts_at), state: dutyFree(r) ? 'free' : 'busy' }))
+    // A start the agenda asked for that nobody is on duty at: greyed, and theirs to force.
+    if (p !== null && clinicDateOf(new Date(p), timeZone.value) === selectedDate.value && !list.some((x) => x.at.getTime() === p)) list.push({ at: new Date(p), state: 'closed' })
+    return list.sort((a, b) => a.at.getTime() - b.at.getTime())
+  }
   return staffDayTimes({
     date: selectedDate.value,
     timeZone: timeZone.value,
@@ -325,10 +367,20 @@ watch(times, (list) => {
   selectedSlot.value = usual ? usual.at.getTime() : null
 })
 
-watch([selectedDate, practitionerId], () => {
+watch([selectedDate, practitionerId, () => (onDuty.value ? typeId.value : '')], () => {
   selectedSlot.value = null
   loadBusy()
 })
+// A type on duty starts with nobody chosen, and any other needs somebody.
+watch(typeId, () => {
+  if (loading.value) return
+  if (isDutyType.value && !ownDiaryOnly.value) practitionerId.value = ON_DUTY
+  else if (practitionerId.value === ON_DUTY) practitionerId.value = usualPractitioner()
+})
+function usualPractitioner() {
+  const candidates = [props.practitionerId, patient.value?.default_practitioner_id, lastVisit.value?.practitioner_id, context.value?.teamMemberId]
+  return candidates.find((id) => id && practitioners.value.some((m) => m.id === id)) ?? practitioners.value[0]?.id ?? ''
+}
 
 function pickDay(date: string) {
   selectedDate.value = date
@@ -349,11 +401,11 @@ async function load() {
   const [p, ty, pr, links, ov, cl, pl, last, next, dh] = await Promise.all([
     supabase.from('patients').select('first_name, default_practitioner_id, clinic_id, is_minor, do_not_contact').eq('id', props.patientId).maybeSingle(),
     // Not group classes: a class place is taken in its session, from the web calendar.
-    supabase.from('appointment_types').select('id, name, duration_minutes, sort_order').is('archived_at', null).is('class_capacity', null).order('sort_order', { nullsFirst: false }).order('name'),
+    supabase.from('appointment_types').select('id, name, duration_minutes, sort_order, on_duty').is('archived_at', null).is('class_capacity', null).order('sort_order', { nullsFirst: false }).order('name'),
     supabase.from('team_members').select('id, full_name, business_hours').is('deleted_at', null).eq('is_practitioner', true).order('full_name'),
     supabase.from('team_member_clinics').select('team_member_id, clinic_id, business_hours'),
     supabase.from('appointment_type_overrides').select('appointment_type_id, team_member_id, duration_minutes, price_cents'),
-    supabase.from('clinics').select('id, timezone, business_hours').is('archived_at', null).order('name'),
+    supabase.from('clinics').select('id, timezone, business_hours, open_room').is('archived_at', null).order('name'),
     supabase.from('care_plans').select('frequency_value, frequency_unit, visits_per_period, total_visits, started_at').eq('patient_id', props.patientId).order('created_at', { ascending: false }).limit(1),
     supabase
       .from('appointments')
@@ -407,11 +459,10 @@ async function load() {
   // the visit to someone else.
   allPractitioners.value = linked.size > 0 ? everyone.filter((m) => linked.has(m.id) || (props.move && m.id === props.practitionerId)) : everyone
 
-  const candidates = [props.practitionerId, patient.value.default_practitioner_id, lastVisit.value?.practitioner_id, context.value.teamMemberId]
-  practitionerId.value = candidates.find((id) => id && practitioners.value.some((m) => m.id === id)) ?? practitioners.value[0]?.id ?? ''
-
   const typeCandidates = [props.typeId, lastVisit.value?.appointment_type_id, nextVisit.value?.appointment_type_id]
   typeId.value = typeCandidates.find((id) => id && types.value.some((x) => x.id === id)) ?? types.value[0]?.id ?? ''
+  // On duty unless a colleague's column was held down, or the visit being moved is somebody's.
+  practitionerId.value = isDutyType.value && !props.practitionerId && !ownDiaryOnly.value ? ON_DUTY : usualPractitioner()
 
   // A day picked on the agenda, or the day of the visit being moved, is
   // kept as it is: the answer for that day ("no free times") belongs on
@@ -469,6 +520,11 @@ interface SeriesClash { start: Date; reason: string }
 const pendingSeries = ref<{ starts: Date[]; problems: (SeriesClash & { index: number })[] } | null>(null)
 watch([selectedSlot, selectedDate, practitionerId, typeId, seriesOn], () => (pendingSeries.value = null))
 async function checkSeries(starts: Date[]) {
+  if (onDuty.value) {
+    const checks = await Promise.all(starts.map(dutyPlaceAt))
+    if (checks.some((c) => c.error)) return { error: 'places', problems: [] }
+    return { error: null, problems: starts.flatMap((start, index) => (checks[index].free ? [] : [{ index, start, reason: t('No place left', 'Sin plazas') }])) }
+  }
   const last = starts[starts.length - 1]
   const fresh = await fetchBusy(starts[0].toISOString(), new Date(last.getTime() + duration.value * 60000).toISOString(), practitionerId.value)
   if (fresh.error) return { error: fresh.error, problems: [] }
@@ -499,7 +555,7 @@ async function insertSeries(starts: Date[]) {
         account_id: context.value!.accountId,
         clinic_id: clinic.value!.id,
         patient_id: props.patientId,
-        practitioner_id: practitionerId.value || null,
+        practitioner_id: savedPractitionerId.value,
         appointment_type_id: typeId.value || null,
         room_id: targetRoomId.value,
         starts_at: start.toISOString(),
@@ -568,7 +624,7 @@ async function saveMove(start: Date, end: Date) {
   const timeMoved = start.getTime() !== Date.parse(move.startsAt)
   const { error } = await supabase
     .from('appointments')
-    .update({ starts_at: start.toISOString(), ends_at: end.toISOString(), practitioner_id: practitionerId.value || null, ...(timeMoved ? { rescheduled: true } : {}), ...(typeChanged.value ? { appointment_type_id: typeId.value || null } : {}), ...(roomChanged.value ? { room_id: targetRoomId.value } : {}) } as never)
+    .update({ starts_at: start.toISOString(), ends_at: end.toISOString(), practitioner_id: savedPractitionerId.value, ...(timeMoved ? { rescheduled: true } : {}), ...(typeChanged.value ? { appointment_type_id: typeId.value || null } : {}), ...(roomChanged.value ? { room_id: targetRoomId.value } : {}) } as never)
     .eq('id', move.appointmentId)
   if (error) {
     bookError.value = error.message
@@ -605,7 +661,7 @@ async function insertVisit(start: Date, end: Date) {
       account_id: context.value!.accountId,
       clinic_id: clinic.value!.id,
       patient_id: props.patientId,
-      practitioner_id: practitionerId.value || null,
+      practitioner_id: savedPractitionerId.value,
       appointment_type_id: typeId.value || null,
       room_id: targetRoomId.value,
       starts_at: start.toISOString(),
@@ -663,6 +719,19 @@ async function book() {
       else await insertVisit(start, end)
       return
     }
+    if (onDuty.value) {
+      const place = await dutyPlaceAt(start)
+      if (place.error || !place.free) {
+        bookError.value = place.error
+          ? t("Couldn't check that the time is still free. Try again.", 'No se ha podido comprobar que la hora sigue libre. Inténtalo de nuevo.')
+          : t('That time is full. Pick another.', 'Esa hora está llena. Elige otra.')
+        if (!place.error) await loadBusy()
+        return
+      }
+      if (props.move) await saveMove(start, end)
+      else await insertVisit(start, end)
+      return
+    }
     // Asked again now: someone at the desk may have blocked the time since
     // the slots were drawn. Refused, it turns grey and stays chosen, so
     // booking into it after all is one more tap.
@@ -709,7 +778,7 @@ async function book() {
         <p class="text-[14px] font-normal text-ink-900">{{ heading }}</p>
         <p class="mt-0.5 text-[12.5px] leading-snug text-ink-muted2" data-cy="book-visit-context">
           <template v-if="suggestionLead">{{ suggestionLead }} · </template>
-          {{ type?.name }} {{ duration }} min, {{ practitioner?.full_name }}<template v-if="roomName"> · <span data-cy="book-visit-room">{{ roomName }}</span></template>
+          {{ type?.name }} {{ duration }} min, {{ whoName }}<template v-if="roomName"> · <span data-cy="book-visit-room">{{ roomName }}</span></template>
           <button type="button" class="ml-1 font-normal text-brand-text" @click="changing = !changing">{{ changing ? t('Done', 'Listo') : t('Change', 'Cambiar') }}</button>
         </p>
         <div v-if="changing" class="mt-2.5 grid gap-2" :class="ownDiaryOnly ? 'grid-cols-1' : 'grid-cols-2'">
@@ -717,6 +786,7 @@ async function book() {
             <option v-for="x in types" :key="x.id" :value="x.id">{{ x.name }}</option>
           </select>
           <select v-if="!ownDiaryOnly" v-model="practitionerId" class="h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" :aria-label="t('Practitioner', 'Profesional')">
+            <option v-if="isDutyType" :value="ON_DUTY">{{ t('Whoever is on duty', 'Quien esté de turno') }}</option>
             <option v-for="m in practitioners" :key="m.id" :value="m.id">{{ m.full_name }}</option>
           </select>
         </div>
@@ -725,9 +795,9 @@ async function book() {
       <!-- Placed on the agenda: the moment itself, large, instead of the grid -->
       <div v-if="placed && selectedStart" class="px-0.5" data-cy="book-visit-placed">
         <p class="text-[20px] font-semibold capitalize tracking-[-0.015em] text-ink-900">{{ longDay(selectedDate) }} · <span class="tabular-nums">{{ clockLabel(clinicTimeLabel(selectedStart, timeZone)) }}</span></p>
-        <p class="text-[13.5px] text-ink-muted">{{ practitioner?.full_name }}<template v-if="roomName"> · {{ roomName }}</template></p>
+        <p class="text-[13.5px] text-ink-muted first-letter:uppercase">{{ whoName }}<template v-if="roomName"> · {{ roomName }}</template></p>
         <p v-if="forcing" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">
-          {{ selectedState === 'busy' ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.') : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.') }}
+          {{ onDuty && selectedState === 'busy' ? t('That time is full. It will be saved anyway.', 'Esa hora está llena. Se guardará igualmente.') : selectedState === 'busy' ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.') : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.') }}
         </p>
       </div>
       <template v-else>
@@ -753,7 +823,7 @@ async function book() {
         <p v-else-if="slotsError" class="text-[13px] text-danger-text">{{ slotsError }}</p>
         <template v-else>
           <p v-if="freeCount === 0" class="pb-2 text-[12.5px] text-ink-muted" data-cy="book-no-free">
-            {{ isWorkingDay(selectedDate) ? t('No free times left on this day.', 'No quedan horas libres este día.') : t(`${practitioner?.full_name ?? 'They'} doesn't work this day.`, `${practitioner?.full_name ?? 'No'} no trabaja este día.`) }}
+            {{ onDuty || isWorkingDay(selectedDate) ? t('No free times left on this day.', 'No quedan horas libres este día.') : t(`${practitioner?.full_name ?? 'They'} doesn't work this day.`, `${practitioner?.full_name ?? 'No'} no trabaja este día.`) }}
             {{ times.length ? t('You can still choose a grey time.', 'Aún puedes elegir una hora en gris.') : '' }}
           </p>
           <div v-if="times.length" class="grid grid-cols-4 gap-1.5">
@@ -764,7 +834,7 @@ async function book() {
               class="h-[38px] rounded-ctl text-[14px] tabular-nums"
               :class="slotClass(s)"
               :aria-pressed="selectedSlot === s.at.getTime()"
-              :aria-label="`${clockLabel(clinicTimeLabel(s.at, timeZone))}${s.state === 'busy' ? ` (${t('blocked', 'bloqueada')})` : s.state === 'closed' ? ` (${t('outside hours', 'fuera de horario')})` : ''}`"
+              :aria-label="`${clockLabel(clinicTimeLabel(s.at, timeZone))}${s.state === 'busy' ? ` (${onDuty ? t('full', 'llena') : t('blocked', 'bloqueada')})` : s.state === 'closed' ? ` (${t('outside hours', 'fuera de horario')})` : ''}`"
               :data-cy="`book-slot-${clinicTimeLabel(s.at, timeZone)}`"
               :data-state="s.state"
               @click="selectedSlot = s.at.getTime()"
@@ -773,11 +843,13 @@ async function book() {
             </button>
           </div>
           <p v-if="freeCount > 0 && freeCount < times.length" class="mt-2 text-[11.5px] text-ink-faint">
-            {{ t('Grey times are blocked or outside working hours. You can still choose one.', 'Las horas en gris están bloqueadas o fuera de horario. Aun así puedes elegir una.') }}
+            {{ onDuty ? t('Grey times are full. You can still choose one.', 'Las horas en gris están llenas. Aun así puedes elegir una.') : t('Grey times are blocked or outside working hours. You can still choose one.', 'Las horas en gris están bloqueadas o fuera de horario. Aun así puedes elegir una.') }}
           </p>
           <p v-if="forcing" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">
             {{
-              selectedState === 'busy'
+              onDuty && selectedState === 'busy'
+                ? t('That time is full. It will be saved anyway.', 'Esa hora está llena. Se guardará igualmente.')
+                : selectedState === 'busy'
                 ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.')
                 : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.')
             }}

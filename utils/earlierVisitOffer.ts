@@ -202,7 +202,8 @@ export function earlierCandidates(
 ): { startsAt: Date; endsAt: Date }[] {
   const out: { startsAt: Date; endsAt: Date }[] = []
   for (const group of availability?.groups ?? []) {
-    if (group.clinicId !== clinicId) continue
+    // Times with whoever is on duty are not in the diary asked about.
+    if (group.clinicId !== clinicId || group.onDuty) continue
     for (const day of group.days) {
       for (const time of day.times) {
         const startsAt = new Date(wallClockToUtc(day.date, time, timeZone))

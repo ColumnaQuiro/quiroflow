@@ -9,6 +9,8 @@ interface RoomOption { id: string; name: string }
 interface Appointment {
   id: string
   patient_id: string
+  clinic_id?: string | null
+  practitioner_id?: string | null
   room_id: string | null
   appointment_type_id?: string | null
   starts_at: string
@@ -64,6 +66,8 @@ const examRef = ref<{
 const listingsRef = ref<{ setAll: (l: Listings) => void; copyPrevious: () => void; canCopyPrevious: boolean } | null>(null)
 const historyRef = ref<{ openPanel: (kind?: MyDayHistoryFilter) => void } | null>(null)
 const store = useAccountStore()
+const onDuty = useOnDuty(supabase, () => store.accountId)
+onMounted(() => void onDuty.ensure())
 
 // Which note this visit is written as: the four SOAP boxes, or one of the
 // clinic's note templates (Settings > Note templates). Decided once the visit
@@ -230,6 +234,8 @@ async function signAndComplete() {
       )
       return
     }
+    // On duty and nobody's yet («Sala abierta»): whoever signs it saw them.
+    if (props.appointment.practitioner_id === null && onDuty.isDuty(props.appointment.clinic_id, props.appointment.appointment_type_id)) await attendVisit(supabase, props.appointment.id)
     const { data: changed, error } = await supabase.from('appointments').update({ status: 'completed' }).eq('id', props.appointment.id).select('id')
     const saved = await saveNote()
     if (!saved) noteUnsaved()

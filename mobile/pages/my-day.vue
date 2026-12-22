@@ -100,6 +100,10 @@ const clinicSteps = useCalendarClinicSettings(computed(() => context.value?.acco
 watch(() => context.value?.accountId, (id) => { if (id) void clinicSteps.ensure() }, { immediate: true })
 const marksArrival = computed(() => (clinicSteps.settings.value.flowSteps as readonly string[]).includes('arrived'))
 
+// The ones on duty nobody has yet («Sala abierta») are on everybody's day
+// until somebody presses «Empezar visita», or signs the note.
+const onDuty = useOnDuty(supabase, () => context.value?.accountId)
+
 let run = 0
 async function load({ silent = false } = {}) {
   const ctx = context.value
@@ -129,9 +133,9 @@ async function load({ silent = false } = {}) {
   const appointmentsQ = supabase
     .from('appointments')
     .select(
-      'id, patient_id, clinic_id, starts_at, ends_at, status, confirmation_status, source, checked_in_at, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, note, patients(first_name, last_name, red_flags, sticky_note, pending_forms, date_of_birth), appointment_types(name, stage, color, default_price_cents), visit_notes(appointment_id), visit_listings(listings)',
+      'id, patient_id, clinic_id, starts_at, ends_at, status, confirmation_status, source, checked_in_at, flow_with_practitioner_at, practitioner_by_flow, flow_checkout_at, practitioner_id, room_id, appointment_type_id, note, patients(first_name, last_name, red_flags, sticky_note, pending_forms, date_of_birth), appointment_types(name, stage, color, default_price_cents), visit_notes(appointment_id), visit_listings(listings)',
     )
-    .eq('practitioner_id', ctx.teamMemberId)
+    .or(`practitioner_id.eq.${ctx.teamMemberId},practitioner_id.is.null`)
     .neq('status', 'cancelled')
     // Deleted on the web calendar: status stays 'booked', only deleted_at is set.
     .is('deleted_at', null)
@@ -141,6 +145,14 @@ async function load({ silent = false } = {}) {
     .then(({ data, error }) => {
       if (error) throw error
       return (data as unknown as Row[]) ?? []
+    })
+    .then(async (rows) => {
+      await onDuty.ensure()
+      if (!rows.some((r) => onDuty.awaits(r, ctx.teamMemberId))) return rows.filter((r) => r.practitioner_id === ctx.teamMemberId)
+      // Only at the locations this person works at, and only for practitioners.
+      const { data: mine } = await supabase.rpc('my_on_duty_slots' as never)
+      const here = new Set(((mine as unknown as { clinic_id: string }[] | null) ?? []).map((m) => m.clinic_id))
+      return rows.filter((r) => r.practitioner_id === ctx.teamMemberId || (here.has(r.clinic_id ?? '') && onDuty.awaits(r, ctx.teamMemberId)))
     })
 
   // Open ones, and today's finished ones so a tick does not make a task vanish.
@@ -460,6 +472,21 @@ const groupSummary = (rows: Appointment[]) => {
 // "Detalles de la cita" and "No ha venido" open the same window the agenda
 // does (VisitCheckoutSheet): "No vino" is its footer's, asked there.
 const windowFor = ref<Appointment | null>(null)
+// «Empezar visita» on one nobody has yet is «Atender»: it becomes theirs.
+const starting = ref(false)
+async function startVisit(a: Appointment) {
+  if (starting.value) return
+  if (canAct.value && !a.practitioner_id) {
+    starting.value = true
+    const { row, error } = await attendVisit(supabase, a.id)
+    starting.value = false
+    if (!row && !error) {
+      showToast(t('Somebody else is already seeing them.', 'Ya le está atendiendo otra persona.'), 'info')
+      return void load({ silent: true })
+    }
+  }
+  await navigateTo(`/calendar/${a.id}`)
+}
 function openWindow(a: Appointment) {
   windowFor.value = a
 }
@@ -583,7 +610,7 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
             <p v-if="roomQueue.length" class="text-[13px] text-ink-700" data-test="myday-room-queue">
               {{ t(`Also in the room · ${roomQueue.length}`, `También en sala · ${roomQueue.length}`) }}: {{ roomQueue.map((w) => shown(patientName(w))).join(', ') }}
             </p>
-            <NuxtLink :to="`/calendar/${nowVisit.id}`" class="mt-1 flex h-[50px] items-center justify-center rounded-[12px] bg-brand text-[16px] font-medium text-brand-on" data-test="myday-start">{{ t('Start visit', 'Empezar visita') }}</NuxtLink>
+            <button type="button" :disabled="starting" class="mt-1 flex h-[50px] items-center justify-center rounded-[12px] bg-brand text-[16px] font-medium text-brand-on" data-test="myday-start" @click="startVisit(nowVisit)">{{ t('Start visit', 'Empezar visita') }}</button>
             <div class="-mb-1 flex items-center">
               <button type="button" class="-ml-2 flex h-11 items-center rounded-[12px] px-2 text-[15px] text-ink-700 active:bg-surface" data-test="myday-details" @click="openWindow(nowVisit)">{{ t('Appointment details', 'Detalles de la cita') }}</button>
               <button v-if="canAct && !arrivedAt(nowVisit)" type="button" class="-mr-2 ml-auto flex h-11 items-center rounded-[12px] px-2 text-[15px] text-ink-700 active:bg-surface" data-test="myday-no-show" @click="openWindow(nowVisit)">{{ t('Did not come', 'No ha venido') }}</button>
@@ -754,7 +781,7 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
       v-if="windowFor"
       :key="windowFor.id"
       :appointment="windowFor"
-      :practitioner-name="context?.fullName ?? null"
+      :practitioner-name="windowFor.practitioner_id ? (context?.fullName ?? null) : null"
       :pending-forms="formsOf(windowFor)"
       @changed="load({ silent: true })"
       @done="onWindowDone"

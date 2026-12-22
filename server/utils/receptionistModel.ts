@@ -262,7 +262,7 @@ export function freeTimesLookup(
       from: startOfLocalDate(query.from, timeZone),
       days: query.days,
       maxTimesPerList: FREE_TIMES_MAX_TIMES,
-    }, whose.practitionerIds, offeredTo)
+    }, whose.practitionerIds, offeredTo, askedId ?? (moving && !firstVisitMove ? movingFrom : null))
     // Read once more before giving up: the same look-up, a moment earlier
     // in the same reply, had worked, and the second failing sent a parent
     // asking for two children's visits to a person at 22:20 (30 Nov 2026).
@@ -271,7 +271,7 @@ export function freeTimesLookup(
         from: startOfLocalDate(query.from, timeZone),
         days: query.days,
         maxTimesPerList: FREE_TIMES_MAX_TIMES,
-      }, whose.practitionerIds, offeredTo)
+      }, whose.practitionerIds, offeredTo, askedId ?? (moving && !firstVisitMove ? movingFrom : null))
     }
     const span = `the ${query.days} day${query.days === 1 ? '' : 's'} from ${query.from}`
     // Nothing to compute from is mostly not a calendar that failed: it is
@@ -294,6 +294,10 @@ export function freeTimesLookup(
         widened = true
       }
     }
+    // Asked for somebody nobody can ask for: whoever is on duty sees them.
+    const nobodyAsked = askedId ? chosen.filter((type) => type.onDuty && !type.onDutyChoice).map((type) => type.name) : []
+    const nobodyAskedNote = nobodyAsked.length ? ` ${nobodyAsked.join(' and ')} ${nobodyAsked.length === 1 ? 'is' : 'are'} seen by whoever is on duty where the clinic works that way, and nobody in particular can be asked for there: tell them so, and look again without a chiropractor.` : ''
+    if (!calendar.availability && nobodyAskedNote) return { content: nobodyAskedNote.trim(), isError: true }
     if (!calendar.availability && atClinic) {
       return { content: `Nothing can be offered at ${atClinic} in ${span}: ${chosen.map((type) => type.name).join(', ')} ${chosen.length === 1 ? 'is' : 'are'} not offered there, or nobody sees patients there on those days. Look up other days there, or another clinic by leaving clinic out, and say which clinic a time is at.`, isError: true }
     }
@@ -319,7 +323,7 @@ export function freeTimesLookup(
       : []
     const weeksNote = moveOn ? bookedWeeksNote(moveOn.replace('T', ' '), otherWeeks) : ''
     return {
-      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''}${atClinic ? ` at ${atClinic} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}`, ...(theirVisits ? [theirVisits] : []), ...(weeksNote ? [weeksNote] : []), ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
+      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''}${atClinic ? ` at ${atClinic} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}${nobodyAskedNote}`, ...(theirVisits ? [theirVisits] : []), ...(weeksNote ? [weeksNote] : []), ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
       isError: false,
       source: {
         from: query.from,

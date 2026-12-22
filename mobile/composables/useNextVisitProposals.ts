@@ -45,6 +45,8 @@ interface Plan { name: string; frequency_value: number; frequency_unit: string; 
 export interface NextWho { id: string; full_name: string }
 /** «Cualquiera»: every practitioner's free times together (canvas CtDChVYB…, B). */
 export const ANY_PRACTITIONER = 'any'
+/** «De turno»: nobody by name, for a type seen by whoever is on duty («Sala abierta»). */
+export const ON_DUTY_NOW = 'duty'
 type Hours = { clinic: BusinessHours | null; practitioner: BusinessHours | null }
 type LinkRow = { team_member_id: string; clinic_id: string; business_hours: BusinessHours | null }
 type DayRow = { team_member_id: string; day: string; ranges: [string, string][] }
@@ -88,11 +90,26 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
   // everyone's free times together, each saying whose it is (`proposalWho`).
   // The web's checkout has the same tabs (components/calendar/CheckoutDialog).
   const team = ref<NextWho[]>([])
+  // The next visit is of a type on duty: its own first tab, its times from the
+  // places the location has (get_open_room_calendar), not one person's diary.
+  const onDuty = useOnDuty(supabase, () => context.value?.accountId)
+  const nextOnDuty = ref(false)
+  async function dutyStarts(from: string, to: string): Promise<{ at: Date; left: number }[]> {
+    const typeId = opts.visit()?.appointment_type_id
+    const clinicId = context.value?.clinicId
+    if (!typeId || !clinicId) return []
+    const { rows } = await readEveryPage((a, b) =>
+      supabase.rpc('get_open_room_calendar', { p_clinic_id: clinicId, p_from: from, p_to: to }).order('starts_at').order('appointment_type_id').range(a, b),
+    )
+    return (rows as { appointment_type_id: string; starts_at: string; places: number; taken: number }[])
+      .filter((r) => r.appointment_type_id === typeId && Date.parse(r.starts_at) > Date.now())
+      .map((r) => ({ at: new Date(r.starts_at), left: r.places - r.taken }))
+  }
   const who = ref<string>(ANY_PRACTITIONER)
   /** Whose each proposed time is: its ms to the practitioners free then. */
   const proposalWho = ref<Map<number, string[]>>(new Map())
   /** The practitioner a time is with when nobody chose one: this tab's, else this visit's. */
-  const whoNow = computed(() => (who.value === ANY_PRACTITIONER ? (opts.visit()?.practitioner_id ?? null) : who.value))
+  const whoNow = computed(() => (who.value === ON_DUTY_NOW ? null : who.value === ANY_PRACTITIONER ? (opts.visit()?.practitioner_id ?? null) : who.value))
 
   // Which room each next visit goes in (canvas CtDChVYB…, «Sala de la
   // próxima cita», B; utils/nextVisitRoom): today's with today's
@@ -219,7 +236,9 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     // them). This visit's practitioner first, as the tab the sheet opens on.
     const here = memberRows.filter((m) => m.id === v.practitioner_id || linkRows.some((l) => l.team_member_id === m.id && l.clinic_id === clinicId) || !linkRows.some((l) => l.team_member_id === m.id))
     team.value = [...here.filter((m) => m.id === v.practitioner_id), ...here.filter((m) => m.id !== v.practitioner_id)].map((m) => ({ id: m.id, full_name: m.full_name }))
-    who.value = v.practitioner_id ?? ANY_PRACTITIONER
+    await onDuty.ensure()
+    nextOnDuty.value = carryType.value && onDuty.isDuty(clinicId, v.appointment_type_id)
+    who.value = nextOnDuty.value ? ON_DUTY_NOW : (v.practitioner_id ?? ANY_PRACTITIONER)
     hours = hoursFor(whoNow.value)
     await propose(v)
     loading.value = false
@@ -251,7 +270,8 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     if (due < today) due = today
     const from = startOfLocalDate(due, tz.value).toISOString()
     const to = startOfLocalDate(addDaysToDate(due, DAYS_AHEAD), tz.value).toISOString()
-    const people = who.value === ANY_PRACTITIONER ? team.value.map((m) => m.id) : [whoNow.value]
+    const duty = who.value === ON_DUTY_NOW ? (await dutyStarts(from, to)).filter((s) => s.left > 0) : null
+    const people = duty ? [] : who.value === ANY_PRACTITIONER ? team.value.map((m) => m.id) : [whoNow.value]
     const [byPerson, roomRows] = await Promise.all([
       Promise.all(people.map(async (pid) => ({ pid, hours: hoursFor(pid), busy: await busyBetween(v, from, to, pid) }))),
       readRoomRows(from, to),
@@ -270,7 +290,7 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     for (let i = 0; i < DAYS_AHEAD && out.length < MAX_PROPOSALS; i++) {
       const date = addDaysToDate(due, i)
       // Each time once, with everyone free then.
-      const free: { at: Date }[] = []
+      const free: { at: Date }[] = duty ? duty.filter((s) => clinicDateOf(s.at, tz.value) === date) : []
       for (const p of byPerson) {
         if (!p.hours) continue
         for (const s of staffDayTimes({ date, timeZone: tz.value, clinicHours: p.hours.clinic, practitionerHours: p.hours.practitioner, durationMinutes: durationMin.value, busy: p.busy })) {
@@ -330,6 +350,14 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     const last = starts[starts.length - 1] ?? first
     const from = startOfLocalDate(clinicDateOf(first, tz.value), tz.value).toISOString()
     const to = startOfLocalDate(addDaysToDate(clinicDateOf(last, tz.value), 1), tz.value).toISOString()
+    if (who.value === ON_DUTY_NOW) {
+      const open = (await dutyStarts(from, to)).filter((x) => x.left > 0)
+      const near = starts.map((s) => {
+        const day = open.filter((x) => clinicDateOf(x.at, tz.value) === clinicDateOf(s, tz.value))
+        return day.sort((a, b) => Math.abs(a.at.getTime() - s.getTime()) - Math.abs(b.at.getTime() - s.getTime()))[0]?.at
+      })
+      return [...new Map(near.filter((x): x is Date => !!x).map((x) => [x.getTime(), x])).values()]
+    }
     const [own, roomRows] = await Promise.all([busyBetween(v, from, to), readRoomRows(from, to)])
     const busy = [...own, ...noRoomLeft(roomRows)]
     const out: Date[] = []
@@ -352,6 +380,7 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     if (!v || !hours) return null
     const from = startOfLocalDate(date, tz.value).toISOString()
     const to = startOfLocalDate(addDaysToDate(date, 1), tz.value).toISOString()
+    if (who.value === ON_DUTY_NOW) return { times: (await dutyStarts(from, to)).map((s) => ({ at: s.at, state: s.left > 0 ? ('free' as const) : ('busy' as const) })), visits: [] }
     const [busy, booked, roomRows] = await Promise.all([
       busyBetween(v, from, to),
       whoNow.value
@@ -451,5 +480,5 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     return { booked, error }
   }
 
-  return { loading, plan, planLabel, remaining, futures, proposals, proposalWho, team, who, whoNow, setWho, rooms, roomFor, carryType, durationMin, load, repropose, book, bookMany, planSeries, busyBetween, dayAgenda, worksOn }
+  return { loading, plan, planLabel, remaining, futures, proposals, proposalWho, team, who, whoNow, nextOnDuty, setWho, rooms, roomFor, carryType, durationMin, load, repropose, book, bookMany, planSeries, busyBetween, dayAgenda, worksOn }
 }

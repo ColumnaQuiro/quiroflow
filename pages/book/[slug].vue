@@ -5,7 +5,7 @@ import { effectiveDuration, effectivePriceCents, type AppointmentTypeOverride } 
 import { practitionerHoursAt, practitionerWindowsForDay, withDayHours } from '~/utils/businessHours'
 import { bookingPractitionerUnasked, bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows, type BookingBusyRange } from '~/utils/bookingSlots'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
-import { blockedRangesFor, readBookingBlockedTimes, readBookingBusyTimes, readOnlineBookingMinNotice, readPractitionerDayHours, readPractitionerLocationHours, readTypeBookingWindows, readTypeClinics, type BookingBlockedRange, type LocationHoursRow, type PractitionerDayHoursRow } from '~/utils/bookingAvailability'
+import { blockedRangesFor, readBookingBlockedTimes, readBookingBusyTimes, readOnlineBookingMinNotice, readOpenRoomTimes, readOpenRoomTypes, readPractitionerDayHours, readPractitionerLocationHours, readTypeBookingWindows, readTypeClinics, type BookingBlockedRange, type LocationHoursRow, type OpenRoomTypeRow, type PractitionerDayHoursRow } from '~/utils/bookingAvailability'
 import { BOOKING_LANGUAGES, bookingLanguageFromAcceptLanguage, bookingLanguageFromList, bookingLanguageOfTag, type BookingLanguage } from '~/utils/bookingLanguage'
 import { bookingLinkIds, bookingLinkPick, narrowUnlessEmpty } from '~/utils/bookingLink'
 import { CLINIC_BRAND_VARIABLES, clinicBrandPalette, type ClinicBrandShades } from '~/utils/clinicBrandPalette'
@@ -231,6 +231,24 @@ const offeredTypes = computed(() => {
   if (!who) return named
   return narrowUnlessEmpty(named, (t) => !t.practitioner_ids?.length || t.practitioner_ids.some((id) => who.includes(id)))
 })
+// «Sala abierta»: the types seen here by whoever is on duty
+// (get_open_room_types). Nobody is chosen for one, unless the clinic lets the
+// patient ask; its times come already counted from the database.
+const openRoomTypes = ref<OpenRoomTypeRow[]>([])
+const dutyOf = (typeId: string) => openRoomTypes.value.find((r) => r.clinic_id === clinicId.value && r.appointment_type_id === typeId) ?? null
+const dutyType = computed(() => dutyOf(appointmentTypeId.value))
+// The line under each service, at a location where some are seen on duty: who
+// will see them is what tells one from the other there.
+function serviceWho(type: { id: string; online_bypass_practitioner?: boolean | null }): string {
+  const duty = dutyOf(type.id)
+  if (duty) {
+    return duty.patient_may_choose
+      ? say({ es: 'Le atiende el profesional de turno, o puede pedir a alguien', en: 'Seen by whoever is on duty, or ask for someone', fr: 'Avec le praticien de service, ou choisissez-en un' })
+      : say({ es: 'Le atiende el profesional de turno', en: 'Seen by whoever is on duty', fr: 'Avec le praticien de service' })
+  }
+  if (type.online_bypass_practitioner || !openRoomTypes.value.some((r) => r.clinic_id === clinicId.value)) return ''
+  return say({ es: 'Puede elegir profesional, o cualquiera', en: 'Choose a practitioner, or anyone', fr: 'Choisissez un praticien, ou n’importe lequel' })
+}
 // Sentinel teamMemberId meaning "let the patient skip picking a specific
 // practitioner": chosen by the patient ("Cualquier profesional"), or by the
 // clinic for a type with bypassPractitioner, which then shows no choice at
@@ -371,7 +389,8 @@ const stepTitle = computed(() => {
 // until a time is picked).
 const summaryMemberId = computed(() => (anyPractitionerMode.value ? pickedMemberId.value : teamMemberId.value))
 const effectiveDurationMinutes = computed(() =>
-  appointmentType.value
+  // On duty every place at a start is the type's own length, whoever is asked for.
+  dutyType.value ? (appointmentType.value?.duration_minutes ?? 0) : appointmentType.value
     ? effectiveDuration(appointmentType.value.duration_minutes, appointmentTypeId.value, summaryMemberId.value, info.value?.overrides ?? [])
     : 0,
 )
@@ -597,9 +616,11 @@ function onClinicChange() {
 // "Bypass practitioner selection" asks the patient nothing and offers every
 // practitioner who does the type here, as "any practitioner" does: the time
 // picked says whose visit it is (bookingPractitionerUnasked).
-const bypassPractitioner = computed(() => !!appointmentType.value?.online_bypass_practitioner)
+const bypassPractitioner = computed(() => (dutyType.value ? !dutyType.value.patient_may_choose : !!appointmentType.value?.online_bypass_practitioner))
 // Who is booked when the patient is not asked; '' when the patient chooses.
 function practitionerWithoutAsking(): string {
+  // Whoever is on duty, unless the link was for one person who can be asked for.
+  if (dutyType.value && (bypassPractitioner.value || !linkedPractitionerIds.value || availablePractitioners.value.length !== 1)) return showPractitionerCards.value ? '' : ANY_PRACTITIONER
   const who = bookingPractitionerUnasked(availablePractitioners.value.map((m) => m.id), bypassPractitioner.value)
   return who === 'any' ? ANY_PRACTITIONER : (who ?? '')
 }
@@ -607,7 +628,7 @@ watch(appointmentTypeId, () => {
   // One practitioner left (the type's, or the link's) is no choice: picked,
   // as at load, so the page moves on rather than waiting on a Continue
   // button with nobody chosen.
-  if (bypassPractitioner.value || availablePractitioners.value.length === 1) teamMemberId.value = practitionerWithoutAsking()
+  if (bypassPractitioner.value || availablePractitioners.value.length === 1 || (dutyType.value && !availablePractitioners.value.length)) teamMemberId.value = practitionerWithoutAsking()
   // Someone picked before the type who does not do it is no longer a choice.
   else if (teamMemberId.value && teamMemberId.value !== ANY_PRACTITIONER && !availablePractitioners.value.some((m) => m.id === teamMemberId.value)) teamMemberId.value = ''
 })
@@ -808,6 +829,9 @@ function dayHasHours(date: Date) {
   const hours = clinic.value?.business_hours
   if (!hours) return false
   const key = calendarDateKey(date)
+  // The database knows the day (an extra Saturday, a bank holiday) better than
+  // the clinic's week does; until it has answered, the week.
+  if (dutyType.value) return monthAvailabilityLoaded.value ? dutyDays.value.has(key) : bookingWindowsFor(key, hours, null, typeWindowsFor(null)).length > 0
   if (anyPractitionerMode.value) {
     return availablePractitioners.value.some((m) => bookingWindowsFor(key, hours, m.business_hours, typeWindowsFor(m.id)).length > 0)
   }
@@ -834,6 +858,14 @@ function selectDate(day: { date: Date; bookable: boolean }) {
   pickedMemberId.value = null
 }
 
+// A type on duty: its starts with a place left, and the clinic's days they are on.
+const dutyTimes = ref<Date[]>([])
+function dutyTimesOffered() {
+  const [from, to] = [earliestStart(), latestStart.value]
+  return dutyTimes.value.filter((time) => time >= from && time <= to)
+}
+const dutyDays = computed(() => new Set(dutyTimesOffered().map((time) => clinicDateOf(time, clinicTimeZone.value))))
+
 async function loadMonthAvailability() {
   // The browser's job, never the server's: busy and blocked times change by
   // the minute, and the server's HTML is cached (see '/book/**' in
@@ -849,6 +881,15 @@ async function loadMonthAvailability() {
   // clinic's first and last days can start or end outside them.
   const fromIso = new Date(gridStart.getTime() - 86400000).toISOString()
   const toIso = new Date(gridEnd.getTime() + 86400000).toISOString()
+  if (dutyType.value) {
+    const typeId = appointmentTypeId.value
+    const read = await readOpenRoomTimes(supabase, { clinicId: clinicId.value, appointmentTypeId: typeId, from: fromIso, to: toIso, teamMemberId: anyPractitionerMode.value ? null : teamMemberId.value })
+    if (typeId !== appointmentTypeId.value) return
+    dutyTimes.value = read.times
+    monthAvailabilityLoading.value = false
+    monthAvailabilityLoaded.value = true
+    return
+  }
   const memberIds = anyPractitionerMode.value ? availablePractitioners.value.map((m) => m.id) : teamMemberId.value ? [teamMemberId.value] : []
   // utils/bookingAvailability: the same reads as the patient app. A failed
   // busy or blocked read counts as none here, as it always has; the server
@@ -907,6 +948,7 @@ function slotsForMember(
 // loadMonthAvailability is still in flight.
 function dayHasAvailability(date: Date): boolean {
   if (!monthAvailabilityLoaded.value || !appointmentType.value) return true
+  if (dutyType.value) return dutyDays.value.has(calendarDateKey(date))
   if (anyPractitionerMode.value) {
     return availablePractitioners.value.some((m) => {
       const busy = [...(monthBusyByMember.value[m.id] ?? []), ...blocksForMember(m.id)]
@@ -923,6 +965,14 @@ const daySlots = computed<DaySlot[]>(() => {
   // Only so many of the day's times when the type says so, spread across it:
   // of all the free ones when any practitioner will do, of theirs otherwise.
   const perDay = slotsPerDay.value[appointmentTypeId.value]
+
+  // Nobody's name on it, unless one was asked for: memberId stays empty and
+  // confirmSlot leaves "any" as it is.
+  if (dutyType.value) {
+    const key = calendarDateKey(date)
+    const times = dutyTimesOffered().filter((time) => clinicDateOf(time, clinicTimeZone.value) === key)
+    return spreadDaySlots(times, perDay).map((time) => ({ time, memberId: anyPractitionerMode.value ? '' : teamMemberId.value }))
+  }
 
   if (anyPractitionerMode.value) {
     // Union across every practitioner -- a slot is offered if at least one of
@@ -1055,7 +1105,8 @@ async function submitBooking() {
       body: {
         p_account_slug: slug,
         p_clinic_id: clinicId.value,
-        p_team_member_id: teamMemberId.value,
+        // Nobody's: seen by whoever is on duty.
+        p_team_member_id: anyPractitionerMode.value ? null : teamMemberId.value,
         p_appointment_type_id: appointmentTypeId.value,
         p_starts_at: selectedSlot.value.toISOString(),
         p_first_name: firstName.value,
@@ -1308,7 +1359,7 @@ if (import.meta.client) {
 // way down, and nothing after an await here may call a composable.
 type BookingPolicy = NonNullable<typeof policy.value>
 type BookingPayload =
-  | { status: 'ok'; info: BookingInfo; policy: BookingPolicy | null; giftsSold: boolean; credit?: boolean; locationHours?: typeof locationHours.value; typeWindows?: typeof typeWindows.value; typeClinics?: Record<string, string[]>; minNoticeHours?: number; slotsPerDay?: typeof slotsPerDay.value; translations?: Record<string, ServiceTranslations> }
+  | { status: 'ok'; info: BookingInfo; policy: BookingPolicy | null; giftsSold: boolean; credit?: boolean; locationHours?: typeof locationHours.value; typeWindows?: typeof typeWindows.value; typeClinics?: Record<string, string[]>; minNoticeHours?: number; slotsPerDay?: typeof slotsPerDay.value; translations?: Record<string, ServiceTranslations>; openRoomTypes?: OpenRoomTypeRow[] }
   | { status: 'not_found' }
   // The RPC itself failed (database, network), as opposed to answering that
   // there is no such clinic. Kept apart so that a blip is not cached as
@@ -1360,7 +1411,7 @@ const { data: booking, refresh: refreshBooking } = await useAsyncData<BookingPay
   // a window -- a wasted form, never a booking at the wrong time.
   const shared = parsed.team_members.filter((m) => m.clinic_ids.length > 1).map((m) => m.id)
   const typeIds = parsed.appointment_types.map((t) => t.id)
-  const [perLocation, windows, atClinics, noticeHours, perDay, translated] = await Promise.all([
+  const [perLocation, windows, atClinics, noticeHours, perDay, translated, onDuty] = await Promise.all([
     readPractitionerLocationHours(supabase, shared),
     readTypeBookingWindows(supabase, typeIds),
     parsed.clinics.length > 1 ? readTypeClinics(supabase, typeIds) : Promise.resolve({}),
@@ -1380,8 +1431,9 @@ const { data: booking, refresh: refreshBooking } = await useAsyncData<BookingPay
           return out
         })
       : Promise.resolve({} as Record<string, ServiceTranslations>),
+    readOpenRoomTypes(supabase, parsed.clinics.map((c) => c.id)),
   ])
-  return { status: 'ok', info: parsed, policy: (policyResult.data as BookingPolicy | null) ?? null, giftsSold, credit, locationHours: perLocation, typeWindows: windows, typeClinics: atClinics, minNoticeHours: noticeHours, slotsPerDay: perDay, translations: translated }
+  return { status: 'ok', info: parsed, policy: (policyResult.data as BookingPolicy | null) ?? null, giftsSold, credit, locationHours: perLocation, typeWindows: windows, typeClinics: atClinics, minNoticeHours: noticeHours, slotsPerDay: perDay, translations: translated, openRoomTypes: onDuty }
 })
 
 if (import.meta.server) {
@@ -1413,6 +1465,7 @@ function applyBooking(payload: BookingPayload | null | undefined) {
   minNoticeHours.value = payload.minNoticeHours ?? 0
   slotsPerDay.value = payload.slotsPerDay ?? {}
   typeTranslations.value = payload.translations ?? {}
+  openRoomTypes.value = payload.openRoomTypes ?? []
   // The embedding site's language, now that the clinic's settings say
   // whether to follow it. Here so that the server's HTML is in it already.
   if (!queryLang && siteLang && parsed.account.online_booking_hide_language_picker) lang.value = siteLang
@@ -1425,7 +1478,7 @@ function applyBooking(payload: BookingPayload | null | undefined) {
   clinicId.value = offeredClinics.value[0]?.id ?? parsed.clinics[0].id
   if (offeredTypes.value.length === 1) appointmentTypeId.value = offeredTypes.value[0].id
   const forClinic = availablePractitioners.value
-  if (forClinic.length === 1 || bypassPractitioner.value) teamMemberId.value = practitionerWithoutAsking()
+  if (forClinic.length === 1 || bypassPractitioner.value || (dutyType.value && !forClinic.length)) teamMemberId.value = practitionerWithoutAsking()
   // The calendar opens on the clinic's current month. new Date() alone is the
   // month wherever the code runs -- UTC on the server, the visitor's zone in
   // the browser -- and the two disagree for the first and last hours of every
@@ -1605,6 +1658,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                     <span class="min-w-0 flex-1">
                       <span class="block break-words font-normal text-ink-900">{{ ty.name }}</span>
                       <span class="block text-sm text-ink-muted">{{ ty.duration_minutes }} min<template v-if="ty.visit_mode === 'online'"> · <span data-cy="booking-service-online">{{ say({ es: 'Videoconsulta', en: 'Video call', fr: 'Téléconsultation' }) }}</span></template></span>
+                      <span v-if="serviceWho(ty)" class="block text-sm text-ink-muted" data-cy="booking-service-who">{{ serviceWho(ty) }}</span>
                       <span v-if="ty.online_description" class="mt-1.5 block whitespace-pre-line break-words text-sm text-ink-700" data-cy="booking-service-description">{{ ty.online_description }}</span>
                     </span>
                     <span v-if="ty.default_price_cents > 0" class="shrink-0 tabular-nums text-sm font-normal text-ink-900">{{ formatPrice(effectivePriceCents(ty.default_price_cents, ty.id, '', info.overrides)) }}</span>
@@ -1631,7 +1685,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                       <span class="block font-normal text-ink-900">{{ t('any_practitioner_label', { es: 'Cualquier profesional', en: 'Any practitioner', fr: 'N’importe quel praticien' }) }}</span>
                       <span class="mt-0.5 block text-sm text-ink-muted">
                         {{
-                          t('any_practitioner_description', {
+                          dutyType ? say({ es: 'Le atiende el profesional de turno.', en: 'Whoever is on duty sees you.', fr: 'Le praticien de service vous reçoit.' }) : t('any_practitioner_description', {
                             es: 'Reserve con el profesional que tenga libre la hora que elija.',
                             en: 'Book with whichever practitioner is free at the time you choose.',
                             fr: 'Réservez avec le praticien libre à l’horaire que vous choisissez.',
@@ -1844,7 +1898,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
               </div>
             </div>
 
-            <BookingSummary class="h-fit lg:sticky lg:top-6" :description="summaryDescription" :clinic="clinic" :appointment-type="appointmentType" :price-cents="effectivePrice" :duration-minutes="effectiveDurationMinutes" :team-member="summaryMember" :slot="selectedSlot" awaiting-slot :format-price="formatPrice" :online-payment-required="appointmentType?.online_payment_required" :deposit-cents="appointmentType?.online_deposit_cents">
+            <BookingSummary class="h-fit lg:sticky lg:top-6" :description="summaryDescription" :clinic="clinic" :appointment-type="appointmentType" :price-cents="effectivePrice" :duration-minutes="effectiveDurationMinutes" :team-member="summaryMember" :on-duty="!!dutyType && anyPractitionerMode" :slot="selectedSlot" awaiting-slot :format-price="formatPrice" :online-payment-required="appointmentType?.online_payment_required" :deposit-cents="appointmentType?.online_deposit_cents">
               <UiBtn v-if="selectedSlot" type="button" variant="primary" size="lg" class="mt-3 hidden w-full lg:inline-flex" data-cy="booking-continue" @click="confirmSlot">
                 {{ say({ es: 'Continuar', en: 'Continue', fr: 'Continuer' }) }}
               </UiBtn>
@@ -1943,7 +1997,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
               </UiBtn>
             </form>
 
-            <BookingSummary :description="summaryDescription" :clinic="clinic" :appointment-type="appointmentType" :price-cents="effectivePrice" :duration-minutes="effectiveDurationMinutes" :team-member="teamMember" :slot="selectedSlot" :format-price="formatPrice" :online-payment-required="appointmentType?.online_payment_required" :deposit-cents="appointmentType?.online_deposit_cents" />
+            <BookingSummary :description="summaryDescription" :clinic="clinic" :appointment-type="appointmentType" :price-cents="effectivePrice" :duration-minutes="effectiveDurationMinutes" :team-member="teamMember" :on-duty="!!dutyType && anyPractitionerMode" :slot="selectedSlot" :format-price="formatPrice" :online-payment-required="appointmentType?.online_payment_required" :deposit-cents="appointmentType?.online_deposit_cents" />
           </div>
         </div>
 
@@ -1977,7 +2031,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
           <p class="font-normal text-ink-900">
             {{ confirmation ? new Date(confirmation.starts_at).toLocaleString(dateLocale, { dateStyle: 'full', timeStyle: 'short', hourCycle: clockCycle(bookingRegion), timeZone: clinicTimeZone }) : '' }}
           </p>
-          <p class="mt-1">{{ teamMember?.full_name }} · {{ clinic?.name }}</p>
+          <p class="mt-1"><template v-if="teamMember">{{ teamMember.full_name }} · </template>{{ clinic?.name }}</p>
           <!-- How to reach this location if plans change -- its own phone
                and email from Settings -> Clinics, each only when set. -->
           <!-- A videoconsulta: the way in, rather than a place to go. -->

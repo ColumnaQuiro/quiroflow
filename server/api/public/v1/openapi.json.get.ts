@@ -748,7 +748,7 @@ function schemas() {
                   properties: {
                     starts_at: { type: 'string', format: 'date-time' },
                     ends_at: { type: 'string', format: 'date-time' },
-                    practitioner_id: uuid(),
+                    practitioner_id: { ...uuid('Null for a type seen by whoever is on duty at this clinic: book it without `practitioner_id`.'), nullable: true },
                   },
                 },
               },

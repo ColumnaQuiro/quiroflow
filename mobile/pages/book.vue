@@ -3,7 +3,7 @@
 // pages/book/[slug].vue (the public/anonymous flow), but backed by
 // get_patient_booking_info/create_patient_booking, which resolve the patient
 // via auth.uid() server-side and skip contact capture entirely.
-import { blockedRangesFor, readBookingBlockedTimes, readBookingBusyTimes, readOnlineBookingMinNotice, readPractitionerDayHours, readPractitionerLocationHours, readTypeBookingWindows, readTypeClinics, type LocationHoursRow, type PractitionerDayHoursRow } from '../../utils/bookingAvailability'
+import { blockedRangesFor, readBookingBlockedTimes, readBookingBusyTimes, readOnlineBookingMinNotice, readOpenRoomTimes, readOpenRoomTypes, readPractitionerDayHours, readPractitionerLocationHours, readTypeBookingWindows, readTypeClinics, type LocationHoursRow, type OpenRoomTypeRow, type PractitionerDayHoursRow } from '../../utils/bookingAvailability'
 import { offeredAtClinic } from '../../utils/typeClinics'
 
 interface BookingClinic {
@@ -66,10 +66,13 @@ interface BookingInfo {
 interface RescheduleTarget {
   id: string
   clinic_id: string
-  practitioner_id: string
+  /** Null for one seen by whoever is on duty («Sala abierta»). */
+  practitioner_id: string | null
+  appointment_type_id: string | null
   starts_at: string
   ends_at: string
-  appointment_types: { name: string; online_max_days_ahead: number | null; online_booking_windows?: OnlineBookingWindows | null } | null
+  clinics: { open_room: boolean } | null
+  appointment_types: { on_duty: boolean; class_capacity: number | null; name: string; online_max_days_ahead: number | null; online_booking_windows?: OnlineBookingWindows | null } | null
   team_members: { full_name: string } | null
 }
 
@@ -105,6 +108,32 @@ const info = ref<BookingInfo | null>(null)
 const clinicId = ref('')
 const appointmentTypeId = ref('')
 const teamMemberId = ref('')
+// «Sala abierta»: the types seen by whoever is on duty (get_open_room_types).
+// Nobody is asked for one -- teamMemberId is then ON_DUTY, sent as null --
+// unless the clinic lets the patient choose, and its times come already
+// counted from the database (get_open_room_times).
+const ON_DUTY = '__on_duty__'
+const openRoomTypes = ref<OpenRoomTypeRow[]>([])
+const dutyOf = (typeId: string) => openRoomTypes.value.find((r) => r.clinic_id === clinicId.value && r.appointment_type_id === typeId) ?? null
+const dutyType = computed(() => dutyOf(appointmentTypeId.value))
+const hasDutyTypes = computed(() => openRoomTypes.value.some((r) => r.clinic_id === clinicId.value))
+// The same for the visit being moved, whose type may not be booked online.
+const movingOnDuty = computed(() => {
+  const target = rescheduleTarget.value
+  return !!target?.clinics?.open_room && !!target.appointment_types?.on_duty && target.appointment_types.class_capacity == null
+})
+const onDuty = computed(() => (rescheduleTarget.value ? movingOnDuty.value : !!dutyType.value))
+const askedFor = computed(() => (teamMemberId.value && teamMemberId.value !== ON_DUTY ? teamMemberId.value : null))
+// Under each type: who sees them.
+function typeWho(type: BookingAppointmentType): string {
+  const duty = dutyOf(type.id)
+  if (duty) {
+    return duty.patient_may_choose
+      ? t('Seen by whoever is on duty, or ask for someone', 'Te atiende el profesional de turno, o puedes pedir a alguien')
+      : t('Seen by whoever is on duty', 'Te atiende el profesional de turno')
+  }
+  return type.online_bypass_practitioner ? '' : t('You can choose a practitioner', 'Puedes elegir profesional')
+}
 
 // The week per location of whoever works at more than one clinic
 // (get_practitioner_location_hours). Empty for everybody else.
@@ -163,6 +192,8 @@ const clinicTimeZone = computed(() => clinic.value?.timezone || DEFAULT_CLINIC_T
 const effectiveDurationMinutes = computed(() =>
   rescheduleTarget.value
     ? Math.round((new Date(rescheduleTarget.value.ends_at).getTime() - new Date(rescheduleTarget.value.starts_at).getTime()) / 60000)
+    : dutyType.value
+    ? (appointmentType.value?.duration_minutes ?? 0)
     : appointmentType.value
     ? effectiveDuration(appointmentType.value.duration_minutes, appointmentTypeId.value, teamMemberId.value, info.value?.overrides ?? [])
     : 0,
@@ -181,9 +212,13 @@ function formatPrice(cents: number) {
 // practitioner choice for such a type and books the first practitioner who
 // works at the clinic. The list comes in the web page's order, and
 // create_patient_booking refuses anyone else for this type.
-const bypassPractitioner = computed(() => !!appointmentType.value?.online_bypass_practitioner)
+const bypassPractitioner = computed(() => (dutyType.value ? !dutyType.value.patient_may_choose : !!appointmentType.value?.online_bypass_practitioner))
+function practitionerWithoutAsking() {
+  if (dutyType.value) return ON_DUTY
+  return availablePractitioners.value.length === 1 || bypassPractitioner.value ? (availablePractitioners.value[0]?.id ?? '') : ''
+}
 watch(appointmentTypeId, () => {
-  if (bypassPractitioner.value) teamMemberId.value = availablePractitioners.value[0]?.id ?? ''
+  if (dutyType.value || bypassPractitioner.value || teamMemberId.value === ON_DUTY) teamMemberId.value = practitionerWithoutAsking()
 })
 
 const onlinePaymentTypes = computed(() => info.value?.online_payment_types ?? [])
@@ -207,7 +242,7 @@ onMounted(async () => {
     return
   }
   info.value = parsed
-  await Promise.all([loadLocationHours(parsed), loadDayHours(parsed), loadTypeWindows(parsed), loadTypeClinics(parsed), loadMinNotice(parsed)])
+  await Promise.all([loadLocationHours(parsed), loadDayHours(parsed), loadTypeWindows(parsed), loadTypeClinics(parsed), loadMinNotice(parsed), loadOpenRoom(parsed)])
 
   if (rescheduleId.value) {
     await startReschedule(parsed)
@@ -216,8 +251,7 @@ onMounted(async () => {
 
   clinicId.value = (parsed.clinics.find((c) => typesAt(c.id).length > 0) ?? parsed.clinics[0]).id
   if (offeredTypes.value.length === 1) appointmentTypeId.value = offeredTypes.value[0].id
-  const forClinic = parsed.team_members.filter((m) => m.clinic_ids.includes(clinicId.value))
-  if (forClinic.length === 1 || bypassPractitioner.value) teamMemberId.value = forClinic[0]?.id ?? ''
+  teamMemberId.value = practitionerWithoutAsking()
   phase.value = 'select'
 })
 
@@ -255,9 +289,13 @@ async function loadMinNotice(parsed: BookingInfo) {
   minNoticeHours.value = await readOnlineBookingMinNotice(supabase, parsed.clinics[0].id)
 }
 
+async function loadOpenRoom(parsed: BookingInfo) {
+  openRoomTypes.value = await readOpenRoomTypes(supabase, parsed.clinics.map((c) => c.id))
+}
+
 function onClinicChange() {
   if (!offeredTypes.value.some((type) => type.id === appointmentTypeId.value)) appointmentTypeId.value = offeredTypes.value.length === 1 ? offeredTypes.value[0].id : ''
-  teamMemberId.value = availablePractitioners.value.length === 1 || bypassPractitioner.value ? (availablePractitioners.value[0]?.id ?? '') : ''
+  teamMemberId.value = practitionerWithoutAsking()
 }
 
 // Moving an appointment: there is nothing to choose but the time, so this
@@ -266,7 +304,7 @@ function onClinicChange() {
 async function startReschedule(parsed: BookingInfo) {
   const { data } = await supabase
     .from('appointments')
-    .select('id, clinic_id, practitioner_id, starts_at, ends_at, appointment_types(name, online_max_days_ahead, online_booking_windows), team_members(full_name)')
+    .select('id, clinic_id, practitioner_id, appointment_type_id, starts_at, ends_at, clinics(open_room), appointment_types(name, on_duty, class_capacity, online_max_days_ahead, online_booking_windows), team_members(full_name)')
     .eq('id', rescheduleId.value!)
     .maybeSingle()
   const target = data as unknown as RescheduleTarget | null
@@ -276,7 +314,7 @@ async function startReschedule(parsed: BookingInfo) {
   }
   rescheduleTarget.value = target
   clinicId.value = target.clinic_id
-  teamMemberId.value = target.practitioner_id
+  teamMemberId.value = target.practitioner_id ?? ON_DUTY
   phase.value = 'datetime'
 }
 
@@ -289,6 +327,8 @@ const selectedSlot = ref<Date | null>(null)
 // The practitioner's appointments and the blocks that apply to them (their
 // own, and whole-clinic closures), for the selected day.
 const busyRanges = ref<{ starts_at: string; ends_at: string; joinable?: boolean }[]>([])
+// A type on duty: its starts with a place left, around the selected day.
+const dutyTimes = ref<Date[]>([])
 const slotsLoading = ref(false)
 const slotsError = ref(false)
 // Only the newest day's answer is used: tapping two days quickly could
@@ -307,7 +347,7 @@ const typeMaxDaysAhead = computed(() =>
 )
 const maxDaysAhead = computed(() => typeMaxDaysAhead.value ?? info.value?.settings?.max_days_ahead ?? 90)
 const typeName = computed(() => rescheduleTarget.value?.appointment_types?.name ?? appointmentType.value?.name ?? '')
-const practitionerName = computed(() => rescheduleTarget.value?.team_members?.full_name ?? teamMember.value?.full_name ?? '')
+const practitionerName = computed(() => rescheduleTarget.value?.team_members?.full_name ?? teamMember.value?.full_name ?? (onDuty.value ? t('whoever is on duty', 'el profesional de turno') : ''))
 const latestStart = computed(() => new Date(Date.now() + maxDaysAhead.value * 86400000))
 // Calendar cells compared as the clinic's dates.
 const clinicToday = computed(() => clinicDateOf(new Date(), clinicTimeZone.value))
@@ -378,6 +418,15 @@ async function selectDate(day: { date: Date; bookable: boolean }) {
   // outside it when the two zones differ.
   const from = new Date(day.date.getTime() - 86400000).toISOString()
   const to = new Date(day.date.getTime() + 2 * 86400000).toISOString()
+  if (onDuty.value) {
+    const target = rescheduleTarget.value
+    const read = await readOpenRoomTimes(supabase, { clinicId: clinicId.value, appointmentTypeId: target?.appointment_type_id ?? appointmentTypeId.value, from, to, teamMemberId: askedFor.value, movingId: target?.id })
+    if (mine !== slotsRun) return
+    dutyTimes.value = read.times
+    slotsError.value = read.failed
+    slotsLoading.value = false
+    return
+  }
   // utils/bookingAvailability, the same reads as the web page. The type being
   // booked matters: a visit of it with a place left at its start
   // (appointment_types.places_per_slot) can be joined there. Closures and
@@ -409,6 +458,10 @@ async function selectDate(day: { date: Date; bookable: boolean }) {
 // Built as the web page builds them (utils/bookingSlots.ts).
 const daySlots = computed(() => {
   if (!selectedDate.value || effectiveDurationMinutes.value <= 0) return []
+  if (onDuty.value) {
+    const key = calendarDateKey(selectedDate.value)
+    return dutyTimes.value.filter((time) => time >= earliestStart.value && time <= latestStart.value && clinicDateOf(time, clinicTimeZone.value) === key)
+  }
   return bookingSlotsForDay({
     date: calendarDateKey(selectedDate.value),
     timeZone: clinicTimeZone.value,
@@ -456,7 +509,8 @@ async function submitBooking() {
 
   const { data, error } = await supabase.rpc('create_patient_booking', {
     p_clinic_id: clinicId.value,
-    p_team_member_id: teamMemberId.value,
+    // Null: whoever is on duty. The generated type does not know it may be.
+    p_team_member_id: askedFor.value as string,
     p_appointment_type_id: appointmentTypeId.value,
     p_starts_at: selectedSlot.value.toISOString(),
     p_note: note.value,
@@ -511,11 +565,31 @@ async function submitBooking() {
 
       <div>
         <label class="block text-[12.5px] font-normal text-ink-700">{{ t('Appointment type', 'Tipo de cita') }}</label>
-        <select v-if="offeredTypes.length > 0" v-model="appointmentTypeId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-[13.5px]">
+        <!-- Where some types are seen by whoever is on duty, each says who: a
+             list, because a select's options are one line. -->
+        <div v-if="hasDutyTypes && offeredTypes.length > 0" role="radiogroup" :aria-label="t('Appointment type', 'Tipo de cita')" class="mt-1 divide-y divide-line-divider overflow-hidden rounded-ctl border border-line-control">
+          <button
+            v-for="type in offeredTypes"
+            :key="type.id"
+            type="button"
+            role="radio"
+            :aria-checked="type.id === appointmentTypeId"
+            class="flex w-full items-center gap-3 bg-surface px-3 py-3 text-left"
+            data-cy="book-type"
+            @click="appointmentTypeId = type.id"
+          >
+            <span class="h-[18px] w-[18px] shrink-0 rounded-full border-2" :class="type.id === appointmentTypeId ? 'border-[5px] border-brand' : 'border-line-control'" aria-hidden="true" />
+            <span class="min-w-0">
+              <span class="block text-[13.5px] text-ink-900">{{ type.name }} · {{ type.duration_minutes }} min</span>
+              <span v-if="typeWho(type)" class="block text-[12.5px] text-ink-muted" data-cy="book-type-who">{{ typeWho(type) }}</span>
+            </span>
+          </button>
+        </div>
+        <select v-else-if="offeredTypes.length > 0" v-model="appointmentTypeId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-[13.5px]">
           <option v-for="type in offeredTypes" :key="type.id" :value="type.id">{{ type.name }} ({{ type.duration_minutes }} min)</option>
         </select>
         <p v-if="offeredTypes.length > 0 && appointmentType?.online_description" class="mt-1.5 whitespace-pre-line break-words text-[12.5px] text-ink-700">{{ appointmentType.online_description }}</p>
-        <p v-else class="mt-1 text-[12.5px] text-ink-muted">{{ t("None of this clinic's appointments can be booked from the app.", 'Ninguna de las citas de esta clínica se puede reservar desde la app.') }}</p>
+        <p v-if="offeredTypes.length === 0" class="mt-1 text-[12.5px] text-ink-muted">{{ t("None of this clinic's appointments can be booked from the app.", 'Ninguna de las citas de esta clínica se puede reservar desde la app.') }}</p>
       </div>
 
       <!-- Types the clinic takes payment for when they are booked. The app
@@ -544,7 +618,8 @@ async function submitBooking() {
            offers no choice. -->
       <div v-if="!bypassPractitioner">
         <label class="block text-[12.5px] font-normal text-ink-700">{{ t('Practitioner', 'Profesional') }}</label>
-        <select v-model="teamMemberId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-[13.5px]">
+        <select v-model="teamMemberId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-[13.5px]" data-cy="book-practitioner">
+          <option v-if="dutyType" :value="ON_DUTY">{{ t('Anyone', 'Cualquiera') }}</option>
           <option v-for="m in availablePractitioners" :key="m.id" :value="m.id">{{ m.full_name }}</option>
         </select>
       </div>

@@ -17,10 +17,12 @@ vi.mock('#supabase/server', () => ({ serverSupabaseServiceRole: () => null }))
 vi.mock('~/server/utils/unattendedCancellation', () => ({ afterUnattendedCancellation: async () => {} }))
 vi.mock('~/server/utils/receptionist', () => ({
   findChiropractor: async () => ({ error: 'nobody' }),
-  loadReceptionistCalendar: async (_c: unknown, _a: unknown, cfg: { clinicIds?: string[] }, _t: unknown, _n: unknown, range: { from: Date }, ids: string[] | null) => {
+  loadReceptionistCalendar: async (_c: unknown, _a: unknown, cfg: { clinicIds?: string[] }, types: { onDuty?: boolean }[], _n: unknown, range: { from: Date }, ids: string[] | null) => {
     const day = new Date(range.from.getTime() + 12 * 3600_000).toISOString().slice(0, 10)
     const groups = CLINICS.filter((k) => offeredAtClinic(cfg.clinicIds, k.id)).flatMap((k) =>
       (ids ?? team.map((m) => m.id)).map((id) => ({ clinicId: k.id, clinicName: k.name, days: [{ date: day, times: free[k.id]?.[id]?.[day] ?? [] }] })))
+    // The places with whoever is on duty, where a clinic has them.
+    if (types[0]?.onDuty) for (const k of CLINICS) if (offeredAtClinic(cfg.clinicIds, k.id) && free[k.id]?.duty) groups.push({ clinicId: k.id, clinicName: k.name, onDuty: true, days: [{ date: day, times: free[k.id]!.duty![day] ?? [] }] } as never)
     return { availability: groups.length ? { groups } : null }
   },
 }))
@@ -40,14 +42,14 @@ function fakeService() {
 
 const adjustment = { id: 't-adj', name: 'Ajuste', durationMinutes: 30, stage: 'adjustment', practitionerIds: [] }
 
-function ctx(opts: { clinicIds?: string[]; appointments?: Record<string, unknown>[] } = {}) {
+function ctx(opts: { type?: typeof adjustment & { onDuty?: boolean }; clinicIds?: string[]; appointments?: Record<string, unknown>[] } = {}) {
   return {
     event: {},
     service: fakeService(),
     accountId: 'a1',
     timeZone: 'Europe/Madrid',
     config: { slotsPerReply: 2, clinicIds: opts.clinicIds ?? [] },
-    types: [adjustment],
+    types: [opts.type ?? adjustment],
     booked: { appointments: opts.appointments ?? [], types: [adjustment] },
     changesWithoutComing: 0,
     practitionerIds: null,
@@ -104,6 +106,21 @@ describe('the calendar', () => {
     })
     expect([...new Set(found!.groups.map((g) => g.clinicId))]).toEqual(['k2'])
   })
+
+  it('lists places on duty only at the clinics the type is offered at', () => {
+    const starts = ['2026-12-07T09:00:00Z']
+    const found = receptionistSlotGroups({
+      now: new Date('2026-12-07T06:00:00Z'),
+      clinics: CLINICS.map((c) => ({ ...c, timeZone: 'Europe/Madrid', businessHours: null })),
+      practitioners: [],
+      types: [{ ...adjustment, clinicIds: ['k2'], dutyStarts: { k1: starts, k2: starts } }] as never,
+      appointments: [],
+      blocks: [],
+      bookingWindowDays: 2,
+      minimumNoticeMinutes: 0,
+    })
+    expect(found!.groups.map((g) => [g.clinicId, g.onDuty])).toEqual([['k2', true]])
+  })
 })
 
 describe('offer_times', () => {
@@ -131,6 +148,24 @@ describe('offer_times', () => {
     const second = await tool({ times: [at('17:00', 'Norte')], appointment_type: 'Ajuste' })
     expect(second.isError).toBe(false)
     expect(offered.mock.calls[0]![1].slots[0]).toMatchObject({ clinicName: 'Norte', practitionerId: 'c2' })
+  })
+
+  it('keeps the clinic of a place with whoever is on duty, and names nobody', async () => {
+    free = { k2: { duty: { '2026-12-10': ['17:00'] } } }
+    const { offerTimesTool } = await import('../../server/utils/receptionistBooking')
+    const offered = vi.fn()
+    const result = await offerTimesTool(ctx({ type: { ...adjustment, onDuty: true } }), offered)({ times: [at('17:00')], appointment_type: 'Ajuste' })
+    expect(result.isError).toBe(false)
+    expect(result.content).toMatch(/at Norte.*whoever is on duty/)
+    expect(offered.mock.calls[0]![1].slots[0]).toMatchObject({ clinicId: 'k2', practitionerId: null, practitionerName: null })
+  })
+
+  it('asks which clinic when it is on duty at one and with somebody at the other', async () => {
+    free = { k1: { c1: { '2026-12-10': ['17:00'] } }, k2: { duty: { '2026-12-10': ['17:00'] } } }
+    const { offerTimesTool } = await import('../../server/utils/receptionistBooking')
+    const result = await offerTimesTool(ctx({ type: { ...adjustment, onDuty: true } }), vi.fn())({ times: [at('17:00')], appointment_type: 'Ajuste' })
+    expect(result.isError).toBe(true)
+    expect(result.content).toMatch(/more than one clinic.*Norte, Centro/)
   })
 
   it('refuses a clinic the receptionist does not work for', async () => {

@@ -63,6 +63,33 @@ describe('The calendar settings', () => {
     })
   })
 
+  // Suave turns a processed visit grey; Intenso keeps its type's colour,
+  // softened, so a finished day can still be counted by type.
+  it("keeps a processed visit's colour in Intenso, and greys it in Suave", () => {
+    cy.seedStaffAccount().then((account) => {
+      const seedDone = (type: string, color: string, first: string, hour: number) =>
+        cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: type, durationMinutes: 30 }).then((row) => {
+          cy.task('db:updateRows', { table: 'appointment_types', values: { color }, match: { id: row.id } })
+          seedVisit(account, null, first, 'Hecha', hour, 0, { status: 'completed', checkedInAt: todayAt(hour, 0), appointmentTypeId: row.id })
+        })
+      seedDone('Informe', '#1e40af', 'Olga', 10)
+      seedDone('Ajuste', '#22c55e', 'Vera', 12)
+      cy.login(account.email, account.password)
+      cy.visit('/calendar', { onBeforeLoad: (win) => win.localStorage.setItem('quiroflow-calendar-view-mode', 'day') })
+
+      const painted = (name: string) => cy.contains('[data-cy=appt-block]', name, { timeout: 20000 }).find('[data-size]')
+      painted('Olga Hecha').should('have.class', 'appt-block-done')
+      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
+      cy.get('[data-cy=calendar-color-solid]').click()
+      painted('Olga Hecha').should('have.class', 'appt-block-done-solid').and('not.have.class', 'appt-block-done')
+      painted('Olga Hecha').find('.line-through').should('exist')
+      painted('Olga Hecha').then(($report) => {
+        const report = getComputedStyle($report[0]!).backgroundColor
+        painted('Vera Hecha').should(($visit) => expect(getComputedStyle($visit[0]!).backgroundColor).not.to.eq(report))
+      })
+    })
+  })
+
   // «Procesadas» in «Qué citas se ven»: on by default, as the calendar has
   // always been; off, the visits already closed and charged leave the grid
   // and what is left is what still has to be done.

@@ -77,7 +77,7 @@ const colors = computed<{ key: CalendarColor; label: string }[]>(() => [
   { key: 'soft', label: t('Soft', 'Suave') },
   { key: 'solid', label: t('Strong', 'Intenso') },
 ])
-const colorInfo = computed(() => t("Soft: a light tint and a bar in the type's colour. Strong: the type's colour fills the whole visit.", 'Suave: un tinte claro y una barra del color del tipo. Intenso: el color del tipo llena toda la cita.'))
+const colorInfo = computed(() => t("Soft: a light tint and a bar in the type's colour. Strong: the type's colour fills the whole visit, and stays, softer, once it is processed.", 'Suave: un tinte claro y una barra del color del tipo. Intenso: el color del tipo llena toda la cita y se mantiene, más suave, cuando ya está procesada.'))
 const stackModes = computed(() => [
   { key: 'columns' as const, label: t('Columns', 'Columnas') },
   { key: 'rows' as const, label: t('Rows', 'Filas') },

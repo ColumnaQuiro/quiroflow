@@ -7,7 +7,7 @@ import { pendingFormsLabel, type AppointmentStage } from '../../utils/appointmen
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import type { VisitBono } from '../../utils/visitPayment'
 import type { CalendarColor, CalendarSize } from '../../utils/calendarView'
-import { calendarBlockColors } from '../../utils/calendarPalette'
+import { calendarBlockPaint } from '../../utils/calendarBlockPaint'
 
 // One appointment on the grid, drawn the way the canvas's BlockAnatomy board
 // lays it out:
@@ -29,7 +29,8 @@ import { calendarBlockColors } from '../../utils/calendarPalette'
 //   at the same volume.
 // - Colour means something is left to do. A processed visit (closed with its
 //   charge) settles into grey, keeping a faded bar so an Ajuste still tells
-//   from a Primera visita; a past visit NOT processed keeps its full tint.
+//   from a Primera visita; a past visit NOT processed keeps its full tint. In
+//   Intenso it keeps its type's colour, softened, instead of the grey.
 //
 // What fits is decided by utils/appointmentBlock (blockLadder) from the size
 // this block actually renders at, which it measures itself.
@@ -218,36 +219,18 @@ const ladder = computed(() =>
 )
 
 const week = computed(() => props.density === 'week')
-const typeColor = computed(() => props.view.typeColor || 'rgb(var(--color-brand))')
-// Every look below reads the type's colour from one variable: the tint, the
-// bar, and the faded versions of both on a finished visit and a no-show.
 // Done = processed (closed with its charge recorded, isProcessedVisit). A
 // visit completed with nothing charged is still the desk's to finish, so it
 // keeps the live tint, the same as a past visit never closed.
 const done = computed(() => props.view.stage === 'completed' && !!props.view.processed)
-// Intenso: a live visit filled with its type's colour, its text white or
-// near-black as that colour needs. Only a live one: processed, no-show and
-// cancelled look the same in both, so a finished morning still settles back.
-// A visit with no type colour keeps the tint.
-const solid = computed(() => {
-  if (props.color !== 'solid' || done.value || props.view.stage === 'noshow' || props.view.stage === 'cancelled') return null
-  return calendarBlockColors(props.view.typeColor)
-})
-const boxStyle = computed(() => {
-  if (props.view.stage === 'cancelled') return {}
-  if (solid.value) return { '--appt-type': typeColor.value, background: solid.value.fill, borderColor: solid.value.border, '--appt-on': solid.value.text, '--appt-on-muted': solid.value.textMuted }
-  return { '--appt-type': typeColor.value }
-})
-const boxClass = computed(() => {
-  if (props.view.stage === 'cancelled') return 'bg-surface-subtle border border-dashed border-line-control opacity-60'
-  if (props.view.stage === 'noshow') return 'appt-block-noshow'
-  if (done.value) return 'appt-block-done'
-  if (solid.value) return 'appt-block-solid'
-  return 'appt-block-live'
-})
+// How it is painted -- Suave or Intenso, live, done, no-show, cancelled:
+// utils/calendarBlockPaint, and the classes in the style block below.
+const paint = computed(() => calendarBlockPaint({ stage: props.view.stage, done: done.value, color: props.color, typeColor: props.view.typeColor }))
+const boxStyle = computed(() => paint.value.style)
+const boxClass = computed(() => paint.value.box)
 // The bar down the left edge, unless that edge already carries the
 // practitioner's colour (a block too narrow for their initial).
-const showBar = computed(() => props.view.stage !== 'cancelled' && !solid.value && (compactSize.value || (ladder.value.badge !== 'edge' && ladder.value.badge !== 'edge-top')))
+const showBar = computed(() => props.view.stage !== 'cancelled' && !paint.value.filled && (compactSize.value || (ladder.value.badge !== 'edge' && ladder.value.badge !== 'edge-top')))
 
 // The optional flags, in their fixed order (utils/calendarView CALENDAR_AVISOS).
 type NameFlag = 'forms' | 'noNext' | 'birthday'
@@ -583,6 +566,23 @@ const ariaLabel = computed(() =>
 .appt-block-done {
   background: color-mix(in srgb, var(--appt-type) 4%, rgb(var(--color-surface-subtle)));
   border: 1px solid transparent;
+}
+/* Done, in Intenso: the type's colour at under half strength, so it still tells
+   the type and still reads as finished beside a live visit's full fill. The
+   text goes back to ink: the muted grey does not read on it. Less colour in
+   dark, where the text is the light one (every palette colour keeps 4.5:1). */
+.appt-block-done-solid {
+  background: color-mix(in srgb, var(--appt-type) 45%, rgb(var(--color-surface)));
+  border: 1px solid transparent;
+}
+[data-theme='dark'] .appt-block-done-solid {
+  background: color-mix(in srgb, var(--appt-type) 35%, rgb(var(--color-surface)));
+}
+.appt-block-done-solid :is(.text-ink-muted, .text-ink-500, [data-cy='appt-block-lead-time']) {
+  color: rgb(var(--color-ink-800));
+}
+.appt-block-done-solid .line-through {
+  text-decoration-color: currentcolor;
 }
 .appt-block-done .appt-bar,
 .appt-block-noshow .appt-bar {

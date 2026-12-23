@@ -9045,7 +9045,7 @@
   "Soft sky": "Zartes Himmelblau",
   "Soft teal": "Zartes Türkis",
   "Soft violet": "Zartes Violett",
-  "Soft: a light tint and a bar in the type's colour. Strong: the type's colour fills the whole visit.": "Dezent: ein heller Farbton und ein Balken in der Farbe der Terminart. Kräftig: die Farbe der Terminart füllt den ganzen Termin.",
+  "Soft: a light tint and a bar in the type's colour. Strong: the type's colour fills the whole visit, and stays, softer, once it is processed.": "Dezent: ein heller Farbton und ein Balken in der Farbe der Terminart. Kräftig: die Farbe der Terminart füllt den ganzen Termin und bleibt, etwas heller, wenn er verbucht ist.",
   "Sold": "Verkauft",
   "Sold and paid.": "Verkauft und bezahlt.",
   "Sold on your public gift page, paid by card through your Stripe and emailed with a code. Redeemed when the person books online, or from their Money tab.": "Werden auf Ihrer öffentlichen Geschenkseite verkauft, per Karte über Ihr Stripe bezahlt und mit einem Code per E-Mail verschickt. Eingelöst bei der Online-Buchung oder über den Reiter Geld des Patienten.",

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { formatMoney, currencyForRegion } from '~/utils/money'
 import { inPersonFeeParts, type InPersonFeeTerms } from '~/utils/inPersonFee'
+import { terminalAddressNeedsState } from '~/utils/terminalAddress'
 
 // Settings > Payments › Tap to Pay: the phone as the card reader, per clinic
 // (server/utils/stripeTerminal.ts). Switching it on asks for the clinic's
 // address the way Stripe wants it, and creates the Terminal location there
-// (/api/terminal/location); the app then offers it at checkout, on Android.
+// (/api/terminal/location); the app then offers it at checkout, on Android
+// and, once Apple allows it, on iPhone (tapToPayIphone).
 //
 // Under it, what it costs: Stripe's own in-person fee always, and QuiroFlow's
 // when platform_payment_fees has one for this clinic -- which only QuiroFlow
@@ -45,6 +47,17 @@ async function load() {
   loaded.value = true
 }
 onMounted(load)
+
+// iPhone is named only once the App Store build can take cards.
+const iphone = useRuntimeConfig().public.tapToPayIphone === true
+const phones = computed(() =>
+  iphone
+    ? t(
+        'Take cards on the phone at checkout in the app, with no card reader. Tap to Pay on iPhone needs an iPhone XS or later; on Android, version 13 or newer.',
+        'Cobra con tarjeta en el teléfono, desde el cobro en la app, sin datáfono. Tap to Pay en iPhone necesita un iPhone XS o posterior; en Android, la versión 13 o posterior.',
+      )
+    : t('Take cards on the phone at checkout in the app, with no card reader. Android 13 or newer.', 'Cobra con tarjeta en el teléfono, desde el cobro en la app, sin datáfono. Android 13 o posterior.'),
+)
 
 const currency = computed(() => currencyForRegion(region.value))
 // QuiroFlow's part, said only when there is one and Stripe Connect can take it.
@@ -119,7 +132,7 @@ const hint = 'text-[13px] leading-snug text-ink-500'
           Tap to Pay<template v-if="clinics.length > 1"> · {{ c.name }}</template>
           <span v-if="onFor[c.id] && !onFor[c.id]!.livemode" class="text-ink-500">· {{ t('test mode', 'modo de prueba') }}</span>
         </span>
-        <span :class="hint">{{ t('Take cards on the phone at checkout in the app, with no card reader. Android 13 or newer.', 'Cobra con tarjeta en el teléfono, desde el cobro en la app, sin datáfono. Android 13 o posterior.') }}</span>
+        <span :class="hint">{{ phones }}</span>
         <span :class="hint" data-cy="tap-to-pay-fee">{{ feeLine }}</span>
       </span>
       <button
@@ -149,8 +162,8 @@ const hint = 'text-[13px] leading-snug text-ink-500'
         <UiField :label="t('Postal code', 'Código postal')">
           <UiInput v-model="postalCode" type="text" autocomplete="postal-code" data-cy="tap-to-pay-postal" />
         </UiField>
-        <UiField v-if="editing.country === 'US'" :label="t('State', 'Estado')">
-          <UiInput v-model="state" type="text" autocomplete="address-level1" :placeholder="t('e.g. TX', 'p. ej. TX')" data-cy="tap-to-pay-state" />
+        <UiField v-if="terminalAddressNeedsState(editing.country)" :label="editing.country === 'US' ? t('State', 'Estado') : t('Province', 'Provincia')">
+          <UiInput v-model="state" type="text" autocomplete="address-level1" :placeholder="editing.country === 'US' ? t('e.g. TX', 'p. ej. TX') : undefined" data-cy="tap-to-pay-state" />
         </UiField>
         <p :class="hint">{{ feeLine }}</p>
         <p v-if="formError" role="alert" class="text-[13px] text-ink-900" data-cy="tap-to-pay-error">{{ formError }}</p>

@@ -669,6 +669,10 @@ export default defineNuxtConfig({
       // Connect "client ID" (ca_...) from Stripe Dashboard > Connect >
       // Settings -- not a secret, it's meant to sit in a redirect URL.
       stripeConnectClientId: '',
+      // Whether Settings > Payments says Tap to Pay works on iPhone too. Off
+      // until Apple grants the distribution entitlement; the app's own flag
+      // of the same name (mobile/nuxt.config.ts) is switched on with it.
+      tapToPayIphone: false,
       // Firebase web app config + VAPID key, for browser push notifications
       // (composables/useWebPush.ts). Not secrets -- Firebase's own docs have
       // these shipped in the client bundle; the actual security boundary is

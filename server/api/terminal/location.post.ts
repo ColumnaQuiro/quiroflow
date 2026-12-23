@@ -1,13 +1,15 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { terminalStripeAccountKey, terminalStripeFor } from '~/server/utils/stripeTerminal'
+import { terminalAddressNeedsState } from '~/utils/terminalAddress'
 
 // Settings > Payments: switch Tap to Pay on or off for one clinic.
 //
 // On: creates the Stripe Terminal Location in-person payments are tied to,
 // on the clinic's own Stripe account, from the address typed here -- Stripe
-// wants it structured (street, city, postal code, and a state in the US),
-// which clinics.address, one free-text line, is not. Off: forgets it; the
+// wants it structured (street, city, postal code, and in some countries the
+// state or province: utils/terminalAddress.ts), which clinics.address, one
+// free-text line, is not. Off: forgets it; the
 // location stays in Stripe, harmless, and is reused if switched on again
 // with the same address.
 //
@@ -42,8 +44,9 @@ export default defineEventHandler(async (event) => {
   const postalCode = body.address?.postalCode?.trim()
   const state = body.address?.state?.trim()
   if (!line1 || !city || !postalCode) throw createError({ statusCode: 400, statusMessage: 'Street, city and postal code are required' })
-  // Stripe refuses a US location without one.
-  if (clinic.country === 'US' && !state) throw createError({ statusCode: 400, statusMessage: 'The state is required in the United States' })
+  if (terminalAddressNeedsState(clinic.country) && !state) {
+    throw createError({ statusCode: 400, statusMessage: clinic.country === 'US' ? 'The state is required' : 'The province is required' })
+  }
 
   const { account, stripe, options } = await terminalStripeFor(event, teamMember.account_id)
   let location

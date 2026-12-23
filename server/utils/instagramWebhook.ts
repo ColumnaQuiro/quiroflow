@@ -4,6 +4,7 @@ import { webhookMayActOnAccount, type WebhookAuth } from '~/server/utils/whatsap
 import { notifyInboxTeamMembers } from '~/server/utils/pushNotifications'
 import { leadForInstagramSender } from '~/server/utils/instagramLeads'
 import { personAnsweredLead } from '~/server/utils/whatsappCoexistence'
+import { storedMessageText } from '~/server/utils/storedMessageText'
 
 // Instagram DMs arriving on the shared webhook.
 //
@@ -143,7 +144,7 @@ export async function handleInstagramEntries(
         // does whenever we answer anything but 200, stores nothing twice.
         wamid: event.message?.mid ?? null,
         external_contact_id: senderId,
-        body_preview: preview.slice(0, 2000),
+        body_preview: storedMessageText(preview),
       })
 
       // A duplicate is the expected outcome of a redelivery, not a problem:
@@ -233,7 +234,7 @@ export async function storeInstagramEcho(
     origin: 'business_app',
     wamid: mid,
     external_contact_id: contactId,
-    body_preview: preview.slice(0, 2000),
+    body_preview: storedMessageText(preview),
     // When it was sent, not when Meta told us: a redelivery can come hours
     // later, and the thread is ordered by this.
     ...(sentAt(event.timestamp) ? { created_at: sentAt(event.timestamp)! } : {}),

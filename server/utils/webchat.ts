@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { insertLead } from '~/server/utils/leads'
 import { receptionistHandlesNewLeads } from '~/server/utils/receptionist'
+import { storedMessageText } from '~/server/utils/storedMessageText'
 
 // The chat on a clinic's own website (public/webchat.js).
 //
@@ -126,7 +127,7 @@ export async function sendWebchatText(supabase: SupabaseClient<Database>, accoun
     direction: 'outbound',
     status: 'sent',
     external_contact_id: lead.external_id,
-    body_preview: text.slice(0, 2000),
+    body_preview: storedMessageText(text),
     ...(opts.sentByAi ? { sent_by_ai: true } : {}),
   })
   if (error) throw createError({ statusCode: 500, statusMessage: `Could not store the reply: ${error.message}` })

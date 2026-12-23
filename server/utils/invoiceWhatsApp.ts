@@ -23,6 +23,7 @@ import { resolveTemplateVariant } from '~/server/utils/appointmentNotifications'
 import { fillTemplateComponents } from '~/server/utils/whatsappTemplateFill'
 import { sendWhatsAppTemplate, uploadMediaToMeta } from '~/server/utils/whatsappSend'
 import { generateInvoicePdf, type InvoiceDocumentData } from '~/server/utils/invoiceData'
+import { storedMessageText } from '~/server/utils/storedMessageText'
 
 /**
  * Why a document cannot go by WhatsApp right now. The first two are the
@@ -223,7 +224,7 @@ export async function sendInvoiceByWhatsApp(
       purpose: 'other',
       template_name: templateName,
       status: 'sent',
-      body_preview: bodyPreview.slice(0, 2000),
+      body_preview: storedMessageText(bodyPreview),
       media_type: 'document',
       media_storage_path: storagePath,
       media_mime_type: 'application/pdf',

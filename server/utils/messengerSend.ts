@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
+import { storedMessageText } from '~/server/utils/storedMessageText'
 
 // Sending a Facebook Messenger reply as the clinic's Page.
 //
@@ -104,7 +105,7 @@ export async function sendMessengerToLead(supabase: SupabaseClient<Database>, ac
     status: 'sent',
     wamid: messageId,
     external_contact_id: psid,
-    body_preview: text.slice(0, 2000),
+    body_preview: storedMessageText(text),
     ...(opts.sentByAi ? { sent_by_ai: true } : {}),
   })
   return messageId

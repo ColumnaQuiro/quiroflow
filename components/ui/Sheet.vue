@@ -13,17 +13,19 @@
 const props = withDefaults(
   defineProps<{
     title: string
-    /** sm 460, md 560, lg 720 px. */
-    width?: 'sm' | 'md' | 'lg'
+    /** sm 460, md 560, lg 720, xl 880 px. */
+    width?: 'sm' | 'md' | 'lg' | 'xl'
     /** How much the page behind dims. light keeps it readable beside the panel. */
     scrim?: 'light' | 'normal'
     dismissible?: boolean
     busy?: boolean
     /** A click on the backdrop does nothing: a form with something typed in it. Escape and the cross still ask. */
     keepOnBackdrop?: boolean
+    /** No padding around the body, for one that lays out its own columns. */
+    flush?: boolean
     cy?: string
   }>(),
-  { width: 'md', scrim: 'light', dismissible: true, busy: false, keepOnBackdrop: false, cy: undefined },
+  { width: 'md', scrim: 'light', dismissible: true, busy: false, keepOnBackdrop: false, flush: false, cy: undefined },
 )
 // Attributes (data-cy, data-test, class) land on the panel, not on the
 // Teleport, which cannot carry them.
@@ -31,7 +33,7 @@ defineOptions({ inheritAttrs: false })
 const emit = defineEmits<{ close: [] }>()
 const t = useT()
 
-const WIDTH = { sm: 'sm:w-[460px]', md: 'sm:w-[560px]', lg: 'sm:w-[720px]' } as const
+const WIDTH = { sm: 'sm:w-[460px]', md: 'sm:w-[560px]', lg: 'sm:w-[720px]', xl: 'sm:w-[min(880px,calc(100vw-48px))]' } as const
 
 const panel = ref<HTMLElement | null>(null)
 const titleId = useId()
@@ -78,7 +80,7 @@ useOverlayScrollLock()
               <UiCloseIcon />
             </button>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-6 pb-10 pt-2 sm:px-7">
+          <div class="min-h-0 flex-1 overflow-y-auto" :class="props.flush ? '' : 'px-6 pb-10 pt-2 sm:px-7'">
             <slot />
           </div>
           <div

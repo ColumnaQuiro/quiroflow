@@ -4434,7 +4434,7 @@ function showNowLineOn(day: Date) {
       </div>
 
       <template v-if="phoneMenuOpen">
-        <div class="fixed inset-0 z-30" @click="phoneMenuOpen = false" />
+        <div class="fixed inset-0 z-30" @click="phoneMenuOpen = false" /> <!-- ui-primitives-ok: a menu under its button; this only catches the click outside -->
         <div class="absolute right-3 top-[calc(100%-4px)] z-40 w-60 overflow-hidden rounded-card border border-line bg-surface py-1 shadow-popover" role="menu" data-cy="calendar-phone-menu">
           <p class="px-3.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('View', 'Vista') }}</p>
           <button
@@ -5342,7 +5342,7 @@ function showNowLineOn(day: Date) {
 
       <!-- The "Today" drawer (toggleToday): a column on the right at lg+,
            over the grid below that. Not where it is under the months. -->
-      <div v-if="todayOpen && !columnShown" class="fixed inset-0 z-30 bg-scrim/40 lg:hidden" @click="todayOpen = false" />
+      <div v-if="todayOpen && !columnShown" class="fixed inset-0 z-30 bg-scrim/40 lg:hidden" @click="todayOpen = false" /> <!-- ui-primitives-ok: a column of the calendar from lg, over the grid below it -->
       <aside
         v-if="todayOpen && !columnShown"
         id="calendar-today"

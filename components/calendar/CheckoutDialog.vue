@@ -1279,7 +1279,7 @@ watch(billingOpen, (isOpen) => {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" data-cy="checkout-dialog" v-backdrop-close="() => emit('close')">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" data-cy="checkout-dialog" v-backdrop-close="() => emit('close')"> <!-- ui-primitives-ok: a workspace of three columns with the patient as its header -->
     <section
       role="dialog"
       aria-modal="true"

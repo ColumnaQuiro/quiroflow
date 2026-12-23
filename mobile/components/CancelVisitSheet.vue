@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { prepaidVisitMoney } from '../../utils/prepaidVisit'
+import { readCancelVisit } from '../../utils/cancelVisitReads'
 
 // Cancelling a visit from the app: the web's cancel step
 // (components/calendar/CancelStep.vue) as a bottom sheet. That one reads the
@@ -12,12 +12,14 @@ import { prepaidVisitMoney } from '../../utils/prepaidVisit'
 //      only to staff who may see it). Hidden when the clinic charges none.
 //   2. Paid ahead by card (from the patient app, or a booking deposit)? Back
 //      to the card, or kept as credit -- asked only of billing_access.
+//      A bono session already drawn on it goes back to the bono, unasked.
 //   3. What happens to the slot? Offered to the first fitting waitlist entry
 //      -- named, with the deadline they get -- or left free.
 //
 // Then status 'cancelled', appointment.cancelled fired, the fee through
 // /api/appointments/cancellation-fee, the payment through
-// /api/appointments/prepaid-visit, the offer through /api/waitlist/offer-next.
+// /api/appointments/prepaid-visit, the session through
+// return_visit_bono_session, the offer through /api/waitlist/offer-next.
 interface CancelAppointment {
   id: string
   patient_id: string
@@ -53,15 +55,11 @@ const startsIn = computed(() => {
 })
 const deadline = offerExpiresAt(openedAt, startsAt)
 
-interface WaitingRow {
-  id: string
-  appointment_type_id: string | null
-  practitioner_id: string | null
-  /** The hours they can come (null = any), on the clinic's clock. */
-  preferred_time_from?: string | null
-  preferred_time_to?: string | null
-}
 const loading = ref(true)
+// What is paid on the visit could not be read: not the same as nothing paid,
+// so nothing is cancelled until it has been.
+const loadFailed = ref(false)
+const waitlistFailed = ref(false)
 const feeCents = ref(0)
 const card = ref<{ brand: string; last4: string } | null>(null)
 const matches = ref<{ id: string; name: string }[]>([])
@@ -73,6 +71,7 @@ const prepaidStripeCents = ref(0)
 const prepaidAllCard = computed(() => prepaidStripeCents.value >= prepaidCents.value)
 const prepaid = ref<'refund' | 'credit'>('refund')
 const prepaidText = computed(() => formatMoney(prepaidCents.value))
+const bonoSession = ref<{ packageName: string } | null>(null)
 const offer = ref(false)
 // Settings > Waitlist (web): everyone who fits at once, the first to accept wins.
 const toAll = ref(false)
@@ -82,36 +81,26 @@ const error = ref('')
 
 async function load() {
   if (!context.value) return
-  const clinicId = props.appointment.clinic_id ?? context.value.clinicId
-  const [{ data: account }, cardRes, { data: waiting }, prepaidRes, { data: clinic }] = await Promise.all([
-    supabase.from('accounts').select('cancellation_fee_cents, waitlist_offer_mode').eq('id', context.value.accountId).maybeSingle(),
+  loading.value = true
+  loadFailed.value = false
+  const [reads, cardRes] = await Promise.all([
+    readCancelVisit(supabase, props.appointment, { accountId: context.value.accountId, clinicId: props.appointment.clinic_id ?? context.value.clinicId ?? null, canSeeMoney: can('billing_access'), timeZone: tz.value }),
     authedFetch<{ card: { brand: string; last4: string } | null }>('/api/stripe/card-details', { method: 'POST', body: { patientId: props.appointment.patient_id } }).catch(() => ({ card: null })),
-    // The whole clinic's queue without who is on it: the slot goes to whoever
-    // is first, whether or not this person may see that patient.
-    supabase.rpc('waitlist_waiting_in_clinic' as never, { p_clinic_id: clinicId } as never),
-    can('billing_access') ? prepaidVisitMoney(supabase, props.appointment.id) : Promise.resolve({ cents: 0, stripeCents: 0 }),
-    // The hours an entry names are read on the visit's clinic's clock, as the server reads them.
-    clinicId ? supabase.from('clinics').select('timezone').eq('id', clinicId).maybeSingle() : { data: null },
   ])
-  prepaidCents.value = prepaidRes.cents
-  prepaidStripeCents.value = prepaidRes.stripeCents
-  feeCents.value = (account as { cancellation_fee_cents: number | null } | null)?.cancellation_fee_cents ?? 0
-  toAll.value = (account as { waitlist_offer_mode?: string | null } | null)?.waitlist_offer_mode === 'all_at_once'
-  card.value = cardRes?.card ?? null
-  const slot = {
-    appointmentTypeId: props.appointment.appointment_type_id,
-    practitionerId: props.appointment.practitioner_id,
-    startsAt: props.appointment.starts_at,
-    endsAt: props.appointment.ends_at,
-    timeZone: (clinic as { timezone: string | null } | null)?.timezone ?? tz.value,
-  }
-  const fitting = ((waiting as WaitingRow[] | null) ?? []).filter((w) => waitlistEntryMatches(w, slot))
-  const ids = fitting.slice(0, 2).map((w) => w.id)
-  const { data: named } = ids.length ? await supabase.from('waitlist_entries').select('id, patients(first_name, last_name)').in('id', ids) : { data: [] }
-  const nameById = new Map(((named as unknown as { id: string; patients: { first_name: string; last_name: string | null } | null }[] | null) ?? []).map((n) => [n.id, fullNameOf(n.patients)]))
-  matches.value = fitting.map((w) => ({ id: w.id, name: nameById.get(w.id) || t('someone on the waitlist', 'alguien de la lista de espera') }))
-  offer.value = matches.value.length > 0 && !!deadline
   loading.value = false
+  if (reads.failed) {
+    loadFailed.value = true
+    return
+  }
+  prepaidCents.value = reads.prepaidCents
+  prepaidStripeCents.value = reads.prepaidStripeCents
+  bonoSession.value = reads.bonoSession ? { packageName: reads.bonoSession.packageName ?? t('the bono', 'el bono') } : null
+  feeCents.value = reads.feeCents
+  toAll.value = reads.offerToAll
+  card.value = cardRes?.card ?? null
+  waitlistFailed.value = reads.waitlistFailed
+  matches.value = reads.fitting.map((w) => ({ id: w.id, name: fullNameOf(reads.names.get(w.id) ?? null) || t('someone on the waitlist', 'alguien de la lista de espera') }))
+  offer.value = matches.value.length > 0 && !!deadline
 }
 // Once the team member's context is in: opened straight after a cold start it
 // may still be on its way.
@@ -163,38 +152,46 @@ async function confirmCancel() {
   }
   authedFetch('/api/automations/fire', { method: 'POST', body: { triggerEvent: 'appointment.cancelled', patientId: props.appointment.patient_id, appointmentId: props.appointment.id } }).catch(() => {})
 
+  // What went right is one message, the last. What did not -- or money still to
+  // hand back -- is always said, not hidden behind an offer that went out.
   let message = t('Visit cancelled.', 'Cita cancelada.')
+  const mustSay: string[] = []
   if (feeCents.value > 0 && fee.value !== 'none') {
     try {
       const res = await authedFetch<{ charged: boolean }>('/api/appointments/cancellation-fee', { method: 'POST', body: { appointmentId: props.appointment.id, charge: fee.value } })
-      if (fee.value === 'card' && !res.charged) message = t(`Cancelled. The card was not charged; ${feeText.value} is on their balance instead.`, `Cancelada. No se pudo cobrar la tarjeta; ${feeText.value} queda en su saldo.`)
+      if (fee.value === 'card' && !res.charged) mustSay.push(t(`Cancelled. The card was not charged; ${feeText.value} is on their balance instead.`, `Cancelada. No se pudo cobrar la tarjeta; ${feeText.value} queda en su saldo.`))
     } catch {
-      message = t('Cancelled, but the fee could not be recorded.', 'Cancelada, pero no se pudo registrar el cargo.')
+      mustSay.push(t('Cancelled, but the fee could not be recorded.', 'Cancelada, pero no se pudo registrar el cargo.'))
     }
   }
   if (prepaidCents.value > 0) {
     try {
       await authedFetch('/api/appointments/prepaid-visit', { method: 'POST', body: { appointmentId: props.appointment.id, action: prepaid.value } })
-      message =
-        prepaid.value === 'refund'
-          ? prepaidAllCard.value
-            ? t(`Cancelled. ${prepaidText.value} refunded to their card.`, `Cancelada. Se han devuelto ${prepaidText.value} a su tarjeta.`)
-            : t(`Cancelled. Refund of ${prepaidText.value} recorded: hand back what was paid at the desk.`, `Cancelada. Devolución de ${prepaidText.value} registrada: devuélvele lo que pagó en recepción.`)
-          : t(`Cancelled. ${prepaidText.value} kept as credit.`, `Cancelada. ${prepaidText.value} quedan como saldo a su favor.`)
+      if (prepaid.value === 'credit') message = t(`Cancelled. ${prepaidText.value} kept as credit.`, `Cancelada. ${prepaidText.value} quedan como saldo a su favor.`)
+      else if (prepaidAllCard.value) message = t(`Cancelled. ${prepaidText.value} refunded to their card.`, `Cancelada. Se han devuelto ${prepaidText.value} a su tarjeta.`)
+      else mustSay.push(t(`Cancelled. Refund of ${prepaidText.value} recorded: hand back what was paid at the desk.`, `Cancelada. Devolución de ${prepaidText.value} registrada: devuélvele lo que pagó en recepción.`))
     } catch {
-      message =
+      mustSay.push(
         prepaid.value === 'refund'
           ? t('Cancelled, but the payment could not be refunded. Refund it from their billing.', 'Cancelada, pero no se ha podido devolver el pago. Devuélvelo desde su cobro.')
-          : t('Cancelled, but the payment could not be kept as credit.', 'Cancelada, pero el pago no ha podido quedar como saldo.')
+          : t('Cancelled, but the payment could not be kept as credit.', 'Cancelada, pero el pago no ha podido quedar como saldo.'),
+      )
     }
   }
+  if (bonoSession.value) {
+    const { packageName } = bonoSession.value
+    const { error: returnError } = await supabase.rpc('return_visit_bono_session' as never, { p_appointment_id: props.appointment.id } as never)
+    if (returnError) mustSay.push(t(`Cancelled, but the session did not go back to ${packageName}: ${returnError.message}`, `Cancelada, pero la sesión no ha vuelto a ${packageName}: ${returnError.message}`))
+    else message = t(`Cancelled. The session is back on ${packageName}.`, `Cancelada. La sesión ha vuelto a ${packageName}.`)
+  }
   if (offer.value) {
-    const res = await authedFetch<{ offered: boolean; count?: number }>('/api/waitlist/offer-next', { method: 'POST', body: { appointmentId: props.appointment.id } }).catch(() => ({ offered: false, count: 0 }))
-    if (res.offered && (res.count ?? 1) > 1) message = t(`Cancelled. Slot offered to ${res.count} people on the waitlist.`, `Cancelada. Hueco ofrecido a ${res.count} personas de la lista de espera.`)
+    const res = await authedFetch<{ offered: boolean; count?: number }>('/api/waitlist/offer-next', { method: 'POST', body: { appointmentId: props.appointment.id } }).catch(() => null)
+    if (!res) mustSay.push(t('Cancelled, but the slot could not be offered to the waitlist.', 'Cancelada, pero no se ha podido ofrecer el hueco a la lista de espera.'))
+    else if (res.offered && (res.count ?? 1) > 1) message = t(`Cancelled. Slot offered to ${res.count} people on the waitlist.`, `Cancelada. Hueco ofrecido a ${res.count} personas de la lista de espera.`)
     else if (res.offered && matches.value[0]) message = t(`Cancelled. Slot offered to ${matches.value[0].name}.`, `Cancelada. Hueco ofrecido a ${matches.value[0].name}.`)
   }
   busy.value = false
-  emit('done', message)
+  emit('done', mustSay.join(' ') || message)
 }
 </script>
 
@@ -215,6 +212,10 @@ async function confirmCancel() {
     <template v-if="loading">
       <UiSkeleton class="h-12 rounded-card" />
       <UiSkeleton class="h-12 rounded-card" />
+    </template>
+    <template v-else-if="loadFailed">
+      <p role="alert" class="text-[14px] text-danger-text" data-cy="cancel-load-failed">{{ t('What is paid on this visit could not be read. Nothing has been cancelled.', 'No se ha podido leer lo que hay pagado en esta cita. No se ha cancelado nada.') }}</p>
+      <AppButton variant="strong" data-cy="cancel-retry" @click="load">{{ t('Try again', 'Reintentar') }}</AppButton>
     </template>
     <template v-else>
       <fieldset v-if="feeCents > 0" class="flex flex-col gap-2" data-cy="cancel-fee">
@@ -250,6 +251,10 @@ async function confirmCancel() {
         </label>
       </fieldset>
 
+      <p v-if="bonoSession" class="text-[13.5px] text-ink-700" data-cy="cancel-bono-session">
+        {{ t(`This visit already used a session of ${bonoSession.packageName}. It goes back to the bono.`, `Esta cita ya usó una sesión de ${bonoSession.packageName}. Vuelve al bono.`) }}
+      </p>
+
       <fieldset class="flex flex-col gap-2" data-cy="cancel-slot">
         <legend class="mb-1.5 text-[13.5px] font-semibold text-ink-900">{{ t(`The ${time(appointment.starts_at)} slot`, `El hueco de las ${time(appointment.starts_at)}`) }}</legend>
         <template v-if="matches.length">
@@ -276,12 +281,13 @@ async function confirmCancel() {
             <span class="text-[14px] font-normal text-ink-900">{{ t('Leave the slot free', 'Dejar el hueco libre') }}</span>
           </label>
         </template>
+        <p v-else-if="waitlistFailed" class="text-[13px] text-danger-text" data-cy="cancel-waitlist-failed">{{ t('The waitlist could not be read, so nobody is offered this slot. It stays free to book.', 'No se ha podido leer la lista de espera, así que el hueco no se ofrece a nadie. Queda libre para reservar.') }}</p>
         <p v-else class="text-[13px] text-ink-muted" data-cy="cancel-no-waitlist">{{ t('Nobody on the waitlist fits this slot. It stays free to book.', 'Nadie en la lista de espera encaja con este hueco. Queda libre para reservar.') }}</p>
       </fieldset>
     </template>
 
     <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
-    <AppButton variant="strong" :disabled="busy || loading" data-cy="confirm-cancel" @click="confirmCancel">
+    <AppButton v-if="!loadFailed" variant="strong" :disabled="busy || loading" data-cy="confirm-cancel" @click="confirmCancel">
       {{ busy ? t('Cancelling…', 'Cancelando…') : cta }}
     </AppButton>
     <AppButton variant="quiet" @click="emit('close')">{{ t('Don’t cancel', 'No cancelar') }}</AppButton>

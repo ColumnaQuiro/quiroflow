@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { formatTime } from '~/utils/billing'
 import { formatMoney } from '~/utils/money'
-import { offerExpiresAt, waitlistEntryMatches, waitlistTimeLabel } from '~/utils/waitlistOffer'
-import { prepaidVisitMoney } from '~/utils/prepaidVisit'
+import { offerExpiresAt, waitlistTimeLabel } from '~/utils/waitlistOffer'
+import { readCancelVisit } from '~/utils/cancelVisitReads'
 
 // Cancelling a visit, as a step inside the appointment panel rather than a
 // value in a Status dropdown. It asks the two questions a cancellation
@@ -59,6 +59,10 @@ const startsIn = computed(() => {
 const deadline = offerExpiresAt(openedAt, startsAt)
 
 const loading = ref(true)
+// What is paid on the visit could not be read: not the same as nothing paid,
+// so nothing is cancelled until it has been.
+const loadFailed = ref(false)
+const waitlistFailed = ref(false)
 const feeCents = ref(0)
 const card = ref<{ brand: string; last4: string } | null>(null)
 interface WaitingEntry {
@@ -71,16 +75,6 @@ interface WaitingEntry {
   patients: { first_name: string; last_name: string | null } | null
   appointment_types: { name: string } | null
   team_members: { full_name: string } | null
-}
-interface WaitingRow {
-  id: string
-  created_at: string
-  appointment_type_id: string | null
-  practitioner_id: string | null
-  appointment_type_name: string | null
-  practitioner_name: string | null
-  preferred_time_from: string | null
-  preferred_time_to: string | null
 }
 const matches = ref<WaitingEntry[]>([])
 
@@ -104,59 +98,42 @@ const offeredCount = computed(() => (toAll.value ? Math.min(matches.value.length
 const busy = ref(false)
 const error = ref('')
 
-onMounted(async () => {
-  const [{ data: account }, cardRes, { data: waiting }, prepaidRes, sessionRes, { data: clinic }] = await Promise.all([
-    supabase.from('accounts').select('cancellation_fee_cents, waitlist_offer_mode').eq('id', store.accountId!).maybeSingle(),
+async function load() {
+  loading.value = true
+  loadFailed.value = false
+  const [reads, cardRes] = await Promise.all([
+    readCancelVisit(supabase, props.appointment, { accountId: store.accountId!, clinicId: props.appointment.clinic_id ?? store.currentClinicId ?? null, canSeeMoney: can('billing_access') }),
     // Which card, if any. Only shown to staff who may see it (billing_config);
     // anyone else simply gets no card option.
     useStaffFetch<{ card: { brand: string; last4: string } | null }>('/api/stripe/card-details', { method: 'POST', body: { patientId: props.appointment.patient_id } }).catch(() => ({ card: null })),
-    // The whole clinic's waitlist, oldest first, without who is on it: a
-    // practitioner who sees only their own patients cannot read other
-    // patients' waitlist rows, but the slot goes to whoever is first in line
-    // all the same, so the match has to be made against everyone.
-    supabase.rpc('waitlist_waiting_in_clinic', { p_clinic_id: (props.appointment.clinic_id ?? store.currentClinicId)! }),
-    can('billing_access') ? prepaidVisitMoney(supabase, props.appointment.id) : Promise.resolve({ cents: 0, stripeCents: 0 }),
-    supabase.from('package_sessions').select('package_purchases(package_name)').eq('appointment_id', props.appointment.id).maybeSingle(),
-    // The hours an entry names are read on the clinic's clock, as the server reads them.
-    supabase.from('clinics').select('timezone').eq('id', (props.appointment.clinic_id ?? store.currentClinicId)!).maybeSingle(),
   ])
-  const session = sessionRes.data as unknown as { package_purchases: { package_name: string } | null } | null
-  bonoSession.value = session ? { packageName: session.package_purchases?.package_name ?? t('the bono', 'el bono') } : null
-  prepaidCents.value = prepaidRes.cents
-  prepaidStripeCents.value = prepaidRes.stripeCents
-  feeCents.value = account?.cancellation_fee_cents ?? 0
-  toAll.value = account?.waitlist_offer_mode === 'all_at_once'
-  card.value = cardRes?.card ?? null
-  // The same rule, in the same order, as offerNextWaitlistEntry -- so the
-  // person named here is the person the server will offer it to.
-  const slot = {
-    appointmentTypeId: props.appointment.appointment_type_id,
-    practitionerId: props.appointment.practitioner_id,
-    startsAt: props.appointment.starts_at,
-    endsAt: props.appointment.ends_at,
-    timeZone: (clinic as { timezone: string | null } | null)?.timezone ?? null,
+  loading.value = false
+  if (reads.failed) {
+    loadFailed.value = true
+    return
   }
-  const fitting = ((waiting as WaitingRow[] | null) ?? []).filter((w) => waitlistEntryMatches(w, slot))
+  bonoSession.value = reads.bonoSession ? { packageName: reads.bonoSession.packageName ?? t('the bono', 'el bono') } : null
+  prepaidCents.value = reads.prepaidCents
+  prepaidStripeCents.value = reads.prepaidStripeCents
+  feeCents.value = reads.feeCents
+  toAll.value = reads.offerToAll
+  card.value = cardRes?.card ?? null
+  waitlistFailed.value = reads.waitlistFailed
   // Names only for the patients this person may see; anyone else is shown
   // as "someone on the waitlist".
-  const ids = fitting.slice(0, 3).map((w) => w.id)
-  const { data: named } = ids.length
-    ? await supabase.from('waitlist_entries').select('id, patients(first_name, last_name)').in('id', ids)
-    : { data: [] }
-  const nameById = new Map(((named as unknown as { id: string; patients: WaitingEntry['patients'] }[] | null) ?? []).map((n) => [n.id, n.patients]))
-  matches.value = fitting.map((w) => ({
+  matches.value = reads.fitting.map((w) => ({
     id: w.id,
     created_at: w.created_at,
     appointment_type_id: w.appointment_type_id,
     practitioner_id: w.practitioner_id,
     time: waitlistTimeLabel(w, t),
-    patients: nameById.get(w.id) ?? null,
+    patients: reads.names.get(w.id) ?? null,
     appointment_types: w.appointment_type_name ? { name: w.appointment_type_name } : null,
     team_members: w.practitioner_name ? { full_name: w.practitioner_name } : null,
   }))
   offer.value = matches.value.length > 0 && !!deadline
-  loading.value = false
-})
+}
+onMounted(load)
 
 // A waitlist entry whose patient this person cannot see still holds its place
 // in the queue; it is just not named.
@@ -287,8 +264,9 @@ async function confirmCancel() {
 
   // Only when asked: leaving the slot free is a real choice now.
   if (offer.value) {
-    const res = await useStaffFetch<{ offered: boolean; count?: number }>('/api/waitlist/offer-next', { method: 'POST', body: { appointmentId: props.appointment.id } }).catch(() => ({ offered: false, count: 0 }))
-    if (res.offered && (res.count ?? 1) > 1) showToast(t(`Slot offered to ${res.count} people on the waitlist`, `Hueco ofrecido a ${res.count} personas de la lista de espera`))
+    const res = await useStaffFetch<{ offered: boolean; count?: number }>('/api/waitlist/offer-next', { method: 'POST', body: { appointmentId: props.appointment.id } }).catch(() => null)
+    if (!res) showToast(t('Cancelled, but the slot could not be offered to the waitlist.', 'Cancelada, pero no se ha podido ofrecer el hueco a la lista de espera.'), 'error', 8000)
+    else if (res.offered && (res.count ?? 1) > 1) showToast(t(`Slot offered to ${res.count} people on the waitlist`, `Hueco ofrecido a ${res.count} personas de la lista de espera`))
     else if (res.offered && firstMatch.value) showToast(t(`Slot offered to ${waitingName(firstMatch.value.patients)}`, `Hueco ofrecido a ${waitingName(firstMatch.value.patients)}`))
   }
   busy.value = false
@@ -324,6 +302,11 @@ async function confirmCancel() {
       <div v-if="loading" class="mt-5 space-y-3">
         <UiSkeleton class="h-14 rounded-card" />
         <UiSkeleton class="h-14 rounded-card" />
+      </div>
+
+      <div v-else-if="loadFailed" class="mt-5 flex flex-col items-start gap-3" data-cy="cancel-load-failed">
+        <p role="alert" class="text-[13.5px] text-danger-text">{{ t('What is paid on this visit could not be read. Nothing has been cancelled.', 'No se ha podido leer lo que hay pagado en esta cita. No se ha cancelado nada.') }}</p>
+        <UiBtn data-cy="cancel-retry" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </div>
 
       <template v-else>
@@ -404,6 +387,7 @@ async function confirmCancel() {
               <span v-if="i === 0" class="shrink-0 rounded-full bg-brand-tint px-2 py-0.5 text-[11.5px] font-normal text-brand-text">{{ t('first', 'la primera') }}</span>
             </div>
           </div>
+          <p v-else-if="waitlistFailed" class="text-[13px] text-danger-text" data-cy="cancel-waitlist-failed">{{ t('The waitlist could not be read, so nobody is offered this slot. It stays free to book.', 'No se ha podido leer la lista de espera, así que el hueco no se ofrece a nadie. Queda libre para reservar.') }}</p>
           <p v-else class="text-[13px] text-ink-muted" data-cy="cancel-no-waitlist">{{ t('Nobody on the waitlist fits this slot. It stays free to book.', 'Nadie en la lista de espera encaja con este hueco. Queda libre para reservar.') }}</p>
 
           <template v-if="firstMatch">
@@ -438,10 +422,10 @@ async function confirmCancel() {
     </div>
 
     <div class="appt-panel-footer flex shrink-0 flex-col gap-3 border-t border-line bg-surface px-5 py-3 sm:px-6">
-      <span class="text-[12.5px] text-ink-muted" data-cy="cancel-summary">{{ summary }}</span>
+      <span v-if="!loading && !loadFailed" class="text-[12.5px] text-ink-muted" data-cy="cancel-summary">{{ summary }}</span>
       <div class="flex flex-wrap items-center justify-end gap-2">
         <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control px-4 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle" @click="emit('back')">{{ t('Don’t cancel', 'No cancelar') }}</button>
-        <button type="button" data-cy="confirm-cancel" :disabled="busy || loading" class="h-9 touch:h-11 rounded-ctl bg-ink-900 px-4 text-[13.5px] font-semibold text-surface hover:opacity-90 disabled:opacity-50" @click="confirmCancel">{{ cta }}</button>
+        <button type="button" data-cy="confirm-cancel" :disabled="busy || loading || loadFailed" class="h-9 touch:h-11 rounded-ctl bg-ink-900 px-4 text-[13.5px] font-semibold text-surface hover:opacity-90 disabled:opacity-50" @click="confirmCancel">{{ cta }}</button>
       </div>
     </div>
   </div>

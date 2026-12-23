@@ -2,7 +2,6 @@
 import type { BlockView } from './AppointmentBlock.vue'
 import type { FlagIconKind } from './FlagIcon.vue'
 import { CALENDAR_PALETTE } from '../../utils/calendarPalette'
-import { SETTINGS_ICON_PATH } from '../../utils/navIcons'
 import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type CalendarColor, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
 
 export type ShowKey = 'cancelled' | 'noShows' | 'rescheduled' | 'deleted' | 'processed'
@@ -56,9 +55,6 @@ const emit = defineEmits<{
 
 const t = useT()
 const { can } = usePermission()
-
-const dialog = ref<HTMLElement | null>(null)
-useFocusTrap(dialog, () => emit('close'))
 
 // The clinic's part only for those who can change it (clinic_config, as the
 // fields check).
@@ -174,32 +170,17 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/40" v-backdrop-close="() => emit('close')">
-    <aside
-      ref="dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="calendar-settings-title"
-      aria-describedby="calendar-settings-sub"
-      class="flex h-full w-full flex-col bg-surface shadow-drawer md:w-[min(880px,calc(100vw-48px))]"
-      data-cy="calendar-display-panel"
-    >
-      <header class="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3.5 md:px-7 md:py-4">
-        <svg class="hidden shrink-0 text-ink-700 sm:block" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="SETTINGS_ICON_PATH" /></svg>
-        <div class="min-w-0 flex-1">
-          <h2 id="calendar-settings-title" class="text-[17px] font-semibold tracking-tightTitle text-ink-900 md:text-[19px]">{{ t('Calendar settings', 'Ajustes del calendario') }}</h2>
-          <p id="calendar-settings-sub" class="mt-0.5 text-[12.5px] leading-snug text-ink-muted">
-            {{ t('Your view is only yours. "Clinic" changes it for the whole team.', 'Tu vista es solo tuya. «De la clínica» cambia para todo el equipo.') }}
-          </p>
-        </div>
-        <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Close', 'Cerrar')" data-cy="calendar-settings-close" @click="emit('close')">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-        </button>
-      </header>
+  <UiSheet :title="t('Calendar settings', 'Ajustes del calendario')" width="xl" flush scrim="normal" cy="calendar-display-panel" @close="emit('close')">
+    <!-- From md the two columns scroll on their own, so the sample visits stay
+         in sight while the calendar's options are read. -->
+    <div class="flex flex-col md:h-full">
+      <p class="shrink-0 border-b border-line px-6 pb-3.5 text-[13px] leading-snug text-ink-muted sm:px-7">
+        {{ t('Your view is only yours. "Clinic" changes it for the whole team.', 'Tu vista es solo tuya. «De la clínica» cambia para todo el equipo.') }}
+      </p>
 
-      <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-2 md:overflow-hidden">
+      <div class="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-2 md:overflow-hidden">
         <!-- 1 · Qué se ve en la cita -->
-        <section class="flex min-w-0 flex-col gap-3.5 border-b border-line px-4 py-5 md:overflow-y-auto md:border-b-0 md:border-r md:px-[26px]" aria-labelledby="calendar-settings-avisos" data-cy="calendar-view-settings">
+        <section class="flex min-w-0 flex-col gap-3.5 border-b border-line px-6 py-5 md:overflow-y-auto md:border-b-0 md:border-r md:px-[26px]" aria-labelledby="calendar-settings-avisos" data-cy="calendar-view-settings">
           <h3 id="calendar-settings-avisos" class="text-[14.5px] font-semibold text-ink-900">{{ t('What a visit shows', 'Qué se ve en la cita') }}</h3>
 
           <!-- The grid's own block, with invented patients: what it draws is exactly what the calendar will. -->
@@ -243,7 +224,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
         </section>
 
         <!-- 2 · Calendario, and De la clínica under it -->
-        <section class="flex min-w-0 flex-col gap-1.5 px-4 py-5 md:overflow-y-auto md:px-[26px]" aria-labelledby="calendar-settings-calendar">
+        <section class="flex min-w-0 flex-col gap-1.5 px-6 py-5 md:overflow-y-auto md:px-[26px]" aria-labelledby="calendar-settings-calendar">
           <h3 id="calendar-settings-calendar" class="mb-1.5 text-[14.5px] font-semibold text-ink-900">{{ t('Calendar', 'Calendario') }}</h3>
 
           <div class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -349,12 +330,10 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
           </div>
         </section>
       </div>
-
-      <footer class="flex shrink-0 items-center gap-3 border-t border-line px-4 py-3 md:px-7">
-        <span class="grow" />
-        <span v-if="clinicSaving" class="text-[12px] text-ink-faint" aria-live="polite">{{ t('Saving…', 'Guardando…') }}</span>
-        <button type="button" class="flex h-9 items-center rounded-ctl bg-brand px-4 text-[13.5px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11" data-cy="calendar-settings-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</button>
-      </footer>
-    </aside>
-  </div>
+    </div>
+    <template #footer>
+      <span v-if="clinicSaving" class="text-[12px] text-ink-faint" aria-live="polite">{{ t('Saving…', 'Guardando…') }}</span>
+      <UiBtn variant="primary" data-cy="calendar-settings-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</UiBtn>
+    </template>
+  </UiSheet>
 </template>

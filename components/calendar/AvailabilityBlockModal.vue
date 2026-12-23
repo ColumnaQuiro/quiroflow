@@ -44,12 +44,7 @@ const t = useT()
 const { formatShortDateYear } = useDates()
 const { ask } = useConfirm()
 
-// A modal dialog: focus stays inside it, Escape closes it, and focus goes
-// back to whatever opened it (useFocusTrap).
-const dialogPanel = ref<HTMLElement | null>(null)
-const dialogTitleId = useId()
-useFocusTrap(dialogPanel, () => emit('close'))
-
+const formId = useId()
 function toDateInput(iso: string) {
   const d = new Date(iso)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -370,222 +365,200 @@ async function remove() {
   emit('saved')
 }
 
-// Ties each visible <label> to the field under it (for/id), so a screen
-// reader announces the field by its name.
+// Ties the controls that sit in a sentence ("Cada 2 semanas") to their label.
 const fieldId = useId()
-const inputClass = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none'
-const labelClass = 'block text-[12.5px] font-normal text-ink-600'
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" v-backdrop-close="() => emit('close')">
-    <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="max-h-full w-full overflow-y-auto max-w-sm rounded-card border border-line bg-surface p-6 shadow-popover">
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ block ? (isBand ? t('Edit band', 'Editar franja') : t('Edit block', 'Editar bloqueo')) : isBand ? t('New band', 'Nueva franja') : t('Block time', 'Bloquear horario') }}</h2>
-          <p v-if="!showContextFields" class="mt-0.5 text-[12.5px] text-ink-muted2" data-cy="block-context">
-            <span>{{ contextLine }}</span>
-            <button type="button" class="ml-1.5 text-brand-text hover:underline" data-cy="block-context-change" @click="contextOpen = true">{{ t('Change', 'Cambiar') }}</button>
-          </p>
+  <UiModal
+    :title="block ? (isBand ? t('Edit band', 'Editar franja') : t('Edit block', 'Editar bloqueo')) : isBand ? t('New band', 'Nueva franja') : t('Block time', 'Bloquear horario')"
+    size="sm"
+    :busy="saving"
+    cy="block-dialog"
+    @close="emit('close')"
+  >
+    <p v-if="!showContextFields" class="-mt-2 mb-4 text-[13px] text-ink-muted" data-cy="block-context">
+      <span>{{ contextLine }}</span>
+      <UiBtn variant="link" class="ml-1.5" data-cy="block-context-change" @click="contextOpen = true">{{ t('Change', 'Cambiar') }}</UiBtn>
+    </p>
+
+    <form :id="formId" class="space-y-4" @submit.prevent="save">
+      <fieldset v-if="inSeries" class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5" data-cy="block-series-scope">
+        <legend class="sr-only">{{ t('Apply to', 'Aplicar a') }}</legend>
+        <p class="text-[12.5px] text-ink-600">{{ isBand ? t(`This band repeats: it is one of ${seriesCount}.`, `Esta franja se repite: es una de ${seriesCount}.`) : t(`This block repeats: it is one of ${seriesCount}.`, `Este bloqueo se repite: es uno de ${seriesCount}.`) }}</p>
+        <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+          <label class="flex items-center gap-2 text-[13px] text-ink-700">
+            <input v-model="seriesScope" type="radio" value="one" class="h-4 w-4 border-line-control text-brand focus:ring-brand" data-cy="block-scope-one" />
+            {{ t('Only this one', 'Solo este') }}
+          </label>
+          <label class="flex items-center gap-2 text-[13px] text-ink-700">
+            <input v-model="seriesScope" type="radio" value="all" class="h-4 w-4 border-line-control text-brand focus:ring-brand" data-cy="block-scope-all" />
+            {{ t('The whole series', 'Toda la serie') }}
+          </label>
         </div>
-        <button type="button" :aria-label="t('Close', 'Cerrar')" class="flex items-center justify-center rounded-ctlSm text-ink-faint hover:text-ink-600 -m-2 p-2 touch:-m-3 touch:p-3" @click="emit('close')"><UiCloseIcon /></button>
+      </fieldset>
+
+      <!-- The day and column, when nothing on the grid gave them. -->
+      <div v-if="showContextFields" class="space-y-3 rounded-ctl border border-line bg-surface-subtle p-3" data-cy="block-context-fields">
+        <div class="flex gap-3">
+          <UiField class="flex-1" :label="t('Start date', 'Fecha de inicio')">
+            <UiInput v-model="startDate" type="date" required />
+          </UiField>
+          <UiField class="flex-1" :label="t('End date', 'Fecha de fin')">
+            <UiInput v-model="endDate" type="date" required :min="startDate" />
+          </UiField>
+        </div>
+        <label class="flex items-center gap-2 text-[13px] text-ink-600">
+          <input v-model="wholeDay" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" data-cy="block-whole-day" />
+          {{ t('Whole day', 'Todo el día') }}
+        </label>
+        <div class="flex gap-3">
+          <UiField class="min-w-0 flex-1" :label="t('Practitioner', 'Profesional')">
+            <UiSelect v-model="practitionerId" @change="pickColumn">
+              <option value="">{{ t('All practitioners', 'Todos los profesionales') }}</option>
+              <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
+            </UiSelect>
+          </UiField>
+          <UiField v-if="rooms.length" class="min-w-0 flex-1" :label="t('Room', 'Sala')">
+            <UiSelect v-model="roomId" @change="pickColumn">
+              <option value="">{{ t('Whole clinic', 'Toda la clínica') }}</option>
+              <option v-for="room in rooms" :key="room.id" :value="room.id">{{ room.name }}</option>
+            </UiSelect>
+          </UiField>
+        </div>
       </div>
 
-      <form class="mt-4 space-y-4" @submit.prevent="save">
-        <fieldset v-if="inSeries" class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5" data-cy="block-series-scope">
-          <legend class="sr-only">{{ t('Apply to', 'Aplicar a') }}</legend>
-          <p class="text-[12.5px] text-ink-600">{{ isBand ? t(`This band repeats: it is one of ${seriesCount}.`, `Esta franja se repite: es una de ${seriesCount}.`) : t(`This block repeats: it is one of ${seriesCount}.`, `Este bloqueo se repite: es uno de ${seriesCount}.`) }}</p>
-          <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-            <label class="flex items-center gap-2 text-[13px] text-ink-700">
-              <input v-model="seriesScope" type="radio" value="one" class="h-4 w-4 border-line-control text-brand focus:ring-brand" data-cy="block-scope-one" />
-              {{ t('Only this one', 'Solo este') }}
-            </label>
-            <label class="flex items-center gap-2 text-[13px] text-ink-700">
-              <input v-model="seriesScope" type="radio" value="all" class="h-4 w-4 border-line-control text-brand focus:ring-brand" data-cy="block-scope-all" />
-              {{ t('The whole series', 'Toda la serie') }}
-            </label>
-          </div>
-        </fieldset>
+      <UiField :label="t('Type', 'Tipo')">
+        <UiSelect v-model="kind" data-cy="block-kind">
+          <option v-for="k in KINDS" :key="k.value" :value="k.value">{{ t(k.en, k.es) }}</option>
+        </UiSelect>
+        <p v-if="isBand" class="mt-1 text-[12px] text-ink-muted" data-cy="block-band-hint">{{ t('Painted behind the visits with its name. Visits can still be booked on it.', 'Se pinta detrás de las citas con su nombre. Se puede seguir reservando encima.') }}</p>
+      </UiField>
 
-        <!-- The day and column, when nothing on the grid gave them. -->
-        <div v-if="showContextFields" class="space-y-3 rounded-ctl border border-line bg-surface-subtle p-3" data-cy="block-context-fields">
-          <div class="flex gap-3">
-            <div class="flex-1">
-              <label :for="`${fieldId}-startDate`" :class="labelClass">{{ t('Start date', 'Fecha de inicio') }}</label>
-              <input :id="`${fieldId}-startDate`" v-model="startDate" type="date" required :class="inputClass" />
-            </div>
-            <div class="flex-1">
-              <label :for="`${fieldId}-endDate`" :class="labelClass">{{ t('End date', 'Fecha de fin') }}</label>
-              <input :id="`${fieldId}-endDate`" v-model="endDate" type="date" required :min="startDate" :class="inputClass" />
-            </div>
-          </div>
-          <label class="flex items-center gap-2 text-[13px] text-ink-600">
-            <input v-model="wholeDay" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" data-cy="block-whole-day" />
-            {{ t('Whole day', 'Todo el día') }}
-          </label>
-          <div class="flex gap-3">
-            <div class="min-w-0 flex-1">
-              <label :for="`${fieldId}-practitionerId`" :class="labelClass">{{ t('Practitioner', 'Profesional') }}</label>
-              <select :id="`${fieldId}-practitionerId`" v-model="practitionerId" :class="inputClass" @change="pickColumn">
-                <option value="">{{ t('All practitioners', 'Todos los profesionales') }}</option>
-                <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-              </select>
-            </div>
-            <div v-if="rooms.length" class="min-w-0 flex-1">
-              <label :for="`${fieldId}-roomId`" :class="labelClass">{{ t('Room', 'Sala') }}</label>
-              <select :id="`${fieldId}-roomId`" v-model="roomId" :class="inputClass" @change="pickColumn">
-                <option value="">{{ t('Whole clinic', 'Toda la clínica') }}</option>
-                <option v-for="room in rooms" :key="room.id" :value="room.id">{{ room.name }}</option>
-              </select>
-            </div>
-          </div>
-        </div>
+      <UiField :label="isBand ? t('Name', 'Nombre') : t('Note', 'Nota')">
+        <UiInput v-model="note" type="text" :placeholder="isBand ? t('e.g. Special', 'p. ej. Especial') : t('e.g. Lunch break', 'p. ej. Comida')" data-cy="block-note" />
+      </UiField>
 
-        <div>
-          <label :for="`${fieldId}-kind`" :class="labelClass">{{ t('Type', 'Tipo') }}</label>
-          <select :id="`${fieldId}-kind`" v-model="kind" data-cy="block-kind" :class="inputClass">
-            <option v-for="k in KINDS" :key="k.value" :value="k.value">{{ t(k.en, k.es) }}</option>
-          </select>
-          <p v-if="isBand" class="mt-1 text-[12px] text-ink-muted2" data-cy="block-band-hint">{{ t('Painted behind the visits with its name. Visits can still be booked on it.', 'Se pinta detrás de las citas con su nombre. Se puede seguir reservando encima.') }}</p>
-        </div>
+      <div v-if="!wholeDay" class="flex gap-3">
+        <UiField class="flex-1" :label="t('Start time', 'Inicio')">
+          <UiInput v-model="startTime" type="time" required />
+        </UiField>
+        <UiField class="flex-1" :label="t('End time', 'Fin')">
+          <UiInput v-model="endTime" type="time" required />
+        </UiField>
+      </div>
 
-        <div>
-          <label :for="`${fieldId}-note`" :class="labelClass">{{ isBand ? t('Name', 'Nombre') : t('Note', 'Nota') }}</label>
-          <input :id="`${fieldId}-note`" v-model="note" type="text" :placeholder="isBand ? t('e.g. Special', 'p. ej. Especial') : t('e.g. Lunch break', 'p. ej. Comida')" data-cy="block-note" :class="inputClass" />
-        </div>
-
-        <div v-if="!wholeDay" class="flex gap-3">
-          <div class="flex-1">
-            <label :for="`${fieldId}-startTime`" :class="labelClass">{{ t('Start time', 'Inicio') }}</label>
-            <input :id="`${fieldId}-startTime`" v-model="startTime" type="time" required :class="inputClass" />
-          </div>
-          <div class="flex-1">
-            <label :for="`${fieldId}-endTime`" :class="labelClass">{{ t('End time', 'Fin') }}</label>
-            <input :id="`${fieldId}-endTime`" v-model="endTime" type="time" required :class="inputClass" />
-          </div>
-        </div>
-
-        <!-- No red among them: on the agenda red means money owed. -->
-        <div>
-          <span :id="`${fieldId}-color`" :class="labelClass">{{ t('Colour', 'Color') }}</span>
-          <div class="mt-1.5 flex items-center gap-3">
-            <span
-              class="h-9 w-9 shrink-0 rounded-[8px] border border-line"
-              :class="chosenColor ? '' : 'cal-block-swatch-none'"
-              :style="chosenColor ? { background: chosenColor.hex } : undefined"
-              :title="chosenColor ? t(chosenColor.en, chosenColor.es) : t('No colour', 'Sin color')"
-              data-cy="block-color-preview"
-              aria-hidden="true"
-            />
-            <div role="radiogroup" :aria-labelledby="`${fieldId}-color`" class="flex flex-wrap items-center gap-1">
-              <button
-                type="button"
-                role="radio"
-                :aria-checked="color === ''"
-                :title="t('No colour', 'Sin color')"
-                :aria-label="t('No colour', 'Sin color')"
-                data-cy="block-color-none"
-                class="cal-block-swatch-none h-6 w-6 rounded-full border border-line-control"
-                :class="color === '' ? 'ring-2 ring-brand ring-offset-1 ring-offset-surface' : ''"
-                @click="color = ''"
-              />
-              <button
-                v-for="c in BLOCK_COLORS"
-                :key="c.hex"
-                type="button"
-                role="radio"
-                :aria-checked="color === c.hex"
-                :title="t(c.en, c.es)"
-                :aria-label="t(c.en, c.es)"
-                data-cy="block-color"
-                :data-color="c.hex"
-                class="h-6 w-6 rounded-full border border-line"
-                :class="color === c.hex ? 'ring-2 ring-brand ring-offset-1 ring-offset-surface' : ''"
-                :style="{ background: c.hex }"
-                @click="color = c.hex"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- -my-2: the row's own padding is sized for a settings page, not a dialog. -->
-        <div class="-my-2">
-          <SettingsSwitchRow
-            :model-value="allColumns"
-            :title="t('Apply to all columns', 'Aplicar a todas las columnas')"
-            :description="t('Every practitioner and room in the clinic', 'Todos los profesionales y salas de la clínica')"
-            :disabled="noColumn"
-            :divided="false"
-            data-cy="block-apply-all"
-            @update:model-value="applyAll = $event"
+      <!-- No red among them: on the agenda red means money owed. -->
+      <div>
+        <span :id="`${fieldId}-color`" class="block text-[14px] text-ink-900">{{ t('Colour', 'Color') }}</span>
+        <div class="mt-1.5 flex items-center gap-3">
+          <span
+            class="h-9 w-9 shrink-0 rounded-[8px] border border-line"
+            :class="chosenColor ? '' : 'cal-block-swatch-none'"
+            :style="chosenColor ? { background: chosenColor.hex } : undefined"
+            :title="chosenColor ? t(chosenColor.en, chosenColor.es) : t('No colour', 'Sin color')"
+            data-cy="block-color-preview"
+            aria-hidden="true"
           />
-        </div>
-
-        <div v-if="!block" class="space-y-2">
-          <div>
-            <label :for="`${fieldId}-repeat`" :class="labelClass">{{ t('Repeat', 'Repetir') }}</label>
-            <select :id="`${fieldId}-repeat`" v-model="repeat" data-cy="block-repeat" :class="inputClass">
-              <option v-for="o in repeatOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-            </select>
-          </div>
-          <template v-if="repeat !== 'none'">
-            <div v-if="repeat === 'custom'" class="space-y-2 rounded-ctl border border-line bg-surface-subtle p-3" data-cy="block-repeat-custom">
-              <div class="flex items-center gap-2 text-[13px] text-ink-600">
-                <label :for="`${fieldId}-every`">{{ t('Every', 'Cada') }}</label>
-                <input :id="`${fieldId}-every`" v-model.number="repeatEvery" type="number" min="1" max="52" data-cy="block-repeat-every" class="w-16 rounded-ctl border border-line-control bg-surface px-2 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
-                <select v-model="customUnit" :aria-label="t('Repeat unit', 'Unidad de repetición')" data-cy="block-repeat-unit" class="rounded-ctl border border-line-control bg-surface px-2 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
-                  <option value="day">{{ repeatEvery === 1 ? t('day', 'día') : t('days', 'días') }}</option>
-                  <option value="week">{{ repeatEvery === 1 ? t('week', 'semana') : t('weeks', 'semanas') }}</option>
-                  <option value="month">{{ repeatEvery === 1 ? t('month', 'mes') : t('months', 'meses') }}</option>
-                </select>
-              </div>
-              <div v-if="customUnit === 'week'" class="flex gap-1" role="group" :aria-label="t('Days of the week', 'Días de la semana')">
-                <button
-                  v-for="w in weekdayOptions"
-                  :key="w.value"
-                  type="button"
-                  :aria-pressed="repeatWeekdays.includes(w.value)"
-                  :aria-label="w.long"
-                  :title="w.long"
-                  data-cy="block-repeat-weekday"
-                  :data-weekday="w.value"
-                  class="h-8 w-8 rounded-full border text-[12px] font-semibold uppercase"
-                  :class="repeatWeekdays.includes(w.value) ? 'border-brand bg-brand text-brand-on' : 'border-line-control bg-surface text-ink-600 hover:border-line-controlHover'"
-                  @click="toggleWeekday(w.value)"
-                >{{ w.short }}</button>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-600">
-              <label :for="`${fieldId}-until`">{{ t('Until', 'Hasta') }}:</label>
-              <input v-if="!repeatNoEnd" :id="`${fieldId}-until`" v-model="repeatUntil" type="date" required :min="startDate" data-cy="block-repeat-until" class="rounded-ctl border border-line-control bg-surface px-2 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
-              <span v-else :id="`${fieldId}-until`" class="text-ink-700" data-cy="block-repeat-no-end-label">{{ t('no end date', 'sin fecha de fin') }}</span>
-              <button type="button" class="text-[12.5px] text-brand-text hover:underline" data-cy="block-repeat-no-end" @click="repeatNoEnd = !repeatNoEnd">
-                {{ repeatNoEnd ? t('Set an end date', 'Poner fecha de fin') : t('No end date', 'Sin fecha de fin') }}
-              </button>
-            </div>
-            <p class="text-[12px] text-ink-muted2" data-cy="block-repeat-summary">{{ repeatSummary }}</p>
-          </template>
-        </div>
-
-        <CalendarBlockClashes v-if="!isBand" v-model:count="clashCount" :starts-at="clashStartsAt" :ends-at="clashEndsAt" :practitioner-id="savedPractitionerId" :room-id="savedRoomId" :clinic-id="clinicId" />
-
-        <p v-if="error" class="text-[13px] text-danger-text">{{ error }}</p>
-
-        <!-- Pinned to the foot of the panel: with the visits a block would
-             sit on listed above, the form outgrows a 900 px laptop screen and
-             Save would otherwise scroll out of reach. -->
-        <!-- -bottom-6: sticky stops at the panel's padding, so without it the
-             fields would scroll past in the 24 px under the buttons. -->
-        <div class="sticky -bottom-6 -mx-6 -mb-6 flex items-center justify-between bg-surface px-6 pb-6 pt-2">
-          <button v-if="block" type="button" class="text-[13px] text-danger-text hover:opacity-80" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : isBand ? t('Remove band', 'Eliminar franja') : t('Remove block', 'Eliminar bloqueo') }}</button>
-          <div class="ml-auto flex gap-2">
-            <UiBtn variant="secondary" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-            <UiBtn variant="primary" :disabled="saving" @click="save">{{ saving ? t('Saving…', 'Guardando…') : clashCount && !isBand ? t('Block anyway', 'Bloquear igualmente') : t('Save', 'Guardar') }}</UiBtn>
+          <div role="radiogroup" :aria-labelledby="`${fieldId}-color`" class="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              role="radio"
+              :aria-checked="color === ''"
+              :title="t('No colour', 'Sin color')"
+              :aria-label="t('No colour', 'Sin color')"
+              data-cy="block-color-none"
+              class="cal-block-swatch-none h-6 w-6 rounded-full border border-line-control"
+              :class="color === '' ? 'ring-2 ring-brand ring-offset-1 ring-offset-surface' : ''"
+              @click="color = ''"
+            />
+            <button
+              v-for="c in BLOCK_COLORS"
+              :key="c.hex"
+              type="button"
+              role="radio"
+              :aria-checked="color === c.hex"
+              :title="t(c.en, c.es)"
+              :aria-label="t(c.en, c.es)"
+              data-cy="block-color"
+              :data-color="c.hex"
+              class="h-6 w-6 rounded-full border border-line"
+              :class="color === c.hex ? 'ring-2 ring-brand ring-offset-1 ring-offset-surface' : ''"
+              :style="{ background: c.hex }"
+              @click="color = c.hex"
+            />
           </div>
         </div>
-      </form>
-    </div>
-  </div>
+      </div>
+
+      <!-- -my-2: the row's own padding is sized for a settings page, not a dialog. -->
+      <div class="-my-2">
+        <SettingsSwitchRow
+          :model-value="allColumns"
+          :title="t('Apply to all columns', 'Aplicar a todas las columnas')"
+          :description="t('Every practitioner and room in the clinic', 'Todos los profesionales y salas de la clínica')"
+          :disabled="noColumn"
+          :divided="false"
+          data-cy="block-apply-all"
+          @update:model-value="applyAll = $event"
+        />
+      </div>
+
+      <div v-if="!block" class="space-y-2">
+        <UiField :label="t('Repeat', 'Repetir')">
+          <UiSelect v-model="repeat" data-cy="block-repeat">
+            <option v-for="o in repeatOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </UiSelect>
+        </UiField>
+        <template v-if="repeat !== 'none'">
+          <div v-if="repeat === 'custom'" class="space-y-2 rounded-ctl border border-line bg-surface-subtle p-3" data-cy="block-repeat-custom">
+            <div class="flex items-center gap-2 text-[13px] text-ink-600">
+              <label :for="`${fieldId}-every`">{{ t('Every', 'Cada') }}</label>
+              <UiInput :id="`${fieldId}-every`" v-model.number="repeatEvery" type="number" min="1" max="52" data-cy="block-repeat-every" class="w-20" />
+              <UiSelect v-model="customUnit" :aria-label="t('Repeat unit', 'Unidad de repetición')" data-cy="block-repeat-unit">
+                <option value="day">{{ repeatEvery === 1 ? t('day', 'día') : t('days', 'días') }}</option>
+                <option value="week">{{ repeatEvery === 1 ? t('week', 'semana') : t('weeks', 'semanas') }}</option>
+                <option value="month">{{ repeatEvery === 1 ? t('month', 'mes') : t('months', 'meses') }}</option>
+              </UiSelect>
+            </div>
+            <div v-if="customUnit === 'week'" class="flex gap-1" role="group" :aria-label="t('Days of the week', 'Días de la semana')">
+              <button
+                v-for="w in weekdayOptions"
+                :key="w.value"
+                type="button"
+                :aria-pressed="repeatWeekdays.includes(w.value)"
+                :aria-label="w.long"
+                :title="w.long"
+                data-cy="block-repeat-weekday"
+                :data-weekday="w.value"
+                class="h-8 w-8 rounded-full border text-[12px] font-semibold uppercase"
+                :class="repeatWeekdays.includes(w.value) ? 'border-brand bg-brand text-brand-on' : 'border-line-control bg-surface text-ink-600 hover:border-line-controlHover'"
+                @click="toggleWeekday(w.value)"
+              >{{ w.short }}</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-600">
+            <label :for="`${fieldId}-until`">{{ t('Until', 'Hasta') }}:</label>
+            <UiInput v-if="!repeatNoEnd" :id="`${fieldId}-until`" v-model="repeatUntil" type="date" required :min="startDate" data-cy="block-repeat-until" />
+            <span v-else :id="`${fieldId}-until`" class="text-ink-700" data-cy="block-repeat-no-end-label">{{ t('no end date', 'sin fecha de fin') }}</span>
+            <UiBtn variant="link" data-cy="block-repeat-no-end" @click="repeatNoEnd = !repeatNoEnd">
+              {{ repeatNoEnd ? t('Set an end date', 'Poner fecha de fin') : t('No end date', 'Sin fecha de fin') }}
+            </UiBtn>
+          </div>
+          <p class="text-[12px] text-ink-muted" data-cy="block-repeat-summary">{{ repeatSummary }}</p>
+        </template>
+      </div>
+
+      <CalendarBlockClashes v-if="!isBand" v-model:count="clashCount" :starts-at="clashStartsAt" :ends-at="clashEndsAt" :practitioner-id="savedPractitionerId" :room-id="savedRoomId" :clinic-id="clinicId" />
+
+      <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+    </form>
+    <template #footer>
+      <UiBtn v-if="block" variant="link" class="mr-auto !text-danger-text" :disabled="saving" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : isBand ? t('Remove band', 'Eliminar franja') : t('Remove block', 'Eliminar bloqueo') }}</UiBtn>
+      <UiBtn variant="secondary" :disabled="saving" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn type="submit" :form="formId" variant="primary" :loading="saving" data-cy="block-save">{{ saving ? t('Saving…', 'Guardando…') : clashCount && !isBand ? t('Block anyway', 'Bloquear igualmente') : t('Save', 'Guardar') }}</UiBtn>
+    </template>
+  </UiModal>
 </template>
 
 <style scoped>

@@ -47,7 +47,7 @@ const { week, totals, closes, cashByDay, unprocessedByDay, panelLoading, exportW
 </script>
 
 <template>
-  <div class="fixed inset-0 z-30 bg-scrim/40 lg:hidden" @click="emit('close')" />
+  <div class="fixed inset-0 z-30 bg-scrim/40 lg:hidden" @click="emit('close')" /> <!-- ui-primitives-ok: a column of the calendar from lg, over the grid below it -->
   <div class="fixed inset-y-0 right-0 z-40 flex w-[432px] max-w-[92vw] lg:static lg:z-auto lg:w-auto" data-cy="calendar-cash-side" :data-mode="mode">
     <CalendarListCashPanel
       v-if="mode === 'day'"

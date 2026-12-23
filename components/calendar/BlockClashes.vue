@@ -42,6 +42,8 @@ const { formatWeekdayDate } = useDates()
 
 const visits = ref<UnderBlockRow[]>([])
 const SHOWN = 6
+// Not read is not "nobody booked": the block can still be made, knowing it.
+const failed = ref(false)
 
 let run = 0
 async function check() {
@@ -49,6 +51,7 @@ async function check() {
   if (!props.startsAt || !props.endsAt || props.endsAt <= props.startsAt) {
     visits.value = []
     count.value = 0
+    failed.value = false
     return
   }
   let q = supabase
@@ -62,8 +65,9 @@ async function check() {
     .order('starts_at')
     .limit(200)
   q = props.practitionerId ? q.eq('practitioner_id', props.practitionerId) : q.eq('clinic_id', (props.clinicId ?? store.currentClinicId)!)
-  const { data } = await q
+  const { data, error } = await q
   if (mine !== run) return
+  failed.value = !!error
   visits.value = appointmentsUnderBlock(
     { practitionerId: props.practitionerId, roomId: props.roomId, clinicId: props.clinicId ?? store.currentClinicId, startsAt: props.startsAt, endsAt: props.endsAt },
     (data as unknown as UnderBlockRow[] | null) ?? [],
@@ -100,4 +104,5 @@ const name = (v: UnderBlockRow) => fullNameOf(v.patients) || t('Patient', 'Pacie
       {{ t('Blocking does not move or cancel them: they stay booked. If a practitioner is off, “Unplanned absence” moves or cancels their visits.', 'Bloquear no las mueve ni las cancela: siguen reservadas. Si un profesional falta, «Ausencia imprevista» mueve o cancela sus citas.') }}
     </p>
   </div>
+  <p v-else-if="failed" role="status" class="text-[12.5px] text-warning-text" data-cy="block-clashes-failed">{{ t('We could not check whether there are visits booked in this time.', 'No se ha podido comprobar si hay citas reservadas en este horario.') }}</p>
 </template>

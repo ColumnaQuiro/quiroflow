@@ -49,6 +49,7 @@ async function choose(value: 'light' | 'dark' | 'system') {
       data-cy="theme-toggle"
       @click="open = !open"
     >
+      <span class="qf-swap">
       <svg class="theme-icon theme-icon--dark" width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
         <path d="M13.5 9.3A5.8 5.8 0 016.7 2.5a5.8 5.8 0 106.8 6.8z" />
       </svg>
@@ -56,6 +57,7 @@ async function choose(value: 'light' | 'dark' | 'system') {
         <circle cx="8" cy="8" r="3.2" />
         <path d="M8 1.5v1.6M8 12.9v1.6M14.5 8h-1.6M3.1 8H1.5M12.4 3.6l-1.15 1.15M4.75 11.15L3.6 12.4M12.4 12.4l-1.15-1.15M4.75 4.75L3.6 3.6" />
       </svg>
+      </span>
     </button>
     <div v-if="open" class="absolute right-0 top-full z-40 mt-1 w-36 rounded-ctl border border-line bg-surface py-1 shadow-popover">
       <button
@@ -85,13 +87,16 @@ async function choose(value: 'light' | 'dark' | 'system') {
    data-theme attribute useTheme()'s client plugin already sets synchronously
    before first paint. Server and client vdom are identical, and the icon is
    still correct on the very first frame. */
-.theme-icon--dark {
-  display: none;
+/* Both are drawn, one on the other, and cross (.qf-swap in motion.css). */
+.theme-icon--dark,
+:root[data-theme='dark'] .theme-icon--light {
+  opacity: 0;
+  scale: 0.6;
+  filter: blur(3px);
 }
 :root[data-theme='dark'] .theme-icon--dark {
-  display: block;
-}
-:root[data-theme='dark'] .theme-icon--light {
-  display: none;
+  opacity: 1;
+  scale: 1;
+  filter: none;
 }
 </style>

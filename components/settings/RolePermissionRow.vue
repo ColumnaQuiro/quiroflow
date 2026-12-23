@@ -66,7 +66,7 @@ function onKey(e: KeyboardEvent, index: number) {
       <UiInfoTip v-if="row.description" :text="row.description" />
     </span>
     <div
-      role="radiogroup"
+      v-glide role="radiogroup"
       :aria-labelledby="`${uid}-l`"
       :aria-description="row.description || undefined"
       class="inline-flex flex-wrap rounded-[9px] bg-chip-bg p-[3px]"

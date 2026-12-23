@@ -439,7 +439,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
               </h3>
               <div :class="row">
                 <span class="flex-1 text-[14.5px] text-ink-900">{{ t('Facturas are', 'Las facturas van') }}</span>
-                <span class="inline-flex rounded-[9px] bg-chip-bg p-[3px]" role="radiogroup" :aria-label="t('IVA treatment', 'Tratamiento del IVA')">
+                <span class="inline-flex rounded-[9px] bg-chip-bg p-[3px]" v-glide role="radiogroup" :aria-label="t('IVA treatment', 'Tratamiento del IVA')">
                   <button
                     v-for="m in [{ v: 'exempt' as const, label: t('Exempt', 'Exentas'), cy: 'tax-exempt' }, { v: 'taxed' as const, label: t('With IVA', 'Con IVA'), cy: 'tax-taxed' }]"
                     :key="m.v"

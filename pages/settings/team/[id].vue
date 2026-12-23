@@ -684,7 +684,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
               </nav>
               <template v-if="currentHoursClinic">
                 <div :class="row">
-                  <span role="radiogroup" :aria-label="t('Which hours', 'Qué horario')" class="inline-flex rounded-[9px] bg-chip-bg p-[3px]">
+                  <span v-glide role="radiogroup" :aria-label="t('Which hours', 'Qué horario')" class="inline-flex rounded-[9px] bg-chip-bg p-[3px]">
                     <button type="button" role="radio" :aria-checked="sourceAt(currentHoursClinic.id) === 'none'" :class="[segBtn, sourceAt(currentHoursClinic.id) === 'none' ? segOn : 'text-ink-500']" data-cy="member-hours-clear" @click="pickLocation(currentHoursClinic.id)">
                       {{ t("The location's", 'El de la sede') }}
                     </button>
@@ -716,7 +716,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
                 <UiInfoTip :text="t('Shown on the Turnos tab of the staff time record, and compared with their clocking.', 'Se ve en la pestaña Turnos del registro de jornada y se compara con su fichaje.')" />
               </h2>
               <div :class="row">
-                <span role="radiogroup" :aria-label="t('Their shift', 'Su turno')" class="inline-flex rounded-[9px] bg-chip-bg p-[3px]">
+                <span v-glide role="radiogroup" :aria-label="t('Their shift', 'Su turno')" class="inline-flex rounded-[9px] bg-chip-bg p-[3px]">
                   <button type="button" role="radio" :aria-checked="!shiftOpen" :class="[segBtn, !shiftOpen ? segOn : 'text-ink-500']" @click="pickLocation(null)">{{ t('No shift', 'Sin turno') }}</button>
                   <button type="button" role="radio" :aria-checked="shiftOpen" :class="[segBtn, shiftOpen ? segOn : 'text-ink-500']" data-cy="member-shift-set" @click="pickOwn(null)">{{ t('Set their shift', 'Poner su turno') }}</button>
                 </span>

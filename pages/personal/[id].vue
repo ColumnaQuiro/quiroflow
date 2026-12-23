@@ -97,7 +97,7 @@ const dd = 'text-[14px] text-ink-900'
       </div>
       <div v-else-if="!loaded" class="pb-2" aria-hidden="true"><UiSkeleton class="h-10 w-56 rounded-ctl" /></div>
 
-      <div v-if="person" role="tablist" class="-mx-1 flex gap-1 overflow-x-auto">
+      <div v-if="person" v-glide role="tablist" class="-mx-1 flex gap-1 overflow-x-auto">
         <button
           v-for="tb in tabs"
           :key="tb.key"

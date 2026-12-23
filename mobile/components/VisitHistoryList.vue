@@ -77,7 +77,7 @@ function tap(i: MyDayHistoryItem) {
           <input v-model="query" type="search" enterkeyhint="search" :placeholder="t('Search the history', 'Buscar en el historial')" class="min-w-0 flex-1 bg-transparent text-[15px] text-ink-900 placeholder:text-ink-muted focus:outline-none" data-cy="visit-history-search" />
         </label>
       </div>
-      <div role="tablist" :aria-label="t('Show', 'Mostrar')" class="flex shrink-0 gap-1 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div v-glide role="tablist" :aria-label="t('Show', 'Mostrar')" class="flex shrink-0 gap-1 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           v-for="f in FILTERS"
           :key="f.key"

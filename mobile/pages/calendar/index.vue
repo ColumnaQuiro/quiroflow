@@ -1475,7 +1475,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <div class="flex items-center gap-1.5 px-3 md:px-5 short:contents">
         <!-- Short: the phone's one chip, not the iPad's tabs, to leave the
              row to the counters. -->
-        <div v-if="showWhoTabs && wide && !short" ref="whoTabs" role="tablist" :aria-label="t('Whose diary', 'De quién')" class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="agenda-practitioners">
+        <div v-if="showWhoTabs && wide && !short" ref="whoTabs" v-glide role="tablist" :aria-label="t('Whose diary', 'De quién')" class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="agenda-practitioners">
           <button type="button" role="tab" :aria-selected="who === ALL_PRACTITIONERS" class="h-10 shrink-0 rounded-ctl px-3.5 text-[13.5px] font-normal" :class="who === ALL_PRACTITIONERS ? 'bg-brand-tint font-medium text-brand-text' : 'text-ink-600'" data-cy="agenda-practitioner-all" @click="setWho(ALL_PRACTITIONERS)">
             {{ t('Whole clinic', 'Toda la clínica') }}
           </button>
@@ -1499,7 +1499,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
           </select>
         </label>
         <div v-else class="flex-1 short:hidden" />
-        <div role="tablist" :aria-label="t('View', 'Vista')" class="grid h-11 shrink-0 items-center short:order-3" data-cy="agenda-views">
+        <div v-glide role="tablist" :aria-label="t('View', 'Vista')" class="grid h-11 shrink-0 items-center short:order-3" data-cy="agenda-views">
           <div class="grid gap-0.5 rounded-ctl bg-chip-bg p-[3px]" :class="wide ? 'grid-cols-2' : 'grid-cols-3'">
             <button v-for="v in viewOptions" :key="v" type="button" role="tab" :aria-selected="activeView === v" class="h-[34px] rounded-ctlSm px-3 text-[13px] font-normal" :class="activeView === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`agenda-view-${v}`" @click="view = v">
               {{ v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : t('Week', 'Semana') }}

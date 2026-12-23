@@ -173,7 +173,7 @@ async function writeOff() {
 <template>
   <AppSheet :label="tab === 'pay' ? t('Take payment', 'Cobrar') : t('Sell a bono', 'Vender bono')" cy="record-money-sheet" @close="emit('close')">
     <p v-if="tabs.length === 1" class="text-[17px] font-semibold text-ink-900">{{ tab === 'pay' ? t('Take payment', 'Cobrar') : t('Sell a bono', 'Vender bono') }}</p>
-    <div v-else role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
+    <div v-else v-glide role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
       <button v-for="k in tabs" :key="k" type="button" role="tab" :aria-selected="tab === k" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="tab === k ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`money-tab-${k}`" @click="tab = k">
         {{ k === 'pay' ? t('Take payment', 'Cobrar') : t('Sell a bono', 'Vender bono') }}
       </button>

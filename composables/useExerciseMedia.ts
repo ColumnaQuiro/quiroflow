@@ -37,13 +37,17 @@ export function useExerciseMedia() {
   const supabase = useSupabaseClient()
   const t = useT()
 
+  const up = useStorageUpload()
+
   /** Uploads into the account's folder. The path, or an error to show. */
   async function upload(accountId: string, file: File): Promise<{ path: string } | { error: string }> {
     if (!ACCEPTED.includes(file.type)) return { error: t('Choose a video (MP4, MOV) or a photo.', 'Elige un vídeo (MP4, MOV) o una foto.') }
     if (file.size > EXERCISE_MEDIA_MAX_BYTES) return { error: t('Up to 50 MB: about 30 seconds of video. Trim it and try again.', 'Hasta 50 MB: unos 30 segundos de vídeo. Recórtalo y vuelve a intentarlo.') }
     const ext = file.type === 'video/quicktime' ? 'mov' : file.type.split('/')[1].replace('jpeg', 'jpg')
     const path = `${accountId}/${crypto.randomUUID()}.${ext}`
-    const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false })
+    up.begin([file])
+    const { error } = await up.send(BUCKET, path, file)
+    up.end()
     if (error) return { error: t("Couldn't upload it. Try again.", 'No se ha podido subir. Inténtalo de nuevo.') }
     return { path }
   }
@@ -69,5 +73,5 @@ export function useExerciseMedia() {
     return out
   }
 
-  return { upload, remove, signedUrl, signedUrls }
+  return { upload, uploadProgress: up.progress, remove, signedUrl, signedUrls }
 }

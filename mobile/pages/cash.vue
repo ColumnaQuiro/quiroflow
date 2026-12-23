@@ -564,7 +564,7 @@ async function closeDayLate(key: string) {
                 {{ t('Cash put in or taken out', 'Entrada o salida de efectivo') }} <AppChevron :dir="movementsOpen ? 'up' : 'down'" :size="13" />
               </button>
               <form v-if="movementsOpen && !pastKey" class="flex flex-col gap-2" @submit.prevent="addMovement">
-                <div role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
+                <div v-glide role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
                   <button v-for="k in (['cash_in', 'cash_out'] as const)" :key="k" type="button" role="tab" :aria-selected="type === k" class="h-10 rounded-ctlSm text-[13px] font-normal" :class="type === k ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`cash-type-${k}`" @click="type = k">
                     {{ k === 'cash_in' ? t('Cash in', 'Entrada') : t('Cash out', 'Salida') }}
                   </button>

@@ -65,7 +65,7 @@ useOverlayScrollLock()
               type="button"
               data-cy="side-panel-close"
               :disabled="props.busy"
-              class="-mr-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-faint hover:bg-surface-subtle hover:text-ink-700 disabled:cursor-not-allowed disabled:opacity-40 touch:h-11 touch:w-11"
+              class="qf-hit -mr-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-faint hover:bg-surface-subtle hover:text-ink-700 disabled:cursor-not-allowed disabled:opacity-40 touch:h-11 touch:w-11"
               :aria-label="t('Close', 'Cerrar')"
               :title="t('Close', 'Cerrar')"
               @click="close"

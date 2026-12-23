@@ -707,7 +707,7 @@ const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
           </header>
 
           <div class="-mt-3 flex flex-col gap-3">
-            <div role="tablist" :aria-label="t('What to see', 'Qué ver')" class="inline-flex self-start rounded-[9px] bg-surface-subtle p-[3px]">
+            <div v-glide role="tablist" :aria-label="t('What to see', 'Qué ver')" class="inline-flex self-start rounded-[9px] bg-surface-subtle p-[3px]">
               <button
                 v-for="tb in tabs"
                 :key="tb.key"

@@ -184,7 +184,7 @@ const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
             class="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-ink-900 outline-none"
           />
         </label>
-        <div role="tablist" :aria-label="t('Filter', 'Filtrar')" class="flex flex-wrap gap-1.5">
+        <div v-glide role="tablist" :aria-label="t('Filter', 'Filtrar')" class="flex flex-wrap gap-1.5">
           <button
             v-for="tb in TABS"
             :key="tb.key"

@@ -968,7 +968,7 @@ defineExpose({
         </button>
       </div>
 
-      <div v-if="!embedded" role="tablist" class="mt-3 flex gap-1">
+      <div v-if="!embedded" v-glide role="tablist" class="mt-3 flex gap-1">
         <button
           v-for="k in (['summary', 'billing', 'history'] as const)"
           :key="k"

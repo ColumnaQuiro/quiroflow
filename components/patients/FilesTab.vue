@@ -56,7 +56,7 @@ function onDrop(event: DragEvent) {
   if (dropped?.length) uploadFiles(dropped)
 }
 const error = ref('')
-const fileInput = ref<HTMLInputElement>()
+const { progress: uploadProgress, begin, send, end } = useStorageUpload()
 const whiteboard = ref<{ open: () => void } | null>(null)
 
 async function load() {
@@ -137,8 +137,9 @@ async function updateVisibility(file: PatientFile) {
 // An image marked as an X-ray shows under Progreso › Postura, where two can
 // be put side by side (20261017183504_posture_assessments.sql).
 async function updateXray(file: PatientFile, isXray: boolean) {
+  file.is_xray = isXray
   const { error } = await supabase.from('patient_files').update({ is_xray: isXray }).eq('id', file.id)
-  if (!error) file.is_xray = isXray
+  if (error) file.is_xray = !isXray
 }
 
 function formatSize(bytes: number | null) {
@@ -156,7 +157,7 @@ function kindLabel(file: PatientFile) {
   return 'FILE'
 }
 
-async function uploadFiles(fileList: FileList) {
+async function uploadFiles(fileList: FileList | File[]) {
   error.value = ''
   uploading.value = true
   // Snapshotted once, up front: this component instance can outlive the
@@ -166,9 +167,11 @@ async function uploadFiles(fileList: FileList) {
   // whichever patient happens to be selected by the time it resolves, not
   // whoever it was actually uploaded for.
   const patientId = props.patientId
-  for (const file of Array.from(fileList)) {
+  const chosen = Array.from(fileList)
+  begin(chosen)
+  for (const file of chosen) {
     const path = `${store.accountId}/${patientId}/${Date.now()}-${sanitizeStorageFilename(file.name)}`
-    const { error: uploadError } = await supabase.storage.from('patient-files').upload(path, file)
+    const { error: uploadError } = await send('patient-files', path, file)
     if (uploadError) {
       error.value = `${t(`${file.name} was not uploaded.`, `No se ha subido ${file.name}.`)} (${uploadError.message})`
       continue
@@ -194,7 +197,7 @@ async function uploadFiles(fileList: FileList) {
     if (inserted) useStaffFetch('/api/patients/files/compress', { method: 'POST', body: { fileId: inserted.id } }).catch(() => {})
   }
   uploading.value = false
-  if (fileInput.value) fileInput.value.value = ''
+  end()
   await load()
 }
 
@@ -324,17 +327,12 @@ async function confirmRemove() {
         {{ t('Files uploaded by the clinic', 'Archivos subidos por la clínica') }}
         <span v-if="!loading" class="ml-1 font-normal text-ink-faint">{{ files.length }}</span>
       </p>
-      <!-- UiBtn's secondary sm, drawn on the label that opens the picker.
-           Secondary like Documents' and Letters' buttons above it: three
-           indigo buttons on one tab left none of them the next step. The
-           input is sr-only, not hidden, so the keyboard can reach it. -->
+      <!-- Secondary like Documents' and Letters' buttons above it: three
+           indigo buttons on one tab left none of them the next step. -->
       <div class="flex shrink-0 items-center gap-2">
         <!-- A drawing to explain something, saved here as an image (components/whiteboard). -->
         <UiBtn v-if="store.accountId" size="sm" data-cy="files-whiteboard" @click="whiteboard?.open()">{{ t('Whiteboard', 'Pizarra') }}</UiBtn>
-        <label class="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-500 focus-within:shadow-focus hover:border-line-controlHover touch:h-10">
-          {{ uploading ? t('Uploading…', 'Subiendo…') : t('Upload file', 'Subir archivo') }}
-          <input ref="fileInput" type="file" multiple class="sr-only" :disabled="uploading" @change="(e) => uploadFiles((e.target as HTMLInputElement).files!)" />
-        </label>
+        <UiUploadBtn :progress="uploadProgress" :label="t('Upload file', 'Subir archivo')" multiple @files="uploadFiles" />
       </div>
       <WhiteboardLauncher
         v-if="store.accountId"

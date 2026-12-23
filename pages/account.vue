@@ -418,7 +418,7 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <!-- The tabs, drawn as the Ajustes pages draw their group -->
         <nav :aria-label="t('My account', 'Mi cuenta')" class="-mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
-          <div role="tablist" class="flex min-w-max gap-7 border-b border-line-divider">
+          <div v-glide role="tablist" class="flex min-w-max gap-7 border-b border-line-divider">
             <button
               v-for="x in tabs"
               :key="x.key"

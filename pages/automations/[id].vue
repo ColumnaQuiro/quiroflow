@@ -626,7 +626,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
         </UiMenu>
       </header>
 
-      <nav role="tablist" class="flex shrink-0 gap-7 border-b border-line bg-surface px-4 sm:px-6">
+      <nav v-glide role="tablist" class="flex shrink-0 gap-7 border-b border-line bg-surface px-4 sm:px-6">
         <button
           v-for="x in [
             { key: 'flow', label: t('Flow', 'Flujo') },

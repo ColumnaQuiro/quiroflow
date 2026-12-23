@@ -84,7 +84,7 @@ function fullscreen() {
         <a :href="src" target="_blank" rel="noopener" class="font-normal text-brand-text">{{ t('Download the video', 'Descargar el vídeo') }}</a>
       </div>
     </template>
-    <img v-else-if="source.kind === 'image'" :src="src" :alt="label" class="max-h-[60vh] w-full rounded-ctl bg-surface-subtle object-contain" data-cy="exercise-media-image" />
+    <img v-else-if="source.kind === 'image'" v-reveal :src="src" :alt="label" class="max-h-[60vh] w-full rounded-ctl bg-surface-subtle object-contain" data-cy="exercise-media-image" />
     <ExercisesCatalogVideo v-else-if="source.kind === 'catalog'" :slug="source.slug" :label="label" :autoplay="autoplay" />
     <div v-else class="relative w-full overflow-hidden rounded-ctl bg-ink-900" style="padding-top: 56.25%">
       <iframe

@@ -23,7 +23,7 @@ function go(to: 'inbox' | 'team') {
 
 <template>
   <!-- Tabs under the Inbox title: the current one in ink, underlined. -->
-  <div role="tablist" :aria-label="t('Messages', 'Mensajes')" class="flex min-w-0 gap-6" data-cy="inbox-team-switch">
+  <div v-glide role="tablist" :aria-label="t('Messages', 'Mensajes')" class="flex min-w-0 gap-6" data-cy="inbox-team-switch">
     <button
       v-for="s in ([['inbox', t('Conversations', 'Conversaciones'), inboxUnread], ['team', t('Team', 'Equipo'), teamUnread]] as const)"
       :key="s[0]"

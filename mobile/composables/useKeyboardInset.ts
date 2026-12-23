@@ -13,9 +13,10 @@ let registered = false
 export function useKeyboardInset() {
   if (!registered) {
     registered = true
-    // iOS only. Keyboard.resize is an iOS setting: Android's manifest says
-    // adjustResize, so the WebView already shrinks for the keyboard, and
-    // adding its height again left a keyboard-sized gap above the composer.
+    // iOS only. Keyboard.resize is an iOS setting: on Android the WebView
+    // already shrinks for the keyboard (the manifest's adjustResize up to
+    // Android 14, MainActivity.makeRoomForKeyboard from 15), and adding its
+    // height again left a keyboard-sized gap above the composer.
     if (Capacitor.getPlatform() === 'ios') {
       Keyboard.addListener('keyboardWillShow', (info) => {
         keyboardHeight.value = info.keyboardHeight

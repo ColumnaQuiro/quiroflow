@@ -316,6 +316,20 @@ The signature "nothing here yet" panel (`UiEmptyState`), so an empty screen neve
 ### Skeleton
 Loading placeholders (`UiSkeleton`) are chip-grey blocks with a slow 1.6s highlight sweep. Under `prefers-reduced-motion` every animation and transition in the app lands in its end state at once; only spinners keep turning, because they are the one sign something is still loading.
 
+### Motion
+
+Movement confirms, connects or focuses; it never decorates. It is short (130 to 260ms), eased out, runs once and does not overshoot. It lives in the shared pieces, so a screen gets it by using them: `assets/css/motion.css`, `utils/motion.ts` and three directives (`v-glide`, `v-reveal`, `v-magnetic`).
+
+- **The more often it is done, the less it moves.** From the keyboard, menus and tabs change at once, and the command palette never animates.
+- **Confirm:** the success toast draws its tick and lets out one ring. Something the patient ticks off fills like a liquid (`UiLiquid`).
+- **Connect:** a dialog grows out of what was pressed (`UiModal`), a menu out of its button, a player out of its thumbnail (`expandFrom`). The selected mark of tabs and segments slides (`v-glide`). A skeleton fades over the content that replaces it. An upload button becomes its own progress bar (`UiUploadBtn`).
+- **Two icons for two states** cross with scale and blur (`UiIconSwap`, `UiCopyIcon`).
+- **Focus:** behind a dialog the page dims and blurs by 3px, from tablet up.
+- **Touch:** a switch's knob stretches while pressed; a sheet pulled past its place gives like rubber; a slider's value leans with its speed (`UiRange`).
+- **Magnetic** (`v-magnetic`) is for the one large button of a public page, never inside the app.
+- **Small targets** get a larger press area than they draw (`qf-hit`). **Long menus** fold what is set once.
+- **Answer first, save after:** a tick or a switch changes at once and goes back if the save fails.
+
 ## The mobile app: white and hairlines
 
 The app in `mobile/` (staff and patients, iOS and Android) keeps every role, token name and component above. Its own look lives in `mobile/assets/css/main.css` and `mobile/tailwind.config.ts`, which only the app compiles, so the web app and the patient portal are unchanged. Since 7 Dec 2026 («lujo y simplicidad», the look My Day had first) it is as quiet as the web, not deeper:

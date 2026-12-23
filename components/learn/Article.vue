@@ -44,7 +44,7 @@ const videoIsCover = computed(() => !props.coverSrc && hasVideo.value)
 
 <template>
   <article class="flex flex-col gap-4" data-cy="learn-article">
-    <img v-if="coverSrc" :src="coverSrc" alt="" class="aspect-[16/9] w-full rounded-card bg-surface-subtle object-cover" data-cy="learn-cover" />
+    <img v-if="coverSrc" v-reveal :src="coverSrc" alt="" class="aspect-[16/9] w-full rounded-card bg-surface-subtle object-cover" data-cy="learn-cover" />
     <div v-if="videoIsCover" class="flex flex-col gap-3" data-cy="learn-cover-video">
       <video v-if="media" :src="media" controls playsinline preload="metadata" class="max-h-[70vh] w-full rounded-card bg-black object-contain" data-cy="learn-media" />
       <div v-else-if="mediaPath && legacy.path" class="aspect-video w-full animate-pulse rounded-card bg-surface-subtle" aria-hidden="true" />

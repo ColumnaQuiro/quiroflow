@@ -472,7 +472,7 @@ onMounted(() => {
 
       <!-- The tabs: they stay at the top while the tab's content scrolls, and
            scroll sideways themselves when six do not fit a phone's width. -->
-      <div role="tablist" :aria-label="t('Patient record sections', 'Secciones de la ficha')" class="sticky top-0 z-10 flex overflow-x-auto border-b border-line bg-surface px-1.5 [scrollbar-width:none] md:px-4" data-cy="patient-tabs" @keydown="onTabKeydown">
+      <div v-glide role="tablist" :aria-label="t('Patient record sections', 'Secciones de la ficha')" class="sticky top-0 z-10 flex overflow-x-auto border-b border-line bg-surface px-1.5 [scrollbar-width:none] md:px-4" data-cy="patient-tabs" @keydown="onTabKeydown">
         <button
           v-for="x in tabs"
           :key="x.key"

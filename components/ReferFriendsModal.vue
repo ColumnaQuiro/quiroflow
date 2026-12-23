@@ -92,8 +92,9 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
             @click="copy"
           >
             <span class="min-w-0 flex-1 break-all font-mono text-[13.5px] text-brand-text">{{ referralLink }}</span>
-            <span class="shrink-0 text-[13px] font-normal text-ink-600">
-              {{ copied ? t('Copied ✓', 'Copiado ✓') : t('Copy', 'Copiar') }}
+            <span class="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-normal text-ink-600">
+              <UiCopyIcon :copied="copied" />
+              {{ copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}
             </span>
           </button>
 

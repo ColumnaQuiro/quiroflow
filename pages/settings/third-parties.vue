@@ -255,7 +255,7 @@ const th = 'py-2 pr-3 text-left text-[13px] font-normal text-ink-500'
             {{ t('No third parties yet.', 'Aún no hay terceros.') }}
           </p>
           <template v-else>
-            <div class="flex gap-5 border-b border-line-row" role="tablist">
+            <div class="flex gap-5 border-b border-line-row" v-glide role="tablist">
               <button
                 v-for="k in (['active', 'retired'] as const)"
                 :key="k"

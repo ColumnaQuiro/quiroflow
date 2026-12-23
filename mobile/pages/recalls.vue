@@ -315,12 +315,12 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
     <template v-else>
       <div class="shrink-0 border-b border-line bg-surface px-3 pb-2 pt-2 md:px-5">
         <div class="mx-auto max-w-[760px]">
-        <div role="tablist" :aria-label="t('List', 'Lista')" class="mb-1.5 grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px] md:max-w-[460px]">
+        <div v-glide role="tablist" :aria-label="t('List', 'Lista')" class="mb-1.5 grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px] md:max-w-[460px]">
           <button v-for="v in (['queue', 'snoozed', 'dismissed'] as const)" :key="v" type="button" role="tab" :aria-selected="view === v" class="h-8 rounded-ctlSm text-[12.5px] font-normal" :class="view === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`recalls-view-${v}`" @click="view = v">
             {{ v === 'queue' ? t('To contact', 'Por contactar') : v === 'snoozed' ? t('Snoozed', 'Pospuestos') : t('Dismissed', 'Descartados') }}
           </button>
         </div>
-        <div role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px] md:max-w-[360px]">
+        <div v-glide role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px] md:max-w-[360px]">
           <button v-for="s in (['mine', 'all'] as const)" :key="s" type="button" role="tab" :aria-selected="scope === s" class="h-8 rounded-ctlSm text-[13px] font-normal" :class="scope === s ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`recalls-scope-${s}`" @click="scope = s">
             {{ s === 'mine' ? t('My patients', 'Mis pacientes') : t('Whole clinic', 'Toda la clínica') }}
           </button>

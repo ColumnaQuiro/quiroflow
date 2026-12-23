@@ -33,7 +33,7 @@ const exportUrl = (format: 'csv' | 'pdf') => `/api/time-records/export?month=${m
       </template>
     </UiPageHeader>
 
-    <div v-if="store.isOwner" role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-4 sm:px-6">
+    <div v-if="store.isOwner" v-glide role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-4 sm:px-6">
       <button
         v-for="tb in ([{ key: 'team', label: t('Month', 'Mes') }, { key: 'shifts', label: t('Shifts', 'Turnos') }, { key: 'mine', label: t('Mine', 'Mi jornada') }] as const)"
         :key="tb.key"

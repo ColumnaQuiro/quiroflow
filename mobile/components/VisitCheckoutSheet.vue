@@ -1355,7 +1355,7 @@ async function run() {
           </p>
           <template v-else>
             <!-- Who with: this visit's practitioner first, the others, «Cualquiera» -->
-            <div v-if="showWho" role="tablist" :aria-label="t('Who with', 'Con quién')" class="-mx-1 mb-2 flex gap-1 overflow-x-auto px-1" data-cy="checkout-next-who">
+            <div v-if="showWho" v-glide role="tablist" :aria-label="t('Who with', 'Con quién')" class="-mx-1 mb-2 flex gap-1 overflow-x-auto px-1" data-cy="checkout-next-who">
               <button
                 v-for="m in whoTabs"
                 :key="m.id"

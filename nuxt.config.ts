@@ -67,7 +67,7 @@ export default defineNuxtConfig({
   // `git worktree list` and the agent tooling can find them, which is
   // exactly why they have to be excluded here by hand.
   ignore: ['mobile/**', '.claude/worktrees/**', 'cypress/screenshots/**', 'cypress/videos/**', 'cypress/downloads/**'],
-  css: ['~/assets/css/theme.css'],
+  css: ['~/assets/css/theme.css', '~/assets/css/motion.css'],
   app: {
     head: {
       // The whole app currently lives on app.quiroflow.com -- there's no

@@ -1,4 +1,5 @@
 import { nextTick, type Directive } from 'vue'
+import { rubberBand } from '../../utils/motion'
 
 // Swipe a bottom sheet down to dismiss it, as a native iOS sheet does:
 // `v-sheet-drag="close"` on the sheet's panel (the element with role="dialog",
@@ -8,8 +9,10 @@ import { nextTick, type Directive } from 'vue'
 // The panel follows the finger (a transform, so no layout per frame) and the
 // backdrop fades with it. Letting go past a third of the panel, or flicking
 // down, slides it away and then calls the binding; letting go earlier springs
-// it back. Like useSwipeBack, the release is a CSS transition with a timer
-// rather than an rAF loop or transitionend.
+// it back. Pulled up past where it rests, it gives a little and less each time
+// (rubberBand), its own colour filling the gap under it. Like useSwipeBack, the
+// release is a CSS transition with a timer rather than an rAF loop or
+// transitionend.
 //
 // The drag only starts on a downward move when nothing under the finger is
 // scrolled: a sheet whose content has been scrolled scrolls back up first,
@@ -27,6 +30,8 @@ const RETURN_MS = 300
 const EASE = 'cubic-bezier(.32,.72,0,1)'
 // px/ms; the same flick useSwipeBack takes as "go back".
 const FLICK_VELOCITY = 0.5
+// The most a sheet rises above its place.
+const OVERDRAG_PX = 28
 
 const closers = new WeakMap<HTMLElement, Close>()
 const detachers = new WeakMap<HTMLElement, () => void>()
@@ -56,12 +61,14 @@ function attach(panel: HTMLElement) {
   let backdrop: HTMLElement | null = null
   let rgb = '0, 0, 0'
   let alpha = 0
+  let fill = ''
   let samples: { y: number; t: number }[] = []
 
   function paint(y: number) {
     offset = y
     panel.style.transform = `translate3d(0, ${y}px, 0)`
-    if (backdrop) backdrop.style.backgroundColor = `rgba(${rgb}, ${alpha * Math.max(0, 1 - y / height)})`
+    if (y < 0) panel.style.boxShadow = `0 ${OVERDRAG_PX}px 0 0 ${fill}`
+    if (backdrop) backdrop.style.backgroundColor = `rgba(${rgb}, ${alpha * Math.max(0, Math.min(1, 1 - y / height))})`
   }
   function animate(ms: number) {
     panel.style.transition = `transform ${ms}ms ${EASE}`
@@ -71,6 +78,7 @@ function attach(panel: HTMLElement) {
     panel.style.transform = ''
     panel.style.transition = ''
     panel.style.willChange = ''
+    panel.style.boxShadow = ''
     if (backdrop) {
       backdrop.style.backgroundColor = ''
       backdrop.style.transition = ''
@@ -132,13 +140,14 @@ function attach(panel: HTMLElement) {
       const parts = backdrop ? getComputedStyle(backdrop).backgroundColor.match(/[\d.]+/g) : null
       rgb = parts ? parts.slice(0, 3).join(', ') : '0, 0, 0'
       alpha = parts ? (parts[3] === undefined ? 1 : Number(parts[3])) : 0
+      fill = getComputedStyle(panel).backgroundColor
       panel.style.transition = 'none'
       panel.style.willChange = 'transform'
       if (backdrop) backdrop.style.transition = 'none'
       samples = []
     }
     e.preventDefault()
-    paint(Math.max(0, dy))
+    paint(dy >= 0 ? dy : -rubberBand(-dy, OVERDRAG_PX))
     samples.push({ y: t.clientY, t: performance.now() })
     if (samples.length > 6) samples.shift()
   }

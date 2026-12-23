@@ -194,11 +194,11 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
 
           <section class="rounded-card border border-line bg-surface p-4" :class="branded ? 'sm:p-5' : 'shadow-card'">
             <!-- With a brand, tabs underlined in its colour; without, the pair as it was. -->
-            <div v-if="hasAmounts && items.length && branded" class="-mt-1 mb-1 flex gap-6 border-b border-line" role="tablist" aria-label="Tipo de bono">
+            <div v-if="hasAmounts && items.length && branded" class="-mt-1 mb-1 flex gap-6 border-b border-line" v-glide role="tablist" aria-label="Tipo de bono">
               <button type="button" role="tab" :aria-selected="kind === 'amount'" class="-mb-px border-b-2 pb-2.5 pt-1 text-[14.5px]" :class="kind === 'amount' ? 'border-brand font-medium text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-900'" data-cy="gift-kind-amount" @click="kind = 'amount'">Un importe</button>
               <button type="button" role="tab" :aria-selected="kind === 'item'" class="-mb-px border-b-2 pb-2.5 pt-1 text-[14.5px]" :class="kind === 'item' ? 'border-brand font-medium text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-900'" data-cy="gift-kind-item" @click="kind = 'item'">Un servicio o bono</button>
             </div>
-            <div v-else-if="hasAmounts && items.length" class="grid grid-cols-2 gap-1 rounded-ctl bg-surface-subtle p-1" role="tablist" aria-label="Tipo de bono">
+            <div v-else-if="hasAmounts && items.length" class="grid grid-cols-2 gap-1 rounded-ctl bg-surface-subtle p-1" v-glide role="tablist" aria-label="Tipo de bono">
               <button type="button" role="tab" :aria-selected="kind === 'amount'" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="kind === 'amount' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" data-cy="gift-kind-amount" @click="kind = 'amount'">Un importe</button>
               <button type="button" role="tab" :aria-selected="kind === 'item'" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="kind === 'item' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" data-cy="gift-kind-item" @click="kind = 'item'">Un servicio o bono</button>
             </div>

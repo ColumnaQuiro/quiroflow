@@ -374,7 +374,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
 <template>
   <div data-cy="posture-capture" :data-step="step" :data-kind="kind" :data-ready="ready ? 'true' : undefined">
     <div class="flex flex-col gap-4">
-      <div class="flex flex-wrap items-center gap-2" role="tablist">
+      <div class="flex flex-wrap items-center gap-2" v-glide role="tablist">
         <button
           v-for="v in steps"
           :key="v"
@@ -482,7 +482,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
                 <span>{{ t('Camera tilt', 'Inclinación de la cámara') }}</span>
                 <span class="tabular-nums" data-cy="posture-tilt-value">{{ current.tilt.toLocaleString('es-ES') }}°</span>
                 <span v-if="current.tiltFrom === 'sensor'" class="text-[12px] font-normal text-ink-muted">{{ t("from the device's level", 'del nivel del dispositivo') }}</span>
-                <input type="range" min="-10" max="10" step="0.5" :value="current.tilt" class="min-w-[160px] flex-1 accent-brand" :aria-label="t('Camera tilt in degrees', 'Inclinación de la cámara en grados')" data-cy="posture-tilt-range" @input="setTilt(Number(($event.target as HTMLInputElement).value))" />
+                <UiRange class="min-w-[160px] flex-1" :model-value="current.tilt" :min="-10" :max="10" :step="0.5" :format="(v) => `${v.toLocaleString('es-ES')}°`" :aria-label="t('Camera tilt in degrees', 'Inclinación de la cámara en grados')" data-cy="posture-tilt-range" @update:model-value="setTilt" />
               </label>
               <p class="mt-1 text-[12px] text-ink-muted">{{ t('If the camera was not straight, turn this until the blue line runs parallel to a door frame or a corner of the room. The measurements follow.', 'Si la cámara no estaba recta, ajústalo hasta que la línea azul vaya paralela a un marco de puerta o una esquina de la sala. Las medidas se corrigen solas.') }}</p>
             </div>

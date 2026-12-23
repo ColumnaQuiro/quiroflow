@@ -81,7 +81,7 @@ const itemClass = 'block w-full rounded-ctl px-3 py-2 text-left text-[13.5px] te
       :aria-expanded="open"
       aria-haspopup="menu"
       :data-cy="props.cy"
-      class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
+      class="qf-hit flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
       :class="open ? 'bg-surface-subtle text-ink-900' : ''"
       @click.stop="open = !open"
     >

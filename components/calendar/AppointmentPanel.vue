@@ -368,9 +368,9 @@ const next = computed(() => nextStepWithin(stage.value, flowSteps.value))
 // only the visit to close. It happens at a clinic charging in PracticeHub: the
 // sync brings the paid receipt in and, before it learned to close the visit
 // too (practiceHubClosesVisit), left it open with "Paid" on one line and a
-// Charge button under it.
+// Charge button under it. Not while the rest of a deposit is still to charge.
 const inBuilding = computed(() => stage.value === 'arrived' || stage.value === 'withp' || stage.value === 'checkout')
-const paidAtCheckout = computed(() => inBuilding.value && props.payment.kind === 'settled')
+const paidAtCheckout = computed(() => inBuilding.value && props.payment.kind === 'settled' && !checkoutOffered.value)
 const nextLabel = computed(() => {
   switch (next.value) {
     case 'checkin':

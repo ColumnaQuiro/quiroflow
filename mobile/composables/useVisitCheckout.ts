@@ -74,7 +74,7 @@ export function useVisitCheckout(opts: {
     can,
     onCompleted: () => opts.onCompleted?.(),
   })
-  const { activePackages, invoice, balanceDueCents, visitMissing, paymentRows, packageCoverage, appointmentIsUpcoming, chargeAhead, saving, error, bonoTemplates, loadBonoTemplates, paymentMethods, services, canSellBono, spendableCreditCents } = charging
+  const { activePackages, invoice, balanceDueCents, visitMissing, depositRestCents, missingVisitCents, paymentRows, packageCoverage, appointmentIsUpcoming, chargeAhead, saving, error, bonoTemplates, loadBonoTemplates, paymentMethods, services, canSellBono, spendableCreditCents } = charging
 
   async function loadVisitPrice() {
     const appt = opts.appointment()
@@ -130,7 +130,7 @@ export function useVisitCheckout(opts: {
   // A receipt missing the visit itself (raised while its type cost 0 €) gets
   // the visit added when Process is pressed -- useVisitCharging chargeVisit --
   // so it is quoted with it.
-  const dueCents = computed(() => (invoice.value ? balanceDueCents.value + (visitMissing.value ? (visitPriceCents.value ?? 0) : 0) : (visitPriceCents.value ?? 0)))
+  const dueCents = computed(() => (invoice.value ? balanceDueCents.value + missingVisitCents.value : (visitPriceCents.value ?? 0)))
 
   // «Cambiar precio» in the checkout itself -- the web's quick charge has it
   // too (components/calendar/VisitCheckout.vue, canvas CtDChVYB… option A).
@@ -234,9 +234,10 @@ export function useVisitCheckout(opts: {
         (can('billing_access') &&
           (opts.appointment()?.status === 'booked' || opts.appointment()?.status === 'completed') &&
           !packageCoverage.value &&
-          invoice.value?.status !== 'paid' &&
+          // Paid, but only the booking deposit: the rest is still to charge.
+          (invoice.value?.status !== 'paid' || depositRestCents.value > 0) &&
           invoice.value?.status !== 'void' &&
-          !(appointmentIsUpcoming.value && !invoice.value && !chargeAhead.value) &&
+          !(ahead.value && !chargeAhead.value) &&
           (activePackages.value.length > 0 || (can('payments_allocate') && dueCents.value > 0) || (freeVisit.value && freeVisitHasOffer.value))))),
   )
 
@@ -246,7 +247,7 @@ export function useVisitCheckout(opts: {
   // session would be this visit), no credit spent (a cancellation gives money
   // back, not credit spends). Paid ahead, the visit stays booked until it
   // happens, and the checkout's button then closes it (finish).
-  const ahead = computed(() => appointmentIsUpcoming.value && !invoice.value)
+  const ahead = computed(() => appointmentIsUpcoming.value && (!invoice.value || depositRestCents.value > 0))
   const aheadOffered = computed(
     () =>
       chargingReady.value &&
@@ -280,7 +281,7 @@ export function useVisitCheckout(opts: {
     pickCheckout('money')
   }
   const paidAhead = computed(
-    () => chargingReady.value && !checkoutOffered.value && appointmentIsUpcoming.value && invoice.value?.status === 'paid' && opts.appointment()?.status === 'booked',
+    () => chargingReady.value && !checkoutOffered.value && appointmentIsUpcoming.value && invoice.value?.status === 'paid' && depositRestCents.value === 0 && opts.appointment()?.status === 'booked',
   )
   const paidToClose = computed(
     () =>
@@ -289,7 +290,8 @@ export function useVisitCheckout(opts: {
       !checkoutOffered.value &&
       !appointmentIsUpcoming.value &&
       opts.appointment()?.status === 'booked' &&
-      invoice.value?.status === 'paid',
+      invoice.value?.status === 'paid' &&
+      depositRestCents.value === 0,
   )
   // A free visit with nothing picked at it: closing it is all that is left, as
   // the web's checkout does (components/calendar/VisitCheckout.vue freeToClose).

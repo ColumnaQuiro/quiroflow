@@ -1,6 +1,6 @@
 import { invoiceDueCents, settleInvoiceIfCovered } from '../utils/settleInvoice'
 import { chargeBonoVisit } from '../utils/bonoVisitInvoice'
-import { bonoNextSessionCents, chargeLeavesVisitOpen, creditExceedsSpendable, isVisitUpcoming, lineItemsTotalCents, linePriceChangeable, newVisitReceiptStatus, openingPaymentRows, receiptStatusAfterLinesChange, visitLineMissing, visitReceiptEditable } from '../utils/visitCharging'
+import { bonoNextSessionCents, chargeLeavesVisitOpen, creditExceedsSpendable, isVisitUpcoming, lineItemsTotalCents, linePriceChangeable, newVisitReceiptStatus, openingPaymentRows, receiptStatusAfterLinesChange, visitDepositRestCents, visitLineMissing, visitReceiptEditable } from '../utils/visitCharging'
 import { completeVisit } from '../utils/completeVisit'
 import { ledgerDrawCents } from '../utils/owing'
 import { recordBonoSale, type SoldBono } from '../utils/bonoSale'
@@ -497,15 +497,19 @@ export function useVisitCharging(ctx: VisitChargingContext) {
 
   // The open receipt has no priced line for the visit itself: see
   // utils/visitCharging visitLineMissing for how one ends up that way.
-  const visitMissing = computed(() =>
-    visitLineMissing({
-      invoiceStatus: invoice.value?.status,
-      coveredByBono: !!packageCoverage.value,
-      chargedToThirdParty: chargedToThirdParty.value,
-      visitPriceCents: visitPriceCents.value,
-      lines: lineItems.value,
-    }),
-  )
+  const receiptState = computed(() => ({
+    invoiceStatus: invoice.value?.status,
+    coveredByBono: !!packageCoverage.value,
+    chargedToThirdParty: chargedToThirdParty.value,
+    visitPriceCents: visitPriceCents.value,
+    lines: lineItems.value,
+  }))
+  // Or it holds only the booking deposit, paid or not, and the rest of the
+  // price is still to go on it (utils/visitCharging visitDepositRestCents).
+  const depositRestCents = computed(() => visitDepositRestCents(receiptState.value))
+  const visitMissing = computed(() => depositRestCents.value > 0 || visitLineMissing(receiptState.value))
+  /** What putting the visit on its receipt adds: its price, or what the deposit left of it. */
+  const missingVisitCents = computed(() => (!visitMissing.value ? 0 : depositRestCents.value || visitPriceCents.value))
 
   // Puts the visit on its receipt at the type's current price, replacing a
   // visit line left at 0 € by a price set after the receipt was raised.
@@ -531,7 +535,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
         invoice_id: invoiceId,
         description: toValue(ctx.appointmentTypeName) ?? 'Appointment',
         quantity: 1,
-        price_cents: visitPriceCents.value,
+        price_cents: missingVisitCents.value,
       })
       .select(LINE_COLUMNS)
       .single()
@@ -649,7 +653,10 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     // row behind it either. One patient's newly-bought "maintenance" bono
     // lost a session this way when it, not the bono actually being visited,
     // was tapped on an appointment already paid from the web tab.
-    if (invoice.value?.status === 'paid') {
+    // A paid deposit is not the visit paid: its receipt becomes the session's
+    // charge below, and what was put down stays on it as the patient's money.
+    const depositReceiptId = depositRestCents.value > 0 ? invoice.value!.id : null
+    if (invoice.value?.status === 'paid' && !depositReceiptId) {
       error.value = t('This visit has already been billed.', 'Esta visita ya ha sido facturada.')
       return
     }
@@ -795,6 +802,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       bonoName: bono.package_name,
       bonoPurchaseId: bono.id,
       ownBalanceCents: balanceCents.value,
+      reusePaidReceiptId: depositReceiptId,
     })
 
     // Completing the visit is unchanged -- it happened, whatever paid for it.
@@ -898,7 +906,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     // front end, a second tab): selling now would sell a bono for a visit that
     // will not draw on it.
     const { data: existingSession } = await supabase.from('package_sessions').select('id').eq('appointment_id', appointmentId()).maybeSingle()
-    if (existingSession || invoice.value?.status === 'paid') {
+    if (existingSession || (invoice.value?.status === 'paid' && depositRestCents.value === 0)) {
       error.value = t('This visit has already been billed.', 'Esta visita ya ha sido facturada.')
       await loadInvoice()
       return null
@@ -1093,6 +1101,8 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     chargeVisit,
     receiptEditable,
     visitMissing,
+    depositRestCents,
+    missingVisitCents,
     addVisitLine,
     addLineItem,
     addService,

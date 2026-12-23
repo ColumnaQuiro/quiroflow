@@ -54,8 +54,8 @@ const props = defineProps<{
   /** The months stand at the left of the grid (from xl up): the date is small
    *  here, and "Today" is under them instead of behind an icon. */
   monthsColumn: boolean
-  /** What "Imprimir" prints ("Imprimir el día"), or null where there is nothing to print (a month). */
-  printLabel: string | null
+  /** What "Imprimir" prints, or null where there is nothing to print (a month). */
+  printMode: 'day' | 'week' | null
 }>()
 const emit = defineEmits<{
   step: [dir: -1 | 1]
@@ -75,6 +75,7 @@ const practitioner = defineModel<string>('practitioner', { required: true })
 
 const t = useT()
 const { months, setMonths, toggleMonths } = useCalendarMonths()
+const { weekNotes } = useCalendarPrintNotes()
 const monthChoices = computed(() => [
   { n: 2 as const, label: t('Two months', 'Dos meses'), hint: null },
   { n: 1 as const, label: t('One month', 'Un mes'), hint: null },
@@ -381,7 +382,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
 
     <!-- Bloquear, ausencia, imprimir. "Turno de caja" is the cash icon's own
          panel, and a group session is booked from "Nueva cita". -->
-    <div v-if="!readOnly || printLabel" class="relative shrink-0" data-pop="more">
+    <div v-if="!readOnly || printMode" class="relative shrink-0" data-pop="more">
       <button
         type="button"
         data-cy="calendar-more"
@@ -406,12 +407,20 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
             {{ t('Unplanned absence', 'Ausencia imprevista') }}
           </button>
         </template>
-        <div v-if="!readOnly && printLabel" class="my-1 h-px bg-line-divider" />
+        <div v-if="!readOnly && printMode" class="my-1 h-px bg-line-divider" />
         <!-- What is on screen (canvas XtMqJBHB, 21 Dec 2026): the day as a
              sheet per practitioner, the week as one sheet. -->
-        <button v-if="printLabel" type="button" role="menuitem" data-cy="calendar-print-button" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => emit('print'))">
+        <button v-if="printMode" type="button" role="menuitem" data-cy="calendar-print-button" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => emit('print'))">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-ink-faint" aria-hidden="true"><path d="M7 9V4h10v5" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v6H7z" /></svg>
-          {{ printLabel }}
+          {{ printMode === 'day' ? t('Print the day', 'Imprimir el día') : t('Print the week', 'Imprimir la semana') }}
+        </button>
+        <!-- Under the week only: the day's sheets always carry the notes.
+             Pressing it leaves the menu open, to print next. -->
+        <button v-if="printMode === 'week'" type="button" role="menuitemcheckbox" :aria-checked="weekNotes" data-cy="calendar-print-notes" class="flex h-9 w-full items-center justify-between gap-2.5 pl-[39px] pr-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="weekNotes = !weekNotes">
+          {{ t('With notes', 'Con notas') }}
+          <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="weekNotes ? 'bg-ink-900' : 'bg-toggle-off'" aria-hidden="true">
+            <span class="inline-block h-3 w-3 transform rounded-full transition-transform" :class="weekNotes ? 'translate-x-[14px] bg-surface' : 'translate-x-0.5 bg-white'" />
+          </span>
         </button>
       </div>
     </div>

@@ -2,7 +2,9 @@
 // The calendar on paper (canvas XtMqJBHB, 21 Dec 2026): what pages/calendar.vue
 // has on screen, laid out for the printer. Sheet A for a day -- one A4
 // portrait sheet per practitioner, with the notes -- and sheet E for a week:
-// one A4 landscape sheet, a row per practitioner and a line per visit.
+// one A4 landscape sheet, a row per practitioner and a line per visit. A week
+// «Con notas» (canvas QKpfEtxh, C, 23 Dec 2026) is an A4 landscape sheet per
+// practitioner instead, with each visit's notes under it.
 //
 // Mounted only while printing, teleported to <body>, and on paper it is the
 // only thing there: the print rules below hide every other child of <body>,
@@ -33,6 +35,7 @@ const props = defineProps<{
 }>()
 
 const t = useT()
+const { weekNotes } = useCalendarPrintNotes()
 const { preference } = useLang()
 const locale = computed(() => uiLocaleTag(preference.value ?? 'es'))
 const printedAt = new Date()
@@ -135,6 +138,50 @@ const legend = computed(() => printLegend(props.visits))
           </table>
 
           <footer class="qfp-foot">{{ t(`Morning ${sheet.morning} · Afternoon ${sheet.afternoon}`, `Mañana ${sheet.morning} · Tarde ${sheet.afternoon}`) }}</footer>
+        </section>
+      </template>
+
+      <!-- The week with notes: the day's sheet per practitioner, over the week. -->
+      <template v-else-if="weekNotes && rows.length">
+        <section v-for="row in rows" :key="row.person.id ?? 'none'" class="qfp-sheet qfp-landscape" data-cy="calendar-print-week-notes">
+          <table class="qfp-week qfp-week-notes">
+            <thead>
+              <!-- In the table's head so a week that runs onto a second page says whose it is there too. -->
+              <tr>
+                <td :colspan="days.length">
+                <header class="qfp-head">
+                  <div>
+                    <h1 class="qfp-title">{{ personName(row.person) }}</h1>
+                    <p class="qfp-sub">{{ weekTitle }} · {{ clinicLabel }} · {{ t(`${row.count} appointments`, `${row.count} citas`) }}</p>
+                  </div>
+                  <div class="qfp-meta">
+                    <p>{{ t('Under each appointment, its note. The patient note is in italics.', 'Debajo de cada cita, su nota. En cursiva, la nota del paciente.') }}</p>
+                    <p>{{ accountName }} · {{ printedLabel }}</p>
+                    <p v-if="legend.length" class="qfp-legend">
+                      <span v-for="l in legend" :key="l.name"><i :style="typeStyle(l.color)" />{{ l.name }}</span>
+                    </p>
+                  </div>
+                </header>
+                </td>
+              </tr>
+              <tr>
+                <th v-for="d in days" :key="toDateKey(d)">{{ weekDayLabel(d) }}</th>
+              </tr>
+              <tr>
+                <td :colspan="days.length" class="qfp-air" />
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td v-for="d in days" :key="toDateKey(d)">
+                  <div v-for="v in row.days[toDateKey(d)]" :key="v.id" class="qfp-visit" data-cy="calendar-print-week-visit">
+                    <div class="qfp-line" :class="{ 'qfp-tinted': v.typeColor }" :style="typeStyle(v.typeColor)"><b>{{ formatTime(v.startsAt) }}</b> {{ v.shortName }}</div>
+                    <div v-if="v.note || v.patientNote" class="qfp-note">{{ v.note }}<template v-if="v.note && v.patientNote"> · </template><em v-if="v.patientNote">{{ v.patientNote }}</em></div>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </section>
       </template>
 
@@ -370,6 +417,43 @@ const legend = computed(() => printLegend(props.visits))
   overflow: hidden;
   text-overflow: ellipsis;
   break-inside: avoid;
+}
+.qfp-week-notes {
+  margin-top: 0;
+  font-size: 12.5px;
+}
+.qfp-week-notes thead td {
+  padding: 0;
+}
+.qfp-week-notes .qfp-head {
+  font-size: 11px;
+}
+/* Between the days and the first visit, on every page. */
+.qfp-week-notes thead .qfp-air {
+  height: 5px;
+}
+.qfp-week-notes tbody td {
+  padding-top: 0;
+}
+.qfp-week-notes thead th:first-child,
+.qfp-week-notes td:first-child {
+  border-left: 0;
+}
+.qfp-visit {
+  margin-bottom: 5px;
+  break-inside: avoid;
+}
+/* Two lines at most: the whole note is on the day sheet. */
+.qfp-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #3b3f4c;
+  overflow-wrap: anywhere;
 }
 .qfp-line b {
   font-weight: 600;

@@ -4126,18 +4126,14 @@ const rangeIncludesToday = computed(() => {
 // --- Printing (canvas XtMqJBHB, sheets A and E, 21 Dec 2026) ---
 // The toolbar's print icon, or Ctrl+P, prints what is on screen under the same
 // clinic and practitioner: a day as a sheet per practitioner (A), a week as
-// one sheet with a row per practitioner (E). A month has no sheet, and the
+// one sheet with a row per practitioner (E), or a sheet each with the notes
+// (useCalendarPrintNotes). A month has no sheet, and the
 // phone has no toolbar. PrintCalendarSheets (components/print) is mounted only while printing,
 // from what this page has already read: no request of its own.
 const printMode = computed<'day' | 'week' | null>(() => {
   if (isPhone.value) return null
   if (viewMode.value === 'day') return 'day'
   return viewMode.value === 'month' ? null : 'week'
-})
-const printLabel = computed(() => {
-  if (printMode.value === 'day') return t('Print the day', 'Imprimir el día')
-  if (printMode.value === 'week') return t('Print the week', 'Imprimir la semana')
-  return null
 })
 const printing = ref(false)
 const printDays = computed(() => (printMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value))
@@ -4498,7 +4494,7 @@ function showNowLineOn(day: Date) {
       :today-open="todayOpen"
       :today-label="todayToggleLabel"
       :settings-open="settingsPanelOpen"
-      :print-label="printLabel"
+      :print-mode="printMode"
       @step="stepDate"
       @today="goToday"
       @pick-date="(d: Date) => (anchorDate = d)"

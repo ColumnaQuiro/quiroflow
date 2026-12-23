@@ -1,4 +1,4 @@
-import { chooseFromCalendarMore, dateInputValue, openNewAppointmentPanel } from '../../support/calendar'
+import { chooseFromCalendarMore, dateInputValue, fieldByLabel, openNewAppointmentPanel } from '../../support/calendar'
 
 // "Franja": a named, coloured stretch painted behind the visits, the way
 // PracticeHub's availability shows "Special" behind first visits. Made from
@@ -26,14 +26,14 @@ describe('Calendar bands', () => {
 
       chooseFromCalendarMore('block-time-open', '[role=dialog]:contains("Block time")')
       cy.get('.fixed.inset-0.z-50').within(() => {
-        cy.contains('label', 'Start date').parent().find('input').clear().type(dateInputValue(monday))
-        cy.contains('label', 'End date').parent().find('input').clear().type(dateInputValue(monday))
-        cy.contains('label', 'Start time').parent().find('input').clear().type('09:00')
-        cy.contains('label', 'End time').parent().find('input').clear().type('10:00')
+        fieldByLabel('Start date').clear().type(dateInputValue(monday))
+        fieldByLabel('End date').clear().type(dateInputValue(monday))
+        fieldByLabel('Start time').clear().type('09:00')
+        fieldByLabel('End time').clear().type('10:00')
         cy.get('[data-cy=block-kind]').select('band')
         cy.contains('h2', 'New band').should('be.visible')
         cy.get('[data-cy=block-band-hint]').should('contain', 'Visits can still be booked on it')
-        cy.contains('label', 'Name').parent().find('input').type('Especial')
+        fieldByLabel('Name').type('Especial')
         cy.get(`[data-cy=block-color][data-color="${VIOLET}"]`).click()
         cy.contains('button', /^Save$/).click()
       })

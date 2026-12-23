@@ -21,12 +21,6 @@ const store = useAccountStore()
 const t = useT()
 const { preference: langPreference } = useLang()
 
-// A modal dialog: focus stays inside it, Escape closes it, and focus goes
-// back to whatever opened it (useFocusTrap).
-const dialogPanel = ref<HTMLElement | null>(null)
-const dialogTitleId = useId()
-useFocusTrap(dialogPanel, () => emit('close'))
-
 const reasons = ref<Tables<'reschedule_reasons'>[]>([])
 const reasonId = ref('')
 const note = ref('')
@@ -113,71 +107,55 @@ const nearbyLabel = computed(() => {
     : t(`Their last appointment: ${dateStr} (${text})`, `Su última cita: ${dateStr} (${text})`)
 })
 
-async function confirmMove() {
+function confirmMove() {
   confirming.value = true
   emit('confirm', { reasonId: reasonId.value || null, note: note.value.trim(), applyFee: applyFee.value, resendConfirmation: resendConfirmation.value })
 }
-
-// Ties each visible <label> to the field under it (for/id), so a screen
-// reader announces the field by its name.
-const fieldId = useId()
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" v-backdrop-close="() => emit('close')">
-    <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="max-h-full w-full overflow-y-auto max-w-md rounded-card border border-line bg-surface p-6 shadow-popover">
-      <div class="flex items-center justify-between">
-        <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ t('Reschedule appointment', 'Reprogramar la cita') }}</h2>
-        <button type="button" :aria-label="t('Close', 'Cerrar')" class="flex items-center justify-center rounded-ctlSm text-ink-faint hover:text-ink-600 -m-2 p-2 touch:-m-3 touch:p-3" @click="emit('close')"><UiCloseIcon /></button>
+  <!-- busy while it moves: closing it then put the visit back on screen in its
+       old place, with the new time already saved. -->
+  <UiModal :title="t('Reschedule appointment', 'Reprogramar la cita')" :busy="confirming" cy="reschedule-confirm" @close="emit('close')">
+    <div class="flex flex-col gap-4">
+      <div class="space-y-1 text-[13.5px]">
+        <p><span class="text-ink-muted">{{ t('Patient:', 'Paciente:') }}</span> <span class="pii">{{ patientName }}</span></p>
+        <p><span class="text-ink-muted">{{ t('Booked for:', 'Reservada para:') }}</span> {{ formatFullDate(origStartsAt) }}</p>
+        <p v-if="appointmentTypeName"><span class="text-ink-muted">{{ t('Type:', 'Tipo:') }}</span> {{ appointmentTypeName }}</p>
       </div>
 
-      <div class="mt-4 space-y-1 text-[13px]">
-        <p><span class="font-normal text-ink-900">{{ t('Patient:', 'Paciente:') }}</span> <span class="pii">{{ patientName }}</span></p>
-        <p><span class="font-normal text-ink-900">{{ t('Booked for:', 'Reservada para:') }}</span> {{ formatFullDate(origStartsAt) }}</p>
-        <p v-if="appointmentTypeName"><span class="font-normal text-ink-900">{{ t('Type:', 'Tipo:') }}</span> {{ appointmentTypeName }}</p>
-      </div>
+      <p v-if="nearbyLabel" class="rounded-ctl bg-success-bg px-3 py-2 text-[13px] text-success-text">{{ nearbyLabel }}</p>
 
-      <div v-if="nearbyLabel" class="mt-4 rounded-ctl bg-success-bg px-3 py-2 text-[13px] font-normal text-success-text">
-        {{ nearbyLabel }}
-      </div>
-
-      <p class="mt-4 text-[13px] text-ink-600">
+      <p class="text-[13.5px] text-ink-muted">
         {{ t('Move it to', 'Moverla a') }}<br />
-        <span class="font-normal text-ink-900">{{ formatFullDate(newStartsAt) }}<template v-if="newPractitioner">{{ t(`, with ${newPractitioner}`, `, con ${newPractitioner}`) }}</template></span>
+        <span class="text-ink-900">{{ formatFullDate(newStartsAt) }}<template v-if="newPractitioner">{{ t(`, with ${newPractitioner}`, `, con ${newPractitioner}`) }}</template></span>
       </p>
 
-      <div class="mt-4">
-        <label :for="`${fieldId}-reasonId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Reason (optional)', 'Motivo (opcional)') }}</label>
-        <select :id="`${fieldId}-reasonId`" v-model="reasonId" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+      <UiField :label="t('Reason (optional)', 'Motivo (opcional)')">
+        <UiSelect v-model="reasonId">
           <option value="">{{ t('No reason given', 'Sin motivo') }}</option>
           <option v-for="r in reasons" :key="r.id" :value="r.id">{{ r.name }}</option>
-        </select>
-      </div>
+        </UiSelect>
+      </UiField>
 
-      <div class="mt-4">
-        <label :for="`${fieldId}-note`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Note (optional)', 'Nota (opcional)') }}</label>
-        <textarea :id="`${fieldId}-note`"
-          v-model="note"
-          rows="2"
-          :placeholder="t('Anything worth remembering about the change…', 'Algo que convenga recordar del cambio…')"
-          class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none"
-        />
-      </div>
+      <UiField v-slot="{ id }" :label="t('Note (optional)', 'Nota (opcional)')">
+        <textarea :id="id" v-model="note" rows="2" :placeholder="t('Anything worth remembering about the change…', 'Algo que convenga recordar del cambio…')" :class="[UI_CONTROL_CLASS, '!h-auto py-2']" />
+      </UiField>
 
-      <label v-if="store.schedulingPolicyFeeCents" class="mt-4 flex items-center gap-2 text-[13px] text-ink-600">
-        <input v-model="applyFee" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" />
-        {{ t('Add the reschedule fee to their balance', 'Añadir el cargo por reprogramación a su saldo') }} ({{ formatMoney(store.schedulingPolicyFeeCents) }})
-      </label>
-
-      <label class="mt-2 flex items-center gap-2 text-[13px] text-ink-600">
-        <input v-model="resendConfirmation" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" />
-        {{ t('Tell the patient the new time (your “Appointment rescheduled” automations)', 'Avisar al paciente de la nueva hora (tus automatizaciones de «Cita reprogramada»)') }}
-      </label>
-
-      <div class="mt-5 flex justify-end gap-2">
-        <UiBtn variant="secondary" :disabled="confirming" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-        <UiBtn variant="primary" :disabled="confirming" @click="confirmMove">{{ confirming ? t('Moving…', 'Moviendo…') : t('Move appointment', 'Mover la cita') }}</UiBtn>
+      <div class="flex flex-col gap-2">
+        <label v-if="store.schedulingPolicyFeeCents" class="flex items-center gap-2 text-[13.5px] text-ink-700">
+          <input v-model="applyFee" type="checkbox" class="h-4 w-4 shrink-0 accent-brand" />
+          {{ t('Add the reschedule fee to their balance', 'Añadir el cargo por reprogramación a su saldo') }} ({{ formatMoney(store.schedulingPolicyFeeCents) }})
+        </label>
+        <label class="flex items-center gap-2 text-[13.5px] text-ink-700">
+          <input v-model="resendConfirmation" type="checkbox" class="h-4 w-4 shrink-0 accent-brand" />
+          {{ t('Tell the patient the new time (your “Appointment rescheduled” automations)', 'Avisar al paciente de la nueva hora (tus automatizaciones de «Cita reprogramada»)') }}
+        </label>
       </div>
     </div>
-  </div>
+    <template #footer>
+      <UiBtn variant="secondary" :disabled="confirming" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn variant="primary" :loading="confirming" data-cy="reschedule-move" @click="confirmMove">{{ confirming ? t('Moving…', 'Moviendo…') : t('Move appointment', 'Mover la cita') }}</UiBtn>
+    </template>
+  </UiModal>
 </template>

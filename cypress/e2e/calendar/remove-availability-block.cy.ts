@@ -1,4 +1,4 @@
-import { chooseFromCalendarMore, dateInputValue } from '../../support/calendar'
+import { chooseFromCalendarMore, dateInputValue, fieldByLabel } from '../../support/calendar'
 
 /**
  * Monday of the current week, in the browser's own timezone.
@@ -37,13 +37,13 @@ describe('Removing an availability block', () => {
         // Practitioner and Room keep their defaults (all practitioners,
         // whole clinic), which is what makes the block render in every day
         // column rather than only under one room tab.
-        cy.contains('label', 'Start date').parent().find('input').clear().type(monday)
-        cy.contains('label', 'End date').parent().find('input').clear().type(monday)
+        fieldByLabel('Start date').clear().type(monday)
+        fieldByLabel('End date').clear().type(monday)
         // Inside the grid's rendered hours (START_HOUR 8 to END_HOUR 20),
         // or the block would be positioned off the top of the column and
         // never be clickable regardless of this fix.
-        cy.contains('label', 'Start time').parent().find('input').clear().type('09:00')
-        cy.contains('label', 'End time').parent().find('input').clear().type('10:00')
+        fieldByLabel('Start time').clear().type('09:00')
+        fieldByLabel('End time').clear().type('10:00')
         cy.contains('button', /^Save$/).click()
       })
       cy.get('.fixed.inset-0.z-50').should('not.exist')

@@ -46,7 +46,7 @@ describe('Calendar status icons', () => {
           // The gear: "Not confirmed" off takes the clock away, and only it.
           cy.get('[data-cy=calendar-display]').click()
           cy.get('[data-cy=calendar-aviso-pending]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
-          cy.get('[data-cy=calendar-settings-close]').click()
+          cy.get('[data-cy=calendar-display-panel] [data-cy=side-panel-close]').click()
 
           block('Sin Confirmar').find('[data-cy=appt-status-badge]').should('not.exist')
           expectBorder('Sin Confirmar', 'solid')
@@ -59,7 +59,7 @@ describe('Calendar status icons', () => {
           block('Quiere Cambiar').find('[data-cy=appt-status-badge][data-kind=resched]').should('exist')
           cy.get('[data-cy=calendar-display]').click()
           cy.get('[data-cy=calendar-aviso-pending]').click().should('have.attr', 'aria-checked', 'true')
-          cy.get('[data-cy=calendar-settings-close]').click()
+          cy.get('[data-cy=calendar-display-panel] [data-cy=side-panel-close]').click()
           block('Sin Confirmar').find('[data-cy=appt-status-badge][data-kind=pending]').should('exist')
         })
       })

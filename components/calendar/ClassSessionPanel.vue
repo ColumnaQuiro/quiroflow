@@ -13,14 +13,11 @@ const props = defineProps<{ sessionId: string; readOnly?: boolean }>()
 const emit = defineEmits<{ close: []; changed: []; openAppointment: [id: string] }>()
 const t = useT()
 
-// A modal dialog: focus stays inside it, Escape closes it, and focus goes
-// back to whatever opened it (useFocusTrap).
-const dialogPanel = ref<HTMLElement | null>(null)
-useFocusTrap(dialogPanel, () => emit('close'))
 const supabase = useSupabaseClient()
 const teamDir = useTeamDirectory()
 const store = useAccountStore()
 const { fire } = useAutomations()
+const { showToast } = useToast()
 
 interface Session {
   id: string
@@ -48,13 +45,20 @@ const bonos = ref<Map<string, Bono>>(new Map())
 const waiting = ref<Waiting[]>([])
 const busy = ref(false)
 const error = ref('')
+// Not read is not "nobody has a place", nor "full".
+const loadFailed = ref(false)
 
 async function load() {
-  const [{ data: s }, { data: ps }, { data: ws }] = await Promise.all([
+  loadFailed.value = false
+  const [{ data: s, error: sessionError }, { data: ps, error: placesError }, { data: ws, error: waitingError }] = await Promise.all([
     supabase.from('class_sessions').select('id, starts_at, ends_at, capacity, cancelled_at, clinic_id, practitioner_id, room_id, appointment_type_id, appointment_types(name), team_members!class_sessions_practitioner_id_fkey(full_name), calendar_resources(name)').eq('id', props.sessionId).maybeSingle(),
     supabase.from('appointments').select('id, status, patient_id, patients(first_name, last_name)').eq('class_session_id', props.sessionId).is('deleted_at', null).neq('status', 'cancelled').order('created_at'),
     supabase.from('waitlist_entries').select('id, status, patient_id, offer_expires_at, notes, patients(first_name, last_name)').eq('class_session_id', props.sessionId).in('status', ['waiting', 'offered']).order('created_at'),
   ])
+  if (sessionError || placesError || waitingError) {
+    loadFailed.value = true
+    return
+  }
   waiting.value = (ws as unknown as Waiting[] | null) ?? []
   session.value = (s as unknown as Session | null) ?? null
   places.value = (ps as unknown as Place[] | null) ?? []
@@ -82,21 +86,24 @@ const placesLeft = computed(() => Math.max(0, (session.value?.capacity ?? 0) - p
 const isPast = computed(() => !!session.value && new Date(session.value.starts_at).getTime() <= Date.now())
 const pending = computed(() => places.value.filter((p) => p.status === 'booked'))
 
-async function setStatus(p: Place, status: 'completed' | 'no_show') {
+/** false when it was not saved; `error` says why. */
+async function setStatus(p: Place, status: 'completed' | 'no_show'): Promise<boolean> {
   busy.value = true
   error.value = ''
-  const { error: e } = await supabase.from('appointments').update({ status }).eq('id', p.id)
+  const { data: changed, error: e } = await supabase.from('appointments').update({ status }).eq('id', p.id).select('id')
   busy.value = false
-  if (e) {
-    error.value = e.message
-    return
+  if (e || !changed?.length) {
+    error.value = e?.message ?? t('That could not be saved: you may not be allowed to change this visit.', 'No se ha guardado: puede que no tengas permiso para cambiar esta cita.')
+    return false
   }
   fire(status === 'completed' ? 'appointment.completed' : 'appointment.no_show', { patientId: p.patient_id, appointmentId: p.id })
   p.status = status
   emit('changed')
+  return true
 }
 async function allOthersCame() {
-  for (const p of [...pending.value]) await setStatus(p, 'completed')
+  // Stops at the first that is not saved: the next one would clear its error.
+  for (const p of [...pending.value]) if (!(await setStatus(p, 'completed'))) return
 }
 
 // ---- adding someone
@@ -161,11 +168,12 @@ async function givePlace(w: Waiting) {
     error.value = e?.message ?? ''
     return
   }
-  await supabase.from('waitlist_entries').update({ status: 'booked', booked_appointment_id: data.id, claim_token: null }).eq('id', w.id)
+  const { error: queueError } = await supabase.from('waitlist_entries').update({ status: 'booked', booked_appointment_id: data.id, claim_token: null }).eq('id', w.id)
   busy.value = false
   fire('appointment.booked', { patientId: w.patient_id, appointmentId: data.id })
   useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: data.id } }).catch(() => {})
   await load()
+  if (queueError) error.value = t(`They have the place, but are still on the waitlist: ${queueError.message}`, `Ya tiene la plaza, pero sigue en la lista de espera: ${queueError.message}`)
   emit('changed')
 }
 async function removeWaiting(w: Waiting) {
@@ -241,23 +249,43 @@ async function cancelClass() {
   if (!s) return
   busy.value = true
   error.value = ''
+  const bonoNotReturned: string[] = []
   for (const p of places.value.filter((x) => x.status === 'booked')) {
-    const { error: e } = await supabase.from('appointments').update({ status: 'cancelled' }).eq('id', p.id)
-    if (e) {
-      error.value = e.message
-      busy.value = false
-      return
-    }
+    // Only one that is not cancelled yet, so trying again after a failure half
+    // way does not tell the first ones twice.
+    const { data: changed, error: e } = await supabase.from('appointments').update({ status: 'cancelled' }).eq('id', p.id).neq('status', 'cancelled').select('id')
+    if (e) return stopCancelling(e.message)
+    if (!changed?.length) continue
     fire('appointment.cancelled', { patientId: p.patient_id, appointmentId: p.id })
+    // A session already drawn on the place goes back to its bono; it does
+    // nothing when there is none.
+    const { error: returnError } = await supabase.rpc('return_visit_bono_session', { p_appointment_id: p.id })
+    if (returnError) bonoNotReturned.push(name(p))
   }
+  if (bonoNotReturned.length) {
+    showToast(
+      t(`Cancelled, but the bono session did not go back for ${bonoNotReturned.join(', ')}. Return it from their Money tab.`, `Canceladas, pero la sesión no ha vuelto al bono de ${bonoNotReturned.join(', ')}. Devuélvela desde su pestaña Dinero.`),
+      'error',
+      15000,
+    )
+  }
+  // A place taken while this was open, or one this person may not change: the
+  // class is not over while somebody still has a visit in it.
+  const { count: left, error: leftError } = await supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('class_session_id', s.id).eq('status', 'booked').is('deleted_at', null)
+  if (leftError) return stopCancelling(leftError.message)
+  if (left) return stopCancelling(t(`${left} places are still booked, so the session is not cancelled yet. Try again.`, `Quedan ${left} plazas reservadas, así que la sesión aún no está cancelada. Vuelve a intentarlo.`))
   const { error: e } = await supabase.from('class_sessions').update({ cancelled_at: new Date().toISOString() }).eq('id', s.id)
+  if (e) return stopCancelling(e.message)
   busy.value = false
-  if (e) {
-    error.value = e.message
-    return
-  }
   emit('changed')
   emit('close')
+}
+/** Part of it may be done: read again what is left, and say what stopped it. */
+async function stopCancelling(why: string) {
+  await load()
+  busy.value = false
+  error.value = why
+  emit('changed')
 }
 
 const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disabled:opacity-50'
@@ -266,48 +294,55 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
 <template>
   <!-- A window in the middle, as a visit opens (CheckoutDialog), not a side
        panel: the calendar has no side panels any more. -->
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" v-backdrop-close="() => emit('close')">
-    <section class="flex max-h-[calc(100vh-24px)] w-full flex-col gap-3 overflow-y-auto rounded-t-[18px] bg-surface p-5 shadow-popover md:max-h-[calc(100vh-48px)] md:max-w-[560px] md:rounded-card md:p-6" ref="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="class-title" data-cy="class-panel">
-      <div class="flex items-start justify-between gap-2">
-        <div>
-          <p class="text-[12px] text-ink-muted">{{ t('Group session', 'Sesión en grupo') }}</p>
-          <h2 id="class-title" class="mt-0.5 text-[18px] font-semibold text-ink-900">{{ session?.appointment_types?.name }}</h2>
-          <p class="mt-0.5 text-[12.5px] capitalize text-ink-muted">{{ when }}</p>
-          <p class="text-[12.5px] text-ink-muted">{{ session?.team_members?.full_name }}<template v-if="session?.calendar_resources"> · {{ session.calendar_resources.name }}</template></p>
-        </div>
-        <button type="button" :aria-label="t('Close', 'Cerrar')" class="flex items-center justify-center rounded-ctlSm -m-2 p-2 text-ink-faint hover:text-ink-600" @click="emit('close')"><UiCloseIcon /></button>
+  <UiModal :title="session?.appointment_types?.name ?? t('Group session', 'Sesión en grupo')" :busy="busy" cy="class-panel" @close="emit('close')">
+    <div v-if="loadFailed && !session" class="flex flex-col items-start gap-3" data-cy="class-load-failed">
+      <p role="alert" class="text-[13.5px] text-danger-text">{{ t('This session could not be read.', 'No se ha podido leer esta sesión.') }}</p>
+      <UiBtn @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
+    </div>
+    <div v-else-if="!session" class="flex flex-col gap-3">
+      <UiSkeleton class="h-10 rounded-ctl" />
+      <UiSkeleton class="h-24 rounded-ctl" />
+    </div>
+    <div v-else class="flex flex-col gap-3">
+      <div class="text-[13px] text-ink-muted">
+        <p class="first-letter:uppercase">{{ when }}</p>
+        <p>{{ session.team_members?.full_name }}<template v-if="session.calendar_resources"> · {{ session.calendar_resources.name }}</template></p>
       </div>
+      <p v-if="loadFailed" role="alert" class="flex flex-wrap items-center gap-2 text-[13px] text-danger-text" data-cy="class-reload-failed">
+        {{ t('What is below may be out of date: it could not be read again.', 'Lo de abajo puede no estar al día: no se ha podido volver a leer.') }}
+        <UiBtn variant="link" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
+      </p>
 
-      <p v-if="session?.cancelled_at" class="rounded-ctl bg-danger-bg px-3 py-2 text-[13px] text-danger-text">{{ t('This session was cancelled.', 'Esta sesión se canceló.') }}</p>
+      <p v-if="session.cancelled_at" class="rounded-ctl bg-danger-bg px-3 py-2 text-[13px] text-danger-text">{{ t('This session was cancelled.', 'Esta sesión se canceló.') }}</p>
       <div class="flex flex-wrap gap-2">
-        <span class="inline-flex h-[22px] items-center rounded-pill bg-brand-tint px-2 text-[11.5px] font-normal text-brand-text" data-cy="class-places">
-          {{ t(`${places.length} of ${session?.capacity ?? 0} places`, `${places.length} de ${session?.capacity ?? 0} plazas`) }}
+        <span class="text-[13.5px] text-ink-900" data-cy="class-places">
+          {{ t(`${places.length} of ${session.capacity} places`, `${places.length} de ${session.capacity} plazas`) }}
         </span>
-        <span v-if="placesLeft === 0" class="inline-flex h-[22px] items-center rounded-pill bg-warning-bg px-2 text-[11.5px] font-normal text-warning-text">{{ t('Full', 'Completa') }}</span>
+        <span v-if="placesLeft === 0" class="text-[13.5px] text-warning-text">{{ t('Full', 'Completa') }}</span>
       </div>
 
       <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
 
-      <UiBtn v-if="session && !readOnly && !session.cancelled_at && !isPast && !editing" size="sm" class="self-start" data-cy="class-edit" @click="startEdit">{{ t('Edit session', 'Editar sesión') }}</UiBtn>
-      <form v-if="editing" class="grid grid-cols-2 gap-2.5 rounded-card border border-line bg-surface-subtle p-3" data-cy="class-edit-form" @submit.prevent="saveEdit">
-        <label class="text-[12px] font-normal text-ink-600">{{ t('Day', 'Día') }}<input v-model="edit.date" type="date" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-date" /></label>
-        <label class="text-[12px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<input v-model="edit.time" type="time" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-time" /></label>
-        <label class="text-[12px] font-normal text-ink-600">{{ t('Given by', 'La da') }}
-          <select v-model="edit.practitionerId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-practitioner">
+      <UiBtn v-if="!readOnly && !session.cancelled_at && !isPast && !editing" size="sm" class="self-start" data-cy="class-edit" @click="startEdit">{{ t('Edit session', 'Editar sesión') }}</UiBtn>
+      <form v-if="editing" class="grid grid-cols-2 gap-3 border-y border-line-divider py-4" data-cy="class-edit-form" @submit.prevent="saveEdit">
+        <UiField :label="t('Day', 'Día')"><UiInput v-model="edit.date" type="date" required data-cy="class-edit-date" /></UiField>
+        <UiField :label="t('Time', 'Hora')"><UiInput v-model="edit.time" type="time" required data-cy="class-edit-time" /></UiField>
+        <UiField :label="t('Given by', 'La da')">
+          <UiSelect v-model="edit.practitionerId" data-cy="class-edit-practitioner">
             <option v-for="p in editPeople" :key="p.id" :value="p.id">{{ p.full_name }}</option>
-          </select>
-        </label>
-        <label class="text-[12px] font-normal text-ink-600">{{ t('Room', 'Sala') }}
-          <select v-model="edit.roomId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-room">
+          </UiSelect>
+        </UiField>
+        <UiField :label="t('Room', 'Sala')">
+          <UiSelect v-model="edit.roomId" data-cy="class-edit-room">
             <option value="">{{ t('None', 'Ninguna') }}</option>
             <option v-for="r in editRooms" :key="r.id" :value="r.id">{{ r.name }}</option>
-          </select>
-        </label>
-        <label class="text-[12px] font-normal text-ink-600">{{ t('Places', 'Plazas') }}<input v-model.number="edit.capacity" type="number" min="1" max="200" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-capacity" /></label>
-        <label v-if="places.length" class="col-span-2 flex items-center gap-2 text-[12.5px] text-ink-700"><input v-model="edit.notify" type="checkbox" data-cy="class-edit-notify" />{{ t('Tell the patients if the time changes', 'Avisar a los pacientes si cambia la hora') }}</label>
+          </UiSelect>
+        </UiField>
+        <UiField :label="t('Places', 'Plazas')"><UiInput v-model.number="edit.capacity" type="number" min="1" max="200" required data-cy="class-edit-capacity" /></UiField>
+        <label v-if="places.length" class="col-span-2 flex items-center gap-2 text-[13px] text-ink-700"><input v-model="edit.notify" type="checkbox" class="accent-brand" data-cy="class-edit-notify" />{{ t('Tell the patients if the time changes', 'Avisar a los pacientes si cambia la hora') }}</label>
         <div class="col-span-2 flex justify-end gap-2">
           <UiBtn size="sm" @click="editing = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-          <UiBtn size="sm" variant="primary" type="submit" :disabled="busy" data-cy="class-edit-save">{{ t('Save', 'Guardar') }}</UiBtn>
+          <UiBtn size="sm" variant="primary" type="submit" :loading="busy" data-cy="class-edit-save">{{ t('Save', 'Guardar') }}</UiBtn>
         </div>
       </form>
 
@@ -320,7 +355,7 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
               <template v-if="bonos.get(p.patient_id)"> · {{ t('bono', 'bono') }} {{ bonos.get(p.patient_id)!.sessions_used }}/{{ bonos.get(p.patient_id)!.sessions_total }}</template>
             </span>
           </button>
-          <template v-if="session && !readOnly && !session.cancelled_at">
+          <template v-if="!readOnly && !session.cancelled_at">
             <button
               type="button"
               :class="[toggle, p.status === 'completed' ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control bg-surface text-ink-500']"
@@ -341,14 +376,14 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
         </div>
       </div>
 
-      <template v-if="session && !readOnly && !session.cancelled_at">
+      <template v-if="!readOnly && !session.cancelled_at">
         <UiBtn v-if="isPast && pending.length" variant="primary" :disabled="busy" data-cy="class-all-came" @click="allOthersCame">
           {{ places.length === pending.length ? t('Everyone came', 'Vinieron todos') : t('Everyone else came', 'Todos los demás vinieron') }}
         </UiBtn>
 
         <div class="flex flex-col gap-1.5 border-t border-line-divider pt-3">
-          <label class="text-[12.5px] font-normal text-ink-600" for="class-add">{{ placesLeft > 0 ? t('Add to the session', 'Añadir a la sesión') : t('Add to the waitlist', 'Añadir a la lista de espera') }}</label>
-          <input id="class-add" v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient', 'Buscar paciente')" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" data-cy="class-add-search" />
+          <label class="text-[14px] text-ink-900" for="class-add">{{ placesLeft > 0 ? t('Add to the session', 'Añadir a la sesión') : t('Add to the waitlist', 'Añadir a la lista de espera') }}</label>
+          <UiInput id="class-add" v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient', 'Buscar paciente')" data-cy="class-add-search" />
           <button v-for="r in results" :key="r.id" type="button" class="rounded-ctl px-2.5 py-1.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle" :disabled="busy" data-cy="class-add-result" @click="add(r.id)">
             <span class="pii">{{ r.first_name }} {{ r.last_name ?? '' }}</span>
           </button>
@@ -380,6 +415,6 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
           </div>
         </div>
       </template>
-    </section>
-  </div>
+    </div>
+  </UiModal>
 </template>

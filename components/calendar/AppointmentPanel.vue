@@ -869,7 +869,7 @@ defineExpose({
 </script>
 
 <template>
-  <div v-if="!embedded" class="fixed inset-0 z-40 bg-scrim/20" aria-hidden="true" @click="emit('close')" />
+  <div v-if="!embedded" class="fixed inset-0 z-40 bg-scrim/20" aria-hidden="true" @click="emit('close')" /> <!-- ui-primitives-ok: the same panel is also drawn inside the checkout, without this -->
   <div
     ref="panel"
     :role="embedded ? undefined : 'dialog'"

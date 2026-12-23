@@ -1,4 +1,4 @@
-import { chooseFromCalendarMore, dateInputValue } from '../../support/calendar'
+import { chooseFromCalendarMore, dateInputValue, fieldByLabel } from '../../support/calendar'
 
 // "Bloquear horario" as PracticeHub's "Create Availability": a type, a colour
 // per block and repeat rules -- one select whose choices are read off the
@@ -31,10 +31,10 @@ describe('Block colour and repeat rules', () => {
 
       chooseFromCalendarMore('block-time-open', '[role=dialog]:contains("Block time")')
       cy.get('.fixed.inset-0.z-50').within(() => {
-        cy.contains('label', 'Start date').parent().find('input').clear().type(dateInputValue(monday))
-        cy.contains('label', 'End date').parent().find('input').clear().type(dateInputValue(monday))
-        cy.contains('label', 'Start time').parent().find('input').clear().type('09:00')
-        cy.contains('label', 'End time').parent().find('input').clear().type('10:00')
+        fieldByLabel('Start date').clear().type(dateInputValue(monday))
+        fieldByLabel('End date').clear().type(dateInputValue(monday))
+        fieldByLabel('Start time').clear().type('09:00')
+        fieldByLabel('End time').clear().type('10:00')
 
         // Tipo: a plain block unless told otherwise.
         cy.get('[data-cy=block-kind]').should('have.value', 'block').select('break')
@@ -103,7 +103,7 @@ describe('Block colour and repeat rules', () => {
       cy.get('[data-cy=block-series-scope]').should('contain', 'one of 5')
       cy.get('[data-cy=block-repeat]').should('not.exist')
       cy.get('[data-cy=block-scope-all]').check()
-      cy.contains('label', 'End time').parent().find('input').clear().type('11:00')
+      fieldByLabel('End time').clear().type('11:00')
       cy.contains('button', /^Save$/).click()
       cy.get('.fixed.inset-0.z-50').should('not.exist')
       cy.task<{ starts_at: string; ends_at: string }[]>('db:selectRows', { table: 'availability_blocks', columns: 'starts_at, ends_at', match: { account_id: account.accountId } }).then((rows) => {

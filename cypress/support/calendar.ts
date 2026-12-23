@@ -35,6 +35,11 @@ export function dateInputValue(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+/** The control a visible label names, found through the label's own `for`. */
+export function fieldByLabel(label: string) {
+  return cy.contains('label', label).invoke('attr', 'for').then((id) => cy.get(`[id="${id}"]`))
+}
+
 /**
  * Yesterday, in the browser's own timezone.
  *

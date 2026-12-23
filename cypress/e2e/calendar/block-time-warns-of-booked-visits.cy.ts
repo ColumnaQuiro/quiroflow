@@ -1,4 +1,4 @@
-import { chooseFromCalendarMore, dateInputValue } from '../../support/calendar'
+import { chooseFromCalendarMore, dateInputValue, fieldByLabel } from '../../support/calendar'
 
 // "Bloquear horario" over visits already booked (components/calendar/
 // BlockClashes.vue): the form lists them before saving and the button says
@@ -22,23 +22,23 @@ describe('Blocking time over booked visits', () => {
           cy.visit('/calendar')
           chooseFromCalendarMore('block-time-open', '[role=dialog]:contains("Block time")')
           cy.get('.fixed.inset-0.z-50').within(() => {
-            cy.contains('label', 'Start date').parent().find('input').clear().type(dateInputValue(day))
-            cy.contains('label', 'End date').parent().find('input').clear().type(dateInputValue(day))
-            cy.contains('label', 'Start time').parent().find('input').clear().type('09:00')
-            cy.contains('label', 'End time').parent().find('input').clear().type('12:00')
+            fieldByLabel('Start date').clear().type(dateInputValue(day))
+            fieldByLabel('End date').clear().type(dateInputValue(day))
+            fieldByLabel('Start time').clear().type('09:00')
+            fieldByLabel('End time').clear().type('12:00')
 
             cy.get('[data-cy=block-clashes]').should('contain', 'There is already a visit booked in this time')
             cy.get('[data-cy=block-clash]').should('have.length', 1).and('contain', 'Iker Bloqueo').and('contain', '10:00')
             cy.contains('button', 'Block anyway').should('be.visible')
 
             // Moved off the visit: nothing to say, and the button is Save.
-            cy.contains('label', 'Start time').parent().find('input').clear().type('13:00')
-            cy.contains('label', 'End time').parent().find('input').clear().type('14:00')
+            fieldByLabel('Start time').clear().type('13:00')
+            fieldByLabel('End time').clear().type('14:00')
             cy.get('[data-cy=block-clashes]').should('not.exist')
             cy.contains('button', /^Save$/).should('be.visible')
 
-            cy.contains('label', 'Start time').parent().find('input').clear().type('09:00')
-            cy.contains('label', 'End time').parent().find('input').clear().type('12:00')
+            fieldByLabel('Start time').clear().type('09:00')
+            fieldByLabel('End time').clear().type('12:00')
             cy.contains('button', 'Block anyway').click()
           })
           cy.get('.fixed.inset-0.z-50').should('not.exist')

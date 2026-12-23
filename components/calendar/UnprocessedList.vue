@@ -14,7 +14,7 @@ const t = useT()
 </script>
 
 <template>
-  <div class="fixed inset-0 z-30" aria-hidden="true" @click="emit('close')" />
+  <div class="fixed inset-0 z-30" aria-hidden="true" @click="emit('close')" /> <!-- ui-primitives-ok: a menu under its button; this only catches the click outside -->
   <div
     role="dialog"
     :aria-label="t('Unprocessed visits', 'Visitas sin procesar')"

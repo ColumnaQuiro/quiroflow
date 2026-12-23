@@ -49,7 +49,7 @@ describe('Calendar birthday icon', () => {
         cy.get('[data-cy=calendar-display]').click()
         cy.get('[data-cy=calendar-aviso-birthday]').should('contain.text', 'Birthday')
         cy.get('[data-cy=calendar-aviso-birthday]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
-        cy.get('[data-cy=calendar-settings-close]').click()
+        cy.get('[data-cy=calendar-display-panel] [data-cy=side-panel-close]').click()
         block('Cumple').find('[data-cy=appt-block-birthday]').should('not.exist')
         cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('quiroflow-calendar-view') ?? '{}').avisos.birthday).to.eq(false))
 
@@ -58,7 +58,7 @@ describe('Calendar birthday icon', () => {
         block('Cumple').should('exist').find('[data-cy=appt-block-birthday]').should('not.exist')
         cy.get('[data-cy=calendar-display]').click()
         cy.get('[data-cy=calendar-aviso-birthday]').click().should('have.attr', 'aria-checked', 'true')
-        cy.get('[data-cy=calendar-settings-close]').click()
+        cy.get('[data-cy=calendar-display-panel] [data-cy=side-panel-close]').click()
         block('Cumple').find('[data-cy=appt-block-birthday]').should('exist')
       })
     })

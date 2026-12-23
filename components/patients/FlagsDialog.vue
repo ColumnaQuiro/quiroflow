@@ -6,6 +6,8 @@
 // Each field saves as it is left, and whoever opened this reads the patient
 // again on `close`. So closing leaves the field being typed in and waits for
 // its save: otherwise Escape would bring back the text from before the change.
+// Not for ever, though: a connection that hangs must not hold the dialog open.
+const SAVE_WAIT_MS = 3000
 const props = defineProps<{ patientId: string; title: string }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -14,7 +16,7 @@ const closing = ref(false)
 async function close() {
   if (closing.value) return
   closing.value = true
-  await panel.value?.settle()
+  await Promise.race([panel.value?.settle(), new Promise((resolve) => setTimeout(resolve, SAVE_WAIT_MS))])
   emit('close')
 }
 </script>

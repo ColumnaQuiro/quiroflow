@@ -183,10 +183,10 @@ export function saveRecordedFigures(fixture: string, recorded: Record<string, Fi
  * Formats every date and number the page leaves to "the browser's locale" in
  * one fixed locale, for the page about to load.
  *
- * Several report figures are written with toLocaleDateString(undefined) and
- * the like, which Electron answers from the machine it runs on: "19/03/2026"
- * and "11:30" on a Mac set up in Spain, "3/19/2026" and "11:30 AM" on the CI
- * runner. The figures are the same; the pinned text would not be. Pass as
+ * The app no longer leaves any to it (scripts/check-browser-locale.mjs), so
+ * this only covers what a library formats on its own: Electron answers that
+ * from the machine it runs on, and the pinned text would differ between a Mac
+ * set up in Spain and the CI runner. Pass as
  * cy.visit's onBeforeLoad. Only the default is replaced -- anything the app
  * formats in an explicit locale ('es-ES', 'en-GB') is left exactly as it is.
  */

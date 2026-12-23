@@ -145,7 +145,7 @@ function invoiceStatusLabel(status: string | undefined) {
                 <NuxtLink :to="`/patients/${p.patient_id}`" class="hover:text-brand-text"><span class="pii">{{ patientName(p.patient_id) }}</span></NuxtLink>
               </td>
               <td class="px-4 py-2.5 text-ink-muted2">{{ p.package_name }}</td>
-              <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-[12.5px] text-ink-muted2">{{ new Date(p.purchased_at).toLocaleDateString() }}</td>
+              <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-[12.5px] text-ink-muted2">{{ new Date(p.purchased_at).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES'))) }}</td>
               <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-ink-900">{{ formatMoney(owedCentsFor(p)) }}</td>
               <td class="px-4 py-2.5">
                 <UiPill v-if="schedulesByPurchase.get(p.id)" tone="danger" class="whitespace-nowrap">{{ t('stripe charge failed', 'cobro de stripe fallido') }}</UiPill>

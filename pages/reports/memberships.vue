@@ -143,7 +143,7 @@ function membershipStatusLabel(status: string) {
               <td class="px-4 py-2.5">
                 <UiPill :tone="MEMBERSHIP_TONE[m.status] ?? 'neutral'">{{ membershipStatusLabel(m.status) }}</UiPill>
               </td>
-              <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-[12.5px] text-ink-muted2">{{ new Date(m.started_at).toLocaleDateString() }}</td>
+              <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-[12.5px] text-ink-muted2">{{ new Date(m.started_at).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES'))) }}</td>
               <td class="px-4 py-2.5">
                 <span v-if="lastPayment(m.id)" class="whitespace-nowrap">
                   <span class="tabular-nums text-[12.5px] text-ink-muted2">{{ lastPayment(m.id)!.period_start }}</span> <UiPill :tone="lastPayment(m.id)!.status === 'paid' ? 'success' : 'danger'">{{ lastPayment(m.id)!.status === 'paid' ? t('paid', 'pagado') : lastPayment(m.id)!.status === 'failed' ? t('failed', 'fallido') : lastPayment(m.id)!.status }}</UiPill>

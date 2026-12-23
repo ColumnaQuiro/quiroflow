@@ -8,6 +8,7 @@ interface LogRow { id: string; action: string; note: string | null; created_at: 
 
 const supabase = useSupabaseClient()
 const t = useT()
+const { formatDateTime } = useDates()
 
 const rows = ref<LogRow[]>([])
 const loading = ref(true)
@@ -38,9 +39,6 @@ function label(row: LogRow) {
   return actionLabels.value[row.action] ?? row.action
 }
 
-function fullDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
 </script>
 
 <template>
@@ -56,7 +54,7 @@ function fullDate(iso: string) {
       <li v-for="row in rows" :key="row.id" class="px-6 py-2.5">
         <p class="text-[13px] font-normal text-ink-700">{{ label(row) }}</p>
         <p v-if="row.note" class="mt-0.5 whitespace-pre-line break-words text-[12px] text-ink-muted2">{{ row.note }}</p>
-        <p class="mt-0.5 text-[11.5px] text-ink-faint">{{ fullDate(row.created_at) }}</p>
+        <p class="mt-0.5 text-[11.5px] text-ink-faint">{{ formatDateTime(row.created_at) }}</p>
       </li>
     </ul>
   </UiModal>

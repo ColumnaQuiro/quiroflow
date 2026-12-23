@@ -47,7 +47,7 @@ const importErrors = ref<string[]>([])
 
 function formatDate(value: string): string {
   const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString()
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')))
 }
 
 const previewColumns = computed(() => [

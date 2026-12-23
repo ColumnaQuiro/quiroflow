@@ -10,6 +10,7 @@
 // Relative imports, not `~/`: the mobile build reaches this file too.
 import { computed, type Ref } from 'vue'
 import { rangeBounds, type DateRange } from './useDateRangePresets'
+import { regionalLocale } from '../utils/uiLanguage'
 
 export interface ReportStatisticsAppointment {
   patient_id: string
@@ -91,13 +92,12 @@ export function useReportStatistics(opts: {
   practitionerId: Ref<string>
   clinicId: Ref<string>
   t: (en: string, es: string) => string
-  /** For the dates in the labels; undefined is the browser's own (the web's). */
-  locale?: Ref<string | undefined>
   /** Today, for the twelve-month trend; a parameter for the tests. */
   now?: () => Date
 }) {
   const { t } = opts
-  const locale = () => opts.locale?.value
+  // The dates in the labels, in the reader's language.
+  const locale = () => regionalLocale(t('en-GB', 'es-ES'))
   const now = opts.now ?? (() => new Date())
 
   // practitioner/clinic filters apply to the full-history set before anything

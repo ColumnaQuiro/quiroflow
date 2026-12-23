@@ -309,7 +309,7 @@ function monthKey(iso: string) {
 }
 function monthLabel(key: string) {
   const [y, m] = key.split('-').map(Number)
-  return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'short', year: '2-digit' })
+  return new Date(y, m - 1, 1).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'short', year: '2-digit' })
 }
 
 const monthKeys = computed(() => monthKeysInRange(range.value))

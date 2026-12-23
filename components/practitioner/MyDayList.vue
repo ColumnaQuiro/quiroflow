@@ -59,9 +59,6 @@ const now = ref(new Date())
 let timer: ReturnType<typeof setInterval> | null = null
 onMounted(() => (timer = setInterval(() => (now.value = new Date()), 60_000)))
 onBeforeUnmount(() => timer && clearInterval(timer))
-function hhmm(d: Date | string) {
-  return new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
 const nameOf = (v: Visit) => fullNameOf(v.patients)
 
 // --- Antes -------------------------------------------------------------------
@@ -215,7 +212,7 @@ function stateLabel(v: Visit) {
     <ul v-else>
       <template v-for="v in rows" :key="v.id">
         <li v-if="nowLineBefore === v.id" class="flex items-center gap-2.5 py-1" aria-hidden="true" data-cy="myday-now-line">
-          <span class="text-[11.5px] font-semibold tabular-nums text-brand">{{ hhmm(now) }}</span>
+          <span class="text-[11.5px] font-semibold tabular-nums text-brand">{{ formatTime(now) }}</span>
           <span class="h-px flex-1 bg-brand" />
         </li>
         <PractitionerMyDayRow
@@ -236,7 +233,7 @@ function stateLabel(v: Visit) {
         />
       </template>
       <li v-if="nowLineBefore === 'end' && rows.length" class="flex items-center gap-2.5 py-1" aria-hidden="true" data-cy="myday-now-line">
-        <span class="text-[11.5px] font-semibold tabular-nums text-brand">{{ hhmm(now) }}</span>
+        <span class="text-[11.5px] font-semibold tabular-nums text-brand">{{ formatTime(now) }}</span>
         <span class="h-px flex-1 bg-brand" />
       </li>
     </ul>

@@ -122,7 +122,7 @@ function printSummary() {
     rows.push(line(differenceCents.value === 0 ? t('It adds up', 'Cuadra') : differenceCents.value < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran'), formatMoney(Math.abs(differenceCents.value)), true))
   }
   if (unprocessed.value.length) rows.push(line(t('Visits still to process', 'Visitas sin procesar'), String(unprocessed.value.length)))
-  const title = `${t('Cash close', 'Cierre de caja')} · ${(pastDay.value ?? new Date()).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
+  const title = `${t('Cash close', 'Cierre de caja')} · ${(pastDay.value ?? new Date()).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
   const sub = [props.clinicName, shift.value ? `${t('Open since', 'Abierto desde')} ${formatTime(shift.value.opened_at)}${openedByName.value ? ` · ${openedByName.value}` : ''}` : null].filter(Boolean).join(' · ')
   const note = closeNote.value.trim()
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>

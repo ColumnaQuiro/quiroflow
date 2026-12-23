@@ -14,6 +14,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const { can } = usePermission()
 const t = useT()
+const { formatDateTime } = useDates()
 const { showToast } = useToast()
 // Listings the clinic switched off (Settings › Clinic type) are not offered.
 const clinicType = useClinicType()
@@ -180,7 +181,7 @@ async function removeNote(id: string) {
         <template v-else>
           <p class="whitespace-pre-wrap text-[13px] leading-relaxed text-ink-800">{{ note.body }}</p>
           <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p class="text-[11.5px] text-ink-muted2">{{ new Date(note.created_at).toLocaleString() }}</p>
+            <p class="text-[11.5px] text-ink-muted2">{{ formatDateTime(note.created_at) }}</p>
             <!-- Always present rather than revealed on hover: this is a
             touch-heavy screen (a practitioner charting mid-visit, often on a
             tablet), and a hover-only control is unreachable there. -->

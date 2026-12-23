@@ -18,6 +18,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ busy: [on: boolean] }>()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 const store = useAccountStore()
@@ -29,7 +30,7 @@ const busy = ref(false)
 // are compressed and say little to a test.
 const lastResult = ref('')
 
-const dateLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const dateLabel = (iso: string) => formatShortDateYear(`${iso}T00:00:00`)
 
 async function nameOf(table: 'team_members' | 'clinics', id: string) {
   if (table === 'clinics') {
@@ -75,6 +76,7 @@ async function download() {
       title: props.title,
       lines: await lines(),
       generatedBy: store.teamMember?.full_name ?? '',
+      locale: regionalLocale(t('en-GB', 'es-ES')),
       logoUrl: logoUrl(),
       fileName: pdfFileName(props.title, stamp),
     })

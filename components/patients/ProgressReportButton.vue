@@ -44,6 +44,7 @@ async function report() {
           : t('No care plan', 'Sin plan de cuidados'),
       ],
       generatedBy: store.teamMember?.full_name ?? '',
+      locale: regionalLocale(t('en-GB', 'es-ES')),
       logoUrl,
       fileName: pdfFileName(title, today.value),
     })

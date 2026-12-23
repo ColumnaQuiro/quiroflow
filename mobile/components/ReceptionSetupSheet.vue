@@ -116,7 +116,8 @@ async function start() {
       gender: p.gender ?? '',
       emergency_contact: p.emergency_contact ?? '',
       clinic_name: clinicName.value,
-      today: new Date().toLocaleDateString(),
+      // As the web writes it when the desk sends the document (DocsTab).
+      today: new Date().toLocaleDateString(regionalLocale('es-ES')),
     })
     const { data, error: e } = await supabase
       .from('patient_docs')

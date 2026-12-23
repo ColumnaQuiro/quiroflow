@@ -25,6 +25,7 @@ const ICONS = {
   cake: 'M12 3c.7.8 1 1.4 1 1.9a1 1 0 01-2 0c0-.5.3-1.1 1-1.9zM12 7.5v4M5 11.5h14a1.5 1.5 0 011.5 1.5v7.5h-17V13A1.5 1.5 0 015 11.5zM3.5 16c1.4 1 2.8 1 4.2 0s2.8-1 4.3 0 2.8 1 4.3 0 2.8-1 4.2 0',
 }
 const t = useT()
+const { formatShortDate } = useDates()
 // Grouped as Settings home C (lujo y simplicidad, 7 Dec 2026): the group on
 // the left, one line per report with its icon and a short sentence.
 const allGroups = computed(() => [
@@ -115,7 +116,7 @@ const cards = computed(() =>
   pages.value.map((p) => {
     const who = p.visibility === 'clinic' ? t('Whole clinic', 'Toda la clínica') : t('Only me', 'Solo yo')
     const by = p.created_by ? memberNames.value.get(p.created_by) : null
-    const when = new Date(p.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+    const when = formatShortDate(p.updated_at)
     return {
       ...p,
       meta: [who, by, t(`edited ${when}`, `editada el ${when}`)].filter(Boolean).join(' · '),

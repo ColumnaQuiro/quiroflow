@@ -6,6 +6,7 @@ import { formatMoney } from './money'
 import { growthChannelOf } from './growthDashboard'
 import { LEAD_FUNNEL_STAGES, leadReach, type LeadFunnelStage } from './leadReach'
 import { averageVisitValueCents } from './visitValue'
+import { regionalLocale } from './uiLanguage'
 import type { SplitKey } from './reportBlocks'
 
 // Every metric a report page can show, and how each is computed.
@@ -1374,11 +1375,12 @@ function isoDay(d: Date) {
 function timeBuckets(split: SplitKey, ctx: Ctx): { key: string; label: string; from: Date; to: Date }[] {
   const out: { key: string; label: string; from: Date; to: Date }[] = []
   const end = ctx.to.getTime()
+  const locale = regionalLocale(ctx.t('en-GB', 'es-ES'))
   if (split === 'month') {
     const c = new Date(ctx.from.getFullYear(), ctx.from.getMonth(), 1)
     while (c.getTime() <= end) {
       const next = new Date(c.getFullYear(), c.getMonth() + 1, 1)
-      out.push({ key: monthKeyOf(c), label: c.toLocaleDateString(undefined, { month: 'short', year: '2-digit' }), from: new Date(Math.max(c.getTime(), ctx.from.getTime())), to: new Date(Math.min(next.getTime() - 1, end)) })
+      out.push({ key: monthKeyOf(c), label: c.toLocaleDateString(locale, { month: 'short', year: '2-digit' }), from: new Date(Math.max(c.getTime(), ctx.from.getTime())), to: new Date(Math.min(next.getTime() - 1, end)) })
       c.setMonth(c.getMonth() + 1)
     }
   } else if (split === 'week') {
@@ -1386,7 +1388,7 @@ function timeBuckets(split: SplitKey, ctx: Ctx): { key: string; label: string; f
     while (c.getTime() <= end) {
       const next = new Date(c)
       next.setDate(next.getDate() + 7)
-      out.push({ key: isoDay(c), label: c.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), from: new Date(Math.max(c.getTime(), ctx.from.getTime())), to: new Date(Math.min(next.getTime() - 1, end)) })
+      out.push({ key: isoDay(c), label: c.toLocaleDateString(locale, { day: 'numeric', month: 'short' }), from: new Date(Math.max(c.getTime(), ctx.from.getTime())), to: new Date(Math.min(next.getTime() - 1, end)) })
       c.setDate(c.getDate() + 7)
     }
   } else if (split === 'day') {
@@ -1394,7 +1396,7 @@ function timeBuckets(split: SplitKey, ctx: Ctx): { key: string; label: string; f
     while (c.getTime() <= end && out.length < 400) {
       const next = new Date(c)
       next.setDate(next.getDate() + 1)
-      out.push({ key: isoDay(c), label: c.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), from: new Date(c), to: new Date(next.getTime() - 1) })
+      out.push({ key: isoDay(c), label: c.toLocaleDateString(locale, { day: 'numeric', month: 'short' }), from: new Date(c), to: new Date(next.getTime() - 1) })
       c.setDate(c.getDate() + 1)
     }
   }

@@ -26,7 +26,7 @@ function daysInMonth(d: Date) {
 
 const rangeStart = computed(() => monthStart(monthOffset.value))
 const rangeEnd = computed(() => addMonths(rangeStart.value, 1))
-const monthLabel = computed(() => rangeStart.value.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))
+const monthLabel = computed(() => rangeStart.value.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric' }))
 
 // Clicking through months quickly starts a run per click; only the latest
 // may write, or a slow earlier answer shows the wrong month's figures.

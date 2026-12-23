@@ -7,6 +7,7 @@
 // payments allocated to them.
 
 import { parseEurosToCents } from './appointmentTypes'
+import { regionalLocale } from './uiLanguage'
 
 export type ThirdPartyKind = 'insurer' | 'medico_legal' | 'company'
 
@@ -126,7 +127,7 @@ export function coverWarningText(w: CoverWarning, t: (en: string, es: string) =>
       `Sesiones autorizadas agotadas: ${w.used} de ${w.authorized}.`,
     )
   }
-  const d = new Date(`${w.validUntil}T00:00:00`).toLocaleDateString()
+  const d = new Date(`${w.validUntil}T00:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')))
   return t(`Authorisation expired on ${d}.`, `La autorización caducó el ${d}.`)
 }
 

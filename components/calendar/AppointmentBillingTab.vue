@@ -489,7 +489,7 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
         </button>
       </div>
       <ul v-if="payments.length > 0" class="mt-2 space-y-0.5 text-[12px] text-ink-muted2">
-        <li v-for="p in payments" :key="p.id">{{ new Date(p.paid_at).toLocaleDateString() }} &middot; {{ p.method }} &middot; {{ formatMoney(p.amount_cents) }}</li>
+        <li v-for="p in payments" :key="p.id">{{ new Date(p.paid_at).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES'))) }} &middot; {{ p.method }} &middot; {{ formatMoney(p.amount_cents) }}</li>
       </ul>
       <!-- More than one receipt on this visit -- the extras on one, a bono
       session's charge on another. Named, so neither is invisible. -->

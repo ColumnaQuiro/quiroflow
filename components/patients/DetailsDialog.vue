@@ -26,10 +26,6 @@ const store = useAccountStore()
 const t = useT()
 const { formatLongDate } = useDates()
 
-// A modal dialog: focus stays inside it, Escape closes it, and focus goes
-// back to whatever opened it (useFocusTrap).
-const dialogPanel = ref<HTMLElement | null>(null)
-useFocusTrap(dialogPanel, () => requestClose('close'))
 const { showToast } = useToast()
 const { can } = usePermission()
 
@@ -185,7 +181,11 @@ const reminderHourChoices = computed(() => {
 })
 
 // -- Details edit form -------------------------------------------------
-const editing = ref(true)
+// Someone who may only look gets the read view. They used to get the form as
+// well: the database changes nothing for them and says so with no error, so
+// Save answered "Patient saved".
+const canEdit = computed(() => can('patients_edit'))
+const editing = ref(can('patients_edit'))
 const saving = ref(false)
 const error = ref('')
 
@@ -274,9 +274,6 @@ function requestClose(how: 'close' | 'view') {
   if (dirty.value) discardAsk.value = how
   else leave(how)
 }
-function onScrimClick() {
-  if (!dirty.value) emit('close')
-}
 
 async function startEditing() {
   firstName.value = props.patient.first_name
@@ -353,7 +350,12 @@ const nationalIdMessage = computed(() => {
 const { fire } = useAutomations()
 
 async function save() {
+  if (saving.value) return
   error.value = ''
+  if (!firstName.value.trim()) {
+    error.value = t('Enter the first name.', 'Escribe el nombre.')
+    return
+  }
   saving.value = true
   const tags = tagsInput.value
     .split(',')
@@ -397,7 +399,7 @@ async function save() {
   else if (referredByChanged.value) links.referred_by_patient_id = selectedReferredBy.value?.id ?? null
   const newReferredById = links.referred_by_patient_id === undefined ? props.patient.referred_by_patient_id : links.referred_by_patient_id
 
-  const { error: updateError } = await supabase
+  const { data: updated, error: updateError } = await supabase
     .from('patients')
     .update({
       first_name: firstName.value,
@@ -430,10 +432,12 @@ async function save() {
       ...links,
     })
     .eq('id', props.patient.id)
+    .select('id')
 
   saving.value = false
-  if (updateError) {
-    error.value = `${t('The changes were not saved.', 'No se han guardado los cambios.')} (${updateError.message})`
+  // No error and no row: the database did not let this person change them.
+  if (updateError || !updated?.length) {
+    error.value = `${t('The changes were not saved.', 'No se han guardado los cambios.')}${updateError ? ` (${updateError.message})` : ''}`
     showToast(error.value, 'error')
     return
   }
@@ -454,53 +458,26 @@ const labelClass = 'block text-[12px] font-normal text-ink-muted'
 // Ties each visible <label> to the field under it (for/id), so a screen
 // reader announces the field by its name.
 const fieldId = useId()
+const formId = useId()
 </script>
 
 <template>
-  <div
-    class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/30 p-0 lg:items-start lg:overflow-y-auto lg:p-8"
-    data-cy="patient-details-scrim"
-    v-backdrop-close="onScrimClick"
-  >
-    <div
-      ref="dialogPanel" role="dialog"
-      aria-modal="true"
-      :aria-label="t('Patient details', 'Datos del paciente')"
-      class="max-h-[92vh] w-full scroll-pt-20 overflow-y-auto rounded-t-card bg-surface-page lg:max-w-[900px] lg:rounded-card"
-    >
-      <!-- scroll-pt-20: a field scrolled or tabbed to stops below the sticky
-           header rather than under it, where it can be neither seen nor clicked. -->
-      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface-page px-4 py-3 lg:px-5">
-        <h2 class="text-[15px] font-semibold text-ink-900">{{ t('Patient details', 'Datos del paciente') }}</h2>
-        <button
-          type="button"
-          :aria-label="t('Close', 'Cerrar')"
-          class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-muted outline-none hover:bg-surface-subtle hover:text-ink-700 focus-visible:shadow-focus"
-          @click="requestClose('close')"
-        >
-          <svg viewBox="0 0 14 14" aria-hidden="true" class="h-3.5 w-3.5">
-            <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-          </svg>
-        </button>
-      </div>
+  <UiModal :title="t('Patient details', 'Datos del paciente')" size="xl" align="top" :keep-on-backdrop="dirty" :busy="saving" cy="patient-details" @close="requestClose('close')">
+    <template v-if="!editing && canEdit" #header-actions>
+      <UiIconBtn icon="pencil" :label="t('Edit', 'Editar')" @click="startEditing" />
+    </template>
 
-      <div class="space-y-4 p-4 lg:p-5">
-    <!-- Patient details -->
-    <div class="rounded-card border border-line bg-surface p-5 shadow-card">
-      <div class="flex items-center justify-between">
-        <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Patient details', 'Datos del paciente') }}</p>
-        <UiIconBtn v-if="!editing" icon="pencil" :label="t('Edit', 'Editar')" @click="startEditing" />
-      </div>
-
+    <div class="space-y-4">
+    <div>
       <!-- Phone numbers are a separate one-to-many table (patient_contact_numbers),
            not a scalar field on `patients` -- it manages its own add/remove and
            saves immediately (no Save button), but the add/remove controls are only
            shown while editing, matching every other field on this card. -->
-      <div class="mt-4 border-b border-line-divider pb-4">
+      <div class="border-b border-line-divider pb-4">
         <PatientsContactNumbersEditor :patient-id="patient.id" :editable="editing" />
       </div>
 
-      <dl v-if="!editing" class="mt-4 grid grid-cols-3 gap-x-6 gap-y-4">
+      <dl v-if="!editing" class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
         <div>
           <dt class="text-[11.5px] text-ink-muted2">{{ t('Date of birth', 'Fecha de nacimiento') }}</dt>
           <dd class="mt-0.5 text-[13.5px] text-ink-700" data-cy="patient-dob">
@@ -603,11 +580,11 @@ const fieldId = useId()
         </div>
       </dl>
 
-      <form v-else class="mt-4 space-y-4" @submit.prevent="save">
-        <div class="grid grid-cols-3 gap-4">
+      <form v-else :id="formId" novalidate class="mt-4 space-y-4" @submit.prevent="save">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label :for="`${fieldId}-firstName`" :class="labelClass">{{ t('First name', 'Nombre') }}</label>
-            <input :id="`${fieldId}-firstName`" v-model="firstName" type="text" required :class="inputClass" />
+            <input :id="`${fieldId}-firstName`" v-model="firstName" type="text" required data-autofocus :class="inputClass" />
           </div>
           <div>
             <label :for="`${fieldId}-lastName`" :class="labelClass">{{ t('Last name', 'Apellidos') }}</label>
@@ -704,7 +681,7 @@ const fieldId = useId()
               <option v-for="clinic in store.clinics" :key="clinic.id" :value="clinic.id">{{ clinic.name }}</option>
             </select>
           </div>
-          <div class="col-span-3">
+          <div class="sm:col-span-3">
             <label :for="`${fieldId}-tagsInput`" :class="labelClass">{{ t('Tags', 'Etiquetas') }}</label>
             <input :id="`${fieldId}-tagsInput`" v-model="tagsInput" type="text" :placeholder="t('comma, separated, tags', 'etiquetas, separadas, por, comas')" :class="inputClass" />
           </div>
@@ -775,7 +752,7 @@ const fieldId = useId()
             </div>
           </div>
 
-          <div class="mt-3 grid grid-cols-2 gap-4">
+          <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label :for="`${fieldId}-reminderChannel`" :class="labelClass">{{ t('Reminder type', 'Tipo de recordatorio') }}</label>
               <select :id="`${fieldId}-reminderChannel`" v-model="reminderChannel" :class="inputClass" data-cy="patient-reminder-channel">
@@ -816,12 +793,6 @@ const fieldId = useId()
             {{ t('Email receipt when an appointment is processed', 'Enviar recibo por correo al procesar una cita') }}
           </label>
         </div>
-
-        <p v-if="error" class="text-[13px] text-danger-text" data-cy="patient-details-error">{{ error }}</p>
-        <div class="flex gap-2">
-          <UiBtn variant="primary" :disabled="saving" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
-          <UiBtn type="button" variant="ghost" @click="requestClose('view')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-        </div>
       </form>
     </div>
 
@@ -829,7 +800,7 @@ const fieldId = useId()
          both modes: the dialog opens editing, and the card saves itself. -->
     <PatientsCustomFieldsCard :patient-id="patient.id" section="admin" />
 
-    <div v-if="!editing" class="grid grid-cols-2 gap-4">
+    <div v-if="!editing" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div class="rounded-card border border-line bg-surface p-5 shadow-card">
         <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Communication preferences', 'Preferencias de comunicación') }}</p>
         <div class="mt-3 space-y-2.5">
@@ -861,11 +832,19 @@ const fieldId = useId()
             </div>
           </div>
         </div>
-        </div>
-      </div>
       </div>
     </div>
+    </div>
 
+    <template v-if="editing" #footer>
+      <p v-if="error" role="alert" class="mr-auto text-[13px] text-danger-text" data-cy="patient-details-error">{{ error }}</p>
+      <UiBtn :disabled="saving" @click="requestClose('view')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn type="submit" :form="formId" variant="primary" :loading="saving" data-cy="patient-details-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
+    </template>
+  </UiModal>
+
+  <!-- In <body> like the dialog it asks over, so nothing on the page can put it underneath. -->
+  <Teleport to="body">
     <UiConfirmDialog
       v-if="discardAsk"
       :title="t('Discard changes?', '¿Descartar los cambios?')"
@@ -876,5 +855,5 @@ const fieldId = useId()
     >
       <p class="text-[14px] leading-relaxed text-ink-500">{{ t('Your changes will be lost.', 'Tus cambios se perderán.') }}</p>
     </UiConfirmDialog>
-  </div>
+  </Teleport>
 </template>

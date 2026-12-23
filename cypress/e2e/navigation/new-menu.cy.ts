@@ -84,7 +84,7 @@ describe('+ (create)', () => {
       cy.get('#first-name').type('Ximena')
       cy.get('#last-name').type('Desdemenú')
       cy.get('input[type="tel"]').type('600123456')
-      cy.contains('button', 'Add patient').click()
+      cy.get('[data-cy=add-patient-save]').click()
       cy.location('pathname', { timeout: 15000 }).should('match', /^\/patients\/[0-9a-f-]+$/)
       cy.contains('Ximena Desdemenú').should('be.visible')
     })

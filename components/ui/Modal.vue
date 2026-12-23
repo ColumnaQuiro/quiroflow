@@ -32,13 +32,15 @@ const props = withDefaults(
     dismissible?: boolean
     /** Something is saving: nothing closes it until it is done. */
     busy?: boolean
+    /** A click on the backdrop does nothing: a form with something typed in it. Escape and the cross still ask. */
+    keepOnBackdrop?: boolean
     /** top: opens near the top on a desktop, for a tall form that grows. */
     align?: 'center' | 'top'
     /** No side padding around the body, for a list that runs edge to edge. */
     flush?: boolean
     cy?: string
   }>(),
-  { size: 'md', dismissible: true, busy: false, align: 'center', flush: false, cy: undefined },
+  { size: 'md', dismissible: true, busy: false, keepOnBackdrop: false, align: 'center', flush: false, cy: undefined },
 )
 // Attributes (data-cy, data-test, class) land on the panel, not on the
 // Teleport, which cannot carry them.
@@ -54,6 +56,9 @@ const canClose = computed(() => props.dismissible && !props.busy)
 function close() {
   if (canClose.value) emit('close')
 }
+function onBackdrop() {
+  if (!props.keepOnBackdrop) close()
+}
 useFocusTrap(panel, close)
 useOverlayScrollLock()
 onMounted(() => growFromPress(panel.value))
@@ -64,7 +69,7 @@ onMounted(() => growFromPress(panel.value))
     <div
       class="fixed inset-0 z-50 flex justify-center bg-scrim/40 sm:p-6"
       :class="props.align === 'top' ? 'items-end sm:items-start sm:pt-[8vh]' : 'items-end sm:items-center'"
-      v-backdrop-close="close"
+      v-backdrop-close="onBackdrop"
     >
       <Transition appear enter-from-class="translate-y-2 opacity-0 sm:translate-y-0 sm:scale-[.96]" enter-active-class="transition duration-150 ease-out">
         <div

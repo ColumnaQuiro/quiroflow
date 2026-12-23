@@ -37,9 +37,11 @@ const MIGRATED = [
   'components/calendar',
   'components/growth',
   'components/patients',
-  'components/settings/SidePanel.vue',
+  'components/settings',
+  'components/subscription',
   'pages/calendar.vue',
   'pages/growth',
+  'pages/settings',
 ]
 
 const OVERLAY = /\bfixed\s+inset-0\b/

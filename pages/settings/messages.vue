@@ -430,7 +430,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
       @edit="editing = $event"
       @retry="loadTemplates"
     />
-    <SettingsWhatsAppDefaultDraft v-if="drafting" :template="drafting" mode="send" @close="drafting = null" @sent="draftSent" @saved="drafting = null" />
+    <SettingsWhatsAppDefaultDraft v-if="drafting" :template="drafting" @close="drafting = null" @sent="draftSent" />
     <SettingsWhatsAppTemplateDialog v-if="creating" @close="creating = false" @created="created" />
     <SettingsWhatsAppTemplateDialog v-if="editing" :template="editing" @close="editing = null" @edited="edited" />
     <UiConfirmDialog

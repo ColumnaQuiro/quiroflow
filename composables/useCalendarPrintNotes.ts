@@ -3,21 +3,22 @@
 // of everyone on one sheet without. The toolbar turns it on and
 // PrintCalendarSheets reads it.
 //
-// Off until someone turns it on: a note can say things about a patient that
-// not every clinic wants on paper. Remembered per device, like the months.
+// On until someone turns it off, as the day's sheets always carry the notes:
+// it began off, and a clinic that wanted them had to find the switch on every
+// computer. Remembered per device, like the months.
 const PRINT_NOTES_KEY = 'quiroflow-calendar-print-week-notes'
 
 export function useCalendarPrintNotes() {
-  const state = useState<boolean>('calendar-print-week-notes', () => false)
+  const state = useState<boolean>('calendar-print-week-notes', () => true)
   const loaded = useState<boolean>('calendar-print-week-notes-loaded', () => false)
   // After mount, as useCalendarMonths does: the server renders the default.
   onMounted(() => {
     if (loaded.value) return
     loaded.value = true
     try {
-      state.value = localStorage.getItem(PRINT_NOTES_KEY) === '1'
+      state.value = localStorage.getItem(PRINT_NOTES_KEY) !== '0'
     } catch {
-      // Storage blocked: it starts off.
+      // Storage blocked: it starts on.
     }
   })
   const weekNotes = computed({

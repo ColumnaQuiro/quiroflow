@@ -119,16 +119,8 @@ type EditableButton = TemplateButton & { id: number }
 let nextId = 0
 const buttons = ref<EditableButton[]>((start?.buttons ?? []).map((b) => ({ ...b, id: nextId++ })))
 
-const supabase = useSupabaseClient()
-const forms = ref<{ id: string; title: string }[]>([])
-const formsLoaded = ref(false)
-onMounted(async () => {
-  // Originals only: a legacy translation row is sent through its original,
-  // in the patient's language.
-  const { data } = await supabase.from('doc_templates').select('id, title').is('translation_of', null).order('title')
-  forms.value = (data ?? []) as { id: string; title: string }[]
-  formsLoaded.value = true
-})
+const { forms, loaded: formsLoaded, failed: formsFailed, load: loadForms } = useSendableForms()
+onMounted(loadForms)
 
 const BUTTON_KINDS: { kind: TemplateButtonKind; en: string; es: string; icon: string }[] = [
   { kind: 'quick_reply', en: 'Quick reply', es: 'Respuesta rápida', icon: '↩' },
@@ -254,6 +246,9 @@ const draft = computed<TemplateDraft>(() => ({
   footer: footer.value,
   buttons: buttons.value.map(({ id: _id, ...b }) => b as TemplateButton),
 }))
+// Something typed: a click outside no longer closes it (Escape and the cross still do).
+const asOpened = JSON.stringify(draft.value)
+const dirty = computed(() => !!file.value || JSON.stringify(draft.value) !== asOpened)
 const problems = computed(() => {
   const list = templateDraftProblems(draft.value, { editing: editing.value })
   const fileProblem = !file.value && keptFile.value ? null : headerFileProblem(header.value, file.value ? { type: file.value.type, size: file.value.size } : null)
@@ -351,13 +346,7 @@ async function submit() {
   }
 }
 
-const panel = ref<HTMLElement | null>(null)
-useFocusTrap(
-  panel,
-  () => emit('close'),
-  () => !confirmingSend.value,
-)
-const titleId = `tpl-${Math.random().toString(36).slice(2, 9)}`
+const fieldId = useId()
 // The body's box draws its border around the toolbar too, so the textarea has none of its own.
 const BODY_TEXTAREA = 'block w-full min-w-0 resize-y rounded-b-ctl border-0 bg-transparent px-2.5 py-2 text-[13px] font-normal leading-relaxed text-ink-900 focus:outline-none'
 const COUNTER = 'self-end text-[12px] tabular-nums'
@@ -373,341 +362,343 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 p-4 sm:items-center" v-backdrop-close="() => emit('close')">
-    <div
-      ref="panel"
-      role="dialog"
-      aria-modal="true"
-      :aria-labelledby="titleId"
-      data-cy="template-dialog"
-      class="flex max-h-full w-full max-w-[920px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-popover"
-    >
-      <div class="flex items-start gap-3 border-b border-line-row px-6 pb-4 pt-5">
-        <div class="flex-1">
-          <h2 :id="titleId" class="text-[18px] font-semibold text-ink-900">{{ editing ? t('Edit WhatsApp template', 'Editar plantilla de WhatsApp') : t('New WhatsApp template', 'Nueva plantilla de WhatsApp') }}</h2>
-          <p class="mt-1 text-[13px] leading-snug text-ink-muted">
-            <template v-if="categoryLocked">{{ t(APPROVED_EDIT_LIMIT.en, APPROVED_EDIT_LIMIT.es) }}</template>
-            <template v-else-if="editing">{{ t('Meta reviews the change before it can be sent. It usually takes a few minutes, sometimes up to 24 hours.', 'Meta revisa el cambio antes de que se pueda enviar. Suele tardar unos minutos, a veces hasta 24 horas.') }}</template>
-            <template v-else>{{ t('Meta reviews every template before it can be sent. It usually takes a few minutes, sometimes up to 24 hours.', 'Meta revisa cada plantilla antes de que se pueda enviar. Suele tardar unos minutos, a veces hasta 24 horas.') }}</template>
-          </p>
-        </div>
-        <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Close', 'Cerrar')" @click="emit('close')"><UiCloseIcon /></button>
-      </div>
+  <UiModal
+    :title="editing ? t('Edit WhatsApp template', 'Editar plantilla de WhatsApp') : t('New WhatsApp template', 'Nueva plantilla de WhatsApp')"
+    size="xl"
+    flush
+    cy="template-dialog"
+    :busy="busy"
+    :keep-on-backdrop="dirty"
+    @close="emit('close')"
+  >
+    <p class="-mt-2 border-b border-line-row px-6 pb-4 text-[13px] leading-snug text-ink-muted">
+      <template v-if="categoryLocked">{{ t(APPROVED_EDIT_LIMIT.en, APPROVED_EDIT_LIMIT.es) }}</template>
+      <template v-else-if="editing">{{ t('Meta reviews the change before it can be sent. It usually takes a few minutes, sometimes up to 24 hours.', 'Meta revisa el cambio antes de que se pueda enviar. Suele tardar unos minutos, a veces hasta 24 horas.') }}</template>
+      <template v-else>{{ t('Meta reviews every template before it can be sent. It usually takes a few minutes, sometimes up to 24 hours.', 'Meta revisa cada plantilla antes de que se pueda enviar. Suele tardar unos minutos, a veces hasta 24 horas.') }}</template>
+    </p>
 
-      <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[1fr_300px]">
-        <div class="flex min-w-0 flex-col gap-4 px-6 py-5">
-          <!-- An edit cannot rename it or change its language at Meta, so they are shown, not offered. -->
-          <div v-if="editing" class="flex flex-col gap-1" data-cy="template-fixed">
-            <span :class="SECTION">{{ t('Template', 'Plantilla') }}</span>
-            <span class="text-[14px] text-ink-900"><span class="tabular-nums" data-cy="template-name">{{ name }}</span> <span class="text-ink-muted">· {{ language }}</span></span>
-            <span :class="HINT">{{ t('Meta does not let a template change its name or language. For another language, create it again.', 'Meta no deja cambiar el nombre ni el idioma de una plantilla. Para otro idioma, créala de nuevo.') }}</span>
-            <div v-if="usesDuringReview.length" class="mt-2 flex flex-col gap-1 rounded-ctl bg-warning-bg px-3 py-2.5 text-[13px] leading-snug text-warning-text" data-cy="template-edit-uses">
-              <strong>{{ t('Until Meta approves the change, these messages may not be sent:', 'Hasta que Meta apruebe el cambio, puede que estos mensajes no se envíen:') }}</strong>
-              <span v-for="u in usesDuringReview" :key="u.en">· {{ t(u.en, u.es) }}</span>
-              <span>{{ t('Meta usually answers within minutes, sometimes up to 24 hours.', 'Meta suele responder en unos minutos, a veces hasta 24 horas.') }}</span>
-            </div>
+    <div class="grid grid-cols-1 md:grid-cols-[1fr_300px]">
+      <div class="flex min-w-0 flex-col gap-4 px-6 py-5">
+        <!-- An edit cannot rename it or change its language at Meta, so they are shown, not offered. -->
+        <div v-if="editing" class="flex flex-col gap-1" data-cy="template-fixed">
+          <span :class="SECTION">{{ t('Template', 'Plantilla') }}</span>
+          <span class="text-[14px] text-ink-900"><span class="tabular-nums" data-cy="template-name">{{ name }}</span> <span class="text-ink-muted">· {{ language }}</span></span>
+          <span :class="HINT">{{ t('Meta does not let a template change its name or language. For another language, create it again.', 'Meta no deja cambiar el nombre ni el idioma de una plantilla. Para otro idioma, créala de nuevo.') }}</span>
+          <div v-if="usesDuringReview.length" class="mt-2 flex flex-col gap-1 rounded-ctl bg-warning-bg px-3 py-2.5 text-[13px] leading-snug text-warning-text" data-cy="template-edit-uses">
+            <strong>{{ t('Until Meta approves the change, these messages may not be sent:', 'Hasta que Meta apruebe el cambio, puede que estos mensajes no se envíen:') }}</strong>
+            <span v-for="u in usesDuringReview" :key="u.en">· {{ t(u.en, u.es) }}</span>
+            <span>{{ t('Meta usually answers within minutes, sometimes up to 24 hours.', 'Meta suele responder en unos minutos, a veces hasta 24 horas.') }}</span>
           </div>
-          <label v-else :class="LABEL">
-            {{ t('Name', 'Nombre') }}
-            <input v-model="title" :class="FIELD" :placeholder="t('Post-adjustment guide', 'Guía después del ajuste')" data-cy="template-title" />
-            <span v-if="name" :class="HINT">{{ t('Saved at Meta as', 'Se guarda en Meta como') }} <span class="tabular-nums text-ink-700" data-cy="template-name">{{ name }}</span></span>
+        </div>
+        <label v-else :class="LABEL">
+          {{ t('Name', 'Nombre') }}
+          <input v-model="title" :class="FIELD" :placeholder="t('Post-adjustment guide', 'Guía después del ajuste')" data-cy="template-title" />
+          <span v-if="name" :class="HINT">{{ t('Saved at Meta as', 'Se guarda en Meta como') }} <span class="tabular-nums text-ink-700" data-cy="template-name">{{ name }}</span></span>
+        </label>
+
+        <div class="grid grid-cols-1 gap-4" :class="editing ? '' : 'sm:grid-cols-2'">
+          <label v-if="!editing" :class="LABEL">
+            {{ t('Language', 'Idioma') }}
+            <select v-model="language" :class="FIELD" data-cy="template-language">
+              <option v-for="l in TEMPLATE_LANGUAGES" :key="l.code" :value="l.code">{{ t(l.label.en, l.label.es) }}</option>
+            </select>
           </label>
-
-          <div class="grid grid-cols-1 gap-4" :class="editing ? '' : 'sm:grid-cols-2'">
-            <label v-if="!editing" :class="LABEL">
-              {{ t('Language', 'Idioma') }}
-              <select v-model="language" :class="FIELD" data-cy="template-language">
-                <option v-for="l in TEMPLATE_LANGUAGES" :key="l.code" :value="l.code">{{ t(l.label.en, l.label.es) }}</option>
-              </select>
-            </label>
-            <div :class="LABEL">
-              <span id="tpl-category">{{ t('Category', 'Categoría') }}</span>
-              <div :class="SEGMENT_WRAP" v-glide role="radiogroup" aria-labelledby="tpl-category">
-                <button type="button" role="radio" :aria-checked="category === 'UTILITY'" :disabled="categoryLocked && category !== 'UTILITY'" :class="segmentBtn(category === 'UTILITY')" data-cy="template-category-utility" @click="category = 'UTILITY'">{{ t('Service', 'Servicio') }}</button>
-                <button type="button" role="radio" :aria-checked="category === 'MARKETING'" :disabled="categoryLocked && category !== 'MARKETING'" :class="segmentBtn(category === 'MARKETING')" data-cy="template-category-marketing" @click="category = 'MARKETING'">{{ t('Marketing', 'Marketing') }}</button>
-              </div>
-            </div>
-          </div>
-          <p v-if="categoryLocked" :class="HINT" class="-mt-2" data-cy="template-category-locked">
-            {{ t('Meta keeps the category of an approved template. For the other one, create it again.', 'Meta no deja cambiar la categoría de una plantilla aprobada. Para la otra, créala de nuevo.') }}
-          </p>
-          <p v-else :class="HINT" class="-mt-2">
-            {{ category === 'UTILITY'
-              ? t('About their care or their appointment: a guide, instructions, a follow-up. The cheaper kind. If Meta finds it promotional, it moves it to Marketing.', 'Sobre su tratamiento o su cita: una guía, unas instrucciones, un seguimiento. Es la más barata. Si Meta la ve promocional, la pasa a Marketing.')
-              : t('Offers, promotions, bringing people back. Costs more, and should only go to people who accepted marketing messages.', 'Ofertas, promociones, captación. Cuesta más, y solo debe ir a quien aceptó mensajes comerciales.') }}
-          </p>
-
-          <!-- At the top -->
-          <div class="flex flex-col gap-1.5">
-            <span id="tpl-header" :class="SECTION">{{ t('At the top', 'Arriba del mensaje') }}</span>
-            <div :class="SEGMENT_WRAP" v-glide role="radiogroup" aria-labelledby="tpl-header" class="flex-wrap self-start">
-              <button v-for="c in HEADER_CHOICES" :key="c.kind" type="button" role="radio" :aria-checked="header === c.kind" :class="segmentBtn(header === c.kind)" :data-cy="`template-header-${c.kind}`" @click="chooseHeader(c.kind)">{{ t(c.en, c.es) }}</button>
-            </div>
-
-            <template v-if="isMediaHeader(header)">
-              <input
-                :key="header"
-                type="file"
-                :accept="HEADER_FILES[header].accept"
-                class="block w-full text-[12.5px] text-ink-muted file:mr-2 file:rounded-ctl file:border-0 file:bg-chip-bg file:px-2.5 file:py-1.5 file:text-[12.5px] file:text-ink-700"
-                data-cy="template-file"
-                @change="onFile"
-              />
-              <span v-if="keptFile && !file" :class="HINT" data-cy="template-kept-file">
-                {{ t(`Keeps ${keptFile.filename}. Choose another file only to replace it: your automations then send the new one.`, `Mantiene ${keptFile.filename}. Elige otro archivo solo para cambiarlo: tus automatizaciones enviarán el nuevo.`) }}
-              </span>
-              <span v-else-if="editing && !file" :class="HINT">{{ t('Meta needs the file again to review the change.', 'Meta necesita el archivo otra vez para revisar el cambio.') }}</span>
-              <span v-else :class="HINT">{{ t('Meta reviews the template with this file, and every send attaches it unless a step attaches a different one.', 'Meta revisa la plantilla con este archivo, y cada envío lo adjunta salvo que un paso adjunte otro.') }}</span>
-            </template>
-
-            <div v-else-if="header === 'text'" class="flex flex-col gap-2" data-cy="template-heading">
-              <input v-model="headerText" :class="FIELD" :placeholder="t('Your appointment is confirmed', 'Tu cita está confirmada')" :aria-label="t('Heading', 'Título')" data-cy="template-heading-text" />
-              <div class="-mt-1 flex items-center gap-3">
-                <button v-if="!headerHasSlot" type="button" :class="LINK_BTN" data-cy="template-heading-add-variable" @click="insertHeaderVariable">+ {{ t('Insert a variable', 'Insertar una variable') }}</button>
-                <span class="ml-auto" :class="[COUNTER, headerText.trim().length > HEADER_TEXT_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ headerText.trim().length }}/{{ HEADER_TEXT_MAX }}</span>
-              </div>
-              <div v-if="headerHasSlot" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <label :class="LABEL">
-                  {{ t('Example for Meta', 'Ejemplo para Meta') }}
-                  <input v-model="headerExample" :class="FIELD" data-cy="template-heading-example" />
-                </label>
-                <label :class="LABEL">
-                  {{ t('Each send puts', 'En cada envío va') }}
-                  <select v-model="headerSourceKind" :class="FIELD" data-cy="template-heading-source">
-                    <option value="first_name">{{ t('Their first name', 'Su nombre') }}</option>
-                    <option value="text">{{ t('A fixed text', 'Un texto fijo') }}</option>
-                  </select>
-                </label>
-                <input v-if="headerSourceKind === 'text'" v-model="headerSourceText" :class="FIELD" class="sm:col-span-2" :aria-label="t('Fixed text', 'Texto fijo')" data-cy="template-heading-source-text" />
-              </div>
-            </div>
-
-            <div v-else-if="header === 'location'" class="flex flex-col gap-2" data-cy="template-location">
-              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <label :class="LABEL">
-                  {{ t('Place name', 'Nombre del sitio') }}
-                  <input v-model="location.name" :class="FIELD" data-cy="template-location-name" />
-                </label>
-                <label :class="LABEL">
-                  {{ t('Address', 'Dirección') }}
-                  <input v-model="location.address" :class="FIELD" data-cy="template-location-address" />
-                </label>
-                <label :class="LABEL">
-                  {{ t('Latitude', 'Latitud') }}
-                  <input :value="location.latitude" inputmode="decimal" :class="FIELD" placeholder="40.4168" data-cy="template-location-latitude" @input="onCoordinates('latitude', ($event.target as HTMLInputElement).value)" />
-                </label>
-                <label :class="LABEL">
-                  {{ t('Longitude', 'Longitud') }}
-                  <input :value="location.longitude" inputmode="decimal" :class="FIELD" placeholder="-3.7038" data-cy="template-location-longitude" @input="onCoordinates('longitude', ($event.target as HTMLInputElement).value)" />
-                </label>
-              </div>
-              <span :class="HINT">{{ t('WhatsApp shows it as a map that opens in their maps app. In Google Maps, right-click the place to copy both numbers, and paste them in either box.', 'WhatsApp lo muestra como un mapa que se abre en su app de mapas. En Google Maps, haz clic derecho en el sitio para copiar los dos números y pégalos en cualquiera de las casillas.') }}</span>
-            </div>
-          </div>
-
           <div :class="LABEL">
-            <label :for="`${titleId}-body`">{{ t('Message', 'Mensaje') }}</label>
-            <!-- Bold, italic, lists, emoji: what WhatsApp draws from the markers in the text. -->
-            <div class="rounded-ctl border border-line-control bg-surface focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
-              <SettingsWhatsAppFormatToolbar v-model="body" :field="bodyField" class="border-b border-line-row px-1 py-1" />
-              <textarea :id="`${titleId}-body`" ref="bodyField" v-model="body" rows="6" :class="BODY_TEXTAREA" :placeholder="placeholder" data-cy="template-body" />
-            </div>
-          </div>
-          <div class="-mt-2 flex items-center gap-3">
-            <button type="button" :class="LINK_BTN" data-cy="template-add-variable" @click="insertVariable">+ {{ t('Insert a variable', 'Insertar una variable') }}</button>
-            <span class="ml-auto text-[12px] tabular-nums" :class="body.trim().length > BODY_MAX ? 'text-danger-text' : 'text-ink-faint'">{{ body.trim().length }}/{{ BODY_MAX }}</span>
-          </div>
-          <p :class="HINT" class="-mt-2">{{ t('A variable is what changes with each send, like the name. The automation chooses what fills it.', 'Una variable es lo que cambia en cada envío, como el nombre. La automatización elige con qué se rellena.') }}</p>
-
-          <div v-if="needed > 0" class="flex flex-col gap-2">
-            <span :class="SECTION">{{ t('Examples for Meta', 'Ejemplos para Meta') }}</span>
-            <div v-for="(_, i) in examples" :key="i" class="flex items-center gap-2" :data-cy="`template-example-${i + 1}`">
-              <span class="w-10 shrink-0 tabular-nums text-[12px] text-ink-muted" v-text="slot(i + 1)" />
-              <input v-model="examples[i]" :class="FIELD" :aria-label="t(`Example for variable ${i + 1}`, `Ejemplo para la variable ${i + 1}`)" />
-            </div>
-          </div>
-
-          <div :class="LABEL">
-            <label :for="`${titleId}-footer`">{{ t('Footer', 'Pie') }} <span class="font-normal text-ink-faint">{{ t('(optional)', '(opcional)') }}</span></label>
-            <!-- A footer takes emoji, but no formatting and no variables. -->
-            <div class="flex items-center gap-1">
-              <input :id="`${titleId}-footer`" ref="footerField" v-model="footer" :class="FIELD" :placeholder="t('Your clinic', 'Tu clínica')" data-cy="template-footer" />
-              <SettingsWhatsAppFormatToolbar v-model="footer" :field="footerField" :formatting="false" />
-            </div>
-          </div>
-          <span class="-mt-3" :class="[COUNTER, footer.trim().length > FOOTER_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ footer.trim().length }}/{{ FOOTER_MAX }}</span>
-
-          <!-- Buttons -->
-          <div class="flex flex-col gap-2">
-            <div class="flex items-baseline gap-2">
-              <span :class="SECTION">{{ t('Buttons', 'Botones') }}</span>
-              <span class="ml-auto text-[12px] tabular-nums text-ink-faint" data-cy="template-button-count">{{ buttons.length }}/{{ BUTTONS_MAX }}</span>
-            </div>
-            <p v-if="!buttons.length" :class="HINT" data-cy="template-buttons-empty">{{ t('No buttons. Add one below: up to 10, two of them links and one a call.', 'Sin botones. Añade uno abajo: hasta 10, dos de ellos enlaces y uno de llamada.') }}</p>
-
-            <div
-              v-for="(b, i) in buttons"
-              :key="b.id"
-              class="flex flex-col gap-2 rounded-card border border-line bg-surface-subtle px-3 py-2.5"
-              :data-cy="`template-button-${i}`"
-              :data-kind="b.kind"
-            >
-              <div class="flex items-center gap-2">
-                <span class="text-[12.5px] font-normal text-ink-700"><span aria-hidden="true">{{ kindOf(b.kind).icon }}</span> {{ kindLabel(b.kind) }}</span>
-                <div class="ml-auto flex items-center gap-0.5">
-                  <button type="button" :class="ICON_BTN" :disabled="i === 0" :aria-label="t('Move up', 'Subir')" @click="moveButton(i, -1)">↑</button>
-                  <button type="button" :class="ICON_BTN" :disabled="i === buttons.length - 1" :aria-label="t('Move down', 'Bajar')" @click="moveButton(i, 1)">↓</button>
-                  <button type="button" :class="ICON_BTN" :aria-label="t('Remove the button', 'Quitar el botón')" data-cy="template-button-remove" @click="removeButton(b.id)">✕</button>
-                </div>
-              </div>
-
-              <template v-if="b.kind !== 'copy_code'">
-                <label :class="LABEL">
-                  {{ t('Button text', 'Texto del botón') }}
-                  <input v-model="b.text" :class="FIELD" data-cy="template-button-text" />
-                </label>
-                <span class="-mt-1" :class="[COUNTER, b.text.trim().length > BUTTON_TEXT_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ b.text.trim().length }}/{{ BUTTON_TEXT_MAX }}</span>
-              </template>
-
-              <span v-if="b.kind === 'quick_reply'" :class="HINT">{{ t('A tap answers with this text, and the reply lands in the Inbox like any other.', 'Al tocarlo responde con este texto, y la respuesta llega al Inbox como cualquier otra.') }}</span>
-
-              <template v-else-if="b.kind === 'url'">
-                <label :class="LABEL">
-                  {{ t('Link', 'Enlace') }}
-                  <input v-model="b.url" type="url" inputmode="url" :class="FIELD" placeholder="https://" data-cy="template-button-url" />
-                </label>
-                <div :class="SEGMENT_WRAP" v-glide role="radiogroup" :aria-label="t('Link', 'Enlace')" class="flex-wrap self-start">
-                  <button type="button" role="radio" :aria-checked="!b.dynamic" :class="segmentBtn(!b.dynamic)" data-cy="template-button-static" @click="b.dynamic = false">{{ t('Always the same', 'Siempre el mismo') }}</button>
-                  <button type="button" role="radio" :aria-checked="!!b.dynamic" :class="segmentBtn(!!b.dynamic)" data-cy="template-button-dynamic" @click="b.dynamic = true">{{ t('Changes with each send', 'Cambia en cada envío') }}</button>
-                </div>
-                <template v-if="b.dynamic">
-                  <span :class="HINT">{{ t('Each send adds something to the end of the link. Meta reviews it with the example.', 'Cada envío añade algo al final del enlace. Meta lo revisa con el ejemplo.') }}</span>
-                  <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <label :class="LABEL">
-                      {{ t('At the end goes', 'Al final va') }}
-                      <select :value="sourceKind(b.suffix)" :class="FIELD" data-cy="template-button-suffix" @change="setSuffixKind(b, ($event.target as HTMLSelectElement).value)">
-                        <option value="phone">{{ t('Their phone number', 'Su teléfono') }}</option>
-                        <option value="first_name">{{ t('Their first name', 'Su nombre') }}</option>
-                        <option value="text">{{ t('A fixed text', 'Un texto fijo') }}</option>
-                      </select>
-                    </label>
-                    <label :class="LABEL">
-                      {{ t('Example for Meta', 'Ejemplo para Meta') }}
-                      <input v-model="b.example" :class="FIELD" placeholder="34600000000" data-cy="template-button-example" />
-                    </label>
-                    <input
-                      v-if="b.suffix?.source === 'text'"
-                      :value="b.suffix.text"
-                      :class="FIELD"
-                      class="sm:col-span-2"
-                      :aria-label="t('Fixed text', 'Texto fijo')"
-                      data-cy="template-button-suffix-text"
-                      @input="setSuffixText(b, ($event.target as HTMLInputElement).value)"
-                    />
-                  </div>
-                  <span class="break-all font-mono text-[11.5px] text-ink-muted" data-cy="template-button-url-preview">{{ b.url.trim() }}<span class="text-brand-text">{{ b.example?.trim() || slot(1) }}</span></span>
-                </template>
-              </template>
-
-              <label v-else-if="b.kind === 'phone'" :class="LABEL">
-                {{ t('Phone number', 'Teléfono') }}
-                <input v-model="b.phone" type="tel" inputmode="tel" :class="FIELD" placeholder="+34 600 000 000" data-cy="template-button-phone" />
-              </label>
-
-              <template v-else-if="b.kind === 'copy_code'">
-                <label :class="LABEL">
-                  {{ t('Code it copies', 'Código que copia') }}
-                  <input v-model="b.code" :class="FIELD" placeholder="BIENVENIDA10" data-cy="template-button-code" />
-                </label>
-                <span class="-mt-1" :class="[COUNTER, b.code.trim().length > COPY_CODE_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ b.code.trim().length }}/{{ COPY_CODE_MAX }}</span>
-                <span :class="HINT">{{ t('WhatsApp labels the button itself ("Copy code"). Meta reviews it with this code, and every send copies this one.', 'WhatsApp pone el texto del botón («Copiar código»). Meta la revisa con este código, y cada envío copia este.') }}</span>
-              </template>
-
-              <template v-else-if="b.kind === 'form'">
-                <label :class="LABEL">
-                  {{ t('Form', 'Formulario') }}
-                  <select v-model="b.docTemplateId" :class="FIELD" data-cy="template-button-form-select">
-                    <option value="" disabled>{{ t('Choose a form…', 'Elige un formulario…') }}</option>
-                    <option v-for="f in forms" :key="f.id" :value="f.id">{{ f.title }}</option>
-                  </select>
-                </label>
-                <span v-if="formsLoaded && !forms.length" :class="HINT" class="text-warning-text">{{ t('This clinic has no forms yet. Create one in Settings > Forms first.', 'Esta clínica aún no tiene formularios. Crea uno antes en Ajustes > Formularios.') }}</span>
-                <span v-else-if="editing && !b.docTemplateId" :class="HINT" class="text-warning-text" data-cy="template-button-form-unknown">{{ t('QuiroFlow does not know which form this button opens. Choose it.', 'QuiroFlow no sabe qué formulario abre este botón. Elígelo.') }}</span>
-                <span :class="HINT">{{ t('Each send creates the patient\'s own copy of the form and the button opens it. It can only be sent to patients, not to leads.', 'Cada envío crea la copia del formulario para ese paciente y el botón la abre. Solo se puede enviar a pacientes, no a leads.') }}</span>
-              </template>
-            </div>
-
-            <div class="flex flex-wrap gap-1.5" data-cy="template-add-buttons">
-              <button
-                v-for="k in BUTTON_KINDS"
-                :key="k.kind"
-                type="button"
-                class="rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"
-                :disabled="!canAdd(k.kind)"
-                :data-cy="`template-add-button-${k.kind}`"
-                @click="addButton(k.kind)"
-              >
-                + {{ t(k.en, k.es) }}
-              </button>
+            <span id="tpl-category">{{ t('Category', 'Categoría') }}</span>
+            <div :class="SEGMENT_WRAP" v-glide role="radiogroup" aria-labelledby="tpl-category">
+              <button type="button" role="radio" :aria-checked="category === 'UTILITY'" :disabled="categoryLocked && category !== 'UTILITY'" :class="segmentBtn(category === 'UTILITY')" data-cy="template-category-utility" @click="category = 'UTILITY'">{{ t('Service', 'Servicio') }}</button>
+              <button type="button" role="radio" :aria-checked="category === 'MARKETING'" :disabled="categoryLocked && category !== 'MARKETING'" :class="segmentBtn(category === 'MARKETING')" data-cy="template-category-marketing" @click="category = 'MARKETING'">{{ t('Marketing', 'Marketing') }}</button>
             </div>
           </div>
         </div>
+        <p v-if="categoryLocked" :class="HINT" class="-mt-2" data-cy="template-category-locked">
+          {{ t('Meta keeps the category of an approved template. For the other one, create it again.', 'Meta no deja cambiar la categoría de una plantilla aprobada. Para la otra, créala de nuevo.') }}
+        </p>
+        <p v-else :class="HINT" class="-mt-2">
+          {{ category === 'UTILITY'
+            ? t('About their care or their appointment: a guide, instructions, a follow-up. The cheaper kind. If Meta finds it promotional, it moves it to Marketing.', 'Sobre su tratamiento o su cita: una guía, unas instrucciones, un seguimiento. Es la más barata. Si Meta la ve promocional, la pasa a Marketing.')
+            : t('Offers, promotions, bringing people back. Costs more, and should only go to people who accepted marketing messages.', 'Ofertas, promociones, captación. Cuesta más, y solo debe ir a quien aceptó mensajes comerciales.') }}
+        </p>
 
-        <!-- What the patient sees, beside what the clinic writes. -->
-        <div class="border-line-row bg-surface-subtle px-5 py-5 max-md:border-t md:border-l">
-          <div class="flex flex-col gap-1 md:sticky md:top-0">
-            <span :class="SECTION" class="mb-1">{{ t('Preview', 'Vista previa') }}</span>
-            <div class="flex flex-col gap-1.5 rounded-card rounded-tl-[3px] border border-success-border bg-success-bg p-2 text-[13px] leading-relaxed text-ink-900" data-cy="template-preview">
-              <div v-if="isMediaHeader(header)" class="flex items-center gap-2 rounded-ctl bg-surface px-2.5 py-2 text-[12.5px] text-ink-700" data-cy="template-preview-header">
-                <span class="rounded-ctlSm bg-chip-bg px-1.5 py-0.5 text-[11px] font-semibold text-ink-500">{{ fileLabel }}</span>
-                <span class="min-w-0 truncate">{{ file?.name ?? keptFile?.filename ?? t('Your file', 'Tu archivo') }}</span>
-              </div>
-              <div v-else-if="header === 'location'" class="flex flex-col overflow-hidden rounded-ctl bg-surface text-[12.5px]" data-cy="template-preview-header">
-                <div class="flex h-20 items-center justify-center bg-chip-bg text-[22px]" aria-hidden="true">📍</div>
-                <div class="px-2.5 py-1.5">
-                  <p class="font-normal text-ink-900">{{ location.name.trim() || t('Place name', 'Nombre del sitio') }}</p>
-                  <p class="text-ink-muted">{{ location.address.trim() }}</p>
-                </div>
-              </div>
-              <p v-else-if="header === 'text'" class="px-1 font-semibold" :class="headerText.trim() ? '' : 'text-ink-faint'" data-cy="template-preview-header">{{ previewHeading || t('Heading', 'Título') }}</p>
-              <SettingsWhatsAppFormattedText :text="previewBody" class="px-1" :class="body.trim() ? '' : 'text-ink-faint'" data-cy="template-preview-body" />
-              <p v-if="footer.trim()" class="px-1 text-[12px] text-ink-muted">{{ footer.trim() }}</p>
+        <!-- At the top -->
+        <div class="flex flex-col gap-1.5">
+          <span id="tpl-header" :class="SECTION">{{ t('At the top', 'Arriba del mensaje') }}</span>
+          <div :class="SEGMENT_WRAP" v-glide role="radiogroup" aria-labelledby="tpl-header" class="flex-wrap self-start">
+            <button v-for="c in HEADER_CHOICES" :key="c.kind" type="button" role="radio" :aria-checked="header === c.kind" :class="segmentBtn(header === c.kind)" :data-cy="`template-header-${c.kind}`" @click="chooseHeader(c.kind)">{{ t(c.en, c.es) }}</button>
+          </div>
+
+          <template v-if="isMediaHeader(header)">
+            <input
+              :key="header"
+              type="file"
+              :accept="HEADER_FILES[header].accept"
+              class="block w-full text-[12.5px] text-ink-muted file:mr-2 file:rounded-ctl file:border-0 file:bg-chip-bg file:px-2.5 file:py-1.5 file:text-[12.5px] file:text-ink-700"
+              data-cy="template-file"
+              @change="onFile"
+            />
+            <span v-if="keptFile && !file" :class="HINT" data-cy="template-kept-file">
+              {{ t(`Keeps ${keptFile.filename}. Choose another file only to replace it: your automations then send the new one.`, `Mantiene ${keptFile.filename}. Elige otro archivo solo para cambiarlo: tus automatizaciones enviarán el nuevo.`) }}
+            </span>
+            <span v-else-if="editing && !file" :class="HINT">{{ t('Meta needs the file again to review the change.', 'Meta necesita el archivo otra vez para revisar el cambio.') }}</span>
+            <span v-else :class="HINT">{{ t('Meta reviews the template with this file, and every send attaches it unless a step attaches a different one.', 'Meta revisa la plantilla con este archivo, y cada envío lo adjunta salvo que un paso adjunte otro.') }}</span>
+          </template>
+
+          <div v-else-if="header === 'text'" class="flex flex-col gap-2" data-cy="template-heading">
+            <input v-model="headerText" :class="FIELD" :placeholder="t('Your appointment is confirmed', 'Tu cita está confirmada')" :aria-label="t('Heading', 'Título')" data-cy="template-heading-text" />
+            <div class="-mt-1 flex items-center gap-3">
+              <button v-if="!headerHasSlot" type="button" :class="LINK_BTN" data-cy="template-heading-add-variable" @click="insertHeaderVariable">+ {{ t('Insert a variable', 'Insertar una variable') }}</button>
+              <span class="ml-auto" :class="[COUNTER, headerText.trim().length > HEADER_TEXT_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ headerText.trim().length }}/{{ HEADER_TEXT_MAX }}</span>
             </div>
-            <div
-              v-for="b in previewButtons"
-              :key="b.id"
-              class="flex items-center justify-center gap-1.5 rounded-card border border-success-border bg-success-bg px-2 py-2 text-[13px] font-normal text-brand-text"
-              data-cy="template-preview-button"
-            >
-              <span aria-hidden="true">{{ kindOf(b.kind).icon }}</span>{{ previewButtonText(b) }}
+            <div v-if="headerHasSlot" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label :class="LABEL">
+                {{ t('Example for Meta', 'Ejemplo para Meta') }}
+                <input v-model="headerExample" :class="FIELD" data-cy="template-heading-example" />
+              </label>
+              <label :class="LABEL">
+                {{ t('Each send puts', 'En cada envío va') }}
+                <select v-model="headerSourceKind" :class="FIELD" data-cy="template-heading-source">
+                  <option value="first_name">{{ t('Their first name', 'Su nombre') }}</option>
+                  <option value="text">{{ t('A fixed text', 'Un texto fijo') }}</option>
+                </select>
+              </label>
+              <input v-if="headerSourceKind === 'text'" v-model="headerSourceText" :class="FIELD" class="sm:col-span-2" :aria-label="t('Fixed text', 'Texto fijo')" data-cy="template-heading-source-text" />
             </div>
-            <template v-if="buttons.length > 3">
-              <div class="flex items-center justify-center gap-1.5 rounded-card border border-success-border bg-success-bg px-2 py-2 text-[13px] font-normal text-brand-text" data-cy="template-preview-all-options">
-                <span aria-hidden="true">☰</span>{{ t('See all options', 'Ver todas las opciones') }}
+          </div>
+
+          <div v-else-if="header === 'location'" class="flex flex-col gap-2" data-cy="template-location">
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label :class="LABEL">
+                {{ t('Place name', 'Nombre del sitio') }}
+                <input v-model="location.name" :class="FIELD" data-cy="template-location-name" />
+              </label>
+              <label :class="LABEL">
+                {{ t('Address', 'Dirección') }}
+                <input v-model="location.address" :class="FIELD" data-cy="template-location-address" />
+              </label>
+              <label :class="LABEL">
+                {{ t('Latitude', 'Latitud') }}
+                <input :value="location.latitude" inputmode="decimal" :class="FIELD" placeholder="40.4168" data-cy="template-location-latitude" @input="onCoordinates('latitude', ($event.target as HTMLInputElement).value)" />
+              </label>
+              <label :class="LABEL">
+                {{ t('Longitude', 'Longitud') }}
+                <input :value="location.longitude" inputmode="decimal" :class="FIELD" placeholder="-3.7038" data-cy="template-location-longitude" @input="onCoordinates('longitude', ($event.target as HTMLInputElement).value)" />
+              </label>
+            </div>
+            <span :class="HINT">{{ t('WhatsApp shows it as a map that opens in their maps app. In Google Maps, right-click the place to copy both numbers, and paste them in either box.', 'WhatsApp lo muestra como un mapa que se abre en su app de mapas. En Google Maps, haz clic derecho en el sitio para copiar los dos números y pégalos en cualquiera de las casillas.') }}</span>
+          </div>
+        </div>
+
+        <div :class="LABEL">
+          <label :for="`${fieldId}-body`">{{ t('Message', 'Mensaje') }}</label>
+          <!-- Bold, italic, lists, emoji: what WhatsApp draws from the markers in the text. -->
+          <div class="rounded-ctl border border-line-control bg-surface focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
+            <SettingsWhatsAppFormatToolbar v-model="body" :field="bodyField" class="border-b border-line-row px-1 py-1" />
+            <textarea :id="`${fieldId}-body`" ref="bodyField" v-model="body" rows="6" :class="BODY_TEXTAREA" :placeholder="placeholder" data-cy="template-body" />
+          </div>
+        </div>
+        <div class="-mt-2 flex items-center gap-3">
+          <button type="button" :class="LINK_BTN" data-cy="template-add-variable" @click="insertVariable">+ {{ t('Insert a variable', 'Insertar una variable') }}</button>
+          <span class="ml-auto text-[12px] tabular-nums" :class="body.trim().length > BODY_MAX ? 'text-danger-text' : 'text-ink-faint'">{{ body.trim().length }}/{{ BODY_MAX }}</span>
+        </div>
+        <p :class="HINT" class="-mt-2">{{ t('A variable is what changes with each send, like the name. The automation chooses what fills it.', 'Una variable es lo que cambia en cada envío, como el nombre. La automatización elige con qué se rellena.') }}</p>
+
+        <div v-if="needed > 0" class="flex flex-col gap-2">
+          <span :class="SECTION">{{ t('Examples for Meta', 'Ejemplos para Meta') }}</span>
+          <div v-for="(_, i) in examples" :key="i" class="flex items-center gap-2" :data-cy="`template-example-${i + 1}`">
+            <span class="w-10 shrink-0 tabular-nums text-[12px] text-ink-muted" v-text="slot(i + 1)" />
+            <input v-model="examples[i]" :class="FIELD" :aria-label="t(`Example for variable ${i + 1}`, `Ejemplo para la variable ${i + 1}`)" />
+          </div>
+        </div>
+
+        <div :class="LABEL">
+          <label :for="`${fieldId}-footer`">{{ t('Footer', 'Pie') }} <span class="font-normal text-ink-faint">{{ t('(optional)', '(opcional)') }}</span></label>
+          <!-- A footer takes emoji, but no formatting and no variables. -->
+          <div class="flex items-center gap-1">
+            <input :id="`${fieldId}-footer`" ref="footerField" v-model="footer" :class="FIELD" :placeholder="t('Your clinic', 'Tu clínica')" data-cy="template-footer" />
+            <SettingsWhatsAppFormatToolbar v-model="footer" :field="footerField" :formatting="false" />
+          </div>
+        </div>
+        <span class="-mt-3" :class="[COUNTER, footer.trim().length > FOOTER_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ footer.trim().length }}/{{ FOOTER_MAX }}</span>
+
+        <!-- Buttons -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-baseline gap-2">
+            <span :class="SECTION">{{ t('Buttons', 'Botones') }}</span>
+            <span class="ml-auto text-[12px] tabular-nums text-ink-faint" data-cy="template-button-count">{{ buttons.length }}/{{ BUTTONS_MAX }}</span>
+          </div>
+          <p v-if="!buttons.length" :class="HINT" data-cy="template-buttons-empty">{{ t('No buttons. Add one below: up to 10, two of them links and one a call.', 'Sin botones. Añade uno abajo: hasta 10, dos de ellos enlaces y uno de llamada.') }}</p>
+
+          <div
+            v-for="(b, i) in buttons"
+            :key="b.id"
+            class="flex flex-col gap-2 rounded-card border border-line bg-surface-subtle px-3 py-2.5"
+            :data-cy="`template-button-${i}`"
+            :data-kind="b.kind"
+          >
+            <div class="flex items-center gap-2">
+              <span class="text-[12.5px] font-normal text-ink-700"><span aria-hidden="true">{{ kindOf(b.kind).icon }}</span> {{ kindLabel(b.kind) }}</span>
+              <div class="ml-auto flex items-center gap-0.5">
+                <button type="button" :class="ICON_BTN" :disabled="i === 0" :aria-label="t('Move up', 'Subir')" @click="moveButton(i, -1)">↑</button>
+                <button type="button" :class="ICON_BTN" :disabled="i === buttons.length - 1" :aria-label="t('Move down', 'Bajar')" @click="moveButton(i, 1)">↓</button>
+                <button type="button" :class="ICON_BTN" :aria-label="t('Remove the button', 'Quitar el botón')" data-cy="template-button-remove" @click="removeButton(b.id)">✕</button>
               </div>
-              <span :class="HINT">{{ t('With more than three buttons, WhatsApp shows two and puts the rest behind “See all options”.', 'Con más de tres botones, WhatsApp muestra dos y el resto en «Ver todas las opciones».') }}</span>
+            </div>
+
+            <template v-if="b.kind !== 'copy_code'">
+              <label :class="LABEL">
+                {{ t('Button text', 'Texto del botón') }}
+                <input v-model="b.text" :class="FIELD" data-cy="template-button-text" />
+              </label>
+              <span class="-mt-1" :class="[COUNTER, b.text.trim().length > BUTTON_TEXT_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ b.text.trim().length }}/{{ BUTTON_TEXT_MAX }}</span>
             </template>
-            <ul v-if="targets.length" class="mt-1 flex flex-col gap-0.5" data-cy="template-preview-targets">
-              <li v-for="b in targets" :key="b.id" class="truncate text-[11.5px] text-ink-muted">
-                <span aria-hidden="true">{{ kindOf(b.kind).icon }}</span> {{ previewTarget(b) }}
-              </li>
-            </ul>
+
+            <span v-if="b.kind === 'quick_reply'" :class="HINT">{{ t('A tap answers with this text, and the reply lands in the Inbox like any other.', 'Al tocarlo responde con este texto, y la respuesta llega al Inbox como cualquier otra.') }}</span>
+
+            <template v-else-if="b.kind === 'url'">
+              <label :class="LABEL">
+                {{ t('Link', 'Enlace') }}
+                <input v-model="b.url" type="url" inputmode="url" :class="FIELD" placeholder="https://" data-cy="template-button-url" />
+              </label>
+              <div :class="SEGMENT_WRAP" v-glide role="radiogroup" :aria-label="t('Link', 'Enlace')" class="flex-wrap self-start">
+                <button type="button" role="radio" :aria-checked="!b.dynamic" :class="segmentBtn(!b.dynamic)" data-cy="template-button-static" @click="b.dynamic = false">{{ t('Always the same', 'Siempre el mismo') }}</button>
+                <button type="button" role="radio" :aria-checked="!!b.dynamic" :class="segmentBtn(!!b.dynamic)" data-cy="template-button-dynamic" @click="b.dynamic = true">{{ t('Changes with each send', 'Cambia en cada envío') }}</button>
+              </div>
+              <template v-if="b.dynamic">
+                <span :class="HINT">{{ t('Each send adds something to the end of the link. Meta reviews it with the example.', 'Cada envío añade algo al final del enlace. Meta lo revisa con el ejemplo.') }}</span>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label :class="LABEL">
+                    {{ t('At the end goes', 'Al final va') }}
+                    <select :value="sourceKind(b.suffix)" :class="FIELD" data-cy="template-button-suffix" @change="setSuffixKind(b, ($event.target as HTMLSelectElement).value)">
+                      <option value="phone">{{ t('Their phone number', 'Su teléfono') }}</option>
+                      <option value="first_name">{{ t('Their first name', 'Su nombre') }}</option>
+                      <option value="text">{{ t('A fixed text', 'Un texto fijo') }}</option>
+                    </select>
+                  </label>
+                  <label :class="LABEL">
+                    {{ t('Example for Meta', 'Ejemplo para Meta') }}
+                    <input v-model="b.example" :class="FIELD" placeholder="34600000000" data-cy="template-button-example" />
+                  </label>
+                  <input
+                    v-if="b.suffix?.source === 'text'"
+                    :value="b.suffix.text"
+                    :class="FIELD"
+                    class="sm:col-span-2"
+                    :aria-label="t('Fixed text', 'Texto fijo')"
+                    data-cy="template-button-suffix-text"
+                    @input="setSuffixText(b, ($event.target as HTMLInputElement).value)"
+                  />
+                </div>
+                <span class="break-all font-mono text-[11.5px] text-ink-muted" data-cy="template-button-url-preview">{{ b.url.trim() }}<span class="text-brand-text">{{ b.example?.trim() || slot(1) }}</span></span>
+              </template>
+            </template>
+
+            <label v-else-if="b.kind === 'phone'" :class="LABEL">
+              {{ t('Phone number', 'Teléfono') }}
+              <input v-model="b.phone" type="tel" inputmode="tel" :class="FIELD" placeholder="+34 600 000 000" data-cy="template-button-phone" />
+            </label>
+
+            <template v-else-if="b.kind === 'copy_code'">
+              <label :class="LABEL">
+                {{ t('Code it copies', 'Código que copia') }}
+                <input v-model="b.code" :class="FIELD" placeholder="BIENVENIDA10" data-cy="template-button-code" />
+              </label>
+              <span class="-mt-1" :class="[COUNTER, b.code.trim().length > COPY_CODE_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ b.code.trim().length }}/{{ COPY_CODE_MAX }}</span>
+              <span :class="HINT">{{ t('WhatsApp labels the button itself ("Copy code"). Meta reviews it with this code, and every send copies this one.', 'WhatsApp pone el texto del botón («Copiar código»). Meta la revisa con este código, y cada envío copia este.') }}</span>
+            </template>
+
+            <template v-else-if="b.kind === 'form'">
+              <label :class="LABEL">
+                {{ t('Form', 'Formulario') }}
+                <select v-model="b.docTemplateId" :class="FIELD" data-cy="template-button-form-select">
+                  <option value="" disabled>{{ t('Choose a form…', 'Elige un formulario…') }}</option>
+                  <option v-for="f in forms" :key="f.id" :value="f.id">{{ f.title }}</option>
+                </select>
+              </label>
+              <span v-if="formsFailed" class="flex flex-wrap items-center gap-2 text-[12.5px] text-danger-text" role="alert" data-cy="template-forms-failed">
+                {{ t('Could not load the forms.', 'No se han podido cargar los formularios.') }}
+                <UiBtn variant="link" data-cy="template-forms-retry" @click="loadForms">{{ t('Try again', 'Reintentar') }}</UiBtn>
+              </span>
+              <span v-else-if="formsLoaded && !forms.length" :class="HINT" class="text-warning-text">{{ t('This clinic has no forms yet. Create one in Settings > Forms first.', 'Esta clínica aún no tiene formularios. Crea uno antes en Ajustes > Formularios.') }}</span>
+              <span v-else-if="editing && !b.docTemplateId" :class="HINT" class="text-warning-text" data-cy="template-button-form-unknown">{{ t('QuiroFlow does not know which form this button opens. Choose it.', 'QuiroFlow no sabe qué formulario abre este botón. Elígelo.') }}</span>
+              <span :class="HINT">{{ t('Each send creates the patient\'s own copy of the form and the button opens it. It can only be sent to patients, not to leads.', 'Cada envío crea la copia del formulario para ese paciente y el botón la abre. Solo se puede enviar a pacientes, no a leads.') }}</span>
+            </template>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5" data-cy="template-add-buttons">
+            <button
+              v-for="k in BUTTON_KINDS"
+              :key="k.kind"
+              type="button"
+              class="rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"
+              :disabled="!canAdd(k.kind)"
+              :data-cy="`template-add-button-${k.kind}`"
+              @click="addButton(k.kind)"
+            >
+              + {{ t(k.en, k.es) }}
+            </button>
           </div>
         </div>
       </div>
 
-      <div class="flex flex-col gap-3 border-t border-line-row px-6 py-4">
-        <ul v-if="attempted && problems.length" class="flex flex-col gap-1 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] leading-snug text-warning-text" data-cy="template-problems">
-          <li v-for="p in problems" :key="p.en">{{ t(p.en, p.es) }}</li>
-        </ul>
-        <p v-if="error" class="text-[13px] font-normal text-danger-text" data-cy="template-error">{{ error }}</p>
-        <div class="flex flex-wrap justify-end gap-2">
-          <UiBtn @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-          <UiBtn variant="primary" :disabled="busy" data-cy="template-submit" @click="requestSubmit">{{ busy ? t('Sending to Meta…', 'Enviando a Meta…') : editing ? t('Send the change to Meta', 'Enviar el cambio a Meta') : t('Send to Meta for review', 'Enviar a Meta para revisión') }}</UiBtn>
+      <!-- What the patient sees, beside what the clinic writes. -->
+      <div class="border-line-row bg-surface-subtle px-5 py-5 max-md:border-t md:border-l">
+        <div class="flex flex-col gap-1 md:sticky md:top-0">
+          <span :class="SECTION" class="mb-1">{{ t('Preview', 'Vista previa') }}</span>
+          <div class="flex flex-col gap-1.5 rounded-card rounded-tl-[3px] border border-success-border bg-success-bg p-2 text-[13px] leading-relaxed text-ink-900" data-cy="template-preview">
+            <div v-if="isMediaHeader(header)" class="flex items-center gap-2 rounded-ctl bg-surface px-2.5 py-2 text-[12.5px] text-ink-700" data-cy="template-preview-header">
+              <span class="rounded-ctlSm bg-chip-bg px-1.5 py-0.5 text-[11px] font-semibold text-ink-500">{{ fileLabel }}</span>
+              <span class="min-w-0 truncate">{{ file?.name ?? keptFile?.filename ?? t('Your file', 'Tu archivo') }}</span>
+            </div>
+            <div v-else-if="header === 'location'" class="flex flex-col overflow-hidden rounded-ctl bg-surface text-[12.5px]" data-cy="template-preview-header">
+              <div class="flex h-20 items-center justify-center bg-chip-bg text-[22px]" aria-hidden="true">📍</div>
+              <div class="px-2.5 py-1.5">
+                <p class="font-normal text-ink-900">{{ location.name.trim() || t('Place name', 'Nombre del sitio') }}</p>
+                <p class="text-ink-muted">{{ location.address.trim() }}</p>
+              </div>
+            </div>
+            <p v-else-if="header === 'text'" class="px-1 font-semibold" :class="headerText.trim() ? '' : 'text-ink-faint'" data-cy="template-preview-header">{{ previewHeading || t('Heading', 'Título') }}</p>
+            <SettingsWhatsAppFormattedText :text="previewBody" class="px-1" :class="body.trim() ? '' : 'text-ink-faint'" data-cy="template-preview-body" />
+            <p v-if="footer.trim()" class="px-1 text-[12px] text-ink-muted">{{ footer.trim() }}</p>
+          </div>
+          <div
+            v-for="b in previewButtons"
+            :key="b.id"
+            class="flex items-center justify-center gap-1.5 rounded-card border border-success-border bg-success-bg px-2 py-2 text-[13px] font-normal text-brand-text"
+            data-cy="template-preview-button"
+          >
+            <span aria-hidden="true">{{ kindOf(b.kind).icon }}</span>{{ previewButtonText(b) }}
+          </div>
+          <template v-if="buttons.length > 3">
+            <div class="flex items-center justify-center gap-1.5 rounded-card border border-success-border bg-success-bg px-2 py-2 text-[13px] font-normal text-brand-text" data-cy="template-preview-all-options">
+              <span aria-hidden="true">☰</span>{{ t('See all options', 'Ver todas las opciones') }}
+            </div>
+            <span :class="HINT">{{ t('With more than three buttons, WhatsApp shows two and puts the rest behind “See all options”.', 'Con más de tres botones, WhatsApp muestra dos y el resto en «Ver todas las opciones».') }}</span>
+          </template>
+          <ul v-if="targets.length" class="mt-1 flex flex-col gap-0.5" data-cy="template-preview-targets">
+            <li v-for="b in targets" :key="b.id" class="truncate text-[11.5px] text-ink-muted">
+              <span aria-hidden="true">{{ kindOf(b.kind).icon }}</span> {{ previewTarget(b) }}
+            </li>
+          </ul>
         </div>
       </div>
     </div>
 
+    <template #footer>
+      <div class="flex w-full flex-col gap-3">
+        <ul v-if="attempted && problems.length" class="flex flex-col gap-1 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] leading-snug text-warning-text" data-cy="template-problems">
+          <li v-for="p in problems" :key="p.en">{{ t(p.en, p.es) }}</li>
+        </ul>
+        <p v-if="error" role="alert" class="text-[13px] font-normal text-danger-text" data-cy="template-error">{{ error }}</p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <UiBtn :disabled="busy" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+          <UiBtn variant="primary" :loading="busy" data-cy="template-submit" @click="requestSubmit">{{ busy ? t('Sending to Meta…', 'Enviando a Meta…') : editing ? t('Send the change to Meta', 'Enviar el cambio a Meta') : t('Send to Meta for review', 'Enviar a Meta para revisión') }}</UiBtn>
+        </div>
+      </div>
+    </template>
+  </UiModal>
+
+  <!-- In <body> like the dialog it asks over, so nothing on the page can put it underneath. -->
+  <Teleport to="body">
     <UiConfirmDialog
       v-if="confirmingSend"
       :title="t('Send the change to Meta?', '¿Enviar el cambio a Meta?')"
@@ -729,5 +720,5 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
         {{ t('Do not show this again', 'No volver a mostrar esto') }}
       </label>
     </UiConfirmDialog>
-  </div>
+  </Teleport>
 </template>

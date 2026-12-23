@@ -146,11 +146,10 @@ function visitType(note: NoteRow) {
 
 const goalChips = computed(() => patientGoalItems(patient.value?.goals))
 
-// Modal dialogs on this screen: focus stays inside while open, Escape closes,
-// focus returns to what opened it (useFocusTrap, following each v-if).
-const clinicalTitleId = useId()
-const clinicalPanel = ref<HTMLElement | null>(null)
-useFocusTrap(clinicalPanel, () => { editingClinical.value = false; load({ silent: true }) }, () => editingClinical.value)
+function closeClinical() {
+  editingClinical.value = false
+  load({ silent: true })
+}
 function closeNotes() {
   notesAppointmentId.value = null
   load({ silent: true })
@@ -303,24 +302,7 @@ function closeNotes() {
       </template>
     </ExercisesStaff>
 
-    <div
-      v-if="editingClinical"
-      class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4"
-      v-backdrop-close="() => { editingClinical = false; load({ silent: true }) }"
-    >
-      <div ref="clinicalPanel" role="dialog" aria-modal="true" :aria-labelledby="clinicalTitleId" class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-card bg-surface p-5 shadow-drawer">
-        <div class="flex items-center justify-between">
-          <h2 :id="clinicalTitleId" class="text-[15px] font-semibold text-ink-900">{{ t('Clinical details', 'Datos clínicos') }}</h2>
-          <button type="button" :aria-label="t('Close', 'Cerrar')" class="text-ink-faint hover:text-ink-600 -m-2 p-2 touch:-m-3 touch:p-3" @click="editingClinical = false; load({ silent: true })"><UiCloseIcon /></button>
-        </div>
-        <div class="mt-4">
-          <!-- Straight into the form: the button that opens this says "Edit",
-               and a read-only card with a second Edit link inside the dialog
-               made it two clicks. Done saves and closes. -->
-          <PatientsFlagsPanel :patient-id="patientId" start-editing @done="editingClinical = false; load({ silent: true })" />
-        </div>
-      </div>
-    </div>
+    <PatientsFlagsDialog v-if="editingClinical" :patient-id="patientId" :title="t('Clinical details', 'Datos clínicos')" @close="closeClinical" />
 
     <!-- Reloads on the way out, the same as the ✕ does. Without it, editing a
          note and then dismissing by clicking the backdrop left the list

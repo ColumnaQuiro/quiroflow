@@ -162,8 +162,8 @@ describe('Products and stock', () => {
           // Back on the shelf with the refund, all of it by default.
           cy.get('[data-cy=refund-restock]').should('contain', 'Almohada cervical')
           cy.get('[data-cy="refund-restock-Almohada cervical"]').should('have.value', '1')
-          cy.contains('Reason (optional)').parent().find('input').type('devolución')
-          cy.get('.fixed').contains('button', 'Refund').click()
+          cy.get('[data-cy=refund-reason]').type('devolución')
+          cy.get('[data-cy=refund-modal]').contains('button', 'Refund').click()
           cy.contains('Reason (optional)').should('not.exist')
           cy.contains('button', 'Facturas & receipts').click()
           cy.contains('li', 'R-').should('be.visible')

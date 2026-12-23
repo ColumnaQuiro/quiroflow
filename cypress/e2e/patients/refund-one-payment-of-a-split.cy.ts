@@ -53,11 +53,11 @@ describe('Refunding one payment of a split', () => {
         cy.contains('up to 20,00 €').should('exist')
         // And pre-set to the way the money came in, rather than the account
         // default (cash), so the ordinary case needs no correcting.
-        cy.get('.fixed').find('select').should('have.value', 'card')
+        cy.get('[data-cy=refund-modal]').find('select').should('have.value', 'card')
 
         // Partial: €5 of the €20.
-        cy.get('.fixed').find('input[type="number"]').clear().type('5')
-        cy.get('.fixed').contains('button', 'Refund').click()
+        cy.get('[data-cy=refund-modal]').find('input[type="number"]').clear().type('5')
+        cy.get('[data-cy=refund-modal]').contains('button', 'Refund').click()
         cy.contains('Reason (optional)').should('not.exist')
         // The refund reaching the ledger is the end of createRefund's writes,
         // which is what makes the two db questions below answerable. Waiting
@@ -108,12 +108,12 @@ describe('Refunding one payment of a split', () => {
 
           // Asking for the receipt's full €50 against a €20 payment: the
           // submit stays disabled rather than quietly writing it.
-          cy.get('.fixed').find('input[type="number"]').clear().type('50')
-          cy.get('.fixed').contains('button', 'Refund').should('be.disabled')
+          cy.get('[data-cy=refund-modal]').find('input[type="number"]').clear().type('50')
+          cy.get('[data-cy=refund-modal]').contains('button', 'Refund').should('be.disabled')
 
           // €20 exactly is allowed.
-          cy.get('.fixed').find('input[type="number"]').clear().type('20')
-          cy.get('.fixed').contains('button', 'Refund').should('not.be.disabled').click()
+          cy.get('[data-cy=refund-modal]').find('input[type="number"]').clear().type('20')
+          cy.get('[data-cy=refund-modal]').contains('button', 'Refund').should('not.be.disabled').click()
           cy.contains('Reason (optional)').should('not.exist')
           // The modal clears itself the instant Refund is clicked while
           // createRefund's inserts carry on behind it. The refund reaching the

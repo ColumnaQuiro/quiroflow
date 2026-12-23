@@ -76,7 +76,7 @@ describe('Finding the refund', () => {
       // arriving on the Money tab and having to find the row again would not
       // have fixed anything.
       cy.contains('Reason (optional)').should('be.visible')
-      cy.contains('label', 'Amount').parent().find('input').should('have.value', '50.00')
+      cy.get('[data-cy=refund-modal] input[type=number]').should('have.value', '50.00')
     })
   })
 

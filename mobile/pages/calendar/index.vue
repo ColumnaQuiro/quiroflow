@@ -517,6 +517,9 @@ function priceOf(a: Appointment) {
 function rowAction(a: Appointment): { label: string; quick: boolean; sub: string } {
   const bono = details.bonoOf(a.id, a.patient_id)
   const type = a.appointment_types?.name ?? t('Visit', 'Visita')
+  // A type that costs nothing takes no session: the sheet closes it, or draws
+  // one if the desk picks the bono there (utils/bonoOrder checkoutDefaultChoice).
+  if (a.appointment_type_id && priceOf(a) === 0) return { label: t('Process', 'Procesar'), quick: false, sub: type }
   if (bono && bono.choices > 1) return { label: t('Choose bono', 'Elegir bono'), quick: false, sub: `${type} · ${t(`${bono.choices} bonos`, `${bono.choices} bonos`)}` }
   if (bono) return { label: t('With bono', 'Con bono'), quick: true, sub: `${type} · ${t('bono', 'bono')} ${bono.remaining}/${bono.total}` }
   const price = priceOf(a)

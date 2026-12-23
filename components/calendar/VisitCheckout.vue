@@ -312,14 +312,19 @@ async function finish(): Promise<boolean> {
 // yet. A patient holding one bono has already paid for this visit, so that bono
 // is what opens selected; holding two or more (their own and a shared one, say),
 // none is -- the front desk picks (utils/bonoOrder checkoutDefaultChoice).
-// Still to come, nothing is: see `ahead`.
+// Still to come, nothing is: see `ahead`. A visit that costs nothing opens on no
+// bono at all: pressing the button closes it and spends no session.
+// Not one with no type, which costs 0 € only because nothing says its price.
+const freeByType = computed(() => !!props.appointmentTypeName && dueCents.value === 0)
 const choice = ref<string>('money')
 const chosen = ref(false)
 watch(
-  [activePackages, ready, ahead],
+  [activePackages, ready, ahead, freeByType],
   () => {
-    if (chosen.value) return
-    choice.value = ahead.value ? '' : checkoutDefaultChoice(activePackages.value)
+    // Not while a press is being processed: paying takes what is due to zero,
+    // and the choice being carried out must not change under it.
+    if (chosen.value || processing.value) return
+    choice.value = ahead.value ? '' : checkoutDefaultChoice(activePackages.value, freeByType.value)
   },
   { immediate: true },
 )

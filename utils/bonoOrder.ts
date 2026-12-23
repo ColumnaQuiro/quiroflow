@@ -27,8 +27,16 @@ export function sortBonos<T extends OrderableBono>(list: T[]): T[] {
 // the family one shared with them), and a preselected one is a choice made for
 // them: one tap on "Process" drew from whichever happened to sort first.
 // An empty choice keeps Process waiting until someone picks.
-export function checkoutDefaultChoice(packages: { id: string }[]): string {
-  if (packages.length === 0) return 'money'
+//
+// A visit that costs nothing (a review, a report): money, however many bonos
+// they hold. There is nothing for a bono to pay, and the preselected one spent
+// a session the patient had paid for on a free visit (a clinic's report, 22 Dec
+// 2026). The bonos stay listed, so a session can still be drawn on purpose.
+//
+// "Free" is the type's word, not a missing price: a visit with no type is 0 €
+// too, and a clinic that books without types pays nearly all of them by bono.
+export function checkoutDefaultChoice(packages: { id: string }[], free: boolean): string {
+  if (packages.length === 0 || free) return 'money'
   if (packages.length === 1) return packages[0].id
   return ''
 }

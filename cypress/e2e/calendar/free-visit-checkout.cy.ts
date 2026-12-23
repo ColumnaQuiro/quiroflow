@@ -117,6 +117,31 @@ describe('The checkout on a free visit', () => {
     })
   })
 
+  it('closes it without spending a session of the bono they hold', () => {
+    // The one bono opened selected, so closing a free review took a session.
+    seed('Nora', 'Informe').then(({ account, patientId, appointmentId }) => {
+      cy.task<{ id: string }>('db:createPackagePurchase', { accountId: account.accountId, patientId, packageName: 'Bono 10', sessionsTotal: 10, sessionsUsed: 0, priceCents: 40000 }).then((bono) => {
+        cy.login(account.email, account.password)
+        cy.visit('/calendar', {
+          onBeforeLoad: (win) => {
+            win.localStorage.setItem('quiroflow-calendar-view-mode', 'day')
+            win.localStorage.setItem('quiroflow-calendar-click-opens-panel', '0')
+          },
+        })
+        cy.contains('[data-cy=appt-block]', 'Nora Informe', { timeout: 20000 }).click()
+        cy.get('[data-cy=checkout-dialog]').within(() => {
+          // Still there to be picked on purpose, only not picked for them.
+          cy.get('[data-cy=checkout-bono]', { timeout: 15000 }).should('have.attr', 'aria-checked', 'false')
+          cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'Close the visit')
+          cy.get('[data-cy=checkout-dialog-primary]').click()
+        })
+        cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+        cy.task<any>('db:appointmentById', { appointmentId }).its('status').should('eq', 'completed')
+        cy.task<{ sessions_used: number }[]>('db:selectRows', { table: 'package_purchases', columns: 'sessions_used', match: { id: bono.id } }).its('0.sessions_used').should('eq', 0)
+      })
+    })
+  })
+
   it('offers nothing once the free visit is done', () => {
     seed('Olga', 'Informe', { flowWithPractitionerAt: todayAt(10, 5), flowCheckoutAt: todayAt(10, 30) }).then(({ account }) => {
       open(account, 'Olga Informe')

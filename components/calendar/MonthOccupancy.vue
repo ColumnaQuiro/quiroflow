@@ -103,7 +103,6 @@ const totals = computed(() => {
   }
 })
 
-const pct = (share: number) => formatPercent(share, 1)
 // Full is a fact, not a warning: amber from three quarters, red when there is
 // under half an hour left in a working day.
 function tone(d: { share: number | null; freeMin: number | null; capacityMin: number | null }) {
@@ -121,7 +120,7 @@ const dayLabel = (d: Date) => d.toLocaleDateString(regionalLocale(t('en-GB', 'es
   <div class="flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface-page px-3 pb-6 pt-3 lg:px-6" data-cy="calendar-month" :data-ready="loading ? undefined : 'true'">
     <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-ink-muted" data-cy="calendar-month-totals">
       <span><strong class="font-semibold text-ink-900" data-cy="month-visits">{{ totals.visits }}</strong> {{ t('visits', 'citas') }}</span>
-      <span v-if="totals.share !== null"><strong class="font-semibold text-ink-900" data-cy="month-share">{{ pct(totals.share) }}</strong> {{ t('booked', 'ocupado') }}</span>
+      <span v-if="totals.share !== null"><strong class="font-semibold text-ink-900" data-cy="month-share">{{ formatPercent(totals.share, 1) }}</strong> {{ t('booked', 'ocupado') }}</span>
       <span v-if="totals.free !== null"><strong class="font-semibold text-ink-900" data-cy="month-free">{{ hoursLabel(totals.free) }}</strong> {{ t('free', 'libres') }}</span>
       <span v-else class="text-ink-faint">{{ t('Set working hours in Settings › Team to see how full each day is.', 'Pon los horarios en Ajustes › Equipo para ver la ocupación de cada día.') }}</span>
     </div>
@@ -139,7 +138,7 @@ const dayLabel = (d: Date) => d.toLocaleDateString(regionalLocale(t('en-GB', 'es
         type="button"
         class="flex min-h-[84px] flex-col gap-1 bg-surface px-2 py-1.5 text-left outline-none hover:bg-surface-subtle focus-visible:shadow-focus lg:min-h-[104px]"
         :class="inMonth(d.day) ? '' : 'opacity-45'"
-        :aria-label="`${dayLabel(d.day)}: ${d.visits} ${t('visits', 'citas')}${d.share !== null ? `, ${pct(d.share)} ${t('booked', 'ocupado')}` : ''}${d.freeMin !== null ? `, ${hoursLabel(d.freeMin)} ${t('free', 'libres')}` : ''}`"
+        :aria-label="`${dayLabel(d.day)}: ${d.visits} ${t('visits', 'citas')}${d.share !== null ? `, ${formatPercent(d.share, 1)} ${t('booked', 'ocupado')}` : ''}${d.freeMin !== null ? `, ${hoursLabel(d.freeMin)} ${t('free', 'libres')}` : ''}`"
         data-cy="month-day"
         :data-day="d.day.getDate()"
         :data-in-month="inMonth(d.day) || undefined"
@@ -159,7 +158,7 @@ const dayLabel = (d: Date) => d.toLocaleDateString(regionalLocale(t('en-GB', 'es
           <span v-if="d.share !== null" class="h-1.5 w-full overflow-hidden rounded-full bg-chip-bg" aria-hidden="true">
             <span class="block h-full rounded-full" :class="tone(d)" :style="{ width: `${Math.max(d.share * 100, d.bookedMin ? 4 : 0)}%` }" />
           </span>
-          <span v-if="d.share !== null" class="text-[11.5px] font-normal text-ink-700" data-cy="month-day-share">{{ pct(d.share) }}</span>
+          <span v-if="d.share !== null" class="text-[11.5px] font-normal text-ink-700" data-cy="month-day-share">{{ formatPercent(d.share, 1) }}</span>
           <span v-if="d.freeMin !== null && d.freeMin > 0" class="text-[11.5px] text-ink-muted" data-cy="month-day-free">{{ hoursLabel(d.freeMin) }} {{ t('free', 'libres') }}</span>
           <span v-else-if="d.freeMin === 0" class="text-[11.5px] font-normal text-danger-text">{{ t('Full', 'Lleno') }}</span>
           <span v-else-if="d.capacityMin === null && d.bookedMin" class="text-[11.5px] text-ink-muted">{{ hoursLabel(d.bookedMin) }} {{ t('booked', 'reservado') }}</span>

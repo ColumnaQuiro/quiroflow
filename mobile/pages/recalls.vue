@@ -177,7 +177,6 @@ async function loadContext(ids: string[], mine: number) {
 }
 
 // -- How a row reads -------------------------------------------------------------
-const nameOf = (r: Recall) => fullNameOf(r)
 const initialsOf = (r: Recall) => ((r.first_name?.[0] ?? '') + (r.last_name?.[0] ?? '')).toUpperCase() || '?'
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', timeZone: tz.value })
 function overdue(r: Recall) {
@@ -290,7 +289,7 @@ async function snooze(r: Recall, days: number) {
 async function dismiss(r: Recall) {
   menuFor.value = null
   const ok = await ask({
-    title: t(`Dismiss ${nameOf(r)}?`, `¿Descartar a ${nameOf(r)}?`),
+    title: t(`Dismiss ${fullNameOf(r)}?`, `¿Descartar a ${fullNameOf(r)}?`),
     body: t('They leave the list until they come again and lapse. You can restore them on the web.', 'Sale de la lista hasta que vuelva y deje de venir otra vez. Se puede restaurar desde la web.'),
     confirmLabel: t('Dismiss', 'Descartar'),
     danger: true,
@@ -366,7 +365,7 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
                 <span class="min-w-0">
                   <span class="flex items-center gap-1.5">
                     <span v-if="r.recall_priority" class="text-[12px] text-warning-text" :title="t('Priority', 'Prioritario')" aria-hidden="true">★</span>
-                    <span class="truncate text-[15px] font-normal text-ink-900">{{ nameOf(r) }}</span>
+                    <span class="truncate text-[15px] font-normal text-ink-900">{{ fullNameOf(r) }}</span>
                   </span>
                   <span class="block truncate text-[12.5px] text-ink-muted">{{ lastSeen(r) }}</span>
                   <span class="block truncate text-[12.5px]" :class="contactLine(r).tone === 'done' ? 'text-success-text' : contactLine(r).tone === 'warn' ? 'text-warning-text' : 'text-ink-muted'" data-cy="recall-last-contact">{{ contactLine(r).text }}</span>
@@ -383,7 +382,7 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" /></svg>
                 {{ t('Call', 'Llamar') }}
               </AppButton>
-              <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-card border border-line-control bg-surface text-ink-700" :aria-label="t(`More for ${nameOf(r)}`, `Más opciones para ${nameOf(r)}`)" data-cy="recall-more" @click="menuFor = r">
+              <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-card border border-line-control bg-surface text-ink-700" :aria-label="t(`More for ${fullNameOf(r)}`, `Más opciones para ${fullNameOf(r)}`)" data-cy="recall-more" @click="menuFor = r">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
               </button>
             </div>
@@ -400,8 +399,8 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
     </div>
 
     <!-- More: log a call, book, snooze, dismiss; and, back from a call, how it went -->
-    <AppSheet v-if="menuFor || calledFor" :width="440" gap="1" cy="recall-sheet" :label="nameOf((menuFor ?? calledFor)!)" @close="menuFor = null; calledFor = null">
-      <p class="px-1 text-[16px] font-semibold text-ink-900">{{ nameOf((menuFor ?? calledFor)!) }}</p>
+    <AppSheet v-if="menuFor || calledFor" :width="440" gap="1" cy="recall-sheet" :label="fullNameOf((menuFor ?? calledFor)!)" @close="menuFor = null; calledFor = null">
+      <p class="px-1 text-[16px] font-semibold text-ink-900">{{ fullNameOf((menuFor ?? calledFor)!) }}</p>
       <p class="px-1 pb-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ calledFor ? t('How did the call go?', '¿Cómo ha ido la llamada?') : t('Log a call', 'Registrar llamada') }}</p>
       <div class="grid grid-cols-1 gap-1.5">
         <button v-for="a in (['called_no_answer', 'called_left_message', 'booked'] as const)" :key="a" type="button" class="flex min-h-11 items-center rounded-ctl border border-line-control px-3.5 text-left text-[14px] text-ink-900 disabled:opacity-50" :disabled="busy" :data-cy="`recall-log-${a}`" @click="logCall((menuFor ?? calledFor)!, a)">

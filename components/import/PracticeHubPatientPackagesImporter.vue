@@ -407,9 +407,6 @@ function reset() {
 }
 
 // In the app's own format ("180,00 €"), not "€180.00".
-function formatEuros(cents: number): string {
-  return formatMoney(cents)
-}
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 const newBonoCount = computed(() => candidates.value.filter((c) => c.status === 'pending' && !c.repairOnly).length)
@@ -492,8 +489,8 @@ const introNotes = computed(() => [
         <p class="mt-1">
           {{
             t(
-              `Still owed on these bonos: ${formatEuros(owedTotalCents)}. Kept on each bono, not invoiced: PracticeHub holds no invoice for it.`,
-              `Pendiente en estos bonos: ${formatEuros(owedTotalCents)}. Se guarda en cada bono, sin facturar: PracticeHub no tiene ninguna factura por ello.`,
+              `Still owed on these bonos: ${formatMoney(owedTotalCents)}. Kept on each bono, not invoiced: PracticeHub holds no invoice for it.`,
+              `Pendiente en estos bonos: ${formatMoney(owedTotalCents)}. Se guarda en cada bono, sin facturar: PracticeHub no tiene ninguna factura por ello.`,
             )
           }}
         </p>
@@ -537,7 +534,7 @@ const introNotes = computed(() => [
         </p>
         <ul class="mt-2 space-y-0.5 text-[12px] text-warning-text">
           <li v-for="v in voidBonos" :key="v.phPackageId">
-            {{ v.patientName }} &middot; {{ v.packageName }} &middot; {{ formatEuros(v.priceCents) }}
+            {{ v.patientName }} &middot; {{ v.packageName }} &middot; {{ formatMoney(v.priceCents) }}
             <span class="tabular-nums text-warning-text/70">#{{ v.phPackageId }}</span>
           </li>
         </ul>
@@ -557,7 +554,7 @@ const introNotes = computed(() => [
         </p>
         <ul class="mt-2 space-y-0.5 text-[12px] text-warning-text">
           <li v-for="m in mispricedBonos" :key="m.phPackageId">
-            {{ m.patientName }} &middot; {{ m.packageName }} &middot; {{ formatEuros(m.priceCents) }} / {{ m.visits }}
+            {{ m.patientName }} &middot; {{ m.packageName }} &middot; {{ formatMoney(m.priceCents) }} / {{ m.visits }}
             &middot;
             {{
               t(
@@ -597,10 +594,10 @@ const introNotes = computed(() => [
               <tr v-for="d in phDuplicateBonos" :key="d.phPackageId">
                 <td class="py-1 pr-3">{{ d.patientName }}</td>
                 <td class="py-1 pr-3">{{ d.packageName }}</td>
-                <td class="py-1 pr-3">{{ formatEuros(d.priceCents) }}</td>
+                <td class="py-1 pr-3">{{ formatMoney(d.priceCents) }}</td>
                 <td class="py-1 pr-3 tabular-nums">{{ d.phPackageId }}</td>
                 <td class="py-1" :class="d.owedCents > 0 ? 'font-normal' : 'text-warning-text/70'">
-                  <template v-if="d.owedCents > 0">{{ formatEuros(d.owedCents) }}</template>
+                  <template v-if="d.owedCents > 0">{{ formatMoney(d.owedCents) }}</template>
                   <template v-else>&mdash;</template>
                 </td>
               </tr>
@@ -636,7 +633,7 @@ const introNotes = computed(() => [
               <tr v-for="m in duplicateMerges" :key="m.discardId">
                 <td class="py-1 pr-3">{{ m.patientName }}</td>
                 <td class="py-1 pr-3">{{ m.packageName }}</td>
-                <td class="py-1 pr-3">{{ formatEuros(m.priceCents) }}</td>
+                <td class="py-1 pr-3">{{ formatMoney(m.priceCents) }}</td>
                 <td class="py-1 pr-3">{{ t(`${m.survivorVisits} ${plural(m.survivorVisits, 'visit', 'visits')} recorded`, `${m.survivorVisits} ${plural(m.survivorVisits, 'visita registrada', 'visitas registradas')}`) }}</td>
                 <td class="py-1 tabular-nums">{{ m.referenceToMove ?? t('—', '—') }}</td>
               </tr>
@@ -673,7 +670,7 @@ const introNotes = computed(() => [
               <tr v-for="row in unmatchedLocalBonos" :key="row.bono.id">
                 <td class="py-1 pr-3">{{ row.patientName }}</td>
                 <td class="py-1 pr-3">{{ row.bono.packageName }}</td>
-                <td class="py-1 pr-3">{{ formatEuros(row.bono.priceCents) }}</td>
+                <td class="py-1 pr-3">{{ formatMoney(row.bono.priceCents) }}</td>
                 <td class="py-1 pr-3">{{ row.bono.sessionsUsed }}</td>
                 <td class="py-1 pr-3">{{ row.bono.visitRows }}</td>
                 <td class="py-1 whitespace-nowrap">{{ row.bono.purchasedAt.slice(0, 16).replace('T', ' ') }}</td>
@@ -718,7 +715,7 @@ const introNotes = computed(() => [
               <td class="px-3 py-2">{{ c.owing }}</td>
               <td class="px-3 py-2">{{ c.packageBalance }}</td>
               <td class="px-3 py-2" :class="c.owedCents > 0 ? 'font-normal text-warning-text' : 'text-ink-muted2'">
-                <template v-if="c.owedCents > 0">{{ formatEuros(c.owedCents) }}</template>
+                <template v-if="c.owedCents > 0">{{ formatMoney(c.owedCents) }}</template>
                 <template v-else>—</template>
               </td>
               <td class="px-3 py-2 text-ink-muted2">
@@ -726,14 +723,14 @@ const introNotes = computed(() => [
                 <template v-else>—</template>
               </td>
               <td class="px-3 py-2">
-                <div v-if="!c.repairOnly">{{ t(`New bono, ${formatEuros(c.priceCents)}`, `Bono nuevo, ${formatEuros(c.priceCents)}`) }}</div>
+                <div v-if="!c.repairOnly">{{ t(`New bono, ${formatMoney(c.priceCents)}`, `Bono nuevo, ${formatMoney(c.priceCents)}`) }}</div>
                 <div v-if="c.counterSync" class="text-warning-text">
                   <template v-if="c.counterSync.sessionsUsed !== undefined">{{ t(`Sessions used → ${c.counterSync.sessionsUsed}`, `Sesiones usadas → ${c.counterSync.sessionsUsed}`) }}<br /></template>
                   <template v-if="c.counterSync.sessionsTotal !== undefined">{{ t(`Total sessions → ${c.counterSync.sessionsTotal}`, `Sesiones totales → ${c.counterSync.sessionsTotal}`) }}<br /></template>
-                  <template v-if="c.counterSync.priceCents !== undefined">{{ t(`Price → ${formatEuros(c.counterSync.priceCents)}`, `Precio → ${formatEuros(c.counterSync.priceCents)}`) }}</template>
+                  <template v-if="c.counterSync.priceCents !== undefined">{{ t(`Price → ${formatMoney(c.counterSync.priceCents)}`, `Precio → ${formatMoney(c.counterSync.priceCents)}`) }}</template>
                 </div>
                 <div v-if="c.usedAheadOfPracticeHub" class="text-ink-muted2">{{ t('More sessions used here than in PracticeHub: left as it is', 'Más sesiones usadas aquí que en PracticeHub: se deja como está') }}</div>
-                <div v-if="c.owedCents > 0" class="text-ink-muted2">{{ t(`${formatEuros(c.owedCents)} still owed on it`, `${formatEuros(c.owedCents)} pendiente en el bono`) }}</div>
+                <div v-if="c.owedCents > 0" class="text-ink-muted2">{{ t(`${formatMoney(c.owedCents)} still owed on it`, `${formatMoney(c.owedCents)} pendiente en el bono`) }}</div>
                 <div v-if="c.needsReferenceStamp" class="text-ink-muted2">{{ t('+ PracticeHub reference', '+ referencia de PracticeHub') }}</div>
                 <div v-if="c.needsChargeStamp || (!c.repairOnly && c.chargedAtPurchase)" class="text-ink-muted2">
                   {{

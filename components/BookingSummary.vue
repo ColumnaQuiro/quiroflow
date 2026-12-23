@@ -28,9 +28,7 @@ const dueNowCents = computed(() => {
 const timeZone = computed(() => props.clinic?.timezone || 'Europe/Madrid')
 const { dateLocale, region, say } = useBookingLang()
 const dueAtVisitCents = computed(() => (props.onlinePaymentRequired ? props.priceCents - dueNowCents.value : props.priceCents))
-const initials = computed(() =>
-  (props.teamMember?.full_name ?? '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join(''),
-)
+const initials = computed(() => nameInitials(props.teamMember?.full_name ?? ''))
 </script>
 
 <template>

@@ -26,14 +26,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 const practiceLabel = computed(
   () => practice.value.trim() || t(PREVIEW_PLACEHOLDERS.practice.en, PREVIEW_PLACEHOLDERS.practice.es),
 )
-const initials = computed(() =>
-  practiceLabel.value
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0] ?? '')
-    .join('')
-    .toUpperCase(),
-)
+const initials = computed(() => nameInitials(practiceLabel.value))
 </script>
 
 <template>

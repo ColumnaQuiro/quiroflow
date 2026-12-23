@@ -101,7 +101,6 @@ useDismissOnOutside(menuRoot, menuOpen)
 
 const money = ledgerMoney
 
-
 const rows = computed<LedgerRow[]>(() =>
   buildLedgerRows(
     {
@@ -116,7 +115,7 @@ const rows = computed<LedgerRow[]>(() =>
       sharedBonoDraws: props.sharedBonoDraws,
       gocardlessPaymentRefs: props.gocardlessPaymentRefs,
     },
-    { t, date: formatDate, method: methodLabel },
+    { t, date: formatShortDateYear, method: methodLabel },
   ),
 )
 
@@ -470,9 +469,6 @@ onBeforeUnmount(() => window.removeEventListener('scroll', closeRowMenu, true))
 // In the staff member's language. toLocaleDateString(undefined) took the
 // browser's, so a Spanish front desk on an English-language Mac read "28 Oct".
 const { formatShortDateYear } = useDates()
-function formatDate(iso: string) {
-  return formatShortDateYear(iso)
-}
 function newInvoice() {
   menuOpen.value = false
   navigateTo(`/billing/new?patient_id=${props.patientId}`)
@@ -758,7 +754,7 @@ async function sendStatement() {
                 data-cy="ledger-row"
                 @click="toggleExpanded(e.key)"
               >
-                <td class="whitespace-nowrap py-3 pl-5 pr-2 align-top text-[13px] text-ink-muted" :class="e.row.voided ? 'opacity-60' : ''">{{ formatDate(e.row.date) }}</td>
+                <td class="whitespace-nowrap py-3 pl-5 pr-2 align-top text-[13px] text-ink-muted" :class="e.row.voided ? 'opacity-60' : ''">{{ formatShortDateYear(e.row.date) }}</td>
                 <td class="px-2 py-3 align-top">
                   <!-- The whole row toggles on click; this button is what a
                        keyboard and a screen reader reach it by. Its click
@@ -798,7 +794,7 @@ async function sendStatement() {
                           <li v-for="p in e.payments" :key="p.key" data-cy="ledger-payment" class="flex items-center justify-between gap-3 text-[13px]">
                             <span class="min-w-0">
                               <span class="text-ink-700">{{ methodLabel(p.paymentMethod ?? '') }}</span>
-                              <span class="text-ink-faint"> · {{ formatDate(p.paidAt ?? p.date) }} · {{ p.recordedBy }}<template v-if="p.note"> · {{ p.note }}</template></span>
+                              <span class="text-ink-faint"> · {{ formatShortDateYear(p.paidAt ?? p.date) }} · {{ p.recordedBy }}<template v-if="p.note"> · {{ p.note }}</template></span>
                             </span>
                             <span class="flex shrink-0 items-center gap-1">
                               <span class="tabular-nums text-ink-700">{{ money(p.paymentAmountCents ?? 0) }}</span>

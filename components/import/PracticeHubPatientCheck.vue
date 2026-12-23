@@ -61,9 +61,6 @@ const ourLookupError = ref('')
 function eur(n: number | null | undefined): string {
   return formatMoneyFromAmount(Number(n ?? 0))
 }
-function eurCents(cents: number): string {
-  return `${formatMoney(cents)}`
-}
 function nameOf(p: PHPatient): string {
   return fullNameOf(p) || p.patient_number
 }
@@ -350,7 +347,7 @@ const fieldId = useId()
                   <tr v-for="b in ours.bonos" :key="(b.ref ?? '') + b.purchasedAt">
                     <td class="px-3 py-2">{{ b.name }}</td>
                     <td class="px-3 py-2">{{ b.used }}/{{ b.total }}</td>
-                    <td class="px-3 py-2">{{ eurCents(b.priceCents) }}</td>
+                    <td class="px-3 py-2">{{ formatMoney(b.priceCents) }}</td>
                     <td class="px-3 py-2">{{ b.visits }}</td>
                     <td class="px-3 py-2 tabular-nums text-xs text-ink-muted2">{{ b.ref ?? t('(none)', '(ninguna)') }}</td>
                   </tr>
@@ -358,7 +355,7 @@ const fieldId = useId()
               </table>
               <p v-else class="px-3 py-4 text-sm text-ink-muted2">{{ t('No bonos here.', 'Sin bonos aquí.') }}</p>
               <p class="border-t border-line-divider px-3 py-2 text-xs text-ink-faint">
-                {{ t(`Credit on account ${eurCents(ours.creditCents)} · ${ours.visitCount} bono ${ours.visitCount === 1 ? 'visit' : 'visits'} recorded`, `Saldo a favor ${eurCents(ours.creditCents)} · ${ours.visitCount} ${ours.visitCount === 1 ? 'visita de bono registrada' : 'visitas de bono registradas'}`) }}
+                {{ t(`Credit on account ${formatMoney(ours.creditCents)} · ${ours.visitCount} bono ${ours.visitCount === 1 ? 'visit' : 'visits'} recorded`, `Saldo a favor ${formatMoney(ours.creditCents)} · ${ours.visitCount} ${ours.visitCount === 1 ? 'visita de bono registrada' : 'visitas de bono registradas'}`) }}
               </p>
             </template>
           </div>
@@ -372,7 +369,7 @@ const fieldId = useId()
             <tbody class="divide-y divide-line-divider">
               <tr v-for="(c, i) in ours.creditRows" :key="i">
                 <td class="px-3 py-2 tabular-nums text-xs text-ink-muted2">{{ c.ref ?? t('(no reference)', '(sin referencia)') }}</td>
-                <td class="px-3 py-2" :class="c.amountCents < 0 ? 'text-warning-text' : 'text-ink-900'">{{ eurCents(c.amountCents) }}</td>
+                <td class="px-3 py-2" :class="c.amountCents < 0 ? 'text-warning-text' : 'text-ink-900'">{{ formatMoney(c.amountCents) }}</td>
                 <td class="px-3 py-2 text-ink-muted2">{{ c.reason }}</td>
               </tr>
             </tbody>

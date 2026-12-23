@@ -119,7 +119,6 @@ function statusLabel(r: RunRow) {
   if (r.status === 'failed') return t(`Failed · ${r.attempts} attempts`, `Falló · ${r.attempts} intentos`)
   return r.stoppedReason ? say(t, STOP_REASONS[r.stoppedReason] ?? [r.stoppedReason, r.stoppedReason]) : t('Left', 'Salió')
 }
-const initials = (name: string) => nameInitials(name)
 const personLink = (s: RunRow['subject']) => (s.kind === 'patient' ? `/patients/${s.id}` : `/growth/leads?lead=${s.id}`)
 
 // ---- one person's journey
@@ -309,7 +308,7 @@ const inboxLink = computed(() => {
               >
                 <td class="px-4 py-2.5">
                   <span class="flex items-center gap-2.5">
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11.5px] font-semibold text-brand-text">{{ initials(r.subject.name) }}</span>
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11.5px] font-semibold text-brand-text">{{ nameInitials(r.subject.name) }}</span>
                     <span class="whitespace-nowrap font-normal text-ink-900">{{ r.subject.name }}</span>
                     <span v-if="r.subject.kind === 'lead'" class="rounded-pill bg-chip-bg px-1.5 text-[11px] font-normal text-chip-text">Lead</span>
                   </span>
@@ -337,7 +336,7 @@ const inboxLink = computed(() => {
         {{ t('People', 'Personas') }}
       </button>
       <template v-if="detail">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-semibold text-brand-text">{{ initials(detail.run.subject.name) }}</span>
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-semibold text-brand-text">{{ nameInitials(detail.run.subject.name) }}</span>
         <div class="flex min-w-0 flex-col">
           <NuxtLink :to="personLink(detail.run.subject)" class="truncate text-[15px] font-semibold text-ink-900 hover:underline">{{ detail.run.subject.name }}</NuxtLink>
           <span class="truncate text-[12px] text-ink-muted">{{ detail.run.subject.kind === 'lead' ? 'Lead' : t('Patient', 'Paciente') }}<template v-if="detail.run.subject.contact"> · {{ detail.run.subject.contact }}</template> · {{ t(`entered ${when(detail.run.startedAt)}`, `entró el ${when(detail.run.startedAt)}`) }}</span>

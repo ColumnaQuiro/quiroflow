@@ -117,9 +117,6 @@ async function send() {
   }
 }
 
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
-}
 function time(iso: string) {
   return new Date(iso).toLocaleTimeString(locale.value, { ...clockHourOptions(), minute: '2-digit' })
 }
@@ -166,7 +163,7 @@ function bubbleTime(iso: string) {
             @click="open(r.key)"
           >
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold" :class="r.key === 'team' ? 'bg-brand text-brand-on' : 'bg-brand-tint text-brand-text'">
-              {{ r.key === 'team' ? '#' : initials(r.name) }}
+              {{ r.key === 'team' ? '#' : nameInitials(r.name) }}
             </span>
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="flex items-center justify-between gap-2">

@@ -458,7 +458,6 @@ const canDraft = computed(() => can('communication_config'))
 const hydrated = ref(false)
 onMounted(() => (hydrated.value = true))
 
-
 // The banner about old rules whose waits now wait. Dismissed per viewer: it
 // is news once, not a standing warning.
 const BANNER_KEY = 'quiroflow-automations-delay-banner'

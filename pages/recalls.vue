@@ -405,12 +405,6 @@ function practitionerName(id: string | null) {
 function assigneeName(id: string | null) {
   return id ? (teamMembers.value.find((m) => m.id === id)?.full_name ?? t('Unassigned', 'Sin asignar')) : t('Unassigned', 'Sin asignar')
 }
-function initials(r: { first_name: string | null; last_name: string | null }) {
-  return ((r.first_name?.[0] ?? '') + (r.last_name?.[0] ?? '')).toUpperCase() || '?'
-}
-function fullName(r: { first_name: string | null; last_name: string | null }) {
-  return fullNameOf(r)
-}
 function longDate(iso: string | null) {
   if (!iso) return t('N/A', 'N/D')
   return new Date(iso).toLocaleDateString(uiLocaleTag(language.value), { day: 'numeric', month: 'short', year: 'numeric' })
@@ -503,7 +497,7 @@ async function logCall(r: Recall, action: 'called_no_answer' | 'called_left_mess
     return
   }
   clearTimeout(followUpTimer)
-  followUp.value = { patientId: r.patient_id!, name: fullName(r), action }
+  followUp.value = { patientId: r.patient_id!, name: fullNameOf(r), action }
   followUpTimer = setTimeout(() => (followUp.value = null), 15000)
 }
 
@@ -704,7 +698,7 @@ async function onRowAssign(r: Recall, e: Event) {
   if (!(await assignRecalls([r.patient_id!], select.value || null))) select.value = r.assigned_to ?? ''
 }
 
-const selectionName = computed(() => (selectedRecalls.value.length === 1 ? fullName(selectedRecalls.value[0]) : t(`${selectedRecalls.value.length} patients`, `${selectedRecalls.value.length} pacientes`)))
+const selectionName = computed(() => (selectedRecalls.value.length === 1 ? fullNameOf(selectedRecalls.value[0]) : t(`${selectedRecalls.value.length} patients`, `${selectedRecalls.value.length} pacientes`)))
 
 // --- Export ----------------------------------------------------------------------
 function csvEscape(v: string) {
@@ -721,7 +715,7 @@ async function exportCsv() {
   })
   const balances = await fetchBalances(matched.map((r) => r.patient_id!).filter(Boolean))
   const header = [t('Patient', 'Paciente'), t('Last visit', 'Última visita'), t('Days overdue', 'Días de retraso'), t('Practitioner', 'Profesional'), t('Assigned to', 'Asignado a'), t('Balance', 'Saldo'), t('Last contact', 'Último contacto')]
-  const rows = matched.map((r) => [fullName(r), longDate(r.last_appointment_at), String(r.days_since_last_appointment ?? ''), practitionerName(r.default_practitioner_id), assigneeName(r.assigned_to), formatMoney(balances[r.patient_id!] ?? 0), lastContact(r).text])
+  const rows = matched.map((r) => [fullNameOf(r), longDate(r.last_appointment_at), String(r.days_since_last_appointment ?? ''), practitionerName(r.default_practitioner_id), assigneeName(r.assigned_to), formatMoney(balances[r.patient_id!] ?? 0), lastContact(r).text])
   const csv = [header, ...rows].map((cols) => cols.map(csvEscape).join(',')).join('\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
   const a = document.createElement('a')
@@ -950,14 +944,14 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                    the second column (col-start-2), so no line falls into the
                    checkbox's column. -->
               <label class="flex h-9 w-9 items-center justify-center touch:h-11 touch:w-11">
-                <input type="checkbox" :checked="selectedIds.has(r.patient_id!)" :aria-label="t(`Select ${fullName(r)}`, `Seleccionar a ${fullName(r)}`)" class="h-[15px] w-[15px] accent-ink-900" @change="toggleSelect(r.patient_id!)" />
+                <input type="checkbox" :checked="selectedIds.has(r.patient_id!)" :aria-label="t(`Select ${fullNameOf(r)}`, `Seleccionar a ${fullNameOf(r)}`)" class="h-[15px] w-[15px] accent-ink-900" @change="toggleSelect(r.patient_id!)" />
               </label>
               <div class="col-start-2 flex min-w-0 items-center gap-3 xl:col-start-auto">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[11.5px] font-medium text-ink-600" aria-hidden="true">{{ initials(r) }}</span>
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[11.5px] font-medium text-ink-600" aria-hidden="true">{{ (nameInitials(r) || '?') }}</span>
                 <div class="min-w-0">
                   <!-- Wraps rather than truncates: a cut-off surname is the one
                        thing the front desk needs to read before ringing. -->
-                  <NuxtLink :to="`/patients/${r.patient_id}`" class="block break-words text-[13.5px] leading-snug text-ink-900 hover:underline"><span class="pii">{{ fullName(r) }}</span></NuxtLink>
+                  <NuxtLink :to="`/patients/${r.patient_id}`" class="block break-words text-[13.5px] leading-snug text-ink-900 hover:underline"><span class="pii">{{ fullNameOf(r) }}</span></NuxtLink>
                   <p v-if="subParts(r).length" class="mt-0.5 text-[12px] leading-snug text-ink-muted">
                     <template v-for="(part, i) in subParts(r)" :key="i">
                       <span v-if="i > 0" aria-hidden="true"> · </span>
@@ -984,7 +978,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                   :value="r.assigned_to ?? ''"
                   :disabled="assigning"
                   data-cy="recall-assignee"
-                  :aria-label="t(`Who follows up ${fullName(r)}`, `Quién hace el seguimiento de ${fullName(r)}`)"
+                  :aria-label="t(`Who follows up ${fullNameOf(r)}`, `Quién hace el seguimiento de ${fullNameOf(r)}`)"
                   class="h-8 min-w-0 max-w-full cursor-pointer appearance-none truncate rounded-ctl bg-transparent px-2 text-[13px] outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11 xl:-ml-2 xl:w-full"
                   :class="r.assigned_to ? 'text-ink-900' : 'text-ink-faint'"
                   @change="onRowAssign(r, $event)"
@@ -1033,7 +1027,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                   type="button"
                   data-cy="recall-more"
                   :class="ICON_BTN"
-                  :aria-label="t(`More for ${fullName(r)}`, `Más acciones para ${fullName(r)}`)"
+                  :aria-label="t(`More for ${fullNameOf(r)}`, `Más acciones para ${fullNameOf(r)}`)"
                   :data-tip="t('Priority, snooze, dismiss', 'Prioridad, posponer, descartar')"
                   aria-haspopup="menu"
                   :aria-expanded="openMenu?.id === r.patient_id && openMenu?.kind === 'more'"
@@ -1049,8 +1043,8 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                 </div>
                 <div v-if="openMenu?.id === r.patient_id && openMenu?.kind === 'more'" role="menu" class="absolute right-0 top-full z-20 mt-1 flex w-56 flex-col rounded-ctl border border-line bg-surface p-1.5 shadow-popover" data-cy="recall-more-menu">
                   <button type="button" role="menuitem" data-cy="recall-priority-toggle" :class="MENU_ITEM" @click="togglePriority(r)">{{ r.recall_priority ? t('Remove priority', 'Quitar prioridad') : t('Mark as priority', 'Marcar prioridad') }}</button>
-                  <button type="button" role="menuitem" data-cy="recall-snooze" :class="MENU_ITEM" @click="openSnooze([r.patient_id!], fullName(r))">{{ t('Snooze…', 'Posponer…') }}</button>
-                  <button type="button" role="menuitem" data-cy="recall-dismiss" :class="MENU_ITEM" @click="openDismiss([r.patient_id!], fullName(r))">{{ t('Dismiss…', 'Descartar…') }}</button>
+                  <button type="button" role="menuitem" data-cy="recall-snooze" :class="MENU_ITEM" @click="openSnooze([r.patient_id!], fullNameOf(r))">{{ t('Snooze…', 'Posponer…') }}</button>
+                  <button type="button" role="menuitem" data-cy="recall-dismiss" :class="MENU_ITEM" @click="openDismiss([r.patient_id!], fullNameOf(r))">{{ t('Dismiss…', 'Descartar…') }}</button>
                 </div>
               </div>
             </div>
@@ -1072,9 +1066,9 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
               {{ tab === 'snoozed' ? t('Nobody is snoozed', 'No hay nadie pospuesto') : t('Nobody has been dismissed', 'No hay nadie descartado') }}
             </p>
             <div v-for="p in parked" v-else :key="p.patient_id!" data-cy="parked-row" class="flex flex-wrap items-center gap-3 border-b border-line-row px-1 py-3">
-              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[11.5px] font-medium text-ink-600" aria-hidden="true">{{ initials(p) }}</span>
+              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[11.5px] font-medium text-ink-600" aria-hidden="true">{{ (nameInitials(p) || '?') }}</span>
               <div class="min-w-0 flex-1">
-                <NuxtLink :to="`/patients/${p.patient_id}`" class="block break-words text-[13.5px] leading-snug text-ink-900 hover:underline"><span class="pii">{{ fullName(p) }}</span></NuxtLink>
+                <NuxtLink :to="`/patients/${p.patient_id}`" class="block break-words text-[13.5px] leading-snug text-ink-900 hover:underline"><span class="pii">{{ fullNameOf(p) }}</span></NuxtLink>
                 <span class="text-[12px] text-ink-muted">{{ t('Last visit', 'Última visita') }} {{ longDate(p.last_appointment_at) }} · {{ practitionerName(p.default_practitioner_id) }}</span>
               </div>
               <span class="text-[13px] text-ink-700" data-cy="parked-when">
@@ -1163,14 +1157,14 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
     <PatientsCareStopDialog
       v-if="stopFor"
       :patient-id="stopFor.patient_id!"
-      :patient-name="fullName(stopFor)"
+      :patient-name="fullNameOf(stopFor)"
       :reasons="stopReasons"
       :current="stopByPatient[stopFor.patient_id!] ?? null"
       @close="stopFor = null"
       @saved="onStopSaved"
     />
 
-    <ContactHistoryModal v-if="historyFor" :patient-id="historyFor.patient_id!" :patient-name="fullName(historyFor)" @close="historyFor = null" />
+    <ContactHistoryModal v-if="historyFor" :patient-id="historyFor.patient_id!" :patient-name="fullNameOf(historyFor)" @close="historyFor = null" />
     <SendWhatsAppModal
       v-if="sendingTo"
       :patient-id="sendingTo.patient_id!"

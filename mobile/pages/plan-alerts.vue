@@ -104,7 +104,6 @@ async function load(silent = false) {
 }
 watch([() => context.value?.teamMemberId, scope, allowed], () => load(), { immediate: true })
 
-const nameOf = (r: { first_name: string; last_name: string | null }) => fullNameOf(r)
 const initialsOf = (r: { first_name: string; last_name: string | null }) => ((r.first_name?.[0] ?? '') + (r.last_name?.[0] ?? '')).toUpperCase() || '?'
 const shortDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', timeZone: iso.length === 10 ? 'UTC' : tz.value })
 const cadence = (r: Alert) => cadenceLabel({ frequency_value: r.frequency_value, frequency_unit: r.frequency_unit, visits_per_period: r.visits_per_period }, t)
@@ -147,7 +146,7 @@ function onSent() {
               <NuxtLink :to="`/patients/${r.patient_id}`" class="flex min-w-0 flex-1 items-start gap-3">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-semibold text-brand-text">{{ initialsOf(r) }}</span>
                 <span class="min-w-0">
-                  <span class="block truncate text-[15px] font-normal text-ink-900">{{ nameOf(r) }}</span>
+                  <span class="block truncate text-[15px] font-normal text-ink-900">{{ fullNameOf(r) }}</span>
                   <span class="block truncate text-[12.5px] text-ink-muted">{{ r.care_plan_name ?? t('Care plan', 'Plan') }} · {{ cadence(r) }} · {{ r.total_visits === null ? t(`${r.completed_in_plan} · no end`, `${r.completed_in_plan} · sin fin`) : `${r.completed_in_plan}/${r.total_visits}` }}</span>
                   <span class="block truncate text-[12.5px] text-ink-muted">{{ t('Last visit', 'Última visita') }} {{ shortDate(r.last_appointment_at) }} · {{ t('due', 'tocaba el') }} {{ shortDate(r.due_date) }}</span>
                 </span>
@@ -168,7 +167,7 @@ function onSent() {
                 <NuxtLink :to="`/patients/${r.patient_id}`" class="flex min-w-0 flex-1 items-start gap-3">
                   <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-semibold text-brand-text">{{ initialsOf(r) }}</span>
                   <span class="min-w-0">
-                    <span class="block truncate text-[15px] font-normal text-ink-900">{{ nameOf(r) }}</span>
+                    <span class="block truncate text-[15px] font-normal text-ink-900">{{ fullNameOf(r) }}</span>
                     <span class="block truncate text-[12.5px] text-ink-muted">
                       {{ r.active_exercises === 1 ? t('1 exercise', '1 ejercicio') : t(`${r.active_exercises} exercises`, `${r.active_exercises} ejercicios`) }} ·
                       {{ r.last_done_on ? `${t('last ticked', 'último marcado')} ${shortDate(r.last_done_on)}` : t('never ticked', 'nunca marcado') }}

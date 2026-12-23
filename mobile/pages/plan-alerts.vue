@@ -124,7 +124,7 @@ function onSent() {
     <template v-else>
       <div class="shrink-0 border-b border-line bg-surface px-3 pb-2 pt-2 md:px-5">
         <div class="mx-auto max-w-[760px]">
-          <div role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px] md:max-w-[360px]">
+          <div v-glide role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px] md:max-w-[360px]">
             <button v-for="s in (['mine', 'all'] as const)" :key="s" type="button" role="tab" :aria-selected="scope === s" class="h-8 rounded-ctlSm text-[13px] font-normal" :class="scope === s ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`plan-alerts-scope-${s}`" @click="scope = s">
               {{ s === 'mine' ? t('My patients', 'Mis pacientes') : t('Whole clinic', 'Toda la clínica') }}
             </button>

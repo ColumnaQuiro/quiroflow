@@ -1,0 +1,177 @@
+/* The app's small movements (DESIGN.md, Motion). Short, damped, once: nothing
+   here loops or overshoots. Reduced motion is theme.css's rule for the whole
+   app. What needs script is in utils/motion.ts. */
+
+/* Pulse to confirm: the tick draws itself and one ring leaves it. */
+@keyframes qf-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes qf-ring {
+  from {
+    box-shadow: 0 0 0 0 rgb(var(--color-success-accent) / 0.4);
+  }
+  to {
+    box-shadow: 0 0 0 8px rgb(var(--color-success-accent) / 0);
+  }
+}
+.qf-tick {
+  stroke-dasharray: 1;
+  animation: qf-draw 260ms 80ms ease-out backwards;
+}
+.qf-pulse {
+  animation: qf-ring 560ms 200ms ease-out;
+}
+
+/* Two icons in one place (UiIconSwap, the theme switch): they cross with a
+   little scale and blur instead of one replacing the other. */
+.qf-swap {
+  display: inline-grid;
+  place-items: center;
+}
+.qf-swap > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity 180ms ease-out,
+    scale 180ms ease-out,
+    filter 180ms ease-out;
+}
+.qf-swap > .qf-swap-off {
+  opacity: 0;
+  scale: 0.6;
+  filter: blur(3px);
+}
+
+/* A menu opens out of the button that opened it: from its top right corner
+   when it hangs from the right, upwards when it sits above. At once for
+   someone on the keyboard. */
+@keyframes qf-menu-in {
+  from {
+    opacity: 0;
+    scale: 0.95;
+  }
+}
+[role='menu'] {
+  transform-origin: top left;
+  animation: qf-menu-in 130ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[role='menu'][class*='right-'] {
+  transform-origin: top right;
+}
+[role='menu'][class*='bottom-'] {
+  transform-origin: bottom left;
+}
+[role='menu'][class*='bottom-'][class*='right-'] {
+  transform-origin: bottom right;
+}
+html[data-input='keyboard'] [role='menu'] {
+  animation: none;
+}
+
+/* Stage the focus: what is behind a dialog steps back, dimmed and slightly
+   out of focus. Not behind the light side panels, read next to the page, and
+   not on a phone, where the sheet covers most of it and the blur is repainted
+   while the sheet is dragged. */
+@media (min-width: 768px) {
+  [class~='bg-scrim/40'],
+  .fixed.inset-0[class*='items-']:is([class~='bg-scrim/30'], [class~='bg-black/40'], [class~='bg-black/20']) {
+    backdrop-filter: blur(3px);
+  }
+}
+
+/* The knob of a switch stretches while it is pressed, towards the middle of
+   the track. In % of the track, so it fits every size drawn: 58% against a
+   knob of about 47%. A knob that is not a direct child of its button says
+   qf-knob (the app's switch rows). */
+[role='switch'].rounded-full > span.rounded-full,
+.qf-knob {
+  min-width: 40%;
+  transition-property: transform, min-width, margin, left, right, background-color;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[role='switch'].rounded-full:not(:disabled):active > span.rounded-full,
+[role='switch']:not(:disabled):active .qf-knob {
+  min-width: 58%;
+}
+[role='switch'][aria-checked='true'].rounded-full:not(:disabled):active > span.rounded-full,
+[role='switch'][aria-checked='true']:not(:disabled):active .qf-knob {
+  margin-left: -11%;
+}
+
+/* Fitts: a small button that is easy to hit. The press area grows 4px on each
+   side; what is drawn stays the same. :where, so a caller's `absolute` wins. */
+:where(.qf-hit) {
+  position: relative;
+}
+.qf-hit::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.qf-magnetic {
+  transition: translate 160ms ease-out;
+}
+
+/* A search field that opens out of its magnifier, at the right of the row. */
+.qf-search-enter-active,
+.qf-search-leave-active {
+  overflow: hidden;
+  transition:
+    clip-path 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    margin 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 120ms ease-out;
+}
+.qf-search-enter-from,
+.qf-search-leave-to {
+  height: 0;
+  margin-top: 0;
+  opacity: 0;
+  clip-path: inset(0 0 0 calc(100% - 40px) round 20px);
+}
+.qf-search-enter-to,
+.qf-search-leave-from {
+  clip-path: inset(0 0 0 0 round 10px);
+}
+
+/* Liquid fill (UiLiquid): the colour rises with a wave on top. */
+@keyframes qf-wave {
+  from {
+    translate: -50% 0;
+  }
+}
+.qf-liquid-enter-active,
+.qf-liquid-leave-active {
+  transition: transform 700ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.qf-liquid-enter-active svg {
+  animation: qf-wave 700ms ease-out;
+}
+.qf-liquid-leave-active {
+  transition-duration: 220ms;
+}
+.qf-liquid-enter-from,
+.qf-liquid-leave-to {
+  transform: translateY(135%);
+}
+
+/* The grey blocks a loading screen leaves behind for 200 ms
+   (utils/skeletonHandoff.ts). */
+.qf-skeleton-ghosts {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}
+.qf-skeleton-ghosts > div {
+  position: absolute;
+  background: rgb(var(--color-chip-bg));
+}
+@media print {
+  .qf-skeleton-ghosts {
+    display: none;
+  }
+}

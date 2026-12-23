@@ -167,7 +167,7 @@ defineExpose({ reload: () => { timeline.value?.reload({ silent: true }); loadTas
 <template>
   <div data-cy="patient-summary">
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-1">
-      <div role="tablist" class="flex flex-1 gap-5" :aria-label="t('Summary', 'Resumen')">
+      <div v-glide role="tablist" class="flex flex-1 gap-5" :aria-label="t('Summary', 'Resumen')">
         <button
           v-for="s in SUBS"
           :key="s.key"

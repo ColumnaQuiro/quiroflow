@@ -481,7 +481,7 @@ const recordActionsOn = {
         set, arrows to move between them, Home and End to jump. -->
         <div class="sticky top-0 z-10 flex items-center gap-2 border-b border-line-divider bg-surface lg:pt-3">
           <div
-            role="tablist"
+            v-glide role="tablist"
             class="flex min-w-0 flex-1 flex-wrap gap-x-5 sm:flex-nowrap sm:overflow-x-auto"
             :aria-label="t('Patient record sections', 'Secciones de la ficha')"
             @keydown="onTabKeydown"

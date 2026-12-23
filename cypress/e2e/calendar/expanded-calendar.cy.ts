@@ -80,6 +80,7 @@ describe('The months at the left of the calendar', () => {
 
       // One month, from the view menu.
       cy.get('[data-cy=calendar-view]').click()
+      cy.get('[data-cy=calendar-months-menu]').click()
       cy.get('[data-cy=calendar-months-1]').click()
       cy.get('[data-cy=month-column-month]').should('have.length', 1)
 

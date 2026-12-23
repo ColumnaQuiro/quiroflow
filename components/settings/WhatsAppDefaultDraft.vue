@@ -166,7 +166,7 @@ const titleId = `default-draft-${props.template.key}`
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-x-6 border-b border-line" role="tablist" :aria-label="t('Languages', 'Idiomas')">
+          <div class="flex flex-wrap items-center gap-x-6 border-b border-line" v-glide role="tablist" :aria-label="t('Languages', 'Idiomas')">
             <span v-for="code in languages" :key="code" class="flex items-center gap-1.5">
               <button
                 type="button"

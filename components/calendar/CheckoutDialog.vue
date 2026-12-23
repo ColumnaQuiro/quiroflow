@@ -1641,7 +1641,7 @@ watch(billingOpen, (isOpen) => {
 
           <template v-if="!discharging">
           <!-- Who with: this visit's practitioner first, others, then «Cualquiera» (canvas B, 14 Dec 2026). -->
-          <div v-if="showWho && !readOnly && !booked.length" role="tablist" :aria-label="t('Who with', 'Con quién')" class="-mb-1 flex shrink-0 gap-4 overflow-x-auto border-b border-line" data-cy="checkout-next-who">
+          <div v-if="showWho && !readOnly && !booked.length" v-glide role="tablist" :aria-label="t('Who with', 'Con quién')" class="-mb-1 flex shrink-0 gap-4 overflow-x-auto border-b border-line" data-cy="checkout-next-who">
             <button
               v-for="o in whoTabs"
               :key="o.id"

@@ -131,7 +131,7 @@ const hint = 'text-[13px] leading-snug text-ink-500'
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input v-model="query" type="search" autocomplete="off" data-1p-ignore data-lpignore="true" data-cy="own-templates-search" :placeholder="t('Search by name or text', 'Buscar por nombre o texto')" :aria-label="t('Search templates', 'Buscar plantillas')" class="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-ink-900 outline-none" />
         </label>
-        <div role="tablist" :aria-label="t('Which templates', 'Qué plantillas')" class="flex gap-4">
+        <div v-glide role="tablist" :aria-label="t('Which templates', 'Qué plantillas')" class="flex gap-4">
           <button
             v-for="f in FILTERS"
             :key="f.key"

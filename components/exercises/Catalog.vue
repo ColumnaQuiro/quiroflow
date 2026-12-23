@@ -65,7 +65,7 @@ const chip = 'h-8 touch:h-10 shrink-0 rounded-ctl border px-3 text-[13px] font-n
         {{ t('Ready-made exercises with a demonstration video. Adding one puts a copy in your library, which you can then edit like any other.', 'Ejercicios ya preparados, con vídeo de demostración. Al añadir uno se guarda una copia en tu biblioteca, que puedes editar como cualquier otro.') }}
       </p>
     </div>
-    <div class="flex gap-2 overflow-x-auto px-[18px] pb-3" role="tablist">
+    <div class="flex gap-2 overflow-x-auto px-[18px] pb-3" v-glide role="tablist">
       <button type="button" role="tab" :aria-selected="region === 'programs'" :class="[chip, region === 'programs' ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700']" data-cy="catalog-region-programs" @click="region = 'programs'">
         {{ t('Programmes', 'Programas') }}
       </button>
@@ -90,7 +90,7 @@ const chip = 'h-8 touch:h-10 shrink-0 rounded-ctl border px-3 text-[13px] font-n
       <article v-for="e in shown" :key="e.slug" class="flex flex-col gap-2 rounded-ctl border border-line p-2.5" data-cy="catalog-exercise">
         <ExercisesCatalogVideo v-if="playing === e.slug" :slug="e.slug" :label="t(e.name.en, e.name.es)" autoplay />
         <button v-else type="button" class="relative block overflow-hidden rounded-ctl" :aria-label="t(`Play ${e.name.en}`, `Ver ${e.name.es}`)" data-cy="catalog-play" @click="playing = e.slug">
-          <img :src="catalog.media(e.slug).poster" alt="" loading="lazy" class="aspect-video w-full bg-surface-subtle object-contain" />
+          <img v-reveal :src="catalog.media(e.slug).poster" alt="" loading="lazy" class="aspect-video w-full bg-surface-subtle object-contain" />
           <span class="absolute inset-0 flex items-center justify-center">
             <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-brand-on shadow-card">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>

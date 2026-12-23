@@ -284,7 +284,7 @@ async function onMovePicked(key: string) {
           <span aria-hidden="true">–</span>
           <input v-model="customTo" type="date" :aria-label="t('To', 'Hasta')" class="h-11 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900">
         </div>
-        <div ref="chipStrip" role="tablist" :aria-label="t('Stages', 'Etapas')" class="flex gap-1.5 overflow-x-auto px-4 pb-2.5 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-test="leads-stage-strip">
+        <div ref="chipStrip" v-glide role="tablist" :aria-label="t('Stages', 'Etapas')" class="flex gap-1.5 overflow-x-auto px-4 pb-2.5 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-test="leads-stage-strip">
           <button
             v-for="key in panes"
             :key="key"

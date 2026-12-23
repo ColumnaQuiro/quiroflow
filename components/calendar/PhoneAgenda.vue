@@ -64,7 +64,7 @@ const heightFor = (i: AgendaItem) => {
 <template>
   <div class="relative flex min-h-0 flex-1 flex-col bg-surface-page" data-cy="phone-agenda">
     <div class="shrink-0 border-b border-line bg-surface px-4 pb-2.5 pt-2">
-      <div v-if="canScopeMine" role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
+      <div v-if="canScopeMine" v-glide role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
         <button
           type="button"
           role="tab"

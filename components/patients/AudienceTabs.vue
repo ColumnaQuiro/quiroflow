@@ -17,7 +17,7 @@ const t = useT()
   <!-- Scrolls sideways rather than wrapping a label onto two lines on a
   phone. The rule under the tabs is an inset shadow, not a border, because
   a scrolling box clips the -1px overlap the active underline used to sit on. -->
-  <div role="tablist" :aria-label="t('Patients, lists and segments', 'Pacientes, listas y segmentos')" data-cy="audience-tabs" class="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_rgb(var(--color-line))] [scrollbar-width:none]">
+  <div v-glide role="tablist" :aria-label="t('Patients, lists and segments', 'Pacientes, listas y segmentos')" data-cy="audience-tabs" class="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_rgb(var(--color-line))] [scrollbar-width:none]">
     <button
       v-for="tab in ([
         { key: 'patients', label: t('All patients', 'Todos los pacientes'), count: null },

@@ -94,7 +94,7 @@ onMounted(load)
 // open a new tab instead, which for an uploaded iPhone video was a blank tab
 // and a file in Downloads. The uploads are private, so their thumbnails are
 // signed together, in one request, after the list loads.
-const playingId = ref<string | null>(null)
+const { playingId, player, togglePlayer } = useExpandingPlayer()
 const thumbs = ref<Record<string, string>>({})
 async function signThumbs() {
   const paths = active.value.map((e) => e.media_path).filter((p): p is string => !!p && !thumbs.value[p])
@@ -558,7 +558,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
             </div>
           </div>
 
-          <div role="tablist" :aria-label="t('Exercise library sections', 'Secciones de la biblioteca')" class="-mb-1 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" @keydown="onTabKey">
+          <div v-glide role="tablist" :aria-label="t('Exercise library sections', 'Secciones de la biblioteca')" class="-mb-1 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" @keydown="onTabKey">
             <button
               v-for="tb in tabs"
               :id="`exercises-tab-${tb.key}`"
@@ -649,7 +649,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                   :aria-label="playLabel(e)"
                   :title="playLabel(e)"
                   :data-cy="exerciseMediaSource(e)!.kind === 'catalog' ? 'library-row-catalog-video' : exerciseMediaSource(e)!.kind === 'embed' ? 'library-row-embed' : 'library-row-media'"
-                  @click="playingId = playingId === e.id ? null : e.id"
+                  @click="togglePlayer(e.id, $event)"
                 >
                   <img v-if="thumbOf(e)" :src="thumbOf(e)!" alt="" loading="lazy" class="h-full w-full object-cover" />
                   <!-- A frame of the clinic's own video: #t skips the black first frame, and is what makes iOS draw one at all. -->
@@ -701,7 +701,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                 </div>
               </div>
               <div v-if="playingId === e.id && exerciseMediaSource(e)" class="pb-4 pl-[18px] pr-3 sm:pl-[110px]" data-cy="library-row-player">
-                <ExercisesMediaPlayer class="max-w-[560px]" :source="exerciseMediaSource(e)!" :label="e.name" autoplay />
+                <ExercisesMediaPlayer ref="player" class="max-w-[560px]" :source="exerciseMediaSource(e)!" :label="e.name" autoplay />
               </div>
             </div>
           </section>
@@ -771,7 +771,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
         </header>
         <div class="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
           <!-- A tab per language, the principal first; more from the dropdown. -->
-          <div class="-mx-5 -mt-4 mb-1 flex items-center gap-1 overflow-x-auto border-b border-line px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" :aria-label="t('Languages', 'Idiomas')">
+          <div class="-mx-5 -mt-4 mb-1 flex items-center gap-1 overflow-x-auto border-b border-line px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" v-glide role="tablist" :aria-label="t('Languages', 'Idiomas')">
             <button
               v-for="code in formLanguages"
               :key="code"

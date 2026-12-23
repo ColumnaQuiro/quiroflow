@@ -478,7 +478,7 @@ const languageName = (code: string) => docLanguageName(code, t)
         <!-- The page -->
         <main class="min-w-0 flex-1 lg:max-w-[760px] lg:pl-14">
           <!-- The original and each language it is in. -->
-          <div class="mb-5 flex flex-wrap items-center gap-1 border-b border-line-row" role="tablist" :aria-label="t('Languages of this article', 'Idiomas de esta lectura')" data-cy="learn-language-tabs">
+          <div class="mb-5 flex flex-wrap items-center gap-1 border-b border-line-row" v-glide role="tablist" :aria-label="t('Languages of this article', 'Idiomas de esta lectura')" data-cy="learn-language-tabs">
             <button
               v-for="code in ['es', ...languages] as ('es' | LearnLanguage)[]"
               :key="code"

@@ -87,8 +87,10 @@ const monthChoices = computed(() => [
 // underneath stays usable with a popover open.
 type CalendarPop = 'date' | 'view' | 'clinic' | 'more'
 const openPop = ref<CalendarPop | null>(null)
+const monthsOpen = ref(false)
 function togglePop(pop: CalendarPop) {
   openPop.value = openPop.value === pop ? null : pop
+  monthsOpen.value = false
 }
 function fromToolbarMenu(action: () => void) {
   openPop.value = null
@@ -233,9 +235,14 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
           <!-- Only where they fit: under xl the month is always a row. -->
           <div class="hidden xl:block">
             <div class="my-1 h-px bg-line-divider" />
-            <p class="px-3.5 pb-0.5 pt-1.5 text-[11.5px] text-ink-muted">{{ t('Months at the left', 'Meses a la izquierda') }}</p>
+            <!-- Set once and left: folded, so the menu opens with the views and nothing else to read. -->
+            <button type="button" role="menuitem" data-cy="calendar-months-menu" :aria-expanded="monthsOpen" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="monthsOpen = !monthsOpen">
+              <span class="w-3.5 shrink-0" aria-hidden="true" />
+              <span class="flex-1">{{ t('Months at the left', 'Meses a la izquierda') }}</span>
+              <svg width="9" height="6" viewBox="0 0 11 7" fill="none" class="text-ink-muted transition-transform" :class="monthsOpen ? 'rotate-180' : ''" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
             <button
-              v-for="c in monthChoices"
+              v-for="c in monthsOpen ? monthChoices : []"
               :key="c.n"
               type="button"
               role="menuitemradio"

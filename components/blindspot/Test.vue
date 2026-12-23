@@ -372,7 +372,7 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
                 <label for="bs-px" class="font-normal text-ink-900">{{ t('Rectangle size', 'Tamaño del rectángulo') }}</label>
                 <span class="tabular-nums text-ink-muted">{{ pxPerMm.toFixed(2) }} px/mm</span>
               </div>
-              <input id="bs-px" v-model.number="pxPerMm" type="range" min="2" max="9" step="0.01" class="w-full accent-brand" data-cy="blind-spot-px" />
+              <UiRange id="bs-px" v-model="pxPerMm" :min="2" :max="9" :step="0.01" :format="(v) => v.toFixed(2)" data-cy="blind-spot-px" />
             </div>
           </section>
 

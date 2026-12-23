@@ -422,7 +422,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
             </label>
             <div :class="LABEL">
               <span id="tpl-category">{{ t('Category', 'Categoría') }}</span>
-              <div :class="SEGMENT_WRAP" role="radiogroup" aria-labelledby="tpl-category">
+              <div :class="SEGMENT_WRAP" v-glide role="radiogroup" aria-labelledby="tpl-category">
                 <button type="button" role="radio" :aria-checked="category === 'UTILITY'" :disabled="categoryLocked && category !== 'UTILITY'" :class="segmentBtn(category === 'UTILITY')" data-cy="template-category-utility" @click="category = 'UTILITY'">{{ t('Service', 'Servicio') }}</button>
                 <button type="button" role="radio" :aria-checked="category === 'MARKETING'" :disabled="categoryLocked && category !== 'MARKETING'" :class="segmentBtn(category === 'MARKETING')" data-cy="template-category-marketing" @click="category = 'MARKETING'">{{ t('Marketing', 'Marketing') }}</button>
               </div>
@@ -440,7 +440,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           <!-- At the top -->
           <div class="flex flex-col gap-1.5">
             <span id="tpl-header" :class="SECTION">{{ t('At the top', 'Arriba del mensaje') }}</span>
-            <div :class="SEGMENT_WRAP" role="radiogroup" aria-labelledby="tpl-header" class="flex-wrap self-start">
+            <div :class="SEGMENT_WRAP" v-glide role="radiogroup" aria-labelledby="tpl-header" class="flex-wrap self-start">
               <button v-for="c in HEADER_CHOICES" :key="c.kind" type="button" role="radio" :aria-checked="header === c.kind" :class="segmentBtn(header === c.kind)" :data-cy="`template-header-${c.kind}`" @click="chooseHeader(c.kind)">{{ t(c.en, c.es) }}</button>
             </div>
 
@@ -576,7 +576,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
                   {{ t('Link', 'Enlace') }}
                   <input v-model="b.url" type="url" inputmode="url" :class="FIELD" placeholder="https://" data-cy="template-button-url" />
                 </label>
-                <div :class="SEGMENT_WRAP" role="radiogroup" :aria-label="t('Link', 'Enlace')" class="flex-wrap self-start">
+                <div :class="SEGMENT_WRAP" v-glide role="radiogroup" :aria-label="t('Link', 'Enlace')" class="flex-wrap self-start">
                   <button type="button" role="radio" :aria-checked="!b.dynamic" :class="segmentBtn(!b.dynamic)" data-cy="template-button-static" @click="b.dynamic = false">{{ t('Always the same', 'Siempre el mismo') }}</button>
                   <button type="button" role="radio" :aria-checked="!!b.dynamic" :class="segmentBtn(!!b.dynamic)" data-cy="template-button-dynamic" @click="b.dynamic = true">{{ t('Changes with each send', 'Cambia en cada envío') }}</button>
                 </div>

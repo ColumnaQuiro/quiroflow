@@ -330,7 +330,7 @@ async function openSave() {
       <div class="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)_280px] xl:grid-cols-[248px_minmax(0,1fr)_320px]">
         <!-- left: blocks and branding -->
         <aside class="flex min-h-0 flex-col border-r border-line bg-surface">
-          <nav role="tablist" class="flex shrink-0 gap-1 border-b border-line px-3">
+          <nav v-glide role="tablist" class="flex shrink-0 gap-1 border-b border-line px-3">
             <button v-for="x in [{ key: 'blocks', label: t('Blocks', 'Bloques') }, { key: 'templates', label: t('Templates', 'Plantillas') }, { key: 'brand', label: t('Branding', 'Marca') }]" :key="x.key" type="button" role="tab" :aria-selected="railTab === x.key" class="-mb-px h-10 border-b-2 px-2 text-[13px] font-normal touch:h-11" :class="railTab === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'" :data-test="`email-tab-${x.key}`" @click="railTab = x.key as 'blocks'">{{ x.label }}</button>
           </nav>
           <div v-if="railTab === 'blocks'" class="min-h-0 flex-1 overflow-y-auto p-3">

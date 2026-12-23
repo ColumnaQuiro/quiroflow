@@ -118,9 +118,6 @@ async function load() {
 onMounted(load)
 watch(() => [props.practitionerId, props.clinicId], load)
 
-function euros(cents: number) {
-  return `${formatMoney(cents)}`
-}
 </script>
 
 <template>
@@ -142,11 +139,11 @@ function euros(cents: number) {
       </li>
       <li class="flex items-center justify-between py-1.5">
         <span class="text-ink-700">{{ t('Collected', 'Cobrado') }}</span>
-        <span class="tabular-nums text-[12.5px] text-ink-900">{{ euros(paymentsCents) }}</span>
+        <span class="tabular-nums text-[12.5px] text-ink-900">{{ formatMoney(paymentsCents) }}</span>
       </li>
       <li class="flex items-center justify-between py-1.5">
         <span class="text-ink-700">{{ t('Services invoiced', 'Servicios facturados') }}</span>
-        <span class="tabular-nums text-[12.5px] text-ink-900">{{ euros(serviceCents) }}</span>
+        <span class="tabular-nums text-[12.5px] text-ink-900">{{ formatMoney(serviceCents) }}</span>
       </li>
       <li class="flex items-center justify-between py-1.5">
         <span class="text-ink-700">{{ t('Cancellations', 'Cancelaciones') }}</span>

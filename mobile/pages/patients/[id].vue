@@ -409,7 +409,6 @@ onMounted(() => {
 })
 </script>
 
-
 <template>
   <!-- A wide iPad keeps the patients list beside the record. -->
   <div class="flex h-full min-h-0">

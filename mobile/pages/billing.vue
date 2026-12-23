@@ -58,9 +58,6 @@ const showAll = ref(false)
 const PREVIEW = 8
 const visibleInvoices = computed(() => (showAll.value ? invoices.value : invoices.value.slice(0, PREVIEW)))
 
-function eur(cents: number) {
-  return formatMoney(cents)
-}
 </script>
 
 <template>
@@ -69,13 +66,13 @@ function eur(cents: number) {
       <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
         <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Credit', 'Saldo') }}</p>
         <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-6 w-16 rounded-ctlSm" /></p>
-        <p v-else class="mt-1 text-[22px] font-semibold tracking-tightTitle text-ink-900">{{ eur(creditLedgerCents) }}</p>
+        <p v-else class="mt-1 text-[22px] font-semibold tracking-tightTitle text-ink-900">{{ formatMoney(creditLedgerCents) }}</p>
       </div>
       <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
         <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Outstanding', 'Pendiente') }}</p>
         <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-6 w-16 rounded-ctlSm" /></p>
         <p v-else class="mt-1 text-[22px] font-semibold tracking-tightTitle" :class="amountDueCents > 0 ? 'text-danger-text' : 'text-ink-900'">
-          {{ eur(amountDueCents) }}
+          {{ formatMoney(amountDueCents) }}
         </p>
       </div>
     </div>
@@ -117,7 +114,7 @@ function eur(cents: number) {
         <ul v-else-if="invoices.length > 0" class="divide-y divide-line-divider">
           <li v-for="inv in visibleInvoices" :key="inv.id" class="flex items-center gap-2.5 px-4 py-3">
             <div class="min-w-0 flex-1">
-              <p class="text-[13.5px] font-normal text-ink-900">{{ eur(inv.total_cents) }}</p>
+              <p class="text-[13.5px] font-normal text-ink-900">{{ formatMoney(inv.total_cents) }}</p>
               <p class="text-[12px] text-ink-faint">
                 {{ new Date(inv.created_at).toLocaleDateString(locale) }}
                 <template v-if="inv.invoice_number"> &middot; {{ inv.invoice_number }}</template>

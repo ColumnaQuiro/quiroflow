@@ -62,10 +62,6 @@ const appointments = ref<AppointmentRow[]>([])
 const patients = ref<PatientRow[]>([])
 const teamMembers = ref<TeamMemberRow[]>([])
 
-function eur(cents: number) {
-  return `${formatMoney(cents)}`
-}
-
 // The period's payments and invoices, each carrying what the page reads off
 // them, in two requests side by side:
 //
@@ -459,13 +455,13 @@ function retry() {
     <template v-else>
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
         <ReportsStat :label="t('Total charged', 'Total facturado')" :loading="totalsLoading">
-          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-income-total-charged">{{ eur(totalCharged) }}</p>
+          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-income-total-charged">{{ formatMoney(totalCharged) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Total paid', 'Total pagado')" :loading="totalsLoading">
-          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-income-total-paid">{{ eur(totalPaid) }}</p>
+          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-income-total-paid">{{ formatMoney(totalPaid) }}</p>
         </ReportsStat>
         <ReportsStat class="col-span-2 md:col-span-1" :label="t('Outstanding', 'Pendiente')" :loading="totalsLoading">
-          <p class="tabular-nums text-[23px] font-semibold" :class="outstanding > 0 ? 'text-warning-text' : 'text-ink-900'" data-cy="report-income-outstanding">{{ eur(outstanding) }}</p>
+          <p class="tabular-nums text-[23px] font-semibold" :class="outstanding > 0 ? 'text-warning-text' : 'text-ink-900'" data-cy="report-income-outstanding">{{ formatMoney(outstanding) }}</p>
         </ReportsStat>
       </div>
 
@@ -474,14 +470,14 @@ function retry() {
         does not reconcile with the clinic's takings is worse than one that
         names the gap. -->
         <p v-if="unattributedCents > 0" class="px-1 text-[12.5px] leading-snug text-ink-muted" data-cy="report-income-unattributed">
-          {{ t('Plus', 'Más') }} <span class="font-normal text-ink-700">{{ eur(unattributedCents) }}</span>
+          {{ t('Plus', 'Más') }} <span class="font-normal text-ink-700">{{ formatMoney(unattributedCents) }}</span>
           {{ t('in this period that no filter can attribute — money with no visit and no practitioner on the patient.', 'en este periodo que ningún filtro puede atribuir: dinero sin visita y sin profesional en el paciente.') }}
         </p>
 
         <!-- Money handled, not money taken: credit spent was income on the
         day it was paid in, so it is named here and kept out of the totals. -->
         <p v-if="creditAppliedCents > 0" class="px-1 text-[12.5px] leading-snug text-ink-muted" data-cy="report-income-credit-applied">
-          {{ t('A further', 'Además') }} <span class="font-normal text-ink-700">{{ eur(creditAppliedCents) }}</span>
+          {{ t('A further', 'Además') }} <span class="font-normal text-ink-700">{{ formatMoney(creditAppliedCents) }}</span>
           {{ t('was settled from credit on account — already counted as income on the day it was paid in, so it is not in the totals above.', 'se liquidó con crédito en cuenta: ya se contó como ingreso el día en que se pagó, por lo que no está en los totales de arriba.') }}
         </p>
       </template>

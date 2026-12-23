@@ -61,10 +61,6 @@ const lastConn = ref<{ baseUrl: string; apiKey: string; appDetails: string } | n
 const PAGE_SIZE = 1000
 const MAX_LISTED = 200
 
-function eur(cents: number): string {
-  return `${formatMoney(cents)}`
-}
-
 // Every row of a table, paged -- the importers all hand-roll this loop.
 // Narrowed to the tables this reads: supabase.from() types its relation
 // argument as a union of real table names, not string.
@@ -357,9 +353,9 @@ const introNotes = computed(() => [
                 </td>
                 <td class="px-3 py-2">
                   <span v-if="r.phTotalCents === null" class="text-ink-faint">—</span>
-                  <span v-else-if="r.phTotalCents === r.hereTotalCents" class="text-ink-muted2">{{ eur(r.phTotalCents) }}</span>
+                  <span v-else-if="r.phTotalCents === r.hereTotalCents" class="text-ink-muted2">{{ formatMoney(r.phTotalCents) }}</span>
                   <span v-else class="font-normal text-danger-text">
-                    {{ eur(r.phTotalCents) }} → {{ eur(r.hereTotalCents ?? 0) }} ({{ eur((r.hereTotalCents ?? 0) - r.phTotalCents) }})
+                    {{ formatMoney(r.phTotalCents) }} → {{ formatMoney(r.hereTotalCents ?? 0) }} ({{ formatMoney((r.hereTotalCents ?? 0) - r.phTotalCents) }})
                   </span>
                 </td>
               </tr>

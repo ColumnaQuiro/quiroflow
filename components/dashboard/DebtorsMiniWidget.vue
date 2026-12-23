@@ -20,9 +20,6 @@ const totalOwed = computed(() => debtors.value.reduce((sum, p) => sum + p.owedCe
 function patientName(p: UnpaidBono) {
   return p.patients ? fullNameOf(p.patients) : t('Unknown patient', 'Paciente desconocido')
 }
-function euros(cents: number) {
-  return `${formatMoney(cents)}`
-}
 </script>
 
 <template>
@@ -38,13 +35,13 @@ function euros(cents: number) {
       <ul class="divide-y divide-line-row2">
         <li v-for="p in debtors.slice(0, 5)" :key="p.id" class="flex items-center gap-2 py-1.5 text-[13px] first:pt-0">
           <span class="min-w-0 flex-1 truncate text-ink-700 pii">{{ patientName(p) }}</span>
-          <span class="shrink-0 tabular-nums text-[12.5px] text-danger-text">{{ euros(p.owedCents) }}</span>
+          <span class="shrink-0 tabular-nums text-[12.5px] text-danger-text">{{ formatMoney(p.owedCents) }}</span>
         </li>
       </ul>
       <!-- "Unpaid bonos", not "outstanding": this counts bono purchases only,
            and Billing's "outstanding" is unpaid receipts -- two different
            totals under one word. -->
-      <p class="mt-1.5 border-t border-line-row2 pt-1.5 text-[11.5px] text-ink-muted2">{{ t(`${debtors.length} unpaid ${debtors.length === 1 ? 'bono' : 'bonos'} · ${euros(totalOwed)} total`, `${debtors.length} ${debtors.length === 1 ? 'bono' : 'bonos'} sin pagar · ${euros(totalOwed)} en total`) }}</p>
+      <p class="mt-1.5 border-t border-line-row2 pt-1.5 text-[11.5px] text-ink-muted2">{{ t(`${debtors.length} unpaid ${debtors.length === 1 ? 'bono' : 'bonos'} · ${formatMoney(totalOwed)} total`, `${debtors.length} ${debtors.length === 1 ? 'bono' : 'bonos'} sin pagar · ${formatMoney(totalOwed)} en total`) }}</p>
     </template>
   </div>
 </template>

@@ -22,7 +22,6 @@ const t = useT()
 const { methods: paymentMethods, ensureLoaded: ensurePaymentMethodsLoaded } = usePaymentMethods()
 onMounted(() => ensurePaymentMethodsLoaded())
 
-const money = (cents: number) => formatMoney(cents)
 const sessionsWord = (n: number) => (n === 1 ? t('1 session', '1 sesión') : t(`${n} sessions`, `${n} sesiones`))
 
 const mode = ref<BonoRefundMode>('close')
@@ -52,23 +51,23 @@ const reason = ref('')
 
 const amountTip = computed(() =>
   t(
-    `${sessionsWord(sessionsRemoved.value)} × ${money(props.plan.rateCents)}. Change the sessions to change the amount.`,
-    `${sessionsWord(sessionsRemoved.value)} × ${money(props.plan.rateCents)}. Cambia las sesiones para cambiar el importe.`,
+    `${sessionsWord(sessionsRemoved.value)} × ${formatMoney(props.plan.rateCents)}. Change the sessions to change the amount.`,
+    `${sessionsWord(sessionsRemoved.value)} × ${formatMoney(props.plan.rateCents)}. Cambia las sesiones para cambiar el importe.`,
   ),
 )
 const capHint = computed(() =>
   props.plan.capCents < props.plan.unusedValueCents
-    ? t(`Up to ${money(props.plan.capCents)}: what is left on the payment it was paid with.`, `Máximo ${money(props.plan.capCents)}: lo que queda del pago con el que se pagó.`)
-    : t(`Up to ${money(props.plan.capCents)}: everything unused.`, `Máximo ${money(props.plan.capCents)}: todo lo que no se ha usado.`),
+    ? t(`Up to ${formatMoney(props.plan.capCents)}: what is left on the payment it was paid with.`, `Máximo ${formatMoney(props.plan.capCents)}: lo que queda del pago con el que se pagó.`)
+    : t(`Up to ${formatMoney(props.plan.capCents)}: everything unused.`, `Máximo ${formatMoney(props.plan.capCents)}: todo lo que no se ha usado.`),
 )
 
 const outcome = computed(() => {
   if (!valid.value) return ''
-  const amount = money(amountCents.value)
+  const amount = formatMoney(amountCents.value)
   if (mode.value === 'close') {
     const used = t(`${props.bono.sessions_used} of ${props.bono.sessions_total} sessions used`, `${props.bono.sessions_used} de ${props.bono.sessions_total} sesiones usadas`)
     return leftAsCredit.value > 0
-      ? t(`A refund of ${amount} is recorded, the bono is closed with ${used} and the account keeps ${money(leftAsCredit.value)} in credit.`, `Se registra un reembolso de ${amount}, el bono queda cerrado con ${used} y la cuenta con ${money(leftAsCredit.value)} a favor.`)
+      ? t(`A refund of ${amount} is recorded, the bono is closed with ${used} and the account keeps ${formatMoney(leftAsCredit.value)} in credit.`, `Se registra un reembolso de ${amount}, el bono queda cerrado con ${used} y la cuenta con ${formatMoney(leftAsCredit.value)} a favor.`)
       : t(`A refund of ${amount} is recorded and the bono is closed with ${used}.`, `Se registra un reembolso de ${amount} y el bono queda cerrado con ${used}.`)
   }
   return t(`A refund of ${amount} is recorded and the bono stays open.`, `Se registra un reembolso de ${amount} y el bono sigue abierto.`)
@@ -83,7 +82,7 @@ function submit() {
 <template>
   <UiConfirmDialog
     :title="t('Refund bono', 'Reembolsar bono')"
-    :confirm-label="valid ? t(`Refund ${money(amountCents)}`, `Reembolsar ${money(amountCents)}`) : t('Refund', 'Reembolsar')"
+    :confirm-label="valid ? t(`Refund ${formatMoney(amountCents)}`, `Reembolsar ${formatMoney(amountCents)}`) : t('Refund', 'Reembolsar')"
     :cancel-label="t('Cancel', 'Cancelar')"
     :disabled="!valid"
     @confirm="submit"
@@ -95,19 +94,19 @@ function submit() {
       <dl class="flex flex-col gap-2">
         <div class="flex justify-between gap-4">
           <dt class="text-ink-500">{{ t('Paid', 'Pagado') }}</dt>
-          <dd>{{ money(plan.paidCents) }}</dd>
+          <dd>{{ formatMoney(plan.paidCents) }}</dd>
         </div>
         <div class="flex justify-between gap-4">
-          <dt class="text-ink-500">{{ t(`Used · ${bono.sessions_used} × ${money(plan.rateCents)}`, `Usado · ${bono.sessions_used} × ${money(plan.rateCents)}`) }}</dt>
-          <dd>−{{ money(plan.usedValueCents) }}</dd>
+          <dt class="text-ink-500">{{ t(`Used · ${bono.sessions_used} × ${formatMoney(plan.rateCents)}`, `Usado · ${bono.sessions_used} × ${formatMoney(plan.rateCents)}`) }}</dt>
+          <dd>−{{ formatMoney(plan.usedValueCents) }}</dd>
         </div>
         <div v-if="plan.refundedCents > 0" class="flex justify-between gap-4">
           <dt class="text-ink-500">{{ t('Already refunded', 'Ya devuelto') }}</dt>
-          <dd>−{{ money(plan.refundedCents) }}</dd>
+          <dd>−{{ formatMoney(plan.refundedCents) }}</dd>
         </div>
         <div class="flex justify-between gap-4 border-t border-line-divider pt-2 font-semibold text-ink-900" data-cy="bono-refund-unused">
           <dt>{{ t('Unused', 'Sin usar') }}</dt>
-          <dd>{{ money(plan.unusedValueCents) }}</dd>
+          <dd>{{ formatMoney(plan.unusedValueCents) }}</dd>
         </div>
       </dl>
 
@@ -125,7 +124,7 @@ function submit() {
             <input v-model="mode" type="radio" value="fewer" class="mt-0.5 size-4 accent-ink-900" data-cy="bono-refund-fewer" />
             <span class="flex flex-col gap-0.5">
               <span class="font-medium text-ink-900">{{ t('It keeps going, with fewer sessions', 'Sigue, con menos sesiones') }}</span>
-              <span class="text-[13px] text-ink-500">{{ t(`The sessions you take off go back, at ${money(plan.rateCents)} each.`, `Se devuelven las sesiones que quitas, a ${money(plan.rateCents)} cada una.`) }}</span>
+              <span class="text-[13px] text-ink-500">{{ t(`The sessions you take off go back, at ${formatMoney(plan.rateCents)} each.`, `Se devuelven las sesiones que quitas, a ${formatMoney(plan.rateCents)} cada una.`) }}</span>
             </span>
           </label>
           <template v-if="mode === 'fewer'">
@@ -141,8 +140,8 @@ function submit() {
             <p class="pl-7 text-[13px] text-ink-500" data-cy="bono-refund-kept">
               {{
                 t(
-                  `The bono becomes ${sessionsWord(keptSessions)} for ${money(keptPriceCents)}, with ${bono.sessions_used} used and ${keptSessions - bono.sessions_used} to go.`,
-                  `El bono pasa a ${sessionsWord(keptSessions)} y ${money(keptPriceCents)}, con ${bono.sessions_used} usadas y ${keptSessions - bono.sessions_used} por usar.`,
+                  `The bono becomes ${sessionsWord(keptSessions)} for ${formatMoney(keptPriceCents)}, with ${bono.sessions_used} used and ${keptSessions - bono.sessions_used} to go.`,
+                  `El bono pasa a ${sessionsWord(keptSessions)} y ${formatMoney(keptPriceCents)}, con ${bono.sessions_used} usadas y ${keptSessions - bono.sessions_used} por usar.`,
                 )
               }}
             </p>
@@ -170,7 +169,7 @@ function submit() {
       </div>
 
       <div v-if="leftAsCredit > 0" class="flex flex-col gap-1 rounded-ctl bg-surface-subtle px-4 py-3" data-cy="bono-refund-credit">
-        <span class="font-medium text-ink-900">{{ t(`${money(leftAsCredit)} stays as credit`, `${money(leftAsCredit)} quedan como saldo a favor`) }}</span>
+        <span class="font-medium text-ink-900">{{ t(`${formatMoney(leftAsCredit)} stays as credit`, `${formatMoney(leftAsCredit)} quedan como saldo a favor`) }}</span>
         <span class="text-[13px] leading-snug text-ink-500">{{ t("The clinic keeps none of it. What is not refunded is still the patient's and comes off their next visits.", 'La clínica no se queda nada. Lo que no se devuelve sigue siendo del paciente y se descuenta en sus próximas visitas.') }}</span>
       </div>
 

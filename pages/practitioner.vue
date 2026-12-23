@@ -486,7 +486,6 @@ function arrivedById(id: string) {
   if (a) void toggleCheckedIn(a)
 }
 
-
 // In the staff member's language, not the browser's: the server renders it
 // too, and with `undefined` the two disagreed ("Thursday, Nov 5" against
 // "Thursday 5 Nov"), which Vue reported as a hydration mismatch on every load.

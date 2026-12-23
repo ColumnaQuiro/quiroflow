@@ -108,7 +108,6 @@ function onWheel(e: WheelEvent) {
 
 // ---- what each node says
 const problemSteps = computed(() => new Set(b.problems.value.map((p) => p.stepId).filter(Boolean)))
-const pct = (part: number, whole: number) => formatPercent(part, whole)
 
 function statsLine(stepId: string, type: string): string {
   const s = b.stats.value.steps[stepId]
@@ -116,12 +115,12 @@ function statsLine(stepId: string, type: string): string {
   const parts: string[] = []
   if (type === 'whatsapp_template') {
     if (b.canReadWhatsApp.value) {
-      if (s.whatsapp.sent) parts.push(t(`${s.whatsapp.sent} sent · ${pct(s.whatsapp.read, s.whatsapp.sent)} read`, `${s.whatsapp.sent} enviados · ${pct(s.whatsapp.read, s.whatsapp.sent)} leídos`))
+      if (s.whatsapp.sent) parts.push(t(`${s.whatsapp.sent} sent · ${formatPercent(s.whatsapp.read, s.whatsapp.sent)} read`, `${s.whatsapp.sent} enviados · ${formatPercent(s.whatsapp.read, s.whatsapp.sent)} leídos`))
       if (s.whatsapp.recorded) parts.push(t(`${s.whatsapp.recorded} recorded (test)`, `${s.whatsapp.recorded} registrados (prueba)`))
       if (s.whatsapp.failed) parts.push(t(`${s.whatsapp.failed} failed`, `${s.whatsapp.failed} fallaron`))
     }
   } else if (type === 'email') {
-    if (s.email.sent) parts.push(t(`${s.email.sent} sent · ${pct(s.email.opened, s.email.delivered)} opened`, `${s.email.sent} enviados · ${pct(s.email.opened, s.email.delivered)} abiertos`))
+    if (s.email.sent) parts.push(t(`${s.email.sent} sent · ${formatPercent(s.email.opened, s.email.delivered)} opened`, `${s.email.sent} enviados · ${formatPercent(s.email.opened, s.email.delivered)} abiertos`))
     if (s.email.recorded) parts.push(t(`${s.email.recorded} recorded (test)`, `${s.email.recorded} registrados (prueba)`))
   } else if (type === 'branch') {
     if (s.yes || s.no) parts.push(t(`Yes ${s.yes} · No ${s.no}`, `Sí ${s.yes} · No ${s.no}`))

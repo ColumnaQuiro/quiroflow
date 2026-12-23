@@ -293,7 +293,6 @@ const emptyState = computed(() => {
 })
 </script>
 
-
 <template>
   <div class="flex h-full flex-col">
     <!-- No purple button here: a new receipt is the + in the top bar

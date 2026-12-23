@@ -49,10 +49,6 @@ const amount = ref('')
 const note = ref('')
 const saving = ref(false)
 
-function fmt(cents: number) {
-  return `${formatMoney(cents)}`
-}
-
 async function addMovement() {
   error.value = ''
   saving.value = true
@@ -133,21 +129,21 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
         </p>
 
         <div class="mt-4 rounded-ctl bg-surface-subtle p-3 text-sm">
-          <div class="flex justify-between text-ink-muted"><span>{{ t('Charged this shift', 'Cargado en este turno') }}</span><span>{{ fmt(invoicedCents) }}</span></div>
-          <div class="mt-1.5 flex justify-between border-t border-line pt-1.5 font-normal text-ink-900"><span>{{ t('Total collected', 'Total cobrado') }}</span><span>{{ fmt(totalPaidCents) }}</span></div>
+          <div class="flex justify-between text-ink-muted"><span>{{ t('Charged this shift', 'Cargado en este turno') }}</span><span>{{ formatMoney(invoicedCents) }}</span></div>
+          <div class="mt-1.5 flex justify-between border-t border-line pt-1.5 font-normal text-ink-900"><span>{{ t('Total collected', 'Total cobrado') }}</span><span>{{ formatMoney(totalPaidCents) }}</span></div>
         </div>
 
         <div v-if="paidByMethod.length > 0" class="mt-3 space-y-1 text-sm">
           <div v-for="m in paidByMethod" :key="m.method" class="flex justify-between text-ink-muted">
             <span>{{ methodLabel(m.method) }}</span>
-            <span>{{ fmt(m.cents) }}</span>
+            <span>{{ formatMoney(m.cents) }}</span>
           </div>
         </div>
         <div v-if="settledWithoutMoney.length > 0" data-cy="shift-settled-without-money" class="mt-2 space-y-1 border-t border-line-divider pt-2 text-xs text-ink-faint">
           <p>{{ t('Settled without money coming in (not in the total):', 'Saldado sin entrada de dinero (no incluido en el total):') }}</p>
           <div v-for="m in settledWithoutMoney" :key="m.method" class="flex justify-between">
             <span>{{ methodLabel(m.method) }}</span>
-            <span>{{ fmt(m.cents) }}</span>
+            <span>{{ formatMoney(m.cents) }}</span>
           </div>
         </div>
 
@@ -180,10 +176,10 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
 
         <div class="mt-4 rounded-ctl bg-surface-subtle p-3 text-sm" data-cy="shift-cash-today">
           <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">{{ t("Today's cash", 'Efectivo de hoy') }}</p>
-          <div class="mt-1.5 flex justify-between text-ink-muted"><span>{{ t('Cash payments', 'Pagos en efectivo') }}</span><span>{{ fmt(cashPaymentsCents) }}</span></div>
-          <div class="flex justify-between text-ink-muted"><span>{{ t('Cash in', 'Entrada de efectivo') }}</span><span>{{ fmt(movementsInCents) }}</span></div>
-          <div class="flex justify-between text-ink-muted"><span>{{ t('Cash out', 'Salida de efectivo') }}</span><span>-{{ fmt(movementsOutCents) }}</span></div>
-          <div class="mt-1.5 flex justify-between border-t border-line pt-1.5 font-normal text-ink-900"><span>{{ t('Should have come in', 'Debería haber entrado') }}</span><span data-cy="shift-expected">{{ fmt(expectedTodayCents) }}</span></div>
+          <div class="mt-1.5 flex justify-between text-ink-muted"><span>{{ t('Cash payments', 'Pagos en efectivo') }}</span><span>{{ formatMoney(cashPaymentsCents) }}</span></div>
+          <div class="flex justify-between text-ink-muted"><span>{{ t('Cash in', 'Entrada de efectivo') }}</span><span>{{ formatMoney(movementsInCents) }}</span></div>
+          <div class="flex justify-between text-ink-muted"><span>{{ t('Cash out', 'Salida de efectivo') }}</span><span>-{{ formatMoney(movementsOutCents) }}</span></div>
+          <div class="mt-1.5 flex justify-between border-t border-line pt-1.5 font-normal text-ink-900"><span>{{ t('Should have come in', 'Debería haber entrado') }}</span><span data-cy="shift-expected">{{ formatMoney(expectedTodayCents) }}</span></div>
           <template v-if="countCash">
             <div class="mt-2 flex items-center justify-between gap-2">
               <label :for="`${fieldId}-counted`" class="font-normal text-ink-900">{{ t('What you counted', 'Lo que has contado') }}</label>
@@ -191,7 +187,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
             </div>
             <div v-if="differenceCents !== null" class="mt-1.5 flex justify-between font-normal" :class="differenceCents === 0 ? 'text-success-text' : 'text-danger-text'" data-cy="shift-difference">
               <span>{{ differenceCents === 0 ? t('It adds up', 'Cuadra') : differenceCents < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran') }}</span>
-              <span>{{ fmt(Math.abs(differenceCents)) }}</span>
+              <span>{{ formatMoney(Math.abs(differenceCents)) }}</span>
             </div>
             <p class="mt-1.5 text-xs text-ink-faint">{{ t('Count only what came in today, not the change that was already in the drawer.', 'Cuenta solo lo que ha entrado hoy, sin el cambio que ya estaba en el cajón.') }}</p>
           </template>
@@ -225,7 +221,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
               {{ new Date(m.created_at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' }) }} —
               {{ m.type === 'cash_in' ? t('Cash in', 'Entrada de efectivo') : t('Cash out', 'Salida de efectivo') }}<span v-if="m.note"> ({{ m.note }})</span>
             </span>
-            <span>{{ m.type === 'cash_out' ? '-' : '' }}{{ fmt(m.amount_cents) }}</span>
+            <span>{{ m.type === 'cash_out' ? '-' : '' }}{{ formatMoney(m.amount_cents) }}</span>
           </div>
         </div>
 

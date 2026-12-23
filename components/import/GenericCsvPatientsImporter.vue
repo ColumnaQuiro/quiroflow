@@ -525,7 +525,6 @@ function rowError(what: 'imported' | 'chunk' | 'updated' | 'phones', rows: strin
 }
 const rowName = (n: number) => t(`Row ${n}`, `La fila ${n}`)
 const rowsName = (from: number, to: number) => t(`Rows ${from}-${to}`, `Las filas ${from}-${to}`)
-const patientName = (p: TablesInsert<'patients'>) => fullNameOf(p)
 // A bad value in one row (class 22, data exception) or a clash with another
 // patient (class 23, integrity) fails only that row: worth saving the rest
 // one by one. Anything else -- no connection, no permission -- would fail
@@ -564,12 +563,12 @@ async function runImport() {
         for (const c of chunk) {
           const { data: one, error: oneError } = await supabase.from('patients').insert(c.patient).select('id').single()
           if (oneError) {
-            importErrors.value.push(rowError('imported', rowName(c.sourceRow), patientName(c.patient), oneError.message))
+            importErrors.value.push(rowError('imported', rowName(c.sourceRow), fullNameOf(c.patient), oneError.message))
             continue
           }
           importedCount.value++
           listedPatientIds.push(one.id)
-          await insertContactNumbers(one.id, c.numbers, c.sourceRow, patientName(c.patient))
+          await insertContactNumbers(one.id, c.numbers, c.sourceRow, fullNameOf(c.patient))
         }
         continue
       }

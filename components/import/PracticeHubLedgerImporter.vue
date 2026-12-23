@@ -418,7 +418,6 @@ function retry() {
   else stage.value = 'connect'
 }
 
-const money = (cents: number) => `${formatMoney(cents)}`
 </script>
 
 <template>
@@ -439,25 +438,25 @@ const money = (cents: number) => `${formatMoney(cents)}`
         <div class="rounded-ctl border border-line bg-surface p-3">
           <p class="text-[12px] uppercase tracking-wide text-ink-faint">{{ t('Invoices to create', 'Facturas a crear') }}</p>
           <p class="mt-0.5 text-[20px] font-semibold text-ink-900">{{ invoicesToCreate.length }}</p>
-          <p class="text-[12.5px] text-ink-muted2">{{ money(previewInvoicedCents) }}</p>
+          <p class="text-[12.5px] text-ink-muted2">{{ formatMoney(previewInvoicedCents) }}</p>
         </div>
         <div class="rounded-ctl border border-line bg-surface p-3">
           <p class="text-[12px] uppercase tracking-wide text-ink-faint">{{ t('Payments to create', 'Pagos a crear') }}</p>
           <p class="mt-0.5 text-[20px] font-semibold text-ink-900">{{ paymentsToCreate.length }}</p>
-          <p class="text-[12.5px] text-ink-muted2">{{ money(previewPaidCents) }}</p>
+          <p class="text-[12.5px] text-ink-muted2">{{ formatMoney(previewPaidCents) }}</p>
         </div>
         <div class="rounded-ctl border border-line bg-surface p-3">
           <p class="text-[12px] uppercase tracking-wide text-ink-faint">{{ t('Patients affected', 'Pacientes afectados') }}</p>
           <p class="mt-0.5 text-[20px] font-semibold text-ink-900">{{ previewPatients }}</p>
           <p class="text-[12.5px] text-ink-muted2">
-            {{ t(`Paid minus invoiced: ${money(previewPaidCents - previewInvoicedCents)}`, `Pagado menos facturado: ${money(previewPaidCents - previewInvoicedCents)}`) }}
+            {{ t(`Paid minus invoiced: ${formatMoney(previewPaidCents - previewInvoicedCents)}`, `Pagado menos facturado: ${formatMoney(previewPaidCents - previewInvoicedCents)}`) }}
           </p>
         </div>
       </div>
 
       <div class="rounded-ctl border border-line-divider bg-surface-subtle p-3 text-[12.5px] text-ink-muted2">
         <p>
-          {{ t(`PracticeHub holds ${money(phTotals.invoicedCents)} invoiced and ${money(phTotals.paidCents)} paid.`, `PracticeHub tiene ${money(phTotals.invoicedCents)} facturado y ${money(phTotals.paidCents)} pagado.`) }}
+          {{ t(`PracticeHub holds ${formatMoney(phTotals.invoicedCents)} invoiced and ${formatMoney(phTotals.paidCents)} paid.`, `PracticeHub tiene ${formatMoney(phTotals.invoicedCents)} facturado y ${formatMoney(phTotals.paidCents)} pagado.`) }}
         </p>
         <p v-if="skipped.invoicesAlready || skipped.paymentsAlready" class="mt-1">
           {{ t(`Already imported, so skipped: ${skipped.invoicesAlready} invoices, ${skipped.paymentsAlready} payments.`, `Ya importados, se omiten: ${skipped.invoicesAlready} facturas, ${skipped.paymentsAlready} pagos.`) }}

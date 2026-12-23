@@ -51,8 +51,6 @@ const existing = computed(() =>
 )
 const free = computed(() => dirs.value.filter((d) => !existing.value.some((e) => e.dir === d)))
 
-const nameOf = (p: Person) => fullNameOf(p)
-
 // The form
 const open = ref(false)
 const dir = ref<Dir>('out')
@@ -135,7 +133,7 @@ const basisWord = (b: string) => (b === 'guardian' ? t('guardian', 'tutor/a') : 
         </select>
       </label>
       <p v-else class="text-[12.5px] text-ink-700">
-        {{ t(`${pair(dir).manager.first_name} will manage ${nameOf(pair(dir).managed)}'s account from their own app or portal.`, `${pair(dir).manager.first_name} gestionará la cuenta de ${nameOf(pair(dir).managed)} desde su propia app o portal.`) }}
+        {{ t(`${pair(dir).manager.first_name} will manage ${fullNameOf(pair(dir).managed)}'s account from their own app or portal.`, `${pair(dir).manager.first_name} gestionará la cuenta de ${fullNameOf(pair(dir).managed)} desde su propia app o portal.`) }}
       </p>
 
       <fieldset class="space-y-1">

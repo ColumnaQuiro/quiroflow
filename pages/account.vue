@@ -208,15 +208,7 @@ async function saveName() {
   }
 }
 
-const initials = computed(
-  () =>
-    fullName.value
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase())
-      .join('') || '?',
-)
+const initials = computed(() => nameInitials(fullName.value) || '?')
 const photo = ref<{ pick: () => void } | null>(null)
 
 // --- Tu agenda: colour, hours, online booking -------------------------------------

@@ -54,9 +54,6 @@ const patients = ref<PatientRow[]>([])
 const appointments = ref<AppointmentRow[]>([])
 const teamMembers = ref<TeamMemberRow[]>([])
 
-function eur(cents: number) {
-  return `${formatMoney(cents)}`
-}
 function shiftDay(days: number) {
   const d = new Date(`${dateStr.value}T00:00:00`)
   d.setDate(d.getDate() + days)
@@ -273,7 +270,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
       <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat :label="t('Net collected', 'Neto cobrado')" :loading="loading">
-          <p data-test="daily-net-collected" class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ eur(netCents) }}</p>
+          <p data-test="daily-net-collected" class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ formatMoney(netCents) }}</p>
         </ReportsStat>
         <template v-if="!loading">
           <button
@@ -288,14 +285,14 @@ const pdfRoot = ref<HTMLElement | null>(null)
             @click="toggleMethod(row.method)"
           >
             <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ labelForMethod(row.method) }}</p>
-            <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ eur(row.cents) }}</p>
+            <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ formatMoney(row.cents) }}</p>
           </button>
           <!-- Deliberately outside "Net collected": this money was collected
           on whatever day the patient paid it in, and counting it again here
           would make the day's takings disagree with the drawer. -->
           <div v-if="creditAppliedCents > 0" class="rounded-card border border-dashed border-line-control bg-surface p-4 shadow-card">
             <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Credit applied', 'Crédito aplicado') }}</p>
-            <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-muted2">{{ eur(creditAppliedCents) }}</p>
+            <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-muted2">{{ formatMoney(creditAppliedCents) }}</p>
             <p class="mt-1 text-[11px] text-ink-faint2">{{ t('Not money in today', 'No es dinero que entra hoy') }}</p>
           </div>
         </template>
@@ -319,7 +316,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           </button>
         </div>
         <span v-if="methodFilter" data-test="daily-method-total" class="text-[12.5px] text-ink-muted2">
-          {{ t(`${tableRows.length} payments`, `${tableRows.length} pagos`) }} · <span class="tabular-nums font-normal text-ink-900">{{ eur(tableTotalCents) }}</span>
+          {{ t(`${tableRows.length} payments`, `${tableRows.length} pagos`) }} · <span class="tabular-nums font-normal text-ink-900">{{ formatMoney(tableTotalCents) }}</span>
         </span>
       </div>
 
@@ -360,7 +357,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
               </td>
               <td class="px-4 py-2.5 text-ink-muted2">{{ practitionerName(row) }}</td>
               <td class="px-4 py-2.5 text-ink-muted2">{{ labelForMethod(row.method) }}</td>
-              <td class="px-4 py-2.5 text-right tabular-nums" :class="row.amount_cents < 0 ? 'text-danger-text' : 'text-ink-900'">{{ eur(row.amount_cents) }}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums" :class="row.amount_cents < 0 ? 'text-danger-text' : 'text-ink-900'">{{ formatMoney(row.amount_cents) }}</td>
             </tr>
           </tbody>
         </table>

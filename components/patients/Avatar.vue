@@ -26,7 +26,7 @@ const props = withDefaults(
 
 const supabase = useSupabaseClient()
 
-const initials = computed(() => `${props.firstName?.trim()?.[0] ?? ''}${props.lastName?.trim()?.[0] ?? ''}`.toUpperCase() || '?')
+const initials = computed(() => nameInitials({ first_name: props.firstName ?? '', last_name: props.lastName }) || '?')
 
 // A path to a file that is gone (deleted by hand, a failed import) must not
 // leave a broken-image icon: it falls back to the initials. Reset when the

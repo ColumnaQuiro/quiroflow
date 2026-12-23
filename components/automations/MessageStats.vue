@@ -21,22 +21,21 @@ const props = defineProps<{
   testId?: string
 }>()
 const t = useT()
-const pct = (part: number, whole: number) => formatPercent(part, whole)
 const cells = computed(() => {
   const s = props.stats
   if (props.channel === 'whatsapp') {
     return [
       { label: t('Sent', 'Enviados'), value: String(s.sent) },
       { label: t('Delivered', 'Entregados'), value: String(s.delivered) },
-      { label: t('Read', 'Leídos'), value: String(s.read ?? 0), sub: pct(s.read ?? 0, s.delivered) },
+      { label: t('Read', 'Leídos'), value: String(s.read ?? 0), sub: formatPercent(s.read ?? 0, s.delivered) },
       { label: t('Failed', 'Fallidos'), value: String(s.failed), danger: s.failed > 0 },
     ]
   }
   return [
     { label: t('Sent', 'Enviados'), value: String(s.sent) },
     { label: t('Delivered', 'Entregados'), value: String(s.delivered) },
-    { label: t('Opened', 'Abiertos'), value: String(s.opened ?? 0), sub: pct(s.opened ?? 0, s.delivered) },
-    { label: t('Clicked', 'Clics'), value: String(s.clicked ?? 0), sub: pct(s.clicked ?? 0, s.delivered) },
+    { label: t('Opened', 'Abiertos'), value: String(s.opened ?? 0), sub: formatPercent(s.opened ?? 0, s.delivered) },
+    { label: t('Clicked', 'Clics'), value: String(s.clicked ?? 0), sub: formatPercent(s.clicked ?? 0, s.delivered) },
     { label: t('Bounced / failed', 'Rebotados / fallidos'), value: String((s.bounced ?? 0) + s.failed), danger: (s.bounced ?? 0) + s.failed > 0 },
   ]
 })

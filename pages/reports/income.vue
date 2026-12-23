@@ -47,10 +47,6 @@ const appointments = ref<AppointmentRow[]>([])
 const patients = ref<PatientRow[]>([])
 const teamMembers = ref<TeamMemberRow[]>([])
 
-function eur(cents: number) {
-  return `${formatMoney(cents)}`
-}
-
 // The period's payments and invoices, each carrying what the page reads off
 // them, in two requests side by side:
 //
@@ -443,13 +439,13 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
       <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat :label="t('Total charged', 'Total facturado')" :loading="totalsLoading">
-          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ eur(totalCharged) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ formatMoney(totalCharged) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Total paid', 'Total pagado')" :loading="totalsLoading">
-          <p data-test="income-total-paid" class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ eur(totalPaid) }}</p>
+          <p data-test="income-total-paid" class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ formatMoney(totalPaid) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Outstanding', 'Pendiente')" :loading="totalsLoading">
-          <p data-test="income-outstanding" class="mt-1.5 tabular-nums text-[23px] font-semibold" :class="outstanding > 0 ? 'text-danger-text' : 'text-ink-900'">{{ eur(outstanding) }}</p>
+          <p data-test="income-outstanding" class="mt-1.5 tabular-nums text-[23px] font-semibold" :class="outstanding > 0 ? 'text-danger-text' : 'text-ink-900'">{{ formatMoney(outstanding) }}</p>
         </ReportsStat>
       </div>
 
@@ -459,7 +455,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         names the gap: almost all of this is PracticeHub money imported
         unallocated, which PracticeHub never attributed to anyone either. -->
         <p v-if="unattributedCents > 0" class="mt-2 text-[12px] text-ink-muted2">
-          {{ t('Plus', 'Más') }} <span class="font-normal text-ink-700">{{ eur(unattributedCents) }}</span>
+          {{ t('Plus', 'Más') }} <span class="font-normal text-ink-700">{{ formatMoney(unattributedCents) }}</span>
           {{ t('in this period that no filter can attribute — money with no visit and no practitioner on the patient.', 'en este periodo que ningún filtro puede atribuir: dinero sin visita y sin profesional en el paciente.') }}
         </p>
 
@@ -469,7 +465,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         so the same euros counted twice and "credit" appeared as a payment
         method of its own. -->
         <p v-if="creditAppliedCents > 0" class="mt-2 text-[12px] text-ink-muted2">
-          {{ t('A further', 'Además') }} <span class="font-normal text-ink-700">{{ eur(creditAppliedCents) }}</span>
+          {{ t('A further', 'Además') }} <span class="font-normal text-ink-700">{{ formatMoney(creditAppliedCents) }}</span>
           {{ t('was settled from credit on account — already counted as income on the day it was paid in, so it is not in the totals above.', 'se liquidó con crédito en cuenta: ya se contó como ingreso el día en que se pagó, por lo que no está en los totales de arriba.') }}
         </p>
       </template>
@@ -499,7 +495,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             <ul class="mt-2 space-y-1.5 text-[13px]">
               <li v-for="row in byPractitioner" :key="row.label" class="flex items-center justify-between">
                 <span class="text-ink-600">{{ row.label }}</span>
-                <span class="tabular-nums font-normal text-ink-900">{{ eur(row.cents) }}</span>
+                <span class="tabular-nums font-normal text-ink-900">{{ formatMoney(row.cents) }}</span>
               </li>
             </ul>
           </ReportsModule>
@@ -515,7 +511,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           <ul class="mt-2 space-y-1.5 text-[13px]">
             <li v-for="row in byService" :key="row.label" class="flex items-center justify-between">
               <span class="text-ink-600">{{ row.label }}</span>
-              <span class="tabular-nums font-normal text-ink-900">{{ eur(row.cents) }}</span>
+              <span class="tabular-nums font-normal text-ink-900">{{ formatMoney(row.cents) }}</span>
             </li>
           </ul>
         </ReportsModule>

@@ -119,9 +119,6 @@ function monthShort(a: When) {
 function timeOnly(a: When) {
   return new Date(a.starts_at).toLocaleTimeString(locale.value, { ...clockHourOptions(), minute: '2-digit', timeZone: zoneOf(a) })
 }
-function eur(cents: number) {
-  return formatMoney(cents)
-}
 </script>
 
 <template>
@@ -200,12 +197,12 @@ function eur(cents: number) {
           </p>
           <div class="mt-3 flex items-center border-t border-line-divider pt-3">
             <span class="flex-1 text-[14px] text-ink-700">{{ t('Credit in your favour', 'Saldo a tu favor') }}</span>
-            <span class="text-[16px] font-semibold text-ink-900" data-cy="patient-plan-credit">{{ eur(creditLedgerCents) }}</span>
+            <span class="text-[16px] font-semibold text-ink-900" data-cy="patient-plan-credit">{{ formatMoney(creditLedgerCents) }}</span>
           </div>
           <template v-if="outstandingCents > 0">
             <div class="mt-2 flex items-center">
               <span class="flex-1 text-[14px] text-danger-text">{{ t('Waiting to be paid', 'Pendiente de pago') }}</span>
-              <span class="text-[16px] font-semibold text-danger-text" data-cy="patient-plan-owed">{{ eur(outstandingCents) }}</span>
+              <span class="text-[16px] font-semibold text-danger-text" data-cy="patient-plan-owed">{{ formatMoney(outstandingCents) }}</span>
             </div>
             <button
               v-if="canPayOnline && unpaid.length > 0"
@@ -215,7 +212,7 @@ function eur(cents: number) {
               data-cy="patient-plan-pay"
               @click="payOutstanding"
             >
-              {{ payingId ? t('Opening…', 'Abriendo…') : t(`Pay ${eur(outstandingCents)}`, `Pagar ${eur(outstandingCents)}`) }}
+              {{ payingId ? t('Opening…', 'Abriendo…') : t(`Pay ${formatMoney(outstandingCents)}`, `Pagar ${formatMoney(outstandingCents)}`) }}
             </button>
             <p v-else class="mt-2 text-[12.5px] text-ink-muted">{{ t('You can pay it at your next visit.', 'Lo puedes pagar en tu próxima visita.') }}</p>
           </template>
@@ -292,10 +289,10 @@ function eur(cents: number) {
         <ul v-else-if="recentInvoices.length > 0" class="divide-y divide-line-divider" data-cy="patient-plan-invoices">
           <li v-for="inv in recentInvoices" :key="inv.id" class="flex items-center gap-2.5 px-4 py-2.5">
             <div class="min-w-0 flex-1">
-              <p class="text-[13.5px] font-normal text-ink-900">{{ inv.invoice_number ?? eur(inv.total_cents) }}</p>
+              <p class="text-[13.5px] font-normal text-ink-900">{{ inv.invoice_number ?? formatMoney(inv.total_cents) }}</p>
               <p class="text-[12px] text-ink-faint">
                 {{ new Date(inv.created_at).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }}
-                <template v-if="inv.invoice_number"> &middot; {{ eur(inv.total_cents) }}</template>
+                <template v-if="inv.invoice_number"> &middot; {{ formatMoney(inv.total_cents) }}</template>
               </p>
             </div>
             <span class="shrink-0 rounded-pill px-2 py-0.5 text-[11.5px] font-normal" :class="PATIENT_INVOICE_STATUS[inv.status]?.chip ?? 'bg-chip-bg text-chip-text'">

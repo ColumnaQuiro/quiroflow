@@ -4126,7 +4126,7 @@ const rangeIncludesToday = computed(() => {
 // --- Printing (canvas XtMqJBHB, sheets A and E, 21 Dec 2026) ---
 // The toolbar's print icon, or Ctrl+P, prints what is on screen under the same
 // clinic and practitioner: a day as a sheet per practitioner (A), a week as
-// one sheet with a row per practitioner (E). A month has no sheet, and the
+// one sheet with a row per practitioner (E), or a sheet each with the notes. A month has no sheet, and the
 // phone has no toolbar. PrintCalendarSheets (components/print) is mounted only while printing,
 // from what this page has already read: no request of its own.
 const printMode = computed<'day' | 'week' | null>(() => {
@@ -4139,6 +4139,26 @@ const printLabel = computed(() => {
   if (printMode.value === 'week') return t('Print the week', 'Imprimir la semana')
   return null
 })
+// «Con notas» (canvas QKpfEtxh, C): the week as a sheet per practitioner with
+// the notes. Off until someone turns it on, and remembered on this browser:
+// notes can say things about a patient that not every clinic wants on paper.
+const CALENDAR_PRINT_NOTES_KEY = 'quiroflow-calendar-print-week-notes'
+const printWeekNotes = ref(false)
+onMounted(() => {
+  try {
+    printWeekNotes.value = localStorage.getItem(CALENDAR_PRINT_NOTES_KEY) === '1'
+  } catch {
+    // Storage blocked: it starts off every time.
+  }
+})
+function setPrintWeekNotes(on: boolean) {
+  printWeekNotes.value = on
+  try {
+    localStorage.setItem(CALENDAR_PRINT_NOTES_KEY, on ? '1' : '0')
+  } catch {
+    // Not remembered, but it applies now.
+  }
+}
 const printing = ref(false)
 const printDays = computed(() => (printMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value))
 function toPrintVisit(a: AppointmentRow): PrintVisit {
@@ -4499,6 +4519,9 @@ function showNowLineOn(day: Date) {
       :today-label="todayToggleLabel"
       :settings-open="settingsPanelOpen"
       :print-label="printLabel"
+      :prints-week="printMode === 'week'"
+      :week-notes="printWeekNotes"
+      @update:week-notes="setPrintWeekNotes"
       @step="stepDate"
       @today="goToday"
       @pick-date="(d: Date) => (anchorDate = d)"
@@ -4530,6 +4553,7 @@ function showNowLineOn(day: Date) {
       :clinic-label="clinicButtonLabel"
       :account-name="store.accountName"
       :no-one-name="openRoom.on.value ? t('On duty', 'De turno') : undefined"
+      :week-notes="printWeekNotes"
     />
 
     <!-- Booking for a patient (from their record, a plan or a lead): a

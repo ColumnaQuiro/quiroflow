@@ -56,6 +56,8 @@ const props = defineProps<{
   monthsColumn: boolean
   /** What "Imprimir" prints ("Imprimir el día"), or null where there is nothing to print (a month). */
   printLabel: string | null
+  /** What is printed is the week, which can carry the notes. */
+  printsWeek: boolean
 }>()
 const emit = defineEmits<{
   step: [dir: -1 | 1]
@@ -72,6 +74,7 @@ const emit = defineEmits<{
   absence: []
 }>()
 const practitioner = defineModel<string>('practitioner', { required: true })
+const weekNotes = defineModel<boolean>('weekNotes', { required: true })
 
 const t = useT()
 const { months, setMonths, toggleMonths } = useCalendarMonths()
@@ -412,6 +415,14 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
         <button v-if="printLabel" type="button" role="menuitem" data-cy="calendar-print-button" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => emit('print'))">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-ink-faint" aria-hidden="true"><path d="M7 9V4h10v5" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v6H7z" /></svg>
           {{ printLabel }}
+        </button>
+        <!-- Under the week only: the day's sheets always carry the notes.
+             Pressing it leaves the menu open, to print next. -->
+        <button v-if="printsWeek" type="button" role="menuitemcheckbox" :aria-checked="weekNotes" data-cy="calendar-print-notes" class="flex h-9 w-full items-center justify-between gap-2.5 pl-[39px] pr-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="weekNotes = !weekNotes">
+          {{ t('With notes', 'Con notas') }}
+          <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="weekNotes ? 'bg-ink-900' : 'bg-toggle-off'" aria-hidden="true">
+            <span class="inline-block h-3 w-3 transform rounded-full transition-transform" :class="weekNotes ? 'translate-x-[14px] bg-surface' : 'translate-x-0.5 bg-white'" />
+          </span>
         </button>
       </div>
     </div>

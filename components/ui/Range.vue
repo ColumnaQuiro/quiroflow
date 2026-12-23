@@ -3,10 +3,12 @@ import { velocityTilt } from '../../utils/motion'
 
 // A slider. While it is dragged, its value rides above the thumb and leans
 // against the movement, more the faster it goes. Attributes (id, aria-label,
-// data-cy) land on the input.
+// data-cy) land on the input; a class sizes the whole of it.
 const props = withDefaults(defineProps<{ modelValue: number; min: number; max: number; step?: number; format?: (value: number) => string }>(), { step: 1, format: String })
 const emit = defineEmits<{ 'update:modelValue': [number] }>()
 defineOptions({ inheritAttrs: false })
+const attrs = useAttrs()
+const inputAttrs = computed(() => ({ ...attrs, class: undefined }))
 
 const THUMB = 16
 const input = ref<HTMLInputElement | null>(null)
@@ -44,7 +46,7 @@ onBeforeUnmount(() => clearTimeout(settle))
 </script>
 
 <template>
-  <span class="relative flex items-center">
+  <span class="relative flex items-center" :class="attrs.class">
     <input
       ref="input"
       type="range"
@@ -52,7 +54,7 @@ onBeforeUnmount(() => clearTimeout(settle))
       :max="max"
       :step="step"
       :value="modelValue"
-      v-bind="$attrs"
+      v-bind="inputAttrs"
       class="w-full accent-brand"
       @input="onInput"
       @pointerdown="start"

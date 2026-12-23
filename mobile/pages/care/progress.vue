@@ -9,6 +9,7 @@ import { addDaysToDate } from '../../../utils/clinicClock'
 definePageMeta({ layout: 'patient' })
 
 const t = useT()
+const { formatShortDate } = useDates()
 const { patient } = useIdentity()
 const patientId = computed(() => patient.value?.id ?? '')
 const { streak, today, active, achievements, loaded } = useCareProgress(() => patientId.value)
@@ -25,7 +26,6 @@ const month = computed(() => {
 const earned = computed(() => achievements.value.filter((a) => a.done).length)
 const detail = (a: (typeof achievements.value)[number]) =>
   a.pain ? t(`From ${a.pain[0]} to ${a.pain[1]}`, `De ${a.pain[0]} a ${a.pain[1]}`) : a.progress ? t(`${a.progress[0]} of ${a.progress[1]}`, `${a.progress[0]} de ${a.progress[1]}`) : null
-const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 </script>
 
 <template>
@@ -71,7 +71,7 @@ const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(regional
           </span>
           <span class="text-[13.5px] font-normal leading-snug text-ink-900">{{ t(a.title[0], a.title[1]) }}</span>
           <span v-if="a.progress" class="h-1.5 overflow-hidden rounded-full bg-surface-subtle" aria-hidden="true"><span class="block h-1.5 bg-brand" :style="{ width: `${(a.progress[0] / a.progress[1]) * 100}%` }" /></span>
-          <span class="text-[12px] text-ink-muted">{{ [detail(a), a.done && a.on ? fmt(a.on) : null].filter(Boolean).join(' · ') || (a.done ? t('Done', 'Conseguido') : '') }}</span>
+          <span class="text-[12px] text-ink-muted">{{ [detail(a), a.done && a.on ? formatShortDate(a.on) : null].filter(Boolean).join(' · ') || (a.done ? t('Done', 'Conseguido') : '') }}</span>
         </li>
       </ul>
     </div>

@@ -15,7 +15,7 @@ const { status, busy, error, act } = usePracticeHubWeb((s) => s.invoiceOriginals
 const job = computed(() => status.value?.invoiceOriginals.job)
 const running = computed(() => job.value?.status === 'running')
 const anyRunning = computed(() => running.value || status.value?.job.status === 'running')
-const pct = computed(() => (!job.value || job.value.total === 0 ? 0 : Math.min(100, Math.round((job.value.cursor / job.value.total) * 100))))
+const pct = computed(() => percentDone(job.value?.cursor ?? 0, job.value?.total ?? 0))
 const missing = computed(() => Math.max(0, (status.value?.invoiceOriginals.invoices ?? 0) - (status.value?.invoiceOriginals.originals ?? 0)))
 
 const introLead = computed(() =>

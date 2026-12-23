@@ -12,7 +12,7 @@ const props = defineProps<{
   marksArrival: boolean
 }>()
 const t = useT()
-const pct = computed(() => (props.total ? Math.round((props.done / props.total) * 100) : 0))
+const pct = computed(() => percentDone(props.done, props.total))
 const line = computed(() => {
   const parts: string[] = []
   if (props.marksArrival && props.inRoom) parts.push(t(`${props.inRoom} in the room`, `${props.inRoom} en sala`))

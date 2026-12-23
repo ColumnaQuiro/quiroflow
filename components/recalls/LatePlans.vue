@@ -27,6 +27,7 @@ interface AlertRow {
 const emit = defineEmits<{ count: [number] }>()
 const supabase = useSupabaseClient()
 const t = useT()
+const { formatShortDate } = useDates()
 
 const rows = ref<AlertRow[]>([])
 const loading = ref(true)
@@ -49,9 +50,6 @@ async function load(opts: { silent?: boolean } = {}) {
 }
 onMounted(() => load())
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
-}
 function progressText(row: AlertRow) {
   return row.total_visits === null ? t(`${row.completed_in_plan} · no end`, `${row.completed_in_plan} · sin fin`) : t(`${row.completed_in_plan} of ${row.total_visits}`, `${row.completed_in_plan} de ${row.total_visits}`)
 }
@@ -120,8 +118,8 @@ const ICON_BTN = 'inline-flex h-9 w-9 items-center justify-center rounded-ctl te
                 <span class="tabular-nums text-ink-700">{{ progressText(row) }}</span>
               </div>
             </td>
-            <td class="px-3 py-3 tabular-nums text-ink-700">{{ formatDate(row.last_appointment_at) }}</td>
-            <td class="px-3 py-3 tabular-nums text-ink-700">{{ formatDate(row.due_date) }}</td>
+            <td class="px-3 py-3 tabular-nums text-ink-700">{{ formatShortDate(row.last_appointment_at) }}</td>
+            <td class="px-3 py-3 tabular-nums text-ink-700">{{ formatShortDate(row.due_date) }}</td>
             <td class="whitespace-nowrap px-3 py-3 font-medium tabular-nums text-ink-900">{{ row.days_overdue }} {{ t('days', 'días') }}</td>
             <td class="whitespace-nowrap px-3 py-3 text-right">
               <button type="button" :class="ICON_BTN" data-cy="care-plan-alert-message" :aria-label="t('Send a message', 'Enviar un mensaje')" :data-tip="t('Send a message', 'Enviar un mensaje')" @click="messagingPatientId = row.patient_id">

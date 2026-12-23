@@ -59,7 +59,6 @@ const now = ref(new Date())
 let timer: ReturnType<typeof setInterval> | null = null
 onMounted(() => (timer = setInterval(() => (now.value = new Date()), 60_000)))
 onBeforeUnmount(() => timer && clearInterval(timer))
-const nameOf = (v: Visit) => fullNameOf(v.patients)
 
 // --- Antes -------------------------------------------------------------------
 const beforeOpen = ref(false)
@@ -70,7 +69,7 @@ const beforeLine = computed(() => {
   const parts: string[] = []
   // Names while they fit in a line; counts past that.
   if (props.before.length <= 3) {
-    const names = (list: Visit[]) => listFormat.value.format(list.map(nameOf))
+    const names = (list: Visit[]) => listFormat.value.format(list.map((v) => fullNameOf(v.patients)))
     if (done.length === 1) parts.push(t(`${names(done)}, done`, `${names(done)}, hecha`))
     else if (done.length > 1) parts.push(t(`${names(done)}, all done`, `${names(done)}, hechas`))
     if (missed.length === 1) parts.push(t(`${names(missed)} didn't come`, `${names(missed)} no vino`))

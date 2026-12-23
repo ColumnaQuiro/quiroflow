@@ -98,9 +98,6 @@ async function createRole() {
   router.push(`/settings/roles/${data.id}`)
 }
 
-function initials(name: string) {
-  return nameInitials(name) || '·'
-}
 function describe(r: RoleRow) {
   return displayRoleDescription(r.name, r.description, t)
 }
@@ -155,7 +152,7 @@ function describe(r: RoleRow) {
                     :title="m.full_name"
                     class="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-chip-bg text-[11px] font-medium text-ink-700"
                     data-cy="role-card-avatar"
-                  >{{ initials(m.full_name) }}</span>
+                  >{{ nameInitials(m.full_name) || '·' }}</span>
                 </span>
                 <span v-if="(membersByRole.get(r.id) ?? []).length" class="text-[13.5px] text-ink-500" data-cy="role-card-count">{{ (membersByRole.get(r.id) ?? []).length === 1 ? t('1 person', '1 persona') : t(`${(membersByRole.get(r.id) ?? []).length} people`, `${(membersByRole.get(r.id) ?? []).length} personas`) }}</span>
                 <span v-else class="text-[13.5px] text-ink-500" data-cy="role-card-count">{{ t('Nobody has this role', 'Nadie tiene este rol') }}</span>

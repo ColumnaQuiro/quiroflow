@@ -34,6 +34,7 @@ interface PatientName { first_name: string; last_name: string | null }
 const PATH = '/reports/scheduled-reminders'
 const supabase = useSupabaseClient()
 const t = useT()
+const { formatDateTime } = useDates()
 const { canOpen, context } = useReportAccess()
 const { shown } = usePrivacyMode()
 // Every row of this report comes from whatsapp_messages, which 0164 gates on
@@ -169,10 +170,6 @@ const groups = computed(() => {
   ]
 })
 
-const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
-function fmt(iso: string) {
-  return new Date(iso).toLocaleString(locale.value, { dateStyle: 'medium', timeStyle: 'short' })
-}
 </script>
 
 <template>
@@ -219,7 +216,7 @@ function fmt(iso: string) {
                 :key="m.id"
                 :to="m.patient_id ? `/patients/${m.patient_id}` : undefined"
                 :title="m.patient_id && patientById.get(m.patient_id) ? shown(patientById.get(m.patient_id)!) : t('Unknown patient', 'Paciente desconocido')"
-                :subtitle="`${fmt(m.created_at)} · ${failureReason(m)}`"
+                :subtitle="`${formatDateTime(m.created_at)} · ${failureReason(m)}`"
               />
             </ul>
             <AppButton v-if="failedMessages.length > shownFailed" class="mt-2 w-full" @click="shownFailed += PAGE">
@@ -254,7 +251,7 @@ function fmt(iso: string) {
                 :key="a.id"
                 :to="`/patients/${a.patient_id}`"
                 :title="patientById.get(a.patient_id) ? shown(patientById.get(a.patient_id)!) : t('Unknown patient', 'Paciente desconocido')"
-                :subtitle="fmt(a.starts_at)"
+                :subtitle="formatDateTime(a.starts_at)"
               />
             </ul>
             <AppButton v-if="g.rows.length > (shownGroup[g.key] ?? PAGE)" class="mt-1 w-full" @click="shownGroup = { ...shownGroup, [g.key]: (shownGroup[g.key] ?? PAGE) + PAGE }">

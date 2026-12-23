@@ -57,7 +57,6 @@ onMounted(async () => {
 const total = computed(() => charges.value.reduce((s, c) => s + c.amount_cents, 0))
 const clinic = computed(() => store.currentClinic)
 const fmtDate = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString(regionalLocale('es-ES')) : '')
-const patientName = (c: ChargeRow) => (c.patients ? fullNameOf(c.patients) : '—')
 
 function printPage() {
   window.print()
@@ -108,7 +107,7 @@ useHead({ title: computed(() => `${t('Statement', 'Liquidación')} · ${thirdPar
           </tr>
           <tr v-for="c in charges" :key="c.id" class="border-b border-gray-200" data-cy="tp-statement-row">
             <td class="py-1.5 pr-3">{{ fmtDate(c.service_date) }}</td>
-            <td class="py-1.5 pr-3">{{ patientName(c) }}</td>
+            <td class="py-1.5 pr-3">{{ fullNameOf(c.patients) || '—' }}</td>
             <td class="py-1.5 pr-3">{{ c.patients?.national_id ?? '' }}</td>
             <td class="py-1.5 pr-3">{{ c.policy_number ?? '' }}</td>
             <td class="py-1.5 pr-3">{{ c.authorization_number ?? '' }}</td>

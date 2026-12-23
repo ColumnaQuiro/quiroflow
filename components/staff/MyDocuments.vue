@@ -9,6 +9,7 @@ import { STAFF_DOCUMENTS_BUCKET, staffDocumentCategoryLabel, staffDocumentName, 
 // time tells the owner it was seen (mark_staff_document_viewed).
 const props = defineProps<{ accountId: string; teamMemberId: string }>()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const supabase = useSupabaseClient()
 
@@ -28,7 +29,6 @@ async function load() {
 }
 onMounted(load)
 
-const fmt = (iso: string) => new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' })
 const busy = ref<string | null>(null)
 async function open(d: StaffDocument) {
   busy.value = d.id
@@ -67,7 +67,7 @@ async function open(d: StaffDocument) {
         >
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[14px] font-normal text-ink-900">{{ staffDocumentName(d, t, locale) }}</span>
-            <span class="block text-[12px] text-ink-muted">{{ staffDocumentCategoryLabel(d.category, t) }} · {{ fmt(d.uploaded_at) }}</span>
+            <span class="block text-[12px] text-ink-muted">{{ staffDocumentCategoryLabel(d.category, t) }} · {{ formatShortDateYear(d.uploaded_at) }}</span>
           </span>
           <UiPill v-if="!d.first_viewed_at" tone="brand" data-cy="my-documents-new">{{ t('New', 'Nuevo') }}</UiPill>
         </button>

@@ -53,10 +53,6 @@ onMounted(async () => {
   if (enabled.value) await load()
 })
 
-function patientName(row: Row) {
-  const p = row.appointments?.patients
-  return p ? fullNameOf(p) : t('Unknown patient', 'Paciente desconocido')
-}
 function formatDate(iso: string | null | undefined) {
   if (!iso) return '—'
   return new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
@@ -124,8 +120,8 @@ async function remove() {
           </template>
           <tr v-for="row in loading ? [] : rows" :key="row.id" class="border-b border-line-row align-top" data-cy="earlier-first-visit-row">
             <td class="px-3 py-3">
-              <NuxtLink v-if="row.appointments?.patients" :to="`/patients/${row.appointments.patients.id}`" class="whitespace-nowrap text-[13.5px] text-ink-900 hover:underline"><span class="pii">{{ patientName(row) }}</span></NuxtLink>
-              <span v-else class="whitespace-nowrap text-[13.5px] text-ink-900 pii">{{ patientName(row) }}</span>
+              <NuxtLink v-if="row.appointments?.patients" :to="`/patients/${row.appointments.patients.id}`" class="whitespace-nowrap text-[13.5px] text-ink-900 hover:underline"><span class="pii">{{ fullNameOf(row.appointments?.patients) || t('Unknown patient', 'Paciente desconocido') }}</span></NuxtLink>
+              <span v-else class="whitespace-nowrap text-[13.5px] text-ink-900 pii">{{ fullNameOf(row.appointments?.patients) || t('Unknown patient', 'Paciente desconocido') }}</span>
             </td>
             <td class="px-3 py-3 text-ink-700">
               <span class="whitespace-nowrap">{{ formatDate(row.appointments?.starts_at) }}</span>
@@ -155,7 +151,7 @@ async function remove() {
 
     <UiConfirmDialog
       v-if="removing"
-      :title="t(`Stop offering ${patientName(removing)} earlier times?`, `¿Dejar de ofrecer huecos antes a ${patientName(removing)}?`)"
+      :title="t(`Stop offering ${fullNameOf(removing.appointments?.patients) || t('Unknown patient', 'Paciente desconocido')} earlier times?`, `¿Dejar de ofrecer huecos antes a ${fullNameOf(removing.appointments?.patients) || t('Unknown patient', 'Paciente desconocido')}?`)"
       :confirm-label="t('Stop', 'Dejar de ofrecer')"
       :cancel-label="t('Cancel', 'Cancelar')"
       :busy="removeBusy"

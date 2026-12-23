@@ -26,6 +26,7 @@ const store = useAccountStore()
 const route = useRoute()
 const router = useRouter()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const { showToast } = useToast()
 
 interface TypeRow {
@@ -82,10 +83,6 @@ onMounted(async () => {
     navigateTo({ query: { ...route.query, new: undefined } }, { replace: true })
   }
 })
-
-function formatDay(iso: string) {
-  return new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
-}
 
 // --- Order -------------------------------------------------------------------------
 // Saved as soon as it changes, as one statement (reorder_appointment_types),
@@ -380,7 +377,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
                 <NuxtLink :to="`/settings/appointment-types/${x.id}`" class="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span class="text-[13.5px] text-ink-700">{{ x.name }}</span>
                   <span class="text-[12.5px] text-ink-muted">
-                    {{ t(`Archived ${formatDay(x.archived_at!)} · still on its ${usage[x.id]?.appointments ?? 0} appointments and in reports`, `Archivado el ${formatDay(x.archived_at!)} · sigue en sus ${usage[x.id]?.appointments ?? 0} citas y en los informes`) }}
+                    {{ t(`Archived ${formatShortDateYear(x.archived_at!)} · still on its ${usage[x.id]?.appointments ?? 0} appointments and in reports`, `Archivado el ${formatShortDateYear(x.archived_at!)} · sigue en sus ${usage[x.id]?.appointments ?? 0} citas y en los informes`) }}
                   </span>
                 </NuxtLink>
                 <UiBtn variant="ghost" class="shrink-0" data-cy="type-reactivate" :disabled="reactivating === x.id" @click="reactivate(x)">

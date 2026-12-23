@@ -106,9 +106,9 @@ describe('Automations list', () => {
 
           cy.visit('/automations')
           // Uno: two real sends, one read.
-          cy.get(`[data-test="rule-${a.id}"] [data-test="stat-third"]`).should('have.text', '50 %')
+          cy.get(`[data-test="rule-${a.id}"] [data-test="stat-third"]`).should('have.text', '50%')
           // Dos: two real sends, both read; the failed one is not a send.
-          cy.get(`[data-test="rule-${b.id}"] [data-test="stat-third"]`).should('have.text', '100 %')
+          cy.get(`[data-test="rule-${b.id}"] [data-test="stat-third"]`).should('have.text', '100%')
 
           cy.visit(`/automations/${a.id}`)
           cy.get('[data-test="rule-whatsapp-stats"]').scrollIntoView().should('be.visible').within(() => {

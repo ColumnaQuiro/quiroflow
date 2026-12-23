@@ -23,7 +23,7 @@ const props = defineProps<{
 const t = useT()
 const { preference: lang } = useLang()
 const left = computed(() => Math.max(0, props.sessionsTotal - props.sessionsUsed))
-const pct = computed(() => (props.sessionsTotal > 0 ? Math.round((left.value / props.sessionsTotal) * 100) : 0))
+const pct = computed(() => percentDone(left.value, props.sessionsTotal))
 // The web Billing tab's words for its date: «caduca el 14 dic 2027», amber in
 // its last 30 days; once it has come, «Caducado el 3 dic 2026 · 4 sin usar»,
 // and the whole bono greys out and is no longer offered for the Wallet.

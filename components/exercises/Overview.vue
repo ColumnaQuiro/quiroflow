@@ -13,6 +13,7 @@ import type { PatientSelection } from '~/composables/usePatientTypes'
 // selection is either the rows ticked or "all N that match", which the bulk
 // functions read back from the same filters.
 const t = useT()
+const { formatShortDate } = useDates()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const { can } = usePermission()
@@ -135,7 +136,6 @@ const week = computed(() => {
   }
   return out
 })
-const pct = (r: Row) => Math.round((100 * r.done_days.length) / 7)
 
 // --- selection ---
 const selected = ref(new Set<string>())
@@ -193,7 +193,6 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE)))
 const pill = 'flex h-[30px] items-center gap-1.5 rounded-pill px-3 text-[13px] touch:h-11'
 const pillOn = 'bg-chip-bg2 font-medium text-ink-900'
 const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
-const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' }) : '—')
 </script>
 
 <template>
@@ -358,11 +357,11 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
                 <span class="inline-flex gap-[3px] align-middle" :aria-label="t(`${r.done_days.length} of the last 7 days`, `${r.done_days.length} de los últimos 7 días`)">
                   <i v-for="d in week" :key="d" class="block h-2.5 w-2.5 rounded-[2px]" :class="r.done_days.includes(d) ? 'bg-ink-900' : 'bg-line-control'" />
                 </span>
-                <span class="ml-1.5 tabular-nums text-[12.5px] text-ink-700">{{ pct(r) }}%</span>
+                <span class="ml-1.5 tabular-nums text-[12.5px] text-ink-700">{{ percentDone(r.done_days.length, 7) }}%</span>
               </template>
               <span v-else class="text-ink-faint">—</span>
             </td>
-            <td class="py-2.5 pr-4 text-ink-700">{{ formatDay(r.last_visit) }}</td>
+            <td class="py-2.5 pr-4 text-ink-700">{{ r.last_visit ? formatShortDate(r.last_visit) : '—' }}</td>
           </tr>
         </tbody>
       </table>

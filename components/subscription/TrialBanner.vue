@@ -12,7 +12,7 @@ const t = useT()
 const { formatLongDate } = useDates()
 // Day 1 on the day the trial starts, never day 0 -- and never past the last.
 const day = computed(() => Math.max(1, Math.min(props.totalDays, props.totalDays - props.daysLeft)))
-const percent = computed(() => Math.round((day.value / props.totalDays) * 100))
+const percent = computed(() => percentDone(day.value, props.totalDays))
 const title = computed(() =>
   props.daysLeft === 0
     ? t('Free trial · ends today', 'Prueba gratuita · termina hoy')

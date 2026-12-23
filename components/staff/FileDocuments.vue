@@ -9,6 +9,7 @@ import { STAFF_DOCUMENTS_BUCKET, STAFF_DOCUMENT_CATEGORIES, staffDocumentCategor
 // someone who has left keeps their papers.
 const props = defineProps<{ accountId: string; memberId: string; name: string; gone: boolean }>()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const { preference: lang } = useLang()
 const locale = computed(() => uiLocaleTag(lang.value))
 const supabase = useSupabaseClient()
@@ -31,10 +32,9 @@ async function load() {
 }
 onMounted(load)
 
-const fmt = (iso: string) => new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' })
 function seenText(d: StaffDocument) {
   if (!visibleToPerson(d)) return t('Owners only', 'Solo propietarios')
-  return d.first_viewed_at ? t(`Seen ${fmt(d.first_viewed_at)}`, `Visto el ${fmt(d.first_viewed_at)}`) : t('Not opened yet', 'Sin abrir')
+  return d.first_viewed_at ? t(`Seen ${formatShortDateYear(d.first_viewed_at)}`, `Visto el ${formatShortDateYear(d.first_viewed_at)}`) : t('Not opened yet', 'Sin abrir')
 }
 
 function open(d: StaffDocument) {
@@ -169,7 +169,7 @@ const label = 'flex flex-col gap-1 text-[13px] font-normal text-ink-700'
       <li v-for="d in docs" :key="d.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3" data-cy="documents-row" :data-category="d.category">
         <span class="min-w-0 flex-1">
           <button type="button" class="block max-w-full truncate text-left text-[14px] font-normal text-ink-900 hover:underline" data-cy="documents-open" @click="open(d)">{{ staffDocumentName(d, t, locale) }}</button>
-          <span class="block text-[12px] text-ink-muted">{{ staffDocumentCategoryLabel(d.category, t) }} · {{ t(`uploaded ${fmt(d.uploaded_at)}`, `subido el ${fmt(d.uploaded_at)}`) }}</span>
+          <span class="block text-[12px] text-ink-muted">{{ staffDocumentCategoryLabel(d.category, t) }} · {{ t(`uploaded ${formatShortDateYear(d.uploaded_at)}`, `subido el ${formatShortDateYear(d.uploaded_at)}`) }}</span>
         </span>
         <UiPill :tone="!visibleToPerson(d) ? 'neutral' : d.first_viewed_at ? 'success' : 'warning'" data-cy="documents-seen">{{ seenText(d) }}</UiPill>
         <UiBtn size="sm" variant="ghost" data-cy="documents-delete" @click="removing = d">{{ t('Delete', 'Borrar') }}</UiBtn>

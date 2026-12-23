@@ -131,7 +131,6 @@ const shownRows = computed(() => report.value.rows.filter((r) => !statusFilter.v
 const countOf = (s: RecallStatus) => report.value.rows.filter((r) => r.status === s).length
 const ruleName = (id: string) => rules.value.find((r) => r.id === id)?.name ?? '—'
 
-const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–')
 const when = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 const pdfRoot = ref<HTMLElement | null>(null)
 const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
@@ -179,11 +178,11 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
           <p class="text-[12px] text-ink-faint2">{{ t('patients, each counted once', 'pacientes, cada uno una vez') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Replied', 'Respondieron')" :loading="loading">
-          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-replied">{{ report.totals.replied }} <span class="text-[14px] text-ink-muted">{{ pct(report.totals.replied, report.totals.contacted) }}</span></p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-replied">{{ report.totals.replied }} <span class="text-[14px] text-ink-muted">{{ formatPercent(report.totals.replied, report.totals.contacted) }}</span></p>
           <p class="text-[12px] text-ink-faint2">{{ t('wrote back on WhatsApp', 'contestaron por WhatsApp') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Booked', 'Reservaron')" :loading="loading">
-          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-booked">{{ report.totals.booked }} <span class="text-[14px] text-ink-muted">{{ pct(report.totals.booked, report.totals.contacted) }}</span></p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-booked">{{ report.totals.booked }} <span class="text-[14px] text-ink-muted">{{ formatPercent(report.totals.booked, report.totals.contacted) }}</span></p>
           <p class="text-[12px] text-ink-faint2">{{ t(`${report.totals.came} came · ${report.totals.byReceptionist} by the AI receptionist`, `${report.totals.came} vinieron · ${report.totals.byReceptionist} por la recepcionista IA`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Estimated value', 'Valor estimado')" :loading="loading">
@@ -211,8 +210,8 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
               <tr v-for="r in report.byRule" :key="r.ruleId" data-cy="recalls-rule-row">
                 <td class="px-3 py-2 text-[13px] text-ink-800">{{ r.name }}</td>
                 <td :class="td">{{ r.contacted }}<span v-if="r.waiting" class="ml-1 text-[11.5px] text-ink-muted">({{ t(`${r.waiting} waiting`, `${r.waiting} en espera`) }})</span></td>
-                <td :class="td">{{ r.replied }} <span class="text-ink-muted">{{ pct(r.replied, r.contacted) }}</span></td>
-                <td :class="td" data-cy="recalls-rule-booked">{{ r.booked }} <span class="text-ink-muted">{{ pct(r.booked, r.contacted) }}</span></td>
+                <td :class="td">{{ r.replied }} <span class="text-ink-muted">{{ formatPercent(r.replied, r.contacted) }}</span></td>
+                <td :class="td" data-cy="recalls-rule-booked">{{ r.booked }} <span class="text-ink-muted">{{ formatPercent(r.booked, r.contacted) }}</span></td>
                 <td :class="td">{{ r.came }}</td>
                 <td :class="td">{{ r.optedOut }}</td>
                 <td :class="td">{{ formatMoney(r.valueCents) }}</td>

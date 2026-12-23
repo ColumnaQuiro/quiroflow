@@ -176,7 +176,7 @@ describe("Email delivery metrics", () => {
         // In the list: the open rate. Two of three DELIVERED opened -- 67 %.
         // Not two of four: an open rate diluted by a message that never
         // arrived measures the address list.
-        cy.get(`[data-test="rule-${rule.id}"] [data-test="stat-third"]`).should("have.text", "67 %");
+        cy.get(`[data-test="rule-${rule.id}"] [data-test="stat-third"]`).should("have.text", "67%");
 
         // In the automation: the rest of it.
         cy.get(`[data-test="rule-${rule.id}"] [data-test="rule-link"]`).click();

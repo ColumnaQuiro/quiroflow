@@ -9,6 +9,7 @@ const route = useRoute()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { formatShortDateYear, formatDateTime } = useDates()
 const invoiceId = route.params.id as string
 
 interface InvoiceWithPatient extends Tables<'invoices'> {
@@ -327,14 +328,6 @@ function backToBilling() {
 
 // In the staff member's language: these were fixed to en-GB, and a Spanish
 // receipt read "Emitida el 1 Nov 2026".
-const { preference: lang } = useLang()
-const dateLocale = computed(() => uiLocaleTag(lang.value))
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(dateLocale.value, { day: 'numeric', month: 'short', year: 'numeric' })
-}
-function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString(dateLocale.value, { day: 'numeric', month: 'short', year: 'numeric', ...clockHourOptions(), minute: '2-digit' })
-}
 
 // Ties each visible <label> to the field under it (for/id), so a screen
 // reader announces the field by its name.
@@ -404,7 +397,7 @@ const fieldId = useId()
               </p>
               <p v-for="(line, i) in patientAddressLines(invoice.patients)" :key="i" class="mt-0.5 text-[12.5px] text-ink-muted2">{{ line }}</p>
               <p v-if="invoice.patients?.national_id" class="mt-0.5 text-[12.5px] text-ink-muted2">{{ t('ID', 'DNI/NIE') }}: {{ invoice.patients.national_id }}</p>
-              <p class="mt-1 text-[12.5px] text-ink-muted2">{{ t('Issued', 'Emitida el') }} {{ formatDate(invoice.created_at) }}</p>
+              <p class="mt-1 text-[12.5px] text-ink-muted2">{{ t('Issued', 'Emitida el') }} {{ formatShortDateYear(invoice.created_at) }}</p>
             </div>
             <div class="text-right">
               <p class="tabular-nums text-[24px] font-semibold text-ink-900">{{ formatMoney(invoice.total_cents) }}</p>
@@ -456,7 +449,7 @@ const fieldId = useId()
 
           <div class="border-t border-line-divider px-4 py-4 sm:px-6">
             <p v-if="invoiceClinic?.invoice_footer_text" class="whitespace-pre-line text-[12px] text-ink-faint2">{{ invoiceClinic.invoice_footer_text }}</p>
-            <p v-if="!hideNextVisit" class="mt-1.5 text-[12px] text-ink-faint2">{{ t('Your next visit:', 'Tu próxima visita:') }} {{ nextAppointmentDate ? formatDate(nextAppointmentDate) : '—' }}</p>
+            <p v-if="!hideNextVisit" class="mt-1.5 text-[12px] text-ink-faint2">{{ t('Your next visit:', 'Tu próxima visita:') }} {{ nextAppointmentDate ? formatShortDateYear(nextAppointmentDate) : '—' }}</p>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-subtle2 px-4 py-4 sm:px-6 print:hidden">

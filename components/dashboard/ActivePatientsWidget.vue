@@ -42,7 +42,7 @@ async function load() {
 onMounted(load)
 watch(() => props.practitionerId, load)
 
-const pct = computed(() => (total.value === 0 ? 0 : Math.round((active.value / total.value) * 100)))
+const pct = computed(() => percentDone(active.value, total.value))
 </script>
 
 <template>

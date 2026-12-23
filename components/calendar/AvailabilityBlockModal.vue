@@ -41,6 +41,7 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const { ask } = useConfirm()
 
 // A modal dialog: focus stays inside it, Escape closes it, and focus goes
@@ -231,14 +232,13 @@ const repeatDays = computed(() => (repeatRule.value ? blockRepeatDays(startDate.
 const repeatSummary = computed(() => {
   const days = repeatDays.value
   if (!repeatRule.value || !days.length) return ''
-  const fmt = (key: string) => new Date(`${key}T12:00`).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' })
   const n = days.length
   if (n === 1) return isBand.value ? t('1 band, on the first day only.', '1 franja, solo el primer día.') : t('1 block, on the first day only.', '1 bloqueo, solo el primer día.')
   const capped = n >= BLOCK_REPEAT_MAX ? ` ${t('That is the most one series can hold.', 'Es el máximo de una serie.')}` : ''
   const noEnd = repeatNoEnd.value && n < BLOCK_REPEAT_MAX ? ` ${t('With no end date, a year of them is created.', 'Sin fecha de fin se crea un año.')}` : ''
   const span = isBand.value
-    ? t(`${n} bands, from ${fmt(days[0]!)} to ${fmt(days[n - 1]!)}.`, `${n} franjas, del ${fmt(days[0]!)} al ${fmt(days[n - 1]!)}.`)
-    : t(`${n} blocks, from ${fmt(days[0]!)} to ${fmt(days[n - 1]!)}.`, `${n} bloqueos, del ${fmt(days[0]!)} al ${fmt(days[n - 1]!)}.`)
+    ? t(`${n} bands, from ${formatShortDateYear(days[0]!)} to ${formatShortDateYear(days[n - 1]!)}.`, `${n} franjas, del ${formatShortDateYear(days[0]!)} al ${formatShortDateYear(days[n - 1]!)}.`)
+    : t(`${n} blocks, from ${formatShortDateYear(days[0]!)} to ${formatShortDateYear(days[n - 1]!)}.`, `${n} bloqueos, del ${formatShortDateYear(days[0]!)} al ${formatShortDateYear(days[n - 1]!)}.`)
   return span + capped + noEnd
 })
 

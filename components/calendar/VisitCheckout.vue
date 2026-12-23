@@ -64,9 +64,7 @@ const {
   loadInvoice,
   refresh: refreshMoney,
   chargeVisit,
-  visitMissing,
-  depositRestCents,
-  missingVisitCents,
+  visitMissing, depositRestCents, missingVisitCents,
   usePackageSession,
   bonoTemplates,
   loadBonoTemplates,
@@ -136,9 +134,7 @@ watch(
 // already has, or the type's price when nothing has been raised yet. A receipt
 // missing the visit itself (raised while the type cost 0 €) gets the visit
 // added when this is pressed, so it is quoted with it.
-const dueCents = computed(() =>
-  invoice.value ? balanceDueCents.value + missingVisitCents.value : visitPriceCents.value,
-)
+const dueCents = computed(() => (invoice.value ? balanceDueCents.value + missingVisitCents.value : visitPriceCents.value))
 
 // Services and products charged with the visit, picked here rather than on
 // the Cobro tab: an adjustment given at a free report visit, a pillow sold at
@@ -261,8 +257,7 @@ const offered = computed(
     ready.value &&
     (processing.value || chargeable.value),
 )
-// Only the deposit is paid, and the visit is on or done: the rest is still to
-// charge. Not on one cancelled or missed, where the deposit is all there is.
+// Only the deposit is paid: the rest is to charge, unless cancelled or missed.
 const depositRestOwed = computed(() => depositRestCents.value > 0 && (props.status === 'booked' || props.status === 'completed'))
 const chargeable = computed(
   () =>

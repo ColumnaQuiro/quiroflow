@@ -19,7 +19,8 @@ import { openingPaymentRows, splitPaymentCents, type SplitPart } from '../../uti
 //     visit as its first session. A patient holding one bono has already paid
 //     for this visit, so that bono is what opens selected; holding two or
 //     more, none is -- the front desk picks (utils/bonoOrder
-//     checkoutDefaultChoice, as on web);
+//     checkoutDefaultChoice, as on web). A visit that costs nothing opens on
+//     no bono, and `finish` closes it without spending a session;
 //   - extras: services and products charged with the visit (an adjustment
 //     given at a free report visit, a pillow sold at the desk), picked here
 //     and put on the visit's receipt when it is processed -- the web's quick
@@ -281,7 +282,7 @@ export function useVisitCheckout(opts: {
   const paidAhead = computed(
     () => chargingReady.value && !checkoutOffered.value && appointmentIsUpcoming.value && invoice.value?.status === 'paid' && opts.appointment()?.status === 'booked',
   )
-  const finishable = computed(
+  const paidToClose = computed(
     () =>
       chargingReady.value &&
       !readOnlyCalendar.value &&
@@ -290,6 +291,21 @@ export function useVisitCheckout(opts: {
       opts.appointment()?.status === 'booked' &&
       invoice.value?.status === 'paid',
   )
+  // A free visit with nothing picked at it: closing it is all that is left, as
+  // the web's checkout does (components/calendar/VisitCheckout.vue freeToClose).
+  const freeToClose = computed(
+    () =>
+      chargingReady.value &&
+      !readOnlyCalendar.value &&
+      checkoutOffered.value &&
+      freeVisit.value &&
+      !appointmentIsUpcoming.value &&
+      opts.appointment()?.status === 'booked' &&
+      !canProcess.value &&
+      checkoutChoice.value === 'money' &&
+      extraIds.value.length === 0,
+  )
+  const finishable = computed(() => paidToClose.value || freeToClose.value)
   const finishing = ref(false)
   async function finish(): Promise<boolean> {
     if (finishing.value || !finishable.value) return false
@@ -304,11 +320,15 @@ export function useVisitCheckout(opts: {
   // 'money', 'sell', the id of the bono to draw from, or '' when nothing is
   // picked yet (two or more bonos: the desk picks).
   const checkoutChoice = ref('money')
+  // Not one with no type, which costs 0 € only because nothing says its price.
+  const freeByType = computed(() => !!opts.appointment()?.appointment_type_id && dueCents.value === 0)
   let checkoutChosen = false
   watch(
-    [activePackages, chargingReady],
+    [activePackages, chargingReady, freeByType],
     () => {
-      if (!checkoutChosen) checkoutChoice.value = checkoutDefaultChoice(activePackages.value)
+      // Not mid-press: paying takes what is due to zero, and the choice being
+      // carried out must not change under it.
+      if (!checkoutChosen && !processing.value) checkoutChoice.value = checkoutDefaultChoice(activePackages.value, freeByType.value)
     },
     { immediate: true },
   )

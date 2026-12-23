@@ -15,11 +15,9 @@ const props = defineProps<{ targets: Target[]; defaultTemplateName?: string }>()
 const emit = defineEmits<{ close: []; sent: [] }>()
 const t = useT()
 
-// A modal dialog: focus stays inside it, Escape closes it, and focus goes
-// back to whatever opened it (useFocusTrap).
-const dialogPanel = ref<HTMLElement | null>(null)
-const dialogTitleId = useId()
-useFocusTrap(dialogPanel, () => emit('close'))
+// The people it was opened for, once: the list behind clears its selection
+// when the sending ends, and this still has to say how it went for them.
+const recipients = [...props.targets]
 const accountStore = useAccountStore()
 
 const templates = ref<Template[]>([])
@@ -81,15 +79,28 @@ function selectTemplate(key: string) {
   locationLongitude.value = ''
   locationName.value = accountStore.currentClinic?.name ?? ''
   locationAddress.value = accountStore.currentClinic?.address ?? ''
+  prefilled.value = typed.value
 }
 
+// Something typed for this send: a click outside no longer throws it away.
+const typed = computed(() => JSON.stringify([sharedVariables.value, locationLatitude.value, locationLongitude.value, locationName.value, locationAddress.value]))
+const prefilled = ref(typed.value)
+const dirty = computed(() => typed.value !== prefilled.value)
+
 const sending = ref(false)
+// The whole batch is done. Not "there is a result": the first one lands with
+// the rest still going out.
+const finished = ref(false)
 const results = ref<{ name: string; ok: boolean; error?: string }[]>([])
 
 async function send() {
   if (!selectedTemplate.value || !canSend.value) return
   sending.value = true
   results.value = []
+  // As it stood when Send was pressed: everyone in the batch gets the same.
+  const template = selectedTemplate.value
+  const shared = [...sharedVariables.value]
+  const templateMedia = usesTemplateFile.value || undefined
   const location = isLocationTemplate.value
     ? {
         latitude: Number(locationLatitude.value),
@@ -98,21 +109,21 @@ async function send() {
         address: locationAddress.value,
       }
     : undefined
-  for (const target of props.targets) {
+  for (const target of recipients) {
     // A template with no {{n}} takes no body parameters at all: Meta refuses
     // one sent the first name anyway as "(#132000) Number of parameters does
     // not match", for every patient in the batch.
-    const variables = selectedTemplate.value.variableCount > 0 ? [target.firstName, ...sharedVariables.value] : []
+    const variables = template.variableCount > 0 ? [target.firstName, ...shared] : []
     try {
       await useStaffFetch('/api/whatsapp/send', {
         method: 'POST',
         body: {
           patientId: target.patientId,
-          templateName: selectedTemplate.value.name,
-          templateLanguage: selectedTemplate.value.language,
+          templateName: template.name,
+          templateLanguage: template.language,
           variables,
-          headerFormat: selectedTemplate.value.mediaHeaderFormat ?? undefined,
-          templateMedia: usesTemplateFile.value || undefined,
+          headerFormat: template.mediaHeaderFormat ?? undefined,
+          templateMedia,
           location,
           bulk: true,
         },
@@ -123,6 +134,7 @@ async function send() {
     }
   }
   sending.value = false
+  finished.value = true
   emit('sent')
 }
 
@@ -135,104 +147,106 @@ const fieldId = useId()
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="() => emit('close')">
-    <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="max-h-full w-full overflow-y-auto max-w-lg rounded-card border border-line bg-surface p-5 shadow-popover">
-      <h3 :id="dialogTitleId" class="text-[14px] font-semibold text-ink-900">{{ t('Send WhatsApp to', 'Enviar WhatsApp a') }} {{ targets.length }} {{ targets.length === 1 ? t('patient', 'paciente') : t('patients', 'pacientes') }}</h3>
-
-      <template v-if="results.length === 0">
-        <div v-if="loadingTemplates" class="mt-3 text-[13px] text-ink-faint">{{ t('Loading templates…', 'Cargando plantillas…') }}</div>
-        <p v-else-if="templatesError" class="mt-3 text-[13px] text-danger-text">{{ templatesError }}</p>
-        <template v-else>
-          <WhatsAppTemplatePicker
-            class="mt-3"
-            :model-value="selectedTemplateKey"
-            :templates="templates"
-            :slot-labels="{ 1: t('first name', 'nombre') }"
-            @update:model-value="selectTemplate"
-          />
-
-          <template v-if="selectedTemplate">
-            <p class="mt-3 whitespace-pre-wrap rounded-ctl bg-surface-subtle p-2.5 text-xs text-ink-muted">{{ selectedTemplate.bodyText }}</p>
-            <p v-if="selectedTemplate.variableCount > 0" class="mt-2 text-xs text-ink-faint">{{ slot(1) }} {{ t("is filled with each patient's own first name.", 'se rellena con el nombre de cada paciente.') }}</p>
-
-            <div v-if="sharedVariables.length > 0" class="mt-3 space-y-2">
-              <div v-for="(v, i) in sharedVariables" :key="i">
-                <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-normal text-ink-muted">{{ slot(i + 2) }} {{ t('(same for everyone)', '(igual para todos)') }}</label>
-                <input :id="`${fieldId}-variable-${i}`"
-                  v-model="sharedVariables[i]"
-                  type="text"
-                  class="mt-1 w-full rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
-                />
-              </div>
-            </div>
-
-            <p v-if="needsAttachment" class="mt-3 text-[13px] text-danger-text" data-cy="bulk-whatsapp-needs-attachment">
-              {{ t('This template needs an attachment, which can only be sent to one patient at a time.', 'Esta plantilla necesita un adjunto, que solo se puede enviar a un paciente cada vez.') }}
-            </p>
-            <p v-else-if="usesTemplateFile && selectedTemplate?.headerMedia" class="mt-3 text-[13px] text-ink-muted" data-cy="bulk-whatsapp-template-file">
-              {{ t(`Everyone gets the template's file: ${selectedTemplate.headerMedia.filename}`, `Todos reciben el archivo de la plantilla: ${selectedTemplate.headerMedia.filename}`) }}
-            </p>
-
-            <div v-if="isLocationTemplate" class="mt-3 space-y-2">
-              <label class="block text-xs font-normal text-ink-muted">{{ t('Location', 'Ubicación') }} {{ t('(required by template)', '(requerido por la plantilla)') }}</label>
-              <div class="grid grid-cols-2 gap-2">
-                <input
-                  v-model="locationLatitude"
-                  type="number"
-                  step="any"
-                  :placeholder="t('Latitude, e.g. 19.4326', 'Latitud, ej. 19.4326')"
-                  class="rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
-                />
-                <input
-                  v-model="locationLongitude"
-                  type="number"
-                  step="any"
-                  :placeholder="t('Longitude, e.g. -99.1332', 'Longitud, ej. -99.1332')"
-                  class="rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
-                />
-              </div>
-              <input
-                v-model="locationName"
-                type="text"
-                :placeholder="t('Location name, e.g. Main Clinic', 'Nombre del lugar, ej. Clínica Principal')"
-                class="w-full rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
-              />
-              <input
-                v-model="locationAddress"
-                type="text"
-                :placeholder="t('Address, e.g. 123 Main St', 'Dirección, ej. Calle Principal 123')"
-                class="w-full rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
-              />
-            </div>
-          </template>
-        </template>
-
-        <div v-if="sending" class="mt-4">
-          <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle">
-            <div class="h-full rounded-full bg-brand transition-[width] duration-150" :style="{ width: `${(results.length / targets.length) * 100}%` }" />
-          </div>
-          <p class="mt-1.5 text-xs text-ink-faint">{{ t('Sending…', 'Enviando…') }} {{ results.length }}/{{ targets.length }}</p>
-        </div>
-
-        <div class="mt-4 flex justify-end gap-2">
-          <UiBtn variant="secondary" :disabled="sending" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-          <UiBtn variant="primary" :disabled="sending || !canSend" @click="send">
-            {{ sending ? t('Sending…', 'Enviando…') : `${t('Send to', 'Enviar a')} ${targets.length}` }}
-          </UiBtn>
-        </div>
-      </template>
-
+  <UiModal
+    :title="`${t('Send WhatsApp to', 'Enviar WhatsApp a')} ${recipients.length} ${recipients.length === 1 ? t('patient', 'paciente') : t('patients', 'pacientes')}`"
+    size="md"
+    :busy="sending"
+    :keep-on-backdrop="dirty && !finished"
+    cy="bulk-whatsapp"
+    @close="emit('close')"
+  >
+    <template v-if="!finished">
+      <div v-if="loadingTemplates" class="text-[13px] text-ink-faint">{{ t('Loading templates…', 'Cargando plantillas…') }}</div>
+      <p v-else-if="templatesError" role="alert" class="text-[13px] text-danger-text">{{ templatesError }}</p>
       <template v-else>
-        <p class="mt-3 text-[13px] text-ink-600">
-          {{ t('Sent to', 'Enviado a') }} {{ sentCount }} {{ sentCount === 1 ? t('patient', 'paciente') : t('patients', 'pacientes') }}<span v-if="failedCount > 0">, {{ failedCount }} {{ t('failed', 'fallidos') }}</span>.
-        </p>
-        <ul v-if="failedCount > 0" class="mt-2 max-h-40 space-y-1 overflow-y-auto text-xs text-danger-text">
-          <li v-for="(r, i) in results.filter((r) => !r.ok)" :key="i">{{ r.name }}: {{ r.error }}</li>
-        </ul>
-        <div class="mt-4 flex justify-end">
-          <UiBtn variant="primary" @click="emit('close')">{{ t('Done', 'Hecho') }}</UiBtn>
-        </div>
+        <WhatsAppTemplatePicker
+          :model-value="selectedTemplateKey"
+          :templates="templates"
+          :slot-labels="{ 1: t('first name', 'nombre') }"
+          @update:model-value="selectTemplate"
+        />
+
+        <template v-if="selectedTemplate">
+          <p class="mt-3 whitespace-pre-wrap rounded-ctl bg-surface-subtle p-2.5 text-xs text-ink-muted">{{ selectedTemplate.bodyText }}</p>
+          <p v-if="selectedTemplate.variableCount > 0" class="mt-2 text-xs text-ink-faint">{{ slot(1) }} {{ t("is filled with each patient's own first name.", 'se rellena con el nombre de cada paciente.') }}</p>
+
+          <div v-if="sharedVariables.length > 0" class="mt-3 space-y-2">
+            <div v-for="(v, i) in sharedVariables" :key="i">
+              <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-normal text-ink-muted">{{ slot(i + 2) }} {{ t('(same for everyone)', '(igual para todos)') }}</label>
+              <input :id="`${fieldId}-variable-${i}`"
+                v-model="sharedVariables[i]"
+                type="text"
+                class="mt-1 w-full rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
+              />
+            </div>
+          </div>
+
+          <p v-if="needsAttachment" class="mt-3 text-[13px] text-danger-text" data-cy="bulk-whatsapp-needs-attachment">
+            {{ t('This template needs an attachment, which can only be sent to one patient at a time.', 'Esta plantilla necesita un adjunto, que solo se puede enviar a un paciente cada vez.') }}
+          </p>
+          <p v-else-if="usesTemplateFile && selectedTemplate?.headerMedia" class="mt-3 text-[13px] text-ink-muted" data-cy="bulk-whatsapp-template-file">
+            {{ t(`Everyone gets the template's file: ${selectedTemplate.headerMedia.filename}`, `Todos reciben el archivo de la plantilla: ${selectedTemplate.headerMedia.filename}`) }}
+          </p>
+
+          <div v-if="isLocationTemplate" class="mt-3 space-y-2">
+            <label class="block text-xs font-normal text-ink-muted">{{ t('Location', 'Ubicación') }} {{ t('(required by template)', '(requerido por la plantilla)') }}</label>
+            <div class="grid grid-cols-2 gap-2">
+              <input
+                v-model="locationLatitude"
+                type="number"
+                step="any"
+                :placeholder="t('Latitude, e.g. 19.4326', 'Latitud, ej. 19.4326')"
+                class="rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
+              />
+              <input
+                v-model="locationLongitude"
+                type="number"
+                step="any"
+                :placeholder="t('Longitude, e.g. -99.1332', 'Longitud, ej. -99.1332')"
+                class="rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
+              />
+            </div>
+            <input
+              v-model="locationName"
+              type="text"
+              :placeholder="t('Location name, e.g. Main Clinic', 'Nombre del lugar, ej. Clínica Principal')"
+              class="w-full rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
+            />
+            <input
+              v-model="locationAddress"
+              type="text"
+              :placeholder="t('Address, e.g. 123 Main St', 'Dirección, ej. Calle Principal 123')"
+              class="w-full rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
+            />
+          </div>
+        </template>
       </template>
-    </div>
-  </div>
+
+      <div v-if="sending" class="mt-4" data-cy="bulk-whatsapp-progress">
+        <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle">
+          <div class="h-full rounded-full bg-brand transition-[width] duration-150" :style="{ width: `${(results.length / recipients.length) * 100}%` }" />
+        </div>
+        <p class="mt-1.5 text-xs text-ink-faint">{{ t('Sending…', 'Enviando…') }} {{ results.length }}/{{ recipients.length }}</p>
+      </div>
+    </template>
+
+    <template v-else>
+      <p class="text-[13px] text-ink-600" data-cy="bulk-whatsapp-result">
+        {{ t('Sent to', 'Enviado a') }} {{ sentCount }} {{ sentCount === 1 ? t('patient', 'paciente') : t('patients', 'pacientes') }}<span v-if="failedCount > 0">, {{ failedCount }} {{ t('failed', 'fallidos') }}</span>.
+      </p>
+      <ul v-if="failedCount > 0" class="mt-2 space-y-1 text-xs text-danger-text">
+        <li v-for="(r, i) in results.filter((r) => !r.ok)" :key="i"><span class="pii">{{ r.name }}</span>: {{ r.error }}</li>
+      </ul>
+    </template>
+
+    <template #footer>
+      <UiBtn v-if="finished" variant="primary" @click="emit('close')">{{ t('Done', 'Hecho') }}</UiBtn>
+      <template v-else>
+        <UiBtn :disabled="sending" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+        <UiBtn variant="primary" :loading="sending" :disabled="!canSend" @click="send">
+          {{ sending ? t('Sending…', 'Enviando…') : `${t('Send to', 'Enviar a')} ${recipients.length}` }}
+        </UiBtn>
+      </template>
+    </template>
+  </UiModal>
 </template>

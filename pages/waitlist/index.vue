@@ -155,6 +155,7 @@ function openEdit(row: WaitlistRow) {
   error.value = ''
 }
 async function addToWaitlist() {
+  if (saving.value) return
   if (!selectedPatient.value) {
     error.value = t('Select a patient.', 'Selecciona un paciente.')
     return
@@ -234,11 +235,13 @@ function formatDate(iso: string | null) {
   return new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 }
 
-// Modal dialogs on this screen: focus stays inside while open, Escape closes,
-// focus returns to what opened it (useFocusTrap, following each v-if).
-const addTitleId = useId()
-const addPanel = ref<HTMLElement | null>(null)
-useFocusTrap(addPanel, () => (addOpen.value = false), () => addOpen.value)
+const addFormId = useId()
+// Something picked or typed: a click outside no longer throws it away.
+const typed = computed(() => JSON.stringify([selectedPatient.value?.id ?? null, patientQuery.value, appointmentTypeId.value, practitionerId.value, timeMode.value, timeFrom.value, timeTo.value]))
+const openedWith = ref('')
+watch(addOpen, (open) => {
+  if (open) openedWith.value = typed.value
+})
 
 // Ties each visible <label> to the field under it (for/id), so a screen
 // reader announces the field by its name.
@@ -359,81 +362,83 @@ const SHOW_OPTIONS = computed(() => [
       <WaitlistEarlierFirstVisits />
     </div>
 
-    <div v-if="addOpen" class="fixed inset-0 z-50 flex justify-end bg-scrim/40" v-backdrop-close="() => { addOpen = false }">
-      <div ref="addPanel" role="dialog" aria-modal="true" :aria-labelledby="addTitleId" class="flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-line bg-surface p-4 shadow-popover sm:p-6">
-        <div class="flex items-center justify-between">
-          <h2 :id="addTitleId" class="text-[15px] font-semibold text-ink-900">{{ editing ? t('Change waitlist entry', 'Cambiar en la lista de espera') : t('Add to waitlist', 'Añadir a la lista de espera') }}</h2>
-          <button type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2 flex h-9 w-9 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-ink-600 touch:h-11 touch:w-11" @click="addOpen = false"><UiCloseIcon /></button>
+    <UiSheet
+      v-if="addOpen"
+      :title="editing ? t('Change waitlist entry', 'Cambiar en la lista de espera') : t('Add to waitlist', 'Añadir a la lista de espera')"
+      width="sm"
+      :busy="saving"
+      :keep-on-backdrop="typed !== openedWith"
+      cy="waitlist-panel"
+      @close="addOpen = false"
+    >
+      <form :id="addFormId" class="space-y-4" @submit.prevent="addToWaitlist">
+        <div>
+          <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Patient', 'Paciente') }}</label>
+          <!-- The chosen patient is shown as chosen. It used to be only the
+               search box's grey placeholder, which reads as nothing picked. -->
+          <div v-if="selectedPatient" class="mt-1 flex h-9 items-center gap-2 rounded-ctl bg-surface-subtle pl-3 pr-1 touch:h-11" data-cy="waitlist-add-patient">
+            <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink-900 pii">{{ fullNameOf(selectedPatient) }}</span>
+            <UiBtn v-if="!editing" variant="ghost" size="sm" @click="changePatient">{{ t('Change', 'Cambiar') }}</UiBtn>
+          </div>
+          <template v-else>
+            <input :id="`${fieldId}-patientQuery`"
+              v-model="patientQuery"
+              type="search"
+              name="search"
+              data-autofocus
+              data-1p-ignore
+              data-lpignore="true"
+              autocomplete="off"
+              :placeholder="t('Search by name…', 'Buscar por nombre…')"
+              class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none touch:h-11"
+            />
+            <!-- Buttons, so a result can be reached and picked from the keyboard. -->
+            <ul v-if="patientQuery" class="mt-1 max-h-48 overflow-y-auto rounded-ctl border border-line py-1">
+              <li v-for="p in patientResults" :key="p.id">
+                <button type="button" class="flex min-h-9 w-full items-center px-3 text-left text-[13px] text-ink-700 hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none touch:min-h-11" @click="pickPatient(p)">
+                  <span class="pii">{{ fullNameOf(p) }}</span>
+                </button>
+              </li>
+              <li v-if="patientResults.length === 0" class="px-3 py-2 text-[13px] text-ink-faint">{{ t('No matches', 'Sin resultados') }}</li>
+            </ul>
+          </template>
         </div>
 
-        <form class="mt-4 space-y-4" @submit.prevent="addToWaitlist">
-          <div>
-            <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Patient', 'Paciente') }}</label>
-            <!-- The chosen patient is shown as chosen. It used to be only the
-                 search box's grey placeholder, which reads as nothing picked. -->
-            <div v-if="selectedPatient" class="mt-1 flex h-9 items-center gap-2 rounded-ctl bg-surface-subtle pl-3 pr-1 touch:h-11" data-cy="waitlist-add-patient">
-              <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink-900">{{ fullNameOf(selectedPatient) }}</span>
-              <UiBtn v-if="!editing" variant="ghost" size="sm" @click="changePatient">{{ t('Change', 'Cambiar') }}</UiBtn>
-            </div>
-            <template v-else>
-              <input :id="`${fieldId}-patientQuery`"
-                v-model="patientQuery"
-                type="search"
-                name="search"
-                data-1p-ignore
-                data-lpignore="true"
-                autocomplete="off"
-                :placeholder="t('Search by name…', 'Buscar por nombre…')"
-                class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none touch:h-11"
-              />
-              <!-- Buttons, so a result can be reached and picked from the keyboard. -->
-              <ul v-if="patientQuery" class="mt-1 max-h-48 overflow-y-auto rounded-ctl border border-line py-1">
-                <li v-for="p in patientResults" :key="p.id">
-                  <button type="button" class="flex min-h-9 w-full items-center px-3 text-left text-[13px] text-ink-700 hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none touch:min-h-11" @click="pickPatient(p)">
-                    {{ fullNameOf(p) }}
-                  </button>
-                </li>
-                <li v-if="patientResults.length === 0" class="px-3 py-2 text-[13px] text-ink-faint">{{ t('No matches', 'Sin resultados') }}</li>
-              </ul>
-            </template>
-          </div>
+        <div>
+          <label :for="`${fieldId}-appointmentTypeId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Appointment type', 'Tipo de cita') }}</label>
+          <select :id="`${fieldId}-appointmentTypeId`" v-model="appointmentTypeId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
+            <option value="">{{ t('Any type', 'Cualquier tipo') }}</option>
+            <option v-for="a in appointmentTypes" :key="a.id" :value="a.id">{{ a.name }}</option>
+          </select>
+        </div>
 
-          <div>
-            <label :for="`${fieldId}-appointmentTypeId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Appointment type', 'Tipo de cita') }}</label>
-            <select :id="`${fieldId}-appointmentTypeId`" v-model="appointmentTypeId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
-              <option value="">{{ t('Any type', 'Cualquier tipo') }}</option>
-              <option v-for="a in appointmentTypes" :key="a.id" :value="a.id">{{ a.name }}</option>
-            </select>
-          </div>
+        <div>
+          <label :for="`${fieldId}-practitionerId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Practitioner', 'Profesional') }}</label>
+          <select :id="`${fieldId}-practitionerId`" v-model="practitionerId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
+            <option value="">{{ t('Any practitioner', 'Cualquier profesional') }}</option>
+            <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
+          </select>
+        </div>
 
-          <div>
-            <label :for="`${fieldId}-practitionerId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Practitioner', 'Profesional') }}</label>
-            <select :id="`${fieldId}-practitionerId`" v-model="practitionerId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
-              <option value="">{{ t('Any practitioner', 'Cualquier profesional') }}</option>
-              <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-            </select>
-          </div>
+        <WaitlistTimeWindowField v-model:mode="timeMode" v-model:from="timeFrom" v-model:to="timeTo" />
 
-          <WaitlistTimeWindowField v-model:mode="timeMode" v-model:from="timeFrom" v-model:to="timeTo" />
+        <p class="text-[12px] text-ink-muted2">
+          {{
+            t(
+              "When a matching appointment is cancelled, this patient is offered the slot automatically (oldest entry first), with a link to claim it.",
+              'Cuando se cancela una cita que coincide, se le ofrece automáticamente esta plaza (por orden de antigüedad), con un enlace para reservarla.',
+            )
+          }}
+        </p>
 
-          <p class="text-[12px] text-ink-muted2">
-            {{
-              t(
-                "When a matching appointment is cancelled, this patient is offered the slot automatically (oldest entry first), with a link to claim it.",
-                'Cuando se cancela una cita que coincide, se le ofrece automáticamente esta plaza (por orden de antigüedad), con un enlace para reservarla.',
-              )
-            }}
-          </p>
+        <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
+      </form>
 
-          <p v-if="error" class="text-[13px] text-danger-text">{{ error }}</p>
-
-          <div class="flex justify-end gap-2 pt-2">
-            <UiBtn variant="secondary" type="button" :disabled="saving" @click="addOpen = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-            <UiBtn variant="primary" type="submit" :disabled="saving" data-cy="waitlist-save">{{ editing ? (saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar')) : saving ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
-          </div>
-        </form>
-      </div>
-    </div>
+      <template #footer>
+        <UiBtn :disabled="saving" @click="addOpen = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+        <UiBtn variant="primary" type="submit" :form="addFormId" :loading="saving" data-cy="waitlist-save">{{ editing ? (saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar')) : saving ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
+      </template>
+    </UiSheet>
 
     <UiConfirmDialog
       v-if="removing"

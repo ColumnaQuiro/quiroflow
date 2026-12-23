@@ -47,11 +47,6 @@ const emit = defineEmits<{ close: []; sent: [] }>()
 const supabase = useSupabaseClient()
 const t = useT()
 
-// A modal dialog: focus stays inside it, Escape closes it, and focus goes
-// back to whatever opened it (useFocusTrap).
-const dialogPanel = ref<HTMLElement | null>(null)
-const dialogTitleId = useId()
-useFocusTrap(dialogPanel, () => emit('close'))
 const accountStore = useAccountStore()
 const templates = ref<Template[]>([])
 const templatesError = ref('')
@@ -59,6 +54,7 @@ const loadingTemplates = ref(true)
 const selectedTemplateKey = ref('')
 const variables = ref<string[]>([])
 const files = ref<Tables<'patient_files'>[]>([])
+const filesFailed = ref(false)
 const attachmentFileId = ref('')
 // There's no stored clinic geocoding anywhere in the schema, so latitude/
 // longitude are always typed in by hand -- name/address are prefilled from
@@ -99,8 +95,9 @@ onMounted(async () => {
 
   // Attachments come from the patient's files, so a bare number has none.
   if (props.patientId) {
-    const { data } = await supabase.from('patient_files').select('*').eq('patient_id', props.patientId).order('created_at', { ascending: false })
+    const { data, error: filesError } = await supabase.from('patient_files').select('*').eq('patient_id', props.patientId).order('created_at', { ascending: false })
     files.value = data ?? []
+    filesFailed.value = !!filesError
   }
 })
 
@@ -125,7 +122,14 @@ function selectTemplate(key: string) {
   locationLongitude.value = kept ? String(kept.longitude) : ''
   locationName.value = kept?.name || accountStore.currentClinic?.name || ''
   locationAddress.value = kept?.address || accountStore.currentClinic?.address || ''
+  prefilled.value = typed.value
 }
+
+// Something typed over what the template came filled in with: a click outside
+// no longer throws it away.
+const typed = computed(() => JSON.stringify([variables.value, locationLatitude.value, locationLongitude.value, locationName.value, locationAddress.value]))
+const prefilled = ref(typed.value)
+const dirty = computed(() => typed.value !== prefilled.value)
 
 const isLocationTemplate = computed(() => selectedTemplate.value?.mediaHeaderFormat === 'LOCATION')
 const canSend = computed(() => {
@@ -152,6 +156,9 @@ const whyCannotSend = computed(() => {
   if (!selectedTemplate.value || canSend.value || sending.value) return ''
   if (variables.value.some((v) => !v.trim())) return t('Fill in every field to send it.', 'Rellena todos los campos para enviarla.')
   if (isLocationTemplate.value) return t('Add the latitude and longitude to send it.', 'Añade la latitud y la longitud para enviarla.')
+  if (filesFailed.value && !selectedTemplate.value.headerMedia) {
+    return t("The patient's files could not be loaded. Close this and try again.", 'No se han podido cargar los archivos del paciente. Cierra y vuelve a intentarlo.')
+  }
   if (files.value.length === 0 && !selectedTemplate.value.headerMedia) {
     return props.patientId
       ? t("This template needs a file from the patient's record, and they have none yet.", 'Esta plantilla necesita un archivo de la ficha del paciente, y aún no tiene ninguno.')
@@ -204,91 +211,84 @@ const fieldId = useId()
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="() => emit('close')">
-    <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="max-h-full w-full overflow-y-auto max-w-lg rounded-card border border-line bg-surface p-5 shadow-popover">
-      <h3 :id="dialogTitleId" class="text-[14px] font-semibold text-ink-900">{{ title ?? t('Send WhatsApp message', 'Enviar mensaje de WhatsApp') }}</h3>
+  <UiModal :title="title ?? t('Send WhatsApp message', 'Enviar mensaje de WhatsApp')" size="md" :busy="sending" :keep-on-backdrop="dirty" cy="send-whatsapp" @close="emit('close')">
+    <div v-if="loadingTemplates" class="text-[13px] text-ink-faint">{{ t('Loading templates…', 'Cargando plantillas…') }}</div>
+    <p v-else-if="templatesError" role="alert" class="text-[13px] text-danger-text">{{ templatesError }}</p>
+    <p v-else-if="!allowTemplateOverride && !selectedTemplate" class="text-[13px] text-danger-text" data-cy="whatsapp-template-missing">
+      {{ missingTemplateMessage ?? t('No default template is set. Choose one in Settings → WhatsApp.', 'No hay ninguna plantilla predeterminada. Elige una en Ajustes → WhatsApp.') }}
+    </p>
+    <template v-else>
+      <WhatsAppTemplatePicker
+        v-if="allowTemplateOverride"
+        :model-value="selectedTemplateKey"
+        :templates="templates"
+        :preferred-language="patientPreferredLanguage"
+        :fill="guesses"
+        @update:model-value="selectTemplate"
+      />
 
-      <div v-if="loadingTemplates" class="mt-3 text-[13px] text-ink-faint">{{ t('Loading templates…', 'Cargando plantillas…') }}</div>
-      <p v-else-if="templatesError" class="mt-3 text-[13px] text-danger-text">{{ templatesError }}</p>
-      <p v-else-if="!allowTemplateOverride && !selectedTemplate" class="mt-3 text-[13px] text-danger-text" data-cy="whatsapp-template-missing">
-        {{ missingTemplateMessage ?? t('No default template is set. Choose one in Settings → WhatsApp.', 'No hay ninguna plantilla predeterminada. Elige una en Ajustes → WhatsApp.') }}
-      </p>
-      <template v-else>
-        <WhatsAppTemplatePicker
-          v-if="allowTemplateOverride"
-          class="mt-3"
-          :model-value="selectedTemplateKey"
-          :templates="templates"
-          :preferred-language="patientPreferredLanguage"
-          :fill="guesses"
-          @update:model-value="selectTemplate"
-        />
+      <template v-if="selectedTemplate">
+        <p class="mt-3 whitespace-pre-wrap rounded-ctl bg-surface-subtle p-2.5 text-xs text-ink-muted2">{{ selectedTemplate.bodyText }}</p>
 
-        <template v-if="selectedTemplate">
-          <p class="mt-3 whitespace-pre-wrap rounded-ctl bg-surface-subtle p-2.5 text-xs text-ink-muted2">{{ selectedTemplate.bodyText }}</p>
-
-          <div v-if="variables.length > 0" class="mt-3 space-y-2">
-            <div v-for="(v, i) in variables" :key="i">
-              <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-normal text-ink-muted">{{ t(`Text for ${slot(i + 1)}`, `Texto para ${slot(i + 1)}`) }}</label>
-              <input :id="`${fieldId}-variable-${i}`"
-                v-model="variables[i]"
-                type="text"
-                class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
-              />
-            </div>
-          </div>
-
-          <div v-if="isLocationTemplate" class="mt-3 space-y-2">
-            <label class="block text-xs font-normal text-ink-muted">{{ t('Location (the template requires one)', 'Ubicación (la plantilla la pide)') }}</label>
-            <div class="grid grid-cols-2 gap-2">
-              <input
-                v-model="locationLatitude"
-                type="number"
-                step="any"
-                :placeholder="t('Latitude, e.g. 40.4168', 'Latitud, p. ej. 40.4168')"
-                class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
-              />
-              <input
-                v-model="locationLongitude"
-                type="number"
-                step="any"
-                :placeholder="t('Longitude, e.g. -3.7038', 'Longitud, p. ej. -3.7038')"
-                class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
-              />
-            </div>
-            <input
-              v-model="locationName"
+        <div v-if="variables.length > 0" class="mt-3 space-y-2">
+          <div v-for="(v, i) in variables" :key="i">
+            <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-normal text-ink-muted">{{ t(`Text for ${slot(i + 1)}`, `Texto para ${slot(i + 1)}`) }}</label>
+            <input :id="`${fieldId}-variable-${i}`"
+              v-model="variables[i]"
               type="text"
-              :placeholder="t('Place name, e.g. Clínica Demo', 'Nombre del lugar, p. ej. Clínica Demo')"
-              class="w-full rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
-            />
-            <input
-              v-model="locationAddress"
-              type="text"
-              :placeholder="t('Address, e.g. Calle Mayor 12, Madrid', 'Dirección, p. ej. Calle Mayor 12, Madrid')"
-              class="w-full rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
+              class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
             />
           </div>
-          <div v-else-if="selectedTemplate.mediaHeaderFormat" class="mt-3">
-            <label :for="`${fieldId}-attachmentFileId`" class="block text-xs font-normal text-ink-muted">{{ t(`Attach ${headerFileName} (the template requires it)`, `Adjuntar ${headerFileName} (la plantilla lo pide)`) }}</label>
-            <select :id="`${fieldId}-attachmentFileId`" v-model="attachmentFileId" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20">
-              <option value="">{{ t('No attachment', 'Sin adjunto') }}</option>
-              <option v-if="selectedTemplate.headerMedia" :value="TEMPLATE_FILE">{{ t(`The template's file: ${selectedTemplate.headerMedia.filename}`, `El archivo de la plantilla: ${selectedTemplate.headerMedia.filename}`) }}</option>
-              <option v-for="f in files" :key="f.id" :value="f.id">{{ f.file_name }}</option>
-            </select>
+        </div>
+
+        <div v-if="isLocationTemplate" class="mt-3 space-y-2">
+          <label class="block text-xs font-normal text-ink-muted">{{ t('Location (the template requires one)', 'Ubicación (la plantilla la pide)') }}</label>
+          <div class="grid grid-cols-2 gap-2">
+            <input
+              v-model="locationLatitude"
+              type="number"
+              step="any"
+              :placeholder="t('Latitude, e.g. 40.4168', 'Latitud, p. ej. 40.4168')"
+              class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
+            />
+            <input
+              v-model="locationLongitude"
+              type="number"
+              step="any"
+              :placeholder="t('Longitude, e.g. -3.7038', 'Longitud, p. ej. -3.7038')"
+              class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
+            />
           </div>
-        </template>
+          <input
+            v-model="locationName"
+            type="text"
+            :placeholder="t('Place name, e.g. Clínica Demo', 'Nombre del lugar, p. ej. Clínica Demo')"
+            class="w-full rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
+          />
+          <input
+            v-model="locationAddress"
+            type="text"
+            :placeholder="t('Address, e.g. Calle Mayor 12, Madrid', 'Dirección, p. ej. Calle Mayor 12, Madrid')"
+            class="w-full rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
+          />
+        </div>
+        <div v-else-if="selectedTemplate.mediaHeaderFormat" class="mt-3">
+          <label :for="`${fieldId}-attachmentFileId`" class="block text-xs font-normal text-ink-muted">{{ t(`Attach ${headerFileName} (the template requires it)`, `Adjuntar ${headerFileName} (la plantilla lo pide)`) }}</label>
+          <select :id="`${fieldId}-attachmentFileId`" v-model="attachmentFileId" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20">
+            <option value="">{{ t('No attachment', 'Sin adjunto') }}</option>
+            <option v-if="selectedTemplate.headerMedia" :value="TEMPLATE_FILE">{{ t(`The template's file: ${selectedTemplate.headerMedia.filename}`, `El archivo de la plantilla: ${selectedTemplate.headerMedia.filename}`) }}</option>
+            <option v-for="f in files" :key="f.id" :value="f.id">{{ f.file_name }}</option>
+          </select>
+        </div>
       </template>
+    </template>
 
-      <p v-if="error" class="mt-2 text-[13px] text-danger-text">{{ error }}</p>
-      <p v-else-if="whyCannotSend" class="mt-2 text-[12.5px] text-ink-muted" data-cy="whatsapp-send-why-disabled">{{ whyCannotSend }}</p>
+    <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text">{{ error }}</p>
+    <p v-else-if="whyCannotSend" class="mt-2 text-[12.5px] text-ink-muted" data-cy="whatsapp-send-why-disabled">{{ whyCannotSend }}</p>
 
-      <div class="mt-4 flex justify-end gap-2">
-        <UiBtn type="button" variant="secondary" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-        <UiBtn type="button" variant="primary" :disabled="sending || !canSend" @click="send">
-          {{ sending ? t('Sending…', 'Enviando…') : t('Send', 'Enviar') }}
-        </UiBtn>
-      </div>
-    </div>
-  </div>
+    <template #footer>
+      <UiBtn :disabled="sending" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn variant="primary" :loading="sending" :disabled="!canSend" @click="send">{{ sending ? t('Sending…', 'Enviando…') : t('Send', 'Enviar') }}</UiBtn>
+    </template>
+  </UiModal>
 </template>

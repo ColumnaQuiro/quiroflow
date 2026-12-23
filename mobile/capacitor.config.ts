@@ -1,4 +1,5 @@
 import type { CapacitorConfig } from '@capacitor/cli'
+import type { KeyboardResize } from '@capacitor/keyboard'
 
 const config: CapacitorConfig = {
   appId: 'com.quiroflow.app',
@@ -22,7 +23,7 @@ const config: CapacitorConfig = {
     // the plugin's show/hide events instead and nudges only the composer up
     // by the keyboard's height, once, when the keyboard transitions.
     Keyboard: {
-      resize: 'none',
+      resize: 'none' as KeyboardResize,
     },
   },
 }

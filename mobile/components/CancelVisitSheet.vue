@@ -91,7 +91,7 @@ async function load() {
     supabase.rpc('waitlist_waiting_in_clinic' as never, { p_clinic_id: clinicId } as never),
     can('billing_access') ? prepaidVisitMoney(supabase, props.appointment.id) : Promise.resolve({ cents: 0, stripeCents: 0 }),
     // The hours an entry names are read on the visit's clinic's clock, as the server reads them.
-    supabase.from('clinics').select('timezone').eq('id', clinicId).maybeSingle(),
+    clinicId ? supabase.from('clinics').select('timezone').eq('id', clinicId).maybeSingle() : { data: null },
   ])
   prepaidCents.value = prepaidRes.cents
   prepaidStripeCents.value = prepaidRes.stripeCents

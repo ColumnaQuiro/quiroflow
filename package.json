@@ -23,6 +23,7 @@
     "check:appointment-type-directory": "./scripts/with-node.sh node scripts/check-appointment-type-directory.mjs",
     "check:local-dates": "./scripts/with-node.sh node scripts/check-local-dates.mjs",
     "check:browser-locale": "./scripts/with-node.sh node scripts/check-browser-locale.mjs",
+    "typecheck:mobile": "./scripts/with-node.sh node scripts/typecheck-mobile.mjs",
     "check:vue-size": "./scripts/with-node.sh node scripts/check-vue-size.mjs",
     "check:screen-queries": "./scripts/with-node.sh node scripts/check-screen-queries.mjs",
     "check:i18n": "./scripts/with-node.sh node scripts/i18n-extract.mjs",

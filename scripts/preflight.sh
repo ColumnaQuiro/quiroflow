@@ -8,7 +8,7 @@
 # hook, on the same tree. Now:
 #
 # - the small checks run in one shell under one `nvm use`;
-# - lint, unit tests and typecheck run side by side, each into its own log,
+# - lint, unit tests and the two typechecks (web, app) run side by side, each into its own log,
 #   printed in order afterwards so a failure reads the same as before;
 # - outside CI, ESLint and vue-tsc keep a cache in node_modules/.cache, so a
 #   second run only re-checks what changed (typecheck ~75s -> ~11s);
@@ -50,7 +50,7 @@ node scripts/check-vue-size.mjs || { echo "preflight: check-vue-size failed" >&2
 node scripts/check-screen-queries.mjs || { echo "preflight: check-screen-queries failed" >&2; exit 1; }
 node scripts/check-browser-locale.mjs || { echo "preflight: check-browser-locale failed" >&2; exit 1; }
 
-# --- The three slow ones, in parallel. ---------------------------------------
+# --- The slow ones, in parallel. ---------------------------------------------
 cache_dir=node_modules/.cache/quiroflow-preflight
 mkdir -p "$cache_dir"
 logs=$(mktemp -d)
@@ -92,14 +92,18 @@ typecheck() {
 run lint eslint . "${lint_args[@]}" &
 run unit vitest run &
 run typecheck typecheck &
+# The app's own typecheck. It takes its turn in the same queue as the web's.
+run mobile node scripts/typecheck-mobile.mjs &
 wait
 
 failed=0
-for name in lint unit typecheck; do
+for name in lint unit typecheck mobile; do
   read -r rc secs <"$logs/$name.rc"
   if [ "$rc" = 0 ]; then
-    # Lint's warnings are still worth seeing on a pass; the others are noise.
+    # Lint's warnings are still worth seeing on a pass, and so is the app's
+    # typecheck saying it was skipped; the others are noise.
     if [ "$name" = lint ] && [ -s "$logs/lint.log" ]; then cat "$logs/lint.log"; fi
+    if [ "$name" = mobile ]; then grep SKIPPED "$logs/mobile.log"; fi
     echo "> $name passed (${secs}s)"
   else
     failed=1

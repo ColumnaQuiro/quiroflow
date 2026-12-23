@@ -140,6 +140,23 @@ jobs:
           NUXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NUXT_PUBLIC_SUPABASE_KEY: sb_publishable_placeholder
 
+      # The build does not look at types: it passes with a call to a function
+      # that no longer exists. vue-tsc comes from the root's node_modules,
+      # restored only now so that the build above cannot lean on them.
+      # restore, not cache: the typecheck job is the one that saves it.
+      - name: Restore the root's node_modules
+        id: root-modules
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
+        if: steps.root-modules.outputs.cache-hit != 'true'
+
+      - name: Typecheck the mobile app
+        run: node scripts/typecheck-mobile.mjs --require
+
   # The app every Cypress shard runs against, built once. Each shard used to
   # build it for itself -- the same ~60-90s on eight runners, every one of
   # them competing with its own `supabase start` for the runner's two cores.

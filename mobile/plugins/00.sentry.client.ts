@@ -54,7 +54,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       ],
       siblingOptions: {
         // attachProps: a screen's props are its patient.
-        vueOptions: { app: nuxtApp.vueApp, attachProps: false },
+        vueOptions: { app: nuxtApp.vueApp, attachErrorHandler: true, attachProps: false },
       },
     },
     SentryVue.init,

@@ -40,6 +40,12 @@ gate behind it. Because of that:
   `node_modules/.cache` (not in CI), but any `.ts`/`.vue` edit still means
   a near-full ~90 s typecheck: everything auto-imports `utils/` and
   `composables/`, so TypeScript rechecks every file that depends on them.
+- **The app (`mobile/`) has its own typecheck**, `npm run typecheck:mobile`,
+  part of `preflight` and of CI's `mobile` job. The web's leaves `mobile/` out,
+  and the app's build passes with a call to a function that no longer exists,
+  so taking something out of a shared composable broke the app's screens
+  unseen. It needs `npm ci --prefix mobile`; without it preflight says SKIPPED
+  and only CI checks it.
 - **Do not run the Cypress suite locally before opening a PR.** CI runs
   every spec on every PR across its shards. Locally it needs a build, a
   `db reset` on the Supabase stack every worktree shares, and a quiet

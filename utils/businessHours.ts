@@ -164,7 +164,7 @@ export function hoursKnownOn(
 /** One row of team_member_clinics: the week somebody works at one location, when they have one. */
 export interface LocationHours {
   clinic_id: string
-  business_hours: BusinessHours | null
+  business_hours?: BusinessHours | null
 }
 
 // "Has a schedule, and it is empty": practitionerWindowsForDay reads a week
@@ -217,7 +217,7 @@ export function practitionerHoursAt(
   const set = (locations ?? []).filter((l) => hasBusinessHoursConfigured(l.business_hours))
   if (!clinicId || set.length === 0) return memberHours ?? null
   const here = set.find((l) => l.clinic_id === clinicId)
-  if (here) return here.business_hours
+  if (here) return here.business_hours ?? null
   const base = hasBusinessHoursConfigured(memberHours) ? memberHours : clinicHours
   // Nothing says when they work at all: nothing to take the other location out of.
   if (!hasBusinessHoursConfigured(base)) return memberHours ?? null

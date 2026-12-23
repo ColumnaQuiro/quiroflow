@@ -6,6 +6,7 @@ import { sanitizeStorageFilename } from '~/utils/storageFilename'
 import { isWithin24hWindow, sendWhatsAppChoices, sendWhatsAppText, sendWhatsAppMedia, uploadMediaToMeta, type MediaKind, type WhatsAppChoices } from '~/server/utils/whatsappSend'
 import { findLeadIdByPhone, findPatientIdsByPhone, pickInboundPatientId } from '~/server/utils/whatsappOwner'
 import type { requirePermission } from '~/server/utils/requirePermission'
+import { storedMessageText } from '~/server/utils/storedMessageText'
 
 // What the Inbox composer's send does, for any caller that has already
 // checked the sender may use the Inbox: free-form text or one attachment,
@@ -233,13 +234,13 @@ export async function sendInboxMessage(event: H3Event, { supabase, teamMember }:
       insert.media_storage_path = path
       insert.media_mime_type = params.mediaMimeType
       insert.media_filename = params.mediaFilename ?? null
-      insert.body_preview = params.caption?.slice(0, 2000) ?? null
+      insert.body_preview = storedMessageText(params.caption)
     } else if (params.text && params.choices?.rows.length) {
       insert.wamid = await sendWhatsAppChoices(waAccount, to, params.text, params.choices)
-      insert.body_preview = withChoiceLines(params.text, params.choices).slice(0, 2000)
+      insert.body_preview = storedMessageText(withChoiceLines(params.text, params.choices))
     } else if (params.text) {
       insert.wamid = await sendWhatsAppText(waAccount, to, params.text)
-      insert.body_preview = params.text.slice(0, 2000)
+      insert.body_preview = storedMessageText(params.text)
     }
   } catch (err: any) {
     // error_data.details carries the actual reason behind a generic title

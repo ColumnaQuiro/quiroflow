@@ -1,5 +1,6 @@
 import { sendInstagramText, instagramWindowOpen } from '~/server/utils/instagramSend'
 import { clearLeadHandover } from '~/server/utils/inboxSend'
+import { storedMessageText } from '~/server/utils/storedMessageText'
 
 // Replying to an Instagram DM from the Inbox.
 //
@@ -124,7 +125,7 @@ export default defineEventHandler(async (event) => {
     status: 'sent',
     wamid: messageId,
     external_contact_id: recipientId,
-    body_preview: text.slice(0, 2000),
+    body_preview: storedMessageText(text),
   })
   if (insertError?.code === '23505' && messageId) {
     // Meta's echo of this very message got here first and was stored as

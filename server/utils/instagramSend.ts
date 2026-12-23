@@ -1,4 +1,5 @@
 import { withMessagingTokens } from '~/server/utils/accountSecrets'
+import { storedMessageText } from '~/server/utils/storedMessageText'
 
 // Sending an Instagram DM as the clinic.
 //
@@ -120,7 +121,7 @@ export async function sendInstagramToLead(supabase: any, accountId: string, lead
     status: 'sent',
     wamid: messageId,
     external_contact_id: igsid,
-    body_preview: text.slice(0, 2000),
+    body_preview: storedMessageText(text),
     ...(opts.sentByAi ? { sent_by_ai: true } : {}),
   })
   return messageId

@@ -4,6 +4,7 @@ import { ApiError, badRequest, defineApiHandler } from '~/server/utils/publicApi
 import { isWithin24hWindow, sendWhatsAppTemplate, sendWhatsAppText } from '~/server/utils/whatsappSend'
 import { resolveTemplateVariant } from '~/server/utils/appointmentNotifications'
 import { fillTemplateComponents } from '~/server/utils/whatsappTemplateFill'
+import { storedMessageText } from '~/server/utils/storedMessageText'
 
 // Send a WhatsApp message as the clinic. Supports the same two message kinds
 // the app itself uses: a pre-approved template (works any time) or free-form
@@ -150,7 +151,7 @@ export default defineApiHandler({ scope: 'whatsapp:send' }, async ({ event, supa
         )
       }
       wamid = await sendWhatsAppText(waAccount, to, body.text)
-      insert.body_preview = body.text.slice(0, 2000)
+      insert.body_preview = storedMessageText(body.text)
     }
   } catch (err: any) {
     if (err instanceof ApiError) throw err

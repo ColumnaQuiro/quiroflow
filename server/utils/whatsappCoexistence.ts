@@ -5,6 +5,7 @@ import { phoneMatches } from '~/utils/phone'
 import { downloadMetaMedia, extensionForMimeType, type MediaKind } from '~/server/utils/whatsappSend'
 import { findLeadIdByPhone, findPatientIdsByPhone, pickInboundPatientId } from '~/server/utils/whatsappOwner'
 import { clearLeadHandover } from '~/server/utils/inboxSend'
+import { storedMessageText } from '~/server/utils/storedMessageText'
 
 // WhatsApp Coexistence: a clinic's number is on the WhatsApp Business app AND
 // on the Cloud API at once (see 20261111184500_whatsapp_business_app_coexistence.sql).
@@ -73,7 +74,7 @@ function mediaOf(msg: CoexistenceMessage): { kind: MediaKind; media: MetaMedia }
 
 /** The text a bubble shows for a message that is not media. */
 function textOf(msg: CoexistenceMessage): string | null {
-  return (msg.text?.body || inboundNonTextBody(msg) || '').slice(0, 2000) || null
+  return storedMessageText(msg.text?.body || inboundNonTextBody(msg) || '') || null
 }
 
 // ------------------------------------------------------------------- echoes
@@ -133,7 +134,7 @@ export async function storeBusinessAppEcho(service: Service, account: Coexistenc
   if (media) {
     insert.media_type = media.kind
     insert.media_filename = media.media.filename ?? null
-    insert.body_preview = media.media.caption?.slice(0, 2000) ?? null
+    insert.body_preview = storedMessageText(media.media.caption)
     if (media.media.id && account.whatsapp_access_token && account.whatsapp_phone_number_id) {
       try {
         const { buffer, mimeType } = await downloadMetaMedia(
@@ -293,7 +294,7 @@ export async function importWhatsAppHistory(service: Service, accountId: string,
         // placeholder, says something was there.
         media_type: media?.kind ?? null,
         media_filename: media?.media.filename ?? null,
-        body_preview: media ? (media.media.caption?.slice(0, 2000) ?? '(media not imported)') : textOf(msg),
+        body_preview: media ? (storedMessageText(media.media.caption) ?? '(media not imported)') : textOf(msg),
       })
     }
     if (rows.length > 0) imported += await insertNew(service, rows)

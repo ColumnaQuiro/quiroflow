@@ -5,6 +5,7 @@ import { notifyInboxTeamMembers } from '~/server/utils/pushNotifications'
 import { insertLead } from '~/server/utils/leads'
 import { receptionistHandlesNewLeads } from '~/server/utils/receptionist'
 import type { InstagramMessagingEvent } from '~/server/utils/instagramWebhook'
+import { storedMessageText } from '~/server/utils/storedMessageText'
 
 // Facebook Messenger DMs to a clinic's Page, arriving on the shared webhook as
 // object 'page' -- the same object lead ads use, told apart by shape:
@@ -98,7 +99,7 @@ export async function handleMessengerEntries(
         // Messenger's own id, uniquely indexed: a redelivery stores nothing twice.
         wamid: event.message.mid ?? null,
         external_contact_id: senderId,
-        body_preview: preview.slice(0, 2000),
+        body_preview: storedMessageText(preview),
       })
       if (error) {
         if (error.code !== '23505') console.error('[messenger] could not store a message:', error.message)

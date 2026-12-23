@@ -7,7 +7,7 @@
 // field sat under the keys and could not be reached (reported 18 Dec 2026).
 // While the keyboard is up, a spacer of its height goes under the page so it
 // can scroll, and the field being typed in is brought into the part still visible.
-// Android already resizes the WebView (adjustResize); there keyboardHeight
+// Android already resizes the WebView (see useKeyboardInset); there keyboardHeight
 // stays 0 and nothing here changes.
 const { keyboardHeight } = useKeyboardInset()
 const box = ref<HTMLElement | null>(null)

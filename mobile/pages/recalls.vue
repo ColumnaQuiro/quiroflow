@@ -399,7 +399,7 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
     </div>
 
     <!-- More: log a call, book, snooze, dismiss; and, back from a call, how it went -->
-    <AppSheet v-if="menuFor || calledFor" :width="440" gap="1" cy="recall-sheet" :label="nameOf((menuFor ?? calledFor)!)" @close="menuFor = null; calledFor = null">
+    <AppSheet v-if="menuFor || calledFor" :width="440" gap="1" cy="recall-sheet" :label="fullNameOf((menuFor ?? calledFor)!)" @close="menuFor = null; calledFor = null">
       <p class="px-1 text-[16px] font-semibold text-ink-900">{{ fullNameOf((menuFor ?? calledFor)!) }}</p>
       <p class="px-1 pb-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ calledFor ? t('How did the call go?', '¿Cómo ha ido la llamada?') : t('Log a call', 'Registrar llamada') }}</p>
       <div class="grid grid-cols-1 gap-1.5">

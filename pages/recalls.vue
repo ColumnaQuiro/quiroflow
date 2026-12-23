@@ -1157,14 +1157,14 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
     <PatientsCareStopDialog
       v-if="stopFor"
       :patient-id="stopFor.patient_id!"
-      :patient-name="fullName(stopFor)"
+      :patient-name="fullNameOf(stopFor)"
       :reasons="stopReasons"
       :current="stopByPatient[stopFor.patient_id!] ?? null"
       @close="stopFor = null"
       @saved="onStopSaved"
     />
 
-    <ContactHistoryModal v-if="historyFor" :patient-id="historyFor.patient_id!" :patient-name="fullName(historyFor)" @close="historyFor = null" />
+    <ContactHistoryModal v-if="historyFor" :patient-id="historyFor.patient_id!" :patient-name="fullNameOf(historyFor)" @close="historyFor = null" />
     <SendWhatsAppModal
       v-if="sendingTo"
       :patient-id="sendingTo.patient_id!"

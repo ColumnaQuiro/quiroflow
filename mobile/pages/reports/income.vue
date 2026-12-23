@@ -495,13 +495,13 @@ function retry() {
           <ReportsModule :title="t('By payment method', 'Por método de pago')" :loading="totalsLoading" chart-height="h-56">
             <div class="mt-3 h-56"><Bar :data="methodChartData" :options="barChartOptions" /></div>
             <ul class="mt-2" data-cy="report-income-by-method">
-              <ReportRow v-for="m in byMethod" :key="m.method" :title="labelForMethod(m.method)" :value="eur(m.cents)" />
+              <ReportRow v-for="m in byMethod" :key="m.method" :title="labelForMethod(m.method)" :value="formatMoney(m.cents)" />
             </ul>
           </ReportsModule>
           <ReportsModule :title="t('By practitioner', 'Por profesional')" :loading="byPractitionerLoading" skeleton="list">
             <p v-if="byPractitioner.length === 0" class="py-4 text-center text-[13.5px] text-ink-faint">{{ t('No income in this range.', 'Sin ingresos en este periodo.') }}</p>
             <ul v-else class="mt-1" data-cy="report-income-by-practitioner">
-              <ReportRow v-for="row in byPractitioner" :key="row.label" :title="row.label" :value="eur(row.cents)" />
+              <ReportRow v-for="row in byPractitioner" :key="row.label" :title="row.label" :value="formatMoney(row.cents)" />
             </ul>
           </ReportsModule>
         </div>
@@ -510,7 +510,7 @@ function retry() {
           <p v-if="byService.length === 0" class="py-4 text-center text-[13.5px] text-ink-faint">{{ t('No invoiced lines behind these payments.', 'No hay líneas facturadas detrás de estos pagos.') }}</p>
           <template v-else>
             <ul class="mt-1" data-cy="report-income-by-service">
-              <ReportRow v-for="row in visibleServices" :key="row.label" :title="row.label" :value="eur(row.cents)" />
+              <ReportRow v-for="row in visibleServices" :key="row.label" :title="row.label" :value="formatMoney(row.cents)" />
             </ul>
             <button
               v-if="byService.length > servicesShown"

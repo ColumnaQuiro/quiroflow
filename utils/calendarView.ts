@@ -34,7 +34,8 @@ export const CALENDAR_SIZES = Object.keys(SIZE_KEYS) as readonly CalendarSize[]
 /** Suave: a light tint of the type's colour and a thin bar of it down the
  *  left edge (6 Dec 2026, «lujo y simplicidad»). Intenso: the type's colour
  *  fills the visit, with white or near-black text on it as the colour needs
- *  (utils/calendarPalette calendarBlockColors) -- how every visit looked
+ *  (utils/calendarPalette calendarBlockColors), and a processed visit
+ *  keeps a softer version of it instead of going grey -- how every visit looked
  *  before, and what a clinic that reads its day by colour asked to have back
  *  (canvas «Ajustes del calendario: color de las citas», 11 Dec 2026). */
 export type CalendarColor = 'soft' | 'solid'

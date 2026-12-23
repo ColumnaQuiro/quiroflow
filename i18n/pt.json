@@ -9045,7 +9045,7 @@
   "Soft sky": "Celeste suave",
   "Soft teal": "Turquesa suave",
   "Soft violet": "Violeta suave",
-  "Soft: a light tint and a bar in the type's colour. Strong: the type's colour fills the whole visit.": "Suave: um tom claro e uma barra na cor do tipo. Intensa: a cor do tipo preenche todo o agendamento.",
+  "Soft: a light tint and a bar in the type's colour. Strong: the type's colour fills the whole visit, and stays, softer, once it is processed.": "Suave: um tom claro e uma barra na cor do tipo. Intensa: a cor do tipo preenche todo o agendamento e continua, mais suave, depois de processado.",
   "Sold": "Vendidos",
   "Sold and paid.": "Vendido e pago.",
   "Sold on your public gift page, paid by card through your Stripe and emailed with a code. Redeemed when the person books online, or from their Money tab.": "Vendidos na sua página pública de presentes, pagos com cartão pelo seu Stripe e enviados por e-mail com um código. São resgatados ao agendar online ou pela aba Dinheiro do paciente.",

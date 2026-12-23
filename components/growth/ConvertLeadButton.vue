@@ -55,54 +55,41 @@ const onCreateAnyway = async () => done(await createAnyway(props.leadId))
   <!-- A likely duplicate stops the conversion. Silently creating a second
   record for someone who is already a patient splits their history and
   their balance, and someone has to merge it back by hand. -->
-  <Teleport to="body">
-    <div v-if="candidates.length" class="fixed inset-0 z-[60] flex items-center justify-center bg-scrim/30 p-6" data-test="duplicate-warning" v-backdrop-close="dismissCandidates">
-      <div class="flex w-full max-w-[420px] flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-popover">
-        <div class="flex flex-col gap-1">
-          <h3 class="text-[14px] font-semibold tracking-tightTitle text-ink-900">
-            {{ t('This person may already be a patient', 'Puede que esta persona ya sea paciente') }}
-          </h3>
-          <p class="text-[12px] leading-[1.5] text-ink-muted">
-            {{ t('Linking keeps one record. Creating a second one splits their history and balance.', 'Vincular mantiene una sola ficha. Crear una segunda divide su historial y su saldo.') }}
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <button
-            v-for="candidate in candidates"
-            :key="candidate.id"
-            type="button"
-            class="flex items-center justify-between gap-2 rounded-ctl border border-line-control bg-surface px-3 py-2 text-left hover:border-brand hover:bg-brand-tint"
-            :disabled="converting"
-            data-test="link-existing"
-            @click="onLink(candidate.id)"
-          >
-            <span class="flex min-w-0 flex-col">
-              <span class="truncate text-[12.5px] font-normal text-ink-900">{{ candidate.name }}</span>
-              <span class="text-[11px] text-ink-muted">{{ candidate.reason }}</span>
-            </span>
-            <span class="shrink-0 text-[11px] font-normal text-brand-text">{{ t('Link', 'Vincular') }}</span>
-          </button>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line-divider pt-3">
-          <button
-            type="button"
-            class="text-[11.5px] font-normal text-ink-muted hover:text-ink-700"
-            :disabled="converting"
-            @click="dismissCandidates"
-          >{{ t('Cancel', 'Cancelar') }}</button>
-          <button
-            type="button"
-            class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[11.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60"
-            :disabled="converting"
-            data-test="create-anyway"
-            @click="onCreateAnyway"
-          >{{ t('Create a new record anyway', 'Crear una ficha nueva igualmente') }}</button>
-        </div>
-      </div>
+  <UiModal
+    v-if="candidates.length"
+    :title="t('This person may already be a patient', 'Puede que esta persona ya sea paciente')"
+    size="sm"
+    :busy="converting"
+    data-test="duplicate-warning"
+    @close="dismissCandidates"
+  >
+    <p class="mb-3 text-[12.5px] leading-[1.5] text-ink-muted">
+      {{ t('Linking keeps one record. Creating a second one splits their history and balance.', 'Vincular mantiene una sola ficha. Crear una segunda divide su historial y su saldo.') }}
+    </p>
+    <div class="flex flex-col gap-1.5">
+      <button
+        v-for="candidate in candidates"
+        :key="candidate.id"
+        type="button"
+        class="flex items-center justify-between gap-2 rounded-ctl border border-line-control bg-surface px-3 py-2 text-left hover:border-brand hover:bg-brand-tint"
+        :disabled="converting"
+        data-test="link-existing"
+        @click="onLink(candidate.id)"
+      >
+        <span class="flex min-w-0 flex-col">
+          <span class="truncate text-[12.5px] font-normal text-ink-900 pii">{{ candidate.name }}</span>
+          <span class="text-[11px] text-ink-muted">{{ candidate.reason }}</span>
+        </span>
+        <span class="shrink-0 text-[11px] font-normal text-brand-text">{{ t('Link', 'Vincular') }}</span>
+      </button>
     </div>
+    <template #footer>
+      <UiBtn variant="ghost" class="mr-auto" :disabled="converting" data-autofocus @click="dismissCandidates">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn :disabled="converting" data-test="create-anyway" @click="onCreateAnyway">{{ t('Create a new record anyway', 'Crear una ficha nueva igualmente') }}</UiBtn>
+    </template>
+  </UiModal>
 
+  <Teleport to="body">
     <!-- Either answer leaves this screen: there is nothing left to do with
     the lead, and the record is where the person is now. Escape or a click
     outside counts as "not now" and opens the record. -->

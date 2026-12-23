@@ -89,7 +89,7 @@ describe('Leads on a phone', () => {
     cy.get('[data-test=add-lead-save]').click()
 
     // The new lead opens straight away, in its stage.
-    cy.get('[role=dialog][aria-label="Lead Pablo Puerta"]').should('be.visible')
+    cy.get('[data-test=lead-drawer]').should('be.visible').and('contain', 'Pablo Puerta')
     cy.get('[data-test=lead-stage]').should('contain', 'New lead').click()
     cy.get('[data-test=lead-move-sheet]').should('be.visible')
     cy.get('[data-test=lead-move-to-contacted]').click()
@@ -103,7 +103,7 @@ describe('Leads on a phone', () => {
     })
     cy.get('[data-test=lead-call]').should('have.attr', 'href').and('include', 'tel:')
 
-    cy.get('[role=dialog][aria-label="Lead Pablo Puerta"] [aria-label="Close"]').click()
+    cy.get('[data-test=lead-drawer] [data-cy=side-panel-close]').click()
     cy.get('[data-test=leads-stage-contacted]').should('contain', '2')
   })
 })

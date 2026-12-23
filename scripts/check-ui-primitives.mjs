@@ -32,14 +32,15 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MIGRATED = [
   'components/ContactHistoryModal.vue',
   'components/ShortcutsDialog.vue',
-  'components/automations/SegmentActivateDialog.vue',
-  'components/automations/TemplatesDialog.vue',
+  'components/automations',
   'components/billing/NewReceiptDialog.vue',
   'components/calendar',
+  'components/growth',
   'components/patients',
   'components/settings',
   'components/subscription',
   'pages/calendar.vue',
+  'pages/growth',
   'pages/settings',
 ]
 

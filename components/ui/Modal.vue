@@ -26,8 +26,8 @@ import { growFromPress } from '../../utils/motion'
 const props = withDefaults(
   defineProps<{
     title: string
-    /** sm 420, md 520, lg 680, xl 920 px. */
-    size?: 'sm' | 'md' | 'lg' | 'xl'
+    /** sm 420, md 520, lg 680, xl 920, xxl 1140 px (a table with many columns). */
+    size?: 'sm' | 'md' | 'lg' | 'xl' | 'xxl'
     /** false: no cross, and neither Escape nor the backdrop closes it. */
     dismissible?: boolean
     /** Something is saving: nothing closes it until it is done. */
@@ -48,7 +48,7 @@ defineOptions({ inheritAttrs: false })
 const emit = defineEmits<{ close: [] }>()
 const t = useT()
 
-const WIDTH = { sm: 'sm:max-w-[420px]', md: 'sm:max-w-[520px]', lg: 'sm:max-w-[680px]', xl: 'sm:max-w-[920px]' } as const
+const WIDTH = { sm: 'sm:max-w-[420px]', md: 'sm:max-w-[520px]', lg: 'sm:max-w-[680px]', xl: 'sm:max-w-[920px]', xxl: 'sm:max-w-[1140px]' } as const
 
 const panel = ref<HTMLElement | null>(null)
 const titleId = useId()

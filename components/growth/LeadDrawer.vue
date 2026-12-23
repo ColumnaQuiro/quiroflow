@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { GrowthLeadDetail, LeadTimelineKind } from '~/composables/useGrowthLeadDetail'
 
-const props = defineProps<{ lead: GrowthLeadDetail }>()
+// Null while it loads: the panel opens on the click and fills in when the
+// answer lands, in the same panel, so the focus and the slide-in happen once.
+const props = defineProps<{ lead: GrowthLeadDetail | null }>()
 // `move` asks the page for its stage sheet (components/growth/LeadMoveSheet.vue):
 // the page has the stages and their counts, the drawer only this lead.
 const emit = defineEmits<{ close: []; converted: [patientId: string]; changed: []; move: [] }>()
@@ -15,10 +17,12 @@ const editingValue = ref(false)
 const valueDraft = ref('')
 const savingValue = ref(false)
 function startEditValue() {
-  valueDraft.value = props.lead.valueCents === null ? '' : String(props.lead.valueCents / 100)
+  const cents = props.lead?.valueCents ?? null
+  valueDraft.value = cents === null ? '' : String(cents / 100)
   editingValue.value = true
 }
 async function saveValue() {
+  if (!props.lead || savingValue.value) return
   const raw = valueDraft.value.trim().replace(',', '.')
   const euros = raw === '' ? null : Number(raw)
   if (euros !== null && (!Number.isFinite(euros) || euros < 0)) {
@@ -41,9 +45,9 @@ async function saveValue() {
 // needs a patient, so on a lead who is not one yet it converts first -- the
 // same duplicate check as "Convert to patient" -- and then goes to the
 // calendar.
-const phoneHref = computed(() => (props.lead.phone ? `tel:${props.lead.phone.replace(/[^\d+]/g, '')}` : null))
-const inboxHref = computed(() => ({ path: '/inbox', query: { open: `lead:${props.lead.id}` } }))
-const bookHref = computed(() => (props.lead.patientId ? { path: '/calendar', query: { patient: props.lead.patientId } } : null))
+const phoneHref = computed(() => (props.lead?.phone ? `tel:${props.lead.phone.replace(/[^\d+]/g, '')}` : null))
+const inboxHref = computed(() => ({ path: '/inbox', query: { open: `lead:${props.lead?.id ?? ''}` } }))
+const bookHref = computed(() => (props.lead?.patientId ? { path: '/calendar', query: { patient: props.lead.patientId } } : null))
 
 // Dot colour carries what kind of thing happened, so the timeline can be
 // skimmed vertically: indigo where the AI acted, green where the clinic
@@ -58,54 +62,21 @@ const DOT: Record<LeadTimelineKind, string> = {
   note: 'bg-ink-faint3',
   stage_change: 'bg-ink-faint3',
 }
-
-function onKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Escape') return
-  // A dialog opened from the drawer (the one after converting) is on top and
-  // answers Escape itself, by calling preventDefault. Its listener was added
-  // after this one, so it has not run yet: look once the event is done.
-  setTimeout(() => {
-    if (!e.defaultPrevented) emit('close')
-  })
-}
-onMounted(() => document.addEventListener('keydown', onKeydown))
-onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end">
-    <div class="absolute inset-0 bg-scrim/20" @click="emit('close')" />
+  <UiSheet :title="lead?.name ?? t('Lead', 'Lead')" width="lg" flush data-test="lead-drawer" @close="emit('close')">
+    <template #title><span class="pii whitespace-normal break-words">{{ lead?.name ?? t('Lead', 'Lead') }}</span></template>
+    <template v-if="lead?.aiHandling" #actions><UiPill tone="brand" dot>{{ t('AI handling', 'IA gestionando') }}</UiPill></template>
 
-    <aside
-      class="relative flex h-full w-full max-w-[720px] flex-col bg-surface shadow-drawer"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="`${t('Lead', 'Lead')} ${lead.name}`"
-    >
-      <header class="flex shrink-0 flex-col gap-3 border-b border-line px-5 py-4">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex min-w-0 items-center gap-2.5">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-brand-tintBorder bg-brand-tint text-[12px] font-normal text-brand-text">
-              {{ lead.initials }}
-            </span>
-            <div class="flex min-w-0 flex-col">
-              <span class="break-words text-[15px] font-normal tracking-tightTitle text-ink-900 pii">{{ lead.name }}</span>
-              <span class="tabular-nums text-[11px] text-ink-faint">{{ lead.reference }} · {{ lead.createdAt }}</span>
-            </div>
-          </div>
-          <div class="flex shrink-0 items-center gap-2">
-            <UiPill v-if="lead.aiHandling" tone="brand" dot>{{ t('AI handling', 'IA gestionando') }}</UiPill>
-            <button
-              type="button"
-              class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle touch:h-10 touch:w-10"
-              :aria-label="t('Close', 'Cerrar')"
-              @click="emit('close')"
-            >
-              <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
-            </button>
-          </div>
-        </div>
-
+    <div v-if="!lead" class="flex flex-col gap-3 px-6 pt-2 sm:px-7" data-test="lead-drawer-loading" aria-busy="true">
+      <UiSkeleton class="h-4 w-64 rounded-ctlSm" />
+      <UiSkeleton class="mt-4 h-24 w-full rounded-card" />
+      <UiSkeleton class="h-24 w-full rounded-card" />
+    </div>
+    <div v-else class="flex h-full flex-col">
+      <div class="flex shrink-0 flex-col gap-3 border-b border-line px-6 pb-4 sm:px-7">
+        <span class="tabular-nums text-[11.5px] text-ink-faint">{{ lead.reference }} · {{ lead.createdAt }}</span>
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
           <!-- A button now, not a label: dragging was the only way to move a
           lead, and a finger or a keyboard cannot drag. -->
@@ -155,14 +126,14 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
             <span class="text-[11.5px] text-ink-700">{{ lead.owner }}</span>
           </div>
         </div>
-      </header>
+      </div>
 
       <!-- One scrolling column below lg, with the contact rail under the
       timeline. The rail used to be hidden there outright, so on the front
       desk's iPad and on a phone the lead's phone number and email were
       nowhere in the drawer. -->
       <div class="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-        <div class="px-5 py-4 lg:flex-1 lg:overflow-y-auto">
+        <div class="px-6 py-4 sm:px-7 lg:flex-1 lg:overflow-y-auto">
           <div class="mb-3 flex items-baseline justify-between">
             <h3 class="text-[12.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Timeline', 'Cronología') }}</h3>
             <span class="text-[11px] text-ink-faint">{{ t('Newest last', 'Lo más reciente al final') }}</span>
@@ -218,7 +189,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
           </ol>
         </div>
 
-        <div class="flex shrink-0 flex-col gap-4 border-t border-line px-5 py-4 lg:w-[232px] lg:overflow-y-auto lg:border-l lg:border-t-0 lg:px-4">
+        <div class="flex shrink-0 flex-col gap-4 border-t border-line px-6 py-4 sm:px-7 lg:w-[232px] lg:overflow-y-auto lg:border-l lg:border-t-0 lg:px-4">
           <section class="flex flex-col gap-1.5">
             <h3 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Contact', 'Contacto') }}</h3>
             <span v-for="line in lead.contact" :key="line" class="break-words text-[11.5px] text-ink-700">{{ line }}</span>
@@ -242,11 +213,13 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
           </section>
         </div>
       </div>
+    </div>
 
+    <template v-if="lead" #footer>
       <!-- One row on a phone: Message, Call and Book as icons, the primary
       action taking the rest. It wrapped into two rows there, under a
       timeline that had already lost the room. -->
-      <footer class="flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-surface-subtle px-5 py-3 max-sm:flex-nowrap max-sm:px-4 max-sm:pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+      <div class="flex w-full flex-wrap items-center gap-2 max-sm:flex-nowrap">
         <NuxtLink :to="inboxHref" class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle max-sm:w-11 max-sm:shrink-0 max-sm:justify-center max-sm:px-0" data-test="lead-message">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" class="sm:hidden" aria-hidden="true"><path d="M4 5h16v11H9l-4 3.5V16H4z" /></svg>
           <span class="max-sm:sr-only">{{ t('Message', 'Mensaje') }}</span>
@@ -302,7 +275,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
               : t('Creates the patient record and keeps the attribution', 'Crea la ficha del paciente y conserva la atribución') }}
           </span>
         </div>
-      </footer>
-    </aside>
-  </div>
+      </div>
+    </template>
+  </UiSheet>
 </template>

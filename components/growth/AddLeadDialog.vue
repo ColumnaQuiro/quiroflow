@@ -22,8 +22,8 @@ const email = ref('')
 const channel = ref('phone')
 const source = ref('')
 const saving = ref(false)
-const nameInput = ref<HTMLInputElement | null>(null)
-onMounted(() => nameInput.value?.focus())
+const formId = useId()
+const dirty = computed(() => [name.value, phone.value, email.value, source.value].some((v) => v.trim()))
 
 async function save() {
   if (!name.value.trim() || saving.value) return
@@ -48,35 +48,15 @@ async function save() {
   }
 }
 
-function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') emit('close')
-}
-onMounted(() => document.addEventListener('keydown', onKeydown))
-onUnmounted(() => document.removeEventListener('keydown', onKeydown))
-
 const field = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none max-sm:text-[16px]'
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" v-backdrop-close="() => emit('close')">
-    <form
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="add-lead-title"
-      data-test="add-lead-dialog"
-      class="flex max-h-[92dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-[20px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-drawer sm:max-w-md sm:rounded-card sm:pb-5 sm:shadow-popover"
-      @submit.prevent="save"
-    >
-      <div class="flex items-center justify-between">
-        <h2 id="add-lead-title" class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Add lead', 'Añadir lead') }}</h2>
-        <button type="button" class="-mr-2 flex h-11 w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" :aria-label="t('Close', 'Cerrar')" @click="emit('close')">
-          <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
-        </button>
-      </div>
-
+  <UiModal :title="t('Add lead', 'Añadir lead')" size="md" :busy="saving" :keep-on-backdrop="dirty" data-test="add-lead-dialog" @close="emit('close')">
+    <form :id="formId" class="flex flex-col gap-3" @submit.prevent="save">
       <label class="flex flex-col gap-1">
         <span class="text-[12px] font-normal text-ink-700">{{ t('Name', 'Nombre') }}</span>
-        <input ref="nameInput" v-model="name" required autocomplete="off" :class="field" data-test="add-lead-name">
+        <input v-model="name" required data-autofocus autocomplete="off" :class="field" data-test="add-lead-name">
       </label>
       <div class="grid gap-3 sm:grid-cols-2">
         <label class="flex flex-col gap-1">
@@ -100,13 +80,12 @@ const field = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
           <input v-model="source" autocomplete="off" :placeholder="t('A friend, a flyer…', 'Un amigo, un folleto…')" :class="field">
         </label>
       </div>
-
-      <div class="mt-1 flex justify-end gap-2">
-        <UiBtn type="button" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-        <UiBtn variant="primary" type="submit" :disabled="!name.trim() || saving" data-test="add-lead-save">
-          {{ saving ? t('Adding…', 'Añadiendo…') : t('Add lead', 'Añadir lead') }}
-        </UiBtn>
-      </div>
     </form>
-  </div>
+    <template #footer>
+      <UiBtn :disabled="saving" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn variant="primary" type="submit" :form="formId" :loading="saving" :disabled="!name.trim()" data-test="add-lead-save">
+        {{ saving ? t('Adding…', 'Añadiendo…') : t('Add lead', 'Añadir lead') }}
+      </UiBtn>
+    </template>
+  </UiModal>
 </template>

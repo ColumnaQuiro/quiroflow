@@ -59,7 +59,7 @@ async function download(path: string, filename: string) {
   <div class="flex h-full min-h-0 flex-col bg-surface-page" data-cy="staff-page">
     <AppPageHeader :title="t('Staff', 'Personal')" back @back="router.back()" />
 
-    <div v-if="context?.isOwner && context.hasStaffSection" role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-3 md:px-5">
+    <div v-if="context?.isOwner && context.hasStaffSection" v-glide role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-3 md:px-5">
       <button
         v-for="tb in tabs"
         :key="tb.key"

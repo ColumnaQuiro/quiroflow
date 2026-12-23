@@ -24,7 +24,7 @@ function onKeydown(event: KeyboardEvent) {
 <template>
   <div
     ref="root"
-    role="tablist"
+    v-glide role="tablist"
     class="inline-flex gap-0.5 rounded-ctl bg-chip-bg p-[3px]"
     @keydown="onKeydown"
   >

@@ -46,15 +46,18 @@ export function usePatientExercises(patientId: () => string) {
   async function toggleToday(pe: AssignedExercise) {
     const today = deviceDay(new Date())
     const done = !doneToday(pe)
+    const before = pe.patient_exercise_logs
     busyId.value = pe.id
     error.value = ''
+    // Ticked at once, and taken back if it could not be saved: on a phone the
+    // answer can take a second, and a tap that does nothing gets tapped again.
+    pe.patient_exercise_logs = done ? [...before, { done_on: today }] : before.filter((l) => l.done_on !== today)
     const { data, error: e } = await supabase.rpc('set_my_exercise_done' as never, { p_patient_exercise_id: pe.id, p_done_on: today, p_done: done } as never)
     busyId.value = null
     if (e || data !== true) {
+      pe.patient_exercise_logs = before
       error.value = t("Couldn't save it. Try again.", 'No se ha podido guardar. Inténtalo de nuevo.')
-      return
     }
-    pe.patient_exercise_logs = done ? [...pe.patient_exercise_logs, { done_on: today }] : pe.patient_exercise_logs.filter((l) => l.done_on !== today)
   }
 
   watch(patientId, (id) => id && load(), { immediate: true })

@@ -142,7 +142,7 @@ async function signOut() {
       </button>
       <div class="border-t border-line-divider px-3 pb-1 pt-2 lg:hidden" data-cy="account-menu-theme">
         <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Appearance', 'Apariencia') }}</span>
-        <div class="mt-1.5 flex gap-0.5 rounded-ctl bg-chip-bg p-0.5" role="radiogroup" :aria-label="t('Appearance', 'Apariencia')">
+        <div class="mt-1.5 flex gap-0.5 rounded-ctl bg-chip-bg p-0.5" v-glide role="radiogroup" :aria-label="t('Appearance', 'Apariencia')">
           <button
             v-for="opt in themeOptions"
             :key="opt.value"

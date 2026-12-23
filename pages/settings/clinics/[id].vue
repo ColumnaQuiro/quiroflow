@@ -500,7 +500,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
               </div>
               <div :class="[row, 'border-b']">
                 <span id="slot-label" :class="rowLabel">{{ t('Calendar slot', 'Franja del calendario') }}<UiInfoTip :text="t('How finely the calendar grid is divided, and the steps when picking a time. It does not change how long an appointment lasts: appointment types decide that.', 'Cada cuánto se divide la cuadrícula del calendario y los pasos al elegir hora. No cambia lo que dura una cita: eso lo deciden los tipos de cita.')" /></span>
-                <span role="radiogroup" aria-labelledby="slot-label" class="inline-flex flex-wrap rounded-[9px] bg-chip-bg p-[3px]">
+                <span v-glide role="radiogroup" aria-labelledby="slot-label" class="inline-flex flex-wrap rounded-[9px] bg-chip-bg p-[3px]">
                   <button
                     v-for="m in SLOTS"
                     :key="m"

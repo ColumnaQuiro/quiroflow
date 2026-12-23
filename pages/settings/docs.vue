@@ -378,7 +378,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                 <template v-else>{{ t('Drafted by AI. Read every question, and any legal wording, before you send it to a patient. Fill in anything in [square brackets].', 'Creado con IA. Lee cada pregunta, y cualquier texto legal, antes de enviarlo a un paciente. Completa lo que esté [entre corchetes].') }}</template>
               </p>
               <!-- The original and each language it is translated into. -->
-              <div class="flex flex-wrap items-center gap-1 border-b border-line-row" role="tablist" :aria-label="t('Languages of this form', 'Idiomas de este formulario')" data-cy="doc-language-tabs">
+              <div class="flex flex-wrap items-center gap-1 border-b border-line-row" v-glide role="tablist" :aria-label="t('Languages of this form', 'Idiomas de este formulario')" data-cy="doc-language-tabs">
                 <button
                   v-for="code in ['es', ...formLanguages] as ('es' | DocLanguage)[]"
                   :key="code"

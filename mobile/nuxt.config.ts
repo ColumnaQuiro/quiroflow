@@ -72,7 +72,7 @@ export default defineNuxtConfig({
   // without it every bg-brand/text-brand-text/border-line-control class
   // computes to an invalid rgb(var(--undefined)) value the browser silently
   // drops, rendering as plain black/white with no brand color at all.
-  css: [`${root}/assets/css/theme.css`, '~/assets/css/main.css'],
+  css: [`${root}/assets/css/theme.css`, `${root}/assets/css/motion.css`, '~/assets/css/main.css'],
   // The reports' charts: vue-chartjs draws with this app's chart.js, while
   // the shared utils/chartSetup.ts registers the scales from the file's own
   // place in the repo, which locally finds the ROOT node_modules' copy. Two

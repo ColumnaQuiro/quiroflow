@@ -80,7 +80,7 @@ async function open(i: Item) {
         <button type="button" class="flex w-full flex-col gap-1.5 text-left disabled:opacity-60" :disabled="openingId === i.id" data-cy="patient-learn-library-item" @click="open(i)">
           <span class="relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-card" :class="isVideo(i) ? 'bg-ink-900 text-surface' : 'border border-line bg-surface-subtle text-ink-muted'" aria-hidden="true">
             <template v-if="i.cover_path && covers[i.cover_path]">
-              <img :src="covers[i.cover_path]" alt="" class="absolute inset-0 h-full w-full object-cover" data-cy="patient-learn-library-cover" />
+              <img v-reveal :src="covers[i.cover_path]" alt="" class="absolute inset-0 h-full w-full object-cover" data-cy="patient-learn-library-cover" />
               <span v-if="isVideo(i)" class="relative flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4" /></svg></span>
             </template>
             <svg v-else-if="isVideo(i)" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4" /></svg>

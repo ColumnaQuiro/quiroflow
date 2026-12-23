@@ -491,7 +491,7 @@ function hideBanner() {
         <!-- Two tabs, and the one thing to do here: a purple «Nueva …»
         (canvas «Automatizaciones · propuesta», row 1, 19 Dec 2026). -->
         <div class="flex items-end gap-7 border-b border-line">
-          <nav role="tablist" class="flex gap-7">
+          <nav v-glide role="tablist" class="flex gap-7">
             <button
               v-for="x in [
                 { key: 'automations', label: t('Automations', 'Automatizaciones'), n: viewCounts.automations, tip: t('They start on their own every time something happens: an appointment, a birthday, a lead', 'Se lanzan solas cada vez que pasa algo: una cita, un cumpleaños, un lead') },

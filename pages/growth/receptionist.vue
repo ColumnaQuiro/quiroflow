@@ -139,7 +139,7 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
         word (canvas MxDXfys64T6RGM8rmFAVMe): filled ink when it answers,
         hollow grey when it is off. What pays for it links to the plan. -->
         <div class="flex flex-wrap items-center gap-x-[22px] border-b border-line">
-          <div role="tablist" class="flex gap-[22px] overflow-x-auto" data-test="receptionist-tabs">
+          <div v-glide role="tablist" class="flex gap-[22px] overflow-x-auto" data-test="receptionist-tabs">
             <button
               v-for="tb in tabs"
               :key="tb.key"

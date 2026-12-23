@@ -12,18 +12,12 @@ const emit = defineEmits<{ 'update:modelValue': [string | null] }>()
 
 const t = useT()
 const media = useExerciseMedia()
-const uploading = ref(false)
+const uploadProgress = media.uploadProgress
 const error = ref('')
-const fileInput = ref<HTMLInputElement | null>(null)
 
-async function onFile(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  ;(e.target as HTMLInputElement).value = ''
-  if (!file) return
+async function onFile(file: File) {
   error.value = ''
-  uploading.value = true
   const result = await media.upload(props.accountId, file)
-  uploading.value = false
   if ('error' in result) {
     error.value = result.error
     return
@@ -49,10 +43,7 @@ watch(
     </div>
     <ExercisesMediaPlayer v-if="modelValue && previewing" class="mt-2" :source="{ kind: exerciseMediaKind(modelValue), path: modelValue }" :label="exerciseMediaKind(modelValue) === 'video' ? t('Video attached', 'Vídeo adjunto') : t('Photo attached', 'Foto adjunta')" autoplay />
     <template v-else>
-      <input ref="fileInput" type="file" accept="video/*,image/*" class="hidden" data-cy="exercise-media-input" @change="onFile" />
-      <button type="button" class="font-normal text-brand-text disabled:text-ink-muted" :disabled="uploading" data-cy="exercise-media-upload" @click="fileInput?.click()">
-        {{ uploading ? t('Uploading…', 'Subiendo…') : t('+ Upload a video or photo', '+ Subir un vídeo o una foto') }}
-      </button>
+      <UiUploadBtn :progress="uploadProgress" :label="t('+ Upload a video or photo', '+ Subir un vídeo o una foto')" accept="video/*,image/*" input-cy="exercise-media-input" data-cy="exercise-media-upload" @files="(files) => onFile(files[0])" />
       <span class="ml-2 text-ink-faint">{{ t('up to 50 MB', 'hasta 50 MB') }}</span>
     </template>
     <p v-if="error" role="alert" class="mt-1 text-danger-text">{{ error }}</p>

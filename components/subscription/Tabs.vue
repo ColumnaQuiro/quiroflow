@@ -23,7 +23,7 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="root" role="tablist" :aria-label="t('Subscription', 'Suscripción')" class="flex gap-7 overflow-x-auto border-b border-line-row" @keydown="onKeydown">
+  <div ref="root" v-glide role="tablist" :aria-label="t('Subscription', 'Suscripción')" class="flex gap-7 overflow-x-auto border-b border-line-row" @keydown="onKeydown">
     <button
       v-for="item in items"
       :key="item.key"

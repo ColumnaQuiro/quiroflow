@@ -83,7 +83,7 @@ async function toggleUpload(pe: { id: string; exercises: { media_path?: string |
         <p v-if="pe.progressive" class="mt-2 text-[12.5px] leading-relaxed text-ink-700" data-cy="exercise-progressive-hint">{{ exerciseProgressiveHint(t) }}</p>
         <p v-if="pe.notes" class="mt-2 whitespace-pre-line rounded-ctl bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-700" data-cy="exercise-note">{{ pe.notes }}</p>
         <div class="mt-2.5 flex gap-1" :aria-label="t('Last seven days', 'Últimos siete días')">
-          <span v-for="d in exerciseWeek(pe.patient_exercise_logs.map((l) => l.done_on))" :key="d.date" class="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-normal" :class="[d.done ? 'bg-success-accent text-success-on' : 'bg-chip-bg text-ink-faint', d.isToday ? 'ring-2 ring-brand/40' : '']">{{ d.initial }}</span>
+          <span v-for="d in exerciseWeek(pe.patient_exercise_logs.map((l) => l.done_on))" :key="d.date" class="relative flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-chip-bg text-[11px] font-normal transition-colors duration-500" :class="[d.done ? 'text-success-on' : 'text-ink-faint', d.isToday ? 'ring-2 ring-brand/40' : '']"><UiLiquid :on="d.done" /><span class="relative">{{ d.initial }}</span></span>
         </div>
         <div v-if="pe.exercises?.instructions || pe.exercises?.media_url || pe.exercises?.media_path" class="mt-2.5 flex flex-wrap items-center gap-3">
           <button v-if="pe.exercises?.instructions" type="button" class="text-[12.5px] font-normal text-brand-text" @click="openId = openId === pe.id ? null : pe.id">
@@ -104,14 +104,14 @@ async function toggleUpload(pe: { id: string; exercises: { media_path?: string |
           <p v-if="mediaError === pe.id" class="px-3 py-2 text-[12.5px] text-danger-text">{{ t("Couldn't load it. Try again.", 'No se ha podido cargar. Inténtalo de nuevo.') }}</p>
           <UiSkeleton v-else-if="!mediaSrc[pe.id]" class="aspect-video w-full" />
           <video v-else-if="exerciseMediaKind(pe.exercises.media_path) === 'video'" :src="mediaSrc[pe.id]" controls playsinline preload="metadata" class="max-h-[60vh] w-full bg-black" />
-          <img v-else :src="mediaSrc[pe.id]" :alt="pe.exercises?.name ?? ''" class="max-h-[60vh] w-full object-contain" />
+          <img v-else v-reveal :src="mediaSrc[pe.id]" :alt="pe.exercises?.name ?? ''" class="max-h-[60vh] w-full object-contain" />
         </div>
         <template v-if="!pe.exercises?.media_path && pe.exercises?.starter_key">
           <div v-if="playingId === pe.id" class="mt-2.5" data-cy="exercise-catalog-player">
             <ExercisesCatalogVideo :slug="pe.exercises.starter_key" :label="pe.exercises.name" autoplay />
           </div>
           <button v-else type="button" class="relative mt-2.5 block w-full overflow-hidden rounded-ctl bg-surface-subtle" :aria-label="t(`Watch how to do ${pe.exercises.name}`, `Ver cómo se hace ${pe.exercises.name}`)" data-cy="exercise-catalog-toggle" @click="playingId = pe.id">
-            <img :src="catalog.media(pe.exercises.starter_key).poster" alt="" loading="lazy" class="aspect-video w-full object-contain" />
+            <img v-reveal :src="catalog.media(pe.exercises.starter_key).poster" alt="" loading="lazy" class="aspect-video w-full object-contain" />
             <span class="absolute inset-0 flex items-center justify-center">
               <span class="flex h-12 w-12 items-center justify-center rounded-full bg-brand/90 text-brand-on shadow-card">
                 <svg viewBox="0 0 16 16" aria-hidden="true" class="ml-0.5 h-5 w-5 fill-current"><path d="M4 2.5v11l9-5.5z" /></svg>

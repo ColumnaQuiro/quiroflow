@@ -1736,7 +1736,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                   <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" /></svg>
                 </template>
               </UiEmptyState>
-              <UiBtn v-else type="button" variant="primary" size="lg" class="w-full sm:w-auto sm:min-w-[12rem]" :disabled="!canContinueFromSelect" @click="proceedToDatetime">
+              <UiBtn v-magnetic v-else type="button" variant="primary" size="lg" class="w-full sm:w-auto sm:min-w-[12rem]" :disabled="!canContinueFromSelect" @click="proceedToDatetime">
                 {{ say({ es: 'Continuar', en: 'Continue', fr: 'Continuer' }) }}
               </UiBtn>
             </div>
@@ -1890,7 +1890,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                     </div>
                     <!-- Below the times on a phone, where the summary is out of
                          sight; beside them (in the summary) on a wide screen. -->
-                    <UiBtn v-if="selectedSlot" type="button" variant="primary" size="lg" class="mt-5 w-full lg:hidden" data-cy="booking-continue" @click="confirmSlot">
+                    <UiBtn v-magnetic v-if="selectedSlot" type="button" variant="primary" size="lg" class="mt-5 w-full lg:hidden" data-cy="booking-continue" @click="confirmSlot">
                       {{ say({ es: 'Continuar', en: 'Continue', fr: 'Continuer' }) }}
                     </UiBtn>
                   </template>
@@ -1899,7 +1899,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
             </div>
 
             <BookingSummary class="h-fit lg:sticky lg:top-6" :description="summaryDescription" :clinic="clinic" :appointment-type="appointmentType" :price-cents="effectivePrice" :duration-minutes="effectiveDurationMinutes" :team-member="summaryMember" :on-duty="!!dutyType && anyPractitionerMode" :slot="selectedSlot" awaiting-slot :format-price="formatPrice" :online-payment-required="appointmentType?.online_payment_required" :deposit-cents="appointmentType?.online_deposit_cents">
-              <UiBtn v-if="selectedSlot" type="button" variant="primary" size="lg" class="mt-3 hidden w-full lg:inline-flex" data-cy="booking-continue" @click="confirmSlot">
+              <UiBtn v-magnetic v-if="selectedSlot" type="button" variant="primary" size="lg" class="mt-3 hidden w-full lg:inline-flex" data-cy="booking-continue" @click="confirmSlot">
                 {{ say({ es: 'Continuar', en: 'Continue', fr: 'Continuer' }) }}
               </UiBtn>
             </BookingSummary>
@@ -1992,7 +1992,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                 <template v-if="policy.card_on_file">{{ say({ es: 'Después de reservar le pediremos una tarjeta para garantizar la cita. Ahora no se cobra nada.', en: 'After booking we will ask for a card to hold the appointment. Nothing is charged now.', fr: 'Après la réservation, nous vous demanderons une carte pour garantir le rendez-vous. Rien n’est débité maintenant.' }) }}</template>
               </p>
               <p v-if="submitError" role="alert" class="mt-3 text-sm text-danger-text">{{ submitError }}</p>
-              <UiBtn type="submit" variant="primary" size="lg" class="mt-5 w-full sm:w-auto sm:min-w-[12rem]" :disabled="submitting">
+              <UiBtn v-magnetic type="submit" variant="primary" size="lg" class="mt-5 w-full sm:w-auto sm:min-w-[12rem]" :disabled="submitting">
                 {{ submitting ? say({ es: 'Reservando…', en: 'Booking…', fr: 'Réservation…' }) : t('confirm_button', { es: 'Reservar cita', en: 'Book appointment', fr: 'Réserver' }) }}
               </UiBtn>
             </form>

@@ -1968,20 +1968,20 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           </button>
         </div>
         <slot name="list-top" />
-        <input
-          v-if="searchShown"
-          ref="searchInput"
-          v-model="search"
-          type="search"
-          autocomplete="off"
-          name="search"
-          data-1p-ignore
-          data-lpignore="true"
-          :placeholder="t('Search name, number, messages…', 'Nombre, nº o mensaje')"
-          class="mt-2 h-10 w-full rounded-[10px] border-0 bg-surface-subtle px-3 text-[16px] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30"
-          data-cy="inbox-search"
-        />
-        <div role="tablist" :aria-label="t('View', 'Vista')" class="mt-2 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <Transition name="qf-search">
+          <input
+            v-if="searchShown" ref="searchInput" v-model="search"
+            type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
+            :placeholder="t('Search name, number, messages…', 'Nombre, nº o mensaje')"
+            class="mt-2 h-10 w-full rounded-[10px] border-0 bg-surface-subtle px-3 text-[16px] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30"
+            data-cy="inbox-search"
+          />
+        </Transition>
+        <div v-glide role="tablist" :aria-label="t('View', 'Vista')" class="mt-2 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
             v-for="s in ([['all', t('All', 'Todas'), 0], ['awaiting', t('Needs reply', 'Por responder'), awaitingCount], ['ai', t('AI', 'IA'), aiCount]] as const)"
             :key="s[0]"

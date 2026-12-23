@@ -98,7 +98,7 @@ const dd = 'text-[14px] text-ink-900'
         <UiPill v-if="contract" tone="brand" data-cy="staff-file-type">{{ employmentTypeLabel(contract.employment_type, t) }}</UiPill>
         <UiPill v-if="person.deleted_at" tone="neutral" data-cy="staff-file-gone">{{ t(`Left ${fmtDate(person.deleted_at)}`, `Se fue el ${fmtDate(person.deleted_at)}`) }}</UiPill>
       </div>
-      <div ref="tabRow" role="tablist" class="-mx-1 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref="tabRow" v-glide role="tablist" class="-mx-1 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           v-for="tb in tabs"
           :key="tb.key"

@@ -195,7 +195,7 @@ watch(search, () => {
         class="mr-3 block h-10 w-[calc(100%-0.75rem)] rounded-[10px] border-0 bg-surface-subtle px-3 text-[16px] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30"
       />
       <p v-if="passScan.error.value" role="alert" class="mt-2 text-[12.5px] text-danger-text" data-cy="patients-scan-error">{{ passScan.error.value }}</p>
-      <div role="tablist" :aria-label="t('Status', 'Estado')" class="-ml-2 mt-2 flex gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="patients-views">
+      <div v-glide role="tablist" :aria-label="t('Status', 'Estado')" class="-ml-2 mt-2 flex gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="patients-views">
         <button
           v-for="v in VIEWS"
           :key="v.value"

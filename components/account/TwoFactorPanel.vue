@@ -99,7 +99,7 @@ const hint = 'text-[13.5px] leading-snug text-ink-500'
               </span>
               <span v-if="showKey" class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <code class="break-all font-mono text-[13.5px] text-ink-900">{{ groupedSecret }}</code>
-                <button type="button" class="text-[13.5px] text-ink-500 hover:text-ink-900" @click="copySecret">{{ copied ? t('Copied', 'Copiada') : t('Copy', 'Copiar') }}</button>
+                <button type="button" class="inline-flex items-center gap-1.5 text-[13.5px] text-ink-500 hover:text-ink-900" @click="copySecret"><UiCopyIcon :copied="copied" />{{ copied ? t('Copied', 'Copiada') : t('Copy', 'Copiar') }}</button>
               </span>
               <!-- On a phone the QR is on the screen that would have to scan it. -->
               <a :href="enrollment.uri" class="text-[13.5px] text-ink-900 underline underline-offset-2 sm:hidden">

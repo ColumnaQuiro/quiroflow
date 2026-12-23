@@ -19,16 +19,18 @@ async function copy() {
   <div class="group relative my-3">
     <div v-if="language" data-md-skip class="flex items-center justify-between rounded-t-ctl border border-b-0 border-line bg-surface-subtle px-3 py-1.5">
       <span class="text-[11.5px] text-ink-faint">{{ language }}</span>
-      <button type="button" class="text-[11.5px] font-normal text-ink-muted2 hover:text-ink-700" @click="copy">
+      <button type="button" class="inline-flex items-center gap-1 text-[11.5px] font-normal text-ink-muted2 hover:text-ink-700" @click="copy">
+        <UiCopyIcon :copied="copied" />
         {{ copied ? tr('Copied', 'Copiado') : tr('Copy', 'Copiar') }}
       </button>
     </div>
     <button
       v-else
       type="button"
-      class="absolute right-2 top-2 rounded-ctlSm border border-line-control bg-surface px-2 py-0.5 text-[11.5px] text-ink-muted2 opacity-0 transition group-hover:opacity-100 hover:text-ink-700"
+      class="absolute right-2 top-2 inline-flex items-center gap-1 rounded-ctlSm border border-line-control bg-surface px-2 py-0.5 text-[11.5px] text-ink-muted2 opacity-0 transition group-hover:opacity-100 hover:text-ink-700"
       @click="copy"
     >
+      <UiCopyIcon :copied="copied" />
       {{ copied ? tr('Copied', 'Copiado') : tr('Copy', 'Copiar') }}
     </button>
     <!-- Deliberately literal colours rather than bg-ink-900/text-white: the

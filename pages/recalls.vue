@@ -759,7 +759,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-24 pt-5 sm:px-10 sm:pt-7">
       <!-- Tabs, an ink underline; the page's one action at the end of the row. -->
       <div class="flex items-center gap-2 border-b border-line">
-        <div role="tablist" class="flex min-w-0 flex-1 gap-5 overflow-x-auto sm:gap-[22px]">
+        <div v-glide role="tablist" class="flex min-w-0 flex-1 gap-5 overflow-x-auto sm:gap-[22px]">
           <button
             v-for="tb in tabs"
             :key="tb.key"

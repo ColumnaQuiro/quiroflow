@@ -13,6 +13,7 @@ withDefaults(
 
 <template>
   <button
+    v-magnetic
     :type="type"
     :disabled="loading"
     :aria-busy="loading || undefined"

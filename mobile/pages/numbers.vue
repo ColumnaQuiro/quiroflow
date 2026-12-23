@@ -68,7 +68,7 @@ watch(periodKey, () => {
       <!-- The back plane, carried on from the header: the period, and the
            income for it as the headline, with its curve (assets/css/main.css). -->
       <div class="qf-plane qf-lip px-4 pt-1 md:px-[max(1.5rem,calc((100%_-_52rem)/2))]">
-        <div role="tablist" :aria-label="t('Period', 'Periodo')" class="grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px]">
+        <div v-glide role="tablist" :aria-label="t('Period', 'Periodo')" class="grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px]">
           <button
             v-for="p in (['today', 'week', 'month'] as const)"
             :key="p"

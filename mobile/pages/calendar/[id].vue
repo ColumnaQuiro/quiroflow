@@ -532,7 +532,7 @@ watch(
           <p v-if="reason" class="min-w-0 flex-1 truncate text-[13px] text-ink-muted" data-cy="visit-reason"><span class="text-ink-700">{{ t('Reason', 'Motivo') }}:</span> {{ reason }}</p>
         </div>
         <!-- Nota · Ficha · Historial · Archivos -->
-        <div role="tablist" :aria-label="t('Visit', 'Visita')" class="-mx-1 flex border-b border-line" data-cy="visit-tabs">
+        <div v-glide role="tablist" :aria-label="t('Visit', 'Visita')" class="-mx-1 flex border-b border-line" data-cy="visit-tabs">
           <button
             v-for="x in TABS"
             :key="x.key"

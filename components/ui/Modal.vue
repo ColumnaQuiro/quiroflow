@@ -15,11 +15,14 @@
 //   backdrop close it (useFocusTrap, v-backdrop-close) -- unless `busy`,
 //   while something is saving, or `dismissible` is false.
 // - The page behind does not scroll (useOverlayScrollLock).
-// - A short fade and rise, which reduced motion lands at once.
+// - On a phone a short fade and rise; from `sm` it grows out of what was
+//   pressed to open it. Reduced motion lands both at once.
 //
 // Slots: the default one is the body, and scrolls; `footer` is the button
 // row, pinned under it and aligned right; `header-actions` sits beside the
 // title, before the cross.
+import { growFromPress } from '../../utils/motion'
+
 const props = withDefaults(
   defineProps<{
     title: string
@@ -53,6 +56,7 @@ function close() {
 }
 useFocusTrap(panel, close)
 useOverlayScrollLock()
+onMounted(() => growFromPress(panel.value))
 </script>
 
 <template>
@@ -62,7 +66,7 @@ useOverlayScrollLock()
       :class="props.align === 'top' ? 'items-end sm:items-start sm:pt-[8vh]' : 'items-end sm:items-center'"
       v-backdrop-close="close"
     >
-      <Transition appear enter-from-class="translate-y-2 opacity-0" enter-active-class="transition duration-150 ease-out">
+      <Transition appear enter-from-class="translate-y-2 opacity-0 sm:translate-y-0 sm:scale-[.96]" enter-active-class="transition duration-150 ease-out">
         <div
           ref="panel"
           role="dialog"
@@ -82,7 +86,7 @@ useOverlayScrollLock()
               type="button"
               data-cy="modal-close"
               :disabled="props.busy"
-              class="-mr-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-faint hover:bg-surface-subtle hover:text-ink-700 disabled:cursor-not-allowed disabled:opacity-40 touch:h-11 touch:w-11"
+              class="qf-hit -mr-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-faint hover:bg-surface-subtle hover:text-ink-700 disabled:cursor-not-allowed disabled:opacity-40 touch:h-11 touch:w-11"
               :aria-label="t('Close', 'Cerrar')"
               :title="t('Close', 'Cerrar')"
               @click="close"

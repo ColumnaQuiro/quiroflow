@@ -153,7 +153,7 @@ const WORDING_INFO = computed(() =>
               : t('Typed as six digits, DDMMYY, matched against the date of birth in their record. Two patients due at once with the same birthday pick theirs from their initials.', 'Se escribe con seis cifras, DDMMAA, y se compara con la fecha de nacimiento de su ficha. Si dos pacientes con cita a la vez cumplen el mismo día, eligen el suyo por las iniciales.')"
           />
         </span>
-        <span class="inline-flex rounded-[9px] bg-chip-bg p-[3px]" role="radiogroup" :aria-labelledby="`identify-${clinicId}`">
+        <span class="inline-flex rounded-[9px] bg-chip-bg p-[3px]" v-glide role="radiogroup" :aria-labelledby="`identify-${clinicId}`">
           <button
             v-for="o in [{ value: 'birth_date' as const, label: t('Date of birth', 'Fecha de nacimiento') }, { value: 'national_id' as const, label: t('DNI / NIE', 'DNI / NIE') }]"
             :key="o.value"

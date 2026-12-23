@@ -20,9 +20,9 @@ describe('Refunding a payment with no receipt', () => {
         cy.contains('tr', 'Payment on account').click()
         cy.contains('button', 'Refund…').click()
         cy.contains('up to 204,00 €').should('exist')
-        cy.get('.fixed').find('select').should('have.value', 'card')
-        cy.get('.fixed').find('input[type="number"]').clear().type('39')
-        cy.get('.fixed').contains('button', 'Refund').click()
+        cy.get('[data-cy=refund-modal]').find('select').should('have.value', 'card')
+        cy.get('[data-cy=refund-modal]').find('input[type="number"]').clear().type('39')
+        cy.get('[data-cy=refund-modal]').contains('button', 'Refund').click()
         cy.contains('Reason (optional)').should('not.exist')
 
         // Named by the payment it gives back, not as a "deleted receipt".
@@ -63,8 +63,8 @@ describe('Refunding a payment with no receipt', () => {
         cy.contains('tr', 'Payment on account').click()
         cy.contains('button', 'Refund…').click()
         cy.contains('up to 100,00 €').should('exist')
-        cy.get('.fixed').find('input[type="number"]').clear().type('40')
-        cy.get('.fixed').contains('button', 'Refund').click()
+        cy.get('[data-cy=refund-modal]').find('input[type="number"]').clear().type('40')
+        cy.get('[data-cy=refund-modal]').contains('button', 'Refund').click()
         cy.contains('Reason (optional)').should('not.exist')
         cy.contains('tr', 'REF-').should('exist')
 

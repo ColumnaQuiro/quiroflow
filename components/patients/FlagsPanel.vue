@@ -97,6 +97,19 @@ async function toggleEditing() {
   else editing.value = false
 }
 
+// A field saves as it is left. `settle` leaves the one being typed in and
+// waits for what is still saving, for a dialog about to close (FlagsDialog).
+const pendingSaves = new Set<Promise<unknown>>()
+function track(save: Promise<unknown>) {
+  pendingSaves.add(save)
+  void save.finally(() => pendingSaves.delete(save))
+}
+async function settle() {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  await Promise.allSettled([...pendingSaves])
+}
+defineExpose({ settle })
+
 // Ties each visible <label> to the field under it (for/id), so a screen
 // reader announces the field by its name.
 const fieldId = useId()
@@ -143,7 +156,7 @@ const fieldId = useId()
             rows="2"
             :placeholder="t('What brought them in', 'Qué le trae a consulta')"
             class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none"
-            @blur="saveChiefComplaint"
+            @blur="track(saveChiefComplaint())"
           ></textarea>
         </div>
 
@@ -154,7 +167,7 @@ const fieldId = useId()
             rows="2"
             :placeholder="t('Working diagnosis', 'Diagnóstico de trabajo')"
             class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none"
-            @blur="saveDiagnosis"
+            @blur="track(saveDiagnosis())"
           ></textarea>
         </div>
 
@@ -165,7 +178,7 @@ const fieldId = useId()
             rows="2"
             :placeholder="t('Treatment goals', 'Objetivos del tratamiento')"
             class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none"
-            @blur="saveGoals"
+            @blur="track(saveGoals())"
           ></textarea>
         </div>
 
@@ -176,7 +189,7 @@ const fieldId = useId()
             rows="2"
             :placeholder="t('Urgent findings requiring immediate attention', 'Hallazgos urgentes que requieren atención inmediata')"
             class="mt-1 w-full rounded-ctl border border-danger-border bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-danger-text focus:outline-none"
-            @blur="saveRedFlags"
+            @blur="track(saveRedFlags())"
           ></textarea>
         </div>
 
@@ -187,7 +200,7 @@ const fieldId = useId()
             rows="2"
             :placeholder="t('Psychosocial or risk factors to keep in mind', 'Factores psicosociales o de riesgo a tener en cuenta')"
             class="mt-1 w-full rounded-ctl border border-warning-border bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-warning-accent focus:outline-none"
-            @blur="saveYellowFlags"
+            @blur="track(saveYellowFlags())"
           ></textarea>
         </div>
 
@@ -214,7 +227,7 @@ const fieldId = useId()
               :placeholder="t('+ Add tag', '+ Añadir etiqueta')"
               class="h-7 w-32 rounded-ctlSm border border-line-control bg-surface px-2 text-[12px] text-ink-700 placeholder-ink-faint2 focus:border-brand focus:outline-none touch:h-10"
               @keydown.enter.prevent="addTag"
-              @blur="addTag"
+              @blur="track(addTag())"
             />
           </div>
         </div>

@@ -24,7 +24,7 @@ describe('Care plan cadence', () => {
         cy.get('[data-cy="plan-every"]').clear().type('2')
         cy.get('[data-cy="plan-cadence-preview"]').should('have.text', '2× every 2 weeks')
         cy.get('[data-cy="plan-every"]').clear().type('1')
-        cy.contains('button', 'Save').click()
+        cy.contains('[data-cy=care-plan-modal] button', 'Save').click()
         cy.get('[data-cy="care-plan-summary"]').should('contain', '2× a week')
         cy.task<{ visits_per_period: number; frequency_value: number }[]>('db:selectRows', { table: 'care_plans', columns: 'visits_per_period, frequency_value', match: { patient_id: patient.id } })
           .its('0').should('deep.equal', { visits_per_period: 2, frequency_value: 1 })

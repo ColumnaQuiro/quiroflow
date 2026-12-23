@@ -11,6 +11,9 @@
 //
 // Shown on the payment-amount dialog in the patient's billing tab, where it
 // was reported; every backdrop in the app goes through the same directive.
+// The backdrop is what UiModal's panel sits in.
+const backdrop = () => cy.get('[data-cy=payment-amount-modal]').parent()
+
 describe('Dialog backdrop', () => {
   beforeEach(() => {
     cy.seedStaffAccount().then((account) => {
@@ -36,14 +39,14 @@ describe('Dialog backdrop', () => {
 
     // Select the amount and drag past the panel's edge.
     cy.get('[data-cy=payment-amount-input]').trigger('pointerdown').trigger('mousedown')
-    cy.get('[data-cy=payment-amount-backdrop]').trigger('pointerup', 'topLeft').trigger('mouseup', 'topLeft').trigger('click', 'topLeft')
+    backdrop().trigger('pointerup', 'topLeft').trigger('mouseup', 'topLeft').trigger('click', 'topLeft')
     cy.get('[data-cy=payment-amount-modal]').should('be.visible')
     cy.get('[data-cy=payment-amount-input]').should('have.value', '40')
 
     // Pressed on the backdrop, released inside the panel.
-    cy.get('[data-cy=payment-amount-backdrop]').trigger('pointerdown', 'topLeft').trigger('mousedown', 'topLeft')
+    backdrop().trigger('pointerdown', 'topLeft').trigger('mousedown', 'topLeft')
     cy.get('[data-cy=payment-amount-input]').trigger('pointerup').trigger('mouseup')
-    cy.get('[data-cy=payment-amount-backdrop]').trigger('click', 'topLeft')
+    backdrop().trigger('click', 'topLeft')
     cy.get('[data-cy=payment-amount-modal]').should('be.visible')
     cy.get('[data-cy=payment-amount-input]').should('have.value', '40')
 
@@ -53,7 +56,7 @@ describe('Dialog backdrop', () => {
   })
 
   it('closes on a click on the backdrop itself', () => {
-    cy.get('[data-cy=payment-amount-backdrop]').click('topLeft')
+    backdrop().click('topLeft')
     cy.get('[data-cy=payment-amount-modal]').should('not.exist')
   })
 })

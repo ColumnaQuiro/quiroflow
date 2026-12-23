@@ -41,7 +41,7 @@ describe('Care plan next phases', () => {
         cy.get('[data-cy="plan-next-every"]').should('have.value', '1')
         cy.get('[data-cy="plan-next-total"]').clear().type('4').blur()
         cy.get('[data-cy="plan-phases-summary"]').should('have.text', '2× a week · 8 visits → weekly · 4 visits')
-        cy.contains('button', 'Save').click()
+        cy.contains('[data-cy=care-plan-modal] button', 'Save').click()
 
         cy.get('[data-cy="care-plan-next-phase"]').should('have.length', 1).and('contain', 'Then:').and('contain', 'weekly · 4 visits')
         cy.task<PlanRow[]>('db:selectRows', { table: 'care_plans', columns: 'total_visits, next_phases', match: { patient_id: patient.id } })

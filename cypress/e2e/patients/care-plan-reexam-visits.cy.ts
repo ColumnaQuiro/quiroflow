@@ -67,7 +67,7 @@ describe('Care plan re-exam visits', () => {
             cy.get('[data-cy="plan-marker-label"]').type('Fotos')
             cy.get('[data-cy="plan-marker-preview"]').should('have.text', 'Visit 3 only')
           })
-          cy.contains('button', 'Save').click()
+          cy.contains('[data-cy=care-plan-modal] button', 'Save').click()
 
           cy.get('[data-cy="care-plan-marker"]').should('have.length', 2)
           cy.get('[data-cy="care-plan-marker"]').eq(0).should('contain', 'Re-exam · visits 12, 24, 36…')

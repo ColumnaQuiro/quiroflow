@@ -39,74 +39,67 @@ async function submit() {
   }
   transferring.value = true
   const targetName = fullNameOf(target.value)
-  await supabase.from('account_credits').insert({
-    account_id: store.accountId!,
-    patient_id: props.patientId,
-    amount_cents: -amountCents,
-    reason: `Transferred to ${targetName}`,
-    created_by: store.teamMember?.id ?? null,
-  })
-  await supabase.from('account_credits').insert({
-    account_id: store.accountId!,
-    patient_id: target.value.id,
-    amount_cents: amountCents,
-    reason: 'Transferred credit',
-    created_by: store.teamMember?.id ?? null,
-  })
+  // Both rows in one insert, so it is all or nothing: as two, a second one
+  // that failed took the credit from this patient and gave it to nobody.
+  const { error: insertError } = await supabase.from('account_credits').insert([
+    {
+      account_id: store.accountId!,
+      patient_id: props.patientId,
+      amount_cents: -amountCents,
+      reason: `Transferred to ${targetName}`,
+      created_by: store.teamMember?.id ?? null,
+    },
+    {
+      account_id: store.accountId!,
+      patient_id: target.value.id,
+      amount_cents: amountCents,
+      reason: 'Transferred credit',
+      created_by: store.teamMember?.id ?? null,
+    },
+  ])
   transferring.value = false
+  if (insertError) {
+    error.value = t('Could not transfer the credit. Nothing was moved.', 'No se ha podido transferir el crédito. No se ha movido nada.')
+    return
+  }
   emit('transferred')
 }
-
-const fieldId = useId()
-const titleId = useId()
-const panel = ref<HTMLElement | null>(null)
-useFocusTrap(panel, () => emit('close'))
 </script>
 
 <template>
-  <div class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="() => emit('close')">
-    <div ref="panel" role="dialog" aria-modal="true" :aria-labelledby="titleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover">
-      <p :id="titleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Transfer credit', 'Transferir crédito') }}</p>
-      <p class="mt-1 text-[12px] text-ink-faint">{{ t('Moves an amount from this patient\'s credit', 'Mueve un importe del crédito de este paciente') }} ({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }}) {{ t('to another patient\'s account.', 'a la cuenta de otro paciente.') }}</p>
+  <UiModal :title="t('Transfer credit', 'Transferir crédito')" size="sm" :busy="transferring" cy="credit-transfer-modal" @close="emit('close')">
+    <div class="flex flex-col gap-4">
+      <p class="text-[13px] leading-snug text-ink-muted">{{ t('Moves an amount from this patient\'s credit', 'Mueve un importe del crédito de este paciente') }} ({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }}) {{ t('to another patient\'s account.', 'a la cuenta de otro paciente.') }}</p>
 
-      <div class="mt-3">
-        <label class="block text-[11px] text-ink-muted">{{ t('To patient', 'Al paciente') }}</label>
-        <div v-if="target" class="mt-0.5 flex items-center justify-between rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]">
-          <span><span class="pii">{{ target.first_name }} {{ target.last_name }}</span></span>
+      <div v-if="target" class="flex flex-col gap-1.5">
+        <p class="text-[14px] text-ink-900">{{ t('To patient', 'Al paciente') }}</p>
+        <div class="flex min-h-9 items-center justify-between rounded-ctl border border-line-control pl-3 pr-1.5 text-[14px] text-ink-900 touch:min-h-11">
+          <span class="pii">{{ target.first_name }} {{ target.last_name }}</span>
           <button type="button" :aria-label="t('Choose another patient', 'Elegir otro paciente')" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-danger-text focus-visible:shadow-focus touch:h-10 touch:w-10" @click="target = null"><UiCloseIcon /></button>
         </div>
-        <div v-else class="relative mt-0.5">
-          <input
-            v-model="search"
-            type="search"
-            autocomplete="off"
-            name="search"
-            data-1p-ignore
-            data-lpignore="true"
-            :placeholder="t('Search a patient…', 'Buscar un paciente…')"
-            class="w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
-          />
-          <ul v-if="results.length" class="absolute z-10 mt-1 w-full rounded-ctlSm border border-line bg-surface shadow-popover">
-            <li v-for="p in results" :key="p.id" class="cursor-pointer px-2 py-1.5 text-[13px] text-ink-700 hover:bg-surface-subtle" @click="selectTarget(p)">
-              <span class="pii">{{ p.first_name }} {{ p.last_name }}</span>
-            </li>
-          </ul>
-        </div>
       </div>
+      <UiField v-else :label="t('To patient', 'Al paciente')">
+        <UiInput v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-autofocus :placeholder="t('Search a patient…', 'Buscar un paciente…')" />
+        <!-- In the flow, not floating: the dialog grows with the results
+             instead of cutting them off at its edge. -->
+        <ul v-if="results.length" class="overflow-hidden rounded-ctl border border-line">
+          <li v-for="p in results" :key="p.id" class="cursor-pointer px-3 py-2 text-[14px] text-ink-700 hover:bg-surface-subtle" @click="selectTarget(p)">
+            <span class="pii">{{ p.first_name }} {{ p.last_name }}</span>
+          </li>
+        </ul>
+      </UiField>
 
-      <div class="mt-3">
-        <label :for="`${fieldId}-amount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
-        <input :id="`${fieldId}-amount`" v-model="amount" type="number" min="0" step="0.01" class="mt-0.5 w-32 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]" />
-      </div>
+      <UiField :label="withCurrencySymbol(t('Amount (€)', 'Importe (€)'))">
+        <UiInput v-model="amount" type="number" min="0" step="0.01" class="w-32" />
+      </UiField>
 
-      <p v-if="error" class="mt-2 text-[12px] text-danger-text">{{ error }}</p>
-
-      <div class="mt-4 flex items-center justify-end gap-2">
-        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</button>
-        <UiBtn variant="primary" size="sm" :disabled="!target || !amount || transferring" @click="submit">
-          {{ transferring ? t('Transferring…', 'Transfiriendo…') : t('Transfer', 'Transferir') }}
-        </UiBtn>
-      </div>
+      <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
     </div>
-  </div>
+    <template #footer>
+      <UiBtn :disabled="transferring" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn variant="primary" :disabled="!target || !amount || transferring" @click="submit">
+        {{ transferring ? t('Transferring…', 'Transfiriendo…') : t('Transfer', 'Transferir') }}
+      </UiBtn>
+    </template>
+  </UiModal>
 </template>

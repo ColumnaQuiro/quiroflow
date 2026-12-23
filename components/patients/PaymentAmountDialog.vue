@@ -25,18 +25,12 @@ function save() {
   if (!valid.value) return
   emit('save', { amountCents: cents.value, reason: reason.value.trim() })
 }
-
-const fieldId = useId()
-const titleId = useId()
-const panel = ref<HTMLElement | null>(null)
-useFocusTrap(panel, () => emit('close'))
 </script>
 
 <template>
-  <div class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" data-cy="payment-amount-backdrop" v-backdrop-close="() => emit('close')">
-    <div ref="panel" role="dialog" aria-modal="true" :aria-labelledby="titleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover" data-cy="payment-amount-modal">
-      <p :id="titleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Correct payment amount', 'Corregir importe del pago') }}</p>
-      <p class="mt-1 text-[12px] text-ink-faint">
+  <UiModal :title="t('Correct payment amount', 'Corregir importe del pago')" size="sm" cy="payment-amount-modal" @close="emit('close')">
+    <div class="flex flex-col gap-4">
+      <p class="text-[13px] leading-snug text-ink-muted">
         {{
           t(
             'For a payment recorded with the wrong amount. If a factura was issued for it, a rectifying factura is issued for the difference; the original factura does not change. If money went back to the patient, record a refund instead.',
@@ -44,33 +38,13 @@ useFocusTrap(panel, () => emit('close'))
           )
         }}
       </p>
-      <div class="mt-3">
-        <label :for="`${fieldId}-value`" class="block text-[11px] text-ink-muted">
-          {{ t(`Amount actually received (recorded: ${money(currentCents)})`, `Importe cobrado de verdad (registrado: ${money(currentCents)})`) }}
-        </label>
-        <input
-          :id="`${fieldId}-value`"
-          v-model="value"
-          type="number"
-          min="0.01"
-          step="0.01"
-          data-cy="payment-amount-input"
-          class="mt-0.5 w-32 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
-        />
-      </div>
-      <div class="mt-3">
-        <label :for="`${fieldId}-reason`" class="block text-[11px] text-ink-muted">{{ t('Reason (on the rectifying factura)', 'Motivo (aparece en la rectificativa)') }}</label>
-        <input
-          :id="`${fieldId}-reason`"
-          v-model="reason"
-          type="text"
-          maxlength="200"
-          data-cy="payment-amount-reason"
-          :placeholder="t('e.g. typed 50 instead of 40', 'p. ej. se registró 50 en vez de 40')"
-          class="mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
-        />
-      </div>
-      <p v-if="cents > 0 && cents !== currentCents" class="mt-2 text-[12px] text-ink-muted">
+      <UiField :label="t(`Amount actually received (recorded: ${money(currentCents)})`, `Importe cobrado de verdad (registrado: ${money(currentCents)})`)">
+        <UiInput v-model="value" type="number" min="0.01" step="0.01" data-cy="payment-amount-input" data-autofocus class="w-32" />
+      </UiField>
+      <UiField :label="t('Reason (on the rectifying factura)', 'Motivo (aparece en la rectificativa)')">
+        <UiInput v-model="reason" type="text" maxlength="200" data-cy="payment-amount-reason" :placeholder="t('e.g. typed 50 instead of 40', 'p. ej. se registró 50 en vez de 40')" />
+      </UiField>
+      <p v-if="cents > 0 && cents !== currentCents" class="text-[13px] text-ink-muted">
         {{
           t(
             `Difference: ${cents > currentCents ? '+' : '−'}${money(Math.abs(cents - currentCents))}`,
@@ -78,12 +52,10 @@ useFocusTrap(panel, () => emit('close'))
           )
         }}
       </p>
-      <div class="mt-4 flex items-center justify-end gap-2">
-        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</button>
-        <UiBtn variant="primary" size="sm" data-cy="payment-amount-save" :disabled="!valid" @click="save">
-          {{ t('Correct amount', 'Corregir importe') }}
-        </UiBtn>
-      </div>
     </div>
-  </div>
+    <template #footer>
+      <UiBtn @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn variant="primary" data-cy="payment-amount-save" :disabled="!valid" @click="save">{{ t('Correct amount', 'Corregir importe') }}</UiBtn>
+    </template>
+  </UiModal>
 </template>

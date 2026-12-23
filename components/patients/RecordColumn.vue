@@ -430,15 +430,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
       <PatientsFamilyCard :patient="patient" :preloaded="familyPreload" />
     </div>
 
-    <div v-if="flagsOpen" v-backdrop-close="closeFlags" class="fixed inset-0 z-30 flex items-center justify-center bg-scrim/40 p-4">
-      <div role="dialog" aria-modal="true" :aria-label="t('Notices and tags', 'Avisos y etiquetas')" class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-card bg-surface p-5 shadow-drawer">
-        <div class="flex items-center justify-between">
-          <h2 class="text-[15px] font-semibold text-ink-900">{{ t('Notices and tags', 'Avisos y etiquetas') }}</h2>
-          <button type="button" :aria-label="t('Close', 'Cerrar')" class="-m-2 p-2 text-ink-faint hover:text-ink-600" @click="closeFlags"><UiCloseIcon /></button>
-        </div>
-        <div class="mt-4"><PatientsFlagsPanel :patient-id="patient.id" start-editing @done="closeFlags" /></div>
-      </div>
-    </div>
+    <PatientsFlagsDialog v-if="flagsOpen" :patient-id="patient.id" :title="t('Notices and tags', 'Avisos y etiquetas')" @close="closeFlags" />
     <PatientsDetailsDialog v-if="detailsOpen" :patient="patient" @close="detailsOpen = false" @updated="detailsOpen = false; emit('updated')" />
   </aside>
 </template>

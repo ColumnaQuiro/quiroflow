@@ -35,8 +35,8 @@ describe('Refunding a paid visit', () => {
         // panel, so the receipt has to be opened before Refund… exists.
         cy.contains('tr', 'Receipt').click()
         cy.contains('button', 'Refund…').click()
-        cy.contains('Reason (optional)').parent().find('input').type('sesión ya cubierta por el bono')
-        cy.get('.fixed').contains('button', 'Refund').click()
+        cy.get('[data-cy=refund-reason]').type('sesión ya cubierta por el bono')
+        cy.get('[data-cy=refund-modal]').contains('button', 'Refund').click()
         // The modal closes the instant Refund is clicked -- submitRefund
         // clears it synchronously and the writes carry on behind it. Waiting
         // on the document appearing in the list is waiting on the work, and

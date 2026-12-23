@@ -76,21 +76,15 @@ function save() {
     restock: products.value.map((p) => ({ productId: p.productId, units: Math.max(0, Math.min(p.returnable, Math.floor(Number(p.units) || 0))) })).filter((p) => p.units > 0),
   })
 }
-
-const fieldId = useId()
-const titleId = useId()
-const panel = ref<HTMLElement | null>(null)
-useFocusTrap(panel, () => emit('close'))
 </script>
 
 <template>
-  <div class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="() => emit('close')">
-    <div ref="panel" role="dialog" aria-modal="true" :aria-labelledby="titleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover">
-      <p :id="titleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Refund', 'Reembolso') }}</p>
-      <p v-if="throughGoCardless" class="mt-1 text-[12px] text-ink-muted2" data-cy="refund-through-gocardless">
+  <UiModal :title="t('Refund', 'Reembolso')" size="sm" cy="refund-modal" @close="emit('close')">
+    <div class="flex flex-col gap-4">
+      <p v-if="throughGoCardless" class="text-[13px] leading-snug text-ink-muted2" data-cy="refund-through-gocardless">
         {{ t("Sends the money back to the patient's bank through GoCardless, then records the refund and its rectifying invoice here. If GoCardless refuses, nothing is recorded.", 'Devuelve el dinero al banco del paciente a través de GoCardless y después registra aquí el reembolso y su factura rectificativa. Si GoCardless lo rechaza, no se registra nada.') }}
       </p>
-      <p v-else class="mt-1 text-[12px] text-ink-faint">
+      <p v-else class="text-[13px] leading-snug text-ink-muted">
         {{
           paymentId
             ? t(
@@ -103,48 +97,35 @@ useFocusTrap(panel, () => emit('close'))
               )
         }}
       </p>
-
-      <div class="mt-3">
-        <label :for="`${fieldId}-amount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t(`Amount (€), up to ${money(maxCents)}`, `Importe (€), hasta ${money(maxCents)}`)) }}</label>
-        <input :id="`${fieldId}-amount`" v-model="amount" type="number" min="0" :max="maxCents / 100" step="0.01" class="mt-0.5 w-32 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]" />
-      </div>
-      <div class="mt-3">
-        <label :for="`${fieldId}-method`" class="block text-[11px] text-ink-muted">{{ t('Refunded via', 'Reembolsado vía') }}</label>
-        <select :id="`${fieldId}-method`" v-model="method" class="bg-surface mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]">
+      <UiField :label="withCurrencySymbol(t(`Amount (€), up to ${money(maxCents)}`, `Importe (€), hasta ${money(maxCents)}`))">
+        <UiInput v-model="amount" type="number" min="0" :max="maxCents / 100" step="0.01" data-autofocus class="w-32" />
+      </UiField>
+      <UiField :label="t('Refunded via', 'Reembolsado vía')">
+        <UiSelect v-model="method">
           <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-        </select>
-        <p v-if="receiptGoCardless && method === 'direct_debit'" class="mt-1.5 text-[11.5px] text-warning-text" data-cy="refund-receipt-gocardless">
+        </UiSelect>
+        <p v-if="receiptGoCardless && method === 'direct_debit'" class="text-[12.5px] leading-snug text-warning-text" data-cy="refund-receipt-gocardless">
           {{ t("This receipt was paid partly through GoCardless, so this only records the refund. To send the money back through GoCardless, refund the direct-debit payment's own row.", 'Este recibo se pagó en parte con GoCardless, así que esto solo registra el reembolso. Para devolver el dinero a través de GoCardless, reembolsa desde la fila del pago por domiciliación.') }}
         </p>
-      </div>
-      <div v-if="products.length" class="mt-3" data-cy="refund-restock">
-        <p class="text-[11px] text-ink-muted">{{ t('Back to stock (units)', 'Vuelve al stock (unidades)') }}</p>
-        <label v-for="p in products" :key="p.productId" class="mt-1 flex items-center justify-between gap-2 text-[13px] text-ink-700">
+      </UiField>
+      <div v-if="products.length" data-cy="refund-restock">
+        <p class="text-[14px] text-ink-900">{{ t('Back to stock (units)', 'Vuelve al stock (unidades)') }}</p>
+        <label v-for="p in products" :key="p.productId" class="mt-1.5 flex items-center justify-between gap-2 text-[14px] text-ink-700">
           <span class="min-w-0 truncate">{{ p.name }}</span>
           <span class="flex items-center gap-1.5">
-            <input v-model.number="p.units" type="number" min="0" :max="p.returnable" class="w-16 rounded-ctlSm border border-line-control px-2 py-1 text-right text-[13px]" :data-cy="`refund-restock-${p.name}`" />
-            <span class="text-[12px] text-ink-faint">/ {{ p.returnable }}</span>
+            <input v-model.number="p.units" type="number" min="0" :max="p.returnable" :class="[UI_CONTROL_CLASS, 'w-20 text-right']" :data-cy="`refund-restock-${p.name}`" />
+            <span class="text-[13px] text-ink-faint">/ {{ p.returnable }}</span>
           </span>
         </label>
-        <p class="mt-1 text-[11.5px] text-ink-faint">{{ t('0 if it is not coming back (opened, broken).', '0 si no vuelve (abierto, roto).') }}</p>
+        <p class="mt-1.5 text-[12.5px] text-ink-muted">{{ t('0 if it is not coming back (opened, broken).', '0 si no vuelve (abierto, roto).') }}</p>
       </div>
-      <div class="mt-3">
-        <label :for="`${fieldId}-reason`" class="block text-[11px] text-ink-muted">{{ t('Reason (optional)', 'Motivo (opcional)') }}</label>
-        <input
-          :id="`${fieldId}-reason`"
-          v-model="reason"
-          type="text"
-          class="mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
-          :placeholder="t('e.g. patient cancelled the bono', 'p. ej. el paciente canceló el bono')"
-        />
-      </div>
-
-      <div class="mt-4 flex items-center justify-end gap-2">
-        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</button>
-        <UiBtn variant="primary" size="sm" :disabled="!amount || amountCents <= 0 || amountCents > maxCents" @click="save">
-          {{ t('Refund', 'Reembolsar') }}
-        </UiBtn>
-      </div>
+      <UiField :label="t('Reason (optional)', 'Motivo (opcional)')">
+        <UiInput v-model="reason" type="text" data-cy="refund-reason" :placeholder="t('e.g. patient cancelled the bono', 'p. ej. el paciente canceló el bono')" />
+      </UiField>
     </div>
-  </div>
+    <template #footer>
+      <UiBtn @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn variant="primary" :disabled="!amount || amountCents <= 0 || amountCents > maxCents" @click="save">{{ t('Refund', 'Reembolsar') }}</UiBtn>
+    </template>
+  </UiModal>
 </template>

@@ -91,7 +91,8 @@ async function checkClashes() {
     .gt('ends_at', startsAt)
     .order('starts_at')
     .limit(100)
-  q = who.value ? q.eq('practitioner_id', who.value) : q.eq('clinic_id', c.clinicId)
+  if (who.value) q = q.eq('practitioner_id', who.value)
+  else if (c.clinicId) q = q.eq('clinic_id', c.clinicId)
   const { data } = await q
   if (mine !== run) return
   clashes.value = appointmentsUnderBlock({ practitionerId: who.value || null, roomId: null, clinicId: c.clinicId, startsAt, endsAt }, (data as unknown as UnderBlock[] | null) ?? [])

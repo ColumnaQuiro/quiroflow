@@ -1330,10 +1330,6 @@ async function run() {
           <input v-model="renewal.withMembership.value" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--color-brand))]" :disabled="planApplied" data-cy="checkout-plan-membership" />
           <span>{{ t(`Paid by ${renewal.membership.value.name}`, `Con ${renewal.membership.value.name}`) }} · {{ formatMoney(renewal.membership.value.price_cents) }}{{ renewal.membershipPeriod.value }}</span>
         </label>
-        <label v-if="planChoice && renewal.offerHabits.value && renewal.newHabits.value.length" class="flex min-h-11 items-center gap-2.5 text-[13.5px] text-ink-700">
-          <input v-model="renewal.withHabits.value" type="checkbox" class="h-5 w-5 shrink-0 accent-[rgb(var(--color-brand))]" :disabled="planApplied" data-cy="checkout-plan-habits" />
-          {{ t('Send the habits pack', 'Enviar el paquete de hábitos') }}
-        </label>
       </section>
 
       <!-- Próxima cita -->

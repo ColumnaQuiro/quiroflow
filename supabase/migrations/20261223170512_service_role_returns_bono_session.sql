@@ -1,0 +1,11 @@
+-- The server gives a cancelled visit's bono session back too.
+--
+-- return_visit_bono_session (20261203080707) was granted to `authenticated`
+-- only, for the calendar's own cancel. A visit cancelled by the server -- the
+-- patient's app, a WhatsApp reply, the AI receptionist, the public API, an
+-- unpaid deposit -- is written with the service role, which held EXECUTE only
+-- where the project's default privileges happen to give it. Said outright
+-- here, so it does not depend on them.
+--
+-- Nothing else changes: still SECURITY INVOKER, still closed to anon.
+grant execute on function public.return_visit_bono_session(uuid) to service_role;

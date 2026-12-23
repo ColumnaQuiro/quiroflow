@@ -3,16 +3,18 @@ import { ruleFiltersMatch, type AutomationFilters } from '~/server/utils/evaluat
 import { offerCancelledSlotIfAutomatic } from '~/server/utils/waitlistOffer'
 import { pushAppointmentEvent } from '~/server/utils/staffPush'
 import { rulesForRaisedEvent } from '~/server/utils/automationAtomRules'
+import { returnBonoSessionOfCancelledVisit } from '~/server/utils/returnBonoSession'
 
 /**
  * What follows a cancellation nobody at the desk made -- the patient tapping
  * "Cancelar" on a WhatsApp reminder (server/api/whatsapp/webhook.post.ts),
  * or the AI receptionist cancelling a visit they said they will not come to
- * (receptionistBooking.ts): the practitioner told, automation runs in
- * flight told, the clinic's appointment.cancelled rules run, and the freed
- * time offered to the waiting list when the clinic offers them
- * automatically. The same steps the in-app cancel takes through
- * /api/automations/fire, which has a staff session and this does not.
+ * (receptionistBooking.ts): a bono session drawn on the visit given back,
+ * the practitioner told, automation runs in flight told, the clinic's
+ * appointment.cancelled rules run, and the freed time offered to the waiting
+ * list when the clinic offers them automatically. The same steps the in-app
+ * cancel takes through /api/automations/fire, which has a staff session and
+ * this does not.
  *
  * No cancellation fee, ever: that stays a person's call, made from the
  * calendar (components/calendar/CancelStep.vue).
@@ -29,6 +31,8 @@ export async function afterUnattendedCancellation(service: any, origin: string, 
       console.error(`[cancellation] ${what} failed for appointment ${appointmentId}:`, (err as Error)?.message ?? err)
     }
   }
+  // First, so an automation that says how many sessions are left counts this one.
+  await returnBonoSessionOfCancelledVisit(service, appointmentId)
   await step('staff push', () => pushAppointmentEvent(service, appointmentId, 'cancelled'))
   await step('runs in flight', () => automationEvent(service, accountId, { patientId }, 'appointment.cancelled', origin))
   await step('automations', async () => {

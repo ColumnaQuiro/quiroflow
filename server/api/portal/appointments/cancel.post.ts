@@ -6,6 +6,7 @@ import { offerNextWaitlistEntry } from '~/server/utils/waitlistOffer'
 import { ruleFiltersMatch, type AutomationFilters } from '~/server/utils/evaluateAutomationFilters'
 import { dispatchPatientRule } from '~/server/utils/automationEngine'
 import { rulesForRaisedEvent } from '~/server/utils/automationAtomRules'
+import { returnBonoSessionOfCancelledVisit } from '~/server/utils/returnBonoSession'
 import { accountCurrency } from '~/server/utils/accountMoney'
 import { formatMoney } from '~/utils/money'
 
@@ -51,6 +52,9 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  // A bono session already drawn on it goes back first, as in
+  // afterUnattendedCancellation. Never throws.
+  await returnBonoSessionOfCancelledVisit(service, appt.id)
   await after('staff push', () => pushAppointmentEvent(service, appt.id, 'cancelled'))
   await after('automations', async () => {
     const { data: patient } = await service

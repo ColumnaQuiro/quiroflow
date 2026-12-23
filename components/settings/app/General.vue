@@ -98,7 +98,7 @@ async function downloadQr() {
       </div>
     </section>
 
-    <SettingsAppDialog v-if="qrOpen" :title="t('Clinic QR code', 'Código QR de la clínica')" :width="400" @close="qrOpen = false">
+    <UiModal v-if="qrOpen" :title="t('Clinic QR code', 'Código QR de la clínica')" size="sm" @close="qrOpen = false">
       <div class="flex flex-col items-center gap-3">
         <img :src="qrDataUrl" class="h-[220px] w-[220px] rounded-ctl border border-line bg-white p-2" :alt="t('QR code encoding the clinic join code', 'Código QR que codifica el código de acceso de la clínica')" data-cy="app-qr-image" />
         <p class="text-center text-[13px] text-ink-500">{{ t('Scan it in «Join your clinic».', 'Escanéalo en «Unirse a tu clínica».') }}</p>
@@ -107,6 +107,6 @@ async function downloadQr() {
         <UiBtn data-cy="app-qr-download" @click="downloadQr">{{ t('Download for printing', 'Descargar para imprimir') }}</UiBtn>
         <UiBtn variant="primary" @click="qrOpen = false">{{ t('Close', 'Cerrar') }}</UiBtn>
       </template>
-    </SettingsAppDialog>
+    </UiModal>
   </div>
 </template>

@@ -10084,6 +10084,7 @@
   "The visit": "A consulta",
   "The visit is called": "A consulta se chama",
   "The visit is cancelled automatically and the time goes to the waiting list. A WhatsApp reminder goes before.": "A consulta é cancelada automaticamente e a hora passa para a lista de espera. Antes é enviado um lembrete por WhatsApp.",
+  "Only the deposit is on this receipt.": "Neste recibo está só o sinal.",
   "The visit is not on this receipt.": "A consulta não está neste recibo.",
   "The visit is recorded as missed («No-show»).": "A consulta fica registrada como «Falta».",
   "The visit types whose notes show this phrase as a button. With none chosen, every visit shows it. Typing / finds it on any visit.": "Os tipos de agendamento cuja nota mostra esta frase como botão. Sem nenhum escolhido, todos mostram. Digitando / ela aparece em qualquer consulta.",

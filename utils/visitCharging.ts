@@ -215,6 +215,33 @@ export function visitLineMissing(input: {
 }
 
 /**
+ * What is left to charge on a visit whose receipt holds only its deposit.
+ *
+ * A booking deposit is a receipt of its own amount on the visit, one line
+ * named "<type> (deposit)" -- written by create_public_booking and
+ * request_appointment_deposit, always in English. Paid, it read as the VISIT
+ * being paid: a 100 € first visit with 50 € down said "already paid" and the
+ * other 50 € could not be charged anywhere (23 Dec 2026).
+ *
+ * The rest goes on that same receipt as a second line, so this is 0 as soon as
+ * it is there. 0 too when the deposit was the whole price, and for a visit a
+ * bono or a third party pays.
+ */
+export function visitDepositRestCents(input: {
+  invoiceStatus: string | null | undefined
+  coveredByBono: boolean
+  chargedToThirdParty: boolean
+  visitPriceCents: number
+  lines: { description: string; price_cents: number; quantity: number; service_id: string | null }[]
+}): number {
+  if (!input.invoiceStatus || input.invoiceStatus === 'void') return 0
+  if (input.coveredByBono || input.chargedToThirdParty) return 0
+  const visitLines = input.lines.filter((l) => l.service_id == null)
+  if (visitLines.length === 0 || !visitLines.every((l) => l.description.endsWith(' (deposit)'))) return 0
+  return Math.max(0, input.visitPriceCents - lineItemsTotalCents(visitLines))
+}
+
+/**
  * Whether a visit has not happened yet, so there is nothing to bill.
  *
  * A patient who has checked in is being seen, whatever the clock says about

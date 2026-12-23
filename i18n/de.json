@@ -10084,6 +10084,7 @@
   "The visit": "Die Behandlung",
   "The visit is called": "Der Termin heißt",
   "The visit is cancelled automatically and the time goes to the waiting list. A WhatsApp reminder goes before.": "Der Termin wird automatisch storniert und die Zeit geht an die Warteliste. Vorher wird eine Erinnerung per WhatsApp gesendet.",
+  "Only the deposit is on this receipt.": "Auf diesem Beleg steht nur die Anzahlung.",
   "The visit is not on this receipt.": "Der Termin steht nicht auf diesem Beleg.",
   "The visit is recorded as missed («No-show»).": "Der Termin wird als «Nicht erschienen» erfasst.",
   "The visit types whose notes show this phrase as a button. With none chosen, every visit shows it. Typing / finds it on any visit.": "Die Terminarten, deren Notiz diesen Baustein als Schaltfläche zeigt. Ist keine gewählt, zeigen ihn alle. Mit / findet man ihn bei jedem Termin.",

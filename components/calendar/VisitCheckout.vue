@@ -65,6 +65,8 @@ const {
   refresh: refreshMoney,
   chargeVisit,
   visitMissing,
+  depositRestCents,
+  missingVisitCents,
   usePackageSession,
   bonoTemplates,
   loadBonoTemplates,
@@ -135,7 +137,7 @@ watch(
 // missing the visit itself (raised while the type cost 0 €) gets the visit
 // added when this is pressed, so it is quoted with it.
 const dueCents = computed(() =>
-  invoice.value ? balanceDueCents.value + (visitMissing.value ? visitPriceCents.value : 0) : visitPriceCents.value,
+  invoice.value ? balanceDueCents.value + missingVisitCents.value : visitPriceCents.value,
 )
 
 // Services and products charged with the visit, picked here rather than on
@@ -259,11 +261,14 @@ const offered = computed(
     ready.value &&
     (processing.value || chargeable.value),
 )
+// Only the deposit is paid, and the visit is on or done: the rest is still to
+// charge. Not on one cancelled or missed, where the deposit is all there is.
+const depositRestOwed = computed(() => depositRestCents.value > 0 && (props.status === 'booked' || props.status === 'completed'))
 const chargeable = computed(
   () =>
     can('billing_access') &&
     !packageCoverage.value &&
-    invoice.value?.status !== 'paid' &&
+    (invoice.value?.status !== 'paid' || depositRestOwed.value) &&
     invoice.value?.status !== 'void' &&
     // Still to come, it is charged the same way -- but only while it is booked:
     // a cancelled visit tomorrow has nothing to charge.
@@ -285,11 +290,11 @@ watch(offered, (v) => emit('offered', v), { immediate: true })
 // visit that was only opened to be looked at. And credit is not offered: spent
 // on a visit that is then cancelled, it has no way back (the cancel step
 // returns money and bono sessions, not credit spends).
-const ahead = computed(() => appointmentIsUpcoming.value && !invoice.value)
+const ahead = computed(() => appointmentIsUpcoming.value && (!invoice.value || depositRestCents.value > 0))
 // Paid for and still to come -- in money, or by a bono session drawn on it --
 // with nothing else to do until they come. Paying did not complete it: nobody
 // has arrived, and it can still be cancelled or marked a no-show.
-const settledAhead = computed(() => invoice.value?.status === 'paid' || !!packageCoverage.value)
+const settledAhead = computed(() => (invoice.value?.status === 'paid' && depositRestCents.value === 0) || !!packageCoverage.value)
 const paidAhead = computed(() => ready.value && !offered.value && appointmentIsUpcoming.value && settledAhead.value && props.status === 'booked')
 // Paid ahead and now happened (or checked in): it is still booked, and closing
 // it is the checkout's job now. Never charged again: a visit a bono covers is

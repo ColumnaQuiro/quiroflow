@@ -13,6 +13,7 @@ import {
   splitPaymentCents,
   planInvoiceUnderBono,
   practiceHubChargedAtPurchase,
+  visitDepositRestCents,
   visitLineMissing,
 } from '../../utils/visitCharging'
 
@@ -334,5 +335,41 @@ describe('chargeLeavesVisitOpen', () => {
   it('closes it when nobody marked the arrival: charging is what says they came', () => {
     expect(chargeLeavesVisitOpen(['arrived', 'withp'], { checked_in_at: null, flow_with_practitioner_at: null })).toBe(false)
     expect(chargeLeavesVisitOpen(['arrived', 'withp'], null)).toBe(false)
+  })
+})
+
+// A 100 € first visit booked online with 50 € down read as paid in full, and
+// the other 50 € could not be charged (23 Dec 2026).
+describe('What a booking deposit leaves to charge', () => {
+  const deposit = { description: 'First visit (deposit)', price_cents: 5000, quantity: 1, service_id: null }
+  const paid = { invoiceStatus: 'paid', coveredByBono: false, chargedToThirdParty: false, visitPriceCents: 10000, lines: [deposit] }
+
+  it('is the price less the deposit, whether or not the deposit is paid', () => {
+    expect(visitDepositRestCents(paid)).toBe(5000)
+    expect(visitDepositRestCents({ ...paid, invoiceStatus: 'unpaid' })).toBe(5000)
+  })
+
+  it('is nothing once the rest is on the receipt', () => {
+    expect(visitDepositRestCents({ ...paid, lines: [deposit, { ...deposit, description: 'First visit' }] })).toBe(0)
+  })
+
+  it('does not count a product on the receipt as the visit', () => {
+    expect(visitDepositRestCents({ ...paid, lines: [deposit, { description: 'Pillow', price_cents: 3000, quantity: 1, service_id: 'svc' }] })).toBe(5000)
+  })
+
+  it('is nothing when the deposit was the whole price, or more', () => {
+    expect(visitDepositRestCents({ ...paid, visitPriceCents: 5000 })).toBe(0)
+    expect(visitDepositRestCents({ ...paid, visitPriceCents: 4000 })).toBe(0)
+  })
+
+  it('leaves alone a visit charged at a lower price that is not a deposit', () => {
+    expect(visitDepositRestCents({ ...paid, lines: [{ ...deposit, description: 'First visit' }] })).toBe(0)
+  })
+
+  it('is nothing without a standing receipt, or when a bono or a third party pays', () => {
+    expect(visitDepositRestCents({ ...paid, invoiceStatus: null })).toBe(0)
+    expect(visitDepositRestCents({ ...paid, invoiceStatus: 'void' })).toBe(0)
+    expect(visitDepositRestCents({ ...paid, coveredByBono: true })).toBe(0)
+    expect(visitDepositRestCents({ ...paid, chargedToThirdParty: true })).toBe(0)
   })
 })

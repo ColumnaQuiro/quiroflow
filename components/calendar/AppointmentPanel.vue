@@ -370,7 +370,8 @@ const next = computed(() => nextStepWithin(stage.value, flowSteps.value))
 // too (practiceHubClosesVisit), left it open with "Paid" on one line and a
 // Charge button under it.
 const inBuilding = computed(() => stage.value === 'arrived' || stage.value === 'withp' || stage.value === 'checkout')
-const paidAtCheckout = computed(() => inBuilding.value && props.payment.kind === 'settled')
+// Unless the checkout still has something to charge: a deposit is not the visit.
+const paidAtCheckout = computed(() => inBuilding.value && props.payment.kind === 'settled' && !checkoutOffered.value)
 const nextLabel = computed(() => {
   switch (next.value) {
     case 'checkin':

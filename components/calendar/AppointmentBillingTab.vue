@@ -60,6 +60,8 @@ const {
   chargeVisit,
   receiptEditable,
   visitMissing,
+  depositRestCents,
+  missingVisitCents,
   addVisitLine,
   addLineItem,
   removeLineItem,
@@ -413,13 +415,13 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
       set afterwards), so the visit itself is not on it at a price.
       useVisitCharging addVisitLine -- without this nothing could charge it. -->
       <div
-        v-if="can('billing_access') && visitMissing"
+        v-if="can('billing_access') && visitMissing && !(depositRestCents > 0 && (status === 'cancelled' || status === 'no_show'))"
         class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-ctl bg-warning-bg px-2.5 py-2"
         data-cy="appt-add-visit-line"
       >
-        <span class="text-[12.5px] text-warning-text">{{ t('The visit is not on this receipt.', 'La visita no está en este recibo.') }}</span>
+        <span class="text-[12.5px] text-warning-text">{{ depositRestCents > 0 ? t('Only the deposit is on this receipt.', 'En este recibo solo está el depósito.') : t('The visit is not on this receipt.', 'La visita no está en este recibo.') }}</span>
         <UiBtn variant="secondary" :disabled="savingPayment" @click="addVisitLine">
-          {{ savingPayment ? t('Working…', 'Procesando…') : `${t('Add', 'Añadir')} ${appointmentTypeName || t('the visit', 'la visita')} — ${formatMoney(visitPriceCents)}` }}
+          {{ savingPayment ? t('Working…', 'Procesando…') : `${t('Add', 'Añadir')} ${appointmentTypeName || t('the visit', 'la visita')} — ${formatMoney(missingVisitCents)}` }}
         </UiBtn>
       </div>
 

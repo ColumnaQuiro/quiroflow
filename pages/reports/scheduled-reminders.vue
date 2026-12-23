@@ -132,7 +132,7 @@ const pending = computed(() => appointments.value.filter((a) => a.confirmation_s
 const rescheduleRequested = computed(() => appointments.value.filter((a) => a.confirmation_status === 'reschedule_requested'))
 
 function fmt(iso: string) {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 // What "Download PDF" reads: the sections below marked data-pdf-block,

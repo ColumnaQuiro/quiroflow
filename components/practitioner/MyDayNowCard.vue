@@ -43,19 +43,16 @@ const emit = defineEmits<{ start: []; details: []; noShow: []; open: [visit: Vis
 const supabase = useSupabaseClient()
 const t = useT()
 
-function hhmm(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
 const nameOf = (v: Visit) => fullNameOf(v.patients)
 const shortNameOf = (v: Visit) => `${v.patients?.first_name ?? ''} ${(v.patients?.last_name ?? '').split(' ')[0] ?? ''}`.trim()
 
 const kicker = computed(() =>
   props.marksArrival && props.visit.checked_in_at
-    ? t(`Now · waiting since ${hhmm(props.visit.checked_in_at)}`, `Ahora · esperando desde las ${hhmm(props.visit.checked_in_at)}`)
+    ? t(`Now · waiting since ${formatTime(props.visit.checked_in_at)}`, `Ahora · esperando desde las ${formatTime(props.visit.checked_in_at)}`)
     : t('Next', 'Siguiente'),
 )
 const meta = computed(() => {
-  const parts = [hhmm(props.visit.starts_at), props.visit.appointment_types?.name ?? t('No type', 'Sin tipo')]
+  const parts = [formatTime(props.visit.starts_at), props.visit.appointment_types?.name ?? t('No type', 'Sin tipo')]
   if (props.roomName) parts.push(props.roomName)
   const age = patientAge(props.visit.patients?.date_of_birth)
   if (age !== null) parts.push(t(`${age} years`, `${age} años`))
@@ -152,7 +149,7 @@ const roomQueue = computed(() => (props.marksArrival && props.waiting.length >= 
             :class="{ 'font-medium': w.id === visit.id }"
             @click="emit('open', w)"
           >
-            <span class="w-9 shrink-0 text-[12px] font-normal tabular-nums text-ink-muted2">{{ w.checked_in_at ? hhmm(w.checked_in_at) : '' }}</span>
+            <span class="w-9 shrink-0 text-[12px] font-normal tabular-nums text-ink-muted2">{{ w.checked_in_at ? formatTime(w.checked_in_at) : '' }}</span>
             <span class="min-w-0 truncate" :class="{ 'blur-sm select-none': privacyMode }">{{ shortNameOf(w) }}</span>
           </button>
         </li>

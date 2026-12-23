@@ -65,10 +65,6 @@ async function sendText() {
   }
 }
 
-function shortTime(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
-
 // A reply arriving while the thread is open should appear without the
 // patient pulling to refresh -- the same realtime subscription the mobile
 // page has had, now shared.
@@ -108,7 +104,7 @@ onUnmounted(() => {
           :class="m.direction === 'inbound' ? 'bg-brand text-brand-on' : 'border border-line bg-surface text-ink-900'"
         >
           <p class="whitespace-pre-wrap text-[13.5px]">{{ m.body }}</p>
-          <p class="mt-1 text-right text-[11px]" :class="m.direction === 'inbound' ? 'text-brand-on/70' : 'text-ink-faint'">{{ shortTime(m.created_at) }}</p>
+          <p class="mt-1 text-right text-[11px]" :class="m.direction === 'inbound' ? 'text-brand-on/70' : 'text-ink-faint'">{{ formatTime(m.created_at) }}</p>
         </div>
       </div>
     </div>

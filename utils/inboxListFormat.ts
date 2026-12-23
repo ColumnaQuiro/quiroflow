@@ -2,6 +2,7 @@
 // channel, and how long is left to answer. They lived inside pages/inbox.vue;
 // they are here so the list's own component and the page read them from one
 // place. Relative imports only: the staff app auto-imports this directory too.
+import { formatTime } from './billing'
 import { startOfDay } from './localDates'
 import { regionalLocale } from './uiLanguage'
 import { clockHourOptions } from './regionalClock'
@@ -37,10 +38,6 @@ export function inboxChannelName(channel: string, t: Translate, others: Record<s
   return pair ? t(pair[0], pair[1]) : (others[channel] ?? channel)
 }
 
-function shortTime(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
-
 /**
  * The row's timestamp, WhatsApp-style: a bare hour today loses meaning for
  * anything older, so it steps down in precision the further back it goes --
@@ -50,9 +47,9 @@ function shortTime(iso: string) {
 export function inboxListTime(iso: string, t: Translate, now = new Date()): string {
   const d = new Date(iso)
   const diffDays = Math.round((startOfDay(now).getTime() - startOfDay(d).getTime()) / 86400000)
-  if (diffDays === 0) return shortTime(iso)
+  if (diffDays === 0) return formatTime(d)
   if (diffDays === 1) return t('Yesterday', 'Ayer')
-  if (diffDays > 1 && diffDays < 7) return d.toLocaleDateString([], { weekday: 'long' })
+  if (diffDays > 1 && diffDays < 7) return d.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long' })
   const dayMonth = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
   // The year only when it is not this one: in a 390px column "/2026" on
   // every row was noise, and its absence is what marks last year's threads.

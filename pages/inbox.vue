@@ -106,6 +106,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const webPush = useWebPush()
 const t = useT()
+const { formatShortDate } = useDates()
 // "Not now" lasts a month in this browser. It used to be a plain ref, so the
 // banner came back on every visit -- 50px of the list, every time.
 const pushBannerDismissed = useCookie<boolean>('qf_push_banner_dismissed', { maxAge: 60 * 60 * 24 * 30, default: () => false })
@@ -295,7 +296,6 @@ function withoutLeadThreads<Q extends { or: (filters: string) => Q }>(q: Q): Q {
   return hasGrowth.value ? q.or('lead_id.is.null,patient_id.not.is.null') : q
 }
 
-
 // The counts are not reloaded here for a tab, filter, search or "load more":
 // they describe the whole view whatever narrows the list, and were four exact
 // counts over inbox_conversations queued behind every chip click. A silent
@@ -441,7 +441,6 @@ onMounted(async () => {
   if (error) throw error
   patients.value = data ?? []
 })
-
 
 // --- Growth tier -------------------------------------------------------
 // Lead conversations live in their own list and are merged in only at the
@@ -740,7 +739,6 @@ function leadWindowPill(c: (typeof leadConversations.value)[number]) {
   return inboxLeadWindowPill(c, now.value)
 }
 
-
 // Archived is a view of its own with no leads in it, so "Leads" there would
 // blank the list and show nothing in its place. The filter only bites where
 // there are two kinds of row to tell apart.
@@ -813,7 +811,6 @@ function onRowClick(c: Conversation) {
   }
   selectConversation(c)
 }
-
 
 const selectedKey = ref<string | null>(null)
 // A brand-new conversation started via "New" has no rows yet, so it can't
@@ -1087,7 +1084,6 @@ function startConversationWith(p: PatientOption) {
   selectedKey.value = p.id
 }
 
-
 // Read status is each person's own (inbox_reads): opening a conversation
 // marks it read for me, not for the rest of the team.
 async function setReadAt(keys: string[], at: string) {
@@ -1329,7 +1325,6 @@ async function onLinked(patientId: string) {
   selectedKey.value = patientId
 }
 
-
 // Shared by the thread-header LabelPicker (one conversation) and the bulk
 // bar's LabelPicker (a whole selection) -- both just need "toggle this
 // label for these keys," they differ only in how many keys that is.
@@ -1376,7 +1371,6 @@ async function createLabel(name: string, color: string, applyToKeys: string[]) {
   labels.value = [...labels.value, data].sort((a, b) => a.name.localeCompare(b.name))
   if (applyToKeys.length > 0) await toggleLabelForKeys(data.id, applyToKeys)
 }
-
 
 // Signed URLs for media, resolved on demand and cached per storage path --
 // the bucket is private, so every view needs its own short-lived URL.
@@ -1438,7 +1432,6 @@ async function saveNote(body: string, mentions: string[]) {
 }
 const notesBefore = (i: number) => notesBetween(threadNotes.value, i === 0 ? null : thread.value[i - 1]!.created_at, thread.value[i]!.created_at)
 const notesAfterLast = computed(() => notesBetween(threadNotes.value, thread.value.length ? thread.value[thread.value.length - 1]!.created_at : null, null))
-
 
 const composerText = ref('')
 const sending = ref(false)
@@ -1565,7 +1558,6 @@ function insertReply(text: string) {
   else composerText.value += text
 }
 
-
 async function performTextSend(tempId: string, text: string, channel: string, target: Conversation) {
   sending.value = true
   try {
@@ -1687,8 +1679,6 @@ async function retryMessage(m: Message) {
   }
 }
 
-
-
 // Fullscreen viewer for tapping any image in the thread (mine or theirs) --
 // mediaUrls' signed URL already works as a direct download link.
 const lightboxUrl = ref<string | null>(null)
@@ -1709,16 +1699,13 @@ async function onTemplateSent() {
   loadThread(selected.value, { silent: true })
 }
 
-function shortTime(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
 function relativeDay(iso: string) {
   const d = new Date(iso)
   const today = new Date()
   const diffDays = Math.round((new Date(today.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000)
   if (diffDays === 0) return t('Today', 'Hoy')
   if (diffDays === 1) return t('Yesterday', 'Ayer')
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short' })
+  return formatShortDate(d)
 }
 // What actually renders as the bubble's text, distinct from the list row's
 // preview (utils/inboxListFormat inboxPreviewText) -- empty for media with no
@@ -1728,7 +1715,6 @@ function bubbleText(m: Message): string {
   if (m.template_name) return m.body_preview ?? `${t('Template', 'Plantilla')}: ${m.template_name}`
   return m.body_preview ?? ''
 }
-
 
 // Live updates: new inbound/outbound messages land without a manual refresh,
 // silently -- re-showing the skeleton on each one was a layout jump. Only the
@@ -1840,7 +1826,6 @@ onUnmounted(() => {
 
 const listEl = ref<HTMLElement | null>(null)
 const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouchMove, onTouchEnd } = usePullToRefresh(listEl, () => loadList({ silent: true }))
-
 </script>
 
 <template>
@@ -2444,7 +2429,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             the message, or to one QuiroFlow does not have): small and
             centred, not a bubble. -->
             <p v-if="reactionEmoji(m.body_preview) && !m.media_type" class="flex justify-center text-[12px] text-ink-muted" data-cy="thread-reaction-line">
-              {{ t(`Reacted with ${reactionEmoji(m.body_preview)} · ${shortTime(m.created_at)}`, `Ha reaccionado con ${reactionEmoji(m.body_preview)} · ${shortTime(m.created_at)}`) }}
+              {{ t(`Reacted with ${reactionEmoji(m.body_preview)} · ${formatTime(m.created_at)}`, `Ha reaccionado con ${reactionEmoji(m.body_preview)} · ${formatTime(m.created_at)}`) }}
             </p>
             <div v-else class="group flex" :class="[m.direction === 'outbound' ? 'justify-end' : 'justify-start', (m.contact_reaction || m.clinic_reaction) && 'pb-3.5']">
               <div
@@ -2513,13 +2498,13 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
                     :class="m.direction === 'outbound' ? 'text-surface/70' : 'text-ink-faint'"
                   >
                     <span v-if="m.status === 'failed'" class="underline">{{ t('Not sent · Retry', 'No enviado · Reintentar') }}</span>
-                    <span v-else>{{ shortTime(m.created_at) }}</span>
+                    <span v-else>{{ formatTime(m.created_at) }}</span>
                     <InboxMessageStatus v-if="m.direction === 'outbound'" :status="m.status" ink />
                   </span>
                 </p>
                 <p v-else class="mt-1 flex items-center justify-end gap-1.5 text-right text-[11px]" :class="m.direction === 'outbound' ? 'text-surface/70' : 'text-ink-faint'">
                   <span v-if="m.status === 'failed'" class="underline">{{ t('Not sent · Retry', 'No enviado · Reintentar') }}</span>
-                  <span v-else>{{ shortTime(m.created_at) }}</span>
+                  <span v-else>{{ formatTime(m.created_at) }}</span>
                   <InboxMessageStatus v-if="m.direction === 'outbound'" :status="m.status" ink />
                 </p>
                 <InboxReactionBadge :contact="m.contact_reaction" :clinic="m.clinic_reaction" :side="m.direction === 'outbound' ? 'right' : 'left'" />

@@ -33,6 +33,7 @@ interface GeneratedExport {
 const supabase = useSupabaseClient()
 const teamDir = useTeamDirectory()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 const logAccess = useAccessLog()
@@ -192,7 +193,7 @@ function clearDateRange() {
   dateRangeOpen.value = false
 }
 function formatDate(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatShortDateYear(`${iso}T00:00:00`)
 }
 const dateRangeLabel = computed(() =>
   dateRange.value ? `${formatDate(dateRange.value.from)} – ${formatDate(dateRange.value.to)}` : t('Select date range…', 'Selecciona un periodo…'),
@@ -521,7 +522,7 @@ const fieldId = useId()
             <li v-for="exp in generatedExports" :key="exp.id" class="flex items-center justify-between gap-3 px-4 py-3">
               <div class="min-w-0">
                 <p class="truncate text-[13px] font-normal text-ink-900">{{ exp.dataTypeLabel }} — {{ t(`${exp.rowCount} row${exp.rowCount === 1 ? '' : 's'}`, `${exp.rowCount} fila${exp.rowCount === 1 ? '' : 's'}`) }}</p>
-                <p class="truncate text-[12px] text-ink-muted2">{{ exp.filterSummary }} · {{ new Date(exp.generatedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }}</p>
+                <p class="truncate text-[12px] text-ink-muted2">{{ exp.filterSummary }} · {{ new Date(exp.generatedAt).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' }) }}</p>
               </div>
               <UiBtn variant="ghost" size="sm" class="shrink-0" data-pdf-skip :disabled="exportsBlocked" @click="redownload(exp)">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
             </li>

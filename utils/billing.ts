@@ -189,6 +189,11 @@ export function formatTime(iso: string | Date | null | undefined, region: Accoun
   return (uses12HourClock(region) ? TIME_FORMAT_12 : TIME_FORMAT).format(date)
 }
 
+/** "23 dic 2026, 15:30" / "23 Dec 2026, 15:30" -- a moment, on the region's clock. */
+export function formatDateTime(iso: string | Date, lang: DateLanguage = 'es'): string {
+  return `${formatShortDateYear(iso, lang)}, ${formatTime(iso)}`
+}
+
 /** "mié 23 sept" / "Wed 23 Sept" -- a day as the calendar names it in a header or a panel. */
 export function formatWeekdayDate(iso: string | Date, lang: DateLanguage = 'es'): string {
   const date = typeof iso === 'string' ? new Date(iso) : iso

@@ -28,7 +28,7 @@ const emit = defineEmits<{ reschedule: [appointmentId: string] }>()
 const showPast = ref(false)
 
 function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 }
 
 const statusLabel = PATIENT_APPOINTMENT_STATUS

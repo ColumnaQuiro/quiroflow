@@ -23,7 +23,7 @@ const sizeLabel = fileSizeLabel
           <div class="min-w-0">
             <p class="truncate text-[13.5px] font-normal text-ink-900">{{ file.file_name }}</p>
             <p class="text-[12px] text-ink-faint">
-              {{ new Date(file.created_at).toLocaleDateString() }}
+              {{ new Date(file.created_at).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES'))) }}
               <template v-if="sizeLabel(file.size_bytes)"> &middot; {{ sizeLabel(file.size_bytes) }}</template>
             </p>
           </div>

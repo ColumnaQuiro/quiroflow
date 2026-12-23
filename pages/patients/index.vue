@@ -48,6 +48,7 @@ type Patient = Pick<
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { formatShortDate, formatShortDateYear } = useDates()
 const exportsBlocked = useExportsBlocked()
 const today = useClinicToday()
 // Home exercises the clinic switched off (Settings › Clinic type) cannot be assigned in bulk.
@@ -893,7 +894,7 @@ function secondaryLine(patient: Patient) {
 function lastVisitText(patientId: string) {
   const iso = lastVisitByPatient.value[patientId]
   if (!iso) return null
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatShortDateYear(iso)
 }
 
 // Every active filter, as something that can be read and individually undone.
@@ -996,7 +997,7 @@ const filterCount = computed(() => activeFilters.value.filter((f) => f.key !== '
 // and reads as the day before anywhere west of Greenwich.
 function dayLabel(iso: string) {
   const [y, m, d] = iso.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return formatShortDateYear(new Date(y, m - 1, d))
 }
 function rangeLabel(from: string, to: string) {
   if (from && to) return `${dayLabel(from)} – ${dayLabel(to)}`
@@ -1047,20 +1048,19 @@ function nextVisitInfo(patientId: string) {
   if (!iso) return { date: null as string | null, relative: t('No booking', 'Sin cita'), colorClass: 'text-ink-muted' }
 
   const visitDate = new Date(iso)
-  const dateText = visitDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  const timeText = visitDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const date = `${formatShortDate(visitDate)} · ${formatTime(visitDate)}`
 
   const diffDays = Math.round((startOfDay(visitDate).getTime() - startOfDay(new Date()).getTime()) / 86400000)
-  if (diffDays === 0) return { date: `${dateText} · ${timeText}`, relative: t('Today', 'Hoy'), colorClass: 'font-medium text-ink-900' }
-  if (diffDays === 1) return { date: `${dateText} · ${timeText}`, relative: t('Tomorrow', 'Mañana'), colorClass: 'text-ink-faint' }
-  if (diffDays > 1 && diffDays < 7) return { date: `${dateText} · ${timeText}`, relative: t(`In ${diffDays} days`, `En ${diffDays} días`), colorClass: 'text-ink-faint' }
-  return { date: `${dateText} · ${timeText}`, relative: visitDate.toLocaleDateString(undefined, { weekday: 'long' }), colorClass: 'text-ink-faint' }
+  if (diffDays === 0) return { date, relative: t('Today', 'Hoy'), colorClass: 'font-medium text-ink-900' }
+  if (diffDays === 1) return { date, relative: t('Tomorrow', 'Mañana'), colorClass: 'text-ink-faint' }
+  if (diffDays > 1 && diffDays < 7) return { date, relative: t(`In ${diffDays} days`, `En ${diffDays} días`), colorClass: 'text-ink-faint' }
+  return { date, relative: visitDate.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long' }), colorClass: 'text-ink-faint' }
 }
 
 function dobText(patient: Patient) {
   if (!patient.date_of_birth) return null
   const [y, m, d] = patient.date_of_birth.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return formatShortDateYear(new Date(y, m - 1, d))
 }
 
 // -- The second column and the header ------------------------------------------

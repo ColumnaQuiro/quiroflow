@@ -43,9 +43,6 @@ async function load() {
 onMounted(load)
 watch(() => [props.practitionerId, props.clinicId], load)
 
-function timeLabel(iso: string) {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-}
 function patientName(r: ApptRow) {
   return r.patients ? fullNameOf(r.patients) : t('Unknown patient', 'Paciente desconocido')
 }
@@ -66,7 +63,7 @@ function patientName(r: ApptRow) {
       <!-- Shrinks too, capped, so a long practitioner name cannot squeeze the
            patient's to nothing on a phone. -->
       <span class="min-w-0 max-w-[40%] truncate text-ink-muted2">{{ r.practitioner_name ?? '' }}</span>
-      <span class="shrink-0 tabular-nums text-[12.5px] text-ink-600">{{ timeLabel(r.starts_at) }}</span>
+      <span class="shrink-0 tabular-nums text-[12.5px] text-ink-600">{{ formatTime(r.starts_at) }}</span>
     </li>
   </ul>
 </template>

@@ -1,4 +1,5 @@
 import type { PDFFont, PDFImage, PDFPage } from 'pdf-lib'
+import { clockHourOptions } from './regionalClock'
 
 // "Download PDF" for every report and report page, built in the browser.
 //
@@ -29,6 +30,8 @@ export interface ReportPdfMeta {
   lines: string[]
   /** Who asked for it, in the footer. */
   generatedBy: string
+  /** The reader's language, for the footer's date: regionalLocale(t('en-GB', 'es-ES')). */
+  locale: string
   logoUrl?: string | null
   /** Without ".pdf". */
   fileName: string
@@ -361,7 +364,7 @@ export async function downloadReportPdf(root: HTMLElement, meta: ReportPdfMeta) 
     }
   }
 
-  const stamp = new Date().toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const stamp = new Date().toLocaleString(meta.locale, { day: 'numeric', month: 'short', year: 'numeric', ...clockHourOptions(), minute: '2-digit' })
   pages.forEach((p, i) => {
     p.drawLine({ start: { x: MARGIN, y: MARGIN + 12 }, end: { x: PAGE_W - MARGIN, y: MARGIN + 12 }, thickness: 0.5, color: color(LINE) })
     p.drawText(clean(`${stamp} · ${meta.generatedBy} · QuiroFlow`), { x: MARGIN, y: MARGIN, size: 7.5, font: regular, color: color(FAINT) })

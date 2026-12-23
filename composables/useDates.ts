@@ -1,5 +1,6 @@
 import {
   dateBlock as dateBlockIn,
+  formatDateTime as formatDateTimeIn,
   formatLongDate as formatLongDateIn,
   formatLongWeekdayDate as formatLongWeekdayDateIn,
   formatShortDate as formatShortDateIn,
@@ -22,6 +23,7 @@ export function useDates() {
     formatLongDate: (iso: string | Date) => formatLongDateIn(iso, preference.value),
     formatShortDate: (iso: string | Date) => formatShortDateIn(iso, preference.value),
     formatShortDateYear: (iso: string | Date) => formatShortDateYearIn(iso, preference.value),
+    formatDateTime: (iso: string | Date) => formatDateTimeIn(iso, preference.value),
     formatWeekdayDate: (iso: string | Date) => formatWeekdayDateIn(iso, preference.value),
     formatLongWeekdayDate: (iso: string | Date) => formatLongWeekdayDateIn(iso, preference.value),
     dateBlock: (iso: string | Date) => dateBlockIn(iso, preference.value),

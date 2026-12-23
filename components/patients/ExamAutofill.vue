@@ -31,6 +31,7 @@ const emit = defineEmits<{ saved: [] }>()
 
 const supabase = useSupabaseClient()
 const t = useT()
+const { formatDateTime } = useDates()
 
 interface Segment { level: string; band: 'cervical' | 'thoracic' | 'lumbar' }
 const SEGMENTS: Segment[] = [
@@ -103,7 +104,7 @@ function pickCode(code: string) {
 }
 
 function insertDatestamp() {
-  const stamp = new Date().toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const stamp = formatDateTime(new Date())
   objective.value = objective.value ? `${objective.value}\n${stamp}` : stamp
   touch()
 }

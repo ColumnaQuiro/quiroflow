@@ -52,9 +52,6 @@ const props = withDefaults(
 const emit = defineEmits<{ open: []; details: []; arrived: [] }>()
 const t = useT()
 
-function hhmm(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
 const name = computed(() => fullNameOf(props.visit.patients))
 const typeName = computed(() => props.visit.appointment_types?.name ?? t('No type', 'Sin tipo'))
 const redFlags = computed(() => props.visit.patients?.red_flags?.trim() ?? '')
@@ -63,7 +60,7 @@ const flagTitle = computed(() => (props.canReadFlags ? `${t('Red flags', 'Señal
 const noteLine = computed(() => myDayNoteLine(props.visit, t))
 const state = computed(() => (props.visit.status === 'completed' ? 'done' : props.visit.status === 'no_show' ? 'noshow' : props.visit.checked_in_at ? 'arrived' : 'pending'))
 const settled = computed(() => state.value === 'done' || state.value === 'noshow')
-const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived', 'Ha llegado')} ${hhmm(props.visit.checked_in_at)}` : ''))
+const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived', 'Ha llegado')} ${formatTime(props.visit.checked_in_at)}` : ''))
 </script>
 
 <template>
@@ -82,7 +79,7 @@ const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived',
     <button
       type="button"
       class="absolute inset-0 z-0 rounded-ctl focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
-      :aria-label="`${hhmm(visit.starts_at)} ${privacyMode ? '' : name}`"
+      :aria-label="`${formatTime(visit.starts_at)} ${privacyMode ? '' : name}`"
       :aria-current="selected || undefined"
       data-cy="myday-row-open"
       @click="emit('open')"
@@ -90,7 +87,7 @@ const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived',
     <span
       class="pointer-events-none relative shrink-0 tabular-nums"
       :class="[dense ? 'w-11 text-[13px]' : 'w-12 text-[13.5px]', stateLabel && dense ? 'font-semibold text-ink-900' : settled ? 'text-ink-faint' : 'text-ink-600']"
-    >{{ hhmm(visit.starts_at) }}</span>
+    >{{ formatTime(visit.starts_at) }}</span>
 
     <span v-if="dense" class="pointer-events-none relative flex min-w-0 flex-1 items-baseline gap-2.5 overflow-hidden whitespace-nowrap">
       <span
@@ -140,7 +137,7 @@ const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived',
           <span class="flex h-5 w-5 items-center justify-center rounded-full bg-surface-subtle2 text-ink-900">
             <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </span>
-          <span class="tabular-nums">{{ hhmm(visit.checked_in_at) }}</span>
+          <span class="tabular-nums">{{ formatTime(visit.checked_in_at) }}</span>
         </button>
         <button
           v-else

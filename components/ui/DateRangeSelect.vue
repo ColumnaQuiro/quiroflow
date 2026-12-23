@@ -7,6 +7,7 @@ const props = withDefaults(defineProps<{ modelValue: DateRange; presets?: DateRa
 const emit = defineEmits<{ 'update:modelValue': [value: DateRange] }>()
 
 const t = useT()
+const { formatShortDateYear } = useDates()
 const open = ref(false)
 const customFrom = ref(props.modelValue.from)
 const customTo = ref(props.modelValue.to)
@@ -27,7 +28,7 @@ const initial = { from: props.modelValue.from, to: props.modelValue.to }
 const offDefault = computed(() => props.modelValue.from !== initial.from || props.modelValue.to !== initial.to)
 
 function formatDate(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatShortDateYear(`${iso}T00:00:00`)
 }
 
 const presetLabel = (p: DateRangePreset) => (p.labelEs ? t(p.label ?? '', p.labelEs) : (p.label ?? ''))

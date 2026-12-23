@@ -11,10 +11,12 @@ import {
   type AppointmentOverwritable,
   type FieldDiff,
 } from '~/utils/practicehubImport/appointments'
+import { practiceHubBlank } from '~/utils/practicehubImport/patients'
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { formatDateTime } = useDates()
 const { showToast } = useToast()
 
 type CsvRow = Record<string, string>
@@ -55,10 +57,6 @@ interface MappedUpdate {
   sourceRow: number
 }
 
-function formatValue(value: unknown): string {
-  return value === null || value === undefined || value === '' ? t('(blank)', '(vacío)') : String(value)
-}
-
 // The preview of changes names each field and value the way the calendar
 // does, not by its database column and id ("appointment_type_id", a uuid).
 function fieldLabel(field: string): string {
@@ -75,12 +73,12 @@ function fieldLabel(field: string): string {
 }
 
 function shownValue(field: string, value: unknown): string {
-  if (value === null || value === undefined || value === '') return formatValue(value)
+  if (value === null || value === undefined || value === '') return practiceHubBlank(value, t)
   if (DATE_FIELDS.has(field)) return new Date(value as string).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })
   if (field === 'status') return statusLabel(String(value))
-  if (field === 'practitioner_id') return teamMembers.value.find((m) => m.id === value)?.full_name ?? formatValue(value)
-  if (field === 'appointment_type_id') return appointmentTypes.value.find((ty) => ty.id === value)?.name ?? formatValue(value)
-  return formatValue(value)
+  if (field === 'practitioner_id') return teamMembers.value.find((m) => m.id === value)?.full_name ?? practiceHubBlank(value, t)
+  if (field === 'appointment_type_id') return appointmentTypes.value.find((ty) => ty.id === value)?.name ?? practiceHubBlank(value, t)
+  return practiceHubBlank(value, t)
 }
 
 // Comparing dates as instants, and never clearing a value PracticeHub leaves
@@ -360,7 +358,7 @@ async function proceedToPreview() {
   for (const { index, row, extRef, patientId, start, end } of parsed) {
     const match = matches.get(index)!
     if (match.kind === 'held') {
-      heldRows.push({ sourceRow: index + 2, ref: extRef, patientRef: row['Patient Number']?.trim() || '', label: start.toLocaleString(), reason: match.reason })
+      heldRows.push({ sourceRow: index + 2, ref: extRef, patientRef: row['Patient Number']?.trim() || '', label: formatDateTime(start), reason: match.reason })
       continue
     }
     const existing = match.kind === 'insert' ? undefined : existingById.get(match.existingId)
@@ -412,8 +410,8 @@ async function proceedToPreview() {
         keptRows.push({
           sourceRow: index + 2,
           ref: extRef,
-          here: `${new Date(existing.starts_at).toLocaleString()} · ${statusLabel(existing.status)}`,
-          practiceHub: `${start.toLocaleString()} · ${statusLabel(incomingFields.status!)}`,
+          here: `${formatDateTime(existing.starts_at)} · ${statusLabel(existing.status)}`,
+          practiceHub: `${formatDateTime(start)} · ${statusLabel(incomingFields.status!)}`,
           reason: keptReason,
         })
       }
@@ -425,7 +423,7 @@ async function proceedToPreview() {
     const adopted = match.kind === 'adopt'
     if (adopted) {
       fieldUpdates.external_reference = extRef
-      diff.unshift({ field: 'external_reference', from: formatValue(existing.external_reference), to: extRef })
+      diff.unshift({ field: 'external_reference', from: practiceHubBlank(existing.external_reference, t), to: extRef })
     }
     if (Object.keys(fieldUpdates).length === 0) {
       if (!keptReason) skippedDuplicate.value++
@@ -433,7 +431,7 @@ async function proceedToPreview() {
     }
     updates.push({
       id: existing.id,
-      label: start.toLocaleString(),
+      label: formatDateTime(start),
       adopted,
       updates: fieldUpdates,
       diff,

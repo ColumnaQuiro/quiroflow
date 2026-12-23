@@ -379,7 +379,7 @@ const meta = computed(() => {
             <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" :locked-to="reportsPractitionerId" />
             <span class="flex-1" />
             <button type="button" class="text-[12px] text-ink-faint2 hover:text-ink-600" data-cy="report-page-refresh" @click="refresh">
-              {{ t('Updated', 'Actualizado') }} {{ updatedAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }} · {{ t('Refresh', 'Actualizar') }}
+              {{ t('Updated', 'Actualizado') }} {{ formatTime(updatedAt) }} · {{ t('Refresh', 'Actualizar') }}
             </button>
           </div>
 

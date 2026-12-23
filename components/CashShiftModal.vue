@@ -3,6 +3,7 @@ import { formatMoney } from '~/utils/money'
 
 const emit = defineEmits<{ close: [] }>()
 const t = useT()
+const { formatShortDate } = useDates()
 
 // A modal dialog: focus stays inside it, Escape closes it, and focus goes
 // back to whatever opened it (useFocusTrap).
@@ -128,7 +129,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
 
       <template v-else>
         <p class="mt-1 text-xs text-ink-faint">
-          {{ t("Today's shift, open since", 'Turno de hoy, abierto desde') }} {{ new Date(shift.opened_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}. {{ t('Closes itself over into tomorrow -- only close it now if you want to leave an end-of-day note.', 'Se cierra automáticamente hacia el día siguiente -- ciérralo ahora solo si quieres dejar una nota de fin de día.') }}
+          {{ t("Today's shift, open since", 'Turno de hoy, abierto desde') }} {{ formatTime(shift.opened_at) }}. {{ t('Closes itself over into tomorrow -- only close it now if you want to leave an end-of-day note.', 'Se cierra automáticamente hacia el día siguiente -- ciérralo ahora solo si quieres dejar una nota de fin de día.') }}
         </p>
 
         <div class="mt-4 rounded-ctl bg-surface-subtle p-3 text-sm">
@@ -156,7 +157,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
           <ul class="mt-1.5 space-y-1">
             <li v-for="a in unprocessed" :key="a.appointmentId">
               <NuxtLink :to="`/patients/${a.patientId}?tab=billing`" class="underline hover:text-warning-accent" @click="emit('close')">
-                {{ new Date(a.startsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }} — <span class="pii">{{ a.patientName }}</span>
+                {{ formatShortDate(a.startsAt) }} — <span class="pii">{{ a.patientName }}</span>
               </NuxtLink>
             </li>
           </ul>
@@ -171,7 +172,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
           <ul class="mt-1.5 space-y-1">
             <li v-for="a in unpaid" :key="a.appointmentId">
               <NuxtLink :to="`/patients/${a.patientId}?tab=billing`" class="underline hover:text-ink-900" @click="emit('close')">
-                {{ new Date(a.startsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }} — <span class="pii">{{ a.patientName }}</span>
+                {{ formatShortDate(a.startsAt) }} — <span class="pii">{{ a.patientName }}</span>
               </NuxtLink>
             </li>
           </ul>
@@ -221,7 +222,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
         <div v-if="movements.length > 0" class="mt-4 max-h-32 space-y-1.5 overflow-y-auto border-t border-line-divider pt-3 text-xs text-ink-muted">
           <div v-for="m in movements" :key="m.id" class="flex justify-between">
             <span>
-              {{ new Date(m.created_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }} —
+              {{ new Date(m.created_at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' }) }} —
               {{ m.type === 'cash_in' ? t('Cash in', 'Entrada de efectivo') : t('Cash out', 'Salida de efectivo') }}<span v-if="m.note"> ({{ m.note }})</span>
             </span>
             <span>{{ m.type === 'cash_out' ? '-' : '' }}{{ fmt(m.amount_cents) }}</span>

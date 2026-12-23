@@ -27,6 +27,7 @@ interface PatientName { first_name: string; last_name: string | null }
 
 const supabase = useSupabaseClient()
 const t = useT()
+const { formatDateTime } = useDates()
 
 const range = ref(computePresetRange({ months: 1 }))
 // The two cards load independently: delivery status comes from this range's
@@ -131,10 +132,6 @@ const confirmed = computed(() => appointments.value.filter((a) => a.confirmation
 const pending = computed(() => appointments.value.filter((a) => a.confirmation_status === 'pending'))
 const rescheduleRequested = computed(() => appointments.value.filter((a) => a.confirmation_status === 'reschedule_requested'))
 
-function fmt(iso: string) {
-  return new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { dateStyle: 'medium', timeStyle: 'short' })
-}
-
 // What "Download PDF" reads: the sections below marked data-pdf-block,
 // and the figure tiles (components/reports/Stat.vue).
 const pdfRoot = ref<HTMLElement | null>(null)
@@ -223,7 +220,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in confirmed" :key="a.id">
                 <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text"><span class="pii">{{ patientById.get(a.patient_id) }}</span></NuxtLink>
-                <span class="text-[12px] text-ink-faint2"> — {{ fmt(a.starts_at) }}</span>
+                <span class="text-[12px] text-ink-faint2"> — {{ formatDateTime(a.starts_at) }}</span>
               </li>
             </ul>
           </div>
@@ -232,7 +229,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in pending" :key="a.id">
                 <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text"><span class="pii">{{ patientById.get(a.patient_id) }}</span></NuxtLink>
-                <span class="text-[12px] text-ink-faint2"> — {{ fmt(a.starts_at) }}</span>
+                <span class="text-[12px] text-ink-faint2"> — {{ formatDateTime(a.starts_at) }}</span>
               </li>
             </ul>
           </div>
@@ -241,7 +238,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in rescheduleRequested" :key="a.id">
                 <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text"><span class="pii">{{ patientById.get(a.patient_id) }}</span></NuxtLink>
-                <span class="text-[12px] text-ink-faint2"> — {{ fmt(a.starts_at) }}</span>
+                <span class="text-[12px] text-ink-faint2"> — {{ formatDateTime(a.starts_at) }}</span>
               </li>
             </ul>
           </div>

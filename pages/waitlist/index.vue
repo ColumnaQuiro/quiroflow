@@ -30,6 +30,7 @@ const teamDir = useTeamDirectory()
 const typeDir = useAppointmentTypeDirectory()
 const store = useAccountStore()
 const t = useT()
+const { formatShortDate } = useDates()
 const { showToast } = useToast()
 
 const STATUS_LABEL: Record<WaitlistRow['status'], [string, string]> = {
@@ -243,9 +244,6 @@ useFocusTrap(addPanel, () => (addOpen.value = false), () => addOpen.value)
 // reader announces the field by its name.
 const fieldId = useId()
 
-function formatDay(iso: string) {
-  return new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
-}
 const SHOW_OPTIONS = computed(() => [
   { key: 'active' as const, label: t('Waiting', 'Esperando'), count: activeCount.value },
   { key: 'offered' as const, label: t('Offer sent', 'Con oferta'), count: offeredCount.value },
@@ -336,7 +334,7 @@ const SHOW_OPTIONS = computed(() => [
                 <td class="px-3 py-3">
                   <span :class="waitlistTimeLabel(row, t) ? 'whitespace-nowrap text-ink-700' : 'text-ink-muted'" data-cy="waitlist-row-time">{{ waitlistTimeLabel(row, t) ?? t('Any time', 'Cualquier hora') }}</span>
                 </td>
-                <td class="whitespace-nowrap px-3 py-3 tabular-nums text-ink-700">{{ formatDay(row.created_at) }}</td>
+                <td class="whitespace-nowrap px-3 py-3 tabular-nums text-ink-700">{{ formatShortDate(row.created_at) }}</td>
                 <td class="px-3 py-3">
                   <span class="inline-flex items-start gap-2" :class="STATUS_LIVE[row.status] ? 'text-ink-900' : 'text-ink-muted'">
                     <span aria-hidden="true" class="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full" :class="STATUS_LIVE[row.status] ? 'bg-ink-900' : 'border-[1.5px] border-ink-faint'" />

@@ -192,11 +192,8 @@ function clearDateRange() {
   customTo.value = ''
   dateRangeOpen.value = false
 }
-function formatDate(iso: string) {
-  return formatShortDateYear(`${iso}T00:00:00`)
-}
 const dateRangeLabel = computed(() =>
-  dateRange.value ? `${formatDate(dateRange.value.from)} – ${formatDate(dateRange.value.to)}` : t('Select date range…', 'Selecciona un periodo…'),
+  dateRange.value ? `${formatShortDateYear(dateRange.value.from)} – ${formatShortDateYear(dateRange.value.to)}` : t('Select date range…', 'Selecciona un periodo…'),
 )
 
 const filterMissingEmail = ref(false)

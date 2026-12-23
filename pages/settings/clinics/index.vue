@@ -15,6 +15,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const router = useRouter()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const { showToast } = useToast()
 
 interface ClinicRow {
@@ -79,10 +80,6 @@ onMounted(async () => {
   ready.value = true
 })
 
-function initials(name: string) {
-  return nameInitials(name) || '·'
-}
-
 function metaLine(c: ClinicRow) {
   const today = dayRangesText(c.business_hours, dayKeyFor(new Date()), t('and', 'y'))
   const zone = zoneFromId(c.timezone)
@@ -92,10 +89,6 @@ function metaLine(c: ClinicRow) {
     !hasBusinessHoursConfigured(c.business_hours) ? t('No opening hours set', 'Sin horario') : today ? t(`Today ${today}`, `Hoy ${today}`) : t('Closed today', 'Hoy cerrada'),
     `${zone.city} (${utcOffsetLabel(c.timezone)})`,
   ].join(' · ')
-}
-
-function formatDay(iso: string) {
-  return new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 // --- Add a location --------------------------------------------------------------
@@ -199,7 +192,7 @@ async function reactivate(c: ClinicRow) {
               class="flex min-h-[68px] items-center gap-4 border-t border-line-row py-3 hover:bg-surface-subtle"
               :class="i === active.length - 1 ? 'border-b' : ''"
             >
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-chip-bg text-[13px] font-medium text-ink-700" aria-hidden="true">{{ initials(c.name) }}</span>
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-chip-bg text-[13px] font-medium text-ink-700" aria-hidden="true">{{ nameInitials(c.name) || '·' }}</span>
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span class="text-[14.5px] text-ink-900">{{ c.name }}</span>
                 <span class="truncate text-[13px] text-ink-500">{{ metaLine(c) }}</span>
@@ -233,11 +226,11 @@ async function reactivate(c: ClinicRow) {
               data-cy="clinic-archived-row"
               :data-clinic-id="c.id"
             >
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-chip-bg text-[13px] font-medium text-ink-500" aria-hidden="true">{{ initials(c.name) }}</span>
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-chip-bg text-[13px] font-medium text-ink-500" aria-hidden="true">{{ nameInitials(c.name) || '·' }}</span>
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <NuxtLink :to="`/settings/clinics/${c.id}`" class="text-[14.5px] text-ink-700 hover:text-ink-900">{{ c.name }}</NuxtLink>
                 <span class="text-[13px] text-ink-500">
-                  {{ t(`Archived ${formatDay(c.archived_at!)}`, `Archivada el ${formatDay(c.archived_at!)}`) }}<template v-if="archivedCounts[c.id]"> · {{ t(`${archivedCounts[c.id].appointments} appointments and ${archivedCounts[c.id].patients} patients kept`, `${archivedCounts[c.id].appointments} citas y ${archivedCounts[c.id].patients} pacientes conservados`) }}</template>
+                  {{ t(`Archived ${formatShortDateYear(c.archived_at!)}`, `Archivada el ${formatShortDateYear(c.archived_at!)}`) }}<template v-if="archivedCounts[c.id]"> · {{ t(`${archivedCounts[c.id].appointments} appointments and ${archivedCounts[c.id].patients} patients kept`, `${archivedCounts[c.id].appointments} citas y ${archivedCounts[c.id].patients} pacientes conservados`) }}</template>
                 </span>
               </span>
               <UiBtn data-cy="clinic-reactivate" :disabled="reactivating === c.id" @click="reactivate(c)">

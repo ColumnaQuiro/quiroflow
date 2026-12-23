@@ -536,7 +536,7 @@ async function afterQuick(r: { ok: boolean; error: string | null }) {
   const a = quickFor.value
   quickFor.value = null
   await load(true)
-  if (a) say(r.ok ? t(`Charged · ${shown(nameOf(a))}`, `Cobrada · ${shown(nameOf(a))}`) : (r.error ?? t('Could not charge it.', 'No se ha podido cobrar.')))
+  if (a) say(r.ok ? t(`Charged · ${shown(fullNameOf(a.patients))}`, `Cobrada · ${shown(fullNameOf(a.patients))}`) : (r.error ?? t('Could not charge it.', 'No se ha podido cobrar.')))
 }
 function quickNeedsSheet() {
   const a = quickFor.value
@@ -887,7 +887,7 @@ const shownAppointments = computed<Appointment[]>(() => {
 })
 // A week-list row's first line: the patient, or the class and how full it is
 // (never shortened by privacy mode -- it names nobody).
-const tileLabel = (a: Appointment) => (a._class ? `${a.appointment_types?.name ?? t('Class', 'Clase')} · ${a._class.taken}/${a._class.capacity}` : shown(nameOf(a)))
+const tileLabel = (a: Appointment) => (a._class ? `${a.appointment_types?.name ?? t('Class', 'Clase')} · ${a._class.taken}/${a._class.capacity}` : shown(fullNameOf(a.patients)))
 // Rows mode: each visit full width, stacked in the hour it starts in, and as
 // long as it lasts down to the next row under it (gridRowHeights), the way
 // the columns view draws it. At the same start the shortest goes first, so
@@ -1000,7 +1000,6 @@ watch([loading, day, view], async ([l]) => {
 
 const timeLabel = (iso: string) => clockLabel(clinicTimeLabel(new Date(iso), tz.value))
 const { privacy, shown, togglePrivacy } = usePrivacyMode()
-const nameOf = (a: Appointment) => fullNameOf(a.patients)
 const practitionerName = (id: string | null) => practitioners.value.find((p) => p.id === id)?.full_name ?? null
 // On the whole clinic each tile carries its practitioner's initials in their
 // colour, and each tab carries the same badge, so the tab row is the legend,
@@ -1065,8 +1064,8 @@ function blockView(a: Appointment, c: Column): BlockView {
   // order, before the block decides what fits (applyCalendarAvisos).
   return applyCalendarAvisos({
     id: a.id,
-    name: shown(nameOf(a)),
-    shortName: privacy.value ? shown(nameOf(a)) : shortPatientName(a.patients?.first_name, a.patients?.last_name),
+    name: shown(fullNameOf(a.patients)),
+    shortName: privacy.value ? shown(fullNameOf(a.patients)) : shortPatientName(a.patients?.first_name, a.patients?.last_name),
     firstName: privacy.value ? undefined : a.patients?.first_name?.trim(),
     lastName: privacy.value ? undefined : a.patients?.last_name?.trim(),
     stage: stageOf(a),
@@ -1601,7 +1600,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                 </div>
                 <!-- Where a dragged visit will land -->
                 <div v-if="drag && drag.columnKey === c.key" class="pointer-events-none absolute overflow-hidden rounded-tile border-[1.5px] border-brand bg-surface py-1 shadow-popover" :class="narrowWeek ? 'left-0.5 right-0.5 px-1' : 'left-1 right-1 px-2'" :style="{ top: `${yOf(drag.minute) + 1}px`, height: `${yOf(drag.minute + drag.duration) - yOf(drag.minute) - 2}px` }" data-cy="agenda-drag">
-                  <span class="block truncate text-[12.5px] font-normal text-ink-900">{{ shown(nameOf(drag.a)) }}</span>
+                  <span class="block truncate text-[12.5px] font-normal text-ink-900">{{ shown(fullNameOf(drag.a.patients)) }}</span>
                   <span class="block truncate tabular-nums text-[11.5px] text-brand-text">{{ clockLabel(hhmm(drag.minute)) }}<template v-if="!narrowWeek">–{{ clockLabel(hhmm(drag.minute + drag.duration)) }}</template></span>
                 </div>
               </div>
@@ -1638,7 +1637,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <aside v-if="panelWide" class="flex w-[300px] shrink-0 flex-col gap-2.5 border-l border-line bg-surface-page p-3.5" data-cy="agenda-panel">
         <template v-if="selected">
           <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
-            <p class="text-[15px] font-normal text-ink-900">{{ shown(nameOf(selected)) }}</p>
+            <p class="text-[15px] font-normal text-ink-900">{{ shown(fullNameOf(selected.patients)) }}</p>
             <p class="mt-0.5 text-[12.5px] text-ink-muted">
               {{ selected.appointment_types?.name ?? t('Appointment', 'Cita') }} · {{ timeLabel(selected.starts_at) }}–{{ timeLabel(selected.ends_at) }}
             </p>
@@ -1697,7 +1696,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :type-id="moveFor.a.appointment_type_id"
       :suggested-date="moveFor.date ?? dateOfIso(moveFor.a.starts_at)"
       :preferred-start="moveFor.preferredStart"
-      :title="t(`Move · ${shown(nameOf(moveFor.a))}`, `Mover · ${shown(nameOf(moveFor.a))}`)"
+      :title="t(`Move · ${shown(fullNameOf(moveFor.a.patients))}`, `Mover · ${shown(fullNameOf(moveFor.a.patients))}`)"
       :move="{ appointmentId: moveFor.a.id, startsAt: moveFor.a.starts_at, endsAt: moveFor.a.ends_at, roomId: moveFor.a.room_id, ...(moveFor.roomId !== undefined ? { toRoomId: moveFor.roomId } : {}) }"
       :room-name="moveFor.roomId !== undefined ? (roomName(moveFor.roomId) ?? t('No room', 'Sin sala')) : null"
       @booked="(b) => afterBooked(b, t('Visit moved.', 'Cita movida.'))"
@@ -1713,7 +1712,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         appointment_type_id: cancelFor.appointment_type_id,
         starts_at: cancelFor.starts_at,
         ends_at: cancelFor.ends_at,
-        patientName: nameOf(cancelFor),
+        patientName: fullNameOf(cancelFor.patients),
         typeName: cancelFor.appointment_types?.name ?? null,
         practitionerName: practitionerName(cancelFor.practitioner_id),
       }"
@@ -1760,7 +1759,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
           <li v-for="a in unprocessedList" :key="a.id" class="flex items-center gap-2.5 rounded-card border border-line bg-surface py-1.5 pl-3 pr-1.5" data-cy="agenda-unprocessed-row">
             <span class="w-10 shrink-0 tabular-nums text-[12.5px] text-ink-muted">{{ timeLabel(a.starts_at) }}</span>
             <button type="button" class="min-h-11 min-w-0 flex-1 text-left" @click="can('billing_access') ? (checkoutFor = a) : navigateTo(`/calendar/${a.id}`)">
-              <span class="block truncate text-[14px] font-normal text-ink-900">{{ shown(nameOf(a)) }}</span>
+              <span class="block truncate text-[14px] font-normal text-ink-900">{{ shown(fullNameOf(a.patients)) }}</span>
               <span class="block truncate text-[12.5px] text-ink-muted">{{ rowAction(a).sub }}</span>
             </button>
             <button v-if="can('billing_access') && !readOnly" type="button" class="flex h-11 shrink-0 items-center" :disabled="!!quickFor" :data-cy="`agenda-unprocessed-process-${a.id}`" @click="quickCharge(a)">

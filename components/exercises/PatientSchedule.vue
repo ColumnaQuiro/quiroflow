@@ -20,6 +20,7 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [] }>()
 
 const t = useT()
+const { formatShortDate } = useDates()
 const today = useClinicToday()
 const supabase = useSupabaseClient()
 const authedFetch = useAuthedFetch()
@@ -124,7 +125,6 @@ async function stop() {
 
 const fieldId = useId()
 const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const formatDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 </script>
 
 <template>
@@ -142,7 +142,7 @@ const formatDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLo
               {{ t('By visit', 'Por visitas') }}: <span class="text-ink-900" data-cy="patient-schedule-name">{{ schedule.name }}</span>
             </p>
             <p class="text-[12.5px] text-ink-muted" data-cy="patient-schedule-visits">
-              <template v-if="attended !== null">{{ attended === 1 ? t(`1 visit since ${formatDay(schedule.counts_from)}`, `1 visita desde el ${formatDay(schedule.counts_from)}`) : t(`${attended} visits since ${formatDay(schedule.counts_from)}`, `${attended} visitas desde el ${formatDay(schedule.counts_from)}`) }}</template>
+              <template v-if="attended !== null">{{ attended === 1 ? t(`1 visit since ${formatShortDate(schedule.counts_from.slice(0, 10))}`, `1 visita desde el ${formatShortDate(schedule.counts_from.slice(0, 10))}`) : t(`${attended} visits since ${formatShortDate(schedule.counts_from.slice(0, 10))}`, `${attended} visitas desde el ${formatShortDate(schedule.counts_from.slice(0, 10))}`) }}</template>
               <template v-if="progress?.next">
                 ·
                 <template v-if="progress.visitsToNext === 0">{{ t('next step is being given', 'el siguiente paso se está asignando') }}</template>

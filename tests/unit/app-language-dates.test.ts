@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { ref } from 'vue'
-import { formatDateTime } from '../../utils/billing'
+import { dateBlock, formatDateTime, formatLongDate, formatLongWeekdayDate, formatShortDate, formatShortDateYear, formatWeekdayDate } from '../../utils/billing'
 import { inboxListTime } from '../../utils/inboxListFormat'
 import { coverWarningText } from '../../utils/thirdParties'
 import { computeMetric, METRIC_BY_KEY, type ReportData } from '../../utils/reportMetrics'
@@ -46,5 +46,25 @@ describe('Dates in the language of QuiroFlow', () => {
     }), (_k, v) => (v && typeof v === 'object' && 'value' in v ? v.value : v))
     expect(s(es)).toContain('1 oct')
     expect(s(en)).toContain('1 Oct')
+  })
+})
+
+// new Date('1990-09-27') is midnight UTC: in New York, still the 26th.
+describe('A plain day', () => {
+  const machine = process.env.TZ
+  afterEach(() => {
+    if (machine === undefined) delete process.env.TZ
+    else process.env.TZ = machine
+  })
+
+  it.each(['America/Los_Angeles', 'America/New_York', 'UTC', 'Europe/Madrid', 'Pacific/Auckland'])('is the same day read in %s', (zone) => {
+    process.env.TZ = zone
+    expect(new Date(2026, 0, 1).getTimezoneOffset() === 0).toBe(zone === 'UTC')
+    expect(formatLongDate('1990-09-27', 'es')).toBe('27 de septiembre de 1990')
+    expect(formatShortDate('2026-12-23', 'es')).toBe('23 dic')
+    expect(formatShortDateYear('2026-12-23', 'es')).toBe('23 dic 2026')
+    expect(formatWeekdayDate('2026-12-23', 'es')).toBe('mié 23 dic')
+    expect(formatLongWeekdayDate('2026-12-23', 'es')).toBe('miércoles, 23 dic')
+    expect(dateBlock('2026-12-23', 'es')).toEqual({ day: '23', month: 'dic' })
   })
 })

@@ -27,10 +27,6 @@ watch(
 const initial = { from: props.modelValue.from, to: props.modelValue.to }
 const offDefault = computed(() => props.modelValue.from !== initial.from || props.modelValue.to !== initial.to)
 
-function formatDate(iso: string) {
-  return formatShortDateYear(`${iso}T00:00:00`)
-}
-
 const presetLabel = (p: DateRangePreset) => (p.labelEs ? t(p.label ?? '', p.labelEs) : (p.label ?? ''))
 
 const matchedPresetLabel = computed(() => {
@@ -41,7 +37,7 @@ const matchedPresetLabel = computed(() => {
   return match ? presetLabel(match) : null
 })
 
-const buttonLabel = computed(() => matchedPresetLabel.value ?? `${formatDate(props.modelValue.from)} – ${formatDate(props.modelValue.to)}`)
+const buttonLabel = computed(() => matchedPresetLabel.value ?? `${formatShortDateYear(props.modelValue.from)} – ${formatShortDateYear(props.modelValue.to)}`)
 
 function selectPreset(p: DateRangePreset) {
   emit('update:modelValue', computePresetRange(p))

@@ -26,7 +26,7 @@ const BASELINE = join(root, 'scripts/local-formatters-baseline.json')
 const ROOTS = ['components', 'pages', 'layouts', 'mobile/components', 'mobile/pages', 'mobile/layouts']
 const NAMES = String.raw`(?:format[A-Z]\w*|fmt[A-Z]?\w*|formatted|pct|percent|initials|fullName|patientName|nameOf|eur|euros|money|price)`
 const DEF = new RegExp(String.raw`^\s*(?:async\s+)?(?:function\s+${NAMES}\s*\(|const\s+${NAMES}\s*=\s*(?:computed\s*\(|\(|async\s*\(|\w+\s*=>))`)
-const VALUE = /=\s*computed\(\(\)\s*=>\s*(?:fullNameOf|nameInitials|formatMoney|formatPercent)\(/
+const VALUE = /=\s*computed\(\(\)\s*=>\s*(?:fullNameOf|nameInitials|formatMoney|formatPercent|percentDone|importJobPercent)\(/
 
 function* files(dir) {
   let entries

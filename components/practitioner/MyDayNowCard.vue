@@ -43,7 +43,6 @@ const emit = defineEmits<{ start: []; details: []; noShow: []; open: [visit: Vis
 const supabase = useSupabaseClient()
 const t = useT()
 
-const nameOf = (v: Visit) => fullNameOf(v.patients)
 const shortNameOf = (v: Visit) => `${v.patients?.first_name ?? ''} ${(v.patients?.last_name ?? '').split(' ')[0] ?? ''}`.trim()
 
 const kicker = computed(() =>
@@ -93,7 +92,7 @@ const roomQueue = computed(() => (props.marksArrival && props.waiting.length >= 
     <div class="flex min-w-0 flex-1 flex-col gap-5">
       <div class="flex flex-col gap-2">
         <p class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2" data-cy="myday-now-kicker">{{ kicker }}</p>
-        <h2 class="break-words text-[26px] font-medium leading-tight tracking-[-.02em] text-ink-900 sm:text-[30px]" :class="{ 'blur-sm select-none': privacyMode }" data-cy="myday-now-name">{{ nameOf(visit) }}</h2>
+        <h2 class="break-words text-[26px] font-medium leading-tight tracking-[-.02em] text-ink-900 sm:text-[30px]" :class="{ 'blur-sm select-none': privacyMode }" data-cy="myday-now-name">{{ fullNameOf(visit.patients) }}</h2>
         <p class="text-[14px] text-ink-600 tabular-nums">{{ meta }}</p>
       </div>
       <div v-if="redFlags || planLine || formsPending > 0" class="flex flex-col gap-2.5" :class="{ 'blur-sm select-none': privacyMode }">

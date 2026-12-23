@@ -41,6 +41,7 @@ interface PaymentRow {
 const PATH = '/billing/third-parties'
 const supabase = useSupabaseClient()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const { canOpen, context } = useReportAccess()
 
 const loading = ref(true)
@@ -116,8 +117,6 @@ function toggle(id: string) {
   shownPayments.value = PAYMENTS_PAGE
 }
 
-const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
-const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' })
 const methodLabel = (m: string) =>
   ({ transfer: t('Transfer', 'Transferencia'), card: t('Card', 'Tarjeta'), cash: t('Cash', 'Efectivo'), cheque: t('Cheque', 'Cheque'), other: t('Other', 'Otro') })[m] ?? m
 </script>
@@ -169,7 +168,7 @@ const methodLabel = (m: string) =>
                 v-for="p in r.payments.slice(0, shownPayments)"
                 :key="p.id"
                 class="px-3"
-                :title="fmtDate(p.received_on)"
+                :title="formatShortDateYear(p.received_on)"
                 :subtitle="[methodLabel(p.method), p.reference].filter(Boolean).join(' · ')"
                 :value="formatMoney(p.amount_cents)"
                 :value-note="t(`${formatMoney(allocatedCents(p))} applied to visits`, `${formatMoney(allocatedCents(p))} aplicado a visitas`)"

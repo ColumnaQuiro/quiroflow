@@ -278,9 +278,6 @@ const isLg = useMediaQuery('(min-width: 1024px)')
 const listOpen = ref(false)
 const listFolded = computed(() => !!selectedAppointment.value && !listOpen.value)
 
-function patientName(a: AppointmentRow) {
-  return fullNameOf(a.patients)
-}
 function roomOf(a: AppointmentRow) {
   return rooms.value.find((r) => r.id === a.room_id)?.name ?? null
 }
@@ -400,7 +397,7 @@ async function closeFinishedVisit(completed: boolean) {
 
 /** "<Nombre>: firmada, cobrada con bono y reservada lun 4 ene · 10:00", or "visita completada". */
 function toastFinished(a: AppointmentRow, payment: AppointmentPanelInputs['payment'] | null, next: string | null) {
-  const name = privacyMode.value ? '' : patientName(a)
+  const name = privacyMode.value ? '' : fullNameOf(a.patients)
   const charged = payment?.kind === 'bono' ? t('charged with a bono', 'cobrada con bono') : payment?.kind === 'settled' ? t('charged', 'cobrada') : ''
   const booked = next ? t(`booked ${next}`, `reservada ${next}`) : ''
   if (!charged && !booked) {
@@ -592,8 +589,8 @@ onMounted(() => warmChunks(() => [
               { 'line-through': a.status === 'no_show' },
             ]"
             :aria-current="selectedAppointment?.id === a.id || undefined"
-            :aria-label="`${clockTime(a.starts_at)} ${privacyMode ? '' : patientName(a)}`"
-            :title="privacyMode ? clockTime(a.starts_at) : `${clockTime(a.starts_at)} · ${patientName(a)}`"
+            :aria-label="`${clockTime(a.starts_at)} ${privacyMode ? '' : fullNameOf(a.patients)}`"
+            :title="privacyMode ? clockTime(a.starts_at) : `${clockTime(a.starts_at)} · ${fullNameOf(a.patients)}`"
             :data-state="a.status"
             data-cy="myday-strip-visit"
             @click="selectAppointment(a)"
@@ -653,7 +650,7 @@ onMounted(() => warmChunks(() => [
           :rooms="rooms"
           :visit-meta="visitMetaOf(selectedAppointment)"
           :appointment-note="selectedAppointment.note"
-          :patient-name="privacyMode ? '' : patientName(selectedAppointment)"
+          :patient-name="privacyMode ? '' : fullNameOf(selectedAppointment.patients)"
           :pinned-patient="!isLg"
           @charted="onCharted"
           @done="closeFinishedVisit"

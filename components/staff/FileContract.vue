@@ -9,6 +9,7 @@ import { CONTRACT_MODALITIES, EMPLOYMENT_TYPES, contractEnded, currentContract, 
 const props = defineProps<{ accountId: string; memberId: string; timeZone: string }>()
 const emit = defineEmits<{ changed: [current: StaffContract | null] }>()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const { preference: lang } = useLang()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
@@ -32,12 +33,11 @@ async function load() {
 onMounted(load)
 
 const current = computed(() => currentContract(contracts.value, today.value))
-const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(uiLocaleTag(lang.value), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const fmtHours = (h: number) => (Number.isInteger(h) ? String(h) : h.toLocaleString(uiLocaleTag(lang.value)))
 function spanOf(c: StaffContract) {
-  if (c.starts_on && c.ends_on) return `${fmt(c.starts_on)} – ${fmt(c.ends_on)}`
-  if (c.starts_on) return t(`from ${fmt(c.starts_on)}`, `desde el ${fmt(c.starts_on)}`)
-  if (c.ends_on) return t(`until ${fmt(c.ends_on)}`, `hasta el ${fmt(c.ends_on)}`)
+  if (c.starts_on && c.ends_on) return `${formatShortDateYear(c.starts_on)} – ${formatShortDateYear(c.ends_on)}`
+  if (c.starts_on) return t(`from ${formatShortDateYear(c.starts_on)}`, `desde el ${formatShortDateYear(c.starts_on)}`)
+  if (c.ends_on) return t(`until ${formatShortDateYear(c.ends_on)}`, `hasta el ${formatShortDateYear(c.ends_on)}`)
   return t('no dates', 'sin fechas')
 }
 function statusOf(c: StaffContract): { text: string; tone: 'success' | 'warning' | 'neutral' | 'brand' } {

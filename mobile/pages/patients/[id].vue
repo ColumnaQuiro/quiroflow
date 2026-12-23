@@ -105,15 +105,7 @@ const photoUrl = computed(() =>
 )
 const photoFailed = ref(false)
 
-const age = computed(() => {
-  if (!patient.value?.date_of_birth) return null
-  const dob = new Date(patient.value.date_of_birth)
-  const now = new Date()
-  let years = now.getFullYear() - dob.getFullYear()
-  const m = now.getMonth() - dob.getMonth()
-  if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) years--
-  return years
-})
+const age = computed(() => patientAge(patient.value?.date_of_birth))
 const identityLine = computed(() => {
   if (!patient.value) return ''
   const since = new Date(patient.value.created_at).toLocaleDateString(locale.value, { month: 'short', year: 'numeric' })

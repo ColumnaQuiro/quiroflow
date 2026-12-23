@@ -96,9 +96,6 @@ function roleName(id: string | null) {
 function roleIsOwner(id: string | null) {
   return roles.value.find((r) => r.id === id)?.name === 'Owner'
 }
-function initials(name: string) {
-  return nameInitials(name) || '·'
-}
 function clinicsText(id: string) {
   const ids = clinicLinks.value[id] ?? []
   const names = store.clinics.filter((c) => ids.includes(c.id)).map((c) => c.name)
@@ -411,7 +408,7 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-5
               class="flex min-h-[68px] items-center gap-4 border-t border-line-row py-3 hover:bg-surface-subtle"
               :class="i === visible.length - 1 ? 'border-b' : ''"
             >
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-medium text-white" :style="{ backgroundColor: m.color }" aria-hidden="true">{{ initials(m.full_name) }}</span>
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-medium text-white" :style="{ backgroundColor: m.color }" aria-hidden="true">{{ nameInitials(m.full_name) || '·' }}</span>
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span class="text-[14.5px] text-ink-900">{{ m.full_name }}<span v-if="m.id === store.teamMember?.id" class="text-ink-500"> ({{ t('you', 'tú') }})</span></span>
                 <span class="text-[13px] text-ink-500">
@@ -510,7 +507,7 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-5
           <section v-if="deactivated.length" aria-labelledby="h-deactivated" data-cy="team-deactivated">
             <h2 id="h-deactivated" class="pb-3 text-[16px] font-medium text-ink-900">{{ t('Deactivated', 'Desactivados') }}</h2>
             <div v-for="(m, k) in deactivated" :key="m.id" class="flex min-h-[60px] items-center gap-4 border-t border-line-row py-2.5" :class="k === deactivated.length - 1 ? 'border-b' : ''" data-cy="team-deactivated-row" :data-member-id="m.id">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[13px] font-medium text-ink-500" aria-hidden="true">{{ initials(m.full_name) }}</span>
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[13px] font-medium text-ink-500" aria-hidden="true">{{ nameInitials(m.full_name) || '·' }}</span>
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <NuxtLink :to="`/settings/team/${m.id}`" class="text-[14.5px] text-ink-700 hover:text-ink-900">{{ m.full_name }}</NuxtLink>
                 <span class="text-[13px] text-ink-500">{{ t(`Deactivated ${formatShortDate(m.deleted_at!)} · their appointments, notes and payments are kept`, `Desactivado el ${formatShortDate(m.deleted_at!)} · sus citas, notas y cobros se conservan`) }}</span>

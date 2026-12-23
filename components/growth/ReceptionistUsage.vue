@@ -30,7 +30,7 @@ const props = defineProps<{
 const t = useT()
 
 const level = computed(() => receptionistAllowanceLevel(props.replies))
-const pct = computed(() => Math.min(100, Math.round((props.replies / RECEPTIONIST_INCLUDED_REPLIES) * 100)))
+const pct = computed(() => percentDone(props.replies, RECEPTIONIST_INCLUDED_REPLIES))
 const barTone = computed(() => (level.value === 'over' ? 'bg-danger-text' : 'bg-ink-900'))
 const extra = computed(() => receptionistExtraReplies(props.replies))
 // In the currency the clinic is billed in: a US clinic's block is in dollars (planPriceIn).

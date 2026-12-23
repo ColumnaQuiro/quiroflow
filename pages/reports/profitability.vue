@@ -117,7 +117,6 @@ async function saveCost(id: string) {
   await load()
 }
 
-const pct = (share: number | null) => (share === null ? '—' : `${Math.round(share * 100)} %`)
 const money = (c: number | null) => (c === null ? '—' : formatMoney(c))
 function costTitle(r: Pick<ProfitRow, 'costSource' | 'employmentType'>) {
   if (r.costSource === 'estimated') return t('Estimated from the pay plan (fixed + variable). It leaves out Social Security, so it reads low.', 'Estimado con su retribución (fijo + variable). No incluye la Seguridad Social, así que se queda corto.')
@@ -182,7 +181,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
               </td>
               <td :class="td" data-cy="profitability-margin">
                 <span :class="(r.marginCents ?? 0) < 0 ? 'text-danger-text' : ''">{{ money(r.marginCents) }}</span>
-                <span v-if="r.marginShare !== null" class="ml-1 text-ink-muted">{{ pct(r.marginShare) }}</span>
+                <span v-if="r.marginShare !== null" class="ml-1 text-ink-muted">{{ formatPercent(r.marginShare, 1) }}</span>
               </td>
               <td :class="td">{{ money(r.incomePerVisitCents) }} <span class="text-ink-muted">/ {{ money(r.costPerVisitCents) }}</span></td>
               <td :class="td" :title="t(`${formatWorked(r.minutesClocked)} clocked`, `${formatWorked(r.minutesClocked)} fichadas`)">{{ money(r.incomePerHourCents) }}</td>

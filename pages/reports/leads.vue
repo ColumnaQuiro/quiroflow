@@ -216,7 +216,6 @@ const before_ = computed(() =>
 // ---- Words -----------------------------------------------------------------
 
 const eur = (cents: number | null) => (cents === null ? '—' : formatMoney(cents))
-const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)} %` : '—')
 const times = (x: number | null) => (x === null ? '—' : `${x.toLocaleString(t('en-GB', 'es-ES'), { maximumFractionDigits: 1 })}×`)
 const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 const monthLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric' })
@@ -299,7 +298,7 @@ const tiles = computed<Tile[]>(() => {
       key: 'patients',
       label: t('New patients', 'Pacientes nuevos'),
       value: String(r.converted),
-      sub: t(`${pct(r.converted, r.leads)} of the leads`, `${pct(r.converted, r.leads)} de los leads`),
+      sub: t(`${formatPercent(r.converted, r.leads)} of the leads`, `${formatPercent(r.converted, r.leads)} de los leads`),
       change: b ? changePct(r.converted, b.converted) : null,
       was: b ? was(String(b.converted)) : null,
     },
@@ -513,7 +512,7 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
                 <div class="h-[22px] overflow-hidden rounded-ctlSm bg-surface-subtle2">
                   <div class="h-full rounded-ctlSm bg-brand" :style="{ width: funnelTop ? `${(f.count / funnelTop) * 100}%` : '0%' }" />
                 </div>
-                <span class="text-right tabular-nums text-[13px] text-ink-800">{{ f.count }} <span class="text-ink-muted">{{ pct(f.count, funnelTop) }}</span></span>
+                <span class="text-right tabular-nums text-[13px] text-ink-800">{{ f.count }} <span class="text-ink-muted">{{ formatPercent(f.count, funnelTop) }}</span></span>
               </div>
             </div>
             <p class="mt-3 text-[12.5px] text-ink-muted2">
@@ -556,10 +555,10 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
                   <td :class="tdr">{{ eur(c.spendCents) }}</td>
                   <td :class="tdr">{{ c.leads }}</td>
                   <td :class="tdr">{{ eur(c.costPerLeadCents) }}</td>
-                  <td :class="tdr">{{ c.contacted }} <span class="text-ink-muted">· {{ pct(c.contacted, c.leads) }}</span></td>
+                  <td :class="tdr">{{ c.contacted }} <span class="text-ink-muted">· {{ formatPercent(c.contacted, c.leads) }}</span></td>
                   <td :class="tdr">{{ c.booked }}</td>
                   <td :class="tdr">{{ c.showed }} <span v-if="c.showRate !== null" class="text-ink-muted">· {{ c.showRate }} %</span></td>
-                  <td :class="tdr">{{ c.converted }} <span class="text-ink-muted">· {{ pct(c.converted, c.leads) }}</span></td>
+                  <td :class="tdr">{{ c.converted }} <span class="text-ink-muted">· {{ formatPercent(c.converted, c.leads) }}</span></td>
                   <td :class="tdr">{{ eur(c.costPerNewPatientCents) }}</td>
                   <td :class="tdr">{{ eur(c.revenueCents) }}</td>
                   <td :class="tdr">{{ times(c.roas) }}</td>
@@ -569,10 +568,10 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
                   <td :class="tdr">{{ eur(report.totals.spendCents) }}</td>
                   <td :class="tdr">{{ report.totals.leads }}</td>
                   <td :class="tdr">{{ eur(report.totals.costPerLeadCents) }}</td>
-                  <td :class="tdr">{{ report.totals.contacted }} <span class="font-normal text-ink-muted">· {{ pct(report.totals.contacted, report.totals.leads) }}</span></td>
-                  <td :class="tdr">{{ report.totals.booked }} <span class="font-normal text-ink-muted">· {{ pct(report.totals.booked, report.totals.leads) }}</span></td>
+                  <td :class="tdr">{{ report.totals.contacted }} <span class="font-normal text-ink-muted">· {{ formatPercent(report.totals.contacted, report.totals.leads) }}</span></td>
+                  <td :class="tdr">{{ report.totals.booked }} <span class="font-normal text-ink-muted">· {{ formatPercent(report.totals.booked, report.totals.leads) }}</span></td>
                   <td :class="tdr">{{ report.totals.showed }} <span v-if="report.totals.showRate !== null" class="font-normal text-ink-muted">· {{ report.totals.showRate }} %</span></td>
-                  <td :class="tdr">{{ report.totals.converted }} <span class="font-normal text-ink-muted">· {{ pct(report.totals.converted, report.totals.leads) }}</span></td>
+                  <td :class="tdr">{{ report.totals.converted }} <span class="font-normal text-ink-muted">· {{ formatPercent(report.totals.converted, report.totals.leads) }}</span></td>
                   <td :class="tdr">{{ eur(report.totals.costPerNewPatientCents) }}</td>
                   <td :class="tdr">{{ eur(report.totals.revenueCents) }}</td>
                   <td :class="tdr">{{ times(report.totals.roas) }}</td>

@@ -48,6 +48,7 @@ const supabase = useSupabaseClient()
 
 const teamDir = useTeamDirectory()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const today = useClinicToday()
 const { canOpen, context } = useReportAccess()
 
@@ -154,10 +155,7 @@ const rangeModel = computed<DateRange>({
   get: () => dateRange.value ?? computePresetRange(STANDARD_PRESETS[0]!),
   set: (r) => { dateRange.value = r },
 })
-function formatDate(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'short', day: 'numeric', year: 'numeric' })
-}
-const dateRangeLabel = computed(() => (dateRange.value ? `${formatDate(dateRange.value.from)} – ${formatDate(dateRange.value.to)}` : t('All time', 'Todo el tiempo')))
+const dateRangeLabel = computed(() => (dateRange.value ? `${formatShortDateYear(dateRange.value.from)} – ${formatShortDateYear(dateRange.value.to)}` : t('All time', 'Todo el tiempo')))
 
 const filterMissingEmail = ref(false)
 const filterMissingPhone = ref(false)

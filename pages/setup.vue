@@ -36,7 +36,7 @@ const groups = computed(() => {
 })
 
 const number = (s: SetupStep) => steps.value.indexOf(s) + 1
-const percent = computed(() => (total.value ? Math.round((settledCount.value / total.value) * 100) : 0))
+const percent = computed(() => percentDone(settledCount.value, total.value))
 
 function state(s: SetupStep): 'done' | 'skipped' | 'open' {
   if (s.done) return 'done'

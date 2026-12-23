@@ -219,15 +219,14 @@ function statusWord(r: Row) {
   if (send) return oneOffSendLabel(send, t, timeZone.value)
   return isActive(r) ? t('Active', 'Activa') : t('Paused', 'Pausada')
 }
-const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)} %` : '—')
 function third(r: Row): { value: string; label: string } {
   const s = stats.value[r.id]
   if (r.dry_run) return { value: String((s?.whatsapp.recorded ?? 0) + (s?.email.recorded ?? 0)), label: t('recorded (test)', 'registrados (prueba)') }
   if (isLeadAtom(r.trigger)) return { value: String(s?.converted ?? 0), label: t('became patients', 'reservaron') }
   // A send's goal: who booked within two weeks of receiving it.
   if (isBroadcastRule(r) && s?.entered) return { value: `${s.booked} / ${s.entered}`, label: t('booked', 'reservaron') }
-  if (canReadWhatsApp.value && s?.whatsapp.sent) return { value: pct(s.whatsapp.read, s.whatsapp.sent), label: t('read', 'leídos') }
-  if (s?.email.sent) return { value: pct(s.email.opened, s.email.delivered), label: t('emails opened', 'emails abiertos') }
+  if (canReadWhatsApp.value && s?.whatsapp.sent) return { value: formatPercent(s.whatsapp.read, s.whatsapp.sent), label: t('read', 'leídos') }
+  if (s?.email.sent) return { value: formatPercent(s.email.opened, s.email.delivered), label: t('emails opened', 'emails abiertos') }
   const sent = (s?.whatsapp.sent ?? 0) + (s?.email.sent ?? 0)
   return { value: sent ? String(sent) : '—', label: sent ? t('sent', 'enviados') : '' }
 }

@@ -39,6 +39,7 @@ const store = useAccountStore()
 const { practitioners, load: loadFilterOptions } = useReportFilterOptions()
 const { widgets, loaded, load: loadLayout, save, add, remove, setSize, reorder } = useDashboardLayout()
 const t = useT()
+const { formatShortDate } = useDates()
 const { preference: lang } = useLang()
 
 const editing = ref(false)
@@ -232,13 +233,10 @@ onMounted(() => {
   todayLabel.value = formatToday(dateLocale.value)
 })
 
-// Safe to format synchronously: the ISO string is parsed as local midnight,
-// so every timezone agrees on the calendar day and only the wording varies.
-function formatShort(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(dateLocale.value, { month: 'short', day: 'numeric' })
-}
+// Safe to format synchronously: these are plain days, which every timezone
+// reads as the same one; only the wording varies.
 function widgetMeta(type: string): string | undefined {
-  if (PERIOD_SCOPED_TYPES.has(type)) return `${formatShort(range.value.from)} – ${formatShort(range.value.to)}`
+  if (PERIOD_SCOPED_TYPES.has(type)) return `${formatShortDate(range.value.from)} – ${formatShortDate(range.value.to)}`
   return undefined
 }
 </script>

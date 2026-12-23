@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { fullNameOf, nameInitials } from '../../utils/people'
-import { formatEur, formatPercent } from '../../utils/billing'
+import { formatEur, formatPercent, percentDone } from '../../utils/billing'
 
 describe('A person\'s name from a row', () => {
   it('joins first name and surname, and leaves out what is missing', () => {
@@ -42,5 +42,14 @@ describe('Shares and whole euros', () => {
     expect(formatEur(127_449, { whole: true }).replace(/\s/g, ' ')).toBe('1274 €')
     expect(formatEur(127_450, { whole: true }).replace(/\s/g, ' ')).toBe('1275 €')
     expect(formatEur(127_449).replace(/\s/g, ' ')).toBe('1274,49 €')
+  })
+})
+
+describe('How far along something is', () => {
+  it('is a whole number from 0 to 100, and 0 with nothing to do', () => {
+    expect(percentDone(1, 3)).toBe(33)
+    expect(percentDone(3, 3)).toBe(100)
+    expect(percentDone(5, 3)).toBe(100)
+    expect(percentDone(0, 0)).toBe(0)
   })
 })

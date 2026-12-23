@@ -125,6 +125,15 @@ export function formatPercent(part: number | null | undefined, whole = 100): str
   return `${Math.round((part / whole) * 100)}%`
 }
 
+/**
+ * How far along something is, 0 to 100, for the width of a bar and the figure
+ * beside it: a whole number, never past 100, 0 while there is nothing to do.
+ * formatPercent writes a share as text; this is the number.
+ */
+export function percentDone(done: number, total: number): number {
+  return total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0
+}
+
 /** formatEur for a figure already in euros rather than cents. */
 export function formatEurFromAmount(euros: number): string {
   return formatEur(Math.round(euros * 100))
@@ -139,9 +148,18 @@ export function formatEurFromAmount(euros: number): string {
 export type DateLanguage = UiLanguage
 const dateLocale = (lang: DateLanguage) => uiLocaleTag(lang)
 
+// A plain day, "2026-12-23" -- a birthday, a due date, the end of an
+// absence -- is that day wherever it is read. new Date() takes it as midnight
+// UTC, which west of Greenwich is still the day before: in a clinic in New York
+// every date of birth read one day early. Noon here is the same day everywhere.
+function readDate(iso: string | Date): Date {
+  if (typeof iso !== 'string') return iso
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00` : iso)
+}
+
 /** "21 de octubre de 2026" / "21 October 2026". */
 export function formatLongDate(iso: string | Date, lang: DateLanguage = 'es'): string {
-  const date = typeof iso === 'string' ? new Date(iso) : iso
+  const date = readDate(iso)
   return date.toLocaleDateString(dateLocale(lang), { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
@@ -160,13 +178,13 @@ export function formatRelativeDays(iso: string | Date, language: DateLanguage, n
 
 /** "28 oct 2026" / "28 Oct 2026" -- a row date that may be from another year (a ledger, a list of facturas). */
 export function formatShortDateYear(iso: string | Date, lang: DateLanguage = 'es'): string {
-  const date = typeof iso === 'string' ? new Date(iso) : iso
+  const date = readDate(iso)
   return date.toLocaleDateString(dateLocale(lang), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 /** "13 sept" / "13 Sept" -- the compact form a date block or a row uses. */
 export function formatShortDate(iso: string | Date, lang: DateLanguage = 'es'): string {
-  const date = typeof iso === 'string' ? new Date(iso) : iso
+  const date = readDate(iso)
   return date.toLocaleDateString(dateLocale(lang), { day: 'numeric', month: 'short' })
 }
 
@@ -196,19 +214,19 @@ export function formatDateTime(iso: string | Date, lang: DateLanguage = 'es'): s
 
 /** "mié 23 sept" / "Wed 23 Sept" -- a day as the calendar names it in a header or a panel. */
 export function formatWeekdayDate(iso: string | Date, lang: DateLanguage = 'es'): string {
-  const date = typeof iso === 'string' ? new Date(iso) : iso
+  const date = readDate(iso)
   return date.toLocaleDateString(dateLocale(lang), { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
 }
 
 /** "miércoles, 23 sept" / "Wednesday 23 Sept" -- the day view's title. */
 export function formatLongWeekdayDate(iso: string | Date, lang: DateLanguage = 'es'): string {
-  const date = typeof iso === 'string' ? new Date(iso) : iso
+  const date = readDate(iso)
   return date.toLocaleDateString(dateLocale(lang), { weekday: 'long', day: 'numeric', month: 'short' })
 }
 
 /** The day and the month, split, for a two-line date block. */
 export function dateBlock(iso: string | Date, lang: DateLanguage = 'es'): { day: string; month: string } {
-  const date = typeof iso === 'string' ? new Date(iso) : iso
+  const date = readDate(iso)
   return {
     day: date.toLocaleDateString(dateLocale(lang), { day: 'numeric' }),
     month: date.toLocaleDateString(dateLocale(lang), { month: 'short' }).replace('.', ''),

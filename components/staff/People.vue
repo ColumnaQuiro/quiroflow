@@ -27,6 +27,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'open-leave': [] }>()
 const t = useT()
+const { formatShortDate } = useDates()
 const { preference: lang } = useLang()
 const supabase = useSupabaseClient()
 
@@ -104,14 +105,12 @@ const pendingLeave = computed(() => absences.value.filter((a) => a.status === 'p
 const shiftOf = (m: Member, day: string) => shiftForDay(day, m, clinicHours.value, overrides.value.get(`${m.id}|${day}`))
 const awayOn = (m: Member, day: string) => absences.value.find((a) => a.team_member_id === m.id && a.status === 'approved' && !a.half_day && a.starts_on <= day && a.ends_on >= day) ?? null
 
-const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(uiLocaleTag(lang.value), { day: 'numeric', month: 'short', timeZone: 'UTC' })
-
 type Tone = 'ok' | 'away' | 'warn' | 'quiet'
 /** Where someone is today, in words, and how loudly to say it. */
 function todayOf(m: Member): { text: string; tone: Tone } {
   const away = awayOn(m, today.value)
   if (away) {
-    const until = isOpenEndedAbsence(away.ends_on) ? t('no return date', 'sin fecha de vuelta') : t(`back ${fmtDay(nextDate(away.ends_on))}`, `vuelve el ${fmtDay(nextDate(away.ends_on))}`)
+    const until = isOpenEndedAbsence(away.ends_on) ? t('no return date', 'sin fecha de vuelta') : t(`back ${formatShortDate(nextDate(away.ends_on))}`, `vuelve el ${formatShortDate(nextDate(away.ends_on))}`)
     return { text: `${absenceKindLabel(away.kind, t)} · ${until}`, tone: 'away' }
   }
   if (closed.value.has(today.value)) return { text: t('Clinic closed', 'Clínica cerrada'), tone: 'quiet' }
@@ -155,9 +154,9 @@ const hasAllowance = (m: Member) => (contractOf(m)?.employment_type ?? 'employee
 function contractEndOf(m: Member): { text: string; tone: Tone } | null {
   const c = contractOf(m)
   if (!c?.ends_on) return null
-  if (contractEnded(c, today.value)) return { text: t(`Ended ${fmtDay(c.ends_on)}`, `Terminó el ${fmtDay(c.ends_on)}`), tone: 'warn' }
+  if (contractEnded(c, today.value)) return { text: t(`Ended ${formatShortDate(c.ends_on)}`, `Terminó el ${formatShortDate(c.ends_on)}`), tone: 'warn' }
   const days = daysUntilEnd(c, today.value)!
-  const text = days === 0 ? t('Ends today', 'Termina hoy') : t(`Ends ${fmtDay(c.ends_on)}`, `Termina el ${fmtDay(c.ends_on)}`)
+  const text = days === 0 ? t('Ends today', 'Termina hoy') : t(`Ends ${formatShortDate(c.ends_on)}`, `Termina el ${formatShortDate(c.ends_on)}`)
   return { text, tone: days <= CONTRACT_ENDING_SOON_DAYS ? 'away' : 'quiet' }
 }
 const roleOf = (m: Member) => (m.role === 'owner' ? t('Owner', 'Propietario') : m.is_practitioner ? t('Practitioner', 'Profesional') : m.role === 'front_desk' ? t('Front desk', 'Recepción') : t('Team', 'Equipo'))
@@ -300,7 +299,7 @@ const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-i
       <ul class="flex flex-wrap gap-x-4 gap-y-1">
         <li v-for="g in gone" :key="g.id" class="text-[13px]">
           <NuxtLink :to="`/personal/${g.id}`" class="font-normal text-brand-text hover:underline" data-cy="staff-gone-link">{{ g.full_name }}</NuxtLink>
-          <span class="text-ink-muted"> · {{ t(`left ${fmtDay(clinicDateOf(new Date(g.deleted_at), timeZone))}`, `se fue el ${fmtDay(clinicDateOf(new Date(g.deleted_at), timeZone))}`) }}</span>
+          <span class="text-ink-muted"> · {{ t(`left ${formatShortDate(clinicDateOf(new Date(g.deleted_at), timeZone))}`, `se fue el ${formatShortDate(clinicDateOf(new Date(g.deleted_at), timeZone))}`) }}</span>
         </li>
       </ul>
     </section>

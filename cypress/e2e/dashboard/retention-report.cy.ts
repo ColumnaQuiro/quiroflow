@@ -76,7 +76,7 @@ describe('Retention report', () => {
           cy.get('[data-cy=retention-plans-bulk]').should('contain.text', '2 selected').and('contain.text', '1 without a phone, skipped')
           cy.get('[data-cy=retention-plans-whatsapp]').should('contain.text', 'WhatsApp 1').click()
           // The same bulk send as Recalls, for the one with a phone.
-          cy.contains('h3', 'Send WhatsApp to').should('contain.text', '1 patient')
+          cy.contains('[role=dialog] h2', 'Send WhatsApp to').should('contain.text', '1 patient')
         })
       })
     })

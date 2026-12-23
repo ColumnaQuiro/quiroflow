@@ -37,8 +37,10 @@ const MIGRATED = [
   'components/billing/NewReceiptDialog.vue',
   'components/calendar',
   'components/patients',
-  'components/settings/SidePanel.vue',
+  'components/settings',
+  'components/subscription',
   'pages/calendar.vue',
+  'pages/settings',
 ]
 
 const OVERLAY = /\bfixed\s+inset-0\b/

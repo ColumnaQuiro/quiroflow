@@ -130,15 +130,25 @@ function toggleAll() {
 const keeping = ref<string[] | null>(null)
 const keepYears = ref(2)
 const keepReason = ref('')
+const keepSaving = ref(false)
 async function keep() {
-  if (!keeping.value || !keepReason.value.trim()) return
+  if (!keeping.value || !keepReason.value.trim() || keepSaving.value) return
   // N years from today at the clinic; 29 Feb rolls over to 1 Mar, as it did.
   const [y, m, d] = today.value.split('-').map(Number)
   const until = new Date(Date.UTC(y! + keepYears.value, m! - 1, d!)).toISOString().slice(0, 10)
-  for (const id of keeping.value) {
+  keepSaving.value = true
+  const ids = [...keeping.value]
+  for (const [i, id] of ids.entries()) {
     const { error } = await supabase.rpc('keep_patient_record', { p_patient_id: id, p_until: until, p_reason: keepReason.value.trim() })
-    if (error) return showToast(error.message, 'error')
+    if (error) {
+      // The ones before it are kept: the form stays for the rest, and the lists say so.
+      keeping.value = ids.slice(i)
+      keepSaving.value = false
+      showToast(error.message, 'error')
+      return load()
+    }
   }
+  keepSaving.value = false
   keeping.value = null
   keepReason.value = ''
   selected.value = []
@@ -200,11 +210,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
 const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
 const ghostBtn = 'inline-flex h-[34px] items-center rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11'
 
-// Modal dialogs on this screen: focus stays inside while open, Escape closes,
-// focus returns to what opened it (useFocusTrap, following each v-if).
-const keepTitleId = useId()
-const keepPanel = ref<HTMLElement | null>(null)
-useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
+const keepFormId = useId()
 </script>
 
 <template>
@@ -343,9 +349,16 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
     </div>
     <SettingsSaveState :state="saveState" />
 
-    <div v-if="keeping" class="fixed inset-0 z-30 flex items-center justify-center bg-scrim/40 p-4">
-      <form ref="keepPanel" role="dialog" aria-modal="true" :aria-labelledby="keepTitleId" class="flex w-full max-w-[440px] flex-col gap-3 rounded-card bg-surface p-5 shadow-popover" data-cy="retention-keep-form" @submit.prevent="keep">
-        <h2 :id="keepTitleId" class="text-[17px] font-semibold text-ink-900">{{ keeping.length === 1 ? t('Keep it longer', 'Conservarla más tiempo') : t(`Keep ${keeping.length} longer`, `Conservar ${keeping.length} más tiempo`) }}</h2>
+    <UiModal
+      v-if="keeping"
+      :title="keeping.length === 1 ? t('Keep it longer', 'Conservarla más tiempo') : t(`Keep ${keeping.length} longer`, `Conservar ${keeping.length} más tiempo`)"
+      size="sm"
+      cy="retention-keep-form"
+      :busy="keepSaving"
+      :keep-on-backdrop="!!keepReason.trim()"
+      @close="keeping = null"
+    >
+      <form :id="keepFormId" class="flex flex-col gap-3" @submit.prevent="keep">
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('For', 'Durante') }}
           <select v-model.number="keepYears" :class="inputClass">
@@ -356,12 +369,12 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
           {{ t('Why', 'Motivo') }}
           <input v-model="keepReason" type="text" :placeholder="t('e.g. treatment likely to resume', 'p. ej. tratamiento previsible')" :class="inputClass" data-cy="retention-keep-reason" />
         </label>
-        <div class="flex justify-end gap-2">
-          <UiBtn type="button" @click="keeping = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-          <UiBtn type="submit" variant="primary" :disabled="!keepReason.trim()" data-cy="retention-keep-save">{{ t('Keep', 'Conservar') }}</UiBtn>
-        </div>
       </form>
-    </div>
+      <template #footer>
+        <UiBtn :disabled="keepSaving" @click="keeping = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+        <UiBtn type="submit" :form="keepFormId" variant="primary" :disabled="!keepReason.trim()" :loading="keepSaving" data-cy="retention-keep-save">{{ t('Keep', 'Conservar') }}</UiBtn>
+      </template>
+    </UiModal>
 
     <UiConfirmDialog
       v-if="anonymizing"

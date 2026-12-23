@@ -110,6 +110,8 @@ const endsLabel = computed(() => new Date(`${endsOn.value}T12:00:00`).toLocaleDa
 
 // --- send -------------------------------------------------------------------------
 const busy = ref(false)
+// Something typed: a click outside no longer closes it (Escape and the cross still do).
+const dirty = computed(() => !!(title.value || body.value || imagePath.value))
 async function pushNow(pTitle: string, pBody: string) {
   return authedFetch<{ recipients: number }>('/api/patient-push/send', { method: 'POST', body: { title: pTitle, body: pBody } })
 }
@@ -161,7 +163,7 @@ const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-i
 </script>
 
 <template>
-  <SettingsAppDialog :title="t('Send a notice', 'Enviar un aviso')" :width="kind === 'banner' ? 880 : 620" @close="emit('close')">
+  <UiModal :title="t('Send a notice', 'Enviar un aviso')" :size="kind === 'banner' ? 'xl' : 'lg'" :busy="busy" :keep-on-backdrop="dirty" @close="emit('close')">
     <div class="flex flex-col gap-4" data-cy="app-notice-dialog">
       <div :class="seg" role="group" :aria-label="t('Kind of notice', 'Tipo de aviso')" class="self-start">
         <button type="button" :class="segBtn(kind === 'push')" :aria-pressed="kind === 'push'" data-cy="app-notice-kind-push" @click="kind = 'push'">{{ t('Notification', 'Notificación') }}</button>
@@ -293,18 +295,18 @@ const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-i
       </div>
     </div>
 
-    <template #note>
-      <template v-if="kind === 'push'">{{ t('It reaches them at once and cannot be taken back.', 'Les llega al momento y no se puede retirar.') }}</template>
-      <template v-else>{{ t(`Shows when the app opens until ${endsLabel}. It can be removed sooner from Notices.`, `Sale al abrir la app hasta el ${endsLabel}. Se puede quitar antes desde Avisos.`) }}</template>
-    </template>
     <template #footer>
-      <UiBtn @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-      <UiBtn variant="primary" :disabled="!ready || busy" data-cy="app-notice-send" @click="send">
+      <p class="mr-auto min-w-[200px] flex-1 text-[13px] leading-snug text-ink-500">
+        <template v-if="kind === 'push'">{{ t('It reaches them at once and cannot be taken back.', 'Les llega al momento y no se puede retirar.') }}</template>
+        <template v-else>{{ t(`Shows when the app opens until ${endsLabel}. It can be removed sooner from Notices.`, `Sale al abrir la app hasta el ${endsLabel}. Se puede quitar antes desde Avisos.`) }}</template>
+      </p>
+      <UiBtn :disabled="busy" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn variant="primary" :disabled="!ready" :loading="busy" data-cy="app-notice-send" @click="send">
         <template v-if="busy">{{ t('Sending…', 'Enviando…') }}</template>
         <template v-else-if="kind === 'banner'">{{ t('Publish banner', 'Publicar banner') }}</template>
         <template v-else-if="reach === null">{{ t('Send to everyone', 'Enviar a todos') }}</template>
         <template v-else>{{ t(`Send to ${reach} patients`, `Enviar a ${reach} pacientes`) }}</template>
       </UiBtn>
     </template>
-  </SettingsAppDialog>
+  </UiModal>
 </template>

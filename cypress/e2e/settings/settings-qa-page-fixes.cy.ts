@@ -70,7 +70,7 @@ describe('Settings QA: page fixes', () => {
       cy.get('[data-cy=app-notice-title]').type('Cerrado el viernes')
       cy.get('[data-cy=app-notice-body]').type('Por festivo local.')
       cy.get('[data-cy=app-notice-send]').should('contain', 'Send to').and('not.be.disabled')
-      cy.get('[data-cy=app-dialog-close]').click()
+      cy.get('[data-cy=modal-close]').click()
       cy.get('[data-cy=app-notice-dialog]').should('not.exist')
       cy.get('@send.all').should('have.length', 0)
     })

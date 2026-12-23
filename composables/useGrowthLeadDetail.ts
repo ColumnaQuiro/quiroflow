@@ -74,6 +74,10 @@ export function useGrowthLeadDetail() {
   const t = useT()
   const { preference } = useLang()
   const { showToast } = useToast()
+  // Which read the drawer is waiting for. Closing it, or opening another lead,
+  // moves this on, so an answer that arrives late is dropped: it used to open
+  // the drawer again, or put the first lead's record under the second click.
+  let request = 0
 
   // The API's English words around the figures, in the reader's language
   // (utils/growthLeadWords.ts). Older responses without the raw fields keep
@@ -102,6 +106,7 @@ export function useGrowthLeadDetail() {
   }
 
   async function loadLead(id: string) {
+    const mine = ++request
     loading.value = true
     error.value = null
     // Cleared rather than left in place: the drawer opens immediately, and
@@ -109,14 +114,16 @@ export function useGrowthLeadDetail() {
     // few hundred milliseconds is worse than showing a spinner.
     lead.value = null
     try {
-      lead.value = worded(await useStaffFetch<GrowthLeadDetail>(`/api/growth/leads/${id}`))
+      const raw = await useStaffFetch<GrowthLeadDetail>(`/api/growth/leads/${id}`)
+      if (mine === request) lead.value = worded(raw)
     } catch (e) {
+      if (mine !== request) return
       error.value = e instanceof Error ? e.message : 'Could not load that lead'
       // Said on screen: the drawer closes when this fails, and nothing else
       // read `error`, so a lead that would not open simply did nothing.
       showToast(t('Could not open that lead. Try again.', 'No se ha podido abrir ese lead. Inténtalo de nuevo.'), 'error')
     } finally {
-      loading.value = false
+      if (mine === request) loading.value = false
     }
   }
 
@@ -124,14 +131,18 @@ export function useGrowthLeadDetail() {
   // drawer the way opening a different lead has to.
   async function refreshLead() {
     if (!lead.value) return
+    const mine = ++request
     try {
-      lead.value = worded(await useStaffFetch<GrowthLeadDetail>(`/api/growth/leads/${lead.value.id}`))
+      const raw = await useStaffFetch<GrowthLeadDetail>(`/api/growth/leads/${lead.value.id}`)
+      if (mine === request) lead.value = worded(raw)
     } catch {
       // The drawer keeps what it showed; the board reload says the rest.
     }
   }
 
   function close() {
+    request++
+    loading.value = false
     lead.value = null
     error.value = null
   }

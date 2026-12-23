@@ -300,7 +300,7 @@ async function openSave() {
 
 <template>
   <Teleport to="body">
-    <div ref="panel" role="dialog" aria-modal="true" :aria-label="t('Email editor', 'Editor de email')" class="fixed inset-0 z-50 flex flex-col bg-surface-page" data-test="email-builder">
+    <div ref="panel" role="dialog" aria-modal="true" :aria-label="t('Email editor', 'Editor de email')" class="fixed inset-0 z-50 flex flex-col bg-surface-page" data-test="email-builder"> <!-- ui-primitives-ok: a full-screen editor, with its own bar -->
       <header class="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-line bg-surface px-4 py-2.5">
         <UiBtn data-test="email-builder-back" @click="emit('close')"><UiChevron dir="left" />{{ t('Back to the flow', 'Volver al flujo') }}</UiBtn>
         <span class="min-w-0 truncate text-[12.5px] text-ink-muted">{{ b.draft.value.rule.name }} <span class="text-ink-faint3" aria-hidden="true">/</span> <strong class="text-[14px] font-semibold text-ink-900">{{ config.subject || t('Email', 'Email') }}</strong><span v-if="field" class="ml-1.5 text-ink-muted" data-test="email-builder-fallback">· {{ t('if it cannot go by WhatsApp', 'si no se puede por WhatsApp') }}</span></span>

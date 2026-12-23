@@ -102,11 +102,6 @@ const summary = computed(() => {
   return t(`${from}–${to} of ${d.total} · Opening a record is logged in the access log`, `${from}–${to} de ${d.total} · Abrir una ficha queda en el registro de accesos`)
 })
 
-const panel = ref<HTMLElement | null>(null)
-useFocusTrap(panel, () => emit('close'))
-const searchInput = ref<HTMLInputElement | null>(null)
-onMounted(() => nextTick(() => searchInput.value?.focus()))
-
 const headers = computed(() => [
   t('Patient', 'Paciente'),
   t('Reaches them by', 'Le llegará por'),
@@ -136,42 +131,27 @@ function marketingLabel(row: AudiencePatientRow) {
   if (!row.marketing.length) return t('No', 'No')
   return row.marketing.map((c) => (c === 'whatsapp' ? 'WhatsApp' : c === 'email' ? 'Email' : c)).join(' · ')
 }
-const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 p-2 sm:items-center sm:p-6" v-backdrop-close="() => emit('close')">
-    <div
-      ref="panel"
-      role="dialog"
-      aria-modal="true"
-      :aria-labelledby="titleId"
-      data-test="audience-table"
-      class="flex max-h-full w-full max-w-[1140px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-popover sm:h-[800px]"
-    >
-      <div class="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
-        <div class="flex min-w-0 flex-col gap-1">
-          <h2 :id="titleId" class="text-[18px] font-semibold text-ink-900">{{ title ?? t('Patients in this automation', 'Pacientes de esta automatización') }}</h2>
-          <p class="text-[12.5px] text-ink-muted">
-            <strong class="tabular-nums text-ink-900" data-test="audience-table-count">{{ data ? data.counts.receive : '…' }}</strong>
-            {{ t('will receive it today · worked out from the conditions, right now', 'lo recibirán hoy · calculado con las condiciones, ahora mismo') }}
-          </p>
-        </div>
-        <div class="flex shrink-0 items-center gap-2">
-          <ExportTrialTip v-if="canExport" />
-          <UiBtn v-if="canExport" size="sm" :disabled="exportsBlocked" data-test="audience-table-export" @click="emit('export')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>
-            {{ t('Export', 'Exportar') }}
-          </UiBtn>
-          <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Close', 'Cerrar')" data-test="audience-table-close" @click="emit('close')"><UiCloseIcon /></button>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2.5 px-5 pb-3.5">
+  <UiModal :title="title ?? t('Patients in this automation', 'Pacientes de esta automatización')" size="xxl" flush data-test="audience-table" class="sm:h-[800px]" @close="emit('close')">
+    <template #header-actions>
+      <ExportTrialTip v-if="canExport" />
+      <UiBtn v-if="canExport" size="sm" :disabled="exportsBlocked" data-test="audience-table-export" @click="emit('export')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>
+        {{ t('Export', 'Exportar') }}
+      </UiBtn>
+    </template>
+    <div class="flex h-full flex-col">
+      <p class="px-6 pb-3 text-[12.5px] text-ink-muted">
+        <strong class="tabular-nums text-ink-900" data-test="audience-table-count">{{ data ? data.counts.receive : '…' }}</strong>
+        {{ t('will receive it today · worked out from the conditions, right now', 'lo recibirán hoy · calculado con las condiciones, ahora mismo') }}
+      </p>
+      <div class="flex flex-wrap items-center gap-2.5 px-6 pb-3.5">
         <label class="flex h-9 w-full items-center gap-2 rounded-ctl border border-line-control bg-surface px-3 sm:w-[280px] touch:h-11">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-muted" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input
-            ref="searchInput"
+            data-autofocus
             v-model="q"
             type="search"
             autocomplete="off"
@@ -203,11 +183,11 @@ const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
       </div>
 
       <div class="min-h-0 flex-1 overflow-auto border-t border-line" :aria-busy="loading">
-        <p v-if="failed" class="px-5 py-6 text-[13px] text-danger-text" data-test="audience-table-error">
+        <p v-if="failed" class="px-6 py-6 text-[13px] text-danger-text" data-test="audience-table-error">
           {{ t('The list could not be loaded. Try again in a moment.', 'No se ha podido cargar la lista. Vuelve a intentarlo en un momento.') }}
           <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Retry', 'Reintentar') }}</button>
         </p>
-        <table v-else class="w-full border-collapse text-[13px]">
+        <table v-else class="w-full border-collapse text-[13px] [&_td:first-child]:pl-6 [&_th:first-child]:pl-6">
           <thead>
             <tr class="bg-surface-subtle text-left">
               <th v-for="h in headers" :key="h" scope="col" class="whitespace-nowrap border-b border-line px-3 py-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ h }}</th>
@@ -225,16 +205,17 @@ const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
               <td class="whitespace-nowrap px-3 py-2.5 text-ink-muted" data-test="audience-row-reason">{{ say(REASONS[row.reason]) }}</td>
             </tr>
             <tr v-if="data && !data.rows.length && !loading">
-              <td colspan="8" class="px-5 py-8 text-center text-[13px] text-ink-muted">{{ q.trim() ? t('Nobody here matches the search.', 'Nadie de aquí coincide con la búsqueda.') : t('Nobody in this tab.', 'Nadie en esta pestaña.') }}</td>
+              <td colspan="8" class="px-6 py-8 text-center text-[13px] text-ink-muted">{{ q.trim() ? t('Nobody here matches the search.', 'Nadie de aquí coincide con la búsqueda.') : t('Nobody in this tab.', 'Nadie en esta pestaña.') }}</td>
             </tr>
           </tbody>
         </table>
-        <p v-if="data && data.hidden > 0" class="px-5 py-3 text-[12px] text-ink-muted" data-test="audience-table-hidden">
+        <p v-if="data && data.hidden > 0" class="px-6 py-3 text-[12px] text-ink-muted" data-test="audience-table-hidden">
           {{ t(`${data.hidden} more are counted but not shown: your role does not let you see their records.`, `${data.hidden} más cuentan pero no se muestran: tu rol no te deja ver sus fichas.`) }}
         </p>
       </div>
-
-      <UiPaginationFooter :page="page" :visible-pages="visiblePages" :has-prev="page > 1" :has-next="page < pages" :summary="summary" @go-to-page="goToPage" />
     </div>
-  </div>
+    <template #footer>
+      <UiPaginationFooter class="w-full" :page="page" :visible-pages="visiblePages" :has-prev="page > 1" :has-next="page < pages" :summary="summary" @go-to-page="goToPage" />
+    </template>
+  </UiModal>
 </template>

@@ -242,6 +242,35 @@ describe('Growth leads pipeline', () => {
     cy.get('[role="dialog"]').should('not.exist')
   })
 
+  it('does not open again a lead that was closed while it was still loading', () => {
+    cy.task('db:createLead', { accountId: account.accountId, fullName: 'Lenta Prueba', stage: 'new', channel: 'phone' })
+    cy.intercept('GET', /\/api\/growth\/leads\/[0-9a-f-]{36}$/, (req) => req.on('response', (res) => res.setDelay(1500))).as('lead')
+
+    cy.visit('/growth/leads?growth=1')
+    cy.contains('button', 'Lenta Prueba').click()
+    cy.get('[data-test="lead-drawer-loading"]').should('be.visible')
+    cy.get('[data-test="lead-drawer"] [data-cy="side-panel-close"]').click()
+    cy.get('[data-test="lead-drawer"]').should('not.exist')
+
+    // The answer lands after the close, and nothing comes back on screen.
+    cy.wait('@lead')
+    cy.wait(300)
+    cy.get('[data-test="lead-drawer"]').should('not.exist')
+  })
+
+  it('keeps a lead half typed when the click lands outside, and closes an empty one', () => {
+    cy.task('db:createLead', { accountId: account.accountId, fullName: 'Otra Prueba', stage: 'new', channel: 'phone' })
+    cy.visit('/growth/leads?growth=1')
+    cy.contains('button', 'Otra Prueba').should('be.visible')
+
+    cy.get('[data-test="leads-add"]').filter(':visible').click()
+    cy.get('[data-test="add-lead-name"]').should('be.focused').type('Sin Terminar')
+    cy.get('[data-test="add-lead-dialog"]').parent().click('topLeft')
+    cy.get('[data-test="add-lead-name"]').should('have.value', 'Sin Terminar').clear()
+    cy.get('[data-test="add-lead-dialog"]').parent().click('topLeft')
+    cy.get('[data-test="add-lead-dialog"]').should('not.exist')
+  })
+
   it('leaves the attribution rail out when nothing has been attributed', () => {
     cy.task('db:createLead', { accountId: account.accountId, fullName: 'Unattributed Walk In', stage: 'new', channel: 'walk_in' })
 

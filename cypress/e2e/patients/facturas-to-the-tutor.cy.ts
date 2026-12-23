@@ -25,7 +25,7 @@ describe('Facturas in the tutor’s name', () => {
           cy.visit(`/patients/${child.id}`)
           cy.contains('button', 'Edit all details').click()
           cy.get('[data-cy=patient-bill-to-tutor]').check({ scrollBehavior: 'center' })
-          cy.contains('button', 'Save').click({ scrollBehavior: 'center' })
+          cy.get('[data-cy=patient-details-save]').click()
           cy.contains('Patient saved').should('be.visible')
           cy.task<any[]>('db:selectRows', { table: 'patients', columns: 'bill_to_tutor', match: { id: child.id } }).its('0.bill_to_tutor').should('eq', true)
 

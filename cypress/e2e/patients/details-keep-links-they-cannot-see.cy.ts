@@ -36,8 +36,8 @@ describe('Saving patient details', { scrollBehavior: 'center' }, () => {
               cy.login(email, 'Test1234!')
               cy.visit(`/patients/${minor.id}`)
               cy.contains('button', 'Edit all details', { timeout: 15000 }).click()
-              cy.contains('label', 'Occupation').parent().find('input').clear().type('Estudiante')
-              cy.contains('button', /^Save$/).click()
+              cy.contains('[data-cy=patient-details] label', 'Occupation').parent().find('input').clear().type('Estudiante')
+              cy.get('[data-cy=patient-details-save]').click()
               cy.contains('Patient saved').should('be.visible')
 
               cy.task<{ tutor_patient_id: string | null; referred_by_patient_id: string | null }>('db:patientMergeFields', { patientId: minor.id }).then((row) => {
@@ -72,7 +72,7 @@ describe('Saving patient details', { scrollBehavior: 'center' }, () => {
           cy.contains('button', 'Edit all details', { timeout: 15000 }).click()
           cy.get('[data-cy=tutor-remove]').scrollIntoView().should('be.visible').click()
           cy.wait(2000)
-          cy.contains('button', /^Save$/).click()
+          cy.get('[data-cy=patient-details-save]').click()
           cy.contains('Patient saved').should('be.visible')
 
           cy.task<{ tutor_patient_id: string | null }>('db:patientMergeFields', { patientId: minor.id }).its('tutor_patient_id').should('eq', null)

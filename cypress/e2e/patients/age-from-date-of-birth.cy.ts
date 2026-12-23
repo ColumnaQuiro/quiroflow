@@ -12,11 +12,11 @@ describe('Age from the date of birth', () => {
         cy.visit(`/patients/${patient.id}`)
         cy.contains('button', 'Edit all details').click()
 
-        cy.get('input[type=date]').first().type(bornYearsAgo(15), { scrollBehavior: 'center' })
+        cy.get('[data-cy=patient-details] input[type=date]').type(bornYearsAgo(15), { scrollBehavior: 'center' })
         cy.get('[data-cy=patient-age]').should('have.text', '15 years old')
         cy.get('[data-cy=patient-age-minor-hint]').should('contain', '15 years old').contains('button', 'Mark as under age').click({ scrollBehavior: 'center' })
         cy.get('[data-cy=patient-age-minor-hint]').should('not.exist')
-        cy.contains('button', 'Save').click({ scrollBehavior: 'center' })
+        cy.get('[data-cy=patient-details-save]').click()
         cy.contains('Patient saved').should('be.visible')
 
         cy.task<any[]>('db:selectRows', { table: 'patients', columns: 'date_of_birth, is_minor', match: { id: patient.id } })

@@ -77,7 +77,7 @@ describe('Deleting a patient', () => {
         cy.contains('Delete Nuria Nueva?').should('be.visible')
         // Armed only by the full name -- the old confirm() took any keypress.
         cy.contains('button', 'Delete permanently').should('be.disabled')
-        cy.get('input[type="text"]').last().type('Nuria Nueva')
+        cy.get('[data-cy=delete-patient-name]').type('Nuria Nueva')
         cy.contains('button', 'Delete permanently').should('not.be.disabled').click()
 
         cy.location('pathname', { timeout: 15000 }).should('eq', '/patients')
@@ -100,7 +100,7 @@ describe('Deleting a patient', () => {
           cy.visit(`/patients/${patient.id}`)
           cy.get('button[aria-label="More actions"]').click()
           cy.contains('button', 'Delete patient').click()
-          cy.get('input[type="text"]').last().type('Olga Olvidada')
+          cy.get('[data-cy=delete-patient-name]').type('Olga Olvidada')
           cy.intercept('DELETE', `/api/patients/${patient.id}`).as('deletePatient')
           cy.contains('button', 'Delete permanently').should('not.be.disabled').click()
 

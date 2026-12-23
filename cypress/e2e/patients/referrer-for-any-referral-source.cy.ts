@@ -20,7 +20,7 @@ describe('Referred by, for any referral source', () => {
           cy.get('[data-cy=referral-source-select]').select('Referral')
           cy.get('[data-cy=referred-by-search]').should('be.visible').type('Quien')
           cy.get('[data-cy=referred-by-picker]').contains('button', 'Quien Recomienda').click()
-          cy.contains('button', /^Save$/).click()
+          cy.get('[data-cy=patient-details-save]').click()
           cy.contains('Patient saved').should('be.visible')
 
           cy.task<{ referred_by_patient_id: string | null }>('db:patientMergeFields', { patientId: patient.id }).its('referred_by_patient_id').should('eq', referrer.id)
@@ -53,7 +53,7 @@ describe('Referred by, for any referral source', () => {
         cy.get('[data-cy=add-referred-by-search]').should('be.visible').type('Quien')
         cy.get('[data-cy=add-referred-by-picker]').contains('button', 'Quien Recomienda').click()
         cy.get('[data-cy=add-referred-by-name]').should('have.text', 'Quien Recomienda')
-        cy.contains('button', 'Add patient').click()
+        cy.get('[data-cy=add-patient-save]').click()
 
         cy.location('pathname', { timeout: 15000 }).should('match', /^\/patients\/[0-9a-f-]+$/)
         cy.location('pathname').then((path) => {

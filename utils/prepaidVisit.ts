@@ -24,21 +24,25 @@ export const NOT_REFUNDABLE_METHODS = ['credit', 'write_off']
 export interface PrepaidVisitMoney {
   cents: number
   stripeCents: number
+  /** A read failed: the zeros mean "not known", not "nothing paid". */
+  failed?: boolean
 }
 
 export async function prepaidVisitMoney(supabase: any, appointmentId: string): Promise<PrepaidVisitMoney> {
   const none = { cents: 0, stripeCents: 0 }
-  const [{ data: invoices }, { data: visit }] = await Promise.all([
+  const [{ data: invoices, error: invoicesError }, { data: visit, error: visitError }] = await Promise.all([
     supabase.from('invoices').select('id, status, is_refund').eq('appointment_id', appointmentId),
     supabase.from('appointments').select('starts_at').eq('id', appointmentId).maybeSingle(),
   ])
+  if (invoicesError || visitError) return { ...none, failed: true }
   const startsAt = (visit as { starts_at: string } | null)?.starts_at ? new Date((visit as { starts_at: string }).starts_at).getTime() : null
   const ids = ((invoices ?? []) as { id: string; status: string; is_refund: boolean | null }[]).filter((i) => i.status !== 'void' && !i.is_refund).map((i) => i.id)
   if (ids.length === 0) return none
-  const [{ data: payments }, { data: refunds }] = await Promise.all([
+  const [{ data: payments, error: paymentsError }, { data: refunds, error: refundsError }] = await Promise.all([
     supabase.from('payments').select('amount_cents, method, paid_at, stripe_payment_intent_id, gocardless_payment_id').in('invoice_id', ids),
     supabase.from('invoices').select('total_cents').eq('is_refund', true).in('refunds_invoice_id', ids),
   ])
+  if (paymentsError || refundsError) return { ...none, failed: true }
   const rows = ((payments ?? []) as { amount_cents: number; method: string; paid_at: string; stripe_payment_intent_id: string | null; gocardless_payment_id: string | null }[]).filter(
     (p) =>
       p.amount_cents > 0 &&

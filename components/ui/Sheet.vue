@@ -19,9 +19,11 @@ const props = withDefaults(
     scrim?: 'light' | 'normal'
     dismissible?: boolean
     busy?: boolean
+    /** A click on the backdrop does nothing: a form with something typed in it. Escape and the cross still ask. */
+    keepOnBackdrop?: boolean
     cy?: string
   }>(),
-  { width: 'md', scrim: 'light', dismissible: true, busy: false, cy: undefined },
+  { width: 'md', scrim: 'light', dismissible: true, busy: false, keepOnBackdrop: false, cy: undefined },
 )
 // Attributes (data-cy, data-test, class) land on the panel, not on the
 // Teleport, which cannot carry them.
@@ -37,13 +39,16 @@ const canClose = computed(() => props.dismissible && !props.busy)
 function close() {
   if (canClose.value) emit('close')
 }
+function onBackdrop() {
+  if (!props.keepOnBackdrop) close()
+}
 useFocusTrap(panel, close)
 useOverlayScrollLock()
 </script>
 
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 z-50" :class="props.scrim === 'light' ? 'bg-scrim/10' : 'bg-scrim/40'" v-backdrop-close="close">
+    <div class="fixed inset-0 z-50" :class="props.scrim === 'light' ? 'bg-scrim/10' : 'bg-scrim/40'" v-backdrop-close="onBackdrop">
       <Transition appear enter-from-class="translate-x-4 opacity-0" enter-active-class="transition duration-150 ease-out">
         <aside
           ref="panel"

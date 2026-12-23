@@ -114,15 +114,26 @@ function closeQr() {
   stopPolling()
 }
 
-// Modal dialogs on this screen: focus stays inside while open, Escape closes,
-// focus returns to what opened it (useFocusTrap, following each v-if).
-const qrTitleId = useId()
-const qrPanel = ref<HTMLElement | null>(null)
-useFocusTrap(qrPanel, closeQr, () => qrOpen.value)
+// The two-choice menu closes when anything else is pressed, or on Escape.
+const root = ref<HTMLElement | null>(null)
+function onPressOutside(event: PointerEvent) {
+  if (menuOpen.value && !root.value?.contains(event.target as Node)) menuOpen.value = false
+}
+function onMenuKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') menuOpen.value = false
+}
+onMounted(() => {
+  document.addEventListener('pointerdown', onPressOutside)
+  document.addEventListener('keydown', onMenuKey)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onPressOutside)
+  document.removeEventListener('keydown', onMenuKey)
+})
 </script>
 
 <template>
-  <div class="relative">
+  <div ref="root" class="relative">
     <button
       type="button"
       class="group relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-tint text-[14px] font-normal text-brand-text"
@@ -134,7 +145,7 @@ useFocusTrap(qrPanel, closeQr, () => qrOpen.value)
       <span v-if="uploading" class="absolute inset-0 flex items-center justify-center bg-scrim/40 text-[11px] text-white">…</span>
     </button>
 
-    <div v-if="menuOpen" class="absolute left-0 top-11 z-20 w-44 rounded-card border border-line bg-surface py-1 shadow-popover" v-backdrop-close="() => { menuOpen = false }">
+    <div v-if="menuOpen" class="absolute left-0 top-11 z-20 w-44 rounded-card border border-line bg-surface py-1 shadow-popover">
       <button type="button" class="block w-full px-3 py-1.5 text-left text-[12.5px] text-ink-700 hover:bg-surface-subtle" @click="pickFromComputer">
         {{ t('Upload from computer', 'Subir desde el ordenador') }}
       </button>
@@ -144,14 +155,13 @@ useFocusTrap(qrPanel, closeQr, () => qrOpen.value)
     </div>
     <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFileChosen" />
 
-    <div v-if="qrOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" v-backdrop-close="closeQr">
-      <div ref="qrPanel" role="dialog" aria-modal="true" :aria-labelledby="qrTitleId" class="max-h-full w-full overflow-y-auto max-w-xs rounded-card border border-line bg-surface p-6 text-center shadow-popover">
-        <p :id="qrTitleId" class="text-[13.5px] font-semibold text-ink-900">{{ t('Scan with your phone', 'Escanea con tu móvil') }}</p>
-        <p class="mt-1 text-[12px] text-ink-muted2">{{ t("Take a photo. It'll appear here by itself.", 'Haz una foto. Aparecerá aquí sola.') }}</p>
-        <img :src="qrDataUrl" class="mx-auto mt-4 h-[220px] w-[220px]" :alt="t('QR code', 'Código QR')" />
-        <UiBtn variant="secondary" class="mt-4 w-full justify-center" @click="closeQr">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-      </div>
-    </div>
+    <UiModal v-if="qrOpen" size="sm" :title="t('Scan with your phone', 'Escanea con tu móvil')" cy="photo-qr" @close="closeQr">
+      <p class="text-[13.5px] text-ink-muted">{{ t("Take a photo. It'll appear here by itself.", 'Haz una foto. Aparecerá aquí sola.') }}</p>
+      <img :src="qrDataUrl" class="mx-auto mt-4 h-[220px] w-[220px]" :alt="t('QR code', 'Código QR')" />
+      <template #footer>
+        <UiBtn @click="closeQr">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      </template>
+    </UiModal>
     <p v-if="error" class="absolute left-0 top-11 z-20 w-48 text-[11px] text-danger-text">{{ error }}</p>
   </div>
 </template>

@@ -7,7 +7,7 @@ import { pendingFormsLabel, type AppointmentStage } from '../../utils/appointmen
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import type { VisitBono } from '../../utils/visitPayment'
 import type { CalendarColor, CalendarSize } from '../../utils/calendarView'
-import { calendarBlockColors } from '../../utils/calendarPalette'
+import { calendarBlockPaint } from '../../utils/calendarBlockPaint'
 
 // One appointment on the grid, drawn the way the canvas's BlockAnatomy board
 // lays it out:
@@ -219,42 +219,18 @@ const ladder = computed(() =>
 )
 
 const week = computed(() => props.density === 'week')
-const typeColor = computed(() => props.view.typeColor || 'rgb(var(--color-brand))')
-// Every look below reads the type's colour from one variable: the tint, the
-// bar, and the faded versions of both on a finished visit and a no-show.
 // Done = processed (closed with its charge recorded, isProcessedVisit). A
 // visit completed with nothing charged is still the desk's to finish, so it
 // keeps the live tint, the same as a past visit never closed.
 const done = computed(() => props.view.stage === 'completed' && !!props.view.processed)
-// Intenso: a live visit filled with its type's colour, its text white or
-// near-black as that colour needs. Only a live one: a no-show and a cancelled
-// visit look the same in both, and a processed one is `doneSolid`.
-// A visit with no type colour keeps the tint.
-const solid = computed(() => {
-  if (props.color !== 'solid' || done.value || props.view.stage === 'noshow' || props.view.stage === 'cancelled') return null
-  return calendarBlockColors(props.view.typeColor)
-})
-// Intenso, processed: the type's colour stays, softened, under the struck name.
-// Someone who reads the day by colour counts what was done by type -- first
-// visits, reports -- and the grey every finished visit settled into left
-// nothing to count by (a clinic's request, 22 Dec 2026). Suave keeps the grey.
-const doneSolid = computed(() => props.color === 'solid' && done.value && !!calendarBlockColors(props.view.typeColor))
-const boxStyle = computed(() => {
-  if (props.view.stage === 'cancelled') return {}
-  if (solid.value) return { '--appt-type': typeColor.value, background: solid.value.fill, borderColor: solid.value.border, '--appt-on': solid.value.text, '--appt-on-muted': solid.value.textMuted }
-  return { '--appt-type': typeColor.value }
-})
-const boxClass = computed(() => {
-  if (props.view.stage === 'cancelled') return 'bg-surface-subtle border border-dashed border-line-control opacity-60'
-  if (props.view.stage === 'noshow') return 'appt-block-noshow'
-  if (doneSolid.value) return 'appt-block-done-solid'
-  if (done.value) return 'appt-block-done'
-  if (solid.value) return 'appt-block-solid'
-  return 'appt-block-live'
-})
+// How it is painted -- Suave or Intenso, live, done, no-show, cancelled:
+// utils/calendarBlockPaint, and the classes in the style block below.
+const paint = computed(() => calendarBlockPaint({ stage: props.view.stage, done: done.value, color: props.color, typeColor: props.view.typeColor }))
+const boxStyle = computed(() => paint.value.style)
+const boxClass = computed(() => paint.value.box)
 // The bar down the left edge, unless that edge already carries the
 // practitioner's colour (a block too narrow for their initial).
-const showBar = computed(() => props.view.stage !== 'cancelled' && !solid.value && (compactSize.value || (ladder.value.badge !== 'edge' && ladder.value.badge !== 'edge-top')))
+const showBar = computed(() => props.view.stage !== 'cancelled' && !paint.value.filled && (compactSize.value || (ladder.value.badge !== 'edge' && ladder.value.badge !== 'edge-top')))
 
 // The optional flags, in their fixed order (utils/calendarView CALENDAR_AVISOS).
 type NameFlag = 'forms' | 'noNext' | 'birthday'

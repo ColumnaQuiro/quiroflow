@@ -244,7 +244,11 @@ describe('Growth leads pipeline', () => {
 
   it('does not open again a lead that was closed while it was still loading', () => {
     cy.task('db:createLead', { accountId: account.accountId, fullName: 'Lenta Prueba', stage: 'new', channel: 'phone' })
-    cy.intercept('GET', /\/api\/growth\/leads\/[0-9a-f-]{36}$/, (req) => req.on('response', (res) => res.setDelay(1500))).as('lead')
+    cy.intercept('GET', /\/api\/growth\/leads\/[0-9a-f-]{36}$/, (req) => {
+      req.on('response', (res) => {
+        res.setDelay(1500)
+      })
+    }).as('lead')
 
     cy.visit('/growth/leads?growth=1')
     cy.contains('button', 'Lenta Prueba').click()

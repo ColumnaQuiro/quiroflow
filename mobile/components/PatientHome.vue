@@ -143,9 +143,6 @@ const homeReady = usePatientHomeReady()
 watchEffect(() => { homeReady.value = !apptLoading.value && !moneyLoading.value })
 onBeforeUnmount(() => { homeReady.value = false })
 
-function eur(cents: number) {
-  return formatMoney(cents)
-}
 </script>
 
 <template>
@@ -235,7 +232,7 @@ function eur(cents: number) {
       <!-- Something owed: said first, with the way to settle it -->
       <section v-if="features.bonos && !moneyLoading && amountDueCents > 0" class="mb-3 flex items-center gap-3 border-b border-line-divider py-3.5" data-cy="patient-home-owed">
         <div class="min-w-0 flex-1">
-          <p class="text-[15px] font-normal text-ink-900">{{ t(`You owe ${eur(amountDueCents)}`, `Tienes ${eur(amountDueCents)} pendientes`) }}</p>
+          <p class="text-[15px] font-normal text-ink-900">{{ t(`You owe ${formatMoney(amountDueCents)}`, `Tienes ${formatMoney(amountDueCents)} pendientes`) }}</p>
           <p v-if="!canPayOnline" class="mt-0.5 text-[13px] text-ink-muted">{{ t('You can pay it at the clinic.', 'Lo puedes pagar en la clínica.') }}</p>
           <p v-if="payError" role="alert" class="mt-0.5 text-[13px] text-danger-text">{{ payError }}</p>
         </div>
@@ -293,7 +290,7 @@ function eur(cents: number) {
           </NuxtLink>
           <NuxtLink v-else-if="creditLedgerCents > 0" to="/billing" class="block rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-home-credit">
             <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Credit', 'Saldo') }}</p>
-            <p class="qf-figure mt-1 text-[30px] text-ink-900">{{ eur(creditLedgerCents) }}</p>
+            <p class="qf-figure mt-1 text-[30px] text-ink-900">{{ formatMoney(creditLedgerCents) }}</p>
             <p class="text-[13px] text-ink-muted">{{ t('in your favour', 'a tu favor') }}</p>
           </NuxtLink>
           <NuxtLink v-else to="/visits" class="block rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-home-no-bono">

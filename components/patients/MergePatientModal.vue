@@ -55,8 +55,6 @@ const error = ref('')
 const mine = ref<Holdings | null>(null)
 const theirs = ref<Holdings | null>(null)
 
-const fullName = (p: { first_name: string; last_name: string | null }) => fullNameOf(p)
-
 const survivor = computed(() => (keep.value === 'current' ? props.patient : selected.value))
 const duplicate = computed(() => (keep.value === 'current' ? selected.value : props.patient))
 const survivorHoldings = computed(() => (keep.value === 'current' ? mine.value : theirs.value))
@@ -157,7 +155,6 @@ onMounted(async () => {
   mine.value = await holdingsFor(props.patient.id)
 })
 
-const money = (cents: number) => formatMoney(cents)
 </script>
 
 <template>
@@ -195,7 +192,7 @@ const money = (cents: number) => formatMoney(cents)
       <ul v-if="results.length && !selected" class="mt-2 divide-y divide-line rounded-card border border-line">
         <li v-for="r in results" :key="r.id">
           <button type="button" class="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-surface-sidebarHover" @click="choose(r)">
-            <span class="text-[13px] font-normal text-ink-900 pii">{{ fullName(r) }}</span>
+            <span class="text-[13px] font-normal text-ink-900 pii">{{ fullNameOf(r) }}</span>
             <span class="text-[12px] text-ink-muted2">
               {{ r.external_reference || t('no reference', 'sin referencia') }}
               <template v-if="r.email"> · {{ r.email }}</template>
@@ -215,7 +212,7 @@ const money = (cents: number) => formatMoney(cents)
               @click="keep = 'current'"
             >
               <span class="block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ keep === 'current' ? t('Keeps everything', 'Conserva todo') : t('Moves across, then deleted', 'Se traslada y se elimina') }}</span>
-              <span class="block text-[13px] font-normal text-ink-900 pii">{{ fullName(patient) }}</span>
+              <span class="block text-[13px] font-normal text-ink-900 pii">{{ fullNameOf(patient) }}</span>
               <span class="block text-[12px] text-ink-muted2">{{ patient.external_reference || t('no reference', 'sin referencia') }}</span>
             </button>
             <button
@@ -225,7 +222,7 @@ const money = (cents: number) => formatMoney(cents)
               @click="keep = 'other'"
             >
               <span class="block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ keep === 'other' ? t('Keeps everything', 'Conserva todo') : t('Moves across, then deleted', 'Se traslada y se elimina') }}</span>
-              <span class="block text-[13px] font-normal text-ink-900 pii">{{ fullName(selected) }}</span>
+              <span class="block text-[13px] font-normal text-ink-900 pii">{{ fullNameOf(selected) }}</span>
               <span class="block text-[12px] text-ink-muted2">{{ selected.external_reference || t('no reference', 'sin referencia') }}</span>
             </button>
           </div>
@@ -256,8 +253,8 @@ const money = (cents: number) => formatMoney(cents)
               </tr>
               <tr>
                 <td class="px-3 py-1.5">{{ t('Credit', 'Crédito') }}</td>
-                <td class="px-3 py-1.5 text-right">{{ survivorHoldings ? money(survivorHoldings.creditCents) : '—' }}</td>
-                <td class="px-3 py-1.5 text-right font-normal">{{ duplicateHoldings ? money(duplicateHoldings.creditCents) : '—' }}</td>
+                <td class="px-3 py-1.5 text-right">{{ survivorHoldings ? formatMoney(survivorHoldings.creditCents) : '—' }}</td>
+                <td class="px-3 py-1.5 text-right font-normal">{{ duplicateHoldings ? formatMoney(duplicateHoldings.creditCents) : '—' }}</td>
               </tr>
               <tr>
                 <td class="px-3 py-1.5">{{ t('Docs and files', 'Documentos y archivos') }}</td>
@@ -286,7 +283,7 @@ const money = (cents: number) => formatMoney(cents)
     <UiConfirmDialog
       v-if="mergeAsk && survivor && duplicate"
       tone="danger"
-      :title="t(`Merge ${fullName(duplicate)} into ${fullName(survivor)}?`, `¿Fusionar ${fullName(duplicate)} en ${fullName(survivor)}?`)"
+      :title="t(`Merge ${fullNameOf(duplicate)} into ${fullNameOf(survivor)}?`, `¿Fusionar ${fullNameOf(duplicate)} en ${fullNameOf(survivor)}?`)"
       :confirm-label="merging ? t('Merging…', 'Fusionando…') : t('Merge', 'Fusionar')"
       :cancel-label="t('Cancel', 'Cancelar')"
       :busy="merging"
@@ -296,8 +293,8 @@ const money = (cents: number) => formatMoney(cents)
       <p class="text-[14px] leading-snug text-ink-700">
         {{
           t(
-            `Every appointment, receipt, factura, payment, bono and credit entry moves onto ${fullName(survivor)}, and the other record is deleted. This can't be undone.`,
-            `Todas las citas, recibos, facturas, pagos, bonos y créditos pasarán a ${fullName(survivor)}, y el otro registro se eliminará. Esta acción no se puede deshacer.`,
+            `Every appointment, receipt, factura, payment, bono and credit entry moves onto ${fullNameOf(survivor)}, and the other record is deleted. This can't be undone.`,
+            `Todas las citas, recibos, facturas, pagos, bonos y créditos pasarán a ${fullNameOf(survivor)}, y el otro registro se eliminará. Esta acción no se puede deshacer.`,
           )
         }}
       </p>

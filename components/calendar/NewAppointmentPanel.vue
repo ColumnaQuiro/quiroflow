@@ -527,7 +527,6 @@ function clearPatient() {
   patientMode.value = 'existing'
   nextTick(() => document.querySelector<HTMLInputElement>('[data-cy=create-patient-search]')?.focus())
 }
-const initials = (p: PatientOption) => nameInitials(p)
 
 // The "Reserva una cita" automations this visit would start: named under
 // "Enviar confirmación", and held back with it when it is unticked (fire's
@@ -1057,7 +1056,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <section>
           <label for="patient-q" class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ isGroup && !groupSession ? t('Patient (optional)', 'Paciente (opcional)') : t('Patient', 'Paciente') }}</label>
           <div v-if="selectedPatient && patientMode === 'existing'" class="flex items-center gap-3 rounded-card border-[1.5px] border-brand bg-brand-tint px-3 py-2.5" data-cy="create-patient-selected">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-[13px] font-semibold text-brand-text">{{ initials(selectedPatient) }}</span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-[13px] font-semibold text-brand-text">{{ nameInitials(selectedPatient) }}</span>
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="truncate text-[14px] font-normal text-ink-900 pii">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</span>
               <span class="truncate text-[12px] text-ink-muted">{{ selectedPatient.sub }}<template v-for="f in selectedPatient.flags" :key="f"> · {{ f }}</template></span>
@@ -1088,7 +1087,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               class="flex min-h-9 touch:min-h-11 items-center gap-3 rounded-ctl px-2.5 py-1.5 text-left hover:bg-surface-subtle"
               @click="selectPatient(p)"
             >
-              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-semibold text-ink-500">{{ initials(p) }}</span>
+              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-semibold text-ink-500">{{ nameInitials(p) }}</span>
               <span class="flex min-w-0 flex-1 flex-col">
                 <span class="truncate text-[14px] font-normal text-ink-900"><span class="pii">{{ p.first_name }} {{ p.last_name }}</span><span v-if="distinctPreferredName(p.first_name, p.last_name, p.preferred_name)" class="text-ink-muted" data-cy="create-patient-preferred-name"> “{{ distinctPreferredName(p.first_name, p.last_name, p.preferred_name) }}”</span></span>
                 <span class="truncate text-[12px] text-ink-muted">{{ p.sub }}</span>

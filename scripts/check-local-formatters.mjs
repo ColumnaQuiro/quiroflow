@@ -14,7 +14,9 @@
 // `node scripts/check-local-formatters.mjs --write` to lower the baseline, so
 // the count cannot creep back. A formatter with a reason to be local (it
 // formats something no shared helper does) takes `local-formatter-ok` on its
-// line.
+// line. A value worked out with a shared one, such as
+// `const fullName = computed(() => fullNameOf(patient.value))`, is not a
+// formatter and does not count.
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,6 +26,7 @@ const BASELINE = join(root, 'scripts/local-formatters-baseline.json')
 const ROOTS = ['components', 'pages', 'layouts', 'mobile/components', 'mobile/pages', 'mobile/layouts']
 const NAMES = String.raw`(?:format[A-Z]\w*|fmt[A-Z]?\w*|formatted|pct|percent|initials|fullName|patientName|nameOf|eur|euros|money|price)`
 const DEF = new RegExp(String.raw`^\s*(?:async\s+)?(?:function\s+${NAMES}\s*\(|const\s+${NAMES}\s*=\s*(?:computed\s*\(|\(|async\s*\(|\w+\s*=>))`)
+const VALUE = /=\s*computed\(\(\)\s*=>\s*(?:fullNameOf|nameInitials|formatMoney|formatPercent)\(/
 
 function* files(dir) {
   let entries
@@ -39,7 +42,7 @@ function* files(dir) {
 const counts = {}
 for (const r of ROOTS) {
   for (const path of files(join(root, r))) {
-    const n = readFileSync(path, 'utf8').split('\n').filter((l) => DEF.test(l) && !l.includes('local-formatter-ok')).length
+    const n = readFileSync(path, 'utf8').split('\n').filter((l) => DEF.test(l) && !VALUE.test(l) && !l.includes('local-formatter-ok')).length
     if (n) counts[relative(root, path)] = n
   }
 }

@@ -36,9 +36,6 @@ const sessionsLeft = computed(() => activePackages.value.reduce((sum, p) => sum 
 function longWhen(appt: { starts_at: string; clinic_id?: string | null }) {
   return new Date(appt.starts_at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'long', ...clockHourOptions(), minute: '2-digit', timeZone: zoneOf(appt.clinic_id) })
 }
-function eur(cents: number) {
-  return `${formatMoney(cents)}`
-}
 </script>
 
 <template>
@@ -115,7 +112,7 @@ function eur(cents: number) {
           </p>
           <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-7 w-20 rounded-ctlSm" /></p>
           <p v-else class="mt-1 text-[24px] font-semibold tracking-tightTitle" :class="amountDueCents > 0 ? 'text-danger-text' : 'text-ink-900'">
-            {{ eur(amountDueCents > 0 ? amountDueCents : creditLedgerCents) }}
+            {{ formatMoney(amountDueCents > 0 ? amountDueCents : creditLedgerCents) }}
           </p>
         </NuxtLink>
       </div>

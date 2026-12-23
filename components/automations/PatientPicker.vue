@@ -13,7 +13,6 @@ const t = useT()
 const supabase = useSupabaseClient()
 
 type Row = { id: string; first_name: string; last_name: string | null }
-const fullName = (p: Row) => fullNameOf(p)
 
 // Names of the people already chosen. A long selection (from the Patients
 // page) is shown as its first names and a count, not a wall of rows.
@@ -26,7 +25,7 @@ watch(
     if (!missing.length) return
     const { data } = await supabase.from('patients').select('id, first_name, last_name').in('id', missing)
     const next = new Map(names.value)
-    for (const p of (data ?? []) as Row[]) next.set(p.id, fullName(p))
+    for (const p of (data ?? []) as Row[]) next.set(p.id, fullNameOf(p))
     names.value = next
   },
   { immediate: true },
@@ -38,7 +37,7 @@ const { results } = usePatientSearch<Row>(query, { activeOnly: true, exclude: ()
 const full = computed(() => props.modelValue.length >= MAX_PICKED_PATIENTS)
 function add(p: Row) {
   if (full.value || props.modelValue.includes(p.id)) return
-  names.value = new Map(names.value).set(p.id, fullName(p))
+  names.value = new Map(names.value).set(p.id, fullNameOf(p))
   emit('update:modelValue', [...props.modelValue, p.id])
   query.value = ''
   results.value = []
@@ -66,7 +65,7 @@ function remove(id: string) {
       />
       <ul v-if="results.length" class="absolute left-0 right-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-ctl border border-line bg-surface py-1 shadow-popover" role="listbox">
         <li v-for="p in results" :key="p.id">
-          <button type="button" class="w-full px-3 py-2 text-left text-[13px] text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="segment-patients-result" @click="add(p)"><span class="pii">{{ fullName(p) }}</span></button>
+          <button type="button" class="w-full px-3 py-2 text-left text-[13px] text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="segment-patients-result" @click="add(p)"><span class="pii">{{ fullNameOf(p) }}</span></button>
         </li>
       </ul>
     </div>

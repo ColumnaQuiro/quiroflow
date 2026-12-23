@@ -124,7 +124,7 @@ const pageSwipe = useSwipeBack(
 )
 onMounted(() => { if (page.value) pageSwipe.attach(page.value) })
 onBeforeUnmount(() => { if (page.value) pageSwipe.detach(page.value) })
-const initials = computed(() => (context.value?.fullName ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join(''))
+const initials = computed(() => nameInitials(context.value?.fullName ?? ''))
 </script>
 
 <template>

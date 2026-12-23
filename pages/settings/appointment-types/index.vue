@@ -226,7 +226,6 @@ async function reactivate(x: TypeRow) {
 const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
-
 <template>
   <div class="flex h-full flex-col">
     <UiPageHeader :title="t('Appointment Types', 'Tipos de cita')" />

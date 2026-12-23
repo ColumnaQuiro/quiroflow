@@ -158,10 +158,9 @@ onMounted(async () => {
   loading.value = false
 })
 
-const nameOf = (p: { first_name: string; last_name: string | null } | null) => fullNameOf(p)
 // A waitlist entry whose patient this person cannot see still holds its place
 // in the queue; it is just not named.
-const waitingName = (p: WaitingEntry['patients']) => nameOf(p) || t('someone on the waitlist', 'alguien de la lista de espera')
+const waitingName = (p: WaitingEntry['patients']) => fullNameOf(p) || t('someone on the waitlist', 'alguien de la lista de espera')
 const waitingFirstName = (p: WaitingEntry['patients']) => p?.first_name || t('someone on the waitlist', 'alguien de la lista de espera')
 const firstMatch = computed(() => matches.value[0] ?? null)
 const secondMatch = computed(() => matches.value[1] ?? null)
@@ -312,7 +311,7 @@ async function confirmCancel() {
     <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
       <div class="flex items-center gap-3 rounded-card border border-line bg-surface-subtle px-3.5 py-3">
         <div class="flex min-w-0 flex-1 flex-col">
-          <span class="truncate text-[15px] font-semibold text-ink-900 pii">{{ nameOf(appointment.patients) }}</span>
+          <span class="truncate text-[15px] font-semibold text-ink-900 pii">{{ fullNameOf(appointment.patients) }}</span>
           <span class="text-[12.5px] text-ink-muted">
             {{ formatWeekdayDate(appointment.starts_at) }} · <span class="tabular-nums">{{ formatTime(appointment.starts_at) }}–{{ formatTime(appointment.ends_at) }}</span>
             <template v-if="appointment.appointment_types"> · {{ appointment.appointment_types.name }}</template>

@@ -49,9 +49,6 @@ async function load(opts: { silent?: boolean } = {}) {
 }
 onMounted(() => load())
 
-function patientName(row: AlertRow) {
-  return fullNameOf(row)
-}
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 }
@@ -112,7 +109,7 @@ const ICON_BTN = 'inline-flex h-9 w-9 items-center justify-center rounded-ctl te
           </template>
           <tr v-for="row in loading ? [] : rows" :key="row.patient_id" class="border-b border-line-row" data-cy="late-plan-row">
             <td class="px-3 py-3">
-              <NuxtLink :to="`/patients/${row.patient_id}`" class="text-[13.5px] text-ink-900 hover:underline"><span class="pii">{{ patientName(row) }}</span></NuxtLink>
+              <NuxtLink :to="`/patients/${row.patient_id}`" class="text-[13.5px] text-ink-900 hover:underline"><span class="pii">{{ fullNameOf(row) }}</span></NuxtLink>
               <p class="mt-0.5 text-[12px] text-ink-muted">{{ [row.care_plan_name, carePlanCadenceLabel(row, t)].filter(Boolean).join(' · ') }}</p>
             </td>
             <td class="px-3 py-3">

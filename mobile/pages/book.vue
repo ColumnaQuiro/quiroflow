@@ -486,7 +486,6 @@ const submitting = ref(false)
 const submitError = ref('')
 const confirmation = ref<{ starts_at: string } | null>(null)
 
-
 async function submitBooking() {
   if (!selectedSlot.value) return
   submitError.value = ''

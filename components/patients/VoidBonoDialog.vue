@@ -37,8 +37,6 @@ const error = ref<string | null>(null)
 const plan = ref<BonoVoidPlan | null>(null)
 const choice = ref<BonoVoidChoice>({ payments: null, paymentsTo: null, sessions: null, sessionsTo: null })
 
-const money = (cents: number) => formatMoney(cents)
-
 // Bonos of the patient's family (patient_relations, either way) and of
 // whoever this bono was shared with -- the same people void_bono accepts.
 async function familyBonos(): Promise<BonoVoidCandidate[]> {
@@ -130,8 +128,8 @@ async function confirm() {
         <p v-if="plan.blocked === 'payments'" data-cy="void-bono-blocked" class="rounded-ctl bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text">
           {{
             t(
-              `${money(plan.paymentCents)} was paid towards this bono, and your role does not allow changing payments. Ask someone who can take payments to delete it.`,
-              `Se han pagado ${money(plan.paymentCents)} por este bono y tu rol no permite cambiar pagos. Pide a alguien que pueda cobrar que lo elimine.`,
+              `${formatMoney(plan.paymentCents)} was paid towards this bono, and your role does not allow changing payments. Ask someone who can take payments to delete it.`,
+              `Se han pagado ${formatMoney(plan.paymentCents)} por este bono y tu rol no permite cambiar pagos. Pide a alguien que pueda cobrar que lo elimine.`,
             )
           }}
         </p>
@@ -140,8 +138,8 @@ async function confirm() {
           <legend class="mb-1 font-normal text-ink-900">
             {{
               plan.paymentCount === 1
-                ? t(`1 payment of ${money(plan.paymentCents)} was made for this bono. Where does it go?`, `Se ha hecho 1 pago de ${money(plan.paymentCents)} por este bono. ¿Qué hacemos con él?`)
-                : t(`${plan.paymentCount} payments, ${money(plan.paymentCents)} in all, were made for this bono. Where do they go?`, `Se han hecho ${plan.paymentCount} pagos, ${money(plan.paymentCents)} en total, por este bono. ¿Qué hacemos con ellos?`)
+                ? t(`1 payment of ${formatMoney(plan.paymentCents)} was made for this bono. Where does it go?`, `Se ha hecho 1 pago de ${formatMoney(plan.paymentCents)} por este bono. ¿Qué hacemos con él?`)
+                : t(`${plan.paymentCount} payments, ${formatMoney(plan.paymentCents)} in all, were made for this bono. Where do they go?`, `Se han hecho ${plan.paymentCount} pagos, ${formatMoney(plan.paymentCents)} en total, por este bono. ¿Qué hacemos con ellos?`)
             }}
           </legend>
           <label v-if="plan.paymentOptions.includes('move')" class="flex items-start gap-2">

@@ -148,7 +148,7 @@ const visitLine = computed(() => {
   const n = plan.value?.total_visits && visitNumber.value ? t(`visit ${visitNumber.value} of ${plan.value.total_visits}`, `visita ${visitNumber.value} de ${plan.value.total_visits}`) : ''
   return [clockLabel(clinicTimeLabel(new Date(a.starts_at), timeZone.value)), typeName.value, n].filter(Boolean).join(' · ')
 })
-const initials = computed(() => [appointment.value?.patients?.first_name, appointment.value?.patients?.last_name].map((x) => x?.trim().charAt(0) ?? '').join('').toUpperCase())
+const initials = computed(() => nameInitials(appointment.value?.patients))
 const redFlags = computed(() => appointment.value?.patients?.red_flags?.trim() ?? '')
 const yellowFlag = computed(() => appointment.value?.patients?.yellow_flags?.trim() ?? '')
 const reason = computed(() => appointment.value?.patients?.chief_complaint?.trim() ?? '')

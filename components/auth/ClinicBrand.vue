@@ -8,15 +8,7 @@ const t = useT()
 const { brand } = useClinicBrand()
 const shownName = computed(() => (props.name ? (brand.value?.name ?? props.name) : undefined))
 
-const initials = computed(() =>
-  (shownName.value ?? '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase(),
-)
+const initials = computed(() => nameInitials(shownName.value ?? ''))
 </script>
 
 <template>

@@ -225,9 +225,6 @@ async function cancelEntry() {
   await load()
 }
 
-function patientOptionName(p: PatientOption) {
-  return fullNameOf(p)
-}
 function patientName(row: WaitlistRow) {
   return row.patients ? fullNameOf(row.patients) : t('Unknown patient', 'Paciente desconocido')
 }
@@ -377,7 +374,7 @@ const SHOW_OPTIONS = computed(() => [
             <!-- The chosen patient is shown as chosen. It used to be only the
                  search box's grey placeholder, which reads as nothing picked. -->
             <div v-if="selectedPatient" class="mt-1 flex h-9 items-center gap-2 rounded-ctl bg-surface-subtle pl-3 pr-1 touch:h-11" data-cy="waitlist-add-patient">
-              <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink-900">{{ patientOptionName(selectedPatient) }}</span>
+              <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink-900">{{ fullNameOf(selectedPatient) }}</span>
               <UiBtn v-if="!editing" variant="ghost" size="sm" @click="changePatient">{{ t('Change', 'Cambiar') }}</UiBtn>
             </div>
             <template v-else>
@@ -395,7 +392,7 @@ const SHOW_OPTIONS = computed(() => [
               <ul v-if="patientQuery" class="mt-1 max-h-48 overflow-y-auto rounded-ctl border border-line py-1">
                 <li v-for="p in patientResults" :key="p.id">
                   <button type="button" class="flex min-h-9 w-full items-center px-3 text-left text-[13px] text-ink-700 hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none touch:min-h-11" @click="pickPatient(p)">
-                    {{ patientOptionName(p) }}
+                    {{ fullNameOf(p) }}
                   </button>
                 </li>
                 <li v-if="patientResults.length === 0" class="px-3 py-2 text-[13px] text-ink-faint">{{ t('No matches', 'Sin resultados') }}</li>

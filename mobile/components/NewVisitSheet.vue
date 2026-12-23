@@ -74,15 +74,13 @@ watch(() => context.value?.clinicId, (id) => { if (id) void loadRecent(id) }, { 
 const showRecent = computed(() => !term.value.trim() && recent.value.length > 0)
 const shown = computed(() => (term.value.trim() ? results.value : recent.value))
 
-const nameOf = (p: { first_name: string; last_name: string | null }) => fullNameOf(p)
-const initials = (p: Found) => nameInitials(p)
 const phoneOf = (p: Found) => {
   const n = p.patient_contact_numbers?.[0]
   return n ? formatPhoneDisplay(n.number, n.country_code) : ''
 }
 
 function pick(p: Found) {
-  chosen.value = { id: p.id, name: nameOf(p) }
+  chosen.value = { id: p.id, name: fullNameOf(p) }
   step.value = 'book'
 }
 function created(p: { id: string; firstName: string; lastName: string | null }) {
@@ -144,9 +142,9 @@ const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`
         data-cy="new-visit-result"
         @click="pick(p)"
       >
-        <span class="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-normal text-brand-text">{{ initials(p) }}</span>
+        <span class="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-normal text-brand-text">{{ nameInitials(p) }}</span>
         <span class="min-w-0">
-          <span class="block truncate text-[14px] font-normal text-ink-900">{{ nameOf(p) }}</span>
+          <span class="block truncate text-[14px] font-normal text-ink-900">{{ fullNameOf(p) }}</span>
           <span v-if="phoneOf(p)" class="block text-[12px] text-ink-muted">{{ phoneOf(p) }}</span>
         </span>
       </button>

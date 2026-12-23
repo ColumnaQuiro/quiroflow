@@ -91,11 +91,6 @@ function onKey(e: KeyboardEvent) {
   }
 }
 
-// Two letters, as the Inbox draws a person (pages/inbox.vue avatarInitials).
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
-}
-
 function when(iso: string) {
   const d = new Date(iso)
   return d.toDateString() === new Date().toDateString() ? formatTime(iso) : `${formatShortDate(iso)} ${formatTime(iso)}`
@@ -141,7 +136,7 @@ onMounted(() => {
               border keeps it visible on the selected row's own wash. -->
               <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-[13px] font-semibold" :class="r.key === 'team' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent bg-chip-bg text-ink-700'">
                 <svg v-if="r.key === 'team'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.25" /><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5" /><path d="M15.5 4.9a3.25 3.25 0 0 1 0 6.2M17.5 14.8c1.9.6 3.1 2.2 3.5 4.7" /></svg>
-                <template v-else>{{ initials(r.name) }}</template>
+                <template v-else>{{ nameInitials(r.name) }}</template>
               </span>
               <span class="flex min-w-0 flex-1 flex-col">
                 <span class="flex items-center justify-between gap-2">
@@ -170,7 +165,7 @@ onMounted(() => {
           <template v-else>
           <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-[13px] font-semibold" :class="selected === 'team' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent bg-chip-bg text-ink-700'" aria-hidden="true">
             <svg v-if="selected === 'team'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.25" /><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5" /><path d="M15.5 4.9a3.25 3.25 0 0 1 0 6.2M17.5 14.8c1.9.6 3.1 2.2 3.5 4.7" /></svg>
-            <template v-else>{{ initials(currentName) }}</template>
+            <template v-else>{{ nameInitials(currentName) }}</template>
           </span>
           <h2 class="min-w-0 truncate text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ currentName }}</h2>
           </template>

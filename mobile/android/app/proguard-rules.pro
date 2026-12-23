@@ -55,3 +55,13 @@
 -keep class com.stripe.stripeterminal.** { *; }
 -keep class com.stripe.core.** { *; }
 -dontwarn com.stripe.**
+
+# Two libraries Stripe Terminal brings in look for classes Android does not
+# have, and carry on without them: Jackson (java.beans, a desktop Java
+# package) and slf4j (a logging backend, when none is installed). R8 stops at
+# the missing names unless told so. Only these four, so a class that is really
+# missing still fails the build.
+-dontwarn java.beans.ConstructorProperties
+-dontwarn java.beans.Transient
+-dontwarn org.slf4j.impl.StaticLoggerBinder
+-dontwarn org.slf4j.impl.StaticMDCBinder

@@ -85,7 +85,7 @@ const filtersOpen = ref(false)
 // On a wide screen the list has its second column (ListNav) instead of the
 // tabs. From 1360, not lg: below it the column left the table too narrow for
 // its default columns, and it scrolled sideways (the app's own sidebar takes
-// 232 of the width as well).
+// 240 of the width as well).
 const isWide = useMediaQuery('(min-width: 1360px)')
 
 // The segment open, if any. Its filters are in the URL too -- the URL is what

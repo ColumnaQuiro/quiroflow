@@ -259,7 +259,7 @@ onUnmounted(() => navObserver?.disconnect())
     :data-collapsed="collapsed ? 'true' : 'false'"
     :data-ready="hydrated ? 'true' : undefined"
     class="hidden shrink-0 flex-col bg-surface border-r border-line print:hidden lg:flex"
-    :class="collapsed ? 'w-[60px] touch:w-[68px]' : 'w-[232px]'"
+    :class="collapsed ? 'w-[60px] touch:w-[68px]' : 'w-[240px]'"
     data-tip-side="right"
   >
     <!-- «Lujo y simplicidad», option A of the 7 Dec 2026 canvas
@@ -368,7 +368,10 @@ onUnmounted(() => navObserver?.disconnect())
             >
               <SidebarIcon :path="item.icon" :active="isActive(item.to, item.exact)" />
               <template v-if="!collapsed">
-                <span class="flex-1">{{ item.label }}</span>
+                <!-- One line always: the row has a fixed height, and «Bandeja de
+                entrada» beside a three-digit count used to wrap and fill it
+                edge to edge. 240 wide is what fits the two. -->
+                <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
                 <!-- Counts are plain grey numbers, no pills: something to do
                 is work, not an alarm. Only unread messages are in the brand
                 colour, the one thing here that is new. -->

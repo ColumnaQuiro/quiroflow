@@ -97,6 +97,17 @@ const pending = repo.filter((m) => !applied.has(m.version))
 
 if (pending.length === 0) {
   console.log(`Database is up to date (${repo.length} timestamped migrations, none pending).`)
+  // Asked for even with nothing to apply, so running migrate.yml by hand
+  // (workflow_dispatch) also clears a schema cache a migration applied
+  // without this NOTIFY left stale. A reload is cheap and changes no data.
+  try {
+    psql(['-c', "notify pgrst, 'reload schema'"])
+    console.log('Asked PostgREST to reload its schema cache.')
+  } catch (err) {
+    console.error('Could not ask PostgREST to reload its schema cache.')
+    console.error(err.stderr?.toString?.() ?? err.message)
+    process.exit(1)
+  }
   process.exit(0)
 }
 
@@ -116,7 +127,18 @@ for (const m of pending) {
   // something that cannot run inside a transaction (CREATE INDEX
   // CONCURRENTLY, say) would fail loudly here rather than half-apply; none
   // do today, and one that did should say so in review.
-  const stamped = `${sql}\n\ninsert into supabase_migrations.schema_migrations (version, name)\nvalues ('${m.version}', '${m.name.replace(/'/g, "''")}')\non conflict (version) do nothing;\n`
+  //
+  // The NOTIFY tells PostgREST to reload its schema cache. Hosted Supabase did
+  // that by itself, from an event trigger (pgrst_ddl_watch) in its own image;
+  // nothing in this repository installs one on RDS, and deploy.sh does not
+  // restart the `rest` container. So after 22 Dec 2026's migrations PostgREST kept answering
+  // from the old cache, and code already shipped got PGRST202 "Could not
+  // find the function public.get_open_room_types(p_clinic_ids)" on the
+  // public booking page and PGRST204 "Could not find the 'clinic_ids'
+  // column of 'appointment_types'" when saving an appointment type, hours
+  // after both had been applied. A NOTIFY is delivered on commit, so a
+  // migration that rolls back reloads nothing.
+  const stamped = `${sql}\n\ninsert into supabase_migrations.schema_migrations (version, name)\nvalues ('${m.version}', '${m.name.replace(/'/g, "''")}')\non conflict (version) do nothing;\n\nnotify pgrst, 'reload schema';\n`
 
   // Piped on stdin rather than written to a temp file: the migration text
   // never lands on the runner's disk, and there is no cleanup to get wrong

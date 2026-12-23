@@ -32,11 +32,10 @@ const props = defineProps<{
   accountName: string
   /** The visits with nobody on them, where that means on duty («Sala abierta»). */
   noOneName?: string
-  /** The week: a sheet per practitioner with the notes, instead of everyone on one without. */
-  weekNotes?: boolean
 }>()
 
 const t = useT()
+const { weekNotes } = useCalendarPrintNotes()
 const { preference } = useLang()
 const locale = computed(() => uiLocaleTag(preference.value ?? 'es'))
 const printedAt = new Date()
@@ -145,24 +144,31 @@ const legend = computed(() => printLegend(props.visits))
       <!-- The week with notes: the day's sheet per practitioner, over the week. -->
       <template v-else-if="weekNotes && rows.length">
         <section v-for="row in rows" :key="row.person.id ?? 'none'" class="qfp-sheet qfp-landscape" data-cy="calendar-print-week-notes">
-          <header class="qfp-head">
-            <div>
-              <h1 class="qfp-title">{{ personName(row.person) }}</h1>
-              <p class="qfp-sub">{{ weekTitle }} · {{ clinicLabel }} · {{ t(`${row.count} appointments`, `${row.count} citas`) }}</p>
-            </div>
-            <div class="qfp-meta">
-              <p>{{ t('Under each appointment, its note. The patient note is in italics.', 'Debajo de cada cita, su nota. En cursiva, la nota del paciente.') }}</p>
-              <p>{{ accountName }} · {{ printedLabel }}</p>
-              <p v-if="legend.length" class="qfp-legend">
-                <span v-for="l in legend" :key="l.name"><i :style="typeStyle(l.color)" />{{ l.name }}</span>
-              </p>
-            </div>
-          </header>
-
           <table class="qfp-week qfp-week-notes">
             <thead>
+              <!-- In the table's head so a week that runs onto a second page says whose it is there too. -->
+              <tr>
+                <td :colspan="days.length">
+                <header class="qfp-head">
+                  <div>
+                    <h1 class="qfp-title">{{ personName(row.person) }}</h1>
+                    <p class="qfp-sub">{{ weekTitle }} · {{ clinicLabel }} · {{ t(`${row.count} appointments`, `${row.count} citas`) }}</p>
+                  </div>
+                  <div class="qfp-meta">
+                    <p>{{ t('Under each appointment, its note. The patient note is in italics.', 'Debajo de cada cita, su nota. En cursiva, la nota del paciente.') }}</p>
+                    <p>{{ accountName }} · {{ printedLabel }}</p>
+                    <p v-if="legend.length" class="qfp-legend">
+                      <span v-for="l in legend" :key="l.name"><i :style="typeStyle(l.color)" />{{ l.name }}</span>
+                    </p>
+                  </div>
+                </header>
+                </td>
+              </tr>
               <tr>
                 <th v-for="d in days" :key="toDateKey(d)">{{ weekDayLabel(d) }}</th>
+              </tr>
+              <tr>
+                <td :colspan="days.length" class="qfp-air" />
               </tr>
             </thead>
             <tbody>
@@ -413,7 +419,21 @@ const legend = computed(() => printLegend(props.visits))
   break-inside: avoid;
 }
 .qfp-week-notes {
+  margin-top: 0;
   font-size: 12.5px;
+}
+.qfp-week-notes thead td {
+  padding: 0;
+}
+.qfp-week-notes .qfp-head {
+  font-size: 11px;
+}
+/* Between the days and the first visit, on every page. */
+.qfp-week-notes thead .qfp-air {
+  height: 5px;
+}
+.qfp-week-notes tbody td {
+  padding-top: 0;
 }
 .qfp-week-notes thead th:first-child,
 .qfp-week-notes td:first-child {

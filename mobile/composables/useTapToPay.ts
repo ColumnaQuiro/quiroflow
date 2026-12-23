@@ -485,6 +485,9 @@ export function useCheckoutTapToPay(co: ReturnType<typeof useVisitCheckout>, opt
     hint,
     chargeByTap,
     waiting: computed(() => tap.step.value === 'waiting'),
+    /** The phone is not ready for a card yet: the footer draws its bar. */
+    preparing: computed(() => tap.step.value === 'enabling' || tap.step.value === 'connecting'),
+    configuring: tap.configuring,
     cancel: tap.cancel,
     error: tap.error,
     notApproved: computed(() => !!tap.notApprovedIntentId.value),

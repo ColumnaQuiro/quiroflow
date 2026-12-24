@@ -86,15 +86,16 @@ async function confirm() {
       <template v-else-if="phase === 'ready' || phase === 'working'">
         <h1 class="text-lg font-semibold text-ink-900">{{ copy.title }}</h1>
         <p class="mt-2 text-sm text-ink-muted">{{ copy.body }}</p>
-        <button
-          type="button"
+        <UiBtn
+          variant="primary"
+          size="lg"
+          :loading="phase === 'working'"
           data-cy="unsubscribe-confirm"
-          class="mt-5 flex w-full items-center justify-center rounded-ctl bg-brand px-4 py-3 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
-          :disabled="phase === 'working'"
+          class="mt-5 w-full"
           @click="confirm"
         >
           {{ phase === 'working' ? copy.working : copy.button }}
-        </button>
+        </UiBtn>
         <p v-if="error" class="mt-3 text-sm text-danger-text">{{ copy.failed }}</p>
       </template>
 

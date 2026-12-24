@@ -33,15 +33,16 @@ function join() {
 
 <template>
   <div v-if="online" class="flex flex-col gap-1.5" data-cy="patient-video-join">
-    <button
-      type="button"
-      class="flex min-h-11 w-full items-center justify-center gap-2 rounded-ctl bg-brand text-[14.5px] font-normal text-brand-on disabled:opacity-60"
+    <UiBtn
+      variant="primary"
+      size="lg"
+      class="w-full"
       :disabled="!open"
       @click="join"
     >
       <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
       {{ t('Join the video call', 'Entrar a la videoconsulta') }}
-    </button>
+    </UiBtn>
     <p v-if="!open" class="text-[12.5px] text-ink-muted">{{ t(`The room opens ${opensMinutes} minutes before.`, `La sala se abre ${opensMinutes} minutos antes.`) }}</p>
   </div>
 </template>

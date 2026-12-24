@@ -34,18 +34,18 @@ function problemReason(p: SeriesProblem) {
       </li>
     </ul>
     <div class="flex flex-wrap gap-2">
-      <button
+      <UiBtn
         v-if="keep > 0"
-        type="button"
-        class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on hover:bg-brand-hover"
+        variant="primary"
+        wrap
         data-cy="create-series-skip"
         @click="emit('skip')"
       >
         {{ t(`Skip them, book the other ${keep}`, `Saltarlas y reservar las otras ${keep}`) }}
-      </button>
-      <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="create-series-anyway" @click="emit('all')">
+      </UiBtn>
+      <UiBtn wrap data-cy="create-series-anyway" @click="emit('all')">
         {{ t('Book all anyway', 'Reservar todas igualmente') }}
-      </button>
+      </UiBtn>
       <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-surface" data-cy="create-series-back" @click="emit('back')">
         {{ t('Go back', 'Volver') }}
       </button>

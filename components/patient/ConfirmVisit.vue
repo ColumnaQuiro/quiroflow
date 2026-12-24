@@ -19,14 +19,13 @@ const soon = computed(() => new Date(props.appt.starts_at).getTime() - Date.now(
     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>
     {{ t('Attendance confirmed', 'Asistencia confirmada') }}
   </span>
-  <button
+  <UiBtn
     v-else-if="appt.status === 'booked' && soon"
-    type="button"
-    class="min-h-9 rounded-ctl bg-brand px-3 text-[12.5px] font-normal text-brand-on disabled:opacity-60"
-    :disabled="busy"
+    variant="primary"
+    :loading="busy"
     data-cy="patient-confirm-visit"
     @click="emit('confirm', appt)"
   >
     {{ busy ? t('Confirming…', 'Confirmando…') : t("Confirm I'm coming", 'Confirmar asistencia') }}
-  </button>
+  </UiBtn>
 </template>

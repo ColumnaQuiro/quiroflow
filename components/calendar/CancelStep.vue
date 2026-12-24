@@ -424,8 +424,8 @@ async function confirmCancel() {
     <div class="appt-panel-footer flex shrink-0 flex-col gap-3 border-t border-line bg-surface px-5 py-3 sm:px-6">
       <span v-if="!loading && !loadFailed" class="text-[12.5px] text-ink-muted" data-cy="cancel-summary">{{ summary }}</span>
       <div class="flex flex-wrap items-center justify-end gap-2">
-        <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control px-4 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle" @click="emit('back')">{{ t('Don’t cancel', 'No cancelar') }}</button>
-        <button type="button" data-cy="confirm-cancel" :disabled="busy || loading || loadFailed" class="h-9 touch:h-11 rounded-ctl bg-ink-900 px-4 text-[13.5px] font-semibold text-surface hover:opacity-90 disabled:opacity-50" @click="confirmCancel">{{ cta }}</button>
+        <UiBtn @click="emit('back')">{{ t('Don’t cancel', 'No cancelar') }}</UiBtn>
+        <UiBtn variant="strong" wrap :loading="busy" data-cy="confirm-cancel" :disabled="loading || loadFailed" @click="confirmCancel">{{ cta }}</UiBtn>
       </div>
     </div>
   </div>

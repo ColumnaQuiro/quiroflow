@@ -307,9 +307,9 @@ const showAll = ref(false)
       <section v-if="compared" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-posture-comparison">
         <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('What has changed', 'Qué ha cambiado') }}</p>
         <PostureCompare :before="compared[0]!" :after="compared[1]!" :before-at="before!.takenAt" :after-at="after!.takenAt" audience="patient" />
-        <button type="button" class="h-11 rounded-ctl border border-line-control bg-surface px-4 text-[13.5px] font-normal text-ink-900 disabled:opacity-60" :disabled="comparing" data-cy="patient-posture-comparison-report" @click="openComparison">
+        <UiBtn size="lg" :loading="comparing" data-cy="patient-posture-comparison-report" @click="openComparison">
           {{ comparing ? t('Preparing…', 'Preparando…') : t('Download the comparison (PDF)', 'Descargar la comparativa (PDF)') }}
-        </button>
+        </UiBtn>
         <p v-if="compareError" role="alert" class="text-[12.5px] text-danger-text" data-cy="patient-posture-comparison-error">{{ compareError }}</p>
       </section>
 
@@ -318,9 +318,9 @@ const showAll = ref(false)
           <p class="text-[14.5px] font-semibold text-ink-900">{{ t('Your posture report', 'Tu informe postural') }}</p>
           <p class="text-[12.5px] text-ink-muted">{{ t(`Assessment of ${longDay(latest!.takenAt)} · PDF`, `Valoración del ${longDay(latest!.takenAt)} · PDF`) }}</p>
         </div>
-        <button type="button" class="h-11 shrink-0 rounded-ctl bg-brand px-4 text-[13.5px] font-normal text-brand-on disabled:opacity-60" :disabled="reporting !== null" data-cy="patient-posture-report" @click="openReport(latest!.id)">
+        <UiBtn variant="primary" size="lg" :loading="reporting === latest!.id" class="shrink-0" :disabled="reporting !== null" data-cy="patient-posture-report" @click="openReport(latest!.id)">
           {{ reporting === latest!.id ? t('Preparing…', 'Preparando…') : t('Download', 'Descargar') }}
-        </button>
+        </UiBtn>
       </section>
       <p v-if="reportError" role="alert" class="-mt-1 text-[12.5px] text-danger-text" data-cy="patient-posture-report-error">{{ reportError }}</p>
 

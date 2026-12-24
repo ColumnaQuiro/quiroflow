@@ -573,16 +573,16 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
         <!-- In place of a Save button: it saves itself, and says when it
         could not. -->
         <UiAutoSaveStatus class="ml-auto" :state="autosave.state.value" :message="autosave.message.value" :saved-label="savedText" @retry="autosave.flush()">
-          <button
+          <UiBtn
             v-if="autosave.state.value === 'held' && held"
-            type="button"
-            class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle touch:min-h-11"
+            size="sm"
+            class="shrink-0"
             data-test="save-review"
             @click="reviewHeld"
-          >{{ t('Review', 'Revisar') }}</button>
+          >{{ t('Review', 'Revisar') }}</UiBtn>
           <template v-if="autosave.state.value === 'conflict'">
-            <button type="button" class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="conflict-reload" @click="loadLatest">{{ t('Load the latest', 'Cargar la última') }}</button>
-            <button type="button" class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="conflict-keep" @click="keepMine">{{ t('Keep mine', 'Quedarme con la mía') }}</button>
+            <UiBtn size="sm" class="shrink-0" data-test="conflict-reload" @click="loadLatest">{{ t('Load the latest', 'Cargar la última') }}</UiBtn>
+            <UiBtn size="sm" class="shrink-0" data-test="conflict-keep" @click="keepMine">{{ t('Keep mine', 'Quedarme con la mía') }}</UiBtn>
           </template>
         </UiAutoSaveStatus>
         <!-- Why it cannot be switched on, in words and one click from the

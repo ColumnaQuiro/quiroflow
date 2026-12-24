@@ -80,6 +80,7 @@ const DOT: Record<LeadTimelineKind, string> = {
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
           <!-- A button now, not a label: dragging was the only way to move a
           lead, and a finger or a keyboard cannot drag. -->
+          <!-- ui-primitives-ok: shows the stage and opens the list of them, like a select -->
           <button
             type="button"
             class="flex h-7 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-[11.5px] font-normal text-ink-700 hover:border-line-controlHover touch:h-11 max-sm:w-full max-sm:px-3 max-sm:text-[13px]"

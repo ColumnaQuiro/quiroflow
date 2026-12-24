@@ -331,10 +331,10 @@ const inboxLink = computed(() => {
 
   <div v-else class="flex min-h-0 flex-1 flex-col" :aria-label="t('Their journey', 'Su recorrido')" data-test="run-detail">
     <div class="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
-      <button type="button" class="flex h-9 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="people-back" @click="close">
+      <UiBtn data-test="people-back" @click="close">
         <svg width="7" height="11" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M7 1L1 6.5L7 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
         {{ t('People', 'Personas') }}
-      </button>
+      </UiBtn>
       <template v-if="detail">
         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-semibold text-brand-text">{{ nameInitials(detail.run.subject.name) }}</span>
         <div class="flex min-w-0 flex-col">

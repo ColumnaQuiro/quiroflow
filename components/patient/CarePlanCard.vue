@@ -148,9 +148,9 @@ function askToBook() {
             <p class="text-[13.5px] font-medium text-ink-900 first-letter:uppercase">{{ when(v) }}</p>
             <p v-if="v.appointment_types?.name" class="truncate text-[12px] text-ink-faint">{{ v.appointment_types.name }}</p>
           </div>
-          <button type="button" class="min-h-9 shrink-0 rounded-ctl border border-line-control bg-surface px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" data-cy="patient-plan-change" @click="changeTime(v)">
+          <UiBtn class="shrink-0" data-cy="patient-plan-change" @click="changeTime(v)">
             {{ canMove(v) ? t('Change time', 'Cambiar hora') : t('Ask to change', 'Pedir cambio') }}
-          </button>
+          </UiBtn>
         </li>
       </ul>
       <p v-if="more > 0" class="mt-1 text-[12px] text-ink-faint">{{ more === 1 ? t('and 1 more booked', 'y 1 más reservada') : t(`and ${more} more booked`, `y ${more} más reservadas`) }}</p>

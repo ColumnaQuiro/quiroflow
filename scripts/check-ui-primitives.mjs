@@ -13,6 +13,12 @@
 // on the same line, or in a comment just above it:
 // `<!-- ui-primitives-ok: full-screen board -->`.
 //
+// It also refuses a <button> that is a UiBtn in all but name: a label, on a
+// solid brand, ink or red fill, or in a control border. More than a hundred of
+// those were left on 24 Dec 2026, in three radii and nine heights, most without a
+// disabled look and none that said it was working. A toggle, a tab, a menu
+// trigger, a dashed "add" and an icon are other things and are not looked at.
+//
 // The app (mobile/) has its own kit and keeps its own look (decided 21 Dec
 // 2026), so it is checked separately and everywhere at once: a bottom sheet
 // there is <AppSheet>. The mark of a hand-made one is `v-sheet-drag`, the
@@ -87,6 +93,62 @@ if (appOffences.length > 0) {
   console.error('exception, add `<!-- app-sheet-ok: <why> -->` just above it.')
 }
 
+// ---- Buttons ----------------------------------------------------------------
+const NOT_A_PLAIN_BUTTON = /\srole="|aria-(pressed|selected|checked|current|haspopup)=/
+const has = (classes, re) => re.test(` ${classes} `)
+function isCopiedButton(classes) {
+  if (!has(classes, /\s(rounded(-\S+)?)\s/) || has(classes, /\s(absolute|border-dashed|text-left|rounded-full|rounded-pill)\s/)) return false
+  const solid = has(classes, /\sbg-(brand|ink-900|danger-text)\s/) && has(classes, /\stext-(brand-on|surface|danger-on)\s/)
+  const outlined = has(classes, /\sborder\s/) && has(classes, /\sborder-line-control\s/)
+  return solid || outlined
+}
+/** Where the opening tag that starts at `from` ends, quotes respected. */
+function tagEnd(source, from) {
+  let quote = null
+  for (let i = from; i < source.length; i++) {
+    const c = source[i]
+    if (quote) quote = c === quote ? null : quote
+    else if (c === '"' || c === "'") quote = c
+    else if (c === '>') return i
+  }
+  return source.length
+}
+const buttons = []
+for (const file of DIRS.flatMap((d) => walk(join(root, d)))) {
+  const rel = relative(root, file)
+  if (rel.startsWith(PRIMITIVES)) continue
+  const source = readFileSync(file, 'utf8')
+  // A whole screen drawn to another scale says so once, at the top.
+  if (source.includes('ui-primitives-ok-file:')) continue
+  const lines = source.split('\n')
+  for (const { index } of source.matchAll(/<button\b/g)) {
+    const end = tagEnd(source, index)
+    const tag = source.slice(index, end)
+    if (NOT_A_PLAIN_BUTTON.test(tag)) continue
+    const label = source.slice(end + 1, source.indexOf('</button>', end)).replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]*>/g, '').trim()
+    if (label.length < 2) continue
+    // Its classes, and those of the constant it is bound to (`:class="btn"`).
+    let classes = tag.match(/\sclass="([^"]*)"/)?.[1] ?? ''
+    for (const name of (tag.match(/\s:class="\[?([^"\]?]*)\]?"/)?.[1] ?? '').split(',')) {
+      const id = name.trim()
+      if (/^\w+$/.test(id)) classes += ` ${source.match(new RegExp(`const ${id}\\s*=\\s*'([^']*)'`))?.[1] ?? ''}`
+    }
+    if (!isCopiedButton(classes)) continue
+    const line = source.slice(0, index).split('\n').length
+    if (lines.slice(Math.max(0, line - 4), line).some((l) => l.includes('ui-primitives-ok'))) continue
+    buttons.push({ file: rel, line, text: label.replace(/\s+/g, ' ').slice(0, 80) })
+  }
+}
+if (buttons.length) {
+  console.error(`check-ui-primitives: ${buttons.length} hand-made button(s) where UiBtn is the rule:`)
+  for (const b of buttons) console.error(`  ${b.file}:${b.line}\n    ${b.text}`)
+  console.error(`
+Use <UiBtn> (variant, size, loading): it brings the disabled look, the height
+under a thumb and the spinner. For a real exception, add
+\`ui-primitives-ok: <why>\` just above it.`)
+  process.exit(1)
+}
+
 if (offences.length > 0) {
   console.error(`check-ui-primitives: ${offences.length} hand-made overlay(s) where UiModal / UiSheet is the rule:`)
   for (const o of offences) console.error(`  ${o.file}:${o.line}\n    ${o.text}`)
@@ -98,4 +160,4 @@ if (offences.length > 0) {
 }
 if (appOffences.length > 0) process.exit(1)
 
-console.log(`UI primitives: ${checked} files draw no overlay of their own; the app's bottom sheets are AppSheet.`)
+console.log(`UI primitives: ${checked} files draw no overlay or button of their own; the app's bottom sheets are AppSheet.`)

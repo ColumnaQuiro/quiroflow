@@ -1031,15 +1031,15 @@ defineExpose({
           <p v-if="onTrack && stageLine(appointment, stage).sub" class="mt-2 text-[12.5px] text-ink-muted">{{ stageLine(appointment, stage).title }} · {{ stageLine(appointment, stage).sub }}</p>
 
           <div v-if="!readOnly && (next || undoable || canUndoVisit || isUnconfirmedStage(stage))" class="mt-3 flex flex-wrap items-center gap-2">
-            <button v-if="next && !isPhone" type="button" data-cy="advance-stage" :data-next="next" :disabled="busy" class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl px-4 text-[14px] disabled:opacity-60" :class="checkoutOffered ? 'border border-line-control font-semibold text-ink-700 hover:bg-surface-subtle' : 'bg-brand font-semibold text-brand-on hover:bg-brand-hover'" @click="advance">
+            <UiBtn v-if="next && !isPhone" :variant="checkoutOffered ? 'secondary' : 'primary'" data-cy="advance-stage" :data-next="next" :disabled="busy" @click="advance">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               {{ nextLabel }}
               <kbd class="ml-0.5 rounded border border-current px-1 font-mono text-[11px] font-normal leading-4 opacity-70 [@media(pointer:coarse)]:hidden" aria-hidden="true">A</kbd>
-            </button>
-            <button v-if="isUnconfirmedStage(stage)" type="button" data-cy="mark-confirmed" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</button>
-            <button v-if="inBuilding && !paidAtCheckout" type="button" data-cy="mark-done" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</button>
+            </UiBtn>
+            <UiBtn v-if="isUnconfirmedStage(stage)" data-cy="mark-confirmed" :disabled="busy" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</UiBtn>
+            <UiBtn v-if="inBuilding && !paidAtCheckout" data-cy="mark-done" :disabled="busy" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</UiBtn>
             <button v-if="undoable" type="button" data-cy="undo-stage" :disabled="busy" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-ink-muted hover:bg-surface-subtle" @click="undo">{{ undoable.label }}</button>
-            <button v-if="canUndoVisit" type="button" data-cy="undo-visit" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</button>
+            <UiBtn v-if="canUndoVisit" data-cy="undo-visit" :disabled="busy" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</UiBtn>
           </div>
           </template>
 
@@ -1140,10 +1140,10 @@ defineExpose({
              a visit that did not take place. -->
         <section v-if="hasArrived(stage) && !column">
           <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Documents', 'Documentos') }}</h3>
-          <button type="button" data-cy="attendance-certificate" :disabled="certificateBusy" class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60" @click="downloadCertificate">
+          <UiBtn :loading="certificateBusy" data-cy="attendance-certificate" @click="downloadCertificate">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M9 14l2 2 4-4" /></svg>
             {{ certificateBusy ? t('Preparing…', 'Preparando…') : t('Certificate of attendance', 'Justificante de asistencia') }}
-          </button>
+          </UiBtn>
         </section>
 
         <!-- Embedded there are no tabs: the visit's history is the last section. -->
@@ -1188,8 +1188,8 @@ defineExpose({
       <template v-if="missedFee">
         <p class="text-[13.5px] font-semibold text-ink-900">{{ t(`Missed-appointment fee: ${formatMoney(missedFee.cents)}`, `Cargo por no presentarse: ${formatMoney(missedFee.cents)}`) }}</p>
         <div class="mt-2 flex flex-wrap gap-2">
-          <button v-if="missedFee.card" type="button" class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60" :disabled="missedFeeBusy" data-cy="missed-fee-card" @click="applyMissedFee('card')">{{ t(`Charge ${missedFee.card.brand} ·${missedFee.card.last4}`, `Cobrar a ${missedFee.card.brand} ·${missedFee.card.last4}`) }}</button>
-          <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 disabled:opacity-60" :disabled="missedFeeBusy" data-cy="missed-fee-balance" @click="applyMissedFee('balance')">{{ t('Add to balance', 'Añadir al saldo') }}</button>
+          <UiBtn v-if="missedFee.card" variant="primary" :disabled="missedFeeBusy" data-cy="missed-fee-card" @click="applyMissedFee('card')">{{ t(`Charge ${missedFee.card.brand} ·${missedFee.card.last4}`, `Cobrar a ${missedFee.card.brand} ·${missedFee.card.last4}`) }}</UiBtn>
+          <UiBtn :disabled="missedFeeBusy" data-cy="missed-fee-balance" @click="applyMissedFee('balance')">{{ t('Add to balance', 'Añadir al saldo') }}</UiBtn>
           <button type="button" class="h-9 touch:h-11 px-2 text-[13px] text-ink-muted" :disabled="missedFeeBusy" data-cy="missed-fee-none" @click="missedFee = null">{{ t('No fee', 'Sin cargo') }}</button>
         </div>
       </template>
@@ -1198,31 +1198,29 @@ defineExpose({
 
     <!-- Footer: the consequential actions, each its own button. -->
     <div v-if="!embedded" class="appt-panel-footer flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-5 py-3 sm:px-6">
-      <button v-if="next && isPhone && !readOnly" type="button" data-cy="advance-stage" :data-next="next" :disabled="busy" class="flex h-12 w-full items-center justify-center gap-2 rounded-ctl bg-brand text-[15px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="advance">
+      <UiBtn v-if="next && isPhone && !readOnly" variant="primary" size="lg" data-cy="advance-stage" :data-next="next" :disabled="busy" class="w-full" @click="advance">
         {{ nextLabel }}
-      </button>
+      </UiBtn>
       <template v-if="canAct">
-        <button type="button" data-cy="cancel-appointment" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle" @click="cancelAppointment">{{ t('Cancel appointment…', 'Cancelar cita…') }}</button>
-        <button
-          type="button"
+        <UiBtn data-cy="cancel-appointment" :disabled="busy" @click="cancelAppointment">{{ t('Cancel appointment…', 'Cancelar cita…') }}</UiBtn>
+        <UiBtn
           data-cy="mark-no-show"
           :disabled="busy || hasArrived(stage)"
           :title="hasArrived(stage) ? t('Already arrived', 'Ya ha llegado') : undefined"
-          class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-45"
           @click="markNoShow"
         >
           {{ t('No-show', 'No vino') }}
-        </button>
+        </UiBtn>
         <span class="grow" />
         <!-- Before the visit is processed: there, and quiet. Processing comes first. -->
         <button type="button" data-cy="book-next" data-emphasis="quiet" :title="t('Book next appointment', 'Reservar próxima cita')" :aria-label="t('Book next appointment', 'Reservar próxima cita')" class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2.5 text-[13.5px] font-normal text-brand-text hover:bg-brand-tint" @click="emit('book-next')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           {{ t('Next appointment', 'Próxima cita') }}
         </button>
-        <button v-if="!noMove" type="button" data-cy="move-appointment" :disabled="busy" class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle" @click="emit('reschedule')">
+        <UiBtn v-if="!noMove" data-cy="move-appointment" :disabled="busy" @click="emit('reschedule')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>
           {{ t('Move…', 'Mover…') }}
-        </button>
+        </UiBtn>
       </template>
       <p v-else-if="readOnly" class="text-[13px] text-ink-muted" data-cy="appt-read-only">{{ t('Read-only calendar: you can see this appointment but not change it.', 'Calendario de solo lectura: puedes ver esta cita pero no cambiarla.') }}</p>
       <template v-else>
@@ -1231,17 +1229,15 @@ defineExpose({
         <!-- Once the visit is done, booking the next one is what is left to
              do here, so it is this screen's filled button. A cancelled or
              missed visit offers it too, as an outline. -->
-        <button
-          type="button"
+        <UiBtn
+          :variant="appointment.status === 'completed' ? 'primary' : 'secondary'"
           data-cy="book-next"
           :data-emphasis="appointment.status === 'completed' ? 'primary' : 'outline'"
-          class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-3.5 text-[13.5px]"
-          :class="appointment.status === 'completed' ? 'bg-brand font-semibold text-brand-on hover:bg-brand-hover' : 'border border-line-control font-semibold text-ink-700 hover:bg-surface-subtle'"
           @click="emit('book-next')"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           {{ t('Book next appointment', 'Reservar próxima cita') }}
-        </button>
+        </UiBtn>
       </template>
     </div>
     </template>

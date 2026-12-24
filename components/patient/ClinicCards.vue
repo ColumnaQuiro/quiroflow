@@ -29,7 +29,7 @@ function openDirections(url: string) {
       <p v-if="c.address" class="mt-0.5 text-[12.5px] text-ink-muted">{{ c.address }}</p>
       <div class="mt-2.5 flex flex-wrap gap-2">
         <a v-if="telUrl(c.phone)" :href="telUrl(c.phone)!" class="flex min-h-9 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" data-cy="patient-clinic-call">{{ t('Call', 'Llamar') }}</a>
-        <button v-if="directionsUrl(c, platform)" type="button" class="min-h-9 rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" data-cy="patient-clinic-directions" @click="openDirections(directionsUrl(c, platform)!)">{{ t('Directions', 'Cómo llegar') }}</button>
+        <UiBtn v-if="directionsUrl(c, platform)" data-cy="patient-clinic-directions" @click="openDirections(directionsUrl(c, platform)!)">{{ t('Directions', 'Cómo llegar') }}</UiBtn>
         <NuxtLink v-if="messagesTo" :to="messagesTo" class="flex min-h-9 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle">{{ t('Message', 'Escribir') }}</NuxtLink>
       </div>
     </section>

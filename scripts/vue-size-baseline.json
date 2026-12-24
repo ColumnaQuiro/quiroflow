@@ -1,5 +1,5 @@
 {
-  "components/calendar/AppointmentPanel.vue": 1310,
+  "components/calendar/AppointmentPanel.vue": 1306,
   "components/calendar/CheckoutDialog.vue": 1866,
   "components/calendar/NewAppointmentPanel.vue": 1390,
   "components/calendar/VisitCheckout.vue": 800,
@@ -14,7 +14,7 @@
   "components/patients/BillingTab.vue": 2794,
   "components/patients/DetailsDialog.vue": 859,
   "components/posture/Section.vue": 613,
-  "components/settings/WhatsAppTemplateDialog.vue": 724,
+  "components/settings/WhatsAppTemplateDialog.vue": 723,
   "mobile/components/BookVisitSheet.vue": 939,
   "mobile/components/PractitionerInbox.vue": 2765,
   "mobile/components/VisitCheckoutSheet.vue": 1504,
@@ -26,14 +26,14 @@
   "mobile/pages/patients/[id].vue": 761,
   "pages/account.vue": 745,
   "pages/automations/[id].vue": 763,
-  "pages/automations/index.vue": 763,
+  "pages/automations/index.vue": 762,
   "pages/book/[slug].vue": 2083,
-  "pages/calendar.vue": 5571,
+  "pages/calendar.vue": 5570,
   "pages/inbox.vue": 2666,
   "pages/onboarding.vue": 1085,
   "pages/patients/[id].vue": 602,
   "pages/patients/index.vue": 1740,
-  "pages/practitioner.vue": 817,
+  "pages/practitioner.vue": 816,
   "pages/recalls.vue": 1185,
   "pages/reports/leads.vue": 674,
   "pages/settings/activity.vue": 886,
@@ -46,5 +46,5 @@
   "pages/settings/packages.vue": 655,
   "pages/settings/team/[id].vue": 815,
   "pages/settings/verifactu.vue": 827,
-  "pages/subscription.vue": 996
+  "pages/subscription.vue": 995
 }

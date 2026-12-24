@@ -275,6 +275,15 @@ describe('Growth leads pipeline', () => {
     cy.get('[data-test="add-lead-dialog"]').should('not.exist')
   })
 
+  it('adds the first lead by hand from the empty screen', () => {
+    cy.visit('/growth/leads?growth=1')
+    cy.get('[data-test="leads-empty-add"]').click()
+    cy.get('[data-test="add-lead-name"]').should('be.focused').type('Primera Prueba')
+    cy.get('[data-test="add-lead-dialog"]').contains('button', 'Add lead').click()
+    cy.get('[data-test="add-lead-dialog"]').should('not.exist')
+    cy.contains('button', 'Primera Prueba').should('be.visible')
+  })
+
   it('leaves the attribution rail out when nothing has been attributed', () => {
     cy.task('db:createLead', { accountId: account.accountId, fullName: 'Unattributed Walk In', stage: 'new', channel: 'walk_in' })
 

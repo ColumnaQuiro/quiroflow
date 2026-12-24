@@ -149,9 +149,9 @@ async function createAndLink() {
         <span class="text-[13px] font-normal text-ink-900 underline decoration-line-controlHover underline-offset-[3px]">{{ t('Link', 'Vincular') }}</span>
       </button>
     </div>
-    <button v-if="!creating" type="button" data-cy="unknown-create" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface text-[14px] font-normal text-ink-700 hover:bg-surface-subtle" @click="creating = true">
+    <UiBtn v-if="!creating" data-cy="unknown-create" @click="creating = true">
       {{ t('Create patient with this number', 'Crear paciente con este número') }}
-    </button>
+    </UiBtn>
     <form v-else class="flex flex-col gap-2.5 border-t border-line-row pt-3" @submit.prevent="createAndLink">
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('First name', 'Nombre') }}
@@ -162,8 +162,8 @@ async function createAndLink() {
         <input v-model="lastName" data-cy="unknown-last-name" type="text" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none" />
       </label>
       <div class="flex gap-2">
-        <button type="button" class="h-9 touch:h-11 flex-1 rounded-ctl border border-line-control bg-surface text-[14px] font-normal text-ink-700" @click="creating = false">{{ t('Cancel', 'Cancelar') }}</button>
-        <button type="submit" data-cy="unknown-create-submit" class="h-9 touch:h-11 flex-1 rounded-ctl bg-brand text-[14px] font-semibold text-surface disabled:opacity-60" :disabled="busy || !firstName.trim()">{{ t('Create and link', 'Crear y vincular') }}</button>
+        <UiBtn class="flex-1" @click="creating = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+        <UiBtn type="submit" variant="primary" :loading="busy" data-cy="unknown-create-submit" class="flex-1" :disabled="!firstName.trim()">{{ t('Create and link', 'Crear y vincular') }}</UiBtn>
       </div>
     </form>
   </aside>

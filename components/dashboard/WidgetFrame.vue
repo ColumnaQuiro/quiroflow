@@ -85,6 +85,7 @@ const sizeLabel = computed(() => ({ sm: t('Narrow', 'Estrecho'), md: t('Wide', '
           >
             <UiChevron dir="right" />
           </button>
+          <!-- ui-primitives-ok: says the width it is and steps to the next one -->
           <button
             type="button"
             class="inline-flex h-7 items-center rounded-ctlSm border border-line-control px-2 text-[11.5px] font-normal text-ink-muted2 hover:border-line-controlHover hover:text-ink-600 touch:h-10"

@@ -134,7 +134,6 @@ function openReturn(a: Absence) {
   changingReturn.value = a
 }
 
-const button = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50'
 const inputClass = UI_CONTROL_CLASS
 </script>
 
@@ -159,14 +158,14 @@ const inputClass = UI_CONTROL_CLASS
         <button type="button" class="font-normal text-brand-text hover:underline" data-cy="member-absence-move" @click="moving = a">{{ t('Move or cancel them', 'Mover o cancelar sus citas') }}</button>
       </p>
       <div v-if="store.isOwner" class="flex flex-wrap gap-2">
-        <button v-if="a.starts_on <= today" type="button" :class="button" :disabled="returnBusy" data-cy="member-absence-back" @click="setReturn(a, today)">{{ t('Back today', 'Ha vuelto hoy') }}</button>
-        <button type="button" :class="button" data-cy="member-absence-return" @click="openReturn(a)">{{ isOpenEndedAbsence(a.ends_on) ? t('Set return date', 'Poner fecha de vuelta') : t('Change return date', 'Cambiar fecha de vuelta') }}</button>
-        <button v-if="a.starts_on > today" type="button" :class="button" :disabled="returnBusy" data-cy="member-absence-remove" @click="setReturn(a, a.starts_on)">{{ t('Remove', 'Quitar') }}</button>
+        <UiBtn v-if="a.starts_on <= today" :disabled="returnBusy" data-cy="member-absence-back" @click="setReturn(a, today)">{{ t('Back today', 'Ha vuelto hoy') }}</UiBtn>
+        <UiBtn data-cy="member-absence-return" @click="openReturn(a)">{{ isOpenEndedAbsence(a.ends_on) ? t('Set return date', 'Poner fecha de vuelta') : t('Change return date', 'Cambiar fecha de vuelta') }}</UiBtn>
+        <UiBtn v-if="a.starts_on > today" :disabled="returnBusy" data-cy="member-absence-remove" @click="setReturn(a, a.starts_on)">{{ t('Remove', 'Quitar') }}</UiBtn>
       </div>
     </div>
 
     <template v-if="store.isOwner">
-      <button v-if="!adding && !compact" type="button" :class="[button, 'self-start']" data-cy="member-absence-add" @click="startAdding">{{ t(`Mark ${name} as away`, `Poner a ${name} en ausencia`) }}</button>
+      <UiBtn v-if="!adding && !compact" wrap class="self-start" data-cy="member-absence-add" @click="startAdding">{{ t(`Mark ${name} as away`, `Poner a ${name} en ausencia`) }}</UiBtn>
       <form v-else-if="adding" class="flex flex-col gap-3 rounded-ctl border border-line p-4" data-cy="member-absence-form" @submit.prevent="record">
         <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Type', 'Tipo')">
           <button
@@ -200,7 +199,7 @@ const inputClass = UI_CONTROL_CLASS
         <p v-if="formProblem && (form.from || form.returns)" class="text-[13px] text-danger-text">{{ formProblem }}</p>
         <div class="flex gap-2">
           <UiBtn variant="primary" type="submit" :disabled="saving || !!formProblem" data-cy="member-absence-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
-          <button type="button" :class="button" @click="adding = false">{{ t('Cancel', 'Cancelar') }}</button>
+          <UiBtn @click="adding = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
         </div>
       </form>
     </template>

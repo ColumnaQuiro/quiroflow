@@ -28,14 +28,13 @@ const BRAND: Record<string, string> = { visa: 'Visa', mastercard: 'Mastercard', 
         <p class="text-[12px] text-ink-muted">{{ t('Save one to pay your visits in one tap.', 'Guárdala para pagar tus visitas con un toque.') }}</p>
       </template>
     </div>
-    <button
-      type="button"
-      class="h-9 shrink-0 rounded-ctlSm border border-line-control px-3 text-[12.5px] font-normal text-ink-700 disabled:opacity-60"
-      :disabled="busy"
+    <UiBtn
+      :loading="busy"
+      class="shrink-0"
       data-cy="patient-card-add"
       @click="emit('add')"
     >
       {{ busy ? t('Opening…', 'Abriendo…') : card ? t('Change', 'Cambiar') : t('Add card', 'Añadir tarjeta') }}
-    </button>
+    </UiBtn>
   </div>
 </template>

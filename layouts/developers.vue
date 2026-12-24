@@ -54,6 +54,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
           <span class="hidden text-[15px] font-normal tracking-tightTitle text-ink-faint sm:inline">Developers</span>
         </NuxtLink>
 
+        <!-- ui-primitives-ok: drawn as the search field it opens -->
         <button
           type="button"
           class="hidden h-8 w-full max-w-[300px] items-center gap-2 rounded-ctl border border-line-control px-2.5 text-[13px] text-ink-faint hover:border-line-controlHover md:flex"

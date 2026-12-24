@@ -183,9 +183,9 @@ const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-i
     <section v-if="loaded && (pendingLeave || pendingCorrections || unopenedList.length)" class="flex flex-col gap-2 rounded-card border border-warning-border bg-warning-bg2 px-4 py-3" data-cy="staff-waiting">
       <h2 class="text-[14px] font-semibold text-ink-900">{{ t('Waiting for you', 'Te esperan') }}</h2>
       <div class="flex flex-wrap gap-2">
-        <button v-if="pendingLeave" type="button" class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="staff-waiting-leave" @click="emit('open-leave')">
+        <UiBtn v-if="pendingLeave" wrap data-cy="staff-waiting-leave" @click="emit('open-leave')">
           {{ pendingLeave === 1 ? t('1 leave request to decide', '1 solicitud de ausencia por decidir') : t(`${pendingLeave} leave requests to decide`, `${pendingLeave} solicitudes de ausencia por decidir`) }} →
-        </button>
+        </UiBtn>
         <NuxtLink v-if="pendingCorrections && props.correctionsTo !== null" :to="props.correctionsTo ?? '/jornada'" class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="staff-waiting-corrections">
           {{ pendingCorrections === 1 ? t('1 clocking correction to review', '1 corrección de fichaje por revisar') : t(`${pendingCorrections} clocking corrections to review`, `${pendingCorrections} correcciones de fichaje por revisar`) }} →
         </NuxtLink>

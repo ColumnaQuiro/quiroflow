@@ -107,6 +107,7 @@ function toggleFigures() {
             <span class="block truncate text-[13px] font-medium leading-[18px] text-ink-900" :class="{ 'select-none blur-sm': privacy }">{{ p.name }}</span>
             <span class="block truncate tabular-nums text-[11.5px] leading-[16px]" :class="p.long ? 'text-warning-text' : 'text-ink-muted'" :data-long="p.long || undefined" data-cy="flow-state">{{ p.state }}</span>
           </button>
+          <!-- ui-primitives-ok: one fixed width, so the column of them lines up -->
           <button
             v-if="!readOnly"
             type="button"

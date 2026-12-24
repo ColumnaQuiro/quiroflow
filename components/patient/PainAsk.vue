@@ -60,10 +60,10 @@ async function save() {
     </p>
     <p v-if="error" role="alert" class="mt-2 text-[12.5px] text-danger-text">{{ error }}</p>
     <div class="mt-3 flex gap-2">
-      <button type="button" class="min-h-11 flex-1 rounded-ctl border border-line-control bg-surface text-[14px] font-normal text-ink-700" data-cy="pain-ask-skip" @click="dismissed = true">{{ t('Not now', 'Ahora no') }}</button>
-      <button type="button" class="min-h-11 flex-[2] rounded-ctl bg-brand text-[15px] font-normal text-brand-on disabled:opacity-60" :disabled="picked === null || busy" data-cy="pain-ask-save" @click="save">
+      <UiBtn size="lg" class="flex-1" data-cy="pain-ask-skip" @click="dismissed = true">{{ t('Not now', 'Ahora no') }}</UiBtn>
+      <UiBtn variant="primary" size="lg" :loading="busy" class="flex-[2]" :disabled="picked === null" data-cy="pain-ask-save" @click="save">
         {{ busy ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
-      </button>
+      </UiBtn>
     </div>
   </div>
   <p v-else-if="saved && picked !== null" class="text-[12.5px] text-ink-muted" role="status" data-cy="pain-ask-saved">{{ t('Thanks, your practitioner will see it.', 'Gracias, tu profesional lo verá.') }}</p>

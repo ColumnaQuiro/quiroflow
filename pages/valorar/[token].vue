@@ -87,9 +87,9 @@ const low = computed(() => score.value !== null && score.value <= 3)
           <label for="improve" class="text-[14.5px] font-normal text-ink-900">Sentimos que no haya ido bien. ¿Qué podemos mejorar?</label>
           <textarea id="improve" v-model="comment" rows="4" maxlength="2000" class="mt-2 w-full resize-none rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14.5px] text-ink-900" data-cy="satisfaction-comment" />
           <p class="mt-1 text-[12px] text-ink-muted">Lo lee directamente la dirección de la clínica. Es opcional.</p>
-          <button type="button" class="mt-3 flex min-h-11 w-full items-center justify-center rounded-ctl bg-brand text-[15px] font-normal text-brand-on disabled:opacity-60" :disabled="busy || !comment.trim()" data-cy="satisfaction-send" @click="send({ comment })">
+          <UiBtn variant="primary" size="lg" :loading="busy" class="mt-3 w-full" :disabled="!comment.trim()" data-cy="satisfaction-send" @click="send({ comment })">
             {{ busy ? 'Enviando…' : 'Enviar' }}
-          </button>
+          </UiBtn>
         </div>
         <p v-else-if="low" class="mt-5 text-[14px] text-ink-700" data-cy="satisfaction-thanks">Gracias por decírnoslo. Lo revisaremos.</p>
 

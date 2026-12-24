@@ -146,16 +146,17 @@ const who = computed(() => visit.value?.practitionerName?.split(' ')[0] || 'tu p
         <div v-else class="mt-5" data-cy="video-visit-waiting">
           <p v-if="visit.state === 'live'" class="text-[14.5px] font-medium text-ink-900" data-cy="video-visit-live">{{ who }} ya ha empezado la consulta.</p>
           <p v-else class="text-[14.5px] text-ink-700">{{ who === 'tu profesional' ? 'Tu profesional' : who }} te atenderá enseguida. Entrarás cuando empiece la consulta; deja esta página abierta.</p>
-          <button
+          <UiBtn
             v-if="visit.state === 'live'"
-            type="button"
-            class="mt-4 flex min-h-12 w-full items-center justify-center rounded-ctl bg-brand text-[15.5px] font-normal text-brand-on disabled:opacity-60"
-            :disabled="joining"
+            variant="primary"
+            size="lg"
+            :loading="joining"
+            class="mt-4 w-full"
             data-cy="video-visit-join"
             @click="join"
           >
             {{ joining ? 'Conectando…' : 'Entrar a la consulta' }}
-          </button>
+          </UiBtn>
         </div>
 
         <p v-if="error" role="alert" class="mt-3 text-[12.5px] text-danger-text">{{ error }}</p>

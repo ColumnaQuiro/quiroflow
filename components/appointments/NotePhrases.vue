@@ -177,22 +177,20 @@ onBeforeUnmount(() => {
   close()
 })
 
-const btnClass = 'inline-flex h-8 shrink-0 items-center rounded-[8px] border border-line-control bg-surface px-3 text-[12.5px] font-medium tracking-[0.01em] text-ink-700 hover:border-line-controlHover hover:text-ink-900 touch:h-10'
 </script>
 
 <template>
   <div v-if="bar && editable && buttons.length" class="flex flex-wrap items-center gap-1.5" data-cy="note-phrases">
     <span class="mr-1.5 text-[12.5px] text-ink-muted2">{{ t('Quick text', 'Frases rápidas') }}</span>
-    <button
+    <UiBtn
       v-for="p in buttons"
       :key="p.id"
-      type="button"
-      :class="btnClass"
+      size="sm"
       :title="p.body"
       data-cy="note-phrase"
       @mousedown.prevent
       @click="tap(p)"
-    >{{ p.name }}</button>
+    >{{ p.name }}</UiBtn>
     <NuxtLink v-if="manageTo" :to="manageTo" class="ml-1.5 text-[12.5px] text-ink-muted2 underline decoration-line-control underline-offset-[3px] hover:text-ink-900 hover:decoration-ink-900" data-cy="note-phrases-manage">{{ t('Edit', 'Editar') }}</NuxtLink>
   </div>
   <Teleport to="body">

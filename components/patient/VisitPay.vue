@@ -18,17 +18,18 @@ const amount = computed(() => formatMoney(props.pay?.amountCents ?? 0))
     {{ t('Paid', 'Pagada') }}
   </span>
   <div v-else-if="pay?.state === 'payable'" class="flex flex-col gap-1">
-    <button
-      type="button"
-      class="h-11 w-full rounded-ctl bg-brand px-3 text-[13.5px] font-normal text-brand-on disabled:opacity-60"
-      :disabled="busy"
+    <UiBtn
+      variant="primary"
+      size="lg"
+      :loading="busy"
+      class="w-full"
       data-cy="patient-visit-pay"
       @click="emit('pay')"
     >
       <template v-if="busy">{{ t('Paying…', 'Pagando…') }}</template>
       <template v-else-if="upcoming">{{ t(`Pay now · ${amount}`, `Pagar ahora · ${amount}`) }}</template>
       <template v-else>{{ t(`Pay this visit · ${amount}`, `Pagar esta visita · ${amount}`) }}</template>
-    </button>
+    </UiBtn>
     <p class="text-center text-[12px] text-ink-muted">
       <template v-if="card">{{ t(`With your card ···· ${card.last4}`, `Con tu tarjeta ···· ${card.last4}`) }}</template>
       <template v-else>{{ t('Opens a secure payment page', 'Se abre una página de pago segura') }}</template>

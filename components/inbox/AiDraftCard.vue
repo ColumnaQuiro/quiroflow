@@ -85,14 +85,14 @@ function time(at: string) {
     />
 
     <div class="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        class="flex items-center rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
-        :class="btnH"
-        :disabled="sending || !edited.trim()"
+      <UiBtn
+        variant="primary"
+        :size="size === 'lg' ? 'lg' : 'sm'"
+        :loading="sending"
+        :disabled="!edited.trim()"
         data-test="ai-draft-approve"
         @click="approve"
-      >{{ sending ? t('Sending…', 'Enviando…') : t('Approve and send', 'Aprobar y enviar') }}</button>
+      >{{ sending ? t('Sending…', 'Enviando…') : t('Approve and send', 'Aprobar y enviar') }}</UiBtn>
       <button
         type="button"
         class="flex items-center px-2 text-[13px] text-ink-muted hover:text-danger-text disabled:opacity-50"

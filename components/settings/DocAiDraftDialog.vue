@@ -160,6 +160,7 @@ async function draft() {
         />
       </label>
       <div class="flex flex-wrap gap-2">
+        <!-- ui-primitives-ok: an example that fills the box, not an action -->
         <button
           v-for="ex in EXAMPLES"
           :key="ex.label"

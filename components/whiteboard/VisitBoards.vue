@@ -79,16 +79,15 @@ function onSaved() {
   <div v-if="editable || files.length" class="flex flex-col gap-3 border-b border-line py-4" data-cy="visit-whiteboards">
     <div class="flex items-center">
       <span class="text-[16px] font-medium text-ink-900">{{ t('Whiteboard', 'Pizarra') }}</span>
-      <button
+      <UiBtn
         v-if="editable"
-        type="button"
-        class="ml-auto inline-flex h-9 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 hover:border-line-controlHover touch:h-11"
+        class="ml-auto"
         data-cy="visit-whiteboard-new"
         @click="launcher?.open()"
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16z" /></svg>
         {{ t('New whiteboard', 'Nueva pizarra') }}
-      </button>
+      </UiBtn>
     </div>
     <ul v-if="files.length" class="flex flex-wrap gap-2.5">
       <li v-for="f in files" :key="f.id">

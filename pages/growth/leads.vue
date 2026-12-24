@@ -250,7 +250,7 @@ async function onMovePicked(key: string) {
     upgrade screen rather than repeating it. -->
     <GrowthPageNotice v-else-if="resolved && !hasGrowth" kind="not-in-tier" :title="t('Leads are part of Growth.', 'Los leads forman parte de Growth.')" />
 
-    <GrowthLeadsEmptyState v-else-if="showEmpty" />
+    <GrowthLeadsEmptyState v-else-if="showEmpty" @add="addOpen = true" />
 
     <template v-else-if="isPhone">
       <div class="shrink-0 border-b border-line bg-surface">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const emit = defineEmits<{ add: [] }>()
 const t = useT()
 
 // A brand-new clinic has no leads yet, so the empty state says where they
@@ -44,10 +45,7 @@ const steps = [
           to="/settings/integrations"
           class="flex h-9 touch:h-11 items-center rounded-ctl bg-brand px-4 text-[12.5px] font-normal text-brand-on hover:bg-brand-hover"
         >{{ t('Connect WhatsApp', 'Conectar WhatsApp') }}</NuxtLink>
-        <button
-          type="button"
-          class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-4 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle"
-        >{{ t('Add lead manually', 'Añadir lead a mano') }}</button>
+        <UiBtn data-test="leads-empty-add" @click="emit('add')">{{ t('Add lead manually', 'Añadir lead a mano') }}</UiBtn>
       </div>
 
       <div class="flex w-full flex-col gap-2.5 rounded-card border border-line bg-surface p-4 text-left shadow-card">

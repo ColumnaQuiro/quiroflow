@@ -48,13 +48,7 @@ const dot = computed(() =>
       <span v-if="label" class="h-[7px] w-[7px] shrink-0 rounded-full" :class="dot" aria-hidden="true" />
       <span class="truncate" data-test="save-status-label">{{ label }}</span>
     </span>
-    <button
-      v-if="state === 'error'"
-      type="button"
-      class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 font-normal text-ink-700 hover:bg-surface-subtle touch:min-h-11"
-      data-test="save-retry"
-      @click="emit('retry')"
-    >{{ t('Retry', 'Reintentar') }}</button>
+    <UiBtn v-if="state === 'error'" size="sm" class="shrink-0" data-test="save-retry" @click="emit('retry')">{{ t('Retry', 'Reintentar') }}</UiBtn>
     <slot />
   </div>
 </template>

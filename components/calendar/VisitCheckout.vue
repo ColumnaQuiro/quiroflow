@@ -726,9 +726,9 @@ async function charge() {
     </div>
 
     <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <button v-if="!external" type="button" data-cy="checkout-process" :disabled="saving || processing || choice === '' || (choice === 'sell' && !sellTemplate) || (choice === 'money' && !canTakeMoney)" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="process">
+      <UiBtn v-if="!external" variant="primary" size="lg" wrap :loading="saving || processing" data-cy="checkout-process" :disabled="choice === '' || (choice === 'sell' && !sellTemplate) || (choice === 'money' && !canTakeMoney)" @click="process">
         {{ buttonLabel }}
-      </button>
+      </UiBtn>
       <button type="button" data-cy="checkout-details" class="h-9 touch:h-11 text-[12.5px] font-normal text-ink-muted underline-offset-2 hover:underline" @click="emit('details')">
         {{ t('See the detail', 'Ver el detalle') }}
       </button>
@@ -747,9 +747,9 @@ async function charge() {
         <template v-if="packageCoverage">{{ t(`Covered by ${packageCoverage.packageName}. All that is left is to close the visit.`, `Cubierta por ${packageCoverage.packageName}. Solo falta cerrar la visita.`) }}</template>
         <template v-else>{{ t('Already paid. All that is left is to close the visit.', 'Ya está pagada. Solo falta cerrar la visita.') }}</template>
       </span>
-      <button v-if="!external" type="button" data-cy="checkout-finish" :disabled="finishing" class="flex h-10 touch:h-12 shrink-0 items-center rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="finish">
+      <UiBtn v-if="!external" variant="primary" size="lg" :loading="finishing" data-cy="checkout-finish" class="shrink-0" @click="finish">
         {{ finishing ? t('Closing…', 'Cerrando…') : t('Close the visit', 'Cerrar la visita') }}
-      </button>
+      </UiBtn>
     </div>
     <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text" data-cy="checkout-error">{{ error }}</p>
   </section>
@@ -761,9 +761,9 @@ async function charge() {
     <div v-else class="rounded-ctl border border-line-control px-3.5 py-3">
       <div class="flex flex-wrap items-center gap-3">
         <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ t('No bono sessions left after this visit.', 'Después de esta visita no le quedan sesiones de bono.') }}</span>
-        <button v-if="!nextBonoOpen" type="button" data-cy="next-bono-open" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-semibold text-brand-on hover:bg-brand-hover" @click="openNextBono">
+        <UiBtn v-if="!nextBonoOpen" variant="primary" data-cy="next-bono-open" class="shrink-0" @click="openNextBono">
           {{ t('Sell a new bono', 'Vender bono nuevo') }}
-        </button>
+        </UiBtn>
       </div>
       <template v-if="nextBonoOpen">
         <CalendarBonoSaleFields
@@ -785,9 +785,9 @@ async function charge() {
           :disabled="saving"
         />
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" data-cy="next-bono-sell" :disabled="saving || !sellTemplate" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="sellNext">
+          <UiBtn variant="primary" size="lg" wrap :loading="saving" data-cy="next-bono-sell" :disabled="!sellTemplate" @click="sellNext">
             {{ saving ? t('Selling…', 'Vendiendo…') : sellTemplate ? t(`Sell ${sellTemplate.name}`, `Vender ${sellTemplate.name}`) : t('Choose a bono', 'Elige un bono') }}
-          </button>
+          </UiBtn>
           <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-ink-muted hover:bg-surface-subtle" :disabled="saving" @click="nextBonoOpen = false">{{ t('Cancel', 'Cancelar') }}</button>
         </div>
       </template>

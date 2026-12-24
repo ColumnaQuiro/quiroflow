@@ -1,6 +1,7 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { setAccountSecret } from '~/server/utils/accountSecrets'
+import { assertPracticeHubAddress } from '~/server/utils/practicehubAddress'
 
 // Saves the PracticeHub connection. The key is write-only: stored in
 // account_secrets, which grants nothing to `authenticated`. Leaving it empty
@@ -18,9 +19,7 @@ export default defineEventHandler(async (event) => {
   if (v3ApiKey && !v3ApiKey.startsWith('phk_')) {
     throw createError({ statusCode: 400, statusMessage: 'The PracticeHub API key starts with phk_. Create one in PracticeHub under Developers > API Keys.' })
   }
-  if (baseUrl && !/^https:\/\/[^/]+$/i.test(baseUrl)) {
-    throw createError({ statusCode: 400, statusMessage: 'The PracticeHub address is the https:// address of your PracticeHub, e.g. https://your-clinic.practicehub.io' })
-  }
+  if (baseUrl) assertPracticeHubAddress(baseUrl)
 
   const admin = serverSupabaseServiceRole<Database>(event)
   const { error } = await admin

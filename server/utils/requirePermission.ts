@@ -43,7 +43,20 @@ async function verifiedUserId(event: H3Event, supabase: Awaited<ReturnType<typeo
   // A token that is not a JWT makes getClaims() throw instead of returning an
   // error; that is a caller who is not signed in, not a server fault.
   const data = await supabase.auth.getClaims(bearerToken(event) || undefined).then(r => r.data, () => null)
+  // An AI assistant's session (client_id) is for /api/mcp alone, which checks
+  // what it may read. Here it is nobody: these routes write, with the service
+  // role, where the database's read-only rule for assistants does not reach.
+  if (data?.claims.client_id) return null
   return data?.claims.sub ?? null
+}
+
+/** Whether an already verified token is an AI assistant's (only OAuth sessions carry a client_id). */
+function isAssistantToken(token: string | undefined): boolean {
+  try {
+    return Boolean(JSON.parse(Buffer.from(token!.split('.')[1]!, 'base64url').toString('utf8')).client_id)
+  } catch {
+    return false
+  }
 }
 
 // For endpoints any signed-in user (patient or team_member) can call --
@@ -55,6 +68,10 @@ export async function requireAuthedUser(event: H3Event) {
   } = await supabase.auth.getUser()
   if (!user) {
     throw createError({ statusCode: 401, statusMessage: 'Not signed in' })
+  }
+  const token = bearerToken(event) || (await supabase.auth.getSession()).data.session?.access_token
+  if (isAssistantToken(token)) {
+    throw createError({ statusCode: 403, statusMessage: 'An AI assistant connects through /api/mcp' })
   }
   return { supabase, user }
 }

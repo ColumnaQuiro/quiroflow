@@ -1,6 +1,7 @@
 import type { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { getAccountSecret } from './accountSecrets'
+import { assertPracticeHubAddress } from '~/server/utils/practicehubAddress'
 import { PH_V3_STEADY_GAP_MS, practiceHubV3Gap, practiceHubV3RetryWait } from '~/utils/practicehubImport/v3Pacing'
 
 // PracticeHub's new API (PracticeHub 2.0, "v3"): https://build.practicehub.io.
@@ -90,6 +91,7 @@ async function takeSlot(baseUrl: string, gapMs: number, until: number | undefine
  * 429) instead, and the next slice asks again.
  */
 export async function practicehubV3Get<T = unknown>(conn: PracticeHubV3Connection, path: string, query: Record<string, string> = {}, opts: { until?: number } = {}): Promise<T> {
+  assertPracticeHubAddress(conn.baseUrl)
   const url = new URL(`${conn.baseUrl}/v3/api${path}`)
   for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v)
   let gap = PH_V3_STEADY_GAP_MS

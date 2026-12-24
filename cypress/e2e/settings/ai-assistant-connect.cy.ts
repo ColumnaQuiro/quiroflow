@@ -79,6 +79,13 @@ describe('Connecting an AI assistant', () => {
               values: { name: 'Cambiado por el asistente' },
             }).should('eq', 403)
 
+            // Nor is it a sign-in to the app's own routes.
+            cy.request({ url: '/api/import/practicehub-connection', headers: { Authorization: `Bearer ${token}` }, failOnStatusCode: false }).then((res) => {
+              expect(res.status).to.eq(403)
+              // An owner's own session gets past this check: the token is what is refused.
+              expect(res.body.statusMessage).to.eq('Not signed in as a team member')
+            })
+
             // Account settings lists it, and Disconnect ends it at once.
             cy.visit('/account?tab=assistants')
             cy.get('[data-cy=account-ai-assistant]').should('have.length', 1).and('contain', 'Cypress assistant').and('contain', 'Connected')

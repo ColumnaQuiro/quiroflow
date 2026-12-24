@@ -631,6 +631,9 @@ jobs:
           # guards a local, ephemeral stack, and a real secret in the workflow
           # file would be worse in every way.
           NUXT_CRON_SECRET: e2e-cron-secret
+          # The webhook receiver and the PracticeHub stub listen on 127.0.0.1,
+          # which the server otherwise refuses to call.
+          QUIROFLOW_E2E_LOOPBACK: 1
           CYPRESS_CRON_SECRET: e2e-cron-secret
           # Same reasoning for the Resend delivery webhook: the endpoint
           # verifies a Svix signature, so a spec proving it accepts a genuine

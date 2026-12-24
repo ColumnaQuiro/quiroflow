@@ -18,6 +18,7 @@ import {
 } from '~/server/utils/quirocitasSnapshotStore'
 import { compressStoredFile } from '~/server/utils/patientFileProcessing'
 import { deliverEmail } from '~/server/utils/resend'
+import { startOwnEndpoint } from '~/server/utils/httpOutbox'
 import { quirocitasImporter, type QuirocitasStepKind } from '~/utils/quirocitasImport'
 import type { QuirocitasBonoType, QuirocitasHistory, QuirocitasInvoice, QuirocitasListPatient, QuirocitasPatient } from '~/utils/quirocitasPages'
 import { QUIROCITAS_COPY_VERSION, quirocitasDate, quirocitasReadQueue, type QuirocitasRecord, type QuirocitasTechniques } from '~/utils/quirocitasRows'
@@ -698,11 +699,7 @@ export async function writePlan(
 export async function startImportSlice(origin: string, jobId: string) {
   const secret = String(useRuntimeConfig().cronSecret ?? '')
   if (!secret) return
-  await fetch(`${origin}/api/import/jobs/${jobId}/slice`, {
-    method: 'POST',
-    headers: { 'x-cron-secret': secret },
-    signal: AbortSignal.timeout(1500),
-  }).catch(() => {})
+  await startOwnEndpoint(origin, `/api/import/jobs/${jobId}/slice`, secret, { timeoutMs: 1500 })
 }
 
 // --- telling whoever started it -------------------------------------------------------

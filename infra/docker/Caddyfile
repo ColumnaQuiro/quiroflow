@@ -46,7 +46,7 @@
 # Kong's key-auth does, except on the routes Kong leaves open.
 #
 # Env ({$VAR} is read when Caddy starts; compose.yaml passes them all):
-# CADDY_SITES, API_HOST, HTTP_PORT, HTTPS_PORT, TRUSTED_PROXIES,
+# CADDY_SITES, API_HOST, VIEWER_HOSTS, HTTP_PORT, HTTPS_PORT, TRUSTED_PROXIES,
 # CLIENT_IP_HEADERS, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, ANON_KEY,
 # SERVICE_ROLE_KEY.
 {
@@ -138,6 +138,7 @@
 			uri strip_prefix /auth/v1
 			reverse_proxy auth:9999 {
 				import upstream_headers
+				header_up X-Qf-Limit-Key {vars.limit_key}
 			}
 		}
 		handle /auth/v1/* {
@@ -145,6 +146,7 @@
 			uri strip_prefix /auth/v1
 			reverse_proxy auth:9999 {
 				import upstream_headers
+				header_up X-Qf-Limit-Key {vars.limit_key}
 			}
 		}
 
@@ -222,10 +224,21 @@
 
 # --- what CloudFront calls ----------------------------------------------------------
 {$CADDY_SITES} {
+	# GoTrue counts its limits per visitor (GOTRUE_RATE_LIMIT_HEADER).
+	vars limit_key {client_ip}
 	# What the request is for: the visitor's host, not the origin's name.
 	vars viewer_host {http.request.host}
 	@via_cloudfront header X-Viewer-Host *
 	vars @via_cloudfront viewer_host {http.request.header.X-Viewer-Host}
+
+	# Only our own names: the app builds links from this host.
+	@not_ours {
+		header X-Viewer-Host *
+		not vars_regexp viewer_host {$VIEWER_HOSTS:(?i)^([a-z0-9-]+[.])*quiroflow[.]com$}
+	}
+	handle @not_ours {
+		respond 421
+	}
 
 	@api vars viewer_host {$API_HOST}
 	handle @api {
@@ -250,6 +263,11 @@
 {$API_HOST}:{$HTTPS_PORT:443} {
 	tls internal
 	vars viewer_host {$API_HOST}
+	# The app's calls share one address, so together they are not one visitor:
+	# no key, no limit. Anything from outside the compose network has one.
+	@outside not remote_ip private_ranges
+	vars limit_key ""
+	vars @outside limit_key {client_ip}
 	import supabase_api
 }
 

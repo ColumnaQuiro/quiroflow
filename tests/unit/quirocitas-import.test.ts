@@ -123,6 +123,9 @@ const CAJA = `<form action="diario.php" method="post"><input type="hidden" name=
 <input type="submit" name="previo" value="◄"><input type="submit" name="aceptar" value="Aceptar"><input type="submit" name="Facturas" value="Facturar">
 </form>`
 
+// The made-up host below does not resolve; the address check has its own tests.
+vi.mock('~/server/utils/httpOutbox', () => ({ assertPublicUrl: async () => {} }))
+
 describe('quirocitas pages', () => {
   it('reads the patient list, unescaping names', () => {
     expect(parseQuirocitasPatientList(LIST)).toEqual([

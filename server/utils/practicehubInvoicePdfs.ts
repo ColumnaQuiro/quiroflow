@@ -34,6 +34,7 @@
 // external_reference).
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { compressPatientFile } from '~/server/utils/compressPatientFile'
+import { startOwnEndpoint } from '~/server/utils/httpOutbox'
 import { practiceHubWebJobStalled } from '~/server/utils/practicehubWebChain'
 import type { Database } from '~/types/database.types'
 import { getAccountSecret, setAccountSecret } from '~/server/utils/accountSecrets'
@@ -288,12 +289,7 @@ export async function runInvoicesJobSlice(admin: Admin, accountId: string, now =
 
 /** Starts the next run without waiting for it, as kickFormsJob does. */
 export async function kickInvoicesJob(origin: string, accountId: string, cronSecret: string): Promise<void> {
-  await fetch(`${origin}/api/import/practicehub-invoices-run`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-cron-secret': cronSecret },
-    body: JSON.stringify({ accountId }),
-    signal: AbortSignal.timeout(1_000),
-  }).catch(() => {})
+  await startOwnEndpoint(origin, '/api/import/practicehub-invoices-run', cronSecret, { body: { accountId }, timeoutMs: 1_000 })
 }
 
 /** Accounts whose job says running but has stopped being called: a chain Netlify cut (server/utils/practicehubWebChain.ts). */

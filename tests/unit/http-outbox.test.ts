@@ -8,6 +8,8 @@ import {
   httpOutboxNextRunAt,
   httpOutboxRetryDelaySeconds,
   isPrivateAddress,
+  postToPublicUrl,
+  startOwnEndpoint,
   isRetryableHttpOutboxStatus,
   refuseWebhookUrl,
   withPokedHttpOutboxJob,
@@ -336,7 +338,7 @@ describe('deliverHttpOutboxJob', () => {
 
   it('never calls a webhook inside our own network', async () => {
     const post = fakePost()
-    for (const url of ['http://169.254.169.254/latest/meta-data/', 'http://localhost:3000/api/x', 'http://10.0.1.5/', 'http://[::1]/', 'http://app.internal/']) {
+    for (const url of ['http://169.254.169.254/latest/meta-data/', 'http://localhost:3000/api/x', 'http://10.0.1.5/', 'http://[::1]/', 'http://[::ffff:127.0.0.1]/', 'http://app.internal/']) {
       const result = await deliverHttpOutboxJob({ ...row('webhook'), url }, { appOrigin: '', cronSecret: '', post, resolve: publicDns })
       expect(result, url).to.include({ ok: false, retryable: false })
     }
@@ -348,7 +350,7 @@ describe('deliverHttpOutboxJob', () => {
 
 describe('isPrivateAddress / refuseWebhookUrl', () => {
   it('knows what is not on the public internet', () => {
-    for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', '::', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1']) {
+    for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', '::', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '::ffff:7f00:1', '::ffff:a9fe:a9fe', '64:ff9b::a9fe:a9fe']) {
       expect(isPrivateAddress(ip), ip).to.equal(true)
     }
     for (const ip of ['93.184.216.34', '8.8.8.8', '172.32.0.1', '2606:4700::1111', '::ffff:8.8.8.8']) {
@@ -361,5 +363,32 @@ describe('isPrivateAddress / refuseWebhookUrl', () => {
     expect(await refuseWebhookUrl('not a url', async () => [])).to.include({ retryable: false })
     expect(await refuseWebhookUrl('ftp://example.com/', async () => ['93.184.216.34'])).to.include({ retryable: false })
     expect(await refuseWebhookUrl('https://example.com/', async () => ['93.184.216.34'])).to.equal(null)
+  })
+})
+
+describe('postToPublicUrl', () => {
+  it('refuses an address inside our own network before connecting', async () => {
+    for (const url of ['http://127.0.0.1:9/hook', 'http://[::ffff:127.0.0.1]:9/', 'http://localhost:9/']) {
+      await expect(postToPublicUrl(url, { headers: {}, body: '{}', timeoutMs: 500 }), url).rejects.toThrow('Not a public address')
+    }
+  })
+})
+
+describe('startOwnEndpoint', () => {
+  it('calls this server, whatever host the request came in under', async () => {
+    const seen: { host?: string; secret?: unknown; url?: string }[] = []
+    const server = createServer((req, res) => {
+      seen.push({ host: req.headers.host, secret: req.headers['x-cron-secret'], url: req.url })
+      res.end('{}')
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    vi.stubEnv('NITRO_PORT', String((server.address() as { port: number }).port))
+    try {
+      await startOwnEndpoint('https://somewhere-else.example', '/api/import/x', 's3cret', { timeoutMs: 1000 })
+    } finally {
+      vi.unstubAllEnvs()
+      server.close()
+    }
+    expect(seen).to.deep.equal([{ host: 'somewhere-else.example', secret: 's3cret', url: '/api/import/x' }])
   })
 })

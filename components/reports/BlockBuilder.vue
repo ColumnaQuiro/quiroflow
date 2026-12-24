@@ -175,201 +175,204 @@ const OWN_PERIODS = computed<{ key: OwnPeriod; label: string }[]>(() => [
   { key: 'last_year', label: t('Last year', 'Año pasado') },
 ])
 
-const dialog = ref<HTMLElement | null>(null)
-useFocusTrap(dialog, () => emit('cancel'))
+// Something chosen or typed: a click outside no longer throws it away.
+const opened = JSON.stringify(draft.value)
+const dirty = computed(() => JSON.stringify(draft.value) !== opened)
 
 const optionClass = (on: boolean) =>
   on ? 'border-brand-tintBorder bg-brand-tint font-semibold text-brand-text' : 'border-line-control bg-surface text-ink-600 hover:border-line-controlHover'
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" v-backdrop-close="() => emit('cancel')">
-    <div ref="dialog" role="dialog" aria-modal="true" :aria-label="initial ? t('Edit block', 'Editar bloque') : t('New report', 'Nuevo informe')" class="flex max-h-[92vh] w-full max-w-[1100px] flex-col overflow-hidden rounded-t-card bg-surface shadow-popover sm:rounded-card" data-cy="report-builder">
-      <div class="flex h-14 shrink-0 items-center justify-between border-b border-line px-5">
-        <h2 class="text-[16px] font-semibold text-ink-900">{{ initial ? t('Edit block', 'Editar bloque') : t('New report', 'Nuevo informe') }}</h2>
-        <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Close', 'Cerrar')" @click="emit('cancel')"><UiCloseIcon /></button>
-      </div>
-
-      <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div class="space-y-5 overflow-y-auto border-line p-5 lg:w-[460px] lg:shrink-0 lg:border-r">
-          <div class="space-y-2">
-            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">1 · {{ t('What to measure', 'Qué medir') }}</p>
-            <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="report-builder-search" :placeholder="t(`Search ${METRICS.length} metrics…`, `Buscar entre ${METRICS.length} métricas…`)" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11" />
-            <div v-if="!search" class="flex flex-wrap gap-1.5">
-              <button v-for="a in AREAS" :key="a.key" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(area === a.key)" @click="area = a.key">{{ t(...a.label) }}</button>
-            </div>
-            <div class="max-h-56 overflow-y-auto rounded-ctl border border-line p-1">
-              <button
-                v-for="m in visibleMetrics"
-                :key="m.key"
-                type="button"
-                class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left text-[13px]"
-                :class="metric === m.key ? 'bg-brand-tint font-semibold text-brand-text' : 'text-ink-700 hover:bg-surface-subtle'"
-                :data-cy="`report-metric-${m.key}`"
-                @click="metric = m.key"
-              >
-                {{ t(...m.label) }}
-              </button>
-              <p v-if="visibleMetrics.length === 0" class="px-2.5 py-2 text-[12.5px] text-ink-faint2">{{ t('No metric matches.', 'Ninguna métrica coincide.') }}</p>
-            </div>
-            <p class="text-[12px] leading-snug text-ink-muted2">{{ t(...def.description) }}<template v-if="def.snapshot"> · {{ t('As of now: the period does not apply.', 'A día de hoy: el periodo no aplica.') }}</template></p>
-            <div v-if="def.params" class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-[13px] text-ink-700">
-              <label v-if="paramSpec('visitNumber')" class="flex items-center gap-2">
-                {{ t('Visit number', 'Visita número') }}
-                <input
-                  v-model.number="visitNumber"
-                  type="number"
-                  inputmode="numeric"
-                  :min="paramSpec('visitNumber')!.min"
-                  :max="paramSpec('visitNumber')!.max"
-                  class="h-8 w-16 rounded-ctl border border-line-control bg-surface px-2 text-[13px] touch:h-11"
-                  data-cy="report-builder-visit-number"
-                />
-              </label>
-              <label v-if="withinSpec" class="flex items-center gap-2">
-                {{ t('Within', 'En') }}
-                <input
-                  v-model.number="withinDays"
-                  type="number"
-                  inputmode="numeric"
-                  :min="withinSpec.min"
-                  :max="withinSpec.max"
-                  :placeholder="withinSpec.default === null ? t('any', 'sin límite') : String(withinSpec.default)"
-                  class="h-8 w-20 rounded-ctl border border-line-control bg-surface px-2 text-[13px] touch:h-11"
-                  data-cy="report-builder-within-days"
-                />
-                {{ t('days of the first visit', 'días desde la primera visita') }}
-              </label>
-            </div>
+  <!-- A set height from lg, so the choices and the preview each scroll on their own; below it the dialog scrolls as one. -->
+  <UiModal
+    :title="initial ? t('Edit block', 'Editar bloque') : t('New report', 'Nuevo informe')"
+    size="xxl"
+    flush
+    :keep-on-backdrop="dirty"
+    cy="report-builder"
+    class="lg:h-[820px]"
+    @close="emit('cancel')"
+  >
+    <div class="flex flex-col border-y border-line lg:h-full lg:flex-row">
+      <div class="space-y-5 border-line px-6 py-5 lg:overflow-y-auto lg:w-[460px] lg:shrink-0 lg:border-r">
+        <div class="space-y-2">
+          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">1 · {{ t('What to measure', 'Qué medir') }}</p>
+          <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="report-builder-search" :placeholder="t(`Search ${METRICS.length} metrics…`, `Buscar entre ${METRICS.length} métricas…`)" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11" />
+          <div v-if="!search" class="flex flex-wrap gap-1.5">
+            <button v-for="a in AREAS" :key="a.key" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(area === a.key)" @click="area = a.key">{{ t(...a.label) }}</button>
           </div>
-
-          <div v-if="def.splits.length > 1" class="space-y-2">
-            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">2 · {{ t('Split by', 'Dividir por') }}</p>
-            <div class="flex flex-wrap gap-1.5">
-              <button v-for="s in def.splits" :key="s" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(split === s)" :data-cy="`report-split-${s}`" @click="split = s">
-                {{ t(...SPLIT_LABELS[s]) }}
-              </button>
-            </div>
+          <div class="max-h-56 overflow-y-auto rounded-ctl border border-line p-1">
+            <button
+              v-for="m in visibleMetrics"
+              :key="m.key"
+              type="button"
+              class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left text-[13px]"
+              :class="metric === m.key ? 'bg-brand-tint font-semibold text-brand-text' : 'text-ink-700 hover:bg-surface-subtle'"
+              :data-cy="`report-metric-${m.key}`"
+              @click="metric = m.key"
+            >
+              {{ t(...m.label) }}
+            </button>
+            <p v-if="visibleMetrics.length === 0" class="px-2.5 py-2 text-[12.5px] text-ink-faint2">{{ t('No metric matches.', 'Ninguna métrica coincide.') }}</p>
           </div>
-
-          <div class="space-y-2">
-            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">3 · {{ t('Show as', 'Mostrar como') }}</p>
-            <div class="flex flex-wrap gap-1.5">
-              <button v-for="c in charts" :key="c.key" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(chart === c.key)" :data-cy="`report-chart-${c.key}`" @click="chart = c.key">{{ c.label }}</button>
-            </div>
-            <label v-if="columnChoices.length" class="flex flex-wrap items-center gap-2 pt-1 text-[13px] text-ink-700">
-              {{ t('Columns', 'Columnas') }}
-              <select v-model="columns" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" data-cy="report-builder-columns">
-                <option value="">{{ t('None: one figure per row', 'Ninguna: una cifra por fila') }}</option>
-                <option v-for="c in columnChoices" :key="c" :value="c">{{ t(...SPLIT_LABELS[c]) }}</option>
-              </select>
+          <p class="text-[12px] leading-snug text-ink-muted2">{{ t(...def.description) }}<template v-if="def.snapshot"> · {{ t('As of now: the period does not apply.', 'A día de hoy: el periodo no aplica.') }}</template></p>
+          <div v-if="def.params" class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-[13px] text-ink-700">
+            <label v-if="paramSpec('visitNumber')" class="flex items-center gap-2">
+              {{ t('Visit number', 'Visita número') }}
+              <input
+                v-model.number="visitNumber"
+                type="number"
+                inputmode="numeric"
+                :min="paramSpec('visitNumber')!.min"
+                :max="paramSpec('visitNumber')!.max"
+                class="h-8 w-16 rounded-ctl border border-line-control bg-surface px-2 text-[13px] touch:h-11"
+                data-cy="report-builder-visit-number"
+              />
+            </label>
+            <label v-if="withinSpec" class="flex items-center gap-2">
+              {{ t('Within', 'En') }}
+              <input
+                v-model.number="withinDays"
+                type="number"
+                inputmode="numeric"
+                :min="withinSpec.min"
+                :max="withinSpec.max"
+                :placeholder="withinSpec.default === null ? t('any', 'sin límite') : String(withinSpec.default)"
+                class="h-8 w-20 rounded-ctl border border-line-control bg-surface px-2 text-[13px] touch:h-11"
+                data-cy="report-builder-within-days"
+              />
+              {{ t('days of the first visit', 'días desde la primera visita') }}
             </label>
           </div>
+        </div>
 
-          <div v-if="!def.clinicWide" class="space-y-2">
-            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">4 · {{ t('Only include', 'Incluir solo') }}</p>
+        <div v-if="def.splits.length > 1" class="space-y-2">
+          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">2 · {{ t('Split by', 'Dividir por') }}</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button v-for="s in def.splits" :key="s" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(split === s)" :data-cy="`report-split-${s}`" @click="split = s">
+              {{ t(...SPLIT_LABELS[s]) }}
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">3 · {{ t('Show as', 'Mostrar como') }}</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button v-for="c in charts" :key="c.key" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(chart === c.key)" :data-cy="`report-chart-${c.key}`" @click="chart = c.key">{{ c.label }}</button>
+          </div>
+          <label v-if="columnChoices.length" class="flex flex-wrap items-center gap-2 pt-1 text-[13px] text-ink-700">
+            {{ t('Columns', 'Columnas') }}
+            <select v-model="columns" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" data-cy="report-builder-columns">
+              <option value="">{{ t('None: one figure per row', 'Ninguna: una cifra por fila') }}</option>
+              <option v-for="c in columnChoices" :key="c" :value="c">{{ t(...SPLIT_LABELS[c]) }}</option>
+            </select>
+          </label>
+        </div>
+
+        <div v-if="!def.clinicWide" class="space-y-2">
+          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">4 · {{ t('Only include', 'Incluir solo') }}</p>
+          <div class="flex flex-wrap gap-2">
+            <select v-if="!ownOnly" v-model="practitionerFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Practitioner', 'Profesional')">
+              <option value="">{{ t('Every practitioner on the page', 'Todos los profesionales de la página') }}</option>
+              <option v-for="p in practitioners" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+            <select v-if="clinics.length > 1" v-model="clinicFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Clinic', 'Clínica')">
+              <option value="">{{ t('Every clinic on the page', 'Todas las clínicas de la página') }}</option>
+              <option v-for="c in clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+            <select v-if="def.area === 'money'" v-model="methodFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Payment method', 'Método de pago')">
+              <option value="">{{ t('Every payment method', 'Todos los métodos de pago') }}</option>
+              <option v-for="m in methods" :key="m.key" :value="m.key">{{ m.name }}</option>
+            </select>
+          </div>
+          <div v-if="honours.size" class="space-y-2.5 pt-1">
+            <p v-if="followsNewPatients" class="text-[12px] text-ink-muted2">{{ t('These choose the first visit each new patient starts from; every later visit counts.', 'Eligen la primera visita de la que parte cada paciente nuevo; todas las visitas siguientes cuentan.') }}</p>
+            <div v-if="honours.has('stage')" class="space-y-1.5">
+              <p class="text-[12px] font-normal text-ink-600">{{ followsNewPatients ? t('First visit', 'Primera visita') : t('Stage', 'Etapa') }}</p>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="s in followsNewPatients ? ['first_visit', 'first_visit_offer'] : STAGES"
+                  :key="s"
+                  type="button"
+                  class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11"
+                  :class="optionClass(stageFilter.includes(s))"
+                  :aria-pressed="stageFilter.includes(s)"
+                  :data-cy="`report-filter-stage-${s}`"
+                  @click="toggle(stageFilter, s)"
+                >
+                  {{ followsNewPatients ? (s === 'first_visit' ? t('Without the offer', 'Sin oferta') : t('With the offer', 'Con oferta')) : stageLabel(s) }}
+                </button>
+              </div>
+            </div>
+            <div v-if="honours.has('appointment_type') && appointmentTypes.length" class="space-y-1.5">
+              <p class="text-[12px] font-normal text-ink-600">{{ followsNewPatients ? t('Type of the first visit', 'Tipo de la primera visita') : t('Appointment type', 'Tipo de cita') }}</p>
+              <div class="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                <button
+                  v-for="ty in followsNewPatients ? appointmentTypes.filter((x) => x.stage === 'first_visit' || x.stage === 'first_visit_offer') : appointmentTypes"
+                  :key="ty.id"
+                  type="button"
+                  class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11"
+                  :class="optionClass(typeFilter.includes(ty.id))"
+                  :aria-pressed="typeFilter.includes(ty.id)"
+                  data-cy="report-filter-type"
+                  @click="toggle(typeFilter, ty.id)"
+                >
+                  {{ ty.name }}
+                </button>
+              </div>
+            </div>
             <div class="flex flex-wrap gap-2">
-              <select v-if="!ownOnly" v-model="practitionerFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Practitioner', 'Profesional')">
-                <option value="">{{ t('Every practitioner on the page', 'Todos los profesionales de la página') }}</option>
-                <option v-for="p in practitioners" :key="p.id" :value="p.id">{{ p.name }}</option>
+              <select v-if="honours.has('referral_source') && referralSources.length" v-model="referralFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Referral source', 'Origen')" data-cy="report-filter-referral">
+                <option value="">{{ t('Every referral source', 'Todos los orígenes') }}</option>
+                <option v-for="r in referralSources" :key="r" :value="r">{{ r }}</option>
               </select>
-              <select v-if="clinics.length > 1" v-model="clinicFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Clinic', 'Clínica')">
-                <option value="">{{ t('Every clinic on the page', 'Todas las clínicas de la página') }}</option>
-                <option v-for="c in clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
-              </select>
-              <select v-if="def.area === 'money'" v-model="methodFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Payment method', 'Método de pago')">
-                <option value="">{{ t('Every payment method', 'Todos los métodos de pago') }}</option>
-                <option v-for="m in methods" :key="m.key" :value="m.key">{{ m.name }}</option>
+              <select v-if="honours.has('booked_via')" v-model="bookedViaFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Booked by', 'Reservada por')" data-cy="report-filter-booked-via">
+                <option value="">{{ t('Booked by anyone', 'Reservada por cualquiera') }}</option>
+                <option value="staff">{{ t('Booked by reception', 'Reservada por recepción') }}</option>
+                <option value="patient">{{ t('Booked online by the patient', 'Reservada online por el paciente') }}</option>
               </select>
             </div>
-            <div v-if="honours.size" class="space-y-2.5 pt-1">
-              <p v-if="followsNewPatients" class="text-[12px] text-ink-muted2">{{ t('These choose the first visit each new patient starts from; every later visit counts.', 'Eligen la primera visita de la que parte cada paciente nuevo; todas las visitas siguientes cuentan.') }}</p>
-              <div v-if="honours.has('stage')" class="space-y-1.5">
-                <p class="text-[12px] font-normal text-ink-600">{{ followsNewPatients ? t('First visit', 'Primera visita') : t('Stage', 'Etapa') }}</p>
-                <div class="flex flex-wrap gap-1.5">
-                  <button
-                    v-for="s in followsNewPatients ? ['first_visit', 'first_visit_offer'] : STAGES"
-                    :key="s"
-                    type="button"
-                    class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11"
-                    :class="optionClass(stageFilter.includes(s))"
-                    :aria-pressed="stageFilter.includes(s)"
-                    :data-cy="`report-filter-stage-${s}`"
-                    @click="toggle(stageFilter, s)"
-                  >
-                    {{ followsNewPatients ? (s === 'first_visit' ? t('Without the offer', 'Sin oferta') : t('With the offer', 'Con oferta')) : stageLabel(s) }}
-                  </button>
-                </div>
-              </div>
-              <div v-if="honours.has('appointment_type') && appointmentTypes.length" class="space-y-1.5">
-                <p class="text-[12px] font-normal text-ink-600">{{ followsNewPatients ? t('Type of the first visit', 'Tipo de la primera visita') : t('Appointment type', 'Tipo de cita') }}</p>
-                <div class="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
-                  <button
-                    v-for="ty in followsNewPatients ? appointmentTypes.filter((x) => x.stage === 'first_visit' || x.stage === 'first_visit_offer') : appointmentTypes"
-                    :key="ty.id"
-                    type="button"
-                    class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11"
-                    :class="optionClass(typeFilter.includes(ty.id))"
-                    :aria-pressed="typeFilter.includes(ty.id)"
-                    data-cy="report-filter-type"
-                    @click="toggle(typeFilter, ty.id)"
-                  >
-                    {{ ty.name }}
-                  </button>
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <select v-if="honours.has('referral_source') && referralSources.length" v-model="referralFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Referral source', 'Origen')" data-cy="report-filter-referral">
-                  <option value="">{{ t('Every referral source', 'Todos los orígenes') }}</option>
-                  <option v-for="r in referralSources" :key="r" :value="r">{{ r }}</option>
-                </select>
-                <select v-if="honours.has('booked_via')" v-model="bookedViaFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Booked by', 'Reservada por')" data-cy="report-filter-booked-via">
-                  <option value="">{{ t('Booked by anyone', 'Reservada por cualquiera') }}</option>
-                  <option value="staff">{{ t('Booked by reception', 'Reservada por recepción') }}</option>
-                  <option value="patient">{{ t('Booked online by the patient', 'Reservada online por el paciente') }}</option>
-                </select>
-              </div>
-            </div>
-            <p class="text-[12px] text-ink-faint2">{{ t("The page's own filters still apply on top.", 'Los filtros de la página se siguen aplicando encima.') }}</p>
           </div>
-
-          <div v-if="!def.snapshot" class="space-y-2">
-            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">5 · {{ t('Period', 'Periodo') }}</p>
-            <label class="flex items-center gap-2 text-[13px] text-ink-700"><input v-model="periodMode" type="radio" value="page" class="accent-brand" /> {{ t("Follow the page", 'Seguir la página') }}</label>
-            <label class="flex items-center gap-2 text-[13px] text-ink-700">
-              <input v-model="periodMode" type="radio" value="own" class="accent-brand" data-cy="report-period-own" /> {{ t('Its own:', 'El suyo:') }}
-              <select v-model="ownPreset" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :disabled="periodMode !== 'own'" data-cy="report-period-preset">
-                <option v-for="p in OWN_PERIODS" :key="p.key" :value="p.key">{{ p.label }}</option>
-              </select>
-            </label>
-          </div>
+          <p class="text-[12px] text-ink-faint2">{{ t("The page's own filters still apply on top.", 'Los filtros de la página se siguen aplicando encima.') }}</p>
         </div>
 
-        <div class="min-h-[280px] flex-1 space-y-3 overflow-y-auto bg-surface-page p-5">
-          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Preview', 'Vista previa') }}</p>
-          <ReportsBlock :block="draft" :range="range" :compare="compare" :practitioner-id="practitionerId" :clinic-id="clinicId" :own-only="ownOnly" :money-locked="moneyLocked" :money-lock-reason="moneyLockReason" />
-          <p class="text-[12px] text-ink-faint2">{{ t("The preview uses this page's filters, so this is what the block will show.", 'La vista previa usa los filtros de esta página: es lo que mostrará el bloque.') }}</p>
+        <div v-if="!def.snapshot" class="space-y-2">
+          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">5 · {{ t('Period', 'Periodo') }}</p>
+          <label class="flex items-center gap-2 text-[13px] text-ink-700"><input v-model="periodMode" type="radio" value="page" class="accent-brand" /> {{ t("Follow the page", 'Seguir la página') }}</label>
+          <label class="flex items-center gap-2 text-[13px] text-ink-700">
+            <input v-model="periodMode" type="radio" value="own" class="accent-brand" data-cy="report-period-own" /> {{ t('Its own:', 'El suyo:') }}
+            <select v-model="ownPreset" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :disabled="periodMode !== 'own'" data-cy="report-period-preset">
+              <option v-for="p in OWN_PERIODS" :key="p.key" :value="p.key">{{ p.label }}</option>
+            </select>
+          </label>
         </div>
       </div>
 
-      <div class="flex shrink-0 flex-wrap items-center gap-3 border-t border-line px-5 py-3.5">
-        <input
-          v-model="title"
-          type="text"
-          maxlength="120"
-          data-cy="report-builder-title"
-          class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11 sm:w-72"
-          :aria-label="t('Title', 'Título')"
-          @input="titleTouched = true"
-        />
-        <label v-if="!initial" class="flex items-center gap-2 text-[13px] text-ink-600">
-          <input v-model="alsoSave" type="checkbox" class="accent-brand" data-cy="report-builder-save-to-library" />
-          {{ t('Also save to Saved reports, to use on other pages', 'Guardar también en Informes guardados, para usarlo en otras páginas') }}
-        </label>
-        <span class="flex-1" />
-        <UiBtn @click="emit('cancel')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-        <UiBtn variant="primary" data-cy="report-builder-add" @click="save">{{ initial ? t('Save', 'Guardar') : t('Add to page', 'Añadir a la página') }}</UiBtn>
+      <div class="min-h-[280px] flex-1 space-y-3 bg-surface-page px-6 py-5 lg:overflow-y-auto">
+        <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Preview', 'Vista previa') }}</p>
+        <ReportsBlock :block="draft" :range="range" :compare="compare" :practitioner-id="practitionerId" :clinic-id="clinicId" :own-only="ownOnly" :money-locked="moneyLocked" :money-lock-reason="moneyLockReason" />
+        <p class="text-[12px] text-ink-faint2">{{ t("The preview uses this page's filters, so this is what the block will show.", 'La vista previa usa los filtros de esta página: es lo que mostrará el bloque.') }}</p>
       </div>
     </div>
-  </div>
+
+    <template #footer>
+      <input
+        v-model="title"
+        type="text"
+        maxlength="120"
+        data-cy="report-builder-title"
+        class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11 sm:w-72"
+        :aria-label="t('Title', 'Título')"
+        @input="titleTouched = true"
+      />
+      <label v-if="!initial" class="flex items-center gap-2 text-[13px] text-ink-600">
+        <input v-model="alsoSave" type="checkbox" class="accent-brand" data-cy="report-builder-save-to-library" />
+        {{ t('Also save to Saved reports, to use on other pages', 'Guardar también en Informes guardados, para usarlo en otras páginas') }}
+      </label>
+      <span class="ml-auto" />
+      <UiBtn @click="emit('cancel')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn variant="primary" data-cy="report-builder-add" @click="save">{{ initial ? t('Save', 'Guardar') : t('Add to page', 'Añadir a la página') }}</UiBtn>
+    </template>
+  </UiModal>
 </template>

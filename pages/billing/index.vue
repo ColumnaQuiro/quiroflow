@@ -220,10 +220,14 @@ async function openRemind() {
   remindSkipped.value = ids.length - reachable.length
   remindTargets.value = reachable.map((p) => ({ patientId: p.id, firstName: p.first_name }))
 }
+// Sent: the selection is done with, but the dialog stays to say who it did
+// not reach. It used to close here, and a refused message was never seen.
 function onReminded() {
+  selected.value = new Set()
+}
+function closeRemind() {
   remindTargets.value = null
   remindSkipped.value = 0
-  selected.value = new Set()
 }
 
 // "1–25 of 460", for the footer.
@@ -525,6 +529,6 @@ const emptyState = computed(() => {
       </template>
     </div>
 
-    <BulkSendWhatsAppModal v-if="remindTargets?.length" :targets="remindTargets" @close="remindTargets = null" @sent="onReminded" />
+    <BulkSendWhatsAppModal v-if="remindTargets?.length" :targets="remindTargets" @close="closeRemind" @sent="onReminded" />
   </div>
 </template>

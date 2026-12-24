@@ -11,10 +11,6 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 
 const t = useT()
 
-// A modal dialog: focus stays inside it, Escape closes it, and focus goes
-// back to whatever opened it (useFocusTrap).
-const dialogPanel = ref<HTMLElement | null>(null)
-useFocusTrap(dialogPanel, () => emit('close'))
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 
@@ -30,6 +26,10 @@ const salesPct = ref(start.sales_pct ? String(start.sales_pct).replace('.', ',')
 const sessionsPct = ref(start.sessions_pct ? String(start.sessions_pct).replace('.', ',') : '')
 const saving = ref(false)
 const error = ref('')
+const formId = useId()
+// Something changed: a click outside no longer throws it away.
+const typed = computed(() => JSON.stringify([base.value, paymentsPct.value, visit.value, mode.value, tiers.value, newPatient.value, salesPct.value, sessionsPct.value]))
+const opened = typed.value
 
 const MODES = computed<{ value: PayTierMode; label: string; hint: string }[]>(() => [
   { value: 'reached', label: t('All visits at the tier reached', 'Todas las visitas al tramo alcanzado'), hint: t('35 visits with a tier from 30: all 35 at that rate.', '35 visitas con un tramo desde 30: las 35 a ese importe.') },
@@ -49,6 +49,7 @@ function cents(v: string): number | null {
 }
 
 async function save() {
+  if (saving.value) return
   error.value = ''
   const plan = {
     base_cents: cents(base.value),
@@ -87,10 +88,9 @@ const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] t
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" v-backdrop-close="() => emit('close')">
-    <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-card border border-line bg-surface p-5 shadow-popover sm:rounded-card" data-cy="pay-plan-editor" ref="dialogPanel" role="dialog" aria-modal="true" :aria-label="t(`Pay for ${name}`, `Retribución de ${name}`)">
-      <h2 class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ t(`Pay for ${name}`, `Retribución de ${name}`) }}</h2>
-      <p class="mt-1 text-[12.5px] text-ink-muted">{{ t('Fill in the parts you use; anything left empty does not count.', 'Rellena las partes que uses; lo que dejes vacío no cuenta.') }}</p>
+  <UiModal :title="t(`Pay for ${name}`, `Retribución de ${name}`)" size="md" :busy="saving" :keep-on-backdrop="typed !== opened" cy="pay-plan-editor" @close="emit('close')">
+    <form :id="formId" @submit.prevent="save">
+      <p class="text-[12.5px] text-ink-muted">{{ t('Fill in the parts you use; anything left empty does not count.', 'Rellena las partes que uses; lo que dejes vacío no cuenta.') }}</p>
 
       <div class="mt-4 flex flex-col gap-3">
         <label :class="label">{{ withCurrencySymbol(t('Fixed per month (€)', 'Fijo al mes (€)')) }}<input v-model="base" inputmode="decimal" :class="field" data-cy="pay-base" /></label>
@@ -117,7 +117,7 @@ const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] t
             <span>{{ currencySymbol() }}</span>
             <UiBtn variant="ghost" size="sm" class="ml-auto hover:text-danger-text" @click="tiers.splice(i, 1)">{{ t('Remove', 'Quitar') }}</UiBtn>
           </div>
-          <button type="button" class="mt-2 text-[12.5px] font-normal text-brand-text" data-cy="pay-tier-add" @click="tiers.push({ from: '', amount: '' })">{{ t('+ Add a tier', '+ Añadir tramo') }}</button>
+          <UiBtn variant="link" class="mt-2" data-cy="pay-tier-add" @click="tiers.push({ from: '', amount: '' })">{{ t('+ Add a tier', '+ Añadir tramo') }}</UiBtn>
           <div v-if="tiers.length" class="mt-3 flex flex-col gap-1.5">
             <label v-for="m in MODES" :key="m.value" class="flex items-start gap-2 text-[13px] text-ink-700">
               <input v-model="mode" type="radio" :value="m.value" class="mt-0.5 accent-brand" :data-cy="`pay-mode-${m.value}`" />
@@ -131,10 +131,11 @@ const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] t
       </div>
 
       <p v-if="error" role="alert" class="mt-3 text-[12.5px] text-danger-text">{{ error }}</p>
-      <div class="mt-5 flex justify-end gap-2">
-        <UiBtn @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-        <UiBtn variant="primary" :disabled="saving" data-cy="pay-save" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
-      </div>
-    </div>
-  </div>
+    </form>
+
+    <template #footer>
+      <UiBtn :disabled="saving" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn type="submit" :form="formId" variant="primary" :loading="saving" data-cy="pay-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
+    </template>
+  </UiModal>
 </template>

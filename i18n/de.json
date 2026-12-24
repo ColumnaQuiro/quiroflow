@@ -9929,6 +9929,7 @@
   "The patient was not deleted. Nothing was removed.": "Der Patient wurde nicht gelöscht. Es wurde nichts entfernt.",
   "The patient's bono is chosen when the plan starts.": "Das Paket des Patienten wird beim Start des Plans gewählt.",
   "The patient's default practitioner, who knows them best. Patients with none stay unassigned.": "Der Standardbehandler des Patienten, der ihn am besten kennt. Patienten ohne bleiben unzugewiesen.",
+  "The patient's files could not be loaded. Close this and try again.": "Die Dateien des Patienten konnten nicht geladen werden. Schließen Sie dieses Fenster und versuchen Sie es erneut.",
   "The patient's height turns pixels into centimetres.": "Die Körpergröße des Patienten rechnet Pixel in Zentimeter um.",
   "The patient's membership is chosen when the plan starts.": "Die Mitgliedschaft des Patienten wird beim Start des Plans gewählt.",
   "The patient's own practitioner": "Der eigene Behandler des Patienten",

@@ -32,7 +32,12 @@ test('CloudFront serves the app and clinic subdomains over HTTPS to an HTTPS ori
     DistributionConfig: Match.objectLike({
       Aliases: ['app.quiroflow.com', 'api.quiroflow.com', '*.quiroflow.com', '*.app.quiroflow.com'],
       ViewerCertificate: Match.objectLike({ AcmCertificateArn: CERTIFICATE, MinimumProtocolVersion: 'TLSv1.2_2021' }),
-      Origins: [Match.objectLike({ DomainName: 'origin.quiroflow.com', CustomOriginConfig: Match.objectLike({ OriginProtocolPolicy: 'https-only' }) })],
+      Origins: [Match.objectLike({
+        DomainName: 'origin.quiroflow.com',
+        // A reference CloudFormation resolves, never the value.
+        OriginCustomHeaders: [{ HeaderName: 'X-Origin-Verify', HeaderValue: '{{resolve:secretsmanager:quiroflow/prod/app-env:SecretString:ORIGIN_VERIFY::}}' }],
+        CustomOriginConfig: Match.objectLike({ OriginProtocolPolicy: 'https-only' }),
+      })],
       DefaultCacheBehavior: Match.objectLike({ ViewerProtocolPolicy: 'redirect-to-https' }),
     }),
   })
@@ -236,4 +241,37 @@ test('the replication role may read prod versions and write them into both vault
   for (const a of ['s3:ReplicateObject', 's3:ObjectOwnerOverrideToBucketOwner']) {
     assert.ok(allowed(a, `quiroflow-vault-storage-${ORG.backupsAccount}/*`) && allowed(a, `quiroflow-vault-backups-${ORG.backupsAccount}/*`), a)
   }
+})
+
+test('prod cannot erase its own audit trail: it is written to a locked bucket in the backups account', () => {
+  t.prod.hasResourceProperties('AWS::CloudTrail::Trail', {
+    TrailName: 'quiroflow-prod',
+    S3BucketName: 'quiroflow-vault-trail-901869887818',
+    IsMultiRegionTrail: true,
+    IncludeGlobalServiceEvents: true,
+    EnableLogFileValidation: true,
+    IsLogging: true,
+    // No data events: those are billed.
+    EventSelectors: [],
+  })
+  t.vault.hasResourceProperties('AWS::S3::Bucket', { BucketName: 'quiroflow-vault-trail-901869887818', ObjectLockEnabled: true })
+  const writers = Object.values(t.vault.findResources('AWS::S3::BucketPolicy'))
+    .flatMap((p: any) => p.Properties.PolicyDocument.Statement as any[])
+    .filter((s) => s.Principal?.Service === 'cloudtrail.amazonaws.com')
+  assert.equal(writers.length, 2)
+  for (const s of writers) assert.equal(s.Condition.StringEquals['aws:SourceArn'], 'arn:aws:cloudtrail:eu-west-1:353744712717:trail/quiroflow-prod')
+})
+
+test('GuardDuty runs its foundational detection only, and tells the alarm address', () => {
+  const [detector] = Object.values(t.prod.findResources('AWS::GuardDuty::Detector'))
+  assert.equal(detector!.Properties.Enable, true)
+  assert.ok(detector!.Properties.Features.every((f: { Status: string }) => f.Status === 'DISABLED'))
+  t.prod.hasResourceProperties('AWS::Events::Rule', { EventPattern: Match.objectLike({ source: ['aws.guardduty'] }) })
+})
+
+test("the app's own role can send email and nothing else, and only the host may assume it", () => {
+  const [id, role] = Object.entries(t.prod.findResources('AWS::IAM::Role')).find(([, r]) => r.Properties.RoleName === 'quiroflow-prod-app-mail')!
+  assert.match(JSON.stringify(role.Properties.AssumeRolePolicyDocument), /HostRole/)
+  const policies = Object.values(t.prod.findResources('AWS::IAM::Policy')).filter((p) => p.Properties.Roles.some((r: { Ref: string }) => r.Ref === id))
+  assert.deepEqual(policies.flatMap((p) => p.Properties.PolicyDocument.Statement).flatMap((s) => s.Action), ['ses:SendEmail', 'ses:SendRawEmail'])
 })

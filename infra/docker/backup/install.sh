@@ -16,3 +16,9 @@ chmod 0700 "$here/db-backup.sh"
 if [ "$changed" = 1 ]; then systemctl daemon-reload; fi
 systemctl enable --now quiroflow-db-backup.timer >/dev/null
 systemctl list-timers quiroflow-db-backup.timer --no-pager
+
+# deploy.sh, which a running host keeps from its first boot, calls only this
+# file, so the rest of the host's setup starts here too.
+if [ -f "$here/../host/install.sh" ]; then
+  bash "$here/../host/install.sh"
+fi

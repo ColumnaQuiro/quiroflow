@@ -7,9 +7,9 @@
 // The domain is set up by hand in eu-west-1, not in CDK: the identity
 // quiroflow.com with Easy DKIM (three CNAMEs <token>._domainkey in Netlify
 // DNS) and MAIL FROM ses.quiroflow.com (MX feedback-smtp.eu-west-1.amazonses.com
-// and SPF include:amazonses.com). The app host's role may send as that
-// identity and nothing else (inline policy ses-send-quiroflow).
-// Credentials are the instance role's, from IMDS, as for S3.
+// and SPF include:amazonses.com). The credentials are those of a role that can
+// send as that identity and nothing else (quiroflow-prod-app-mail): the host
+// refreshes them where AWS_CONFIG_FILE points (infra/docker/host).
 //
 // The message is sent raw, built here: SES's simple form cannot carry every
 // header the app sets (List-Unsubscribe) together with attachments.

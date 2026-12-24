@@ -269,6 +269,8 @@ jobs:
               \( -name '*.sh' -o -name '*.service' -o -name '*.timer' \) \
               ! -name 'rehearse-local.sh' -exec cp {} "$bundle/backup/" \;
           fi
+          # What install.sh sets up on the host itself.
+          if [ -d infra/docker/host ]; then cp -R infra/docker/host "$bundle/"; fi
           printf 'APP_IMAGE=%s\nQUIROFLOW_RELEASE=%s\n' "$IMAGE" "$RELEASE" > "$bundle/release.env"
           # The host's deploy.sh fetches this with a plain `aws s3 sync`, which
           # skips a file whose size has not changed, however new it is. The pin

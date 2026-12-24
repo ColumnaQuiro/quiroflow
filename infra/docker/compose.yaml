@@ -61,8 +61,13 @@ services:
     environment:
       <<: *supabase-client-env
       NODE_OPTIONS: --max-old-space-size=448
+      # Email credentials the host refreshes (host/app-credentials.sh). The
+      # instance role itself is out of this container's reach.
+      AWS_CONFIG_FILE: /aws/config
+      AWS_REGION: ${AWS_REGION:-eu-west-1}
     volumes:
       - caddy_ca:/caddy-ca:ro
+      - ${APP_AWS_DIR:-/opt/quiroflow/app-aws}:/aws:ro
     depends_on:
       # Node reads NODE_EXTRA_CA_CERTS only when it starts.
       caddy-ca:
@@ -103,6 +108,9 @@ services:
   cron:
     image: ${APP_IMAGE:-quiroflow-app:latest}
     restart: unless-stopped
+    networks:
+      default:
+        ipv4_address: 172.30.0.11 # may read the instance role (host/metadata-firewall.sh)
     command: ["node", "scripts/cron-consumer.mjs"]
     environment:
       CRON_QUEUE_URL: ${CRON_QUEUE_URL:-}
@@ -246,6 +254,9 @@ services:
   storage:
     image: supabase/storage-api:v1.112.1
     restart: unless-stopped
+    networks:
+      default:
+        ipv4_address: 172.30.0.10 # may read the instance role (host/metadata-firewall.sh)
     environment:
       # no-verify: encrypted, as RDS requires, without checking RDS's
       # certificate (node-postgres reads `require` as verify-full, and the RDS
@@ -359,6 +370,7 @@ services:
       HTTPS_PORT: ${HTTPS_PORT:-443}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-0.0.0.0/0 ::/0}
       CLIENT_IP_HEADERS: ${CLIENT_IP_HEADERS:-CloudFront-Viewer-Address}
+      ORIGIN_VERIFY: ${ORIGIN_VERIFY:-}
       SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?}
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?}
       ANON_KEY: ${ANON_KEY:?}
@@ -403,6 +415,18 @@ services:
       caddy:
         condition: service_healthy
     logging: *logging
+
+# Fixed, so the host's firewall can name the two containers that may read the
+# instance role's credentials (host/metadata-firewall.sh). Everything else gets
+# an address from the upper half.
+networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: br-quiroflow
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.128/25
 
 volumes:
   caddy_data:

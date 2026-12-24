@@ -47,7 +47,7 @@
 #
 # Env ({$VAR} is read when Caddy starts; compose.yaml passes them all):
 # CADDY_SITES, API_HOST, VIEWER_HOSTS, HTTP_PORT, HTTPS_PORT, TRUSTED_PROXIES,
-# CLIENT_IP_HEADERS, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, ANON_KEY,
+# CLIENT_IP_HEADERS, ORIGIN_VERIFY, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, ANON_KEY,
 # SERVICE_ROLE_KEY.
 {
 	http_port {$HTTP_PORT:80}
@@ -57,8 +57,9 @@
 		# CloudFront-Viewer-Address (ip:port), which a visitor cannot set,
 		# and Caddy hands it to the app as the one X-Forwarded-For entry.
 		# Trusting every peer is safe ONLY because port 443 is open to
-		# CloudFront alone (the instance's security group); port 80 only
-		# redirects and answers ACME.
+		# CloudFront alone (the instance's security group) and a request
+		# must carry our distribution's header (@not_our_cdn below); port 80
+		# only redirects and answers ACME.
 		trusted_proxies static {$TRUSTED_PROXIES:0.0.0.0/0 ::/0}
 		client_ip_headers {$CLIENT_IP_HEADERS:CloudFront-Viewer-Address}
 		# No HTTP/3: CloudFront talks to the origin over TCP, and only TCP
@@ -73,6 +74,8 @@
 	header_up Host {vars.viewer_host}
 	header_up X-Forwarded-Host {vars.viewer_host}
 	header_up X-Forwarded-For {client_ip}
+	# Between CloudFront and this file only (@not_our_cdn).
+	header_up -X-Origin-Verify
 }
 
 # --- the Supabase API (Kong's job) ------------------------------------------------
@@ -194,6 +197,7 @@
 			uri replace /realtime/v1/api/ /api/ 1
 			reverse_proxy realtime:4000 {
 				header_up Host realtime-dev.supabase-realtime
+				header_up -X-Origin-Verify
 				header_up X-Forwarded-For {client_ip}
 			}
 		}
@@ -210,6 +214,7 @@
 			uri replace /realtime/v1/ /socket/ 1
 			reverse_proxy realtime:4000 {
 				header_up Host realtime-dev.supabase-realtime
+				header_up -X-Origin-Verify
 				header_up X-Forwarded-For {client_ip}
 			}
 		}
@@ -224,6 +229,14 @@
 
 # --- what CloudFront calls ----------------------------------------------------------
 {$CADDY_SITES} {
+	# The security group admits any CloudFront distribution; this header, set
+	# by ours (infra/cdk/lib/edge.ts), tells them apart. Without ORIGIN_VERIFY
+	# (a local run, which has no CloudFront) nothing is asked for.
+	@not_our_cdn expression `"{$ORIGIN_VERIFY}" != "" && {http.request.header.X-Origin-Verify} != "{$ORIGIN_VERIFY}"`
+	handle @not_our_cdn {
+		respond 403
+	}
+
 	# GoTrue counts its limits per visitor (GOTRUE_RATE_LIMIT_HEADER).
 	vars limit_key {client_ip}
 	# What the request is for: the visitor's host, not the origin's name.
@@ -238,6 +251,14 @@
 	}
 	handle @not_ours {
 		respond 421
+	}
+
+	# For every answer, the API's and static files included, which the app's own
+	# security-headers middleware never sees. Not on a local run: a browser
+	# would hold app.localhost to HTTPS for a year.
+	header @via_cloudfront {
+		>Strict-Transport-Security "max-age=31536000"
+		>X-Content-Type-Options nosniff
 	}
 
 	@api vars viewer_host {$API_HOST}

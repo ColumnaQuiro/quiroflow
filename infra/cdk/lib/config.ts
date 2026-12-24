@@ -111,6 +111,13 @@ export const DATABASE = {
   allowedExtensions: ['pg_cron', 'pg_stat_statements', 'pg_trgm', 'pgcrypto', 'plpgsql', 'unaccent', 'uuid-ossp'],
 } as const
 
+/**
+ * The header CloudFront sends the host with every request. Its value is
+ * ORIGIN_VERIFY in the app-env secret, which has to hold it BEFORE a deploy
+ * of this stack (README.md, "The origin's shared header").
+ */
+export const ORIGIN_VERIFY = { header: 'X-Origin-Verify', secretField: 'ORIGIN_VERIFY' } as const
+
 /** Tags on every resource, for Cost Explorer and for knowing what is what. */
 export const TAGS = {
   project: 'quiroflow',
@@ -128,7 +135,10 @@ export const NAMES = {
   deployBucket: `quiroflow-prod-deploy-${ORG.prodAccount}`,
   vaultBackupsBucket: `quiroflow-vault-backups-${ORG.backupsAccount}`,
   vaultStorageBucket: `quiroflow-vault-storage-${ORG.backupsAccount}`,
+  vaultTrailBucket: `quiroflow-vault-trail-${ORG.backupsAccount}`,
+  trail: 'quiroflow-prod',
   replicationRole: 'quiroflow-prod-s3-replication',
+  appMailRole: 'quiroflow-prod-app-mail',
   cronQueue: 'quiroflow-prod-cron',
   cronDlq: 'quiroflow-prod-cron-dlq',
   scheduleGroup: 'quiroflow-prod',

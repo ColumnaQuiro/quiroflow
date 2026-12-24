@@ -87,6 +87,8 @@ interface Form {
   places: string | number
   /** appointment_types.places_per_slot: patients the same practitioner takes at one start; '' or 1 for one. */
   perSlot: string | number
+  /** appointment_types.capacity_units: how much of a practitioner's capacity it takes; '' or 1 for one. */
+  units: string | number
   /** appointment_types.on_duty: seen by whoever is on duty, at the locations with Sala abierta. */
   onDuty: boolean
   /** appointment_types.on_duty_choice: the patient may still ask for someone. */
@@ -165,6 +167,7 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
     slotsPerDay: row.online_slots_per_day != null ? String(row.online_slots_per_day) : '',
     places: row.class_capacity != null ? String(row.class_capacity) : '',
     perSlot: (row.places_per_slot ?? 1) > 1 ? String(row.places_per_slot) : '',
+    units: (row.capacity_units ?? 1) > 1 ? String(row.capacity_units) : '',
     onDuty: !!row.on_duty,
     onDutyChoice: row.on_duty_choice !== false,
     payment: !!row.online_payment_required,
@@ -299,6 +302,7 @@ const changes = computed(() => {
   if (!same(f.slotsPerDay, before.slotsPerDay)) out.online_slots_per_day = String(f.slotsPerDay).trim() === '' ? null : Number(f.slotsPerDay)
   if (!same(f.places, before.places)) out.class_capacity = String(f.places).trim() === '' ? null : Number(f.places)
   if (!same(f.perSlot, before.perSlot)) out.places_per_slot = String(f.perSlot).trim() === '' ? 1 : Number(f.perSlot)
+  if (!same(f.units, before.units)) out.capacity_units = String(f.units).trim() === '' ? 1 : Number(f.units)
   if (f.onDuty !== before.onDuty) out.on_duty = f.onDuty
   if (f.onDutyChoice !== before.onDutyChoice) out.on_duty_choice = f.onDutyChoice
   if (f.payment !== before.payment) out.online_payment_required = f.payment
@@ -494,6 +498,10 @@ const placesProblem = computed(() => {
 })
 // Between 1 and 50 at a time (the column's own check); empty is one. Not on a
 // class, whose places are its sessions' (appointment_types_places_or_class_check).
+const unitsProblem = computed(() => {
+  const v = String(form.value?.units ?? '').trim()
+  return v !== '' && !(Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 25)
+})
 const perSlotProblem = computed(() => {
   const v = String(form.value?.perSlot ?? '').trim()
   if (v === '') return false
@@ -524,7 +532,7 @@ const releaseProblem = computed<'hours' | 'reminder' | null>(() => {
   if (String(f.reminderHours).trim() === '' || !Number.isInteger(remind) || remind < 0 || remind >= hours) return 'reminder'
   return null
 })
-const canSave = computed(() => Object.keys(problems.value).length === 0 && Object.keys(overrideProblems.value).length === 0 && !placesProblem.value && !perSlotProblem.value && !slotsPerDayProblem.value && !windowsInvalid.value && !releaseProblem.value)
+const canSave = computed(() => Object.keys(problems.value).length === 0 && Object.keys(overrideProblems.value).length === 0 && !placesProblem.value && !perSlotProblem.value && !unitsProblem.value && !slotsPerDayProblem.value && !windowsInvalid.value && !releaseProblem.value)
 const priceCents = computed(() => {
   const p = parseEurosToCents(form.value?.price ?? '')
   return p === null || Number.isNaN(p) ? 0 : p
@@ -956,12 +964,20 @@ const errorText = 'text-[13px] font-normal text-danger-text'
             </label>
             <label v-if="String(form.places).trim() === ''" :class="row">
               <span :class="labelCol">
-                {{ t('Patients at a time', 'Pacientes a la vez') }}
+                {{ t('Patients of this type at the same time', 'Pacientes de este tipo a la misma hora') }}
                 <span v-if="perSlotProblem" :class="errorText" data-cy="type-error-per-slot">{{ t('Between 1 and 50.', 'Entre 1 y 50.') }}</span>
                 <span v-else-if="isOnDuty" :class="hint" data-cy="type-per-slot-duty">{{ t(`For each practitioner on duty. With 2 on duty, ${typePlaces * 2} fit.`, `Por cada profesional de turno. Con 2 de turno caben ${typePlaces * 2}.`) }}</span>
                 <span v-else :class="hint">{{ t('With the same practitioner and at the same time. Empty: one.', 'Con el mismo profesional y a la misma hora. Vacío: uno.') }}</span>
               </span>
               <input v-model="form.perSlot" data-cy="type-per-slot" type="number" min="1" max="50" inputmode="numeric" placeholder="1" :class="[inputClass, 'w-[100px] text-right', perSlotProblem ? 'border-danger-text' : 'border-line-control']" />
+            </label>
+            <label v-if="String(form.places).trim() === ''" :class="row">
+              <span :class="labelCol">
+                {{ t('How much of the capacity it takes', 'Cuánto ocupa del cupo') }}
+                <span v-if="unitsProblem" :class="errorText" data-cy="type-error-units">{{ t('Between 1 and 25.', 'Entre 1 y 25.') }}</span>
+                <span v-else :class="hint">{{ t('Only with practitioners who have a capacity (“Visits at once, in total”, on their page). Empty: one.', 'Solo con profesionales que tienen cupo («Citas a la vez, en total», en su ficha). Vacío: uno.') }}</span>
+              </span>
+              <input v-model="form.units" data-cy="type-capacity-units" type="number" min="1" max="25" inputmode="numeric" placeholder="1" :class="[inputClass, 'w-[100px] text-right', unitsProblem ? 'border-danger-text' : 'border-line-control']" />
             </label>
             <label v-if="Number(form.perSlot || 1) <= 1" :class="row">
               <span :class="labelCol">

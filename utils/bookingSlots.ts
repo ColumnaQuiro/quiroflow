@@ -56,6 +56,12 @@ export function bookingPractitionerUnasked(practitionerIds: string[], bypass: bo
 /** A visit as the slot builders read it, with its type when it is known. */
 export interface TypedBusyRange extends BookingBusyRange {
   typeId?: string | null
+  /**
+   * How much of the practitioner's capacity it takes
+   * (appointment_types.capacity_units). Absent, all of it: a held time or
+   * time on duty shares with nothing.
+   */
+  units?: number | null
 }
 
 /**
@@ -86,6 +92,43 @@ export function visitsWithFirstVisitTail<T extends BookingBusyRange>(visits: T[]
   const minutes = Math.max(0, Math.floor(Number(overlapMinutes) || 0))
   if (!minutes || (type.stage !== 'first_visit' && type.stage !== 'first_visit_offer')) return visits
   return visits.map((v) => ({ ...v, tail_minutes: minutes }))
+}
+
+/**
+ * A practitioner's visits as busy for booking `type` when they have a
+ * capacity (team_members.appointments_at_once): not each visit, but each
+ * stretch with no room left for one more of the type -- the units on at once
+ * plus the type's own pass the capacity, or the type is at its own
+ * places_per_slot. As get_booking_busy_times_for_type gives them and
+ * appointment_slot_taken judges them (20261224101500_practitioner_capacity.sql).
+ *
+ * A stretch made only of visits of the type starting at its start can still
+ * be joined while a place is left, and one in the last minutes of its visits
+ * (visitsWithFirstVisitTail) can still be started into, whatever the capacity.
+ */
+export function busyForCapacity(visits: TypedBusyRange[], type: { id: string; placesPerSlot?: number | null; capacityUnits?: number | null }, atOnce: number): BookingBusyRange[] {
+  const places = Math.max(1, Math.floor(Number(type.placesPerSlot) || 1))
+  const own = Math.max(1, Math.floor(Number(type.capacityUnits) || 1))
+  const on = visits.map((v) => ({ start: Date.parse(v.starts_at), end: Date.parse(v.ends_at), same: v.typeId === type.id, units: v.units ?? Infinity, tail: Math.max(0, Number(v.tail_minutes) || 0) }))
+  const bounds = [...new Set(on.flatMap((v) => [v.start, v.end]))].sort((a, b) => a - b)
+  const out: BookingBusyRange[] = []
+  for (let i = 0; i + 1 < bounds.length; i++) {
+    const from = bounds[i]!
+    const to = bounds[i + 1]!
+    const covering = on.filter((v) => v.start <= from && v.end > from)
+    if (covering.length === 0) continue
+    const full = covering.reduce((sum, v) => sum + v.units, own) > atOnce || (places > 1 && covering.filter((v) => v.same).length >= places)
+    if (!full) continue
+    const lastEnd = Math.max(...covering.map((v) => v.end))
+    const tail = Math.min(...covering.map((v) => v.tail)) - Math.ceil((lastEnd - to) / 60000)
+    out.push({
+      starts_at: new Date(from).toISOString(),
+      ends_at: new Date(to).toISOString(),
+      ...(covering.length < places && covering.every((v) => v.same && v.start === from) ? { joinable: true } : {}),
+      ...(tail > 0 ? { tail_minutes: tail } : {}),
+    })
+  }
+  return out
 }
 
 /** "2026-10-05" for the calendar cell a Date stands for (its own y/m/d, as the grid built it). */

@@ -37,14 +37,14 @@
   "pages/recalls.vue": 1185,
   "pages/reports/leads.vue": 674,
   "pages/settings/activity.vue": 886,
-  "pages/settings/appointment-types/[id].vue": 1461,
+  "pages/settings/appointment-types/[id].vue": 1477,
   "pages/settings/education/[id].vue": 665,
   "pages/settings/fields.vue": 668,
   "pages/settings/import.vue": 870,
   "pages/settings/integrations.vue": 659,
   "pages/settings/online-booking.vue": 867,
   "pages/settings/packages.vue": 655,
-  "pages/settings/team/[id].vue": 815,
+  "pages/settings/team/[id].vue": 829,
   "pages/settings/verifactu.vue": 827,
   "pages/subscription.vue": 996
 }

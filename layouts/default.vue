@@ -238,6 +238,7 @@ watch(supabaseFailure, (f) => {
             every screen (12 Dec 2026). Its end is BillingBanner's. -->
             <BillingTrialLine />
             <AppNewMenu />
+            <!-- ui-primitives-ok: one of the top bar's four, tinted while open -->
             <button
               type="button"
               data-cy="top-bar-search"

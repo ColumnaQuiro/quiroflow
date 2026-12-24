@@ -229,7 +229,7 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
               <p class="text-[12px] text-ink-muted">{{ [a.team_members?.full_name, t(`${Object.keys(a.views).length} photos`, `${Object.keys(a.views).length} fotos`)].filter(Boolean).join(' · ') }}</p>
               <p v-if="a.notes" class="mt-0.5 text-[12px] text-ink-700">{{ a.notes }}</p>
             </div>
-            <button v-if="can('visit_notes_delete')" type="button" class="text-[12px] text-ink-muted hover:text-danger-text" :aria-label="t('Delete', 'Eliminar')" data-cy="squat-delete" @click="removing = a">✕</button>
+            <UiIconBtn v-if="can('visit_notes_delete')" icon="trash" tone="danger" :label="t('Delete', 'Eliminar')" data-cy="squat-delete" @click="removing = a" />
           </li>
         </ul>
 

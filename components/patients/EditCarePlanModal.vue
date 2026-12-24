@@ -287,7 +287,7 @@ const fieldId = useId()
               <option value="week">{{ p.frequency_value > 1 ? t('weeks', 'semanas') : t('week', 'semana') }}</option>
               <option value="month">{{ p.frequency_value > 1 ? t('months', 'meses') : t('month', 'mes') }}</option>
             </select>
-            <button type="button" :aria-label="t('Remove', 'Quitar')" class="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-ink-600 focus-visible:shadow-focus touch:h-10 touch:w-10" data-cy="plan-next-remove" @click="nextPhases.splice(i, 1)"><UiCloseIcon /></button>
+            <UiIconBtn icon="close" class="ml-auto" :label="t('Remove', 'Quitar')" data-cy="plan-next-remove" @click="nextPhases.splice(i, 1)" />
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-sm text-ink-700">
             <span>{{ t('for', 'durante') }}</span>
@@ -328,7 +328,7 @@ const fieldId = useId()
             </label>
             <input v-if="m.repeat" v-model.number="m.every" type="number" min="1" max="999" :aria-label="t('Every how many visits', 'Cada cuántas visitas')" class="w-16 rounded-ctl border border-line-control px-2 py-1 text-sm bg-surface text-ink-900" data-cy="plan-marker-every" />
             <span v-if="m.repeat">{{ t('visits', 'visitas') }}</span>
-            <button type="button" :aria-label="t('Remove', 'Quitar')" class="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-ink-600 focus-visible:shadow-focus touch:h-10 touch:w-10" data-cy="plan-marker-remove" @click="markers.splice(i, 1)"><UiCloseIcon /></button>
+            <UiIconBtn icon="close" class="ml-auto" :label="t('Remove', 'Quitar')" data-cy="plan-marker-remove" @click="markers.splice(i, 1)" />
           </div>
           <div class="flex gap-1.5">
             <select v-model="m.appointment_type_id" :aria-label="t('Booked as', 'Se reserva como')" class="min-w-0 flex-1 rounded-ctl border border-line-control px-2 py-1 text-sm bg-surface text-ink-900" data-cy="plan-marker-type">

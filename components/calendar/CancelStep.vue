@@ -277,13 +277,9 @@ async function confirmCancel() {
 <template>
   <div class="flex min-h-0 flex-1 flex-col" data-cy="cancel-sheet">
     <div class="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 sm:px-4">
-      <button type="button" :aria-label="t('Back to the appointment', 'Volver a la cita')" class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle" data-cy="cancel-back" @click="emit('back')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
-      </button>
+      <UiIconBtn icon="chevron-left" size="md" :label="t('Back to the appointment', 'Volver a la cita')" data-cy="cancel-back" @click="emit('back')" />
       <h2 id="cancel-title" class="flex-1 text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ t('Cancel the appointment', 'Cancelar la cita') }}</h2>
-      <button type="button" :aria-label="t('Close', 'Cerrar')" class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" @click="emit('close')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-      </button>
+      <UiIconBtn icon="close" size="md" :label="t('Close', 'Cerrar')" @click="emit('close')" />
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">

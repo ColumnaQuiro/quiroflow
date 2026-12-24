@@ -108,16 +108,13 @@ const itemClass = (on: boolean) =>
         >
           {{ group.label }}
         </button>
-        <button
-          type="button"
+        <UiIconBtn
+          icon="plus"
+          :label="group.add"
           :data-cy="`nav-${group.kind}-create`"
-          :aria-label="group.add"
           :data-tip="group.add"
-          class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-muted outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
           @click="group.kind === 'lists' ? emit('createList') : emit('createSegment')"
-        >
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="h-3.5 w-3.5"><path d="M8 3v10M3 8h10" /></svg>
-        </button>
+        />
       </div>
 
       <div v-for="item in group.items" :key="item.id" class="group/item relative" data-nav-menu>

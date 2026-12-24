@@ -221,21 +221,18 @@ async function onMovePicked(key: string) {
       </p>
     </div>
     <template v-if="allowed && (!resolved || hasGrowth)">
-      <button
+      <UiIconBtn
         v-if="!showEmpty"
-        type="button"
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-600"
-        :class="phoneSearchOpen ? 'bg-chip-bg2 text-ink-900' : ''"
-        :aria-label="t('Search leads', 'Buscar leads')"
+        size="lg"
+        :active="phoneSearchOpen"
+        :label="t('Search leads', 'Buscar leads')"
         :aria-pressed="phoneSearchOpen"
         data-test="leads-phone-search-toggle"
         @click="phoneSearchOpen ? closePhoneSearch() : openPhoneSearch()"
       >
         <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
-      </button>
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle" :aria-label="t('Add lead', 'Añadir lead')" :data-tip="t('Add lead', 'Añadir lead')" data-test="leads-add" @click="addOpen = true">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-      </button>
+      </UiIconBtn>
+      <UiIconBtn icon="plus" size="lg" :label="t('Add lead', 'Añadir lead')" :data-tip="t('Add lead', 'Añadir lead')" data-test="leads-add" @click="addOpen = true" />
     </template>
   </header>
 
@@ -255,9 +252,7 @@ async function onMovePicked(key: string) {
     <template v-else-if="isPhone">
       <div class="shrink-0 border-b border-line bg-surface">
         <div v-if="phoneSearchOpen" class="flex items-center gap-1 pl-1 pr-4 pt-2">
-          <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="t('Close search', 'Cerrar búsqueda')" @click="closePhoneSearch">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
-          </button>
+          <UiIconBtn icon="chevron-left" size="lg" :label="t('Close search', 'Cerrar búsqueda')" @click="closePhoneSearch" />
           <label class="relative flex flex-1 items-center">
             <span class="sr-only">{{ t('Search leads', 'Buscar leads') }}</span>
             <input
@@ -432,16 +427,14 @@ async function onMovePicked(key: string) {
           <UiPlainSelect v-model="periodModel" :label="t('Period', 'Periodo')" default-value="30" :options="PERIODS" data-test="leads-period" />
           <UiPlainSelect v-if="CHANNELS.length > 2 || channel" v-model="channel" :label="t('Channel', 'Canal')" :options="CHANNELS" data-test="leads-channel" />
           <span class="mx-1.5 h-[18px] w-px bg-line" aria-hidden="true" />
-          <button
-            type="button"
-            class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
-            :aria-label="t('Add lead', 'Añadir lead')"
+          <UiIconBtn
+            icon="plus"
+            size="md"
+            :label="t('Add lead', 'Añadir lead')"
             :data-tip="t('Add lead', 'Añadir lead')"
             data-test="leads-add"
             @click="addOpen = true"
-          >
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="h-4 w-4"><path d="M8 3v10M3 8h10" /></svg>
-          </button>
+          />
         </div>
       </div>
 

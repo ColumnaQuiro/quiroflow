@@ -304,7 +304,6 @@ function refresh() {
 
 const hint = 'text-[14px] text-ink-500'
 const group = 'flex items-center gap-1 text-[13px] text-ink-500'
-const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-50 touch:h-11 touch:w-11'
 const tokenGrid = 'md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_110px_110px_34px] md:items-center md:gap-x-3'
 const logGrid = 'grid grid-cols-[110px_minmax(0,1fr)_64px] items-center gap-x-3 md:grid-cols-[120px_minmax(0,1fr)_72px_minmax(0,180px)]'
 </script>
@@ -334,10 +333,7 @@ const logGrid = 'grid grid-cols-[110px_minmax(0,1fr)_64px] items-center gap-x-3 
             <p class="text-[14.5px] text-ink-900">{{ t('Copy the token now; it is not shown again.', 'Copia el token ahora; no se vuelve a mostrar.') }}</p>
             <div class="flex items-center gap-1.5">
               <code class="flex h-9 min-w-0 flex-1 items-center truncate rounded-ctl bg-surface-subtle px-3 font-mono text-[13px] text-ink-900" data-cy="token-raw">{{ justCreatedToken }}</code>
-              <button type="button" :class="iconBtn" :aria-label="copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar')" :title="copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar')" data-cy="token-copy" @click="copyToken">
-                <svg v-if="copied" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
-                <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a1 1 0 0 1 1-1h10" /></svg>
-              </button>
+              <UiIconBtn :icon="copied ? 'check' : 'copy'" size="md" :label="copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar')" data-cy="token-copy" @click="copyToken" />
               <UiBtn variant="ghost" data-cy="token-created-done" @click="justCreatedToken = null">{{ t('Done', 'Hecho') }}</UiBtn>
             </div>
           </section>
@@ -389,12 +385,8 @@ const logGrid = 'grid grid-cols-[110px_minmax(0,1fr)_64px] items-center gap-x-3 
                 {{ t('Recent requests', 'Solicitudes recientes') }}
                 <UiInfoTip :text="t('Calls made with the clinic’s tokens, newest first. If you ask about one, give its id.', 'Las llamadas hechas con los tokens de la clínica, de la más reciente a la más antigua. Si preguntas por una, da su id.')" />
               </h3>
-              <button type="button" :class="iconBtn" :disabled="exporting || logs.length === 0 || exportsBlocked" :aria-label="exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV')" :title="exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV')" data-cy="log-export" @click="exportLogs">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
-              </button>
-              <button type="button" :class="iconBtn" :aria-label="t('Refresh', 'Actualizar')" :title="t('Refresh', 'Actualizar')" data-cy="log-refresh" @click="refresh">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
-              </button>
+              <UiIconBtn icon="download" size="md" :label="exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV')" :loading="exporting" :disabled="logs.length === 0 || exportsBlocked" data-cy="log-export" @click="exportLogs" />
+              <UiIconBtn icon="refresh" size="md" :label="t('Refresh', 'Actualizar')" data-cy="log-refresh" @click="refresh" />
             </div>
             <div class="flex flex-wrap items-center gap-4 pb-2" data-cy="log-filters">
               <UiPlainSelect v-model="logToken" class="-ml-2.5" :label="t('Token', 'Token')" :options="tokenOptions" data-cy="log-token" />

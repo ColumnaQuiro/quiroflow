@@ -402,7 +402,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
               <label class="mt-1 flex items-center gap-1.5 text-[12px] text-ink-700"><input type="checkbox" :checked="a.shared_with_patient" :disabled="!can('visit_notes_edit')" data-cy="posture-share" @change="setShared(a, ($event.target as HTMLInputElement).checked)" />{{ t('Patient can see it', 'Lo ve el paciente') }}</label>
               <UiBtn size="sm" :loading="reporting === a.id" class="mt-1.5" data-cy="posture-report" @click="openReport(a)">{{ reporting === a.id ? t('Preparing…', 'Preparando…') : t('Report (PDF)', 'Informe (PDF)') }}</UiBtn>
             </div>
-            <button v-if="can('visit_notes_delete')" type="button" class="text-[12px] text-ink-muted hover:text-danger-text" :aria-label="t('Delete', 'Eliminar')" @click="removing = a">✕</button>
+            <UiIconBtn v-if="can('visit_notes_delete')" icon="trash" tone="danger" :label="t('Delete', 'Eliminar')" @click="removing = a" />
           </li>
         </ul>
 

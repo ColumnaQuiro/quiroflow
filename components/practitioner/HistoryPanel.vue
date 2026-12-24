@@ -87,16 +87,15 @@ const searchId = useId()
     <div class="flex items-center gap-3 px-6 pb-3 pt-5">
       <h3 class="text-[17px] font-semibold text-ink-900">{{ t('History', 'Historial') }}</h3>
       <span class="min-w-0 truncate text-[13px] text-ink-muted2"><span class="pii">{{ patientName }}</span><template v-if="since"> · {{ t(`since ${since}`, `desde ${since}`) }}</template></span>
-      <button
-        type="button"
-        class="ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-11 touch:w-11"
-        :title="t('Back to the column', 'Volver a la columna')"
-        :aria-label="t('Back to the column', 'Volver a la columna')"
+      <UiIconBtn
+        size="md"
+        class="ml-auto"
+        :label="t('Back to the column', 'Volver a la columna')"
         data-cy="myday-history-panel-close"
         @click="emit('close')"
       >
         <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M10 2.5v11M6 6.5L8 8 6 9.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </button>
+      </UiIconBtn>
     </div>
     <div class="flex flex-col gap-3 border-b border-line px-6 pb-3">
       <label :for="searchId" class="flex h-10 items-center gap-2 rounded-ctl bg-surface-subtle px-3 text-ink-muted2 focus-within:ring-1 focus-within:ring-brand">
@@ -140,15 +139,7 @@ const searchId = useId()
               <div class="flex items-baseline gap-2">
                 <span class="min-w-0 truncate text-[13.5px] text-ink-900">{{ it.title }}</span>
                 <span class="min-w-0 truncate text-[12px] text-ink-muted2">{{ it.meta }}</span>
-                <button
-                  type="button"
-                  class="ml-auto flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle hover:text-ink-900"
-                  :title="ACTION[it.kind]()"
-                  :aria-label="ACTION[it.kind]()"
-                  @click="query = ''; filter = it.kind"
-                >
-                  <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                </button>
+                <UiIconBtn icon="chevron-right" class="ml-auto self-center" :label="ACTION[it.kind]()" @click="query = ''; filter = it.kind" />
               </div>
               <p v-for="(l, i) in it.lines" :key="i" class="flex gap-2.5 text-[13px] leading-[1.5]">
                 <span class="w-[84px] shrink-0 text-[12.5px] text-ink-muted2">{{ l.k }}</span>

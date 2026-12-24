@@ -350,7 +350,6 @@ const fieldId = useId()
 // The body's box draws its border around the toolbar too, so the textarea has none of its own.
 const BODY_TEXTAREA = 'block w-full min-w-0 resize-y rounded-b-ctl border-0 bg-transparent px-2.5 py-2 text-[13px] font-normal leading-relaxed text-ink-900 focus:outline-none'
 const COUNTER = 'self-end text-[12px] tabular-nums'
-const ICON_BTN = 'flex h-7 w-7 items-center justify-center rounded-ctlSm text-[13px] text-ink-muted hover:bg-surface disabled:opacity-30 touch:h-11 touch:w-11'
 const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
   { kind: 'none', en: 'Nothing', es: 'Nada' },
   { kind: 'text', en: 'Heading', es: 'Título' },
@@ -538,9 +537,9 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
             <div class="flex items-center gap-2">
               <span class="text-[12.5px] font-normal text-ink-700"><span aria-hidden="true">{{ kindOf(b.kind).icon }}</span> {{ kindLabel(b.kind) }}</span>
               <div class="ml-auto flex items-center gap-0.5">
-                <button type="button" :class="ICON_BTN" :disabled="i === 0" :aria-label="t('Move up', 'Subir')" @click="moveButton(i, -1)">↑</button>
-                <button type="button" :class="ICON_BTN" :disabled="i === buttons.length - 1" :aria-label="t('Move down', 'Bajar')" @click="moveButton(i, 1)">↓</button>
-                <button type="button" :class="ICON_BTN" :aria-label="t('Remove the button', 'Quitar el botón')" data-cy="template-button-remove" @click="removeButton(b.id)">✕</button>
+                <UiIconBtn icon="chevron-up" :disabled="i === 0" :label="t('Move up', 'Subir')" @click="moveButton(i, -1)" />
+                <UiIconBtn icon="chevron-down" :disabled="i === buttons.length - 1" :label="t('Move down', 'Bajar')" @click="moveButton(i, 1)" />
+                <UiIconBtn icon="close" :label="t('Remove the button', 'Quitar el botón')" data-cy="template-button-remove" @click="removeButton(b.id)" />
               </div>
             </div>
 

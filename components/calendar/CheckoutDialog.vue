@@ -1321,47 +1321,39 @@ watch(billingOpen, (isOpen) => {
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
             {{ t('Video call', 'Videoconsulta') }}
           </NuxtLink>
-          <NuxtLink :to="`/patients/${a.patient_id}`" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Chart', 'Ficha')" :aria-label="t('Chart', 'Ficha')" data-cy="checkout-dialog-chart">
+          <UiIconBtn size="md" :to="`/patients/${a.patient_id}`" :label="t('Chart', 'Ficha')" data-cy="checkout-dialog-chart">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 13.5c.7-2.6 2.8-4 5.25-4s4.55 1.4 5.25 4" /></svg>
-          </NuxtLink>
-          <button
+          </UiIconBtn>
+          <UiIconBtn
             v-if="historyAll.length"
-            type="button"
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11"
-            :class="histOpen ? 'bg-surface-subtle text-ink-900' : ''"
-            :title="t('History of the appointment', 'Historial de la cita')"
-            :aria-label="t('History of the appointment', 'Historial de la cita')"
+            size="md"
+            :label="t('History of the appointment', 'Historial de la cita')"
             :aria-expanded="histOpen"
             data-cy="checkout-dialog-history-all"
             @click="toggleHistory"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></svg>
-          </button>
-          <button
+          </UiIconBtn>
+          <UiIconBtn
             v-if="canCertificate"
-            type="button"
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11"
+            size="md"
+            :label="t('Certificate of attendance', 'Justificante de asistencia')"
             :disabled="citaPanel?.certificateBusy"
             :title="citaPanel?.certificateBusy ? t('Preparing…', 'Preparando…') : t('Certificate of attendance', 'Justificante de asistencia')"
-            :aria-label="t('Certificate of attendance', 'Justificante de asistencia')"
             data-cy="checkout-dialog-certificate"
             @click="certificate"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4z" /><path d="M6 9.5l1.5 1.5 3-3.2" /></svg>
-          </button>
-          <button
+          </UiIconBtn>
+          <UiIconBtn
             v-if="moreItems"
-            type="button"
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11"
-            :class="moreOpen ? 'bg-surface-subtle text-ink-900' : ''"
-            :title="t('More actions', 'Más acciones')"
-            :aria-label="t('More actions', 'Más acciones')"
+            icon="more"
+            size="md"
+            :label="t('More actions', 'Más acciones')"
             :aria-expanded="moreOpen"
             data-cy="checkout-dialog-more"
             @click="toggleMore"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r=".9" /><circle cx="8" cy="8" r=".9" /><circle cx="12.5" cy="8" r=".9" /></svg>
-          </button>
+          />
           <div v-if="moreOpen && moreItems" class="absolute right-10 top-full z-30 mt-1.5 flex min-w-[240px] flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover" role="menu">
             <button v-if="citaPanel?.canMarkDone" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="mark-done" @click="menu(finishVisit)">
               {{ t('Done, nothing to charge', 'Hecha, sin cobro') }}
@@ -1373,9 +1365,7 @@ watch(billingOpen, (isOpen) => {
               {{ citaPanel.undoVisitLabel }}
             </button>
           </div>
-          <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Close', 'Cerrar')" :aria-label="t('Close', 'Cerrar')" data-cy="checkout-dialog-close" @click="emit('close')">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-          </button>
+          <UiIconBtn icon="close" size="md" :label="t('Close', 'Cerrar')" data-cy="checkout-dialog-close" @click="emit('close')" />
         </div>
       </header>
 
@@ -1660,12 +1650,8 @@ watch(billingOpen, (isOpen) => {
           <template v-else-if="weekStart">
             <div class="flex items-center gap-1">
               <span class="min-w-0 flex-1 truncate text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted" data-cy="checkout-week-label">{{ weekLabel }}</span>
-              <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle disabled:opacity-40 touch:h-11 touch:w-11" :disabled="!canGoBack" :aria-label="t('Previous week', 'Semana anterior')" data-cy="checkout-week-prev" @click="moveWeek(-1)">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-              </button>
-              <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Next week', 'Semana siguiente')" data-cy="checkout-week-next" @click="moveWeek(1)">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-              </button>
+              <UiIconBtn icon="chevron-left" size="md" :label="t('Previous week', 'Semana anterior')" :disabled="!canGoBack" data-cy="checkout-week-prev" @click="moveWeek(-1)" />
+              <UiIconBtn icon="chevron-right" size="md" :label="t('Next week', 'Semana siguiente')" data-cy="checkout-week-next" @click="moveWeek(1)" />
             </div>
             <div v-if="weekHasTimes" role="group" :aria-label="t('Next visits', 'Próximas citas')" class="grid gap-1.5" :style="{ gridTemplateColumns: `repeat(${week.length}, minmax(0, 1fr))` }">
               <div v-for="d in week" :key="d.day.getTime()" class="flex min-w-0 flex-col gap-1.5">
@@ -1775,17 +1761,15 @@ watch(billingOpen, (isOpen) => {
               </select>
               <UiPill tone="brand">{{ t('new', 'nueva') }}</UiPill>
               <!-- A time picked on the calendar may be in a week not on screen: untick it here. -->
-              <button
+              <UiIconBtn
                 v-if="!readOnly"
-                type="button"
-                class="-mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11"
+                icon="close"
+                class="-mr-1"
+                :label="t(`Untick ${whenLabel(p)}`, `Desmarcar ${whenLabel(p)}`)"
                 :disabled="busy"
-                :aria-label="t(`Untick ${whenLabel(p)}`, `Desmarcar ${whenLabel(p)}`)"
                 data-cy="checkout-dialog-new-remove"
                 @click="pick(p)"
-              >
-                <UiCloseIcon />
-              </button>
+              />
             </li>
           </ul>
           <p v-else class="text-[12.5px] text-ink-muted">{{ t('Nothing booked after today.', 'No tiene nada reservado después de hoy.') }}</p>
@@ -1795,18 +1779,16 @@ watch(billingOpen, (isOpen) => {
       <!-- The visit ended another way, as icons; and the one button. -->
       <footer class="flex flex-wrap items-center gap-2 border-t border-line bg-surface-subtle/40 px-5 py-3 md:px-6">
         <div v-if="canNoShow || canMove || canCancel || canDelete" class="flex items-center gap-0.5">
-          <button v-if="canNoShow" type="button" :disabled="citaPanel?.busy" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('No-show', 'No vino')" :aria-label="t('Mark as a no-show', 'Marcar que no vino')" data-cy="checkout-dialog-no-show" @click="noShow">
+          <UiIconBtn v-if="canNoShow" size="md" :label="t('Mark as a no-show', 'Marcar que no vino')" :disabled="citaPanel?.busy" :title="t('No-show', 'No vino')" data-cy="checkout-dialog-no-show" @click="noShow">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.75" /><path d="M1.5 13.5c.6-2.5 2.6-4 5-4 1.3 0 2.4.4 3.3 1.1M11 9.5l3.5 3.5M14.5 9.5L11 13" /></svg>
-          </button>
-          <button v-if="canMove" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Move the appointment', 'Mover la cita')" :aria-label="t('Move the appointment', 'Mover la cita')" data-cy="checkout-dialog-move" @click="emit('reschedule', a.id)">
+          </UiIconBtn>
+          <UiIconBtn v-if="canMove" size="md" :label="t('Move the appointment', 'Mover la cita')" data-cy="checkout-dialog-move" @click="emit('reschedule', a.id)">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5 1.5v3M11 1.5v3M6 10.5h4M8.5 9l1.5 1.5L8.5 12" /></svg>
-          </button>
-          <button v-if="canCancel" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Cancel the appointment…', 'Cancelar la cita…')" :aria-label="t('Cancel the appointment…', 'Cancelar la cita…')" data-cy="checkout-dialog-cancel" @click="cancelling = true">
+          </UiIconBtn>
+          <UiIconBtn v-if="canCancel" size="md" :label="t('Cancel the appointment…', 'Cancelar la cita…')" data-cy="checkout-dialog-cancel" @click="cancelling = true">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5 1.5v3M11 1.5v3M6.5 8.75l3 3M9.5 8.75l-3 3" /></svg>
-          </button>
-          <button v-if="canDelete" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Delete the appointment', 'Eliminar la cita')" :aria-label="t('Delete the appointment', 'Eliminar la cita')" data-cy="checkout-dialog-delete" @click="askDelete">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.75 6.5v4.5M9.25 6.5v4.5" /></svg>
-          </button>
+          </UiIconBtn>
+          <UiIconBtn v-if="canDelete" icon="trash" size="md" tone="danger" :label="t('Delete the appointment', 'Eliminar la cita')" data-cy="checkout-dialog-delete" @click="askDelete" />
         </div>
         <p v-if="error" role="alert" class="min-w-0 flex-1 text-[13px] text-danger-text" data-cy="checkout-dialog-error">{{ error }}</p>
         <span v-else class="flex-1" />

@@ -54,6 +54,7 @@ const item = 'flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] 
   <div v-if="canBook || canPatient || canReceipt" ref="root" class="relative shrink-0" data-cy="new-menu-root">
     <!-- An icon at rest, the grey on hover, the brand tint while its menu is
     open: the same three states as the sidebar's rows. -->
+    <!-- ui-primitives-ok: one of the top bar's four, tinted while open -->
     <button
       type="button"
       data-cy="new-menu"

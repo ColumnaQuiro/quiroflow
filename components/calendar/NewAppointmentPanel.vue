@@ -1040,9 +1040,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <h2 id="new-title" class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ t('New appointment', 'Nueva cita') }}</h2>
         <span class="truncate text-[13px] text-ink-muted" data-cy="create-when">{{ whenLabel }}<template v-if="roomLabel"> · {{ roomLabel }}</template></span>
       </div>
-      <button type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2.5 flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" @click="emit('close')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-      </button>
+      <UiIconBtn icon="close" size="md" class="-mr-2.5" :label="t('Close', 'Cerrar')" @click="emit('close')" />
     </div>
 
     <div v-if="activeTab === 'availability'" class="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">

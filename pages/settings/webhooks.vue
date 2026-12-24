@@ -275,7 +275,6 @@ function rowMenu(w: Webhook) {
 const hint = 'text-[14px] text-ink-500'
 const label = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
 const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
-const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
 </script>
 
 <template>
@@ -369,14 +368,8 @@ const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-cen
         </span>
         <div class="flex items-center gap-1 border-y border-line-row py-2">
           <code class="min-w-0 flex-1 break-all font-mono text-[13px] text-ink-700" data-cy="webhook-secret">{{ revealed ? open.secret : '•'.repeat(32) }}</code>
-          <button type="button" :class="iconBtn" :aria-label="revealed ? t('Hide', 'Ocultar') : t('Show', 'Mostrar')" :title="revealed ? t('Hide', 'Ocultar') : t('Show', 'Mostrar')" data-cy="webhook-secret-reveal" @click="revealed = !revealed">
-            <svg v-if="revealed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.8 9.8 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.2 4M6.2 6.2C3.9 7.9 2.5 12 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.2-.9" /></svg>
-            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>
-          </button>
-          <button type="button" :class="iconBtn" :aria-label="copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar')" :title="copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar')" data-cy="webhook-secret-copy" @click="copySecret(open)">
-            <svg v-if="copied" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
-            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a1 1 0 0 1 1-1h10" /></svg>
-          </button>
+          <UiIconBtn :icon="revealed ? 'eye-off' : 'eye'" size="md" :label="revealed ? t('Hide', 'Ocultar') : t('Show', 'Mostrar')" data-cy="webhook-secret-reveal" @click="revealed = !revealed" />
+          <UiIconBtn :icon="copied ? 'check' : 'copy'" size="md" :label="copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar')" data-cy="webhook-secret-copy" @click="copySecret(open)" />
         </div>
       </div>
 

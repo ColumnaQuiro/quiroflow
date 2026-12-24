@@ -373,18 +373,16 @@ const emptyState = computed(() => {
             :aria-label="t('Sort', 'Ordenar')"
           />
           <div ref="moreRoot" class="relative">
-            <button
-              type="button"
+            <UiIconBtn
+              icon="filter"
+              size="md"
+              :active="statusFilter === 'void'"
               data-cy="billing-more-filters"
               :aria-expanded="moreOpen"
-              :aria-label="t('More filters', 'Más filtros')"
+              :label="t('More filters', 'Más filtros')"
               :data-tip="moreOpen ? '' : t('More filters: void receipts', 'Más filtros: recibos anulados')"
-              class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
-              :class="statusFilter === 'void' ? 'bg-chip-bg2 text-ink-900' : ''"
               @click="moreOpen = !moreOpen"
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11L9.2 8.2v4.3l-2.4 1V8.2z" /></svg>
-            </button>
+            />
             <div v-if="moreOpen" class="absolute right-0 top-[calc(100%+6px)] z-30 w-60 rounded-card border border-line bg-surface p-1.5 shadow-popover">
               <button
                 type="button"
@@ -402,20 +400,16 @@ const emptyState = computed(() => {
               </button>
             </div>
           </div>
-          <button
-            type="button"
+          <UiIconBtn
+            icon="upload"
+            size="md"
+            :label="exporting ? t('Exporting…', 'Exportando…') : t('Export receipts', 'Exportar recibos')"
             data-cy="billing-export"
-            :disabled="exporting || exportsBlocked"
-            :aria-label="exporting ? t('Exporting…', 'Exportando…') : t('Export receipts', 'Exportar recibos')"
+            :loading="exporting"
+            :disabled="exportsBlocked"
             :data-tip="exporting ? t('Exporting…', 'Exportando…') : t('Export receipts', 'Exportar recibos')"
-            class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
             @click="exportCsv"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M8 10V2.25M4.75 5.25 8 2.25l3.25 3" />
-              <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
-            </svg>
-          </button>
+          />
           <ExportTrialTip />
         </div>
       </div>

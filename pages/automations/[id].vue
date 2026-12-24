@@ -548,7 +548,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
       primary action -- Activar while it is off. Pausing, launching for one
       patient, duplicating and deleting are rarer, so they live in «···». -->
       <header class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-surface px-4 pb-1 pt-3 sm:px-6">
-        <NuxtLink to="/automations" class="-ml-2 flex h-9 w-9 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Back to automations', 'Volver a Automatizaciones')" data-test="back"><UiChevron dir="left" /></NuxtLink>
+        <UiIconBtn icon="chevron-left" size="md" to="/automations" class="-ml-2" :label="t('Back to automations', 'Volver a Automatizaciones')" data-test="back" />
         <input
           :value="b.draft.value.rule.name"
           :size="Math.min(40, Math.max(8, Math.ceil(b.draft.value.rule.name.length * 0.9)))"

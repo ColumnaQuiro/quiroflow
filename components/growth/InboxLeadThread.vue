@@ -153,15 +153,7 @@ watch(
   the screen and pushed the composer out of sight instead of scrolling. -->
   <div class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface" data-test="lead-thread">
     <div class="flex min-h-16 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-2.5 sm:pl-6 sm:pr-4">
-      <button
-        type="button"
-        class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle md:hidden"
-        :aria-label="t('Back to conversations', 'Volver a conversaciones')"
-        :title="t('Back to conversations', 'Volver a conversaciones')"
-        @click="emit('back')"
-      >
-        <svg width="8" height="13" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M7 1L1 6.5L7 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </button>
+      <UiIconBtn icon="chevron-left" size="md" class="md:hidden" :label="t('Back to conversations', 'Volver a conversaciones')" @click="emit('back')" />
       <!-- min-w on a phone so the actions after it (convert, assign) wrap
       onto a second row, as on a patient thread, instead of squeezing the
       name to its first letter. -->

@@ -224,7 +224,6 @@ async function confirmDelete() {
 }
 
 const inputClass = UI_CONTROL_CLASS
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 // Shown while the row is hovered or something in it has focus; always on a touch screen.
 const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100'
 </script>
@@ -339,24 +338,16 @@ const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-
                     :class="[inputClass, 'mr-1 min-w-0 flex-1', renameError ? '!border-danger-text' : '']"
                     @keydown.esc="cancelRename"
                   />
-                  <button type="submit" data-cy="reason-rename-save" :class="iconBtn" :aria-label="t('Save', 'Guardar')" :title="t('Save', 'Guardar')">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                  </button>
-                  <button type="button" data-cy="reason-rename-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="cancelRename">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                  </button>
+                  <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="reason-rename-save" />
+                  <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="reason-rename-cancel" @click="cancelRename" />
                 </form>
                 <p v-if="renamingId === r.id && renameError" class="mt-1 text-[12.5px] font-normal text-danger-text" data-cy="reason-rename-error">{{ renameError }}</p>
                 <div v-if="renamingId !== r.id" class="flex min-h-[34px] items-center gap-3">
                   <span class="min-w-0 flex-1 truncate text-[13.5px] text-ink-900" data-cy="reason-name">{{ r.name }}</span>
                   <span class="text-[12.5px] text-ink-muted" data-cy="reason-uses">{{ usesLabel(r.id) }}</span>
                   <span class="flex items-center gap-0.5">
-                    <button type="button" data-cy="reason-rename-start" :class="[iconBtn, hoverOnly]" :aria-label="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" :title="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" @click="startRename(r)">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                    </button>
-                    <button type="button" data-cy="reason-delete" :class="[iconBtn, hoverOnly]" :aria-label="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" :title="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" @click="deleting = r">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                    </button>
+                    <UiIconBtn icon="pencil" size="md" :class="hoverOnly" :label="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" data-cy="reason-rename-start" @click="startRename(r)" />
+                    <UiIconBtn icon="trash" size="md" tone="danger" :class="hoverOnly" :label="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" data-cy="reason-delete" @click="deleting = r" />
                   </span>
                 </div>
               </div>

@@ -17,7 +17,12 @@
 // solid brand, ink or red fill, or in a control border. More than a hundred of
 // those were left on 24 Dec 2026, in three radii and nine heights, most without a
 // disabled look and none that said it was working. A toggle, a tab, a menu
-// trigger, a dashed "add" and an icon are other things and are not looked at.
+// trigger and a dashed "add" are other things and are not looked at.
+//
+// And a button or link that is a UiIconBtn in all but name: only an icon, in a
+// square with the control radius. About 260 of those were left, in six sizes and
+// seven greys, with nineteen drawings of the same bin. A round one (the cross of
+// a chip, a floating button), a drag handle, and a toggle are other things.
 //
 // The app (mobile/) has its own kit and keeps its own look (decided 21 Dec
 // 2026), so it is checked separately and everywhere at once: a bottom sheet
@@ -113,7 +118,14 @@ function tagEnd(source, from) {
   }
   return source.length
 }
+const NOT_AN_ICON_BUTTON = /\srole="|aria-(pressed|selected|checked|current)=/
+function isCopiedIconButton(classes) {
+  const side = classes.match(/(?:^|\s)h-(6|7|8|9|10|11|\[3\dpx\])(?=\s|$)/)?.[1]
+  if (!side || !has(classes, new RegExp(`\\sw-${side.replace(/[[\]]/g, '\\$&')}\\s`))) return false
+  return has(classes, /\srounded(-ctl|-ctlSm|-\[\S+)?\s/) && !has(classes, /\s(absolute|border|cursor-grab)\s/)
+}
 const buttons = []
+const iconButtons = []
 for (const file of DIRS.flatMap((d) => walk(join(root, d)))) {
   const rel = relative(root, file)
   if (rel.startsWith(PRIMITIVES)) continue
@@ -121,22 +133,25 @@ for (const file of DIRS.flatMap((d) => walk(join(root, d)))) {
   // A whole screen drawn to another scale says so once, at the top.
   if (source.includes('ui-primitives-ok-file:')) continue
   const lines = source.split('\n')
-  for (const { index } of source.matchAll(/<button\b/g)) {
+  for (const { index, 1: element } of source.matchAll(/<(button|a|NuxtLink)\b/g)) {
     const end = tagEnd(source, index)
     const tag = source.slice(index, end)
-    if (NOT_A_PLAIN_BUTTON.test(tag)) continue
-    const label = source.slice(end + 1, source.indexOf('</button>', end)).replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]*>/g, '').trim()
-    if (label.length < 2) continue
+    if (tag.endsWith('/')) continue
+    // What it says on screen: not its icon, nor a name only a screen reader gets.
+    const label = source.slice(end + 1, source.indexOf(`</${element}>`, end)).replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<(span) class="sr-only">[\s\S]*?<\/span>/g, '').replace(/<[^>]*>/g, '').trim()
+    const iconOnly = label.length < 2
+    if (iconOnly ? NOT_AN_ICON_BUTTON.test(tag) : element !== 'button' || NOT_A_PLAIN_BUTTON.test(tag)) continue
     // Its classes, and those of the constant it is bound to (`:class="btn"`).
     let classes = tag.match(/\sclass="([^"]*)"/)?.[1] ?? ''
     for (const name of (tag.match(/\s:class="\[?([^"\]?]*)\]?"/)?.[1] ?? '').split(',')) {
       const id = name.trim()
       if (/^\w+$/.test(id)) classes += ` ${source.match(new RegExp(`const ${id}\\s*=\\s*'([^']*)'`))?.[1] ?? ''}`
     }
-    if (!isCopiedButton(classes)) continue
+    if (iconOnly ? !isCopiedIconButton(classes) : !isCopiedButton(classes)) continue
     const line = source.slice(0, index).split('\n').length
     if (lines.slice(Math.max(0, line - 4), line).some((l) => l.includes('ui-primitives-ok'))) continue
-    buttons.push({ file: rel, line, text: label.replace(/\s+/g, ' ').slice(0, 80) })
+    if (iconOnly) iconButtons.push({ file: rel, line, text: (tag.match(/aria-label="([^"]*)"/)?.[1] ?? 'no accessible name').slice(0, 80) })
+    else buttons.push({ file: rel, line, text: label.replace(/\s+/g, ' ').slice(0, 80) })
   }
 }
 if (buttons.length) {
@@ -146,8 +161,17 @@ if (buttons.length) {
 Use <UiBtn> (variant, size, loading): it brings the disabled look, the height
 under a thumb and the spinner. For a real exception, add
 \`ui-primitives-ok: <why>\` just above it.`)
-  process.exit(1)
 }
+if (iconButtons.length) {
+  console.error(`check-ui-primitives: ${iconButtons.length} hand-made icon button(s) where UiIconBtn is the rule:`)
+  for (const b of iconButtons) console.error(`  ${b.file}:${b.line}\n    ${b.text}`)
+  console.error(`
+Use <UiIconBtn icon size label> (\`to\` makes it a link): it brings the name a
+screen reader needs, the tooltip and the size under a thumb. An icon it does not
+know goes in its slot. For a real exception, add \`ui-primitives-ok: <why>\`
+just above it.`)
+}
+if (buttons.length || iconButtons.length) process.exit(1)
 
 if (offences.length > 0) {
   console.error(`check-ui-primitives: ${offences.length} hand-made overlay(s) where UiModal / UiSheet is the rule:`)

@@ -51,7 +51,6 @@ const total = computed(() => {
 })
 
 const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 </script>
 
 <template>
@@ -82,12 +81,8 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
     </template>
     <span v-if="total" class="text-[13px] text-ink-500" data-cy="package-option-total">= {{ t(`${total} in all`, `${total} en total`) }}</span>
     <span class="ml-auto flex">
-      <button type="submit" :class="iconBtn" data-cy="package-option-save" :aria-label="t('Save option', 'Guardar opción')" :title="t('Save', 'Guardar')">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-      </button>
-      <button type="button" :class="iconBtn" data-cy="package-option-cancel" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="emit('cancel')">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-      </button>
+      <UiIconBtn icon="check" size="md" :label="t('Save option', 'Guardar opción')" data-cy="package-option-save" :title="t('Save', 'Guardar')" />
+      <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="package-option-cancel" @click="emit('cancel')" />
     </span>
     <button type="button" class="w-full text-left text-[13px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900" data-cy="package-option-uneven" @click="toggleUneven">
       {{ draft.uneven ? t('Same amount each', 'Mismo importe en todos') : t('A different amount each', 'Un importe distinto en cada uno') }}

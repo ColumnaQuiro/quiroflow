@@ -168,16 +168,15 @@ async function remove(link: Link) {
         <span class="w-24 shrink-0 text-[12px] text-ink-muted2">{{ relationLabel(l.relation, l.related?.gender, t) }}</span>
         <NuxtLink :to="`/patients/${l.related_patient_id}`" class="min-w-0 flex-1 truncate text-brand-text hover:underline"><span class="pii">{{ nameOf(l.related) }}</span></NuxtLink>
         <span v-if="patientAge(l.related?.date_of_birth) !== null" class="shrink-0 text-[12px] text-ink-muted">{{ t(`${patientAge(l.related?.date_of_birth)} years`, `${patientAge(l.related?.date_of_birth)} años`) }}</span>
-        <button
+        <UiIconBtn
           v-if="can('patients_edit')"
-          type="button"
-          class="-m-1 shrink-0 p-1 text-ink-faint hover:text-danger-text touch:p-2"
-          :aria-label="t(`Remove ${nameOf(l.related)} from the family`, `Quitar a ${nameOf(l.related)} de la familia`)"
+          icon="close"
+          tone="danger"
+          class="-my-1"
+          :label="t(`Remove ${nameOf(l.related)} from the family`, `Quitar a ${nameOf(l.related)} de la familia`)"
           data-cy="family-remove"
           @click="remove(l)"
-        >
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-        </button>
+        />
        </div>
         <PatientsFamilyAppAccess
           v-if="l.related"

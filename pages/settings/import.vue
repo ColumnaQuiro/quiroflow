@@ -752,17 +752,14 @@ const pendingGrid = 'grid grid-cols-[28px_minmax(140px,200px)_minmax(0,232px)_10
                           <UiBtn v-if="sourceKey === 'practicehub' && s.key === 'file_attachments' && missingFiles > 0" variant="ghost" data-cy="import-fetch-missing" @click="openStep(s)">
                             {{ t(`Fetch ${nf.format(missingFiles)}`, `Traer ${nf.format(missingFiles)}`) }}
                           </UiBtn>
-                          <button
+                          <UiIconBtn
                             v-else
-                            type="button"
-                            class="inline-flex h-8 w-8 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
-                            :aria-label="t(`Open ${s.label} or import it again`, `Abrir ${s.label} o volver a importarlo`)"
-                            :title="t(`Open ${s.label} or import it again`, `Abrir ${s.label} o volver a importarlo`)"
+                            icon="chevron-right"
+                            size="md"
+                            :label="t(`Open ${s.label} or import it again`, `Abrir ${s.label} o volver a importarlo`)"
                             data-cy="import-step-open"
                             @click="openStep(s)"
-                          >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-                          </button>
+                          />
                         </span>
                       </div>
                     </div>

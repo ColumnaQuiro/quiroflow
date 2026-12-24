@@ -432,16 +432,15 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
                 <span :class="rowLabel">{{ t('Fiscal data', 'Datos fiscales') }}<UiInfoTip :text="t('Edited in Invoicing, one row per location. Every factura carries the legal name and NIF of the first location, whichever one issues it.', 'Se editan en Facturación, una fila por sede. Todas las facturas llevan la razón social y el NIF de la primera sede, sea cual sea la que la emite.')" /></span>
                 <span class="flex min-w-0 flex-1 items-center gap-2">
                   <span class="min-w-0 truncate text-[14.5px]" :class="fiscalIncomplete ? 'text-warning-text' : 'text-ink-900'" data-cy="clinic-fiscal-summary">{{ fiscalLine }}</span>
-                  <NuxtLink
+                  <UiIconBtn
                     v-if="can('billing_config')"
+                    icon="external"
+                    size="md"
                     :to="`/settings/invoicing#fiscal-${clinicId}`"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
-                    :aria-label="t('Edit the fiscal data in Invoicing', 'Editar los datos fiscales en Facturación')"
+                    :label="t('Edit the fiscal data in Invoicing', 'Editar los datos fiscales en Facturación')"
                     :title="t('Edit in Invoicing', 'Editar en Facturación')"
                     data-cy="clinic-fiscal-edit"
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7" /><path d="M8 7h9v9" /></svg>
-                  </NuxtLink>
+                  />
                 </span>
               </div>
               <div :class="row">

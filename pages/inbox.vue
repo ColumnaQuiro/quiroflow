@@ -1271,9 +1271,6 @@ const panelToggleLabel = computed(() => {
   if (!selected.value?.patientId) return t('Link to a patient', 'Vincular a un paciente')
   return t('Show the patient column', 'Mostrar la columna del paciente')
 })
-// The header's icon buttons: no border or fill until hovered, named by the
-// app's tooltip (data-tip) and for a screen reader by aria-label.
-const iconBtn = 'flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus'
 watch(selectedKey, () => (panelOpen.value = false))
 async function assign(keys: string[], memberId: string | null) {
   assignMenuFor.value = null
@@ -1834,18 +1831,17 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       <!-- The page's one action, as an icon named on hover like every page
       action in the «lujo y simplicidad» screens. -->
       <div v-if="view === 'active'" ref="composeEl" class="relative shrink-0">
-        <button
-          type="button"
+        <UiIconBtn
+          size="md"
+          :label="t('New conversation', 'Nueva conversación')"
           data-cy="inbox-new"
-          class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus"
-          :aria-label="t('New conversation', 'Nueva conversación')"
           :data-tip="composeOpen ? undefined : t('New conversation', 'Nueva conversación')"
           :aria-expanded="composeOpen"
           aria-haspopup="dialog"
           @click="composeOpen = !composeOpen"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V16h0A1.5 1.5 0 0 1 4 14.5z" /><path d="M12 7.5v5M9.5 10h5" /></svg>
-        </button>
+        </UiIconBtn>
         <div v-if="composeOpen" class="absolute right-0 top-[calc(100%+4px)] z-30 w-72 rounded-card border border-line bg-surface p-2 shadow-popover">
           <input
             v-model="composeQuery"
@@ -2071,9 +2067,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" class="shrink-0" aria-hidden="true"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1 1.5H3zM6.5 13.5a1.5 1.5 0 0 0 3 0" /></svg>
           <span class="min-w-0 flex-1">{{ t('Browser notifications off', 'Avisos del navegador apagados') }}</span>
           <button type="button" data-cy="push-enable" class="shrink-0 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" :title="t('Get notified here when a patient messages you, even with the tab in the background.', 'Recibe avisos aquí cuando un paciente te escriba, incluso con la pestaña en segundo plano.')" @click="webPush.register()">{{ t('Turn on', 'Activar') }}</button>
-          <button type="button" data-cy="push-not-now" class="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-ink-900" :aria-label="t('Not now', 'Ahora no')" :data-tip="t('Not now', 'Ahora no')" @click="pushBannerDismissed = true">
-            <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg>
-          </button>
+          <UiIconBtn icon="close" class="-mr-1" :label="t('Not now', 'Ahora no')" data-cy="push-not-now" :data-tip="t('Not now', 'Ahora no')" @click="pushBannerDismissed = true" />
         </p>
       </div>
 
@@ -2118,48 +2112,45 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             record -- or, while they are not a patient, signing them up, from
             this conversation and without the lead's drawer -- and ··· for
             the rest. -->
-            <NuxtLink
+            <UiIconBtn
               v-if="leadThread.patientId && canBookFromChat"
+              size="md"
               :to="{ path: '/calendar', query: { patient: leadThread.patientId } }"
-              :class="iconBtn"
-              :aria-label="t('Book a visit', 'Reservar cita')"
+              :label="t('Book a visit', 'Reservar cita')"
               :data-tip="t('Book a visit', 'Reservar cita')"
               data-test="lead-thread-book"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
-            </NuxtLink>
-            <button
+            </UiIconBtn>
+            <UiIconBtn
               v-else-if="canSignUp && canBookFromChat"
-              type="button"
-              :class="iconBtn"
-              :aria-label="t('Book a visit', 'Reservar cita')"
+              size="md"
+              :label="t('Book a visit', 'Reservar cita')"
               :data-tip="t('Book a visit', 'Reservar cita')"
               data-test="lead-thread-book"
               @click="signup = { intent: 'book', leadId: leadThread.id, phoneNumber: null, name: leadThread.name }"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
-            </button>
-            <NuxtLink
+            </UiIconBtn>
+            <UiIconBtn
               v-if="leadThread.patientId"
+              icon="external"
+              size="md"
               :to="`/patients/${leadThread.patientId}`"
-              :class="iconBtn"
-              :aria-label="t('Open their record', 'Abrir su ficha')"
+              :label="t('Open their record', 'Abrir su ficha')"
               :data-tip="t('Open their record', 'Abrir su ficha')"
               data-test="lead-thread-record"
-            >
-              <PatientsLedgerIcon name="open" class="h-4 w-4" />
-            </NuxtLink>
-            <button
+            />
+            <UiIconBtn
               v-else-if="canSignUp"
-              type="button"
-              :class="iconBtn"
-              :aria-label="t('Sign up as a patient', 'Dar de alta como paciente')"
+              size="md"
+              :label="t('Sign up as a patient', 'Dar de alta como paciente')"
               :data-tip="t('Sign up as a patient', 'Dar de alta como paciente')"
               data-test="lead-thread-convert"
               @click="signup = { intent: 'create', leadId: leadThread.id, phoneNumber: null, name: leadThread.name }"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.5" /><path d="M2 13.5c0-2.4 2-3.8 4.5-3.8 1 0 1.9.2 2.6.6M12 9v5M9.5 11.5h5" /></svg>
-            </button>
+            </UiIconBtn>
             <InboxChatActions
               flat
               dots
@@ -2232,15 +2223,13 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         and the last icon puts the patient's column away (or, below xl,
         opens it over the thread). -->
         <div class="flex min-h-16 shrink-0 items-center gap-1 border-b border-line px-3 py-2.5 sm:pl-6 sm:pr-4">
-          <button
-            type="button"
-            :class="iconBtn"
+          <UiIconBtn
+            icon="chevron-left"
+            size="md"
             class="-ml-1 md:hidden"
-            :aria-label="t('Back to conversations', 'Volver a conversaciones')"
+            :label="t('Back to conversations', 'Volver a conversaciones')"
             @click="selectedKey = null"
-          >
-            <svg width="8" height="13" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M7 1L1 6.5L7 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          </button>
+          />
           <div class="mr-2 flex min-w-0 flex-1 flex-col gap-0.5">
             <p class="truncate text-[15px] font-semibold text-ink-900 pii" data-cy="thread-name">{{ selected.name }}</p>
             <p class="truncate text-[12.5px] tabular-nums text-ink-muted">
@@ -2258,48 +2247,45 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           number no patient has, signing them up -- and ··· for the rest:
           the booking and payment links, labels, assigning, snoozing,
           archiving, marking unread. -->
-          <NuxtLink
+          <UiIconBtn
             v-if="selected.patientId && canBookFromChat"
+            size="md"
             :to="`/calendar?patient=${selected.patientId}`"
-            :class="iconBtn"
-            :aria-label="t('Book a visit', 'Reservar cita')"
+            :label="t('Book a visit', 'Reservar cita')"
             :data-tip="t('Book a visit', 'Reservar cita')"
             data-cy="thread-book"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
-          </NuxtLink>
-          <button
+          </UiIconBtn>
+          <UiIconBtn
             v-else-if="canSignUpNumber && canBookFromChat"
-            type="button"
-            :class="iconBtn"
-            :aria-label="t('Book a visit', 'Reservar cita')"
+            size="md"
+            :label="t('Book a visit', 'Reservar cita')"
             :data-tip="t('Book a visit', 'Reservar cita')"
             data-cy="thread-book"
             @click="signup = { intent: 'book', leadId: null, phoneNumber: selected.phoneNumber, name: selected.name }"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
-          </button>
-          <NuxtLink
+          </UiIconBtn>
+          <UiIconBtn
             v-if="selected.patientId"
+            icon="external"
+            size="md"
             :to="`/patients/${selected.patientId}`"
-            :class="iconBtn"
-            :aria-label="t('Open their record', 'Abrir su ficha')"
+            :label="t('Open their record', 'Abrir su ficha')"
             :data-tip="t('Open their record', 'Abrir su ficha')"
             data-cy="thread-record"
-          >
-            <PatientsLedgerIcon name="open" class="h-4 w-4" />
-          </NuxtLink>
-          <button
+          />
+          <UiIconBtn
             v-else-if="canSignUpNumber"
-            type="button"
-            :class="iconBtn"
-            :aria-label="t('Sign up as a patient', 'Dar de alta como paciente')"
+            size="md"
+            :label="t('Sign up as a patient', 'Dar de alta como paciente')"
             :data-tip="t('Sign up as a patient', 'Dar de alta como paciente')"
             data-cy="thread-signup"
             @click="signup = { intent: 'create', leadId: null, phoneNumber: selected.phoneNumber, name: selected.name }"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.5" /><path d="M2 13.5c0-2.4 2-3.8 4.5-3.8 1 0 1.9.2 2.6.6M12 9v5M9.5 11.5h5" /></svg>
-          </button>
+          </UiIconBtn>
           <InboxChatActions
             flat
             dots
@@ -2376,17 +2362,16 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               />
             </template>
           </InboxChatActions>
-          <button
+          <UiIconBtn
             v-if="selected.patientId || selected.phoneNumber"
-            type="button"
+            size="md"
+            :label="panelToggleLabel"
             data-cy="thread-open-panel"
-            :class="iconBtn"
-            :aria-label="panelToggleLabel"
             :data-tip="panelToggleLabel"
             @click="togglePanel"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5" /><path d="M10 3v10" /></svg>
-          </button>
+          </UiIconBtn>
         </div>
 
         <!-- Who is answering, as a lead's thread says it: the receptionist

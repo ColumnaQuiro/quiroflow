@@ -136,7 +136,6 @@ const statusWords = computed<Record<Status, string>>(() => ({ on: t('Switched on
 const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2'
 const labelCol = 'flex w-[220px] shrink-0 items-center gap-1 text-[14.5px] text-ink-900 max-sm:w-full'
 const hint = 'text-[14px] text-ink-500'
-const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
 </script>
 
 <template>
@@ -191,9 +190,7 @@ const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-cen
                     <span class="h-[7px] w-[7px] rounded-full" :class="p.status === 'on' ? 'bg-ink-900' : 'bg-toggle-off'" aria-hidden="true" />
                     {{ statusWords[p.status] }}
                   </span>
-                  <NuxtLink :to="p.to" :class="iconBtn" :aria-label="p.open" :title="p.open" :data-cy="`review-place-open-${p.key}`">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" /></svg>
-                  </NuxtLink>
+                  <UiIconBtn icon="external" size="md" :to="p.to" :label="p.open" :data-cy="`review-place-open-${p.key}`" />
                 </div>
               </div>
             </div>

@@ -154,15 +154,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         <div class="flex justify-center pt-2" aria-hidden="true"><span class="h-1 w-9 rounded-full bg-line-controlHover" /></div>
         <div class="flex items-center justify-between pl-4 pr-2">
           <h2 class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('More', 'Más') }}</h2>
-          <button
-            type="button"
-            data-autofocus
-            class="flex h-11 w-11 items-center justify-center rounded-ctl text-ink-muted outline-none hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-brand"
-            :aria-label="t('Close', 'Cerrar')"
-            @click="open = false"
-          >
-            <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
-          </button>
+          <UiIconBtn icon="close" size="lg" :label="t('Close', 'Cerrar')" data-autofocus @click="open = false" />
         </div>
         <nav :aria-label="t('All sections', 'Todas las secciones')" class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-4 pb-4">
           <template v-for="group in moreGroups" :key="group.id">

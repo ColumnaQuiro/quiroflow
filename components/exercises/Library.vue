@@ -517,7 +517,6 @@ async function remove(e: LibraryExercise) {
 }
 
 const inputClass = `${UI_CONTROL_CLASS} w-full`
-const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-700'
 </script>
 
 <template>
@@ -666,18 +665,11 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                 <span class="hidden w-[110px] shrink-0 text-right text-[13.5px] text-ink-500 sm:block" data-cy="library-row-count">{{ countLabel(e) }}</span>
                 <!-- The link, to open it on its own site: a fixed slot from sm up, so the counts line up down the list; on a phone an empty one takes no room from the instructions. -->
                 <div class="flex shrink-0 justify-end sm:w-[72px] sm:touch:w-[88px]">
-                  <a v-if="e.media_url" :href="e.media_url" target="_blank" rel="noopener" :class="[iconBtn, 'text-brand-text']" :title="e.media_url" data-cy="library-row-link">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
-                    <span class="sr-only">{{ t('Open the link', 'Abrir el enlace') }}</span>
-                  </a>
+                  <UiIconBtn v-if="e.media_url" icon="external" size="md" :to="e.media_url" target="_blank" :label="t('Open the link', 'Abrir el enlace')" :title="e.media_url" data-cy="library-row-link" />
                 </div>
                 <div class="flex shrink-0">
-                  <button type="button" data-cy="library-edit" :class="iconBtn" :aria-label="t(`Edit ${e.name}`, `Editar ${e.name}`)" :title="t('Edit', 'Editar')" @click="openEdit(e)">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
-                  </button>
-                  <button type="button" data-cy="library-archive" :class="iconBtn" :aria-label="t(`Archive ${e.name}`, `Archivar ${e.name}`)" :title="t('Archive', 'Archivar')" @click="setArchived(e, true)">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg>
-                  </button>
+                  <UiIconBtn icon="pencil" size="md" :label="t(`Edit ${e.name}`, `Editar ${e.name}`)" data-cy="library-edit" :title="t('Edit', 'Editar')" @click="openEdit(e)" />
+                  <UiIconBtn icon="archive" size="md" :label="t(`Archive ${e.name}`, `Archivar ${e.name}`)" data-cy="library-archive" :title="t('Archive', 'Archivar')" @click="setArchived(e, true)" />
                 </div>
               </div>
               <div v-if="playingId === e.id && exerciseMediaSource(e)" class="pb-4 pl-[18px] pr-3 sm:pl-[110px]" data-cy="library-row-player">
@@ -719,9 +711,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                   <span class="text-[13px] text-ink-muted">{{ countLabel(e) }}</span>
                 </div>
                 <UiBtn data-cy="library-restore" @click="setArchived(e, false)">{{ t('Restore', 'Recuperar') }}</UiBtn>
-                <button v-if="deletable(e)" type="button" data-cy="library-delete" :class="iconBtn" :aria-label="t(`Delete ${e.name}`, `Eliminar ${e.name}`)" @click="remove(e)">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                </button>
+                <UiIconBtn v-if="deletable(e)" icon="trash" size="md" tone="danger" :label="t(`Delete ${e.name}`, `Eliminar ${e.name}`)" data-cy="library-delete" @click="remove(e)" />
                 <span v-else class="w-9 shrink-0 touch:w-11" aria-hidden="true" />
               </div>
             </section>

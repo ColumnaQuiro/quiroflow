@@ -265,7 +265,6 @@ async function removeMethod(method: Tables<'payment_methods'>) {
   await loadMethods()
 }
 
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 const inputClass = UI_CONTROL_CLASS
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'text-[16px] font-medium text-ink-900'
@@ -298,31 +297,24 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
             <div v-for="m in methods" :key="m.id" data-cy="method-row" :class="row">
               <form v-if="renamingId === m.id" class="flex min-w-0 flex-1 items-center gap-1.5" @submit.prevent="saveRename(m)">
                 <input v-model="renameValue" data-cy="method-rename-input" type="text" maxlength="40" :aria-label="t('Method name', 'Nombre del método')" :class="[inputClass, 'w-full max-w-[280px]']" @keydown.esc="renamingId = null" />
-                <button type="submit" data-cy="method-rename-save" :class="iconBtn" :aria-label="t('Save', 'Guardar')" :title="t('Save', 'Guardar')">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                </button>
-                <button type="button" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="renamingId = null">
-                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                </button>
+                <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="method-rename-save" />
+                <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" @click="renamingId = null" />
               </form>
               <template v-else>
                 <span class="min-w-0 flex-1 truncate text-[14.5px]" :class="m.is_active ? 'text-ink-900' : 'text-ink-500'" data-cy="method-name">{{ methodLabel(m) }}</span>
                 <span class="text-[13px] text-ink-500" data-cy="method-uses">{{ usesLabel(m) }}</span>
-                <button type="button" data-cy="method-rename" :class="iconBtn" :aria-label="t(`Rename ${methodLabel(m)}`, `Renombrar ${methodLabel(m)}`)" :title="t('Rename', 'Renombrar')" @click="startRename(m)">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
-                </button>
+                <UiIconBtn icon="pencil" size="md" :label="t(`Rename ${methodLabel(m)}`, `Renombrar ${methodLabel(m)}`)" data-cy="method-rename" :title="t('Rename', 'Renombrar')" @click="startRename(m)" />
               </template>
-              <button
+              <UiIconBtn
                 v-if="methodUses[m.id] === 0 && renamingId !== m.id"
-                type="button"
+                icon="trash"
+                size="md"
+                tone="danger"
+                :label="t(`Delete ${methodLabel(m)}`, `Eliminar ${methodLabel(m)}`)"
                 data-cy="method-delete"
-                :class="iconBtn"
-                :aria-label="t(`Delete ${methodLabel(m)}`, `Eliminar ${methodLabel(m)}`)"
                 :title="t('Delete', 'Eliminar')"
                 @click="removeMethod(m)"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-              </button>
+              />
               <button
                 type="button"
                 role="switch"
@@ -349,9 +341,7 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
                 @keydown.esc="adding = false"
               />
               <UiBtn type="submit" data-cy="method-add" :disabled="addingMethod || !newMethod.trim()">{{ addingMethod ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
-              <button type="button" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="adding = false">
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-              </button>
+              <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" @click="adding = false" />
             </form>
             <button v-else type="button" data-cy="method-add-open" :class="[row, 'w-full border-b text-left text-[14px] text-ink-500 hover:text-ink-900']" @click="openAdd">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -387,9 +377,7 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
                 <span class="h-[7px] w-[7px] rounded-full" :class="stripeAccountId || stripeOnKeys ? 'bg-success-accent' : 'bg-toggle-off'" aria-hidden="true" />
                 {{ stripeAccountId ? t('Connected', 'Conectado') : stripeOnKeys ? t('Using API keys', 'Con claves de API') : t('Not connected', 'Sin conectar') }}
               </span>
-              <NuxtLink to="/settings/integrations" :class="iconBtn" data-cy="stripe-open" :aria-label="t('Open Stripe in Integrations', 'Abrir Stripe en Integraciones')" :title="t('Open in Integrations', 'Abrir en Integraciones')">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
-              </NuxtLink>
+              <UiIconBtn icon="external" size="md" to="/settings/integrations" :label="t('Open Stripe in Integrations', 'Abrir Stripe en Integraciones')" data-cy="stripe-open" :title="t('Open in Integrations', 'Abrir en Integraciones')" />
             </div>
 
             <div v-if="!loading && (stripeAccountId || stripeOnKeys)" :class="row" data-cy="stripe-subscriptions-row">
@@ -423,9 +411,7 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
                 <span class="h-[7px] w-[7px] rounded-full" :class="gcUnverified ? 'bg-warning-accent' : gocardless?.connected ? 'bg-success-accent' : 'bg-toggle-off'" aria-hidden="true" />
                 {{ gcActionRequired ? t('Verification needed', 'Falta verificar') : gcUnverified ? t('Pending verification', 'Pendiente de verificar') : gocardless?.connected ? t('Connected', 'Conectado') : gocardlessFailed ? t('Unavailable', 'No disponible') : t('Not connected', 'Sin conectar') }}
               </span>
-              <NuxtLink to="/settings/integrations" :class="iconBtn" data-cy="gocardless-open" :aria-label="t('Open GoCardless in Integrations', 'Abrir GoCardless en Integraciones')" :title="t('Open in Integrations', 'Abrir en Integraciones')">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
-              </NuxtLink>
+              <UiIconBtn icon="external" size="md" to="/settings/integrations" :label="t('Open GoCardless in Integrations', 'Abrir GoCardless en Integraciones')" data-cy="gocardless-open" :title="t('Open in Integrations', 'Abrir en Integraciones')" />
             </div>
 
             <!-- Last, and only once Stripe can take the money. -->

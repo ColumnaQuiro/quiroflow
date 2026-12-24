@@ -2,7 +2,7 @@
 import { AUDIENCE_FIELDS, FIELD_GROUPS, audienceFieldDef, defaultConditionValue, newCondition, type AudienceCondition, type FieldDef } from '~/utils/audienceRules'
 import { say } from '~/utils/automationCatalog'
 import { asAudienceRefs, type AudienceRef } from '~/utils/automationAudience'
-import { FIELD, FIELD_NUMBER, HINT, REMOVE_BTN } from '~/utils/automationUi'
+import { FIELD, FIELD_NUMBER, HINT } from '~/utils/automationUi'
 
 // One condition of a group send: field, how, value -- "Última visita · hace
 // más de · 90 días". The field picker is grouped as the catalog groups it
@@ -193,6 +193,6 @@ const fieldLabel = computed(() => (def.value ? say(t, def.value.label) : props.m
 
       <p v-if="def" :class="HINT">{{ say(t, def.hint) }}</p>
     </div>
-    <button type="button" :class="REMOVE_BTN" :aria-label="t(`Remove condition: ${fieldLabel}`, `Quitar condición: ${fieldLabel}`)" data-test="cond-remove" @click="emit('remove')"><UiCloseIcon /></button>
+    <UiIconBtn icon="close" size="md" tone="danger" :label="t(`Remove condition: ${fieldLabel}`, `Quitar condición: ${fieldLabel}`)" data-test="cond-remove" @click="emit('remove')" />
   </div>
 </template>

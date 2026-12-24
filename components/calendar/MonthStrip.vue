@@ -94,13 +94,9 @@ const summary = computed(() => patientSummary(props.counts, props.markedState))
   <!-- The row it sits in (the calendar's status row) gives the height, the
        border and the padding. -->
   <div class="flex h-full min-w-0 items-center gap-1" data-cy="calendar-month-strip">
-    <button type="button" class="flex h-7 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle" :aria-label="t('Previous month', 'Mes anterior')" @click="emit('shift', -1)">
-      <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-    </button>
+    <UiIconBtn icon="chevron-left" :label="t('Previous month', 'Mes anterior')" @click="emit('shift', -1)" />
     <span class="w-9 shrink-0 text-center text-[13px] font-normal capitalize text-ink-900" :title="monthLong">{{ monthLabel }}</span>
-    <button type="button" class="flex h-7 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle" :aria-label="t('Next month', 'Mes siguiente')" @click="emit('shift', 1)">
-      <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-    </button>
+    <UiIconBtn icon="chevron-right" :label="t('Next month', 'Mes siguiente')" @click="emit('shift', 1)" />
 
     <div class="ml-1 flex min-w-0 overflow-x-auto [scrollbar-width:none]" role="group" :aria-label="monthLong">
       <div

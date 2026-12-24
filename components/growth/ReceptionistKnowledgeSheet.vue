@@ -298,14 +298,7 @@ const area = 'w-full resize-y rounded-ctl border border-line bg-surface px-3 py-
                   :data-test="`knowledge-${key}-point-text`"
                 />
               </div>
-              <button
-                type="button"
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-faint hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
-                :aria-label="t('Remove this point', 'Quitar este punto')"
-                @click="removePoint(key, i)"
-              >
-                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-              </button>
+              <UiIconBtn icon="close" size="md" :label="t('Remove this point', 'Quitar este punto')" @click="removePoint(key, i)" />
             </div>
             <button type="button" class="mt-2.5 text-ink-900 hover:underline" :data-test="`knowledge-${key}-add-point`" @click="addPoint(key)">+ {{ t('Add a point', 'Añadir punto') }}</button>
           </div>

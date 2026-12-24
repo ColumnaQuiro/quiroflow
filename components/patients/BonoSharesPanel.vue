@@ -52,7 +52,7 @@ async function remove(patientId: string) {
     <ul v-if="shares.length" class="space-y-1">
       <li v-for="sp in shares" :key="sp.id" class="flex items-center justify-between text-[11.5px] text-ink-600">
         <span><span class="pii">{{ sp.first_name }} {{ sp.last_name }}</span></span>
-        <button type="button" :aria-label="t(`Stop sharing with ${sp.first_name}`, `Dejar de compartir con ${sp.first_name}`)" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-danger-text focus-visible:shadow-focus touch:h-10 touch:w-10" @click="remove(sp.id)"><UiCloseIcon /></button>
+        <UiIconBtn icon="close" tone="danger" :label="t(`Stop sharing with ${sp.first_name}`, `Dejar de compartir con ${sp.first_name}`)" @click="remove(sp.id)" />
       </li>
     </ul>
     <div class="relative mt-1.5 max-w-sm">

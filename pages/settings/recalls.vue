@@ -140,7 +140,6 @@ async function confirmDelete() {
 }
 
 const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 const rowClass = 'relative flex min-h-[52px] items-center gap-3 border-t border-line-row py-1.5'
 </script>
 
@@ -191,12 +190,8 @@ const rowClass = 'relative flex min-h-[52px] items-center gap-3 border-t border-
                 @keydown.esc="addingNew = false"
               />
               <span class="flex">
-                <button type="submit" data-cy="stop-reason-new-save" :class="iconBtn" :disabled="adding || !newReason.trim()" :aria-label="t('Add reason', 'Añadir motivo')" :title="t('Add reason', 'Añadir motivo')">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                </button>
-                <button type="button" data-cy="stop-reason-new-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="addingNew = false">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                </button>
+                <UiIconBtn icon="check" size="md" :label="t('Add reason', 'Añadir motivo')" data-cy="stop-reason-new-save" :disabled="adding || !newReason.trim()" />
+                <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="stop-reason-new-cancel" @click="addingNew = false" />
               </span>
               <p v-if="reasonError" class="w-full pl-10 text-[12.5px] text-danger-text">{{ reasonError }}</p>
             </form>
@@ -230,21 +225,13 @@ const rowClass = 'relative flex min-h-[52px] items-center gap-3 border-t border-
                 </button>
                 <form v-if="renamingId === r.id" class="flex min-w-0 flex-1 items-center gap-1" @submit.prevent="saveRename(r)">
                   <input v-model="renameValue" data-cy="stop-reason-rename" type="text" maxlength="60" :aria-label="t('Reason', 'Motivo')" :class="[inputClass, 'mr-1 flex-1']" @keydown.esc="renamingId = null" />
-                  <button type="submit" data-cy="stop-reason-rename-save" :class="iconBtn" :aria-label="t('Save', 'Guardar')" :title="t('Save', 'Guardar')">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                  </button>
-                  <button type="button" data-cy="stop-reason-rename-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="renamingId = null">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                  </button>
+                  <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="stop-reason-rename-save" />
+                  <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="stop-reason-rename-cancel" @click="renamingId = null" />
                 </form>
                 <template v-else>
                   <span class="min-w-0 flex-1 truncate text-[14.5px] text-ink-900" data-cy="stop-reason-name">{{ r.name }}</span>
-                  <button type="button" data-cy="stop-reason-rename-start" :class="iconBtn" :aria-label="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" :title="t('Rename', 'Renombrar')" @click="startRename(r)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                  </button>
-                  <button type="button" data-cy="stop-reason-delete" :class="iconBtn" :aria-label="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" :title="t('Delete', 'Eliminar')" @click="askDelete(r)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                  </button>
+                  <UiIconBtn icon="pencil" size="md" :label="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" data-cy="stop-reason-rename-start" :title="t('Rename', 'Renombrar')" @click="startRename(r)" />
+                  <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" data-cy="stop-reason-delete" :title="t('Delete', 'Eliminar')" @click="askDelete(r)" />
                 </template>
               </li>
             </ol>

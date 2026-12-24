@@ -163,7 +163,6 @@ const maintenanceInfo = computed(() =>
 const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14.5px]'
 const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-surface px-3 text-[13px] text-ink-700'
 </script>
 
@@ -227,12 +226,8 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
                   </span>
                 </button>
                 <span class="flex shrink-0">
-                  <button type="button" :class="iconBtn" :aria-label="t(`Edit ${tpl.name}`, `Editar ${tpl.name}`)" :title="t('Edit', 'Editar')" data-cy="template-edit" @click="openPanel(tpl)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                  </button>
-                  <button type="button" :class="iconBtn" :aria-label="t(`Delete ${tpl.name}`, `Eliminar ${tpl.name}`)" :title="t('Delete', 'Eliminar')" data-cy="template-delete" @click="deleting = tpl">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                  </button>
+                  <UiIconBtn icon="pencil" size="md" :label="t(`Edit ${tpl.name}`, `Editar ${tpl.name}`)" :title="t('Edit', 'Editar')" data-cy="template-edit" @click="openPanel(tpl)" />
+                  <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${tpl.name}`, `Eliminar ${tpl.name}`)" :title="t('Delete', 'Eliminar')" data-cy="template-delete" @click="deleting = tpl" />
                 </span>
               </li>
             </ol>

@@ -126,7 +126,6 @@ const helpText = computed(() => {
   return canChange.value ? base : `${base} ${t('Your role cannot remove tags from patients, so renaming and deleting are off.', 'Tu rol no puede quitar etiquetas a los pacientes, así que renombrar y eliminar no están disponibles.')}`
 })
 
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-40'
 const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 </script>
 
@@ -172,12 +171,8 @@ const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-
             <div v-for="r in shown" :key="r.tag" data-cy="tag-row" :data-tag="r.tag" class="flex min-h-[52px] items-center gap-2 border-t border-line-row py-1.5">
               <span class="min-w-0 flex-1 truncate text-[14.5px] text-ink-900" data-cy="tag-name" :title="r.tag">{{ r.tag }}</span>
               <template v-if="canChange">
-                <button type="button" data-cy="tag-rename" :class="iconBtn" :disabled="busy" :aria-label="t(`Rename ${r.tag}`, `Renombrar ${r.tag}`)" :title="t('Rename', 'Renombrar')" @click="openRename(r.tag)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                </button>
-                <button type="button" data-cy="tag-delete" :class="iconBtn" :disabled="busy" :aria-label="t(`Delete ${r.tag}`, `Eliminar ${r.tag}`)" :title="t('Delete', 'Eliminar')" @click="openDelete(r.tag)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                </button>
+                <UiIconBtn icon="pencil" size="md" :label="t(`Rename ${r.tag}`, `Renombrar ${r.tag}`)" data-cy="tag-rename" :disabled="busy" :title="t('Rename', 'Renombrar')" @click="openRename(r.tag)" />
+                <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${r.tag}`, `Eliminar ${r.tag}`)" data-cy="tag-delete" :disabled="busy" :title="t('Delete', 'Eliminar')" @click="openDelete(r.tag)" />
               </template>
             </div>
             <div class="border-t border-line-row" />

@@ -886,9 +886,7 @@ defineExpose({
     <div class="shrink-0" :class="column ? '' : ['border-b border-line px-5 sm:px-6', embedded ? 'pb-3 pt-1' : 'pt-3']">
       <div v-if="!embedded" class="flex items-center justify-between">
         <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Appointment', 'Cita') }}</span>
-        <button type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2.5 flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" @click="emit('close')">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </button>
+        <UiIconBtn icon="close" size="md" class="-mr-2.5" :label="t('Close', 'Cerrar')" @click="emit('close')" />
       </div>
       <div v-if="!embedded" class="flex items-center gap-3">
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-semibold text-brand-text">{{ initials }}</span>

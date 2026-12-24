@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { APPOINTMENT_SOURCE_OPTIONS, APPOINTMENT_STATUS_OPTIONS, CONSENT_CHANNEL_OPTIONS, FILTERS, FILTER_KEYS, defaultFilterValue, filtersInUse, say, type FilterKey } from '~/utils/automationCatalog'
 import type { TriggerAtom } from '~/utils/automationTrigger'
-import { FIELD, FIELD_NUMBER, HINT, LINK_BTN, REMOVE_BTN } from '~/utils/automationUi'
+import { FIELD, FIELD_NUMBER, HINT, LINK_BTN } from '~/utils/automationUi'
 import { asAudienceRefs, type AudienceRef } from '~/utils/automationAudience'
 
 // "Only if…" under a trigger, and "Patients who…" under a segment: rows of
@@ -308,7 +308,7 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
           <option value="no">{{ t('has none', 'no tiene') }}</option>
         </select>
       </div>
-      <button type="button" :class="REMOVE_BTN" :aria-label="t('Remove filter', 'Quitar filtro')" @click="remove(key)"><UiCloseIcon /></button>
+      <UiIconBtn icon="close" size="md" tone="danger" :label="t('Remove filter', 'Quitar filtro')" @click="remove(key)" />
     </div>
 
     <label v-if="offered.length > 0" class="flex items-center gap-2">

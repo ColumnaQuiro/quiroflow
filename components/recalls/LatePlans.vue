@@ -62,7 +62,6 @@ function onSent() {
   load({ silent: true })
 }
 
-const ICON_BTN = 'inline-flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11'
 </script>
 
 <template>
@@ -122,12 +121,10 @@ const ICON_BTN = 'inline-flex h-9 w-9 items-center justify-center rounded-ctl te
             <td class="px-3 py-3 tabular-nums text-ink-700">{{ formatShortDate(row.due_date) }}</td>
             <td class="whitespace-nowrap px-3 py-3 font-medium tabular-nums text-ink-900">{{ row.days_overdue }} {{ t('days', 'días') }}</td>
             <td class="whitespace-nowrap px-3 py-3 text-right">
-              <button type="button" :class="ICON_BTN" data-cy="care-plan-alert-message" :aria-label="t('Send a message', 'Enviar un mensaje')" :data-tip="t('Send a message', 'Enviar un mensaje')" @click="messagingPatientId = row.patient_id">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M2.5 3.5h11v7.5H6.5L3.5 13.5V11h-1z" /></svg>
-              </button>
-              <NuxtLink :to="`/calendar?patient=${row.patient_id}&repeat=plan`" :class="ICON_BTN" data-cy="late-plan-book" :aria-label="t('Book at their frequency', 'Reservar con su frecuencia')" :data-tip="t('Book at their frequency', 'Reservar con su frecuencia')">
+              <UiIconBtn icon="message" size="md" :label="t('Send a message', 'Enviar un mensaje')" data-cy="care-plan-alert-message" :data-tip="t('Send a message', 'Enviar un mensaje')" @click="messagingPatientId = row.patient_id" />
+              <UiIconBtn size="md" :to="`/calendar?patient=${row.patient_id}&repeat=plan`" :label="t('Book at their frequency', 'Reservar con su frecuencia')" data-cy="late-plan-book" :data-tip="t('Book at their frequency', 'Reservar con su frecuencia')">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" class="h-4 w-4"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" /></svg>
-              </NuxtLink>
+              </UiIconBtn>
             </td>
           </tr>
         </tbody>

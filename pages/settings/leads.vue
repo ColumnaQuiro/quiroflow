@@ -213,7 +213,6 @@ const labelCol = 'flex w-[220px] shrink-0 items-center gap-1 text-[14.5px] text-
 const hint = 'text-[14px] text-ink-500'
 const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
-const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
 const chip = 'inline-flex h-6 items-center gap-1.5 rounded-ctlSm bg-surface-subtle px-2 text-[13px] text-ink-700'
 </script>
 
@@ -246,15 +245,13 @@ const chip = 'inline-flex h-6 items-center gap-1.5 rounded-ctlSm bg-surface-subt
                     <span class="h-[7px] w-[7px] rounded-full" :class="c.state === 'connected' ? 'bg-ink-900' : c.state === 'attention' ? 'bg-warning-accent' : 'bg-toggle-off'" aria-hidden="true" />
                     {{ stateWords[c.state] }}
                   </span>
-                  <NuxtLink
+                  <UiIconBtn
+                    icon="external"
+                    size="md"
                     :to="{ path: '/settings/integrations', query: { open: c.key } }"
-                    :class="iconBtn"
-                    :aria-label="c.state === 'off' ? t('Connect in Integrations', 'Conectar en Integraciones') : t('Open in Integrations', 'Abrir en Integraciones')"
-                    :title="c.state === 'off' ? t('Connect in Integrations', 'Conectar en Integraciones') : t('Open in Integrations', 'Abrir en Integraciones')"
+                    :label="c.state === 'off' ? t('Connect in Integrations', 'Conectar en Integraciones') : t('Open in Integrations', 'Abrir en Integraciones')"
                     :data-cy="`lead-source-open-${c.key}`"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" /></svg>
-                  </NuxtLink>
+                  />
                 </div>
               </div>
             </div>
@@ -339,15 +336,13 @@ const chip = 'inline-flex h-6 items-center gap-1.5 rounded-ctlSm bg-surface-subt
                 <div class="flex min-w-0 flex-1 items-center gap-2.5">
                   <span class="min-w-0 break-words" :class="hint" data-cy="lead-alert-who">{{ alertWords }}</span>
                   <span class="flex-1" />
-                  <NuxtLink
+                  <UiIconBtn
+                    icon="external"
+                    size="md"
                     to="/settings/messages?open=staff_lead"
-                    :class="iconBtn"
-                    :aria-label="t('Open in Communication › Messages', 'Abrir en Comunicación › Mensajes')"
-                    :title="t('Open in Communication › Messages', 'Abrir en Comunicación › Mensajes')"
+                    :label="t('Open in Communication › Messages', 'Abrir en Comunicación › Mensajes')"
                     data-cy="leads-team-alerts-link"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" /></svg>
-                  </NuxtLink>
+                  />
                 </div>
               </div>
             </section>

@@ -163,7 +163,6 @@ async function removeService(s: ServiceRow) {
 }
 
 const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_120px_160px_76px] sm:gap-x-4'
 </script>
 
@@ -216,12 +215,8 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
               <input v-model="newPrice" data-cy="service-new-price" type="text" inputmode="decimal" placeholder="40,00" :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))" :class="[inputClass, 'text-right']" @keydown.esc="addingNew = false" />
               <span class="max-sm:hidden" />
               <span class="flex justify-end">
-                <button type="submit" data-cy="service-new-save" :class="iconBtn" :disabled="adding || !newName.trim()" :aria-label="t('Add service', 'Añadir servicio')" :title="t('Add service', 'Añadir servicio')">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                </button>
-                <button type="button" data-cy="service-new-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="addingNew = false">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                </button>
+                <UiIconBtn icon="check" size="md" :label="t('Add service', 'Añadir servicio')" data-cy="service-new-save" :disabled="adding || !newName.trim()" />
+                <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="service-new-cancel" @click="addingNew = false" />
               </span>
               <p v-if="addError" class="col-span-full pt-1 text-[12.5px] text-danger-text">{{ addError }}</p>
             </form>
@@ -236,12 +231,8 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
                 <input v-model="editPrice" data-cy="service-edit-price" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))" :class="[inputClass, 'text-right']" @keydown.esc="editingId = null" />
                 <span class="text-right text-[13.5px] text-ink-500 max-sm:hidden">{{ usesLabel(s.id) }}</span>
                 <span class="flex justify-end">
-                  <button type="submit" data-cy="service-edit-save" :class="iconBtn" :aria-label="t('Save', 'Guardar')" :title="t('Save', 'Guardar')">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                  </button>
-                  <button type="button" data-cy="service-edit-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="editingId = null">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                  </button>
+                  <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="service-edit-save" />
+                  <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="service-edit-cancel" @click="editingId = null" />
                 </span>
                 <p v-if="editError" class="col-span-full pt-1 text-[12.5px] text-danger-text">{{ editError }}</p>
               </form>
@@ -253,12 +244,8 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
                 <span class="text-right tabular-nums text-[14.5px] text-ink-900" data-cy="service-price">{{ formatMoney(s.price_cents) }}</span>
                 <span class="text-right text-[13.5px] text-ink-500 max-sm:hidden" data-cy="service-uses">{{ usesLabel(s.id) }}</span>
                 <span class="flex justify-end">
-                  <button type="button" data-cy="service-edit" :class="iconBtn" :aria-label="t(`Edit ${s.name}`, `Editar ${s.name}`)" :title="t('Edit', 'Editar')" @click="startEdit(s)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                  </button>
-                  <button v-if="uses[s.id] === 0" type="button" data-cy="service-delete" :class="iconBtn" :aria-label="t(`Delete ${s.name}`, `Eliminar ${s.name}`)" :title="t('Delete', 'Eliminar')" @click="removeService(s)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                  </button>
+                  <UiIconBtn icon="pencil" size="md" :label="t(`Edit ${s.name}`, `Editar ${s.name}`)" data-cy="service-edit" :title="t('Edit', 'Editar')" @click="startEdit(s)" />
+                  <UiIconBtn v-if="uses[s.id] === 0" icon="trash" size="md" tone="danger" :label="t(`Delete ${s.name}`, `Eliminar ${s.name}`)" data-cy="service-delete" :title="t('Delete', 'Eliminar')" @click="removeService(s)" />
                   <span v-else class="w-[34px] shrink-0 touch:w-11" aria-hidden="true" />
                 </span>
               </div>

@@ -8,7 +8,7 @@ import { appStoreUrl, playStoreUrl } from '~/utils/appLinks'
 // The usage numbers that used to sit on top of this page are in Informes.
 const store = useAccountStore()
 const t = useT()
-const { row, labelCol, h1, h2, iconBtn } = useSettingsAppStyles()
+const { row, labelCol, h1, h2 } = useSettingsAppStyles()
 
 const iosUrl = appStoreUrl()
 const androidUrl = playStoreUrl()
@@ -57,13 +57,10 @@ async function downloadQr() {
         <div :class="labelCol">{{ t('Clinic code', 'Código de la clínica') }}</div>
         <code class="min-w-0 flex-[2_1_260px] truncate font-mono text-[18px] tracking-[.04em] text-ink-900" data-cy="app-join-code">{{ store.accountSlug }}</code>
         <div class="flex shrink-0 items-center gap-1">
-          <button type="button" :class="iconBtn" :aria-label="t('Copy the code', 'Copiar el código')" :title="copiedKey === 'code' ? t('Copied', 'Copiado') : t('Copy the code', 'Copiar el código')" data-cy="app-join-code-copy" @click="copy('code', store.accountSlug)">
-            <svg v-if="copiedKey === 'code'" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-            <svg v-else width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /></svg>
-          </button>
-          <button type="button" :class="iconBtn" :aria-label="t('Show the QR code', 'Ver el código QR')" :title="t('Show the QR code', 'Ver el código QR')" data-cy="app-qr" @click="openQr">
+          <UiIconBtn :icon="copiedKey === 'code' ? 'check' : 'copy'" size="md" :label="t('Copy the code', 'Copiar el código')" :title="copiedKey === 'code' ? t('Copied', 'Copiado') : t('Copy the code', 'Copiar el código')" data-cy="app-join-code-copy" @click="copy('code', store.accountSlug)" />
+          <UiIconBtn size="md" :label="t('Show the QR code', 'Ver el código QR')" data-cy="app-qr" @click="openQr">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx=".5" /><rect x="9.5" y="2.5" width="4" height="4" rx=".5" /><rect x="2.5" y="9.5" width="4" height="4" rx=".5" /><path d="M9.5 9.5h2v2M13.5 9.5v4h-4" /></svg>
-          </button>
+          </UiIconBtn>
         </div>
       </div>
 
@@ -73,10 +70,7 @@ async function downloadQr() {
         </div>
         <template v-if="link.url">
           <code class="min-w-0 flex-[2_1_260px] truncate font-mono text-[13px] text-ink-700">{{ shortUrl(link.url) }}</code>
-          <button type="button" :class="iconBtn" :aria-label="t(`Copy the ${link.label} link`, `Copiar el enlace de ${link.label}`)" :title="copiedKey === link.key ? t('Copied', 'Copiado') : t(`Copy the ${link.label} link`, `Copiar el enlace de ${link.label}`)" :data-cy="`app-store-${link.key}-copy`" @click="copy(link.key, link.url)">
-            <svg v-if="copiedKey === link.key" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-            <svg v-else width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /></svg>
-          </button>
+          <UiIconBtn :icon="copiedKey === link.key ? 'check' : 'copy'" size="md" :label="t(`Copy the ${link.label} link`, `Copiar el enlace de ${link.label}`)" :title="copiedKey === link.key ? t('Copied', 'Copiado') : t(`Copy the ${link.label} link`, `Copiar el enlace de ${link.label}`)" :data-cy="`app-store-${link.key}-copy`" @click="copy(link.key, link.url)" />
         </template>
         <span v-else class="flex-[2_1_260px] text-[13px] text-ink-500">{{ t('Link not set up yet.', 'Enlace aún no configurado.') }}</span>
       </div>

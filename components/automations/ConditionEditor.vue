@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AUDIENCE_FIELDS, FIELD_GROUPS, newCondition, normalizeGroups, type AudienceCondition, type AudienceRules } from '~/utils/audienceRules'
 import { say } from '~/utils/automationCatalog'
-import { FIELD, HINT, LINK_BTN, REMOVE_BTN, SECTION } from '~/utils/automationUi'
+import { FIELD, HINT, LINK_BTN, SECTION } from '~/utils/automationUi'
 
 // "Patients who…" of a group send: conditions in three blocks, as the one SQL
 // evaluator reads them (audience_rule_ids, utils/audienceRules.ts) --
@@ -112,7 +112,7 @@ const countAt = (i: number) => props.counts?.[i] ?? null
     >
       <div class="flex items-center justify-between gap-2">
         <span :class="SECTION">{{ t('Or also, who meet all of these', 'O también, quienes cumplan todo esto') }}</span>
-        <button type="button" :class="REMOVE_BTN" :aria-label="t('Remove this group', 'Quitar este grupo')" :data-test="`${testPrefix}-remove-group-${g}`" @click="removeGroup(g)"><UiCloseIcon /></button>
+        <UiIconBtn icon="close" size="md" tone="danger" :label="t('Remove this group', 'Quitar este grupo')" :data-test="`${testPrefix}-remove-group-${g}`" @click="removeGroup(g)" />
       </div>
       <AutomationsConditionRow
         v-for="(c, i) in group"

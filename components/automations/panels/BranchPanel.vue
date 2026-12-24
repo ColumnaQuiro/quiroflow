@@ -11,7 +11,7 @@ import {
   say,
   type ConditionFieldDef,
 } from '~/utils/automationCatalog'
-import { FIELD, FIELD_NUMBER, HINT, LABEL, LINK_BTN, NOTE, REMOVE_BTN, SEGMENT_WRAP, SECTION, segmentBtn } from '~/utils/automationUi'
+import { FIELD, FIELD_NUMBER, HINT, LABEL, LINK_BTN, NOTE, SEGMENT_WRAP, SECTION, segmentBtn } from '~/utils/automationUi'
 import { formsSentBefore, stepsBefore } from '~/utils/automationTree'
 import type { DocField } from '~/utils/docFields'
 import { emptyAudienceRules, sanitizeAudienceRules, type AudienceRules } from '~/utils/audienceRules'
@@ -287,7 +287,7 @@ function setBalance(i: number, value: string) {
           </div>
         </template>
       </div>
-      <button type="button" :class="REMOVE_BTN" :aria-label="t('Remove condition', 'Quitar condición')" @click="remove(i)"><UiCloseIcon /></button>
+      <UiIconBtn icon="close" size="md" tone="danger" :label="t('Remove condition', 'Quitar condición')" @click="remove(i)" />
     </div>
     <button type="button" :class="LINK_BTN" data-test="condition-add" @click="add">+ {{ t('Add condition', 'Añadir condición') }}</button>
 

@@ -97,20 +97,17 @@ const labelClass = 'pt-1.5 text-[13px] text-ink-muted'
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
       {{ count }}
     </button>
-    <button
+    <UiIconBtn
       v-else
-      type="button"
+      icon="filter"
+      size="md"
+      :label="t('Filter patients', 'Filtrar pacientes')"
       data-cy="filters-toggle"
       :aria-expanded="open"
       aria-haspopup="dialog"
-      :aria-label="t('Filter patients', 'Filtrar pacientes')"
       :data-tip="t('Filter patients', 'Filtrar pacientes')"
-      class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-700 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11 touch:w-11"
-      :class="open ? 'bg-surface-subtle' : ''"
       @click="open = !open"
-    >
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
-    </button>
+    />
 
     <section
       v-if="open"

@@ -17,6 +17,8 @@ import { PORTAL_LANGUAGES, PORTAL_LANGUAGE_NAMES, PORTAL_LOCALES, PORTAL_TEXT, i
 // theirs. After each patient the screen clears itself and goes back to the
 // tablet's language, so the next one never sees the last one's name.
 definePageMeta({ layout: false })
+// ui-primitives-ok-file: a tablet at the door, read and pressed standing up, so
+// its buttons are 48 to 56px with 16 to 18px labels.
 useHead({ title: 'Check-in', meta: [{ name: 'robots', content: 'noindex' }] })
 
 const route = useRoute()

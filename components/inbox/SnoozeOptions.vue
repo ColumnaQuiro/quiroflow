@@ -57,9 +57,9 @@ const snoozed = computed(() => !!props.snoozedUntil && Date.parse(props.snoozedU
         <input v-model="customDate" type="date" :min="minDate" class="h-10 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900" data-cy="thread-snooze-date" />
         <input v-model="customTime" type="time" class="h-10 w-[96px] rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900" data-cy="thread-snooze-time" />
       </div>
-      <button type="button" class="mt-1.5 h-10 w-full rounded-ctl bg-brand text-[13.5px] font-normal text-brand-on disabled:opacity-50" :disabled="!customValid" data-cy="thread-snooze-custom" @click="customAt && emit('snooze', customAt.toISOString())">
+      <UiBtn variant="primary" class="mt-1.5 w-full" :disabled="!customValid" data-cy="thread-snooze-custom" @click="customAt && emit('snooze', customAt.toISOString())">
         {{ t('Snooze', 'Posponer') }}
-      </button>
+      </UiBtn>
     </div>
     <button v-if="snoozed" type="button" role="menuitem" class="mt-1 flex min-h-10 w-full items-center rounded-ctlSm border-t border-line-row px-2.5 text-left text-[14px] text-danger-text hover:bg-surface-subtle" data-cy="thread-unsnooze" @click="emit('unsnooze')">
       {{ t('Stop snoozing', 'Quitar la posposición') }}

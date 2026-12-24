@@ -1101,7 +1101,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
         {{ t(`logged for ${followUp.name}. Try again later?`, `registrado para ${followUp.name}. ¿Lo volvemos a intentar más adelante?`) }}
       </span>
       <div class="flex flex-wrap gap-2">
-        <button type="button" data-cy="recall-follow-up-2d" class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13.5px] font-normal text-brand-on hover:bg-brand-hover" @click="followUpSnooze(2)">{{ t('In 2 days', 'En 2 días') }}</button>
+        <UiBtn variant="primary" data-cy="recall-follow-up-2d" @click="followUpSnooze(2)">{{ t('In 2 days', 'En 2 días') }}</UiBtn>
         <button type="button" class="h-9 touch:h-11 rounded-ctl border border-surface-page/30 px-3 text-[13.5px] font-normal" @click="followUpSnooze(7)">{{ t('In 1 week', 'En 1 semana') }}</button>
         <button type="button" data-cy="recall-follow-up-keep" class="h-9 touch:h-11 px-3 text-[13.5px] font-normal opacity-80" @click="followUp = null">{{ t('Keep in the list', 'Dejarlo en la lista') }}</button>
       </div>

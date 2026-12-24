@@ -125,20 +125,18 @@ const modeClass = (value: Mode) =>
         </p>
 
         <div v-if="dirty" class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            class="h-9 touch:h-11 rounded-ctl bg-brand px-4 text-[12.5px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60"
-            :disabled="saving || needsOne"
+          <UiBtn
+            variant="primary"
+            :loading="saving"
+            :disabled="needsOne"
             data-test="bookable-save"
             @click="onSave"
-          >{{ saving ? t('Saving…', 'Guardando…') : t('Save types', 'Guardar tipos') }}</button>
-          <button
-            type="button"
-            class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-4 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle"
+          >{{ saving ? t('Saving…', 'Guardando…') : t('Save types', 'Guardar tipos') }}</UiBtn>
+          <UiBtn
             :disabled="saving"
             data-test="bookable-discard"
             @click="reset"
-          >{{ t('Discard', 'Descartar') }}</button>
+          >{{ t('Discard', 'Descartar') }}</UiBtn>
         </div>
         <p v-if="saveError" role="alert" class="text-[11px] text-danger-text" data-test="bookable-error">{{ saveError }}</p>
 

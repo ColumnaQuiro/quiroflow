@@ -437,7 +437,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
             <li>{{ t('The camera stays in the same place for the standing and the bottom photo, at hip height: the standing one is what scales the other.', 'La cámara no se mueve entre la foto de pie y la de abajo, a la altura de la cadera: la de pie es la que da la escala a la otra.') }}</li>
           </ul>
           <div v-if="touch" class="flex flex-col items-center gap-1.5" data-cy="posture-level">
-            <button v-if="!level.active.value" type="button" class="inline-flex h-11 items-center rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700" data-cy="posture-level-start" @click="level.start()">{{ t('Check the camera is level', 'Comprobar el nivel de la cámara') }}</button>
+            <UiBtn v-if="!level.active.value" size="lg" data-cy="posture-level-start" @click="level.start()">{{ t('Check the camera is level', 'Comprobar el nivel de la cámara') }}</UiBtn>
             <p v-else-if="levelState" class="rounded-ctl px-3 py-1.5 text-[13px] font-normal" :class="levelState.straight ? 'bg-success-bg text-success-text' : levelState.off ? 'bg-warning-bg text-warning-text' : 'bg-surface-subtle text-ink-700'" data-cy="posture-level-reading">
               {{ levelState.straight ? t('Camera straight', 'Cámara recta') : t(`Camera turned ${levelState.turned}°`, `Cámara girada ${levelState.turned}°`) }}<template v-if="levelState.leaning"> · {{ t(`leaning ${levelState.lean}°`, `inclinada ${levelState.lean}°`) }}</template>
             </p>

@@ -110,15 +110,15 @@ const roomQueue = computed(() => (props.marksArrival && props.waiting.length >= 
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          class="inline-flex h-11 items-center gap-2 rounded-[10px] bg-brand px-5 text-[14px] text-brand-on hover:bg-brand-hover"
+        <UiBtn
+          variant="primary"
+          size="lg"
           data-cy="myday-start-visit"
           @click="emit('start')"
         >
           {{ t('Start visit', 'Empezar visita') }}
           <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
+        </UiBtn>
         <button
           type="button"
           class="inline-flex h-11 items-center rounded-[10px] px-3 text-[14px] text-ink-700 hover:bg-surface-subtle2"

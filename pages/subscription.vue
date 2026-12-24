@@ -775,15 +775,14 @@ async function addPaymentMethod() {
                 {{ store.accountName }}<template v-if="subscription.created_at"> · {{ t(`customer since ${formatLongDate(subscription.created_at)}`, `cliente desde el ${formatLongDate(subscription.created_at)}`) }}</template>
               </p>
             </div>
-            <button
+            <UiBtn
               v-if="!comped && !changingPlan"
-              type="button"
-              class="inline-flex h-9 items-center rounded-[8px] bg-brand px-4 text-[14px] font-medium text-brand-on hover:bg-brand-hover touch:h-11"
+              variant="primary"
               data-cy="subscription-change-plan"
               @click="openChangePlan()"
             >
               {{ t('Change plan', 'Cambiar de plan') }}
-            </button>
+            </UiBtn>
           </header>
 
           <SubscriptionTabs v-if="views.length > 1" v-model="view" :items="views" />

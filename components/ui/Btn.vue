@@ -13,22 +13,27 @@
 //
 // `loading` shows a spinner before the label, disables the button and marks
 // it aria-busy, so a double click cannot send the same thing twice.
+//
+// `wrap` lets a label with a name or an amount in it ("Process · sell Bono 10,
+// use 1 session") take a second line on a phone; every other label is one line.
 const props = withDefaults(
   defineProps<{
     variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'strong' | 'link'
     size?: 'lg' | 'md' | 'sm'
     loading?: boolean
     disabled?: boolean
+    wrap?: boolean
   }>(),
-  { variant: 'secondary', size: 'md', loading: false, disabled: false },
+  { variant: 'secondary', size: 'md', loading: false, disabled: false, wrap: false },
 )
 </script>
 
 <template>
   <button
     type="button"
-    class="inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-normal disabled:cursor-not-allowed disabled:opacity-50"
+    class="inline-flex items-center justify-center gap-1.5 font-normal disabled:cursor-not-allowed disabled:opacity-50"
     :class="[
+      props.wrap ? 'max-w-full py-1.5' : 'whitespace-nowrap',
       // The site's scale (tailwind.tokens.ts, touchVariant): md is the
       // standard control, 36px under a mouse; sm the compact one, 32px. Both
       // grow on a touch screen. lg is 44px everywhere, for the buttons a thumb
@@ -37,7 +42,10 @@ const props = withDefaults(
         ? 'rounded-ctlSm text-[13px] text-brand-text underline-offset-2 hover:underline'
         : [
             'rounded-ctl',
-            props.size === 'lg' ? 'h-11 px-4 text-[14px]' : props.size === 'md' ? 'h-9 px-3.5 text-[13px] touch:h-11' : 'h-8 px-2.5 text-[12.5px] touch:h-10',
+            props.size === 'lg' ? 'px-4 text-[14px]' : props.size === 'md' ? 'px-3.5 text-[13px]' : 'px-2.5 text-[12.5px]',
+            props.wrap
+              ? props.size === 'lg' ? 'min-h-11' : props.size === 'md' ? 'min-h-9 touch:min-h-11' : 'min-h-8 touch:min-h-10'
+              : props.size === 'lg' ? 'h-11' : props.size === 'md' ? 'h-9 touch:h-11' : 'h-8 touch:h-10',
           ],
       props.variant === 'primary' && 'border border-brand bg-brand text-brand-on hover:bg-brand-hover',
       props.variant === 'secondary' && 'border border-line-control bg-surface text-ink-500 hover:border-line-controlHover',

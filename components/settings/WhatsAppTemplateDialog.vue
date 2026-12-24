@@ -625,17 +625,16 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           </div>
 
           <div class="flex flex-wrap gap-1.5" data-cy="template-add-buttons">
-            <button
+            <UiBtn
               v-for="k in BUTTON_KINDS"
               :key="k.kind"
-              type="button"
-              class="rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"
+              size="sm"
               :disabled="!canAdd(k.kind)"
               :data-cy="`template-add-button-${k.kind}`"
               @click="addButton(k.kind)"
             >
               + {{ t(k.en, k.es) }}
-            </button>
+            </UiBtn>
           </div>
         </div>
       </div>

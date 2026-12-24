@@ -91,15 +91,15 @@ const visibleInvoices = computed(() => (showAll.value ? invoices.value : invoice
               <p class="truncate text-[12px] text-ink-muted">{{ f.description }}</p>
               <p class="text-[12px] text-ink-faint">{{ new Date(f.issued_at).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES'))) }} &middot; {{ f.number }}</p>
             </div>
-            <button
-              type="button"
-              class="shrink-0 rounded-ctlSm border border-line-control px-2 py-1 text-[12px] font-normal text-ink-600 hover:border-line-controlHover hover:text-ink-900 disabled:opacity-50"
-              :disabled="facturaBusyId === f.id"
+            <UiBtn
+              size="sm"
+              class="shrink-0"
+              :loading="facturaBusyId === f.id"
               :aria-label="t(`Download factura ${f.number} (PDF)`, `Descargar la factura ${f.number} (PDF)`)"
               @click="downloadFactura(f)"
             >
-              {{ facturaBusyId === f.id ? t('…', '…') : t('PDF', 'PDF') }}
-            </button>
+              {{ t('PDF', 'PDF') }}
+            </UiBtn>
           </li>
         </ul>
         <PatientLoadError v-else-if="facturasError" @retry="reloadFacturas" />
@@ -128,25 +128,26 @@ const visibleInvoices = computed(() => (showAll.value ? invoices.value : invoice
             >
               {{ t(PATIENT_INVOICE_STATUS[inv.status]?.label[0] ?? inv.status, PATIENT_INVOICE_STATUS[inv.status]?.label[1] ?? inv.status) }}
             </span>
-            <button
+            <UiBtn
               v-if="canPayOnline && inv.status === 'unpaid'"
-              type="button"
-              class="shrink-0 rounded-ctlSm bg-brand px-2.5 py-1 text-[12px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60"
-              :disabled="payingId === inv.id"
+              variant="primary"
+              size="sm"
+              :loading="payingId === inv.id"
+              class="shrink-0"
               :data-cy="`patient-pay-${inv.id}`"
               @click="pay(inv.id)"
             >
               {{ payingId === inv.id ? t('Opening…', 'Abriendo…') : t('Pay', 'Pagar') }}
-            </button>
-            <button
-              type="button"
-              class="shrink-0 rounded-ctlSm border border-line-control px-2 py-1 text-[12px] font-normal text-ink-600 hover:border-line-controlHover hover:text-ink-900 disabled:opacity-50"
-              :disabled="busyId === inv.id"
+            </UiBtn>
+            <UiBtn
+              size="sm"
+              class="shrink-0"
+              :loading="busyId === inv.id"
               :aria-label="t('Download this charge (PDF)', 'Descargar este cargo (PDF)')"
               @click="download(inv)"
             >
-              {{ busyId === inv.id ? t('…', '…') : t('PDF', 'PDF') }}
-            </button>
+              {{ t('PDF', 'PDF') }}
+            </UiBtn>
           </li>
         </ul>
         <PatientLoadError v-else-if="invoicesError" @retry="reloadInvoices" />

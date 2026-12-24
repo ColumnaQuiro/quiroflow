@@ -68,13 +68,11 @@ const { formatLongDate } = useDates()
             {{ t(`Checking again in ${secondsToNext} s · attempt ${attempt} of ${maxAttempts}`, `Reintentando en ${secondsToNext} s · intento ${attempt} de ${maxAttempts}`) }}
           </span>
           <span class="flex-1" />
-          <button
-            type="button"
-            class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-8"
+          <UiBtn
             @click="$emit('refresh')"
           >
             {{ t('Refresh now', 'Actualizar ahora') }}
-          </button>
+          </UiBtn>
         </div>
         <p class="mt-3 text-[12px] text-ink-muted">
           {{ t(`Still spinning after a minute? We'll email`, '¿Sigue así tras un minuto? Te escribiremos a') }} {{ supportEmail }}

@@ -34,14 +34,14 @@ const { documents, loading, loadError, reload, busyId, open } = usePatientDocume
             <!-- What the practitioner wrote with it (a Pizarra sent from the visit). -->
             <p v-if="file.patient_note" class="mt-1.5 whitespace-pre-line text-[13px] leading-[1.45] text-ink-700" data-cy="document-note">{{ file.patient_note }}</p>
           </div>
-          <button
-            type="button"
-            class="shrink-0 rounded-ctlSm border border-line-control px-2.5 py-1 text-[12px] font-normal text-ink-600 hover:border-line-controlHover hover:text-ink-900 disabled:opacity-50"
-            :disabled="busyId === file.id"
+          <UiBtn
+            size="sm"
+            :loading="busyId === file.id"
+            class="shrink-0"
             @click="open(file)"
           >
             {{ busyId === file.id ? t('Opening…', 'Abriendo…') : t('Open', 'Abrir') }}
-          </button>
+          </UiBtn>
         </li>
       </ul>
       <PatientLoadError v-else-if="loadError" @retry="reload" />

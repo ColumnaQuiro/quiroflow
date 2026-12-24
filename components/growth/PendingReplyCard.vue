@@ -38,20 +38,18 @@ function startEditing() {
       <UiBtn variant="primary" size="sm" :disabled="busy" data-test="approve-reply" @click="emit('approve', editing ? edited : undefined)">
         {{ t('Approve', 'Aprobar') }}
       </UiBtn>
-      <button
+      <UiBtn
         v-if="!editing"
-        type="button"
-        class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle"
+        size="sm"
         data-test="edit-reply-start"
         @click="startEditing"
-      >{{ t('Edit', 'Editar') }}</button>
-      <button
-        type="button"
-        class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle"
+      >{{ t('Edit', 'Editar') }}</UiBtn>
+      <UiBtn
+        size="sm"
         :disabled="busy"
         data-test="discard-reply"
         @click="emit('discard')"
-      >{{ t('Discard', 'Descartar') }}</button>
+      >{{ t('Discard', 'Descartar') }}</UiBtn>
 
       <!-- The design has this posting itself after 22 hours. It does not, and
       saying so is the point: an AI sentence appearing under the clinic's name

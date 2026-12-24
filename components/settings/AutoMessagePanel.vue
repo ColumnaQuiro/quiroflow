@@ -309,7 +309,6 @@ const hint = 'text-[13px] leading-snug text-ink-500'
 const label = 'text-[14.5px] text-ink-900'
 const row = 'flex flex-col gap-2 border-t border-line-row pt-4'
 const inputClass = UI_CONTROL_CLASS
-const textBtn = 'inline-flex h-[34px] items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[14px] text-ink-900 hover:border-line-controlHover disabled:opacity-60 touch:h-11'
 </script>
 
 <template>
@@ -383,11 +382,11 @@ const textBtn = 'inline-flex h-[34px] items-center rounded-ctl border border-lin
       </p>
 
       <div class="flex flex-wrap items-center gap-2 pt-1">
-        <button v-if="state === 'missing' && connected && loaded" type="button" :class="textBtn" data-cy="whatsapp-default-action" @click="emit('draft')">{{ t('Review draft', 'Revisar borrador') }}</button>
-        <button v-else-if="state === 'unchosen'" type="button" :class="textBtn" data-cy="whatsapp-default-use" @click="useOwnAtMeta">{{ t('Use this one', 'Usar esta') }}</button>
-        <button v-else-if="editable" type="button" :class="textBtn" data-cy="whatsapp-default-action" @click="emit('edit', editable)">
+        <UiBtn v-if="state === 'missing' && connected && loaded" data-cy="whatsapp-default-action" @click="emit('draft')">{{ t('Review draft', 'Revisar borrador') }}</UiBtn>
+        <UiBtn v-else-if="state === 'unchosen'" data-cy="whatsapp-default-use" @click="useOwnAtMeta">{{ t('Use this one', 'Usar esta') }}</UiBtn>
+        <UiBtn v-else-if="editable" data-cy="whatsapp-default-action" @click="emit('edit', editable)">
           {{ state === 'rejected' ? t('Review and resend', 'Revisar y reenviar') : t('Edit', 'Editar') }}
-        </button>
+        </UiBtn>
         <button v-if="d.columns && loaded && templates.length" type="button" class="text-[13.5px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900" :aria-expanded="choosingOther" data-cy="whatsapp-use-other" @click="choosingOther = !choosingOther">
           {{ t('Use another', 'Usar otra') }}
         </button>

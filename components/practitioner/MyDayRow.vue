@@ -139,14 +139,13 @@ const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived',
           </span>
           <span class="tabular-nums">{{ formatTime(visit.checked_in_at) }}</span>
         </button>
-        <button
+        <UiBtn
           v-else
-          type="button"
-          class="inline-flex items-center rounded-ctl border border-line-control px-2.5 text-ink-700 hover:bg-surface-subtle2"
-          :class="dense ? 'h-7 text-[12.5px] opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 touch:h-10' : 'h-8 text-[13px] touch:h-10'"
+          size="sm"
+          :class="dense && 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100'"
           data-cy="myday-row-arrive"
           @click="emit('arrived')"
-        >{{ t('Arrived', 'Ha llegado') }}</button>
+        >{{ t('Arrived', 'Ha llegado') }}</UiBtn>
       </template>
       <span v-if="dense && stateLabel" class="min-w-[56px] text-right text-[12px] text-ink-muted2">{{ stateLabel }}</span>
 

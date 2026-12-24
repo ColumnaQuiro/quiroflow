@@ -290,8 +290,8 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
     <!-- Phone: the three things a thumb reaches for. -->
     <div v-if="canMessage || canBook" class="flex gap-2 pb-4 lg:hidden">
       <a v-if="canMessage && telHref" :href="telHref" class="flex h-[46px] flex-1 items-center justify-center rounded-ctl border border-line-control text-[14px] text-ink-700">{{ t('Call', 'Llamar') }}</a>
-      <button v-if="canMessage" type="button" class="flex h-[46px] flex-1 items-center justify-center rounded-ctl border border-line-control text-[14px] text-ink-700" @click="emit('message')">{{ t('Message', 'Mensaje') }}</button>
-      <button v-if="canBook" type="button" class="flex h-[46px] flex-1 items-center justify-center rounded-ctl bg-brand text-[14px] text-brand-on" @click="emit('book')">{{ t('Book', 'Reservar') }}</button>
+      <UiBtn v-if="canMessage" size="lg" class="flex-1" @click="emit('message')">{{ t('Message', 'Mensaje') }}</UiBtn>
+      <UiBtn v-if="canBook" variant="primary" size="lg" class="flex-1" @click="emit('book')">{{ t('Book', 'Reservar') }}</UiBtn>
     </div>
 
     <!-- Avisos -->

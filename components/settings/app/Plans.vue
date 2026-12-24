@@ -64,9 +64,9 @@ const check = 'flex gap-2.5 text-[14px] leading-snug text-ink-700'
         <div class="mt-auto pt-6">
           <span v-if="brandingActive" class="text-[14px] text-ink-500">{{ t('Your plan', 'Tu plan') }}</span>
           <template v-else-if="store.isOwner">
-            <button type="button" class="h-9 w-full rounded-ctl border border-line-control bg-surface text-[14px] text-ink-900 hover:border-line-controlHover touch:h-11" data-cy="app-plan-brand-add" @click="emit('addBranding')">
+            <UiBtn class="w-full" data-cy="app-plan-brand-add" @click="emit('addBranding')">
               {{ price.monthly === null ? t('Add', 'Añadir') : t(`Add for ${euros(price.monthly)} a month`, `Añadir por ${euros(price.monthly)} al mes`) }}
-            </button>
+            </UiBtn>
           </template>
           <span v-else class="text-[13px] leading-snug text-ink-500" data-cy="app-plan-brand-ask-owner">{{ t('The account owner can add it.', 'El propietario de la cuenta puede añadirlo.') }}</span>
         </div>
@@ -85,9 +85,9 @@ const check = 'flex gap-2.5 text-[14px] leading-snug text-ink-700'
         </ul>
         <div class="mt-auto pt-6">
           <span v-if="requestedAt" class="text-[14px] text-ink-900" data-cy="app-plan-own-app-requested">{{ t(`Requested on ${requestedDay}`, `Solicitada el ${requestedDay}`) }}</span>
-          <button v-else type="button" class="h-9 w-full rounded-ctl border border-line-control bg-surface text-[14px] text-ink-900 hover:border-line-controlHover touch:h-11" data-cy="app-plan-own-app-request" @click="emit('requestApp')">
+          <UiBtn v-else class="w-full" data-cy="app-plan-own-app-request" @click="emit('requestApp')">
             {{ t('Ask for my app', 'Pedir mi app') }}
-          </button>
+          </UiBtn>
         </div>
       </div>
     </div>

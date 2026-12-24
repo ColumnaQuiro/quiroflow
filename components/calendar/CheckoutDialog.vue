@@ -1446,9 +1446,9 @@ watch(billingOpen, (isOpen) => {
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>
           {{ t('Note signed', 'Nota firmada') }} · <span class="tabular-nums">{{ formatTime(signedNoteAt) }}</span>
         </span>
-        <button v-if="citaPanel?.unconfirmed" type="button" :disabled="citaPanel.busy" class="h-7 shrink-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 hover:bg-surface-subtle disabled:opacity-60 touch:h-11" data-cy="mark-confirmed" @click="citaPanel.markConfirmed()">
+        <UiBtn v-if="citaPanel?.unconfirmed" size="sm" :disabled="citaPanel.busy" class="shrink-0" data-cy="mark-confirmed" @click="citaPanel.markConfirmed()">
           {{ t('Mark as confirmed', 'Marcar como confirmada') }}
-        </button>
+        </UiBtn>
         <div v-if="histOpen" class="absolute right-4 top-full z-20 mt-1.5 flex max-h-[360px] w-[min(400px,calc(100vw-40px))] flex-col gap-1 overflow-y-auto rounded-card border border-line bg-surface p-3 shadow-popover md:right-6" role="dialog" :aria-label="t('History of the appointment', 'Historial de la cita')" data-cy="checkout-dialog-history">
           <span class="mb-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('History of the appointment · who and when', 'Historial de la cita · quién y cuándo') }}</span>
           <ol class="flex flex-col">
@@ -1719,16 +1719,15 @@ watch(billingOpen, (isOpen) => {
           <!-- As used as the week's times, so a full-width button, not a link
           (14 Dec 2026) -- but drawn like the times above it, in a hairline:
           the black outline outweighed the window's own primary button. -->
-          <button
+          <UiBtn
             v-if="!readOnly && !booked.length"
-            type="button"
-            class="flex h-9 w-full items-center justify-center gap-2 rounded-ctl border border-line-control bg-surface text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle hover:text-ink-900 touch:h-11"
+            class="w-full"
             data-cy="checkout-book-on-calendar"
             @click="bookOnCalendar"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
             {{ t('Pick on the calendar', 'Elegir en el calendario') }}
-          </button>
+          </UiBtn>
           <div v-if="!readOnly && !booked.length" class="flex flex-col gap-1">
             <label class="flex items-center gap-3 text-[12.5px] text-ink-muted">
               <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>
@@ -1824,27 +1823,30 @@ watch(billingOpen, (isOpen) => {
                leads, and the charge waits beside it for when they come out
                (or for now, if they pay first). -->
           <UiBtn class="!h-10" :disabled="busy || chargeBlocked" :title="primaryDescription" data-cy="checkout-dialog-charge" @click="run">{{ primaryLabel }}</UiBtn>
-          <button
-            type="button"
-            class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
+          <UiBtn
+            variant="primary"
+            size="lg"
+            :loading="marking"
             :disabled="busy"
             data-cy="checkout-dialog-checkin"
             @click="checkIn"
           >
             {{ marking ? t('Working…', 'Un momento…') : t('Mark arrived', 'Marcar llegada') }}
-          </button>
+          </UiBtn>
         </template>
         <template v-else>
-          <button
-            type="button"
-            class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
+          <UiBtn
+            variant="primary"
+            size="lg"
+            wrap
+            :loading="working"
             :disabled="busy || chargeBlocked"
             :title="primaryDescription"
             data-cy="checkout-dialog-primary"
             @click="run"
           >
             {{ primaryLabel }}
-          </button>
+          </UiBtn>
         </template>
       </footer>
       </template>

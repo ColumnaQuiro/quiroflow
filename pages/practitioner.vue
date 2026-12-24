@@ -538,22 +538,21 @@ onMounted(() => warmChunks(() => [
             <svg class="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
             {{ t('Visit completed', 'Visita completada') }}
           </span>
-          <button
-            type="button"
-            class="inline-flex h-10 items-center rounded-[10px] border border-line-control bg-surface px-4 text-[14px] text-ink-700 hover:bg-surface-subtle disabled:opacity-60 touch:h-11"
-            :disabled="openingPanelId === selectedAppointment.id"
+          <UiBtn
+            size="lg"
+            :loading="openingPanelId === selectedAppointment.id"
             data-cy="myday-view-appointment"
             @click="openEditModal(selectedAppointment)"
-          >{{ openingPanelId === selectedAppointment.id ? t('Opening…', 'Abriendo…') : t('View the appointment', 'Ver la cita') }}</button>
+          >{{ openingPanelId === selectedAppointment.id ? t('Opening…', 'Abriendo…') : t('View the appointment', 'Ver la cita') }}</UiBtn>
         </template>
-        <button
+        <UiBtn
           v-else
-          type="button"
-          class="inline-flex h-10 items-center rounded-[10px] bg-brand px-[18px] text-[14px] text-brand-on hover:bg-brand-hover disabled:opacity-60 touch:h-11"
-          :disabled="patientViewRef?.signing"
+          variant="primary"
+          size="lg"
+          :loading="patientViewRef?.signing"
           data-cy="myday-sign"
           @click="patientViewRef?.finish()"
-        >{{ finishLabel }}</button>
+        >{{ finishLabel }}</UiBtn>
       </template>
     </PractitionerMyDayHeader>
 

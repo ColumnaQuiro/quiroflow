@@ -107,9 +107,9 @@ async function disconnect() {
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Kept encrypted, and only used by the import. Leave it empty to keep the one saved.', 'Se guarda cifrada y solo la usa la importación. Déjala vacía para mantener la guardada.') }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="saving" data-cy="mb-save">
+        <UiBtn type="submit" variant="primary" :loading="saving" data-cy="mb-save">
           {{ saving ? t('Checking…', 'Comprobando…') : t('Save and test', 'Guardar y probar') }}
-        </button>
+        </UiBtn>
         <button v-if="connection?.hasPassword" type="button" class="text-sm font-normal text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
           {{ t('Disconnect', 'Desconectar') }}
         </button>

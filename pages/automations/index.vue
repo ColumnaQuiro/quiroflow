@@ -518,18 +518,17 @@ function hideBanner() {
               {{ t('New campaign', 'Nueva campaña') }}
             </NuxtLink>
             <div v-else ref="newRoot" class="relative" @keydown.esc="newOpen = false">
-              <button
-                type="button"
+              <UiBtn
+                variant="primary"
                 aria-haspopup="menu"
                 :aria-expanded="newOpen"
                 :disabled="!hydrated"
-                class="inline-flex h-9 items-center gap-2 rounded-ctl bg-brand px-3.5 text-[13.5px] font-medium text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus touch:h-11"
                 data-test="new-automation"
                 @click="newOpen = !newOpen"
               >
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" class="h-3.5 w-3.5"><path d="M8 3v10M3 8h10" /></svg>
                 {{ t('New automation', 'Nueva automatización') }}
-              </button>
+              </UiBtn>
               <div v-if="newOpen" role="menu" :aria-label="t('New automation', 'Nueva automatización')" class="absolute right-0 top-[calc(100%+6px)] z-30 w-[300px] rounded-card border border-line bg-surface p-1.5 shadow-popover">
                 <button type="button" role="menuitem" class="flex w-full gap-3 rounded-ctl px-3 py-2.5 text-left outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle" data-test="new-blank" @click="newOpen = false; newDialogOpen = true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="mt-0.5 h-[17px] w-[17px] shrink-0 text-ink-600"><path d="M12 5v14M5 12h14" /></svg>

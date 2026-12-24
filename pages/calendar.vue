@@ -4391,14 +4391,13 @@ function showNowLineOn(day: Date) {
     <header class="relative flex shrink-0 flex-col border-b border-line bg-surface px-3 py-2 md:hidden" data-cy="calendar-phone-header">
       <div class="flex items-center gap-1.5">
         <p class="min-w-0 flex-1 truncate pl-1 text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ rangeLabel }}</p>
-        <button
+        <UiBtn
           v-if="!isTodayShown"
-          type="button"
-          class="h-9 shrink-0 rounded-ctlSm border border-line-control px-3 text-[13px] font-normal text-ink-600"
+          class="shrink-0"
           @click="goToday"
         >
           {{ t('Today', 'Hoy') }}
-        </button>
+        </UiBtn>
         <button type="button" :aria-label="t('Previous period', 'Periodo anterior')" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctlSm border border-line-control text-ink-500" @click="stepDate(-1)">
           <svg width="7" height="11" viewBox="0 0 7 11" fill="none"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
@@ -4610,9 +4609,9 @@ function showNowLineOn(day: Date) {
         <span class="pii">{{ reschedulingAppointment.patientName }}</span><template v-if="reschedulingAppointment.appointmentTypeName"> · {{ reschedulingAppointment.appointmentTypeName }}</template> —
         {{ t('navigate to any day and click an open slot to move it there.', 'navega a cualquier día y haz clic en un hueco libre para moverla ahí.') }}
       </p>
-      <button type="button" class="shrink-0 rounded-ctlSm border border-brand/30 px-2.5 py-1 text-[12.5px] font-normal text-brand-text hover:bg-surface" @click="cancelRescheduleMode">
+      <UiBtn size="sm" class="shrink-0" @click="cancelRescheduleMode">
         {{ t('Cancel', 'Cancelar') }}
-      </button>
+      </UiBtn>
     </div>
     <!-- Picking the next visit's time for a visit's window ("Elegir en el
          calendario"): a click on any slot takes the time back to the window. -->
@@ -4622,9 +4621,9 @@ function showNowLineOn(day: Date) {
         <span class="pii">{{ pickingNextFor.patients ? fullNameOf(pickingNextFor.patients) : '' }}</span><template v-if="pickingNextFor.appointment_types?.name"> · {{ pickingNextFor.appointment_types.name }}</template> —
         {{ t('go to any day and click a free slot to pick its time.', 've a cualquier día y haz clic en un hueco libre para elegir la hora.') }}
       </p>
-      <button type="button" class="shrink-0 rounded-ctlSm border border-brand/30 px-2.5 py-1 text-[12.5px] font-normal text-brand-text hover:bg-surface" data-cy="pick-next-cancel" @click="cancelPickNext">
+      <UiBtn size="sm" class="shrink-0" data-cy="pick-next-cancel" @click="cancelPickNext">
         {{ t('Cancel', 'Cancelar') }}
-      </button>
+      </UiBtn>
     </div>
 
     <!-- The range could not be read. Above the grid and the phone agenda

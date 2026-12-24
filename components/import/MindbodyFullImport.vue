@@ -81,12 +81,12 @@ async function go(dryRun: boolean) {
         <span>{{ t('Mindbody is still sending reminders: do not send them from QuiroFlow for the upcoming visits imported now.', 'Mindbody aún envía los recordatorios: no enviarlos desde QuiroFlow para las próximas visitas que se importan ahora.') }}</span>
       </label>
       <div class="flex flex-wrap gap-2">
-        <button type="button" class="rounded-md border border-line-control bg-surface px-4 py-2 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="starting" data-cy="mb-full-preview" @click="confirming = 'preview'">
+        <UiBtn :disabled="starting" data-cy="mb-full-preview" @click="confirming = 'preview'">
           {{ t('Preview (writes nothing)', 'Vista previa (no escribe nada)') }}
-        </button>
-        <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="mb-full-start" @click="confirming = 'import'">
+        </UiBtn>
+        <UiBtn variant="primary" :disabled="starting" data-cy="mb-full-start" @click="confirming = 'import'">
           {{ imported ? t('Import everything again (sync)', 'Volver a importar todo (sincronizar)') : t('Import everything', 'Importar todo') }}
-        </button>
+        </UiBtn>
       </div>
       <p v-if="error" class="text-sm text-danger-text">{{ error }}</p>
     </template>

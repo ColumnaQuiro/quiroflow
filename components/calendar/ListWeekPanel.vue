@@ -182,20 +182,19 @@ const unclosedNames = computed(() => {
           <button
             v-if="unclosed.visits.length"
             type="button"
-            class="inline-flex h-[26px] items-center rounded-ctlSm border border-warning-accent bg-warning-accent px-2.5 text-[12px] font-normal text-warning-on hover:opacity-90 touch:h-10"
+            class="inline-flex h-8 items-center rounded-ctl border border-warning-accent bg-warning-accent px-2.5 text-[12.5px] font-normal text-warning-on hover:opacity-90 touch:h-10"
             data-cy="list-week-process-day"
             @click="emit('process', unclosed.visits[0]!.id)"
           >
             {{ unclosed.visits.length === 1 ? t('Process it', 'Procesarla') : t(`Process the ${unclosed.visits.length}`, `Procesar las ${unclosed.visits.length}`) }}
           </button>
-          <button
-            type="button"
-            class="inline-flex h-[26px] items-center rounded-ctlSm border border-line-control bg-surface px-2.5 text-[12px] font-normal text-ink-700 hover:border-line-controlHover touch:h-10"
+          <UiBtn
+            size="sm"
             data-cy="list-week-open-day"
             @click="emit('openDay', unclosed.key)"
           >
             {{ t(`Open ${unclosed.weekday}'s close`, `Abrir cierre del ${unclosed.weekday}`) }}
-          </button>
+          </UiBtn>
         </div>
       </div>
     </template>

@@ -403,6 +403,8 @@ const fieldId = useId()
             <button
               data-cy="data-export-range"
               type="button"
+              aria-haspopup="dialog"
+              :aria-expanded="dateRangeOpen"
               class="mt-1 flex h-9 w-full items-center justify-between rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-700 hover:border-line-controlHover touch:h-11"
               @click="dateRangeOpen = !dateRangeOpen"
             >

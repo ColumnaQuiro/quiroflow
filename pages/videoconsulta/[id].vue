@@ -161,14 +161,13 @@ const finishLabel = computed(() => (viewRef.value?.signing || ending.value ? t('
             <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 013.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 014.5 9l1-1" stroke-linecap="round" /></svg>
             {{ t('Patient link', 'Enlace del paciente') }}
           </button>
-          <button
+          <UiBtn
             v-if="!cancelled"
-            type="button"
-            class="flex h-9 items-center rounded-ctl bg-brand px-4 text-[13px] text-brand-on disabled:opacity-60 touch:h-11"
-            :disabled="ending || viewRef?.signing"
+            variant="primary"
+            :loading="ending || viewRef?.signing"
             data-cy="video-staff-finish"
             @click="finish"
-          >{{ finishLabel }}</button>
+          >{{ finishLabel }}</UiBtn>
         </div>
       </header>
 

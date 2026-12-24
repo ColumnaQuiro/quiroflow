@@ -98,7 +98,7 @@
     "node-html-markdown": {
       "node-html-parser": "$node-html-parser"
     },
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.2.1",
     "protobufjs": "^7.6.6",
     "readdir-glob": {
       "minimatch": "^11.0.8"

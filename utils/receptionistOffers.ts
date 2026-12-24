@@ -233,6 +233,48 @@ export function tapAfterColleague(turns: OfferTurn[]): { offerAt: string; inboun
   return inbound.length ? { offerAt: turns[ours]!.createdAt, inbound } : null
 }
 
+// A button's own title, whatever its language: "martes 19 · 11:30".
+const TAP = /^\p{L}+\.? \d{1,2}(?: \p{L}+\.?)? · \d{1,2}[:h.]\d{2}$/u
+const OTHER_TIME = /\b(?:otro (?:dia|horario|momento)|otra (?:hora|fecha)|another (?:day|time)|(?:un )?autre jour|no puedo|no podre|no podria|no me (?:va|viene|cuadra|encaja|sirve)|me (?:va|viene) (?:fatal|mal)|imposible|mejor (?:otro|otra|el|la|por|mas|a las|un|en)|mas adelante|can(?:'|no)?t make|not that (?:day|one))\b/
+// "Más tarde es posible", never "más tarde te paso el correo".
+const LATER = /\b(?:mas (?:tarde|temprano|pronto)|(?:later|earlier))\b/
+const SOMETHING_ELSE_LATER = /\b(?:te|os|le|les|me|lo|luego|aviso|confirmo|llamo|escribo|digo|you|i'll|i will)\b/
+
+/**
+ * A time they tapped and then took back in the messages after it, as
+ * `{ tap, then }`: the button's title and their words -- or null.
+ *
+ * A lead tapped "martes 19 · 11:30" and seconds later wrote "Otro día" and
+ * "Más tarde es posible". No code booked it (matchAcceptedSlot), but the
+ * model was told which time they had chosen and booked it (24 Dec 2026). The
+ * last tap counts, so a time tapped again after "otro día" stands; so does
+ * one they confirmed in words ("el lunes perfecto", 2 Dec 2026).
+ */
+export function takenBackTap(inbound: string[]): { tap: string; then: string } | null {
+  const messages = inbound.map((m) => m.trim()).filter(Boolean)
+  const last = messages.findLastIndex((m) => TAP.test(fold(m)))
+  if (last < 0) return null
+  const after = messages.slice(last + 1)
+  const against = (message: string) => {
+    const s = fold(message)
+    return OTHER_TIME.test(s) || (LATER.test(s) && !SOMETHING_ELSE_LATER.test(s))
+  }
+  const then = after.filter(against)
+  if (!then.length || after.some((m) => !against(m) && ASSENT.test(fold(m)))) return null
+  return { tap: messages[last]!, then: then.join(' / ') }
+}
+
+/** Whether `slot` is the time they tapped and then took back. */
+export function tookBack(slot: OfferedSlot, inbound: string[]): { tap: string; then: string } | null {
+  const back = takenBackTap(inbound)
+  return back && tappedSlot([slot], back.tap) ? back : null
+}
+
+/** book_appointment's answer for such a time. */
+export function takenBackRefusal(back: { tap: string; then: string }): string {
+  return `Not booked: they tapped "${back.tap}" and then wrote "${back.then}", so they do not want that time. Do not book it and do not say it is booked. Look for other times that fit what they wrote (find_free_times) and offer them with offer_times; if nothing says what would suit them, ask which day or part of the day. Book that time only if they choose it again.`
+}
+
 function tappedSlot<S extends OfferedSlot>(slots: S[], message: string): S | null {
   const text = fold(message)
   return slots.find((slot) => LANGUAGES.some((language) => fold(slotTitle(slot, language)) === text)) ?? null

@@ -18,7 +18,7 @@ import { depositOfferNote, mentionsDeposit } from '~/utils/depositRelease'
 import { findTypeByName, movesWithAnyone, namedByThem, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
-import { claimEndOnClosedDay, contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
+import { claimEndOnClosedDay, contradictingTimes, fullClaimNote, nextFreeNote, nextFreeTimes, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
 import { languageNote, languageProblem, theirLanguage } from '~/utils/receptionistLanguageCheck'
 import { NO_TIME_SUITS_NOTE, REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, closesWithWriteToUs, noTimeSuits, reasonAsksForTimes, rejectedTimesNote, rejectedTimesOfferedAgain, sameTimesAsLastOffer } from '~/utils/receptionistRepeatOffer'
 import { shiftDate } from '~/utils/automationTriggerMatch'
@@ -142,7 +142,7 @@ export interface ReceptionistToolUse {
  * find_free_times. `source` is what an answer listed, for reading a reply's
  * "nothing free" back against it (receptionistFullClaims.ts).
  */
-export type FreeTimesLookup = (input: unknown) => Promise<{ content: string; isError: boolean; source?: FreeTimesSource }>
+export type FreeTimesLookup = (input: unknown) => Promise<{ content: string; isError: boolean; source?: FreeTimesSource; /** The next free times after dates with nothing free. */ next?: FreeTimesSource }>
 
 /**
  * The free times a prompt lists, as a FreeTimesSource: from the clinic's
@@ -322,9 +322,25 @@ export function freeTimesLookup(
     const otherWeeks = moveOn && !forName
       ? visitsInOtherWeeks((booked?.appointments ?? []).map((a) => clinicStamp(a.startsAt, timeZone)), moveOn.replace('T', ' ')).filter((stamp) => weekStartOf(stamp.slice(0, 10)) >= firstWeek && weekStartOf(stamp.slice(0, 10)) <= lastWeek)
       : []
+    // Nothing at all in those days: the next free times after them, looked up
+    // here instead of leaving it to the model to ask again. It told a lead
+    // there was nothing in two weeks, with a first visit free in the third
+    // (24 Dec 2026). Not for a move, which stays in its own week -- except a
+    // first visit's.
+    const nothing = calendar.availability.groups.every((group) => group.days.every((day) => day.times.length === 0))
+    const nextFrom = shiftDate(query.from, query.days)
+    const later = nothing && (!moveOn || firstVisitMove)
+      ? await loadReceptionistCalendar(calendarClient, accountId, config, chosen, now, {
+          from: startOfLocalDate(nextFrom, timeZone),
+          days: FREE_TIMES_MAX_DAYS,
+          maxTimesPerList: FREE_TIMES_MAX_TIMES,
+        }, widened ? null : whose.practitionerIds, offeredTo, askedId)
+      : null
+    const nextGroups = later?.availability?.groups.map((group) => ({ days: group.days, truncatedAfter: group.truncatedAfter })) ?? []
+    const hasNext = nextGroups.some((group) => group.days.some((day) => day.times.length > 0))
     const weeksNote = moveOn ? bookedWeeksNote(moveOn.replace('T', ' '), otherWeeks) : ''
     return {
-      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''}${atClinic ? ` at ${atClinic} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}${nobodyAskedNote}`, ...(theirVisits ? [theirVisits] : []), ...(weeksNote ? [weeksNote] : []), ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
+      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''}${atClinic ? ` at ${atClinic} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}${nobodyAskedNote}`, ...(theirVisits ? [theirVisits] : []), ...(weeksNote ? [weeksNote] : []), ...availabilityLists(calendar.availability, `in ${span}`), ...(hasNext ? [`Nothing is free in ${span}. The next free times after that, from ${nextFrom}: say there is nothing sooner and offer the earliest of these in the same reply.`, ...availabilityLists(later!.availability!, `in the ${FREE_TIMES_MAX_DAYS} days from ${nextFrom}`)] : [])].join('\n\n'),
       isError: false,
       source: {
         from: query.from,
@@ -332,6 +348,7 @@ export function freeTimesLookup(
         groups: calendar.availability.groups.map((group) => ({ days: group.days, truncatedAfter: group.truncatedAfter })),
         scoped: Boolean(forName || withWhom || atClinic),
       },
+      ...(hasNext ? { next: { from: nextFrom, to: shiftDate(nextFrom, FREE_TIMES_MAX_DAYS - 1), groups: nextGroups, scoped: Boolean(forName || withWhom || atClinic) } } : {}),
     }
   }
 }
@@ -686,6 +703,10 @@ async function runOnce(
   // free dates full has already been sent back once.
   const lookedUpTimes: FreeTimesSource[] = []
   let fullClaimRewritten = false
+  // What it last asked find_free_times for, and whether a reply that truly
+  // says nothing is free was sent back once with what is free after that.
+  let lastLookup: Record<string, unknown> = {}
+  let nextFreeTried = false
   // Whether a reply in another language than theirs, or with English words
   // in Spanish, has been sent back once.
   const lastUser = [...opts.messages].reverse().find((m) => m.role === 'user')
@@ -932,6 +953,26 @@ async function runOnce(
         messages.push({ role: 'user', content: unsent(skippedNote(fullClaim, skipped)) })
         continue
       }
+      // "No tenemos huecos en las próximas dos semanas", true, and nothing
+      // offered: the next free ones are looked up here and offered in the
+      // same message (nextFreeNote). Once; a second attempt goes as it is.
+      if (fullClaim && !contradicted && !offering && !nextFreeTried && opts.findFreeTimes && offerTimes && !handedOver && !mustHandOver && !opts.heldTime && !(opts.questionsFirst && !askedFirst) && clockTimes(text).size === 0) {
+        nextFreeTried = true
+        const from = shiftDate(fullClaim.to, 1)
+        const found = await opts.findFreeTimes({ ...lastLookup, from_date: from, to_date: shiftDate(from, FREE_TIMES_MAX_DAYS - 1) }).catch((err) => {
+          console.error('[receptionist] could not look past the full dates:', (err as Error)?.message ?? err)
+          return null
+        })
+        const source = found && !found.isError ? found.next ?? found.source : undefined
+        const next = source ? nextFreeTimes(fullClaim, source, lastClinicMessage) : []
+        if (found && source && next.length) {
+          lookedUpTimes.push(source)
+          checks.push('next_free_offered')
+          messages.push({ role: 'assistant', content: message.content })
+          messages.push({ role: 'user', content: unsent(nextFreeNote(fullClaim, next, found.content)) })
+          continue
+        }
+      }
       // "13:90 no es una hora válida": back once to ask what they meant.
       if (impossible && text && !invalidTimeRewritten && callsTimeInvalid(text)) {
         invalidTimeRewritten = true
@@ -1154,8 +1195,10 @@ async function runOnce(
             return { content: 'The calendar could not be read. Do not offer a time: say your colleague will confirm an exact time shortly.', isError: true }
           })
           if (!result.isError) {
-            const source = (result as { source?: FreeTimesSource }).source
+            const { source, next } = result as { source?: FreeTimesSource; next?: FreeTimesSource }
             if (source) lookedUpTimes.push(source)
+            if (next) lookedUpTimes.push(next)
+            lastLookup = (use.input ?? {}) as Record<string, unknown>
             const looked = (use.input ?? {}) as { any_chiropractor?: unknown; chiropractor?: unknown; for_name?: unknown }
             lookedUp = { anyChiropractor: looked.any_chiropractor === true, chiropractor: typeof looked.chiropractor === 'string' ? looked.chiropractor : null, forName: typeof looked.for_name === 'string' ? looked.for_name : null }
           }

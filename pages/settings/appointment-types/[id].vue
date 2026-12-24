@@ -496,12 +496,13 @@ const placesProblem = computed(() => {
   const n = Number(v)
   return !Number.isInteger(n) || n < 2 || n > 200
 })
-// Between 1 and 50 at a time (the column's own check); empty is one. Not on a
-// class, whose places are its sessions' (appointment_types_places_or_class_check).
+// Between 1 and 25 (appointment_types_capacity_units_check); empty is one.
 const unitsProblem = computed(() => {
   const v = String(form.value?.units ?? '').trim()
   return v !== '' && !(Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 25)
 })
+// Between 1 and 50 at a time (the column's own check); empty is one. Not on a
+// class, whose places are its sessions' (appointment_types_places_or_class_check).
 const perSlotProblem = computed(() => {
   const v = String(form.value?.perSlot ?? '').trim()
   if (v === '') return false

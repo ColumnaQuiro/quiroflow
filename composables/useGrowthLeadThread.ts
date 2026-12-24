@@ -151,6 +151,32 @@ export function useGrowthLeadThread() {
     return shown && approving.has(shown.id) && shown.draft ? { ...shown, draft: null, draftAt: null } : shown
   }
 
+  // Replies on their way, per lead. A read that lands before the send is
+  // through (another message arriving, the AI being paused) does not have the
+  // reply yet, and used to take its bubble off the screen until it was sent.
+  const outgoing = new Map<string, { message: LeadThreadMessage; seen: Set<string> }[]>()
+  function withOutgoing(t: LeadThread): LeadThread
+  function withOutgoing(t: LeadThread | null): LeadThread | null
+  function withOutgoing(t: LeadThread | null) {
+    if (!t) return t
+    // The send routes write the row before they answer: once it is in the
+    // read, it is the reply, and the bubble would be a second copy of it.
+    const taken = new Set<string>()
+    const missing = (outgoing.get(t.id) ?? []).filter(({ message, seen }) => {
+      if (t.messages.some((m) => m.id === message.id)) return false
+      const row = t.messages.find((m) => m.from === 'clinic' && !seen.has(m.id) && !taken.has(m.id) &&
+        (message.mediaType ? m.mediaType === message.mediaType && m.mediaFilename === message.mediaFilename : !m.mediaType && !!m.text && message.text.startsWith(m.text)))
+      if (row) taken.add(row.id)
+      return !row
+    })
+    return missing.length ? { ...t, messages: [...t.messages, ...missing.map((o) => o.message)] } : t
+  }
+  function sendEnded(leadId: string, id: string | null) {
+    const left = (outgoing.get(leadId) ?? []).filter((o) => o.message.id !== id)
+    if (left.length) outgoing.set(leadId, left)
+    else outgoing.delete(leadId)
+  }
+
   // Who is answering a lead, as the person who just changed it sees it,
   // over whatever a read brings, until \`showAiState(id, null)\` lifts it.
   // "Tomar el control" used to change nothing on screen until the route
@@ -203,12 +229,12 @@ export function useGrowthLeadThread() {
     }
     wanted = leadId
     failed.value = false
-    if (thread.value?.id !== leadId) thread.value = withoutApproved(cache.get(leadId) ?? null)
+    if (thread.value?.id !== leadId) thread.value = withOutgoing(withoutApproved(cache.get(leadId) ?? null))
     if (!thread.value) loading.value = true
     try {
       const next = await fetchThread(leadId, !!opts.silent)
       if (wanted !== leadId) return
-      thread.value = withoutApproved(next)
+      thread.value = withOutgoing(withoutApproved(next))
     } catch {
       if (wanted !== leadId) return
       // A failed background refresh keeps what is on screen; only with
@@ -270,6 +296,7 @@ export function useGrowthLeadThread() {
       id, from: 'clinic', text, channel: current.channel, status: 'pending', at: new Date().toISOString(),
       templateName: null, mediaType: media?.kind ?? null, mediaUrl: null, mediaFilename: media?.filename ?? null,
     }
+    outgoing.set(leadId, [...(outgoing.get(leadId) ?? []), { message, seen: new Set(current.messages.map((m) => m.id)) }])
     thread.value = { ...current, messages: [...current.messages, message] }
   }
 
@@ -291,9 +318,11 @@ export function useGrowthLeadThread() {
       pendingId = `pending:${Date.now()}`
       appendPending(leadId, pendingId, text.trim())
       await useStaffFetch(path, { method: 'POST', body: { leadId, text: text.trim() } })
+      sendEnded(leadId, pendingId)
       await load(leadId, { silent: true })
       return true
     } catch (e) {
+      sendEnded(leadId, pendingId)
       if (pendingId) patchStatus(leadId, pendingId, 'failed')
       showToast(withServerDetail(t("Couldn't send the reply.", 'No se ha podido enviar la respuesta.'), e, t('Details:', 'Detalle:')), 'error')
       return false
@@ -317,9 +346,11 @@ export function useGrowthLeadThread() {
         method: 'POST',
         body: { leadId, mediaBase64: media.base64, mediaMimeType: media.mimeType, mediaFilename: media.filename, mediaKind: media.kind },
       })
+      sendEnded(leadId, pendingId)
       await load(leadId, { silent: true })
       return true
     } catch (e) {
+      sendEnded(leadId, pendingId)
       patchStatus(leadId, pendingId, 'failed')
       showToast(withServerDetail(t("Couldn't send the file.", 'No se ha podido enviar el archivo.'), e, t('Details:', 'Detalle:')), 'error')
       return false

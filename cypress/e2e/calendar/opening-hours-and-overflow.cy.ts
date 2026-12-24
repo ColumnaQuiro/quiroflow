@@ -19,7 +19,10 @@ function todayAt(h: number, m = 0) {
 
 const everyDay = (from: string, to: string) => Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, [[from, to]]]))
 
-const hourMark = (label: string) => cy.get('[data-cy=grid-scroller]').contains('span', new RegExp(`^${label}$`))
+/** An hour on the grid, by its own label or its half hour's: a label steps
+ *  aside for the "now" tag, so at 08:02 there is no "08:00" to find. The two
+ *  are too far apart for the tag to hide both. */
+const hourMark = (hour: string) => cy.get('[data-cy=grid-scroller]').contains('[data-cy=hour-label], [data-cy=hour-half]', new RegExp(`^${hour}:(00|30)$`))
 
 describe('Calendar: opening hours, remembered switches, every visit at a crowded time', () => {
   it('fits the grid to the opening hours when asked, and remembers the switches', () => {
@@ -36,18 +39,18 @@ describe('Calendar: opening hours, remembered switches, every visit at a crowded
       cy.contains('[data-cy=appt-block]', 'Paula Tarde').should('exist')
 
       // Off by default: the grid starts at 08:00, grey until 16:00.
-      hourMark('08:00').should('exist')
-      hourMark('20:00').should('exist')
+      hourMark('08').should('exist')
+      hourMark('20').should('exist')
 
       // «Solo horario de apertura» is in the calendar's settings panel.
       cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
       cy.get('[data-cy=display-openHoursOnly]').should('have.attr', 'aria-checked', 'false').click().should('have.attr', 'aria-checked', 'true')
       cy.get('[data-cy=calendar-settings-done]').click()
       cy.get('[data-cy=calendar-display-panel]').should('not.exist')
-      hourMark('08:00').should('not.exist')
-      hourMark('15:00').should('not.exist')
-      hourMark('16:00').should('exist')
-      hourMark('20:00').should('exist')
+      hourMark('08').should('not.exist')
+      hourMark('15').should('not.exist')
+      hourMark('16').should('exist')
+      hourMark('20').should('exist')
       cy.contains('[data-cy=appt-block]', 'Paula Tarde').should('exist')
 
       // Moved visits are Ajustes › Qué citas se ven (on = shown).
@@ -62,8 +65,8 @@ describe('Calendar: opening hours, remembered switches, every visit at a crowded
       cy.get('[data-cy=calendar-show-rescheduled]').should('have.attr', 'aria-checked', 'false')
       cy.get('[data-cy=display-openHoursOnly]').should('have.attr', 'aria-checked', 'true')
       cy.get('[data-cy=calendar-settings-done]').click()
-      hourMark('08:00').should('not.exist')
-      hourMark('16:00').should('exist')
+      hourMark('08').should('not.exist')
+      hourMark('16').should('exist')
     })
   })
 

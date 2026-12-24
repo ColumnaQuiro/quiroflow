@@ -337,6 +337,8 @@ const translating = ref(false)
 async function translateDraft() {
   const source = form.texts[form.language]!
   const to = formLang.value
+  // Which form asked: the answer must not land in another exercise's.
+  const texts = form.texts
   formError.value = ''
   if (!source.name.trim()) {
     formError.value = t(`Write the name in ${languageName(form.language)} first.`, `Escribe primero el nombre en ${languageName(form.language)}.`)
@@ -348,6 +350,7 @@ async function translateDraft() {
       method: 'POST',
       body: { name: source.name, instructions: source.instructions, from: form.language, to },
     })
+    if (form.texts !== texts) return
     const target = form.texts[to]
     if (res.translation && target) {
       target.name = res.translation.name
@@ -360,7 +363,7 @@ async function translateDraft() {
           : t("Couldn't translate it. Try again.", 'No se ha podido traducir. Inténtalo de nuevo.')
     }
   } catch {
-    formError.value = t("Couldn't translate it. Try again.", 'No se ha podido traducir. Inténtalo de nuevo.')
+    if (form.texts === texts) formError.value = t("Couldn't translate it. Try again.", 'No se ha podido traducir. Inténtalo de nuevo.')
   } finally {
     translating.value = false
   }
@@ -379,32 +382,14 @@ const editingCatalog = computed(() => !!editingRow.value?.starter_key)
 // the list, so the list stays where it was -- the row that opened it may be
 // a long way down -- and focus goes back to that row's button on close.
 const panelOpen = computed(() => adding.value || !!editingId.value)
-let opener: HTMLElement | null = null
 // What the form held when it opened: a click on the backdrop closes it only
 // while nothing has been typed, so a stray click loses no work. Escape and
 // Cancel are deliberate and close it either way.
 const pristine = ref('')
 const dirty = computed(() => JSON.stringify(form) !== pristine.value)
-function focusForm() {
-  pristine.value = JSON.stringify(form)
-  nextTick(() => nameInput.value?.focus())
-}
-function rememberOpener() {
-  if (!panelOpen.value) opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-}
-function onBackdrop() {
-  if (!dirty.value) closeForm()
-}
-function onKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Escape') return
-  // Something opened from the panel that answers Escape itself (the media
-  // field's viewer) calls preventDefault; look once the event is done.
-  setTimeout(() => {
-    if (!e.defaultPrevented && panelOpen.value) closeForm()
-  })
-}
-watch(panelOpen, (open) => (open ? document.addEventListener('keydown', onKeydown) : document.removeEventListener('keydown', onKeydown)))
-onUnmounted(() => document.removeEventListener('keydown', onKeydown))
+const formId = useId()
+// A video on its way up: saving now would leave the exercise without it.
+const uploading = ref(false)
 
 function reachLabel(e: LibraryExercise) {
   const n = nowCount(e)
@@ -415,7 +400,6 @@ function reachLabel(e: LibraryExercise) {
 }
 
 function openNew() {
-  rememberOpener()
   editingId.value = null
   adding.value = true
   const lang = preference.value
@@ -423,10 +407,9 @@ function openNew() {
   formLang.value = lang
   savedPaths.value = []
   formError.value = ''
-  focusForm()
+  pristine.value = JSON.stringify(form)
 }
 function openEdit(e: LibraryExercise) {
-  rememberOpener()
   adding.value = false
   editingId.value = e.id
   const lang = e.language || preference.value
@@ -439,7 +422,7 @@ function openEdit(e: LibraryExercise) {
   formLang.value = lang
   savedPaths.value = exerciseMediaPaths(e)
   formError.value = ''
-  focusForm()
+  pristine.value = JSON.stringify(form)
 }
 function closeForm() {
   // Cancelled: an upload made in this form is not kept by anything.
@@ -448,14 +431,10 @@ function closeForm() {
   }
   adding.value = false
   editingId.value = null
-  const back = opener
-  opener = null
-  nextTick(() => {
-    if (back?.isConnected) back.focus({ preventScroll: true })
-  })
 }
 
 async function save() {
+  if (saving.value || uploading.value) return
   formError.value = ''
   const fail = (code: string, message: string) => {
     formLang.value = code
@@ -496,8 +475,8 @@ async function save() {
   const { error } = editingId.value
     ? await supabase.from('exercises').update(values as never).eq('id', editingId.value)
     : await supabase.from('exercises').insert({ ...values, account_id: store.accountId!, created_by: store.teamMember?.id ?? null } as never)
-  saving.value = false
   if (error) {
+    saving.value = false
     formError.value = error.message
     return
   }
@@ -509,6 +488,7 @@ async function save() {
   savedPaths.value = Object.values(form.texts)
     .map((d) => d.media_path)
     .filter((p): p is string => !!p)
+  saving.value = false
   closeForm()
   await load()
 }
@@ -760,112 +740,111 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
       @close="importing = false"
     />
     <!-- The form, for a new exercise or the one being edited. -->
-    <div v-if="panelOpen" class="fixed inset-0 z-50 flex justify-end">
-      <div class="absolute inset-0 bg-scrim/20" data-cy="library-form-backdrop" @click="onBackdrop" />
-      <form class="relative flex h-full w-full max-w-[460px] flex-col bg-surface shadow-drawer" role="dialog" aria-modal="true" aria-labelledby="h-library-form" data-cy="library-form" @submit.prevent="save">
-        <header class="flex shrink-0 items-center gap-3 border-b border-line py-3 pl-5 pr-3">
-          <h2 id="h-library-form" class="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink-900">{{ editingId ? t('Edit exercise', 'Editar ejercicio') : t('New exercise', 'Nuevo ejercicio') }}</h2>
-          <button type="button" :class="iconBtn" :aria-label="t('Close', 'Cerrar')" data-cy="library-close" @click="closeForm">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+    <UiSheet
+      v-if="panelOpen"
+      width="sm"
+      :title="editingId ? t('Edit exercise', 'Editar ejercicio') : t('New exercise', 'Nuevo ejercicio')"
+      :busy="saving"
+      :keep-on-backdrop="dirty || uploading"
+      cy="library-form"
+      @close="closeForm"
+    >
+      <form :id="formId" class="flex flex-col gap-3" @submit.prevent="save">
+        <!-- A tab per language, the principal first; more from the dropdown. -->
+        <div class="-mx-6 -mt-2 sm:-mx-7 mb-1 flex items-center gap-1 overflow-x-auto border-b border-line px-5 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" v-glide role="tablist" :aria-label="t('Languages', 'Idiomas')">
+          <button
+            v-for="code in formLanguages"
+            :key="code"
+            type="button"
+            role="tab"
+            :aria-selected="formLang === code"
+            class="-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-2 text-[13.5px] font-normal"
+            :class="formLang === code ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
+            :data-cy="`library-lang-tab-${code}`"
+            @click="showLanguage(code)"
+          >
+            {{ languageName(code) }}<span v-if="code === form.language" class="text-[12px] text-ink-faint">{{ t('principal', 'principal') }}</span>
           </button>
-        </header>
-        <div class="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
-          <!-- A tab per language, the principal first; more from the dropdown. -->
-          <div class="-mx-5 -mt-4 mb-1 flex items-center gap-1 overflow-x-auto border-b border-line px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" v-glide role="tablist" :aria-label="t('Languages', 'Idiomas')">
-            <button
-              v-for="code in formLanguages"
-              :key="code"
-              type="button"
-              role="tab"
-              :aria-selected="formLang === code"
-              class="-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-2 text-[13.5px] font-normal"
-              :class="formLang === code ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
-              :data-cy="`library-lang-tab-${code}`"
-              @click="showLanguage(code)"
-            >
-              {{ languageName(code) }}<span v-if="code === form.language" class="text-[12px] text-ink-faint">{{ t('principal', 'principal') }}</span>
-            </button>
-            <UiPlainSelect v-if="addLanguageOptions.length > 1" v-model="addLanguage" :label="t('Add language', 'Añadir idioma')" :options="addLanguageOptions" class="ml-1" data-cy="library-add-language" />
-          </div>
-
-          <div v-if="!isPrincipal" class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-[12.5px] text-ink-muted">{{ t(`Patients whose language is ${languageName(formLang)} see it like this.`, `Así lo ven los pacientes que tienen el ${languageName(formLang)} como idioma.`) }}</p>
-            <button type="button" class="text-[12.5px] text-brand-text disabled:opacity-60" :disabled="translating" data-cy="library-translate" @click="translateDraft">
-              {{ translating ? t('Translating…', 'Traduciendo…') : t(`Translate from ${languageName(form.language)}`, `Traducir desde ${languageName(form.language)}`) }}
-            </button>
-          </div>
-
-          <label class="block text-[12.5px] font-normal text-ink-700">
-            {{ t('Name', 'Nombre') }}
-            <input :key="`name-${formLang}`" ref="nameInput" v-model="draft.name" type="text" :class="[inputClass, 'mt-1']" data-cy="library-name" />
-          </label>
-          <label class="block text-[12.5px] font-normal text-ink-700">
-            {{ t('How to do it', 'Cómo hacerlo') }}
-            <textarea v-model="draft.instructions" rows="6" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" data-cy="library-instructions" />
-          </label>
-
-          <fieldset v-if="!isPrincipal" class="flex flex-col gap-1.5" data-cy="library-video-choice">
-            <legend class="mb-1 text-[12.5px] text-ink-700">{{ t('Video', 'Vídeo') }}</legend>
-            <label class="flex items-center gap-2 text-[13.5px] text-ink-900">
-              <input v-model="draft.ownMedia" type="radio" :value="false" class="accent-brand" data-cy="library-video-same" />
-              {{ t(`The same as in ${languageName(form.language)}`, `El mismo que en ${languageName(form.language)}`) }}
-            </label>
-            <label class="flex items-center gap-2 text-[13.5px] text-ink-900">
-              <input v-model="draft.ownMedia" type="radio" :value="true" class="accent-brand" data-cy="library-video-own" />
-              {{ t('One of its own in this language', 'Uno propio en este idioma') }}
-            </label>
-          </fieldset>
-
-          <template v-if="isPrincipal || draft.ownMedia">
-            <label class="block text-[12.5px] font-normal text-ink-700">
-              {{ t('Video link, e.g. YouTube (optional)', 'Enlace a un vídeo, p. ej. de YouTube (opcional)') }}
-              <input v-model="draft.media_url" type="text" inputmode="url" autocapitalize="off" placeholder="https://youtu.be/…" :class="[inputClass, 'mt-1']" data-cy="library-link" />
-              <span v-if="draft.media_url.trim()" class="mt-1 block font-normal text-ink-muted" data-cy="library-link-note">{{
-                videoEmbedUrl(draft.media_url) ? t('Patients watch it inside the app and the portal.', 'Los pacientes lo verán dentro de la app y el portal.') : t('Only YouTube and Vimeo play inside the app; other links open separately.', 'Solo YouTube y Vimeo se ven dentro de la app; otros enlaces se abren aparte.')
-              }}</span>
-            </label>
-            <ExercisesMediaField v-if="store.accountId" :key="`media-${formLang}`" v-model="draft.media_path" :account-id="store.accountId" />
-          </template>
-          <p v-if="isPrincipal && editingCatalog && !draft.media_path" class="text-[12.5px] text-ink-muted">{{ t('From the QuiroFlow catalogue: its demonstration video plays for patients unless you upload your own.', 'Del catálogo de QuiroFlow: los pacientes ven su vídeo de demostración salvo que subas uno propio.') }}</p>
-          <button v-if="!isPrincipal" type="button" class="self-start text-[12.5px] text-ink-muted hover:text-danger-text" data-cy="library-remove-language" @click="removeLanguage(formLang)">
-            {{ t(`Remove ${languageName(formLang)}`, `Quitar ${languageName(formLang)}`) }}
-          </button>
-
-          <!-- What every language shares: what the library's filters read. -->
-          <div class="mt-2 flex flex-col gap-2 border-t border-line pt-3" data-cy="library-facets">
-            <p class="text-[12.5px] text-ink-muted">{{ t('The same in every language', 'Igual en todos los idiomas') }}</p>
-            <div class="grid grid-cols-3 gap-2">
-              <label class="block text-[12.5px] font-normal text-ink-700">
-                {{ t('Zone', 'Zona') }}
-                <select v-model="form.region" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-region">
-                  <option value="">—</option>
-                  <option v-for="o in EXERCISE_REGION_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
-                </select>
-              </label>
-              <label class="block text-[12.5px] font-normal text-ink-700">
-                {{ t('Equipment', 'Material') }}
-                <select v-model="form.equipment" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-equipment">
-                  <option value="">—</option>
-                  <option v-for="o in EXERCISE_EQUIPMENT_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
-                </select>
-              </label>
-              <label class="block text-[12.5px] font-normal text-ink-700">
-                {{ t('Level', 'Nivel') }}
-                <select v-model="form.level" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-level">
-                  <option value="">—</option>
-                  <option v-for="o in EXERCISE_LEVEL_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
-                </select>
-              </label>
-            </div>
-          </div>
-          <p v-if="editingRow && reachLabel(editingRow)" class="rounded-ctl bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-700" data-cy="library-form-reach">{{ reachLabel(editingRow) }}</p>
-          <p v-if="formError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
+          <UiPlainSelect v-if="addLanguageOptions.length > 1" v-model="addLanguage" :label="t('Add language', 'Añadir idioma')" :options="addLanguageOptions" class="ml-1" data-cy="library-add-language" />
         </div>
-        <footer class="flex shrink-0 gap-2 border-t border-line px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-          <UiBtn type="submit" variant="primary" :disabled="saving" data-cy="library-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
-          <UiBtn type="button" @click="closeForm">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-        </footer>
+
+        <div v-if="!isPrincipal" class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-[12.5px] text-ink-muted">{{ t(`Patients whose language is ${languageName(formLang)} see it like this.`, `Así lo ven los pacientes que tienen el ${languageName(formLang)} como idioma.`) }}</p>
+          <button type="button" class="text-[12.5px] text-brand-text disabled:opacity-60" :disabled="translating" data-cy="library-translate" @click="translateDraft">
+            {{ translating ? t('Translating…', 'Traduciendo…') : t(`Translate from ${languageName(form.language)}`, `Traducir desde ${languageName(form.language)}`) }}
+          </button>
+        </div>
+
+        <label class="block text-[12.5px] font-normal text-ink-700">
+          {{ t('Name', 'Nombre') }}
+          <input :key="`name-${formLang}`" ref="nameInput" v-model="draft.name" type="text" data-autofocus :class="[inputClass, 'mt-1']" data-cy="library-name" />
+        </label>
+        <label class="block text-[12.5px] font-normal text-ink-700">
+          {{ t('How to do it', 'Cómo hacerlo') }}
+          <textarea v-model="draft.instructions" rows="6" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" data-cy="library-instructions" />
+        </label>
+
+        <fieldset v-if="!isPrincipal" class="flex flex-col gap-1.5" data-cy="library-video-choice">
+          <legend class="mb-1 text-[12.5px] text-ink-700">{{ t('Video', 'Vídeo') }}</legend>
+          <label class="flex items-center gap-2 text-[13.5px] text-ink-900">
+            <input v-model="draft.ownMedia" type="radio" :value="false" class="accent-brand" data-cy="library-video-same" />
+            {{ t(`The same as in ${languageName(form.language)}`, `El mismo que en ${languageName(form.language)}`) }}
+          </label>
+          <label class="flex items-center gap-2 text-[13.5px] text-ink-900">
+            <input v-model="draft.ownMedia" type="radio" :value="true" class="accent-brand" data-cy="library-video-own" />
+            {{ t('One of its own in this language', 'Uno propio en este idioma') }}
+          </label>
+        </fieldset>
+
+        <template v-if="isPrincipal || draft.ownMedia">
+          <label class="block text-[12.5px] font-normal text-ink-700">
+            {{ t('Video link, e.g. YouTube (optional)', 'Enlace a un vídeo, p. ej. de YouTube (opcional)') }}
+            <input v-model="draft.media_url" type="text" inputmode="url" autocapitalize="off" placeholder="https://youtu.be/…" :class="[inputClass, 'mt-1']" data-cy="library-link" />
+            <span v-if="draft.media_url.trim()" class="mt-1 block font-normal text-ink-muted" data-cy="library-link-note">{{
+              videoEmbedUrl(draft.media_url) ? t('Patients watch it inside the app and the portal.', 'Los pacientes lo verán dentro de la app y el portal.') : t('Only YouTube and Vimeo play inside the app; other links open separately.', 'Solo YouTube y Vimeo se ven dentro de la app; otros enlaces se abren aparte.')
+            }}</span>
+          </label>
+          <ExercisesMediaField v-if="store.accountId" :key="`media-${formLang}`" v-model="draft.media_path" :account-id="store.accountId" @uploading="uploading = $event" />
+        </template>
+        <p v-if="isPrincipal && editingCatalog && !draft.media_path" class="text-[12.5px] text-ink-muted">{{ t('From the QuiroFlow catalogue: its demonstration video plays for patients unless you upload your own.', 'Del catálogo de QuiroFlow: los pacientes ven su vídeo de demostración salvo que subas uno propio.') }}</p>
+        <button v-if="!isPrincipal" type="button" class="self-start text-[12.5px] text-ink-muted hover:text-danger-text" data-cy="library-remove-language" @click="removeLanguage(formLang)">
+          {{ t(`Remove ${languageName(formLang)}`, `Quitar ${languageName(formLang)}`) }}
+        </button>
+
+        <!-- What every language shares: what the library's filters read. -->
+        <div class="mt-2 flex flex-col gap-2 border-t border-line pt-3" data-cy="library-facets">
+          <p class="text-[12.5px] text-ink-muted">{{ t('The same in every language', 'Igual en todos los idiomas') }}</p>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="block text-[12.5px] font-normal text-ink-700">
+              {{ t('Zone', 'Zona') }}
+              <select v-model="form.region" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-region">
+                <option value="">—</option>
+                <option v-for="o in EXERCISE_REGION_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
+              </select>
+            </label>
+            <label class="block text-[12.5px] font-normal text-ink-700">
+              {{ t('Equipment', 'Material') }}
+              <select v-model="form.equipment" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-equipment">
+                <option value="">—</option>
+                <option v-for="o in EXERCISE_EQUIPMENT_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
+              </select>
+            </label>
+            <label class="block text-[12.5px] font-normal text-ink-700">
+              {{ t('Level', 'Nivel') }}
+              <select v-model="form.level" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-level">
+                <option value="">—</option>
+                <option v-for="o in EXERCISE_LEVEL_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <p v-if="editingRow && reachLabel(editingRow)" class="rounded-ctl bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-700" data-cy="library-form-reach">{{ reachLabel(editingRow) }}</p>
+        <p v-if="formError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
       </form>
-    </div>
+      <template #footer>
+        <UiBtn :disabled="saving" @click="closeForm">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+        <UiBtn type="submit" :form="formId" variant="primary" :loading="saving" :disabled="uploading" data-cy="library-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
+      </template>
+    </UiSheet>
   </div>
 </template>

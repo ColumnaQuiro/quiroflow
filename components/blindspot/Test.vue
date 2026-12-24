@@ -490,7 +490,8 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
     </div>
 
     <!-- 2 and 3. Each eye, at full screen. Fixed colours, not the theme's: in
-    dark mode the theme's ink is near white, and the dot vanished on this grey. -->
+    dark mode the theme's ink is near white, and the dot vanished on this grey.
+    ui-primitives-ok: the test itself, the whole screen -->
     <div
       v-if="allowed && (step === 'eye' || step === 'running')"
       class="fixed inset-0 z-[60] select-none bg-[#EDEEF1] text-[#22252F]"

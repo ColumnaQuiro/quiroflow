@@ -77,7 +77,7 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="fixed inset-0 z-50 flex items-start justify-center bg-black/20 px-4 pt-[12vh]" @mousedown.self="open = false">
+    <div v-if="open" class="fixed inset-0 z-50 flex items-start justify-center bg-black/20 px-4 pt-[12vh]" @mousedown.self="open = false"> <!-- ui-primitives-ok: a command palette, a search box with its list -->
       <div class="w-full max-w-[600px] overflow-hidden rounded-card border border-line bg-surface shadow-popover" role="dialog" :aria-label="tr('Search the documentation', 'Buscar en la documentación')">
         <div class="flex items-center gap-2.5 border-b border-line-divider px-4">
           <svg viewBox="0 0 20 20" class="h-4 w-4 shrink-0 text-ink-faint" fill="none" stroke="currentColor" stroke-width="1.7">

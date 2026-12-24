@@ -2637,6 +2637,7 @@
   "Couldn't check for unpaid charges or forms not returned.": "Unbezahlte Belastungen oder nicht zurückgegebene Formulare konnten nicht geprüft werden.",
   "Couldn't check that the time is still free. Try again.": "Es konnte nicht geprüft werden, ob die Zeit noch frei ist. Versuchen Sie es erneut.",
   "Couldn't check the other dates. Try again.": "Die anderen Termine konnten nicht geprüft werden. Versuchen Sie es erneut.",
+  "Couldn't check whether they are already a patient. Try again.": "Es konnte nicht geprüft werden, ob die Person bereits Patient ist. Versuchen Sie es erneut.",
   "Couldn't check you in. Tell the front desk you're here.": "Check-in nicht möglich. Sagen Sie am Empfang Bescheid, dass Sie da sind.",
   "Couldn't convert the lead.": "Der Lead konnte nicht umgewandelt werden.",
   "Couldn't create the label.": "Label konnte nicht erstellt werden.",

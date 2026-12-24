@@ -297,7 +297,7 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
             <div v-for="m in methods" :key="m.id" data-cy="method-row" :class="row">
               <form v-if="renamingId === m.id" class="flex min-w-0 flex-1 items-center gap-1.5" @submit.prevent="saveRename(m)">
                 <input v-model="renameValue" data-cy="method-rename-input" type="text" maxlength="40" :aria-label="t('Method name', 'Nombre del método')" :class="[inputClass, 'w-full max-w-[280px]']" @keydown.esc="renamingId = null" />
-                <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="method-rename-save" />
+                <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="method-rename-save" />
                 <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" @click="renamingId = null" />
               </form>
               <template v-else>

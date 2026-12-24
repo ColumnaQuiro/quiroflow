@@ -81,7 +81,7 @@ const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-
     </template>
     <span v-if="total" class="text-[13px] text-ink-500" data-cy="package-option-total">= {{ t(`${total} in all`, `${total} en total`) }}</span>
     <span class="ml-auto flex">
-      <UiIconBtn icon="check" size="md" :label="t('Save option', 'Guardar opción')" data-cy="package-option-save" :title="t('Save', 'Guardar')" />
+      <UiIconBtn type="submit" icon="check" size="md" :label="t('Save option', 'Guardar opción')" data-cy="package-option-save" :title="t('Save', 'Guardar')" />
       <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="package-option-cancel" @click="emit('cancel')" />
     </span>
     <button type="button" class="w-full text-left text-[13px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900" data-cy="package-option-uneven" @click="toggleUneven">

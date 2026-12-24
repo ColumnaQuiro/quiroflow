@@ -10,7 +10,7 @@ describe('Age from the date of birth', () => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Alba', lastName: 'Edad' }).then((patient) => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}`)
-        cy.contains('button', 'Edit all details').click()
+        cy.get('button[aria-label="Edit all details"]').click()
 
         cy.get('[data-cy=patient-details] input[type=date]').type(bornYearsAgo(15), { scrollBehavior: 'center' })
         cy.get('[data-cy=patient-age]').should('have.text', '15 years old')
@@ -34,7 +34,7 @@ describe('Age from the date of birth', () => {
         cy.task('db:updateRows', { table: 'patients', values: { is_minor: true, date_of_birth: bornYearsAgo(19) }, match: { id: patient.id } })
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}`)
-        cy.contains('button', 'Edit all details').click()
+        cy.get('button[aria-label="Edit all details"]').click()
         cy.get('[data-cy=patient-age-adult-hint]').should('contain', 'no longer under age')
       })
     })

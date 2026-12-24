@@ -338,7 +338,7 @@ const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-
                     :class="[inputClass, 'mr-1 min-w-0 flex-1', renameError ? '!border-danger-text' : '']"
                     @keydown.esc="cancelRename"
                   />
-                  <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="reason-rename-save" />
+                  <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="reason-rename-save" />
                   <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="reason-rename-cancel" @click="cancelRename" />
                 </form>
                 <p v-if="renamingId === r.id && renameError" class="mt-1 text-[12.5px] font-normal text-danger-text" data-cy="reason-rename-error">{{ renameError }}</p>

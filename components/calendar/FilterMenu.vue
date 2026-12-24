@@ -69,16 +69,21 @@ function pick(key: StageFilter | null) {
         @keydown.enter.stop.prevent="pick(null)"
       ><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></span>
     </button>
-    <UiIconBtn
+    <!-- ui-primitives-ok: the toolbar's 32px row; 36 pushes the view switch along -->
+    <button
       v-else
-      icon="filter"
-      size="md"
-      :label="t('Filter visits', 'Filtrar citas')"
+      type="button"
+      class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle touch:h-11 touch:w-11"
+      :class="open ? 'bg-surface-subtle' : ''"
+      :title="t('Filter visits', 'Filtrar citas')"
+      :aria-label="t('Filter visits', 'Filtrar citas')"
       :aria-expanded="open"
       aria-haspopup="menu"
       data-cy="day-filter-menu"
       @click="open = !open"
-    />
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
+    </button>
 
     <div
       v-if="open"

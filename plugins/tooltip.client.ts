@@ -115,7 +115,10 @@ export default defineNuxtPlugin((nuxtApp) => {
     clearInterval(gone)
     if (anchor) restore(anchor)
     anchor = null
-    if (box) box.dataset.open = 'false'
+    if (!box) return
+    box.dataset.open = 'false'
+    // Its words go too: "Delete SUMMER" stayed in the page after SUMMER had.
+    box.textContent = ''
   }
 
   function target(e: Event): HTMLElement | null {

@@ -190,7 +190,7 @@ const rowClass = 'relative flex min-h-[52px] items-center gap-3 border-t border-
                 @keydown.esc="addingNew = false"
               />
               <span class="flex">
-                <UiIconBtn icon="check" size="md" :label="t('Add reason', 'Añadir motivo')" data-cy="stop-reason-new-save" :disabled="adding || !newReason.trim()" />
+                <UiIconBtn type="submit" icon="check" size="md" :label="t('Add reason', 'Añadir motivo')" data-cy="stop-reason-new-save" :disabled="adding || !newReason.trim()" />
                 <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="stop-reason-new-cancel" @click="addingNew = false" />
               </span>
               <p v-if="reasonError" class="w-full pl-10 text-[12.5px] text-danger-text">{{ reasonError }}</p>
@@ -225,7 +225,7 @@ const rowClass = 'relative flex min-h-[52px] items-center gap-3 border-t border-
                 </button>
                 <form v-if="renamingId === r.id" class="flex min-w-0 flex-1 items-center gap-1" @submit.prevent="saveRename(r)">
                   <input v-model="renameValue" data-cy="stop-reason-rename" type="text" maxlength="60" :aria-label="t('Reason', 'Motivo')" :class="[inputClass, 'mr-1 flex-1']" @keydown.esc="renamingId = null" />
-                  <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="stop-reason-rename-save" />
+                  <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="stop-reason-rename-save" />
                   <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="stop-reason-rename-cancel" @click="renamingId = null" />
                 </form>
                 <template v-else>

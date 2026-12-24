@@ -167,7 +167,7 @@ const inputClass = `${UI_CONTROL_CLASS} min-w-0 flex-1`
             <div v-for="r in g.rooms" :key="r.id" data-cy="room-row" class="flex min-h-[46px] items-center gap-2 border-b border-line-row py-1.5">
               <form v-if="renamingId === r.id" class="flex min-w-0 flex-1 items-center gap-1" @submit.prevent="saveRename(r)">
                 <input v-model="renameValue" data-cy="room-rename" type="text" :aria-label="t('Room name', 'Nombre de la sala')" :class="[inputClass, 'mr-1']" @keydown.esc="renamingId = null" />
-                <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="room-rename-save" />
+                <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="room-rename-save" />
                 <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="room-rename-cancel" @click="renamingId = null" />
               </form>
               <template v-else>
@@ -183,7 +183,7 @@ const inputClass = `${UI_CONTROL_CLASS} min-w-0 flex-1`
 
             <form v-if="addingFor === g.clinic.id" class="flex flex-wrap items-center gap-1 border-b border-line-row py-1.5" @submit.prevent="addRoom">
               <input v-model="newName" data-cy="room-new-name" type="text" required :placeholder="t('E.g. Sala 2', 'Ej. Sala 2')" :aria-label="t('New room name', 'Nombre de la nueva sala')" :class="[inputClass, 'mr-1']" @keydown.esc="addingFor = null" />
-              <UiIconBtn icon="check" size="md" :label="t('Add room', 'Añadir sala')" data-cy="room-new-save" :disabled="saving || !newName.trim()" />
+              <UiIconBtn type="submit" icon="check" size="md" :label="t('Add room', 'Añadir sala')" data-cy="room-new-save" :disabled="saving || !newName.trim()" />
               <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="room-new-cancel" @click="addingFor = null" />
               <p v-if="addError" class="w-full text-[12.5px] font-normal text-danger-text">{{ addError }}</p>
             </form>

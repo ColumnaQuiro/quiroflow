@@ -228,7 +228,7 @@ const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
                 </button>
                 <form v-if="renamingId === s.id" class="col-span-3 flex min-w-0 items-center gap-1" @submit.prevent="saveRename(s)">
                   <input v-model="renameValue" data-cy="source-rename" type="text" maxlength="80" :aria-label="t('Option name', 'Nombre de la opción')" :class="[inputClass, 'mr-1 flex-1']" @keydown.esc="renamingId = null" />
-                  <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="source-rename-save" />
+                  <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="source-rename-save" />
                   <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="source-rename-cancel" @click="renamingId = null" />
                 </form>
                 <template v-else>
@@ -262,7 +262,7 @@ const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
                 @keydown.esc="addingNew = false"
               />
               <span class="flex justify-end">
-                <UiIconBtn icon="check" size="md" :label="t('Add option', 'Añadir opción')" data-cy="source-new-save" :disabled="saving || !newName.trim()" />
+                <UiIconBtn type="submit" icon="check" size="md" :label="t('Add option', 'Añadir opción')" data-cy="source-new-save" :disabled="saving || !newName.trim()" />
                 <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="source-new-cancel" @click="addingNew = false" />
               </span>
               <p v-if="addError" class="col-span-full pt-1 text-[12.5px] text-danger-text" data-cy="source-new-error">{{ addError }}</p>

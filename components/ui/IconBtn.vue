@@ -23,6 +23,9 @@
 // it is open. `loading` turns the icon into the spinner and disables it. `to`
 // makes it a link, inside the site or out, so an "open" beside an "edit" is
 // the same size as it.
+//
+// It is `type="button"`, like UiBtn: the one that saves a form says
+// `type="submit"`, or pressing it does nothing.
 import { NuxtLink } from '#components'
 import type { RouteLocationRaw } from 'vue-router'
 

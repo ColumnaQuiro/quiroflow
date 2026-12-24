@@ -215,7 +215,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
               <input v-model="newPrice" data-cy="service-new-price" type="text" inputmode="decimal" placeholder="40,00" :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))" :class="[inputClass, 'text-right']" @keydown.esc="addingNew = false" />
               <span class="max-sm:hidden" />
               <span class="flex justify-end">
-                <UiIconBtn icon="check" size="md" :label="t('Add service', 'Añadir servicio')" data-cy="service-new-save" :disabled="adding || !newName.trim()" />
+                <UiIconBtn type="submit" icon="check" size="md" :label="t('Add service', 'Añadir servicio')" data-cy="service-new-save" :disabled="adding || !newName.trim()" />
                 <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="service-new-cancel" @click="addingNew = false" />
               </span>
               <p v-if="addError" class="col-span-full pt-1 text-[12.5px] text-danger-text">{{ addError }}</p>
@@ -231,7 +231,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
                 <input v-model="editPrice" data-cy="service-edit-price" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))" :class="[inputClass, 'text-right']" @keydown.esc="editingId = null" />
                 <span class="text-right text-[13.5px] text-ink-500 max-sm:hidden">{{ usesLabel(s.id) }}</span>
                 <span class="flex justify-end">
-                  <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="service-edit-save" />
+                  <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="service-edit-save" />
                   <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="service-edit-cancel" @click="editingId = null" />
                 </span>
                 <p v-if="editError" class="col-span-full pt-1 text-[12.5px] text-danger-text">{{ editError }}</p>

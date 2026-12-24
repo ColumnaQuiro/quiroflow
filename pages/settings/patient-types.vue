@@ -202,7 +202,7 @@ const colourName = (c: PatientTypeColor) =>
                   </span>
                 </span>
                 <span class="flex justify-end">
-                  <UiIconBtn icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="type-save" :disabled="saving || !editName.trim()" />
+                  <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="type-save" :disabled="saving || !editName.trim()" />
                   <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="type-cancel" @click="cancelEdit" />
                 </span>
                 <p v-if="editError" class="col-span-full pt-1 text-[12.5px] text-danger-text" data-cy="type-error">{{ editError }}</p>

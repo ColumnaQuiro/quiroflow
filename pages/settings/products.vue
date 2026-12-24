@@ -474,7 +474,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         <form v-if="adjustOpen" class="flex flex-wrap items-center gap-2 border-t border-line-row py-2" data-cy="adjust-form" @submit.prevent="adjust">
           <input v-model="adjustDelta" data-cy="adjust-delta" inputmode="numeric" placeholder="-2" :aria-label="t('Units (+/−)', 'Unidades (+/−)')" :class="[input, '!w-20 text-right']" @keydown.esc="adjustOpen = false" />
           <input v-model="adjustReason" data-cy="adjust-reason" :placeholder="t('Expired, broken, counted…', 'Caducado, roto, recuento…')" :aria-label="t('Reason', 'Motivo')" :class="[input, 'flex-1']" @keydown.esc="adjustOpen = false" />
-          <UiIconBtn icon="check" size="md" :label="t('Adjust stock', 'Ajustar stock')" data-cy="adjust-save" :disabled="stockBusy" />
+          <UiIconBtn type="submit" icon="check" size="md" :label="t('Adjust stock', 'Ajustar stock')" data-cy="adjust-save" :disabled="stockBusy" />
           <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" @click="adjustOpen = false" />
         </form>
 
@@ -483,7 +483,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
           <input v-model="receiveUnits" data-cy="receive-units" inputmode="numeric" :placeholder="t('Units', 'Unidades')" :aria-label="t('Units', 'Unidades')" :class="[input, '!w-24 text-right']" @keydown.esc="receiveOpen = false" />
           <input v-model="receiveCost" data-cy="receive-cost" inputmode="decimal" :placeholder="withCurrencySymbol(t('Cost € (optional)', 'Coste € (opcional)'))" :aria-label="withCurrencySymbol(t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)'))" :class="[input, '!w-36 text-right']" @keydown.esc="receiveOpen = false" />
           <input v-model="receiveSupplier" data-cy="receive-supplier" :placeholder="t('Supplier (optional)', 'Proveedor (opcional)')" :aria-label="t('Supplier (optional)', 'Proveedor (opcional)')" :class="[input, 'min-w-[140px] flex-1']" @keydown.esc="receiveOpen = false" />
-          <UiIconBtn icon="check" size="md" :label="t('Add to stock', 'Sumar al stock')" data-cy="receive-save" :disabled="stockBusy" />
+          <UiIconBtn type="submit" icon="check" size="md" :label="t('Add to stock', 'Sumar al stock')" data-cy="receive-save" :disabled="stockBusy" />
           <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" @click="receiveOpen = false" />
         </form>
         <p v-if="stockError" role="alert" class="pt-1 text-[13px] text-danger-text" data-cy="stock-error">{{ stockError }}</p>

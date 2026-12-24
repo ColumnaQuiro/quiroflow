@@ -68,11 +68,11 @@ describe('Exercise library', () => {
       cy.get('[data-cy="library-form-reach"]').should('contain', '1 patient is doing it now')
       cy.get('[data-cy="library-name"]').should('have.focus')
       // A click beside an untouched panel closes it; once typed in, it stays.
-      cy.get('[data-cy="library-form-backdrop"]').click('left')
+      cy.get('[data-cy="library-form"]').parent().click(10, 200)
       cy.get('[data-cy="library-form"]').should('not.exist')
       cy.contains('[data-cy="library-row"]', 'Puente de glúteo').find('[data-cy="library-edit"]').click()
       cy.get('[data-cy="library-instructions"]').type('Sube la cadera y aguanta 3 segundos.')
-      cy.get('[data-cy="library-form-backdrop"]').click('left')
+      cy.get('[data-cy="library-form"]').parent().click(10, 200)
       cy.get('[data-cy="library-form"]').should('exist')
       cy.get('[data-cy="library-save"]').click()
       cy.contains('[data-cy="library-row"]', 'Puente de glúteo').should('contain', 'Sube la cadera')

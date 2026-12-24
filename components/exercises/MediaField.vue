@@ -8,16 +8,29 @@ import { exerciseMediaKind } from '../../composables/useExerciseMedia'
 // with the exercise, and is the one that removes an upload it then discards
 // (see useExerciseMedia.remove).
 const props = defineProps<{ accountId: string; modelValue: string | null }>()
-const emit = defineEmits<{ 'update:modelValue': [string | null] }>()
+/** `uploading`: the form it sits in waits, or it would be saved without the video. */
+const emit = defineEmits<{ 'update:modelValue': [string | null]; uploading: [boolean] }>()
 
 const t = useT()
 const media = useExerciseMedia()
 const uploadProgress = media.uploadProgress
 const error = ref('')
 
+let gone = false
+onBeforeUnmount(() => {
+  gone = true
+  emit('uploading', false)
+})
 async function onFile(file: File) {
   error.value = ''
+  emit('uploading', true)
   const result = await media.upload(props.accountId, file)
+  if (gone) {
+    // The form was closed, or moved to another language, meanwhile.
+    if ('path' in result) media.remove(result.path)
+    return
+  }
+  emit('uploading', false)
   if ('error' in result) {
     error.value = result.error
     return

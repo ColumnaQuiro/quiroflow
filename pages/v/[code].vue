@@ -112,7 +112,7 @@ const who = computed(() => visit.value?.practitionerName?.split(' ')[0] || 'tu p
 </script>
 
 <template>
-  <div v-if="phase === 'in_call' && call" class="fixed inset-0 bg-[#18181b]">
+  <div v-if="phase === 'in_call' && call" class="fixed inset-0 bg-[#18181b]"> <!-- ui-primitives-ok: the video call, the whole screen -->
     <VideoCallFrame :url="call.url" :token="call.token" lang="es" @left="left" @error="error = 'Se ha cortado la llamada. Vuelve a entrar desde el enlace.'" />
   </div>
 

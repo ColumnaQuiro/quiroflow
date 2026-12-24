@@ -2597,7 +2597,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       <!-- Beside the thread on a wide screen: who this is, without leaving
       the Inbox -- the patient's next visit, balance and recall, or, for a
       number no patient has, a way to attach it to one. -->
-      <div v-if="panelOpen" class="fixed inset-0 z-30 bg-scrim/40 xl:hidden" data-cy="panel-backdrop" @click="panelOpen = false" />
+      <div v-if="panelOpen" class="fixed inset-0 z-30 bg-scrim/40 xl:hidden" data-cy="panel-backdrop" @click="panelOpen = false" /> <!-- ui-primitives-ok: a column of the Inbox from xl, over the thread below it -->
       <InboxPatientPanel
         v-if="selected?.patientId && !selectedLead"
         :key="selected.patientId"
@@ -2647,7 +2647,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       <p class="rounded-card bg-ink-900 px-4 py-2 text-[13.5px] font-normal text-surface shadow-popover">{{ snoozeNotice }}</p>
     </div>
 
-    <div v-if="lightboxUrl" ref="lightboxPanel" role="dialog" aria-modal="true" :aria-label="t('Image', 'Imagen')" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-6" @click="lightboxUrl = null">
+    <div v-if="lightboxUrl" ref="lightboxPanel" role="dialog" aria-modal="true" :aria-label="t('Image', 'Imagen')" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-6" @click="lightboxUrl = null"> <!-- ui-primitives-ok: a photo, the whole screen -->
       <img :src="lightboxUrl" :alt="t('Image sent in the conversation', 'Imagen enviada en la conversación')" class="max-h-full max-w-full rounded-ctl object-contain" @click.stop />
       <div class="absolute right-4 top-4 flex gap-2">
         <a :href="lightboxUrl" download target="_blank" class="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20" :aria-label="t('Download image', 'Descargar imagen')" :title="t('Download image', 'Descargar imagen')" @click.stop>

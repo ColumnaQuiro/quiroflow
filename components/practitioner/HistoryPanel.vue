@@ -77,6 +77,7 @@ const searchId = useId()
 </script>
 
 <template>
+  <!-- ui-primitives-ok: from lg it sits beside the note, over the column that opened it -->
   <div
     role="dialog"
     :aria-label="t('Full history', 'Historial completo')"

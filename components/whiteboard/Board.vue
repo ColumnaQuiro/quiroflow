@@ -422,10 +422,8 @@ function pickColor(value: string) {
 // --- lifecycle and export ---------------------------------------------------
 
 let observer: ResizeObserver | null = null
-let previousOverflow = ''
+useOverlayScrollLock()
 onMounted(() => {
-  previousOverflow = document.body.style.overflow
-  document.body.style.overflow = 'hidden'
   observer = new ResizeObserver(resize)
   if (host.value) observer.observe(host.value)
   resize()
@@ -434,7 +432,6 @@ onMounted(() => {
   canvas.value?.addEventListener('wheel', onWheel, { passive: false })
 })
 onBeforeUnmount(() => {
-  document.body.style.overflow = previousOverflow
   observer?.disconnect()
   canvas.value?.removeEventListener('wheel', onWheel)
   if (frame) cancelAnimationFrame(frame)
@@ -468,6 +465,9 @@ function close() {
   if (hasInk.value) confirmingClose.value = true
   else emit('close')
 }
+// Escape asks as the cross does; in the text box it only drops the text.
+const root = ref<HTMLElement | null>(null)
+useFocusTrap(root, close)
 function done() {
   commitText()
   emit('done')
@@ -484,7 +484,8 @@ const tools: { key: Tool; label: [string, string]; path: string }[] = [
 
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 z-[70] flex flex-col bg-surface pt-[env(safe-area-inset-top)]" role="dialog" aria-modal="true" :aria-label="title" data-cy="whiteboard">
+    <!-- ui-primitives-ok: the drawing board, the whole screen -->
+    <div ref="root" class="fixed inset-0 z-50 flex flex-col bg-surface pt-[env(safe-area-inset-top)]" role="dialog" aria-modal="true" :aria-label="title" data-cy="whiteboard">
       <div class="flex h-14 shrink-0 items-center gap-1 border-b border-line px-2 sm:h-16 sm:gap-2 sm:px-4">
         <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle" :aria-label="t('Close', 'Cerrar')" data-cy="whiteboard-close" @click="close">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -581,15 +582,16 @@ const tools: { key: Tool; label: [string, string]; path: string }[] = [
       </div>
     </div>
 
-    <div v-if="confirmingClose" v-backdrop-close="() => { confirmingClose = false }" class="fixed inset-0 z-[80] flex items-end justify-center bg-scrim/40 p-4 sm:items-center">
-      <div role="alertdialog" aria-modal="true" :aria-label="t('Discard this drawing?', '¿Descartar este dibujo?')" class="w-full max-w-[420px] rounded-card border border-line bg-surface p-6 shadow-popover">
-        <h2 class="text-[18px] font-semibold text-ink-900">{{ t('Discard this drawing?', '¿Descartar este dibujo?') }}</h2>
-        <p class="mt-2 text-[14px] text-ink-700">{{ t('It has not been saved anywhere.', 'No se ha guardado en ningún sitio.') }}</p>
-        <div class="mt-5 flex justify-end gap-2">
-          <UiBtn size="lg" variant="ghost" @click="confirmingClose = false">{{ t('Keep drawing', 'Seguir dibujando') }}</UiBtn>
-          <UiBtn size="lg" variant="secondary" class="!border-danger-text !text-danger-text" data-cy="whiteboard-discard" @click="confirmingClose = false; emit('close')">{{ t('Discard', 'Descartar') }}</UiBtn>
-        </div>
-      </div>
-    </div>
+    <UiConfirmDialog
+      v-if="confirmingClose"
+      tone="danger"
+      :title="t('Discard this drawing?', '¿Descartar este dibujo?')"
+      :confirm-label="t('Discard', 'Descartar')"
+      :cancel-label="t('Keep drawing', 'Seguir dibujando')"
+      @cancel="confirmingClose = false"
+      @confirm="confirmingClose = false; emit('close')"
+    >
+      <p class="text-[14px] text-ink-700">{{ t('It has not been saved anywhere.', 'No se ha guardado en ningún sitio.') }}</p>
+    </UiConfirmDialog>
   </Teleport>
 </template>

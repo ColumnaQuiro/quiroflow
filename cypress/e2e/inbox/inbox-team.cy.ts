@@ -177,6 +177,37 @@ describe('Inbox, as a team', () => {
     })
   })
 
+  // Without the answer, signing up went ahead and made a second record of
+  // someone whose number was already on one.
+  it('does not sign a number up when it could not check whose it is', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:createWhatsappMessage', { accountId: account.accountId, phoneNumber: '+34611222666', direction: 'inbound', bodyPreview: 'Hola' })
+      let down = true
+      cy.intercept('GET', /patient_contact_numbers\?.*number=ilike/, (req) => {
+        if (down) req.reply({ statusCode: 500, body: { message: 'down' } })
+        else req.continue()
+      })
+      cy.login(account.email, account.password)
+      openInbox()
+      row('+34611222666').click()
+      cy.get('[data-cy=thread-signup]').click()
+      cy.get('[data-cy=inbox-signup-first]').clear().type('Greta')
+      cy.get('[data-cy=inbox-signup-submit]').click()
+      cy.get('[data-cy=inbox-signup-error]')
+        .should('contain.text', 'already a patient')
+        .then(() => {
+          down = false
+        })
+      cy.task<unknown[]>('db:selectRows', { table: 'patients', columns: 'id', match: { account_id: account.accountId, first_name: 'Greta' } }).should('have.length', 0)
+
+      // A click outside keeps what was typed, and trying again works.
+      cy.get('[data-cy=inbox-signup]').parent().click(10, 10)
+      cy.get('[data-cy=inbox-signup-first]').should('have.value', 'Greta')
+      cy.get('[data-cy=inbox-signup-submit]').click()
+      cy.get('[data-cy=thread-name]').should('have.text', 'Greta')
+    })
+  })
+
   it('names the channel a thread is on, Instagram included', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:createWhatsappMessage', { accountId: account.accountId, direction: 'inbound', bodyPreview: 'Hola desde Instagram', channel: 'instagram', externalContactId: '17841400000000001' })

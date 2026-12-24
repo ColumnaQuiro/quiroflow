@@ -25,6 +25,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { getAccountSecret, setAccountSecret } from '~/server/utils/accountSecrets'
+import { assertPublicUrl } from '~/server/utils/httpOutbox'
 import {
   parseQuirocitasBonoTypes,
   parseQuirocitasCajaMonth,
@@ -93,6 +94,8 @@ export class QuirocitasClient {
 
   private async raw(path: string, init: { form?: [string, string][] | Record<string, string>; binary?: boolean } = {}, attempt = 1): Promise<{ status: number; location: string | null; body: Buffer | string | null; contentType: string | null }> {
     try {
+      // Quirocitas runs on each clinic's own domain, so it is the address that is checked.
+      await assertPublicUrl(this.url(path))
       const res = await fetch(this.url(path), {
         method: init.form ? 'POST' : 'GET',
         body: init.form ? new URLSearchParams(init.form as Record<string, string>) : undefined,

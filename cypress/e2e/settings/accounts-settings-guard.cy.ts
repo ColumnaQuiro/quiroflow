@@ -54,6 +54,18 @@ describe('Account settings need the permission of their page', () => {
     })
   })
 
+  it('makes a member only through an invitation, not a direct insert', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ changed: number; error: string | null }>('db:settingsWriteAsStaff', {
+        email: account.email,
+        password: account.password,
+        table: 'team_members',
+        op: 'insert',
+        values: { account_id: account.accountId, full_name: 'Sin Invitación', role: 'practitioner' },
+      }).its('error').should('match', /row-level security/)
+    })
+  })
+
   it('keeps the PracticeHub key out of every staff member’s reach', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)

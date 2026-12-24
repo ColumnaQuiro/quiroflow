@@ -178,6 +178,13 @@ services:
       GOTRUE_JWT_ISSUER: ${SUPABASE_PUBLIC_URL:-https://${API_HOST:-api.quiroflow.com}}/auth/v1
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM: ${AUTH_MAILER_AUTOCONFIRM:-false}
+      # Hosted Supabase set these; GoTrue on its own does not. Without the
+      # header it applies no per-visitor limit. Caddy writes X-Qf-Limit-Key
+      # itself, over anything the visitor sent. The app opens email links by
+      # token_hash, so nobody types the longer code.
+      GOTRUE_RATE_LIMIT_HEADER: X-Qf-Limit-Key
+      GOTRUE_MAILER_OTP_LENGTH: 10
+      GOTRUE_MAILER_OTP_EXP: 3600
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
       GOTRUE_PASSWORD_MIN_LENGTH: 6
@@ -347,6 +354,7 @@ services:
       # connects to.
       CADDY_SITES: ${CADDY_SITES:-${ORIGIN_HOST:?}}
       API_HOST: ${API_HOST:-api.quiroflow.com}
+      VIEWER_HOSTS: ${VIEWER_HOSTS:-(?i)^([a-z0-9-]+[.])*quiroflow[.]com$$}
       HTTP_PORT: ${HTTP_PORT:-80}
       HTTPS_PORT: ${HTTPS_PORT:-443}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-0.0.0.0/0 ::/0}

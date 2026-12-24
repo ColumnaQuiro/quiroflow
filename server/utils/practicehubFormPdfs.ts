@@ -31,6 +31,7 @@
 // is all it needs, the same reasoning as quirocitas_ledger_cursor.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { compressPatientFile } from '~/server/utils/compressPatientFile'
+import { startOwnEndpoint } from '~/server/utils/httpOutbox'
 import { practiceHubWebJobStalled } from '~/server/utils/practicehubWebChain'
 import type { Database } from '~/types/database.types'
 import { getAccountSecret, setAccountSecret } from '~/server/utils/accountSecrets'
@@ -249,12 +250,7 @@ export async function runFormsJobSlice(admin: Admin, accountId: string, now = Da
  * to be sent and then let go.
  */
 export async function kickFormsJob(origin: string, accountId: string, cronSecret: string): Promise<void> {
-  await fetch(`${origin}/api/import/practicehub-forms-run`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-cron-secret': cronSecret },
-    body: JSON.stringify({ accountId }),
-    signal: AbortSignal.timeout(1_000),
-  }).catch(() => {})
+  await startOwnEndpoint(origin, '/api/import/practicehub-forms-run', cronSecret, { body: { accountId }, timeoutMs: 1_000 })
 }
 
 /** Accounts whose job says running but has stopped being called: a chain Netlify cut (server/utils/practicehubWebChain.ts). */

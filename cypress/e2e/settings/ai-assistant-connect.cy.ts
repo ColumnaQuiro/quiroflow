@@ -79,6 +79,9 @@ describe('Connecting an AI assistant', () => {
               values: { name: 'Cambiado por el asistente' },
             }).should('eq', 403)
 
+            // Nor is it a sign-in to the app's own routes.
+            cy.request({ url: '/api/import/practicehub-connection', headers: { Authorization: `Bearer ${token}` }, failOnStatusCode: false }).its('status').should('eq', 401)
+
             // Account settings lists it, and Disconnect ends it at once.
             cy.visit('/account?tab=assistants')
             cy.get('[data-cy=account-ai-assistant]').should('have.length', 1).and('contain', 'Cypress assistant').and('contain', 'Connected')

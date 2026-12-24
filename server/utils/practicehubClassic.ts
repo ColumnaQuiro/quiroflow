@@ -1,3 +1,5 @@
+import { assertPracticeHubAddress } from '~/server/utils/practicehubAddress'
+
 // One GET against PracticeHub's Classic API, with its refusals put into
 // words a clinic can act on.
 //
@@ -16,6 +18,7 @@ export async function practiceHubClassicGet<T>(
   // request PracticeHub never answers must not use up the whole slice.
   options: { timeoutMs?: number } = {},
 ): Promise<T> {
+  assertPracticeHubAddress(conn.baseUrl)
   const url = new URL(`${conn.baseUrl.replace(/\/$/, '')}/api${path}`)
   for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value)
   try {

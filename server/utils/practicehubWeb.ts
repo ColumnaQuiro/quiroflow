@@ -25,6 +25,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { getAccountSecret, setAccountSecret } from '~/server/utils/accountSecrets'
+import { assertPracticeHubAddress } from '~/server/utils/practicehubAddress'
 import {
   looksLikePdf,
   parsePracticeHubFormSubmissions,
@@ -73,6 +74,7 @@ export class PracticeHubWebClient {
   }
 
   private async raw(path: string, form?: Record<string, string>, attempt = 1): Promise<{ status: number; redirected: boolean; bytes: Buffer }> {
+    assertPracticeHubAddress(this.login.baseUrl)
     const url = `${this.login.baseUrl.replace(/\/$/, '')}${path}`
     try {
       const res = await fetch(url, {

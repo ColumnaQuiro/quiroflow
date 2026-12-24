@@ -11,6 +11,7 @@ import { isFormButton } from '~/utils/whatsappTemplateDraft'
 import { metaSendErrorMessage } from '~/utils/whatsappTemplateSend'
 import { fillSessionText, inServiceWindow, sessionMessageOf, type SessionMessage } from '~/utils/whatsappSessionMessage'
 import { sendWhatsAppMediaLink, sendWhatsAppText } from '~/server/utils/whatsappSend'
+import { postToPublicUrl } from '~/server/utils/httpOutbox'
 import { templateForm } from '~/server/utils/whatsappTemplateForms'
 import { fillTemplateComponents, templateSendValues } from '~/server/utils/whatsappTemplateFill'
 import { sendableEmailAddress } from '~/utils/emailAddress'
@@ -1720,12 +1721,13 @@ async function runWebhookAction(config: Record<string, any>, body: TriggerBody, 
   // what a sequence needs to know, to retry it and then say so. A rule that
   // runs straight through still carries on past it -- runForRecipient catches
   // per action.
+  let status: number
   try {
-    await $fetch(url, { method: 'POST', headers, body: payload, timeout: 10_000 })
+    ;({ status } = await postToPublicUrl(url, { headers, body: JSON.stringify(payload), timeoutMs: 10_000 }))
   } catch (e: any) {
-    const status = e?.response?.status ?? e?.statusCode
-    throw new Error(`The webhook did not accept the call${status ? ` (HTTP ${status})` : ''}: ${e?.message ?? 'unknown error'}`, { cause: e })
+    throw new Error(`The webhook did not accept the call: ${e?.message ?? 'unknown error'}`, { cause: e })
   }
+  if (status < 200 || status >= 300) throw new Error(`The webhook did not accept the call (HTTP ${status})`)
   return 'sent'
 }
 

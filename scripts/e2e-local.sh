@@ -40,6 +40,8 @@ STATUS_JSON=$(supabase status -o env) || { echo "'supabase status' failed" >&2; 
 export NUXT_PUBLIC_SUPABASE_URL=$(echo "$STATUS_JSON" | sed -n 's/^API_URL="\(.*\)"/\1/p')
 export NUXT_PUBLIC_SUPABASE_KEY=$(echo "$STATUS_JSON" | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')
 export NUXT_SUPABASE_SECRET_KEY=$(echo "$STATUS_JSON" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"/\1/p')
+# The specs' stand-ins for webhooks and PracticeHub listen on 127.0.0.1.
+export QUIROFLOW_E2E_LOOPBACK=1
 
 if [ -z "$NUXT_PUBLIC_SUPABASE_URL" ] || [ -z "$NUXT_PUBLIC_SUPABASE_KEY" ] || [ -z "$NUXT_SUPABASE_SECRET_KEY" ]; then
   echo "Failed to extract Supabase env vars from 'supabase status -o env'" >&2

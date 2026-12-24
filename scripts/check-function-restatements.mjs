@@ -50,6 +50,12 @@ const REQUIRED = {
     'insert into http_outbox',
     'public.pg_net_post(',
   ],
+  create_public_booking: [
+    // 20261224081500: when a lead is attached to an existing record.
+    'v_patient_is_new',
+    'lead_number_fits_patient(',
+  ],
+  leads_follow_appointments: ['lead_number_fits_patient('],
   dispatch_receptionist_reply: [
     // 20261217210650: through the outbox, pg_net only where it exists.
     'insert into public.http_outbox',

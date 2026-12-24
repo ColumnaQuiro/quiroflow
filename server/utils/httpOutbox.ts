@@ -1,7 +1,8 @@
+import { lookup as lookupWithCallback, type LookupOptions } from 'node:dns'
 import { lookup } from 'node:dns/promises'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
-import { isIP } from 'node:net'
+import { BlockList, isIP } from 'node:net'
 
 // The worker behind http_outbox (20261217210650_http_outbox_replaces_pg_net.sql):
 // the calls the database used to make itself through pg_net, which Amazon RDS
@@ -198,7 +199,7 @@ export async function withPokedHttpOutboxJob<T>(
 /** A POST and what came back: the seam the tests replace. */
 export type HttpOutboxPost = (
   url: string,
-  init: { headers: Record<string, string>; body: string; timeoutMs: number; hostHeader?: string },
+  init: { headers: Record<string, string>; body: string; timeoutMs: number; hostHeader?: string; publicOnly?: boolean },
 ) => Promise<{ status: number; text: string }>
 
 export async function deliverHttpOutboxJob(
@@ -233,7 +234,7 @@ export async function deliverHttpOutboxJob(
   }
 
   try {
-    const res = await post(url, { headers, body: job.body, timeoutMs, hostHeader })
+    const res = await post(url, { headers, body: job.body, timeoutMs, hostHeader, ...(job.kind === 'webhook' ? { publicOnly: true } : {}) })
     if (res.status >= 200 && res.status < 300) return { ok: true, status: res.status, error: null, retryable: false }
     return {
       ok: false,
@@ -253,7 +254,7 @@ export async function deliverHttpOutboxJob(
  * followed: one could point anywhere, inside our own network included, and
  * a webhook's signature was made for the URL it was sent to.
  */
-function postOnce(url: string, init: { headers: Record<string, string>; body: string; timeoutMs: number; hostHeader?: string }): Promise<{ status: number; text: string }> {
+function postOnce(url: string, init: { headers: Record<string, string>; body: string; timeoutMs: number; hostHeader?: string; publicOnly?: boolean }): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
     const target = new URL(url)
     const send = target.protocol === 'https:' ? httpsRequest : httpRequest
@@ -264,6 +265,7 @@ function postOnce(url: string, init: { headers: Record<string, string>; body: st
         ...(init.hostHeader ? { host: init.hostHeader } : {}),
         'content-length': Buffer.byteLength(init.body),
       },
+      ...(init.publicOnly ? { lookup: publicOnlyLookup } : {}),
       signal: AbortSignal.timeout(init.timeoutMs),
     }, (res) => {
       const chunks: Buffer[] = []
@@ -311,34 +313,82 @@ export async function refuseWebhookUrl(raw: string, resolve: (host: string) => P
     }
   }
   if (!addresses.length) return { error: `Could not resolve ${host}`, retryable: true }
-  const inside = addresses.find(isPrivateAddress)
+  const inside = addresses.find(refusedAddress)
   if (inside) return { error: `Not a public address: ${host} (${inside})`, retryable: false }
   return null
 }
 
 /** Loopback, private, link-local, carrier-grade NAT, multicast, unspecified -- anything not on the public internet. */
 export function isPrivateAddress(ip: string): boolean {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)
-  if (mapped) return isPrivateAddress(mapped[1]!)
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split('.').map(Number) as [number, number]
-    return a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 192 && b === 0) ||
-      (a === 198 && (b === 18 || b === 19))
-  }
-  if (isIP(ip) === 6) {
-    const v = ip.toLowerCase()
-    return v === '::' || v === '::1' || /^f[cd]/.test(v) || /^fe[89ab]/.test(v) || /^ff/.test(v)
-  }
+  const version = isIP(ip)
+  if (version === 4) return NOT_PUBLIC.check(ip, 'ipv4')
+  // An IPv4 address inside an IPv6 one, however it is written
+  // (::ffff:127.0.0.1 and ::ffff:7f00:1 are the same), is checked by
+  // BlockList against the IPv4 ranges.
+  if (version === 6) return NOT_PUBLIC.check(ip, 'ipv6')
   return true
+}
+
+const NOT_PUBLIC = new BlockList()
+for (const [net, prefix] of [
+  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
+  ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3],
+] as const) NOT_PUBLIC.addSubnet(net, prefix, 'ipv4')
+// Unspecified and loopback, NAT64, 6to4, unique local, link- and site-local, multicast.
+for (const [net, prefix] of [
+  ['::', 127], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['2002::', 16], ['fc00::', 7], ['fe80::', 9], ['ff00::', 8],
+] as const) NOT_PUBLIC.addSubnet(net, prefix, 'ipv6')
+
+/** CI's stand-ins for other people's servers listen on 127.0.0.1. Only the e2e job sets this; production never does. */
+export function e2eLoopbackAllowed(): boolean {
+  return process.env.QUIROFLOW_E2E_LOOPBACK === '1'
+}
+
+function refusedAddress(ip: string): boolean {
+  return isPrivateAddress(ip) && !(ip === '127.0.0.1' && e2eLoopbackAllowed())
 }
 
 async function resolveHost(host: string): Promise<string[]> {
   return (await lookup(host, { all: true, verbatim: true })).map((a) => a.address)
+}
+
+/** The connection's own lookup: the address checked is the address called, so a name cannot answer differently the second time. */
+function publicOnlyLookup(hostname: string, options: LookupOptions, callback: (err: NodeJS.ErrnoException | null, address: any, family?: number) => void) {
+  lookupWithCallback(hostname, options, (err: NodeJS.ErrnoException | null, address: string | { address: string }[], family?: number) => {
+    if (err) return callback(err, address, family)
+    const inside = (Array.isArray(address) ? address.map((a) => a.address) : [address]).find(refusedAddress)
+    if (inside) return callback(new Error(`Not a public address: ${hostname} (${inside})`), address, family)
+    callback(null, address, family)
+  })
+}
+
+/** One POST to an address a clinic typed in: public addresses only, redirects not followed. Throws when it is refused. */
+export async function postToPublicUrl(url: string, init: { headers: Record<string, string>; body: string; timeoutMs: number }): Promise<{ status: number; text: string }> {
+  await assertPublicUrl(url)
+  return postOnce(url, { ...init, publicOnly: true })
+}
+
+/** Throws when the URL is not http(s) on the public internet. */
+export async function assertPublicUrl(url: string): Promise<void> {
+  const refusal = await refuseWebhookUrl(url, resolveHost)
+  if (refusal) throw new Error(refusal.error)
+}
+
+/**
+ * Starts one of the app's own endpoints, with the cron secret, without
+ * waiting for its answer. Always this same server on its own port, whatever
+ * address the request came in under. The Host is kept, since links are built
+ * from it.
+ */
+export async function startOwnEndpoint(origin: string, path: string, cronSecret: string, opts: { body?: unknown; timeoutMs: number }): Promise<void> {
+  const asked = new URL(origin)
+  const base = import.meta.dev && asked.hostname === 'localhost' ? origin : `http://127.0.0.1:${process.env.NITRO_PORT || process.env.PORT || 3000}`
+  await postOnce(`${base}${path}`, {
+    headers: { 'content-type': 'application/json', 'x-cron-secret': cronSecret, 'x-forwarded-proto': asked.protocol.replace(/:$/, '') },
+    body: JSON.stringify(opts.body ?? {}),
+    timeoutMs: opts.timeoutMs,
+    hostHeader: asked.host,
+  }).catch(() => {})
 }
 
 /** The outbox's RPCs (20261217210650) over a service-role Supabase client. */

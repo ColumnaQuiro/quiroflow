@@ -183,5 +183,28 @@ describe('Online booking identity', () => {
         })
       })
     })
+
+    it('is marked booked, but joins an existing record only when its number is on it', () => {
+      cy.get('@acct').then((account: any) => {
+        cy.get('@anyType').then((type: any) => {
+          cy.get('@patient').then((patient: any) => {
+            const cases = [
+              { channel: 'webchat', phone: null, linked: false },
+              { channel: 'whatsapp', phone: '34699000999', linked: false },
+              { channel: 'whatsapp', phone: '34600111222', linked: true },
+            ]
+            cases.forEach(({ channel, phone, linked }) => {
+              cy.task<{ id: string }>('db:createLead', { accountId: account.accountId, fullName: 'Lucía Habitual', stage: 'new', channel, email: 'lucia.habitual@example.test', phone }).then((lead) => {
+                book(account, type.id, {}).its('error').should('eq', null)
+                cy.task<any>('db:leadById', { id: lead.id }).then((after) => {
+                  expect(after.stage, `${channel} ${phone}`).to.eq('booked')
+                  expect(after.patient_id, `${channel} ${phone}`).to.eq(linked ? patient.id : null)
+                })
+              })
+            })
+          })
+        })
+      })
+    })
   })
 })

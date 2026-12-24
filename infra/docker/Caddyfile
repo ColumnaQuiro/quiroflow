@@ -234,7 +234,7 @@
 	# Only our own names: the app builds links from this host.
 	@not_ours {
 		header X-Viewer-Host *
-		not vars_regexp viewer_host {$VIEWER_HOSTS}
+		not vars_regexp viewer_host {$VIEWER_HOSTS:(?i)^([a-z0-9-]+[.])*quiroflow[.]com$}
 	}
 	handle @not_ours {
 		respond 421

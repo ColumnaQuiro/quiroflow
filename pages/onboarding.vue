@@ -986,9 +986,7 @@ async function trySampleData() {
             <OnboardingTextInput id="colleague-name" v-model="newName" autocomplete="off" :placeholder="t('Name', 'Nombre')" :invalid="!!newError && !newName.trim()" />
             <OnboardingTextInput id="colleague-email" v-model="newEmail" type="email" autocomplete="off" :placeholder="t('Email (optional)', 'Correo (opcional)')" :invalid="!!newError && !!newName.trim()" />
             <!-- ui-primitives-ok: as tall as the two fields on its row -->
-            <button type="submit" class="h-11 rounded-ctl border border-line-control px-4 text-[14px] text-ink-900 hover:bg-surface-subtle lg:h-[38px]" data-test="colleague-add">
-              {{ t('Add', 'Añadir') }}
-            </button>
+            <button type="submit" class="h-11 rounded-ctl border border-line-control px-4 text-[14px] text-ink-900 hover:bg-surface-subtle lg:h-[38px]" data-test="colleague-add">{{ t('Add', 'Añadir') }}</button>
           </div>
           <p v-if="newError" role="alert" class="text-[12.5px] text-danger-text">{{ newError }}</p>
         </form>

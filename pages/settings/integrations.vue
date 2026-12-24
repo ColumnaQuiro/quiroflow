@@ -563,8 +563,7 @@ const groups = computed(() => GROUPS.value.map((g) => ({ ...g, rows: rows.value.
 const whatsappRow = computed(() => rows.value.find((r) => r.key === 'whatsapp'))
 const instagramRow = computed(() => rows.value.find((r) => r.key === 'instagram'))
 
-// The same action as a link: UiBtn is a <button>, so these copy its md size.
-const linkBtn = 'inline-flex h-9 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] text-ink-500 hover:border-line-controlHover touch:h-11'
+const linkBtn = 'inline-flex h-9 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] text-ink-500 hover:border-line-controlHover touch:h-11' // a link that looks like UiBtn md
 const hint = 'text-[13px] leading-snug text-ink-500'
 </script>
 

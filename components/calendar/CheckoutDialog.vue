@@ -1446,9 +1446,7 @@ watch(billingOpen, (isOpen) => {
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>
           {{ t('Note signed', 'Nota firmada') }} · <span class="tabular-nums">{{ formatTime(signedNoteAt) }}</span>
         </span>
-        <UiBtn v-if="citaPanel?.unconfirmed" size="sm" :disabled="citaPanel.busy" class="shrink-0" data-cy="mark-confirmed" @click="citaPanel.markConfirmed()">
-          {{ t('Mark as confirmed', 'Marcar como confirmada') }}
-        </UiBtn>
+        <UiBtn v-if="citaPanel?.unconfirmed" size="sm" :disabled="citaPanel.busy" class="shrink-0" data-cy="mark-confirmed" @click="citaPanel.markConfirmed()">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</UiBtn>
         <div v-if="histOpen" class="absolute right-4 top-full z-20 mt-1.5 flex max-h-[360px] w-[min(400px,calc(100vw-40px))] flex-col gap-1 overflow-y-auto rounded-card border border-line bg-surface p-3 shadow-popover md:right-6" role="dialog" :aria-label="t('History of the appointment', 'Historial de la cita')" data-cy="checkout-dialog-history">
           <span class="mb-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('History of the appointment · who and when', 'Historial de la cita · quién y cuándo') }}</span>
           <ol class="flex flex-col">

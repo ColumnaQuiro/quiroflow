@@ -421,6 +421,9 @@ services:
 # an address from the upper half.
 networks:
   default:
+    # A new name for a new address range: with the old name, compose replaces the
+    # network under running containers and the unchanged ones fail to start.
+    name: quiroflow_stack
     driver_opts:
       com.docker.network.bridge.name: br-quiroflow
     ipam:

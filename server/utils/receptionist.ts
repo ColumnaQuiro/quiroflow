@@ -180,6 +180,8 @@ export interface OfferedType extends PromptType {
   onDutyChoice?: boolean
   /** appointment_types.places_per_slot, only when above one: how many it takes at one start. */
   placesPerSlot?: number
+  /** appointment_types.capacity_units, only when above one: how much of a practitioner's capacity it takes. */
+  capacityUnits?: number
   /**
    * The deposit the receptionist asks for before booking it
    * (deposit_on_every_booking, utils/depositRelease.ts), only where there is
@@ -357,7 +359,7 @@ export async function loadPackagePrices(supabase: SupabaseClient<Database>, acco
 export function readAccountTypes(supabase: SupabaseClient<Database>, accountId: string) {
   return supabase
     .from('appointment_types')
-    .select('id, name, duration_minutes, archived_at, sort_order, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, clinic_ids, online_booking_windows, places_per_slot, online_payment_required, online_deposit_cents, deposit_on_every_booking, deposit_hours_to_pay, on_duty, on_duty_choice, class_capacity')
+    .select('id, name, duration_minutes, archived_at, sort_order, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, clinic_ids, online_booking_windows, places_per_slot, capacity_units, online_payment_required, online_deposit_cents, deposit_on_every_booking, deposit_hours_to_pay, on_duty, on_duty_choice, class_capacity')
     .eq('account_id', accountId)
 }
 
@@ -619,7 +621,7 @@ export async function loadBookedVisits(
   const [todayStart, currency, clinicNames] = await Promise.all([clinicTodayStart(supabase, accountId), accountCurrency(supabase, accountId), severalClinicNames(supabase, accountId)])
   const { data, error } = await supabase
     .from('appointments')
-    .select('id, starts_at, clinic_id, practitioner_id, appointment_types(id, name, duration_minutes, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, clinic_ids, online_booking_windows, places_per_slot, on_duty, on_duty_choice, class_capacity)')
+    .select('id, starts_at, clinic_id, practitioner_id, appointment_types(id, name, duration_minutes, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, clinic_ids, online_booking_windows, places_per_slot, capacity_units, on_duty, on_duty_choice, class_capacity)')
     .eq('account_id', accountId)
     .eq('patient_id', patientId)
     .eq('status', 'booked')
@@ -783,7 +785,7 @@ export function uniqueTypes(...lists: OfferedType[][]): OfferedType[] {
   return [...seen.values()]
 }
 
-export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; clinic_ids?: string[] | null; online_booking_windows?: unknown; places_per_slot?: number | null; online_payment_required?: boolean | null; online_deposit_cents?: number | null; deposit_on_every_booking?: boolean | null; deposit_hours_to_pay?: number | null; on_duty?: boolean | null; on_duty_choice?: boolean | null; class_capacity?: number | null }, currency?: MoneyCurrency): OfferedType {
+export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; clinic_ids?: string[] | null; online_booking_windows?: unknown; places_per_slot?: number | null; capacity_units?: number | null; online_payment_required?: boolean | null; online_deposit_cents?: number | null; deposit_on_every_booking?: boolean | null; deposit_hours_to_pay?: number | null; on_duty?: boolean | null; on_duty_choice?: boolean | null; class_capacity?: number | null }, currency?: MoneyCurrency): OfferedType {
   return {
     id: type.id,
     name: type.name,
@@ -801,6 +803,7 @@ export function toOfferedType(type: { id: string; name: string; duration_minutes
     ...(type.online_booking_windows ? { onlineWindows: type.online_booking_windows as OnlineBookingWindows } : {}),
     ...(type.on_duty && type.class_capacity == null ? { onDuty: true, onDutyChoice: type.on_duty_choice !== false } : {}),
     ...((type.places_per_slot ?? 1) > 1 ? { placesPerSlot: type.places_per_slot! } : {}),
+    ...((type.capacity_units ?? 1) > 1 ? { capacityUnits: type.capacity_units! } : {}),
     ...(typeAsksForDeposit(type, 'receptionist') ? { deposit: { amountCents: (type.online_deposit_cents ?? type.default_price_cents)!, hoursToPay: type.deposit_hours_to_pay ?? null, ...(currency ? { currency } : {}) } } : {}),
   }
 }
@@ -925,7 +928,7 @@ export async function loadReceptionistCalendar(
       (staffIds
         ? supabase
             .from('team_members')
-            .select('id, full_name, business_hours, first_visit_overlap_minutes, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges, like_weekday)')
+            .select('id, full_name, business_hours, first_visit_overlap_minutes, appointments_at_once, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges, like_weekday)')
             .eq('account_id', accountId)
             .eq('is_practitioner', true)
             .eq('online_booking_enabled', true)
@@ -934,7 +937,7 @@ export async function loadReceptionistCalendar(
             .in('id', staffIds)
         : supabase
             .from('team_members')
-            .select('id, full_name, business_hours, first_visit_overlap_minutes, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges, like_weekday)')
+            .select('id, full_name, business_hours, first_visit_overlap_minutes, appointments_at_once, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges, like_weekday)')
             .eq('account_id', accountId)
             .eq('is_practitioner', true)
             .eq('online_booking_enabled', true)
@@ -952,7 +955,7 @@ export async function loadReceptionistCalendar(
       readAll((range) =>
         supabase
           .from('appointments')
-          .select('id, practitioner_id, appointment_type_id, starts_at, ends_at')
+          .select('id, practitioner_id, appointment_type_id, class_session_id, starts_at, ends_at, appointment_types(capacity_units)')
           .eq('account_id', accountId)
           .is('deleted_at', null)
           .neq('status', 'cancelled')
@@ -1037,10 +1040,12 @@ export async function loadReceptionistCalendar(
         dayHours: ((p as unknown as { shift_days?: { day: string; ranges: [string, string][]; like_weekday?: string | null }[] | null }).shift_days ?? []),
         // A first visit in the last minutes of another visit of theirs (visitsWithFirstVisitTail).
         firstVisitOverlapMinutes: p.first_visit_overlap_minutes ?? 0,
+        // What they can have on at once, across types (busyForCapacity).
+        appointmentsAtOnce: p.appointments_at_once,
       })),
       types,
       appointments: [
-        ...appointments.map((a) => ({ practitionerId: a.practitioner_id, typeId: a.appointment_type_id, starts_at: a.starts_at, ends_at: a.ends_at })),
+        ...appointments.map((a) => ({ practitionerId: a.practitioner_id, typeId: a.appointment_type_id, starts_at: a.starts_at, ends_at: a.ends_at, ...(a.class_session_id ? {} : { units: a.appointment_types?.capacity_units ?? 1 }) })),
         ...needed,
         ...held.flatMap((h) => practitioners.map((p) => ({ practitionerId: p.id, starts_at: h.starts_at, ends_at: h.ends_at }))),
       ],

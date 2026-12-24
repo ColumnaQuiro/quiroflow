@@ -9,7 +9,7 @@
 //
 // Pure, with no `~` imports: the app auto-imports this directory too, and in
 // its build `~` resolves to mobile/.
-import { bookingSlotsForDay, bookingWindowsFor, busyForType, clinicTimeLabel, visitsWithFirstVisitTail, type BookingBusyRange, type OnlineBookingWindows, type TypedBusyRange } from './bookingSlots'
+import { bookingSlotsForDay, bookingWindowsFor, busyForCapacity, busyForType, clinicTimeLabel, visitsWithFirstVisitTail, type BookingBusyRange, type OnlineBookingWindows, type TypedBusyRange } from './bookingSlots'
 import { practitionerHoursAt, withDayHours, type BusinessHours, type DayHoursRow, type LocationHours } from './businessHours'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, nextDate, startOfLocalDate } from './clinicClock'
 import type { PromptType } from './receptionistTypes'
@@ -33,6 +33,8 @@ export interface SlotPractitioner {
   dayHours?: DayHoursRow[]
   /** team_members.first_visit_overlap_minutes: a first visit may start in the last this-many minutes of another visit of theirs. */
   firstVisitOverlapMinutes?: number | null
+  /** team_members.appointments_at_once: how much they can have on at once; null for no capacity. */
+  appointmentsAtOnce?: number | null
 }
 
 export interface SlotType extends PromptType {
@@ -50,6 +52,8 @@ export interface SlotType extends PromptType {
   onlineWindows?: OnlineBookingWindows | null
   /** appointment_types.places_per_slot: how many of it one practitioner takes at one start; absent for one. */
   placesPerSlot?: number | null
+  /** appointment_types.capacity_units: how much of a practitioner's capacity it takes; absent for one. */
+  capacityUnits?: number | null
   /** appointment_type_overrides.places_per_slot, by practitioner: theirs instead of the type's. */
   placesByPractitioner?: Record<string, number>
   /**
@@ -65,6 +69,8 @@ export interface SlotAppointment extends BookingBusyRange {
   practitionerId: string | null
   /** Its appointment type, so a type with several places a slot can join it; absent for a hold. */
   typeId?: string | null
+  /** How much of the practitioner's capacity it takes (TypedBusyRange.units); absent for a hold, which takes it all. */
+  units?: number | null
 }
 
 export interface SlotBlock extends BookingBusyRange {
@@ -231,6 +237,9 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
           if (type.practitionerIds?.length && !type.practitionerIds.includes(p.id)) continue
           const durationMinutes = type.durationByPractitioner?.[p.id] ?? type.durationMinutes
           const edge = edges.get(p.id)!
+          const theirs = visitsWithFirstVisitTail(visits.get(p.id) ?? [], type, p.firstVisitOverlapMinutes)
+          const closed = blocked.get(p.id) ?? []
+          const asked = { id: type.id, placesPerSlot: type.placesByPractitioner?.[p.id] ?? type.placesPerSlot }
           const slots = bookingSlotsForDay({
             date,
             timeZone,
@@ -240,7 +249,8 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
             // A type taking several at once can join one of its own visits,
             // and a first visit may start in the last minutes of one, with a
             // practitioner who works that way (visitsWithFirstVisitTail).
-            busy: busyForType([...visitsWithFirstVisitTail(visits.get(p.id) ?? [], type, p.firstVisitOverlapMinutes), ...(blocked.get(p.id) ?? [])], { id: type.id, placesPerSlot: type.placesByPractitioner?.[p.id] ?? type.placesPerSlot }),
+            // With a capacity, only what leaves no room for one more is busy.
+            busy: p.appointmentsAtOnce ? [...busyForCapacity(theirs, { ...asked, capacityUnits: type.capacityUnits }, p.appointmentsAtOnce), ...closed] : busyForType([...theirs, ...closed], asked),
             notBefore,
             notAfter: windowEnd,
             type: { windows: type.onlineWindows, practitionerId: p.id },

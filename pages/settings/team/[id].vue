@@ -39,6 +39,9 @@ interface Member {
   // A first visit may start in the last this-many minutes of another visit
   // of theirs (team_members.first_visit_overlap_minutes); 0 never.
   first_visit_overlap_minutes: number
+  // What they can have on at once, across types (team_members.appointments_at_once);
+  // null for no capacity.
+  appointments_at_once: number | null
   // As stored: null is "no hours of their own", and stays null until someone
   // sets some.
   business_hours: BusinessHours | null
@@ -80,7 +83,7 @@ async function load() {
   if (!store.accountId) await store.load()
   const accountId = store.accountId!
   const [m, links, r, all, ov, tf, acc, future] = await Promise.all([
-    supabase.from('team_members').select('id, full_name, color, role_id, is_practitioner, online_booking_enabled, first_visit_overlap_minutes, business_hours, is_owner, deleted_at, created_at, photo_storage_path').eq('id', memberId).maybeSingle(),
+    supabase.from('team_members').select('id, full_name, color, role_id, is_practitioner, online_booking_enabled, first_visit_overlap_minutes, appointments_at_once, business_hours, is_owner, deleted_at, created_at, photo_storage_path').eq('id', memberId).maybeSingle(),
     supabase.from('team_member_clinics').select('clinic_id, business_hours').eq('team_member_id', memberId),
     supabase.from('account_roles').select('id, name').order('is_system', { ascending: false }).order('name'),
     supabase.from('team_members').select('id, full_name, is_practitioner').eq('account_id', accountId).is('deleted_at', null).neq('id', memberId).order('full_name'),
@@ -101,6 +104,7 @@ async function load() {
     is_practitioner: m.data.is_practitioner,
     online_booking_enabled: m.data.online_booking_enabled,
     first_visit_overlap_minutes: m.data.first_visit_overlap_minutes ?? 0,
+    appointments_at_once: m.data.appointments_at_once,
     business_hours: m.data.business_hours as BusinessHours | null,
   }
   form.value = { ...f }
@@ -649,6 +653,16 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
                     <span v-if="noClinic" class="text-[13px] text-danger-text">{{ t('Pick at least one clinic.', 'Elige al menos una sede.') }}</span>
                   </span>
                 </div>
+                <label :class="[row, 'border-b']">
+                  <span :class="rowLabel">
+                    {{ t('Visits at once, in total', 'Citas a la vez, en total') }}
+                    <UiInfoTip :text="t('How much fits at the same time, adding up every type. Each type says how much it takes: with 5, and a first visit taking 3, a first visit fits beside two adjustments but not beside another first visit. Online booking and the AI receptionist offer those times. The desk can always book on top.', 'Cuánto cabe al mismo tiempo, sumando todos los tipos. Cada tipo dice cuánto ocupa: con 5, y una primera visita que ocupa 3, cabe una primera visita con dos ajustes, pero no con otra primera visita. La reserva online y la recepcionista IA ofrecen esas horas. Recepción siempre puede poner citas encima.')" />
+                  </span>
+                  <select :value="form.appointments_at_once ?? ''" data-cy="member-appointments-at-once" :class="[inputClass, '!w-auto border-line-control']" @change="saveField('appointments_at_once', Number(($event.target as HTMLSelectElement).value) || null)">
+                    <option value="">{{ t('No capacity set', 'Sin cupo') }}</option>
+                    <option v-for="n in 25" :key="n" :value="n">{{ n }}</option>
+                  </select>
+                </label>
                 <label :class="[row, 'border-b']">
                   <span :class="rowLabel">
                     {{ t('First visit at the end of another visit', 'Primera visita al final de otra cita') }}

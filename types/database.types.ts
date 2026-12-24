@@ -2838,6 +2838,7 @@ export type Database = {
         Row: {
           account_id: string
           archived_at: string | null
+          capacity_units: number
           class_capacity: number | null
           clinic_ids: string[]
           color: string
@@ -2876,6 +2877,7 @@ export type Database = {
         Insert: {
           account_id: string
           archived_at?: string | null
+          capacity_units?: number
           class_capacity?: number | null
           clinic_ids?: string[]
           color?: string
@@ -2914,6 +2916,7 @@ export type Database = {
         Update: {
           account_id?: string
           archived_at?: string | null
+          capacity_units?: number
           class_capacity?: number | null
           clinic_ids?: string[]
           color?: string
@@ -10987,6 +10990,7 @@ export type Database = {
       team_members: {
         Row: {
           account_id: string
+          appointments_at_once: number | null
           business_hours: Json | null
           color: string
           created_at: string
@@ -11009,6 +11013,7 @@ export type Database = {
         }
         Insert: {
           account_id: string
+          appointments_at_once?: number | null
           business_hours?: Json | null
           color?: string
           created_at?: string
@@ -11031,6 +11036,7 @@ export type Database = {
         }
         Update: {
           account_id?: string
+          appointments_at_once?: number | null
           business_hours?: Json | null
           color?: string
           created_at?: string

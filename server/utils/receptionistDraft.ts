@@ -17,6 +17,7 @@ import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChan
 import { asksAboutBonos } from '~/utils/receptionistHabits'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
+import { takenBackTap } from '~/utils/receptionistOffers'
 import { answersLeadOnItsOwn, cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers, oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { leadNameIsTheirs, movesWithAnyone, typesForAudience, typesAfterFirstVisit, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
@@ -451,7 +452,9 @@ export async function draftLeadReply(
   // A colleague's offer as much as its own: accepted, either is booked.
   const offer = ours && ours.direction === 'outbound' && !ourLast?.automated ? ours.body_preview ?? '' : ''
   const offeredBy = ours?.sent_by_ai === true ? 'you' as const : 'colleague' as const
-  const chosen = offer ? chosenOfferedTime(offer, ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? '').join(' ')) : null
+  const answered = ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? '')
+  // Not one they tapped and then took back (takenBackTap).
+  const chosen = offer && !takenBackTap(answered) ? chosenOfferedTime(offer, answered.join(' ')) : null
   const withFormHandOver = <P extends { conversation: string }>(prompt: P): P => (formAnswer ? { ...prompt, conversation: `${prompt.conversation}\n\n${formHandOverNote(formAnswer)}` } : prompt)
   const withChosenTime = <P extends { conversation: string }>(prompt: P): P => (chosen ? { ...prompt, conversation: `${prompt.conversation}\n\n${chosenTimeNote(chosen, Boolean(book), ours ? { sentOn: clinicDateOf(new Date(ours.created_at), calendar.timeZone), today: clinicDateOf(new Date(), calendar.timeZone) } : undefined, offeredBy)}` } : prompt)
 

@@ -29,7 +29,7 @@ import { waitlistTimeFromReceptionist } from '~/utils/waitlistOffer'
 import { relativeVisitMentioned, relativeVisitRefusal } from '~/utils/receptionistRelativeVisit'
 import { depositBookedLine, depositConsentRefusal, depositLinkText, depositNeedsConsent, depositOfferLine } from '~/utils/depositRelease'
 import { markLinkSent, requestDeposit } from '~/server/utils/depositRelease'
-import type { BookedDetails, StoredOffer, StoredOfferSlot } from '~/utils/receptionistOffers'
+import { takenBackRefusal, tookBack, type BookedDetails, type StoredOffer, type StoredOfferSlot } from '~/utils/receptionistOffers'
 import { ILL_OR_EMERGENCY_NOTE, askedPairs, askedTimes, daysNamed, endsBeforeWork, illOrEmergency, keepsOtherVisit, pairLabel, startsWorkAt } from '~/utils/receptionistAskedTimes'
 import { asksPartOfDay, bookedWeekDroppedNote, bookedWeekRefusal, partOfDayOf, partOfDayRefusal, visitInWeekOf, visitToKeep, visitsInOtherWeeks, weekStartOf } from '~/utils/receptionistHabits'
 import type { PartOfDay } from '~/utils/receptionistFullClaims'
@@ -445,6 +445,10 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
 
     const start = new Date(wallClockToUtc(date, time, ctx.timeZone))
     if (Number.isNaN(start.getTime()) || start.getTime() <= Date.now()) return { content: 'That time has already passed. Offer another.', isError: true }
+
+    // Tapped, and taken back in the message after it ("Otro día").
+    const back = tookBack({ date, time }, ctx.theirWords ?? [])
+    if (back) return { content: takenBackRefusal(back), isError: true }
 
     // For their child rather than for them: a minor, booked in the child's
     // own name with the person writing as tutor (typesForMinor). The child

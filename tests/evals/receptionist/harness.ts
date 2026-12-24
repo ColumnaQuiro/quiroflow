@@ -10,7 +10,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
 import { buildSystemPrompt, type ReceptionistConfig } from '~/server/utils/receptionist'
-import { runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
+import { promptFreeTimes, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { buildPatientReplyPrompt, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
 import { availabilityLists, ON_DUTY_OFFER_NOTE, receptionistSlotGroups, type ReceptionistAvailability, type SlotType } from '~/utils/receptionistSlots'
 import { findTypeByName, typesAfterFirstVisit, typesForAudience, typesForMinor, typesForSomeoneTheyBring, typesForReferral, type ReceptionistAudience } from '~/utils/receptionistTypes'
@@ -21,11 +21,12 @@ import { clinicDateOf, startOfLocalDate, wallClockToUtc } from '~/utils/clinicCl
 import { changeNoticeNote, cleanSlots, isNoticeWorthStating, noticeHours } from '~/utils/receptionistConversion'
 import { formAnswerToHandOverNow, formHandOverNote, formHandOverReason, type LeadFormAnswer, type LeadOrigin } from '~/utils/receptionistLeadOrigin'
 import { depositBookedLine, depositConsentRefusal, depositDueAt, depositLinkText, depositNeedsConsent, depositOfferLine, type TypeDeposit } from '~/utils/depositRelease'
-import type { BookedDetails } from '~/utils/receptionistOffers'
+import { takenBackRefusal, takenBackTap, tookBack, type BookedDetails } from '~/utils/receptionistOffers'
 import { cleanSheet, sheetCards, sheetFromCards, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
 import { askedTimes, daysNamed } from '~/utils/receptionistAskedTimes'
 import { asksAboutBonos, asksPartOfDay, bookedWeekDroppedNote, bookedWeekRefusal, partOfDayOf, partOfDayRefusal, visitInWeekOf, visitToKeep, visitsInOtherWeeks } from '~/utils/receptionistHabits'
-import type { PartOfDay } from '~/utils/receptionistFullClaims'
+import { shiftDate } from '~/utils/automationTriggerMatch'
+import type { FreeTimesSource, PartOfDay } from '~/utils/receptionistFullClaims'
 import { matchClinicName, offeredAtClinic } from '~/utils/typeClinics'
 import { ALL_TYPES, BOOKED, CLINIC, CLINIC_DETAILS, KNOWLEDGE, NOW, PACKAGES, PRACTITIONERS, TIME_ZONE, TWO_CLINICS } from './fixtures'
 
@@ -106,6 +107,8 @@ export interface Scenario {
   arrangesAt?: string[]
   /** «Sala abierta»: the types (by id) whoever is on duty sees, with a place left at every half hour the clinic is open. */
   onDuty?: string[]
+  /** The whole diary taken from now to this day, YYYY-MM-DD, included. */
+  fullUntil?: string
 }
 
 /** The pay link the stand-in book_appointment hands out for a deposit. */
@@ -161,7 +164,7 @@ function typesOf(scenario: Scenario): SlotType[] {
   return ALL_TYPES.map((type) => (scenario.onDuty!.includes(type.id) ? { ...type, dutyStarts: { [CLINIC.id]: starts } } : type))
 }
 
-function availability(types: SlotType[], from?: Date, days = baseConfig.bookingWindowDays, practitionerIds: string[] | null = null, at: { clinics: typeof TWO_CLINICS.clinics; practitioners: typeof PRACTITIONERS; several: boolean } = { clinics: [CLINIC], practitioners: PRACTITIONERS, several: false }): ReceptionistAvailability | null {
+function availability(types: SlotType[], from?: Date, days = baseConfig.bookingWindowDays, practitionerIds: string[] | null = null, at: { clinics: typeof TWO_CLINICS.clinics; practitioners: typeof PRACTITIONERS; several: boolean; fullUntil?: string } = { clinics: [CLINIC], practitioners: PRACTITIONERS, several: false }): ReceptionistAvailability | null {
   return receptionistSlotGroups({
     now: NOW,
     clinics: at.clinics,
@@ -169,7 +172,7 @@ function availability(types: SlotType[], from?: Date, days = baseConfig.bookingW
     practitioners: at.practitioners.filter((p) => !practitionerIds || practitionerIds.includes(p.id)).map((p) => ({ id: p.id, businessHours: p.businessHours, clinicIds: p.clinicIds })),
     types,
     appointments: BOOKED,
-    blocks: [],
+    blocks: at.fullUntil ? at.clinics.map((c) => ({ clinicId: c.id, practitionerId: null, starts_at: NOW.toISOString(), ends_at: startOfLocalDate(shiftDate(at.fullUntil!, 1), TIME_ZONE).toISOString() })) : [],
     bookingWindowDays: days,
     minimumNoticeMinutes: baseConfig.minimumNoticeMinutes,
     from,
@@ -193,7 +196,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   const practitioners = several ? TWO_CLINICS.practitioners : PRACTITIONERS
   const covered = theirClinics.filter((c) => offeredAtClinic(config.clinicIds, c.id))
   /** The diary at every clinic it works for, or at the one named. */
-  const diaryAt = (clinicId?: string | null) => ({ clinics: covered.filter((c) => !clinicId || c.id === clinicId), practitioners, several })
+  const diaryAt = (clinicId?: string | null) => ({ clinics: covered.filter((c) => !clinicId || c.id === clinicId), practitioners, several, fullUntil: scenario.fullUntil })
   // As production's clinicForCall (receptionistClinics.ts).
   const clinicNamed = (named?: string): { id: string; name: string } | null | { error: string } => {
     if (!several || !named) return null
@@ -255,7 +258,8 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   const lastUs = scenario.conversation.map((t) => t.from).lastIndexOf('us')
   if (lastUs >= 0) {
     const answer = scenario.conversation.slice(lastUs + 1).filter((t) => t.from === 'them').map((t) => t.text).join(' ')
-    const chosen = chosenOfferedTime(scenario.conversation[lastUs]!.text, answer)
+    const back = takenBackTap(scenario.conversation.slice(lastUs + 1).filter((t) => t.from === 'them').map((t) => t.text))
+    const chosen = back ? null : chosenOfferedTime(scenario.conversation[lastUs]!.text, answer)
     if (chosen) system = { ...system, conversation: `${system.conversation}\n\n${chosenTimeNote(chosen, true, { sentOn: scenario.conversation[lastUs]!.on ?? today, today })}` }
   }
 
@@ -316,10 +320,28 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
       const days = value.to_date ? Math.round((Date.parse(value.to_date) - Date.parse(value.from_date)) / 86_400_000) + 1 : 1
       const chosen = value.appointment_type ? [findTypeByName(bookable, value.appointment_type)].filter((t): t is SlotType => Boolean(t)) : bookable
       if (!chosen.length) return { content: `Use one of: ${bookable.map((t) => t.name).join(', ')}.`, isError: true }
-      const found = availability(chosen, startOfLocalDate(value.from_date, TIME_ZONE), Math.min(Math.max(days, 1), 14), own, diaryAt(clinic?.id))
-      return { content: found ? availabilityLists(found, `from ${value.from_date}`).join('\n\n') : 'Nothing free.', isError: false }
+      const span = Math.min(Math.max(days, 1), 31)
+      const read = (from: string, length: number) => {
+        const found = availability(chosen, startOfLocalDate(from, TIME_ZONE), length, own, diaryAt(clinic?.id))
+        const source: FreeTimesSource = { from, to: shiftDate(from, length - 1), groups: (found?.groups ?? []).map((g) => ({ days: g.days, truncatedAfter: g.truncatedAfter })) }
+        return { found, source, any: source.groups.some((g) => g.days.some((d) => d.times.length > 0)) }
+      }
+      const asked = read(value.from_date, span)
+      // As production: nothing in those days, so the next free times after them.
+      const nextFrom = shiftDate(value.from_date, span)
+      const later = asked.any ? null : read(nextFrom, 31)
+      return {
+        content: [...(asked.found ? availabilityLists(asked.found, `from ${value.from_date}`) : ['Nothing free.']), ...(later?.any ? [`Nothing is free in those days. The next free times after that, from ${nextFrom}: say there is nothing sooner and offer the earliest of these in the same reply.`, ...availabilityLists(later.found!, `in the 31 days from ${nextFrom}`)] : [])].join('\n\n'),
+        isError: false,
+        source: asked.source,
+        ...(later?.any ? { next: later.source } : {}),
+      }
     },
+    freeTimes: promptFreeTimes(calendar, config.bookingWindowDays),
     book: async (input) => {
+      const named = input as { date?: string; time?: string }
+      const back = named.date && named.time ? tookBack({ date: named.date, time: named.time }, theirWords) : null
+      if (back) return { content: takenBackRefusal(back), isError: true }
       const value = input as { appointment_type?: string; date?: string; time?: string; move_visit_on?: string; clinic?: string }
       const clinic = clinicNamed(value.clinic)
       if (clinic && 'error' in clinic) return { content: clinic.error, isError: true }

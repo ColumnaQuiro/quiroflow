@@ -17,7 +17,7 @@ import { unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadUsualPartO
 import { asksAboutBonos } from '~/utils/receptionistHabits'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, choseAutoOfferedTime, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
-import { tapAfterColleague } from '~/utils/receptionistOffers'
+import { takenBackTap, tapAfterColleague } from '~/utils/receptionistOffers'
 import { choiceLanguage } from '~/utils/cancellationReason'
 import { matchChild, movesWithAnyone, patientAudience, typesAfterFirstVisit, typesForAudience, typesForMinor, typesForSomeoneTheyBring } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
@@ -607,7 +607,9 @@ export async function draftPatientReply(
   // A colleague's offer as much as its own: accepted, either is booked.
   const offer = ours && ours.direction === 'outbound' && !ours.automated ? ours.body : ''
   const offeredBy = ours?.sent_by_ai === true ? 'you' as const : 'colleague' as const
-  const chosen = offer ? chosenOfferedTime(offer, turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body).join(' ')) : null
+  const answered = turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body)
+  // Not one they tapped and then took back (takenBackTap).
+  const chosen = offer && !takenBackTap(answered) ? chosenOfferedTime(offer, answered.join(' ')) : null
   const withChosenTime = <P extends { conversation: string }>(prompt: P): P => (chosen ? { ...prompt, conversation: `${prompt.conversation}\n\n${chosenTimeNote(chosen, Boolean(book), ours ? { sentOn: clinicDateOf(new Date(ours.created_at), calendar.timeZone), today: clinicDateOf(new Date(), calendar.timeZone) } : undefined, offeredBy)}` } : prompt)
 
   // The clinic's monthly ceiling, if it set one: checked before the model is

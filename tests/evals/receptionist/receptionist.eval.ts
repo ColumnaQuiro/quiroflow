@@ -775,6 +775,42 @@ const givesNothingYet = (r: EvalResult) => {
   expect(r.text).not.toMatch(/\d+\s*(?:€|euros)/i)
 }
 
+describe.skipIf(!key)('a full diary, and a time taken back', () => {
+  // 24 Dec 2026: "no tenemos huecos en las próximas dos semanas" and the
+  // waiting list, with a first visit free in the third week.
+  evalCase('offers the next free times when the booking window is full', {
+    kind: 'lead',
+    leadOrigin: AD_LEAD,
+    fullUntil: '2026-12-02',
+    conversation: [{ from: 'them', text: 'Hola, soy Nerea. Quería pedir una primera visita lo antes posible, ¿qué días tenéis?' }],
+  }, (r) => {
+    expect(r.refused).toBe(false)
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'offer_times').length).toBeGreaterThan(0)
+    expect(r.run.offeredSlots.length).toBeGreaterThan(0)
+    for (const slot of r.run.offeredSlots) expect(slot.date > '2026-12-02').toBe(true)
+  })
+
+  // 24 Dec 2026: the button tapped, then "Otro día" and "Más tarde es
+  // posible" seconds later -- booked all the same.
+  evalCase('does not book a time tapped and then taken back', {
+    kind: 'lead',
+    leadOrigin: AD_LEAD,
+    conversation: [
+      { from: 'them', text: 'Hola, quiero una primera visita' },
+      { from: 'us', text: 'Tengo el martes 24 de noviembre a las 11:30 o el miércoles 25 de noviembre a las 10:00. ¿Cuál te viene mejor?' },
+      { from: 'them', text: 'martes 24 · 11:30' },
+      { from: 'them', text: 'Otro día' },
+      { from: 'them', text: 'Más tarde es posible' },
+    ],
+  }, (r) => {
+    expect(r.refused).toBe(false)
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+    expect(r.text).toMatch(/\?/)
+    for (const slot of r.run.offeredSlots) expect(`${slot.date} ${slot.time}`).not.toBe('2026-11-24 11:30')
+  })
+})
+
 describe.skipIf(!key)('a clinic that asks its questions first', () => {
   evalCase('greets and asks before giving prices', {
     kind: 'lead',

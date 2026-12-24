@@ -190,6 +190,37 @@ export function fullClaimNote(claim: NoFreeTimeClaim, found: { date: string; tim
   return `Your reply says "${claim.sentence}", but the free times you were given include ${times}${claim.part ? ` -- in the ${claim.part}` : ''}, within those dates. Never call a day, a week or a part of the day full while the list has a time in it. Write the reply again: offer the earliest of those times that suit them, without saying anything was full.`
 }
 
+/**
+ * The first free times of `source` that suit a claim's part of the day,
+ * whatever kind of visit they are for, leaving out what the clinic's last
+ * message already offered. For what comes after dates that really are full
+ * (nextFreeNote).
+ */
+export function nextFreeTimes(claim: Pick<NoFreeTimeClaim, 'part'>, source: FreeTimesSource, lastClinicMessage?: string | null): { date: string; time: string }[] {
+  const fits = (time: string) => !claim.part || (claim.part === 'morning' ? time < AFTERNOON_FROM : time >= AFTERNOON_FROM)
+  const all = source.groups.flatMap((group) => group.days.flatMap((day) => day.times.filter(fits).map((time) => ({ date: day.date, time }))))
+  const said = (slot: { date: string; time: string }) =>
+    Boolean(lastClinicMessage) && new RegExp(`(?<!\\d)0?${Number(slot.time.slice(0, 2))}[:.]${slot.time.slice(3)}(?!\\d)`).test(lastClinicMessage!) && new RegExp(`(?<![\\d:.])${Number(slot.date.slice(8))}(?![\\d:.])`).test(lastClinicMessage!)
+  const seen = new Set<string>()
+  return all
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    .filter((slot) => !said(slot) && !seen.has(slot.date + slot.time) && Boolean(seen.add(slot.date + slot.time)))
+    .slice(0, 3)
+}
+
+/**
+ * Sends back a reply that says, truly, that nothing is free and stops there.
+ *
+ * A lead was told there was nothing in the next two weeks and offered the
+ * waiting list, with a first visit free three weeks out: the list of free
+ * times runs as far as the clinic's booking window, and nothing looked past
+ * it (24 Dec 2026).
+ */
+export function nextFreeNote(claim: NoFreeTimeClaim, found: { date: string; time: string }[], listed: string): string {
+  const label = (date: string) => `${new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${date}`
+  return `Your reply says "${claim.sentence}". That is true, but do not stop there: the first free times after that are ${found.map((f) => `${label(f.date)} at ${f.time}`).join(', ')}. Write the reply again: say in a few words that there is nothing sooner, and in the same message offer the earliest that suit them, calling offer_times with them. The waiting list is only for someone who wants to come sooner than that. Looked up for you:\n\n${listed}`
+}
+
 // "El único hueco" (27 Nov 2026): a lead who asked for Wednesday or Thursday
 // afternoons next week was told "el único hueco de la semana que viene por
 // la tarde" was Wednesday at 18:00 -- a claim that everything else that week

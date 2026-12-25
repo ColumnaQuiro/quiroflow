@@ -1,13 +1,21 @@
 import { defineConfig } from '@playwright/test'
+import { globSync, readFileSync } from 'node:fs'
 import './tests/playwright/compat/globals'
 
 // The browser specs under cypress/e2e, the same files, run by Playwright
 // (tests/playwright/compat/cy.ts says how). Needs what a Cypress shard needs:
 // the built app on localhost:3000 and a local Supabase.
 
+// The stand-ins for Meta and GoCardless listen on one port each, so the specs
+// that start one take turns, beside all the others.
+const onePort = globSync('cypress/e2e/**/*.cy.ts', { cwd: import.meta.dirname })
+  .filter((file) => /MetaGraphStub|gocardless:/.test(readFileSync(`${import.meta.dirname}/${file}`, 'utf8')))
+  .map((file) => `**/${file}`)
+
 export default defineConfig({
   projects: [
-    { name: 'specs', testDir: 'cypress/e2e', testMatch: '**/*.cy.ts', testIgnore: '**/_perf/**' },
+    { name: 'one-port', testDir: 'cypress/e2e', testMatch: onePort, workers: 1 },
+    { name: 'specs', testDir: 'cypress/e2e', testMatch: '**/*.cy.ts', testIgnore: ['**/_perf/**', ...onePort] },
     { name: 'layer', testDir: 'tests/playwright/compat', testMatch: 'layer.cy.ts' },
   ],
   tsconfig: './tests/playwright/tsconfig.json',

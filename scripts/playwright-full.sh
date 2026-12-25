@@ -15,10 +15,9 @@ if [ -n "${ONLY:-}" ]; then
 fi
 [ -n "$specs" ] || { echo "nothing in this shard"; exit 0; }
 
-# A scheduled job acts on every clinic in the database, and the stand-ins for
-# Meta and GoCardless listen on one port each: those specs run one at a time,
-# after the rest.
-alone="$(echo "$specs" | xargs grep -lE -- '-cron|MetaGraphStub|gocardless:' || true)"
+# A scheduled job acts on every clinic in the database: the specs that call one
+# run one at a time, after the rest.
+alone="$(echo "$specs" | xargs grep -lE -- '-cron' || true)"
 together="$(comm -23 <(echo "$specs" | sort) <(echo "$alone" | sort))"
 
 failed=0
@@ -26,7 +25,7 @@ pass() { # name, workers, specs
   [ -n "$3" ] || return 0
   local began=$SECONDS
   # shellcheck disable=SC2086
-  PLAYWRIGHT_JSON_OUTPUT_FILE="playwright-results/$1.json" npx playwright test -c playwright.compat.config.ts --project=specs --workers "$2" $3 || failed=1
+  PLAYWRIGHT_JSON_OUTPUT_FILE="playwright-results/$1.json" npx playwright test -c playwright.compat.config.ts --project=one-port --project=specs --workers "$2" $3 || failed=1
   echo "FULL | shard $shard | $1 | $(echo "$3" | wc -l | tr -d ' ') files | $2 at once | $((SECONDS - began)) s"
 }
 pass together "$workers" "$together"

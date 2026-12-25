@@ -68,8 +68,47 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The database with every migration applied, and the images it runs on, kept
+  # until a migration changes: each shard otherwise downloads and migrates its own.
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "key=supabase-stack-v1-${SUPABASE_CLI_VERSION}-$(git ls-files -s supabase | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+      - id: kept
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/supabase-stack
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - name: Build it
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.supabase-cli ~/supabase-stack
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 \
+            https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/supabase_linux_amd64.tar.gz \
+            | tar -xz -C ~/.supabase-cli supabase
+          ~/.supabase-cli/supabase start -x studio,edge-runtime,logflare,vector,mailpit,postgres-meta > /tmp/start.log 2>&1 || { tail -40 /tmp/start.log; exit 1; }
+          images="$(docker ps --format '{{.Image}}' | sort -u)"
+          ~/.supabase-cli/supabase stop
+          # shellcheck disable=SC2086
+          docker save $images | zstd -T0 -3 -q -o ~/supabase-stack/images.tar.zst
+          for volume in $(docker volume ls -q --filter name=supabase_); do
+            sudo tar -C "$(docker volume inspect -f '{{.Mountpoint}}' "$volume")" -cf - . | zstd -T0 -3 -q -o ~/supabase-stack/"$volume".volume.zst
+          done
+          ls -lh ~/supabase-stack
+      - uses: actions/cache/save@v4
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: ~/supabase-stack
+          key: ${{ steps.key.outputs.key }}
+
   playwright:
-    needs: build
+    needs: [build, stack]
     strategy:
       fail-fast: false
       matrix:
@@ -105,12 +144,28 @@ jobs:
           echo "$HOME/.supabase-cli" >> "$GITHUB_PATH"
           "$HOME/.supabase-cli/supabase" --version
 
+      - name: Restore the migrated database
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/supabase-stack
+          key: ${{ needs.stack.outputs.key }}
+
       - name: Start local Supabase (in the background)
         run: |
           cat > /tmp/supabase-start.sh <<'EOF'
+          if [ -f ~/supabase-stack/images.tar.zst ]; then
+            zstd -dc ~/supabase-stack/images.tar.zst | docker load -q &
+            for file in ~/supabase-stack/*.volume.zst; do
+              name="$(basename "$file" .volume.zst)"
+              docker volume create --label "com.supabase.cli.project=quiroflow" "$name" > /dev/null
+              zstd -dc "$file" | sudo tar -C "$(docker volume inspect -f '{{.Mountpoint}}' "$name")" -xpf -
+            done
+            wait
+            echo "== database restored in ${SECONDS}s"
+          fi
           for attempt in 1 2 3; do
             echo "== supabase start, attempt $attempt of 3"
-            supabase start -x studio,edge-runtime,logflare,vector,mailpit,postgres-meta && exit 0
+            supabase start -x studio,edge-runtime,logflare,vector,mailpit,postgres-meta && echo "== up in ${SECONDS}s" && exit 0
             [ "$attempt" = 3 ] && exit 1
             supabase stop --no-backup || true
             sleep $((attempt * 20))
@@ -165,6 +220,13 @@ jobs:
           fi
           sed -n 's/^API_URL="\(.*\)"/NUXT_PUBLIC_SUPABASE_URL=\1/p;s/^ANON_KEY="\(.*\)"/NUXT_PUBLIC_SUPABASE_KEY=\1/p;s/^SERVICE_ROLE_KEY="\(.*\)"/NUXT_SUPABASE_SECRET_KEY=\1/p' \
             /tmp/supabase-status.env >> "$GITHUB_ENV"
+          # Thrown away with the machine, so nothing has to reach the disk.
+          docker exec -i supabase_db_quiroflow psql -q -U supabase_admin -d postgres <<'EOF'
+          alter system set fsync = off;
+          alter system set synchronous_commit = off;
+          alter system set full_page_writes = off;
+          select pg_reload_conf();
+          EOF
 
       - name: Run the specs (shard ${{ matrix.shard }})
         run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "scripts/playwright-full.sh ${{ matrix.shard }} ${{ strategy.job-total }}"

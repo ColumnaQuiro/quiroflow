@@ -62,6 +62,13 @@ gate behind it. Because of that:
   plan covers every spec exactly once. When one shard has become clearly
   slower than the rest, `npm run e2e:timings` refreshes the timings from
   the last green runs; never hand-edit them.
+- **A test that opens no page is not a Cypress spec.** One that needs the
+  server or the database but no browser goes in `tests/api` (Vitest,
+  `npm run test:api`), written with the same `cy.task` / `cy.request` /
+  `cy.login`, which `tests/api/support/cy.ts` runs in Node. One that needs
+  neither goes in `tests/unit`. The API tests run inside one Cypress shard
+  (`API_TESTS` in `scripts/e2e-shard.mjs`), before its specs, because they
+  need the same app and Supabase it already has up.
 - Queuing is a decision, not a reflex: auto-merge is off, and a green PR
   is not a signal to queue it unless someone asked for it to be merged.
 - This applies the same way whether the change was requested by a person

@@ -39,7 +39,7 @@ const timingsFile = join(root, 'cypress/e2e-timings.json')
  * scripts/e2e-shard-run.sh. The seconds are what they took in CI, and they
  * are counted here so that shard is given fewer specs.
  */
-export const API_TESTS = { shard: 1, seconds: 60 }
+export const API_TESTS = { shard: 1, seconds: 130 }
 
 /** Every spec file, as a repo-relative path with forward slashes, sorted. */
 export function specsOnDisk(dir = e2eDir) {

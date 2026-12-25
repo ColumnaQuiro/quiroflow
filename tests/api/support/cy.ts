@@ -93,10 +93,10 @@ class Chain {
     return this.add((subject) => runCallback(fn, [subject], subject))
   }
 
-  its(path: string) {
+  its(path: string | number) {
     return this.add(async (subject) => {
       let value = subject
-      for (const key of path.split('.')) value = value?.[key]
+      for (const key of String(path).split('.')) value = value?.[key]
       if (value === undefined) throw new Error(`cy.its(): '${path}' does not exist on ${JSON.stringify(subject)?.slice(0, 500)}`)
       return { subject: value }
     })

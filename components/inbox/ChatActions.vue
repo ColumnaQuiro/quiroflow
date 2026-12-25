@@ -77,8 +77,11 @@ async function payLinkFor(inv: { id: string; invoice_number: string; total_cents
   open.value = false
 }
 
+// composedPath, not contains: an item that opens a second step has been
+// replaced by it before the click gets here, and a button no longer in the
+// page is inside nothing -- the menu closed instead of showing the step.
 function onDocClick(e: MouseEvent) {
-  if (open.value && root.value && !root.value.contains(e.target as Node)) open.value = false
+  if (open.value && root.value && !e.composedPath().includes(root.value)) open.value = false
 }
 onMounted(() => document.addEventListener('click', onDocClick))
 onBeforeUnmount(() => document.removeEventListener('click', onDocClick))

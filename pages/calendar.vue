@@ -5347,9 +5347,7 @@ function showNowLineOn(day: Date) {
       >
         <div class="sticky top-0 z-10 flex h-11 items-center justify-between bg-surface-sidebar pl-4 pr-2">
           <span class="text-[13px] font-normal text-ink-900">{{ t('Today in the clinic', 'Hoy en la clínica') }}</span>
-          <button type="button" data-cy="calendar-today-close" :aria-label="t('Close', 'Cerrar')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle touch:h-11 touch:w-11" @click="toggleToday">
-            <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
-          </button>
+          <UiIconBtn icon="close" size="md" :label="t('Close', 'Cerrar')" data-cy="calendar-today-close" @click="toggleToday" />
         </div>
 
         <!-- A phone has no toolbar: the mini month comes here. -->

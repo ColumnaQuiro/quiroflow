@@ -14,6 +14,7 @@ function step(delta: number) {
 </script>
 
 <template>
+  <!-- ui-primitives-ok-file: the two ends of a stepper, inside its border -->
   <div class="flex items-center gap-0.5 rounded-ctl border border-line-control p-[3px]">
     <button
       type="button"

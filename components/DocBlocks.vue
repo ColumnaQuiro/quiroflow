@@ -100,7 +100,6 @@ const openId = ref<string | null>(null)
 function toggleOpen(id: string) {
   openId.value = openId.value === id ? null : id
 }
-const rowIconBtn = 'flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
 const FILL_FROM_HELP = computed(() =>
   t(
     'Joins this field to a question on one of your Documents forms (the anamnesis, for example). If the patient has already filled in that form, the field opens with what they answered when the note is opened, and nobody has to ask again. If not, it opens empty.',
@@ -397,15 +396,11 @@ const fieldId = useId()
               <button type="button" class="self-start px-1.5 text-left text-[12.5px] text-ink-muted hover:text-ink-700" data-cy="doc-field-subtitle" @click="toggleOpen(field.id)">{{ subtitle(field) }}</button>
             </span>
             <span class="flex shrink-0 items-center">
-              <button type="button" :class="rowIconBtn" :aria-expanded="openId === field.id" :aria-label="t('Field settings', 'Ajustes del campo')" :title="t('Field settings', 'Ajustes del campo')" data-cy="doc-field-open" @click="toggleOpen(field.id)">
+              <UiIconBtn size="md" :label="t('Field settings', 'Ajustes del campo')" :aria-expanded="openId === field.id" data-cy="doc-field-open" @click="toggleOpen(field.id)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" :class="openId === field.id ? 'rotate-180' : ''"><path d="M6 9l6 6 6-6" /></svg>
-              </button>
-              <button type="button" :class="rowIconBtn" :aria-label="t('Duplicate block', 'Duplicar bloque')" :title="t('Duplicate', 'Duplicar')" data-cy="doc-field-duplicate" @click="duplicate(i)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10" /></svg>
-              </button>
-              <button type="button" :class="rowIconBtn" :aria-label="t('Remove block', 'Eliminar bloque')" :title="t('Delete', 'Eliminar')" data-cy="doc-field-remove" @click="remove(i)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-              </button>
+              </UiIconBtn>
+              <UiIconBtn icon="copy" size="md" :label="t('Duplicate block', 'Duplicar bloque')" :title="t('Duplicate', 'Duplicar')" data-cy="doc-field-duplicate" @click="duplicate(i)" />
+              <UiIconBtn icon="trash" size="md" tone="danger" :label="t('Remove block', 'Eliminar bloque')" :title="t('Delete', 'Eliminar')" data-cy="doc-field-remove" @click="remove(i)" />
             </span>
           </div>
 
@@ -418,7 +413,7 @@ const fieldId = useId()
                   class="h-8 w-full max-w-[360px] rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] focus:border-ink-500 focus:outline-none"
                   @input="updateOption(i, oi, ($event.target as HTMLInputElement).value)"
                 />
-                <button type="button" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-faint hover:bg-surface-subtle hover:text-ink-900" :aria-label="t('Remove option', 'Quitar opción')" @click="removeOption(i, oi)">✕</button>
+                <UiIconBtn icon="close" :label="t('Remove option', 'Quitar opción')" @click="removeOption(i, oi)" />
               </div>
               <button type="button" class="self-start text-[13px] text-ink-700 hover:text-ink-900" @click="addOption(i)">+ {{ t('Add option', 'Añadir opción') }}</button>
               <label class="flex items-center gap-2">

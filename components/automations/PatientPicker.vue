@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, REMOVE_BTN } from '~/utils/automationUi'
+import { FIELD, HINT } from '~/utils/automationUi'
 import { MAX_PICKED_PATIENTS } from '~/utils/automationAudience'
 
 // Patients chosen one by one, for a one-off send (segment.patient_ids): a
@@ -72,7 +72,7 @@ function remove(id: string) {
     <ul v-if="modelValue.length" class="flex flex-wrap gap-1.5" data-test="segment-patients-chosen">
       <li v-for="id in modelValue.slice(0, SHOWN)" :key="id" class="inline-flex items-center gap-1 rounded-full border border-line bg-surface-subtle py-0.5 pl-2.5 pr-1 text-[12.5px] text-ink-700">
         <span>{{ names.get(id) ?? '…' }}</span>
-        <button type="button" :class="REMOVE_BTN" :aria-label="t(`Remove ${names.get(id) ?? ''}`, `Quitar a ${names.get(id) ?? ''}`)" @click="remove(id)"><UiCloseIcon /></button>
+        <UiIconBtn icon="close" size="md" tone="danger" :label="t(`Remove ${names.get(id) ?? ''}`, `Quitar a ${names.get(id) ?? ''}`)" @click="remove(id)" />
       </li>
       <li v-if="modelValue.length > SHOWN" class="self-center text-[12.5px] text-ink-muted">{{ t(`and ${modelValue.length - SHOWN} more`, `y ${modelValue.length - SHOWN} más`) }}</li>
     </ul>

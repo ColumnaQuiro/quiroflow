@@ -799,18 +799,14 @@ async function sendStatement() {
                             <span class="flex shrink-0 items-center gap-1">
                               <span class="tabular-nums text-ink-700">{{ money(p.paymentAmountCents ?? 0) }}</span>
                               <span v-if="rowActions[p.key]?.length" :ref="(el) => setRowMenuRoot(p.key, el)" class="inline-block" @click.stop>
-                                <button
-                                  type="button"
-                                  class="inline-flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-muted outline-none hover:bg-surface-subtle hover:text-ink-700 focus-visible:shadow-focus touch:h-10 touch:w-10"
-                                  :class="rowMenuKey === p.key ? 'bg-chip-bg text-ink-700' : ''"
+                                <UiIconBtn
+                                  icon="more"
                                   data-cy="ledger-payment-actions"
                                   aria-haspopup="menu"
                                   :aria-expanded="rowMenuKey === p.key"
-                                  :aria-label="`${t('Actions for', 'Acciones de')} ${p.ref}`"
+                                  :label="`${t('Actions for', 'Acciones de')} ${p.ref}`"
                                   @click="toggleRowMenu(p.key, $event)"
-                                >
-                                  <PatientsLedgerIcon name="dots" class="h-4 w-4" />
-                                </button>
+                                />
                                 <div
                                   v-if="rowMenuKey === p.key"
                                   role="menu"

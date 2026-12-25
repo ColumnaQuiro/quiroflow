@@ -289,9 +289,9 @@ function pickStep(type: string) {
     />
 
     <div class="absolute bottom-4 left-4 flex items-center gap-1 rounded-card border border-line bg-surface p-1 shadow-card" data-test="canvas-controls">
-      <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-[16px] text-ink-700 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Zoom out', 'Alejar')" @click="zoomBy(1 / 1.2)">−</button>
+      <UiIconBtn icon="minus" size="md" :label="t('Zoom out', 'Alejar')" @click="zoomBy(1 / 1.2)" />
       <span class="w-12 text-center tabular-nums text-[11.5px] text-ink-muted" data-test="canvas-zoom">{{ Math.round(zoom * 100) }} %</span>
-      <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-[16px] text-ink-700 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Zoom in', 'Acercar')" @click="zoomBy(1.2)">+</button>
+      <UiIconBtn icon="plus" size="md" :label="t('Zoom in', 'Acercar')" @click="zoomBy(1.2)" />
       <button type="button" class="h-8 rounded-ctl px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="canvas-fit" @click="fit">{{ t('Fit', 'Ajustar') }}</button>
       <span class="mx-0.5 h-5 w-px bg-line-divider" />
       <button

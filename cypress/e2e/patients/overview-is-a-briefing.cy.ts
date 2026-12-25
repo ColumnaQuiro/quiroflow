@@ -86,7 +86,7 @@ describe('The patient record', () => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}`)
 
-        cy.contains('button', 'Edit all details').click()
+        cy.get('button[aria-label="Edit all details"]').click()
         cy.get('[role="dialog"]').should('be.visible')
 
         // A field that is NOT among the six on the summary card, so this
@@ -99,7 +99,7 @@ describe('The patient record', () => {
 
         // And it really reached the database, not just the screen.
         cy.visit(`/patients/${patient.id}`)
-        cy.contains('button', 'Edit all details').click()
+        cy.get('button[aria-label="Edit all details"]').click()
         cy.get('[role="dialog"]').contains('label', 'Occupation').parent().find('input').should('have.value', 'Carpintera')
       })
     })

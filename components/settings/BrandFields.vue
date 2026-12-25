@@ -24,7 +24,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
 const { showToast } = useToast()
-const { row, labelCol, iconBtn, inputClass } = useSettingsAppStyles()
+const { row, labelCol, inputClass } = useSettingsAppStyles()
 const cy = (s: string) => `${props.cyPrefix ?? 'brand'}-${s}`
 
 const QUIROFLOW_COLOR = CLINIC_BRAND_PRESETS[0]!
@@ -91,12 +91,10 @@ function saveTypedColor() {
           <span v-else class="text-[12px] text-ink-500">{{ initials }}</span>
         </span>
         <span class="flex-1" />
-        <button v-if="logoPath" type="button" :class="iconBtn" :aria-label="t('Remove the logo', 'Quitar el logo')" :title="t('Remove the logo', 'Quitar el logo')" :data-cy="cy('logo-remove')" @click="save({ patient_app_brand_logo_path: null })">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-        </button>
-        <button type="button" :class="iconBtn" :disabled="uploading" :aria-label="logoPath ? t('Replace the logo', 'Sustituir el logo') : t('Upload a logo', 'Subir un logo')" :title="uploading ? t('Uploading…', 'Subiendo…') : logoPath ? t('Replace the logo', 'Sustituir el logo') : t('Upload a logo', 'Subir un logo')" :data-cy="cy('logo-upload')" @click="fileInput?.click()">
+        <UiIconBtn v-if="logoPath" icon="close" size="md" :label="t('Remove the logo', 'Quitar el logo')" :data-cy="cy('logo-remove')" @click="save({ patient_app_brand_logo_path: null })" />
+        <UiIconBtn size="md" :label="logoPath ? t('Replace the logo', 'Sustituir el logo') : t('Upload a logo', 'Subir un logo')" :disabled="uploading" :title="uploading ? t('Uploading…', 'Subiendo…') : logoPath ? t('Replace the logo', 'Sustituir el logo') : t('Upload a logo', 'Subir un logo')" :data-cy="cy('logo-upload')" @click="fileInput?.click()">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 11V3M4.5 6.5L8 3l3.5 3.5M3 13h10" /></svg>
-        </button>
+        </UiIconBtn>
         <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" :data-cy="cy('logo-input')" @change="onFileChosen" />
       </div>
     </div>

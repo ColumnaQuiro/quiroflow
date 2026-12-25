@@ -152,16 +152,13 @@ const bodyId = useId()
             >
               {{ languageName(code) }}<span v-if="attempted && problemsFor(code).length" class="text-danger-text"> ·</span>
             </button>
-            <button
+            <UiIconBtn
               v-if="languages.length > 1 && active === code"
-              type="button"
-              class="flex h-6 w-6 items-center justify-center rounded-ctlSm text-ink-muted hover:bg-surface-subtle"
-              :aria-label="t(`Do not send in ${languageName(code)}`, `No enviar en ${languageName(code)}`)"
+              icon="close"
+              :label="t(`Do not send in ${languageName(code)}`, `No enviar en ${languageName(code)}`)"
               data-cy="default-template-language-remove"
               @click="removeLanguage(code)"
-            >
-              <UiCloseIcon />
-            </button>
+            />
           </span>
           <span class="ml-auto py-2">
             <select

@@ -487,19 +487,19 @@ const tools: { key: Tool; label: [string, string]; path: string }[] = [
     <!-- ui-primitives-ok: the drawing board, the whole screen -->
     <div ref="root" class="fixed inset-0 z-50 flex flex-col bg-surface pt-[env(safe-area-inset-top)]" role="dialog" aria-modal="true" :aria-label="title" data-cy="whiteboard">
       <div class="flex h-14 shrink-0 items-center gap-1 border-b border-line px-2 sm:h-16 sm:gap-2 sm:px-4">
-        <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle" :aria-label="t('Close', 'Cerrar')" data-cy="whiteboard-close" @click="close">
+        <UiIconBtn size="lg" :label="t('Close', 'Cerrar')" data-cy="whiteboard-close" @click="close">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </button>
+        </UiIconBtn>
         <p class="min-w-0 flex-1 truncate text-[14px] text-ink-muted sm:text-[15px]">{{ title }}</p>
-        <button v-if="zoomed" type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle" :aria-label="t('Fit to screen', 'Ajustar a la pantalla')" :title="t('Fit to screen', 'Ajustar a la pantalla')" @click="resetView">
+        <UiIconBtn v-if="zoomed" size="lg" :label="t('Fit to screen', 'Ajustar a la pantalla')" @click="resetView">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
-        </button>
-        <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle disabled:opacity-35" :disabled="!marks.length" :aria-label="t('Undo', 'Deshacer')" :title="t('Undo', 'Deshacer')" data-cy="whiteboard-undo" @click="undo">
+        </UiIconBtn>
+        <UiIconBtn size="lg" :disabled="!marks.length" :label="t('Undo', 'Deshacer')" data-cy="whiteboard-undo" @click="undo">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
-        </button>
-        <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle disabled:opacity-35" :disabled="!undone.length" :aria-label="t('Redo', 'Rehacer')" :title="t('Redo', 'Rehacer')" @click="redo">
+        </UiIconBtn>
+        <UiIconBtn size="lg" :disabled="!undone.length" :label="t('Redo', 'Rehacer')" @click="redo">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 000 12h3" /></svg>
-        </button>
+        </UiIconBtn>
         <button type="button" class="hidden h-10 rounded-ctl px-3 text-[14px] text-ink-700 hover:bg-surface-subtle disabled:opacity-35 sm:inline-flex sm:items-center" :disabled="!hasInk" @click="clearAll">{{ t('Clear all', 'Borrar todo') }}</button>
         <UiBtn variant="primary" data-cy="whiteboard-done" @click="done">{{ t('Done', 'Listo') }}</UiBtn>
       </div>
@@ -574,9 +574,9 @@ const tools: { key: Tool; label: [string, string]; path: string }[] = [
             <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-[10px]" :class="thick ? 'bg-surface-subtle' : 'hover:bg-surface-subtle'" :aria-label="t('Thick stroke', 'Trazo grueso')" :title="t('Thick stroke', 'Trazo grueso')" :aria-pressed="thick" @click="thick = true">
               <i class="block h-3 w-3 rounded-full bg-ink-700" />
             </button>
-            <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-ink-600 hover:bg-surface-subtle disabled:opacity-35 sm:hidden" :disabled="!hasInk" :aria-label="t('Clear all', 'Borrar todo')" @click="clearAll">
+            <UiIconBtn size="lg" class="sm:hidden" :disabled="!hasInk" :label="t('Clear all', 'Borrar todo')" @click="clearAll">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
-            </button>
+            </UiIconBtn>
           </div>
         </div>
       </div>

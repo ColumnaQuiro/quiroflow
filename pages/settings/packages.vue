@@ -418,7 +418,6 @@ const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 bor
 const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
 const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
 const ghostBtn = 'inline-flex h-[34px] items-center gap-1.5 rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-cols-[minmax(0,1fr)_190px_250px_28px]'
 </script>
 
@@ -623,12 +622,8 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
           <div v-if="optEditing !== i" :class="fieldRow" data-cy="package-installment-option">
             <span class="flex-1 text-ink-900">{{ optionLabel(o) }} <span class="text-[13px] text-ink-500">· {{ t(`${formatMoney(optionTotalCents(o))} in all`, `${formatMoney(optionTotalCents(o))} en total`) }}</span></span>
             <span class="flex">
-              <button type="button" :class="iconBtn" data-cy="package-option-edit" :aria-label="t('Edit option', 'Editar opción')" :title="t('Edit', 'Editar')" @click="startEditOption(i)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-              </button>
-              <button type="button" :class="iconBtn" data-cy="package-option-remove" :aria-label="t('Remove option', 'Quitar opción')" :title="t('Remove', 'Quitar')" @click="removeOption(i)">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-              </button>
+              <UiIconBtn icon="pencil" size="md" :label="t('Edit option', 'Editar opción')" data-cy="package-option-edit" :title="t('Edit', 'Editar')" @click="startEditOption(i)" />
+              <UiIconBtn icon="close" size="md" :label="t('Remove option', 'Quitar opción')" data-cy="package-option-remove" :title="t('Remove', 'Quitar')" @click="removeOption(i)" />
             </span>
           </div>
           <SettingsBonoOptionEditor v-else v-model="optDraft" @save="saveOption" @cancel="optEditing = null" />

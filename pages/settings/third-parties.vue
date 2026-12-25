@@ -223,7 +223,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
 const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex flex-col gap-1.5 border-t border-line-row py-3 text-[13px] text-ink-500'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 const th = 'py-2 pr-3 text-left text-[13px] font-normal text-ink-500'
 </script>
 
@@ -318,9 +317,7 @@ const th = 'py-2 pr-3 text-left text-[13px] font-normal text-ink-500'
     >
       <div class="flex items-center gap-2 border-b border-line-row px-5 py-3.5">
         <h2 class="min-w-0 flex-1 truncate text-[16px] font-medium text-ink-900">{{ draft.id ? (current?.name ?? draft.name) : t('New third party', 'Nuevo tercero') }}</h2>
-        <button type="button" :class="iconBtn" data-cy="tp-close" :aria-label="t('Close', 'Cerrar')" :title="t('Close', 'Cerrar')" @click="closePanel">
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-        </button>
+        <UiIconBtn icon="close" size="md" :label="t('Close', 'Cerrar')" data-cy="tp-close" @click="closePanel" />
       </div>
       <div class="flex flex-1 flex-col overflow-y-auto px-5 pb-6">
         <label :class="[fieldRow, '!border-t-0']">
@@ -375,9 +372,7 @@ const th = 'py-2 pr-3 text-left text-[13px] font-normal text-ink-500'
               <span class="truncate text-ink-900">{{ typeName(r.appointment_type_id) }}</span>
               <span class="text-right tabular-nums text-ink-900">{{ formatMoney(r.pays_cents) }}</span>
               <span class="text-right tabular-nums text-ink-500">{{ formatMoney(r.copay_cents) }}</span>
-              <button type="button" :class="iconBtn" :aria-label="t('Remove rate', 'Quitar tarifa')" :title="t('Remove rate', 'Quitar tarifa')" @click="removeRate(r)">
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-              </button>
+              <UiIconBtn icon="close" size="md" :label="t('Remove rate', 'Quitar tarifa')" @click="removeRate(r)" />
             </div>
             <form v-if="addingRate" class="flex flex-wrap items-center gap-2 border-t border-line-row py-2" @submit.prevent="addRate(current)">
               <select v-model="rateTypeId" data-cy="tp-rate-type" :aria-label="t('Appointment type', 'Tipo de cita')" class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">

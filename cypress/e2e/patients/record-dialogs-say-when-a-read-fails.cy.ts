@@ -81,7 +81,7 @@ describe('Patient record dialogs when something cannot be read', () => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Lola', lastName: 'Lectura' }).then((patient) => {
         cy.login(email, PASSWORD)
         cy.visit(`/patients/${patient.id}`)
-        cy.contains('button', 'View all details', { timeout: 15000 }).click()
+        cy.get('button[aria-label="View all details"]', { timeout: 15000 }).click()
         cy.get('[data-cy=patient-details] [data-cy=patient-dob]').should('be.visible')
         cy.get('[data-cy=patient-details-save]').should('not.exist')
         cy.get('[data-cy=patient-details] button[aria-label="Edit"]').should('not.exist')

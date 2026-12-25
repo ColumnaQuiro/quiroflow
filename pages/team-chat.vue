@@ -155,9 +155,7 @@ onMounted(() => {
 
       <div v-if="selected" class="flex min-w-0 flex-1 flex-col bg-surface-page" data-cy="team-thread">
         <div class="flex min-h-16 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
-          <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle touch:h-11 touch:w-11 md:hidden" :aria-label="t('Back to conversations', 'Volver a conversaciones')" @click="selected = null">
-            <svg width="8" height="13" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M7 1L1 6.5L7 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          </button>
+          <UiIconBtn icon="chevron-left" size="md" class="md:hidden" :label="t('Back to conversations', 'Volver a conversaciones')" @click="selected = null" />
           <template v-if="!currentName">
             <UiSkeleton class="h-10 w-10 shrink-0 rounded-full" />
             <UiSkeleton class="h-4 w-32 rounded-ctlSm" />

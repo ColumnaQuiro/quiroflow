@@ -207,7 +207,6 @@ const labelCol = 'flex w-[220px] shrink-0 items-center gap-1 text-[14.5px] text-
 const hint = 'text-[14px] text-ink-500'
 const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
-const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
 const ghostBtn = 'inline-flex h-[34px] items-center rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11'
 
 const keepFormId = useId()
@@ -245,16 +244,14 @@ const keepFormId = useId()
               <div class="flex min-w-0 flex-1 items-center gap-2.5">
                 <span :class="hint">{{ t('Security & data protection', 'Seguridad y protección de datos') }}</span>
                 <span class="flex-1" />
-                <NuxtLink
+                <UiIconBtn
+                  icon="external"
+                  size="md"
                   to="/legal/security"
+                  :label="t('Open Security & data protection', 'Abrir Seguridad y protección de datos')"
                   target="_blank"
-                  :class="iconBtn"
-                  :aria-label="t('Open Security & data protection', 'Abrir Seguridad y protección de datos')"
-                  :title="t('Open Security & data protection', 'Abrir Seguridad y protección de datos')"
                   data-cy="privacy-security-link"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" /></svg>
-                </NuxtLink>
+                />
               </div>
             </div>
           </section>
@@ -306,9 +303,7 @@ const keepFormId = useId()
                 <div class="flex min-w-0 flex-1 items-center gap-2.5">
                   <span class="min-w-0 break-words" :class="hint">{{ t(`Until ${day(k.until)}`, `Hasta el ${day(k.until)}`) }}<template v-if="k.reason"> · {{ k.reason }}</template></span>
                   <span class="flex-1" />
-                  <button type="button" :class="iconBtn" :aria-label="t('Stop keeping', 'Dejar de conservar')" :title="t('Stop keeping', 'Dejar de conservar')" data-cy="retention-unkeep" @click="unkeep(k.id)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-                  </button>
+                  <UiIconBtn icon="close" size="md" :label="t('Stop keeping', 'Dejar de conservar')" data-cy="retention-unkeep" @click="unkeep(k.id)" />
                 </div>
               </div>
             </div>
@@ -332,14 +327,7 @@ const keepFormId = useId()
                     {{ e.title }} · {{ isPast(e.expiresAt) ? t(`expired ${day(e.expiresAt)}`, `caducó el ${day(e.expiresAt)}`) : t(`expires ${day(e.expiresAt)}`, `caduca el ${day(e.expiresAt)}`) }}
                   </span>
                   <span class="flex-1" />
-                  <NuxtLink
-                    :to="`/patients/${e.patientId}?tab=docs`"
-                    :class="iconBtn"
-                    :aria-label="t('Open their documents to renew it', 'Abrir sus documentos para renovarlo')"
-                    :title="t('Open their documents to renew it', 'Abrir sus documentos para renovarlo')"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" /></svg>
-                  </NuxtLink>
+                  <UiIconBtn icon="external" size="md" :to="`/patients/${e.patientId}?tab=docs`" :label="t('Open their documents to renew it', 'Abrir sus documentos para renovarlo')" />
                 </div>
               </div>
             </div>

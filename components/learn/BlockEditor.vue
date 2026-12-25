@@ -783,7 +783,7 @@ const numberOf = (i: number) => {
         @dragleave="dropTarget = null"
         @drop="onDrop(b.id, $event)"
       >
-        <!-- Gutter: + and ⋮⋮, on hover. -->
+        <!-- ui-primitives-ok: the gutter, + and ⋮⋮, on hover, no taller than a line. -->
         <div class="absolute left-0 top-1 flex h-7 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100" :class="b.type === 'heading' ? 'top-4' : ''">
           <button type="button" class="flex h-6 w-6 items-center justify-center rounded-ctlSm text-[17px] leading-none text-ink-faint hover:bg-surface-subtle hover:text-ink-700" :aria-label="t('Add a block below', 'Añadir un bloque debajo')" data-cy="learn-block-add" @click="addBelow(b.id)">+</button>
           <button

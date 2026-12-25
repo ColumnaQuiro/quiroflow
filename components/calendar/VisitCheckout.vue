@@ -619,9 +619,7 @@ async function charge() {
             <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex items-center gap-2 text-[13px] text-ink-700">
               <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
               <span class="tabular-nums text-[12.5px]">{{ formatMoney(s.price_cents) }}</span>
-              <button type="button" data-cy="checkout-extra-off" :disabled="saving || processing" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" @click="takeOffExtra(i)">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-              </button>
+              <UiIconBtn icon="close" :label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" :disabled="saving || processing" @click="takeOffExtra(i)" />
             </li>
           </ul>
           <select v-if="canAddService" v-model="addPick" data-cy="checkout-add-service" :disabled="saving || processing" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
@@ -662,9 +660,7 @@ async function charge() {
                 <select v-model="p.method" data-cy="checkout-split-method" :disabled="saving || processing" :aria-label="t('Method', 'Método')" class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
                   <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
                 </select>
-                <button type="button" data-cy="checkout-split-remove" :disabled="saving || processing" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" :aria-label="t(`Take off ${methodName(p.method)}`, `Quitar ${methodName(p.method)}`)" @click="removePart(i)">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-                </button>
+                <UiIconBtn icon="close" :label="t(`Take off ${methodName(p.method)}`, `Quitar ${methodName(p.method)}`)" data-cy="checkout-split-remove" :disabled="saving || processing" @click="removePart(i)" />
               </div>
               <p v-if="split.error" role="alert" class="text-[12px] text-danger-text" data-cy="checkout-split-error">
                 {{ split.error === 'over' ? t(`The parts add up to more than ${formatMoney(restCents)}.`, `Las partes suman más de ${formatMoney(restCents)}.`) : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.') }}

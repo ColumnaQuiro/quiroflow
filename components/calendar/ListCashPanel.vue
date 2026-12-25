@@ -160,9 +160,7 @@ function printSummary() {
           <UiPill v-else tone="warning" data-cy="list-cash-past-unclosed">{{ t('Not closed', 'Sin cerrar') }}</UiPill>
         </template>
         <UiPill v-else-if="shift" tone="success">{{ t('Open', 'Abierto') }}</UiPill>
-        <button v-if="closable" type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle touch:h-11 touch:w-11" data-cy="list-cash-panel-close" @click="emit('close')">
-          <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
-        </button>
+        <UiIconBtn v-if="closable" icon="close" size="md" class="-mr-2" :label="t('Close', 'Cerrar')" data-cy="list-cash-panel-close" @click="emit('close')" />
       </div>
       <p v-if="pastDay && !loading && !pastClosed" class="mt-0.5 text-[12px] text-ink-muted">
         {{ shift ? t('Nobody closed it that day. Close it now with its count.', 'Nadie lo cerró ese día. Ciérralo ahora con su recuento.') : t('Nobody opened the cash that day. Close it now with its count.', 'Nadie abrió la caja ese día. Ciérralo ahora con su recuento.') }}

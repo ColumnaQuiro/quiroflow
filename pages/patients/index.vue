@@ -1325,20 +1325,15 @@ const tableMinWidth = computed(() => `${40 + 44 + 220 + columns.value.reduce((su
                 <UiMenu v-if="canManageList(activeList)" :name="activeList.name" cy="list-menu" :items="listMenu" />
               </template>
               <template v-else>
-                <button
+                <UiIconBtn
                   v-if="canImport"
-                  type="button"
+                  icon="upload"
+                  size="md"
+                  :label="t('Import patients', 'Importar pacientes')"
                   data-cy="patients-import"
-                  :aria-label="t('Import patients', 'Importar pacientes')"
                   :data-tip="t('Import patients', 'Importar pacientes')"
-                  class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
                   @click="navigateTo('/settings/import')"
-                >
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
-                    <path d="M8 10V2.25M4.75 5.25 8 2.25l3.25 3" />
-                    <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
-                  </svg>
-                </button>
+                />
                 <UiBtn v-if="canAddPatient" variant="primary" size="sm" data-cy="patients-new" @click="showAddPatient = true">
                   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" class="mr-1.5 h-3.5 w-3.5"><path d="M8 3v10M3 8h10" /></svg>
                   {{ t('New patient', 'Nuevo paciente') }}

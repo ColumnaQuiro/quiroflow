@@ -385,16 +385,15 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
                 :title="t('Normal price', 'Precio normal')"
               >{{ formatMoney(line.list_price_cents) }}</s>
               <span class="tabular-nums">{{ formatMoney((line.price_cents * line.quantity)) }}</span>
-              <button
+              <UiIconBtn
                 v-if="can('billing_access') && receiptEditable"
-                type="button"
-                :aria-label="t(`Remove ${line.description}`, `Quitar ${line.description}`)"
+                icon="close"
+                tone="danger"
+                class="-my-1 -mr-1.5"
+                :label="t(`Remove ${line.description}`, `Quitar ${line.description}`)"
                 :title="t('Remove', 'Quitar')"
-                class="-my-1 -mr-1.5 flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-danger-bg hover:text-danger-text touch:h-11 touch:w-11"
                 @click="removeLineItem(line)"
-              >
-                <UiCloseIcon />
-              </button>
+              />
             </span>
           </div>
           <CalendarSpecialPriceEditor

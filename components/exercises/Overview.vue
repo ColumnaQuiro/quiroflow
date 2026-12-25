@@ -368,12 +368,8 @@ const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
     </div>
     <div v-if="totalPages > 1" class="flex items-center justify-end gap-1 text-[13px] text-ink-muted">
       <span class="mr-1 tabular-nums">{{ page + 1 }} / {{ totalPages }}</span>
-      <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11 touch:w-11" :disabled="page === 0" :aria-label="t('Previous', 'Anterior')" :data-tip="t('Previous', 'Anterior')" @click="page--">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
-      </button>
-      <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11 touch:w-11" :disabled="page + 1 >= totalPages" :aria-label="t('Next', 'Siguiente')" :data-tip="t('Next', 'Siguiente')" @click="page++">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
-      </button>
+      <UiIconBtn icon="chevron-left" size="md" :label="t('Previous', 'Anterior')" :disabled="page === 0" :data-tip="t('Previous', 'Anterior')" @click="page--" />
+      <UiIconBtn icon="chevron-right" size="md" :label="t('Next', 'Siguiente')" :disabled="page + 1 >= totalPages" :data-tip="t('Next', 'Siguiente')" @click="page++" />
     </div>
 
     <ExercisesBulkAssignDialog v-if="dialog === 'assign'" :selection="selection" :count="selectionCount" @done="done" @cancel="dialog = ''" />

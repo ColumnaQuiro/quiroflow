@@ -257,12 +257,10 @@ function widgetMeta(type: string): string | undefined {
             {{ t('Only your own figures', 'Solo tus datos') }}
           </span>
           <DashboardGhostSelect v-else v-model="practitionerFilter" :label="t('Practitioner', 'Profesional')" :options="practitionerOptions" default-value="" data-cy="report-practitioner-filter" />
-          <button
-            type="button"
-            class="inline-flex h-[34px] w-[34px] items-center justify-center rounded-ctl outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-40 touch:h-11 touch:w-11"
-            :class="editing ? 'bg-chip-bg text-ink-900' : 'text-ink-500 hover:bg-chip-bg2 hover:text-ink-900'"
-            :aria-label="editing ? t('Done', 'Hecho') : t('Choose what shows', 'Elegir qué se ve')"
-            :title="editing ? t('Done', 'Hecho') : t('Choose what shows', 'Elegir qué se ve')"
+          <UiIconBtn
+            size="md"
+            :active="editing"
+            :label="editing ? t('Done', 'Hecho') : t('Choose what shows', 'Elegir qué se ve')"
             :aria-pressed="editing"
             :disabled="!loaded"
             data-cy="dashboard-choose"
@@ -274,7 +272,7 @@ function widgetMeta(type: string): string | undefined {
               <rect x="2.5" y="9.5" width="4.5" height="4" rx="1" />
               <rect x="9" y="7.5" width="4.5" height="6" rx="1" />
             </svg>
-          </button>
+          </UiIconBtn>
         </div>
       </header>
 

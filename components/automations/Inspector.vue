@@ -79,14 +79,15 @@ function pick(type: string) {
       </div>
       <!-- One way to close, the same in the side panel and the drawer: the
       ×, or Esc (pages/automations/[id].vue). -->
-      <button
-        type="button"
-        class="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle touch:h-11 touch:w-11"
-        :aria-label="t('Close (Esc)', 'Cerrar (Esc)')"
+      <UiIconBtn
+        icon="close"
+        size="md"
+        class="-mr-2"
+        :label="t('Close (Esc)', 'Cerrar (Esc)')"
         :data-tip="t('Close (Esc)', 'Cerrar (Esc)')"
         :data-test="sheet ? 'inspector-done' : 'inspector-close'"
         @click="emit('close')"
-      ><UiCloseIcon /></button>
+      />
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">

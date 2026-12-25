@@ -126,11 +126,7 @@ async function updateNumber(n: Tables<'patient_contact_numbers'>, patch: Partial
             />
             WhatsApp
           </label>
-          <button type="button" :aria-label="t('Remove this number', 'Eliminar este número')" :title="t('Remove this number', 'Eliminar este número')" class="shrink-0 text-ink-faint hover:text-danger-text" @click="removeNumber(n.id)">
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round" />
-            </svg>
-          </button>
+          <UiIconBtn icon="close" tone="danger" :label="t('Remove this number', 'Eliminar este número')" @click="removeNumber(n.id)" />
         </template>
         <span v-else class="rounded-ctl border border-line-control px-3 py-1.5 text-[13px] text-ink-700">
           {{ countryByCode(n.country_code).flag }} {{ formatPhoneDisplay(n.number, n.country_code) }}

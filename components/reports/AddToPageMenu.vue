@@ -78,18 +78,16 @@ async function add() {
 
 <template>
   <div v-if="sections.length" ref="root" class="relative" data-pdf-skip>
-    <button
-      type="button"
+    <UiIconBtn
+      icon="more"
+      size="md"
+      :label="t('More', 'Más')"
       data-cy="report-more"
       :aria-expanded="open"
       aria-haspopup="menu"
-      :aria-label="t('More', 'Más')"
       :data-tip="open ? '' : t('Add to a report page', 'Añadir a una página de informes')"
-      class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
       @click="open = !open"
-    >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
-    </button>
+    />
     <div v-if="open" role="menu" class="absolute right-0 top-[calc(100%+6px)] z-40 w-64 rounded-card border border-line bg-surface py-1 shadow-popover">
       <button type="button" role="menuitem" data-cy="report-add-to-page" class="block w-full px-3.5 py-2 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="startChoosing">
         {{ t('Add to a report page', 'Añadir a una página de informes') }}

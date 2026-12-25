@@ -49,7 +49,6 @@ async function commitEdit() {
 }
 
 const inputClass = 'h-8 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 focus:border-brand focus:outline-none'
-const iconBtn = 'flex h-6 w-6 items-center justify-center rounded-ctlSm text-[11px] text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-30'
 </script>
 
 <template>
@@ -76,8 +75,8 @@ const iconBtn = 'flex h-6 w-6 items-center justify-center rounded-ctlSm text-[11
         <template v-else>
           <span class="min-w-0 flex-1">{{ question }}</span>
           <span class="flex shrink-0 items-center gap-0.5">
-            <button type="button" :class="iconBtn" :disabled="saving || i === 0" :aria-label="t('Move up', 'Subir')" data-test="question-up" @click="move(i, -1)">↑</button>
-            <button type="button" :class="iconBtn" :disabled="saving || i === config.qualificationQuestions.length - 1" :aria-label="t('Move down', 'Bajar')" data-test="question-down" @click="move(i, 1)">↓</button>
+            <UiIconBtn icon="chevron-up" :disabled="saving || i === 0" :label="t('Move up', 'Subir')" data-test="question-up" @click="move(i, -1)" />
+            <UiIconBtn icon="chevron-down" :disabled="saving || i === config.qualificationQuestions.length - 1" :label="t('Move down', 'Bajar')" data-test="question-down" @click="move(i, 1)" />
             <button type="button" class="px-1 text-[11px] font-normal text-brand-text hover:underline" :disabled="saving" data-test="question-edit" @click="startEdit(i)">{{ t('Edit', 'Editar') }}</button>
             <button type="button" class="px-1 text-[11px] font-normal text-danger-text hover:underline" :disabled="saving" data-test="question-remove" @click="remove(i)">{{ t('Remove', 'Quitar') }}</button>
           </span>

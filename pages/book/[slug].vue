@@ -1820,9 +1820,9 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
             <div class="grid min-w-0 overflow-hidden rounded-card border border-line bg-surface shadow-card sm:grid-cols-[17.5rem_minmax(0,1fr)]">
               <div class="border-b border-line-divider p-4 sm:border-b-0 sm:border-r sm:p-5" data-cy="booking-calendar">
                 <div class="flex items-center justify-between">
-                  <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted hover:bg-surface-subtle hover:text-ink-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand touch:h-11 touch:w-11" :disabled="!hydrated" :aria-label="say({ es: 'Mes anterior', en: 'Previous month', fr: 'Mois précédent' })" @click="prevMonth"><UiChevron dir="left" /></button>
+                  <UiIconBtn icon="chevron-left" size="md" :label="say({ es: 'Mes anterior', en: 'Previous month', fr: 'Mois précédent' })" :disabled="!hydrated" @click="prevMonth" />
                   <span class="text-[15px] font-medium text-ink-900 first-letter:uppercase">{{ monthLabel }}</span>
-                  <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted hover:bg-surface-subtle hover:text-ink-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand touch:h-11 touch:w-11" :disabled="!hydrated" :aria-label="say({ es: 'Mes siguiente', en: 'Next month', fr: 'Mois suivant' })" @click="nextMonth"><UiChevron dir="right" /></button>
+                  <UiIconBtn icon="chevron-right" size="md" :label="say({ es: 'Mes siguiente', en: 'Next month', fr: 'Mois suivant' })" :disabled="!hydrated" @click="nextMonth" />
                 </div>
                 <div class="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint" aria-hidden="true">
                   <span v-for="(l, i) in WEEKDAY_LABELS[lang]" :key="i">{{ l }}</span>

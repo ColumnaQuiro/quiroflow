@@ -127,7 +127,7 @@ async function unlink(paymentId: string) {
     <ul v-if="linked.length" class="space-y-1">
       <li v-for="pay in linked" :key="pay.id" class="flex items-center justify-between text-[11.5px] text-ink-600">
         <span>{{ formatMoney(pay.amount_cents) }} &middot; {{ methodLabel(pay.method) }} &middot; {{ formatShortDateYear(pay.paid_at) }}<template v-if="paidByOtherPatient(pay)"> &middot; {{ t('paid by', 'pagado por') }} {{ paidByOtherPatient(pay) }}</template></span>
-        <button type="button" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-danger-text focus-visible:shadow-focus touch:h-10 touch:w-10" :aria-label="t('Unlink this payment from the bono', 'Desvincular este pago del bono')" :title="t('Unlink', 'Desvincular')" @click="unlink(pay.id)"><UiCloseIcon /></button>
+        <UiIconBtn icon="close" tone="danger" :label="t('Unlink this payment from the bono', 'Desvincular este pago del bono')" :title="t('Unlink', 'Desvincular')" @click="unlink(pay.id)" />
       </li>
     </ul>
     <div v-if="candidates.length" class="mt-1.5 flex flex-wrap items-center gap-1.5">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { BUTTON_PARAM_SOURCES, VARIABLE_SOURCES, say } from '~/utils/automationCatalog'
 import { ANSWER_PREFIX, DEFAULT_ANSWER_FALLBACK } from '~/utils/automationFields'
-import { FIELD, HINT, LABEL, LINK_BTN, NOTE, REMOVE_BTN, SECTION, WARN } from '~/utils/automationUi'
+import { FIELD, HINT, LABEL, LINK_BTN, NOTE, SECTION, WARN } from '~/utils/automationUi'
 import { serverMessage } from '~/utils/serverMessage'
 import { WHATSAPP_HEADER_MEDIA_MAX_BYTES, whatsappHeaderMediaProblem } from '~/utils/whatsappHeaderMedia'
 import { isFormButton, type EditedTemplateResult } from '~/utils/whatsappTemplateDraft'
@@ -423,7 +423,7 @@ function templateEdited(result: EditedTemplateResult) {
           data-test="answer-fallback"
           @input="setVariable(i, { fallback: ($event.target as HTMLInputElement).value })"
         />
-        <button v-if="!current" type="button" :class="REMOVE_BTN" :aria-label="t('Remove variable', 'Quitar variable')" @click="removeVariable(i)"><UiCloseIcon /></button>
+        <UiIconBtn v-if="!current" icon="close" size="md" tone="danger" :label="t('Remove variable', 'Quitar variable')" @click="removeVariable(i)" />
       </div>
       <!-- An empty slot is not left empty: the sender fills it with the first
       name so Meta does not refuse the message (runAutomationActions.ts). Say
@@ -492,7 +492,7 @@ function templateEdited(result: EditedTemplateResult) {
           <span class="text-[12px] font-normal text-ink-700">{{ t('Voice note (optional), sent after the message', 'Nota de voz (opcional), se envía después del mensaje') }}</span>
           <div v-if="session.audio" class="flex items-center gap-2 text-[12px] text-ink-700">
             <span data-test="whatsapp-session-audio-name">{{ session.audio.filename || t('Audio', 'Audio') }}</span>
-            <button type="button" :class="REMOVE_BTN" :aria-label="t('Remove voice note', 'Quitar nota de voz')" data-test="whatsapp-session-audio-remove" @click="patchSession({ audio: undefined })"><UiCloseIcon /></button>
+            <UiIconBtn icon="close" size="md" tone="danger" :label="t('Remove voice note', 'Quitar nota de voz')" data-test="whatsapp-session-audio-remove" @click="patchSession({ audio: undefined })" />
           </div>
           <input type="file" accept="audio/*" class="block w-full text-[12px] text-ink-muted file:mr-2 file:rounded-ctl file:border-0 file:bg-chip-bg file:px-2.5 file:py-1.5 file:text-[12px] file:text-ink-700" :disabled="audioUploading" data-test="whatsapp-session-audio-input" @change="uploadAudio" />
           <span v-if="audioUploading" :class="HINT">{{ t('Uploading…', 'Subiendo…') }}</span>

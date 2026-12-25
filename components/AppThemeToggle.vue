@@ -40,6 +40,7 @@ async function choose(value: 'light' | 'dark' | 'system') {
 
 <template>
   <div ref="menuRef" class="relative">
+    <!-- ui-primitives-ok: one of the top bar's four, tinted while open -->
     <button
       type="button"
       :class="open ? 'bg-brand-tint text-brand' : 'text-ink-500 hover:bg-surface-sidebarHover'"

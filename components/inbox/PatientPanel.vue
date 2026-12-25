@@ -61,7 +61,6 @@ const recallText = computed(() => {
 })
 const bonos = computed(() => activePackages.value.filter((b) => b.sessions_total > b.sessions_used))
 
-const iconBtn = 'flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus'
 const row = 'flex flex-col gap-[3px] border-b border-line-row py-[13px] last:border-b-0'
 const rowLabel = 'text-[12px] text-ink-muted'
 </script>
@@ -76,24 +75,23 @@ const rowLabel = 'text-[12px] text-ink-muted'
         <strong class="text-[15px] font-semibold text-ink-900 pii">{{ name }}</strong>
         <UiBalancePill class="whitespace-nowrap" :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="activePackages.filter((p) => p.shared)" :patient-id="patientId" />
       </div>
-      <NuxtLink
+      <UiIconBtn
+        size="md"
         :to="`/calendar?patient=${patientId}`"
-        :class="iconBtn"
-        :aria-label="t('Book visit', 'Reservar cita')"
+        :label="t('Book visit', 'Reservar cita')"
         :data-tip="t('Book visit', 'Reservar cita')"
         data-cy="inbox-panel-book"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
-      </NuxtLink>
-      <NuxtLink
+      </UiIconBtn>
+      <UiIconBtn
+        icon="external"
+        size="md"
         :to="`/patients/${patientId}`"
-        :class="iconBtn"
-        :aria-label="t('Open record', 'Abrir ficha')"
+        :label="t('Open record', 'Abrir ficha')"
         :data-tip="t('Open record', 'Abrir ficha')"
         data-cy="inbox-panel-record"
-      >
-        <PatientsLedgerIcon name="open" class="h-4 w-4" />
-      </NuxtLink>
+      />
     </div>
     <p v-if="phone" class="mb-1.5 mt-1.5 text-[12.5px] tabular-nums text-ink-muted pii">{{ phone }}</p>
     <div :class="row" data-cy="inbox-panel-next">

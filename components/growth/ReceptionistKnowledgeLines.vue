@@ -42,15 +42,7 @@ async function add() {
         :data-test="`${test}-line`"
         @input="set(i, ($event.target as HTMLInputElement).value)"
       >
-      <button
-        type="button"
-        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-faint hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
-        :aria-label="t('Remove this line', 'Quitar esta línea')"
-        :data-test="`${test}-remove`"
-        @click="remove(i)"
-      >
-        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-      </button>
+      <UiIconBtn icon="close" size="md" :label="t('Remove this line', 'Quitar esta línea')" :data-test="`${test}-remove`" @click="remove(i)" />
     </div>
     <button type="button" class="mt-2.5 self-start text-[14px] text-ink-900 hover:underline" :data-test="`${test}-add`" @click="add">+ {{ addLabel }}</button>
   </div>

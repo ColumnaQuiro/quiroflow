@@ -108,7 +108,6 @@ async function remove(a: Article) {
 const kindOf = (a: Article) => (a.video_url || a.media_path ? t('Video', 'Vídeo') : t('Reading', 'Lectura'))
 const subtitleOf = (a: Article) => [kindOf(a), a.minutes ? `${a.minutes} min` : null, ...a.tags.map((x) => learnTagLabel(x)), a.starter_key ? 'QuiroFlow' : null].filter(Boolean).join(' · ')
 const select = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 </script>
 
 <template>
@@ -176,15 +175,11 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                   <span v-else>{{ t('Whoever you send it to', 'A quien se la envíes') }}</span>
                 </span>
                 <span class="flex justify-end">
-                  <NuxtLink :to="`/settings/education/${a.id}`" :class="iconBtn" :aria-label="t(`Edit ${a.title}`, `Editar ${a.title}`)" :title="t('Edit', 'Editar')" :data-cy="`learn-edit-${a.id}`">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                  </NuxtLink>
-                  <button v-if="sentCounts[a.id]" type="button" :class="iconBtn" :aria-label="t(`Archive ${a.title}`, `Archivar ${a.title}`)" :title="t('Archive: it was sent, so patients keep it', 'Archivar: se envió, así que los pacientes la conservan')" data-cy="learn-archive" @click="setArchived(a, true)">
+                  <UiIconBtn icon="pencil" size="md" :to="`/settings/education/${a.id}`" :label="t(`Edit ${a.title}`, `Editar ${a.title}`)" :title="t('Edit', 'Editar')" :data-cy="`learn-edit-${a.id}`" />
+                  <UiIconBtn v-if="sentCounts[a.id]" size="md" :label="t(`Archive ${a.title}`, `Archivar ${a.title}`)" :title="t('Archive: it was sent, so patients keep it', 'Archivar: se envió, así que los pacientes la conservan')" data-cy="learn-archive" @click="setArchived(a, true)">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4" /></svg>
-                  </button>
-                  <button v-else type="button" :class="iconBtn" :aria-label="t(`Delete ${a.title}`, `Eliminar ${a.title}`)" :title="t('Delete', 'Eliminar')" data-cy="learn-delete" @click="remove(a)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                  </button>
+                  </UiIconBtn>
+                  <UiIconBtn v-else icon="trash" size="md" tone="danger" :label="t(`Delete ${a.title}`, `Eliminar ${a.title}`)" :title="t('Delete', 'Eliminar')" data-cy="learn-delete" @click="remove(a)" />
                 </span>
               </li>
             </ul>

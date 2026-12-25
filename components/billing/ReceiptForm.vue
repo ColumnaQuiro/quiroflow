@@ -228,15 +228,7 @@ const fieldId = useId()
             :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))"
             class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-right tabular-nums text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11 sm:w-24 sm:flex-none"
           />
-          <button
-            type="button"
-            class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint transition-colors hover:bg-danger-bg hover:text-danger-text touch:h-11 touch:w-11"
-            :aria-label="t('Remove line', 'Quitar línea')"
-            :title="t('Remove line', 'Quitar línea')"
-            @click="removeLine(i)"
-          >
-            <UiCloseIcon />
-          </button>
+          <UiIconBtn icon="close" tone="danger" :label="t('Remove line', 'Quitar línea')" @click="removeLine(i)" />
         </div>
       </div>
       <button type="button" class="mt-2 inline-flex h-8 items-center text-[13px] font-normal text-brand-text hover:text-brand-hover touch:h-11" @click="addLine">

@@ -670,7 +670,6 @@ async function exportCsv() {
 
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
 const selectClass = `${inputClass} appearance-none pr-8 cursor-pointer`
-const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
 const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
 </script>
 
@@ -742,9 +741,7 @@ const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint3"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                 <template v-if="patientFilter">
                   <span :class="[inputClass, 'flex w-full items-center pl-8 pr-8']" data-cy="activity-patient-chosen"><span class="truncate">{{ patientFilter.name }}</span></span>
-                  <button type="button" :aria-label="t('Clear the patient', 'Quitar el paciente')" :title="t('Clear the patient', 'Quitar el paciente')" class="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900" data-cy="activity-patient-clear" @click="clearPatient">
-                    <UiCloseIcon />
-                  </button>
+                  <UiIconBtn icon="close" class="absolute right-1 top-1/2 -translate-y-1/2" :label="t('Clear the patient', 'Quitar el paciente')" data-cy="activity-patient-clear" @click="clearPatient" />
                 </template>
                 <template v-else>
                   <input
@@ -795,17 +792,14 @@ const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
                       <NuxtLink :to="`/patients/${line.patient.id}`" class="hover:underline">{{ line.patient.name }}</NuxtLink></template>
                     <span v-if="line.sentence.detail" class="pl-2 text-[13.5px] text-ink-500">· {{ line.sentence.detail }}</span>
                   </span>
-                  <button
+                  <UiIconBtn
                     v-if="line.change && hasDetail(line.change)"
-                    type="button"
-                    :class="iconBtn"
-                    :aria-label="t('See before and after', 'Ver el antes y el después')"
-                    :title="t('See before and after', 'Ver el antes y el después')"
+                    icon="chevron-right"
+                    size="md"
+                    :label="t('See before and after', 'Ver el antes y el después')"
                     data-cy="activity-change-toggle"
                     @click="open(line)"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-                  </button>
+                  />
                 </li>
               </ul>
             </section>
@@ -867,17 +861,15 @@ const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
             <span class="block text-[14px] text-ink-900">{{ archiveDates(a) }}</span>
             <span class="block text-[13px] text-ink-500">{{ archiveKind(a.kind) }} · {{ t(`${nf.format(a.row_count)} entries`, `${nf.format(a.row_count)} entradas`) }}</span>
           </span>
-          <button
-            type="button"
-            :class="iconBtn"
+          <UiIconBtn
+            size="md"
+            :label="t('Download', 'Descargar')"
             :disabled="downloadingArchive === a.id"
-            :aria-label="t('Download', 'Descargar')"
-            :title="t('Download', 'Descargar')"
             data-cy="activity-archive-download"
             @click="downloadArchive(a)"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></svg>
-          </button>
+          </UiIconBtn>
         </li>
       </ul>
       <p v-if="archiveError" class="text-[13px] text-danger-text">{{ archiveError }}</p>

@@ -12,12 +12,12 @@ const t = useT()
 
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
-const trigger = ref<HTMLButtonElement | null>(null)
+const trigger = ref<{ $el: HTMLElement } | null>(null)
 
 function close(restoreFocus = true) {
   if (!open.value) return
   open.value = false
-  if (restoreFocus) trigger.value?.focus()
+  if (restoreFocus) trigger.value?.$el.focus()
 }
 function onPointerDown(event: PointerEvent) {
   if (open.value && !root.value?.contains(event.target as Node)) close(false)
@@ -48,19 +48,14 @@ const items = computed(() => [
     <!-- Sized by pointer, not by width: it was lg:h-[26px], and a
     breakpoint outranks touch:, so the iPad in landscape -- the front desk --
     got a 26px target. -->
-    <button
+    <UiIconBtn
       ref="trigger"
-      type="button"
-      :aria-label="`${t('Actions for', 'Acciones para')} ${patientName}`"
+      icon="more"
+      :label="`${t('Actions for', 'Acciones para')} ${patientName}`"
       :aria-expanded="open"
       aria-haspopup="menu"
-      class="inline-flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:bg-surface-subtle hover:text-ink-700 focus-visible:shadow-focus touch:h-11 touch:w-11"
       @click.stop="open = !open"
-    >
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="h-[15px] w-[15px]">
-        <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
-      </svg>
-    </button>
+    />
 
     <div v-if="open" role="menu" class="absolute right-0 top-full z-20 mt-1 w-[190px] rounded-card border border-line bg-surface py-1 text-left shadow-popover">
       <NuxtLink

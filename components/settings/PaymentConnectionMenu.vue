@@ -22,11 +22,11 @@ const { showToast } = useToast()
 
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
-const trigger = ref<HTMLButtonElement | null>(null)
+const trigger = ref<{ $el: HTMLElement } | null>(null)
 function close(restoreFocus = true) {
   if (!open.value) return
   open.value = false
-  if (restoreFocus) trigger.value?.focus()
+  if (restoreFocus) trigger.value?.$el.focus()
 }
 function onPointerDown(event: PointerEvent) {
   if (open.value && !root.value?.contains(event.target as Node)) close(false)
@@ -135,20 +135,17 @@ const inputClass = `${UI_CONTROL_CLASS} w-full`
 
 <template>
   <div ref="root" class="relative inline-flex">
-    <button
+    <UiIconBtn
       ref="trigger"
-      type="button"
-      :aria-label="t(`More for ${name}`, `Más de ${name}`)"
-      :title="t(`More for ${name}`, `Más de ${name}`)"
+      icon="more"
+      size="md"
+      :label="t(`More for ${name}`, `Más de ${name}`)"
       :aria-expanded="open"
       aria-haspopup="menu"
       :disabled="testing"
       :data-cy="`integration-menu-${provider}`"
-      class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11 touch:w-11"
       @click.stop="open = !open"
-    >
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="h-[16px] w-[16px]"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-    </button>
+    />
 
     <div v-if="open" role="menu" class="absolute right-0 top-full z-20 mt-1 w-[220px] rounded-card border border-line bg-surface py-1 shadow-popover">
       <template v-if="provider === 'stripe'">

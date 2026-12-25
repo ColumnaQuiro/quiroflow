@@ -35,7 +35,7 @@ describe('Saving patient details', { scrollBehavior: 'center' }, () => {
 
               cy.login(email, 'Test1234!')
               cy.visit(`/patients/${minor.id}`)
-              cy.contains('button', 'Edit all details', { timeout: 15000 }).click()
+              cy.get('button[aria-label="Edit all details"]', { timeout: 15000 }).click()
               cy.contains('[data-cy=patient-details] label', 'Occupation').parent().find('input').clear().type('Estudiante')
               cy.get('[data-cy=patient-details-save]').click()
               cy.contains('Patient saved').should('be.visible')
@@ -69,7 +69,7 @@ describe('Saving patient details', { scrollBehavior: 'center' }, () => {
           })
           cy.login(account.email, account.password)
           cy.visit(`/patients/${minor.id}`)
-          cy.contains('button', 'Edit all details', { timeout: 15000 }).click()
+          cy.get('button[aria-label="Edit all details"]', { timeout: 15000 }).click()
           cy.get('[data-cy=tutor-remove]').scrollIntoView().should('be.visible').click()
           cy.wait(2000)
           cy.get('[data-cy=patient-details-save]').click()

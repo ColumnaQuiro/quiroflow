@@ -255,6 +255,7 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
         <section v-if="redFlags" class="flex flex-col gap-2 rounded-[10px] border border-danger-border bg-danger-bg px-3.5 py-3" :aria-label="t('Red flags', 'Alertas rojas')" data-cy="rail-alerts" data-tone="danger">
           <div class="flex items-center">
             <p class="text-[11px] font-semibold uppercase tracking-[.08em] text-danger-text">{{ t('Red flag', 'Alerta roja') }}</p>
+            <!-- ui-primitives-ok: red, on the red card -->
             <button
               v-if="canEdit"
               type="button"

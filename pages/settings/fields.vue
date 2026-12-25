@@ -366,7 +366,6 @@ const h2 = 'flex items-center gap-1 text-[16px] font-medium text-ink-900'
 const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 const ghostBtn = 'inline-flex h-[34px] items-center gap-1.5 rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11'
 const builtInGrid = 'grid grid-cols-[minmax(0,1fr)_150px] items-center gap-x-4 sm:grid-cols-[minmax(0,1fr)_150px_34px]'
 const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap-x-3 sm:grid-cols-[28px_minmax(0,1fr)_120px_150px_34px] sm:gap-x-4'
@@ -484,9 +483,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
                 >
                   <option v-for="s in STATES" :key="s.value" :value="s.value">{{ s.label }}</option>
                 </select>
-                <button type="button" :class="iconBtn" data-cy="attr-edit" :aria-label="t(`Edit ${a.label}`, `Editar ${a.label}`)" :title="t('Edit', 'Editar')" @click="openField(a)">
-                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
-                </button>
+                <UiIconBtn icon="chevron-right" size="md" :label="t(`Edit ${a.label}`, `Editar ${a.label}`)" data-cy="attr-edit" :title="t('Edit', 'Editar')" @click="openField(a)" />
               </li>
             </ol>
 
@@ -506,14 +503,10 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
                   </span>
                   <span class="text-[14px] text-ink-500 max-sm:hidden">{{ sectionLabel(a.section) }}</span>
                   <span class="flex justify-end">
-                    <button type="button" :class="iconBtn" data-cy="attr-restore" :aria-label="t(`Restore ${a.label}`, `Restaurar ${a.label}`)" :title="t('Restore', 'Restaurar')" @click="setArchived(a, false)">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
-                    </button>
+                    <UiIconBtn icon="restore" size="md" :label="t(`Restore ${a.label}`, `Restaurar ${a.label}`)" data-cy="attr-restore" :title="t('Restore', 'Restaurar')" @click="setArchived(a, false)" />
                   </span>
                   <span class="flex justify-end">
-                    <button v-if="archivedUses[a.id] === 0" type="button" :class="iconBtn" data-cy="attr-archived-delete" :aria-label="t(`Delete ${a.label}`, `Eliminar ${a.label}`)" :title="t('Delete', 'Eliminar')" @click="deleting = a">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                    </button>
+                    <UiIconBtn v-if="archivedUses[a.id] === 0" icon="trash" size="md" tone="danger" :label="t(`Delete ${a.label}`, `Eliminar ${a.label}`)" data-cy="attr-archived-delete" :title="t('Delete', 'Eliminar')" @click="deleting = a" />
                   </span>
                 </div>
               </template>
@@ -596,9 +589,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
           </span>
           <span class="flex min-w-0 flex-1 items-center gap-1">
             <code class="truncate font-mono text-[13px] text-ink-500" data-cy="attr-merge-token">{{ mergeField(current.key) }}</code>
-            <button type="button" :class="iconBtn" data-cy="attr-copy-token" :aria-label="t('Copy the variable', 'Copiar la variable')" :title="t('Copy the variable', 'Copiar la variable')" @click="copyToken">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /></svg>
-            </button>
+            <UiIconBtn icon="copy" size="md" :label="t('Copy the variable', 'Copiar la variable')" data-cy="attr-copy-token" @click="copyToken" />
           </span>
         </div>
         <div class="border-t border-line-row" />
@@ -630,9 +621,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
             </button>
             <input v-model="draft.options[i]" type="text" maxlength="80" :aria-label="t('Option', 'Opción')" :class="[input, 'flex-1']" data-cy="attr-option" @change="saveDraft" @keydown.enter.prevent="addOption" />
-            <button type="button" :class="iconBtn" data-cy="attr-option-remove" :aria-label="t(`Remove option ${i + 1}`, `Quitar la opción ${i + 1}`)" :title="t('Remove', 'Quitar')" @click="removeOption(i)">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-            </button>
+            <UiIconBtn icon="close" size="md" :label="t(`Remove option ${i + 1}`, `Quitar la opción ${i + 1}`)" data-cy="attr-option-remove" :title="t('Remove', 'Quitar')" @click="removeOption(i)" />
           </li>
         </ol>
         <div class="border-t border-line-row pt-1.5">

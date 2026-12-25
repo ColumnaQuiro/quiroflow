@@ -154,7 +154,7 @@ textarea {
    the + panel (composables/useComposerDock.ts). iOS's own keyboard curve, so
    the box travels with the keyboard instead of arriving before it. */
 .qf-dock {
-  transition: height 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: height 0.5s cubic-bezier(0.32, 0.72, 0, 1);
 }
 @media (prefers-reduced-motion: reduce) {
   .qf-dock {

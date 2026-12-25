@@ -1551,7 +1551,7 @@ const heldActions = computed<InboxMessageAction[]>(() => {
   if (retryPayloads.value[m.id] && m.status === 'failed') out.push({ key: 'retry', label: t('Try again', 'Reintentar'), icon: MESSAGE_ACTION_ICONS.retry, run: () => void retryMessage(m) })
   if (reactable(m) && m.wamid && canWrite.value) out.push({ key: 'reply', label: t('Reply', 'Responder'), icon: MESSAGE_ACTION_ICONS.reply, run: () => quote(m) })
   if (words) out.push(copy(words))
-  if (m.status === 'failed' && retryPayloads.value[m.id]) out.push({ key: 'delete', label: t('Delete', 'Eliminar'), icon: MESSAGE_ACTION_ICONS.trash, danger: true, run: () => discardPending(m.id) })
+  if (m.status === 'failed' && retryPayloads.value[m.id]) out.push({ key: 'delete', label: t('Delete', 'Eliminar'), icon: MESSAGE_ACTION_ICONS.trash, danger: true, run: () => { discardPending(m.id); sendError.value = '' } })
   else if (m.status !== 'failed') out.push({ key: 'note', label: t('Internal note', 'Nota interna'), icon: MESSAGE_ACTION_ICONS.note, run: startNote })
   return out
 })
@@ -2352,7 +2352,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         </span>
         <template v-if="selected.patientId && nextVisitLoaded">
           <span aria-hidden="true">·</span>
-          <button v-if="nextVisit" type="button" class="shrink-0 font-normal text-brand-text" aria-haspopup="dialog" data-cy="thread-next-visit" @click="visitSheetOpen = true">{{ t('Next', 'Próxima') }}: {{ nextVisitWhen(nextVisit.starts_at) }}</button>
+          <button v-if="nextVisit" type="button" class="shrink-0 font-normal text-brand-text" aria-haspopup="dialog" data-cy="thread-next-visit" @click="visitSheetOpen = true">{{ t('Visit', 'Cita') }}: {{ nextVisitWhen(nextVisit.starts_at) }}</button>
           <span v-else class="shrink-0 font-normal text-warning-text" data-cy="thread-next-visit">{{ t('Nothing booked', 'Sin cita') }}</span>
         </template>
         <template v-else-if="selected.phoneNumber"><span aria-hidden="true">·</span><span class="shrink-0">{{ selected.phoneNumber }}</span></template>
@@ -2425,7 +2425,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       <div class="shrink-0 border-t border-line transition-colors duration-200" :class="noteMode ? 'bg-warning-bg' : 'bg-surface'" data-cy="inbox-dock">
         <InboxUnreachableBanner v-if="unreachableSince && !noteMode && replyChannel === 'whatsapp'" :since="unreachableSince" :phone="selected?.phoneNumber" class="mx-3 mt-3" />
         <div v-if="aside" class="flex items-center gap-2.5 pl-4 pr-2 pt-1.5 text-[13px] leading-[18px]" :data-cy="`inbox-aside-${aside.cy}`">
-          <span class="min-w-0 flex-1"><span class="block font-medium text-ink-900">{{ aside.title }}</span><span class="block truncate text-ink-500">{{ aside.text }}</span></span>
+          <span class="min-w-0 flex-1"><span class="block font-medium text-ink-900">{{ aside.title }}</span><span class="line-clamp-2 text-ink-500">{{ aside.text }}</span></span>
           <button type="button" class="h-11 shrink-0 rounded-lg px-2.5 text-[13px] font-medium text-ink-700 active:bg-surface-subtle" data-cy="inbox-aside-action" @pointerdown.prevent @click="aside.run()">{{ aside.button }}</button>
         </div>
         <p v-if="sendError || (noteMode && noteError)" class="px-4 pt-2 text-[13px] leading-[18px] text-danger-text" role="alert">{{ noteMode && noteError ? noteError : sendError }}</p>

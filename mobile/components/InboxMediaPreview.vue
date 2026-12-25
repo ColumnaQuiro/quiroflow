@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { Capacitor } from '@capacitor/core'
+import { StatusBar, Style } from '@capacitor/status-bar'
+
 // The photo, video or document about to go out, seen first, with room for a
 // comment. It used to be sent the moment it was picked, so the wrong photo
 // was already on the patient's phone.
@@ -10,6 +13,14 @@ const kind = props.file.type.startsWith('image/') ? 'image' : props.file.type.st
 const url = URL.createObjectURL(props.file)
 onBeforeUnmount(() => URL.revokeObjectURL(url))
 const { keyboardHeight } = useKeyboardInset()
+// The clock is drawn over this dark screen: white while it is open, then
+// back to what the theme says (plugins/theme.client.ts).
+const { resolved } = useTheme()
+const clock = (light: boolean) => {
+  if (Capacitor.isNativePlatform()) StatusBar.setStyle({ style: light ? Style.Dark : Style.Light }).catch(() => {})
+}
+onMounted(() => clock(true))
+onBeforeUnmount(() => clock(resolved.value === 'dark'))
 const size = computed(() => (props.file.size >= 1024 * 1024 ? `${(props.file.size / 1024 / 1024).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(props.file.size / 1024))} KB`))
 let sent = false
 function send() {

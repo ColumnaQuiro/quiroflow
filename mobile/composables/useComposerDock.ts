@@ -27,7 +27,7 @@ export function useComposerDock(focusBox: () => void, blurBox: () => void) {
   watch(panelOpen, (open) => {
     clearTimeout(undraw)
     if (open) panelDrawn.value = true
-    else undraw = setTimeout(() => (panelDrawn.value = false), instant.value ? 0 : 380)
+    else undraw = setTimeout(() => (panelDrawn.value = false), instant.value ? 0 : 560)
   }, { flush: 'sync' })
 
   let settle: ReturnType<typeof setTimeout> | undefined

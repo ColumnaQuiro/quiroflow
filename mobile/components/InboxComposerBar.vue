@@ -31,17 +31,24 @@ const swapOut = 'pointer-events-none scale-[.3] -rotate-[60deg] opacity-0'
 const iconBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle'
 
 // Grows a line at a time with what is written, up to six (its max-h), and
-// scrolls inside itself after that -- whatever set the text.
-watch(
-  [text, box],
-  () => {
-    const el = box.value
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
-  },
-  { flush: 'post' },
-)
+// scrolls inside itself after that -- whatever set the text. Measured again
+// when its width changes: the camera makes way for a text a moment after the
+// text is there, and a draft measured in the narrower box kept an empty line.
+function fit() {
+  const el = box.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+}
+watch([text, box], fit, { flush: 'post' })
+const boxWidth = ref(0)
+const widthObserver = new ResizeObserver(([entry]) => (boxWidth.value = Math.round(entry!.contentRect.width)))
+watch(box, (el, old) => {
+  if (old) widthObserver.unobserve(old)
+  if (el) widthObserver.observe(el)
+}, { flush: 'post' })
+watch(boxWidth, fit)
+onBeforeUnmount(() => widthObserver.disconnect())
 
 const others = computed(() => props.team.filter((m) => m.id !== props.myId))
 const query = ref<{ start: number; query: string } | null>(null)

@@ -7,7 +7,8 @@ import { aiStateSettling, clearPatientHandover, latestHandoverReason, leadAiStat
 import { usePatientAiStates } from '../../utils/inboxPatientAi'
 import type { InboxNote } from '../../utils/inboxNotes'
 import { copyText } from '~/utils/copyText'
-import { MESSAGE_ACTION_ICONS, type InboxMessageAction, type InboxQuote, type InboxThreadMessage as Message } from '~/utils/inboxThread'
+import { MESSAGE_ACTION_ICONS, type InboxMessageAction, type InboxQuote } from '../../utils/inboxMessageActions'
+import type { InboxThreadMessage as Message } from '~/utils/inboxThread'
 
 const props = defineProps<{ accountId: string; teamMemberId: string; openConversationKey?: string | null }>()
 
@@ -2298,20 +2299,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         <button v-else-if="canSignUpSelected" type="button" :class="headIcon" :aria-label="t('Sign up as a patient', 'Dar de alta como paciente')" data-cy="inbox-signup-open" @click="signupIntent = 'create'">
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.5" /><path d="M2 13.5c0-2.4 2-3.8 4.5-3.8 1 0 1.9.2 2.6.6M12 9v5M9.5 11.5h5" /></svg>
         </button>
-        <!-- flat: no border at rest, a grey fill only while pressed, like
-             every other icon in this bar (8 Dec 2026). -->
         <InboxChatActions
-          dots
-          flat
           size="lg"
-          :links="false"
           cy="inbox-more"
-          :account-id="accountId"
-          :patient-id="selected.patientId"
-          :base-url="apiBase"
-          :can-book="canBookFromThread"
-          :can-pay="canPay"
-          :pay-link="payLink"
         >
           <template #default="{ close, go }">
             <button v-if="thread.length > 0" type="button" role="menuitem" :class="moreItem" data-cy="thread-note-open" @click="close(); startNote()">{{ t('Internal note', 'Nota interna') }}</button>

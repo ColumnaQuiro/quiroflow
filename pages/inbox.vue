@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { clearPatientHandover, latestHandoverReason, patientReplyDraftStore } from '~/utils/inboxAiState'
+import { clearPatientHandover, latestHandoverReason } from '~/utils/inboxAiState'
 import { usePatientAiStates } from '~/utils/inboxPatientAi'
+import type { InboxAnswering } from '~/utils/inboxWhoAnswers'
+import type { InboxOutgoingFile, QuotableMessage } from '~/utils/inboxMessageActions'
 import type { AiState } from '~/composables/useGrowthConversations'
 import { normalizeSearchTerm } from '~/utils/searchText'
 import { notesBetween } from '~/utils/inboxNotes'
@@ -51,6 +53,9 @@ interface Message {
   contact_reaction?: string | null
   /** The clinic's own reaction, from here or from the WhatsApp Business app. */
   clinic_reaction?: string | null
+  /** Meta's id for it, and of the message it answers: what quoting goes by. */
+  wamid?: string | null
+  reply_to_wamid?: string | null
   pending?: boolean
 }
 interface Conversation {
@@ -120,7 +125,7 @@ const { refresh: refreshNavBadges } = useNavBadges()
 // place under the bubble's key, so the clock just turns into a tick; on
 // failure it's kept and flipped to a failed status instead of vanishing.
 // What has been sent and not yet seen back from the server (useInboxOutbox).
-const { pendingMessages, keptKeys, retryPayloads, queuePending, markPendingSent, markPendingFailed, markPendingRetrying, settlePending } = useInboxOutbox<Message>()
+const { pendingMessages, keptKeys, retryPayloads, queuePending, markPendingSent, markPendingFailed, markPendingRetrying, settlePending, discardPending } = useInboxOutbox<Message>()
 
 const rows = ref<InboxRow[]>([])
 const hasMore = ref(false)
@@ -466,6 +471,8 @@ const {
   react: reactInLeadThread,
   reply: replyToLead,
   sendMedia: sendLeadMedia,
+  retry: retryLeadMessage,
+  discard: discardLeadMessage,
   draftReply: draftLeadReply,
   discardDraft: discardLeadDraft,
   approveDraft: approveLeadDraft,
@@ -666,6 +673,7 @@ function selectLeadConversation(c: { key: string; leadId: string }) {
 // click and a toast says it saved (useGrowthLeadThread.changeAiState).
 async function changeLeadAiState(state: AiState, done: string) {
   const leadId = selectedLead.value?.leadId
+  if (state !== 'paused') forgetTakeOver()
   if (leadId) await changeLeadThreadAiState(leadId, state, myName.value, done, () => setLeadAiState(leadId, state, myName.value))
 }
 const onLeadTakeOver = () => changeLeadAiState('paused', t("You have taken over. The AI won't reply here until someone hands it back.", 'Has tomado el control. La IA no responderá aquí hasta que alguien se la devuelva.'))
@@ -693,21 +701,51 @@ async function onPatientMarkHandled() {
 async function setSelectedPatientPaused(paused: boolean) {
   const patientId = selected.value?.patientId
   if (!patientId || !store.accountId) return
+  if (!paused) forgetTakeOver()
   const error = await setPatientPaused(store.accountId, patientId, paused, myId.value)
   if (error) useToast().showToast(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'), 'error')
   else useToast().showToast(paused ? t("You have taken over. The AI won't reply here until someone hands it back.", 'Has tomado el control. La IA no responderá aquí hasta que alguien se la devuelva.') : t('Handed back to the AI.', 'Devuelta a la IA.'), 'success')
 }
 const onPatientTakeOver = () => setSelectedPatientPaused(true)
-const onPatientHandBack = () => setSelectedPatientPaused(false)
+// Handed over rather than taken: lifting that is what lets it answer again.
+const onPatientHandBack = () => (answering.value?.state === 'needs_human' ? onPatientMarkHandled() : setSelectedPatientPaused(false))
 // The receptionist is off or at its monthly limit: said in the open thread
-// (InboxAiBanner), because the only other sign is drafts not arriving.
+// (InboxWhoAnswers), because the only other sign is drafts not arriving.
 const { quiet: receptionistQuiet } = useReceptionistQuiet(hasReceptionist, () => store.accountId)
-// Why the receptionist handed the open patient's conversation over, from the
-// note it left; the lead thread reads its own.
-const patientHandoverReason = computed(() => latestHandoverReason(threadNotes.value))
-async function onLeadMedia(media: Parameters<typeof sendLeadMedia>[1]) {
-  if (!selectedLead.value) return
-  if (await sendLeadMedia(selectedLead.value.leadId, media)) await reloadLeadConversations({ silent: true })
+// Who answers the open conversation, for its header (InboxWhoAnswers). Null
+// where there is no receptionist to answer, or nothing said yet.
+const answering = computed<InboxAnswering | null>(() => {
+  if (selectedLead.value) {
+    const lead = leadThread.value
+    return !lead || lead.aiState === 'blocked' || (lead.aiState === 'none' && !hasReceptionist.value) ? null : { state: lead.aiState, by: lead.takenOverBy }
+  }
+  const id = selected.value?.patientId
+  if (!id || !hasReceptionist.value || thread.value.length === 0) return null
+  return { state: patientAiStates.value[id] ?? 'none', by: patientPausedBy.value[id] ?? null }
+})
+// Why it is our turn, from the note the receptionist left; a lead's thread
+// reads its own.
+const patientHandover = computed(() => (answering.value?.state === 'needs_human' ? latestHandoverReason(threadNotes.value) ?? t('The receptionist handed this to a person', 'La recepcionista ha pasado esta conversación a una persona') : null))
+
+// Writing is taking over: a message sent here makes the conversation a
+// person's until somebody hands it back, and the thread says so above that
+// message (`after` is the one before it). Before the message goes, so the
+// receptionist cannot answer over it. One that is off or out of replies has
+// nothing to be taken from.
+const tookOver = ref<Record<string, { after: string; at: string }>>({})
+function forgetTakeOver(key = selectedKey.value) {
+  if (key) tookOver.value = Object.fromEntries(Object.entries(tookOver.value).filter(([k]) => k !== key))
+}
+async function takeOverBySending(after: string | undefined) {
+  const key = selectedKey.value
+  if (!key || !after || !store.accountId || !answering.value || answering.value.state === 'paused' || receptionistQuiet.value) return
+  const leadId = selectedLead.value?.leadId
+  const patientId = selected.value?.patientId
+  tookOver.value = { ...tookOver.value, [key]: { after, at: new Date().toISOString() } }
+  const done = leadId
+    ? await changeLeadThreadAiState(leadId, 'paused', myName.value, '', () => setLeadAiState(leadId, 'paused', myName.value))
+    : !(await setPatientPaused(store.accountId, patientId!, true, myId.value))
+  if (!done) forgetTakeOver(key)
 }
 // A template to a lead, past the 24h window: the same modal a patient
 // thread opens, addressed by lead so the message lands in their thread.
@@ -717,11 +755,26 @@ async function onLeadTemplateSent() {
   if (!leadThread.value) return
   await Promise.all([loadLeadThread(leadThread.value.id, { silent: true }), reloadLeadConversations({ silent: true })])
 }
-async function onLeadReply(text: string) {
-  if (!selectedLead.value) return
-  // The list's preview and unread flag come from the same rows the thread
-  // does, so both are refreshed rather than patched in two places.
-  if (await replyToLead(selectedLead.value.leadId, text)) await reloadLeadConversations({ silent: true })
+// A reply or a file to a lead. The list's preview and unread flag come from
+// the same rows the thread does, so both are refreshed rather than patched.
+async function sendToLead(to: QuotableMessage | null, file?: InboxOutgoingFile) {
+  const leadId = selectedLead.value?.leadId
+  const text = composerText.value.trim()
+  if (!leadId || (!file && !text)) return
+  const after = leadThread.value?.messages.at(-1)?.id
+  const takeOver = () => takeOverBySending(after)
+  let sent: boolean
+  if (file) sent = await sendLeadMedia(leadId, file, to, takeOver)
+  else {
+    const send = leadThread.value?.draft ? approveLeadDraft : replyToLead
+    draftBox.sent()
+    composerText.value = ''
+    sent = await send(leadId, text, to, takeOver)
+  }
+  if (sent) await reloadLeadConversations({ silent: true })
+}
+async function retryToLead(id: string) {
+  if (selectedLead.value && (await retryLeadMessage(selectedLead.value.leadId, id))) await reloadLeadConversations({ silent: true })
 }
 
 // "Caduca en 3 h": the patient wrote last, WhatsApp's 24h window shuts soon,
@@ -859,7 +912,7 @@ const threadMessages = ref<Message[]>([])
 const threadKey = ref<string | null>(null)
 const threadLoading = ref(false)
 const threadError = ref(false)
-const THREAD_COLUMNS = 'id, patient_id, phone_number, external_contact_id, direction, status, body_preview, template_name, media_type, media_storage_path, media_mime_type, media_filename, channel, created_at, sent_by_ai, contact_reaction, clinic_reaction, origin'
+const THREAD_COLUMNS = 'id, patient_id, phone_number, external_contact_id, direction, status, body_preview, template_name, media_type, media_storage_path, media_mime_type, media_filename, channel, created_at, sent_by_ai, contact_reaction, clinic_reaction, origin, wamid, reply_to_wamid'
 
 // Each conversation's last-loaded messages, newest-used last, so going back
 // to one is instant. Always refreshed on open; only ever a head start.
@@ -1008,6 +1061,7 @@ watch(selectedKey, (key) => {
 // incoming message. That case (and any message sent/received while
 // scrolled up) surfaces the floating "jump to latest" button instead.
 const threadScrollEl = ref<HTMLElement | null>(null)
+useStayAtBottom(threadScrollEl)
 const showJumpToLatest = ref(false)
 
 function isThreadNearBottom(threshold = 120) {
@@ -1430,14 +1484,64 @@ async function saveNote(body: string, mentions: string[]) {
 const notesBefore = (i: number) => notesBetween(threadNotes.value, i === 0 ? null : thread.value[i - 1]!.created_at, thread.value[i]!.created_at)
 const notesAfterLast = computed(() => notesBetween(threadNotes.value, thread.value.length ? thread.value[thread.value.length - 1]!.created_at : null, null))
 
-const composerText = ref('')
+// What is written and not sent stays with its own conversation, a lead's or a
+// patient's: it used to be one text for the whole Inbox, and a reply half
+// written to one person was waiting in the next one's box.
+const unsent = ref<Record<string, string>>({})
+const composerText = computed({
+  get: () => (selectedKey.value ? unsent.value[selectedKey.value] ?? '' : ''),
+  set: (text) => {
+    if (selectedKey.value) unsent.value = { ...unsent.value, [selectedKey.value]: text }
+  },
+})
 const sending = ref(false)
 const sendError = ref('')
+watch(selectedKey, () => (sendError.value = ''))
 
-// Reacting to a WhatsApp message (ReactionPicker): only inside the window, as
+// The receptionist's draft waits in the box itself (useInboxDraftBox), once
+// they wrote last and a free reply is possible.
+const patientDraft = useInboxPatientDraft({
+  patientId: () => (within24h.value && threadReady.value && hasReceptionist.value && theyWroteLast.value ? selected.value?.patientId ?? null : null),
+  changed: () => `${patientDrafts.value.has(selected.value?.patientId ?? '')}|${thread.value.at(-1)?.id}`,
+})
+const openDraft = computed<string | null | undefined>(() => {
+  if (!selectedLead.value) return threadReady.value ? patientDraft.body.value : undefined
+  const lead = leadThread.value?.id === selectedLead.value.leadId ? leadThread.value : null
+  return lead ? (lead.canReplyFreeText && lead.aiState !== 'blocked' ? lead.draft : null) : undefined
+})
+const draftBox = useInboxDraftBox({ key: () => selectedKey.value, draft: () => openDraft.value, text: composerText })
+async function dismissPatientDraft(patientId: string) {
+  await patientDraft.dismiss(patientId)
+  await reloadPatientAiStates()
+}
+function discardDraft() {
+  if (draftBox.state.value === 'placed') composerText.value = ''
+  if (selectedLead.value) void discardLeadDraft(selectedLead.value.leadId)
+  else if (selected.value?.patientId) void dismissPatientDraft(selected.value.patientId)
+}
+async function askDraft() {
+  sendError.value = ''
+  draftBox.askedAgain()
+  if (selectedLead.value) await draftLeadReply(selectedLead.value.leadId)
+  else sendError.value = (await patientDraft.ask()) ?? ''
+}
+// "Sin enviar" on the rows of the list: what somebody wrote, not a draft
+// nobody has touched, and not in the conversation in front of them.
+const unsentElsewhere = computed(() => Object.fromEntries(Object.entries(unsent.value).filter(([key, text]) => key !== selectedKey.value && text.trim() && !draftBox.isDraft(key, text))))
+
+// Reacting to a WhatsApp message (InboxMessageRow): only inside the window, as
 // any reply. Drawn at once and put back if WhatsApp refuses it.
-const reactingId = ref<string | null>(null)
 const canReact = computed(() => replyChannel.value === 'whatsapp' && within24h.value)
+const reactable = (m: Message) => canReact.value && reactableMessage(m)
+const contactName = computed(() => (selected.value?.patientId ? selected.value.name.split(' ')[0]! : selected.value?.name ?? ''))
+const { quoted, quote, quoteOf, goToQuoted, lit } = useInboxQuoting({
+  key: () => selectedKey.value,
+  scroller: threadScrollEl,
+  messages: () => thread.value.map((m) => ({
+    id: m.id, wamid: m.wamid, replyTo: m.reply_to_wamid, theirs: m.direction === 'inbound', text: inboxPreviewText(m, t),
+    author: m.direction === 'inbound' ? contactName.value : m.sent_by_ai ? t('Receptionist', 'Recepcionista') : t('The clinic', 'La clínica'),
+  })),
+})
 async function reactTo(m: Message, emoji: string) {
   const before = m.clinic_reaction ?? null
   const set = (value: string | null) => {
@@ -1476,10 +1580,6 @@ watch(
 )
 const nextVisitWhen = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 
-// "Acciones" in the header (InboxChatActions): book them, open their record,
-// or put the booking or a payment link in the reply -- at the cursor of the
-// message bar (InboxComposer), which owns the box.
-const requestOrigin = useRequestURL().origin
 const canBookFromChat = computed(() => isRouteAllowed(store, '/calendar'))
 const canPayFromChat = computed(() => store.isOwner || store.permissions.billing_access === true)
 // Someone who is not a patient yet -- a Growth lead, or a WhatsApp number no
@@ -1489,7 +1589,7 @@ const { can: canDo, scope: permScope } = usePermission()
 const canSignUp = computed(() => canDo('patients_edit'))
 const canSignUpNumber = computed(() => !!selected.value && !selected.value.patientId && !!selected.value.phoneNumber && !ID_CHANNELS.has(replyChannel.value) && !isNewConversation.value && canSignUp.value)
 const signup = ref<{ intent: 'book' | 'create'; leadId: string | null; phoneNumber: string | null; name: string } | null>(null)
-const leadThreadRef = ref<{ insert: (text: string) => void } | null>(null)
+const leadThreadRef = ref<{ focus: () => void } | null>(null)
 async function onSignedUp(patientId: string, book: boolean) {
   const wasLead = !!signup.value?.leadId
   signup.value = null
@@ -1504,7 +1604,8 @@ async function onSignedUp(patientId: string, book: boolean) {
   }
   await onLinked(patientId)
 }
-const composerBar = ref<{ insertReply: (text: string) => void; focus: () => void } | null>(null)
+const composerBar = ref<{ focus: () => void } | null>(null)
+const fileStage = ref<{ take: (file: File) => void } | null>(null)
 
 // j/k move through the list, u jumps to the next unread one, r goes to the
 // reply (useShortcuts; listed under "?"). Off while selecting several.
@@ -1533,110 +1634,51 @@ useShortcuts({
   j: () => stepConversation(1),
   k: () => stepConversation(-1),
   u: () => nextUnread(),
-  r: () => composerBar.value?.focus(),
+  r: () => (selectedLead.value ? leadThreadRef.value : composerBar.value)?.focus(),
 })
 
-// "Redactar respuesta" (InboxReplyDraft) is offered when the patient wrote
-// last -- there is something to answer -- and its one-tap Send goes the way
-// a typed reply does.
+// There is something to answer: what the receptionist can draft a reply to.
 const theyWroteLast = computed(() => thread.value.at(-1)?.direction === 'inbound')
-// A reply the receptionist wrote without being asked: utils/inboxAiState.
-const storedReplyDraft = (patientId: string) => patientReplyDraftStore(supabase, patientId)
 
-// The receptionist's "Draft a reply", for a patient who wrote last inside
-// WhatsApp's window. Computed here so the composer row knows whether to show.
-const showReplyDraft = computed(() => !noteMode.value && within24h.value && threadReady.value && unref(hasReceptionist) && !!selected.value?.patientId && theyWroteLast.value)
-function sendDraft(text: string) {
-  composerText.value = text
-  sendText()
-}
-function insertReply(text: string) {
-  if (composerBar.value) composerBar.value.insertReply(text)
-  else composerText.value += text
-}
-
-async function performTextSend(tempId: string, text: string, channel: string, target: Conversation) {
+async function performSend(tempId: string, payload: InboxRetryPayload, target: Conversation) {
   sending.value = true
   try {
     // Which route, addressed how: utils/inboxSendRequest.
-    const request = inboxTextSendRequest(channel, target, text)
+    let request
+    if (payload.kind === 'text') request = inboxTextSendRequest(payload.channel, target, payload.text, payload.replyToMessageId)
+    else {
+      const { kind: _kind, replyToMessageId, ...file } = payload
+      request = inboxMediaSendRequest(target, file, replyToMessageId)
+    }
     await useStaffFetch(request.url, { method: 'POST', body: request.body })
     // The tick first, in place, then the re-read (useInboxOutbox says why).
     markPendingSent(tempId)
     await Promise.all([loadThread(target, { silent: true }), loadList({ silent: true })])
     settlePending(tempId, threadMessages.value)
+    // Answered: a draft still waiting on this conversation is not needed.
+    if (payload.kind === 'text' && target.patientId && patientDrafts.value.has(target.patientId)) void dismissPatientDraft(target.patientId)
   } catch (err: any) {
-    sendError.value = withServerDetail(t("Couldn't send the message.", 'No se ha podido enviar el mensaje.'), err, t('Details:', 'Detalle:'))
+    const message = withServerDetail(t("Couldn't send the message.", 'No se ha podido enviar el mensaje.'), err, t('Details:', 'Detalle:'))
+    if (selectedKey.value === target.key) sendError.value = message
     markPendingFailed(tempId)
   } finally {
     sending.value = false
   }
 }
 
-async function sendText() {
+/** Sends to the open conversation, as a pending bubble first. `url`: the browser's own copy of a file, to draw it at once. */
+async function sendMessage(message: InboxRetryPayload, url?: string) {
   // The reply channel is read from the thread, so a send waits for it: a
   // message typed into a conversation still loading would otherwise go out
   // as WhatsApp whatever channel the person actually uses.
-  if (!composerText.value.trim() || !selected.value || !threadReady.value) return
-  sendError.value = ''
-  const text = composerText.value.trim()
-  const channel = replyChannel.value
-  const target = selected.value
-  composerText.value = ''
-
-  const tempId = `pending-${Date.now()}`
-  queuePending(
-    {
-      id: tempId,
-      patient_id: target.patientId,
-      phone_number: target.phoneNumber,
-      external_contact_id: target.externalContactId ?? null,
-      direction: 'outbound',
-      status: 'pending',
-      body_preview: text,
-      template_name: null,
-      media_type: null,
-      media_storage_path: null,
-      media_mime_type: null,
-      media_filename: null,
-      channel,
-      created_at: new Date().toISOString(),
-      pending: true,
-      notBefore: newestInConversation(threadMessages.value, target.key),
-    },
-    { kind: 'text', text, channel },
-  )
-  await performTextSend(tempId, text, channel, target)
-}
-
-async function performMediaSend(
-  tempId: string,
-  mediaBase64: string,
-  mediaMimeType: string,
-  mediaFilename: string,
-  mediaKind: 'image' | 'video' | 'audio' | 'document',
-  target: Conversation,
-) {
-  sending.value = true
-  try {
-    const request = inboxMediaSendRequest(target, { mediaBase64, mediaMimeType, mediaFilename, mediaKind })
-    await useStaffFetch(request.url, { method: 'POST', body: request.body })
-    markPendingSent(tempId)
-    await Promise.all([loadThread(target, { silent: true }), loadList({ silent: true })])
-    settlePending(tempId, threadMessages.value)
-  } catch (err: any) {
-    sendError.value = withServerDetail(t("Couldn't send the message.", 'No se ha podido enviar el mensaje.'), err, t('Details:', 'Detalle:'))
-    markPendingFailed(tempId)
-  } finally {
-    sending.value = false
-  }
-}
-
-async function sendMedia(mediaBase64: string, mediaMimeType: string, mediaFilename: string, mediaKind: 'image' | 'video' | 'audio' | 'document') {
   if (!selected.value || !threadReady.value) return
   sendError.value = ''
   const target = selected.value
+  const payload = { ...message, replyToMessageId: quoted.value?.id }
+  const media = payload.kind === 'media' ? payload : null
   const tempId = `pending-${Date.now()}`
+  const after = thread.value.at(-1)?.renderKey
+  if (url) mediaUrls.value = { ...mediaUrls.value, [tempId]: url }
   queuePending(
     {
       id: tempId,
@@ -1645,44 +1687,52 @@ async function sendMedia(mediaBase64: string, mediaMimeType: string, mediaFilena
       external_contact_id: target.externalContactId ?? null,
       direction: 'outbound',
       status: 'pending',
-      body_preview: null,
+      body_preview: payload.kind === 'text' ? payload.text : payload.caption ?? null,
       template_name: null,
-      media_type: mediaKind,
+      media_type: media?.mediaKind ?? null,
       media_storage_path: null,
-      media_mime_type: mediaMimeType,
-      media_filename: mediaFilename,
+      media_mime_type: media?.mediaMimeType ?? null,
+      media_filename: media?.mediaFilename ?? null,
       channel: replyChannel.value,
       created_at: new Date().toISOString(),
+      reply_to_wamid: quoted.value?.wamid ?? null,
       pending: true,
       notBefore: newestInConversation(threadMessages.value, target.key),
     },
-    { kind: 'media', mediaBase64, mediaMimeType, mediaFilename, mediaKind },
+    payload,
   )
-  await performMediaSend(tempId, mediaBase64, mediaMimeType, mediaFilename, mediaKind, target)
+  quoted.value = null
+  await takeOverBySending(after)
+  await performSend(tempId, payload, target)
 }
+function sendText() {
+  const text = composerText.value.trim()
+  if (!text || !threadReady.value) return
+  draftBox.sent()
+  composerText.value = ''
+  return sendMessage({ kind: 'text', text, channel: replyChannel.value })
+}
+const sendFile = (f: InboxOutgoingFile) =>
+  sendMessage({ kind: 'media', mediaBase64: f.base64, mediaMimeType: f.mimeType, mediaFilename: f.filename, mediaKind: f.kind, caption: f.caption }, f.url)
 
-// Tapping a failed bubble (text or media) retries with the exact same
-// payload, in place -- same id, same spot in the thread, just flips back
-// to the pending clock icon while it's in flight.
+// A failed message goes again with the exact same payload, in place -- same
+// id, same spot in the thread, just flips back to the clock while it is in
+// flight.
 async function retryMessage(m: Message) {
   const payload = retryPayloads.value[m.id]
   if (!payload || !selected.value) return
   sendError.value = ''
   markPendingRetrying(m.id)
-  if (payload.kind === 'text') {
-    await performTextSend(m.id, payload.text, payload.channel, selected.value)
-  } else {
-    await performMediaSend(m.id, payload.mediaBase64, payload.mediaMimeType, payload.mediaFilename, payload.mediaKind, selected.value)
-  }
+  await performSend(m.id, payload, selected.value)
+}
+function removeFailed(m: Message) {
+  discardPending(m.id)
+  sendError.value = ''
 }
 
 // Fullscreen viewer for tapping any image in the thread (mine or theirs) --
 // mediaUrls' signed URL already works as a direct download link.
 const lightboxUrl = ref<string | null>(null)
-// The image viewer is a modal: Escape closes it and focus comes back to the
-// attachment that opened it.
-const lightboxPanel = ref<HTMLElement | null>(null)
-useFocusTrap(lightboxPanel, () => (lightboxUrl.value = null), () => !!lightboxUrl.value)
 
 async function onTemplateSent() {
   templateModalOpen.value = false
@@ -2038,6 +2088,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             :labels="labels"
             :patient-drafts="patientDrafts"
             :patient-ai-states="patientAiStates"
+            :patient-paused-by="patientPausedBy"
+            :my-name="myName"
+            :unsent="unsentElsewhere"
             :lead-owners="leadOwners"
             :lead-snoozes="leadSnoozes"
             :lead-reads="leadReads"
@@ -2084,28 +2137,39 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           v-if="leadThread"
           ref="leadThreadRef"
           v-model:note-mode="noteMode"
+          v-model:text="composerText"
           :thread="leadThread"
+          :conversation="selectedLead.key"
           :notes="threadNotes"
           :team="team"
           :my-id="myId"
+          :my-name="myName"
           :note-saving="noteSaving"
           :note-error="noteError"
+          :sending="leadSending"
+          :drafting="leadDrafting"
+          :quiet="receptionistQuiet"
+          :has-receptionist="hasReceptionist"
+          :draft-state="draftBox.state.value"
+          :took-over="tookOver[selectedLead.key] ?? null"
+          :account-id="store.accountId!"
+          :can-pay="canPayFromChat"
           @save-note="saveNote"
           @delete-note="removeNote"
           @react="(messageId: string, emoji: string) => leadThread && reactInLeadThread(leadThread.id, messageId, emoji)"
-          :sending="leadSending"
-          :drafting="leadDrafting"
           @back="selectedKey = null; closeLeadThread()"
-          :quiet="receptionistQuiet"
           @take-over="onLeadTakeOver"
           @hand-back="onLeadHandBack"
           @mark-handled="onLeadMarkHandled"
-          @send="onLeadReply"
-          @send-media="onLeadMedia"
+          @send="(to) => sendToLead(to)"
+          @send-media="(file, to) => sendToLead(to, file)"
+          @retry="retryToLead"
+          @remove="(id: string) => leadThread && discardLeadMessage(leadThread.id, id)"
           @send-template="leadTemplateOpen = true"
-          @draft-reply="leadThread && draftLeadReply(leadThread.id)"
-          @approve-draft="(text) => leadThread && approveLeadDraft(leadThread.id, text)"
-          @discard-draft="leadThread && discardLeadDraft(leadThread.id)"
+          @draft-reply="askDraft"
+          @use-draft="draftBox.use"
+          @discard-draft="discardDraft"
+          @open-image="lightboxUrl = $event"
         >
           <template #actions>
             <!-- As on a patient's thread (8 Dec 2026): book them, their
@@ -2152,18 +2216,11 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.5" /><path d="M2 13.5c0-2.4 2-3.8 4.5-3.8 1 0 1.9.2 2.6.6M12 9v5M9.5 11.5h5" /></svg>
             </UiIconBtn>
             <InboxChatActions
-              flat
-              dots
+              tip
               cy="lead-more"
-              :account-id="store.accountId!"
-              :patient-id="leadThread.patientId"
-              :base-url="requestOrigin"
-              :can-book="canBookFromChat"
-              :can-pay="canPayFromChat"
-              :pay-link="(invoiceId: string) => useStaffFetch<{ url: string; remainingCents: number }>(`/api/invoices/${invoiceId}/pay-link`, { method: 'POST' })"
-              @insert="(text: string) => leadThreadRef?.insert(text)"
             >
-              <template #default="{ go }">
+              <template #default="{ close, go }">
+                <button v-if="leadThread.messages.length" type="button" role="menuitem" :class="menuRow" data-cy="lead-note-open" @click="close(); noteMode = true">{{ t('Internal note', 'Nota interna') }}</button>
                 <button type="button" role="menuitem" :class="menuRow" data-cy="lead-assign" @click="go('assign')">
                   <span class="flex-1">{{ t('Assign to…', 'Asignar a…') }}</span>
                   <span class="text-ink-muted">{{ leadOwners[selectedLead.key] ? memberName(leadOwners[selectedLead.key]!) : t('Unassigned', 'Sin asignar') }}</span>
@@ -2222,7 +2279,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         icons, each named on hover. Assigning and marking unread are in ···,
         and the last icon puts the patient's column away (or, below xl,
         opens it over the thread). -->
-        <div class="flex min-h-16 shrink-0 items-center gap-1 border-b border-line px-3 py-2.5 sm:pl-6 sm:pr-4">
+        <div class="relative flex min-h-16 shrink-0 items-center gap-1 border-b border-line px-3 py-2.5 sm:pl-6 sm:pr-4">
           <UiIconBtn
             icon="chevron-left"
             size="md"
@@ -2232,20 +2289,25 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           />
           <div class="mr-2 flex min-w-0 flex-1 flex-col gap-0.5">
             <p class="truncate text-[15px] font-semibold text-ink-900 pii" data-cy="thread-name">{{ selected.name }}</p>
-            <p class="truncate text-[12.5px] tabular-nums text-ink-muted">
+            <div class="flex min-w-0 items-center text-[12.5px] text-ink-muted">
+            <!-- The number gives way first when there is no room: it is in
+            the panel beside too. -->
+            <p class="flex min-w-0 overflow-hidden tabular-nums" :class="answering && 'max-sm:hidden'">
               <!-- Named from the channel itself: anything that was not
               WhatsApp used to be labelled "In-app", Instagram included. -->
-              <span data-cy="thread-channel">{{ channelName(replyChannel) }}</span>
-              <template v-if="selected.phoneNumber"> · <span class="pii">{{ selected.phoneNumber }}</span></template>
-              <template v-else-if="!selected.patientId && !ID_CHANNELS.has(replyChannel)"> · {{ t('No patient linked', 'Sin paciente vinculado') }}</template>
+              <span class="shrink-0" data-cy="thread-channel">{{ channelName(replyChannel) }}</span>
+              <span v-if="selected.phoneNumber" class="min-w-0 shrink-[9999] truncate">&nbsp;·&nbsp;<span class="pii">{{ selected.phoneNumber }}</span></span>
+              <span v-else-if="!selected.patientId && !ID_CHANNELS.has(replyChannel)" class="truncate">&nbsp;·&nbsp;{{ t('No patient linked', 'Sin paciente vinculado') }}</span>
               <!-- What a reply is usually about: their next visit, or none. -->
-              <span v-if="selected.patientId && nextVisitLoaded" :class="nextVisit ? '' : 'text-ink-900'" data-cy="thread-next-visit"> · {{ nextVisit ? `${t('Next', 'Próxima')}: ${nextVisitWhen(nextVisit.starts_at)}` : t('Nothing booked', 'Sin cita') }}</span>
-              <span v-if="selected.assignedTo && !isNewConversation" data-cy="thread-assignee"> · {{ selected.assignedTo === myId ? t('Assigned to you', 'Asignada a ti') : `${t('Assigned to', 'Asignada a')} ${memberName(selected.assignedTo)}` }}</span>
+              <span v-if="selected.patientId && nextVisitLoaded" class="min-w-0 truncate" :class="nextVisit ? '' : 'text-ink-900'" data-cy="thread-next-visit">&nbsp;·&nbsp;{{ nextVisit ? `${t('Next', 'Cita')}: ${nextVisitWhen(nextVisit.starts_at)}` : t('Nothing booked', 'Sin cita') }}</span>
+              <span v-if="selected.assignedTo && !isNewConversation" class="min-w-0 truncate" data-cy="thread-assignee">&nbsp;·&nbsp;{{ selected.assignedTo === myId ? t('Assigned to you', 'Asignada a ti') : `${t('Assigned to', 'Asignada a')} ${memberName(selected.assignedTo)}` }}</span>
             </p>
+            <InboxWhoAnswers v-if="answering" :key="selected.key" :answering="answering" :my-name="myName" :draft="!!draftBox.state.value" :quiet="receptionistQuiet" @take-over="onPatientTakeOver" @hand-back="onPatientHandBack" />
+            </div>
           </div>
           <!-- Three icons (8 Dec 2026): book them, their record -- or, for a
           number no patient has, signing them up -- and ··· for the rest:
-          the booking and payment links, labels, assigning, snoozing,
+          an internal note, labels, assigning, snoozing,
           archiving, marking unread. -->
           <UiIconBtn
             v-if="selected.patientId && canBookFromChat"
@@ -2287,18 +2349,11 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.5" /><path d="M2 13.5c0-2.4 2-3.8 4.5-3.8 1 0 1.9.2 2.6.6M12 9v5M9.5 11.5h5" /></svg>
           </UiIconBtn>
           <InboxChatActions
-            flat
-            dots
+            tip
             cy="thread-more"
-            :account-id="store.accountId!"
-            :patient-id="selected.patientId"
-            :base-url="requestOrigin"
-            :can-book="canBookFromChat"
-            :can-pay="canPayFromChat"
-            :pay-link="(invoiceId: string) => useStaffFetch<{ url: string; remainingCents: number }>(`/api/invoices/${invoiceId}/pay-link`, { method: 'POST' })"
-            @insert="insertReply"
           >
             <template v-if="!isNewConversation" #default="{ close, go }">
+              <button type="button" role="menuitem" :class="menuRow" data-cy="thread-note-open" @click="close(); noteMode = true">{{ t('Internal note', 'Nota interna') }}</button>
               <button type="button" role="menuitem" :class="menuRow" data-cy="thread-labels" @click="go('labels')">
                 <span class="flex-1">{{ t('Labels…', 'Etiquetas…') }}</span>
                 <span v-if="myLabelsByKey[selected.key]?.length" class="tabular-nums text-ink-muted">{{ myLabelsByKey[selected.key]!.length }}</span>
@@ -2374,23 +2429,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           </UiIconBtn>
         </div>
 
-        <!-- Who is answering, as a lead's thread says it: the receptionist
-        wrote last, or handed this over and is waiting for one of you. -->
-        <InboxAiBanner
-          v-if="selected.patientId && hasReceptionist && !isNewConversation"
-          line
-          :state="patientAiStates[selected.patientId] ?? 'none'"
-          kind="patient"
-          :taken-over-by="patientPausedBy[selected.patientId]"
-          :reason="patientHandoverReason"
-          :quiet="receptionistQuiet"
-          @take-over="onPatientTakeOver"
-          @hand-back="onPatientHandBack"
-          @mark-handled="onPatientMarkHandled"
-        />
-
+        <InboxFileStage ref="fileStage" :conversation="selected.key" :name="contactName" :enabled="threadReady && within24h && !noteMode && !ID_CHANNELS.has(replyChannel)" @send="sendFile" @error="(message) => (sendError = message)">
         <div class="relative min-h-0 flex-1">
-          <div ref="threadScrollEl" class="h-full space-y-2.5 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6" @scroll="onThreadScroll">
+          <div ref="threadScrollEl" class="h-full space-y-3 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6" @scroll="onThreadScroll">
           <!-- Nothing of this conversation's to show yet: a placeholder, never
                the previous conversation's messages. -->
           <div v-if="!threadReady && thread.length === 0 && !threadError" data-cy="thread-loading" class="flex flex-col gap-3" aria-busy="true">
@@ -2407,8 +2448,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               v-if="i === 0 || relativeDay(m.created_at) !== relativeDay(thread[i - 1].created_at)"
               class="sticky top-0 z-10 flex justify-center py-1.5"
             >
-              <span class="rounded-pill bg-surface px-2 text-[11.5px] font-normal text-ink-faint">{{ relativeDay(m.created_at) }}</span>
+              <span class="rounded-pill bg-surface px-2 text-[11.5px] font-normal text-ink-muted">{{ relativeDay(m.created_at) }}</span>
             </div>
+            <InboxTookOverLine v-if="i > 0 && tookOver[selected.key]?.after === thread[i - 1]!.renderKey" :at="tookOver[selected.key]!.at" />
             <InboxNoteBubble v-for="n in notesBefore(i)" :key="n.id" :note="n" :team="team" :mine="n.author_id === myId" @delete="removeNote(n.id)" />
             <!-- A reaction stored as its own line (before reactions went on
             the message, or to one QuiroFlow does not have): small and
@@ -2416,93 +2458,51 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             <p v-if="reactionEmoji(m.body_preview) && !m.media_type" class="flex justify-center text-[12px] text-ink-muted" data-cy="thread-reaction-line">
               {{ t(`Reacted with ${reactionEmoji(m.body_preview)} · ${formatTime(m.created_at)}`, `Ha reaccionado con ${reactionEmoji(m.body_preview)} · ${formatTime(m.created_at)}`) }}
             </p>
-            <div v-else class="group flex" :class="[m.direction === 'outbound' ? 'justify-end' : 'justify-start', (m.contact_reaction || m.clinic_reaction) && 'pb-3.5']">
-              <div
-                data-cy="thread-message"
-                class="relative min-w-0 max-w-[70%] px-3 py-2 leading-[1.45] [overflow-wrap:anywhere]"
-                :class="[
-                  // Ours in ink with white text, theirs in light grey: the
-                  // «lujo y simplicidad» rule, colour kept for money alone.
-                  m.direction === 'outbound' ? 'rounded-[14px] rounded-br-[4px] bg-ink-900 text-surface' : 'rounded-[14px] rounded-bl-[4px] bg-chip-bg text-ink-900',
-                  m.status === 'failed' && 'cursor-pointer outline-none focus-visible:shadow-focus',
-                ]"
-                :role="m.status === 'failed' ? 'button' : undefined"
-                :tabindex="m.status === 'failed' ? 0 : undefined"
-                :aria-label="m.status === 'failed' ? t('Not sent. Send it again', 'No enviado. Volver a enviarlo') : undefined"
-                @click="m.status === 'failed' && retryMessage(m)"
-                @keydown.enter.prevent="m.status === 'failed' && retryMessage(m)"
-                @keydown.space.prevent="m.status === 'failed' && retryMessage(m)"
-              >
+            <InboxMessageRow
+              v-else
+              :id="m.id"
+              :side="m.direction === 'outbound' ? 'right' : 'left'"
+              :words="bubbleText(m)"
+              :quote="quoteOf(m.reply_to_wamid)"
+              :current="m.clinic_reaction"
+              :can-react="reactable(m)"
+              :can-reply="reactable(m) && !!m.wamid"
+              :failed="m.status === 'failed'"
+              :retryable="m.status === 'failed' && !!retryPayloads[m.id]"
+              :lit="lit === m.id"
+              :close="i > 0 && thread[i - 1]!.direction === m.direction && relativeDay(m.created_at) === relativeDay(thread[i - 1]!.created_at) && !notesBefore(i).length"
+              :reacted="!!(m.contact_reaction || m.clinic_reaction)"
+              @react="reactTo(m, $event)"
+              @reply="noteMode = false; quote(m.id)"
+              @note="noteMode = true"
+              @retry="retryMessage(m)"
+              @remove="removeFailed(m)"
+              @jump="goToQuoted(m.reply_to_wamid)"
+            >
+              <template #by>
                 <!-- The receptionist answered on its own: said, so nobody
                 reads it as a colleague's reply. -->
-                <p v-if="m.sent_by_ai" class="mb-0.5 text-[11px] font-medium uppercase tracking-[.04em] opacity-75" data-cy="thread-message-ai">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
+                <p v-if="m.sent_by_ai" class="mb-0.5 text-[11.5px] opacity-75" data-cy="thread-message-ai">{{ t('Receptionist', 'Recepcionista') }}</p>
                 <!-- A parent writing for their child from the app. -->
-                <p v-else-if="m.sent_by_name" class="mb-0.5 text-[11px] font-normal opacity-75" data-cy="thread-message-family">{{ t(`Sent by ${m.sent_by_name}`, `Enviado por ${m.sent_by_name}`) }}</p>
+                <p v-else-if="m.sent_by_name" class="mb-0.5 text-[11.5px] opacity-75" data-cy="thread-message-family">{{ t(`Sent by ${m.sent_by_name}`, `Enviado por ${m.sent_by_name}`) }}</p>
                 <!-- Written in the channel's own app -- the WhatsApp Business
                 app the number is shared with, or Instagram: not from here,
                 so nobody looks for who on the team sent it. -->
-                <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[11px] font-normal opacity-75" data-cy="thread-message-business-app">{{ m.channel === 'instagram' ? t('From Instagram', 'Desde Instagram') : t('From the phone', 'Desde el móvil') }}</p>
-                <img
-                  v-if="m.media_type === 'image' && m.media_storage_path && mediaUrls[m.media_storage_path]"
-                  :src="mediaUrls[m.media_storage_path]"
-                  :alt="m.direction === 'outbound' ? t('Image sent', 'Imagen enviada') : t('Image received', 'Imagen recibida')"
-                  class="max-w-full cursor-pointer rounded-ctl"
-                  @click.stop="lightboxUrl = mediaUrls[m.media_storage_path]"
-                />
-                <video v-else-if="m.media_type === 'video' && m.media_storage_path && mediaUrls[m.media_storage_path]" :src="mediaUrls[m.media_storage_path]" controls class="max-w-full rounded-ctl" />
-                <audio v-else-if="m.media_type === 'audio' && m.media_storage_path && mediaUrls[m.media_storage_path]" :src="mediaUrls[m.media_storage_path]" controls class="max-w-full" />
-                <a
-                  v-else-if="m.media_type === 'document' && m.media_storage_path && mediaUrls[m.media_storage_path]"
-                  :href="mediaUrls[m.media_storage_path]"
-                  target="_blank"
-                  class="flex items-center gap-2 text-[13px] underline"
-                  :class="m.direction === 'outbound' ? 'text-surface decoration-surface/60' : 'text-ink-900 decoration-ink-faint3'"
-                >
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" class="shrink-0" aria-hidden="true">
-                    <path d="M4 1.5h5.5L12.5 4.5V14.5H4z" stroke-linejoin="round" />
-                    <path d="M9.5 1.5V4.5H12.5" stroke-linejoin="round" />
-                  </svg>
-                  <span class="min-w-0">{{ m.media_filename ?? t('Document', 'Documento') }}</span>
-                </a>
-                <img
-                  v-else-if="m.media_type === 'sticker' && m.media_storage_path && mediaUrls[m.media_storage_path]"
-                  :src="mediaUrls[m.media_storage_path]"
-                  class="h-24 w-24"
-                />
-                <p v-else-if="m.media_type" class="text-[12.5px] italic opacity-70">{{ m.pending ? t('Uploading…', 'Subiendo…') : t('Media unavailable', 'Contenido no disponible') }}</p>
-
-                <!-- Text (or a caption/template fallback) carries its own trailing
-                     time+status inline, WhatsApp-style: it sits on the same line
-                     as the last word whenever there's room, wrapping below only
-                     if there isn't. Media with no text/caption has nothing to
-                     attach that to, so it falls back to its own line under it. -->
-                <p v-if="bubbleText(m)" class="whitespace-pre-wrap text-[13.5px]" :class="m.media_type && 'mt-1'">
-                  {{ bubbleText(m) }}
-                  <span
-                    class="ml-1.5 inline-flex translate-y-[2px] items-center gap-1 whitespace-nowrap text-[11px]"
-                    :class="m.direction === 'outbound' ? 'text-surface/70' : 'text-ink-faint'"
-                  >
-                    <span v-if="m.status === 'failed'" class="underline">{{ t('Not sent · Retry', 'No enviado · Reintentar') }}</span>
-                    <span v-else>{{ formatTime(m.created_at) }}</span>
-                    <InboxMessageStatus v-if="m.direction === 'outbound'" :status="m.status" ink />
-                  </span>
-                </p>
-                <p v-else class="mt-1 flex items-center justify-end gap-1.5 text-right text-[11px]" :class="m.direction === 'outbound' ? 'text-surface/70' : 'text-ink-faint'">
-                  <span v-if="m.status === 'failed'" class="underline">{{ t('Not sent · Retry', 'No enviado · Reintentar') }}</span>
-                  <span v-else>{{ formatTime(m.created_at) }}</span>
-                  <InboxMessageStatus v-if="m.direction === 'outbound'" :status="m.status" ink />
-                </p>
-                <InboxReactionBadge :contact="m.contact_reaction" :clinic="m.clinic_reaction" :side="m.direction === 'outbound' ? 'right' : 'left'" />
-                <InboxReactionPicker
-                  v-if="canReact && reactableMessage(m)"
-                  :open="reactingId === m.id"
-                  :current="m.clinic_reaction"
-                  :side="m.direction === 'outbound' ? 'right' : 'left'"
-                  @update:open="reactingId = $event ? m.id : reactingId === m.id ? null : reactingId"
-                  @pick="reactTo(m, $event)"
-                />
-              </div>
-            </div>
+                <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[11.5px] opacity-75" data-cy="thread-message-business-app">{{ m.channel === 'instagram' ? t('From Instagram', 'Desde Instagram') : t('From the phone', 'Desde el móvil') }}</p>
+              </template>
+              <InboxMessageBody
+                :side="m.direction === 'outbound' ? 'right' : 'left'"
+                :media-type="m.media_type"
+                :media-url="mediaUrls[m.renderKey] ?? (m.media_storage_path ? mediaUrls[m.media_storage_path] : null)"
+                :filename="m.media_filename"
+                :uploading="m.pending"
+                :words="bubbleText(m)"
+                :time="formatTime(m.created_at)"
+                :status="m.direction === 'outbound' ? m.status : null"
+                @open-image="lightboxUrl = $event"
+              />
+              <InboxReactionBadge :contact="m.contact_reaction" :clinic="m.clinic_reaction" :side="m.direction === 'outbound' ? 'right' : 'left'" />
+            </InboxMessageRow>
           </template>
           <InboxNoteBubble v-for="n in notesAfterLast" :key="n.id" :note="n" :team="team" :mine="n.author_id === myId" @delete="removeNote(n.id)" />
           </div>
@@ -2523,61 +2523,48 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
 
         <div class="shrink-0 bg-surface px-3 pb-4 pt-1 sm:px-6">
           <InboxUnreachableBanner v-if="unreachableSince && !noteMode && replyChannel === 'whatsapp'" line :since="unreachableSince" :phone="selected.phoneNumber" />
-          <!-- One row for the two things beside the composer: a note for the
-          team, always possible whatever WhatsApp's window says (it is never
-          sent), and the receptionist's suggested reply when the patient wrote
-          last. A drafted reply takes the row's full width (ReplyDraft). -->
-          <div v-if="!noteMode && (!isNewConversation || showReplyDraft)" class="mb-2 flex flex-wrap items-center gap-2">
-            <UiBtn v-if="!isNewConversation" variant="ghost" size="sm" :title="t('Only the team sees it', 'Solo la ve el equipo')" data-cy="thread-note-open" @click="noteMode = true">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z" /></svg>
-              {{ t('Internal note', 'Nota interna') }}
-            </UiBtn>
-            <InboxReplyDraft
-              v-if="showReplyDraft && selected?.patientId"
-              :patient-id="selected.patientId"
-              :draft-for="(id: string) => useStaffFetch<{ available: boolean; draft: string; refused?: boolean }>(`/api/inbox/patients/${id}/draft-reply`, { method: 'POST' })"
-              :sending="sending"
-              :stored="storedReplyDraft(selected.patientId)"
-              @send="sendDraft"
-              @edit="(text: string) => (composerText = text)"
-            />
-          </div>
-          <InboxNoteComposer v-if="noteMode" :team="team" :my-id="myId" :saving="noteSaving" :error="noteError" @save="saveNote" @cancel="noteMode = false" />
-          <p v-if="sendError && !noteMode" class="mb-2 text-[12.5px] text-danger-text">{{ sendError }}</p>
-          <template v-if="noteMode" />
-          <!-- Outside the 24-hour window: one line with the ink (!) saying
-          why, and the way to write anyway (a template) where there is one. -->
-          <div v-else-if="!within24h" class="flex flex-col gap-2.5" data-cy="thread-window-closed">
-            <p class="flex items-start gap-2 text-[12.5px] leading-snug text-ink-500">
-              <svg width="15" height="15" viewBox="0 0 16 16" class="mt-px shrink-0 text-ink-900" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-              <span>
-              <template v-if="isNewConversation">{{ t(`${selected.name} hasn't written to you on WhatsApp yet, so the first message has to be an approved template.`, `${selected.name} aún no te ha escrito por WhatsApp, así que el primer mensaje tiene que ser una plantilla aprobada.`) }}</template>
-              <!-- Instagram has no template escape hatch: outside the window
-              there is nothing to send, only a wait. Saying "send a template
-              instead" and showing the button sends staff looking for one that
-              cannot exist. -->
-              <template v-else-if="replyChannel === 'instagram' || replyChannel === 'messenger'">{{ t(`${selected.name} hasn't written on ${channelName(replyChannel)} in the last 24 hours. ${channelName(replyChannel)} doesn't allow a reply until they write again.`, `${selected.name} no ha escrito por ${channelName(replyChannel)} en las últimas 24 horas. ${channelName(replyChannel)} no permite responder hasta que vuelva a escribir.`) }}</template>
-              <template v-else>{{ t(`${selected.name} hasn't written on WhatsApp in the last 24 hours, so WhatsApp only accepts an approved template.`, `${selected.name} no ha escrito por WhatsApp en las últimas 24 horas, así que WhatsApp solo admite una plantilla aprobada.`) }}</template>
-              </span>
-            </p>
-            <div v-if="(selected.patientId || selected.phoneNumber) && !ID_CHANNELS.has(replyChannel)" class="flex items-center gap-2 rounded-[12px] border border-line-control py-2 pl-3.5 pr-2">
-              <span class="min-w-0 flex-1 text-[13.5px] text-ink-faint">{{ t('Choose a template to pick the conversation up again', 'Elige una plantilla para retomar la conversación') }}</span>
-              <UiBtn variant="primary" size="sm" data-cy="thread-send-template" @click="templateModalOpen = true">{{ t('Send template', 'Enviar plantilla') }}</UiBtn>
-            </div>
-          </div>
+          <p v-if="sendError && !noteMode" class="mb-2 text-[12.5px] text-danger-text" role="alert">{{ sendError }}</p>
           <InboxComposer
-            v-else
             ref="composerBar"
             v-model="composerText"
+            :conversation="selected.key"
             :sending="sending"
             :disabled="!threadReady"
+            :can-write="within24h"
             :media="!ID_CHANNELS.has(replyChannel)"
             :channel="replyChannel"
+            :account-id="store.accountId!"
+            :patient-id="selected.patientId"
+            :can-pay="canPayFromChat"
+            :can-draft="patientDraft.body.value === null && hasReceptionist && theyWroteLast && !!selected.patientId"
+            :drafting="patientDraft.drafting.value"
+            :quote="quoted"
+            :draft-state="draftBox.state.value"
+            :draft-text="openDraft"
+            :handover="patientHandover"
+            :note-mode="noteMode"
+            :team="team"
+            :my-id="myId"
+            :note-saving="noteSaving"
+            :note-error="noteError"
             @send="sendText"
-            @media="(m) => sendMedia(m.base64, m.mimeType, m.filename, m.kind)"
+            @file="(file) => fileStage?.take(file)"
+            @voice="sendFile"
             @error="(message) => (sendError = message)"
-          />
+            @draft="askDraft"
+            @use-draft="draftBox.use"
+            @discard-draft="discardDraft"
+            @unquote="quoted = null"
+            @handled="onPatientMarkHandled"
+            @save-note="saveNote"
+            @cancel-note="noteMode = false"
+          >
+            <template #closed>
+              <InboxReplyClosed :name="selected.name" :channel="replyChannel" :channel-label="channelName(replyChannel)" :is-new="isNewConversation" :template="!!(selected.patientId || selected.phoneNumber) && !ID_CHANNELS.has(replyChannel)" data-cy="thread-window-closed" @template="templateModalOpen = true" />
+            </template>
+          </InboxComposer>
         </div>
+        </InboxFileStage>
       </div>
       <!-- Beside the thread on a wide screen: who this is, without leaving
       the Inbox -- the patient's next visit, balance and recall, or, for a
@@ -2632,20 +2619,6 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       <p class="rounded-card bg-ink-900 px-4 py-2 text-[13.5px] font-normal text-surface shadow-popover">{{ snoozeNotice }}</p>
     </div>
 
-    <div v-if="lightboxUrl" ref="lightboxPanel" role="dialog" aria-modal="true" :aria-label="t('Image', 'Imagen')" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-6" @click="lightboxUrl = null"> <!-- ui-primitives-ok: a photo, the whole screen -->
-      <img :src="lightboxUrl" :alt="t('Image sent in the conversation', 'Imagen enviada en la conversación')" class="max-h-full max-w-full rounded-ctl object-contain" @click.stop />
-      <div class="absolute right-4 top-4 flex gap-2">
-        <a :href="lightboxUrl" download target="_blank" class="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20" :aria-label="t('Download image', 'Descargar imagen')" :title="t('Download image', 'Descargar imagen')" @click.stop>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
-            <path d="M8 1.5v9M4.5 7 8 10.5 11.5 7M2 12.5v1a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </a>
-        <button type="button" class="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20" :aria-label="t('Close image', 'Cerrar imagen')" :title="t('Close image', 'Cerrar imagen')" @click="lightboxUrl = null">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
-            <path d="M3 3l10 10M13 3 3 13" stroke-linecap="round" />
-          </svg>
-        </button>
-      </div>
-    </div>
+    <InboxPhotoViewer v-model="lightboxUrl" />
   </div>
 </template>

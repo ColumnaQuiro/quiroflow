@@ -44,7 +44,7 @@ export async function readLeadThread(supabase: SupabaseClient<Database>, leadId:
     // someone was about to answer.
     supabase
       .from('whatsapp_messages')
-      .select('id, direction, body_preview, channel, status, created_at, template_name, media_type, media_storage_path, media_filename, sent_by_ai, contact_reaction, clinic_reaction')
+      .select('id, direction, body_preview, channel, status, created_at, template_name, media_type, media_storage_path, media_filename, sent_by_ai, contact_reaction, clinic_reaction, wamid, reply_to_wamid')
       .eq('lead_id', leadId)
       .order('created_at', { ascending: false })
       .limit(200),
@@ -123,6 +123,8 @@ export async function readLeadThread(supabase: SupabaseClient<Database>, leadId:
       mediaFilename: message.media_filename,
       reaction: message.contact_reaction ?? null,
       clinicReaction: message.clinic_reaction ?? null,
+      wamid: message.wamid,
+      replyTo: message.reply_to_wamid,
     })),
   }
 }

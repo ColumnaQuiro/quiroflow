@@ -35,27 +35,3 @@ export interface InboxThreadMessage {
   clinic_reaction?: string | null
   pending?: boolean
 }
-
-/** The message a reply quotes, as it is drawn: who wrote it, and what it said. */
-export interface InboxQuote {
-  author: string
-  text: string
-}
-
-/** One row of the menu under a message held down (InboxMessageFocus). */
-export interface InboxMessageAction {
-  key: string
-  label: string
-  /** An SVG path on a 24px grid. */
-  icon: string
-  danger?: boolean
-  run: () => void
-}
-
-export const MESSAGE_ACTION_ICONS = {
-  reply: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6v1',
-  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
-  trash: 'M4 7h16M9.5 7V4.5h5V7M6.5 7l.8 13h9.4l.8-13',
-  retry: 'M20 11a8 8 0 1 0-2.3 6M20 5v6h-6',
-  note: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
-} as const

@@ -1,4 +1,5 @@
 import { readLeadThread } from '~/utils/leadThread'
+import type { InboxOutgoingFile } from '~/utils/inboxMessageActions'
 
 // Where a reply to a lead goes when it is not WhatsApp: each of these
 // addresses the person by the id the lead carries, not by a phone number.
@@ -30,7 +31,15 @@ export interface LeadThreadMessage {
   reaction?: string | null
   /** The clinic's own reaction, from here or from the WhatsApp Business app. */
   clinicReaction?: string | null
+  /** Meta's id for it, and of the message it answers: what quoting goes by. */
+  wamid?: string | null
+  replyTo?: string | null
+  /** It never left, and this tab holds what a second try needs. */
+  retryable?: boolean
 }
+
+/** The message a reply quotes, when it does. */
+export type LeadReplyTo = { id: string; wamid?: string | null } | null
 
 export interface LeadThread {
   id: string
@@ -155,6 +164,10 @@ export function useGrowthLeadThread() {
   // through (another message arriving, the AI being paused) does not have the
   // reply yet, and used to take its bubble off the screen until it was sent.
   const outgoing = new Map<string, { message: LeadThreadMessage; seen: Set<string> }[]>()
+  // The ones that never left stay under the thread, with their words and what
+  // a second try needs, until they are sent or thrown away.
+  type Payload = { kind: 'text'; text: string; to: LeadReplyTo } | { kind: 'media'; media: InboxOutgoingFile; to: LeadReplyTo }
+  const failures = new Map<string, { message: LeadThreadMessage; payload: Payload }[]>()
   function withOutgoing(t: LeadThread): LeadThread
   function withOutgoing(t: LeadThread | null): LeadThread | null
   function withOutgoing(t: LeadThread | null) {
@@ -169,7 +182,22 @@ export function useGrowthLeadThread() {
       if (row) taken.add(row.id)
       return !row
     })
-    return missing.length ? { ...t, messages: [...t.messages, ...missing.map((o) => o.message)] } : t
+    const extra = [...(failures.get(t.id) ?? []), ...missing].map((o) => o.message).filter((m) => !t.messages.some((x) => x.id === m.id))
+    return extra.length ? { ...t, messages: [...t.messages, ...extra] } : t
+  }
+  function forgetFailure(leadId: string, id: string) {
+    failures.set(leadId, (failures.get(leadId) ?? []).filter((f) => f.message.id !== id))
+    const current = thread.value
+    if (current?.id === leadId) thread.value = { ...current, messages: current.messages.filter((m) => m.id !== id) }
+  }
+  function sendFailed(leadId: string, id: string, payload: Payload) {
+    const sent = (outgoing.get(leadId) ?? []).find((o) => o.message.id === id)?.message
+    sendEnded(leadId, id)
+    if (!sent) return
+    const message: LeadThreadMessage = { ...sent, status: 'failed', retryable: true }
+    failures.set(leadId, [...(failures.get(leadId) ?? []), { message, payload }])
+    const current = thread.value
+    if (current?.id === leadId) thread.value = { ...current, messages: current.messages.map((m) => (m.id === id ? message : m)) }
   }
   function sendEnded(leadId: string, id: string | null) {
     const left = (outgoing.get(leadId) ?? []).filter((o) => o.message.id !== id)
@@ -198,16 +226,19 @@ export function useGrowthLeadThread() {
    * Hands a lead between the AI and a person through `save` (the list's
    * setAiState, which says so itself when it is refused): shown on the click,
    * `done` said once saved, kept on screen if the re-read after it fails, and
-   * what was there put back on a refusal.
+   * what was there put back on a refusal. With nothing to say (`done` empty:
+   * it was taken over by writing in it) the reply on its way is what re-reads
+   * the thread.
    */
   async function changeAiState(leadId: string, state: LeadThread['aiState'], myName: string | null, done: string, save: () => Promise<Pick<LeadThread, 'aiState' | 'takenOverBy'> | null>) {
     const before = thread.value?.id === leadId ? { aiState: thread.value.aiState, takenOverBy: thread.value.takenOverBy } : null
     showAiState(leadId, { aiState: state, takenOverBy: state === 'paused' ? myName : null })
     const saved = await save()
-    if (saved) showToast(done, 'success')
+    if (saved && done) showToast(done, 'success')
     showAiState(leadId, saved ?? before)
-    await load(leadId, { silent: true })
+    if (done) await load(leadId, { silent: true })
     showAiState(leadId, null)
+    return !!saved
   }
 
   /**
@@ -289,18 +320,20 @@ export function useGrowthLeadThread() {
     }
   }
 
-  function appendPending(leadId: string, id: string, text: string, media?: { kind: string; filename: string }) {
+  function appendPending(leadId: string, id: string, text: string, to: LeadReplyTo, media?: InboxOutgoingFile) {
     const current = thread.value
     if (!current || current.id !== leadId) return
     const message: LeadThreadMessage = {
       id, from: 'clinic', text, channel: current.channel, status: 'pending', at: new Date().toISOString(),
-      templateName: null, mediaType: media?.kind ?? null, mediaUrl: null, mediaFilename: media?.filename ?? null,
+      templateName: null, mediaType: media?.kind ?? null, mediaUrl: media?.url ?? null, mediaFilename: media?.filename ?? null,
+      replyTo: to?.wamid ?? null,
     }
     outgoing.set(leadId, [...(outgoing.get(leadId) ?? []), { message, seen: new Set(current.messages.map((m) => m.id)) }])
     thread.value = { ...current, messages: [...current.messages, message] }
   }
 
-  async function reply(leadId: string, text: string) {
+  /** `before` runs once the bubble is drawn and before it goes: taking the lead off the receptionist. */
+  async function reply(leadId: string, text: string, to: LeadReplyTo = null, before?: () => Promise<unknown>) {
     if (!text.trim()) return false
     sending.value = true
     let pendingId: string | null = null
@@ -316,14 +349,16 @@ export function useGrowthLeadThread() {
       // on the re-read below, with its real id and status, so a message
       // WhatsApp refused is never left looking sent.
       pendingId = `pending:${Date.now()}`
-      appendPending(leadId, pendingId, text.trim())
-      await useStaffFetch(path, { method: 'POST', body: { leadId, text: text.trim() } })
+      appendPending(leadId, pendingId, text.trim(), to)
+      await before?.()
+      // Only WhatsApp quotes a message.
+      const quote = to && path === '/api/whatsapp/inbox-send' ? { replyToMessageId: to.id } : {}
+      await useStaffFetch(path, { method: 'POST', body: { leadId, text: text.trim(), ...quote } })
       sendEnded(leadId, pendingId)
       await load(leadId, { silent: true })
       return true
     } catch (e) {
-      sendEnded(leadId, pendingId)
-      if (pendingId) patchStatus(leadId, pendingId, 'failed')
+      if (pendingId) sendFailed(leadId, pendingId, { kind: 'text', text: text.trim(), to })
       showToast(withServerDetail(t("Couldn't send the reply.", 'No se ha podido enviar la respuesta.'), e, t('Details:', 'Detalle:')), 'error')
       return false
     } finally {
@@ -337,26 +372,37 @@ export function useGrowthLeadThread() {
    * errors and the stored copy are the ones every other attachment gets.
    * WhatsApp only: instagram/send posts text alone.
    */
-  async function sendMedia(leadId: string, media: { base64: string; mimeType: string; filename: string; kind: 'image' | 'video' | 'audio' | 'document' }) {
+  async function sendMedia(leadId: string, media: InboxOutgoingFile, to: LeadReplyTo = null, before?: () => Promise<unknown>) {
     sending.value = true
     const pendingId = `pending:${Date.now()}`
-    appendPending(leadId, pendingId, '', { kind: media.kind, filename: media.filename })
+    appendPending(leadId, pendingId, media.caption ?? '', to, media)
     try {
+      await before?.()
       await useStaffFetch('/api/whatsapp/inbox-send', {
         method: 'POST',
-        body: { leadId, mediaBase64: media.base64, mediaMimeType: media.mimeType, mediaFilename: media.filename, mediaKind: media.kind },
+        body: { leadId, mediaBase64: media.base64, mediaMimeType: media.mimeType, mediaFilename: media.filename, mediaKind: media.kind, caption: media.caption, replyToMessageId: to?.id },
       })
       sendEnded(leadId, pendingId)
       await load(leadId, { silent: true })
       return true
     } catch (e) {
-      sendEnded(leadId, pendingId)
-      patchStatus(leadId, pendingId, 'failed')
+      sendFailed(leadId, pendingId, { kind: 'media', media, to })
       showToast(withServerDetail(t("Couldn't send the file.", 'No se ha podido enviar el archivo.'), e, t('Details:', 'Detalle:')), 'error')
       return false
     } finally {
       sending.value = false
     }
+  }
+
+  /** A message that never left, sent again: it takes its place at the end. */
+  async function retry(leadId: string, id: string) {
+    const payload = failures.get(leadId)?.find((f) => f.message.id === id)?.payload
+    if (!payload) return false
+    forgetFailure(leadId, id)
+    const hadDraft = !!cache.get(leadId)?.draft
+    const sent = payload.kind === 'text' ? await reply(leadId, payload.text, payload.to) : await sendMedia(leadId, payload.media, payload.to)
+    if (sent && hadDraft && payload.kind === 'text') await discardDraft(leadId)
+    return sent
   }
 
   /** Asks the receptionist for a reply. Writes a draft; sends nothing. */
@@ -408,22 +454,19 @@ export function useGrowthLeadThread() {
    * The card leaves the moment it is approved, though: the message it became
    * is already in the thread with its clock, and a card still asking for
    * approval under it (until the first tick, when the send and the re-read
-   * were done) read as not sent yet. A send that fails puts it back, with
-   * the text that was approved, to be sent again.
+   * were done) read as not sent yet. A send that fails leaves the message in
+   * the thread, to be sent again from there (retry).
    */
-  async function approveDraft(leadId: string, text: string) {
+  async function approveDraft(leadId: string, text: string, to: LeadReplyTo = null, before?: () => Promise<unknown>) {
     const current = thread.value?.id === leadId ? thread.value : null
-    const draftAt = current?.draftAt ?? null
     approving.add(leadId)
     if (current) thread.value = withoutApproved(current)
     let sent = false
     try {
-      sent = await reply(leadId, text)
+      sent = await reply(leadId, text, to, before)
       if (sent) await discardDraft(leadId)
     } finally {
       approving.delete(leadId)
-      const now = thread.value
-      if (!sent && now?.id === leadId && !now.draft) thread.value = { ...now, draft: text, draftAt }
     }
     return sent
   }
@@ -434,5 +477,5 @@ export function useGrowthLeadThread() {
     failed.value = false
   }
 
-  return { thread, loading, failed, sending, drafting, load, changeAiState, prefetch, patchStatus, patchReaction, react, reply, sendMedia, draftReply, discardDraft, approveDraft, close }
+  return { thread, loading, failed, sending, drafting, load, changeAiState, prefetch, patchStatus, patchReaction, react, reply, sendMedia, retry, discard: forgetFailure, draftReply, discardDraft, approveDraft, close }
 }

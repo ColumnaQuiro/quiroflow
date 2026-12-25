@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { formatMoney } from '../../utils/money'
-import { directionsUrl } from '../../utils/clinicLinks'
 
 // What the message box's + holds, in the keyboard's place and exactly as tall
 // (useComposerDock), as in WhatsApp: photos, camera, a document, where the
@@ -20,7 +19,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ pick: [accept: string]; camera: []; insert: [text: string]; draft: [] }>()
 const t = useT()
-const supabase = useSupabaseClient()
 const view = ref<'grid' | 'saved' | 'pay' | 'places'>('grid')
 const { slug, bookingText, loadSlug, invoices, loadInvoices, paying, payText, error } = useInboxLinks({
   accountId: () => props.accountId,
@@ -31,23 +29,15 @@ const { slug, bookingText, loadSlug, invoices, loadInvoices, paying, payText, er
 const problem = ref('')
 onMounted(loadSlug)
 
-// Where the clinic is: its name, its address and the map, as text. With more
-// than one location the person says which.
-interface Place { id: string; name: string; address: string | null }
-const places = ref<Place[]>([])
+// Where the clinic is (useInboxPlaces): with more than one location the
+// person says which.
+const { places, loadPlaces, placeText } = useInboxPlaces(() => props.accountId)
 async function location() {
-  problem.value = ''
-  const { data } = await supabase.from('clinics').select('id, name, address').eq('account_id', props.accountId).is('archived_at', null).order('name')
-  places.value = ((data ?? []) as Place[]).filter((p) => p.address?.trim())
-  if (places.value.length === 0) problem.value = data ? t('The clinic has no address yet (Settings on the web).', 'La clínica aún no tiene dirección (Ajustes, en la web).') : t('Could not read the address. Try again.', 'No se ha podido leer la dirección. Inténtalo de nuevo.')
-  else if (places.value.length === 1) insertPlace(places.value[0]!)
-  else view.value = 'places'
+  problem.value = (await loadPlaces()) ?? ''
+  if (places.value.length === 1) insertPlace(places.value[0]!)
+  else if (places.value.length) view.value = 'places'
 }
-function insertPlace(p: Place) {
-  // Google's link opens on any phone; Apple's only on an iPhone, and there is
-  // no telling which one they have.
-  emit('insert', `${p.name}\n${p.address!.trim()}\n${directionsUrl({ name: p.name, address: p.address, phone: null }, 'android')}`)
-}
+const insertPlace = (p: (typeof places.value)[number]) => emit('insert', placeText(p))
 async function booking() {
   problem.value = ''
   await loadSlug()

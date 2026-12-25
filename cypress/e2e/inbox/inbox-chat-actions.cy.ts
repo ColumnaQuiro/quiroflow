@@ -14,7 +14,7 @@ function row(key: string) {
 function minutesAgo(n: number) {
   return new Date(Date.now() - n * 60000).toISOString()
 }
-const composer = () => cy.get('textarea[placeholder="Type a message…"]')
+const composer = () => cy.get('[data-cy=composer-text]')
 
 describe('Inbox, actions from the chat', () => {
   it('puts the booking link in the reply without sending it, and books from the conversation', () => {
@@ -27,7 +27,8 @@ describe('Inbox, actions from the chat', () => {
         row(vera.id).click()
         cy.get('[data-cy=thread-message]').should('have.length', 1)
 
-        cy.get('[data-cy=thread-more]').click()
+        // In the + of the message box, with everything else that goes in a message.
+        cy.get('[data-cy=composer-attach]').click()
         cy.get('[data-cy=thread-action-booking-link]').should('not.be.disabled').click()
         composer().invoke('val').should('contain', `/book/${account.accountSlug}`)
         // In the box, not sent.
@@ -52,7 +53,7 @@ describe('Inbox, actions from the chat', () => {
         cy.login(account.email, account.password)
         openInbox()
         row(w.id).click()
-        cy.get('[data-cy=thread-more]').click()
+        cy.get('[data-cy=composer-attach]').click()
         cy.get('[data-cy=thread-action-pay-link]').click()
         // The unpaid one only.
         cy.get('[data-cy=thread-action-invoice]').should('have.length', 1).and('contain.text', '45,00')

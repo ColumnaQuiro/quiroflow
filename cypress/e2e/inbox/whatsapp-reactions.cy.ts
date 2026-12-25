@@ -139,7 +139,7 @@ describe('WhatsApp reactions', () => {
       cy.contains('Bruno Reacciones').click()
 
       const bubble = () => cy.contains('[data-cy=thread-message]', 'Me confirmáis')
-      bubble().find('[data-cy=message-react]').click()
+      bubble().find('[data-cy=message-react]').click({ force: true })
       cy.get('[data-cy="message-react-👍"]').click()
       bubble().find('[data-cy=message-reaction]').should('have.text', '👍')
       row().its('clinic_reaction').should('eq', '👍')
@@ -151,7 +151,7 @@ describe('WhatsApp reactions', () => {
       })
 
       // The one already chosen, chosen again: taken back, on WhatsApp too.
-      bubble().find('[data-cy=message-react]').click()
+      bubble().find('[data-cy=message-react]').click({ force: true })
       cy.get('[data-cy="message-react-👍"]').should('have.attr', 'aria-checked', 'true').click()
       bubble().find('[data-cy=message-reaction]').should('not.exist')
       row().its('clinic_reaction').should('be.null')

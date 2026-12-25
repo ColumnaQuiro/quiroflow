@@ -72,7 +72,7 @@ describe('Growth in the shared Inbox', () => {
 
     cy.contains('[data-test="lead-row"]', 'Camila Restrepo').should('be.visible')
     cy.contains('[data-test="lead-row"]', 'Hola, soy Camila Restrepo').should('be.visible')
-    cy.contains('[data-test="lead-row"]', 'AI handling').should('be.visible')
+    cy.contains('[data-test="lead-row"]', 'AI answers').should('be.visible')
   })
 
   // Since the "Assigned to" bar went above the lead thread (#448), a long
@@ -173,25 +173,20 @@ describe('Growth in the shared Inbox', () => {
     cy.get('[data-cy=inbox-filter-needs-reply]').invoke('outerHeight').should('eq', 44)
   })
 
-  it('locks the composer while the AI is answering, and opens it on take over', () => {
+  it('says who answers in the header, and changes it from there', () => {
     cy.visit('/inbox?growth=1')
     seedConversation(account, 'Lucia Moreno', 'handling').then((leadId) => {
       cy.reload()
       cy.contains('[data-test="lead-row"]', 'Lucia Moreno').click()
 
-      cy.get('[data-test="lead-thread"]').within(() => {
-        cy.contains('AI is handling this conversation').should('be.visible')
-        cy.contains('The AI is answering this conversation').should('be.visible')
-      })
-      cy.get('[data-test="lead-composer"]').should('not.exist')
-
-      cy.get('[data-test="take-over"]').click()
-
-      cy.get('[data-test="lead-thread"]').within(() => {
-        cy.contains('AI paused').should('be.visible')
-      })
+      cy.get('[data-test="ai-banner"][data-state="handling"]').should('contain', 'AI answers')
+      // The box is open all along: writing in it is what takes it over.
       cy.get('[data-test="lead-composer"]').should('be.visible')
-      // The banner changes on the click; the toast is what says it saved.
+
+      cy.get('[data-test="ai-banner"]').click()
+      cy.get('[data-test="take-over"]').click()
+      cy.get('[data-test="ai-banner"][data-state="paused"]').should('contain', 'You answer')
+      // The header changes on the click; the toast is what says it saved.
       cy.contains("You have taken over. The AI won't reply here until someone hands it back.").should('be.visible')
 
       // Persisted, and it records WHO -- two people on one escalated thread
@@ -204,8 +199,9 @@ describe('Growth in the shared Inbox', () => {
         expect(state.ai_handling).to.eq(false)
       })
 
+      cy.get('[data-test="ai-banner"]').click()
       cy.get('[data-test="hand-back"]').click()
-      cy.contains('AI is handling this conversation').should('be.visible')
+      cy.get('[data-test="ai-banner"][data-state="handling"]').should('be.visible')
       cy.contains('Handed back to the AI.').should('be.visible')
       cy.task('db:leadAiState', { id: leadId }).should((row) => {
         expect((row as { ai_state: string }).ai_state).to.eq('handling')
@@ -214,7 +210,7 @@ describe('Growth in the shared Inbox', () => {
     })
   })
 
-  it('holds the receptionist draft back for approval, with the composer still locked', () => {
+  it('waits with the receptionist draft in the box, and sends nothing by itself', () => {
     // The whole promise of drafting: the model writes, a person decides. If
     // the draft could send itself, none of the rest of this matters.
     cy.visit('/inbox?growth=1')
@@ -223,14 +219,12 @@ describe('Growth in the shared Inbox', () => {
       cy.reload()
       cy.contains('[data-test="lead-row"]', 'Draft Waiting').click()
 
-      cy.get('[data-test="lead-draft"]').within(() => {
-        cy.get('[data-test="ai-draft-textarea"]').should('be.visible').and('have.value', 'Hola, tenemos hueco el jueves a las 10:00.')
-        cy.contains('Nothing sends without your approval').should('be.visible')
-      })
+      cy.get('[data-cy=composer-text]').should('have.value', 'Hola, tenemos hueco el jueves a las 10:00.')
+      cy.get('[data-cy=draft-placed]').should('contain', "The receptionist's draft")
+      cy.get('[data-test="lead-messages"]').should('not.contain', 'tenemos hueco')
 
       // Still the AI's thread -- a draft is not a takeover.
-      cy.get('[data-test="lead-composer"]').should('not.exist')
-      cy.contains('The AI is answering this conversation').should('be.visible')
+      cy.get('[data-test="ai-banner"][data-state="handling"]').should('contain', 'Draft ready')
     })
   })
 
@@ -246,21 +240,24 @@ describe('Growth in the shared Inbox', () => {
       cy.intercept('DELETE', '**/draft-reply').as('clearDraft')
       cy.contains('[data-test="lead-row"]', 'Edit Before Send').click()
 
-      // The draft is the box: no Edit button to press first.
-      cy.get('[data-test="ai-draft-textarea"]').clear().type('Te escribimos mañana por la mañana.')
-      cy.get('[data-test="ai-draft-edited"]').should('be.visible')
-      cy.get('[data-test="ai-draft-approve"]').click()
+      cy.get('[data-cy=composer-text]').should('have.value', 'Te llamamos mañana.')
+      cy.get('[data-cy=composer-text]').clear().type('Te escribimos mañana por la mañana.')
+      cy.get('[data-cy=thread-send]').click()
 
       cy.wait('@send').its('request.body').should('deep.equal', {
         leadId,
         text: 'Te escribimos mañana por la mañana.',
       })
 
-      // Waited for rather than assumed: the thread reloads twice here, and
-      // the card is briefly absent during a reload whether or not the draft
-      // was actually cleared.
+      // Waited for rather than assumed: the thread reloads twice here.
       cy.wait('@clearDraft').its('response.statusCode').should('eq', 200)
-      cy.get('[data-test="lead-draft"]').should('not.exist')
+      cy.get('[data-cy=draft-placed]').should('not.exist')
+      cy.get('[data-cy=composer-text]').should('have.value', '')
+      // Writing took it over from the receptionist, and the thread says so.
+      cy.get('[data-cy=took-over-line]').should('be.visible')
+      cy.task('db:leadAiState', { id: leadId }).should((row) => {
+        expect((row as { ai_state: string }).ai_state).to.eq('paused')
+      })
       cy.task('db:leadDraft', { id: leadId }).should((row) => {
         const saved = row as { ai_draft_body: string | null; ai_draft_created_at: string | null }
         expect(saved.ai_draft_body, 'cleared once sent').to.be.null
@@ -277,8 +274,9 @@ describe('Growth in the shared Inbox', () => {
       cy.intercept('POST', '/api/whatsapp/inbox-send').as('send')
       cy.contains('[data-test="lead-row"]', 'Discard Me').click()
 
-      cy.get('[data-test="ai-draft-discard"]').click()
-      cy.get('[data-test="lead-draft"]').should('not.exist')
+      cy.get('[data-cy=draft-placed-action]').click()
+      cy.get('[data-cy=draft-placed]').should('not.exist')
+      cy.get('[data-cy=composer-text]').should('have.value', '')
 
       cy.task('db:leadDraft', { id: leadId }).should((row) => {
         expect((row as { ai_draft_body: string | null }).ai_draft_body).to.be.null
@@ -298,7 +296,8 @@ describe('Growth in the shared Inbox', () => {
     seedConversation(account, 'Too Late To Draft', 'handling', { lastInboundMinutesAgo: 60 * 48 })
     cy.reload()
     cy.contains('[data-test="lead-row"]', 'Too Late To Draft').click()
-    cy.get('[data-test="draft-lead-reply"]').should('not.exist')
+    cy.get('[data-test="window-closed"]').should('be.visible')
+    cy.get('[data-cy=composer-attach]').should('not.exist')
   })
 
   it('offers drafting only while the receptionist is switched on', () => {
@@ -310,7 +309,9 @@ describe('Growth in the shared Inbox', () => {
       cy.task('db:setReceptionistEnabled', { accountId: account.accountId, enabled: false })
       cy.reload()
       cy.contains('[data-test="lead-row"]', 'Switch Check').click()
-      cy.get('[data-test="draft-lead-reply"]').should('not.exist')
+      cy.get('[data-cy=composer-attach]').click()
+      cy.get('[data-cy=composer-menu-saved]').should('be.visible')
+      cy.get('[data-cy=composer-menu-draft]').should('not.exist')
 
       // And refused server-side too -- the button being hidden is not the
       // protection, it is the courtesy.
@@ -326,7 +327,8 @@ describe('Growth in the shared Inbox', () => {
       cy.task('db:setReceptionistEnabled', { accountId: account.accountId, enabled: true })
       cy.reload()
       cy.contains('[data-test="lead-row"]', 'Switch Check').click()
-      cy.get('[data-test="draft-lead-reply"]').should('be.visible')
+      cy.get('[data-cy=composer-attach]').click()
+      cy.get('[data-cy=composer-menu-draft]').should('be.visible')
     })
   })
 
@@ -342,8 +344,8 @@ describe('Growth in the shared Inbox', () => {
       cy.showAllConversations()
       cy.contains('[data-test="lead-row"]', 'AI Answered').click()
       cy.get('[data-test="lead-thread"]').within(() => {
-        cy.contains('La primera visita son 70 €.').parent().find('[data-test="lead-message-ai"]').should('contain', 'AI receptionist')
-        cy.contains('Te llamo yo mañana.').parent().find('[data-test="lead-message-ai"]').should('not.exist')
+        cy.contains('[data-cy=thread-message]', 'La primera visita son 70 €.').find('[data-test="lead-message-ai"]').should('contain', 'Receptionist')
+        cy.contains('[data-cy=thread-message]', 'Te llamo yo mañana.').find('[data-test="lead-message-ai"]').should('not.exist')
       })
     })
   })
@@ -498,18 +500,24 @@ describe('Growth in the shared Inbox', () => {
         cy.get('[data-cy="composer-menu-media"]').should('be.visible')
         cy.get('[data-cy="composer-attach"]').click()
         // The patient thread's bar, not a look-alike.
-        cy.get('textarea[placeholder="Type a message…"]').should('be.visible')
+        cy.get('[data-cy=composer-text]').should('be.visible')
         cy.get('[data-cy="composer-file"]').selectFile(
           { contents: Cypress.Buffer.from('%PDF-1.4 test'), fileName: 'presupuesto.pdf', mimeType: 'application/pdf' },
           { force: true },
         )
       })
 
+      // Seen first, with room for a caption, and only then sent.
+      cy.get('[data-cy=file-preview]').should('contain', 'presupuesto.pdf')
+      cy.get('[data-cy=file-preview-caption]').type('Lo que hablamos')
+      cy.get('[data-cy=file-preview-send]').click()
+
       // Sent as the lead's, through the route every attachment takes.
       cy.wait('@send').its('request.body').should((body) => {
         expect(body.leadId).to.eq(leadId)
         expect(body.mediaKind).to.eq('document')
         expect(body.mediaFilename).to.eq('presupuesto.pdf')
+        expect(body.caption).to.eq('Lo que hablamos')
         expect(body.mediaBase64).to.be.a('string').and.not.be.empty
       })
     })
@@ -775,7 +783,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
     seedConversation(account, 'Handed Over Lead', 'needs_human').then((leadId) => {
       cy.task('db:createReceptionistNote', { accountId: account.accountId, conversationKey: `lead:${leadId}`, body: 'He pasado esta conversación a una persona. Motivo: Quiere hablar con el quiropráctico.' })
       cy.reload()
-      cy.contains('[data-test="lead-row"]', 'Handed Over Lead').should('contain', 'Needs a person').click()
+      cy.contains('[data-test="lead-row"]', 'Handed Over Lead').should('contain', 'Your turn').click()
 
       cy.get('[data-test="ai-banner"][data-state="needs_human"]').should('be.visible')
       cy.get('[data-test="ai-banner-reason"]').should('contain', 'Quiere hablar con el quiropráctico').and('not.contain', 'He pasado')
@@ -783,7 +791,8 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.get('[data-test="lead-composer"]').should('be.visible')
 
       // Handed back: the AI's again.
-      cy.get('[data-test="ai-banner"] [data-test="hand-back"]').click()
+      cy.get('[data-test="ai-banner"]').click()
+      cy.get('[data-test="hand-back"]').click()
       cy.get('[data-test="ai-banner"][data-state="handling"]').should('be.visible')
       cy.contains('Handed back to the AI.').should('be.visible')
       cy.task('db:leadAiState', { id: leadId }).should((row) => {
@@ -792,14 +801,15 @@ describe('Handovers and the receptionist in the Inbox', () => {
     })
   })
 
-  it('clears "Needs a person" once a person marks a lead handled', () => {
+  it('clears "Your turn" once a person marks a lead handled', () => {
     cy.visit('/inbox?growth=1')
     seedConversation(account, 'Dealt With Lead', 'needs_human').then((leadId) => {
       cy.reload()
       cy.contains('[data-test="lead-row"]', 'Dealt With Lead').click()
-      cy.get('[data-test="ai-banner"] [data-test="mark-handled"]').click()
-      cy.get('[data-test="ai-banner"]').should('not.exist')
-      cy.contains('[data-test="lead-row"]', 'Dealt With Lead').should('not.contain', 'Needs a person')
+      cy.get('[data-test="mark-handled"]').click()
+      cy.get('[data-test="ai-banner"][data-state="none"]').should('be.visible')
+      cy.get('[data-test="mark-handled"]').should('not.exist')
+      cy.contains('[data-test="lead-row"]', 'Dealt With Lead').should('not.contain', 'Your turn')
       cy.contains('Marked as handled.').should('be.visible')
       cy.task('db:leadAiState', { id: leadId }).should((row) => {
         expect((row as { ai_state: string }).ai_state).to.eq('none')
@@ -829,7 +839,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
     cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'wa-test-token' })
   }
 
-  it('clears "Needs a person" when a person replies to the lead, without handing it back to the AI', () => {
+  it('clears "Your turn" when a person replies to the lead, without handing it back to the AI', () => {
     // The reply is the resolution: patients already worked this way, and a
     // second click after answering is bookkeeping nobody does. Sent through
     // the real route against the local Graph stub, so the route's own update
@@ -856,7 +866,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
     cy.task('db:stopMetaGraphStub')
   })
 
-  it("shows a patient's handover in the same banner, and clears it the same way", () => {
+  it("shows a patient's handover in the same place, and clears it the same way", () => {
     cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Paciente', lastName: 'Traspasada' }).then((patient) => {
       cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'inbound', body: 'Quiero cancelar mi cita' })
       cy.task('db:setPatientHandedOver', { accountId: account.accountId, patientId: patient.id })
@@ -871,11 +881,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.contains('[data-cy=inbox-row]', 'Paciente Traspasada').click()
       cy.get('[data-test="ai-banner"][data-state="needs_human"]').should('be.visible')
       cy.get('[data-test="ai-banner-reason"]').should('contain', 'Quiere cancelar una cita')
-      // Nothing to hand back to: a person's reply lifts a patient's
-      // handover. Taking it over, to keep the AI out after that, is offered.
-      cy.get('[data-test="ai-banner"] [data-test="hand-back"]').should('not.exist')
-      cy.get('[data-test="ai-banner"] [data-test="take-over"]').should('be.visible')
-      cy.get('[data-test="ai-banner"] [data-test="mark-handled"]').click()
+      cy.get('[data-test="mark-handled"]').click()
       cy.get('[data-test="ai-banner"][data-state="needs_human"]').should('not.exist')
       cy.task('db:patientHandedOverAt', { patientId: patient.id }).should('be.null')
       cy.openInboxFilters()
@@ -895,17 +901,19 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').find('[data-cy=inbox-row-ai-handling]').should('be.visible')
       cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').click()
 
-      cy.get('[data-test="ai-banner"][data-state="handling"] [data-test="take-over"]').click()
-      cy.get('[data-test="ai-banner"][data-state="paused"]').should('be.visible').and('contain', 'took over')
+      cy.get('[data-test="ai-banner"][data-state="handling"]').click()
+      cy.get('[data-test="take-over"]').click()
+      cy.get('[data-test="ai-banner"][data-state="paused"]').should('contain', 'You answer')
       cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').find('[data-cy=inbox-row-ai-paused]').should('be.visible')
-      // The banner changes on the click; the toast is what says it saved.
+      // The header changes on the click; the toast is what says it saved.
       cy.contains("You have taken over. The AI won't reply here until someone hands it back.").should('be.visible')
       cy.task('db:patientAiPausedBy', { patientId: patient.id }).should('not.be.null')
 
       // Still paused after a reload: it is the database's, not the page's.
       cy.reload()
       cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').click()
-      cy.get('[data-test="ai-banner"][data-state="paused"] [data-test="hand-back"]').click()
+      cy.get('[data-test="ai-banner"][data-state="paused"]').click()
+      cy.get('[data-test="hand-back"]').click()
       cy.get('[data-test="ai-banner"][data-state="handling"]').should('be.visible')
       cy.contains('Handed back to the AI.').should('be.visible')
       cy.task('db:patientAiPausedBy', { patientId: patient.id }).should('be.null')
@@ -917,14 +925,15 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'inbound', body: 'Hola' })
       cy.visit('/inbox?growth=1')
       cy.contains('[data-cy=inbox-row]', 'Paciente Sin IA').click()
-      cy.get('[data-test="ai-banner"][data-state="none"] [data-test="take-over"]').click()
+      cy.get('[data-test="ai-banner"][data-state="none"]').click()
+      cy.get('[data-test="take-over"]').click()
       cy.get('[data-test="ai-banner"][data-state="paused"]').should('be.visible')
       cy.contains("You have taken over. The AI won't reply here until someone hands it back.").should('be.visible')
       cy.task('db:patientAiPausedBy', { patientId: patient.id }).should('not.be.null')
     })
   })
 
-  it("counts a patient's waiting draft as a draft ready, and shows it in the same card as a lead's", () => {
+  it("counts a patient's waiting draft as a draft ready, and puts it in the box as a lead's", () => {
     cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Paciente', lastName: 'Con Borrador' }).then((patient) => {
       cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'inbound', body: '¿Tenéis hueco el jueves?' })
       cy.task('db:createStoredReplyDraft', { accountId: account.accountId, patientId: patient.id, body: 'Sí, el jueves a las 17:00 tenemos hueco.' })
@@ -934,11 +943,8 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.get('[data-test="filter-draft-ready"]').should('contain', '1').click()
       cy.contains('[data-cy=inbox-row]', 'Paciente Con Borrador').should('be.visible').click()
 
-      cy.get('[data-test="ai-draft"]').within(() => {
-        cy.contains('Drafted by the receptionist · needs your approval').should('be.visible')
-        cy.get('[data-test="ai-draft-textarea"]').should('be.visible').and('have.value', 'Sí, el jueves a las 17:00 tenemos hueco.')
-        cy.contains('Nothing sends without your approval').should('be.visible')
-      })
+      cy.get('[data-cy=draft-placed]').should('be.visible')
+      cy.get('[data-cy=composer-text]').should('have.value', 'Sí, el jueves a las 17:00 tenemos hueco.')
     })
   })
 
@@ -948,6 +954,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.task('db:setReceptionistEnabled', { accountId: account.accountId, enabled: false })
       cy.reload()
       cy.contains('[data-test="lead-row"]', 'Quiet Lead').click()
+      cy.get('[data-test="ai-banner"]').click()
       cy.get('[data-test="ai-quiet"][data-why="off"]').should('contain', 'switched off')
 
       cy.task('db:setReceptionistEnabled', { accountId: account.accountId, enabled: true })
@@ -955,6 +962,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.request({ method: 'PUT', url: '/api/growth/receptionist/config', body: { monthlyReplyLimit: 100 } }).its('status').should('eq', 200)
       cy.reload()
       cy.contains('[data-test="lead-row"]', 'Quiet Lead').click()
+      cy.get('[data-test="ai-banner"]').click()
       cy.get('[data-test="ai-quiet"][data-why="limit"]').should('contain', 'monthly reply limit')
       cy.get('[data-test="ai-quiet"] a').should('have.attr', 'href', '/growth/receptionist')
     })
@@ -969,6 +977,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.task('db:seedReceptionistReplies', { accountId: account.accountId, count: 200 })
       cy.reload()
       cy.contains('[data-test="lead-row"]', 'Trial Lead').click()
+      cy.get('[data-test="ai-banner"]').click()
       cy.get('[data-test="ai-quiet"][data-why="trial"]').should('contain', "free trial's 200 replies")
     })
   })

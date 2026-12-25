@@ -102,18 +102,19 @@ async function updateNumber(n: Tables<'patient_contact_numbers'>, patch: Partial
     <ul v-if="!loading && numbers.length > 0" class="mt-1.5 space-y-1.5">
       <li v-for="n in numbers" :key="n.id" class="flex flex-wrap items-center gap-2">
         <template v-if="editable">
-          <select
-            :value="n.country_code"
-            class="h-9 w-[120px] shrink-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none"
-            @change="updateNumber(n, { country_code: ($event.target as HTMLSelectElement).value })"
+          <UiSelect
+            :model-value="n.country_code"
+            class="w-[132px] shrink-0"
+            @update:model-value="updateNumber(n, { country_code: String($event) })"
           >
             <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
-          </select>
-          <input
-            :value="n.number"
+          </UiSelect>
+          <UiInput
+            :model-value="n.number"
             type="tel"
             data-cy="contact-number"
-            class="h-9 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-700 focus:border-brand focus:outline-none"
+            :invalid="!!rowError[n.id]"
+            class="flex-1"
             @blur="updateNumber(n, { number: ($event.target as HTMLInputElement).value })"
           />
           <label class="flex shrink-0 items-center gap-1.5 text-[12.5px] text-ink-muted2">
@@ -139,15 +140,15 @@ async function updateNumber(n: Tables<'patient_contact_numbers'>, patch: Partial
 
     <div v-if="editable" class="mt-2 flex flex-wrap items-center gap-2">
       <!-- See NewAppointmentPanel for why the width is pinned. -->
-      <select v-model="newCountry" class="h-9 w-[120px] shrink-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+      <UiSelect v-model="newCountry" class="w-[132px] shrink-0">
         <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
-      </select>
-      <input
+      </UiSelect>
+      <UiInput
         v-model="newNumber"
         type="tel"
         data-cy="new-contact-number"
         placeholder="612 34 56 78"
-        class="h-9 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-700 focus:border-brand focus:outline-none"
+        class="flex-1"
       />
       <label class="flex items-center gap-1.5 text-[12.5px] text-ink-muted2">
         <input v-model="newIsWhatsapp" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" />

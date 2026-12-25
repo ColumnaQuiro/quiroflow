@@ -12,7 +12,7 @@
   "components/learn/BlockEditor.vue": 965,
   "components/patients/AccountLedger.vue": 925,
   "components/patients/BillingTab.vue": 2786,
-  "components/patients/DetailsDialog.vue": 859,
+  "components/patients/DetailsDialog.vue": 858,
   "components/posture/Section.vue": 613,
   "components/settings/WhatsAppTemplateDialog.vue": 722,
   "mobile/components/BookVisitSheet.vue": 939,

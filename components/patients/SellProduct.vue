@@ -82,7 +82,7 @@ async function sell() {
     <section class="flex flex-col gap-2.5">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="flex-1 text-[14.5px] font-semibold text-ink-900">{{ t('Sell a product', 'Vender producto') }}</h3>
-        <input v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search product', 'Buscar producto')" :aria-label="t('Search product', 'Buscar producto')" class="h-9 w-56 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" />
+        <UiInput v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search product', 'Buscar producto')" :aria-label="t('Search product', 'Buscar producto')" class="w-56" />
       </div>
       <p v-if="!products.length" class="text-[13px] text-ink-muted">
         {{ t('No products yet: add them in Settings › Products & stock.', 'Todavía no hay productos: añádelos en Ajustes › Productos y stock.') }}
@@ -125,9 +125,9 @@ async function sell() {
         <span>{{ t('Total', 'Total') }}</span><span class="tabular-nums" data-cy="sell-product-total">{{ formatMoney(totalCents) }}</span>
       </div>
       <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('Paid by', 'Forma de pago') }}
-        <select v-model="method" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" data-cy="sell-product-method">
+        <UiSelect v-model="method" data-cy="sell-product-method">
           <option v-for="m in payMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-        </select>
+        </UiSelect>
       </label>
       <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
       <p v-if="done" role="status" class="text-[12.5px] font-normal text-success-text" data-cy="sell-product-done">{{ done }}</p>

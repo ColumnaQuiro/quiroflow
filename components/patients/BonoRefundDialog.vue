@@ -154,7 +154,7 @@ function submit() {
           <label for="bono-refund-amount" class="text-[13px] text-ink-500">{{ withCurrencySymbol(t('Amount to refund (€)', 'Importe a devolver (€)')) }}</label>
           <UiInfoTip v-if="mode === 'fewer'" :text="amountTip" />
         </div>
-        <input
+        <UiInput
           id="bono-refund-amount"
           v-model="amountText"
           type="number"
@@ -163,7 +163,7 @@ function submit() {
           :max="plan.capCents / 100"
           :readonly="mode === 'fewer'"
           data-cy="bono-refund-amount"
-          class="h-11 rounded-ctl border border-line-control px-3 text-[15px] text-ink-900 read-only:bg-surface-subtle focus:border-ink-500 focus:outline-none"
+          class="read-only:bg-surface-subtle"
         />
         <span v-if="mode === 'close'" class="text-[13px] text-ink-500">{{ capHint }}</span>
       </div>
@@ -176,13 +176,13 @@ function submit() {
       <div class="grid grid-cols-2 gap-3">
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ink-500">{{ t('Method', 'Método') }}</span>
-          <select v-model="method" data-cy="bono-refund-method" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900">
+          <UiSelect v-model="method" data-cy="bono-refund-method">
             <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-          </select>
+          </UiSelect>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ink-500">{{ t('Reason', 'Motivo') }}</span>
-          <input v-model="reason" type="text" :placeholder="t('Optional', 'Opcional')" class="h-11 rounded-ctl border border-line-control px-3 text-[15px] text-ink-900 focus:border-ink-500 focus:outline-none" />
+          <UiInput v-model="reason" type="text" :placeholder="t('Optional', 'Opcional')" />
         </label>
       </div>
 

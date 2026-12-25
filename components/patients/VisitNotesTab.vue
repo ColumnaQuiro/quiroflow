@@ -250,22 +250,22 @@ async function deleteNote() {
           <div v-if="editStructured" class="divide-y divide-line-divider">
             <div v-for="key in NOTE_SECTIONS" :key="key" class="flex flex-wrap gap-x-4 gap-y-1.5 py-3">
               <PatientsVisitNoteSectionLabel :section="key" :for="`${editFieldId}-${key}`" class="w-[7.5rem] shrink-0 self-start pt-2" />
-              <textarea
+              <UiTextarea
                 :id="`${editFieldId}-${key}`"
                 v-model="editSections[key]"
                 :rows="rowsFor(editSections[key])"
-                class="min-w-[14rem] flex-1 rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13.5px] leading-relaxed text-ink-700 focus:border-brand focus:outline-none"
+                class="min-w-[14rem] flex-1 !leading-relaxed"
                 :data-cy="`note-history-edit-${key}`"
                 @input="onSectionInput"
               />
             </div>
           </div>
           <div v-else class="py-3">
-            <textarea
+            <UiTextarea
               v-model="editDraft"
               :aria-label="t('Note', 'Nota')"
               :rows="rowsFor(editDraft) + 1"
-              class="w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13.5px] leading-relaxed text-ink-700 focus:border-brand focus:outline-none"
+              class="w-full !leading-relaxed"
               @input="onEditInput"
             />
           </div>

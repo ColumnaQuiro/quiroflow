@@ -184,8 +184,6 @@ const lastMonth = (() => {
 })()
 const stmtFrom = ref(lastMonth.from)
 const stmtTo = ref(lastMonth.to)
-
-const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11'
 </script>
 
 <template>
@@ -217,21 +215,21 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2 text-[
         <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Payment received', 'Cobro recibido') }}</h2>
         <div class="flex flex-wrap items-end gap-3">
           <label class="text-[12px] font-normal text-ink-700">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}
-            <input v-model="payAmount" data-cy="tp-payment-amount" type="text" inputmode="decimal" :class="field" class="mt-1 block w-28" />
+            <UiInput v-model="payAmount" data-cy="tp-payment-amount" type="text" inputmode="decimal" class="mt-1 block w-28" />
           </label>
           <label class="text-[12px] font-normal text-ink-700">{{ t('Received on', 'Fecha') }}
-            <input v-model="payDate" type="date" :class="field" class="mt-1 block" />
+            <UiInput v-model="payDate" type="date" class="mt-1 block" />
           </label>
           <label class="text-[12px] font-normal text-ink-700">{{ t('Method', 'Método') }}
-            <select v-model="payMethod" :class="field" class="mt-1 block">
+            <UiSelect v-model="payMethod" class="mt-1 block">
               <option v-for="m in ['transfer', 'card', 'cash', 'cheque', 'other']" :key="m" :value="m">{{ methodLabel(m) }}</option>
-            </select>
+            </UiSelect>
           </label>
           <label class="text-[12px] font-normal text-ink-700">{{ t('Reference', 'Referencia') }}
-            <input v-model="payReference" type="text" :class="field" class="mt-1 block w-40" />
+            <UiInput v-model="payReference" type="text" class="mt-1 block w-40" />
           </label>
           <label class="min-w-[160px] flex-1 text-[12px] font-normal text-ink-700">{{ t('Notes', 'Notas') }}
-            <input v-model="payNotes" type="text" :class="field" class="mt-1 block w-full" />
+            <UiInput v-model="payNotes" type="text" class="mt-1 block w-full" />
           </label>
         </div>
         <div v-if="openChargesOldestFirst.length" class="rounded-ctl border border-line">
@@ -247,7 +245,7 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2 text-[
               <span class="min-w-0 truncate text-ink-900 sm:flex-1"><span class="pii">{{ fullNameOf(c.patients) || '—' }}</span> · {{ c.description }}</span>
               <div class="col-span-2 flex items-center justify-end gap-3 sm:contents">
                 <span class="shrink-0 whitespace-nowrap tabular-nums text-ink-muted">{{ formatMoney(chargeOutstandingCents(c)) }}</span>
-                <input v-model="apply[c.id]" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Apply (€)', 'Aplicar (€)'))" :class="field" class="w-24 text-right tabular-nums" />
+                <UiInput v-model="apply[c.id]" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Apply (€)', 'Aplicar (€)'))" class="w-24 text-right tabular-nums" />
               </div>
             </div>
           </div>
@@ -262,10 +260,10 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2 text-[
       <section class="overflow-x-auto rounded-card border border-line bg-surface shadow-card">
         <div class="flex flex-wrap items-center gap-3 px-4 py-3">
           <h2 class="flex-1 text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Visits charged', 'Visitas facturadas') }}</h2>
-          <select v-model="show" :class="field" :aria-label="t('Show', 'Mostrar')">
+          <UiSelect v-model="show" :aria-label="t('Show', 'Mostrar')">
             <option value="open">{{ t('Still owed', 'Pendientes') }}</option>
             <option value="all">{{ t('All', 'Todas') }}</option>
-          </select>
+          </UiSelect>
         </div>
         <table class="w-full min-w-[720px] text-[13px]">
           <thead class="border-y border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
@@ -318,8 +316,8 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2 text-[
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Statement', 'Liquidación') }}</h2>
           <p class="text-[12.5px] text-ink-muted2">{{ t('Every visit charged in a period, to send to the third party.', 'Todas las visitas facturadas en un periodo, para enviar al tercero.') }}</p>
         </div>
-        <label class="text-[12px] font-normal text-ink-700">{{ t('From', 'Desde') }}<input v-model="stmtFrom" type="date" :class="field" class="mt-1 block" /></label>
-        <label class="text-[12px] font-normal text-ink-700">{{ t('To', 'Hasta') }}<input v-model="stmtTo" type="date" :class="field" class="mt-1 block" /></label>
+        <label class="text-[12px] font-normal text-ink-700">{{ t('From', 'Desde') }}<UiInput v-model="stmtFrom" type="date" class="mt-1 block" /></label>
+        <label class="text-[12px] font-normal text-ink-700">{{ t('To', 'Hasta') }}<UiInput v-model="stmtTo" type="date" class="mt-1 block" /></label>
         <UiBtn
           :to="`/billing/third-parties/${id}/statement?from=${stmtFrom}&to=${stmtTo}`"
           target="_blank"

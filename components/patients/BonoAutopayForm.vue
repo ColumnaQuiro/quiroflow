@@ -50,15 +50,15 @@ async function start() {
 
 <template>
   <form class="flex flex-wrap items-end gap-1.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" @submit.prevent="start">
-    <input v-model.number="installments" type="number" min="1" :title="t('Installments', 'Plazos')" class="h-8 touch:h-11 w-14 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-    <input v-model.number="intervalCount" type="number" min="1" :title="t('Every', 'Cada')" class="h-8 touch:h-11 w-12 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-    <select v-model="interval" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]">
+    <UiInput v-model.number="installments" type="number" min="1" :title="t('Installments', 'Plazos')" size="sm" class="w-14 !px-1.5" />
+    <UiInput v-model.number="intervalCount" type="number" min="1" :title="t('Every', 'Cada')" size="sm" class="w-12 !px-1.5" />
+    <UiSelect v-model="interval" size="sm">
       <option value="day">{{ t('day(s)', 'día(s)') }}</option>
       <option value="week">{{ t('week(s)', 'semana(s)') }}</option>
       <option value="month">{{ t('month(s)', 'mes(es)') }}</option>
       <option value="year">{{ t('year(s)', 'año(s)') }}</option>
-    </select>
-    <input v-model.number="alreadyPaid" type="number" min="0" :title="t('Already paid', 'Ya pagado')" class="h-8 touch:h-11 w-14 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
+    </UiSelect>
+    <UiInput v-model.number="alreadyPaid" type="number" min="0" :title="t('Already paid', 'Ya pagado')" size="sm" class="w-14 !px-1.5" />
     <UiBtn type="submit" size="sm" variant="primary" :disabled="saving">
       {{ saving ? '…' : t('Start', 'Iniciar') }}
     </UiBtn>

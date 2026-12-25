@@ -206,7 +206,7 @@ async function remove(link: Link) {
         <UiBtn variant="link" tone="muted" size="sm" @click="picked = null">{{ t('Change', 'Cambiar') }}</UiBtn>
       </div>
       <div v-else class="relative">
-        <input
+        <UiInput
           v-model="search"
           type="search"
           autocomplete="off"
@@ -214,7 +214,7 @@ async function remove(link: Link) {
           data-1p-ignore
           data-lpignore="true"
           :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')"
-          class="h-9 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
+          class="w-full"
           data-cy="family-search"
         />
         <ul v-if="results.length" class="absolute z-10 mt-1 w-full rounded-ctl border border-line bg-surface py-1 shadow-popover">
@@ -225,9 +225,9 @@ async function remove(link: Link) {
       </div>
       <label class="block text-[12px] text-ink-muted2">
         {{ picked ? t(`${picked.first_name} is ${patient.first_name}'s…`, `${picked.first_name} es … de ${patient.first_name}`) : t('Relation', 'Relación') }}
-        <select v-model="relation" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11" data-cy="family-relation">
+        <UiSelect v-model="relation" class="mt-1 w-full" data-cy="family-relation">
           <option v-for="r in FAMILY_RELATIONS" :key="r" :value="r">{{ relationLabel(r, picked?.gender, t) }}</option>
-        </select>
+        </UiSelect>
       </label>
       <p v-if="autoGuardian" class="text-[12px] text-ink-muted" data-cy="family-auto-guardian-hint">
         {{ t(

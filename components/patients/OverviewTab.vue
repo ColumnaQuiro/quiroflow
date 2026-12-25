@@ -220,17 +220,17 @@ defineExpose({ reload: () => { timeline.value?.reload({ silent: true }); loadTas
       <form v-if="adding" class="flex flex-wrap items-end gap-3 border-b border-line-divider py-4" data-cy="task-form" @submit.prevent="saveTask">
         <label class="flex min-w-[220px] flex-1 flex-col gap-1 text-[12.5px] text-ink-muted2">
           {{ t('Task', 'Tarea') }}
-          <input v-model="newTitle" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 outline-none focus:border-ink-900" :placeholder="t('Call to confirm the report', 'Llamar para confirmar el informe')" data-cy="task-title" autofocus maxlength="200" />
+          <UiInput v-model="newTitle" :placeholder="t('Call to confirm the report', 'Llamar para confirmar el informe')" data-cy="task-title" autofocus maxlength="200" />
         </label>
         <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted2">
           {{ t('For', 'Para') }}
-          <select v-model="newAssignee" class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900 outline-none focus:border-ink-900" data-cy="task-assignee">
+          <UiSelect v-model="newAssignee" data-cy="task-assignee">
             <option v-for="o in assigneeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-          </select>
+          </UiSelect>
         </label>
         <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted2">
           {{ t('Due', 'Fecha') }}
-          <input v-model="newDue" type="date" class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900 outline-none focus:border-ink-900" data-cy="task-due" />
+          <UiInput v-model="newDue" type="date" data-cy="task-due" />
         </label>
         <div class="flex gap-2">
           <UiBtn type="button" @click="adding = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>

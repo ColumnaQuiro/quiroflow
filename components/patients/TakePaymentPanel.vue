@@ -180,13 +180,13 @@ const fieldId = useId()
     <form v-if="unpaidInvoices.length > 0" class="space-y-2" @submit.prevent="takePayment">
       <div>
         <label :for="`${fieldId}-paymentInvoiceId`" class="block text-[11px] text-ink-muted">{{ t('Receipt', 'Recibo') }}</label>
-        <select :id="`${fieldId}-paymentInvoiceId`" v-model="invoiceId" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
+        <UiSelect :id="`${fieldId}-paymentInvoiceId`" v-model="invoiceId" size="sm" class="mt-0.5">
           <option v-for="inv in unpaidInvoices" :key="inv.id" :value="inv.id">{{ inv.invoice_number }} ({{ formatMoney(inv.total_cents) }})</option>
-        </select>
+        </UiSelect>
       </div>
       <div>
         <label :for="`${fieldId}-paymentDate`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-        <input :id="`${fieldId}-paymentDate`" v-model="date" type="date" :max="todayPaymentDate()" data-cy="take-payment-date" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
+        <UiInput :id="`${fieldId}-paymentDate`" v-model="date" type="date" :max="todayPaymentDate()" data-cy="take-payment-date" size="sm" class="mt-0.5" />
       </div>
 
       <!-- One row per payment method -- usually just one, but "+ split
@@ -195,11 +195,11 @@ const fieldId = useId()
       <div v-for="(row, i) in rows" :key="i" class="flex flex-wrap items-end gap-2">
         <div>
           <label :for="`${fieldId}-amount-${i}`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
-          <input :id="`${fieldId}-amount-${i}`" v-model="row.amount" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
+          <UiInput :id="`${fieldId}-amount-${i}`" v-model="row.amount" type="number" min="0" step="0.01" size="sm" class="mt-0.5 w-24" />
         </div>
         <div>
           <label :for="`${fieldId}-method-${i}`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-          <select :id="`${fieldId}-method-${i}`" v-model="row.method" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
+          <UiSelect :id="`${fieldId}-method-${i}`" v-model="row.method" size="sm" class="mt-0.5">
             <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
             <!-- Not one of the configured methods: this spends the
                  patient's own balance rather than taking money, so it is
@@ -208,7 +208,7 @@ const fieldId = useId()
               {{ t('Credit on account', 'Crédito en cuenta') }}
               ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
             </option>
-          </select>
+          </UiSelect>
         </div>
         <UiBtn v-if="rows.length > 1" variant="link" tone="muted" size="sm" class="mb-1" @click="removeRow(i)">
           {{ t('Remove', 'Quitar') }}

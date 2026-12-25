@@ -396,6 +396,8 @@ async function drain(commands: Command[]) {
     const { chain, op, run: act } = commands[i]!
     if (act) {
       const after = await act(chain.subject, chain)
+      // About something else now: how the old subject was found no longer says.
+      if (after && after !== chain.subject) chain.query = undefined
       if (after) chain.subject = after as Subject
       i++
       continue

@@ -2,11 +2,19 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { SAVED_LOGINS_STORAGE_KEY, parseSavedLogins, refreshSavedLoginTokens, removeSavedLogin, upsertSavedLogin } from '../../utils/savedLogins'
 import * as savedLogins from '../../composables/useSavedLogins'
-import { JUST_SWITCHED_KEY, useAppSavedLogins } from '../../mobile/composables/useAppSavedLogins'
 
 // Profile > "Añadir otra cuenta" loads the app again at /login?add=1. The
 // Face ID lock (mobile/plugins/app-lock.client.ts) takes a load for a cold
 // start unless JUST_SWITCHED_KEY says otherwise, and it covered the form.
+
+// By a path TypeScript does not follow: the file uses the app's own
+// auto-imports, which the web's typecheck (this one) does not know. The app's
+// typecheck covers it.
+const APP_FILE = '../../mobile/composables/useAppSavedLogins.ts'
+const { JUST_SWITCHED_KEY, useAppSavedLogins } = (await import(/* @vite-ignore */ APP_FILE)) as {
+  JUST_SWITCHED_KEY: string
+  useAppSavedLogins: () => { addAnother: () => Promise<void>; switchTo: (userId: string) => Promise<void> }
+}
 
 function fakeStorage() {
   const store = new Map<string, string>()

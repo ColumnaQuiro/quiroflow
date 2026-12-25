@@ -335,7 +335,6 @@ const input = 'h-9 touch:h-11 w-full min-w-0 rounded-ctl border border-line-cont
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
 const h3 = 'flex-1 text-[15px] font-medium text-ink-900'
-const ghostBtn = 'inline-flex h-[34px] items-center gap-1.5 rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11'
 const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_96px_110px_120px_76px_28px] sm:gap-x-4'
 </script>
 
@@ -356,7 +355,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
                 )"
               />
             </div>
-            <button v-if="products.length" type="button" :class="ghostBtn" data-cy="receive-open" @click="openDelivery">{{ t('Receive a delivery', 'Recibir mercancía') }}</button>
+            <UiBtn v-if="products.length" variant="ghost" data-cy="receive-open" @click="openDelivery">{{ t('Receive a delivery', 'Recibir mercancía') }}</UiBtn>
             <UiBtn variant="primary" data-cy="product-new" @click="open(null)">{{ t('New product', 'Nuevo producto') }}</UiBtn>
           </header>
 
@@ -447,8 +446,8 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         <div class="flex items-center gap-1 pb-2">
           <h3 id="h-stock" :class="h3">{{ t('Stock', 'Stock') }}</h3>
           <template v-if="current && current.stock_units !== null">
-            <button type="button" :class="ghostBtn" data-cy="product-adjust" @click="openAdjust">{{ t('Adjust', 'Ajustar') }}</button>
-            <button type="button" :class="ghostBtn" data-cy="product-receive" @click="openReceive">{{ t('Receive', 'Recibir') }}</button>
+            <UiBtn variant="ghost" data-cy="product-adjust" @click="openAdjust">{{ t('Adjust', 'Ajustar') }}</UiBtn>
+            <UiBtn variant="ghost" data-cy="product-receive" @click="openReceive">{{ t('Receive', 'Recibir') }}</UiBtn>
           </template>
         </div>
         <div :class="fieldRow">

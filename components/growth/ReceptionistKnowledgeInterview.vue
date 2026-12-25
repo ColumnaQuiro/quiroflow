@@ -256,9 +256,9 @@ function finish() {
         class="min-w-0 flex-[1_1_240px] border-0 border-b border-line bg-transparent px-0 py-1 text-ink-900 placeholder:text-ink-faint focus:border-ink-900 focus:outline-none"
         data-test="knowledge-website"
       >
-      <button type="submit" class="font-medium text-ink-900 hover:underline disabled:opacity-50" :disabled="reading || !state.website.trim()" data-test="knowledge-read-website">
+      <UiBtn variant="link" tone="ink" inline type="submit" :disabled="reading || !state.website.trim()" data-test="knowledge-read-website">
         {{ reading ? t('Reading…', 'Leyendo…') : t('Read the website', 'Leer la web') }}
-      </button>
+      </UiBtn>
       <span v-if="state.webNote" class="text-[13px] text-ink-muted" data-test="knowledge-website-note">{{ state.webNote }}</span>
     </form>
 
@@ -278,8 +278,8 @@ function finish() {
         <template v-if="question">
           <div class="max-w-[78%] rounded-[14px] border border-line px-3.5 py-3" data-test="interview-question">{{ asking }}</div>
           <div class="flex flex-wrap gap-[18px] text-[13px]">
-            <button v-for="(q, i) in question.quick" :key="i" type="button" class="text-ink-900 hover:underline disabled:opacity-50" :disabled="busy" :data-test="`interview-quick-${i}`" @click="quick(i)">{{ t(q.label.en, q.label.es) }}</button>
-            <button type="button" class="text-ink-muted hover:text-ink-900 hover:underline disabled:opacity-50" :disabled="busy" data-test="interview-skip" @click="skip">{{ t('Skip', 'Saltar') }}</button>
+            <UiBtn v-for="(q, i) in question.quick" :key="i" variant="link" tone="ink" inline :disabled="busy" :data-test="`interview-quick-${i}`" @click="quick(i)">{{ t(q.label.en, q.label.es) }}</UiBtn>
+            <UiBtn variant="link" tone="muted" inline :disabled="busy" data-test="interview-skip" @click="skip">{{ t('Skip', 'Saltar') }}</UiBtn>
           </div>
           <form class="mt-2 flex items-center gap-3 rounded-[12px] border border-line py-2 pl-3.5 pr-2" @submit.prevent="send">
             <input
@@ -318,9 +318,9 @@ function finish() {
         <p class="mt-5 text-[13px] text-ink-muted">
           {{ t('When you finish, the sheet opens for you to go over. Nothing is used with patients until you save it.', 'Al terminar se abre la ficha para repasarla. Nada se usa con pacientes hasta que la guardas.') }}
         </p>
-        <button v-if="question" type="button" class="mt-3 text-[13px] text-ink-muted hover:text-ink-900 hover:underline" data-test="interview-to-sheet" @click="finish">
+        <UiBtn v-if="question" variant="link" tone="muted" class="mt-3" data-test="interview-to-sheet" @click="finish">
           {{ t('Fill in the rest by hand', 'Rellenar el resto a mano') }}
-        </button>
+        </UiBtn>
       </aside>
     </div>
   </div>

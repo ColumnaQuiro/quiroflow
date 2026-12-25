@@ -77,8 +77,8 @@ const inputClass = 'h-8 min-w-0 flex-1 rounded-ctl border border-line-control bg
           <span class="flex shrink-0 items-center gap-0.5">
             <UiIconBtn icon="chevron-up" :disabled="saving || i === 0" :label="t('Move up', 'Subir')" data-test="question-up" @click="move(i, -1)" />
             <UiIconBtn icon="chevron-down" :disabled="saving || i === config.qualificationQuestions.length - 1" :label="t('Move down', 'Bajar')" data-test="question-down" @click="move(i, 1)" />
-            <button type="button" class="px-1 text-[11px] font-normal text-brand-text hover:underline" :disabled="saving" data-test="question-edit" @click="startEdit(i)">{{ t('Edit', 'Editar') }}</button>
-            <button type="button" class="px-1 text-[11px] font-normal text-danger-text hover:underline" :disabled="saving" data-test="question-remove" @click="remove(i)">{{ t('Remove', 'Quitar') }}</button>
+            <UiBtn variant="link" size="sm" class="px-1" :disabled="saving" data-test="question-edit" @click="startEdit(i)">{{ t('Edit', 'Editar') }}</UiBtn>
+            <UiBtn variant="link" tone="danger" size="sm" class="px-1" :disabled="saving" data-test="question-remove" @click="remove(i)">{{ t('Remove', 'Quitar') }}</UiBtn>
           </span>
         </template>
       </li>

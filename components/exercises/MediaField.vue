@@ -51,8 +51,8 @@ watch(
   <div class="text-[12.5px]" data-cy="exercise-media-field">
     <div v-if="modelValue" class="flex flex-wrap items-center gap-3 rounded-ctl border border-line-control bg-surface px-3 py-2">
       <span class="font-normal text-ink-900" data-cy="exercise-media-attached">{{ exerciseMediaKind(modelValue) === 'video' ? t('Video attached', 'Vídeo adjunto') : t('Photo attached', 'Foto adjunta') }}</span>
-      <button type="button" class="font-normal text-brand-text" :aria-expanded="previewing" data-cy="exercise-media-view" @click="previewing = !previewing">{{ previewing ? t('Hide', 'Ocultar') : t('View', 'Ver') }}</button>
-      <button type="button" class="font-normal text-ink-muted hover:text-danger-text" data-cy="exercise-media-remove" @click="emit('update:modelValue', null)">{{ t('Remove', 'Quitar') }}</button>
+      <UiBtn variant="link" inline :aria-expanded="previewing" data-cy="exercise-media-view" @click="previewing = !previewing">{{ previewing ? t('Hide', 'Ocultar') : t('View', 'Ver') }}</UiBtn>
+      <UiBtn variant="link" tone="muted" inline data-cy="exercise-media-remove" @click="emit('update:modelValue', null)">{{ t('Remove', 'Quitar') }}</UiBtn>
     </div>
     <ExercisesMediaPlayer v-if="modelValue && previewing" class="mt-2" :source="{ kind: exerciseMediaKind(modelValue), path: modelValue }" :label="exerciseMediaKind(modelValue) === 'video' ? t('Video attached', 'Vídeo adjunto') : t('Photo attached', 'Foto adjunta')" autoplay />
     <template v-else>

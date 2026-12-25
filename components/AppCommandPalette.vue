@@ -279,10 +279,10 @@ useFocusTrap(panel, () => emit('close'))
           <kbd class="rounded border border-line-control bg-surface-subtle px-1.5 font-mono text-[11px] text-ink-muted">↵</kbd>
           {{ t('Open', 'Abrir') }}
         </span>
-        <button type="button" class="ml-auto flex min-h-7 items-center gap-1.5 rounded-ctlSm px-1.5 py-1 text-[12.5px] text-ink-muted hover:bg-surface-subtle hover:text-ink-700 touch:min-h-11" data-cy="palette-shortcuts" @click="emit('shortcuts')">
+        <UiBtn variant="ghost" size="sm" class="ml-auto" data-cy="palette-shortcuts" @click="emit('shortcuts')">
           {{ t('Keyboard shortcuts', 'Atajos de teclado') }}
           <kbd class="rounded border border-line-control bg-surface-subtle px-1.5 font-mono text-[11px] text-ink-muted">?</kbd>
-        </button>
+        </UiBtn>
       </div>
     </div>
   </div>

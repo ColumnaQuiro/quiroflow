@@ -286,7 +286,7 @@ const inputClass =
     </p>
     <div class="flex flex-wrap items-center gap-3 sm:ml-[120px]">
       <a :href="link" target="_blank" rel="noopener" class="text-[13px] font-normal text-brand-text hover:text-brand-hover" data-cy="booking-link-open">{{ t('Try this link', 'Probar este enlace') }}</a>
-      <button v-if="anyChosen" type="button" class="text-[13px] font-normal text-ink-500 hover:text-ink-900" data-cy="booking-link-clear" @click="clear">{{ t('Clear', 'Quitar selección') }}</button>
+      <UiBtn v-if="anyChosen" variant="link" tone="muted" data-cy="booking-link-clear" @click="clear">{{ t('Clear', 'Quitar selección') }}</UiBtn>
     </div>
   </div>
 </template>

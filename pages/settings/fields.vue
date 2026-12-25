@@ -366,7 +366,6 @@ const h2 = 'flex items-center gap-1 text-[16px] font-medium text-ink-900'
 const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
-const ghostBtn = 'inline-flex h-[34px] items-center gap-1.5 rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11'
 const builtInGrid = 'grid grid-cols-[minmax(0,1fr)_150px] items-center gap-x-4 sm:grid-cols-[minmax(0,1fr)_150px_34px]'
 const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap-x-3 sm:grid-cols-[28px_minmax(0,1fr)_120px_150px_34px] sm:gap-x-4'
 </script>
@@ -489,10 +488,10 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
 
             <template v-if="!loading && archived.length > 0">
               <div class="border-t border-line-row pt-2">
-                <button type="button" :class="ghostBtn" class="-ml-2.5" :aria-expanded="showArchived" data-cy="attr-archived-toggle" @click="toggleArchived">
+                <UiBtn variant="ghost" class="-ml-3.5" :aria-expanded="showArchived" data-cy="attr-archived-toggle" @click="toggleArchived">
                   {{ t(`Archived · ${archived.length}`, `Archivados · ${archived.length}`) }}
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" :class="showArchived ? 'rotate-180' : ''"><path d="M4 6l4 4 4-4" /></svg>
-                </button>
+                </UiBtn>
               </div>
               <template v-if="showArchived">
                 <div v-for="a in archived" :key="a.id" :class="ownGrid" class="min-h-[52px] border-t border-line-row py-1.5" data-cy="attr-archived-row" :data-key="a.key">
@@ -625,10 +624,10 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
           </li>
         </ol>
         <div class="border-t border-line-row pt-1.5">
-          <button type="button" :class="ghostBtn" class="-ml-2.5" data-cy="attr-option-add" @click="addOption">
+          <UiBtn variant="ghost" class="-ml-3.5" data-cy="attr-option-add" @click="addOption">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
             {{ t('Add option', 'Añadir opción') }}
-          </button>
+          </UiBtn>
         </div>
       </section>
 

@@ -264,17 +264,11 @@ const labelClass = 'pt-1.5 text-[13px] text-ink-muted'
       </div>
 
       <div class="flex shrink-0 items-center justify-between border-t border-line-divider px-5 py-2.5">
-        <button type="button" data-cy="filters-clear" class="rounded-ctlSm py-1 text-[13px] text-ink-muted outline-none hover:text-ink-900 focus-visible:shadow-focus" @click="emit('clear')">{{ t('Clear all', 'Quitar todo') }}</button>
-        <button
-          v-if="saveLabel"
-          type="button"
-          data-cy="filters-save-segment"
-          class="inline-flex items-center gap-1.5 rounded-ctlSm py-1 text-[13px] text-ink-900 outline-none hover:underline focus-visible:shadow-focus"
-          @click="open = false; emit('save')"
-        >
+        <UiBtn variant="link" tone="muted" data-cy="filters-clear" class="py-1" @click="emit('clear')">{{ t('Clear all', 'Quitar todo') }}</UiBtn>
+        <UiBtn v-if="saveLabel" variant="link" tone="ink" data-cy="filters-save-segment" class="py-1" @click="open = false; emit('save')">
           <svg viewBox="0 0 12 12" aria-hidden="true" class="h-3 w-3"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
           {{ saveLabel }}
-        </button>
+        </UiBtn>
       </div>
     </section>
   </div>

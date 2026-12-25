@@ -102,7 +102,7 @@ const td = 'px-3 py-2.5 text-[13.5px] text-ink-700 tabular-nums'
 
       <p v-if="failed" role="alert" class="mt-4 text-[13.5px] text-danger-text">
         {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-2 underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="inherit" class="ml-2" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
 
       <div class="mt-4 grid grid-cols-2 gap-y-5 border-b border-line-divider pb-6 lg:grid-cols-4">

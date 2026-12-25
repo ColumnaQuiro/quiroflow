@@ -55,24 +55,17 @@ const statusLabel = PATIENT_APPOINTMENT_STATUS
 
           <div v-if="settings.cancelEnabled || settings.rescheduleEnabled" class="mt-2 flex items-center gap-3">
             <template v-if="canChange(appt)">
-              <button
-                v-if="settings.rescheduleEnabled"
-                type="button"
-                class="text-[12.5px] font-normal text-brand-text"
-                :disabled="busyId === appt.id"
-                @click="emit('reschedule', appt.id)"
-              >
+              <UiBtn v-if="settings.rescheduleEnabled" variant="link" size="sm" :disabled="busyId === appt.id" @click="emit('reschedule', appt.id)">
                 {{ t('Reschedule', 'Cambiar') }}
-              </button>
-              <button
+              </UiBtn>
+              <UiBtn
                 v-if="settings.cancelEnabled"
-                type="button"
-                class="text-[12.5px] font-normal text-danger-text"
+                variant="link" tone="danger" size="sm"
                 :disabled="busyId === appt.id"
                 @click="cancel(appt, formatWhen(appt.starts_at))"
               >
                 {{ busyId === appt.id ? t('Cancelling…', 'Cancelando…') : t('Cancel', 'Cancelar') }}
-              </button>
+              </UiBtn>
             </template>
             <!-- Inside the notice window the clinic has to be involved, so
                  say that rather than showing a button that will be refused. -->
@@ -86,9 +79,9 @@ const statusLabel = PATIENT_APPOINTMENT_STATUS
     </div>
 
     <div v-if="past.length > 0" class="mt-2">
-      <button type="button" class="text-[12.5px] font-normal text-ink-muted hover:text-ink-700" @click="showPast = !showPast">
+      <UiBtn variant="link" tone="muted" size="sm" @click="showPast = !showPast">
         {{ showPast ? t('Hide past appointments', 'Ocultar citas anteriores') : t('Show past appointments', 'Ver citas anteriores') }}
-      </button>
+      </UiBtn>
       <ul v-if="showPast" class="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
         <li v-for="appt in past" :key="appt.id" class="px-4 py-2.5">
           <p class="text-[13px] text-ink-700">{{ formatWhen(appt.starts_at) }}</p>

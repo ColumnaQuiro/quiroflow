@@ -28,10 +28,10 @@ const confirming = ref(false)
         <span>{{ t('Internal note', 'Nota interna') }} · {{ author }} · {{ time }}</span>
         <span class="flex-1" />
         <template v-if="mine">
-          <button v-if="!confirming" type="button" class="text-[11.5px] font-normal text-warning-text underline-offset-2 hover:underline" data-cy="thread-note-delete" @click="confirming = true">{{ t('Delete', 'Borrar') }}</button>
+          <UiBtn v-if="!confirming" variant="link" tone="warning" size="sm" data-cy="thread-note-delete" @click="confirming = true">{{ t('Delete', 'Borrar') }}</UiBtn>
           <template v-else>
-            <button type="button" class="text-[11.5px] font-normal text-danger-text" data-cy="thread-note-delete-confirm" @click="emit('delete')">{{ t('Delete note', 'Borrar nota') }}</button>
-            <button type="button" class="ml-2 text-[11.5px] text-ink-muted" @click="confirming = false">{{ t('Keep note', 'Conservar') }}</button>
+            <UiBtn variant="link" tone="danger" size="sm" data-cy="thread-note-delete-confirm" @click="emit('delete')">{{ t('Delete note', 'Borrar nota') }}</UiBtn>
+            <UiBtn variant="link" tone="muted" size="sm" class="ml-2" @click="confirming = false">{{ t('Keep note', 'Conservar') }}</UiBtn>
           </template>
         </template>
       </p>

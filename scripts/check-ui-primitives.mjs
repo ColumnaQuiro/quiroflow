@@ -24,6 +24,11 @@
 // seven greys, with nineteen drawings of the same bin. A round one (the cross of
 // a chip, a floating button), a drag handle, and a toggle are other things.
 //
+// And one with no box at all: a word in a link's colour, or one that only fills
+// when pointed at. About 430 of those were left, in forty mixes of colour, size
+// and underline. One whose look follows its state (a `:class` that is worked out)
+// is a toggle or a filter, and is not looked at.
+//
 // The app (mobile/) has its own kit and keeps its own look (decided 21 Dec
 // 2026), so it is checked separately and everywhere at once: a bottom sheet
 // there is <AppSheet>. The mark of a hand-made one is `v-sheet-drag`, the
@@ -107,6 +112,14 @@ function isCopiedButton(classes) {
   const outlined = has(classes, /\sborder\s/) && has(classes, /\sborder-line-control\s/)
   return solid || outlined
 }
+/** A label with no box: a link (`text` in a colour), or a ghost (fills on hover). */
+function isCopiedTextButton(classes) {
+  if (has(classes, /\s(w-full|flex-1|w-\S+|absolute|border(-\S+)?|bg-\S+|text-left|shadow|rounded-(full|pill)|truncate)\s/)) return false
+  if (has(classes, /\stext-surface(\/\S+)?\s/)) return false // on a dark bar
+  const link = has(classes, /\s(underline|hover:underline)\s/) || has(classes, /\stext-(brand-text|danger-text|warning-text)\s/) || has(classes, /\shover:text-(ink-\d+|brand\S*|danger-text)\s/)
+  const ghost = has(classes, /\shover:bg-\S+\s/) && has(classes, /\sp[xy]?-\S+\s/)
+  return link || ghost
+}
 /** Where the opening tag that starts at `from` ends, quotes respected. */
 function tagEnd(source, from) {
   let quote = null
@@ -143,11 +156,13 @@ for (const file of DIRS.flatMap((d) => walk(join(root, d)))) {
     if (iconOnly ? NOT_AN_ICON_BUTTON.test(tag) : element !== 'button' || NOT_A_PLAIN_BUTTON.test(tag)) continue
     // Its classes, and those of the constant it is bound to (`:class="btn"`).
     let classes = tag.match(/\sclass="([^"]*)"/)?.[1] ?? ''
+    const worked = tag.match(/\s:class="([^"]*)"/)?.[1]?.trim()
+    const followsState = worked !== undefined && !/^\w+$/.test(worked)
     for (const name of (tag.match(/\s:class="\[?([^"\]?]*)\]?"/)?.[1] ?? '').split(',')) {
       const id = name.trim()
       if (/^\w+$/.test(id)) classes += ` ${source.match(new RegExp(`const ${id}\\s*=\\s*'([^']*)'`))?.[1] ?? ''}`
     }
-    if (iconOnly ? !isCopiedIconButton(classes) : !isCopiedButton(classes)) continue
+    if (iconOnly ? !isCopiedIconButton(classes) : !isCopiedButton(classes) && (followsState || !isCopiedTextButton(classes))) continue
     const line = source.slice(0, index).split('\n').length
     if (lines.slice(Math.max(0, line - 4), line).some((l) => l.includes('ui-primitives-ok'))) continue
     if (iconOnly) iconButtons.push({ file: rel, line, text: (tag.match(/aria-label="([^"]*)"/)?.[1] ?? 'no accessible name').slice(0, 80) })

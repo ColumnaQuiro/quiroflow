@@ -215,16 +215,15 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
         <label :for="`${fieldId}-closeNote`" class="block text-xs font-normal text-ink-muted">{{ t('End of shift note', 'Nota de fin de turno') }}</label>
         <input :id="`${fieldId}-closeNote`" v-model="closeNote" type="text" :placeholder="t('Optional', 'Opcional')" class="mt-1 w-full rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900" />
         <div v-if="canCashOptions" class="mt-2">
-          <button
-            type="button"
-            class="text-xs text-ink-muted underline decoration-dotted underline-offset-2 hover:text-ink-900"
+          <UiBtn
+            variant="link" tone="ink" size="sm"
             :aria-expanded="optionsOpen"
             :aria-controls="`${fieldId}-options`"
             data-cy="shift-options"
             @click="optionsOpen = !optionsOpen"
           >
             {{ t('Options', 'Opciones') }}
-          </button>
+          </UiBtn>
           <div v-if="optionsOpen" :id="`${fieldId}-options`" class="mt-1.5 rounded-ctl bg-surface-subtle px-3 py-1.5 text-xs">
             <label v-for="o in cashOptions" :key="o.key" class="flex min-h-8 w-full items-center justify-between gap-3 text-ink-700 touch:min-h-11">
               {{ o.label }}

@@ -110,9 +110,9 @@ async function disconnect() {
         <UiBtn type="submit" variant="primary" :loading="saving" data-cy="mb-save">
           {{ saving ? t('Checking…', 'Comprobando…') : t('Save and test', 'Guardar y probar') }}
         </UiBtn>
-        <button v-if="connection?.hasPassword" type="button" class="text-sm font-normal text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
+        <UiBtn v-if="connection?.hasPassword" variant="link" tone="danger" size="lg" :disabled="saving" @click="disconnecting = true">
           {{ t('Disconnect', 'Desconectar') }}
-        </button>
+        </UiBtn>
       </div>
       <p v-if="saveError" class="text-sm text-danger-text" data-cy="mb-save-error">{{ saveError }}</p>
       <p v-if="activationLink" class="text-sm text-ink-700" data-cy="mb-activation">

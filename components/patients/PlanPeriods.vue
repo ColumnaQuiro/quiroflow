@@ -90,9 +90,9 @@ const label = (start: string) => {
     </ol>
     <div v-if="!loading" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
       <span v-for="l in LEGEND" :key="l.key" class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full" :class="l.dot" />{{ l.label }}</span>
-      <button v-if="periods.length > shown.length || showAll" type="button" class="ml-auto font-normal text-brand-text hover:underline" data-cy="plan-periods-all" @click="showAll = !showAll">
+      <UiBtn v-if="periods.length > shown.length || showAll" variant="link" inline class="ml-auto" data-cy="plan-periods-all" @click="showAll = !showAll">
         {{ showAll ? t('Show fewer', 'Ver menos') : t(`All ${periods.length} periods`, `Los ${periods.length} periodos`) }}
-      </button>
+      </UiBtn>
     </div>
   </div>
 </template>

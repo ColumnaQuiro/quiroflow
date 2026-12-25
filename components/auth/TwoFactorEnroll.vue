@@ -73,9 +73,9 @@ async function cancel() {
         <div class="min-w-0 space-y-2">
           <p class="text-[12px] text-ink-muted2">{{ t("Can't scan it? Enter this key:", '¿No puedes escanearlo? Introduce esta clave:') }}</p>
           <p data-testid="two-factor-secret" :data-secret="enrollment.secret" class="break-all font-mono text-[13px] text-ink-900">{{ groupedSecret }}</p>
-          <button type="button" class="text-[12.5px] font-normal text-brand-text hover:text-brand-hover" @click="copySecret">
+          <UiBtn variant="link" size="sm" @click="copySecret">
             {{ copied ? t('Copied ✓', 'Copiado ✓') : t('Copy key', 'Copiar clave') }}
-          </button>
+          </UiBtn>
           <a :href="enrollment.uri" class="block text-[12.5px] font-normal text-brand-text hover:text-brand-hover sm:hidden">
             {{ t('Add to authenticator app on this phone', 'Añadir a la app de autenticación de este móvil') }}
           </a>

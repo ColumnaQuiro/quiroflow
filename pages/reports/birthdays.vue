@@ -357,7 +357,7 @@ const selectCls = 'h-8 rounded-ctl border border-line-control bg-surface px-2 te
 
       <p v-if="failed" class="mt-4 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13.5px] text-danger-text">
         {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-2 font-normal underline" @click="retry">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="inherit" class="ml-2" @click="retry">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
 
       <section class="mt-4 border-t border-line-divider pt-4" data-pdf-block :data-pdf-title="t('Birthdays', 'Cumpleaños')">

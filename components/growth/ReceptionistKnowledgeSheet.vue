@@ -300,7 +300,7 @@ const area = 'w-full resize-y rounded-ctl border border-line bg-surface px-3 py-
               </div>
               <UiIconBtn icon="close" size="md" :label="t('Remove this point', 'Quitar este punto')" @click="removePoint(key, i)" />
             </div>
-            <button type="button" class="mt-2.5 text-ink-900 hover:underline" :data-test="`knowledge-${key}-add-point`" @click="addPoint(key)">+ {{ t('Add a point', 'Añadir punto') }}</button>
+            <UiBtn variant="link" tone="ink" inline class="mt-2.5" :data-test="`knowledge-${key}-add-point`" @click="addPoint(key)">+ {{ t('Add a point', 'Añadir punto') }}</UiBtn>
           </div>
 
           <div class="flex flex-col gap-3.5 border-t border-line pt-[18px]">
@@ -361,12 +361,12 @@ const area = 'w-full resize-y rounded-ctl border border-line bg-surface px-3 py-
                 class="min-w-0 flex-1 bg-transparent font-semibold text-ink-900 placeholder:font-normal placeholder:text-ink-faint focus:outline-none"
                 data-test="card-title"
               >
-              <button type="button" class="shrink-0 text-[13px] text-ink-muted hover:text-ink-900 hover:underline" data-test="remove-card" @click="removeCard(card.id)">{{ t('Remove', 'Quitar') }}</button>
+              <UiBtn variant="link" tone="muted" class="shrink-0" data-test="remove-card" @click="removeCard(card.id)">{{ t('Remove', 'Quitar') }}</UiBtn>
             </div>
             <GrowthReceptionistKnowledgeLines v-model="card.lines" class="mt-1" :add-label="t('Add a line', 'Añadir línea')" :placeholder="t('What it answers', 'Lo que contesta')" test="card" />
           </div>
           <p v-if="!draft.other.cards.length" class="text-ink-muted" data-test="knowledge-empty">{{ t('No questions of your own yet.', 'Todavía no hay preguntas vuestras.') }}</p>
-          <button type="button" class="self-start text-ink-900 hover:underline" data-test="add-card" @click="addCard">+ {{ t('Add a question', 'Añadir pregunta') }}</button>
+          <UiBtn variant="link" tone="ink" inline class="self-start" data-test="add-card" @click="addCard">+ {{ t('Add a question', 'Añadir pregunta') }}</UiBtn>
         </template>
 
         <template v-else>
@@ -412,9 +412,9 @@ const area = 'w-full resize-y rounded-ctl border border-line bg-surface px-3 py-
             @click="submit"
           >{{ t('Save', 'Guardar') }}</UiBtn>
           <span v-if="dirty" class="text-[13px] text-ink-muted" data-test="knowledge-unsaved">{{ t('Unsaved changes', 'Cambios sin guardar') }}</span>
-          <button v-if="next" type="button" class="text-[13px] text-ink-muted hover:text-ink-900" data-test="knowledge-next" @click="go(next.section)">
+          <UiBtn v-if="next" variant="link" tone="muted" data-test="knowledge-next" @click="go(next.section)">
             {{ t('Next', 'Siguiente') }}: {{ next.name }}
-          </button>
+          </UiBtn>
         </div>
       </div>
     </div>

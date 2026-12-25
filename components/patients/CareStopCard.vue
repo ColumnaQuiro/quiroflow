@@ -76,9 +76,9 @@ const name = computed(() => fullNameOf(props.patient))
   <section v-if="loading ? !booked : current || !booked" aria-labelledby="ov-care-stop" class="border-t border-line pt-5 first:border-t-0 first:pt-0" data-cy="patient-care-stop">
     <div class="flex items-center justify-between gap-2">
       <h2 id="ov-care-stop" class="text-[14px] font-medium text-ink-900">{{ t('Stopped coming', 'Baja') }}</h2>
-      <button v-if="canRecord && !loading" type="button" class="text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus" data-cy="care-stop-edit" @click="editing = true">
+      <UiBtn v-if="canRecord && !loading" variant="link" size="sm" data-cy="care-stop-edit" @click="editing = true">
         {{ current ? t('Change', 'Cambiar') : t('Record reason', 'Registrar motivo') }}
-      </button>
+      </UiBtn>
     </div>
     <UiSkeleton v-if="loading" class="mt-3 h-4 w-40 rounded-ctlSm" />
     <div v-else-if="current" class="mt-2.5" data-cy="care-stop-current">

@@ -455,9 +455,9 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
               </label>
               <UiBtn type="submit" variant="primary" :loading="scaleSaving" :disabled="!scaleValid" data-cy="posture-scale-save">{{ t('Save', 'Guardar') }}</UiBtn>
               <UiBtn v-if="balance.scale" :disabled="scaleSaving" data-cy="posture-scale-clear" @click="saveScale(true)">{{ t('Remove', 'Quitar') }}</UiBtn>
-              <button type="button" class="inline-flex h-9 items-center px-2 text-[13px] text-ink-muted hover:text-ink-900 touch:h-11" @click="scaleEditing = false">{{ t('Cancel', 'Cancelar') }}</button>
+              <UiBtn variant="link" tone="muted" class="h-9 px-2 touch:h-11" @click="scaleEditing = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
             </form>
-            <button v-else type="button" class="mt-1 self-start text-[12.5px] font-normal text-brand-text hover:underline" data-cy="posture-scale-edit" @click="editScale">{{ balance.scale ? t('Edit scale readings', 'Editar pesos de báscula') : t('Add scale readings (one under each foot)', 'Añadir pesos de báscula (una bajo cada pie)') }}</button>
+            <UiBtn v-else variant="link" size="sm" class="mt-1 self-start" data-cy="posture-scale-edit" @click="editScale">{{ balance.scale ? t('Edit scale readings', 'Editar pesos de báscula') : t('Add scale readings (one under each foot)', 'Añadir pesos de báscula (una bajo cada pie)') }}</UiBtn>
           </template>
         </PostureBalance>
       </section>
@@ -478,7 +478,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
             </div>
             <label class="flex h-9 items-center gap-1.5 text-[12.5px] text-ink-700 touch:h-11"><input type="checkbox" :checked="c.shared_with_patient" :disabled="!can('visit_notes_access')" data-cy="posture-sent-share" @change="setSentShared(c, ($event.target as HTMLInputElement).checked)" />{{ t('Patient can see it', 'Lo ve el paciente') }}</label>
             <UiBtn data-cy="posture-sent-show" @click="showSent(c)">{{ t('Show', 'Ver') }}</UiBtn>
-            <button type="button" class="inline-flex h-9 items-center px-1 text-[12.5px] font-normal text-ink-muted hover:text-danger-text touch:h-11" data-cy="posture-sent-delete" @click="unsending = c">{{ t('Delete', 'Eliminar') }}</button>
+            <UiBtn variant="link" tone="muted" size="sm" class="h-9 px-1 touch:h-11" data-cy="posture-sent-delete" @click="unsending = c">{{ t('Delete', 'Eliminar') }}</UiBtn>
           </li>
         </ul>
       </section>

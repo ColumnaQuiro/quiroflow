@@ -114,7 +114,7 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
 
       <p v-if="failed" class="mt-4 rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="commissions-failed">
         {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="inherit" class="ml-1" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
       <div v-else class="mt-4 overflow-x-auto border-t border-line-divider">
         <div v-if="loading" class="space-y-2 p-4"><UiSkeleton v-for="i in 4" :key="i" class="h-10 w-full rounded-ctl" /></div>
@@ -145,7 +145,7 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
                   <span v-else class="font-sans text-[12.5px] font-normal text-ink-faint">{{ t('No pay plan', 'Sin retribución') }}</span>
                 </td>
                 <td class="px-3 py-2.5 text-right">
-                  <button type="button" class="inline-flex h-8 items-center whitespace-nowrap rounded-ctl px-2 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11" data-cy="commissions-edit" @click.stop="editing = { id: r.member.id, name: r.member.full_name, plan: r.plan }">{{ r.plan ? t('Edit plan', 'Editar') : t('Set up', 'Configurar') }}</button>
+                  <UiBtn variant="ghost" tone="brand" size="sm" class="whitespace-nowrap" data-cy="commissions-edit" @click.stop="editing = { id: r.member.id, name: r.member.full_name, plan: r.plan }">{{ r.plan ? t('Edit plan', 'Editar') : t('Set up', 'Configurar') }}</UiBtn>
                 </td>
               </tr>
               <tr v-if="open === r.member.id && r.pay" class="bg-surface-subtle/60" data-cy="commissions-detail">

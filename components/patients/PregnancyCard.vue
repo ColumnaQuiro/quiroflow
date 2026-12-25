@@ -76,7 +76,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
   <section v-if="progress || editing" aria-labelledby="ov-pregnancy" class="border-t border-line pt-5 first:border-t-0 first:pt-0" data-cy="pregnancy-card">
     <div class="flex items-center justify-between gap-2">
       <h2 id="ov-pregnancy" class="text-[14px] font-medium text-ink-900">{{ t('Pregnancy', 'Embarazo') }}</h2>
-      <button v-if="progress && !editing && can('patients_edit')" type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" data-cy="pregnancy-edit" @click="startEditing">{{ t('Edit', 'Editar') }}</button>
+      <UiBtn v-if="progress && !editing && can('patients_edit')" variant="link" size="sm" data-cy="pregnancy-edit" @click="startEditing">{{ t('Edit', 'Editar') }}</UiBtn>
     </div>
 
     <template v-if="!editing && progress">
@@ -120,17 +120,17 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
       <div class="flex flex-wrap items-center gap-2">
         <UiBtn variant="primary" :disabled="saving" data-cy="pregnancy-save" @click="save">{{ t('Save', 'Guardar') }}</UiBtn>
         <UiBtn variant="ghost" type="button" @click="editing = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-        <button v-if="progress" type="button" class="ml-auto text-[12.5px] font-normal text-danger-text hover:underline" :disabled="saving" data-cy="pregnancy-end" @click="end">{{ t('End pregnancy', 'Finalizar embarazo') }}</button>
+        <UiBtn v-if="progress" variant="link" tone="danger" size="sm" class="ml-auto" :disabled="saving" data-cy="pregnancy-end" @click="end">{{ t('End pregnancy', 'Finalizar embarazo') }}</UiBtn>
       </div>
     </form>
   </section>
-  <button
+  <UiBtn
     v-else-if="can('patients_edit') && !patient.is_minor && patient.gender !== 'male'"
-    type="button"
-    class="-my-1.5 inline-flex h-8 items-center self-start rounded-ctlSm text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus touch:h-11"
+    variant="link" size="sm"
+    class="-my-1.5 h-8 self-start touch:h-11"
     data-cy="pregnancy-record"
     @click="startEditing"
   >
     + {{ t('Record a pregnancy', 'Registrar embarazo') }}
-  </button>
+  </UiBtn>
 </template>

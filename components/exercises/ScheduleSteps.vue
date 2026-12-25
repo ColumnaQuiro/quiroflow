@@ -96,7 +96,7 @@ const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <button v-if="step.items.length < MAX_STEP_ITEMS" type="button" class="text-[13px] font-normal text-brand-text" data-cy="schedule-item-add" @click="step.items.push(blankScheduleItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</button>
+            <UiBtn v-if="step.items.length < MAX_STEP_ITEMS" variant="link" data-cy="schedule-item-add" @click="step.items.push(blankScheduleItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</UiBtn>
             <select v-if="programs?.length" class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[12.5px] text-ink-700" :aria-label="t('Add a programme to this step', 'Añadir un programa a este paso')" data-cy="schedule-step-program" @change="copyProgram(step, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
               <option value="">{{ t('+ Add a programme…', '+ Añadir un programa…') }}</option>
               <option v-for="p in programs" :key="p.id" :value="p.id">{{ p.name }}</option>
@@ -106,6 +106,6 @@ const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
       </template>
     </div>
 
-    <button v-if="steps.length < MAX_SCHEDULE_STEPS" type="button" class="text-[13px] font-normal text-brand-text" data-cy="schedule-step-add" @click="addStep">{{ t('+ Add step', '+ Añadir paso') }}</button>
+    <UiBtn v-if="steps.length < MAX_SCHEDULE_STEPS" variant="link" data-cy="schedule-step-add" @click="addStep">{{ t('+ Add step', '+ Añadir paso') }}</UiBtn>
   </div>
 </template>

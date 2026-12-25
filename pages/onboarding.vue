@@ -726,9 +726,9 @@ async function trySampleData() {
         <OnboardingPrimaryButton type="button" data-cy="onboarding-join-invite" @click="joinInvitingPractice">
           {{ t(`Join ${inviteOffer.account_name}`, `Unirme a ${inviteOffer.account_name}`) }}
         </OnboardingPrimaryButton>
-        <button type="button" class="h-10 text-[14px] text-ink-muted hover:text-ink-900" data-cy="onboarding-decline-invite" @click="declineInvite">
+        <UiBtn variant="link" tone="muted" size="lg" class="h-10" data-cy="onboarding-decline-invite" @click="declineInvite">
           {{ t('Set up my own clinic instead', 'Prefiero crear mi propia clínica') }}
-        </button>
+        </UiBtn>
       </div>
 
       <!-- Step 2: the clinic -->
@@ -904,15 +904,14 @@ async function trySampleData() {
             <span class="text-ink-900" data-cy="onboarding-timezone-label">{{ zoneLabel }}</span>
           </span>
           <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            class="text-ink-900 underline decoration-line-control underline-offset-2 hover:decoration-ink-900"
+          <UiBtn
+            variant="link" tone="ink" inline
             data-cy="onboarding-timezone-change"
             :aria-expanded="zonePickerOpen"
             @click="zonePickerOpen = !zonePickerOpen"
           >
             {{ zonePickerOpen ? t('Done', 'Listo') : t('Change', 'Cambiar') }}
-          </button>
+          </UiBtn>
         </div>
         <SettingsTimeZonePicker v-if="zonePickerOpen" v-model="timezone" />
 
@@ -929,15 +928,15 @@ async function trySampleData() {
         <div class="mt-1 flex flex-wrap items-center gap-3">
           <OnboardingBackLink :disabled="!!savingHours" @click="step = 'type'">{{ t('Back', 'Atrás') }}</OnboardingBackLink>
           <span class="flex-1" />
-          <button
-            type="button"
-            class="h-11 px-2 text-[14.5px] text-ink-muted hover:text-ink-900 disabled:cursor-wait lg:h-10"
+          <UiBtn
+            variant="link" tone="muted" size="lg"
+            class="h-11 px-2 lg:h-10"
             data-test="hours-later"
             :disabled="!!savingHours"
             @click="hoursLater"
           >
             {{ savingHours === 'later' ? t('Saving…', 'Guardando…') : t('Set up later', 'Configurar más tarde') }}
-          </button>
+          </UiBtn>
           <OnboardingPrimaryButton
             class="!w-auto px-6"
             type="button"
@@ -975,9 +974,9 @@ async function trySampleData() {
                 {{ c.email || t('No email: invite them when you like, from Settings › Team', 'Sin correo: los invitas cuando quieras, desde Ajustes › Equipo') }}
               </span>
             </span>
-            <button type="button" class="shrink-0 text-[13px] text-ink-muted hover:text-ink-900" @click="removeColleague(i)">
+            <UiBtn variant="link" tone="muted" class="shrink-0" @click="removeColleague(i)">
               {{ t('Remove', 'Quitar') }}
-            </button>
+            </UiBtn>
           </li>
         </ul>
 
@@ -1043,15 +1042,9 @@ async function trySampleData() {
           {{ t('Go to the dashboard', 'Ir al panel') }}
         </OnboardingPrimaryButton>
         <p class="mt-3 text-center text-[12.5px] text-ink-muted">
-          <button
-            type="button"
-            class="text-ink-900 underline decoration-line-controlHover underline-offset-[3px] hover:decoration-ink-900 disabled:cursor-wait disabled:text-ink-muted"
-            data-test="launch-sample-data"
-            :disabled="loadingSample"
-            @click="trySampleData"
-          >
+          <UiBtn variant="link" tone="ink" inline data-test="launch-sample-data" :disabled="loadingSample" @click="trySampleData">
             {{ loadingSample ? t('Loading sample data…', 'Cargando datos de ejemplo…') : t('Try it with sample data', 'Probar con datos de ejemplo') }}
-          </button>
+          </UiBtn>
           <span class="px-1.5 text-line-control" aria-hidden="true">|</span>
           {{ t('Need a hand?', '¿Ayuda?') }}
           <a href="mailto:hola@quiroflow.com" class="text-ink-900 hover:underline">hola@quiroflow.com</a>

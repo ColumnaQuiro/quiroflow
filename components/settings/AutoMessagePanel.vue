@@ -378,7 +378,7 @@ const inputClass = UI_CONTROL_CLASS
       </p>
       <p v-if="state === 'unknown' && connected" class="flex flex-wrap items-center gap-3 text-[13px] text-ink-500">
         {{ t('Its status shows once Meta answers.', 'Su estado se verá cuando Meta responda.') }}
-        <button type="button" class="text-ink-900 underline underline-offset-[3px]" data-cy="templates-retry" @click="emit('retry')">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="ink" inline data-cy="templates-retry" @click="emit('retry')">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
 
       <div class="flex flex-wrap items-center gap-2 pt-1">
@@ -387,9 +387,9 @@ const inputClass = UI_CONTROL_CLASS
         <UiBtn v-else-if="editable" data-cy="whatsapp-default-action" @click="emit('edit', editable)">
           {{ state === 'rejected' ? t('Review and resend', 'Revisar y reenviar') : t('Edit', 'Editar') }}
         </UiBtn>
-        <button v-if="d.columns && loaded && templates.length" type="button" class="text-[13.5px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900" :aria-expanded="choosingOther" data-cy="whatsapp-use-other" @click="choosingOther = !choosingOther">
+        <UiBtn v-if="d.columns && loaded && templates.length" variant="link" tone="ink" size="lg" :aria-expanded="choosingOther" data-cy="whatsapp-use-other" @click="choosingOther = !choosingOther">
           {{ t('Use another', 'Usar otra') }}
-        </button>
+        </UiBtn>
       </div>
       <label v-if="choosingOther && d.columns" class="flex flex-col gap-1.5 text-[13px] text-ink-500" :data-template-use="key">
         {{ t('Template', 'Plantilla') }}

@@ -78,7 +78,7 @@ function onSent() {
     <p v-if="!loading && loadError" class="flex flex-wrap items-center gap-2 py-3 text-[13px] text-ink-900" role="alert" data-cy="late-plans-load-error">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0 text-ink-900"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
       {{ t(`Couldn't load the plans. Nothing has been changed.`, 'No se han podido cargar los planes. No se ha cambiado nada.') }}
-      <button type="button" class="underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
+      <UiBtn variant="link" tone="inherit" @click="load()">{{ t('Try again', 'Reintentar') }}</UiBtn>
     </p>
     <p v-else-if="!loading && rows.length === 0" class="py-3 text-[13px] text-ink-muted" data-cy="late-plans-empty">{{ t('No care plans behind schedule', 'Ningún plan de cuidados retrasado') }}</p>
     <div v-else class="overflow-x-auto">

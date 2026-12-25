@@ -139,7 +139,7 @@ const inputClass = UI_CONTROL_CLASS
           <input v-model="to" type="date" :min="from" :class="[inputClass, 'w-[150px]']" :aria-label="t('To', 'Hasta')" data-cy="superbill-to" />
         </div>
         <div class="flex flex-wrap gap-3">
-          <button v-for="p in presets" :key="p.key" type="button" class="text-[13px] text-ink-500 underline-offset-[3px] hover:text-ink-900 hover:underline" @click="usePreset(p)">{{ p.label }}</button>
+          <UiBtn v-for="p in presets" :key="p.key" variant="link" tone="muted" @click="usePreset(p)">{{ p.label }}</UiBtn>
         </div>
       </div>
 

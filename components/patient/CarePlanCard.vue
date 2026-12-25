@@ -161,7 +161,7 @@ function askToBook() {
           <template v-else>{{ progress.toBook === 1 ? t('1 visit still has no date', '1 visita aún sin fecha') : t(`${progress.toBook} visits still have no date`, `${progress.toBook} visitas aún sin fecha`) }}</template>
         </p>
         <NuxtLink v-if="bookTo" :to="bookTo" class="shrink-0 text-[12.5px] font-normal text-brand-text">{{ t('Book', 'Reservar') }}</NuxtLink>
-        <button v-else type="button" class="shrink-0 text-[12.5px] font-normal text-brand-text" data-cy="patient-plan-ask-book" @click="askToBook">{{ t('Ask the clinic', 'Pedir a la clínica') }}</button>
+        <UiBtn v-else variant="link" size="sm" class="shrink-0" data-cy="patient-plan-ask-book" @click="askToBook">{{ t('Ask the clinic', 'Pedir a la clínica') }}</UiBtn>
       </div>
     </template>
   </section>

@@ -191,7 +191,7 @@ const select = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface
             <ul class="mt-2">
               <li v-for="a in archived" :key="a.id" class="flex min-h-[48px] items-center gap-3 border-t border-line-row">
                 <span class="flex-1 text-[14px] text-ink-700">{{ a.title }}</span>
-                <button type="button" class="text-[13px] text-ink-700 underline" @click="setArchived(a, false)">{{ t('Restore', 'Recuperar') }}</button>
+                <UiBtn variant="link" tone="ink" @click="setArchived(a, false)">{{ t('Restore', 'Recuperar') }}</UiBtn>
               </li>
             </ul>
           </details>

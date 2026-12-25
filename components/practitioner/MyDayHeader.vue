@@ -27,7 +27,7 @@ const memberName = computed(() => props.teamMembers.find((m) => m.id === practit
     <h1 class="text-[20px] font-semibold tracking-[-.015em] text-ink-900">{{ t('My Day', 'Mi Día') }}</h1>
     <div v-if="!visitOpen" class="flex items-center gap-0.5">
       <UiIconBtn icon="chevron-left" size="md" :label="t('Previous day', 'Día anterior')" data-cy="myday-prev" @click="emit('prev')" />
-      <button type="button" class="flex h-9 items-center rounded-ctl px-2.5 text-[13px] text-ink-600 hover:bg-surface-subtle touch:h-11" data-cy="myday-today-btn" @click="emit('today')">{{ t('Today', 'Hoy') }}</button>
+      <UiBtn variant="ghost" data-cy="myday-today-btn" @click="emit('today')">{{ t('Today', 'Hoy') }}</UiBtn>
       <UiIconBtn icon="chevron-right" size="md" :label="t('Next day', 'Día siguiente')" data-cy="myday-next" @click="emit('next')" />
     </div>
     <p class="text-[14px] text-ink-600 first-letter:uppercase" data-cy="myday-date">{{ dayLabel }}</p>

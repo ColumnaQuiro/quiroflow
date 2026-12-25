@@ -66,7 +66,7 @@ const monthLabel = computed(() => {
     <div v-if="loading" aria-busy="true"><UiSkeleton class="h-40 w-full rounded-card" /></div>
     <p v-else-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="file-pay-failed">
       {{ t("Couldn't load the month.", 'No se ha podido cargar el mes.') }}
-      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <UiBtn variant="link" tone="inherit" class="ml-1" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
     </p>
     <UiEmptyState v-else-if="!pay" :title="t('No pay plan yet.', 'Todavía no tiene retribución.')" :description="t('A fixed amount, a share of payments, an amount per visit with tiers, or any mix: each month works out from the clinic’s own figures.', 'Un fijo, una parte de los cobros, un importe por visita con tramos, o una mezcla: cada mes se calcula con las cifras de la clínica.')" data-cy="file-pay-empty" />
     <section v-else class="flex flex-col gap-3 rounded-card border border-line bg-surface px-4 py-4">

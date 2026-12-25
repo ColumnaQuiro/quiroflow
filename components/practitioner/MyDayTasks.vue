@@ -187,9 +187,9 @@ function formatDue(iso: string) {
       </li>
     </ul>
     <div v-if="ordered.length > COLLAPSED" class="flex flex-wrap items-baseline gap-x-2 pt-2">
-      <button type="button" class="text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700" data-cy="my-day-tasks-more" :aria-expanded="expanded" @click="expanded = !expanded">
+      <UiBtn variant="link" tone="ink" size="sm" data-cy="my-day-tasks-more" :aria-expanded="expanded" @click="expanded = !expanded">
         {{ expanded ? t('Show fewer', 'Ver menos') : t(`Show all ${ordered.length}`, `Ver las ${ordered.length}`) }}
-      </button>
+      </UiBtn>
       <span v-if="!expanded && hiddenSummary" class="min-w-0 truncate text-[12px] text-ink-muted2">{{ t('Also', 'Además') }} {{ hiddenSummary }}</span>
     </div>
   </section>

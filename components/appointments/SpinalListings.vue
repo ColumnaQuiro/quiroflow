@@ -182,13 +182,13 @@ const sideBtn = (on: boolean) =>
           :data-side="listings[level] ?? ''"
           @click="toggleMenu(level)"
         >{{ chipLabel(level) }}</button>
-        <button
+        <UiBtn
           v-if="g.key === 'lumbar'"
-          type="button"
-          class="ml-1.5 shrink-0 whitespace-nowrap text-[12px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
+          variant="link" tone="ink" size="sm"
+          class="ml-1.5 shrink-0 whitespace-nowrap"
           data-cy="listings-extremities"
           @click="showExtremities = !showExtremities"
-        >{{ showExtremities ? t('Hide extremities', 'Ocultar extremidades') : t('+ Extremities', '+ Extremidades') }}</button>
+        >{{ showExtremities ? t('Hide extremities', 'Ocultar extremidades') : t('+ Extremities', '+ Extremidades') }}</UiBtn>
       </div>
       <div
         v-if="menuGroup === g.key"
@@ -212,7 +212,7 @@ const sideBtn = (on: boolean) =>
             @click="choose(c.value)"
           >{{ c.label }}</button>
         </div>
-        <button v-if="listings[openLevel!]" type="button" class="h-9 px-1 text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listing-choice-clear" @click="choose(null)">{{ t('Clear', 'Quitar') }}</button>
+        <UiBtn v-if="listings[openLevel!]" variant="link" tone="ink" size="sm" class="h-9 px-1" data-cy="listing-choice-clear" @click="choose(null)">{{ t('Clear', 'Quitar') }}</UiBtn>
         <span v-if="menuBefore" class="ml-auto text-[12px] text-ink-muted2" data-cy="listing-menu-before">{{ t('Last visit', 'Visita anterior') }}: {{ menuBefore }}</span>
       </div>
     </div>
@@ -256,7 +256,7 @@ const sideBtn = (on: boolean) =>
             @click="choose(c.value)"
           >{{ c.label }}</button>
         </div>
-        <button v-if="listings[openLevel!]" type="button" class="h-9 px-1 text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listing-choice-clear" @click="choose(null)">{{ t('Clear', 'Quitar') }}</button>
+        <UiBtn v-if="listings[openLevel!]" variant="link" tone="ink" size="sm" class="h-9 px-1" data-cy="listing-choice-clear" @click="choose(null)">{{ t('Clear', 'Quitar') }}</UiBtn>
         <span v-if="menuBefore" class="ml-auto text-[12px] text-ink-muted2" data-cy="listing-menu-before">{{ t('Last visit', 'Visita anterior') }}: {{ menuBefore }}</span>
       </div>
     </div>
@@ -276,7 +276,7 @@ const sideBtn = (on: boolean) =>
       <div v-if="previous" class="mb-2.5 flex flex-wrap items-center gap-2 rounded-ctlSm bg-surface-subtle px-2.5 py-1.5 text-[12px]" data-cy="listings-previous">
         <span class="text-ink-muted">{{ t(`Last visit (${prevDay}):`, `Visita anterior (${prevDay}):`) }}</span>
         <span class="font-normal text-ink-800">{{ prevSummary }}</span>
-        <button v-if="editable && !summary" type="button" class="ml-auto font-normal text-brand-text" data-cy="listings-copy-previous" @click="copyPrevious">{{ t('Same as last time', 'Igual que la última vez') }}</button>
+        <UiBtn v-if="editable && !summary" variant="link" inline class="ml-auto" data-cy="listings-copy-previous" @click="copyPrevious">{{ t('Same as last time', 'Igual que la última vez') }}</UiBtn>
       </div>
 
       <!-- Head to foot down each column, as a spine is read. -->
@@ -292,9 +292,9 @@ const sideBtn = (on: boolean) =>
         </div>
       </div>
 
-      <button type="button" class="mt-2.5 text-[12.5px] font-normal text-brand-text" data-cy="listings-extremities" @click="showExtremities = !showExtremities">
+      <UiBtn variant="link" size="sm" class="mt-2.5" data-cy="listings-extremities" @click="showExtremities = !showExtremities">
         {{ showExtremities ? t('Hide extremities', 'Ocultar extremidades') : t('+ Extremities', '+ Extremidades') }}
-      </button>
+      </UiBtn>
       <div v-if="showExtremities" class="mt-1.5 grid grid-cols-1 gap-x-6 gap-y-1" :class="narrow ? '' : 'sm:grid-cols-2'">
         <div v-for="level in EXTREMITY_LEVELS" :key="level" class="flex items-center gap-1.5" :data-cy="`listing-${level}`">
           <button type="button" :class="sideBtn(hasSide(listings, level, 'L'))" :aria-pressed="hasSide(listings, level, 'L')" :aria-label="`${extremityName(level)} ${t('left', 'izquierda')}`" :disabled="!editable" data-cy="listing-L" @click="tap(level, 'L')">{{ letters.L }}</button>

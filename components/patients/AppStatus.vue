@@ -95,15 +95,9 @@ async function copyInvite() {
       <path d="M7 12h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
     </svg>
     <span class="text-[12.5px]" :class="state === 'none' ? 'text-ink-muted' : 'text-ink-500'">{{ label }}</span>
-    <button
-      v-if="state === 'none' && canContact && store.accountSlug"
-      type="button"
-      class="text-[12px] font-normal text-brand-text outline-none hover:underline focus-visible:underline"
-      data-cy="patient-app-invite"
-      @click="copyInvite"
-    >
+    <UiBtn v-if="state === 'none' && canContact && store.accountSlug" variant="link" size="sm" data-cy="patient-app-invite" @click="copyInvite">
       {{ t('Copy invite', 'Copiar invitación') }}
-    </button>
+    </UiBtn>
     <span v-if="copied" class="text-[11.5px] text-success-text">{{ t('Copied, paste it in a chat', 'Copiada, pégala en un chat') }}</span>
   </span>
 </template>

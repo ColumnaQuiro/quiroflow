@@ -153,12 +153,12 @@ function categoryLabel(category: string) {
   <div data-cy="whatsapp-template-picker">
     <div class="flex items-center justify-between gap-2">
       <span class="text-xs font-normal text-ink-muted">{{ t('Template', 'Plantilla') }}</span>
-      <button v-if="selected && !open" type="button" class="text-xs font-normal text-brand-text hover:underline" data-cy="whatsapp-template-change" @click="open = true">
+      <UiBtn v-if="selected && !open" variant="link" size="sm" data-cy="whatsapp-template-change" @click="open = true">
         {{ t('Change', 'Cambiar') }}
-      </button>
-      <button v-else-if="selected && open" type="button" class="text-xs font-normal text-ink-muted hover:underline" @click="open = false">
+      </UiBtn>
+      <UiBtn v-else-if="selected && open" variant="link" tone="muted" size="sm" @click="open = false">
         {{ t('Keep', 'Mantener') }} «{{ readableName(selected.name) }}»
-      </button>
+      </UiBtn>
     </div>
 
     <!-- Chosen: one line, the dialog shows the whole message under it. -->
@@ -223,9 +223,9 @@ function categoryLabel(category: string) {
         </li>
         <li v-if="visible.length === 0" class="rounded-ctl border border-dashed border-line px-3 py-4 text-center text-[13px] text-ink-faint">
           {{ t('No template matches.', 'Ninguna plantilla coincide.') }}
-          <button v-if="hiddenMatches > 0" type="button" class="font-normal text-brand-text hover:underline" @click="language = 'all'">
+          <UiBtn v-if="hiddenMatches > 0" variant="link" inline @click="language = 'all'">
             {{ t(`See ${hiddenMatches} in other languages`, `Ver ${hiddenMatches} en otros idiomas`) }}
-          </button>
+          </UiBtn>
         </li>
       </ul>
     </template>

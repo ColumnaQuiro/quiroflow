@@ -237,14 +237,14 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
           <h2 class="break-words text-[16px] font-semibold leading-tight tracking-[-.01em] text-ink-900" data-cy="rail-name"><span class="pii">{{ fullName }}</span></h2>
           <p v-if="meta" class="truncate text-[13px] text-ink-muted2 tabular-nums">{{ meta }}</p>
         </div>
-        <button
+        <UiBtn
           v-if="variant === 'bar'"
-          type="button"
-          class="shrink-0 rounded-ctl px-2.5 py-1.5 text-[12.5px] text-ink-700 hover:bg-surface-subtle touch:py-2.5"
+          variant="ghost" size="sm"
+          class="shrink-0"
           :aria-expanded="expanded"
           data-cy="rail-bar-toggle"
           @click="expanded = !expanded"
-        >{{ expanded ? t('Hide', 'Ocultar') : t('All', 'Ver todo') }}</button>
+        >{{ expanded ? t('Hide', 'Ocultar') : t('All', 'Ver todo') }}</UiBtn>
         <!-- The staff app's patient sheet puts "Ver ficha" and its close here. -->
         <slot name="actions" />
       </div>
@@ -281,13 +281,13 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
           <svg class="mt-0.5 h-4 w-4 shrink-0 text-ink-muted2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 7.2v3.8M8 5v.2" stroke-linecap="round" /></svg>
           <span>{{ pregnancy.daysToDue >= 0 ? `${t('Pregnant', 'Embarazada')} · ${pregnancyWeeksLabel(pregnancy, t)}` : t('Recently gave birth', 'Parto reciente') }}</span>
         </p>
-        <button
+        <UiBtn
           v-if="canEdit && !redFlags && showRest"
-          type="button"
-          class="-mt-2 self-start text-[12px] text-ink-muted2 underline decoration-line-control underline-offset-[3px] hover:text-ink-900"
+          variant="link" tone="ink" size="sm"
+          class="-mt-2 self-start"
           data-cy="rail-alerts-edit"
           @click="editingFlags = true"
-        >{{ t('+ Flag', '+ Alerta') }}</button>
+        >{{ t('+ Flag', '+ Alerta') }}</UiBtn>
       </template>
 
       <template v-if="showRest">
@@ -297,10 +297,10 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
         <PatientsStickyNotePanel v-if="editingNote" :patient-id="patientId" start-editing @done="afterEdit" />
         <PractitionerRailNote v-else-if="stickyNote" :label="t('Patient note', 'Nota del paciente')" :text="stickyNote" storage-key="myday.rail.stickyNote" cy="rail-sticky-note">
           <template #action>
-            <button v-if="canEdit" type="button" class="ml-auto text-[12px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" :aria-label="t('Edit the patient note', 'Editar la nota del paciente')" data-cy="rail-sticky-note-edit" @click="editingNote = true">{{ t('Edit', 'Editar') }}</button>
+            <UiBtn v-if="canEdit" variant="link" tone="ink" size="sm" class="ml-auto" :aria-label="t('Edit the patient note', 'Editar la nota del paciente')" data-cy="rail-sticky-note-edit" @click="editingNote = true">{{ t('Edit', 'Editar') }}</UiBtn>
           </template>
         </PractitionerRailNote>
-        <button v-else-if="canEdit" type="button" class="self-start text-[12px] text-ink-muted2 underline decoration-line-control underline-offset-[3px] hover:text-ink-900" data-cy="rail-sticky-note-add" @click="editingNote = true">{{ t('+ Patient note', '+ Nota del paciente') }}</button>
+        <UiBtn v-else-if="canEdit" variant="link" tone="ink" size="sm" class="self-start" data-cy="rail-sticky-note-add" @click="editingNote = true">{{ t('+ Patient note', '+ Nota del paciente') }}</UiBtn>
 
         <PractitionerPatientTypesLine :patient-id="patientId" :can-edit="canEdit" />
 
@@ -356,7 +356,7 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
               @keydown.esc.stop="addingTag = false"
               @blur="addTag"
             />
-            <button v-else-if="canEdit" type="button" class="text-[12px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="rail-tag-add" @click="addingTag = true">{{ t('+ Tag', '+ Etiqueta') }}</button>
+            <UiBtn v-else-if="canEdit" variant="link" tone="ink" size="sm" data-cy="rail-tag-add" @click="addingTag = true">{{ t('+ Tag', '+ Etiqueta') }}</UiBtn>
             <span v-else-if="!patient.tags.length" class="text-[13px] text-ink-muted2">{{ t('None', 'Ninguna') }}</span>
           </div>
           <p v-if="tagError" role="alert" class="text-[12px] text-ink-900">{{ t("The tags couldn't be saved. Try again.", 'No se han podido guardar las etiquetas. Inténtalo de nuevo.') }}</p>

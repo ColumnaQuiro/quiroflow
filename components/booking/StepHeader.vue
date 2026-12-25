@@ -20,15 +20,9 @@ const { say } = useBookingLang()
   <div class="mt-8">
     <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <h2 class="text-[26px] font-semibold leading-tight tracking-[-.015em] text-ink-900 sm:text-[32px]">{{ title }}</h2>
-      <button
-        v-if="back"
-        type="button"
-        class="inline-flex items-center gap-1 rounded-ctlSm pb-1 text-sm font-normal text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand touch:min-h-[44px]"
-        data-cy="booking-back"
-        @click="$emit('back')"
-      >
+      <UiBtn v-if="back" variant="link" size="lg" class="pb-1 touch:min-h-[44px]" data-cy="booking-back" @click="$emit('back')">
         <UiChevron dir="left" />{{ back }}
-      </button>
+      </UiBtn>
     </div>
     <ol
       class="mt-4 grid max-w-lg grid-cols-3 gap-2.5"

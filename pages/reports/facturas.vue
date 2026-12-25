@@ -218,7 +218,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
 
       <p v-if="failed" class="mt-4 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13.5px] text-danger-text">
         {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-2 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="inherit" class="ml-2" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
 
       <div class="mt-4 grid grid-cols-2 gap-y-5 border-b border-line-divider pb-6 lg:grid-cols-4">

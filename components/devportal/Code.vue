@@ -19,6 +19,7 @@ async function copy() {
   <div class="group relative my-3">
     <div v-if="language" data-md-skip class="flex items-center justify-between rounded-t-ctl border border-b-0 border-line bg-surface-subtle px-3 py-1.5">
       <span class="text-[11.5px] text-ink-faint">{{ language }}</span>
+      <!-- ui-primitives-ok: the portal's own, in the bar of a code block -->
       <button type="button" class="inline-flex items-center gap-1 text-[11.5px] font-normal text-ink-muted2 hover:text-ink-700" @click="copy">
         <UiCopyIcon :copied="copied" />
         {{ copied ? tr('Copied', 'Copiado') : tr('Copy', 'Copiar') }}

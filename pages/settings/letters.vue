@@ -235,10 +235,10 @@ const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
 
           <section v-else data-cy="letter-template-editor">
             <div class="flex items-center gap-3">
-              <button type="button" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] text-ink-500 hover:bg-surface-subtle" @click="backToList">
+              <UiBtn variant="ghost" @click="backToList">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
                 {{ t('Clinical reports', 'Informes clínicos') }}
-              </button>
+              </UiBtn>
               <span class="flex-1" />
               <UiBtn variant="primary" :disabled="saving" data-cy="letter-template-save" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
             </div>

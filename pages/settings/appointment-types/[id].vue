@@ -1084,7 +1084,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   {{ t('In English and French', 'En inglés y francés') }}
                   <span :class="hint">
                     {{ t('Whoever books in English or French sees it translated, like the name.', 'Quien reserva en inglés o francés la ve traducida, igual que el nombre.') }}
-                    <button type="button" class="underline underline-offset-[3px] hover:text-ink-900" data-cy="type-translations-toggle" :aria-expanded="translationsOpen" @click="translationsOpen = !translationsOpen">{{ translationsOpen ? t('Hide translations', 'Ocultar traducciones') : t('See translations', 'Ver traducciones') }}</button>
+                    <UiBtn variant="link" tone="inherit" data-cy="type-translations-toggle" :aria-expanded="translationsOpen" @click="translationsOpen = !translationsOpen">{{ translationsOpen ? t('Hide translations', 'Ocultar traducciones') : t('See translations', 'Ver traducciones') }}</UiBtn>
                   </span>
                   <span v-if="translationsOutdated" class="text-[13px] leading-snug text-ink-700" data-cy="type-translations-outdated">{{ t('You changed the name or description: saving translates it again.', 'Has cambiado el nombre o la descripción: al guardar se vuelve a traducir.') }}</span>
                 </span>
@@ -1166,7 +1166,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                     {{ t('When it is offered', 'Cuándo se ofrece') }}
                     <span v-if="form.windowsOn" :class="hint">{{ t('Online only inside these times, when the practitioner also works. The team can still book it at any time.', 'Online solo dentro de estas horas, si el profesional también trabaja. El equipo puede darla a cualquier hora.') }}</span>
                   </span>
-                  <button v-if="form.windowsOn" type="button" data-cy="type-windows-clear" class="h-9 rounded-ctl px-3 text-[13.5px] text-ink-700 underline underline-offset-[3px] hover:bg-surface-subtle touch:h-11" @click="form.windowsOn = false">{{ t('At any free time', 'En cualquier hueco') }}</button>
+                  <UiBtn v-if="form.windowsOn" variant="ghost" data-cy="type-windows-clear" @click="form.windowsOn = false">{{ t('At any free time', 'En cualquier hueco') }}</UiBtn>
                 </div>
                 <template v-if="form.windowsOn">
                   <SettingsClinicHoursEditor
@@ -1180,7 +1180,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                     <div v-for="p in windowPractitioners" :key="p.id" class="flex flex-col gap-3 border-t border-line-row pt-3" data-cy="type-windows-practitioner">
                       <div class="flex flex-wrap items-center gap-3">
                         <span class="min-w-0 flex-1 text-[14px] text-ink-900">{{ p.full_name }}</span>
-                        <button v-if="form.windowsOwn[p.id]" type="button" data-cy="type-windows-own-clear" class="h-9 rounded-ctl px-3 text-[13.5px] text-ink-700 underline underline-offset-[3px] hover:bg-surface-subtle touch:h-11" @click="clearOwnWindows(p.id)">{{ t('Same as everyone', 'Las mismas que el resto') }}</button>
+                        <UiBtn v-if="form.windowsOwn[p.id]" variant="ghost" data-cy="type-windows-own-clear" @click="clearOwnWindows(p.id)">{{ t('Same as everyone', 'Las mismas que el resto') }}</UiBtn>
                         <template v-else>
                           <span class="text-[13.5px] text-ink-500">{{ t('Same as everyone', 'Las mismas que el resto') }}</span>
                           <UiBtn data-cy="type-windows-own-set" @click="setOwnWindows(p.id)">{{ t('Set their own', 'Poner las suyas') }}</UiBtn>

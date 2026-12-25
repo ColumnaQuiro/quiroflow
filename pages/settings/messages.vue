@@ -334,7 +334,7 @@ const hint = 'text-[13px] leading-snug text-ink-500'
                   </p>
                   <p v-else-if="templatesFailed" class="flex items-center gap-3 text-[13px] text-ink-500" data-cy="whatsapp-templates-failed">
                     {{ t('Meta’s list of templates could not be read.', 'No se ha podido leer la lista de plantillas de Meta.') }}
-                    <button type="button" class="text-ink-900 underline underline-offset-[3px]" @click="loadTemplates">{{ t('Try again', 'Reintentar') }}</button>
+                    <UiBtn variant="link" tone="ink" inline @click="loadTemplates">{{ t('Try again', 'Reintentar') }}</UiBtn>
                   </p>
                 </div>
                 <UiBtn v-if="connected && templatesLoaded && missing.length" variant="primary" :disabled="sending" data-cy="whatsapp-defaults-send-missing" @click="sendMissing">

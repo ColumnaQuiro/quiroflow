@@ -265,8 +265,6 @@ function bring(section: 'Subjective' | 'Objective' | 'Action' | 'Plan' | 'Note',
 }
 
 // The note's quiet links ("Copiar última nota", "Igual que la última").
-const copyLinkClass = 'text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900'
-
 /** The header's "Terminar visita" / "Firmar y completar". */
 defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
 </script>
@@ -291,16 +289,16 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
         <!-- Which note this is: SOAP or one of the clinic's templates. Fixed once written. -->
         <div v-if="showNoteMode" ref="templateMenu" class="relative flex items-center gap-3 border-b border-line py-4">
           <span class="text-[12.5px] font-medium text-ink-700">{{ t('Template', 'Plantilla') }}</span>
-          <button
-            type="button"
-            class="ml-auto text-[12.5px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900 disabled:cursor-default disabled:no-underline disabled:text-ink-muted2"
+          <UiBtn
+            variant="link" tone="ink" size="sm"
+            class="ml-auto"
             :disabled="modeLocked || !canEditNotes"
             :title="modeLocked ? t(`This visit's note is written on it.`, 'La nota de esta visita está escrita con ella.') : t('Change the template', 'Cambiar la plantilla')"
             :aria-expanded="templateMenuOpen"
             aria-haspopup="menu"
             data-cy="myday-note-template"
             @click="templateMenuOpen = !templateMenuOpen"
-          >{{ noteModeLabel }}</button>
+          >{{ noteModeLabel }}</UiBtn>
           <div v-if="templateMenuOpen" class="absolute right-0 top-full z-30 mt-1 min-w-[220px] rounded-ctl border border-line bg-surface py-1 shadow-popover" role="menu">
             <button
               v-for="o in noteModeOptions"
@@ -334,7 +332,7 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
         </div>
         <template v-else-if="activeTemplate">
           <div v-if="canEditNotes && examRef?.canCopyLast" class="flex pt-4">
-            <button type="button" :class="['ml-auto', copyLinkClass]" data-cy="myday-copy-last-note" @click="copyLastNote">{{ t('Copy last note', 'Copiar última nota') }}</button>
+            <UiBtn variant="link" tone="ink" size="sm" class="ml-auto" data-cy="myday-copy-last-note" @click="copyLastNote">{{ t('Copy last note', 'Copiar última nota') }}</UiBtn>
           </div>
           <AppointmentsTemplatedNote
             :key="noteMode"
@@ -350,7 +348,7 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
           <div v-if="store.accountId && clinicType.on('listings')" class="flex flex-col gap-2 border-b border-line py-4">
             <div class="flex items-baseline">
               <span class="text-[12.5px] font-medium text-ink-700">{{ t('Listings', 'Listados') }}</span>
-              <button v-if="listingsRef?.canCopyPrevious" type="button" class="ml-auto text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
+              <UiBtn v-if="listingsRef?.canCopyPrevious" variant="link" tone="ink" size="sm" class="ml-auto" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</UiBtn>
             </div>
             <AppointmentsSpinalListings ref="listingsRef" inline :appointment-id="appointment.id" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @change="onListingsChange" />
           </div>
@@ -363,13 +361,13 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
         </template>
         <PatientsExamAutofill v-else ref="examRef" :appointment-id="appointment.id" :patient-id="appointment.patient_id" :previous="previousForNote" @saved="emit('charted')">
           <template #head-Subjective>
-            <button v-if="canEditNotes && examRef?.canCopyLast" type="button" :class="['ml-auto', copyLinkClass]" :title="previousForNote ? t(`What the ${previousForNote.day} visit said, in every section`, `Lo que dice la visita del ${previousForNote.day}, en cada apartado`) : undefined" data-cy="myday-copy-last-note" @click="copyLastNote">{{ t('Copy last note', 'Copiar última nota') }}</button>
+            <UiBtn v-if="canEditNotes && examRef?.canCopyLast" variant="link" tone="ink" size="sm" class="ml-auto" :title="previousForNote ? t(`What the ${previousForNote.day} visit said, in every section`, `Lo que dice la visita del ${previousForNote.day}, en cada apartado`) : undefined" data-cy="myday-copy-last-note" @click="copyLastNote">{{ t('Copy last note', 'Copiar última nota') }}</UiBtn>
           </template>
           <template #after-Objective>
             <RomVisitButton v-if="store.accountId && clinicType.on('rom')" class="mt-2" :appointment-id="appointment.id" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @change="onRomChange" />
           </template>
           <template #head-Action>
-            <button v-if="clinicType.on('listings') && listingsRef?.canCopyPrevious" type="button" class="ml-auto text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
+            <UiBtn v-if="clinicType.on('listings') && listingsRef?.canCopyPrevious" variant="link" tone="ink" size="sm" class="ml-auto" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</UiBtn>
           </template>
           <template #after-Action>
             <AppointmentsSpinalListings v-if="store.accountId && clinicType.on('listings')" ref="listingsRef" inline class="mt-1" :appointment-id="appointment.id" :account-id="store.accountId" :team-member-id="store.teamMember?.id ?? null" :editable="canEditNotes" @change="onListingsChange" />

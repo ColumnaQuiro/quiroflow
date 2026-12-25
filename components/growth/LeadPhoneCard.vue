@@ -22,16 +22,16 @@ const t = useT()
     </button>
     <div class="flex h-11 items-center justify-between gap-2 border-t border-line-divider pl-3.5 pr-1">
       <span class="min-w-0 truncate text-[12px] text-ink-faint">{{ lead.timeInStage }} · <span class="tabular-nums">{{ lead.value }}</span></span>
-      <button
-        type="button"
-        class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl px-2.5 text-[12.5px] font-normal text-ink-900 hover:bg-surface-subtle"
+      <UiBtn
+        variant="ghost"
+        class="shrink-0"
         data-test="lead-move"
         :aria-label="t(`Move ${lead.name} to another stage`, `Mover a ${lead.name} de etapa`)"
         @click="$emit('move')"
       >
         {{ t('Move', 'Mover') }}
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h8M7 3l3 3-3 3" /></svg>
-      </button>
+      </UiBtn>
     </div>
   </div>
 </template>

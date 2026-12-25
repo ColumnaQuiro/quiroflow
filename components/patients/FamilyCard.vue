@@ -156,9 +156,9 @@ async function remove(link: Link) {
   <section aria-labelledby="ov-family" class="border-t border-line pt-5 first:border-t-0 first:pt-0" data-cy="patient-family">
     <div class="flex items-center justify-between gap-2">
       <h2 id="ov-family" class="text-[14px] font-medium text-ink-900">{{ t('Family', 'Familia') }}</h2>
-      <button v-if="can('patients_edit') && !adding" type="button" class="text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus" data-cy="family-add" @click="adding = true">
+      <UiBtn v-if="can('patients_edit') && !adding" variant="link" size="sm" data-cy="family-add" @click="adding = true">
         {{ t('Add', 'Añadir') }}
-      </button>
+      </UiBtn>
     </div>
 
     <UiSkeleton v-if="loading" class="mt-3 h-4 w-40 rounded-ctlSm" />
@@ -203,7 +203,7 @@ async function remove(link: Link) {
     <form v-if="adding" class="mt-3 space-y-2 border-t border-line-divider pt-3" data-cy="family-form" @submit.prevent="add">
       <div v-if="picked" class="flex items-center gap-2 text-[13.5px]">
         <span class="min-w-0 flex-1 truncate text-ink-900 pii">{{ nameOf(picked) }}</span>
-        <button type="button" class="text-[12px] text-ink-muted hover:underline" @click="picked = null">{{ t('Change', 'Cambiar') }}</button>
+        <UiBtn variant="link" tone="muted" size="sm" @click="picked = null">{{ t('Change', 'Cambiar') }}</UiBtn>
       </div>
       <div v-else class="relative">
         <input

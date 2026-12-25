@@ -59,7 +59,7 @@ const complete = computed(() => doneCount.value === steps.value.length)
         <span class="flex-1" :class="step.done ? 'text-ink-muted' : 'text-ink-900'">{{ step.label }}</span>
         <template v-if="!step.done">
           <NuxtLink v-if="'link' in step && step.link" :to="step.link" class="shrink-0 text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('Open', 'Abrir') }}</NuxtLink>
-          <button v-else-if="'tab' in step && step.tab" type="button" class="shrink-0 text-ink-900 underline decoration-line-control underline-offset-[3px]" @click="emit('go', step.tab)">{{ t('Go', 'Ir') }}</button>
+          <UiBtn v-else-if="'tab' in step && step.tab" variant="link" tone="ink" inline class="shrink-0" @click="emit('go', step.tab)">{{ t('Go', 'Ir') }}</UiBtn>
         </template>
       </li>
     </ul>

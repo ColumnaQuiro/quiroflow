@@ -252,10 +252,10 @@ watch(
     <!-- A note can be left whatever state the reply box is in -- the AI
     answering, the window shut -- since it is never sent to anybody. -->
     <div v-if="thread.messages.length && !noteMode" class="flex shrink-0 px-3 pb-2 sm:px-6">
-      <button type="button" class="flex h-8 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] font-normal text-ink-600 hover:bg-surface-subtle hover:text-ink-900" :title="t('Only the team sees it', 'Solo la ve el equipo')" data-cy="lead-note-open" @click="noteMode = true">
+      <UiBtn variant="ghost" size="sm" :title="t('Only the team sees it', 'Solo la ve el equipo')" data-cy="lead-note-open" @click="noteMode = true">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z" /></svg>
         {{ t('Internal note', 'Nota interna') }}
-      </button>
+      </UiBtn>
     </div>
     <div v-if="noteMode" class="shrink-0 border-t border-line bg-surface p-3">
       <InboxNoteComposer :team="team" :my-id="myId" :saving="noteSaving" :error="noteError" @save="(body, mentions) => emit('saveNote', body, mentions)" @cancel="noteMode = false" />

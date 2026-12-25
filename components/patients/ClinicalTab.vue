@@ -271,9 +271,9 @@ function closeNotes() {
     <section aria-labelledby="clin-goals" class="border-b border-line-divider py-7">
       <div class="flex items-center">
         <h2 id="clin-goals" class="flex-1 text-[16px] font-medium text-ink-900">{{ t('Goals', 'Objetivos') }}</h2>
-        <button v-if="can('patients_edit')" type="button" class="text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-ink-700 focus-visible:shadow-focus" @click="editingClinical = true">
+        <UiBtn v-if="can('patients_edit')" variant="link" tone="ink" @click="editingClinical = true">
           {{ goalChips.length ? t('Edit', 'Editar') : t('Add', 'Añadir') }}
-        </button>
+        </UiBtn>
       </div>
       <!-- Goals are one free-text column, so they have no per-goal state to
            show and no outcome measures behind them. -->

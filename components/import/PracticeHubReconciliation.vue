@@ -327,28 +327,26 @@ const introNotes = computed(() => [
                 <td class="px-3 py-2">{{ r.phCount }}</td>
                 <td class="px-3 py-2">{{ r.hereCount }}</td>
                 <td class="px-3 py-2">
-                  <button
+                  <UiBtn
                     v-if="r.missing.length > 0"
-                    type="button"
-                    class="font-normal text-danger-text hover:underline"
+                    variant="link" tone="danger" inline
                     @click="expanded = expanded === `${r.key}-missing` ? null : `${r.key}-missing`"
                   >
                     {{ r.missing.length }}
-                  </button>
+                  </UiBtn>
                   <span v-else class="text-ink-faint">0</span>
                   <span v-if="r.leftOut?.count" class="ml-1 text-ink-muted2" :data-cy="`ph-reconcile-left-out-${r.key}`">
                     {{ t(`+ ${r.leftOut.count} left out on purpose: ${r.leftOut.why}`, `+ ${r.leftOut.count} omitidos a propósito: ${r.leftOut.why}`) }}
                   </span>
                 </td>
                 <td class="px-3 py-2">
-                  <button
+                  <UiBtn
                     v-if="r.extra.length > 0"
-                    type="button"
-                    class="font-normal text-warning-text hover:underline"
+                    variant="link" tone="warning" inline
                     @click="expanded = expanded === `${r.key}-extra` ? null : `${r.key}-extra`"
                   >
                     {{ r.extra.length }}
-                  </button>
+                  </UiBtn>
                   <span v-else class="text-ink-faint">0</span>
                 </td>
                 <td class="px-3 py-2">

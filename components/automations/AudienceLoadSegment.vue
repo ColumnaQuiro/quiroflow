@@ -66,7 +66,7 @@ const MODE = 'flex items-start gap-2.5 rounded-ctl border p-3 text-left text-[13
       <input v-model="q" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :aria-label="t('Search segment', 'Buscar segmento')" :placeholder="t('Search segment', 'Buscar segmento')" class="min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-none" data-test="audience-load-search" />
     </label>
     <div role="radiogroup" :aria-label="t('Segments', 'Segmentos')" class="-mx-2 my-2.5 flex max-h-[38dvh] min-h-[88px] flex-col gap-0.5 overflow-y-auto px-0.5">
-      <p v-if="failed" class="px-2 py-3 text-[13px] text-danger-text">{{ t('The segments could not be loaded.', 'No se han podido cargar los segmentos.') }} <button type="button" class="ml-1 underline touch:min-h-11" data-test="audience-load-retry" @click="load">{{ t('Retry', 'Reintentar') }}</button></p>
+      <p v-if="failed" class="px-2 py-3 text-[13px] text-danger-text">{{ t('The segments could not be loaded.', 'No se han podido cargar los segmentos.') }} <UiBtn variant="link" tone="inherit" class="ml-1 touch:min-h-11" data-test="audience-load-retry" @click="load">{{ t('Retry', 'Reintentar') }}</UiBtn></p>
       <p v-else-if="loaded && !segments.length" class="px-2 py-3 text-[13px] text-ink-muted">{{ t('No segments yet. Save the filters on the Patients page as a segment, or save these conditions as one.', 'Aún no hay segmentos. Guarda los filtros de Pacientes como segmento, o guarda estas condiciones como uno.') }}</p>
       <button
         v-for="s in shown"

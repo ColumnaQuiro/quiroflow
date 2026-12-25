@@ -647,7 +647,7 @@ const formId = useId()
               <label :class="labelClass">{{ t('Referred by (existing patient)', 'Referido por (paciente existente)') }}</label>
               <div v-if="selectedReferredBy || referredByUnresolved" class="mt-1 flex items-center gap-2">
                 <span class="text-[13px] text-ink-700">{{ selectedReferredBy ? tutorName(selectedReferredBy) : t('Linked patient', 'Paciente vinculado') }}</span>
-                <button type="button" class="text-[12px] text-danger-text hover:underline" data-cy="referred-by-remove" @click="removeReferredBy">{{ t('Remove', 'Quitar') }}</button>
+                <UiBtn variant="link" tone="danger" size="sm" data-cy="referred-by-remove" @click="removeReferredBy">{{ t('Remove', 'Quitar') }}</UiBtn>
               </div>
               <div v-else class="relative mt-1">
                 <input data-cy="referred-by-search" v-model="referredBySearch" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')" :class="inputClass" />
@@ -702,17 +702,17 @@ const formId = useId()
           </label>
           <p v-if="typedAge !== null && typedAge < ADULT_AGE && !isMinor" class="mt-1.5 pl-5 text-[12px] text-warning-text" data-cy="patient-age-minor-hint">
             {{ t(`${typedAge} years old by the date of birth.`, `Tiene ${typedAge} años según la fecha de nacimiento.`) }}
-            <button type="button" class="font-normal underline" @click="isMinor = true">{{ t('Mark as under age', 'Marcar como menor') }}</button>
+            <UiBtn variant="link" tone="inherit" @click="isMinor = true">{{ t('Mark as under age', 'Marcar como menor') }}</UiBtn>
           </p>
           <p v-else-if="typedAge !== null && typedAge >= ADULT_AGE && isMinor" class="mt-1.5 pl-5 text-[12px] text-warning-text" data-cy="patient-age-adult-hint">
             {{ t(`${typedAge} years old by the date of birth: no longer under age.`, `Tiene ${typedAge} años según la fecha de nacimiento: ya no es menor.`) }}
-            <button type="button" class="font-normal underline" @click="isMinor = false">{{ t('Unmark', 'Desmarcar') }}</button>
+            <UiBtn variant="link" tone="inherit" @click="isMinor = false">{{ t('Unmark', 'Desmarcar') }}</UiBtn>
           </p>
           <div v-if="isMinor" class="mt-2.5 pl-5">
             <label :class="labelClass">{{ t('Tutor (parent / guardian, must be an existing patient)', 'Tutor (padre/madre o tutor legal, debe ser un paciente existente)') }}</label>
             <div v-if="selectedTutor || tutorUnresolved" class="mt-1 flex items-center gap-2">
               <span class="text-[13px] text-ink-700">{{ selectedTutor ? tutorName(selectedTutor) : t('Linked patient', 'Paciente vinculado') }}</span>
-              <button type="button" class="text-[12px] text-danger-text hover:underline" data-cy="tutor-remove" @click="removeTutor">{{ t('Remove', 'Quitar') }}</button>
+              <UiBtn variant="link" tone="danger" size="sm" data-cy="tutor-remove" @click="removeTutor">{{ t('Remove', 'Quitar') }}</UiBtn>
             </div>
             <div v-else class="relative mt-1">
               <input v-model="tutorSearch" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')" :class="inputClass" />

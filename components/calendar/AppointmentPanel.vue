@@ -914,7 +914,7 @@ defineExpose({
           <span class="font-normal text-ink-900" data-cy="appt-sheet-when">{{ formatWeekdayDate(appointment.starts_at) }} · <span class="tabular-nums font-normal">{{ formatTime(appointment.starts_at) }}–{{ formatTime(appointment.ends_at) }}</span></span>
           <span class="truncate text-ink-muted">{{ [appointment.appointment_types?.name, appointment.team_members?.full_name ?? (onDuty.isDuty(visitClinicId, appointment.appointment_type_id) ? t('On duty', 'De turno') : null), roomName].filter(Boolean).join(' · ') }}</span>
         </div>
-        <button v-if="canAct" type="button" data-cy="appt-edit" class="h-9 touch:h-11 shrink-0 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-brand-tint" @click="startEdit">{{ t('Change', 'Cambiar') }}</button>
+        <UiBtn v-if="canAct" variant="ghost" tone="brand" data-cy="appt-edit" class="shrink-0" @click="startEdit">{{ t('Change', 'Cambiar') }}</UiBtn>
       </div>
       <form v-else class="mt-3 grid grid-cols-2 gap-2.5 rounded-ctl border border-line bg-surface-subtle p-3 text-[12.5px]" data-cy="appt-edit-form" @submit.prevent="saveEdit">
         <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Date', 'Fecha') }}<input v-model="form.date" type="date" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700" /></label>
@@ -961,9 +961,9 @@ defineExpose({
             )
           }}
         </span>
-        <button v-if="view.marker.mismatch && canAct" type="button" :disabled="busy" class="font-normal underline hover:no-underline" data-cy="appt-marker-fix" @click="useExpectedType">
+        <UiBtn v-if="view.marker.mismatch && canAct" variant="link" tone="inherit" :disabled="busy" data-cy="appt-marker-fix" @click="useExpectedType">
           {{ t(`Change to ${view.marker.expectedTypeName}`, `Cambiar a ${view.marker.expectedTypeName}`) }}
-        </button>
+        </UiBtn>
       </div>
 
       <div v-if="!embedded" v-glide role="tablist" class="mt-3 flex gap-1">
@@ -1036,7 +1036,7 @@ defineExpose({
             </UiBtn>
             <UiBtn v-if="isUnconfirmedStage(stage)" data-cy="mark-confirmed" :disabled="busy" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</UiBtn>
             <UiBtn v-if="inBuilding && !paidAtCheckout" data-cy="mark-done" :disabled="busy" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</UiBtn>
-            <button v-if="undoable" type="button" data-cy="undo-stage" :disabled="busy" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-ink-muted hover:bg-surface-subtle" @click="undo">{{ undoable.label }}</button>
+            <UiBtn v-if="undoable" variant="ghost" data-cy="undo-stage" :disabled="busy" @click="undo">{{ undoable.label }}</UiBtn>
             <UiBtn v-if="canUndoVisit" data-cy="undo-visit" :disabled="busy" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</UiBtn>
           </div>
           </template>
@@ -1156,7 +1156,7 @@ defineExpose({
           <p v-else class="text-[13px] text-ink-muted">{{ t('None yet.', 'Ninguno todavía.') }}</p>
         </section>
 
-        <button v-if="canDelete && !embedded" type="button" data-cy="delete-appointment" class="h-9 touch:h-11 self-start text-[12.5px] font-normal text-ink-muted underline-offset-2 hover:underline" @click="deleteOpen = true">{{ t('Delete appointment', 'Eliminar cita') }}</button>
+        <UiBtn v-if="canDelete && !embedded" variant="link" tone="muted" size="sm" data-cy="delete-appointment" class="h-9 touch:h-11 self-start" @click="deleteOpen = true">{{ t('Delete appointment', 'Eliminar cita') }}</UiBtn>
       </div>
 
       <div v-else-if="tab === 'billing'">
@@ -1188,7 +1188,7 @@ defineExpose({
         <div class="mt-2 flex flex-wrap gap-2">
           <UiBtn v-if="missedFee.card" variant="primary" :disabled="missedFeeBusy" data-cy="missed-fee-card" @click="applyMissedFee('card')">{{ t(`Charge ${missedFee.card.brand} ·${missedFee.card.last4}`, `Cobrar a ${missedFee.card.brand} ·${missedFee.card.last4}`) }}</UiBtn>
           <UiBtn :disabled="missedFeeBusy" data-cy="missed-fee-balance" @click="applyMissedFee('balance')">{{ t('Add to balance', 'Añadir al saldo') }}</UiBtn>
-          <button type="button" class="h-9 touch:h-11 px-2 text-[13px] text-ink-muted" :disabled="missedFeeBusy" data-cy="missed-fee-none" @click="missedFee = null">{{ t('No fee', 'Sin cargo') }}</button>
+          <UiBtn variant="link" tone="muted" class="h-9 touch:h-11 px-2" :disabled="missedFeeBusy" data-cy="missed-fee-none" @click="missedFee = null">{{ t('No fee', 'Sin cargo') }}</UiBtn>
         </div>
       </template>
       <p v-else class="text-[13px] text-ink-700" data-cy="missed-fee-result">{{ missedFeeResult }}</p>
@@ -1211,10 +1211,10 @@ defineExpose({
         </UiBtn>
         <span class="grow" />
         <!-- Before the visit is processed: there, and quiet. Processing comes first. -->
-        <button type="button" data-cy="book-next" data-emphasis="quiet" :title="t('Book next appointment', 'Reservar próxima cita')" :aria-label="t('Book next appointment', 'Reservar próxima cita')" class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2.5 text-[13.5px] font-normal text-brand-text hover:bg-brand-tint" @click="emit('book-next')">
+        <UiBtn variant="ghost" tone="brand" data-cy="book-next" data-emphasis="quiet" :title="t('Book next appointment', 'Reservar próxima cita')" :aria-label="t('Book next appointment', 'Reservar próxima cita')" @click="emit('book-next')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           {{ t('Next appointment', 'Próxima cita') }}
-        </button>
+        </UiBtn>
         <UiBtn v-if="!noMove" data-cy="move-appointment" :disabled="busy" @click="emit('reschedule')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>
           {{ t('Move…', 'Mover…') }}

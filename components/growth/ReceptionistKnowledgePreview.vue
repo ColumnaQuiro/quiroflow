@@ -117,20 +117,20 @@ const KNOWN = computed(() => [
           <span v-else-if="answer.outcome === 'handed_over'" class="text-ink-muted">{{ t('It would pass this one to a person.', 'Esta se la pasaría a una persona.') }}</span>
           <span v-else class="text-ink-muted">{{ t('It would not answer this.', 'No contestaría a esto.') }}</span>
         </div>
-        <button v-if="stale" type="button" class="self-start text-[13px] text-ink-900 hover:underline" data-test="knowledge-preview-again" @click="ask">
+        <UiBtn v-if="stale" variant="link" tone="ink" class="self-start" data-test="knowledge-preview-again" @click="ask">
           {{ t('You changed the sheet: ask again', 'Has cambiado la ficha: preguntar otra vez') }}
-        </button>
+        </UiBtn>
       </template>
-      <button v-else-if="failed" type="button" class="self-start text-[13px] text-ink-900 hover:underline" @click="ask">
+      <UiBtn v-else-if="failed" variant="link" tone="ink" class="self-start" @click="ask">
         {{ t('It did not answer. Try again', 'No ha contestado. Volver a intentarlo') }}
-      </button>
+      </UiBtn>
 
       <p class="text-[13px] text-ink-muted">
         {{ t(`What is not on the sheet, ${personaName} does not make up: it says a colleague will confirm it.`, `Lo que no esté en la ficha, ${personaName} no lo inventa: dice «te lo confirma mi compañera».`) }}
       </p>
-      <button v-if="questions.length > 1" type="button" class="self-start text-[13px] text-ink-900 hover:underline" data-test="knowledge-preview-another" @click="another">
+      <UiBtn v-if="questions.length > 1" variant="link" tone="ink" class="self-start" data-test="knowledge-preview-another" @click="another">
         {{ t('Try another question', 'Probar otra pregunta') }}
-      </button>
+      </UiBtn>
     </div>
 
     <section class="mt-7 rounded-[12px] border border-line px-4 pb-1.5 pt-3.5" data-test="knowledge-from-settings">

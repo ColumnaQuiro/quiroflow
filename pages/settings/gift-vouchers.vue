@@ -148,7 +148,6 @@ function state(v: Voucher): { text: string; dot: string } {
 const input = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2 text-[14.5px]'
 const h2 = 'flex items-center gap-1 text-[16px] font-medium text-ink-900'
-const ghostBtn = 'inline-flex h-[34px] items-center rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11'
 const th = 'pb-2.5 pr-3 text-left text-[13px] font-normal text-ink-500'
 const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
 </script>
@@ -209,9 +208,9 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <UiBtn v-else-if="status === 'closed'" variant="strong" size="sm" data-cy="gift-open" @click="setEnabled(true)">
                 {{ t('Enable', 'Habilitar') }}
               </UiBtn>
-              <button v-else type="button" class="inline-flex h-8 items-center rounded-ctl px-3 text-[13.5px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11" data-cy="gift-close" @click="setEnabled(false)">
+              <UiBtn v-else variant="ghost" size="sm" data-cy="gift-close" @click="setEnabled(false)">
                 {{ t('Close', 'Cerrar') }}
-              </button>
+              </UiBtn>
             </div>
 
             <section aria-labelledby="h-amounts">
@@ -228,7 +227,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                   </span>
                   <form class="flex items-center gap-1" @submit.prevent="addAmount">
                     <input v-model="newAmount" :class="[input, 'w-28']" inputmode="decimal" :placeholder="t('e.g. 75', 'p. ej. 75')" :aria-label="t('Add an amount', 'Añadir importe')" data-cy="gift-new-amount" />
-                    <button type="submit" :class="ghostBtn" data-cy="gift-add-amount">{{ t('Add', 'Añadir') }}</button>
+                    <UiBtn variant="ghost" type="submit" data-cy="gift-add-amount">{{ t('Add', 'Añadir') }}</UiBtn>
                   </form>
                 </div>
               </div>
@@ -248,9 +247,9 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                   {{ t('Services and bonos', 'Servicios y bonos') }}
                   <UiHelpIcon :text="t('A service becomes credit for its price; a bono becomes that bono.', 'Un servicio se convierte en saldo por su precio; un bono, en ese bono.')" />
                 </h3>
-                <button v-if="giftables.length > 6" type="button" class="text-[13px] text-ink-500 hover:text-ink-900" data-cy="gift-items-all" @click="showAll = !showAll">
+                <UiBtn v-if="giftables.length > 6" variant="link" tone="muted" data-cy="gift-items-all" @click="showAll = !showAll">
                   {{ showAll ? t('Show fewer', 'Ver menos') : t(`See all ${giftables.length}`, `Ver los ${giftables.length}`) }}
-                </button>
+                </UiBtn>
               </div>
               <p v-if="!giftables.length" :class="[row, 'text-[13.5px] text-ink-500']">{{ t('No appointment types or bonos yet.', 'Todavía no hay tipos de cita ni bonos.') }}</p>
               <div v-for="g in shownGiftables" :key="g.key" :class="row" data-cy="gift-item" :data-name="g.name">

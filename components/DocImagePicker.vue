@@ -52,12 +52,12 @@ function onFileChosen(event: Event) {
       </div>
       <div class="space-y-1">
         <div class="flex items-center gap-3">
-          <button type="button" class="text-xs font-normal text-brand-text hover:text-brand-hover disabled:opacity-50" :disabled="uploading" @click="fileInput?.click()">
+          <UiBtn variant="link" size="sm" :disabled="uploading" @click="fileInput?.click()">
             {{ uploading ? '…' : imageUrl ? t('Replace diagram', 'Sustituir diagrama') : t('Upload diagram', 'Subir diagrama') }}
-          </button>
-          <button v-if="imageUrl" type="button" class="text-xs text-ink-faint hover:text-danger-text" @click="emit('update:imagePath', null)">
+          </UiBtn>
+          <UiBtn v-if="imageUrl" variant="link" tone="muted" size="sm" @click="emit('update:imagePath', null)">
             {{ t('Remove', 'Quitar') }}
-          </button>
+          </UiBtn>
         </div>
         <p class="text-[11px] text-ink-faint">
           {{ t('The patient draws on top of this image — e.g. a body chart to mark where it hurts.', 'El paciente dibuja encima de esta imagen — p. ej. un esquema corporal para marcar dónde le duele.') }}

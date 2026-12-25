@@ -427,8 +427,8 @@ async function confirmRemove() {
               <option value="custom">{{ t('Shared with the patient', 'Compartido con el paciente') }}</option>
             </select>
             <div class="flex shrink-0 items-center gap-2">
-              <button v-if="file.storage_path" type="button" class="text-[11px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:min-h-10 touch:px-1" @click="view(file)">{{ t('Preview', 'Vista previa') }}</button>
-              <button v-if="file.storage_path" type="button" class="text-[11px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:min-h-10 touch:px-1" @click="download(file)">{{ t('Download', 'Descargar') }}</button>
+              <UiBtn v-if="file.storage_path" variant="link" size="sm" class="touch:min-h-10 touch:px-1" @click="view(file)">{{ t('Preview', 'Vista previa') }}</UiBtn>
+              <UiBtn v-if="file.storage_path" variant="link" size="sm" class="touch:min-h-10 touch:px-1" @click="download(file)">{{ t('Download', 'Descargar') }}</UiBtn>
               <UiIconBtn icon="pencil" data-cy="file-rename" :label="t('Rename', 'Renombrar')" @click="startRename(file)" />
               <UiIconBtn v-if="canSendProtected(file)" icon="lock" data-cy="file-send-protected" :label="t('Send protected by WhatsApp', 'Enviar protegido por WhatsApp')" @click="openProtect(file)" />
               <UiIconBtn v-if="can('patient_files_delete')" icon="trash" tone="danger" data-cy="file-delete" :label="t('Delete', 'Eliminar')" @click="deleting = file" />

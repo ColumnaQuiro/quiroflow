@@ -35,13 +35,7 @@ const anyMarked = computed(() => ROM_REGIONS.some((r) => !isEmptyRecord(records.
   <div class="flex flex-col gap-1.5" data-cy="rom-visit">
     <div class="flex items-center gap-3">
       <span class="text-[12.5px] font-medium text-ink-700">{{ t('Range of motion', 'Movilidad') }}</span>
-      <button
-        v-if="editable || anyMarked"
-        type="button"
-        class="ml-auto text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900 touch:min-h-9"
-        data-cy="rom-open"
-        @click="open = true"
-      >{{ !editable ? t('See the cross', 'Ver la cruz') : anyMarked ? t('Change', 'Cambiar') : t('Mark the cross', 'Marcar la cruz') }}</button>
+      <UiBtn v-if="editable || anyMarked" variant="link" tone="ink" size="sm" class="ml-auto touch:min-h-9" data-cy="rom-open" @click="open = true">{{ !editable ? t('See the cross', 'Ver la cruz') : anyMarked ? t('Change', 'Cambiar') : t('Mark the cross', 'Marcar la cruz') }}</UiBtn>
     </div>
     <p v-for="s in lines ? summaries : []" :key="s" class="text-[13.5px] text-ink-700" data-cy="rom-line">{{ s }}</p>
     <UiSheet v-if="open" :title="t('Range of motion', 'Movilidad')" width="md" cy="rom-sheet" @close="open = false">

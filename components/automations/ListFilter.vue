@@ -111,7 +111,7 @@ const mark = 'flex h-4 w-4 shrink-0 items-center justify-center border-[1.5px]'
         </label>
       </div>
       <div class="flex items-center justify-between border-t border-line-divider px-4 py-2.5">
-        <button type="button" class="rounded-ctlSm text-[13.5px] text-ink-700 outline-none hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50" :disabled="!count" data-test="filter-clear" @click="clear">{{ t('Clear filters', 'Quitar filtros') }}</button>
+        <UiBtn variant="link" tone="ink" size="lg" :disabled="!count" data-test="filter-clear" @click="clear">{{ t('Clear filters', 'Quitar filtros') }}</UiBtn>
         <span class="text-[13px] text-ink-muted">{{ matchLine }}</span>
       </div>
     </div>

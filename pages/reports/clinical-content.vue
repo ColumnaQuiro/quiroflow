@@ -67,7 +67,7 @@ const td = 'px-3 py-2.5 text-[13.5px] text-ink-700 tabular-nums'
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="clinical-content-report" :data-ready="loading ? undefined : 'true'">
       <p v-if="failed" role="alert" class="text-[13.5px] text-danger-text">
         {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-2 underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="inherit" class="ml-2" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
 
       <section aria-labelledby="h-report-docs" class="max-w-[760px]">

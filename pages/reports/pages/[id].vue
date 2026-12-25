@@ -378,9 +378,9 @@ const meta = computed(() => {
             </select>
             <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" :locked-to="reportsPractitionerId" />
             <span class="flex-1" />
-            <button type="button" class="text-[12px] text-ink-faint2 hover:text-ink-600" data-cy="report-page-refresh" @click="refresh">
+            <UiBtn variant="link" tone="muted" size="sm" data-cy="report-page-refresh" @click="refresh">
               {{ t('Updated', 'Actualizado') }} {{ formatTime(updatedAt) }} · {{ t('Refresh', 'Actualizar') }}
-            </button>
+            </UiBtn>
           </div>
 
           <div ref="gridRoot" class="relative mt-4 grid grid-cols-12 gap-3.5" :class="resizing && 'select-none'" data-cy="report-page-grid">

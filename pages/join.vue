@@ -145,15 +145,9 @@ watch(user, async (value) => {
         <!-- The way out. Someone can reach this page from the sign-up
              middleware with an invite that will never work (used, revoked),
              and before this there was no path from it to anything else. -->
-        <button
-          v-if="user"
-          type="button"
-          class="mt-4 text-sm font-normal text-brand hover:text-brand-hover"
-          data-test="join-start-own-practice"
-          @click="startOwnPractice"
-        >
+        <UiBtn v-if="user" variant="link" size="lg" class="mt-4" data-test="join-start-own-practice" @click="startOwnPractice">
           {{ t('Set up my own practice instead', 'Prefiero crear mi propia consulta') }}
-        </button>
+        </UiBtn>
       </template>
     </div>
   </div>

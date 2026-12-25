@@ -65,9 +65,9 @@ async function signOut() {
       <AuthTwoFactorCode v-if="mode === 'verify'" @verified="done" />
       <AuthTwoFactorEnroll v-else-if="mode === 'enroll'" required @enabled="done" />
       <p v-else class="text-sm text-ink-muted">{{ t('Loading…', 'Cargando…') }}</p>
-      <button type="button" class="mt-6 text-[13.5px] font-normal text-ink-muted hover:text-ink-700" @click="signOut">
+      <UiBtn variant="link" tone="muted" size="lg" class="mt-6" @click="signOut">
         {{ t('Sign out', 'Cerrar sesión') }}
-      </button>
+      </UiBtn>
     </div>
   </AuthPage>
 </template>

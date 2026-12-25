@@ -1947,7 +1947,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             way back, so nobody takes them for the inbox. -->
             <p v-else class="flex h-7 items-center gap-2 px-1 text-[13px] text-ink-900" data-cy="inbox-view-name">
               <span class="flex-1 font-medium">{{ view === 'archived' ? t('My archived conversations', 'Mis archivadas') : t('What I snoozed', 'Mis pospuestas') }}</span>
-              <button type="button" class="text-[12.5px] text-ink-500 underline decoration-line-controlHover underline-offset-[3px] hover:text-ink-900" data-cy="inbox-view-back" @click="view = 'active'">{{ t('Back to the inbox', 'Volver a la bandeja') }}</button>
+              <UiBtn variant="link" tone="ink" size="sm" data-cy="inbox-view-back" @click="view = 'active'">{{ t('Back to the inbox', 'Volver a la bandeja') }}</UiBtn>
             </p>
           </template>
           <InboxSelectionBar
@@ -1994,7 +1994,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           >
             <svg width="15" height="15" viewBox="0 0 16 16" class="mt-px shrink-0 text-ink-900" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
             <span class="min-w-0 flex-1">{{ t(`Couldn't refresh this list, so some conversations may be missing or out of date.`, 'No se ha podido actualizar la lista: puede que falten conversaciones o que no estén al día.') }}</span>
-            <button type="button" class="shrink-0 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" @click="loadList()">{{ t('Try again', 'Reintentar') }}</button>
+            <UiBtn variant="link" tone="ink" inline class="shrink-0" @click="loadList()">{{ t('Try again', 'Reintentar') }}</UiBtn>
           </p>
           <div v-if="loading">
             <div v-for="i in 5" :key="i" class="flex items-center gap-3 px-4 py-3">
@@ -2013,7 +2013,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           >
             <p class="text-ink-900">{{ t(`Couldn't load your conversations`, 'No se han podido cargar tus conversaciones') }}</p>
             <p class="leading-snug">{{ t(`This doesn't mean nobody is waiting: the list couldn't be read. Messages still arrive and nothing has been lost.`, 'No significa que nadie esté esperando: la lista no se ha podido leer. Los mensajes siguen llegando y no se ha perdido nada.') }}</p>
-            <button type="button" data-cy="inbox-list-retry" class="mt-1 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" @click="loadList()">{{ t('Try again', 'Reintentar') }}</button>
+            <UiBtn variant="link" tone="ink" inline data-cy="inbox-list-retry" class="mt-1" @click="loadList()">{{ t('Try again', 'Reintentar') }}</UiBtn>
           </div>
           <!-- An empty list is one grey sentence, never one that reads as
           failed to load. "Nobody is waiting" is most days' end state, and
@@ -2025,7 +2025,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           >
             <p>{{ emptyList.title }}</p>
             <p v-if="emptyList.description" class="leading-snug">{{ emptyList.description }}</p>
-            <button v-if="emptyList.showAll" type="button" data-cy="inbox-show-all" class="mt-1 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" @click="replyFilter = 'all'">{{ t('Show all conversations', 'Ver todas las conversaciones') }}</button>
+            <UiBtn v-if="emptyList.showAll" variant="link" tone="ink" inline data-cy="inbox-show-all" class="mt-1" @click="replyFilter = 'all'">{{ t('Show all conversations', 'Ver todas las conversaciones') }}</UiBtn>
           </div>
           <!-- The rows and "Load older conversations"; which rows, in which
           order, and what opening one does stay here (listRows). -->
@@ -2066,7 +2066,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         >
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" class="shrink-0" aria-hidden="true"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1 1.5H3zM6.5 13.5a1.5 1.5 0 0 0 3 0" /></svg>
           <span class="min-w-0 flex-1">{{ t('Browser notifications off', 'Avisos del navegador apagados') }}</span>
-          <button type="button" data-cy="push-enable" class="shrink-0 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" :title="t('Get notified here when a patient messages you, even with the tab in the background.', 'Recibe avisos aquí cuando un paciente te escriba, incluso con la pestaña en segundo plano.')" @click="webPush.register()">{{ t('Turn on', 'Activar') }}</button>
+          <UiBtn variant="link" tone="ink" inline data-cy="push-enable" class="shrink-0" :title="t('Get notified here when a patient messages you, even with the tab in the background.', 'Recibe avisos aquí cuando un paciente te escriba, incluso con la pestaña en segundo plano.')" @click="webPush.register()">{{ t('Turn on', 'Activar') }}</UiBtn>
           <UiIconBtn icon="close" class="-mr-1" :label="t('Not now', 'Ahora no')" data-cy="push-not-now" :data-tip="t('Not now', 'Ahora no')" @click="pushBannerDismissed = true" />
         </p>
       </div>
@@ -2528,10 +2528,10 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           sent), and the receptionist's suggested reply when the patient wrote
           last. A drafted reply takes the row's full width (ReplyDraft). -->
           <div v-if="!noteMode && (!isNewConversation || showReplyDraft)" class="mb-2 flex flex-wrap items-center gap-2">
-            <button v-if="!isNewConversation" type="button" class="flex h-8 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] font-normal text-ink-600 hover:bg-surface-subtle hover:text-ink-900" :title="t('Only the team sees it', 'Solo la ve el equipo')" data-cy="thread-note-open" @click="noteMode = true">
+            <UiBtn v-if="!isNewConversation" variant="ghost" size="sm" :title="t('Only the team sees it', 'Solo la ve el equipo')" data-cy="thread-note-open" @click="noteMode = true">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z" /></svg>
               {{ t('Internal note', 'Nota interna') }}
-            </button>
+            </UiBtn>
             <InboxReplyDraft
               v-if="showReplyDraft && selected?.patientId"
               :patient-id="selected.patientId"

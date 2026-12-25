@@ -44,6 +44,6 @@ async function add() {
       >
       <UiIconBtn icon="close" size="md" :label="t('Remove this line', 'Quitar esta línea')" :data-test="`${test}-remove`" @click="remove(i)" />
     </div>
-    <button type="button" class="mt-2.5 self-start text-[14px] text-ink-900 hover:underline" :data-test="`${test}-add`" @click="add">+ {{ addLabel }}</button>
+    <UiBtn variant="link" tone="ink" size="lg" class="mt-2.5 self-start" :data-test="`${test}-add`" @click="add">+ {{ addLabel }}</UiBtn>
   </div>
 </template>

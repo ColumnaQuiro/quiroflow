@@ -175,9 +175,9 @@ const bodyId = useId()
                 {{ t(l.label.en, l.label.es) }}
               </option>
             </select>
-            <button v-else-if="addable.length" type="button" class="text-[14px] text-ink-500 hover:text-ink-900" data-cy="default-template-language-add" @click="adding = true">
+            <UiBtn v-else-if="addable.length" variant="link" tone="muted" size="lg" data-cy="default-template-language-add" @click="adding = true">
               + {{ t('Add language', 'Añadir idioma') }}
-            </button>
+            </UiBtn>
           </span>
         </div>
 

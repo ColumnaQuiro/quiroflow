@@ -78,27 +78,15 @@ const needsCard = computed(() => !(props.card || props.cardOnFile) || props.vari
     </p>
 
     <div class="flex flex-wrap gap-4">
-      <button
-        v-if="needsCard"
-        type="button"
-        class="text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900 disabled:opacity-50"
-        :disabled="busy"
-        data-cy="subscription-add-card"
-        @click="emit('addCard')"
-      >
+      <UiBtn v-if="needsCard" variant="link" tone="ink" size="lg" :disabled="busy" data-cy="subscription-add-card" @click="emit('addCard')">
         {{ t('Add a card', 'Añadir tarjeta') }}
-      </button>
+      </UiBtn>
       <SubscriptionOutboundLink v-else as="button" data-cy="subscription-update-card" @click="emit('portal')">
         {{ variant === 'past_due' ? t('Update card', 'Actualizar tarjeta') : t('Change card', 'Cambiar tarjeta') }}
       </SubscriptionOutboundLink>
-      <button
-        v-if="variant === 'active' && !compact"
-        type="button"
-        class="text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
-        @click="emit('payments')"
-      >
+      <UiBtn v-if="variant === 'active' && !compact" variant="link" tone="ink" size="lg" @click="emit('payments')">
         {{ t('View payments', 'Ver pagos') }}
-      </button>
+      </UiBtn>
     </div>
   </section>
 </template>

@@ -69,14 +69,9 @@ function statusLabel(p: PaymentEntry) {
           <span v-else class="w-8 shrink-0" aria-hidden="true" />
         </div>
       </div>
-      <button
-        v-if="payments.length > shown"
-        type="button"
-        class="mt-3 text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
-        @click="shown += PAGE"
-      >
+      <UiBtn v-if="payments.length > shown" variant="link" tone="ink" size="lg" class="mt-3" @click="shown += PAGE">
         {{ t(`Show more (${payments.length - shown})`, `Ver más (${payments.length - shown})`) }}
-      </button>
+      </UiBtn>
     </template>
   </section>
 </template>

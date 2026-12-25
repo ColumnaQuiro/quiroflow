@@ -260,7 +260,7 @@ const row = 'flex min-h-[56px] w-full flex-wrap items-center gap-x-4 gap-y-0.5 b
           {{ saveState === 'saving' ? t('Saving…', 'Guardando…') : saveState === 'saved' ? t('Saved', 'Guardado') : t('Not saved', 'No guardado') }}
         </p>
         <div class="mt-auto pt-6">
-          <button type="button" class="text-[14px] text-danger-text hover:underline" data-cy="reply-delete" @click="deleting = active">{{ t('Delete reply', 'Eliminar respuesta') }}</button>
+          <UiBtn variant="link" tone="danger" size="lg" data-cy="reply-delete" @click="deleting = active">{{ t('Delete reply', 'Eliminar respuesta') }}</UiBtn>
         </div>
       </div>
     </UiSheet>

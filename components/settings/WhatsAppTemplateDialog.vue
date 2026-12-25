@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, LABEL, LINK_BTN, SECTION, segmentBtn, SEGMENT_WRAP } from '~/utils/automationUi'
+import { FIELD, HINT, LABEL, SECTION, segmentBtn, SEGMENT_WRAP } from '~/utils/automationUi'
 import { withServerDetail } from '~/utils/serverMessage'
 import {
   APPROVED_EDIT_LIMIT,
@@ -445,7 +445,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           <div v-else-if="header === 'text'" class="flex flex-col gap-2" data-cy="template-heading">
             <input v-model="headerText" :class="FIELD" :placeholder="t('Your appointment is confirmed', 'Tu cita está confirmada')" :aria-label="t('Heading', 'Título')" data-cy="template-heading-text" />
             <div class="-mt-1 flex items-center gap-3">
-              <button v-if="!headerHasSlot" type="button" :class="LINK_BTN" data-cy="template-heading-add-variable" @click="insertHeaderVariable">+ {{ t('Insert a variable', 'Insertar una variable') }}</button>
+              <UiBtn v-if="!headerHasSlot" variant="link" size="sm" data-cy="template-heading-add-variable" @click="insertHeaderVariable" class="self-start touch:min-h-11">+ {{ t('Insert a variable', 'Insertar una variable') }}</UiBtn>
               <span class="ml-auto" :class="[COUNTER, headerText.trim().length > HEADER_TEXT_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ headerText.trim().length }}/{{ HEADER_TEXT_MAX }}</span>
             </div>
             <div v-if="headerHasSlot" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -496,7 +496,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           </div>
         </div>
         <div class="-mt-2 flex items-center gap-3">
-          <button type="button" :class="LINK_BTN" data-cy="template-add-variable" @click="insertVariable">+ {{ t('Insert a variable', 'Insertar una variable') }}</button>
+          <UiBtn variant="link" size="sm" data-cy="template-add-variable" @click="insertVariable" class="self-start touch:min-h-11">+ {{ t('Insert a variable', 'Insertar una variable') }}</UiBtn>
           <span class="ml-auto text-[12px] tabular-nums" :class="body.trim().length > BODY_MAX ? 'text-danger-text' : 'text-ink-faint'">{{ body.trim().length }}/{{ BODY_MAX }}</span>
         </div>
         <p :class="HINT" class="-mt-2">{{ t('A variable is what changes with each send, like the name. The automation chooses what fills it.', 'Una variable es lo que cambia en cada envío, como el nombre. La automatización elige con qué se rellena.') }}</p>

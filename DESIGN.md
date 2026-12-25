@@ -281,7 +281,8 @@ Restrained and exact: a solid indigo for the one main action, outlined paper for
 - **Shape:** gently rounded (8px), 36px tall at 14px side padding, 13px regular text (`UiBtn`, size `md`). `sm` is 32px at 12.5px; `lg` is 44px at 14px for thumb targets in the app.
 - **Primary:** indigo fill and border, `brand-on` text at 400, darkening to `brand-hover`.
 - **Secondary (default):** white fill, `line-control` border, `ink-500` text; the border darkens to `line-controlHover` on hover.
-- **Ghost:** no border, `ink-muted2` text, `surface-subtle` fill on hover.
+- **Ghost:** no border, `ink-muted2` text, `surface-subtle` fill on hover. `tone="brand"` or `"danger"` colours it.
+- **Link:** no box. Indigo, underlined on hover, at 12.5, 13 or 14px (`sm`, `md`, `lg`). Its `tone`: `ink` is black and always underlined, `muted` is grey for the way out ("Cancel"), `danger` and `warning` say so, and `inherit` takes the colour and size of the message it ends ("Try again"). `inline` takes the size of the sentence it sits in.
 - **Disabled:** 50% opacity and a not-allowed cursor.
 - **Icon button** (`UiIconBtn`): 28px square (40px on touch), faint icon, subtle fill on hover; the `danger` tone turns the hover red. Its label is required and becomes the aria-label and tooltip.
 - **Confirm dialogs** commit with a near-black `ink-900` button, or `danger-text` red when the action destroys something.

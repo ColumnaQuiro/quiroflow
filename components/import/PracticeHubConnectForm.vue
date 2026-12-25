@@ -49,9 +49,9 @@ const fieldId = useId()
       <UiBtn variant="primary" data-cy="ph-use-saved-connection" @click="useSaved">
         {{ t('Read from PracticeHub', 'Leer de PracticeHub') }}
       </UiBtn>
-      <button type="button" class="text-sm font-normal text-ink-600 hover:underline" @click="useAnotherKey = true">
+      <UiBtn variant="link" tone="muted" size="lg" @click="useAnotherKey = true">
         {{ t('Use another key', 'Usar otra clave') }}
-      </button>
+      </UiBtn>
     </div>
     <ImportPracticeHubReadsNote />
   </div>

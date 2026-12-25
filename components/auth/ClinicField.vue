@@ -64,14 +64,9 @@ async function change() {
       <p class="truncate text-[14px] font-normal text-ink-900">{{ clinic.clinicName.value }}</p>
       <p class="truncate text-[12px] text-ink-muted">{{ t('Clinic code', 'Código') }}: {{ clinic.code.value }}</p>
     </div>
-    <button
-      type="button"
-      :disabled="readonly"
-      class="rounded-ctlSm px-2 py-1 text-[13px] font-normal text-ink-muted outline-none hover:text-ink-900 focus-visible:shadow-focus"
-      @click="change"
-    >
+    <UiBtn variant="link" tone="muted" :disabled="readonly" class="px-2 py-1" @click="change">
       {{ t('Change', 'Cambiar') }}
-    </button>
+    </UiBtn>
   </div>
 
   <OnboardingFormField

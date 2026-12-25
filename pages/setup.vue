@@ -153,26 +153,24 @@ const textLink = 'whitespace-nowrap text-[14px] underline decoration-line-contro
                 >
                   <template v-if="state(step) === 'open'">
                     <NuxtLink v-if="step.alternative" :to="step.alternative.to" :class="textLink" class="text-ink-muted">{{ step.alternative.label }}</NuxtLink>
-                    <button
+                    <UiBtn
                       v-if="step.key === 'hours' && hoursReview"
-                      type="button"
-                      :class="textLink"
-                      class="text-ink-muted"
+                      variant="link" tone="ink" size="lg"
+                      class="whitespace-nowrap"
                       data-cy="setup-hours-confirm"
                       @click="checklist.confirmHours()"
                     >
                       {{ t('That’s fine', 'Está bien así') }}
-                    </button>
-                    <button
+                    </UiBtn>
+                    <UiBtn
                       v-if="step.skippable"
-                      type="button"
-                      :class="textLink"
-                      class="text-ink-muted"
+                      variant="link" tone="ink" size="lg"
+                      class="whitespace-nowrap"
                       :data-cy="`setup-${step.key}-skip`"
                       @click="checklist.skip(step.key)"
                     >
                       {{ t('Not now', 'Ahora no') }}
-                    </button>
+                    </UiBtn>
                     <NuxtLink
                       v-if="step.action && step.key === currentKey"
                       :to="step.action.to"
@@ -182,16 +180,15 @@ const textLink = 'whitespace-nowrap text-[14px] underline decoration-line-contro
                     </NuxtLink>
                     <NuxtLink v-else-if="step.action" :to="step.action.to" :class="textLink" class="text-ink-900">{{ step.action.label }}</NuxtLink>
                   </template>
-                  <button
+                  <UiBtn
                     v-else-if="state(step) === 'skipped'"
-                    type="button"
-                    :class="textLink"
-                    class="text-ink-muted"
+                    variant="link" tone="ink" size="lg"
+                    class="whitespace-nowrap"
                     :data-cy="`setup-${step.key}-unskip`"
                     @click="checklist.unskip(step.key)"
                   >
                     {{ t('Undo', 'Deshacer') }}
-                  </button>
+                  </UiBtn>
                   <NuxtLink v-else-if="step.doneAction" :to="step.doneAction.to" :class="textLink" class="text-ink-900">{{ step.doneAction.label }}</NuxtLink>
                 </span>
               </li>

@@ -99,10 +99,10 @@ function fullscreen() {
     </div>
 
     <div v-if="src && !unplayable && (canFullscreen || source.kind === 'embed')" class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
-      <button v-if="canFullscreen" type="button" class="inline-flex items-center gap-1.5 font-normal text-brand-text" data-cy="exercise-media-fullscreen" @click="fullscreen">
+      <UiBtn v-if="canFullscreen" variant="link" inline data-cy="exercise-media-fullscreen" @click="fullscreen">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" /></svg>
         {{ t('Full screen', 'Pantalla completa') }}
-      </button>
+      </UiBtn>
       <a v-if="source.kind === 'embed'" :href="source.link" target="_blank" rel="noopener" class="font-normal text-ink-muted hover:text-ink-700">{{ t('Open the link', 'Abrir el enlace') }}</a>
     </div>
   </div>

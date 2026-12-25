@@ -210,15 +210,15 @@ const fieldId = useId()
             </option>
           </select>
         </div>
-        <button v-if="rows.length > 1" type="button" class="mb-1 text-[11.5px] text-ink-faint hover:text-danger-text" @click="removeRow(i)">
+        <UiBtn v-if="rows.length > 1" variant="link" tone="muted" size="sm" class="mb-1" @click="removeRow(i)">
           {{ t('Remove', 'Quitar') }}
-        </button>
+        </UiBtn>
       </div>
 
       <div class="flex flex-wrap items-center gap-3 pt-1">
-        <button type="button" class="text-[11.5px] font-normal text-ink-muted hover:text-brand-text" @click="addRow">
+        <UiBtn variant="link" tone="muted" size="sm" @click="addRow">
           + {{ t('Split into another method', 'Dividir en otro método') }}
-        </button>
+        </UiBtn>
         <span v-if="rows.length > 1" class="text-[11.5px] text-ink-faint">{{ t('Total:', 'Total:') }} {{ formatMoney(totalCents) }}</span>
         <UiBtn variant="primary" size="sm" :disabled="!invoiceId || totalCents <= 0 || taking" @click="takePayment">
           {{ taking ? t('Recording…', 'Registrando…') : t('Record payment', 'Registrar pago') }}

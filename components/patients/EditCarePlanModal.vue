@@ -309,9 +309,9 @@ const fieldId = useId()
             </label>
           </div>
         </div>
-        <button v-if="nextPhases.length < MAX_NEXT_PHASES" type="button" class="mt-2 text-[12.5px] font-normal text-brand-text hover:underline" data-cy="plan-next-add" @click="addNextPhase">
+        <UiBtn v-if="nextPhases.length < MAX_NEXT_PHASES" variant="link" size="sm" class="mt-2" data-cy="plan-next-add" @click="addNextPhase">
           {{ t('+ Add a next phase', '+ Añadir fase siguiente') }}
-        </button>
+        </UiBtn>
         <p v-if="nextPhases.length" class="mt-1.5 text-[12px] text-ink-muted" data-cy="plan-phases-summary">{{ phasesSummary }}</p>
       </fieldset>
 
@@ -339,9 +339,9 @@ const fieldId = useId()
           </div>
           <p class="text-[12px] text-ink-muted" data-cy="plan-marker-preview">{{ markerPreview(m) }}</p>
         </div>
-        <button v-if="markers.length < MAX_VISIT_MARKERS" type="button" class="mt-2 text-[12.5px] font-normal text-brand-text hover:underline" data-cy="plan-marker-add" @click="addMarker">
+        <UiBtn v-if="markers.length < MAX_VISIT_MARKERS" variant="link" size="sm" class="mt-2" data-cy="plan-marker-add" @click="addMarker">
           {{ t('+ Add re-exam visit', '+ Añadir visita de revisión') }}
-        </button>
+        </UiBtn>
       </fieldset>
 
       <fieldset data-cy="plan-payment">

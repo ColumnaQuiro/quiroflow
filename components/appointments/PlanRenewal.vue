@@ -100,10 +100,10 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
               <p class="text-[12px] text-ink-muted" data-cy="plan-renewal-previous">
                 <template v-if="onMaintenance && !onPrevious && previous">
                   {{ t("Filled in with the clinic's maintenance. Until now:", 'Rellenado con el mantenimiento de la clínica. Hasta ahora venía') }} {{ carePlanCadenceLabel(previous, t) }}:
-                  <button type="button" class="font-normal text-brand-text hover:underline" data-cy="plan-renewal-use-previous" @click="usePrevious">{{ t('go back to that', 'volver a eso') }}</button>
+                  <UiBtn variant="link" inline data-cy="plan-renewal-use-previous" @click="usePrevious">{{ t('go back to that', 'volver a eso') }}</UiBtn>
                 </template>
                 <template v-else-if="!onMaintenance">
-                  <button type="button" class="font-normal text-brand-text hover:underline" data-cy="plan-renewal-use-maintenance" @click="useMaintenance">{{ t("Use the clinic's maintenance", 'Usar el mantenimiento de la clínica') }}</button>
+                  <UiBtn variant="link" inline data-cy="plan-renewal-use-maintenance" @click="useMaintenance">{{ t("Use the clinic's maintenance", 'Usar el mantenimiento de la clínica') }}</UiBtn>
                   · {{ carePlanCadenceLabel(maintenancePreset(config), t) }}
                 </template>
               </p>

@@ -225,6 +225,42 @@ Cypress.Commands.add('useTouchScreen', (enabled = true) => {
   })
 })
 
+// A click made by the browser, as a person's is, for what `.click()` cannot
+// show. Cypress dispatches its clicks from a script, so Vue only renders once
+// every listener has run; on a real one it renders between the button's own
+// listener and the document's, and a "did they click outside?" check there can
+// find the button already gone. Use it for a menu whose items swap its
+// contents; `.click()` stays the default everywhere else.
+// The coordinates are the runner's, where the page is a scaled-down iframe.
+Cypress.Commands.add('trustedClick', { prevSubject: 'element' }, (subject) => {
+  const el = subject[0] as HTMLElement
+  const centre = () => {
+    const box = el.getBoundingClientRect()
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+  }
+  // Nothing over it: the browser clicks whatever is really at that point.
+  cy.wrap(subject, { log: false }).should(() => {
+    const { x, y } = centre()
+    expect(el.contains(el.ownerDocument.elementFromPoint(x, y)), 'nothing covers it').to.eq(true)
+  })
+  cy.window({ log: false }).then((win) => {
+    let trusted: boolean | null = null
+    win.addEventListener('click', (e) => { trusted = e.isTrusted && el.contains(e.target as Node) }, { capture: true, once: true })
+    // Not win.frameElement: Cypress hides it from the page.
+    const frame = [...window.parent.document.querySelectorAll('iframe')].find((f) => f.contentWindow === (win as Window))!
+    const frameBox = frame.getBoundingClientRect()
+    const scale = frameBox.width / frame.offsetWidth
+    const { x, y } = centre()
+    const mouse = (type: string, buttons: number) =>
+      Cypress.automation('remote:debugger:protocol', {
+        command: 'Input.dispatchMouseEvent',
+        params: { type, x: frameBox.left + x * scale, y: frameBox.top + y * scale, button: 'left', buttons, clickCount: 1 },
+      })
+    cy.wrap(mouse('mousePressed', 1).then(() => mouse('mouseReleased', 0)), { log: false })
+    cy.wrap(null, { log: false }).should(() => expect(trusted, 'a real click landed on it').to.eq(true))
+  })
+})
+
 // The calendar's view (Día, Semana laboral, Semana, Mes) through the toolbar's
 // view menu. It was a <select> until the toolbar went to two rows (6 Dec
 // 2026), and seventy-odd specs picked the day view with it.
@@ -238,6 +274,8 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Cypress {
     interface Chainable {
+      /** A click made by the browser itself, for what `.click()` cannot show (see the command). */
+      trustedClick(): Chainable<void>
       calendarView(view: 'day' | 'workweek' | 'week' | 'month', options?: Partial<Cypress.Timeoutable>): Chainable<void>
       login(email: string, password: string): Chainable<void>
       portalLogin(email: string, password: string, clinicCode: string): Chainable<void>

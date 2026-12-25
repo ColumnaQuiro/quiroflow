@@ -80,3 +80,8 @@ private_keys/
 !.impeccable/config.json
 !.impeccable/design.json
 i18n-todo.json
+
+# Playwright artifacts
+test-results
+playwright-report
+playwright-pilot-results

@@ -1,0 +1,154 @@
+name: Playwright pilot
+
+# Ten Cypress specs rewritten for Playwright (tests/playwright), both suites
+# timed on one runner against one server and one database. It decides whether
+# moving the rest is worth it; it blocks nothing (`ci` in e2e.yml does not
+# need it) and goes away with the decision.
+#
+# The setup steps are e2e.yml's; the reasons for each are written there.
+on:
+  pull_request:
+    paths:
+      - 'tests/playwright/**'
+      - 'playwright.config.ts'
+      - 'scripts/playwright-pilot.sh'
+      - '.github/workflows/playwright-pilot.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: playwright-pilot-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SUPABASE_CLI_VERSION: 2.116.0
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+
+      - name: Read the Cypress version
+        id: cypress-version
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/cypress'].version")" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Cypress binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ steps.cypress-version.outputs.version }}
+
+      - run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+
+      - run: npx cypress install
+
+      - name: Install Playwright's Chromium
+        run: time npx playwright install --with-deps --only-shell chromium
+
+      - run: npx nuxt prepare
+
+      - name: Build the app
+        run: npm run build
+        env:
+          NITRO_PRESET: node-server
+          E2E_BUILD: '1'
+
+      - name: Restore the Supabase CLI
+        id: supabase-cli
+        uses: actions/cache@v4
+        with:
+          path: ~/.supabase-cli
+          key: supabase-cli-${{ runner.os }}-${{ runner.arch }}-${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Download the Supabase CLI
+        if: steps.supabase-cli.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.supabase-cli
+          # --retry-all-errors is what makes this survive the 5xx that beat
+          # the action: plain --retry ignores HTTP errors entirely.
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 \
+            https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/supabase_linux_amd64.tar.gz \
+            | tar -xz -C ~/.supabase-cli supabase
+          chmod +x ~/.supabase-cli/supabase
+
+      - name: Put the Supabase CLI on PATH
+        run: |
+          echo "$HOME/.supabase-cli" >> "$GITHUB_PATH"
+          "$HOME/.supabase-cli/supabase" --version
+
+      - name: Start local Supabase (in the background)
+        run: |
+          cat > /tmp/supabase-start.sh <<'EOF'
+          for attempt in 1 2 3; do
+            echo "== supabase start, attempt $attempt of 3"
+            supabase start -x studio,edge-runtime,logflare,vector,mailpit,postgres-meta && exit 0
+            [ "$attempt" = 3 ] && exit 1
+            supabase stop --no-backup || true
+            sleep $((attempt * 20))
+          done
+          EOF
+          nohup bash /tmp/supabase-start.sh > /tmp/supabase-start.log 2>&1 &
+          echo $! > /tmp/supabase-start.pid
+
+      - name: Wait for Supabase and export its env vars
+        run: |
+          pid="$(cat /tmp/supabase-start.pid)"
+          # Not `wait`: that only works on children of the current shell, and
+          # each workflow step runs in its own. Poll the pid, then let
+          # `supabase status` be the actual health check -- the backgrounded
+          # start's exit code isn't reachable from here either.
+          # 480s rather than 300s: room for the start step's retries and
+          # their backoff on top of a normal ~90s start.
+          for _ in $(seq 1 480); do
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 1
+          done
+          cat /tmp/supabase-start.log
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "::error::supabase start still running after 480s"
+            exit 1
+          fi
+          if ! supabase status -o env > /tmp/supabase-status.env 2>&1; then
+            echo "::error::supabase start did not bring up a healthy stack"
+            cat /tmp/supabase-status.env
+            exit 1
+          fi
+          sed -n 's/^API_URL="\(.*\)"/NUXT_PUBLIC_SUPABASE_URL=\1/p;s/^ANON_KEY="\(.*\)"/NUXT_PUBLIC_SUPABASE_KEY=\1/p;s/^SERVICE_ROLE_KEY="\(.*\)"/NUXT_SUPABASE_SECRET_KEY=\1/p' \
+            /tmp/supabase-status.env >> "$GITHUB_ENV"
+
+      - name: Compare
+        run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "scripts/playwright-pilot.sh"
+        env:
+          CYPRESS_baseUrl: http://localhost:3000
+          PORT: 3000
+          NUXT_CRON_SECRET: e2e-cron-secret
+          CYPRESS_CRON_SECRET: e2e-cron-secret
+          QUIROFLOW_E2E_LOOPBACK: 1
+
+      - name: Upload the logs, traces and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-pilot
+          path: |
+            playwright-pilot-results
+            cypress/screenshots
+          if-no-files-found: ignore
+          retention-days: 7

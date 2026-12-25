@@ -116,6 +116,7 @@
     "@faker-js/faker": "^10.6.0",
     "@nuxt/devtools": "^4.3.0",
     "@nuxt/eslint-config": "^1.17.0",
+    "@playwright/test": "^1.66.1",
     "@types/node-forge": "1.3.14",
     "@types/papaparse": "^5.5.2",
     "@types/qrcode": "^1.5.6",

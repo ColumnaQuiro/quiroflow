@@ -1,25 +1,37 @@
 <script setup lang="ts">
-import type { LeadThread } from '~/composables/useGrowthLeadThread'
+import type { LeadThread, LeadThreadMessage } from '~/composables/useGrowthLeadThread'
 import { latestHandoverReason } from '~/utils/inboxAiState'
+import type { InboxOutgoingFile, QuotableMessage } from '~/utils/inboxMessageActions'
 import { notesBetween, type InboxNote } from '~/utils/inboxNotes'
 import { reactableMessage, reactionEmoji } from '~/utils/whatsappInbound'
 import type { ReceptionistQuiet } from '~/composables/useReceptionistQuiet'
 
+// A lead's conversation, drawn with the pieces a patient's is (InboxMessageRow,
+// InboxComposer, InboxWhoAnswers, InboxFileStage), so the two cannot drift
+// apart again. What is written and not sent, the draft waiting in the box and
+// the notes are the Inbox's, keyed lead:<id>, as a patient's are.
 const props = defineProps<{
   thread: LeadThread
+  conversation: string
   sending: boolean
   drafting: boolean
-  // Internal notes, as on a patient thread (the Inbox owns them, keyed
-  // lead:<id>). Converting the lead takes them to the patient's thread.
   notes: InboxNote[]
   team: { id: string; full_name: string }[]
   myId: string | null
+  myName: string | null
   noteSaving: boolean
   noteError?: string
-  /** The receptionist is off or at its monthly limit: said in the thread (InboxAiBanner). */
+  /** The receptionist is off or at its monthly limit. */
   quiet?: ReceptionistQuiet
+  hasReceptionist: boolean
+  draftState: 'placed' | 'offered' | null
+  /** Taken over by writing in it: after which message, and when. */
+  tookOver?: { after: string; at: string } | null
+  accountId: string
+  canPay: boolean
 }>()
 const noteMode = defineModel<boolean>('noteMode', { default: false })
+const text = defineModel<string>('text', { default: '' })
 const emit = defineEmits<{
   saveNote: [body: string, mentions: string[]]
   deleteNote: [id: string]
@@ -27,42 +39,60 @@ const emit = defineEmits<{
   takeOver: []
   handBack: []
   markHandled: []
-  send: [text: string]
-  sendMedia: [media: { base64: string; mimeType: string; filename: string; kind: 'image' | 'video' | 'audio' | 'document' }]
+  send: [quoted: QuotableMessage | null]
+  sendMedia: [media: InboxOutgoingFile, quoted: QuotableMessage | null]
+  retry: [messageId: string]
+  remove: [messageId: string]
   sendTemplate: []
   draftReply: []
-  approveDraft: [text: string]
+  useDraft: []
   discardDraft: []
   react: [messageId: string, emoji: string]
+  openImage: [url: string]
 }>()
 
 const t = useT()
-const draft = ref('')
-// The ··· menu's booking link goes in the reply box, as on a patient's
-// thread (InboxChatActions): never sent from there.
-defineExpose({ insert: (text: string) => { draft.value = draft.value.trim() ? `${draft.value.trimEnd()} ${text}` : text } })
+const { showToast } = useToast()
+const scroller = ref<HTMLElement | null>(null)
+useStayAtBottom(scroller)
+const composer = ref<{ focus: () => void } | null>(null)
+const stage = ref<{ take: (file: File) => void } | null>(null)
+defineExpose({ focus: () => composer.value?.focus() })
 
-// Why the receptionist handed this over, from the note it left in the thread.
-const handoverReason = computed(() => latestHandoverReason(props.notes))
-
-// Drafting only makes sense while a free-form reply is possible at all --
-// outside WhatsApp's 24h window the approve button could only ever fail.
-const canDraft = computed(
-  () => props.thread.receptionistEnabled && props.thread.canReplyFreeText && props.thread.aiState !== 'blocked',
-)
-
-// The composer opens only once a person has taken the thread off the AI --
-// two of them typing into the same conversation is the failure the banner
-// exists to prevent. 'needs_human' counts as open because the AI has already
-// stopped: there is nobody to take over from.
-const aiIsAnswering = computed(() => props.thread.aiState === 'handling')
+const firstName = computed(() => props.thread.name.split(' ')[0] ?? '')
 const channelBlocked = computed(() => props.thread.aiState === 'blocked')
-const canReply = computed(() => !aiIsAnswering.value && !channelBlocked.value)
+const canReply = computed(() => props.thread.canReplyFreeText && !channelBlocked.value)
+// Files and voice notes are WhatsApp only (see InboxComposer).
+const isWhatsApp = computed(() => !['instagram', 'messenger', 'webchat'].includes(props.thread.channel))
+const platformName = computed(() => (props.thread.channel === 'messenger' ? 'Messenger' : props.thread.channel === 'instagram' ? 'Instagram' : 'WhatsApp'))
+const canDraft = computed(() => props.thread.receptionistEnabled && canReply.value && !props.thread.draft)
 
-// Reacting on WhatsApp (ReactionPicker): inside the window, like a reply. One
-// open at a time.
-const canReact = computed(() => props.thread.channel === 'whatsapp' && props.thread.canReplyFreeText)
-const reactingId = ref<string | null>(null)
+// Who answers, in the header. Nothing to say where the channel is down, or in
+// a clinic whose receptionist has never touched this lead.
+const answering = computed(() => {
+  const state = props.thread.aiState
+  if (state === 'blocked' || (state === 'none' && !props.hasReceptionist)) return null
+  return { state, by: props.thread.takenOverBy }
+})
+const handover = computed(() => (props.thread.aiState === 'needs_human' ? latestHandoverReason(props.notes) ?? t('The receptionist handed this to a person', 'La recepcionista ha pasado esta conversación a una persona') : null))
+
+// Reactions and quotes are WhatsApp's own, inside the window, like a reply.
+const reactable = (m: LeadThreadMessage) =>
+  props.thread.channel === 'whatsapp' && canReply.value && !isDryRun(m.status) &&
+  reactableMessage({ channel: m.channel, status: m.status, body_preview: m.text, media_type: m.mediaType, created_at: m.at, pending: m.id.startsWith('pending:') })
+const FILE_WORDS: Record<string, [string, string]> = { image: ['Photo', 'Foto'], sticker: ['Sticker', 'Sticker'], video: ['Video', 'Vídeo'], audio: ['Voice note', 'Nota de voz'], document: ['Document', 'Documento'] }
+const { quoted, quote, quoteOf, goToQuoted, lit } = useInboxQuoting({
+  key: () => props.conversation,
+  scroller,
+  messages: () => props.thread.messages.map((m) => {
+    const file = FILE_WORDS[m.mediaType ?? '']
+    return {
+      id: m.id, wamid: m.wamid, replyTo: m.replyTo, theirs: m.from === 'lead',
+      author: m.from === 'lead' ? firstName.value : m.sentByAi ? t('Receptionist', 'Recepcionista') : t('The clinic', 'La clínica'),
+      text: m.text || (file ? t(file[0], file[1]) : m.templateName ?? ''),
+    }
+  }),
+})
 
 function time(at: string) {
   return new Date(at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
@@ -72,38 +102,11 @@ function time(at: string) {
  * A dry-run rule records what it WOULD have sent instead of sending it.
  *
  * That row is an outbound whatsapp_message like any other, so without this it
- * renders as a message the clinic sent -- same bubble, same side, only the
- * word 'would_send' to tell them apart, and that word was being printed raw.
- * A message nobody received, shown as one that was, is the worst thing this
- * screen could say: it is the screen someone reads to decide whether the
- * automation is working.
+ * renders as a message the clinic sent. A message nobody received, shown as
+ * one that was, is the worst thing this screen could say: it is the screen
+ * someone reads to decide whether the automation is working.
  */
 const isDryRun = (status: string) => status === 'would_send'
-
-// When the file itself could not be signed (missing from storage), still
-// say what kind of message it was.
-function mediaLabel(type: string) {
-  const labels: Record<string, [string, string]> = {
-    image: ['Photo', 'Foto'],
-    sticker: ['Sticker', 'Sticker'],
-    video: ['Video', 'Vídeo'],
-    audio: ['Voice note', 'Nota de voz'],
-    document: ['Document', 'Documento'],
-  }
-  const [en, es] = labels[type] ?? ['Attachment', 'Adjunto']
-  return t(en, es)
-}
-
-function statusLabel(status: string) {
-  if (status === 'would_send') return t('would have been sent', 'se habría enviado')
-  if (status === 'received') return t('received', 'recibido')
-  if (status === 'delivered') return t('delivered', 'entregado')
-  if (status === 'read') return t('read', 'leído')
-  if (status === 'pending') return t('sending', 'enviando')
-  if (status === 'sent') return t('sent', 'enviado')
-  if (status === 'failed') return t('failed', 'fallido')
-  return status
-}
 
 // Each note sits after the message it was written after, as on a patient thread.
 const notesBefore = (i: number) => notesBetween(props.notes, i === 0 ? null : props.thread.messages[i - 1]!.at, props.thread.messages[i]!.at)
@@ -113,20 +116,18 @@ watch(() => props.notes.length, (now, before) => {
 })
 
 function submit() {
-  if (!draft.value.trim() || props.sending) return
-  emit('send', draft.value)
-  draft.value = ''
+  if (!text.value.trim() || props.sending) return
+  emit('send', quoted.value)
+  quoted.value = null
 }
-
-// Files and voice notes are WhatsApp only (see InboxComposer).
-const { showToast } = useToast()
-const isWhatsApp = computed(() => !['instagram', 'messenger', 'webchat'].includes(props.thread.channel))
-const platformName = computed(() => (props.thread.channel === 'messenger' ? 'Messenger' : 'Instagram'))
+function sendFile(file: InboxOutgoingFile) {
+  emit('sendMedia', file, quoted.value)
+  quoted.value = null
+}
 
 // Opens at the newest message and stays there as messages arrive -- unless
 // somebody has scrolled up to read, who is left where they are. Their own
 // reply always brings them down to it.
-const scroller = ref<HTMLElement | null>(null)
 function nearBottom() {
   const el = scroller.value
   return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 80
@@ -152,185 +153,133 @@ watch(
   flex child's minimum height is its content -- so a long thread grew past
   the screen and pushed the composer out of sight instead of scrolling. -->
   <div class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface" data-test="lead-thread">
-    <div class="flex min-h-16 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-2.5 sm:pl-6 sm:pr-4">
+    <div class="relative flex min-h-16 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-2.5 sm:pl-6 sm:pr-4">
       <UiIconBtn icon="chevron-left" size="md" class="md:hidden" :label="t('Back to conversations', 'Volver a conversaciones')" @click="emit('back')" />
       <!-- min-w on a phone so the actions after it (convert, assign) wrap
       onto a second row, as on a patient thread, instead of squeezing the
       name to its first letter. -->
       <div class="min-w-[11rem] flex-1 md:min-w-0">
         <p class="truncate text-[15px] font-semibold text-ink-900 pii">{{ thread.name }}</p>
-        <p class="truncate text-[12.5px] text-ink-muted2">
-          {{ t('Lead', 'Contacto') }}<template v-if="thread.phone"> · <span class="pii">{{ thread.phone }}</span></template>
-          <template v-if="thread.source"> · {{ thread.source }}</template>
-        </p>
+        <div class="flex min-w-0 items-center text-[12.5px] text-ink-muted">
+          <p class="truncate" :class="answering && 'max-sm:hidden'">
+            {{ t('Lead', 'Contacto') }}<template v-if="thread.phone"> · <span class="pii">{{ thread.phone }}</span></template>
+            <template v-if="thread.source"> · {{ thread.source }}</template>
+          </p>
+          <InboxWhoAnswers v-if="answering" :key="conversation" :answering="answering" :my-name="myName" :draft="!!draftState" :quiet="quiet ?? null" @take-over="emit('takeOver')" @hand-back="emit('handBack')" />
+        </div>
       </div>
       <!-- The Inbox puts who it is assigned to here, as on a patient thread. -->
       <slot name="actions" />
     </div>
 
-    <InboxAiBanner
-      line
-      :state="thread.aiState"
-      kind="lead"
-      :taken-over-by="thread.takenOverBy"
-      :reason="handoverReason"
-      :quiet="quiet ?? null"
-      @take-over="emit('takeOver')"
-      @hand-back="emit('handBack')"
-      @mark-handled="emit('markHandled')"
-    />
+    <InboxFileStage ref="stage" :conversation="conversation" :name="firstName" :enabled="isWhatsApp && canReply && !noteMode" @send="sendFile" @error="(message) => showToast(message, 'error')">
+      <div ref="scroller" class="min-h-24 flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6" data-test="lead-messages">
+        <p v-if="!thread.messages.length" class="py-8 text-center text-[12px] text-ink-muted">
+          {{ t('No messages yet.', 'Aún no hay mensajes.') }}
+        </p>
 
-    <div ref="scroller" class="min-h-24 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6" data-test="lead-messages">
-      <p v-if="!thread.messages.length" class="py-8 text-center text-[12px] text-ink-faint">
-        {{ t('No messages yet.', 'Aún no hay mensajes.') }}
-      </p>
-
-      <template v-for="(message, i) in thread.messages" :key="message.id">
-      <InboxNoteBubble v-for="n in notesBefore(i)" :key="n.id" :note="n" :team="team" :mine="n.author_id === myId" @delete="emit('deleteNote', n.id)" />
-      <!-- A reaction stored as its own line (before reactions went on the
-      message, or to one QuiroFlow does not have): small, not a bubble. -->
-      <p v-if="reactionEmoji(message.text) && !message.mediaType" class="flex justify-center text-[12px] text-ink-muted" data-cy="lead-reaction-line">
-        {{ t(`Reacted with ${reactionEmoji(message.text)} · ${time(message.at)}`, `Ha reaccionado con ${reactionEmoji(message.text)} · ${time(message.at)}`) }}
-      </p>
-      <div
-        v-else
-        class="group flex flex-col gap-1"
-        :class="message.from === 'lead' ? 'items-start' : 'items-end'"
-      >
-        <p
-          class="relative max-w-[70%] whitespace-pre-wrap rounded-[14px] px-3 py-2 text-[13.5px] leading-[1.45] [overflow-wrap:anywhere]"
-          :class="isDryRun(message.status)
-            ? 'rounded-br-[4px] border border-dashed border-line-control bg-surface-subtle text-ink-muted'
-            : message.from === 'lead'
-              ? 'rounded-bl-[4px] bg-chip-bg text-ink-900'
-              : 'rounded-br-[4px] bg-ink-900 text-surface'"
-          :data-test="isDryRun(message.status) ? 'dry-run-message' : undefined"
-        >
-          <img v-if="message.mediaUrl && (message.mediaType === 'image' || message.mediaType === 'sticker')" :src="message.mediaUrl" alt="" class="mb-1 max-h-72 max-w-full rounded-ctl object-contain" data-test="lead-media" />
-          <video v-else-if="message.mediaUrl && message.mediaType === 'video'" :src="message.mediaUrl" controls class="mb-1 max-w-full rounded-ctl" data-test="lead-media" />
-          <audio v-else-if="message.mediaUrl && message.mediaType === 'audio'" :src="message.mediaUrl" controls class="mb-1 max-w-full" data-test="lead-media" />
-          <a v-else-if="message.mediaUrl" :href="message.mediaUrl" target="_blank" rel="noopener" class="mb-1 block font-normal underline" :class="message.from === 'lead' ? 'text-ink-900' : 'text-surface decoration-surface/60'" data-test="lead-media">{{ message.mediaFilename || t('Open the file', 'Abrir el archivo') }}</a>
-          <span v-else-if="message.mediaType" class="block italic opacity-70">{{ mediaLabel(message.mediaType) }}</span>
-          <!-- A template's text is not stored, only its name: say what was
-          sent instead of drawing an empty bubble. -->
-          <span v-if="!message.text && message.templateName" class="italic opacity-80" data-test="lead-template-message">{{ t('Template', 'Plantilla') }} «{{ message.templateName }}»</span>
-          <template v-else>{{ message.text }}</template>
-          <InboxReactionBadge :contact="message.reaction" :clinic="message.clinicReaction" :side="message.from === 'lead' ? 'left' : 'right'" />
-          <InboxReactionPicker
-            v-if="canReact && !isDryRun(message.status) && reactableMessage({ channel: message.channel, status: message.status, body_preview: message.text, media_type: message.mediaType, created_at: message.at, pending: message.id.startsWith('pending:') })"
-            :open="reactingId === message.id"
-            :current="message.clinicReaction"
+        <template v-for="(message, i) in thread.messages" :key="message.id">
+          <InboxTookOverLine v-if="i > 0 && tookOver && thread.messages[i - 1]!.id === tookOver.after" :at="tookOver.at" />
+          <InboxNoteBubble v-for="n in notesBefore(i)" :key="n.id" :note="n" :team="team" :mine="n.author_id === myId" @delete="emit('deleteNote', n.id)" />
+          <!-- A reaction stored as its own line (before reactions went on the
+          message, or to one QuiroFlow does not have): small, not a bubble. -->
+          <p v-if="reactionEmoji(message.text) && !message.mediaType" class="flex justify-center text-[12px] text-ink-muted" data-cy="lead-reaction-line">
+            {{ t(`Reacted with ${reactionEmoji(message.text)} · ${time(message.at)}`, `Ha reaccionado con ${reactionEmoji(message.text)} · ${time(message.at)}`) }}
+          </p>
+          <InboxMessageRow
+            v-else
+            :id="message.id"
             :side="message.from === 'lead' ? 'left' : 'right'"
-            @update:open="reactingId = $event ? message.id : reactingId === message.id ? null : reactingId"
-            @pick="emit('react', message.id, $event)"
-          />
-        </p>
-        <span v-if="message.reaction || message.clinicReaction" class="h-2.5" aria-hidden="true" />
-        <!-- Status comes off the row Meta acknowledged, so "delivered" here
-        means delivered. A reply the AI receptionist sent on its own says so
-        -- for the team; the lead got the message alone. -->
-        <span class="flex items-center gap-1 text-[11px]" :class="isDryRun(message.status) ? 'text-warning-text' : message.status === 'failed' ? 'text-warning-text' : 'text-ink-faint'">
-          <span v-if="message.sentByAi" class="font-medium uppercase tracking-[.04em] text-ink-700" data-test="lead-message-ai">{{ t('AI receptionist', 'Recepcionista IA') }} ·</span>
-          <template v-if="isDryRun(message.status)">
-            {{ t('Test run · not sent', 'Prueba · no enviado') }} ·
-          </template>
-          {{ time(message.at) }}<template v-if="message.templateName && message.text"> · {{ message.templateName }}</template>
-          <!-- Ours: the ticks a patient thread shows, clock to blue double
-          check, named for a screen reader. Theirs need none. A test run keeps
-          its words, because no tick is true of a message nobody was sent. -->
-          <template v-if="message.from === 'clinic' && !isDryRun(message.status)">
-            <template v-if="message.status === 'failed'"> · {{ statusLabel(message.status) }}</template>
-            <InboxMessageStatus :status="message.status" light :title="statusLabel(message.status)" :aria-label="statusLabel(message.status)" data-test="lead-message-status" />
-          </template>
-          <template v-else-if="isDryRun(message.status)"> · {{ statusLabel(message.status) }}</template>
-        </span>
+            :tone="isDryRun(message.status) ? 'test' : undefined"
+            :words="message.text"
+            :quote="quoteOf(message.replyTo)"
+            :current="message.clinicReaction"
+            :can-react="reactable(message)"
+            :can-reply="reactable(message) && !!message.wamid"
+            :failed="message.status === 'failed'"
+            :retryable="message.status === 'failed' && !!message.retryable"
+            :lit="lit === message.id"
+            :close="i > 0 && thread.messages[i - 1]!.from === message.from && !notesBefore(i).length"
+            :reacted="!!(message.reaction || message.clinicReaction)"
+            :data-test="isDryRun(message.status) ? 'dry-run-message' : undefined"
+            @react="emit('react', message.id, $event)"
+            @reply="noteMode = false; quote(message.id)"
+            @note="noteMode = true"
+            @retry="emit('retry', message.id)"
+            @remove="emit('remove', message.id)"
+            @jump="goToQuoted(message.replyTo)"
+          >
+            <!-- The receptionist answered on its own: said, for the team. -->
+            <template v-if="message.sentByAi" #by>
+              <p class="mb-0.5 text-[11.5px] opacity-75" data-test="lead-message-ai">{{ t('Receptionist', 'Recepcionista') }}</p>
+            </template>
+            <InboxMessageBody
+              :side="message.from === 'lead' ? 'left' : 'right'"
+              :media-type="message.mediaType"
+              :media-url="message.mediaUrl"
+              :filename="message.mediaFilename"
+              :uploading="message.status === 'pending'"
+              :words="message.text || (message.templateName ? `${t('Template', 'Plantilla')} «${message.templateName}»` : '')"
+              :template="!message.text && !!message.templateName"
+              :time="message.templateName && message.text ? `${time(message.at)} · ${message.templateName}` : time(message.at)"
+              :status="message.from === 'clinic' ? message.status : null"
+              :test-run="isDryRun(message.status)"
+              media-test="lead-media"
+              @open-image="emit('openImage', $event)"
+            />
+            <InboxReactionBadge :contact="message.reaction" :clinic="message.clinicReaction" :side="message.from === 'lead' ? 'left' : 'right'" />
+          </InboxMessageRow>
+        </template>
+        <InboxNoteBubble v-for="n in notesAfterLast" :key="n.id" :note="n" :team="team" :mine="n.author_id === myId" @delete="emit('deleteNote', n.id)" />
       </div>
-      </template>
-      <InboxNoteBubble v-for="n in notesAfterLast" :key="n.id" :note="n" :team="team" :mine="n.author_id === myId" @delete="emit('deleteNote', n.id)" />
-    </div>
 
-    <!-- A note can be left whatever state the reply box is in -- the AI
-    answering, the window shut -- since it is never sent to anybody. -->
-    <div v-if="thread.messages.length && !noteMode" class="flex shrink-0 px-3 pb-2 sm:px-6">
-      <UiBtn variant="ghost" size="sm" :title="t('Only the team sees it', 'Solo la ve el equipo')" data-cy="lead-note-open" @click="noteMode = true">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z" /></svg>
-        {{ t('Internal note', 'Nota interna') }}
-      </UiBtn>
-    </div>
-    <div v-if="noteMode" class="shrink-0 border-t border-line bg-surface p-3">
-      <InboxNoteComposer :team="team" :my-id="myId" :saving="noteSaving" :error="noteError" @save="(body, mentions) => emit('saveNote', body, mentions)" @cancel="noteMode = false" />
-    </div>
-
-    <!-- The receptionist's draft, waiting on a person: the same card a
-    patient's draft waits in (InboxAiDraftCard). The model writes, a human
-    decides, and nothing reaches anyone unread. It is the one part of the
-    bottom that gives way when the window is short: it scrolls rather than
-    pushing the message box off the screen, and the messages keep min-h-24. -->
-    <div v-if="thread.draft && !noteMode" class="min-h-0 overflow-y-auto border-t border-brand-tintBorder bg-brand-tint p-3" data-test="lead-draft">
-      <InboxAiDraftCard :draft="thread.draft" :at="thread.draftAt" :sending="sending" @approve="(text) => emit('approveDraft', text)" @discard="emit('discardDraft')" />
-    </div>
-
-    <template v-if="noteMode" />
-    <div v-else-if="aiIsAnswering" class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-surface p-3">
-      <span class="text-[12px] text-ink-muted">
-        {{ t('The AI is answering this conversation. Take over to write the reply yourself.', 'La IA está respondiendo esta conversación. Toma el control para escribir tú la respuesta.') }}
-      </span>
-      <div class="flex items-center gap-2">
-        <UiBtn
-          v-if="canDraft && !thread.draft"
-          variant="secondary"
-          size="sm"
-          :disabled="drafting"
-          data-test="draft-lead-reply"
-          @click="emit('draftReply')"
+      <!-- Open while the AI answers too: writing is what takes it over. -->
+      <div class="shrink-0 bg-surface px-3 pb-4 pt-1 sm:px-6" :data-test="canReply || noteMode ? 'lead-composer' : undefined">
+        <InboxComposer
+          ref="composer"
+          v-model="text"
+          :conversation="conversation"
+          :sending="sending"
+          :can-write="canReply"
+          :media="isWhatsApp"
+          :channel="thread.channel"
+          :account-id="accountId"
+          :patient-id="thread.patientId"
+          :can-pay="canPay"
+          :can-draft="canDraft"
+          :drafting="drafting"
+          :quote="quoted"
+          :draft-state="draftState"
+          :draft-text="thread.draft"
+          :handover="handover"
+          :note-mode="noteMode"
+          :team="team"
+          :my-id="myId"
+          :note-saving="noteSaving"
+          :note-error="noteError"
+          @send="submit"
+          @file="(file) => stage?.take(file)"
+          @voice="sendFile"
+          @error="(message) => showToast(message, 'error')"
+          @draft="emit('draftReply')"
+          @use-draft="emit('useDraft')"
+          @discard-draft="emit('discardDraft')"
+          @unquote="quoted = null"
+          @handled="emit('markHandled')"
+          @save-note="(body, mentions) => emit('saveNote', body, mentions)"
+          @cancel-note="noteMode = false"
         >
-          {{ drafting ? t('Drafting…', 'Redactando…') : t('Draft a reply', 'Redactar respuesta') }}
-        </UiBtn>
-        <UiBtn variant="secondary" size="sm" @click="emit('takeOver')">{{ t('Take over', 'Tomar el control') }}</UiBtn>
+          <template #closed>
+            <p v-if="channelBlocked" class="text-[12.5px] text-ink-900" data-test="lead-blocked">
+              {{ t('Nothing can be sent until the number is reconnected.', 'No se puede enviar nada hasta reconectar el número.') }}
+              <UiBtn variant="link" tone="ink" inline to="/settings/integrations">{{ t('Reconnect number', 'Reconectar número') }}</UiBtn>
+            </p>
+            <!-- Instagram has no templates, and a lead with no number has
+            nowhere for one to go. -->
+            <InboxReplyClosed v-else :name="thread.name" :channel="thread.channel" :channel-label="platformName" :template="isWhatsApp && !!thread.phone" button-test="lead-send-template" data-test="window-closed" @template="emit('sendTemplate')" />
+          </template>
+        </InboxComposer>
       </div>
-    </div>
-
-    <div v-else-if="channelBlocked" class="shrink-0 border-t border-line bg-surface p-3">
-      <span class="text-[12px] text-danger-text">
-        {{ t('Nothing can be sent until the number is reconnected.', 'No se puede enviar nada hasta reconectar el número.') }}
-      </span>
-    </div>
-
-    <!-- WhatsApp refuses free text more than 24h after the last inbound
-    message. Said here rather than discovered on send, because the alternative
-    is someone writing a careful reply and losing it to a 400. -->
-    <div v-else-if="!thread.canReplyFreeText" class="shrink-0 bg-surface px-3 pb-4 pt-1 sm:px-6" data-test="window-closed">
-      <div class="flex items-center justify-between gap-3">
-        <p class="flex items-start gap-2 text-[12.5px] leading-snug text-ink-500">
-          <svg width="15" height="15" viewBox="0 0 16 16" class="mt-px shrink-0 text-ink-900" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-          <template v-if="isWhatsApp">{{ t(`${thread.name} hasn't written in the last 24 hours, so WhatsApp only accepts an approved template.`, `${thread.name} no ha escrito en las últimas 24 horas, así que WhatsApp solo admite una plantilla aprobada.`) }}</template>
-          <template v-else>{{ t(`${thread.name} hasn't written in the last 24 hours. ${platformName} doesn't allow a reply until they write again.`, `${thread.name} no ha escrito en las últimas 24 horas. ${platformName} no permite responder hasta que vuelva a escribir.`) }}</template>
-        </p>
-        <!-- Instagram has no templates, and a lead with no number has nowhere
-        for one to go. -->
-        <UiBtn v-if="isWhatsApp && thread.phone" variant="primary" size="sm" data-test="lead-send-template" @click="emit('sendTemplate')">
-          {{ t('Send template', 'Enviar plantilla') }}
-        </UiBtn>
-      </div>
-    </div>
-
-    <!-- The patient thread's own message bar (InboxComposer), so the two
-    cannot drift apart again. "Draft a reply" is in its + menu: useful even
-    with a person holding the thread, as a starting point beats a blank box
-    and they still edit and send it themselves. -->
-    <div v-else-if="canReply" class="shrink-0 border-t border-line bg-surface p-3" data-test="lead-composer">
-      <InboxComposer
-        v-model="draft"
-        :sending="sending"
-        :media="isWhatsApp"
-        :channel="thread.channel"
-        :draftable="canDraft && !thread.draft"
-        :drafting="drafting"
-        @send="submit"
-        @media="(media) => emit('sendMedia', media)"
-        @error="(message) => showToast(message, 'error')"
-        @draft="emit('draftReply')"
-      />
-    </div>
+    </InboxFileStage>
   </div>
 </template>

@@ -6,6 +6,9 @@ import type { Ref } from 'vue'
 //
 // It never writes over what somebody has already typed. Then the draft is
 // only offered, and putting it in the box is a tap of theirs.
+//
+// The web Inbox's and the staff app's alike (which auto-imports this
+// directory too).
 export function useInboxDraftBox(opts: {
   key: () => string | null
   /** The open conversation's draft; null for none, undefined while not known yet. */
@@ -70,5 +73,7 @@ export function useInboxDraftBox(opts: {
     const { [key]: _gone, ...rest } = sending.value
     sending.value = rest
   }
-  return { state, use, sent, askedAgain }
+  /** The text waiting there is the draft as it came: nobody has written anything. */
+  const isDraft = (key: string, text: string) => placed.value[key] === text
+  return { state, use, sent, askedAgain, isDraft }
 }

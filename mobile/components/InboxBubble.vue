@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { InboxQuote, InboxThreadMessage } from '~/utils/inboxThread'
+import type { InboxQuote } from '../../utils/inboxMessageActions'
+import type { InboxThreadMessage } from '~/utils/inboxThread'
 
 // One message of the open conversation, as WhatsApp draws it: ours on a light
 // tint at the right, theirs white at the left, the hour and the ticks after

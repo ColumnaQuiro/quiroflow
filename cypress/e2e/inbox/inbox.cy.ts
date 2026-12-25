@@ -17,7 +17,7 @@ describe('WhatsApp Inbox', () => {
 
         // No free-text composer for a conversation with no inbound history yet --
         // WhatsApp only allows template sends until the patient has messaged in.
-        cy.get('textarea[placeholder="Type a message…"]').should('not.exist')
+        cy.get('[data-cy=composer-text]').should('not.exist')
       })
     })
   })
@@ -58,7 +58,7 @@ describe('WhatsApp Inbox', () => {
 
           // Recent inbound message keeps the free-text composer open (within
           // WhatsApp's 24h customer-service window), unlike a brand-new conversation.
-          cy.get('textarea[placeholder="Type a message…"]').should('be.visible')
+          cy.get('[data-cy=composer-text]').should('be.visible')
           cy.contains('button', 'Send template').should('not.exist')
         })
       })

@@ -81,7 +81,6 @@ async function disconnect() {
   }
 }
 
-const inputClass = `${UI_CONTROL_CLASS} w-full`
 const field = 'flex flex-col gap-1.5 border-t border-line-row py-3.5'
 </script>
 
@@ -115,14 +114,14 @@ const field = 'flex flex-col gap-1.5 border-t border-line-row py-3.5'
             {{ t('Dataset (pixel) ID', 'ID del conjunto de datos (píxel)') }}
             <UiInfoTip :text="t('Events Manager › Data sources: the number under its name.', 'Administrador de eventos › Orígenes de datos: el número bajo su nombre.')" />
           </span>
-          <input id="capi-dataset" v-model="datasetId" type="text" inputmode="numeric" name="capi-dataset" autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="1234567890123456" data-test="meta-capi-dataset" :class="[inputClass, 'tabular-nums']" />
+          <UiInput id="capi-dataset" v-model="datasetId" type="text" inputmode="numeric" name="capi-dataset" autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="1234567890123456" data-test="meta-capi-dataset" class="w-full tabular-nums" />
         </label>
         <label :class="[field, 'border-b']">
           <span class="flex items-center gap-1 text-[14.5px] text-ink-900">
             {{ t('Access token', 'Token de acceso') }}
             <UiInfoTip :text="t('In the dataset: Settings › Conversions API › Generate access token.', 'En el conjunto de datos: Configuración › API de conversiones › Generar token de acceso.')" />
           </span>
-          <input id="capi-token" v-model="token" type="password" name="capi-token" autocomplete="new-password" data-1p-ignore data-lpignore="true" :placeholder="status?.hasToken ? '••••••••••••••••••••' : 'EAA…'" data-test="meta-capi-token" :class="inputClass" />
+          <UiInput id="capi-token" v-model="token" type="password" name="capi-token" autocomplete="new-password" data-1p-ignore data-lpignore="true" :placeholder="status?.hasToken ? '••••••••••••••••••••' : 'EAA…'" data-test="meta-capi-token" class="w-full" />
         </label>
         <div class="flex items-center justify-between gap-3 pt-5">
           <UiBtn v-if="status?.datasetId" variant="ghost" data-cy="meta-capi-disconnect" @click="confirmingDisconnect = true">{{ t('Disconnect', 'Desconectar') }}</UiBtn>

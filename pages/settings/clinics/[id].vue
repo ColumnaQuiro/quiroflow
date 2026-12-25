@@ -335,7 +335,6 @@ function openTab(id: string) {
 }
 
 const SLOTS = [10, 15, 20, 30, 60]
-const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11'
 const field = 'flex flex-col gap-1.5 text-[14px] text-ink-900'
 const fieldLabel = 'inline-flex items-center gap-1'
 const errorText = 'text-[13px] text-danger-text'
@@ -398,30 +397,30 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
               <div class="grid grid-cols-1 gap-x-6 gap-y-5 border-t border-line-row pt-4 sm:grid-cols-2">
                 <label :class="field">
                   <span :class="fieldLabel">{{ t('Name', 'Nombre') }}<UiInfoTip :text="t('Your team sees it in the clinic switcher, and patients in online booking.', 'Lo ve tu equipo en el selector de clínica y los pacientes en la reserva online.')" /></span>
-                  <input v-model="form.name" data-cy="clinic-name" type="text" :class="[inputClass, nameMissing ? 'border-danger-text' : 'border-line-control']" @change="saveText('name')" />
+                  <UiInput v-model="form.name" data-cy="clinic-name" type="text" :invalid="!!nameMissing" class="w-full" @change="saveText('name')" />
                   <span v-if="nameMissing" :class="errorText">{{ t('A location needs a name.', 'La sede necesita un nombre.') }}</span>
                 </label>
                 <label :class="field">
                   <span :class="fieldLabel">{{ t('Address', 'Dirección') }}<UiInfoTip :text="t('Printed on your facturas and receipts, and shown in online booking.', 'Aparece en tus facturas y recibos, y en la reserva online.')" /></span>
-                  <input v-model="form.address" data-cy="clinic-address" type="text" autocomplete="street-address" :class="[inputClass, 'border-line-control']" @change="saveText('address')" />
+                  <UiInput v-model="form.address" data-cy="clinic-address" type="text" autocomplete="street-address" class="w-full" @change="saveText('address')" />
                 </label>
                 <label :class="field">
                   <span :class="fieldLabel">{{ t('Phone', 'Teléfono') }}<UiInfoTip :text="t('Shown to patients once they have booked online and at the foot of confirmation and reminder emails; templates can use it as “Clinic phone”. Empty shows nothing.', 'Se muestra al paciente cuando reserva online y al pie de los emails de confirmación y recordatorio; las plantillas pueden usarlo como «Teléfono de la clínica». Vacío no muestra nada.')" /></span>
-                  <input v-model="form.phone" data-cy="clinic-phone" type="tel" autocomplete="tel" :class="[inputClass, phoneBad ? 'border-danger-text' : 'border-line-control']" @change="saveText('phone')" />
+                  <UiInput v-model="form.phone" data-cy="clinic-phone" type="tel" autocomplete="tel" :invalid="!!phoneBad" class="w-full" @change="saveText('phone')" />
                   <span v-if="phoneBad" :class="errorText">{{ t('That does not look like a phone number.', 'Eso no parece un número de teléfono.') }}</span>
                 </label>
                 <label :class="field">
                   <span :class="fieldLabel">{{ t('Email', 'Correo') }}</span>
-                  <input v-model="form.email" data-cy="clinic-email" type="email" autocomplete="email" :class="[inputClass, emailBad ? 'border-danger-text' : 'border-line-control']" @change="saveText('email')" />
+                  <UiInput v-model="form.email" data-cy="clinic-email" type="email" autocomplete="email" :invalid="!!emailBad" class="w-full" @change="saveText('email')" />
                   <span v-if="emailBad" :class="errorText">{{ t('That does not look like an email address.', 'Eso no parece un email.') }}</span>
                 </label>
                 <label :class="field">
                   <span :class="fieldLabel">{{ t('Country', 'País') }}<UiInfoTip :text="t('Where this location is. The dial code a number gets when it has none is set in Settings → Messages.', 'Dónde está esta sede. El prefijo que recibe un número sin él se elige en Ajustes → Mensajes.')" /></span>
-                  <select :value="form.country" data-cy="clinic-country" :class="[inputClass, 'border-line-control']" @change="saveChoice('country', ($event.target as HTMLSelectElement).value)">
+                  <UiSelect :model-value="form.country" data-cy="clinic-country" class="w-full" @update:model-value="saveChoice('country', String($event))">
                     <!-- A stored code this list does not know still shows, rather than reading as blank. -->
                     <option v-if="!countryByCode(form.country).dial" :value="form.country">{{ form.country }}</option>
                     <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.name }}</option>
-                  </select>
+                  </UiSelect>
                 </label>
               </div>
             </section>

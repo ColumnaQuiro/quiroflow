@@ -160,7 +160,6 @@ const maintenanceInfo = computed(() =>
   ),
 )
 
-const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14.5px]'
 const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
 const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-surface px-3 text-[13px] text-ink-700'
@@ -241,20 +240,20 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
                 {{ t('Maintenance plan', 'Plan de mantenimiento') }}
                 <UiHelpIcon :text="maintenanceInfo" />
               </label>
-              <select id="maintenance-template" v-model="maintenanceTemplateId" :class="[input, 'w-[300px]']" data-cy="maintenance-template" @change="setMaintenance(maintenanceTemplateId)">
+              <UiSelect id="maintenance-template" v-model="maintenanceTemplateId" class="min-w-0 w-[300px]" data-cy="maintenance-template" @change="setMaintenance(maintenanceTemplateId)">
                 <option value="">{{ t('None', 'Ninguno') }}</option>
                 <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.name }} · {{ carePlanCadenceLabel(tpl, t) }}</option>
-              </select>
+              </UiSelect>
             </div>
             <div :class="fieldRow">
               <label for="maintenance-membership" :class="fieldLabel">
                 {{ t('Offer the membership', 'Ofrecer la membresía') }}
                 <UiHelpIcon :text="t('Offered with the maintenance plan when a plan ends. If the patient accepts, they are signed up to it.', 'Se ofrece junto al plan de mantenimiento al terminar un plan. Si el paciente la acepta, se le da de alta en ella.')" />
               </label>
-              <select id="maintenance-membership" v-model="membershipId" :class="[input, 'w-[300px]']" data-cy="maintenance-membership" @change="saveMembership">
+              <UiSelect id="maintenance-membership" v-model="membershipId" class="min-w-0 w-[300px]" data-cy="maintenance-membership" @change="saveMembership">
                 <option value="">{{ t('None', 'Ninguna') }}</option>
                 <option v-for="m in memberships" :key="m.id" :value="m.id">{{ m.name }} · {{ formatMoney(m.price_cents) }}{{ periodLabel(m) }}</option>
-              </select>
+              </UiSelect>
             </div>
             <div :class="fieldRow">
               <label for="maintenance-recall" :class="fieldLabel">
@@ -263,7 +262,7 @@ const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-su
               </label>
               <span class="flex items-center gap-2 text-[14px] text-ink-900">
                 {{ t('After', 'A los') }}
-                <input id="maintenance-recall" v-model.number="recallMonths" type="number" min="1" max="24" :class="[input, 'w-16 px-2 text-center tabular-nums']" data-cy="maintenance-recall-months" @change="saveMonths" />
+                <UiInput id="maintenance-recall" v-model.number="recallMonths" type="number" min="1" max="24" class="min-w-0 w-16 text-center tabular-nums" data-cy="maintenance-recall-months" @change="saveMonths" />
                 {{ recallMonths === 1 ? t('month', 'mes') : t('months', 'meses') }}
               </span>
             </div>

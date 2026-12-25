@@ -786,7 +786,6 @@ const automationNames = computed(() => (usage.value?.automations ?? []).map((n) 
 // The English and French, folded under one line until someone wants to see them.
 const translationsOpen = ref(false)
 
-const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 // One setting per row: what it is on the left, the control on the right.
 const row = 'flex items-center gap-6 border-t border-line-row py-3.5'
 const labelCol = 'flex min-w-0 flex-1 flex-col gap-0.5 text-[14.5px] text-ink-900'
@@ -890,7 +889,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <span v-else-if="problems.name === 'name_taken'" :class="errorText" data-cy="type-error-name">{{ t('Another type already has this name.', 'Otro tipo ya tiene este nombre.') }}</span>
                 <span v-else :class="hint">{{ t('Patients see it when they book and in their reminders.', 'Lo ven los pacientes al reservar y en sus recordatorios.') }}</span>
               </span>
-              <input v-model="form.name" data-cy="type-name" type="text" :class="[inputClass, 'w-[320px]', tried && problems.name ? 'border-danger-text' : 'border-line-control']" />
+              <UiInput v-model="form.name" data-cy="type-name" type="text" :invalid="!!(tried && problems.name)" class="w-[320px]" />
             </label>
             <label :class="row">
               <span :class="labelCol">
@@ -898,7 +897,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <span :class="problems.duration ? errorText : hint" :data-cy="problems.duration ? 'type-error-duration' : undefined">{{ t(`Between ${DURATION_MIN} and ${DURATION_MAX}.`, `Entre ${DURATION_MIN} y ${DURATION_MAX}.`) }}</span>
               </span>
               <span class="flex items-center gap-2">
-                <input v-model="form.duration" data-cy="type-duration" type="number" :min="DURATION_MIN" :max="DURATION_MAX" step="5" inputmode="numeric" :class="[inputClass, 'w-[100px] text-right', problems.duration ? 'border-danger-text' : 'border-line-control']" />
+                <UiInput v-model="form.duration" data-cy="type-duration" type="number" :min="DURATION_MIN" :max="DURATION_MAX" step="5" inputmode="numeric" :invalid="!!problems.duration" class="w-[100px] text-right" />
                 <span class="w-6 text-[14px] text-ink-500">min</span>
               </span>
             </label>
@@ -909,7 +908,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <span v-else :class="hint">{{ t('What is charged when the appointment is closed. 0 if it is not charged.', 'Lo que se cobra al cerrar la cita. 0 si no se cobra.') }}</span>
               </span>
               <span class="flex items-center gap-2">
-                <input v-model="form.price" data-cy="type-price" type="text" inputmode="decimal" :class="[inputClass, 'w-[100px] text-right', problems.price ? 'border-danger-text' : 'border-line-control']" />
+                <UiInput v-model="form.price" data-cy="type-price" type="text" inputmode="decimal" :invalid="!!problems.price" class="w-[100px] text-right" />
                 <span class="w-6 text-[14px] text-ink-500">{{ currencySymbol() }}</span>
               </span>
             </label>
@@ -918,7 +917,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 {{ t('Concept on the factura', 'Concepto en la factura') }}
                 <span :class="hint">{{ t('What the factura line says. Empty: the name. Changes apply to new facturas only.', 'Lo que pone la línea de la factura. Vacío: el nombre. Los cambios valen para las facturas nuevas.') }}</span>
               </span>
-              <input v-model="form.invoiceConcept" data-cy="type-invoice-concept" type="text" maxlength="300" :placeholder="form.name" :class="[inputClass, 'w-[320px] border-line-control']" />
+              <UiInput v-model="form.invoiceConcept" data-cy="type-invoice-concept" type="text" maxlength="300" :placeholder="form.name" class="w-[320px]" />
             </label>
             <div :class="[row, '!items-start']">
               <span :class="labelCol">
@@ -936,19 +935,19 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 {{ t('Which visit it is', 'Qué visita es') }}
                 <span :class="hint">{{ t('How Statistics, the AI receptionist and automations know which is the first visit, the report or an adjustment.', 'Así saben Estadísticas, la recepcionista IA y las automatizaciones cuál es la primera visita, el informe o un ajuste.') }}</span>
               </span>
-              <select v-model="form.stage" data-cy="type-stage" :class="[inputClass, 'w-[220px] border-line-control']">
+              <UiSelect v-model="form.stage" data-cy="type-stage" class="w-[220px]">
                 <option v-for="s in STAGES" :key="s.value" :value="s.value">{{ s.label }}</option>
-              </select>
+              </UiSelect>
             </label>
             <label :class="row">
               <span :class="labelCol">
                 {{ t('Where it happens', 'Dónde se hace') }}
                 <span :class="hint">{{ t('Online: the patient gets a link and joins the video call from their phone or computer.', 'Online: el paciente recibe un enlace y entra a la videollamada desde el móvil o el ordenador.') }}</span>
               </span>
-              <select v-model="form.visitMode" data-cy="type-visit-mode" :class="[inputClass, 'w-[220px] border-line-control']">
+              <UiSelect v-model="form.visitMode" data-cy="type-visit-mode" class="w-[220px]">
                 <option value="in_clinic">{{ t('At the clinic', 'En la clínica') }}</option>
                 <option value="online">{{ t('Online (video call)', 'Online (videoconsulta)') }}</option>
-              </select>
+              </UiSelect>
             </label>
             <label v-if="form.visitMode === 'online'" :class="row">
               <span :class="labelCol">
@@ -956,7 +955,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <span :class="hint">{{ t('Before the time of the visit. The patient enters the call only when you start it.', 'Antes de la hora de la cita. El paciente entra a la llamada solo cuando tú la empiezas.') }}</span>
               </span>
               <span class="flex items-center gap-2">
-                <input v-model="form.videoOpens" data-cy="type-video-opens" type="number" min="0" max="60" step="5" inputmode="numeric" :class="[inputClass, 'w-[100px] text-right border-line-control']" />
+                <UiInput v-model="form.videoOpens" data-cy="type-video-opens" type="number" min="0" max="60" step="5" inputmode="numeric" class="w-[100px] text-right" />
                 <span class="text-[14px] text-ink-500">{{ t('min before', 'min antes') }}</span>
               </span>
             </label>
@@ -967,7 +966,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <span v-else-if="isOnDuty" :class="hint" data-cy="type-per-slot-duty">{{ t(`For each practitioner on duty. With 2 on duty, ${typePlaces * 2} fit.`, `Por cada profesional de turno. Con 2 de turno caben ${typePlaces * 2}.`) }}</span>
                 <span v-else :class="hint">{{ t('With the same practitioner and at the same time. Empty: one.', 'Con el mismo profesional y a la misma hora. Vacío: uno.') }}</span>
               </span>
-              <input v-model="form.perSlot" data-cy="type-per-slot" type="number" min="1" max="50" inputmode="numeric" placeholder="1" :class="[inputClass, 'w-[100px] text-right', perSlotProblem ? 'border-danger-text' : 'border-line-control']" />
+              <UiInput v-model="form.perSlot" data-cy="type-per-slot" type="number" min="1" max="50" inputmode="numeric" placeholder="1" :invalid="!!perSlotProblem" class="w-[100px] text-right" />
             </label>
             <label v-if="String(form.places).trim() === ''" :class="row">
               <span :class="labelCol">
@@ -975,7 +974,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <span v-if="unitsProblem" :class="errorText" data-cy="type-error-units">{{ t('Between 1 and 25.', 'Entre 1 y 25.') }}</span>
                 <span v-else :class="hint">{{ t('Only with practitioners who have a capacity (“Visits at once, in total”, on their page). Empty: one.', 'Solo con profesionales que tienen cupo («Citas a la vez, en total», en su ficha). Vacío: uno.') }}</span>
               </span>
-              <input v-model="form.units" data-cy="type-capacity-units" type="number" min="1" max="25" inputmode="numeric" placeholder="1" :class="[inputClass, 'w-[100px] text-right', unitsProblem ? 'border-danger-text' : 'border-line-control']" />
+              <UiInput v-model="form.units" data-cy="type-capacity-units" type="number" min="1" max="25" inputmode="numeric" placeholder="1" :invalid="!!unitsProblem" class="w-[100px] text-right" />
             </label>
             <label v-if="Number(form.perSlot || 1) <= 1" :class="row">
               <span :class="labelCol">
@@ -984,7 +983,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <span v-else :class="hint">{{ t('With places, like an information talk: several patients in the same appointment. Empty: individual.', 'Con plazas, como una charla informativa: varios pacientes en la misma cita. Vacío: individual.') }}</span>
               </span>
               <span class="flex items-center gap-2">
-                <input v-model="form.places" data-cy="type-places" type="number" min="2" max="200" inputmode="numeric" :placeholder="t('Individual', 'Individual')" :class="[inputClass, 'w-[100px] text-right', placesProblem ? 'border-danger-text' : 'border-line-control']" />
+                <UiInput v-model="form.places" data-cy="type-places" type="number" min="2" max="200" inputmode="numeric" :placeholder="t('Individual', 'Individual')" :invalid="!!placesProblem" class="w-[100px] text-right" />
                 <span class="text-[14px] text-ink-500">{{ t('places', 'plazas') }}</span>
               </span>
             </label>
@@ -1068,13 +1067,13 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   {{ t('Description for patients', 'Descripción para pacientes') }}
                   <span :class="hint">{{ t('Under the name, to help them choose. Optional.', 'Bajo el nombre, para ayudarles a elegir. Opcional.') }}</span>
                 </span>
-                <textarea
+                <UiTextarea
                   v-model="form.description"
                   data-cy="type-online-description"
                   rows="3"
                   maxlength="1000"
                   :placeholder="t('E.g. First assessment: history, examination and X-ray review.', 'P. ej. Primera valoración: historia, exploración y revisión de radiografías.')"
-                  class="min-h-[80px] w-[320px] resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                  class="min-h-[80px] w-[320px] resize-y"
                 />
               </label>
               <!-- The name and description for the booking page in English
@@ -1096,23 +1095,22 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   </div>
                   <div v-for="lang in TRANSLATED_LANGUAGES" :key="lang" class="flex flex-col gap-1.5" :lang="lang" :data-cy="`type-translation-${lang}`">
                     <span class="text-[13px] text-ink-500">{{ LANGUAGE_LABELS[lang] }}</span>
-                    <input
+                    <UiInput
                       v-model="form.translations[lang].name"
                       type="text"
                       :maxlength="SERVICE_NAME_MAX"
                       :placeholder="form.name"
                       :aria-label="t(`Name in ${LANGUAGE_LABELS[lang]}`, `Nombre en ${LANGUAGE_LABELS[lang]}`)"
                       :data-cy="`type-translation-${lang}-name`"
-                      :class="[inputClass, 'border-line-control']"
                     />
-                    <textarea
+                    <UiTextarea
                       v-if="form.description.trim()"
                       v-model="form.translations[lang].description"
                       rows="2"
                       maxlength="1000"
                       :aria-label="t(`Description in ${LANGUAGE_LABELS[lang]}`, `Descripción en ${LANGUAGE_LABELS[lang]}`)"
                       :data-cy="`type-translation-${lang}-description`"
-                      class="min-h-[60px] resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                      class="min-h-[60px] resize-y"
                     />
                   </div>
                 </template>
@@ -1156,7 +1154,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   </span>
                 </span>
                 <span class="flex items-center gap-2">
-                  <input v-model="form.maxDays" data-cy="type-max-days" type="number" min="1" inputmode="numeric" :placeholder="String(accountMaxDays)" :class="[inputClass, 'w-[100px] text-right', problems.maxDays ? 'border-danger-text' : 'border-line-control']" />
+                  <UiInput v-model="form.maxDays" data-cy="type-max-days" type="number" min="1" inputmode="numeric" :placeholder="String(accountMaxDays)" :invalid="!!problems.maxDays" class="w-[100px] text-right" />
                   <span class="text-[14px] text-ink-500">{{ t('days', 'días') }}</span>
                 </span>
               </label>
@@ -1207,7 +1205,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   <span v-if="slotsPerDayProblem" :class="errorText" data-cy="type-error-slots-per-day">{{ t('Between 1 and 24, or empty to show them all.', 'Entre 1 y 24, o vacío para mostrarlos todos.') }}</span>
                   <span v-else :class="hint">{{ t('Only this many free times a day, spread out, so the diary looks in demand. Empty: all.', 'Solo estos huecos al día, repartidos, para que la agenda se vea con demanda. Vacío: todos.') }}</span>
                 </span>
-                <input v-model="form.slotsPerDay" data-cy="type-slots-per-day" type="number" min="1" max="24" inputmode="numeric" :placeholder="t('All', 'Todos')" :class="[inputClass, 'w-[100px] text-right', slotsPerDayProblem ? 'border-danger-text' : 'border-line-control']" />
+                <UiInput v-model="form.slotsPerDay" data-cy="type-slots-per-day" type="number" min="1" max="24" inputmode="numeric" :placeholder="t('All', 'Todos')" :invalid="!!slotsPerDayProblem" class="w-[100px] text-right" />
               </label>
               <SettingsSwitchRow
                 v-model="form.payment"
@@ -1230,7 +1228,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   <span v-else :class="hint">{{ t(`Empty: the full price (${formatMoney(priceCents)}). The rest is charged at the clinic.`, `Vacío: el precio completo (${formatMoney(priceCents)}). El resto se cobra en la clínica.`) }}</span>
                 </span>
                 <span class="flex items-center gap-2">
-                  <input v-model="form.deposit" data-cy="type-deposit" type="text" inputmode="decimal" :class="[inputClass, 'w-[100px] text-right', problems.deposit ? 'border-danger-text' : 'border-line-control']" />
+                  <UiInput v-model="form.deposit" data-cy="type-deposit" type="text" inputmode="decimal" :invalid="!!problems.deposit" class="w-[100px] text-right" />
                   <span class="w-6 text-[14px] text-ink-500">{{ currencySymbol() }}</span>
                 </span>
               </label>
@@ -1251,7 +1249,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                       <span v-else :class="hint">{{ t('From the booking. Never later than two hours before the visit.', 'Desde la reserva. Nunca después de dos horas antes de la cita.') }}</span>
                     </span>
                     <span class="flex items-center gap-2">
-                      <input v-model="form.hoursToPay" data-cy="type-deposit-hours" type="number" min="1" max="168" inputmode="numeric" :class="[inputClass, 'w-[100px] text-right', releaseProblem === 'hours' ? 'border-danger-text' : 'border-line-control']" />
+                      <UiInput v-model="form.hoursToPay" data-cy="type-deposit-hours" type="number" min="1" max="168" inputmode="numeric" :invalid="releaseProblem === 'hours'" class="w-[100px] text-right" />
                       <span class="w-6 text-[14px] text-ink-500">h</span>
                     </span>
                   </label>
@@ -1262,7 +1260,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                       <span v-else :class="hint">{{ t('Hours before the deadline. 0: no reminder.', 'Horas antes del límite. 0: sin recordatorio.') }}</span>
                     </span>
                     <span class="flex items-center gap-2">
-                      <input v-model="form.reminderHours" data-cy="type-deposit-reminder" type="number" min="0" max="167" inputmode="numeric" :class="[inputClass, 'w-[100px] text-right', releaseProblem === 'reminder' ? 'border-danger-text' : 'border-line-control']" />
+                      <UiInput v-model="form.reminderHours" data-cy="type-deposit-reminder" type="number" min="0" max="167" inputmode="numeric" :invalid="releaseProblem === 'reminder'" class="w-[100px] text-right" />
                       <span class="w-6 text-[14px] text-ink-500">h</span>
                     </span>
                   </label>
@@ -1305,7 +1303,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <span role="cell" class="truncate text-[14.5px]" :class="doesIt(p.id) ? 'text-ink-900' : 'text-ink-500'">{{ p.full_name }}</span>
                 <template v-if="doesIt(p.id)">
                   <span role="cell">
-                    <input
+                    <UiInput
                       v-model="form.overrides[p.id]!.duration"
                       data-cy="type-override-duration"
                       type="number"
@@ -1314,18 +1312,18 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                       :max="DURATION_MAX"
                       :placeholder="String(form.duration)"
                       :aria-label="t(`Duration for ${p.full_name}`, `Duración de ${p.full_name}`)"
-                      :class="[inputClass, 'w-full text-right', overrideProblems[p.id]?.duration ? 'border-danger-text' : 'border-line-control']"
+                      :invalid="!!overrideProblems[p.id]?.duration" class="w-full text-right"
                     />
                   </span>
                   <span role="cell" class="relative">
-                    <input
+                    <UiInput
                       v-model="form.overrides[p.id]!.price"
                       data-cy="type-override-price"
                       type="text"
                       inputmode="decimal"
                       :placeholder="form.price"
                       :aria-label="t(`Price for ${p.full_name}`, `Precio de ${p.full_name}`)"
-                      :class="[inputClass, 'w-full text-right', overrideProblems[p.id]?.price ? 'border-danger-text' : 'border-line-control']"
+                      :invalid="!!overrideProblems[p.id]?.price" class="w-full text-right"
                     />
                     <UiIconBtn
                       v-if="classType && hasOwn(p.id)"
@@ -1338,7 +1336,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                     />
                   </span>
                   <span v-if="!classType" role="cell" class="relative">
-                    <input
+                    <UiInput
                       v-model="form.overrides[p.id]!.places"
                       data-cy="type-override-places"
                       type="number"
@@ -1347,7 +1345,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                       max="50"
                       :placeholder="String(typePlaces)"
                       :aria-label="t(`Patients at a time for ${p.full_name}`, `Pacientes a la vez de ${p.full_name}`)"
-                      :class="[inputClass, 'w-full text-right', overrideProblems[p.id]?.places ? 'border-danger-text' : 'border-line-control']"
+                      :invalid="!!overrideProblems[p.id]?.places" class="w-full text-right"
                     />
                     <UiIconBtn
                       v-if="hasOwn(p.id)"

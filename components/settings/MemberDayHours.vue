@@ -117,7 +117,6 @@ async function remove(day: string) {
   await load()
 }
 
-const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>
@@ -145,7 +144,7 @@ const inputClass = UI_CONTROL_CLASS
       <div class="flex flex-wrap items-end gap-3">
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Day', 'Día') }}
-          <input v-model="form.day" type="date" :min="today" :class="inputClass" data-cy="member-day-hours-day" />
+          <UiInput v-model="form.day" type="date" :min="today" data-cy="member-day-hours-day" />
         </label>
         <div class="flex gap-1.5" role="group" :aria-label="t('That day', 'Ese día')">
           <button
@@ -172,7 +171,7 @@ const inputClass = UI_CONTROL_CLASS
       </div>
       <label v-if="form.working" class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Hours', 'Horario') }}
-        <input v-model="form.hours" type="text" inputmode="numeric" placeholder="09:30-14:00" :class="[inputClass, 'w-full max-w-[320px]']" data-cy="member-day-hours-hours" />
+        <UiInput v-model="form.hours" type="text" inputmode="numeric" placeholder="09:30-14:00" class="w-full max-w-[320px]" data-cy="member-day-hours-hours" />
         <span class="text-[12.5px] font-normal text-ink-muted">{{ t('Two stretches: 09:30-14:00, 16:00-20:00', 'Dos tramos: 09:30-14:00, 16:00-20:00') }}</span>
       </label>
       <label v-if="form.working && hasSpecialSlots" class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
@@ -180,10 +179,10 @@ const inputClass = UI_CONTROL_CLASS
           {{ t('Special slots', 'Citas especiales') }}
           <UiInfoTip :text="t('The times the appointment types limited to set hours are offered online that day. By default, those of the day of the week; choose another day to open them as on that one.', 'Las horas a las que se ofrecen online ese día los tipos de cita con horas fijas. Por defecto, las de ese día de la semana; elige otro día para abrirlas como en ese.')" />
         </span>
-        <select v-model="form.like" :class="[inputClass, 'w-full max-w-[320px]']" data-cy="member-day-hours-like-select">
+        <UiSelect v-model="form.like" class="w-full max-w-[320px]" data-cy="member-day-hours-like-select">
           <option value="">{{ t('As that day of the week', 'Como ese día de la semana') }}</option>
           <option v-for="[key, label] in weekdays" :key="key" :value="key">{{ t(`Like ${label}`, `Como ${label}`) }}</option>
-        </select>
+        </UiSelect>
       </label>
       <p v-if="replacing && !formProblem" class="text-[13px] text-ink-700">{{ t('That day already has hours set: these replace them.', 'Ese día ya tiene un horario: este lo sustituye.') }}</p>
       <p v-if="formProblem && (form.day || form.hours)" class="text-[13px] text-danger-text" data-cy="member-day-hours-problem">{{ formProblem }}</p>

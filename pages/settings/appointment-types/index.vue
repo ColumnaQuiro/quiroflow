@@ -220,7 +220,6 @@ async function reactivate(x: TypeRow) {
   await load()
 }
 
-const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
@@ -243,7 +242,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
           <label v-if="active.length > 0" class="relative mt-5 block w-full sm:w-60">
             <span class="sr-only">{{ t('Search appointment type', 'Buscar tipo de cita') }}</span>
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
-            <input
+            <UiInput
               v-model="query"
               type="search"
               autocomplete="off"
@@ -252,7 +251,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
               data-lpignore="true"
               data-cy="types-search"
               :placeholder="t('Search type', 'Buscar tipo')"
-              class="h-9 w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11"
+              class="w-full pl-[34px]"
             />
           </label>
 
@@ -397,12 +396,12 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
     >
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Name', 'Nombre') }}
-        <input
+        <UiInput
           v-model="newName"
           data-cy="type-new-name"
           type="text"
           :placeholder="t('E.g. Follow-up adjustment', 'Ej. Ajuste de seguimiento')"
-          :class="[inputClass, addTried && addProblems.name ? 'border-danger-text' : 'border-line-control']"
+          :invalid="!!(addTried && addProblems.name)"
           @keydown.enter.prevent="addType"
         />
         <span v-if="addTried && addProblems.name === 'name_missing'" class="text-[12.5px] font-normal text-danger-text">{{ t('A type needs a name.', 'El tipo necesita un nombre.') }}</span>
@@ -411,12 +410,12 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
       <div class="grid grid-cols-2 gap-3">
         <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Duration (min)', 'Duración (min)') }}
-          <input v-model="newDuration" data-cy="type-new-duration" type="number" :min="DURATION_MIN" :max="DURATION_MAX" step="5" inputmode="numeric" :class="[inputClass, addTried && addProblems.duration ? 'border-danger-text' : 'border-line-control']" />
+          <UiInput v-model="newDuration" data-cy="type-new-duration" type="number" :min="DURATION_MIN" :max="DURATION_MAX" step="5" inputmode="numeric" :invalid="!!(addTried && addProblems.duration)" />
           <span v-if="addTried && addProblems.duration" class="text-[12.5px] font-normal text-danger-text">{{ t(`Between ${DURATION_MIN} and ${DURATION_MAX}.`, `Entre ${DURATION_MIN} y ${DURATION_MAX}.`) }}</span>
         </label>
         <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ withCurrencySymbol(t('Price (€)', 'Precio (€)')) }}
-          <input v-model="newPrice" data-cy="type-new-price" type="text" inputmode="decimal" placeholder="40,00" :class="[inputClass, addTried && addProblems.price ? 'border-danger-text' : 'border-line-control']" />
+          <UiInput v-model="newPrice" data-cy="type-new-price" type="text" inputmode="decimal" placeholder="40,00" :invalid="!!(addTried && addProblems.price)" />
           <span v-if="addTried && addProblems.price" class="text-[12.5px] font-normal text-danger-text">{{ t('Not an amount.', 'No es un importe.') }}</span>
         </label>
       </div>

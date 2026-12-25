@@ -331,7 +331,6 @@ async function receiveDelivery() {
   saveState.value = 'saved'
 }
 
-const input = 'h-9 touch:h-11 w-full min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
 const h3 = 'flex-1 text-[15px] font-medium text-ink-900'
@@ -416,19 +415,19 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         <div class="flex items-center pb-2"><h3 id="h-product" :class="h3">{{ t('Product', 'Producto') }}</h3></div>
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Name', 'Nombre') }}</span>
-          <input v-model="draft.name" data-cy="product-name" type="text" maxlength="120" :class="[input, 'flex-1']" @change="save" @keydown.enter.prevent="draft.id ? save() : create()" />
+          <UiInput v-model="draft.name" data-cy="product-name" type="text" maxlength="120" class="min-w-0 flex-1" @change="save" @keydown.enter.prevent="draft.id ? save() : create()" />
         </label>
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Price incl. IVA', 'Precio con IVA') }}</span>
           <span class="flex items-center gap-2 text-[13px] text-ink-500">
-            <input v-model="draft.price" data-cy="product-price" inputmode="decimal" :class="[input, '!w-[110px] text-right']" @change="save" />{{ currencySymbol() }}
+            <UiInput v-model="draft.price" data-cy="product-price" inputmode="decimal" class="min-w-0 w-[110px] text-right" @change="save" />{{ currencySymbol() }}
           </span>
         </label>
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('IVA', 'IVA') }}</span>
-          <select v-model.number="draft.taxRate" data-cy="product-tax" :class="[input, '!w-[110px]']" @change="save">
+          <UiSelect v-model.number="draft.taxRate" data-cy="product-tax" class="min-w-0 w-[110px]" @change="save">
             <option v-for="r in PRODUCT_TAX_RATES" :key="r" :value="r">{{ r }} %</option>
-          </select>
+          </UiSelect>
         </label>
         <div :class="fieldRow">
           <label for="product-cost" :class="fieldLabel">
@@ -436,7 +435,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
             <UiHelpIcon :text="t('For the margin. Each delivery received with a cost updates it.', 'Para calcular el margen. Se actualiza con el coste de cada entrega.')" />
           </label>
           <span class="flex items-center gap-2 text-[13px] text-ink-500">
-            <input id="product-cost" v-model="draft.cost" data-cy="product-cost" inputmode="decimal" :class="[input, '!w-[110px] text-right']" @change="save" />
+            <UiInput id="product-cost" v-model="draft.cost" data-cy="product-cost" inputmode="decimal" class="min-w-0 w-[110px] text-right" @change="save" />
             {{ currencySymbol() }} <template v-if="current && margin(current) !== null">· {{ t(`margin ${margin(current)} %`, `margen ${margin(current)} %`) }}</template>
           </span>
         </div>
@@ -466,22 +465,22 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
             {{ t('Minimum', 'Mínimo') }}
             <UiHelpIcon :text="t('At or under this, the list says the stock is low.', 'Por debajo de esto sale «stock bajo» en esta lista.')" />
           </label>
-          <input id="product-min" v-model="draft.minStock" data-cy="product-min" inputmode="numeric" :class="[input, '!w-[110px] text-right']" @change="save" />
+          <UiInput id="product-min" v-model="draft.minStock" data-cy="product-min" inputmode="numeric" class="min-w-0 w-[110px] text-right" @change="save" />
         </div>
 
         <!-- Ajustar: broken, expired, counted -->
         <form v-if="adjustOpen" class="flex flex-wrap items-center gap-2 border-t border-line-row py-2" data-cy="adjust-form" @submit.prevent="adjust">
-          <input v-model="adjustDelta" data-cy="adjust-delta" inputmode="numeric" placeholder="-2" :aria-label="t('Units (+/−)', 'Unidades (+/−)')" :class="[input, '!w-20 text-right']" @keydown.esc="adjustOpen = false" />
-          <input v-model="adjustReason" data-cy="adjust-reason" :placeholder="t('Expired, broken, counted…', 'Caducado, roto, recuento…')" :aria-label="t('Reason', 'Motivo')" :class="[input, 'flex-1']" @keydown.esc="adjustOpen = false" />
+          <UiInput v-model="adjustDelta" data-cy="adjust-delta" inputmode="numeric" placeholder="-2" :aria-label="t('Units (+/−)', 'Unidades (+/−)')" class="min-w-0 w-20 text-right" @keydown.esc="adjustOpen = false" />
+          <UiInput v-model="adjustReason" data-cy="adjust-reason" :placeholder="t('Expired, broken, counted…', 'Caducado, roto, recuento…')" :aria-label="t('Reason', 'Motivo')" class="min-w-0 flex-1" @keydown.esc="adjustOpen = false" />
           <UiIconBtn type="submit" icon="check" size="md" :label="t('Adjust stock', 'Ajustar stock')" data-cy="adjust-save" :disabled="stockBusy" />
           <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" @click="adjustOpen = false" />
         </form>
 
         <!-- Recibir: one delivery of this product -->
         <form v-if="receiveOpen" class="flex flex-wrap items-center gap-2 border-t border-line-row py-2" data-cy="receive-form" @submit.prevent="receiveOne">
-          <input v-model="receiveUnits" data-cy="receive-units" inputmode="numeric" :placeholder="t('Units', 'Unidades')" :aria-label="t('Units', 'Unidades')" :class="[input, '!w-24 text-right']" @keydown.esc="receiveOpen = false" />
-          <input v-model="receiveCost" data-cy="receive-cost" inputmode="decimal" :placeholder="withCurrencySymbol(t('Cost € (optional)', 'Coste € (opcional)'))" :aria-label="withCurrencySymbol(t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)'))" :class="[input, '!w-36 text-right']" @keydown.esc="receiveOpen = false" />
-          <input v-model="receiveSupplier" data-cy="receive-supplier" :placeholder="t('Supplier (optional)', 'Proveedor (opcional)')" :aria-label="t('Supplier (optional)', 'Proveedor (opcional)')" :class="[input, 'min-w-[140px] flex-1']" @keydown.esc="receiveOpen = false" />
+          <UiInput v-model="receiveUnits" data-cy="receive-units" inputmode="numeric" :placeholder="t('Units', 'Unidades')" :aria-label="t('Units', 'Unidades')" class="min-w-0 w-24 text-right" @keydown.esc="receiveOpen = false" />
+          <UiInput v-model="receiveCost" data-cy="receive-cost" inputmode="decimal" :placeholder="withCurrencySymbol(t('Cost € (optional)', 'Coste € (opcional)'))" :aria-label="withCurrencySymbol(t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)'))" class="min-w-0 w-36 text-right" @keydown.esc="receiveOpen = false" />
+          <UiInput v-model="receiveSupplier" data-cy="receive-supplier" :placeholder="t('Supplier (optional)', 'Proveedor (opcional)')" :aria-label="t('Supplier (optional)', 'Proveedor (opcional)')" class="min-w-[140px] flex-1" @keydown.esc="receiveOpen = false" />
           <UiIconBtn type="submit" icon="check" size="md" :label="t('Add to stock', 'Sumar al stock')" data-cy="receive-save" :disabled="stockBusy" />
           <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" @click="receiveOpen = false" />
         </form>
@@ -507,11 +506,11 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
           <span />
         </div>
         <div v-for="(l, i) in deliveryLines" :key="i" class="grid grid-cols-[minmax(0,1fr)_80px_96px_34px] items-center gap-x-2 border-t border-line-row py-2" data-cy="delivery-line">
-          <select v-model="l.productId" data-cy="delivery-product" :aria-label="t('Product', 'Producto')" :class="input">
+          <UiSelect v-model="l.productId" data-cy="delivery-product" :aria-label="t('Product', 'Producto')" class="w-full min-w-0">
             <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
-          <input v-model="l.units" data-cy="delivery-units" inputmode="numeric" :aria-label="t('Units', 'Unidades')" :class="[input, 'text-right']" />
-          <input v-model="l.cost" data-cy="delivery-cost" inputmode="decimal" :placeholder="t('optional', 'opcional')" :aria-label="withCurrencySymbol(t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)'))" :class="[input, 'text-right']" />
+          </UiSelect>
+          <UiInput v-model="l.units" data-cy="delivery-units" inputmode="numeric" :aria-label="t('Units', 'Unidades')" class="w-full min-w-0 text-right" />
+          <UiInput v-model="l.cost" data-cy="delivery-cost" inputmode="decimal" :placeholder="t('optional', 'opcional')" :aria-label="withCurrencySymbol(t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)'))" class="w-full min-w-0 text-right" />
           <UiIconBtn v-if="deliveryLines.length > 1" icon="close" size="md" :label="t('Remove this product', 'Quitar este producto')" :title="t('Remove', 'Quitar')" @click="deliveryLines.splice(i, 1)" />
         </div>
         <button v-if="deliveryLines.length < products.length" type="button" class="flex min-h-[44px] items-center gap-2 border-t border-line-row text-left text-[14px] text-ink-500 hover:text-ink-900" data-cy="delivery-add-line" @click="addDeliveryLine">
@@ -520,7 +519,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         </button>
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Supplier', 'Proveedor') }}</span>
-          <input v-model="deliverySupplier" data-cy="delivery-supplier" :placeholder="t('optional', 'opcional')" :class="[input, 'flex-1']" />
+          <UiInput v-model="deliverySupplier" data-cy="delivery-supplier" :placeholder="t('optional', 'opcional')" class="min-w-0 flex-1" />
         </label>
         <div class="border-t border-line-row" />
         <p v-if="deliveryError" role="alert" class="pt-2 text-[13px] text-danger-text">{{ deliveryError }}</p>

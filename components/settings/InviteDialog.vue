@@ -125,18 +125,18 @@ function roleLabel(name: string) {
     <div class="flex flex-col gap-4" data-cy="invite-dialog">
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Email', 'Email') }}
-        <input v-model="email" data-cy="invite-email" type="email" autocomplete="off" placeholder="nombre@ejemplo.com" class="h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none" :class="emailBad ? 'border-danger-text' : 'border-line-control'" />
+        <UiInput v-model="email" data-cy="invite-email" type="email" autocomplete="off" placeholder="nombre@ejemplo.com" :invalid="!!emailBad" />
         <span class="text-[12.5px] font-normal text-ink-muted">{{ t('We email them the link. No email? Leave it empty and share the link yourself (on WhatsApp, say).', 'Le enviamos el enlace. Si no tiene email, déjalo vacío y compártelo tú (por WhatsApp, por ejemplo).') }}</span>
       </label>
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Name (optional)', 'Nombre (opcional)') }}
-        <input v-model="fullName" data-cy="invite-name" type="text" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
+        <UiInput v-model="fullName" data-cy="invite-name" type="text" />
       </label>
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Role', 'Rol') }}
-        <select v-model="roleId" data-cy="invite-role" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none">
+        <UiSelect v-model="roleId" data-cy="invite-role">
           <option v-for="r in roles" :key="r.id" :value="r.id">{{ roleLabel(r.name) }}</option>
-        </select>
+        </UiSelect>
         <span class="text-[12.5px] font-normal text-ink-muted">{{ t('What they can do. You can change it any time from their page.', 'Qué puede hacer. Puedes cambiarlo cuando quieras desde su ficha.') }}</span>
       </label>
       <label class="flex items-start gap-3 rounded-ctl border border-line px-3.5 py-3">
@@ -181,7 +181,7 @@ function roleLabel(name: string) {
       </p>
       <p v-else class="text-[14px] text-ink-500">{{ t('Share this link with them. Whoever opens it joins with this role.', 'Comparte este enlace. Quien lo abra entra con este rol.') }}</p>
       <div class="flex gap-2">
-        <input readonly :value="result.link" data-cy="invite-link" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface-subtle px-3 tabular-nums text-[13px] text-ink-700" @focus="($event.target as HTMLInputElement).select()" />
+        <UiInput readonly :model-value="result.link" data-cy="invite-link" class="min-w-0 flex-1 !bg-surface-subtle tabular-nums" @focus="($event.target as HTMLInputElement).select()" />
         <UiBtn class="shrink-0" @click="copy">{{ t('Copy', 'Copiar') }}</UiBtn>
       </div>
     </div>

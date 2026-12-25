@@ -180,7 +180,6 @@ const sampleVars = computed<Record<string, string>>(() => {
 const previewHtml = computed(() => fillLetterBody(body.value, sampleVars.value))
 const clinicInitials = computed(() => nameInitials(sampleClinic.value?.name || store.accountName))
 
-const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14.5px]'
 const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
 </script>
@@ -244,7 +243,7 @@ const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
             </div>
             <div :class="fieldRow" class="mt-4">
               <label for="letter-template-name" :class="fieldLabel">{{ t('Name', 'Nombre') }}</label>
-              <input id="letter-template-name" v-model="name" type="text" maxlength="120" data-cy="letter-template-name-input" :placeholder="t('Untitled report', 'Informe sin título')" :class="[input, 'w-[320px]']" />
+              <UiInput id="letter-template-name" v-model="name" type="text" maxlength="120" data-cy="letter-template-name-input" :placeholder="t('Untitled report', 'Informe sin título')" class="min-w-0 w-[320px]" />
             </div>
             <div :class="fieldRow">
               <label for="letter-template-logo" :class="fieldLabel">

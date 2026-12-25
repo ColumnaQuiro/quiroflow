@@ -50,12 +50,11 @@ const total = computed(() => {
   return Number.isInteger(n) && amountsCents.length === n && amountsCents.every(Number.isFinite) ? formatMoney(optionTotalCents({ amountsCents })) : ''
 })
 
-const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 </script>
 
 <template>
   <form class="flex flex-wrap items-center gap-2 border-t border-line-row py-2 text-[14px] text-ink-700" data-cy="package-option-row" @submit.prevent="emit('save')" @keydown.esc="emit('cancel')">
-    <input
+    <UiInput
       v-model="draft.installments"
       data-cy="package-option-installments"
       type="number"
@@ -63,20 +62,20 @@ const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-
       max="24"
       inputmode="numeric"
       :aria-label="t('Number of plazos', 'Número de plazos')"
-      :class="[input, 'w-20 text-right']"
+      class="min-w-0 w-20 text-right"
       @input="fitAmounts"
     />
     <template v-if="draft.uneven">
       <span>{{ t('plazos:', 'plazos:') }}</span>
       <template v-for="(_, j) in draft.amounts" :key="j">
         <span v-if="j > 0" class="text-ink-500">+</span>
-        <input v-model="draft.amounts[j]" data-cy="package-option-plazo-amount" type="text" inputmode="decimal" placeholder="150,00" :aria-label="withCurrencySymbol(t(`Plazo ${j + 1} (€)`, `Plazo ${j + 1} (€)`))" :class="[input, 'w-24 text-right']" />
+        <UiInput v-model="draft.amounts[j]" data-cy="package-option-plazo-amount" type="text" inputmode="decimal" placeholder="150,00" :aria-label="withCurrencySymbol(t(`Plazo ${j + 1} (€)`, `Plazo ${j + 1} (€)`))" class="min-w-0 w-24 text-right" />
       </template>
       <span>{{ currencySymbol() }}</span>
     </template>
     <template v-else>
       <span>{{ t('plazos of', 'plazos de') }}</span>
-      <input v-model="draft.amount" data-cy="package-option-amount" type="text" inputmode="decimal" placeholder="250,00" :aria-label="withCurrencySymbol(t('Each plazo (€)', 'Cada plazo (€)'))" :class="[input, 'w-28 text-right']" />
+      <UiInput v-model="draft.amount" data-cy="package-option-amount" type="text" inputmode="decimal" placeholder="250,00" :aria-label="withCurrencySymbol(t('Each plazo (€)', 'Cada plazo (€)'))" class="min-w-0 w-28 text-right" />
       <span>{{ currencySymbol() }}</span>
     </template>
     <span v-if="total" class="text-[13px] text-ink-500" data-cy="package-option-total">= {{ t(`${total} in all`, `${total} en total`) }}</span>

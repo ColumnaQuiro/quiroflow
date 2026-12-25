@@ -552,7 +552,7 @@ const languageName = (code: string) => docLanguageName(code, t)
                   {{ t('Upload a video', 'Subir un vídeo') }} <span class="text-[12.5px] text-ink-faint">· {{ t('up to 200 MB', 'hasta 200 MB') }}</span>
                 </button>
                 <form class="flex items-center gap-2 border-t border-line-row px-3.5 py-2.5" @submit.prevent="setCoverLink">
-                  <input v-model="coverLink" type="text" inputmode="url" autocapitalize="off" :placeholder="t('YouTube or Vimeo link', 'Enlace de YouTube o Vimeo')" class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-900 focus:border-ink-500 focus:outline-none" data-cy="learn-video-url" />
+                  <UiInput v-model="coverLink" type="text" inputmode="url" autocapitalize="off" :placeholder="t('YouTube or Vimeo link', 'Enlace de YouTube o Vimeo')" class="min-w-0 flex-1" data-cy="learn-video-url" />
                   <UiBtn variant="link" tone="ink" type="submit" :disabled="!coverLink.trim()" data-cy="learn-cover-video-add">{{ t('Add', 'Añadir') }}</UiBtn>
                 </form>
               </div>
@@ -615,7 +615,7 @@ const languageName = (code: string) => docLanguageName(code, t)
                 <button v-for="key in tagOptions.filter((k) => !form.tags.includes(k))" :key="key" type="button" aria-pressed="false" :class="pill" class="text-ink-500" :data-cy="`learn-tag-${key}`" @click="toggleTag(key)">{{ learnTagLabel(key) }}</button>
               </div>
               <form class="flex gap-1.5" @submit.prevent="addTag">
-                <input v-model="newTag" type="text" maxlength="40" :placeholder="t('New tag, e.g. Nutrition', 'Nueva etiqueta, p. ej. Nutrición')" class="h-8 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] focus:border-ink-500 focus:outline-none" data-cy="learn-new-tag" />
+                <UiInput v-model="newTag" type="text" maxlength="40" :placeholder="t('New tag, e.g. Nutrition', 'Nueva etiqueta, p. ej. Nutrición')" size="sm" class="min-w-0 flex-1" data-cy="learn-new-tag" />
                 <UiBtn type="submit" size="sm" :disabled="!newTag.trim()" data-cy="learn-add-tag">{{ t('Add', 'Añadir') }}</UiBtn>
               </form>
             </div>

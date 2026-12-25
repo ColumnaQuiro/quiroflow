@@ -157,7 +157,7 @@ const hint = 'text-[14px] text-ink-500'
                 <UiInfoTip :text="t('Google Business Profile gives it to you under «Ask for reviews». Every place below sends patients here.', 'Te la da tu Perfil de Empresa de Google, en «Pedir reseñas». Todos los sitios de abajo envían aquí a los pacientes.')" />
               </span>
               <UiSkeleton v-if="loading" class="h-9 min-w-[240px] flex-1 rounded-ctl" />
-              <input
+              <UiInput
                 v-else
                 id="review-url"
                 v-model="url"
@@ -165,9 +165,7 @@ const hint = 'text-[14px] text-ink-500'
                 inputmode="url"
                 data-cy="review-url"
                 placeholder="https://g.page/r/…/review"
-                :aria-invalid="invalid || undefined"
-                class="h-9 min-w-[240px] flex-1 rounded-ctl border bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900 touch:h-11"
-                :class="invalid ? 'border-danger-text' : 'border-line-control'"
+                :invalid="!!invalid" class="min-w-[240px] flex-1"
                 @change="save"
                 @keydown.enter="($event.target as HTMLInputElement).blur()"
               />

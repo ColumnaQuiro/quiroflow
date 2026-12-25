@@ -171,8 +171,6 @@ function removeMarker(i: number) {
 
 const current = computed(() => (props.template && props.template.id === id.value ? props.template : null))
 
-const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
-const num = `${input} w-[52px] text-center tabular-nums`
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[120px] shrink-0 items-center gap-1 text-ink-500'
 const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
@@ -187,7 +185,7 @@ const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
     <section>
       <label :class="fieldRow">
         <span :class="fieldLabel">{{ t('Name', 'Nombre') }}</span>
-        <input v-model="name" type="text" maxlength="80" :placeholder="t('Initial phase', 'Fase inicial')" :class="[input, 'flex-1 px-3']" data-cy="template-name-input" @change="save" @keydown.enter.prevent="id ? save() : create()" />
+        <UiInput v-model="name" type="text" maxlength="80" :placeholder="t('Initial phase', 'Fase inicial')" class="min-w-0 flex-1" data-cy="template-name-input" @change="save" @keydown.enter.prevent="id ? save() : create()" />
       </label>
       <div class="border-t border-line-row" />
     </section>
@@ -200,19 +198,19 @@ const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
         </h3>
       </div>
       <div v-for="(p, i) in phases" :key="i" :class="fieldRow" class="!gap-x-2" data-cy="template-phase">
-        <input v-model.number="p.visits_per_period" type="number" min="1" max="7" :aria-label="t(`Visits per period, phase ${i + 1}`, `Visitas por periodo, fase ${i + 1}`)" :class="num" data-cy="template-phase-visits" @change="save" />
+        <UiInput v-model.number="p.visits_per_period" type="number" min="1" max="7" :aria-label="t(`Visits per period, phase ${i + 1}`, `Visitas por periodo, fase ${i + 1}`)" class="min-w-0 w-[52px] text-center tabular-nums !px-2" data-cy="template-phase-visits" @change="save" />
         <span class="text-ink-500">{{ t('every', 'cada') }}</span>
-        <input v-model.number="p.frequency_value" type="number" min="1" max="52" :aria-label="t(`Every how many, phase ${i + 1}`, `Cada cuántas, fase ${i + 1}`)" :class="num" data-cy="template-phase-every" @change="save" />
-        <select v-model="p.frequency_unit" :aria-label="t(`Unit, phase ${i + 1}`, `Unidad, fase ${i + 1}`)" :class="[input, 'w-[104px]']" data-cy="template-phase-unit" @change="save">
+        <UiInput v-model.number="p.frequency_value" type="number" min="1" max="52" :aria-label="t(`Every how many, phase ${i + 1}`, `Cada cuántas, fase ${i + 1}`)" class="min-w-0 w-[52px] text-center tabular-nums !px-2" data-cy="template-phase-every" @change="save" />
+        <UiSelect v-model="p.frequency_unit" :aria-label="t(`Unit, phase ${i + 1}`, `Unidad, fase ${i + 1}`)" class="min-w-0 w-[104px] !px-2" data-cy="template-phase-unit" @change="save">
           <option value="week">{{ p.frequency_value === 1 ? t('week', 'semana') : t('weeks', 'semanas') }}</option>
           <option value="month">{{ p.frequency_value === 1 ? t('month', 'mes') : t('months', 'meses') }}</option>
-        </select>
+        </UiSelect>
         <span class="text-ink-500">·</span>
         <template v-if="lastOpen && i === phases.length - 1">
           <span class="text-ink-900" data-cy="template-phase-open">{{ t('no end', 'sin fin') }}</span>
         </template>
         <template v-else>
-          <input v-model.number="p.total_visits" type="number" min="1" max="200" :aria-label="t(`Visits, phase ${i + 1}`, `Visitas, fase ${i + 1}`)" :class="num" data-cy="template-phase-total" @change="save" />
+          <UiInput v-model.number="p.total_visits" type="number" min="1" max="200" :aria-label="t(`Visits, phase ${i + 1}`, `Visitas, fase ${i + 1}`)" class="min-w-0 w-[52px] text-center tabular-nums !px-2" data-cy="template-phase-total" @change="save" />
           <span class="text-ink-500">{{ t('visits', 'visitas') }}</span>
         </template>
         <UiIconBtn v-if="i > 0" icon="close" size="md" class="ml-auto" :label="t(`Remove phase ${i + 1}`, `Quitar la fase ${i + 1}`)" data-cy="template-phase-remove" @click="removePhase(i)" />
@@ -239,16 +237,16 @@ const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
       </div>
       <div v-for="(m, i) in markers" :key="i" :class="fieldRow" class="!gap-x-2" data-cy="template-marker">
         <span class="text-ink-900">{{ t('At visit', 'En la visita') }}</span>
-        <input v-model.number="m.at" type="number" min="1" max="999" :aria-label="t('Visit number', 'Número de visita')" :class="num" data-cy="template-marker-at" @change="save" />
+        <UiInput v-model.number="m.at" type="number" min="1" max="999" :aria-label="t('Visit number', 'Número de visita')" class="min-w-0 w-[52px] text-center tabular-nums !px-2" data-cy="template-marker-at" @change="save" />
         <label class="flex items-center gap-1.5 text-ink-500">
           <input v-model="m.repeat" type="checkbox" class="h-4 w-4 accent-ink-900" data-cy="template-marker-repeat" @change="save" />
           {{ t('and every', 'y cada') }}
         </label>
-        <input v-if="m.repeat" v-model.number="m.every" type="number" min="1" max="999" :aria-label="t('Every how many visits', 'Cada cuántas visitas')" :class="num" data-cy="template-marker-every" @change="save" />
-        <select v-model="m.appointment_type_id" :aria-label="t('Booked as', 'Se reserva como')" :class="[input, 'min-w-[140px] flex-1']" data-cy="template-marker-type" @change="save">
+        <UiInput v-if="m.repeat" v-model.number="m.every" type="number" min="1" max="999" :aria-label="t('Every how many visits', 'Cada cuántas visitas')" class="min-w-0 w-[52px] text-center tabular-nums !px-2" data-cy="template-marker-every" @change="save" />
+        <UiSelect v-model="m.appointment_type_id" :aria-label="t('Booked as', 'Se reserva como')" class="min-w-[140px] flex-1" data-cy="template-marker-type" @change="save">
           <option value="">{{ t('Any type', 'Cualquier tipo') }}</option>
           <option v-for="ty in appointmentTypes" :key="ty.id" :value="ty.id">{{ ty.name }}</option>
-        </select>
+        </UiSelect>
         <UiIconBtn icon="close" size="md" :label="t(`Remove the re-exam at visit ${m.at}`, `Quitar la revisión de la visita ${m.at}`)" data-cy="template-marker-remove" @click="removeMarker(i)" />
       </div>
       <div class="border-t border-line-row py-2">

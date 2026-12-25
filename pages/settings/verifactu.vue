@@ -505,7 +505,7 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
                     <span class="text-[14.5px] text-ink-900">{{ opt.title }}</span>
                   </span>
                   <span class="pl-6 text-[13px] leading-snug text-ink-500">{{ opt.text }}</span>
-                  <input
+                  <UiInput
                     v-if="opt.value === 'live' && mode === 'live'"
                     v-model="liveDay"
                     type="date"
@@ -513,7 +513,7 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
                     :aria-label="t('Live from', 'En producción desde')"
                     :min="settings.locked ? undefined : todayDay"
                     :disabled="settings.locked"
-                    class="ml-6 mt-1 h-9 w-[180px] touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900"
+                    class="ml-6 mt-1 w-[180px]"
                   />
                 </label>
               </fieldset>
@@ -704,10 +704,10 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
                 <form class="grid grid-cols-[minmax(0,1fr)] gap-3 px-0 pb-4 sm:grid-cols-2" @submit.prevent="uploadCertificate">
                   <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                     {{ t('Type', 'Tipo') }}
-                    <select v-model="certType" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[14px] font-normal text-ink-900">
+                    <UiSelect v-model="certType">
                       <option value="representative">{{ t('Representative (FNMT “AC Representación”)', 'Representante (FNMT “AC Representación”)') }}</option>
                       <option value="seal">{{ t('Company seal', 'Sello de empresa') }}</option>
-                    </select>
+                    </UiSelect>
                   </label>
                   <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                     {{ t('File (.p12 or .pfx)', 'Archivo (.p12 o .pfx)') }}
@@ -715,7 +715,7 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
                   </label>
                   <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700 sm:col-span-2">
                     {{ t('Certificate password', 'Contraseña del certificado') }}
-                    <input v-model="certPassword" type="password" autocomplete="off" data-cy="verifactu-cert-password" class="h-9 touch:h-11 max-w-[320px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal" />
+                    <UiInput v-model="certPassword" type="password" autocomplete="off" data-cy="verifactu-cert-password" class="max-w-[320px]" />
                     <span class="text-[12px] font-normal text-ink-muted">{{ t('Checked against the file before it is stored, then kept encrypted. It is never shown again.', 'Se comprueba con el archivo antes de guardarlo y se conserva cifrada. No se vuelve a mostrar.') }}</span>
                   </label>
                   <div class="sm:col-span-2">
@@ -800,7 +800,7 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
     >
       <label class="flex flex-col gap-1.5 text-[13px] text-ink-700">
         {{ t('What has to change. The clinic’s owners get it by email and see it on their page.', 'Qué hay que cambiar. Los propietarios de la clínica lo reciben por correo y lo ven en su página.') }}
-        <textarea v-model="returnReason" rows="3" maxlength="1000" data-cy="verifactu-return-reason-input" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900" />
+        <UiTextarea v-model="returnReason" rows="3" maxlength="1000" data-cy="verifactu-return-reason-input" />
       </label>
     </UiConfirmDialog>
 

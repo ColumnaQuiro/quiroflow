@@ -308,7 +308,6 @@ const receiver = computed(() => (isAlert.value ? t('the team', 'el equipo') : 'L
 const hint = 'text-[13px] leading-snug text-ink-500'
 const label = 'text-[14.5px] text-ink-900'
 const row = 'flex flex-col gap-2 border-t border-line-row pt-4'
-const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>
@@ -321,7 +320,7 @@ const inputClass = UI_CONTROL_CLASS
       <span :class="label">{{ t('When', 'Cuándo') }}</span>
       <template v-if="key === 'reminder'">
         <label class="flex flex-wrap items-center gap-2 text-[14px] text-ink-500">
-          <select id="reminder-days" :value="reminderDays" data-cy="reminder-days" :class="inputClass" @change="setReminderDays">
+          <select id="reminder-days" :value="reminderDays" data-cy="reminder-days" :class="UI_CONTROL_CLASS" @change="setReminderDays">
             <option v-for="n in REMINDER_DAY_CHOICES" :key="n" :value="n">{{ reminderDaysLabel(n) }}</option>
           </select>
           {{ t(`at ${reminderSendTime}`, `a las ${reminderSendTime}`) }}
@@ -336,11 +335,11 @@ const inputClass = UI_CONTROL_CLASS
       <span :class="label">{{ t('Who receives it', 'Quién lo recibe') }}</span>
       <label class="flex flex-col gap-1.5 text-[13px] text-ink-500">
         {{ t('Email', 'Correo') }}
-        <input v-model="alertEmail" type="email" autocomplete="off" :data-cy="key === 'staff_booking' ? 'booking-notify-email' : 'lead-notify-email'" :placeholder="t('reception@yourclinic.com', 'recepcion@tuclinica.com')" :class="inputClass" @change="saveAlertEmail" />
+        <UiInput v-model="alertEmail" type="email" autocomplete="off" :data-cy="key === 'staff_booking' ? 'booking-notify-email' : 'lead-notify-email'" :placeholder="t('reception@yourclinic.com', 'recepcion@tuclinica.com')" @change="saveAlertEmail" />
       </label>
       <label class="flex flex-col gap-1.5 text-[13px] text-ink-500">
         WhatsApp
-        <input v-model="alertWhatsapp" type="tel" autocomplete="off" :data-cy="key === 'staff_booking' ? 'booking-notify-whatsapp' : 'lead-notify-whatsapp'" placeholder="600 000 000" :class="inputClass" @change="saveAlertWhatsapp" />
+        <UiInput v-model="alertWhatsapp" type="tel" autocomplete="off" :data-cy="key === 'staff_booking' ? 'booking-notify-whatsapp' : 'lead-notify-whatsapp'" placeholder="600 000 000" @change="saveAlertWhatsapp" />
       </label>
       <span :class="hint">{{ t('Leave a field empty to send nothing that way.', 'Deja un campo vacío para no avisar por esa vía.') }}</span>
     </div>
@@ -393,7 +392,7 @@ const inputClass = UI_CONTROL_CLASS
       </div>
       <label v-if="choosingOther && d.columns" class="flex flex-col gap-1.5 text-[13px] text-ink-500" :data-template-use="key">
         {{ t('Template', 'Plantilla') }}
-        <select :value="chosenValue" data-cy="whatsapp-template-select" :class="inputClass" @change="choose">
+        <select :value="chosenValue" data-cy="whatsapp-template-select" :class="UI_CONTROL_CLASS" @change="choose">
           <option value="">{{ t('None', 'Ninguna') }}</option>
           <option v-if="chosenValue && !templates.some((x) => `${x.name}|${x.language}` === chosenValue)" :value="chosenValue">{{ humanTemplateName(chosenName) }} · {{ chosenLanguage }} · {{ t('not approved', 'sin aprobar') }}</option>
           <option v-for="x in options" :key="`${x.name}|${x.language}`" :value="`${x.name}|${x.language}`">{{ humanTemplateName(x.name) }} · {{ x.language }} — {{ x.bodyText.slice(0, 60) }}{{ x.bodyText.length > 60 ? '…' : '' }}</option>
@@ -418,7 +417,7 @@ const inputClass = UI_CONTROL_CLASS
       <span :class="label">{{ t('Email', 'Correo') }}</span>
       <label class="flex flex-col gap-1.5 text-[13px] text-ink-500">
         {{ t('Subject', 'Asunto') }}
-        <input v-model="emailSubject" type="text" data-cy="email-subject" :placeholder="key === 'confirmation' ? t('E.g. Your appointment is confirmed', 'Ej. Tu cita está confirmada') : t('E.g. See you tomorrow', 'Ej. Te esperamos mañana')" :class="inputClass" @change="saveSubject" />
+        <UiInput v-model="emailSubject" type="text" data-cy="email-subject" :placeholder="key === 'confirmation' ? t('E.g. Your appointment is confirmed', 'Ej. Tu cita está confirmada') : t('E.g. See you tomorrow', 'Ej. Te esperamos mañana')" @change="saveSubject" />
       </label>
       <div class="flex flex-col gap-1.5">
         <span class="text-[13px] text-ink-500">{{ t('Message', 'Mensaje') }}</span>

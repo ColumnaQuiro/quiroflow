@@ -334,7 +334,6 @@ const verifactuLine = computed(() => {
   return v.productionFrom && new Date(v.productionFrom).getTime() > Date.now() ? t(`VeriFactu live from ${day}`, `VeriFactu en producción desde el ${day}`) : t(`VeriFactu live since ${day}`, `VeriFactu en producción desde el ${day}`)
 })
 
-const inputClass = UI_CONTROL_CLASS
 const row = 'flex min-h-[56px] items-center gap-4 border-t border-line-row py-2'
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'text-[16px] font-medium text-ink-900'
@@ -396,17 +395,17 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                 <div v-else class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
                   <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
                     <span class="inline-flex items-center gap-1">{{ t('Legal name', 'Razón social') }}<UiInfoTip :text="t('Every factura carries this legal name and NIF, whichever location it is issued from.', 'Todas las facturas llevan esta razón social y este NIF, sea cual sea la sede que la emite.')" /></span>
-                    <input v-model="fiscalDraft.legal_name" data-cy="clinic-legal-name" type="text" :disabled="!canEditFiscal" :class="[inputClass, 'w-full disabled:bg-surface-subtle']" @input="queueFiscal('legal_name')" @change="queueFiscal('legal_name', true)" @blur="queueFiscal('legal_name', true)" />
+                    <UiInput v-model="fiscalDraft.legal_name" data-cy="clinic-legal-name" type="text" :disabled="!canEditFiscal" class="w-full" @input="queueFiscal('legal_name')" @change="queueFiscal('legal_name', true)" @blur="queueFiscal('legal_name', true)" />
                   </label>
                   <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
                     {{ t('Tax ID', 'NIF / CIF') }}
-                    <input v-model="fiscalDraft.tax_id" data-cy="clinic-tax-id" type="text" placeholder="B12345678" :disabled="!canEditFiscal" :class="[inputClass, 'w-full disabled:bg-surface-subtle', !fiscalDraft.tax_id.trim() ? '!border-warning-accent' : '']" @input="queueFiscal('tax_id')" @change="queueFiscal('tax_id', true)" @blur="queueFiscal('tax_id', true)" />
+                    <UiInput v-model="fiscalDraft.tax_id" data-cy="clinic-tax-id" type="text" placeholder="B12345678" :disabled="!canEditFiscal" class="w-full" :class="!fiscalDraft.tax_id.trim() ? '!border-warning-accent' : ''" @input="queueFiscal('tax_id')" @change="queueFiscal('tax_id', true)" @blur="queueFiscal('tax_id', true)" />
                     <span v-if="!fiscalDraft.tax_id.trim()" class="text-[13px] text-warning-text" data-cy="clinic-fiscal-incomplete">{{ t('Missing. Without it no factura can be issued.', 'Falta. Sin NIF no se pueden emitir facturas.') }}</span>
                   </label>
                 </div>
                 <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
                   <span class="inline-flex items-center gap-1">{{ t('Invoice footer', 'Pie de factura') }}<UiInfoTip :text="t('Printed at the foot of facturas and receipts. Changes apply to new facturas; ones already issued keep what they were issued with.', 'Se imprime al pie de facturas y recibos. Los cambios valen para las facturas nuevas; las ya emitidas conservan lo que tenían.')" /></span>
-                  <textarea v-model="fiscalDraft.invoice_footer_text" data-cy="clinic-footer" rows="2" :disabled="!canEditFiscal" :class="[inputClass, 'h-[72px] w-full resize-y py-2.5 leading-snug disabled:bg-surface-subtle']" @input="queueFiscal('invoice_footer_text')" @change="queueFiscal('invoice_footer_text', true)" @blur="queueFiscal('invoice_footer_text', true)" />
+                  <UiTextarea v-model="fiscalDraft.invoice_footer_text" data-cy="clinic-footer" rows="2" :disabled="!canEditFiscal" class="h-[72px] w-full resize-y" @input="queueFiscal('invoice_footer_text')" @change="queueFiscal('invoice_footer_text', true)" @blur="queueFiscal('invoice_footer_text', true)" />
                 </label>
                 <p class="text-[13.5px] text-ink-500">
                   <template v-if="c.address">{{ t(`Address: ${c.address}.`, `Dirección: ${c.address}.`) }}</template>
@@ -458,9 +457,9 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                   <span class="text-[14.5px] text-ink-900">{{ t('Reason for the exemption', 'Motivo de la exención') }}</span>
                   <span :class="hint">{{ t('Health care by a registered professional is exempt.', 'La asistencia de un profesional sanitario colegiado está exenta.') }}</span>
                 </span>
-                <select v-model="exemptionCode" data-cy="tax-exemption-code" :class="[inputClass, 'w-full max-w-[330px]']" @change="saveTax">
+                <UiSelect v-model="exemptionCode" data-cy="tax-exemption-code" class="w-full max-w-[330px]" @change="saveTax">
                   <option v-for="code in EXEMPTION_CODES" :key="code" :value="code">{{ code }} · {{ exemptionClause(code) }}</option>
-                </select>
+                </UiSelect>
               </label>
               <label v-else :class="[row, 'border-b']">
                 <span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -469,7 +468,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                   <span v-else :class="hint">{{ t('Prices already include it: the factura splits what was paid into base and cuota.', 'Los precios ya lo incluyen: la factura separa lo pagado en base y cuota.') }}</span>
                 </span>
                 <span class="flex items-center gap-2 text-[14px] text-ink-500">
-                  <input v-model="taxRate" type="text" inputmode="decimal" data-cy="tax-rate" :aria-label="t('IVA rate (%)', 'Tipo de IVA (%)')" :class="[inputClass, 'w-20 text-right', taxError ? 'border-danger-text' : '']" @change="saveTax" />
+                  <UiInput v-model="taxRate" type="text" inputmode="decimal" data-cy="tax-rate" :aria-label="t('IVA rate (%)', 'Tipo de IVA (%)')" :invalid="!!taxError" class="w-20 text-right" @change="saveTax" />
                   %
                 </span>
               </label>
@@ -490,24 +489,24 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                   { key: 'rectificativa', label: t('Rectificativas', 'Rectificativas'), prefix: rectificativaPrefix, next: nextRectificativa, min: numbering.next_rectificativa },
                 ]" :key="s.key" class="grid grid-cols-2 items-center gap-x-4 gap-y-2 border-t border-line-row py-2.5 sm:grid-cols-[minmax(0,1fr)_96px_120px_150px]" :class="i === 1 ? 'border-b' : ''">
                   <span class="col-span-2 text-[14.5px] text-ink-900 sm:col-span-1">{{ s.label }}</span>
-                  <input
-                    :value="s.prefix"
+                  <UiInput
+                    :model-value="s.prefix"
                     type="text"
                     maxlength="10"
                     :data-cy="`${s.key}-prefix`"
                     :aria-label="s.key === 'factura' ? t('Factura prefix', 'Prefijo de facturas') : t('Rectificativa prefix', 'Prefijo de rectificativas')"
-                    :class="[inputClass, 'w-full']"
-                    @input="(s.key === 'factura' ? (facturaPrefix = ($event.target as HTMLInputElement).value) : (rectificativaPrefix = ($event.target as HTMLInputElement).value))"
+                    class="w-full"
+                    @update:model-value="(s.key === 'factura' ? (facturaPrefix = String($event)) : (rectificativaPrefix = String($event)))"
                     @change="saveNumbering"
                   />
-                  <input
-                    :value="s.next"
+                  <UiInput
+                    :model-value="s.next"
                     type="number"
                     :min="s.min"
                     :data-cy="`${s.key}-next`"
                     :aria-label="s.key === 'factura' ? t(`Next factura number (${numbering.year})`, `Próximo número de factura (${numbering.year})`) : t(`Next rectificativa number (${numbering.year})`, `Próximo número de rectificativa (${numbering.year})`)"
-                    :class="[inputClass, 'w-full text-right']"
-                    @input="(s.key === 'factura' ? (nextFactura = ($event.target as HTMLInputElement).value) : (nextRectificativa = ($event.target as HTMLInputElement).value))"
+                    class="w-full text-right"
+                    @update:model-value="(s.key === 'factura' ? (nextFactura = String($event)) : (nextRectificativa = String($event)))"
                     @change="saveNumbering"
                   />
                   <code class="col-span-2 font-mono text-[13.5px] text-ink-500 sm:col-span-1" :data-cy="`${s.key}-preview`">{{ facturaNumberPreview(s.prefix, s.next) }}</code>

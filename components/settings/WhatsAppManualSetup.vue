@@ -85,7 +85,6 @@ async function save() {
   }
 }
 
-const inputClass = `${UI_CONTROL_CLASS} w-full`
 const row = 'flex flex-col gap-1.5 border-t border-line-row py-3.5'
 </script>
 
@@ -98,21 +97,21 @@ const row = 'flex flex-col gap-1.5 border-t border-line-row py-3.5'
     <form v-else class="flex flex-col" data-cy="whatsapp-manual-form" @submit.prevent="save">
       <label :class="row">
         <span class="text-[14.5px] text-ink-900">{{ t('Phone Number ID', 'ID del número de teléfono') }}</span>
-        <input id="wa-phone" v-model="phoneNumberId" type="text" autocomplete="off" :class="[inputClass, 'tabular-nums']" />
+        <UiInput id="wa-phone" v-model="phoneNumberId" type="text" autocomplete="off" class="w-full tabular-nums" />
       </label>
       <label :class="row">
         <span class="text-[14.5px] text-ink-900">{{ t('WhatsApp Business Account ID', 'ID de la cuenta de WhatsApp Business') }}</span>
-        <input id="wa-waba" v-model="businessAccountId" type="text" autocomplete="off" :class="[inputClass, 'tabular-nums']" />
+        <UiInput id="wa-waba" v-model="businessAccountId" type="text" autocomplete="off" class="w-full tabular-nums" />
       </label>
       <label :class="row">
         <span class="text-[14.5px] text-ink-900">{{ t('Access token', 'Token de acceso') }}</span>
         <span class="text-[13px] text-ink-500">{{ t('From your Meta Business account. Left empty, the one stored stays.', 'De tu cuenta de Meta Business. Si lo dejas vacío, se queda el guardado.') }}</span>
-        <input id="wa-token" v-model="accessToken" type="password" autocomplete="off" :placeholder="hasStoredToken ? '••••••••••••••••••••' : ''" :class="inputClass" />
+        <UiInput id="wa-token" v-model="accessToken" type="password" autocomplete="off" :placeholder="hasStoredToken ? '••••••••••••••••••••' : ''" class="w-full" />
       </label>
       <label :class="row">
         <span class="text-[14.5px] text-ink-900">{{ t('Meta App Secret', 'Secreto de la app de Meta') }}</span>
         <span class="text-[13px] leading-snug text-ink-500">{{ t('Meta App dashboard → Settings → Basic → App Secret. Needed so incoming webhooks can be verified as genuinely from Meta; without it, replies and delivery status are ignored.', 'Panel de la app de Meta → Configuración → Básica → Secreto de la app. Necesario para verificar que los webhooks vienen de Meta; sin él, se ignoran las respuestas y el estado de entrega.') }}</span>
-        <input id="wa-secret" v-model="appSecret" type="password" autocomplete="off" :placeholder="hasStoredAppSecret ? '••••••••••••••••••••' : ''" :class="inputClass" />
+        <UiInput id="wa-secret" v-model="appSecret" type="password" autocomplete="off" :placeholder="hasStoredAppSecret ? '••••••••••••••••••••' : ''" class="w-full" />
         <span class="text-[13px]" :class="hasStoredAppSecret ? 'text-ink-500' : 'text-warning-text'" data-cy="whatsapp-app-secret-state">{{ hasStoredAppSecret ? t('One is stored.', 'Hay uno guardado.') : t('None stored yet.', 'Todavía no hay ninguno guardado.') }}</span>
       </label>
       <!-- The webhook the clinic's own app posts to. The platform app's is QuiroFlow's to set. -->

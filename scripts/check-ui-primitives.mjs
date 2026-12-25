@@ -35,6 +35,11 @@
 // And a switch drawn by hand: the track and knob are UiSwitch, or UiSwitchTrack
 // at the end of a row that is itself the switch, or AppToggleKnob in the app.
 //
+// And, in the folders that have moved over (FIELD_DIRS), a boxed text field,
+// dropdown or textarea that is not UiInput, UiSelect or UiTextarea. 311 looks were
+// left on 25 Dec 2026. A field with no box of its own (a search inside a row, a
+// title typed in place) is another thing.
+//
 // The app (mobile/) has its own kit and keeps its own look (decided 21 Dec
 // 2026), so it is checked separately and everywhere at once: a bottom sheet
 // there is <AppSheet>. The mark of a hand-made one is `v-sheet-drag`, the
@@ -184,6 +189,33 @@ for (const file of DIRS.flatMap((d) => walk(join(root, d)))) {
     else buttons.push({ file: rel, line, text: label.replace(/\s+/g, ' ').slice(0, 80) })
   }
 }
+// The folders whose fields have moved over; add one as its last field does.
+const FIELD_DIRS = ['pages/settings/', 'components/settings/']
+const NOT_TEXT = /\stype="(checkbox|radio|file|hidden|range|color)"/
+// UI_CONTROL_CLASS is the kit's look on a native control. FIELD is the automation
+// builder's, which a dialog in Settings shares; it goes when that folder moves.
+const OTHER_LOOK = /\b(UI_CONTROL_CLASS|UI_TEXTAREA_CLASS|FIELD|BODY_TEXTAREA)\b|\s(border-0|bg-transparent)\b|"(border-0|bg-transparent)\b/
+const fields = []
+for (const file of FIELD_DIRS.flatMap((d) => walk(join(root, d)))) {
+  const source = readFileSync(file, 'utf8')
+  if (source.includes('ui-primitives-ok-file:')) continue
+  const lines = source.split('\n')
+  for (const { index } of source.matchAll(/<(input|select|textarea)\b/g)) {
+    const tag = source.slice(index, tagEnd(source, index))
+    if (NOT_TEXT.test(tag) || OTHER_LOOK.test(tag)) continue
+    const line = source.slice(0, index).split('\n').length
+    if (lines.slice(Math.max(0, line - 4), line).some((l) => l.includes('ui-primitives-ok'))) continue
+    fields.push({ file: relative(root, file), line, text: tag.replace(/\s+/g, ' ').slice(0, 100) })
+  }
+}
+if (fields.length) {
+  console.error(`check-ui-primitives: ${fields.length} hand-made field(s) where UiInput, UiSelect or UiTextarea is the rule:`)
+  for (const f of fields) console.error(`  ${f.file}:${f.line}\n    ${f.text}`)
+  console.error(`
+Use <UiInput>, <UiSelect> or <UiTextarea> (size="sm", invalid), inside a <UiField>
+when it has a label of its own. For a real exception, add
+\`ui-primitives-ok: <why>\` just above it.`)
+}
 const switches = []
 for (const file of [...DIRS, 'mobile/components', 'mobile/pages', 'mobile/layouts'].flatMap((d) => walk(join(root, d)))) {
   const rel = relative(root, file)
@@ -217,7 +249,7 @@ screen reader needs, the tooltip and the size under a thumb. An icon it does not
 know goes in its slot. For a real exception, add \`ui-primitives-ok: <why>\`
 just above it.`)
 }
-if (buttons.length || iconButtons.length || switches.length) process.exit(1)
+if (buttons.length || iconButtons.length || switches.length || fields.length) process.exit(1)
 
 if (offences.length > 0) {
   console.error(`check-ui-primitives: ${offences.length} hand-made overlay(s) where UiModal / UiSheet is the rule:`)

@@ -171,7 +171,6 @@ async function confirmDelete() {
 }
 
 const label = 'flex items-center gap-1 pb-2 text-[14px] text-ink-900'
-const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
 const row = 'flex min-h-[56px] w-full flex-wrap items-center gap-x-4 gap-y-0.5 border-t border-line-row py-2 text-left hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none'
 </script>
 
@@ -229,16 +228,16 @@ const row = 'flex min-h-[56px] w-full flex-wrap items-center gap-x-4 gap-y-0.5 b
       <div class="flex min-h-full flex-col gap-6">
         <label class="flex flex-col">
           <span :class="label">{{ t('Name', 'Nombre') }}</span>
-          <input v-model="title" type="text" data-cy="reply-title" data-autofocus :placeholder="t('Untitled reply', 'Respuesta sin título')" :class="inputClass" @blur="dirty && save()" />
+          <UiInput v-model="title" type="text" data-cy="reply-title" data-autofocus :placeholder="t('Untitled reply', 'Respuesta sin título')" class="w-full" @blur="dirty && save()" />
         </label>
         <label class="flex flex-col border-t border-line-row pt-5">
           <span :class="label">{{ t('Message', 'Mensaje') }}</span>
-          <textarea
+          <UiTextarea
             v-model="body"
             rows="5"
             data-cy="reply-body"
             :placeholder="t('What should this reply say?', '¿Qué debería decir esta respuesta?')"
-            class="resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] leading-relaxed text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900"
+            class="resize-y"
             @blur="dirty && save()"
           />
         </label>

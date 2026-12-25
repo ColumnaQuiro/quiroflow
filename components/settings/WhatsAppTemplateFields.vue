@@ -49,7 +49,6 @@ const sample = computed<Record<AppointmentBodyField, string>>(() => {
 })
 const preview = computed(() => fillBody(props.bodyText, appointmentBodyVariables(props.bodyText, sample.value, props.modelValue)))
 
-const selectClass = 'h-8 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
@@ -60,15 +59,15 @@ const selectClass = 'h-8 touch:h-11 min-w-0 rounded-ctl border border-line-contr
     <div class="flex flex-wrap gap-x-4 gap-y-2">
       <label v-for="i in slots" :key="i" class="flex items-center gap-1.5 text-[13px] text-ink-700">
         <span class="tabular-nums text-ink-500">{{ slotLabel(i) }}</span>
-        <select
-          :value="appointmentBodyField(i - 1, modelValue)"
-          :class="selectClass"
+        <UiSelect
+          :model-value="appointmentBodyField(i - 1, modelValue)"
+          size="sm" class="min-w-0"
           :data-slot="i"
           data-cy="whatsapp-template-field"
-          @change="choose(i - 1, ($event.target as HTMLSelectElement).value)"
+          @update:model-value="choose(i - 1, String($event))"
         >
           <option v-for="f in APPOINTMENT_BODY_FIELDS" :key="f.key" :value="f.key">{{ t(f.label.en, f.label.es) }}</option>
-        </select>
+        </UiSelect>
       </label>
     </div>
     <p class="text-[12.5px] leading-snug text-ink-600" data-cy="whatsapp-template-fields-preview">

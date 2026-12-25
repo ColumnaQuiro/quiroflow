@@ -175,7 +175,6 @@ async function setOption(o: ReceiptOption, on: boolean) {
 const CLINIC_VAR = '{{clinic_name}}'
 const PATIENT_VAR = '{{patient_name}}'
 
-const inputClass = UI_CONTROL_CLASS
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'text-[16px] font-medium text-ink-900'
 </script>
@@ -206,7 +205,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                   <span v-if="receiptError" class="text-[13px] text-danger-text" data-cy="receipt-numbering-error">{{ receiptError }}</span>
                   <span v-else :class="hint">{{ t('One series, INV- and the number. It can move forward, never back.', 'Una sola serie, INV- y el número. Puede avanzar, nunca retroceder.') }}</span>
                 </span>
-                <input v-model="nextReceipt" type="number" :min="receiptCurrent ?? 1" data-cy="receipt-next" :aria-label="t('Next receipt number', 'Próximo número de recibo')" :class="[inputClass, 'w-[110px] text-right', receiptError ? 'border-danger-text' : '']" @change="saveReceiptNumber" />
+                <UiInput v-model="nextReceipt" type="number" :min="receiptCurrent ?? 1" data-cy="receipt-next" :aria-label="t('Next receipt number', 'Próximo número de recibo')" :invalid="!!receiptError" class="w-[110px] text-right" @change="saveReceiptNumber" />
                 <code class="w-[90px] font-mono text-[13.5px] text-ink-500" data-cy="receipt-preview">{{ receiptNumberPreview(receiptNext) }}</code>
               </label>
             </section>
@@ -276,11 +275,11 @@ const h2 = 'text-[16px] font-medium text-ink-900'
               />
               <label class="flex flex-col gap-1.5 border-t border-line-row py-3 text-[14.5px] text-ink-900">
                 {{ t('Subject', 'Asunto') }}
-                <input v-model="emailSubject" type="text" data-cy="receipt-email-subject" :placeholder="us ? t('Empty: “Receipt” and its number', 'Vacío: «Receipt» y su número') : t('Empty: “Recibo” and its number', 'Vacío: «Recibo» y su número')" :class="[inputClass, 'w-full']" @change="saveEmailText" />
+                <UiInput v-model="emailSubject" type="text" data-cy="receipt-email-subject" :placeholder="us ? t('Empty: “Receipt” and its number', 'Vacío: «Receipt» y su número') : t('Empty: “Recibo” and its number', 'Vacío: «Recibo» y su número')" class="w-full" @change="saveEmailText" />
               </label>
               <label class="flex flex-col gap-1.5 border-t border-line-row py-3 text-[14.5px] text-ink-900">
                 {{ t('Message', 'Mensaje') }}
-                <textarea v-model="emailBody" rows="4" data-cy="receipt-email-body" :placeholder="t('Copy for automatic receipt emails sent to patients', 'Texto para los correos automáticos de recibo enviados a los pacientes')" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] leading-snug text-ink-900 focus:border-ink-500 focus:outline-none" @change="saveEmailText" />
+                <UiTextarea v-model="emailBody" rows="4" data-cy="receipt-email-body" :placeholder="t('Copy for automatic receipt emails sent to patients', 'Texto para los correos automáticos de recibo enviados a los pacientes')" @change="saveEmailText" />
                 <span :class="hint">{{ t(`Write ${CLINIC_VAR} for the clinic’s name and ${PATIENT_VAR} for the patient’s first name.`, `Escribe ${CLINIC_VAR} para el nombre de la clínica y ${PATIENT_VAR} para el nombre del paciente.`) }}</span>
               </label>
             </section>

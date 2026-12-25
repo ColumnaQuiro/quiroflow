@@ -146,7 +146,6 @@ async function remove() {
   await load()
 }
 
-const input = 'h-9 touch:h-11 w-full min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
 const grid = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-4 sm:grid-cols-[minmax(0,1fr)_220px_28px]'
@@ -214,19 +213,19 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-4 sm:g
         <div class="flex items-center pb-2"><h3 id="h-plan" class="flex-1 text-[15px] font-medium text-ink-900">{{ t('Plan', 'Plan') }}</h3></div>
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Name', 'Nombre') }}</span>
-          <input v-model="draft.name" data-cy="membership-name-input" type="text" :placeholder="t('E.g. Monthly maintenance', 'Ej. Mantenimiento mensual')" :class="[input, 'flex-1']" @change="save" @keydown.enter.prevent="draft.id ? save() : create()" />
+          <UiInput v-model="draft.name" data-cy="membership-name-input" type="text" :placeholder="t('E.g. Monthly maintenance', 'Ej. Mantenimiento mensual')" class="min-w-0 flex-1" @change="save" @keydown.enter.prevent="draft.id ? save() : create()" />
         </label>
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Price', 'Precio') }}</span>
           <span class="flex items-center gap-2 text-[13px] text-ink-500">
-            <input v-model="draft.price" data-cy="membership-price-input" type="text" inputmode="decimal" placeholder="49,00" :class="[input, '!w-[110px] text-right']" @change="save" />{{ currencySymbol() }}
+            <UiInput v-model="draft.price" data-cy="membership-price-input" type="text" inputmode="decimal" placeholder="49,00" class="min-w-0 w-[110px] text-right" @change="save" />{{ currencySymbol() }}
           </span>
         </label>
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Charged every', 'Se cobra cada') }}</span>
-          <select v-model="draft.period" data-cy="membership-period-input" :class="[input, '!w-[180px]']" @change="save">
+          <UiSelect v-model="draft.period" data-cy="membership-period-input" class="min-w-0 w-[180px]" @change="save">
             <option v-for="o in periodOptions" :key="o.key" :value="o.key">{{ optionLabel(o) }}</option>
-          </select>
+          </UiSelect>
         </label>
         <div class="border-t border-line-row" />
       </section>

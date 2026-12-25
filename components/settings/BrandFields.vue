@@ -24,7 +24,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
 const { showToast } = useToast()
-const { row, labelCol, inputClass } = useSettingsAppStyles()
+const { row, labelCol } = useSettingsAppStyles()
 const cy = (s: string) => `${props.cyPrefix ?? 'brand'}-${s}`
 
 const QUIROFLOW_COLOR = CLINIC_BRAND_PRESETS[0]!
@@ -101,7 +101,7 @@ function saveTypedColor() {
 
     <div v-if="withName" :class="row">
       <div :class="labelCol"><span class="flex items-center gap-1"><label :for="cy('name')">{{ t('Name in the app', 'Nombre en la app') }}</label> <UiInfoTip :text="t('With Your own brand or Your own app. Empty: your clinic\'s name.', 'Con Marca propia o App propia. Vacío: el nombre de tu clínica.')" /></span></div>
-      <input :id="cy('name')" v-model="nameText" maxlength="40" :placeholder="store.accountName" :class="[inputClass, 'flex-[2_1_260px]']" :data-cy="cy('name')" @blur="saveName" @keydown.enter="saveName" />
+      <UiInput :id="cy('name')" v-model="nameText" maxlength="40" :placeholder="store.accountName" class="flex-[2_1_260px]" :data-cy="cy('name')" @blur="saveName" @keydown.enter="saveName" />
     </div>
 
     <div :class="row">
@@ -119,13 +119,12 @@ function saveTypedColor() {
           :data-cy="cy(`preset-${preset.slice(1)}`)"
           @click="pickColor(preset)"
         />
-        <input
+        <UiInput
           v-model="colorText"
           maxlength="7"
           :placeholder="QUIROFLOW_COLOR"
-          :class="[inputClass, 'w-28 tabular-nums', colorInvalid ? '!border-danger-text' : '']"
+          :invalid="!!colorInvalid" class="w-28 tabular-nums"
           :aria-label="t('Colour code', 'Código del color')"
-          :aria-invalid="colorInvalid"
           :data-cy="cy('colour')"
           @blur="saveTypedColor"
           @keydown.enter="saveTypedColor"

@@ -130,7 +130,6 @@ async function disconnect() {
 }
 
 const itemClass = 'block w-full px-3 py-2 text-left text-[13.5px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle touch:py-3'
-const inputClass = `${UI_CONTROL_CLASS} w-full`
 </script>
 
 <template>
@@ -191,15 +190,15 @@ const inputClass = `${UI_CONTROL_CLASS} w-full`
         <p class="text-[13px] text-ink-500">{{ t('Instead of Connect. Prefer "Connect with Stripe" when you can.', 'En lugar de conectar. Mejor «Conectar con Stripe» cuando sea posible.') }}</p>
         <label class="flex flex-col gap-1.5 text-[13.5px] text-ink-900">
           {{ t('Publishable key', 'Clave publicable') }}
-          <input v-model="publishableKey" type="text" placeholder="pk_test_…" :class="inputClass" />
+          <UiInput v-model="publishableKey" type="text" placeholder="pk_test_…" class="w-full" />
         </label>
         <label class="flex flex-col gap-1.5 text-[13.5px] text-ink-900">
           {{ t('Secret key', 'Clave secreta') }}
-          <input v-model="secretKey" type="password" autocomplete="off" :placeholder="hasStoredSecretKey ? '••••••••••••••••••••' : 'sk_test_…'" :class="inputClass" />
+          <UiInput v-model="secretKey" type="password" autocomplete="off" :placeholder="hasStoredSecretKey ? '••••••••••••••••••••' : 'sk_test_…'" class="w-full" />
         </label>
         <label class="flex flex-col gap-1.5 text-[13.5px] text-ink-900">
           {{ t('Webhook signing secret', 'Secreto de firma del webhook') }}
-          <input v-model="webhookSecret" type="password" autocomplete="off" :placeholder="hasStoredWebhookSecret ? '••••••••••••••••••••' : 'whsec_…'" :class="inputClass" />
+          <UiInput v-model="webhookSecret" type="password" autocomplete="off" :placeholder="hasStoredWebhookSecret ? '••••••••••••••••••••' : 'whsec_…'" class="w-full" />
         </label>
         <p class="text-[12.5px] leading-relaxed text-ink-500">
           {{ t('Register this URL in your Stripe dashboard under', 'Registra esta URL en tu panel de Stripe en') }} <strong class="font-medium">Developers → Webhooks</strong>, {{ t('listening for', 'escuchando') }}

@@ -16,7 +16,7 @@ import { PATIENT_APP_FEATURE_KEYS } from '~/utils/patientAppFeatures'
 const props = defineProps<{ account: Record<string, unknown>; save: (update: Record<string, unknown>) => Promise<boolean> }>()
 const t = useT()
 const { can } = usePermission()
-const { row, labelCol, h1, group, inputClass } = useSettingsAppStyles()
+const { row, labelCol, h1, group } = useSettingsAppStyles()
 
 // --- the older columns --------------------------------------------------------
 const col = (key: string) => props.account[key] === true
@@ -90,15 +90,15 @@ const careRows = computed<Row[]>(() => [
       </div>
       <div v-if="col('patient_app_cancel_enabled') || col('patient_app_reschedule_enabled')" :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1"><label for="app-notice">{{ t('Notice to cancel or move', 'Antelación para cancelar o cambiar') }}</label> <UiInfoTip :text="t('Inside this window the app asks the patient to call you, and moves no visit into it.', 'Dentro de este margen la app le pide al paciente que te llame, y no mueve ninguna cita a ese hueco.')" /></span></div>
-        <select
+        <UiSelect
           id="app-notice"
-          :value="String(noticeHours)"
-          :class="[inputClass, 'w-[180px]']"
+          :model-value="String(noticeHours)"
+          class="w-[180px]"
           data-cy="app-notice-hours"
-          @change="save({ patient_app_change_notice_hours: Number(($event.target as HTMLSelectElement).value) })"
+          @update:model-value="save({ patient_app_change_notice_hours: Number(String($event)) })"
         >
           <option v-for="h in noticeOptions" :key="h" :value="String(h)">{{ noticeLabel(h) }}</option>
-        </select>
+        </UiSelect>
       </div>
       <div :class="row">
         <div :class="labelCol">{{ t('See their cancelled and missed visits', 'Ver sus citas canceladas y las que perdió') }}</div>

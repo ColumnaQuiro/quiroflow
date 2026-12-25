@@ -164,7 +164,6 @@ async function setStatus(s: Source, status: 'active' | 'inactive') {
 }
 
 const grid = 'grid grid-cols-[28px_minmax(0,1fr)_112px_76px] items-center gap-x-3 sm:gap-x-4'
-const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
 </script>
 
 <template>
@@ -227,7 +226,7 @@ const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
                 </button>
                 <form v-if="renamingId === s.id" class="col-span-3 flex min-w-0 items-center gap-1" @submit.prevent="saveRename(s)">
-                  <input v-model="renameValue" data-cy="source-rename" type="text" maxlength="80" :aria-label="t('Option name', 'Nombre de la opción')" :class="[inputClass, 'mr-1 flex-1']" @keydown.esc="renamingId = null" />
+                  <UiInput v-model="renameValue" data-cy="source-rename" type="text" maxlength="80" :aria-label="t('Option name', 'Nombre de la opción')" class="min-w-0 mr-1 flex-1" @keydown.esc="renamingId = null" />
                   <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="source-rename-save" />
                   <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="source-rename-cancel" @click="renamingId = null" />
                 </form>
@@ -251,14 +250,14 @@ const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
             <!-- A new one, where it will go: after the active ones. -->
             <form v-if="addingNew" :class="grid" class="min-h-[56px] border-t border-line-row py-2" data-cy="source-new" @submit.prevent="addSource">
               <span />
-              <input
+              <UiInput
                 v-model="newName"
                 data-cy="source-new-name"
                 type="text"
                 maxlength="80"
                 :placeholder="t('E.g. TikTok', 'Ej. TikTok')"
                 :aria-label="t('New option name', 'Nombre de la nueva opción')"
-                :class="[inputClass, 'col-span-2']"
+                class="w-full min-w-0 col-span-2"
                 @keydown.esc="addingNew = false"
               />
               <span class="flex justify-end">

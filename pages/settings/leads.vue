@@ -212,7 +212,6 @@ const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t b
 const labelCol = 'flex w-[220px] shrink-0 items-center gap-1 text-[14.5px] text-ink-900 max-sm:w-full'
 const hint = 'text-[14px] text-ink-500'
 const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
 const chip = 'inline-flex h-6 items-center gap-1.5 rounded-ctlSm bg-surface-subtle px-2 text-[13px] text-ink-700'
 </script>
 
@@ -299,12 +298,12 @@ const chip = 'inline-flex h-6 items-center gap-1.5 rounded-ctlSm bg-surface-subt
                   </span>
                   <div v-if="autoConvert" class="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-[14px] text-ink-500">
                     <span>{{ t('After', 'Tras') }}</span>
-                    <input v-model.number="convertAfter" type="number" min="1" max="50" :aria-label="t('Attended visits', 'Visitas asistidas')" :class="[inputClass, 'w-16 text-right']" data-test="convert-after" @change="saveConvert" />
+                    <UiInput v-model.number="convertAfter" type="number" min="1" max="50" :aria-label="t('Attended visits', 'Visitas asistidas')" class="w-16 text-right" data-test="convert-after" @change="saveConvert" />
                     <span>{{ t('visits of', 'visitas de') }}</span>
-                    <select v-model="convertTypeId" :aria-label="t('Appointment type', 'Tipo de cita')" :class="[inputClass, 'min-w-[220px]']" data-test="convert-type" @change="saveConvert">
+                    <UiSelect v-model="convertTypeId" :aria-label="t('Appointment type', 'Tipo de cita')" class="min-w-[220px]" data-test="convert-type" @change="saveConvert">
                       <option value="">{{ t('any appointment type', 'cualquier tipo de cita') }}</option>
                       <option v-for="ty in typeOptions" :key="ty.id" :value="ty.id">{{ ty.name }}</option>
-                    </select>
+                    </UiSelect>
                   </div>
                   <span v-else class="flex-1">
                     <span :class="chip">
@@ -324,7 +323,7 @@ const chip = 'inline-flex h-6 items-center gap-1.5 rounded-ctlSm bg-surface-subt
                   <UiInfoTip :text="t('What a lead is worth when it has no value of its own (leads from Meta forms never do). Used on the board’s totals; a value set on a lead always wins.', 'Lo que vale un lead sin valor propio (los de los formularios de Meta nunca lo tienen). Se usa en los totales del tablero; el valor de un lead siempre prevalece.')" />
                 </span>
                 <span class="flex items-center gap-2.5" :class="hint">
-                  <input id="lead-value" v-model="defaultValue" inputmode="decimal" :placeholder="t('None', 'Ninguno')" :class="[inputClass, 'w-[120px] text-right']" data-test="default-lead-value" @change="saveDefaultValue" />
+                  <UiInput id="lead-value" v-model="defaultValue" inputmode="decimal" :placeholder="t('None', 'Ninguno')" class="w-[120px] text-right" data-test="default-lead-value" @change="saveDefaultValue" />
                   {{ currencySymbol() }}
                 </span>
               </div>

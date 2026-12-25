@@ -169,8 +169,6 @@ const groups = computed(() => {
 
 const pill = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700 hover:bg-surface-subtle')
 const labelClass = 'w-full shrink-0 text-[13px] font-normal text-ink-700 sm:w-[110px]'
-const inputClass =
-  'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand sm:w-[280px]'
 </script>
 
 <template>
@@ -227,7 +225,7 @@ const inputClass =
             {{ c.label }}
           </button>
         </div>
-        <input
+        <UiInput
           v-if="channel === 'other'"
           v-model="otherSource"
           type="text"
@@ -235,7 +233,7 @@ const inputClass =
           data-cy="booking-link-other-source"
           :aria-label="t('Where it goes', 'Dónde va')"
           :placeholder="t('e.g. Gym flyer, Doctoralia', 'p. ej. Flyer gimnasio, Doctoralia')"
-          :class="inputClass"
+          class="w-full sm:w-[280px]"
         />
         <p v-if="reportedAs" class="text-[12.5px] text-ink-muted" data-cy="booking-link-reported-as">
           {{ t('Bookings from this link show in Growth as', 'Las reservas de este enlace salen en Growth como') }}
@@ -246,22 +244,22 @@ const inputClass =
 
     <div class="flex flex-wrap items-center gap-2.5">
       <label for="booking-link-campaign" :class="labelClass">{{ t('Campaign', 'Campaña') }}</label>
-      <input
+      <UiInput
         id="booking-link-campaign"
         v-model="campaign"
         type="text"
         maxlength="80"
         data-cy="booking-link-campaign"
         :placeholder="t('Optional, e.g. christmas', 'Opcional, p. ej. navidad')"
-        :class="inputClass"
+        class="w-full sm:w-[280px]"
       />
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
       <label for="booking-link-lang" :class="labelClass">{{ t('Language', 'Idioma') }}</label>
-      <select id="booking-link-lang" v-model="lang" data-cy="booking-link-lang" :class="inputClass">
+      <UiSelect id="booking-link-lang" v-model="lang" data-cy="booking-link-lang" class="w-full sm:w-[280px]">
         <option v-for="l in LANGS" :key="l.value" :value="l.value">{{ l.label }}</option>
-      </select>
+      </UiSelect>
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">

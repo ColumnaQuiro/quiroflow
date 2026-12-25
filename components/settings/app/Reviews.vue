@@ -9,7 +9,7 @@
 // one, the app does not ask.
 const props = defineProps<{ account: Record<string, unknown>; save: (update: Record<string, unknown>) => Promise<boolean> }>()
 const t = useT()
-const { row, labelCol, h1, inputClass } = useSettingsAppStyles()
+const { row, labelCol, h1 } = useSettingsAppStyles()
 
 const enabled = computed(() => props.account.patient_app_review_enabled === true)
 const afterVisit = computed(() => Number(props.account.patient_app_review_after_visit ?? 3))
@@ -41,28 +41,28 @@ const visitOptions = computed(() => [...new Set([...VISITS, afterVisit.value])].
       </div>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1"><label for="app-review-after">{{ t('From visit', 'A partir de la visita') }}</label> <UiInfoTip :text="t('Asked once per patient. If they close it without answering, it asks again at the next visit, three times at most.', 'Se pregunta una sola vez por paciente. Si cierra sin contestar, se vuelve a preguntar a la siguiente visita, como mucho tres veces.')" /></span></div>
-        <select
+        <UiSelect
           id="app-review-after"
-          :value="String(afterVisit)"
-          :class="[inputClass, 'w-[180px]']"
+          :model-value="String(afterVisit)"
+          class="w-[180px]"
           data-cy="app-review-after"
-          @change="save({ patient_app_review_after_visit: Number(($event.target as HTMLSelectElement).value) })"
+          @update:model-value="save({ patient_app_review_after_visit: Number(String($event)) })"
         >
           <option v-for="n in visitOptions" :key="n" :value="String(n)">{{ t(`Visit ${n}`, `${n}.ª visita`) }}</option>
-        </select>
+        </UiSelect>
       </div>
       <div :class="row">
         <div :class="labelCol"><label for="app-review-stars">{{ t('We take them to your review page if they give', 'Le llevamos a tu página de reseñas si da') }}</label></div>
-        <select
+        <UiSelect
           id="app-review-stars"
-          :value="String(minStars)"
-          :class="[inputClass, 'w-[180px]']"
+          :model-value="String(minStars)"
+          class="w-[180px]"
           data-cy="app-review-stars"
-          @change="save({ patient_app_review_min_stars: Number(($event.target as HTMLSelectElement).value) })"
+          @update:model-value="save({ patient_app_review_min_stars: Number(String($event)) })"
         >
           <option value="5">{{ t('5 stars', '5 estrellas') }}</option>
           <option value="4">{{ t('4 or 5 stars', '4 o 5 estrellas') }}</option>
-        </select>
+        </UiSelect>
       </div>
       <div :class="row">
         <div :class="labelCol"><span class="flex items-center gap-1">{{ t('Your review page', 'Tu página de reseñas') }} <UiInfoTip :text="t('The same link as Settings › Reviews, the one the review messages use.', 'Es el mismo enlace de Ajustes › Reseñas, el que usan los mensajes de reseña.')" /></span></div>

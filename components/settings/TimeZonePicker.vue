@@ -9,7 +9,7 @@ const t = useT()
 
 const open = ref(false)
 const query = ref('')
-const search = ref<HTMLInputElement | null>(null)
+const search = ref<{ focus: () => void } | null>(null)
 const zones = allZones()
 const LIMIT = 50
 
@@ -46,7 +46,7 @@ function pick(id: string) {
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
     </button>
     <div v-if="open" class="flex flex-col gap-1 rounded-card border border-line bg-surface p-2 shadow-popover">
-      <input
+      <UiInput
         ref="search"
         v-model="query"
         type="search"
@@ -57,7 +57,6 @@ function pick(id: string) {
         data-cy="tz-picker-search"
         :aria-label="t('Search time zones', 'Buscar zona horaria')"
         :placeholder="t('Search a city, country or zone', 'Busca una ciudad, país o zona')"
-        class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
       />
       <span class="px-2 pt-1.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">
         {{ query.trim() ? t('Results', 'Resultados') : t('Frequent · or search them all', 'Frecuentes · o busca entre todas') }}

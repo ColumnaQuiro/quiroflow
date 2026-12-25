@@ -481,7 +481,6 @@ const overridesLine = computed(() =>
     .join('; '),
 )
 
-const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11'
 const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2'
 const rowLabel = 'flex items-center gap-1 text-[14.5px] text-ink-900 sm:w-[260px] sm:shrink-0'
 const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
@@ -559,7 +558,7 @@ const segOn = 'bg-surface font-medium text-ink-900 shadow-card'
               <label :class="row">
                 <span :class="rowLabel">{{ t('Name', 'Nombre') }}<UiInfoTip :text="t('Shown on the calendar, to patients booking online, and on appointment messages.', 'Se ve en el calendario, al reservar online y en los mensajes de las citas.')" /></span>
                 <span class="flex min-w-[220px] flex-1 flex-col gap-1">
-                  <input v-model="form.full_name" data-cy="member-name" type="text" :class="[inputClass, 'max-w-[360px]', nameMissing ? 'border-danger-text' : 'border-line-control']" @change="saveName" />
+                  <UiInput v-model="form.full_name" data-cy="member-name" type="text" :invalid="!!nameMissing" class="w-full max-w-[360px]" @change="saveName" />
                   <span v-if="nameMissing" class="text-[13px] text-danger-text">{{ t('A name is needed.', 'Hace falta un nombre.') }}</span>
                 </span>
               </label>
@@ -588,9 +587,9 @@ const segOn = 'bg-surface font-medium text-ink-900 shadow-card'
                   <UiInfoTip :text="isMe ? t('What they can see and do. You cannot change your own role; another admin can.', 'Qué puede ver y hacer. No puedes cambiar tu propio rol; otro administrador sí.') : t('What they can see and do.', 'Qué puede ver y hacer.')" />
                 </span>
                 <span class="flex flex-1 items-center gap-1">
-                  <select :value="form.role_id" data-cy="member-role" :disabled="isMe" :class="[inputClass, 'max-w-[280px] border-line-control disabled:opacity-60']" @change="saveField('role_id', ($event.target as HTMLSelectElement).value || null)">
+                  <UiSelect :model-value="form.role_id" data-cy="member-role" :disabled="isMe" class="w-full max-w-[280px]" @update:model-value="saveField('role_id', String($event) || null)">
                     <option v-for="r in roles" :key="r.id" :value="r.id">{{ roleLabel(r.name) }}</option>
-                  </select>
+                  </UiSelect>
                   <UiIconBtn v-if="form.role_id" icon="external" size="md" :to="`/settings/roles/${form.role_id}`" :label="t('See its permissions', 'Ver sus permisos')" data-cy="member-role-open" />
                 </span>
               </div>
@@ -655,20 +654,20 @@ const segOn = 'bg-surface font-medium text-ink-900 shadow-card'
                     {{ t('Visits at once, in total', 'Citas a la vez, en total') }}
                     <UiInfoTip :text="t('How much fits at the same time, adding up every type. Each type says how much it takes: with 5, and a first visit taking 3, a first visit fits beside two adjustments but not beside another first visit. Online booking and the AI receptionist offer those times. The desk can always book on top.', 'Cuánto cabe al mismo tiempo, sumando todos los tipos. Cada tipo dice cuánto ocupa: con 5, y una primera visita que ocupa 3, cabe una primera visita con dos ajustes, pero no con otra primera visita. La reserva online y la recepcionista IA ofrecen esas horas. Recepción siempre puede poner citas encima.')" />
                   </span>
-                  <select :value="form.appointments_at_once ?? ''" data-cy="member-appointments-at-once" :class="[inputClass, '!w-auto border-line-control']" @change="saveField('appointments_at_once', Number(($event.target as HTMLSelectElement).value) || null)">
+                  <UiSelect :model-value="form.appointments_at_once ?? ''" data-cy="member-appointments-at-once" class="w-auto" @update:model-value="saveField('appointments_at_once', Number(String($event)) || null)">
                     <option value="">{{ t('No capacity set', 'Sin cupo') }}</option>
                     <option v-for="n in 25" :key="n" :value="n">{{ n }}</option>
-                  </select>
+                  </UiSelect>
                 </label>
                 <label :class="[row, 'border-b']">
                   <span :class="rowLabel">
                     {{ t('First visit at the end of another visit', 'Primera visita al final de otra cita') }}
                     <UiInfoTip :text="t('First visits and first-visit offers (as the appointment type’s “Which visit it is” says) can start in the last minutes of any other visit of theirs. Online booking and the AI receptionist offer those times too.', 'Las primeras visitas y las ofertas de primera visita (según «Qué visita es» del tipo de cita) pueden empezar en los últimos minutos de cualquier otra cita suya. La reserva online y la recepcionista IA también ofrecen esas horas.')" />
                   </span>
-                  <select :value="form.first_visit_overlap_minutes" data-cy="member-first-visit-overlap" :class="[inputClass, '!w-auto border-line-control']" @change="saveField('first_visit_overlap_minutes', Number(($event.target as HTMLSelectElement).value))">
+                  <UiSelect :model-value="form.first_visit_overlap_minutes" data-cy="member-first-visit-overlap" class="w-auto" @update:model-value="saveField('first_visit_overlap_minutes', Number(String($event)))">
                     <option :value="0">{{ t('Never', 'Nunca') }}</option>
                     <option v-for="m in [5, 10, 15, 20, 30]" :key="m" :value="m">{{ t(`Last ${m} min`, `Últimos ${m} min`) }}</option>
-                  </select>
+                  </UiSelect>
                 </label>
               </template>
             </section>
@@ -814,10 +813,10 @@ const segOn = 'bg-surface font-medium text-ink-900 shadow-card'
           </p>
           <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
             {{ t('Pass their appointments to', 'Pasar sus citas a') }}
-            <select v-model="reassignTo" data-cy="member-reassign" :class="[inputClass, 'border-line-control']">
+            <UiSelect v-model="reassignTo" data-cy="member-reassign" class="w-full">
               <option value="">{{ t('Nobody — I will move them myself', 'Nadie: las moveré yo') }}</option>
               <option v-for="o in others.filter((x) => x.is_practitioner)" :key="o.id" :value="o.id">{{ o.full_name }}</option>
-            </select>
+            </UiSelect>
           </label>
         </template>
       </div>

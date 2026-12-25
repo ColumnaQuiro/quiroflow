@@ -61,7 +61,7 @@ const options = computed(() => [
   { value: 'nobody' as const, label: t('Nobody', 'Nadie') },
   { value: 'member' as const, label: t('One person', 'Una persona') },
 ])
-const { row, labelCol, inputClass } = useSettingsAppStyles()
+const { row, labelCol } = useSettingsAppStyles()
 </script>
 
 <template>
@@ -81,16 +81,16 @@ const { row, labelCol, inputClass } = useSettingsAppStyles()
         </span>
       </div>
       <UiSkeleton v-if="loading" class="h-9 w-[240px] rounded-ctl" />
-      <select v-else id="recall-assignee-default" v-model="mode" data-cy="recall-assignee-default" :disabled="saving" :class="[inputClass, 'w-[240px]']" @change="save">
+      <UiSelect v-else id="recall-assignee-default" v-model="mode" data-cy="recall-assignee-default" :disabled="saving" class="w-[240px]" @change="save">
         <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
-      </select>
+      </UiSelect>
     </div>
     <div v-if="!loading && mode === 'member'" :class="row">
       <div :class="labelCol"><label for="recall-assignee-member">{{ t('Person', 'Persona') }}</label></div>
-      <select id="recall-assignee-member" v-model="memberId" data-cy="recall-assignee-member" :disabled="saving" :class="[inputClass, 'w-[240px]']" @change="save">
+      <UiSelect id="recall-assignee-member" v-model="memberId" data-cy="recall-assignee-member" :disabled="saving" class="w-[240px]" @change="save">
         <option value="" disabled>{{ t('Choose someone…', 'Elige a alguien…') }}</option>
         <option v-for="m in members" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-      </select>
+      </UiSelect>
     </div>
   </section>
 </template>

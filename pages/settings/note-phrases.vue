@@ -138,7 +138,6 @@ async function confirmDelete() {
   if (active.value?.id === p.id) active.value = null
 }
 
-const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14.5px]'
 const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
 </script>
@@ -206,29 +205,29 @@ const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
                 {{ t('Name', 'Nombre') }}
                 <UiHelpIcon :text="t('What its button says, and what you type after / to find it.', 'Lo que dice su botón, y lo que escribes después de / para encontrarla.')" />
               </label>
-              <input id="note-phrase-name" v-model="name" type="text" maxlength="40" placeholder="EXAM" :class="[input, 'w-[220px]']" data-cy="note-phrase-name-input" />
+              <UiInput id="note-phrase-name" v-model="name" type="text" maxlength="40" placeholder="EXAM" class="min-w-0 w-[220px]" data-cy="note-phrase-name-input" />
             </div>
             <div class="flex flex-col gap-2 border-t border-line-row py-3 text-[14.5px]">
               <label for="note-phrase-body" class="text-ink-900">{{ t('Sentence', 'Texto') }}</label>
-              <textarea
+              <UiTextarea
                 id="note-phrase-body"
                 v-model="body"
                 rows="3"
                 maxlength="4000"
                 :placeholder="t('The patient came in for an initial exam…', 'El paciente viene a su primera exploración…')"
-                class="w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] leading-[1.5] text-ink-900 focus:border-ink-500 focus:outline-none"
+                class="w-full"
                 data-cy="note-phrase-body-input"
-              ></textarea>
+              ></UiTextarea>
             </div>
             <div :class="fieldRow">
               <label for="note-phrase-section" :class="fieldLabel">
                 {{ t('Goes in', 'Va en') }}
                 <UiHelpIcon :text="t('Where a tapped phrase goes when nobody has clicked in the note yet. Once the cursor is in a box, it goes there.', 'Dónde va la frase al pulsarla si aún no se ha hecho clic en la nota. Si el cursor ya está en un apartado, va ahí.')" />
               </label>
-              <select id="note-phrase-section" v-model="section" :class="[input, 'w-[220px]']" data-cy="note-phrase-section">
+              <UiSelect id="note-phrase-section" v-model="section" class="min-w-0 w-[220px]" data-cy="note-phrase-section">
                 <option :value="null">{{ sectionName(null) }}</option>
                 <option v-for="s in PHRASE_SECTIONS" :key="s" :value="s">{{ sectionName(s) }}</option>
-              </select>
+              </UiSelect>
             </div>
             <div :class="fieldRow">
               <span :class="fieldLabel">

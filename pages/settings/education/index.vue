@@ -107,7 +107,6 @@ async function remove(a: Article) {
 }
 const kindOf = (a: Article) => (a.video_url || a.media_path ? t('Video', 'Vídeo') : t('Reading', 'Lectura'))
 const subtitleOf = (a: Article) => [kindOf(a), a.minutes ? `${a.minutes} min` : null, ...a.tags.map((x) => learnTagLabel(x)), a.starter_key ? 'QuiroFlow' : null].filter(Boolean).join(' · ')
-const select = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 </script>
 
 <template>
@@ -140,16 +139,16 @@ const select = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface
           </div>
 
           <div class="mt-5 flex flex-wrap items-center gap-2">
-            <input v-model="query" type="search" :placeholder="t('Search', 'Buscar')" :aria-label="t('Search readings', 'Buscar lecturas')" :class="select" class="min-w-[200px] flex-1" data-cy="learn-search" />
-            <select v-model="tag" :class="select" :aria-label="t('Tag', 'Etiqueta')" data-cy="learn-filter-tag">
+            <UiInput v-model="query" type="search" :placeholder="t('Search', 'Buscar')" :aria-label="t('Search readings', 'Buscar lecturas')" class="min-w-[200px] flex-1" data-cy="learn-search" />
+            <UiSelect v-model="tag" :aria-label="t('Tag', 'Etiqueta')" data-cy="learn-filter-tag">
               <option value="">{{ t('Every tag', 'Todas las etiquetas') }}</option>
               <option v-for="key in tags" :key="key" :value="key">{{ learnTagLabel(key) }}</option>
-            </select>
-            <select v-model="audience" :class="select" :aria-label="t('Who sees it', 'Quién la ve')" data-cy="learn-filter-audience">
+            </UiSelect>
+            <UiSelect v-model="audience" :aria-label="t('Who sees it', 'Quién la ve')" data-cy="learn-filter-audience">
               <option value="">{{ t('Who sees it: anyone', 'Quién la ve: cualquiera') }}</option>
               <option value="sent">{{ t('Whoever you send it to', 'A quien se la envíes') }}</option>
               <option value="all">{{ t('Everyone', 'Todos') }}</option>
-            </select>
+            </UiSelect>
           </div>
 
           <section class="mt-5" :aria-label="t('Library', 'Biblioteca')">

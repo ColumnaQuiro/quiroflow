@@ -177,15 +177,13 @@ function describe(r: RoleRow) {
       <form class="flex flex-col gap-4" data-cy="role-new-form" @submit.prevent="createRole">
         <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Name', 'Nombre') }}
-          <input
+          <UiInput
             v-model="newName"
             data-cy="role-new-name"
             type="text"
             maxlength="60"
             autocomplete="off"
-            class="h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none"
-            :class="newTried && (nameEmpty || nameTaken) ? 'border-danger-text' : 'border-line-control'"
-            :aria-invalid="newTried && (nameEmpty || nameTaken) ? 'true' : undefined"
+            :invalid="!!(newTried && (nameEmpty || nameTaken))"
             aria-describedby="role-new-name-error"
           />
           <span v-if="newTried && nameEmpty" id="role-new-name-error" class="text-[12.5px] font-normal text-danger-text" data-cy="role-new-error">{{ t('A role needs a name.', 'El rol necesita un nombre.') }}</span>
@@ -195,14 +193,13 @@ function describe(r: RoleRow) {
         </label>
         <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Start with the permissions of', 'Empezar con los permisos de') }}
-          <select
+          <UiSelect
             v-model="copyFrom"
             data-cy="role-new-copy"
-            class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none"
           >
             <option v-for="r in roles" :key="r.id" :value="r.id">{{ displayRoleName(r.name, t) }}</option>
             <option value="">{{ t('None', 'Ninguno') }}</option>
-          </select>
+          </UiSelect>
           <span class="text-[12.5px] font-normal leading-snug text-ink-muted">{{ t('You adjust them afterwards. "None" starts with no permissions.', 'Luego los ajustas. «Ninguno» empieza sin permisos.') }}</span>
         </label>
       </form>

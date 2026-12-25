@@ -228,10 +228,17 @@ jobs:
           select pg_reload_conf();
           EOF
 
+      # What a private repository gets: two processors, not four.
+      - name: Keep to two processors
+        run: |
+          sudo systemctl set-property --runtime system.slice AllowedCPUs=0-1
+          sudo systemctl set-property --runtime user.slice AllowedCPUs=0-1
+          echo "processors here: $(nproc); in the database: $(docker exec supabase_db_quiroflow nproc)"
+
       - name: Run the specs (shard ${{ matrix.shard }})
         run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "scripts/playwright-full.sh ${{ matrix.shard }} ${{ strategy.job-total }}"
         env:
-          WORKERS: ${{ inputs.workers || '4' }}
+          WORKERS: ${{ inputs.workers || '3' }}
           ONLY: ${{ inputs.specs }}
           CYPRESS_baseUrl: http://localhost:3000
           PORT: 3000

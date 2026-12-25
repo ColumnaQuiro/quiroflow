@@ -1,0 +1,201 @@
+name: Playwright, every spec
+
+# Every browser spec under cypress/e2e, the same files, run by Playwright
+# through tests/playwright/compat, to compare with the Cypress shards in
+# e2e.yml. Runs on its own branch and by hand only; `ci` does not need it.
+on:
+  push:
+    branches: ['test/playwright-full']
+  workflow_dispatch:
+    inputs:
+      specs:
+        description: Only the specs whose path contains one of these (space separated)
+        default: ''
+      workers:
+        description: Tests at once on each machine
+        default: '4'
+
+concurrency:
+  group: playwright-full-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SUPABASE_CLI_VERSION: 2.116.0
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # What the app is built from: a commit that only touches specs reuses
+      # the last build.
+      - name: Name the build after its sources
+        id: app
+        run: echo "key=e2e-app-$(git ls-files -s | grep -vE $'\t(cypress|tests|docs|mobile|supabase|scripts|\.github|\.claude)/|\t(playwright|vitest|cypress)[^/]*\.ts$|\.md$' | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+      - name: Reuse the build
+        id: built
+        uses: actions/cache@v4
+        with:
+          path: .output
+          key: ${{ steps.app.outputs.key }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+      - name: Build the app
+        if: steps.built.outputs.cache-hit != 'true'
+        run: npm run build
+        env:
+          NITRO_PRESET: node-server
+          E2E_BUILD: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-app
+          path: .output
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  playwright:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Restore the Supabase CLI
+        id: supabase-cli
+        uses: actions/cache@v4
+        with:
+          path: ~/.supabase-cli
+          key: supabase-cli-${{ runner.os }}-${{ runner.arch }}-${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Download the Supabase CLI
+        if: steps.supabase-cli.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.supabase-cli
+          # --retry-all-errors is what makes this survive the 5xx that beat
+          # the action: plain --retry ignores HTTP errors entirely.
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 \
+            https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/supabase_linux_amd64.tar.gz \
+            | tar -xz -C ~/.supabase-cli supabase
+          chmod +x ~/.supabase-cli/supabase
+
+      - name: Put the Supabase CLI on PATH
+        run: |
+          echo "$HOME/.supabase-cli" >> "$GITHUB_PATH"
+          "$HOME/.supabase-cli/supabase" --version
+
+      - name: Start local Supabase (in the background)
+        run: |
+          cat > /tmp/supabase-start.sh <<'EOF'
+          for attempt in 1 2 3; do
+            echo "== supabase start, attempt $attempt of 3"
+            supabase start -x studio,edge-runtime,logflare,vector,mailpit,postgres-meta && exit 0
+            [ "$attempt" = 3 ] && exit 1
+            supabase stop --no-backup || true
+            sleep $((attempt * 20))
+          done
+          EOF
+          nohup bash /tmp/supabase-start.sh > /tmp/supabase-start.log 2>&1 &
+          echo $! > /tmp/supabase-start.pid
+
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+
+      - name: Restore Playwright's Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --only-shell chromium
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-app
+          path: .output
+
+      - name: Wait for Supabase and export its env vars
+        run: |
+          pid="$(cat /tmp/supabase-start.pid)"
+          # Not `wait`: that only works on children of the current shell, and
+          # each workflow step runs in its own. Poll the pid, then let
+          # `supabase status` be the actual health check -- the backgrounded
+          # start's exit code isn't reachable from here either.
+          # 480s rather than 300s: room for the start step's retries and
+          # their backoff on top of a normal ~90s start.
+          for _ in $(seq 1 480); do
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 1
+          done
+          cat /tmp/supabase-start.log
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "::error::supabase start still running after 480s"
+            exit 1
+          fi
+          if ! supabase status -o env > /tmp/supabase-status.env 2>&1; then
+            echo "::error::supabase start did not bring up a healthy stack"
+            cat /tmp/supabase-status.env
+            exit 1
+          fi
+          sed -n 's/^API_URL="\(.*\)"/NUXT_PUBLIC_SUPABASE_URL=\1/p;s/^ANON_KEY="\(.*\)"/NUXT_PUBLIC_SUPABASE_KEY=\1/p;s/^SERVICE_ROLE_KEY="\(.*\)"/NUXT_SUPABASE_SECRET_KEY=\1/p' \
+            /tmp/supabase-status.env >> "$GITHUB_ENV"
+
+      - name: Run the specs (shard ${{ matrix.shard }})
+        run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "scripts/playwright-full.sh ${{ matrix.shard }} ${{ strategy.job-total }}"
+        env:
+          WORKERS: ${{ inputs.workers || '4' }}
+          ONLY: ${{ inputs.specs }}
+          CYPRESS_baseUrl: http://localhost:3000
+          PORT: 3000
+          # Throwaway values, the same as in e2e.yml, which says what each is for.
+          NUXT_CRON_SECRET: e2e-cron-secret
+          QUIROFLOW_E2E_LOOPBACK: 1
+          CYPRESS_CRON_SECRET: e2e-cron-secret
+          NUXT_RESEND_WEBHOOK_SECRET: whsec_dGVzdC1zZWNyZXQtZm9yLWN5cHJlc3M=
+          CYPRESS_RESEND_WEBHOOK_SECRET: whsec_dGVzdC1zZWNyZXQtZm9yLWN5cHJlc3M=
+          NUXT_META_PLATFORM_APP_SECRET: e2e-meta-platform-app-secret
+          CYPRESS_META_PLATFORM_APP_SECRET: e2e-meta-platform-app-secret
+          NUXT_META_GRAPH_BASE_URL: http://127.0.0.1:9147
+          NUXT_VERIFACTU_SECRET_KEY: ZTJlLXZlcmlmYWN0dS1wbGF0Zm9ybS1rZXktMzJieXQ=
+          NUXT_GOCARDLESS_CLIENT_ID: e2e-gocardless-client
+          NUXT_GOCARDLESS_CLIENT_SECRET: e2e-gocardless-client-secret
+          NUXT_GOCARDLESS_WEBHOOK_SECRET: e2e-gocardless-webhook-secret
+          CYPRESS_GOCARDLESS_WEBHOOK_SECRET: e2e-gocardless-webhook-secret
+          NUXT_GOCARDLESS_ENVIRONMENT: sandbox
+          NUXT_GOCARDLESS_API_BASE_URL: http://127.0.0.1:9148
+          NUXT_GOCARDLESS_CONNECT_BASE_URL: http://127.0.0.1:9148
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-results-${{ matrix.shard }}
+          path: |
+            playwright-results
+            test-results
+          if-no-files-found: ignore
+          retention-days: 5

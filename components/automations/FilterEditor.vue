@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { APPOINTMENT_SOURCE_OPTIONS, APPOINTMENT_STATUS_OPTIONS, CONSENT_CHANNEL_OPTIONS, FILTERS, FILTER_KEYS, defaultFilterValue, filtersInUse, say, type FilterKey } from '~/utils/automationCatalog'
 import type { TriggerAtom } from '~/utils/automationTrigger'
-import { FIELD, FIELD_NUMBER, HINT } from '~/utils/automationUi'
+import { HINT } from '~/utils/automationUi'
 import { asAudienceRefs, type AudienceRef } from '~/utils/automationAudience'
 
 // "Only if…" under a trigger, and "Patients who…" under a segment: rows of
@@ -129,67 +129,67 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
         />
         <div v-else-if="key === 'total_visits'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
           <span>{{ t('exactly', 'exactamente') }}</span>
-          <input type="number" min="0" :class="FIELD_NUMBER" :value="modelValue.total_visits" :aria-label="label(key)" @input="set({ total_visits: Math.max(0, Math.round(Number(($event.target as HTMLInputElement).value) || 0)) })" />
+          <AutomationsDraftInput type="number" min="0" class="w-20" :model-value="modelValue.total_visits" :aria-label="label(key)" @update:model-value="set({ total_visits: Math.max(0, Math.round(Number($event) || 0)) })" />
           <span :class="HINT">{{ t('completed visits (of the chosen types, if any)', 'visitas completadas (de los tipos elegidos, si hay)') }}</span>
         </div>
         <p v-else-if="key === 'no_prior_appointments'" :class="HINT">{{ t('No other appointments at all, past or future.', 'Sin ninguna otra cita, ni pasada ni futura.') }}</p>
-        <select
+        <UiSelect
           v-else-if="key === 'has_future_appointment'"
-          :class="FIELD"
-          :value="modelValue.has_future_appointment ? 'yes' : 'no'"
+          class="w-full min-w-0"
+          :model-value="modelValue.has_future_appointment ? 'yes' : 'no'"
           :aria-label="label(key)"
-          @change="set({ has_future_appointment: ($event.target as HTMLSelectElement).value === 'yes' })"
+          @update:model-value="set({ has_future_appointment: String($event) === 'yes' })"
         >
           <option value="yes">{{ t('has one', 'existe') }}</option>
           <option value="no">{{ t('has none', 'no existe') }}</option>
-        </select>
+        </UiSelect>
         <div v-else-if="key === 'last_visit'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
           <span>{{ t('more than', 'hace más de') }}</span>
-          <input type="number" min="1" :class="FIELD_NUMBER" :value="lastVisitValue" :aria-label="label(key)" @input="setLastVisit(Number(($event.target as HTMLInputElement).value))" />
-          <select :class="[FIELD, 'w-28']" :value="lastVisitUnit" :aria-label="t('Unit', 'Unidad')" @change="setLastVisit(lastVisitValue, ($event.target as HTMLSelectElement).value as 'months' | 'days')">
+          <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="lastVisitValue" :aria-label="label(key)" @update:model-value="setLastVisit(Number($event))" />
+          <UiSelect class="min-w-0 w-28" :model-value="lastVisitUnit" :aria-label="t('Unit', 'Unidad')" @update:model-value="setLastVisit(lastVisitValue, String($event) as 'months' | 'days')">
             <option value="months">{{ t('months', 'meses') }}</option>
             <option value="days">{{ t('days', 'días') }}</option>
-          </select>
+          </UiSelect>
           <span :class="HINT">{{ t('ago', 'atrás') }}</span>
         </div>
         <div v-else-if="key === 'last_visit_within'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
           <span>{{ t('at most', 'como mucho') }}</span>
-          <input type="number" min="1" :class="FIELD_NUMBER" :value="Number(modelValue.last_visit_within_days) || 1" :aria-label="label(key)" @input="set({ last_visit_within_days: Math.max(1, Math.round(Number(($event.target as HTMLInputElement).value) || 1)) })" />
+          <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="Number(modelValue.last_visit_within_days) || 1" :aria-label="label(key)" @update:model-value="set({ last_visit_within_days: Math.max(1, Math.round(Number($event) || 1)) })" />
           <span :class="HINT">{{ t('days ago (with "Last visit", a band)', 'días atrás (con «Última visita», una franja)') }}</span>
         </div>
         <div v-else-if="key === 'min_visits'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
           <span>{{ t('at least', 'al menos') }}</span>
-          <input type="number" min="0" :class="FIELD_NUMBER" :value="modelValue.min_visits" :aria-label="label(key)" @input="set({ min_visits: Math.max(0, Math.round(Number(($event.target as HTMLInputElement).value) || 0)) })" />
+          <AutomationsDraftInput type="number" min="0" class="w-20" :model-value="modelValue.min_visits" :aria-label="label(key)" @update:model-value="set({ min_visits: Math.max(0, Math.round(Number($event) || 0)) })" />
           <span :class="HINT">{{ t('completed visits', 'visitas completadas') }}</span>
         </div>
         <div v-else-if="key === 'max_visits'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
           <span>{{ t('at most', 'como mucho') }}</span>
-          <input type="number" min="0" :class="FIELD_NUMBER" :value="modelValue.max_visits" :aria-label="label(key)" @input="set({ max_visits: Math.max(0, Math.round(Number(($event.target as HTMLInputElement).value) || 0)) })" />
+          <AutomationsDraftInput type="number" min="0" class="w-20" :model-value="modelValue.max_visits" :aria-label="label(key)" @update:model-value="set({ max_visits: Math.max(0, Math.round(Number($event) || 0)) })" />
           <span :class="HINT">{{ t('completed visits', 'visitas completadas') }}</span>
         </div>
         <div v-else-if="key === 'no_whatsapp_sent'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
           <span>{{ t('nothing sent in the last', 'sin ningún envío en los últimos') }}</span>
-          <input type="number" min="1" :class="FIELD_NUMBER" :value="Number(modelValue.no_whatsapp_sent_days) || 1" :aria-label="label(key)" @input="set({ no_whatsapp_sent_days: Math.max(1, Math.round(Number(($event.target as HTMLInputElement).value) || 1)) })" />
+          <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="Number(modelValue.no_whatsapp_sent_days) || 1" :aria-label="label(key)" @update:model-value="set({ no_whatsapp_sent_days: Math.max(1, Math.round(Number($event) || 1)) })" />
           <span :class="HINT">{{ t('days, by anyone or any automation', 'días, por nadie ni por otra automatización') }}</span>
         </div>
         <div v-else-if="key === 'care_plan_overdue'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700" data-cy="filter-care-plan-overdue">
           <span>{{ t('a visit overdue by', 'una visita atrasada') }}</span>
-          <input type="number" min="1" :class="FIELD_NUMBER" :value="Number(modelValue.care_plan_overdue_days) || 1" :aria-label="label(key)" @input="set({ care_plan_overdue_days: Math.max(1, Math.round(Number(($event.target as HTMLInputElement).value) || 1)) })" />
+          <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="Number(modelValue.care_plan_overdue_days) || 1" :aria-label="label(key)" @update:model-value="set({ care_plan_overdue_days: Math.max(1, Math.round(Number($event) || 1)) })" />
           <span :class="HINT">{{ t('days or more, nothing booked', 'días o más, sin cita') }}</span>
         </div>
-        <input
+        <UiInput
           v-else-if="key === 'tag_contains'"
           type="text"
-          :class="FIELD"
-          :value="modelValue.tag_contains"
+          class="w-full min-w-0"
+          :model-value="modelValue.tag_contains"
           :placeholder="t('Tag contains…', 'La etiqueta contiene…')"
           :aria-label="label(key)"
-          @input="set({ tag_contains: ($event.target as HTMLInputElement).value })"
+          @update:model-value="set({ tag_contains: String($event) })"
         />
-        <select v-else-if="key === 'balance'" :class="FIELD" :value="modelValue.balance" :aria-label="label(key)" @change="set({ balance: ($event.target as HTMLSelectElement).value })">
+        <UiSelect v-else-if="key === 'balance'" class="w-full min-w-0" :model-value="modelValue.balance" :aria-label="label(key)" @update:model-value="set({ balance: String($event) })">
           <option value="debit">{{ t('Owes money', 'Debe dinero') }}</option>
           <option value="credit">{{ t('In credit', 'Con saldo a favor') }}</option>
-        </select>
+        </UiSelect>
         <AutomationsMultiPick
           v-else-if="key === 'membership'"
           :model-value="modelValue.membership_ids ?? []"
@@ -255,13 +255,13 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
           </label>
           <span class="flex flex-wrap items-center gap-2">
             {{ t('and every', 'y cada') }}
-            <input type="number" min="0" :class="FIELD_NUMBER" :value="visitNumber.every ?? 0" :aria-label="t('Every how many visits', 'Cada cuántas visitas')" :data-test="`${testPrefix ?? 'filter'}-visit-every`" @input="set({ visit_number: { ...visitNumber, every: Math.max(0, Math.round(Number(($event.target as HTMLInputElement).value) || 0)) } })" />
+            <AutomationsDraftInput type="number" min="0" class="w-20" :model-value="visitNumber.every ?? 0" :aria-label="t('Every how many visits', 'Cada cuántas visitas')" :data-test="`${testPrefix ?? 'filter'}-visit-every`" @update:model-value="set({ visit_number: { ...visitNumber, every: Math.max(0, Math.round(Number($event) || 0)) } })" />
             <span :class="HINT">{{ t('visits (0 = never), this one included', 'visitas (0 = nunca), contando esta') }}</span>
           </span>
         </div>
         <div v-else-if="key === 'not_rated'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
           <span>{{ t('not asked "how did we do?" in the last', 'sin preguntarle «¿qué tal te hemos atendido?» en los últimos') }}</span>
-          <input type="number" min="1" :class="FIELD_NUMBER" :value="Number(modelValue.not_rated_days) || 30" :aria-label="label(key)" @input="set({ not_rated_days: Math.max(1, Math.round(Number(($event.target as HTMLInputElement).value) || 30)) })" />
+          <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="Number(modelValue.not_rated_days) || 30" :aria-label="label(key)" @update:model-value="set({ not_rated_days: Math.max(1, Math.round(Number($event) || 30)) })" />
           <span :class="HINT">{{ t('days, by any automation', 'días, por ninguna automatización') }}</span>
         </div>
         <p v-else-if="key === 'invoice_unpaid'" :class="HINT">{{ t('Only invoices still owed (50 cents or more), of patients whose payment reminders are not paused.', 'Solo facturas con algo pendiente (50 céntimos o más), de pacientes con los recordatorios de pago sin pausar.') }}</p>
@@ -274,22 +274,22 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
         />
         <div v-else-if="key === 'age'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
           <span>{{ t('from', 'de') }}</span>
-          <input type="number" min="0" :class="FIELD_NUMBER" :value="modelValue.age_min ?? ''" :placeholder="t('any', 'cualquiera')" :aria-label="t('Minimum age', 'Edad mínima')" @input="set({ age_min: intOrUndefined(($event.target as HTMLInputElement).value) })" />
+          <AutomationsDraftInput type="number" min="0" class="w-24" :model-value="modelValue.age_min ?? ''" :placeholder="t('any', 'cualquiera')" :aria-label="t('Minimum age', 'Edad mínima')" @update:model-value="set({ age_min: intOrUndefined($event) })" />
           <span>{{ t('to', 'a') }}</span>
-          <input type="number" min="0" :class="FIELD_NUMBER" :value="modelValue.age_max ?? ''" :placeholder="t('any', 'cualquiera')" :aria-label="t('Maximum age', 'Edad máxima')" @input="set({ age_max: intOrUndefined(($event.target as HTMLInputElement).value) })" />
+          <AutomationsDraftInput type="number" min="0" class="w-24" :model-value="modelValue.age_max ?? ''" :placeholder="t('any', 'cualquiera')" :aria-label="t('Maximum age', 'Edad máxima')" @update:model-value="set({ age_max: intOrUndefined($event) })" />
           <span :class="HINT">{{ t('years. Patients with no date of birth do not match.', 'años. Quien no tiene fecha de nacimiento no coincide.') }}</span>
         </div>
         <div v-else-if="key === 'contact'" class="grid grid-cols-2 gap-2 text-[13px] text-ink-700">
-          <select :class="FIELD" :value="modelValue.has_email === undefined ? '' : String(modelValue.has_email)" :aria-label="t('Email', 'Email')" @change="set({ has_email: ($event.target as HTMLSelectElement).value === '' ? undefined : ($event.target as HTMLSelectElement).value === 'true' })">
+          <UiSelect class="w-full min-w-0" :model-value="modelValue.has_email === undefined ? '' : String(modelValue.has_email)" :aria-label="t('Email', 'Email')" @update:model-value="set({ has_email: String($event) === '' ? undefined : String($event) === 'true' })">
             <option value="">{{ t('Email: either', 'Email: da igual') }}</option>
             <option value="true">{{ t('Has an email', 'Tiene email') }}</option>
             <option value="false">{{ t('No email', 'Sin email') }}</option>
-          </select>
-          <select :class="FIELD" :value="modelValue.has_phone === undefined ? '' : String(modelValue.has_phone)" :aria-label="t('Phone', 'Teléfono')" @change="set({ has_phone: ($event.target as HTMLSelectElement).value === '' ? undefined : ($event.target as HTMLSelectElement).value === 'true' })">
+          </UiSelect>
+          <UiSelect class="w-full min-w-0" :model-value="modelValue.has_phone === undefined ? '' : String(modelValue.has_phone)" :aria-label="t('Phone', 'Teléfono')" @update:model-value="set({ has_phone: String($event) === '' ? undefined : String($event) === 'true' })">
             <option value="">{{ t('Phone: either', 'Teléfono: da igual') }}</option>
             <option value="true">{{ t('Has a phone', 'Tiene teléfono') }}</option>
             <option value="false">{{ t('No phone', 'Sin teléfono') }}</option>
-          </select>
+          </UiSelect>
         </div>
         <AutomationsMultiPick
           v-else-if="key === 'marketing_consent'"
@@ -298,25 +298,25 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
           :placeholder="t('Accepted any of', 'Aceptó alguno de')"
           @update:model-value="set({ marketing_channels_any: $event })"
         />
-        <select v-else-if="key === 'care_plan_state'" :class="FIELD" :value="modelValue.care_plan_state" :aria-label="label(key)" @change="set({ care_plan_state: ($event.target as HTMLSelectElement).value })">
+        <UiSelect v-else-if="key === 'care_plan_state'" class="w-full min-w-0" :model-value="modelValue.care_plan_state" :aria-label="label(key)" @update:model-value="set({ care_plan_state: String($event) })">
           <option value="active">{{ t('Has one running', 'Tiene uno en curso') }}</option>
           <option value="finished">{{ t('Finished their latest', 'Terminó el último') }}</option>
           <option value="none">{{ t('Has never had one', 'Nunca ha tenido') }}</option>
-        </select>
-        <select v-else-if="key === 'bono_active'" :class="FIELD" :value="modelValue.bono_active ? 'yes' : 'no'" :aria-label="label(key)" @change="set({ bono_active: ($event.target as HTMLSelectElement).value === 'yes' })">
+        </UiSelect>
+        <UiSelect v-else-if="key === 'bono_active'" class="w-full min-w-0" :model-value="modelValue.bono_active ? 'yes' : 'no'" :aria-label="label(key)" @update:model-value="set({ bono_active: String($event) === 'yes' })">
           <option value="yes">{{ t('has one', 'tiene uno') }}</option>
           <option value="no">{{ t('has none', 'no tiene') }}</option>
-        </select>
+        </UiSelect>
       </div>
       <UiIconBtn icon="close" size="md" tone="danger" :label="t('Remove filter', 'Quitar filtro')" @click="remove(key)" />
     </div>
 
     <label v-if="offered.length > 0" class="flex items-center gap-2">
       <span class="sr-only">{{ t('Add filter', 'Añadir filtro') }}</span>
-      <select v-model="adding" :class="[FIELD, 'w-auto']" :data-test="`${testPrefix ?? 'filter'}-add`" @change="add(adding)">
+      <UiSelect v-model="adding" class="min-w-0 w-auto" :data-test="`${testPrefix ?? 'filter'}-add`" @change="add(adding)">
         <option value="" disabled>+ {{ t('Add filter', 'Añadir filtro') }}</option>
         <option v-for="f in offered" :key="f.key" :value="f.key">{{ say(t, f.label) }}</option>
-      </select>
+      </UiSelect>
     </label>
     <p v-else-if="used.length === 0" class="text-[12.5px] text-ink-muted">—</p>
   </div>

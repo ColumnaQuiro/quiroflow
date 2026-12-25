@@ -25,7 +25,7 @@ describe('Inbox: a sent reply', () => {
         cy.intercept({ method: 'GET', url: /\/rest\/v1\/patient_app_messages\?/ }).as('threadReload')
 
         const reply = 'Claro, ¿te va bien el viernes a las 10?'
-        cy.get('textarea[placeholder="Type a message…"]').type(reply)
+        cy.get('[data-cy=composer-text]').type(reply)
         cy.get('[data-cy="thread-send"]').click()
         const bubble = () => cy.get('[data-cy="thread-message"]').filter(`:contains("${reply}")`)
         let shownOnSend: HTMLElement

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { EMAIL_LINK_KINDS, type EmailBlock, type EmailLink } from '~/utils/emailDesign'
-import { FIELD, HINT, LABEL, NOTE, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
+import { HINT, LABEL, NOTE, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 import type { PickerVariable } from '../VariablePicker.vue'
 
 // The settings of the block selected on the email canvas, on the editor's
@@ -104,20 +104,20 @@ const title = computed(() => t(...TITLES[props.block.type]))
       <p v-if="uploadError" class="text-[12px] text-danger-text">{{ uploadError }}</p>
       <label :class="LABEL">
         {{ t('Or its web address', 'O su dirección web') }}
-        <input :class="FIELD" :value="block.src" placeholder="https://" data-test="block-image-url" @input="set({ src: ($event.target as HTMLInputElement).value })" />
+        <UiInput class="w-full min-w-0" :model-value="block.src" placeholder="https://" data-test="block-image-url" @update:model-value="set({ src: String($event) })" />
       </label>
       <label :class="LABEL">
         {{ t('Description', 'Descripción') }}
-        <input :class="FIELD" :value="block.alt" :placeholder="t('What the image shows, for screen readers and blocked images', 'Lo que muestra, para lectores de pantalla e imágenes bloqueadas')" @input="set({ alt: ($event.target as HTMLInputElement).value })" />
+        <UiInput class="w-full min-w-0" :model-value="block.alt" :placeholder="t('What the image shows, for screen readers and blocked images', 'Lo que muestra, para lectores de pantalla e imágenes bloqueadas')" @update:model-value="set({ alt: String($event) })" />
       </label>
       <label :class="LABEL">
         {{ t('Opens when tapped', 'Al pulsarla abre') }}
-        <select :class="FIELD" :value="linkKind(block.link)" @change="setLink(($event.target as HTMLSelectElement).value, block.link, true)">
+        <UiSelect class="w-full min-w-0" :model-value="linkKind(block.link)" @update:model-value="setLink(String($event), block.link, true)">
           <option value="">{{ t('Nothing', 'Nada') }}</option>
           <option v-for="k in EMAIL_LINK_KINDS" :key="k.value" :value="k.value">{{ t(k.label[0], k.label[1]) }}</option>
-        </select>
+        </UiSelect>
       </label>
-      <input v-if="block.link?.kind === 'url'" :class="FIELD" :value="block.link.url" placeholder="https://" @input="set({ link: { kind: 'url', url: ($event.target as HTMLInputElement).value } })" />
+      <UiInput v-if="block.link?.kind === 'url'" class="w-full min-w-0" :model-value="block.link.url" placeholder="https://" @update:model-value="set({ link: { kind: 'url', url: String($event) } })" />
     </template>
 
     <template v-else-if="block.type === 'button'">
@@ -127,11 +127,11 @@ const title = computed(() => t(...TITLES[props.block.type]))
       </label>
       <label :class="LABEL">
         {{ t('Opens', 'Abre') }}
-        <select :class="FIELD" :value="block.link.kind" data-test="block-button-link" @change="setLink(($event.target as HTMLSelectElement).value, block.link, false)">
+        <UiSelect class="w-full min-w-0" :model-value="block.link.kind" data-test="block-button-link" @update:model-value="setLink(String($event), block.link, false)">
           <option v-for="k in EMAIL_LINK_KINDS" :key="k.value" :value="k.value">{{ t(k.label[0], k.label[1]) }}</option>
-        </select>
+        </UiSelect>
       </label>
-      <input v-if="block.link.kind === 'url'" :class="FIELD" :value="block.link.url" placeholder="https://" data-test="block-button-url" @input="set({ link: { kind: 'url', url: ($event.target as HTMLInputElement).value } })" />
+      <UiInput v-if="block.link.kind === 'url'" class="w-full min-w-0" :model-value="block.link.url" placeholder="https://" data-test="block-button-url" @update:model-value="set({ link: { kind: 'url', url: String($event) } })" />
       <p v-else-if="block.link.kind === 'form'" :class="HINT" data-test="block-button-form-hint">{{ formTitle ? t(`Opens each patient's own copy of "${formTitle}". The form is chosen in the step, beside the email.`, `Abre la copia de cada paciente de «${formTitle}». El formulario se elige en el paso, junto al email.`) : t('Choose the form in the step, beside the email: until then this button is not sent.', 'Elige el formulario en el paso, junto al email: hasta entonces este botón no se envía.') }}</p>
       <p v-else :class="HINT">{{ t("Each patient's own link, filled in when the email goes out.", 'El enlace de cada paciente, que se rellena al enviar.') }}</p>
       <div :class="LABEL">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, LABEL, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
+import { HINT, LABEL, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 
 // Give or take away a patient type. Giving one brings the exercises it has
 // (Exercises › By type) and starts the automations that begin on it, as when
@@ -19,10 +19,10 @@ const set = (patch: Record<string, any>) => b.updateStepConfig(props.stepId, pat
     </div>
     <label :class="LABEL">
       {{ t('Patient type', 'Tipo de paciente') }}
-      <select :class="FIELD" :value="config.type_id ?? ''" data-test="patient-type-select" @change="set({ type_id: ($event.target as HTMLSelectElement).value || null })">
+      <UiSelect class="w-full min-w-0" :model-value="config.type_id ?? ''" data-test="patient-type-select" @update:model-value="set({ type_id: String($event) || null })">
         <option value="">{{ t('Choose a type…', 'Elige un tipo…') }}</option>
         <option v-for="ty in b.lookup.value.patientTypes ?? []" :key="ty.id" :value="ty.id">{{ ty.name }}</option>
-      </select>
+      </UiSelect>
     </label>
     <p :class="HINT">
       {{

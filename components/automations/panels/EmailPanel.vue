@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, LABEL, NOTE, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
+import { HINT, LABEL, NOTE, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 import { automationEmailHtml, emptyBodyPlaceholderHtml, DEFAULT_BOOKING_BUTTON_TEXT, DEFAULT_FORM_BUTTON_TEXT } from '~/utils/automationEmail'
 import { asEmailDesign, emailDesignHtml, emailStepSendsForm, legacyEmailDesign, withFormButton, type EmailTheme } from '~/utils/emailDesign'
 import { emailSenderFor } from '~/utils/automationFallback'
@@ -151,14 +151,14 @@ const openedOnce = new Set<string>()
             <span>{{ t('Button to fill in the form', 'Botón para rellenar el formulario') }}</span>
             <input type="checkbox" :checked="!!config.form_button" data-test="email-form-button" @change="set({ form_button: ($event.target as HTMLInputElement).checked })" />
           </label>
-          <input v-if="config.form_button" :class="FIELD" :value="config.form_button_text ?? ''" :placeholder="DEFAULT_FORM_BUTTON_TEXT" :aria-label="t('Button text', 'Texto del botón')" data-test="email-form-button-text" @input="set({ form_button_text: ($event.target as HTMLInputElement).value })" />
+          <UiInput v-if="config.form_button" class="w-full min-w-0" :model-value="config.form_button_text ?? ''" :placeholder="DEFAULT_FORM_BUTTON_TEXT" :aria-label="t('Button text', 'Texto del botón')" data-test="email-form-button-text" @update:model-value="set({ form_button_text: String($event) })" />
         </div>
         <div class="flex flex-col gap-2 rounded-ctl border border-line px-3 py-2.5">
           <label class="flex items-center justify-between gap-3 text-[13px] text-ink-700">
             <span>{{ t('Button to book online', 'Botón para reservar online') }}</span>
             <input type="checkbox" :checked="!!config.booking_button" data-test="email-booking-button" @change="set({ booking_button: ($event.target as HTMLInputElement).checked })" />
           </label>
-          <input v-if="config.booking_button" :class="FIELD" :value="config.booking_button_text ?? ''" :placeholder="DEFAULT_BOOKING_BUTTON_TEXT" :aria-label="t('Button text', 'Texto del botón')" data-test="email-booking-button-text" @input="set({ booking_button_text: ($event.target as HTMLInputElement).value })" />
+          <UiInput v-if="config.booking_button" class="w-full min-w-0" :model-value="config.booking_button_text ?? ''" :placeholder="DEFAULT_BOOKING_BUTTON_TEXT" :aria-label="t('Button text', 'Texto del botón')" data-test="email-booking-button-text" @update:model-value="set({ booking_button_text: String($event) })" />
         </div>
       </div>
 
@@ -171,10 +171,10 @@ const openedOnce = new Set<string>()
     <div class="flex flex-col gap-1.5" data-test="email-form">
       <label :class="LABEL">
         {{ t('Form to fill in or sign', 'Formulario para rellenar o firmar') }}
-        <select :class="FIELD" :value="formId" data-test="email-form-select" @change="setForm(($event.target as HTMLSelectElement).value)">
+        <UiSelect class="w-full min-w-0" :model-value="formId" data-test="email-form-select" @update:model-value="setForm(String($event))">
           <option value="">{{ t('None', 'Ninguno') }}</option>
           <option v-for="d in b.docTemplates.value" :key="d.id" :value="d.id">{{ d.title }}</option>
-        </select>
+        </UiSelect>
       </label>
       <p v-if="!formId" :class="HINT">{{ t('A health questionnaire or a consent, for instance: each patient gets a link to their own copy, which is filed on their record.', 'Un cuestionario de salud o un consentimiento, por ejemplo: cada paciente recibe un enlace a su propia copia, que se guarda en su ficha.') }}</p>
       <p v-else-if="formLinked" :class="HINT" data-test="email-form-linked">{{ t(`Each patient gets a link to their own copy of "${formTitle}", filed on their record. It is made when the email really goes out: a test shows an example link.`, `Cada paciente recibe un enlace a su propia copia de «${formTitle}», que se guarda en su ficha. Se crea cuando el email se envía de verdad: una prueba muestra un enlace de ejemplo.`) }}</p>

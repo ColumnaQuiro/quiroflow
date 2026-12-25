@@ -1,93 +1,106 @@
 <script setup lang="ts">
-// The message bar under a thread: the + menu (attach, saved replies, a
-// lead's draft), the box, and the voice note that turns into Send. One component for a patient's thread and a lead's, because they
-// were two -- the lead thread grew its own bar from the Growth designs and
-// drifted (a different box, different sizes, no attach, no voice note, no
-// saved replies) on what is, to the person typing, the same WhatsApp chat.
+import { mentionedIn } from '../../utils/inboxNotes'
+import type { InboxOutgoingFile, QuotableMessage } from '../../utils/inboxMessageActions'
+
+// The message box under a conversation, a patient's or a lead's: one rounded
+// box with the +, the text and the voice note that turns into Send. Whatever
+// matters about what is about to be written -- it is a note for the team, it
+// answers one message, it is the receptionist's draft, it is our turn -- is
+// one line at the top of the same box (InboxComposerStrip), not a card above.
 //
-// It turns a chosen file or a recording into what whatsapp/inbox-send takes
-// and hands that up; where it goes is the thread's business.
-
-export interface ComposerMedia {
-  base64: string
-  mimeType: string
-  filename: string
-  kind: 'image' | 'video' | 'audio' | 'document'
-}
-
+// An internal note is written in this same box, turned amber: there was a
+// second one for it. When nothing can be sent (WhatsApp's window is shut),
+// the `closed` slot says why in the box's place, and a note is still possible.
 const props = withDefaults(
   defineProps<{
     modelValue: string
+    /** Whose conversation: a voice note being recorded for one never goes to another. */
+    conversation: string
     sending: boolean
     /** The thread is not ready to send into (still loading, say). */
     disabled?: boolean
-    /**
-     * Attachments and voice notes are WhatsApp-only: both upload through
-     * whatsapp/inbox-send, and instagram/send posts text alone. Offering the
-     * buttons on an Instagram thread would take a file, upload it and fail
-     * at the very end.
-     */
+    /** A free reply can be sent at all; if not, the `closed` slot is shown. */
+    canWrite?: boolean
+    /** Files and voice notes: WhatsApp (and the app) only. */
     media?: boolean
     /** The channel the reply goes out on; it decides how long a message may be. */
     channel?: string
-    /** Offer "Draft a reply" in the + menu (a lead's thread, receptionist on). */
-    draftable?: boolean
-    /** A draft is being written: the menu item says so and waits. */
+    accountId: string
+    patientId: string | null
+    canPay: boolean
+    /** Offer "Draft with the AI" in the + menu. */
+    canDraft?: boolean
     drafting?: boolean
+    quote?: QuotableMessage | null
+    /** The receptionist's draft: in the box already, or waiting because something else is. */
+    draftState?: 'placed' | 'offered' | null
+    draftText?: string | null
+    /** Handed over to a person, and why. Null when it is not our turn. */
+    handover?: string | null
+    noteMode?: boolean
+    team: { id: string; full_name: string }[]
+    myId: string | null
+    noteSaving?: boolean
+    noteError?: string
   }>(),
-  { disabled: false, media: true, channel: 'whatsapp', draftable: false, drafting: false },
+  { disabled: false, canWrite: true, media: true, channel: 'whatsapp', canDraft: false, drafting: false, quote: null, draftState: null, draftText: null, handover: null, noteMode: false, noteSaving: false, noteError: '' },
 )
-
 const emit = defineEmits<{
   'update:modelValue': [text: string]
   send: []
-  media: [media: ComposerMedia]
-  /** Something to tell the person: too big, no microphone, unreadable. */
+  /** A file chosen from the + menu: seen before it goes (InboxFileStage). */
+  file: [file: File]
+  voice: [file: InboxOutgoingFile]
+  /** Something to tell the person: no microphone, say. */
   error: [message: string]
-  /** "Draft a reply" from the + menu. */
   draft: []
+  useDraft: []
+  discardDraft: []
+  unquote: []
+  handled: []
+  saveNote: [body: string, mentions: string[]]
+  cancelNote: []
 }>()
 
 const t = useT()
 const textarea = ref<HTMLTextAreaElement>()
 const fileInput = ref<HTMLInputElement>()
+const noteText = ref('')
 const text = computed({
-  get: () => props.modelValue,
-  set: (value: string) => emit('update:modelValue', value),
+  get: () => (props.noteMode ? noteText.value : props.modelValue),
+  set: (value: string) => {
+    if (props.noteMode) noteText.value = value
+    else emit('update:modelValue', value)
+  },
 })
 const hasText = computed(() => text.value.trim().length > 0)
+const others = computed(() => props.team.filter((m) => m.id !== props.myId))
+const { kind, open: picking, items, active, onInput, onKey, pick, insert, close: closePicker, openSaved } = useComposerPicker({ text, box: textarea, noteMode: () => props.noteMode, team: () => others.value })
+const listId = useId()
+
+watch(() => props.noteMode, (on) => {
+  closePicker()
+  if (!on) noteText.value = ''
+  else nextTick(() => textarea.value?.focus())
+})
+watch(() => props.quote, (q) => q && nextTick(() => textarea.value?.focus()))
 
 // The box grows a line at a time with what is in it -- typed, pasted, a saved
 // reply, cleared on send -- up to ten lines (max-h below), and scrolls inside
 // itself after that, as WhatsApp's does -- or a fifth of the window, if that
-// is less, so with a drafted reply above it the conversation still shows.
-// It was one row tall whatever it held, so a pasted paragraph was edited
-// through a one-line slot.
+// is less, so the conversation still shows.
 watch(
   [text, textarea],
   () => {
     const el = textarea.value
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+    el.style.height = `${el.scrollHeight}px`
   },
   { flush: 'post' },
 )
 
-// The + menu: everything that is not typing or a voice note. Attach and saved
-// replies used to be squares of their own beside the box, in a different
-// order from the app's.
-const menuOpen = ref(false)
-const menuView = ref<'main' | 'saved'>('main')
-const menuRoot = ref<HTMLElement | null>(null)
-useDismissOnOutside(menuRoot, menuOpen)
-watch(menuOpen, (open) => {
-  if (!open) menuView.value = 'main'
-})
-
-const ACCEPT_ALL = 'image/*,video/*,audio/*,.pdf,.doc,.docx'
 function chooseFile(accept: string) {
-  menuOpen.value = false
   const el = fileInput.value
   if (!el) return
   // Narrowed for this pick; the next one sets its own. (Reset straight
@@ -95,38 +108,14 @@ function chooseFile(accept: string) {
   el.accept = accept
   el.click()
 }
-
-function pickSaved(body: string) {
-  menuOpen.value = false
-  insertReply(body)
+function onFileChosen() {
+  const file = fileInput.value?.files?.[0]
+  if (fileInput.value) fileInput.value.value = ''
+  if (file) emit('file', file)
 }
 
-function askForDraft() {
-  menuOpen.value = false
-  emit('draft')
-}
-
-// Inserts at the cursor rather than replacing the text outright, so picking
-// a saved reply doesn't clobber anything already typed.
-function insertReply(reply: string) {
-  const el = textarea.value
-  if (!el) {
-    text.value += reply
-    return
-  }
-  const start = el.selectionStart ?? text.value.length
-  const end = el.selectionEnd ?? text.value.length
-  text.value = text.value.slice(0, start) + reply + text.value.slice(end)
-  nextTick(() => {
-    el.focus()
-    const cursor = start + reply.length
-    el.setSelectionRange(cursor, cursor)
-  })
-}
-
-// The thread's header puts links in the reply too (InboxChatActions).
-// And "r" puts the cursor here (the Inbox's shortcuts).
-defineExpose({ insertReply, focus: () => textarea.value?.focus() })
+// "r" puts the cursor here (the Inbox's shortcuts).
+defineExpose({ focus: () => textarea.value?.focus() })
 
 // What each channel accepts in one message. Meta refuses anything longer --
 // after the bubble has been drawn as sending -- with an error naming a
@@ -138,222 +127,171 @@ const LIMITS: Record<string, { max: number; name: string }> = {
   instagram: { max: 1000, name: 'Instagram' },
   messenger: { max: 2000, name: 'Messenger' },
 }
-const limit = computed(() => LIMITS[props.channel] ?? LIMITS.whatsapp)
+const limit = computed(() => LIMITS[props.channel] ?? LIMITS.whatsapp!)
 const length = computed(() => [...text.value.trim()].length)
-const overBy = computed(() => Math.max(0, length.value - limit.value.max))
+const overBy = computed(() => (props.noteMode ? 0 : Math.max(0, length.value - limit.value.max)))
 // Only once it is worth knowing: most replies are a line or two.
-const showCount = computed(() => length.value >= limit.value.max * 0.85)
+const showCount = computed(() => !props.noteMode && length.value >= limit.value.max * 0.85)
 
 function submit() {
-  if (props.sending || props.disabled || !text.value.trim() || overBy.value > 0) return
-  emit('send')
+  if (!hasText.value) return
+  if (props.noteMode) {
+    if (!props.noteSaving) emit('saveNote', noteText.value, mentionedIn(noteText.value, others.value))
+  } else if (!props.sending && !props.disabled && overBy.value === 0) emit('send')
 }
-
-// Enter while an input method is composing (Japanese, Chinese, Korean) is the
-// key that confirms the word, not a send.
-function onEnter(e: KeyboardEvent) {
-  if (e.isComposing || e.keyCode === 229) return
-  e.preventDefault()
-  submit()
-}
-
-const MAX_MEDIA_BYTES = 16 * 1024 * 1024
-function mediaKindForFile(file: File): ComposerMedia['kind'] {
-  if (file.type.startsWith('image/')) return 'image'
-  if (file.type.startsWith('video/')) return 'video'
-  if (file.type.startsWith('audio/')) return 'audio'
-  return 'document'
-}
-
-async function onFileChosen(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (fileInput.value) fileInput.value.value = ''
-  if (!file) return
-  if (file.size > MAX_MEDIA_BYTES) {
-    emit('error', t('File is too large (max 16 MB).', 'El archivo es demasiado grande (máx. 16 MB).'))
-    return
-  }
-  const kind = mediaKindForFile(file)
-  if (kind === 'image') {
-    try {
-      const { blob, mimeType } = await normalizeImageForWhatsApp(file)
-      emit('media', { base64: await blobToBase64(blob), mimeType, filename: file.name.replace(/\.\w+$/, '.jpg'), kind })
-    } catch (err: any) {
-      emit('error', err?.message ?? t('Could not process this image.', 'No se pudo procesar esta imagen.'))
-    }
-  } else {
-    // A file the browser cannot read (moved, on a disconnected drive, a
-    // cloud placeholder) rejected here with nothing said at all.
-    try {
-      emit('media', { base64: await blobToBase64(file), mimeType: file.type, filename: file.name, kind })
-    } catch {
-      emit('error', t("Couldn't read this file. Try choosing it again.", 'No se ha podido leer este archivo. Vuelve a elegirlo.'))
-    }
+function onKeydown(e: KeyboardEvent) {
+  // Enter while an input method is composing (Japanese, Chinese, Korean) is
+  // the key that confirms the word, not a send.
+  if (e.isComposing || e.keyCode === 229 || onKey(e)) return
+  if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault()
+    submit()
+  } else if (e.key === 'Escape') {
+    if (props.noteMode) emit('cancelNote')
+    else if (props.quote) emit('unquote')
   }
 }
 
-const { recording, seconds, start: startRecording, stop: stopRecording, cancel: cancelRecording } = useAudioRecorder()
+const strip = computed<{ cy: string; title: string; text: string; action: string; run: () => void } | null>(() => {
+  if (props.noteMode) return { cy: 'note-mode', title: t('Internal note', 'Nota interna'), text: t('Only the team sees it. Type @ to mention someone.', 'Solo la ve el equipo. Escribe @ para mencionar a alguien.'), action: t('Cancel', 'Cancelar'), run: () => emit('cancelNote') }
+  if (props.canWrite && props.quote) return { cy: 'quoting', title: props.quote.theirs ? t(`Replying to ${props.quote.author}`, `Respondes a ${props.quote.author}`) : t('Replying to this message', 'Respondes a este mensaje'), text: props.quote.text, action: t('Remove', 'Quitar'), run: () => emit('unquote') }
+  if (props.canWrite && props.draftState === 'placed') return { cy: 'draft-placed', title: t("The receptionist's draft", 'Borrador de la recepcionista'), text: t('Change it if you like, or send it as it is', 'Cámbialo si quieres, o envíalo tal cual'), action: t('Discard', 'Descartar'), run: () => emit('discardDraft') }
+  if (props.canWrite && props.draftState === 'offered') return { cy: 'draft-offered', title: t("The receptionist's draft", 'Borrador de la recepcionista'), text: props.draftText ?? '', action: t('Use it', 'Usar'), run: () => emit('useDraft') }
+  if (props.handover) return { cy: 'your-turn', title: t('Your turn', 'Te toca a ti'), text: props.handover, action: t('Done', 'Ya está'), run: () => emit('handled') }
+  return null
+})
 
-async function toggleRecording() {
-  if (recording.value) {
-    const result = await stopRecording()
-    if (!result) return
-    emit('media', {
-      base64: await blobToBase64(result.blob),
-      mimeType: result.mimeType,
-      filename: `voice-note.${extensionForAudioMimeType(result.mimeType)}`,
-      kind: 'audio',
-    })
-    return
-  }
+const { recording, seconds, levels, start, stop, cancel } = useAudioRecorder({ levels: true })
+async function record() {
   try {
-    await startRecording()
+    await start()
   } catch {
     emit('error', t("Couldn't use the microphone. Allow it in your browser's permissions for this site.", 'No se ha podido usar el micrófono. Permítelo en los permisos del navegador para este sitio.'))
   }
 }
-
-const menuItem = 'flex h-10 w-full items-center gap-3 rounded-ctl px-2.5 text-left text-[14px] font-normal text-ink-900 hover:bg-surface-subtle disabled:opacity-50 [&>svg]:shrink-0 [&>svg]:text-ink-500'
+async function sendRecording() {
+  const to = props.conversation
+  const result = await stop()
+  if (!result) return
+  const base64 = await blobToBase64(result.blob)
+  if (to !== props.conversation) return
+  emit('voice', { base64, mimeType: result.mimeType, filename: `voice-note.${extensionForAudioMimeType(result.mimeType)}`, kind: 'audio', url: URL.createObjectURL(result.blob) })
+}
+watch(() => [props.conversation, props.noteMode], () => {
+  closePicker()
+  if (recording.value) cancel()
+})
+onBeforeUnmount(cancel)
 
 // The voice note turns into Send (and back) in place: one shrinks and turns
 // away while the other grows in. Reduced motion just swaps them.
-const swap = 'absolute inset-0 flex items-center justify-center transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(.2,.9,.25,1.2)] motion-reduce:transition-none'
-const swapIn = 'scale-100 rotate-0 opacity-100'
-const swapOut = 'pointer-events-none scale-[.3] -rotate-[60deg] opacity-0'
-
-function recordingLabel(secs: number) {
-  const m = Math.floor(secs / 60)
-  const s = secs % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
+const swap = 'absolute inset-0 flex items-center justify-center rounded-full outline-none transition-[transform,opacity] duration-200 ease-out focus-visible:shadow-focus motion-reduce:transition-none'
+const swapOut = 'pointer-events-none scale-50 opacity-0'
 </script>
 
 <template>
-  <div v-if="recording" class="flex items-center gap-3 rounded-ctl border border-line-control bg-surface-subtle px-3 py-2" data-cy="composer-recording">
-    <span class="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-danger-text" />
-    <span class="flex-1 text-[13.5px] text-ink-700">{{ t('Recording…', 'Grabando…') }} {{ recordingLabel(seconds) }}</span>
-    <UiBtn variant="link" tone="muted" size="sm" class="shrink-0" @click="cancelRecording">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-    <UiBtn variant="primary" size="sm" @click="toggleRecording">{{ t('Send', 'Enviar') }}</UiBtn>
+  <div v-if="!noteMode && !canWrite" class="flex flex-col gap-2.5">
+    <div v-if="strip" class="overflow-hidden rounded-[12px] border border-line-control [&>div]:border-b-0">
+      <InboxComposerStrip v-bind="strip" />
+    </div>
+    <slot name="closed" />
   </div>
-  <!-- Same bar as the app's (PractitionerInbox): + on the left, the box, and
-  the voice note on the right, which turns into Send the moment there is
-  something to send -- as in WhatsApp. -->
-  <div v-else class="flex flex-col gap-1.5">
-    <div class="flex items-end gap-1.5">
-      <div ref="menuRoot" class="relative shrink-0">
-        <button
-          type="button"
-          data-cy="composer-attach"
-          class="flex h-10 w-10 touch:h-11 touch:w-11 items-center justify-center rounded-full text-ink-500 hover:bg-surface-subtle focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-50"
-          :disabled="sending || disabled"
-          :aria-label="t('Attach', 'Adjuntar')"
-          :title="t('Attach', 'Adjuntar')"
-          :aria-expanded="menuOpen"
-          aria-haspopup="menu"
-          @click="menuOpen = !menuOpen"
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+  <div v-else class="relative">
+    <InboxPickList
+      v-if="picking"
+      :id="listId"
+      :items="items"
+      :active="active"
+      :label="kind === 'people' ? t('Mention someone', 'Mencionar a alguien') : t('Saved replies', 'Respuestas guardadas')"
+      :empty="t('No saved replies yet. Add them in Settings → Saved Replies.', 'Aún no hay respuestas guardadas. Añádelas en Ajustes → Respuestas guardadas.')"
+      :data-cy="kind === 'people' ? 'note-mention-list' : 'saved-replies-list'"
+      :option-cy="kind === 'people' ? 'note-mention-option' : 'saved-reply'"
+      @hover="active = $event"
+      @pick="pick"
+    />
+    <div
+      class="rounded-[22px] border transition-colors duration-150"
+      :class="noteMode ? 'border-warning-border bg-warning-bg' : overBy > 0 ? 'border-danger-text bg-surface' : 'border-line-control bg-surface focus-within:border-ink-500'"
+      :data-cy="noteMode ? 'note-composer' : 'composer'"
+    >
+      <InboxComposerStrip v-if="strip" v-bind="strip" :note="noteMode" />
+      <InboxVoiceNote v-if="recording" :seconds="seconds" :levels="levels" @cancel="cancel" @send="sendRecording" />
+      <div v-else class="flex items-end gap-1 p-[5px]">
+        <InboxComposerMenu
+          v-if="!noteMode"
+          :disabled="disabled"
+          :account-id="accountId"
+          :patient-id="patientId"
+          :media="media"
+          :can-pay="canPay"
+          :can-draft="canDraft"
+          :drafting="drafting"
+          @pick="chooseFile"
+          @insert="insert"
+          @saved="openSaved"
+          @draft="emit('draft')"
+        />
+        <input v-if="media" ref="fileInput" type="file" class="hidden" accept="image/*,video/*,audio/*,.pdf,.doc,.docx" data-cy="composer-file" @change="onFileChosen" />
+        <!-- ui-primitives-ok: the box is the frame around it -->
+        <textarea
+          ref="textarea"
+          v-model="text"
+          rows="1"
+          class="block max-h-[min(222px,20dvh)] min-h-[38px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-[9px] text-[14.5px] leading-5 text-ink-900 placeholder:text-ink-muted focus:outline-none touch:min-h-11 touch:py-3 touch:text-[16px]"
+          :class="noteMode ? 'pl-3' : 'pl-1'"
+          :placeholder="noteMode ? t('Write the note', 'Escribe la nota') : t('Message, or / for saved replies', 'Mensaje, o / para respuestas guardadas')"
+          :aria-label="noteMode ? t('Internal note', 'Nota interna') : t('Message', 'Mensaje')"
+          :aria-invalid="overBy > 0 || undefined"
+          :aria-describedby="showCount ? 'composer-count' : undefined"
+          aria-autocomplete="list"
+          :aria-controls="picking && items.length ? listId : undefined"
+          :aria-activedescendant="picking && items.length ? `${listId}-${active}` : undefined"
+          :data-cy="noteMode ? 'note-text' : 'composer-text'"
+          @input="onInput"
+          @click="onInput"
+          @blur="closePicker"
+          @keydown="onKeydown"
+        />
+        <!-- ui-primitives-ok: Save in the note's own colour, inside its box -->
+        <button v-if="noteMode" type="button" class="h-[38px] shrink-0 rounded-full bg-ink-900 px-4 text-[13.5px] font-medium text-surface outline-none focus-visible:shadow-focus disabled:opacity-40 touch:h-11" :disabled="noteSaving || !hasText" data-cy="note-save" @click="submit">
+          {{ noteSaving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
         </button>
-        <div
-          v-if="menuOpen"
-          class="absolute bottom-full left-0 z-20 mb-2 rounded-[12px] border border-line bg-surface p-1.5 shadow-popover"
-          :class="menuView === 'saved' ? 'w-80' : 'w-64'"
-          role="menu"
-          data-cy="composer-menu"
-          @keydown.esc="menuOpen = false"
-        >
-          <template v-if="menuView === 'main'">
-            <template v-if="media">
-              <button type="button" role="menuitem" :class="menuItem" data-cy="composer-menu-media" @click="chooseFile('image/*,video/*')">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="8.5" cy="9.5" r="1.6" /><path d="m21 16-5-5-9 9" /></svg>
-                {{ t('Photos and videos', 'Fotos y vídeos') }}
-              </button>
-              <button type="button" role="menuitem" :class="menuItem" data-cy="composer-menu-file" @click="chooseFile('audio/*,.pdf,.doc,.docx')">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5" /></svg>
-                {{ t('Document or audio', 'Documento o audio') }}
-              </button>
-            </template>
-            <button type="button" role="menuitem" :class="menuItem" data-cy="composer-menu-saved" @click="menuView = 'saved'">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M17.6 3.3c1.1.1 1.9 1.1 1.9 2.2V21L12 17.3 4.5 21V5.5c0-1.1.8-2.1 1.9-2.2a48.5 48.5 0 0 1 11.2 0Z" /></svg>
-              {{ t('Saved replies', 'Respuestas guardadas') }}
-            </button>
-            <button v-if="draftable" type="button" role="menuitem" :class="menuItem" :disabled="drafting" data-test="draft-lead-reply" @click="askForDraft">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.5L12 15l-1.8-4.5L5.5 9l4.7-1.4L12 3Z" /></svg>
-              {{ drafting ? t('Drafting…', 'Redactando…') : t('Draft a reply', 'Redactar respuesta') }}
-            </button>
-          </template>
-          <template v-else>
-            <UiBtn variant="link" tone="muted" size="sm" class="mb-1 px-2 py-1" @click="menuView = 'main'">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-              {{ t('Saved replies', 'Respuestas guardadas') }}
-            </UiBtn>
-            <div class="max-h-72 overflow-y-auto">
-              <InboxSavedRepliesList @pick="pickSaved" />
-            </div>
-          </template>
-        </div>
-      </div>
-      <input v-if="media" ref="fileInput" type="file" class="hidden" :accept="ACCEPT_ALL" data-cy="composer-file" @change="onFileChosen" />
-      <textarea
-        ref="textarea"
-        v-model="text"
-        rows="1"
-        :placeholder="t('Type a message…', 'Escribe un mensaje…')"
-        :aria-label="t('Message', 'Mensaje')"
-        :aria-invalid="overBy > 0 || undefined"
-        :aria-describedby="showCount ? 'composer-count' : undefined"
-        class="block max-h-[min(222px,20dvh)] min-h-10 min-w-0 flex-1 touch:min-h-11 resize-none overflow-y-auto rounded-[20px] border bg-surface px-3.5 py-[9px] text-[15px] leading-5 text-ink-900 focus:outline-none"
-        :class="overBy > 0 ? 'border-danger-text focus:border-danger-text' : 'border-line-control focus:border-brand'"
-        @keydown.enter.exact="onEnter"
-      />
-      <!-- The voice note and Send share one place. Send stays in the page
-      while there is nothing to send -- disabled, and out of sight -- so
-      what it is and why it can't be pressed is always one query away. -->
-      <div class="relative h-10 w-10 touch:h-11 touch:w-11 shrink-0">
-        <button
-          v-if="media"
-          type="button"
-          data-cy="composer-voice"
-          :class="[swap, hasText ? swapOut : swapIn, 'rounded-full text-ink-500 hover:bg-surface-subtle focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-50']"
-          :disabled="sending || disabled || hasText"
-          :tabindex="hasText ? -1 : undefined"
-          :title="t('Record a voice note', 'Grabar una nota de voz')"
-          :aria-label="t('Record a voice note', 'Grabar una nota de voz')"
-          @click="toggleRecording"
-        >
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-            <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" />
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          data-cy="thread-send"
-          :class="[swap, hasText || !media ? swapIn : swapOut, 'group focus-visible:outline-none']"
-          :disabled="sending || !hasText || disabled || overBy > 0"
-          :tabindex="hasText || !media ? undefined : -1"
-          :aria-label="sending ? t('Sending…', 'Enviando…') : t('Send', 'Enviar')"
-          :title="t('Send', 'Enviar')"
-          @click="submit"
-        >
-          <span class="flex h-10 w-10 touch:h-11 touch:w-11 items-center justify-center rounded-full bg-brand text-brand-on group-hover:bg-brand-hover group-focus-visible:shadow-focus group-disabled:opacity-40 group-disabled:group-hover:bg-brand">
+        <!-- The voice note and Send share one place. Send stays in the page
+        while there is nothing to send -- disabled, and out of sight -- so
+        what it is and why it can't be pressed is always one query away. -->
+        <div v-else class="relative h-[38px] w-[38px] shrink-0 touch:h-11 touch:w-11">
+          <button
+            v-if="media"
+            type="button"
+            data-cy="composer-voice"
+            :class="[swap, hasText && swapOut, 'text-ink-600 hover:bg-surface-subtle disabled:opacity-50']"
+            :disabled="sending || disabled || hasText"
+            :tabindex="hasText ? -1 : undefined"
+            :title="t('Record a voice note', 'Grabar una nota de voz')"
+            :aria-label="t('Record a voice note', 'Grabar una nota de voz')"
+            @click="record"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" /></svg>
+          </button>
+          <button
+            type="button"
+            data-cy="thread-send"
+            :class="[swap, !hasText && media ? swapOut : 'disabled:opacity-40', 'bg-brand text-brand-on hover:bg-brand-hover']"
+            :disabled="sending || !hasText || disabled || overBy > 0"
+            :tabindex="hasText || !media ? undefined : -1"
+            :aria-label="sending ? t('Sending…', 'Enviando…') : t('Send', 'Enviar')"
+            :title="t('Send', 'Enviar')"
+            @click="submit"
+          >
             <svg v-if="sending" class="animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 1-9 9" /></svg>
             <svg v-else class="ml-0.5" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.5 12 3.4 3.6l-.01 6.53L16 12 3.39 13.87z" /></svg>
-          </span>
-        </button>
+          </button>
+        </div>
       </div>
     </div>
-    <!-- Under the row, full width, so it never squeezes the box. -->
-    <p
-      v-if="showCount"
-      id="composer-count"
-      class="pl-12 text-[12px]"
-      :class="overBy > 0 ? 'text-danger-text' : 'text-ink-muted'"
-      aria-live="polite"
-      data-cy="composer-count"
-    >
+    <p v-if="noteMode && noteError" class="mt-1.5 px-4 text-[12px] text-danger-text" role="alert">{{ noteError }}</p>
+    <!-- Under the box, full width, so it never squeezes it. -->
+    <p v-if="showCount" id="composer-count" class="mt-1.5 px-4 text-[12px]" :class="overBy > 0 ? 'text-danger-text' : 'text-ink-muted'" aria-live="polite" data-cy="composer-count">
       <template v-if="overBy > 0">{{ t(`Too long for ${limit.name}: remove ${overBy} characters, or send it in two messages.`, `Demasiado largo para ${limit.name}: quita ${overBy} caracteres o envíalo en dos mensajes.`) }}</template>
       <span class="tabular-nums" :class="overBy > 0 ? 'ml-1' : ''">{{ length }} / {{ limit.max }}</span>
     </p>

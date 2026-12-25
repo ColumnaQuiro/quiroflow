@@ -78,4 +78,24 @@ describe('a reply to a lead, while it is being sent', () => {
     await sending
     expect(shown(lead)).toEqual([['Hola', 'received'], ['Te esperamos el jueves', 'failed']])
   })
+
+  it('stays in the thread when it could not be sent, to send again or to drop', async () => {
+    const lead = await open()
+    let sending = lead.reply('lead', 'Te esperamos el jueves')
+    await new Promise((r) => setTimeout(r))
+    finish.fail()
+    expect(await sending).toBe(false)
+    // A read of the thread does not have it, and does not take it away.
+    await lead.load('lead', { silent: true })
+    expect(shown(lead)).toEqual([['Hola', 'received'], ['Te esperamos el jueves', 'failed']])
+
+    const failedId = () => lead.thread.value!.messages.at(-1)!.id
+    sending = lead.retry('lead', failedId())
+    expect(shown(lead)).toEqual([['Hola', 'received'], ['Te esperamos el jueves', 'pending']])
+    await new Promise((r) => setTimeout(r))
+    finish.fail()
+    await sending
+    lead.discard('lead', failedId())
+    expect(shown(lead)).toEqual([['Hola', 'received']])
+  })
 })

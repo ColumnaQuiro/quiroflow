@@ -1,11 +1,7 @@
-// Control classes shared by the Automations panels, so every input, select
-// and segmented choice in the inspector is the same size: 36px under a mouse,
-// 44px on a touch screen (the `touch:` variant), compact chips 32px.
+// Classes shared by the Automations panels: labels, hints, notes and the
+// segmented choice, which is as tall as the fields beside it (UiInput,
+// UiSelect: 36px under a mouse, 44px on a touch screen).
 
-export const FIELD =
-  'h-9 w-full min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:cursor-not-allowed disabled:opacity-60 touch:h-11'
-export const FIELD_NUMBER =
-  'h-9 w-20 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11'
 export const LABEL = 'flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-700'
 export const HINT = 'text-[12px] leading-snug text-ink-muted'
 export const SECTION = 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint'

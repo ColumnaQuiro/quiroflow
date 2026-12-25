@@ -3,6 +3,7 @@ import { snoozeStateOf, type SnoozeRow } from '~/utils/inboxSnooze'
 import { inboxAvatarInitials, inboxChannelName, inboxLeadWindowPill, inboxListTime, inboxMessageWindowPill, inboxPreviewText, inboxSnoozeWhen, type InboxListConversation } from '~/utils/inboxListFormat'
 import { CHANNEL_LABEL, type LeadConversation } from '~/composables/useGrowthConversations'
 import type { InboxAiState } from '~/utils/inboxAiState'
+import { whoAnswersLabel } from '~/utils/inboxWhoAnswers'
 
 // The rows of the Inbox's conversation list, and "Load older conversations"
 // under them. Lead conversations share the patient threads' list, in date
@@ -26,6 +27,13 @@ const props = defineProps<{
   labels: { id: string; name: string; color: string }[]
   patientDrafts: Set<string>
   patientAiStates: Record<string, InboxAiState>
+  /** Who took each paused patient conversation, by name. */
+  patientPausedBy: Record<string, string | null>
+  myName: string | null
+  /** The receptionist is writing nowhere in this clinic. */
+  quiet: boolean
+  /** What was written and not sent, by conversation. */
+  unsent: Record<string, string>
   leadOwners: Record<string, string>
   leadSnoozes: Record<string, SnoozeRow>
   leadReads: Record<string, string>
@@ -56,6 +64,8 @@ const snoozeWhen = (iso: string) => inboxSnoozeWhen(iso, t)
 const patientWindowPill = (c: C) => inboxMessageWindowPill(c.lastMessage, props.now)
 const leadWindowPill = (c: LeadConversation) => inboxLeadWindowPill(c, props.now)
 const leadSnoozeState = (c: LeadConversation) => snoozeStateOf(props.leadSnoozes[c.key], c.lastMessageAt, props.leadReads[c.key])
+// Who has it, in the header's own words (InboxWhoAnswers).
+const whoAnswers = (state: 'handling' | 'paused' | 'needs_human', by?: string | null) => whoAnswersLabel({ state, by: by ?? null }, props.myName, t, props.quiet)
 const labelOf = (id: string) => props.labels.find((l) => l.id === id)
 </script>
 
@@ -83,9 +93,12 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
         </div>
         <div class="flex items-center gap-2">
           <p class="min-w-0 flex-1 truncate text-[13px]" :class="row.c.unread ? 'text-ink-900' : 'text-ink-muted'">
+            <template v-if="unsent[row.c.key]"><span class="font-medium text-ink-900" data-cy="inbox-row-unsent">{{ t('Not sent:', 'Sin enviar:') }}</span> {{ unsent[row.c.key] }}</template>
+            <template v-else>
             <!-- Said before the message, not after: the row is truncated,
             and a marker at the end is the part that gets cut off. -->
             <span v-if="row.c.previewWasNotSent" class="text-ink-900">{{ t('Not sent ·', 'No enviado ·') }} </span><span class="pii">{{ row.c.preview }}</span>
+            </template>
           </p>
           <span v-if="row.c.unread" role="img" class="h-[7px] w-[7px] shrink-0 rounded-full bg-brand" :aria-label="t('Unread', 'No leída')" />
         </div>
@@ -104,9 +117,9 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
             <span v-else-if="view === 'snoozed' && leadSnoozes[row.c.key]"> · {{ t('Back', 'Vuelve') }} {{ snoozeWhen(leadSnoozes[row.c.key]!.snoozed_until) }}</span>
             <span> · {{ channelName(row.c.channel) }}</span>
             <span v-if="row.c.hasDraft" data-test="draft-ready-badge"> · {{ t('Draft ready', 'Borrador listo') }}</span>
-            <span v-if="row.c.aiState === 'handling'"> · {{ t('AI handling', 'IA gestionando') }}</span>
-            <span v-else-if="row.c.aiState === 'paused'"> · {{ t('AI paused', 'IA en pausa') }}</span>
-            <span v-else-if="row.c.aiState === 'needs_human'" class="font-medium text-ink-900"> · {{ t('Needs a person', 'Necesita una persona') }}</span>
+            <span v-else-if="row.c.aiState === 'handling'"> · {{ whoAnswers('handling') }}</span>
+            <span v-else-if="row.c.aiState === 'paused'"> · {{ whoAnswers('paused', row.c.takenOverBy) }}</span>
+            <span v-else-if="row.c.aiState === 'needs_human'" class="font-medium text-ink-900"> · {{ whoAnswers('needs_human') }}</span>
             <span v-else-if="row.c.aiState === 'blocked'" class="font-medium text-ink-900"> · {{ t('Blocked', 'Bloqueado') }}</span>
           </span>
           <span
@@ -150,7 +163,8 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
         </div>
         <div class="flex items-center gap-2">
           <p class="min-w-0 flex-1 truncate text-[13px]" :class="row.c.unread ? 'text-ink-900' : 'text-ink-muted'">
-            {{ row.c.lastMessage!.direction === 'outbound' ? t('You: ', 'Tú: ') : '' }}{{ inboxPreviewText(row.c.lastMessage!, t) }}
+            <template v-if="unsent[row.c.key]"><span class="font-medium text-ink-900" data-cy="inbox-row-unsent">{{ t('Not sent:', 'Sin enviar:') }}</span> {{ unsent[row.c.key] }}</template>
+            <template v-else>{{ row.c.lastMessage!.direction === 'outbound' ? t('You: ', 'Tú: ') : '' }}{{ inboxPreviewText(row.c.lastMessage!, t) }}</template>
           </p>
           <span v-if="row.c.unread" role="img" class="h-[7px] w-[7px] shrink-0 rounded-full bg-brand" :aria-label="t('Unread', 'No leída')" data-cy="inbox-row-unread" />
         </div>
@@ -169,9 +183,9 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
             <span v-else-if="row.c.snoozedUntil" data-cy="inbox-row-snoozed">{{ t('Back', 'Vuelve') }} {{ snoozeWhen(row.c.snoozedUntil) }} · </span>
             <span :title="channelName(row.c.channel)">{{ channelName(row.c.channel) }}</span>
             <span v-if="row.c.patientId && patientDrafts.has(row.c.patientId)" data-test="draft-ready-badge"> · {{ t('Draft ready', 'Borrador listo') }}</span>
-            <span v-if="row.c.patientId && patientAiStates[row.c.patientId] === 'handling'" data-cy="inbox-row-ai-handling"> · {{ t('AI handling', 'IA gestionando') }}</span>
-            <span v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'needs_human'" class="font-medium text-ink-900" data-cy="inbox-row-needs-human"> · {{ t('Needs a person', 'Necesita una persona') }}</span>
-            <span v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'paused'" data-cy="inbox-row-ai-paused"> · {{ t('AI paused', 'IA en pausa') }}</span>
+            <span v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'handling'" data-cy="inbox-row-ai-handling"> · {{ whoAnswers('handling') }}</span>
+            <span v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'needs_human'" class="font-medium text-ink-900" data-cy="inbox-row-needs-human"> · {{ whoAnswers('needs_human') }}</span>
+            <span v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'paused'" data-cy="inbox-row-ai-paused"> · {{ whoAnswers('paused', patientPausedBy[row.c.patientId]) }}</span>
             <template v-for="lid in row.c.labelIds" :key="lid">
               <span class="ml-1.5 inline-flex items-center gap-1 text-ink-muted"><span class="h-1.5 w-1.5 rounded-full" :style="{ backgroundColor: labelOf(lid)?.color }" aria-hidden="true" />{{ labelOf(lid)?.name }}</span>
             </template>

@@ -1,9 +1,9 @@
-// "Draft a reply" in a patient's conversation (components/inbox/ReplyDraft.vue):
-// offered when the patient wrote last, the suggestion waits above the message
-// bar, and Send sends it the way a typed reply goes. The model is stubbed --
+// "Draft with the AI" in the + of a patient's conversation: offered when the
+// patient wrote last, the suggestion waits in the message box itself
+// (useInboxDraftBox), and Send sends it the way a typed reply goes. The model is stubbed --
 // what it is told is unit-tested (tests/unit/patient-reply-draft.test.ts).
 describe('Inbox: reply drafts for patients', () => {
-  it('drafts, sends in one tap, and takes a draft into the box to edit', () => {
+  it('drafts, sends in one tap, and puts the draft in the box to edit', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nora', lastName: 'Borrador' }).then((patient) => {
         cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'inbound', body: '¿Cuándo es mi próxima cita?' })
@@ -15,26 +15,30 @@ describe('Inbox: reply drafts for patients', () => {
         cy.contains('Nora Borrador').click()
         cy.contains('¿Cuándo es mi próxima cita?').should('be.visible')
 
-        cy.get('[data-cy=reply-draft-ask]').click()
-        cy.wait('@draft')
-        cy.get('[data-cy=reply-draft-text]').should('have.value', suggestion)
-        // Edited in the card itself, as a lead's draft is: the composer stays
-        // for a new message. Undo puts the receptionist's words back, and
-        // discarding leaves nothing behind.
-        cy.get('[data-test="ai-draft-textarea"]').type(' ¡Te esperamos!')
-        cy.get('[data-test="ai-draft-undo"]').click()
-        cy.get('[data-test="ai-draft-textarea"]').should('have.value', suggestion)
-        cy.get('[data-test="ai-draft-discard"]').click()
-        cy.get('[data-cy=reply-draft-text]').should('not.exist')
+        const ask = () => {
+          cy.get('[data-cy=composer-attach]').click()
+          cy.get('[data-cy=composer-menu-draft]').click()
+          cy.wait('@draft')
+        }
+        ask()
+        // In the box, to change or to send; discarding leaves nothing behind.
+        cy.get('[data-cy=composer-text]').should('have.value', suggestion)
+        cy.get('[data-cy=draft-placed]').should('be.visible')
+        cy.get('[data-cy=draft-placed-action]').click()
+        cy.get('[data-cy=composer-text]').should('have.value', '')
+        cy.get('[data-cy=draft-placed]').should('not.exist')
 
-        // Again, and this time approved as it is.
-        cy.get('[data-cy=reply-draft-ask]').click()
-        cy.wait('@draft')
-        cy.get('[data-test="ai-draft-approve"]').click()
+        // Again, and this time sent as it is.
+        ask()
+        cy.get('[data-cy=composer-text]').should('have.value', suggestion)
+        cy.get('[data-cy=thread-send]').click()
         cy.get('[data-cy="thread-message"]').filter(`:contains("${suggestion}")`).should('have.length', 1)
+        cy.get('[data-cy=composer-text]').should('have.value', '')
         // We wrote last now: nothing to answer, so nothing offered.
-        cy.get('[data-cy=reply-draft]').should('not.exist')
-        cy.get('[data-cy=reply-draft-ask]').should('not.exist')
+        cy.get('[data-cy=draft-placed]').should('not.exist')
+        cy.get('[data-cy=composer-attach]').click()
+        cy.get('[data-cy=composer-menu-saved]').should('be.visible')
+        cy.get('[data-cy=composer-menu-draft]').should('not.exist')
       })
     })
   })
@@ -49,8 +53,9 @@ describe('Inbox: reply drafts for patients', () => {
         cy.showAllConversations()
         cy.contains('Leo Contestado').click()
         cy.contains('A ti').should('be.visible')
-        cy.get('[data-cy=reply-draft-ask]').should('not.exist')
-        cy.get('[data-cy=reply-draft]').should('not.exist')
+        cy.get('[data-cy=composer-attach]').click()
+        cy.get('[data-cy=composer-menu-saved]').should('be.visible')
+        cy.get('[data-cy=composer-menu-draft]').should('not.exist')
       })
     })
   })
@@ -68,10 +73,10 @@ describe('Inbox: reply drafts for patients', () => {
         cy.login(account.email, account.password)
         cy.visit('/inbox')
         cy.contains('Iris Esperando').click()
-        cy.get('[data-cy=reply-draft-text]').should('have.value', waiting)
+        cy.get('[data-cy=composer-text]').should('have.value', waiting)
 
-        cy.get('[data-test="ai-draft-discard"]').click()
-        cy.get('[data-cy=reply-draft-text]').should('not.exist')
+        cy.get('[data-cy=draft-placed-action]').click()
+        cy.get('[data-cy=composer-text]').should('have.value', '')
         // Marked in the background: polled, rather than read once and raced.
         const dismissed = (tries = 20): Cypress.Chainable<{ dismissed_at: string | null } | null> =>
           cy.task<{ dismissed_at: string | null } | null>('db:storedReplyDraft', { patientId: patient.id }).then((row) =>
@@ -82,8 +87,9 @@ describe('Inbox: reply drafts for patients', () => {
         cy.reload()
         cy.contains('Iris Esperando').click()
         cy.contains('¿Podéis cambiarme la cita?').should('be.visible')
-        cy.get('[data-cy=reply-draft-ask]').should('be.visible')
-        cy.get('[data-cy=reply-draft-text]').should('not.exist')
+        cy.get('[data-cy=composer-attach]').click()
+        cy.get('[data-cy=composer-menu-draft]').should('be.visible')
+        cy.get('[data-cy=composer-text]').should('have.value', '')
       })
     })
   })

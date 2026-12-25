@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { EMAIL_FROM_OPTIONS, EMAIL_REPLY_TO_OPTIONS, emailFromOf, emailReplyToOf } from '~/utils/automationFallback'
-import { FIELD, HINT, LABEL, NOTE } from '~/utils/automationUi'
+import { HINT, LABEL, NOTE } from '~/utils/automationUi'
 
 // Who an automated email says it is from, and where a reply goes: an email
 // step's config.from / config.reply_to (or its fallback email's). The address
@@ -43,38 +43,38 @@ const customEmailInvalid = computed(() => replyTo.value.kind === 'custom' && !!r
     <div class="flex flex-col gap-1.5">
       <label :class="LABEL">
         {{ t('From', 'De') }}
-        <select :class="FIELD" :value="from.kind" data-test="email-from" @change="setFrom(($event.target as HTMLSelectElement).value)">
+        <UiSelect class="w-full min-w-0" :model-value="from.kind" data-test="email-from" @update:model-value="setFrom(String($event))">
           <option v-for="o in EMAIL_FROM_OPTIONS" :key="o.value" :value="o.value">{{ o.value === 'clinic' && clinicName ? `${t(o.label[0], o.label[1])} (${clinicName})` : t(o.label[0], o.label[1]) }}</option>
-        </select>
+        </UiSelect>
       </label>
-      <input
+      <UiInput
         v-if="from.kind === 'custom'"
-        :class="FIELD"
-        :value="from.name"
+        class="w-full min-w-0"
+        :model-value="from.name"
         maxlength="70"
         :placeholder="t('The name the inbox shows', 'El nombre que se ve en la bandeja')"
         :aria-label="t('Sender name', 'Nombre del remitente')"
         data-test="email-from-name"
-        @input="emit('update', { from: { kind: 'custom', name: ($event.target as HTMLInputElement).value } })"
+        @update:model-value="emit('update', { from: { kind: 'custom', name: String($event) } })"
       />
       <p v-if="!compact" :class="HINT">{{ from.kind === 'practitioner' ? t("Each patient's usual practitioner; the clinic for anyone without one.", 'El profesional habitual de cada paciente; la clínica para quien no tenga.') : t("The clinic's name, the patient's usual practitioner, or another name.", 'El nombre de la clínica, el profesional habitual del paciente u otro nombre.') }}</p>
     </div>
     <div class="flex flex-col gap-1.5">
       <label :class="LABEL">
         {{ t('If they reply, it goes to', 'Si responden, llega a') }}
-        <select :class="FIELD" :value="replyTo.kind" data-test="email-reply-to" @change="setReplyTo(($event.target as HTMLSelectElement).value)">
+        <UiSelect class="w-full min-w-0" :model-value="replyTo.kind" data-test="email-reply-to" @update:model-value="setReplyTo(String($event))">
           <option v-for="o in EMAIL_REPLY_TO_OPTIONS" :key="o.value" :value="o.value">{{ o.value === 'clinic' && clinicEmail ? clinicEmail : t(o.label[0], o.label[1]) }}</option>
-        </select>
+        </UiSelect>
       </label>
-      <input
+      <UiInput
         v-if="replyTo.kind === 'custom'"
-        :class="FIELD"
+        class="w-full min-w-0"
         type="email"
-        :value="replyTo.email"
+        :model-value="replyTo.email"
         placeholder="recepcion@clinica.es"
         :aria-label="t('Reply-to address', 'Dirección para las respuestas')"
         data-test="email-reply-to-address"
-        @input="emit('update', { reply_to: { kind: 'custom', email: ($event.target as HTMLInputElement).value } })"
+        @update:model-value="emit('update', { reply_to: { kind: 'custom', email: String($event) } })"
       />
       <p v-if="customEmailInvalid" :class="NOTE">{{ t("That is not an email address, so replies go to the clinic's email.", 'Eso no es una dirección de email, así que las respuestas van al email de la clínica.') }}</p>
       <p v-else-if="replyTo.kind === 'clinic' && !clinicEmail" :class="NOTE" data-test="email-reply-to-missing">{{ t('The clinic has no email in Settings > Clinics, so a reply reaches nobody. Add one there, or write another address.', 'La clínica no tiene email en Ajustes > Clínicas, así que una respuesta no le llega a nadie. Añádelo allí o escribe otra dirección.') }}</p>

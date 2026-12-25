@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, LABEL } from '~/utils/automationUi'
+import { HINT, LABEL } from '~/utils/automationUi'
 
 // Tell someone on the team: a whole role, one person, or the practitioner of
 // the appointment the run is about -- a notification on their devices and,
@@ -35,7 +35,7 @@ function setDue(on: boolean) {
   <div class="flex flex-col gap-4">
     <label :class="LABEL">
       {{ t('Who', 'A quién') }}
-      <select :class="FIELD" :value="who" data-test="notify-who" @change="setWho(($event.target as HTMLSelectElement).value)">
+      <UiSelect class="w-full min-w-0" :model-value="who" data-test="notify-who" @update:model-value="setWho(String($event))">
         <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
         <option value="practitioner">{{ t("The appointment's practitioner", 'El profesional de la cita') }}</option>
         <option value="patients_practitioner">{{ t("The patient's own practitioner", 'El profesional habitual del paciente') }}</option>
@@ -45,13 +45,13 @@ function setDue(on: boolean) {
         <optgroup :label="t('One person', 'Una persona')">
           <option v-for="m in b.lookup.value.members" :key="m.id" :value="`member:${m.id}`">{{ m.full_name }}</option>
         </optgroup>
-      </select>
+      </UiSelect>
     </label>
     <p :class="HINT">{{ t('A role gets one shared task that anyone in it can tick; a person gets their own.', 'Un rol recibe una tarea compartida que cualquiera puede marcar; una persona, la suya.') }}</p>
 
     <label :class="LABEL">
       {{ t('Task', 'Tarea') }}
-      <input :class="FIELD" :value="config.title ?? ''" :placeholder="t('Call {{first_name}} about their check-up', 'Llamar a {{first_name}} para su revisión')" data-test="notify-title" @input="set({ title: ($event.target as HTMLInputElement).value })" />
+      <UiInput class="w-full min-w-0" :model-value="config.title ?? ''" :placeholder="t('Call {{first_name}} about their check-up', 'Llamar a {{first_name}} para su revisión')" data-test="notify-title" @update:model-value="set({ title: String($event) })" />
       <span :class="HINT" v-text="t('{{first_name}} and {{last_name}} are filled in with the patient\'s name.', '{{first_name}} y {{last_name}} se rellenan con el nombre del paciente.')" />
     </label>
 

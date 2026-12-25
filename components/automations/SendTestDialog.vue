@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { messageStepsInOrder } from '~/utils/automationTree'
-import { FIELD } from '~/utils/automationUi'
 import { serverMessage } from '~/utils/serverMessage'
 
 // "Send a test to me": the message steps on screen -- saved or not -- sent
@@ -76,7 +75,7 @@ async function send() {
     </p>
     <label v-if="hasWhatsApp" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Your WhatsApp number', 'Tu número de WhatsApp') }}
-      <input v-model="number" :class="FIELD" placeholder="+34600000000" data-test="test-whatsapp-number" />
+      <UiInput v-model="number" class="w-full min-w-0" placeholder="+34600000000" data-test="test-whatsapp-number" />
     </label>
     <p v-if="hasDoc" class="text-[12.5px] text-ink-muted">{{ t('A test is not a real patient, so document links will not work -- launch it for a real patient to check those.', 'Una prueba no es un paciente real, así que los enlaces a documentos no funcionan -- lánzala para un paciente real para comprobarlos.') }}</p>
     <p v-if="result" class="text-[13px]" :class="failed ? 'text-danger-text' : 'text-success-text'" data-test="test-result">{{ result }}</p>

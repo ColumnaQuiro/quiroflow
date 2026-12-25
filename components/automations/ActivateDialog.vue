@@ -120,9 +120,9 @@ const title = computed(() => t(`Switch on "${props.name}"?`, `¿Activar «${prop
         <div v-if="scope === 'also'" class="ml-6 flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle px-3 py-2.5 text-[13px]">
           <label class="flex flex-wrap items-center gap-2">
             <span>{{ t('Those who met it in the last', 'Quienes la cumplieron en los últimos') }}</span>
-            <select v-model.number="days" class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900 touch:h-11" data-test="activate-backfill-days">
+            <UiSelect v-model.number="days" size="sm" data-test="activate-backfill-days">
               <option v-for="d in BACKFILL_DAY_OPTIONS" :key="d" :value="d">{{ t(`${d} days`, `${d} días`) }}</option>
-            </select>
+            </UiSelect>
           </label>
           <p class="font-normal text-ink-900" aria-live="polite" data-test="activate-backfill-count">
             {{ counting ? t('Counting…', 'Contando…') : countFailed ? t('Could not count them. Try again.', 'No se han podido contar. Vuelve a intentarlo.') : countText }}

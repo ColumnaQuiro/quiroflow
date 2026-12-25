@@ -63,14 +63,13 @@ async function write() {
   <div class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle p-2.5" data-test="email-ai-write">
     <label :class="LABEL">
       {{ t('Write with AI', 'Escribir con IA') }}
-      <textarea
+      <UiTextarea
         v-model="description"
         rows="3"
         :maxlength="AI_EMAIL_MAX_DESCRIPTION"
         :disabled="busy"
         data-test="email-ai-description"
         :placeholder="t('E.g. thank them for their first visit and remind them to book the next one', 'P. ej. agradece su primera visita y recuérdale reservar la siguiente')"
-        class="rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[13px] font-normal leading-snug text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
       />
     </label>
     <UiBtn size="sm" variant="primary" class="self-start" :disabled="busy || !description.trim()" data-test="email-ai-go" @click="write">

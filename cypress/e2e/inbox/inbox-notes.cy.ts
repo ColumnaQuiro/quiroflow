@@ -46,6 +46,8 @@ describe('Inbox, internal notes', () => {
           row(teo.id).click()
           cy.get('[data-cy=thread-message]').should('have.length', 1)
 
+          // First in the conversation's ···; the message box itself turns into the note.
+          cy.get('[data-cy=thread-more]').click()
           cy.get('[data-cy=thread-note-open]').click()
           cy.get('[data-cy=note-text]').type('Hay que revisar el importe, @Ro')
           cy.get('[data-cy=note-mention-option]').contains('Rosa Recepción').click()
@@ -75,7 +77,9 @@ describe('Inbox, internal notes', () => {
           row(teo.id).find('[data-cy=inbox-row-unread]').should('exist')
           row(teo.id).click()
           cy.get('[data-cy=thread-note-body]').should('contain.text', '@Rosa Recepción')
-          cy.get('[data-cy=thread-note-delete]').should('not.exist')
+          cy.get('[data-cy=thread-note]').find('[data-cy=message-more]').click({ force: true })
+          cy.get('[data-cy=message-action-copy]').should('be.visible')
+          cy.get('[data-cy=message-action-delete-note]').should('not.exist')
         })
       })
     })
@@ -91,8 +95,8 @@ describe('Inbox, internal notes', () => {
         openInbox()
         row(uxue.id).click()
         cy.get('[data-cy=thread-note-body]').should('have.text', 'Ya la he llamado')
-        cy.get('[data-cy=thread-note-delete]').click()
-        cy.get('[data-cy=thread-note-delete-confirm]').click()
+        cy.get('[data-cy=thread-note]').find('[data-cy=message-more]').click({ force: true })
+        cy.get('[data-cy=message-action-delete-note]').click()
         cy.get('[data-cy=thread-note]').should('not.exist')
         // Deleted in the database, not only taken off the screen (a delete
         // RLS refuses is not an error, it just removes nothing).

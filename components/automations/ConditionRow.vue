@@ -52,7 +52,7 @@ const numberValue = computed(() => (typeof props.modelValue.value === 'number' ?
 type BoxValue = string | number | undefined
 const boxValue = computed(() => props.modelValue.value as BoxValue)
 const pairValue = computed<[BoxValue, BoxValue]>(() => (Array.isArray(props.modelValue.value) && props.modelValue.value.length === 2 ? [props.modelValue.value[0], props.modelValue.value[1]] : ['', '']))
-function setPair(i: 0 | 1, v: unknown) {
+function setPair(i: 0 | 1, v: BoxValue) {
   const next = [...pairValue.value]
   next[i] = v
   set({ value: next })

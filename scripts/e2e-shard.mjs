@@ -32,14 +32,16 @@ import { fileURLToPath } from 'node:url'
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const e2eDir = join(root, 'cypress/e2e')
-const timingsFile = join(root, 'cypress/e2e-timings.json')
+// Playwright's own times: scripts/playwright-timings.mjs. Its shards do not run the API tests.
+const byPlaywright = process.env.E2E_RUNNER === 'playwright'
+const timingsFile = join(root, byPlaywright ? 'tests/playwright/timings.json' : 'cypress/e2e-timings.json')
 
 /**
  * The API tests (tests/api, Vitest) run inside one shard, before its specs:
  * scripts/e2e-shard-run.sh. The seconds are what they took in CI, and they
  * are counted here so that shard is given fewer specs.
  */
-export const API_TESTS = { shard: 1, seconds: 130 }
+export const API_TESTS = { shard: 1, seconds: byPlaywright ? 0 : 130 }
 
 /** Every spec file, as a repo-relative path with forward slashes, sorted. */
 export function specsOnDisk(dir = e2eDir) {

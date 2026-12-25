@@ -9,7 +9,7 @@ import './tests/playwright/compat/globals'
 // The stand-ins for Meta and GoCardless listen on one port each, so the specs
 // that start one take turns, beside all the others.
 const onePort = globSync('cypress/e2e/**/*.cy.ts', { cwd: import.meta.dirname })
-  .filter((file) => /MetaGraphStub|gocardless:/.test(readFileSync(`${import.meta.dirname}/${file}`, 'utf8')))
+  .filter((file) => /MetaGraphStub|gc:start/.test(readFileSync(`${import.meta.dirname}/${file}`, 'utf8')))
   .map((file) => `**/${file}`)
 
 export default defineConfig({

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One shard of the browser specs, by Playwright: playwright-full.sh <shard> <total>
-# The files are dealt out by the same plan as the Cypress shards.
+# The files are dealt out as for Cypress, by the times Playwright takes.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -9,7 +9,7 @@ total=$2
 workers=${WORKERS:-4}
 mkdir -p playwright-results
 
-specs="$(node scripts/e2e-shard.mjs "$shard" "$total" | tr ',' '\n')"
+specs="$(E2E_RUNNER=playwright node scripts/e2e-shard.mjs "$shard" "$total" | tr ',' '\n')"
 if [ -n "${ONLY:-}" ]; then
   specs="$(echo "$specs" | grep -F "$(echo "$ONLY" | tr ' ' '\n')" || true)"
 fi

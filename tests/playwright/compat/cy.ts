@@ -596,6 +596,9 @@ class Chain {
           const text = String((error as Error).message)
           // Clicked; what was still going on is the page it led to.
           if (/click action done/.test(text)) return elements(id)
+          // Out of time with the button already going down: give it the chance
+          // to land, because a second click would undo it (a menu closes).
+          if (/performing click action/.test(text) && await landed()) return elements(id)
           const again = /not attached|not connected|context was destroyed/i.test(text) || (/Timeout .* exceeded/.test(text) && !/action done/.test(text))
           if (!again || !from || Date.now() > end) throw new Error(`cy.${name}(): ${text}`, { cause: error })
           failOnPageError()
@@ -721,6 +724,16 @@ async function click(el: ElementHandle<HTMLElement>, rest: any[], o: Options) {
   // Drawn again between the button going down and coming up: no click at all.
   const lost = await el.evaluate((e) => !e.isConnected && (e.ownerDocument.defaultView as any)?.__cyClicked === false).catch(() => false)
   if (lost) throw new Error('Element is not attached to the DOM any more, and was not clicked')
+}
+
+/** Whether the click under way reaches the page, given a moment. */
+async function landed() {
+  for (const end = Date.now() + 2_000; Date.now() < end; await sleep(50)) {
+    const clicked = await run().page.evaluate(() => (window as any).__cyClicked).catch(() => true)
+    // Undefined: a new page, so the click led somewhere.
+    if (clicked !== false) return true
+  }
+  return false
 }
 
 const KEYS: Record<string, string> = {

@@ -14,6 +14,10 @@ on:
       workers:
         description: Tests at once on each machine
         default: '4'
+      two-processors:
+        description: Keep each machine to two processors, as in a private repository
+        type: boolean
+        default: false
 
 concurrency:
   group: playwright-full-${{ github.ref }}
@@ -230,6 +234,7 @@ jobs:
 
       # What a private repository gets: two processors, not four.
       - name: Keep to two processors
+        if: inputs.two-processors
         run: |
           sudo systemctl set-property --runtime system.slice AllowedCPUs=0-1
           sudo systemctl set-property --runtime user.slice AllowedCPUs=0-1
@@ -238,7 +243,7 @@ jobs:
       - name: Run the specs (shard ${{ matrix.shard }})
         run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "scripts/playwright-full.sh ${{ matrix.shard }} ${{ strategy.job-total }}"
         env:
-          WORKERS: ${{ inputs.workers || '3' }}
+          WORKERS: ${{ inputs.workers || '4' }}
           ONLY: ${{ inputs.specs }}
           CYPRESS_baseUrl: http://localhost:3000
           PORT: 3000

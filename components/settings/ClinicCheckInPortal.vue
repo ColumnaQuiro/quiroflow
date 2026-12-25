@@ -100,7 +100,6 @@ async function copy() {
   copied.value = true
 }
 
-const textareaClass = 'min-h-[60px] w-full resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] leading-snug text-ink-900 focus:border-ink-500 focus:outline-none'
 const row = 'flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2.5'
 const labelCol = 'flex w-full items-center gap-1 text-[14px] text-ink-700 sm:w-[220px] sm:shrink-0'
 const WORDING_INFO = computed(() =>
@@ -174,9 +173,9 @@ const WORDING_INFO = computed(() =>
           {{ t("Tablet's language", 'Idioma de la tablet') }}
           <UiInfoTip :text="t('Patients can switch it on the tablet; it goes back to this one after each of them.', 'Los pacientes pueden cambiarlo en la tablet; vuelve a este después de cada uno.')" />
         </span>
-        <select v-model="form.language" class="h-9 max-w-[240px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11" data-cy="clinic-check-in-portal-language" @change="saveWording">
+        <UiSelect v-model="form.language" class="max-w-[240px]" data-cy="clinic-check-in-portal-language" @change="saveWording">
           <option v-for="l in PORTAL_LANGUAGES" :key="l" :value="l">{{ PORTAL_LANGUAGE_NAMES[l] }}</option>
-        </select>
+        </UiSelect>
       </label>
       <label
         v-for="w in [
@@ -191,7 +190,7 @@ const WORDING_INFO = computed(() =>
           {{ w.label }}
           <UiInfoTip v-if="w.key === 'welcomeMessage'" :text="WORDING_INFO" />
         </span>
-        <textarea v-model="form[w.key]" maxlength="300" rows="2" :placeholder="w.placeholder" :class="[textareaClass, 'flex-1']" :data-cy="w.cy" @change="saveWording" />
+        <UiTextarea v-model="form[w.key]" maxlength="300" rows="2" :placeholder="w.placeholder" class="min-h-[60px] resize-y flex-1" :data-cy="w.cy" @change="saveWording" />
       </label>
     </div>
 

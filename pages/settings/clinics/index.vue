@@ -265,11 +265,10 @@ async function reactivate(c: ClinicRow) {
     >
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Name', 'Nombre') }}
-        <input
+        <UiInput
           v-model="newName"
           data-cy="clinic-add-name"
           type="text"
-          class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none"
           @keydown.enter.prevent="addClinic"
         />
       </label>

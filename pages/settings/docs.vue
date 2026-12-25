@@ -295,7 +295,6 @@ async function confirmDelete() {
   if (activeTemplate.value?.id === tmpl.id) activeTemplate.value = null
 }
 
-const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14.5px]'
 const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
 </script>
@@ -430,25 +429,25 @@ const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
               <div>
                 <div :class="fieldRow" class="border-t-0">
                   <label for="doc-title-input" :class="fieldLabel">{{ t('Name', 'Nombre') }}</label>
-                  <input id="doc-title-input" v-model="title" type="text" :placeholder="t('Untitled template', 'Plantilla sin título')" :class="[input, 'w-[320px]']" />
+                  <UiInput id="doc-title-input" v-model="title" type="text" :placeholder="t('Untitled template', 'Plantilla sin título')" class="min-w-0 w-[320px]" />
                 </div>
                 <div :class="fieldRow">
                   <label for="doc-category" :class="fieldLabel">
                     {{ t('Category', 'Categoría') }}
                     <UiHelpIcon :text="t('Lets Reports track who is missing this form.', 'Permite que Informes registre a quién le falta este formulario.')" />
                   </label>
-                  <select id="doc-category" v-model="category" :class="[input, 'w-[220px]']">
+                  <UiSelect id="doc-category" v-model="category" class="min-w-0 w-[220px]">
                     <option value="">{{ t('None', 'Ninguna') }}</option>
                     <option value="data_protection">{{ t('Data protection', 'Protección de datos') }}</option>
                     <option value="consent">{{ t('Consent', 'Consentimiento') }}</option>
-                  </select>
+                  </UiSelect>
                 </div>
                 <div :class="fieldRow">
                   <label for="doc-valid-months" :class="fieldLabel">
                     {{ t('Valid for (months)', 'Válido durante (meses)') }}
                     <UiHelpIcon :text="t('Signed copies about to expire are listed in Settings › Privacy. Empty: it does not expire.', 'Las copias firmadas a punto de caducar salen en Ajustes › Privacidad. Vacío: no caduca.')" />
                   </label>
-                  <input id="doc-valid-months" v-model="validMonths" type="number" min="1" max="120" :placeholder="t('No expiry', 'Sin caducidad')" :class="[input, 'w-[130px]']" data-cy="doc-valid-months" />
+                  <UiInput id="doc-valid-months" v-model="validMonths" type="number" min="1" max="120" :placeholder="t('No expiry', 'Sin caducidad')" class="min-w-0 w-[130px]" data-cy="doc-valid-months" />
                 </div>
               </div>
               <p v-if="formLanguages.length" class="text-[12.5px] leading-snug text-ink-muted" data-cy="doc-languages-note">

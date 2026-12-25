@@ -118,7 +118,6 @@ async function convert() {
 }
 
 const grid = 'grid grid-cols-[20px_minmax(0,1fr)_76px] items-center gap-x-3 sm:gap-x-4'
-const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const colourName = (c: PatientTypeColor) =>
   ({
     indigo: t('Indigo', 'Índigo'),
@@ -174,13 +173,13 @@ const colourName = (c: PatientTypeColor) =>
               <form v-if="(row?.id ?? 'new') === editingId" :class="grid" class="min-h-[60px] border-t border-line-row py-2" data-cy="type-edit" @submit.prevent="saveEdit">
                 <span class="h-3 w-3 rounded-full" :style="{ background: PATIENT_TYPE_DOT[editColor] }" aria-hidden="true" />
                 <span class="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-2">
-                  <input
+                  <UiInput
                     v-model="editName"
                     data-cy="type-name-input"
                     maxlength="40"
                     :placeholder="t('E.g. Over 65', 'Ej. Mayor de 65')"
                     :aria-label="t('Name', 'Nombre')"
-                    :class="[input, 'w-full sm:w-[220px]']"
+                    class="min-w-0 w-full sm:w-[220px]"
                     @keydown.esc="cancelEdit"
                   />
                   <span class="flex items-center gap-1" role="radiogroup" :aria-label="t('Colour', 'Color')">
@@ -248,10 +247,10 @@ const colourName = (c: PatientTypeColor) =>
       </p>
       <label class="flex flex-col gap-1.5 text-[13px] text-ink-500">
         {{ t('Tag', 'Etiqueta') }}
-        <select v-model="tag" :class="input" data-cy="type-convert-tag">
+        <UiSelect v-model="tag" class="min-w-0" data-cy="type-convert-tag">
           <option value="">{{ tags.length ? t('Choose a tag…', 'Elige una etiqueta…') : t('No patient has a tag yet', 'Ningún paciente tiene etiquetas todavía') }}</option>
           <option v-for="x in tags" :key="x.tag" :value="x.tag">{{ x.tag }} · {{ patientsLabel(x.count) }}</option>
-        </select>
+        </UiSelect>
       </label>
       <div class="flex flex-col gap-1.5 text-[13px] text-ink-500">
         <span id="convert-colour">{{ t('Colour of the type', 'Color del tipo') }}</span>

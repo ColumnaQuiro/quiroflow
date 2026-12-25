@@ -20,7 +20,6 @@ const store = useAccountStore()
 const authedFetch = useAuthedFetch()
 const t = useT()
 const { showToast } = useToast()
-const { inputClass } = useSettingsAppStyles()
 
 const kind = ref<'push' | 'banner'>('push')
 const title = ref('')
@@ -174,11 +173,11 @@ const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-i
       <template v-if="kind === 'push'">
         <label class="flex flex-col gap-1.5">
           <span :class="fieldLabel">{{ t('Title', 'Título') }} <span class="tabular-nums">{{ title.length }}/{{ TITLE_MAX }}</span></span>
-          <input v-model="title" :maxlength="TITLE_MAX" :class="inputClass" data-cy="app-notice-title" />
+          <UiInput v-model="title" :maxlength="TITLE_MAX" data-cy="app-notice-title" />
         </label>
         <label class="flex flex-col gap-1.5">
           <span :class="fieldLabel">{{ t('Message', 'Mensaje') }} <span class="tabular-nums">{{ body.length }}/{{ BODY_MAX }}</span></span>
-          <textarea v-model="body" rows="3" :maxlength="BODY_MAX" :class="[inputClass, '!h-auto resize-none py-2 leading-snug']" data-cy="app-notice-body" />
+          <UiTextarea v-model="body" rows="3" :maxlength="BODY_MAX" class="resize-none" data-cy="app-notice-body" />
         </label>
         <div class="flex flex-col gap-1.5">
           <span :class="fieldLabel">{{ t('Preview', 'Vista previa') }}</span>
@@ -206,11 +205,11 @@ const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-i
           </div>
           <label class="flex flex-col gap-1.5">
             <span :class="fieldLabel">{{ t('Title', 'Título') }} <span class="tabular-nums">{{ title.length }}/{{ TITLE_MAX }}</span></span>
-            <input v-model="title" :maxlength="TITLE_MAX" :class="inputClass" data-cy="app-banner-title" />
+            <UiInput v-model="title" :maxlength="TITLE_MAX" data-cy="app-banner-title" />
           </label>
           <label v-if="shape !== 'top'" class="flex flex-col gap-1.5">
             <span :class="fieldLabel">{{ t('Message (optional)', 'Mensaje (opcional)') }}</span>
-            <textarea v-model="body" rows="2" :maxlength="BODY_MAX" :class="[inputClass, '!h-auto resize-none py-2 leading-snug']" data-cy="app-banner-body" />
+            <UiTextarea v-model="body" rows="2" :maxlength="BODY_MAX" class="resize-none" data-cy="app-banner-body" />
           </label>
           <div v-if="shape !== 'top'" class="flex flex-col gap-1.5">
             <span :class="fieldLabel">{{ t('Image (optional)', 'Imagen (opcional)') }}</span>
@@ -225,27 +224,27 @@ const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-i
           <div class="flex flex-wrap gap-3">
             <label class="flex min-w-[160px] flex-1 flex-col gap-1.5">
               <span :class="fieldLabel">{{ t('When tapped', 'Al pulsar') }}</span>
-              <select v-model="action" :class="inputClass" data-cy="app-banner-action">
+              <UiSelect v-model="action" data-cy="app-banner-action">
                 <option v-for="a in ACTIONS" :key="a.id" :value="a.id">{{ a.label }}</option>
-              </select>
+              </UiSelect>
             </label>
             <label v-if="action !== 'none'" class="flex min-w-[160px] flex-1 flex-col gap-1.5">
               <span :class="fieldLabel">{{ t('Button', 'Botón') }}</span>
-              <input v-model="buttonLabel" maxlength="30" :class="inputClass" data-cy="app-banner-button" />
+              <UiInput v-model="buttonLabel" maxlength="30" data-cy="app-banner-button" />
             </label>
           </div>
           <label v-if="action === 'url'" class="flex flex-col gap-1.5">
             <span :class="fieldLabel">{{ t('Link', 'Enlace') }}</span>
-            <input v-model="buttonUrl" type="url" placeholder="https://" :class="[inputClass, urlInvalid && buttonUrl ? '!border-danger-text' : '']" data-cy="app-banner-url" />
+            <UiInput v-model="buttonUrl" type="url" placeholder="https://" :invalid="!!(urlInvalid && buttonUrl)" data-cy="app-banner-url" />
           </label>
           <div class="flex flex-wrap gap-3">
             <div class="flex min-w-[180px] flex-1 flex-col gap-1.5">
               <span :class="fieldLabel">{{ t('To', 'Para') }}</span>
-              <span :class="[inputClass, 'flex items-center bg-surface-subtle text-ink-700']" data-cy="app-banner-audience">{{ reach === null ? t('Everyone with the app', 'Todos con la app') : t(`Everyone with the app · ${reach}`, `Todos con la app · ${reach}`) }}</span>
+              <span :class="[UI_CONTROL_CLASS, 'flex items-center bg-surface-subtle text-ink-700']" data-cy="app-banner-audience">{{ reach === null ? t('Everyone with the app', 'Todos con la app') : t(`Everyone with the app · ${reach}`, `Todos con la app · ${reach}`) }}</span>
             </div>
             <label class="flex w-[170px] flex-col gap-1.5">
               <span :class="fieldLabel">{{ t('Until', 'Hasta') }}</span>
-              <input v-model="endsOn" type="date" :min="todayIso" :class="inputClass" data-cy="app-banner-ends" />
+              <UiInput v-model="endsOn" type="date" :min="todayIso" data-cy="app-banner-ends" />
             </label>
           </div>
           <label class="flex items-center gap-2 text-[14px] text-ink-900">

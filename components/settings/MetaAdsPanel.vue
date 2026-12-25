@@ -181,7 +181,6 @@ async function saveManual() {
   }
 }
 
-const inputClass = `${UI_CONTROL_CLASS} w-full`
 const field = 'flex flex-col gap-1.5 border-t border-line-row py-3.5'
 </script>
 
@@ -245,14 +244,14 @@ const field = 'flex flex-col gap-1.5 border-t border-line-row py-3.5'
             {{ t('Ad account ID', 'ID de la cuenta publicitaria') }}
             <UiInfoTip :text="t('With or without act_. Euro accounts only for now.', 'Con o sin act_. De momento solo cuentas en euros.')" />
           </span>
-          <input id="ads-id" v-model="manualId" type="text" placeholder="act_1234567890" data-test="meta-ads-account-id" :class="[inputClass, 'tabular-nums']" />
+          <UiInput id="ads-id" v-model="manualId" type="text" placeholder="act_1234567890" data-test="meta-ads-account-id" class="w-full tabular-nums" />
         </label>
         <label :class="[field, 'border-b']">
           <span class="flex items-center gap-1 text-[14.5px] text-ink-900">
             {{ t('Read token', 'Token de lectura') }}
             <UiInfoTip :text="t('A long-lived token with ads_read for that account.', 'Un token de larga duración con ads_read para esa cuenta.')" />
           </span>
-          <input id="ads-token" v-model="manualToken" type="password" autocomplete="off" :placeholder="status?.hasToken ? '••••••••••••••••••••' : 'EAA…'" data-test="meta-ads-token" :class="inputClass" />
+          <UiInput id="ads-token" v-model="manualToken" type="password" autocomplete="off" :placeholder="status?.hasToken ? '••••••••••••••••••••' : 'EAA…'" data-test="meta-ads-token" class="w-full" />
         </label>
         <div class="flex justify-end pt-4">
           <UiBtn variant="primary" :disabled="savingManual" data-test="meta-ads-save" @click="saveManual">{{ savingManual ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>

@@ -134,7 +134,6 @@ function openReturn(a: Absence) {
   changingReturn.value = a
 }
 
-const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>
@@ -184,17 +183,17 @@ const inputClass = UI_CONTROL_CLASS
         <div class="flex flex-wrap gap-3">
           <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
             {{ t('From', 'Desde') }}
-            <input v-model="form.from" type="date" :class="inputClass" data-cy="member-absence-from" />
+            <UiInput v-model="form.from" type="date" data-cy="member-absence-from" />
           </label>
           <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
             {{ t('Back on (optional)', 'Vuelve el (opcional)') }}
-            <input v-model="form.returns" type="date" :min="form.from || undefined" :class="inputClass" data-cy="member-absence-returns" />
+            <UiInput v-model="form.returns" type="date" :min="form.from || undefined" data-cy="member-absence-returns" />
           </label>
         </div>
         <span class="text-[12.5px] text-ink-muted">{{ form.returns ? t('The pause ends by itself that morning.', 'La ausencia termina sola esa mañana.') : t('Without a date it lasts until you mark them back.', 'Sin fecha dura hasta que marques que ha vuelto.') }}</span>
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Note for the team (optional)', 'Nota para el equipo (opcional)') }}
-          <input v-model="form.note" type="text" maxlength="200" :class="inputClass" data-cy="member-absence-note" />
+          <UiInput v-model="form.note" type="text" maxlength="200" data-cy="member-absence-note" />
         </label>
         <p v-if="formProblem && (form.from || form.returns)" class="text-[13px] text-danger-text">{{ formProblem }}</p>
         <div class="flex gap-2">
@@ -216,7 +215,7 @@ const inputClass = UI_CONTROL_CLASS
     >
       <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Back on', 'Vuelve el') }}
-        <input v-model="newReturn" type="date" :class="inputClass" data-cy="member-absence-new-return" />
+        <UiInput v-model="newReturn" type="date" data-cy="member-absence-new-return" />
       </label>
     </UiConfirmDialog>
 

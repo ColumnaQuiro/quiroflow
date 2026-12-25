@@ -161,12 +161,13 @@ const bodyId = useId()
             />
           </span>
           <span class="ml-auto py-2">
-            <select
+            <UiSelect
               v-if="adding"
-              class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13.5px]"
+              model-value=""
+              size="sm"
               :aria-label="t('Language to add', 'Idioma que añadir')"
               data-cy="default-template-language-add-select"
-              @change="addLanguage(($event.target as HTMLSelectElement).value)"
+              @update:model-value="addLanguage(String($event))"
             >
               <option value="">
                 {{ t('Choose a language', 'Elige un idioma') }}
@@ -174,7 +175,7 @@ const bodyId = useId()
               <option v-for="l in addable" :key="l.code" :value="l.code">
                 {{ t(l.label.en, l.label.es) }}
               </option>
-            </select>
+            </UiSelect>
             <UiBtn v-else-if="addable.length" variant="link" tone="muted" size="lg" data-cy="default-template-language-add" @click="adding = true">
               + {{ t('Add language', 'Añadir idioma') }}
             </UiBtn>
@@ -183,12 +184,12 @@ const bodyId = useId()
 
         <div class="flex flex-col gap-2">
           <label :for="bodyId" class="text-[13px] text-ink-muted">{{ t('Message', 'Mensaje') }}</label>
-          <textarea
+          <UiTextarea
             :id="bodyId"
             v-model="texts[active]"
             rows="6"
             data-cy="default-template-body"
-            class="w-full resize-y rounded-[10px] border border-line-control bg-surface px-4 py-3 text-[15px] leading-relaxed text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            class="w-full resize-y"
           />
           <p class="text-[12.5px] leading-snug text-ink-muted">
             {{

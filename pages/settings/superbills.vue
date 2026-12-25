@@ -144,7 +144,6 @@ const placesOfService = computed(() => [
   { value: '12', label: t('12 · Home', '12 · Domicilio') },
 ])
 
-const inputClass = UI_CONTROL_CLASS
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'text-[16px] font-medium text-ink-900'
 const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-row py-2'
@@ -177,11 +176,11 @@ const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-b b
                 </span>
                 <label class="flex flex-col gap-1 text-[13px] text-ink-500">
                   {{ t('Name on the statement', 'Nombre en el extracto') }}
-                  <input v-model="c.legal_name" type="text" :class="[inputClass, 'w-[200px]']" data-cy="superbill-legal-name" @change="saveClinic(c)" />
+                  <UiInput v-model="c.legal_name" type="text" class="w-[200px]" data-cy="superbill-legal-name" @change="saveClinic(c)" />
                 </label>
                 <label class="flex flex-col gap-1 text-[13px] text-ink-500">
                   {{ t('Tax ID (EIN)', 'Tax ID (EIN)') }}
-                  <input v-model="c.tax_id" type="text" placeholder="12-3456789" :class="[inputClass, 'w-[140px]']" data-cy="superbill-ein" @change="saveClinic(c)" />
+                  <UiInput v-model="c.tax_id" type="text" placeholder="12-3456789" class="w-[140px]" data-cy="superbill-ein" @change="saveClinic(c)" />
                 </label>
               </div>
               <label :class="row">
@@ -190,16 +189,16 @@ const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-b b
                   <span v-if="errors.group" class="text-[13px] text-danger-text">{{ errors.group }}</span>
                   <span v-else :class="hint">{{ t('Optional. Leave it empty if you bill under each practitioner’s own NPI.', 'Opcional. Déjalo vacío si facturas con el NPI de cada profesional.') }}</span>
                 </span>
-                <input v-model="groupNpi" type="text" inputmode="numeric" maxlength="10" :class="[inputClass, 'w-[140px]']" data-cy="superbill-group-npi" @change="saveGroupNpi" />
+                <UiInput v-model="groupNpi" type="text" inputmode="numeric" maxlength="10" class="w-[140px]" data-cy="superbill-group-npi" @change="saveGroupNpi" />
               </label>
               <label :class="row">
                 <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span class="text-[14.5px] text-ink-900">{{ t('Place of service', 'Lugar del servicio') }}</span>
                   <span :class="hint">{{ t('The code insurers use for where visits happen.', 'El código que usan los seguros para dónde se atiende.') }}</span>
                 </span>
-                <select v-model="placeOfService" :class="[inputClass, 'w-[220px] pr-7']" data-cy="superbill-pos" @change="savePlaceOfService">
+                <UiSelect v-model="placeOfService" class="w-[220px]" data-cy="superbill-pos" @change="savePlaceOfService">
                   <option v-for="p in placesOfService" :key="p.value" :value="p.value">{{ p.label }}</option>
-                </select>
+                </UiSelect>
               </label>
             </section>
 
@@ -213,11 +212,11 @@ const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-b b
                 <span class="min-w-[160px] flex-1 text-[14.5px] text-ink-900">{{ m.full_name }}</span>
                 <label class="flex flex-col gap-1 text-[13px] text-ink-500">
                   {{ t('Credentials', 'Títulos') }}
-                  <input v-model="m.credentials" type="text" placeholder="DC" :class="[inputClass, 'w-[140px]']" data-cy="superbill-credentials" @change="saveMember(m)" />
+                  <UiInput v-model="m.credentials" type="text" placeholder="DC" class="w-[140px]" data-cy="superbill-credentials" @change="saveMember(m)" />
                 </label>
                 <label class="flex flex-col gap-1 text-[13px] text-ink-500">
                   {{ t('NPI (individual)', 'NPI (individual)') }}
-                  <input v-model="m.npi" type="text" inputmode="numeric" maxlength="10" :class="[inputClass, 'w-[140px]', errors[`npi-${m.id}`] ? 'border-danger-text' : '']" data-cy="superbill-npi" @change="saveMember(m)" />
+                  <UiInput v-model="m.npi" type="text" inputmode="numeric" maxlength="10" :invalid="!!(errors[`npi-${m.id}`])" class="w-[140px]" data-cy="superbill-npi" @change="saveMember(m)" />
                 </label>
                 <span v-if="errors[`npi-${m.id}`]" class="w-full text-[13px] text-danger-text">{{ errors[`npi-${m.id}`] }}</span>
               </div>
@@ -239,8 +238,8 @@ const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-b b
               <div v-for="ty in types" :key="ty.id" class="border-b border-line-row py-2">
                 <div class="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-4">
                   <span class="truncate text-[14.5px] text-ink-900">{{ ty.name }}</span>
-                  <input v-model="ty.cpt_code" type="text" maxlength="5" placeholder="98941" :aria-label="t(`CPT code for ${ty.name}`, `Código CPT de ${ty.name}`)" :class="[inputClass, 'w-[110px] font-mono uppercase', errors[`cpt-${ty.id}`] ? 'border-danger-text' : '']" data-cy="superbill-cpt" @change="saveType(ty)" />
-                  <input v-model.number="ty.cpt_units" type="number" min="1" max="99" :aria-label="t(`Units for ${ty.name}`, `Unidades de ${ty.name}`)" :class="[inputClass, 'w-[64px] text-right']" @change="saveType(ty)" />
+                  <UiInput v-model="ty.cpt_code" type="text" maxlength="5" placeholder="98941" :aria-label="t(`CPT code for ${ty.name}`, `Código CPT de ${ty.name}`)" :invalid="!!(errors[`cpt-${ty.id}`])" class="w-[110px] font-mono uppercase" data-cy="superbill-cpt" @change="saveType(ty)" />
+                  <UiInput v-model.number="ty.cpt_units" type="number" min="1" max="99" :aria-label="t(`Units for ${ty.name}`, `Unidades de ${ty.name}`)" class="w-[64px] text-right" @change="saveType(ty)" />
                   <span class="w-[80px] text-right text-[14px] tabular-nums text-ink-700">{{ ty.default_price_cents ? formatMoney(ty.default_price_cents) : t('Free', 'Gratis') }}</span>
                 </div>
                 <p v-if="errors[`cpt-${ty.id}`]" class="pt-1 text-[13px] text-danger-text">{{ errors[`cpt-${ty.id}`] }}</p>
@@ -259,7 +258,7 @@ const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-b b
                   <span v-if="errors.adult" class="text-[13px] text-danger-text">{{ errors.adult }}</span>
                   <span v-else :class="hint">{{ describe(adultText) || '—' }}</span>
                 </span>
-                <input v-model="adultText" type="text" placeholder="M99.01, M99.02, M99.04" :class="[inputClass, 'w-[240px] font-mono']" data-cy="superbill-dx-adult" @change="saveDiagnoses('adult')" />
+                <UiInput v-model="adultText" type="text" placeholder="M99.01, M99.02, M99.04" class="w-[240px] font-mono" data-cy="superbill-dx-adult" @change="saveDiagnoses('adult')" />
               </label>
               <label :class="row">
                 <span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -267,7 +266,7 @@ const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-b b
                   <span v-if="errors.child" class="text-[13px] text-danger-text">{{ errors.child }}</span>
                   <span v-else :class="hint">{{ describe(childText) || '—' }}</span>
                 </span>
-                <input v-model="childText" type="text" placeholder="M99.01" :class="[inputClass, 'w-[240px] font-mono']" data-cy="superbill-dx-child" @change="saveDiagnoses('child')" />
+                <UiInput v-model="childText" type="text" placeholder="M99.01" class="w-[240px] font-mono" data-cy="superbill-dx-child" @change="saveDiagnoses('child')" />
               </label>
             </section>
 

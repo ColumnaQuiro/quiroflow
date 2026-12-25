@@ -149,14 +149,13 @@ async function draft() {
       </p>
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('What should the form be?', '¿Cómo debe ser el formulario?') }}
-        <textarea
+        <UiTextarea
           v-model="description"
           rows="4"
           :maxlength="AI_FORM_MAX_DESCRIPTION"
           :disabled="busy"
           data-cy="doc-ai-description"
           :placeholder="t('E.g. an intake form for new patients with back pain…', 'P. ej. un formulario de primera visita para pacientes con dolor de espalda…')"
-          class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] font-normal leading-snug text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
         />
       </label>
       <div class="flex flex-wrap gap-2">
@@ -177,14 +176,13 @@ async function draft() {
       </UiBtn>
       <label v-else class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Your current form', 'Tu formulario actual') }}
-        <textarea
+        <UiTextarea
           v-model="source"
           rows="7"
           :maxlength="AI_FORM_MAX_SOURCE"
           :disabled="busy"
           data-cy="doc-ai-source"
           :placeholder="t('Paste the questions and text of the blank form here.', 'Pega aquí las preguntas y el texto del formulario en blanco.')"
-          class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] font-normal leading-snug text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
         />
         <span class="text-[12.5px] font-normal text-ink-muted">{{ t('Paste a blank form, never one a patient has filled in.', 'Pega un formulario en blanco, nunca uno que haya rellenado un paciente.') }}</span>
       </label>

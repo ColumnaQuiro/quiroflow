@@ -274,7 +274,6 @@ function rowMenu(w: Webhook) {
 
 const hint = 'text-[14px] text-ink-500'
 const label = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
-const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
 </script>
 
 <template>
@@ -319,7 +318,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
       <form class="flex flex-col gap-7" data-cy="webhook-form" @submit.prevent="create">
         <label class="flex flex-col">
           <span :class="label">{{ t('Address', 'Dirección') }}</span>
-          <input v-model="url" type="url" data-cy="webhook-url" data-autofocus placeholder="https://example.com/webhooks/quiroflow" :class="inputClass" />
+          <UiInput v-model="url" type="url" data-cy="webhook-url" data-autofocus placeholder="https://example.com/webhooks/quiroflow" class="w-full" />
         </label>
         <fieldset>
           <legend :class="label">{{ t('Send when', 'Enviar cuando') }}</legend>
@@ -344,7 +343,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
     <SettingsSidePanel v-else-if="open" :title="t('Endpoint', 'Endpoint')" cy="webhook-panel" @close="closePanel">
       <label class="flex flex-col">
         <span :class="label">{{ t('Address', 'Dirección') }}</span>
-        <input v-model="url" type="url" data-cy="webhook-url" :class="inputClass" @change="saveUrl" />
+        <UiInput v-model="url" type="url" data-cy="webhook-url" class="w-full" @change="saveUrl" />
       </label>
 
       <fieldset>

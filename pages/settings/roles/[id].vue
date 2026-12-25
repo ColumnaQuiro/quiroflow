@@ -258,7 +258,6 @@ const holdersSentence = computed(() => {
 })
 const descriptionPlaceholder = computed(() => displayRoleDescription(storedName.value, null, t) ?? '')
 
-const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] text-ink-900 focus:border-ink-500 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted touch:h-11'
 </script>
 
 <template>
@@ -314,15 +313,14 @@ const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] 
           <section id="rol" :aria-label="t('The role', 'El rol')" class="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
             <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
               {{ t('Name', 'Nombre') }}
-              <input
+              <UiInput
                 v-model="nameDraft"
                 data-cy="role-name"
                 type="text"
                 maxlength="60"
                 autocomplete="off"
                 :disabled="isSystem"
-                :aria-invalid="nameEmpty || nameTaken ? 'true' : undefined"
-                :class="[inputClass, nameEmpty || nameTaken ? 'border-danger-text' : 'border-line-control']"
+                :invalid="!!(nameEmpty || nameTaken)" class="w-full"
                 @change="saveName"
               />
               <span v-if="nameEmpty" class="text-[13px] text-danger-text" data-cy="role-name-error">{{ t('A role needs a name.', 'El rol necesita un nombre.') }}</span>
@@ -332,7 +330,7 @@ const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] 
             </label>
             <label class="flex flex-col gap-1.5 text-[14px] text-ink-900">
               <span class="inline-flex items-center gap-1">{{ t('Description', 'Descripción') }}<UiInfoTip :text="t('Shown on the roles list and when choosing someone\'s role.', 'Se ve en la lista de roles y al elegir el rol de alguien.')" /></span>
-              <input v-model="description" data-cy="role-description" type="text" maxlength="300" :placeholder="descriptionPlaceholder" :disabled="isSystem" :class="[inputClass, 'border-line-control']" @change="saveDescription" />
+              <UiInput v-model="description" data-cy="role-description" type="text" maxlength="300" :placeholder="descriptionPlaceholder" :disabled="isSystem" class="w-full" @change="saveDescription" />
             </label>
           </section>
 
@@ -398,9 +396,9 @@ const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] 
         <p v-if="deleteBlocked" class="rounded-ctl border border-warning-border bg-warning-bg px-3.5 py-3 text-[13.5px] leading-snug text-warning-text" data-cy="role-delete-blocked">{{ deleteBlocked }}</p>
         <label v-else class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Move them to the role', 'Pasar a sus personas al rol') }}
-          <select v-model="moveTo" data-cy="role-delete-target" :class="[inputClass, 'border-line-control']">
+          <UiSelect v-model="moveTo" data-cy="role-delete-target" class="w-full">
             <option v-for="r in moveTargets" :key="r.id" :value="r.id">{{ displayRoleName(r.name, t) }}</option>
-          </select>
+          </UiSelect>
         </label>
       </template>
       <p v-else class="text-[14px] leading-relaxed text-ink-500">{{ t('Nobody has this role. This cannot be undone.', 'Nadie tiene este rol. Esto no se puede deshacer.') }}</p>

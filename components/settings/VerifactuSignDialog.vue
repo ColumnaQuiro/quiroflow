@@ -110,11 +110,11 @@ const fileClass =
       <div v-if="isCompany" class="mt-3 grid grid-cols-1 gap-2.5 pl-5 sm:grid-cols-[minmax(0,1fr)_150px]">
         <label class="flex flex-col gap-1 text-[12.5px] text-ink-500">
           {{ t('Who signs (legal representative)', 'Quién firma (representante legal)') }}
-          <input v-model="signerName" type="text" autocomplete="name" maxlength="200" data-cy="verifactu-signer-name" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 touch:h-11" />
+          <UiInput v-model="signerName" type="text" autocomplete="name" maxlength="200" data-cy="verifactu-signer-name" />
         </label>
         <label class="flex flex-col gap-1 text-[12.5px] text-ink-500">
           {{ t('Their NIF', 'Su NIF') }}
-          <input v-model="signerNif" type="text" maxlength="20" data-cy="verifactu-signer-nif" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] uppercase text-ink-900 touch:h-11" />
+          <UiInput v-model="signerNif" type="text" maxlength="20" data-cy="verifactu-signer-nif" class="uppercase" />
         </label>
       </div>
     </section>

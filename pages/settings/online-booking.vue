@@ -457,7 +457,6 @@ const row = 'flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line-ro
 const labelCol = 'flex min-w-[200px] flex-1 flex-col gap-0.5 text-[14.5px] text-ink-900'
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'pb-1.5 text-[17px] font-medium tracking-tightTitle text-ink-900'
-const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>
@@ -560,7 +559,7 @@ const inputClass = UI_CONTROL_CLASS
                       <span :class="hint">{{ t('The furthest ahead a patient can book. An appointment type can set its own.', 'Lo más lejos que un paciente puede reservar. Un tipo de cita puede tener su propio plazo.') }}</span>
                     </label>
                     <span class="flex items-center gap-2 text-[13px] text-ink-500">
-                      <input id="max-days" v-model.number="maxDaysAhead" type="number" min="1" data-cy="booking-max-days" :class="[inputClass, 'w-20 text-right']" />
+                      <UiInput id="max-days" v-model.number="maxDaysAhead" type="number" min="1" data-cy="booking-max-days" class="w-20 text-right" />
                       <span class="w-9">{{ t('days', 'días') }}</span>
                     </span>
                   </div>
@@ -570,7 +569,7 @@ const inputClass = UI_CONTROL_CLASS
                       <span :class="hint">{{ t('0 offers the next free time. Your team can still book any time from the calendar.', 'Con 0 se ofrece la próxima hora libre. Desde la agenda podéis seguir citando a cualquier hora.') }}</span>
                     </label>
                     <span class="flex items-center gap-2 text-[13px] text-ink-500">
-                      <input id="min-notice" v-model.number="minNoticeHours" type="number" min="0" max="720" step="1" data-cy="booking-min-notice" :class="[inputClass, 'w-20 text-right']" />
+                      <UiInput id="min-notice" v-model.number="minNoticeHours" type="number" min="0" max="720" step="1" data-cy="booking-min-notice" class="w-20 text-right" />
                       <span class="w-9">{{ t('hours', 'horas') }}</span>
                     </span>
                   </div>
@@ -656,7 +655,7 @@ const inputClass = UI_CONTROL_CLASS
                     <p :class="hint" class="pb-3">{{ t('Leave a line empty to keep the original. They replace the Spanish page: a patient booking in English or French sees its own translation.', 'Deja una línea vacía para mantener el original. Sustituyen la página en español: quien reserva en inglés o francés ve su traducción.') }}</p>
                     <div v-for="s in OVERRIDABLE_STRINGS" :key="s.key" class="grid grid-cols-1 items-center gap-2 border-t border-line-row py-2.5 sm:grid-cols-2 sm:gap-4" :data-text-key="s.key">
                       <label :for="`text-${s.key}`" class="line-clamp-2 text-[13.5px] text-ink-500">{{ s.default }}</label>
-                      <input :id="`text-${s.key}`" :value="textOverrides[s.key] ?? ''" type="text" :placeholder="s.default" data-cy="booking-text" :class="[inputClass, 'w-full']" @input="setOverride(s.key, ($event.target as HTMLInputElement).value)" />
+                      <UiInput :id="`text-${s.key}`" :model-value="textOverrides[s.key] ?? ''" type="text" :placeholder="s.default" data-cy="booking-text" class="w-full" @update:model-value="setOverride(s.key, String($event))" />
                     </div>
                   </template>
                 </section>
@@ -677,11 +676,11 @@ const inputClass = UI_CONTROL_CLASS
                     <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${c.code}`, `Eliminar ${c.code}`)" data-cy="code-delete" @click="deletingCode = c" />
                   </div>
                   <form class="grid grid-cols-2 items-end gap-2.5 border-t border-line-row py-3.5 sm:grid-cols-[1.3fr_.7fr_.7fr_1fr_.8fr_auto]" @submit.prevent="addCode">
-                    <label class="col-span-2 flex flex-col gap-1.5 text-[12.5px] text-ink-500 sm:col-span-1">{{ t('Code', 'Código') }}<input v-model="newCode" type="text" required placeholder="BIENVENIDA" :class="[inputClass, 'uppercase']" /></label>
-                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('% off', '% dto.') }}<input v-model="newPercentOff" type="number" min="1" max="100" :class="inputClass" /></label>
-                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ withCurrencySymbol(t('€ off', '€ dto.')) }}<input v-model="newAmountOff" type="number" min="0" step="0.01" :class="inputClass" /></label>
-                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('Expires', 'Caduca') }}<input v-model="newExpiresAt" type="date" :class="inputClass" /></label>
-                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('Max uses', 'Usos máx.') }}<input v-model="newMaxUses" type="number" min="1" placeholder="∞" :class="inputClass" /></label>
+                    <label class="col-span-2 flex flex-col gap-1.5 text-[12.5px] text-ink-500 sm:col-span-1">{{ t('Code', 'Código') }}<UiInput v-model="newCode" type="text" required placeholder="BIENVENIDA" class="uppercase" /></label>
+                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('% off', '% dto.') }}<UiInput v-model="newPercentOff" type="number" min="1" max="100" /></label>
+                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ withCurrencySymbol(t('€ off', '€ dto.')) }}<UiInput v-model="newAmountOff" type="number" min="0" step="0.01" /></label>
+                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('Expires', 'Caduca') }}<UiInput v-model="newExpiresAt" type="date" /></label>
+                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('Max uses', 'Usos máx.') }}<UiInput v-model="newMaxUses" type="number" min="1" placeholder="∞" /></label>
                     <UiBtn type="submit" :disabled="addingCode">{{ addingCode ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
                     <p v-if="codeError" class="col-span-full text-[12.5px] text-danger-text">{{ codeError }}</p>
                   </form>
@@ -701,7 +700,7 @@ const inputClass = UI_CONTROL_CLASS
                       {{ t('What they get', 'Qué reciben') }}
                       <span :class="hint">{{ t('Shown to the patient beside their link. You give it; mark it in Reports › Referrals.', 'Se muestra al paciente junto a su enlace. Lo das tú; márcalo en Informes › Recomendaciones.') }}</span>
                     </label>
-                    <input id="referral-reward" v-model="referralReward" type="text" maxlength="160" :placeholder="t('A free session when your friend comes to their first visit', 'Una sesión gratis cuando tu amigo venga a su primera visita')" :class="[inputClass, 'w-full sm:w-[320px]']" data-cy="settings-referrals-reward" />
+                    <UiInput id="referral-reward" v-model="referralReward" type="text" maxlength="160" :placeholder="t('A free session when your friend comes to their first visit', 'Una sesión gratis cuando tu amigo venga a su primera visita')" class="w-full sm:w-[320px]" data-cy="settings-referrals-reward" />
                   </div>
                 </section>
               </template>
@@ -734,7 +733,7 @@ const inputClass = UI_CONTROL_CLASS
                     </label>
                     <span class="flex items-center gap-2">
                       <input type="color" :value="backgroundColor || '#f7f8fa'" :aria-label="t('Page background', 'Fondo de la página')" class="h-9 w-11 cursor-pointer rounded-ctl border border-line-control bg-surface p-1 touch:h-11" @input="backgroundColor = ($event.target as HTMLInputElement).value" />
-                      <input id="background" v-model="backgroundColor" type="text" placeholder="#F7F8FA" data-cy="booking-color-background" :class="[inputClass, 'w-28 tabular-nums text-[13px]']" />
+                      <UiInput id="background" v-model="backgroundColor" type="text" placeholder="#F7F8FA" data-cy="booking-color-background" class="w-28 tabular-nums" />
                     </span>
                   </div>
                   <SettingsBookingLinkBuilder
@@ -753,7 +752,7 @@ const inputClass = UI_CONTROL_CLASS
                       Google Tag Manager
                       <span :class="hint">{{ t('For measuring ads, loaded on the booking page. Leave empty if you don’t run any.', 'Para medir anuncios; se carga en la página de reservas. Déjalo vacío si no tienes.') }}</span>
                     </label>
-                    <input id="gtm" v-model="gtmId" type="text" placeholder="GTM-XXXXXXX" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[260px]']" />
+                    <UiInput id="gtm" v-model="gtmId" type="text" placeholder="GTM-XXXXXXX" class="w-full tabular-nums sm:w-[260px]" />
                   </div>
                   <div :class="row">
                     <label for="success-url" :class="labelCol">
@@ -761,7 +760,7 @@ const inputClass = UI_CONTROL_CLASS
                       <span :class="hint">{{ t('Send patients to your own page after booking, instead of the built-in confirmation, to fire a conversion there. The booking, type, value and currency are added to the address.', 'Envía a los pacientes a tu propia página tras reservar, en lugar de la confirmación integrada, para registrar la conversión allí. La reserva, el tipo, el importe y la moneda se añaden a la dirección.') }}</span>
                     </label>
                     <span class="flex w-full flex-col gap-1 sm:w-[260px]">
-                      <input id="success-url" v-model="successUrl" type="text" placeholder="https://mysite.com/gracias" data-cy="booking-success-url" :class="[inputClass, 'w-full']" :aria-invalid="!!successUrlError" @change="saveSuccessUrl" />
+                      <UiInput id="success-url" v-model="successUrl" type="text" placeholder="https://mysite.com/gracias" data-cy="booking-success-url" class="w-full" :aria-invalid="!!successUrlError" @change="saveSuccessUrl" />
                       <span v-if="successUrlError" class="text-[12.5px] text-danger-text" data-cy="booking-success-url-error">{{ successUrlError }}</span>
                     </span>
                   </div>

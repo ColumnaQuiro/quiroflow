@@ -223,7 +223,6 @@ async function confirmDelete() {
   await load()
 }
 
-const inputClass = UI_CONTROL_CLASS
 // Shown while the row is hovered or something in it has focus; always on a touch screen.
 const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100'
 </script>
@@ -259,15 +258,14 @@ const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-
                   </div>
                   <span v-if="savedFlash === f.key" role="status" class="text-[12px] text-ink-muted" data-cy="fee-saved">{{ t('Saved', 'Guardado') }}</span>
                   <label v-if="feeOn[f.key]" class="flex items-center gap-1.5 text-[13.5px] text-ink-muted">
-                    <input
+                    <UiInput
                       v-model="feeAmount[f.key]"
                       data-cy="fee-amount"
                       type="text"
                       inputmode="decimal"
                       placeholder="25,00"
                       :aria-label="withCurrencySymbol(t(`${f.title} fee (€)`, `Tarifa de ${f.title.toLowerCase()} (€)`))"
-                      :aria-invalid="feeError[f.key] ? 'true' : undefined"
-                      :class="[inputClass, 'w-24 text-right tabular-nums', feeError[f.key] ? '!border-danger-text' : '']"
+                      :invalid="!!feeError[f.key]" class="w-24 text-right tabular-nums"
                       @blur="commitAmount(f)"
                       @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                     />
@@ -321,13 +319,12 @@ const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-
               </p>
               <div v-for="r in reasons" :key="r.id" data-cy="reason-row" class="group border-b border-line-row py-1.5">
                 <form v-if="renamingId === r.id" class="flex min-h-[34px] min-w-0 items-center gap-1" @submit.prevent="saveRename(r)">
-                  <input
+                  <UiInput
                     v-model="renameValue"
                     data-cy="reason-rename"
                     type="text"
                     :aria-label="t('Reason', 'Motivo')"
-                    :aria-invalid="renameError ? 'true' : undefined"
-                    :class="[inputClass, 'mr-1 min-w-0 flex-1', renameError ? '!border-danger-text' : '']"
+                    :invalid="!!renameError" class="mr-1 min-w-0 flex-1"
                     @keydown.esc="cancelRename"
                   />
                   <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="reason-rename-save" />
@@ -344,13 +341,13 @@ const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-
                 </div>
               </div>
               <form class="flex flex-wrap items-center gap-2 py-3" @submit.prevent="addReason">
-                <input
+                <UiInput
                   v-model="newReason"
                   data-cy="reason-new-name"
                   type="text"
                   :placeholder="t('Add a reason, e.g. Practitioner off sick', 'Añade un motivo, ej. Profesional de baja')"
                   :aria-label="t('New reason', 'Nuevo motivo')"
-                  :class="[inputClass, 'min-w-0 flex-1']"
+                  class="min-w-0 flex-1"
                 />
                 <UiBtn type="submit" data-cy="reason-new-save" :disabled="adding || !newReason.trim()">{{ adding ? t('Adding…', 'Añadiendo…') : t('Add reason', 'Añadir motivo') }}</UiBtn>
                 <p v-if="reasonError" class="w-full text-[12.5px] font-normal text-danger-text">{{ reasonError }}</p>

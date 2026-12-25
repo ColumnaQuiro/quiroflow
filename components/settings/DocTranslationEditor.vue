@@ -173,13 +173,13 @@ async function translateWithAi(onlyMissing: boolean) {
     <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Name', 'Nombre') }}
       <span class="text-[12.5px] font-normal text-ink-muted">{{ title }}</span>
-      <input
-        :value="modelValue.title ?? ''"
+      <UiInput
+        :model-value="modelValue.title ?? ''"
         type="text"
         :placeholder="title"
         data-cy="doc-translation-title"
-        class="h-10 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[16px] font-semibold text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-        @input="setTitle(($event.target as HTMLInputElement).value)"
+        class="!font-semibold"
+        @update:model-value="setTitle(String($event))"
       />
     </label>
 
@@ -199,36 +199,33 @@ async function translateWithAi(onlyMissing: boolean) {
         </div>
         <template v-if="f.label?.trim()">
           <p class="whitespace-pre-line text-[13px] leading-snug text-ink-muted">{{ f.label }}</p>
-          <textarea
+          <UiTextarea
             v-if="f.type === 'text' || f.label.length > 120"
-            :value="blockOf(f.id).label ?? ''"
+            :model-value="blockOf(f.id).label ?? ''"
             :rows="rowsFor(f.label)"
             :aria-label="t(`${kindOf(f)} in ${languageName}`, `${kindOf(f)} en ${languageName.toLowerCase()}`)"
             data-cy="doc-translation-label"
-            class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] leading-snug text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-            @input="setLabel(f, ($event.target as HTMLTextAreaElement).value)"
+            @update:model-value="setLabel(f, $event ?? '')"
           />
-          <input
+          <UiInput
             v-else
-            :value="blockOf(f.id).label ?? ''"
+            :model-value="blockOf(f.id).label ?? ''"
             type="text"
             :aria-label="t(`${kindOf(f)} in ${languageName}`, `${kindOf(f)} en ${languageName.toLowerCase()}`)"
             data-cy="doc-translation-label"
-            class="h-10 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-            :class="f.type === 'heading' ? 'font-semibold' : ''"
-            @input="setLabel(f, ($event.target as HTMLInputElement).value)"
+            :class="f.type === 'heading' ? '!font-semibold' : ''"
+            @update:model-value="setLabel(f, String($event))"
           />
         </template>
         <div v-if="f.type === 'choice' && f.options?.length" class="flex flex-col gap-1.5 pl-3">
           <label v-for="(option, i) in f.options" :key="i" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-2 text-[13px] text-ink-muted">
             <span class="truncate">{{ option }}</span>
-            <input
-              :value="blockOf(f.id).options?.[i] ?? ''"
+            <UiInput
+              :model-value="blockOf(f.id).options?.[i] ?? ''"
               type="text"
               :aria-label="t(`Option “${option}” in ${languageName}`, `Opción «${option}» en ${languageName.toLowerCase()}`)"
               data-cy="doc-translation-option"
-              class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-              @input="setOption(f, i, ($event.target as HTMLInputElement).value)"
+              @update:model-value="setOption(f, i, String($event))"
             />
           </label>
         </div>

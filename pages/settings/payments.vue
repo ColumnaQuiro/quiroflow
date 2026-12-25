@@ -265,7 +265,6 @@ async function removeMethod(method: Tables<'payment_methods'>) {
   await loadMethods()
 }
 
-const inputClass = UI_CONTROL_CLASS
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'text-[16px] font-medium text-ink-900'
 const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
@@ -296,7 +295,7 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
 
             <div v-for="m in methods" :key="m.id" data-cy="method-row" :class="row">
               <form v-if="renamingId === m.id" class="flex min-w-0 flex-1 items-center gap-1.5" @submit.prevent="saveRename(m)">
-                <input v-model="renameValue" data-cy="method-rename-input" type="text" maxlength="40" :aria-label="t('Method name', 'Nombre del método')" :class="[inputClass, 'w-full max-w-[280px]']" @keydown.esc="renamingId = null" />
+                <UiInput v-model="renameValue" data-cy="method-rename-input" type="text" maxlength="40" :aria-label="t('Method name', 'Nombre del método')" class="w-full max-w-[280px]" @keydown.esc="renamingId = null" />
                 <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="method-rename-save" />
                 <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" @click="renamingId = null" />
               </form>
@@ -327,14 +326,14 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
             </div>
 
             <form v-if="adding" :class="[row, 'border-b']" @submit.prevent="addMethod">
-              <input
+              <UiInput
                 v-model="newMethod"
                 data-cy="method-new-name"
                 type="text"
                 maxlength="40"
                 :placeholder="t('e.g. Cheque', 'p. ej. Cheque')"
                 :aria-label="t('New payment method', 'Nuevo método de pago')"
-                :class="[inputClass, 'min-w-0 flex-1 max-w-[280px]']"
+                class="min-w-0 flex-1 max-w-[280px]"
                 @keydown.esc="adding = false"
               />
               <UiBtn type="submit" data-cy="method-add" :disabled="addingMethod || !newMethod.trim()">{{ addingMethod ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>

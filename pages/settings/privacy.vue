@@ -206,7 +206,6 @@ const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t b
 const labelCol = 'flex w-[220px] shrink-0 items-center gap-1 text-[14.5px] text-ink-900 max-sm:w-full'
 const hint = 'text-[14px] text-ink-500'
 const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
 
 const keepFormId = useId()
 </script>
@@ -231,7 +230,7 @@ const keepFormId = useId()
                 <UiInfoTip :text="t('Spanish law (Ley 41/2002) asks for at least 5 years from discharge; some regions ask for more. Check yours.', 'La ley estatal (41/2002) pide al menos 5 años desde el alta; algunas comunidades piden más. Consulta la tuya.')" />
               </span>
               <span class="flex min-w-0 flex-1 flex-wrap items-center gap-2.5" :class="hint">
-                <input id="retention-years" v-model="years" type="number" min="5" max="50" :class="[inputClass, 'w-16 text-right tabular-nums']" data-cy="retention-years" @change="saveYears" />
+                <UiInput id="retention-years" v-model="years" type="number" min="5" max="50" class="w-16 text-right tabular-nums" data-cy="retention-years" @change="saveYears" />
                 {{ t('years since the last visit, note, file or payment', 'años desde la última visita, nota, archivo o pago') }}
               </span>
             </div>
@@ -348,13 +347,13 @@ const keepFormId = useId()
       <form :id="keepFormId" class="flex flex-col gap-3" @submit.prevent="keep">
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('For', 'Durante') }}
-          <select v-model.number="keepYears" :class="inputClass">
+          <UiSelect v-model.number="keepYears">
             <option v-for="n in [1, 2, 3, 5, 10]" :key="n" :value="n">{{ n === 1 ? t('1 year', '1 año') : t(`${n} years`, `${n} años`) }}</option>
-          </select>
+          </UiSelect>
         </label>
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Why', 'Motivo') }}
-          <input v-model="keepReason" type="text" :placeholder="t('e.g. treatment likely to resume', 'p. ej. tratamiento previsible')" :class="inputClass" data-cy="retention-keep-reason" />
+          <UiInput v-model="keepReason" type="text" :placeholder="t('e.g. treatment likely to resume', 'p. ej. tratamiento previsible')" data-cy="retention-keep-reason" />
         </label>
       </form>
       <template #footer>

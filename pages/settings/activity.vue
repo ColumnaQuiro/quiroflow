@@ -668,8 +668,6 @@ async function exportCsv() {
   }
 }
 
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
-const selectClass = `${inputClass} appearance-none pr-8 cursor-pointer`
 const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
 </script>
 
@@ -723,28 +721,22 @@ const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-              <div class="relative">
-                <select v-model="memberFilter" :aria-label="t('Person', 'Persona')" data-cy="activity-member" :class="[selectClass, 'w-[190px]']">
-                  <option value="">{{ t('Everyone', 'Todas las personas') }}</option>
-                  <option v-for="m in members" :key="m.id" :value="m.id">{{ m.full_name }}{{ m.deleted_at ? ` (${t('former', 'antiguo')})` : '' }}</option>
-                </select>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint3"><path d="m6 9 6 6 6-6" /></svg>
-              </div>
-              <div v-if="tab === 'changes'" class="relative">
-                <select v-model="areaFilter" :aria-label="t('Area', 'Área')" data-cy="activity-area" :class="[selectClass, 'w-[190px]']">
-                  <option value="">{{ t('Everything', 'Todo') }}</option>
-                  <option v-for="a in AREAS" :key="a.key" :value="a.key">{{ a.label }}</option>
-                </select>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint3"><path d="m6 9 6 6 6-6" /></svg>
-              </div>
+              <UiSelect v-model="memberFilter" :aria-label="t('Person', 'Persona')" data-cy="activity-member" class="w-[190px]">
+                <option value="">{{ t('Everyone', 'Todas las personas') }}</option>
+                <option v-for="m in members" :key="m.id" :value="m.id">{{ m.full_name }}{{ m.deleted_at ? ` (${t('former', 'antiguo')})` : '' }}</option>
+              </UiSelect>
+              <UiSelect v-if="tab === 'changes'" v-model="areaFilter" :aria-label="t('Area', 'Área')" data-cy="activity-area" class="w-[190px]">
+                <option value="">{{ t('Everything', 'Todo') }}</option>
+                <option v-for="a in AREAS" :key="a.key" :value="a.key">{{ a.label }}</option>
+              </UiSelect>
               <div v-if="tab !== 'signins'" class="relative w-[220px]">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint3"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                 <template v-if="patientFilter">
-                  <span :class="[inputClass, 'flex w-full items-center pl-8 pr-8']" data-cy="activity-patient-chosen"><span class="truncate">{{ patientFilter.name }}</span></span>
+                  <span :class="[UI_CONTROL_CLASS, 'flex w-full items-center pl-8 pr-8']" data-cy="activity-patient-chosen"><span class="truncate">{{ patientFilter.name }}</span></span>
                   <UiIconBtn icon="close" class="absolute right-1 top-1/2 -translate-y-1/2" :label="t('Clear the patient', 'Quitar el paciente')" data-cy="activity-patient-clear" @click="clearPatient" />
                 </template>
                 <template v-else>
-                  <input
+                  <UiInput
                     v-model="patientQuery"
                     type="search"
                     autocomplete="off"
@@ -753,7 +745,7 @@ const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
                     data-lpignore="true"
                     :placeholder="t('Patient', 'Paciente')"
                     :aria-label="t('Patient', 'Paciente')"
-                    :class="[inputClass, 'w-full pl-8']"
+                    class="w-full pl-8"
                     data-cy="activity-patient"
                   />
                   <ul v-if="patientResults.length" class="absolute left-0 right-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-ctl border border-line bg-surface py-1 shadow-popover" role="listbox">

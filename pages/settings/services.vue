@@ -162,7 +162,6 @@ async function removeService(s: ServiceRow) {
   await load()
 }
 
-const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
 const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_120px_160px_76px] sm:gap-x-4'
 </script>
 
@@ -203,16 +202,16 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
 
             <!-- A new one, in a row of its own at the top. -->
             <form v-if="addingNew" :class="grid" class="min-h-[60px] border-t border-line-row py-2" data-cy="service-new" @submit.prevent="addService">
-              <input
+              <UiInput
                 v-model="newName"
                 data-cy="service-new-name"
                 type="text"
                 :placeholder="t('E.g. Clinical report', 'Ej. Informe clínico')"
                 :aria-label="t('New service name', 'Nombre del nuevo servicio')"
-                :class="inputClass"
+                class="w-full min-w-0"
                 @keydown.esc="addingNew = false"
               />
-              <input v-model="newPrice" data-cy="service-new-price" type="text" inputmode="decimal" placeholder="40,00" :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))" :class="[inputClass, 'text-right']" @keydown.esc="addingNew = false" />
+              <UiInput v-model="newPrice" data-cy="service-new-price" type="text" inputmode="decimal" placeholder="40,00" :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))" class="w-full min-w-0 text-right" @keydown.esc="addingNew = false" />
               <span class="max-sm:hidden" />
               <span class="flex justify-end">
                 <UiIconBtn type="submit" icon="check" size="md" :label="t('Add service', 'Añadir servicio')" data-cy="service-new-save" :disabled="adding || !newName.trim()" />
@@ -227,8 +226,8 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_96px_76px] items-center gap-x-3 sm:g
 
             <template v-for="s in loading ? [] : services" :key="s.id">
               <form v-if="editingId === s.id" :class="grid" class="min-h-[60px] border-t border-line-row py-2" @submit.prevent="saveEdit(s)">
-                <input v-model="editName" data-cy="service-edit-name" type="text" :aria-label="t('Name', 'Nombre')" :class="inputClass" @keydown.esc="editingId = null" />
-                <input v-model="editPrice" data-cy="service-edit-price" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))" :class="[inputClass, 'text-right']" @keydown.esc="editingId = null" />
+                <UiInput v-model="editName" data-cy="service-edit-name" type="text" :aria-label="t('Name', 'Nombre')" class="w-full min-w-0" @keydown.esc="editingId = null" />
+                <UiInput v-model="editPrice" data-cy="service-edit-price" type="text" inputmode="decimal" :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))" class="w-full min-w-0 text-right" @keydown.esc="editingId = null" />
                 <span class="text-right text-[13.5px] text-ink-500 max-sm:hidden">{{ usesLabel(s.id) }}</span>
                 <span class="flex justify-end">
                   <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="service-edit-save" />

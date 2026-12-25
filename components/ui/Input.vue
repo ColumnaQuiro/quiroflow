@@ -9,7 +9,7 @@
 import { UI_FIELD_KEY } from './Field.vue'
 
 defineOptions({ inheritAttrs: false })
-const props = withDefaults(defineProps<{ invalid?: boolean }>(), { invalid: false })
+const props = withDefaults(defineProps<{ invalid?: boolean; size?: 'sm' | 'md' }>(), { invalid: false, size: 'md' })
 const [model, modifiers] = defineModel<string | number | null | undefined>({
   set(value) {
     if (typeof value !== 'string') return value
@@ -36,7 +36,7 @@ defineExpose({ focus: () => el.value?.focus(), el })
     v-model="model"
     :aria-invalid="isInvalid || undefined"
     :aria-describedby="field?.describedBy.value"
-    :class="[UI_CONTROL_CLASS, isInvalid && UI_CONTROL_INVALID_CLASS]"
+    :class="[props.size === 'sm' ? UI_CONTROL_SM_CLASS : UI_CONTROL_CLASS, isInvalid && UI_CONTROL_INVALID_CLASS]"
     v-bind="$attrs"
   />
 </template>

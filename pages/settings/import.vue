@@ -609,7 +609,6 @@ const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t b
 const labelCol = 'flex w-[220px] shrink-0 items-center gap-1 text-[14.5px] text-ink-900 max-sm:w-full'
 const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
 const hint = 'text-[13.5px] text-ink-500'
-const selectClass = 'h-9 w-[220px] cursor-pointer appearance-none rounded-ctl border border-line-control bg-surface pl-3 pr-8 text-[14.5px] text-ink-900 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900 touch:h-11'
 // The table: check, step, there, here, how, why, action.
 const doneGrid = 'grid grid-cols-[28px_minmax(140px,200px)_110px_110px_100px_minmax(0,1fr)_96px] items-center gap-x-3'
 const pendingGrid = 'grid grid-cols-[28px_minmax(140px,200px)_minmax(0,232px)_100px_minmax(0,1fr)_96px] items-center gap-x-3'
@@ -653,13 +652,10 @@ const pendingGrid = 'grid grid-cols-[28px_minmax(140px,200px)_minmax(0,232px)_10
                     <label for="import-source">{{ t('Import from', 'Importar desde') }}</label>
                     <UiInfoTip :text="t('PracticeHub, Quirocitas, QuiroHiro, Mindbody or another system with a patient file.', 'PracticeHub, Quirocitas, QuiroHiro, Mindbody u otro sistema con un archivo de pacientes.')" />
                   </span>
-                  <div class="relative inline-flex">
-                    <select id="import-source" :value="sourceKey" :class="selectClass" data-cy="import-source" @change="selectSource(($event.target as HTMLSelectElement).value)">
-                      <option v-if="!sourceKey" value="" disabled>{{ t('Choose the system', 'Elige el sistema') }}</option>
-                      <option v-for="o in sourceOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-                    </select>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint3"><path d="m6 9 6 6 6-6" /></svg>
-                  </div>
+                  <UiSelect id="import-source" :model-value="sourceKey" class="w-[220px]" data-cy="import-source" @update:model-value="selectSource(String($event))">
+                    <option v-if="!sourceKey" value="" disabled>{{ t('Choose the system', 'Elige el sistema') }}</option>
+                    <option v-for="o in sourceOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                  </UiSelect>
                 </div>
                 <div v-for="c in activeSource?.connections ?? []" :key="c.kind" :class="row" data-cy="import-connection" :data-kind="c.kind" :data-state="c.state ?? undefined">
                   <span :class="labelCol">{{ c.label }} <UiInfoTip :text="c.info" /></span>

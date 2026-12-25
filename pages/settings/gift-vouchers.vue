@@ -145,7 +145,6 @@ function state(v: Voucher): { text: string; dot: string } {
   return { text: v.expires_at ? t(`Not redeemed · expires ${monthYear(v.expires_at)}`, `Sin canjear · caduca ${monthYear(v.expires_at)}`) : t('Not redeemed', 'Sin canjear'), dot: 'bg-warning-accent' }
 }
 
-const input = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2 text-[14.5px]'
 const h2 = 'flex items-center gap-1 text-[16px] font-medium text-ink-900'
 const th = 'pb-2.5 pr-3 text-left text-[13px] font-normal text-ink-500'
@@ -226,7 +225,7 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                     <UiIconBtn icon="close" class="ml-0.5" :label="t(`Remove ${formatMoney(c)}`, `Quitar ${formatMoney(c)}`)" :title="t('Remove', 'Quitar')" @click="removeAmount(c)" />
                   </span>
                   <form class="flex items-center gap-1" @submit.prevent="addAmount">
-                    <input v-model="newAmount" :class="[input, 'w-28']" inputmode="decimal" :placeholder="t('e.g. 75', 'p. ej. 75')" :aria-label="t('Add an amount', 'Añadir importe')" data-cy="gift-new-amount" />
+                    <UiInput v-model="newAmount" class="w-28" inputmode="decimal" :placeholder="t('e.g. 75', 'p. ej. 75')" :aria-label="t('Add an amount', 'Añadir importe')" data-cy="gift-new-amount" />
                     <UiBtn variant="ghost" type="submit" data-cy="gift-add-amount">{{ t('Add', 'Añadir') }}</UiBtn>
                   </form>
                 </div>
@@ -275,9 +274,9 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                   {{ t('Expires after', 'Caduca a los') }}
                   <UiHelpIcon :text="t('The factura is issued when it is redeemed, as an amount on account or as the bono. Check it with your accountant.', 'La factura se emite al canjearlo, como saldo a cuenta o como el bono. Confírmalo con tu gestoría.')" />
                 </label>
-                <select id="gift-valid" v-model.number="settings.valid_months" :class="[input, 'w-[150px]']" data-cy="gift-valid" @change="save">
+                <UiSelect id="gift-valid" v-model.number="settings.valid_months" class="w-[150px]" data-cy="gift-valid" @change="save">
                   <option v-for="m in [6, 12, 18, 24]" :key="m" :value="m">{{ t(`${m} months`, `${m} meses`) }}</option>
-                </select>
+                </UiSelect>
               </div>
               <div class="border-t border-line-row" />
             </section>

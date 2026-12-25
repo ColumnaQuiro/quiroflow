@@ -221,7 +221,6 @@ function onKeydown(e: KeyboardEvent) {
 onMounted(() => document.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
-const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex flex-col gap-1.5 border-t border-line-row py-3 text-[13px] text-ink-500'
 const th = 'py-2 pr-3 text-left text-[13px] font-normal text-ink-500'
 </script>
@@ -322,37 +321,37 @@ const th = 'py-2 pr-3 text-left text-[13px] font-normal text-ink-500'
       <div class="flex flex-1 flex-col overflow-y-auto px-5 pb-6">
         <label :class="[fieldRow, '!border-t-0']">
           {{ t('Name', 'Nombre') }}
-          <input v-model="draft.name" data-cy="tp-name" :class="input" type="text" maxlength="120" @change="saveField('name')" @keydown.enter.prevent="draft.id ? saveField('name') : create()" />
+          <UiInput v-model="draft.name" data-cy="tp-name" class="w-full" type="text" maxlength="120" @change="saveField('name')" @keydown.enter.prevent="draft.id ? saveField('name') : create()" />
         </label>
         <label :class="fieldRow">
           {{ t('Type', 'Tipo') }}
-          <select v-model="draft.kind" data-cy="tp-kind" :class="input" @change="saveField('kind')">
+          <UiSelect v-model="draft.kind" data-cy="tp-kind" class="w-full" @change="saveField('kind')">
             <option v-for="k in THIRD_PARTY_KINDS" :key="k" :value="k">{{ thirdPartyKindLabel(k, t) }}</option>
-          </select>
+          </UiSelect>
         </label>
         <label :class="fieldRow">
           {{ t('CIF / NIF', 'CIF / NIF') }}
-          <input v-model="draft.tax_id" data-cy="tp-tax-id" :class="input" type="text" @change="saveField('tax_id')" />
+          <UiInput v-model="draft.tax_id" data-cy="tp-tax-id" class="w-full" type="text" @change="saveField('tax_id')" />
         </label>
         <label :class="fieldRow">
           {{ t('Email', 'Email') }}
-          <input v-model="draft.email" :class="input" type="email" @change="saveField('email')" />
+          <UiInput v-model="draft.email" class="w-full" type="email" @change="saveField('email')" />
         </label>
         <label :class="fieldRow">
           {{ t('Phone', 'Teléfono') }}
-          <input v-model="draft.phone" :class="input" type="tel" @change="saveField('phone')" />
+          <UiInput v-model="draft.phone" class="w-full" type="tel" @change="saveField('phone')" />
         </label>
         <label :class="fieldRow">
           {{ t('Contact', 'Persona de contacto') }}
-          <input v-model="draft.contact_name" :class="input" type="text" @change="saveField('contact_name')" />
+          <UiInput v-model="draft.contact_name" class="w-full" type="text" @change="saveField('contact_name')" />
         </label>
         <label :class="fieldRow">
           {{ t('Address', 'Dirección') }}
-          <input v-model="draft.address" :class="input" type="text" @change="saveField('address')" />
+          <UiInput v-model="draft.address" class="w-full" type="text" @change="saveField('address')" />
         </label>
         <label :class="fieldRow">
           {{ t('Notes', 'Notas') }}
-          <textarea v-model="draft.notes" rows="2" class="w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none" @change="saveField('notes')" />
+          <UiTextarea v-model="draft.notes" rows="2" class="w-full" @change="saveField('notes')" />
         </label>
         <p v-if="formError" class="pt-1 text-[13px] text-danger-text" data-cy="tp-error">{{ formError }}</p>
 
@@ -375,12 +374,12 @@ const th = 'py-2 pr-3 text-left text-[13px] font-normal text-ink-500'
               <UiIconBtn icon="close" size="md" :label="t('Remove rate', 'Quitar tarifa')" @click="removeRate(r)" />
             </div>
             <form v-if="addingRate" class="flex flex-wrap items-center gap-2 border-t border-line-row py-2" @submit.prevent="addRate(current)">
-              <select v-model="rateTypeId" data-cy="tp-rate-type" :aria-label="t('Appointment type', 'Tipo de cita')" class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
+              <UiSelect v-model="rateTypeId" data-cy="tp-rate-type" :aria-label="t('Appointment type', 'Tipo de cita')" class="min-w-0 flex-1">
                 <option value="" disabled>{{ t('Appointment type', 'Tipo de cita') }}</option>
                 <option v-for="ty in types" :key="ty.id" :value="ty.id">{{ ty.name }}</option>
-              </select>
-              <input v-model="ratePays" data-cy="tp-rate-pays" type="text" inputmode="decimal" :placeholder="withCurrencySymbol(t('Pays €', 'Paga €'))" :aria-label="withCurrencySymbol(t('Third party pays (€)', 'Paga el tercero (€)'))" class="h-9 w-20 rounded-ctl border border-line-control bg-surface px-2 text-right text-[13px]" />
-              <input v-model="rateCopay" type="text" inputmode="decimal" :placeholder="withCurrencySymbol(t('Copago €', 'Copago €'))" :aria-label="withCurrencySymbol(t('Patient pays (€)', 'Paga el paciente (€)'))" class="h-9 w-20 rounded-ctl border border-line-control bg-surface px-2 text-right text-[13px]" />
+              </UiSelect>
+              <UiInput v-model="ratePays" data-cy="tp-rate-pays" type="text" inputmode="decimal" :placeholder="withCurrencySymbol(t('Pays €', 'Paga €'))" :aria-label="withCurrencySymbol(t('Third party pays (€)', 'Paga el tercero (€)'))" class="w-20 text-right" />
+              <UiInput v-model="rateCopay" type="text" inputmode="decimal" :placeholder="withCurrencySymbol(t('Copago €', 'Copago €'))" :aria-label="withCurrencySymbol(t('Patient pays (€)', 'Paga el paciente (€)'))" class="w-20 text-right" />
               <UiBtn type="submit" data-cy="tp-rate-add" :disabled="!rateTypeId || !ratePays">{{ t('Add', 'Añadir') }}</UiBtn>
             </form>
             <button v-else type="button" class="flex min-h-[44px] items-center gap-2 border-t border-line-row text-left text-[14px] text-ink-500 hover:text-ink-900" data-cy="tp-rate-open" @click="addingRate = true">

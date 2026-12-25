@@ -118,7 +118,6 @@ function startAdding() {
 }
 defineExpose({ startAdding })
 
-const inputClass = UI_CONTROL_CLASS
 
 // Asked first: removing reopens those days for booking at once.
 const removing = ref<Closure | null>(null)
@@ -141,15 +140,15 @@ async function confirmRemove() {
       <div class="flex flex-wrap items-end gap-3">
         <label class="flex flex-col gap-1.5 text-[13.5px] text-ink-700">
           {{ t('From', 'Desde') }}
-          <input v-model="from" type="date" data-cy="closure-from" :class="inputClass" />
+          <UiInput v-model="from" type="date" data-cy="closure-from" />
         </label>
         <label class="flex flex-col gap-1.5 text-[13.5px] text-ink-700">
           {{ t('To (included)', 'Hasta (incluido)') }}
-          <input v-model="to" type="date" data-cy="closure-to" :min="from || undefined" :class="inputClass" />
+          <UiInput v-model="to" type="date" data-cy="closure-to" :min="from || undefined" />
         </label>
         <label class="flex min-w-[200px] flex-1 flex-col gap-1.5 text-[13.5px] text-ink-700">
           {{ t('Reason (optional)', 'Motivo (opcional)') }}
-          <input v-model="note" type="text" data-cy="closure-note" :placeholder="t('Bank holiday, holidays…', 'Festivo local, vacaciones…')" :class="inputClass" />
+          <UiInput v-model="note" type="text" data-cy="closure-note" :placeholder="t('Bank holiday, holidays…', 'Festivo local, vacaciones…')" />
         </label>
       </div>
       <p v-if="toBeforeFrom" class="text-[13px] text-danger-text">{{ t('The last day is before the first.', 'El último día es anterior al primero.') }}</p>

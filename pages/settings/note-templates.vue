@@ -170,7 +170,6 @@ async function confirmDelete() {
   templates.value = templates.value.filter((x) => x.id !== tpl.id)
 }
 
-const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14.5px]'
 const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
 </script>
@@ -233,7 +232,7 @@ const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
             </div>
             <div :class="fieldRow" class="mt-4">
               <label for="note-template-name" :class="fieldLabel">{{ t('Name', 'Nombre') }}</label>
-              <input id="note-template-name" v-model="name" type="text" maxlength="80" :placeholder="t('First visit', 'Primera visita')" :class="[input, 'w-[320px]']" data-cy="note-template-name-input" />
+              <UiInput id="note-template-name" v-model="name" type="text" maxlength="80" :placeholder="t('First visit', 'Primera visita')" class="min-w-0 w-[320px]" data-cy="note-template-name-input" />
             </div>
             <div :class="fieldRow">
               <span :class="fieldLabel">

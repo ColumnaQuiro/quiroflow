@@ -369,7 +369,7 @@ onMounted(() => {
               <label class="relative block w-full sm:w-60">
                 <span class="sr-only">{{ t('Search the team', 'Buscar en el equipo') }}</span>
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
-                <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="team-search" :placeholder="t('Search by name', 'Buscar por nombre')" class="h-9 w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11" />
+                <UiInput v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="team-search" :placeholder="t('Search by name', 'Buscar por nombre')" class="w-full pl-[34px]" />
               </label>
               <span v-glide role="radiogroup" :aria-label="t('Show', 'Mostrar')" class="inline-flex flex-wrap rounded-[9px] bg-chip-bg p-[3px]">
                 <button
@@ -466,10 +466,10 @@ onMounted(() => {
                 {{ t(`Invited (${inviteTitle(pendingInviteFor(n.name)!)}): they become theirs when they accept.`, `Invitación enviada (${inviteTitle(pendingInviteFor(n.name)!)}): serán suyas cuando la acepte.`) }}
               </p>
               <template v-else>
-                <select v-model="linkTarget[n.name]" data-cy="team-imported-target" :aria-label="t(`Link ${n.name} to`, `Vincular ${n.name} a`)" class="h-9 w-[220px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11">
+                <UiSelect v-model="linkTarget[n.name]" data-cy="team-imported-target" :aria-label="t(`Link ${n.name} to`, `Vincular ${n.name} a`)" class="w-[220px]">
                   <option :value="undefined" disabled>{{ t('Link to…', 'Vincular a…') }}</option>
                   <option v-for="m in active" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-                </select>
+                </UiSelect>
                 <UiBtn data-cy="team-imported-link" :disabled="!linkTarget[n.name]" @click="askLink(n)">{{ t('Link', 'Vincular') }}</UiBtn>
                 <UiBtn variant="ghost" data-cy="team-imported-invite" @click="openInvite({ name: n.name, link: n.name })">{{ t('Invite as practitioner', 'Invitar como profesional') }}</UiBtn>
               </template>

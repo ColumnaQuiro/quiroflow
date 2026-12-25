@@ -126,7 +126,6 @@ const helpText = computed(() => {
   return canChange.value ? base : `${base} ${t('Your role cannot remove tags from patients, so renaming and deleting are off.', 'Tu rol no puede quitar etiquetas a los pacientes, así que renombrar y eliminar no están disponibles.')}`
 })
 
-const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 </script>
 
 <template>
@@ -142,12 +141,12 @@ const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-
           </header>
 
           <div class="mt-5 flex flex-wrap items-center gap-2.5">
-            <input v-model="search" data-cy="tags-search" type="search" :class="[input, 'flex-1 sm:max-w-[320px]']" :placeholder="t('Search tags', 'Buscar etiquetas')" :aria-label="t('Search tags', 'Buscar etiquetas')" />
+            <UiInput v-model="search" data-cy="tags-search" type="search" class="min-w-0 flex-1 sm:max-w-[320px]" :placeholder="t('Search tags', 'Buscar etiquetas')" :aria-label="t('Search tags', 'Buscar etiquetas')" />
             <span class="flex-1" />
-            <select v-model="sort" data-cy="tags-sort" :class="[input, 'pr-8']" :aria-label="t('Sort by', 'Ordenar por')">
+            <UiSelect v-model="sort" data-cy="tags-sort" class="min-w-0" :aria-label="t('Sort by', 'Ordenar por')">
               <option value="count">{{ t('Most used', 'Más usadas') }}</option>
               <option value="name">{{ t('Name', 'Nombre') }}</option>
-            </select>
+            </UiSelect>
           </div>
 
           <section :aria-label="t('Tags', 'Etiquetas')" class="mt-5">
@@ -193,7 +192,7 @@ const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-
     >
       <label class="flex flex-col gap-1.5 text-[13px] text-ink-muted">
         {{ t('New name', 'Nombre nuevo') }}
-        <input v-model="renameTo" data-cy="tag-rename-input" type="text" :class="input" @keydown.enter.prevent="confirmRename" />
+        <UiInput v-model="renameTo" data-cy="tag-rename-input" type="text" class="min-w-0" @keydown.enter.prevent="confirmRename" />
       </label>
       <p class="text-[13.5px] text-ink-700">
         {{ t(`Changes it on ${patientsLabel(renamingCount)}.`, `Se cambia en ${patientsLabel(renamingCount)}.`) }}

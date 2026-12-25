@@ -82,17 +82,17 @@ const info = computed(() =>
         {{ t('Close on the official holidays', 'Cerrar en los festivos oficiales') }}
         <UiInfoTip :text="info" />
       </span>
-      <select
-        :value="region"
+      <UiSelect
+        :model-value="region"
         :disabled="saving"
         data-cy="holiday-region"
         :aria-label="t('Comunidad autónoma', 'Comunidad autónoma')"
-        class="h-9 max-w-[260px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11"
-        @change="pickRegion(($event.target as HTMLSelectElement).value)"
+        class="max-w-[260px]"
+        @update:model-value="pickRegion(String($event))"
       >
         <option value="">{{ t('Choose your comunidad…', 'Elige tu comunidad…') }}</option>
         <option v-for="(name, code) in HOLIDAY_REGIONS" :key="code" :value="code">{{ name }}</option>
-      </select>
+      </UiSelect>
       <UiSwitch
         :model-value="auto"
         tone="ink"

@@ -99,14 +99,14 @@ const hint = 'text-[13px] leading-snug text-ink-500'
             <div class="flex flex-col gap-2 border-t border-line-row py-3.5">
               <label for="webchat-greeting" class="text-[14.5px] text-ink-900">{{ t('Greeting', 'Saludo') }}</label>
               <span :class="hint">{{ t('The first thing a visitor reads when they open the chat.', 'Lo primero que lee un visitante al abrir el chat.') }}</span>
-              <textarea
+              <UiTextarea
                 id="webchat-greeting"
                 v-model="greeting"
                 rows="2"
                 maxlength="300"
                 data-cy="webchat-greeting"
                 :placeholder="t('Hi! How can we help you?', '¡Hola! ¿En qué te podemos ayudar?')"
-                class="w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-500 focus:outline-none sm:max-w-[520px]"
+                class="w-full sm:max-w-[520px]"
                 @change="saveGreeting"
               />
             </div>

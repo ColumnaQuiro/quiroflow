@@ -54,7 +54,6 @@ function problemText(p: HoursProblem) {
   return t('Two ranges overlap.', 'Dos tramos se solapan.')
 }
 
-const timeInput = 'h-9 w-[92px] rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none disabled:bg-surface-subtle touch:h-11'
 </script>
 
 <template>
@@ -83,22 +82,22 @@ const timeInput = 'h-9 w-[92px] rounded-ctl border border-line-control bg-surfac
       />
       <div v-if="(modelValue[d.key] ?? []).length > 0" class="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2">
         <span v-for="(r, j) in modelValue[d.key]" :key="j" class="group inline-flex items-center gap-1.5" data-cy="hours-range">
-          <input
+          <UiInput
             type="time"
-            :value="r[0]"
+            :model-value="r[0]"
             :disabled="disabled"
             :aria-label="t(`${d.en} range ${j + 1} opens`, `${d.es}, tramo ${j + 1}, abre`)"
-            :class="timeInput"
-            @input="edit(d.key, j, 0, ($event.target as HTMLInputElement).value)"
+            class="w-[92px] tabular-nums !px-2"
+            @update:model-value="edit(d.key, j, 0, String($event))"
           />
           <span class="text-ink-500" aria-hidden="true">–</span>
-          <input
+          <UiInput
             type="time"
-            :value="r[1]"
+            :model-value="r[1]"
             :disabled="disabled"
             :aria-label="t(`${d.en} range ${j + 1} closes`, `${d.es}, tramo ${j + 1}, cierra`)"
-            :class="timeInput"
-            @input="edit(d.key, j, 1, ($event.target as HTMLInputElement).value)"
+            class="w-[92px] tabular-nums !px-2"
+            @update:model-value="edit(d.key, j, 1, String($event))"
           />
           <UiIconBtn
             v-if="!disabled && (modelValue[d.key] ?? []).length > 1"

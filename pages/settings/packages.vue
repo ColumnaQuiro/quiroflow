@@ -413,7 +413,6 @@ async function removeOption(i: number) {
   await write({ installment_options: writeInstallmentOptions(optionsOf(p).filter((_, j) => j !== i)) })
 }
 
-const input = 'h-9 touch:h-11 w-full min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
 const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
@@ -550,16 +549,16 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
         <div class="flex items-center pb-2"><h3 id="h-bono" :class="h3">{{ t('Bono', 'Bono') }}</h3></div>
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Name', 'Nombre') }}</span>
-          <input v-model="draft.name" data-cy="package-name-input" type="text" placeholder="Bono 10 sesiones" :class="[input, 'flex-1']" @change="save" @keydown.enter.prevent="draft.id ? save() : create()" />
+          <UiInput v-model="draft.name" data-cy="package-name-input" type="text" placeholder="Bono 10 sesiones" class="min-w-0 flex-1" @change="save" @keydown.enter.prevent="draft.id ? save() : create()" />
         </label>
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Sessions', 'Sesiones') }}</span>
-          <input v-model="draft.sessions" data-cy="package-sessions-input" type="number" min="1" inputmode="numeric" :class="[input, '!w-[110px] text-right']" @change="save" />
+          <UiInput v-model="draft.sessions" data-cy="package-sessions-input" type="number" min="1" inputmode="numeric" class="min-w-0 w-[110px] text-right" @change="save" />
         </label>
         <label :class="fieldRow">
           <span :class="fieldLabel">{{ t('Price', 'Precio') }}</span>
           <span class="flex items-center gap-2 text-[13px] text-ink-500" data-cy="package-per-session">
-            <input v-model="draft.price" data-cy="package-price-input" type="text" inputmode="decimal" placeholder="300,00" :class="[input, '!w-[110px] text-right']" @change="save" />
+            <UiInput v-model="draft.price" data-cy="package-price-input" type="text" inputmode="decimal" placeholder="300,00" class="min-w-0 w-[110px] text-right" @change="save" />
             {{ currencySymbol() }}<template v-if="draftPerSession"> · {{ t(`${draftPerSession} per session`, `${draftPerSession} por sesión`) }}</template>
           </span>
         </label>
@@ -568,26 +567,26 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
             {{ t('Concept on the factura', 'Concepto en la factura') }}
             <UiHelpIcon :text="t('What the factura line says. Empty: the name. Applies to new facturas.', 'Lo que dice la línea de la factura. Vacío: el nombre. Vale para las facturas nuevas.')" />
           </label>
-          <input id="package-concept" v-model="draft.concept" data-cy="package-invoice-concept-input" type="text" maxlength="300" :placeholder="draft.name || 'Bono 10 sesiones'" :class="[input, 'min-w-[200px] flex-1']" @change="save" />
+          <UiInput id="package-concept" v-model="draft.concept" data-cy="package-invoice-concept-input" type="text" maxlength="300" :placeholder="draft.name || 'Bono 10 sesiones'" class="min-w-[200px] flex-1" @change="save" />
         </div>
         <!-- Bonos that expire: the rule, and the date it gives a bono sold today. -->
         <div :class="fieldRow" class="!items-start !py-3" data-cy="package-expiry">
           <label for="package-expiry" :class="fieldLabel" class="min-h-9">{{ t('Expiry', 'Caducidad') }}</label>
           <div class="flex min-w-0 flex-1 flex-col gap-3">
-            <select id="package-expiry" v-model="draftExpires" data-cy="package-expiry-select" :class="[input, '!w-auto self-start pr-8']">
+            <UiSelect id="package-expiry" v-model="draftExpires" data-cy="package-expiry-select" class="min-w-0 w-auto self-start">
               <option :value="false">{{ t('Does not expire', 'No caduca') }}</option>
               <option :value="true">{{ t('Expires', 'Caduca') }}</option>
-            </select>
+            </UiSelect>
             <template v-if="draftExpires">
               <span class="flex flex-wrap items-center gap-2 text-ink-500">
                 {{ t('after', 'a los') }}
-                <input v-model="draft.expiryCount" data-cy="package-expiry-count" type="number" min="1" max="1000" inputmode="numeric" :aria-label="t('How long it lasts', 'Cuánto dura')" :class="[input, '!w-[76px] text-right']" @change="save" />
-                <select v-model="draft.expiryUnit" data-cy="package-expiry-unit" :aria-label="t('Unit', 'Unidad')" :class="[input, '!w-auto pr-8']" @change="save">
+                <UiInput v-model="draft.expiryCount" data-cy="package-expiry-count" type="number" min="1" max="1000" inputmode="numeric" :aria-label="t('How long it lasts', 'Cuánto dura')" class="min-w-0 w-[76px] text-right" @change="save" />
+                <UiSelect v-model="draft.expiryUnit" data-cy="package-expiry-unit" :aria-label="t('Unit', 'Unidad')" class="min-w-0 w-auto" @change="save">
                   <option value="day">{{ t('days', 'días') }}</option>
                   <option value="week">{{ t('weeks', 'semanas') }}</option>
                   <option value="month">{{ t('months', 'meses') }}</option>
                   <option value="year">{{ t('years', 'años') }}</option>
-                </select>
+                </UiSelect>
               </span>
               <fieldset class="flex flex-col gap-1">
                 <legend class="pb-1 text-[13px] text-ink-500">{{ t('counted from', 'contados desde') }}</legend>

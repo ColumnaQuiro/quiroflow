@@ -361,7 +361,6 @@ const moreItems = computed(() => {
   return items
 })
 
-const input = 'h-9 touch:h-11 w-full min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted'
 const h2 = 'flex items-center gap-1 text-[16px] font-medium text-ink-900'
 const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
@@ -418,9 +417,9 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
                 {{ f.label }}
                 <UiHelpIcon v-if="f.hint" :text="f.hint" />
               </span>
-              <select :value="stateOf(f.key)" :aria-label="t(`${f.label} when adding`, `${f.label} al dar de alta`)" :class="input" data-cy="field-on-add" @change="setState(f.key, ($event.target as HTMLSelectElement).value as State)">
+              <UiSelect :model-value="stateOf(f.key)" :aria-label="t(`${f.label} when adding`, `${f.label} al dar de alta`)" class="w-full min-w-0" data-cy="field-on-add" @update:model-value="setState(f.key, String($event) as State)">
                 <option v-for="s in STATES" :key="s.value" :value="s.value" :disabled="s.value === 'required' && !f.canRequire">{{ s.label }}</option>
-              </select>
+              </UiSelect>
             </div>
             <div class="border-t border-line-row" />
           </section>
@@ -473,15 +472,15 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
                   <span class="max-w-full truncate text-[12.5px] text-ink-500" data-cy="attr-summary">{{ kindSummary(a) }}<span class="sm:hidden"> · {{ sectionLabel(a.section) }}</span></span>
                 </button>
                 <span class="text-[14px] text-ink-700 max-sm:hidden" data-cy="attr-section">{{ sectionLabel(a.section) }}</span>
-                <select
-                  :value="stateOf(patientAttributeNewPatientKey(a.id))"
+                <UiSelect
+                  :model-value="stateOf(patientAttributeNewPatientKey(a.id))"
                   :aria-label="t(`${a.label} when adding`, `${a.label} al dar de alta`)"
-                  :class="input"
+                  class="w-full min-w-0"
                   data-cy="field-on-add"
-                  @change="setState(patientAttributeNewPatientKey(a.id), ($event.target as HTMLSelectElement).value as State)"
+                  @update:model-value="setState(patientAttributeNewPatientKey(a.id), String($event) as State)"
                 >
                   <option v-for="s in STATES" :key="s.value" :value="s.value">{{ s.label }}</option>
-                </select>
+                </UiSelect>
                 <UiIconBtn icon="chevron-right" size="md" :label="t(`Edit ${a.label}`, `Editar ${a.label}`)" data-cy="attr-edit" :title="t('Edit', 'Editar')" @click="openField(a)" />
               </li>
             </ol>
@@ -522,9 +521,9 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
                 <UiHelpIcon :text="t('For a number typed without a prefix: at the desk, for a new patient, on the booking page, or in an import.', 'Para un número escrito sin prefijo: en recepción, para un paciente nuevo, en la página de reservas o en una importación.')" />
               </label>
               <UiSkeleton v-if="loading" class="h-9 w-full rounded-ctl sm:w-[280px]" />
-              <select v-else id="phone-country" v-model="phoneCountry" data-cy="default-phone-country" :class="[input, 'sm:!w-[280px]']" @change="setPhoneCountry">
+              <UiSelect v-else id="phone-country" v-model="phoneCountry" data-cy="default-phone-country" class="w-full min-w-0 sm:!w-[280px]" @change="setPhoneCountry">
                 <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
-              </select>
+              </UiSelect>
             </div>
             <div class="border-t border-line-row" />
           </section>
@@ -542,14 +541,14 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
         <div class="flex items-center pb-2"><h3 id="h-field" :class="h3">{{ t('Field', 'Campo') }}</h3></div>
         <div :class="fieldRow">
           <label for="attr-label" :class="fieldLabel">{{ t('Name', 'Nombre') }}</label>
-          <input
+          <UiInput
             id="attr-label"
             v-model="draft.label"
             data-cy="attr-form-label"
             type="text"
             maxlength="80"
             :placeholder="t('e.g. Sport they play', 'ej. Deporte que practica')"
-            :class="[input, 'flex-1']"
+            class="min-w-0 flex-1"
             @change="saveDraft"
             @keydown.enter.prevent="draft.id ? saveDraft() : createField()"
           />
@@ -559,27 +558,27 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
             {{ t('Section', 'Sección') }}
             <UiHelpIcon :text="t('Clinical: on the Clinical tab, only for roles with clinical access. Admin: in the patient’s details, for everyone.', 'Clínico: en la pestaña Clínico, solo para roles con acceso clínico. Administrativo: en los datos del paciente, para todos.')" />
           </label>
-          <select id="attr-section" v-model="draft.section" data-cy="attr-form-section" :class="[input, 'flex-1']" @change="saveDraft">
+          <UiSelect id="attr-section" v-model="draft.section" data-cy="attr-form-section" class="min-w-0 flex-1" @change="saveDraft">
             <option v-for="s in SECTIONS" :key="s.value" :value="s.value">{{ s.label }}</option>
-          </select>
+          </UiSelect>
         </div>
         <div :class="fieldRow">
           <label for="attr-kind" :class="fieldLabel">
             {{ t('Type', 'Tipo') }}
             <UiHelpIcon v-if="kindLocked" :text="t('Patients have answers in it, so its type stays.', 'Hay pacientes con respuestas, así que el tipo no cambia.')" />
           </label>
-          <select id="attr-kind" v-model="draft.kind" :disabled="kindLocked" data-cy="attr-form-kind" :class="[input, 'flex-1']" @change="setKind">
+          <UiSelect id="attr-kind" v-model="draft.kind" :disabled="kindLocked" data-cy="attr-form-kind" class="min-w-0 flex-1" @change="setKind">
             <option v-for="k in PATIENT_ATTRIBUTE_KINDS" :key="k" :value="k">{{ patientAttributeKindLabel(k, t) }}</option>
-          </select>
+          </UiSelect>
         </div>
         <div :class="fieldRow">
           <label for="attr-on-add" :class="fieldLabel">
             {{ t('When adding', 'Al dar de alta') }}
             <UiHelpIcon v-if="draft.section === 'clinical'" :text="t('A clinical field is only asked for when the person adding the patient has clinical access.', 'Un campo clínico solo se pide si quien da de alta tiene acceso clínico.')" />
           </label>
-          <select id="attr-on-add" v-model="draft.onAdd" data-cy="attr-form-on-add" :class="[input, 'flex-1']" @change="setDraftOnAdd">
+          <UiSelect id="attr-on-add" v-model="draft.onAdd" data-cy="attr-form-on-add" class="min-w-0 flex-1" @change="setDraftOnAdd">
             <option v-for="s in STATES" :key="s.value" :value="s.value">{{ s.label }}</option>
-          </select>
+          </UiSelect>
         </div>
         <div v-if="current" :class="fieldRow">
           <span :class="fieldLabel">
@@ -619,7 +618,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
             </button>
-            <input v-model="draft.options[i]" type="text" maxlength="80" :aria-label="t('Option', 'Opción')" :class="[input, 'flex-1']" data-cy="attr-option" @change="saveDraft" @keydown.enter.prevent="addOption" />
+            <UiInput v-model="draft.options[i]" type="text" maxlength="80" :aria-label="t('Option', 'Opción')" class="min-w-0 flex-1" data-cy="attr-option" @change="saveDraft" @keydown.enter.prevent="addOption" />
             <UiIconBtn icon="close" size="md" :label="t(`Remove option ${i + 1}`, `Quitar la opción ${i + 1}`)" data-cy="attr-option-remove" :title="t('Remove', 'Quitar')" @click="removeOption(i)" />
           </li>
         </ol>

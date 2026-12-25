@@ -139,7 +139,6 @@ async function confirmDelete() {
   await load()
 }
 
-const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
 const rowClass = 'relative flex min-h-[52px] items-center gap-3 border-t border-line-row py-1.5'
 </script>
 
@@ -179,14 +178,14 @@ const rowClass = 'relative flex min-h-[52px] items-center gap-3 border-t border-
             <!-- A new one, typed at the top; it lands at the end of the list. -->
             <form v-if="addingNew" :class="rowClass" class="flex-wrap py-2" data-cy="stop-reason-new" @submit.prevent="addReason">
               <span class="w-7 shrink-0" />
-              <input
+              <UiInput
                 v-model="newReason"
                 data-cy="stop-reason-new-name"
                 type="text"
                 maxlength="60"
                 :placeholder="t('E.g. Pregnancy', 'Ej. Embarazo')"
                 :aria-label="t('New reason', 'Nuevo motivo')"
-                :class="[inputClass, 'flex-1']"
+                class="min-w-0 flex-1"
                 @keydown.esc="addingNew = false"
               />
               <span class="flex">
@@ -224,7 +223,7 @@ const rowClass = 'relative flex min-h-[52px] items-center gap-3 border-t border-
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
                 </button>
                 <form v-if="renamingId === r.id" class="flex min-w-0 flex-1 items-center gap-1" @submit.prevent="saveRename(r)">
-                  <input v-model="renameValue" data-cy="stop-reason-rename" type="text" maxlength="60" :aria-label="t('Reason', 'Motivo')" :class="[inputClass, 'mr-1 flex-1']" @keydown.esc="renamingId = null" />
+                  <UiInput v-model="renameValue" data-cy="stop-reason-rename" type="text" maxlength="60" :aria-label="t('Reason', 'Motivo')" class="min-w-0 mr-1 flex-1" @keydown.esc="renamingId = null" />
                   <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="stop-reason-rename-save" />
                   <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="stop-reason-rename-cancel" @click="renamingId = null" />
                 </form>

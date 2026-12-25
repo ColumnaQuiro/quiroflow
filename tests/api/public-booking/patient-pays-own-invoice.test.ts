@@ -1,4 +1,4 @@
-import type { StaffAccount } from '../../support/commands'
+import type { StaffAccount } from '../../../cypress/support/commands'
 
 // "Pagar" in the patient app: a Stripe Checkout page for what is still owed on
 // one of the patient's own unpaid invoices. Opening the page needs the

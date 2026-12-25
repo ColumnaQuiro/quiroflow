@@ -11,8 +11,9 @@ import { defineConfig } from 'vitest/config'
 //
 // The rule for what belongs here rather than in Cypress: nothing from `cy`,
 // and imports from utils/ (or libraries) only -- plain modules with no Nuxt
-// auto-imports. Anything that needs the database (cy.task), the server
-// (cy.request) or a page stays an e2e spec.
+// auto-imports. Anything that needs the database (cy.task) or the server
+// (cy.request) but no page is an API test (tests/api, vitest.api.config.ts);
+// anything that opens a page is a Cypress spec.
 export default defineConfig({
   // Compile TypeScript without reading the root tsconfig.json. That file
   // extends .nuxt/tsconfig.json, which only exists once `nuxt prepare` has

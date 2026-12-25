@@ -3,7 +3,7 @@
 // 20261203080707 (calendar/charge-bono-ahead.cy.ts); these are the
 // cancellations nobody at the desk makes. Each one used to leave the visit
 // cancelled and the session spent.
-import type { StaffAccount } from '../../support/commands'
+import type { StaffAccount } from '../../../cypress/support/commands'
 
 type Row = Record<string, any>
 

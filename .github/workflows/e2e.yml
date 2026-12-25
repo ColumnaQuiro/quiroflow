@@ -619,10 +619,11 @@ jobs:
             /tmp/supabase-status.env >> "$GITHUB_ENV"
 
       - name: Run Cypress (shard ${{ matrix.shard }})
+        # One shard runs the API tests (tests/api) first: scripts/e2e-shard-run.sh.
         # The built server from the `build` job, not `nuxt dev`. Env reaches
         # it at runtime (NUXT_PUBLIC_*), which is why building with no Supabase
         # anywhere is fine.
-        run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "cypress run --spec '${{ steps.specs.outputs.list }}'"
+        run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "scripts/e2e-shard-run.sh ${{ matrix.shard }} '${{ steps.specs.outputs.list }}'"
         env:
           CYPRESS_baseUrl: http://localhost:3000
           PORT: 3000

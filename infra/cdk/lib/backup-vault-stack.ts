@@ -80,6 +80,41 @@ export class BackupVaultStack extends Stack {
       { id: 'old-versions', noncurrentVersionExpiration: Duration.days(90) },
     ])
 
+    // Prod's CloudTrail (ProdStack's Trail): who did what there, where whoever
+    // did it cannot erase it. Only that one trail may write.
+    const trailArn = `arn:aws:cloudtrail:${ORG.region}:${ORG.prodAccount}:trail/${NAMES.trail}`
+    const trail = new s3.Bucket(this, 'VaultTrail', {
+      bucketName: NAMES.vaultTrailBucket,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
+      minimumTLSVersion: 1.2,
+      objectOwnership: s3.ObjectOwnership.BUCKET_OWNER_ENFORCED,
+      versioned: true,
+      objectLockDefaultRetention: s3.ObjectLockRetention.governance(Duration.days(90)),
+      lifecycleRules: [{ id: 'keep-400-days', expiration: Duration.days(400), noncurrentVersionExpiration: Duration.days(1) }],
+      removalPolicy: RemovalPolicy.RETAIN,
+    })
+    const cloudTrail = new iam.ServicePrincipal('cloudtrail.amazonaws.com')
+    trail.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'CloudTrailAclCheck',
+        principals: [cloudTrail],
+        actions: ['s3:GetBucketAcl'],
+        resources: [trail.bucketArn],
+        conditions: { StringEquals: { 'aws:SourceArn': trailArn } },
+      }),
+    )
+    trail.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'CloudTrailWrite',
+        principals: [cloudTrail],
+        actions: ['s3:PutObject'],
+        resources: [trail.arnForObjects(`AWSLogs/${ORG.prodAccount}/*`)],
+        conditions: { StringEquals: { 'aws:SourceArn': trailArn, 's3:x-amz-acl': 'bucket-owner-full-control' } },
+      }),
+    )
+
     new CfnOutput(this, 'VaultBackupsBucket', { value: backups.bucketName })
     new CfnOutput(this, 'VaultStorageBucket', { value: storage.bucketName })
   }

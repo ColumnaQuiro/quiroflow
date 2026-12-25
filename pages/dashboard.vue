@@ -247,6 +247,7 @@ function widgetMeta(type: string): string | undefined {
        report-figures specs read. -->
   <div class="flex h-full flex-col overflow-y-auto bg-surface" data-figures-region>
     <DashboardSampleDataBanner @cleared="panel.load()" />
+    <DashboardTwoFactorNotice />
     <div class="flex flex-col gap-7 px-4 pb-12 pt-6 sm:px-10 sm:pt-[30px]">
       <header class="flex flex-wrap items-baseline gap-x-3.5 gap-y-2">
         <h1 class="text-[24px] font-semibold tracking-[-0.015em] text-ink-900">{{ firstName ? `${greeting}, ${firstName}` : greeting }}</h1>

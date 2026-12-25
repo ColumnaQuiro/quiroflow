@@ -1,0 +1,13 @@
+[Unit]
+Description=QuiroFlow: keep containers away from the host's AWS credentials
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /opt/quiroflow/compose/host/metadata-firewall.sh
+
+[Install]
+WantedBy=multi-user.target docker.service

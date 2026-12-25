@@ -1,13 +1,14 @@
 import {
   CfnOutput,
   Duration,
+  SecretValue,
   aws_certificatemanager as acm,
   aws_cloudfront as cloudfront,
   aws_cloudfront_origins as origins,
 } from 'aws-cdk-lib'
 import { Construct } from 'constructs'
 import { BOOKING_FUNCTION, VIEWER_HOST_FUNCTION } from './cloudfront-functions'
-import { DOMAINS, ORG } from './config'
+import { DOMAINS, NAMES, ORG, ORIGIN_VERIFY } from './config'
 
 export interface EdgeProps {
   /**
@@ -94,6 +95,13 @@ export class Edge extends Construct {
       originSslProtocols: [cloudfront.OriginSslPolicy.TLS_V1_2],
       readTimeout: Duration.seconds(60),
       keepaliveTimeout: Duration.seconds(60),
+      // The security group admits every CloudFront distribution, not only
+      // this one, so the host also asks for a value only this one knows
+      // (Caddyfile). CloudFront overwrites the header if a visitor sends it.
+      // CloudFormation resolves the reference; the template never holds it.
+      customHeaders: {
+        [ORIGIN_VERIFY.header]: SecretValue.secretsManager(NAMES.appEnvSecret, { jsonField: ORIGIN_VERIFY.secretField }).unsafeUnwrap(),
+      },
     })
 
     this.distribution = new cloudfront.Distribution(this, 'Distribution', {

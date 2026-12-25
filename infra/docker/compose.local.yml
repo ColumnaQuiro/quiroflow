@@ -9,6 +9,12 @@
 #   with its own local CA (local.env.example's CADDY_SITES).
 
 services:
+  app:
+    volumes:
+      # No host to refresh AWS credentials, and none are needed.
+      - type: tmpfs
+        target: /aws
+
   minio:
     image: cgr.dev/chainguard/minio:latest
     command: server /data --console-address ":9001"

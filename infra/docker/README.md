@@ -187,14 +187,21 @@ docker compose --env-file infra.env --env-file app.env up -d --remove-orphans
 What it needs from this stack:
 
 - **Ports:** 80 and 443/tcp, on Caddy only. 443 open to CloudFront's origin
-  prefix list only (the client-address header is trusted from anyone who can
-  reach it). 80 open for Let's Encrypt's HTTP-01 challenge; everything else
+  prefix list only, and answered only with our distribution's
+  `X-Origin-Verify` (`ORIGIN_VERIFY` in the app-env secret; infra/cdk/README.md,
+  "The origin's shared header"). 80 open for Let's Encrypt's HTTP-01 challenge; everything else
   on 80 is redirected to HTTPS.
 - **DNS:** `origin.quiroflow.com` (`ORIGIN_HOST`) resolving to the box, so
   Caddy can get its certificate. CloudFront connects to it over HTTPS.
 - **Instance metadata:** `HttpPutResponseHopLimit: 2`. Storage reaches S3, and
   `cron` reaches SQS, with the instance role through IMDS, and from inside a container that is one hop more
   than the default of 1 allows.
+  Only those two may: their addresses are fixed in `compose.yaml` and
+  `host/metadata-firewall.sh` refuses the rest. The app has its own
+  credentials, which can only send email: `host/app-credentials.sh` renews them
+  every 15 minutes in `/opt/quiroflow/app-aws`. `host/install.sh` sets both up
+  on every deploy, and leaves the firewall off if the credentials cannot be
+  made (`systemctl status quiroflow-app-credentials` says why).
 - **Instance role:** `s3:GetObject`, `PutObject`, `DeleteObject`, `ListBucket`,
   `AbortMultipartUpload` and `ListMultipartUploadParts` on the Storage bucket;
   `sqs:ReceiveMessage`, `DeleteMessage` and `ChangeMessageVisibility` on the

@@ -58,6 +58,9 @@ no Lambda@Edge and no cross-Region anything.
 | `InfraConfig` | SSM parameter `/quiroflow/prod/infra`: bucket names, queue URL, DB endpoint, secret ids and the host's instance id, as JSON | Free, and not secret. The host turns it into `infra.env` on every deploy; the release workflow reads it to find the image repository, the bucket and the host. |
 | `HostRole` | Read/write on the storage bucket; put/read on backups; read on `deploy/compose/*`; read on its two secrets and the parameter; consume the cron queue; pull from its ECR repo; publish to the alarm topic (the backup job's failure email); CloudWatch agent; SSM Session Manager | Least privilege. |
 | `GitHubOidc` and `GitHubDeployRole` | GitHub Actions OIDC (no stored keys) for `ColumnaQuiro/quiroflow` on **tags and `main` only**. It can push the app image, write `compose/` in the deploy bucket, run **only** the `quiroflow-deploy` SSM document on **only** this host, open **only** the `quiroflow-db-tunnel` session to it, read the parameter, and list and read (never change) the cron schedules. | A release cannot run arbitrary commands on the host, open a shell, or forward to anything but the database. Pull requests from forks get no token. Used by [`deploy-aws.yml`](../../.github/workflows/deploy-aws.yml), see [Releases](#releases). |
+| `AppMailRole` | `quiroflow-prod-app-mail`: send email through SES as quiroflow.com, nothing else. The host assumes it and hands the app its credentials ([`infra/docker/host`](../docker/host)) | The app container cannot reach the host's own role: only Storage and the cron consumer can. |
+| `Trail` | CloudTrail, every Region, management events only (the free first copy), written to the vault account | Prod's credentials cannot erase the record of what they did. |
+| `ThreatDetector` and `ThreatFound` | GuardDuty, foundational detection only; medium findings and above go to the alarm email | 30 days free, then a few dollars a month at this size. The paid protection plans are off by name. |
 | `DeployDocument` | SSM command document that runs `/opt/quiroflow/bin/deploy.sh` | |
 | `DbTunnelDocument` | SSM Session document `quiroflow-db-tunnel`: forwards a port on the caller to the database's endpoint and port, both fixed in the document | The database has no route in from outside the VPC; this is how a release's checks reach it, through the host (and `migrate.yml`, once it targets RDS). |
 | `Edge` (only with `appCertificateArn`) | CloudFront for `app.quiroflow.com`, `api.quiroflow.com` (the mobile app's Supabase URL) and `*.quiroflow.com`: HTTP/2 and HTTP/3, TLS 1.2 (2021 policy) or newer, Price Class 100. The origin is `origin.quiroflow.com` over HTTPS with a 60 s timeout. Default behaviour: no caching, every viewer header except Host. `/_nuxt/*` is cached with the query string in the key. `/book/*` is cached only as the origin's `Cache-Control` allows, keyed by host, language (es/en/fr) and every query string. Two CloudFront Functions do the rest (see below). | |
@@ -77,6 +80,29 @@ backups account. Deletions in prod are not replicated. Database dumps are
 kept 90 days; files are kept as long as prod has them, plus 90 days for an
 older version. This is the copy that survives someone holding prod's
 credentials. It is same-Region replication, so no data leaves eu-west-1.
+
+A third bucket, `quiroflow-vault-trail-901869887818`, holds prod's CloudTrail:
+locked for 90 days, deleted after 400. **Deploy this stack before
+QuiroflowProd** whenever the trail is new: CloudTrail checks the bucket when it
+is created.
+
+### The origin's shared header
+
+The security group admits all of CloudFront, which is every AWS customer's
+distributions. So ours also sends `X-Origin-Verify`, and Caddy answers 403
+without it. The value is `ORIGIN_VERIFY` in the app-env secret, read by
+CloudFormation (never in the template) and by the host. The order matters:
+
+1. Add `ORIGIN_VERIFY` (`openssl rand -hex 32`) to `quiroflow/prod/app-env`.
+   The host does not read it until its next deploy or reboot.
+2. `cdk deploy QuiroflowProd`, and wait for the distribution to be `Deployed`.
+3. Publish a release. Caddy asks for the header from then on.
+
+**A reboot between 1 and 2, with a Caddyfile that checks the header, refuses
+every request**, so do them together. To stop checking in a hurry, remove the
+field from the secret and run the `quiroflow-deploy` document. CloudFormation
+does not notice a changed secret by itself: to rotate the value, stop checking,
+change it, update the distribution, and check again.
 
 ### The two CloudFront Functions
 
@@ -232,6 +258,15 @@ deploy, `deploy-aws.yml` refuses any release that ships the endpoint.
 All of this was run for the 19 Dec 2026 cutover; it stays as the record of
 how the stack was set up, and for rebuilding it. Each `cdk deploy` still needs
 the owner's go-ahead. Run the commands from `infra/cdk`.
+
+> **A deploy that changes `Host` stops production.** `deploy.sh` lives in the
+> instance's user data, so any edit to `lib/host-bootstrap.ts` makes
+> CloudFormation stop and start the server, for a script a running host never
+> reads again. `cdk diff` shows it as `HostInstanceId` "known after apply".
+> The live stack still has the user data of 19 Dec 2026, so this is true of
+> the next deploy. To deploy without the outage, make a change set from
+> `cdk.out/QuiroflowProd.template.json` with the live stack's `UserData` put
+> back, check that it lists no `AWS::EC2::Instance`, and execute that.
 
 ### 0. Credentials for the two accounts
 

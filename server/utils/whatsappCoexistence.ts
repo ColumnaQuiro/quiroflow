@@ -44,6 +44,8 @@ export interface CoexistenceMessage extends InboundNonTextMessage {
   sticker?: MetaMedia
   /** History only: what had happened to it, as the phone knew. */
   history_context?: { status?: string }
+  /** The message this one quotes, when the phone says. */
+  context?: { id?: string }
 }
 
 export interface HistoryChunk {
@@ -127,6 +129,7 @@ export async function storeBusinessAppEcho(service: Service, account: Coexistenc
     sent_by_ai: false,
     origin: 'business_app',
     created_at: createdAtOf(echo.timestamp),
+    reply_to_wamid: echo.context?.id ?? null,
     body_preview: null,
   }
 
@@ -289,6 +292,7 @@ export async function importWhatsAppHistory(service: Service, accountId: string,
         sent_by_ai: false,
         origin: 'history',
         created_at: createdAtOf(msg.timestamp),
+        reply_to_wamid: msg.context?.id ?? null,
         // Media is not downloaded: Meta only keeps it for 14 days, a chunk
         // can hold hundreds, and the webhook has seconds. The caption, or a
         // placeholder, says something was there.

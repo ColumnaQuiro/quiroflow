@@ -12050,6 +12050,7 @@ export type Database = {
           patient_id: string | null
           phone_number: string | null
           purpose: string | null
+          reply_to_wamid: string | null
           status: string
           template_name: string | null
           updated_at: string
@@ -12081,6 +12082,7 @@ export type Database = {
           patient_id?: string | null
           phone_number?: string | null
           purpose?: string | null
+          reply_to_wamid?: string | null
           status?: string
           template_name?: string | null
           updated_at?: string
@@ -12112,6 +12114,7 @@ export type Database = {
           patient_id?: string | null
           phone_number?: string | null
           purpose?: string | null
+          reply_to_wamid?: string | null
           status?: string
           template_name?: string | null
           updated_at?: string

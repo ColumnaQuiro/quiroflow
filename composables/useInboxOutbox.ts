@@ -5,8 +5,8 @@ import { matchPendingToServer, type ThreadMessage } from '../utils/inboxPendingM
 // failed bubble can be retried in place (same id, same position in the
 // thread) rather than the user having to retype or reattach anything.
 export type InboxRetryPayload =
-  | { kind: 'text'; text: string; channel: string }
-  | { kind: 'media'; mediaBase64: string; mediaMimeType: string; mediaFilename: string; mediaKind: 'image' | 'video' | 'audio' | 'document' }
+  | { kind: 'text'; text: string; channel: string; replyToMessageId?: string }
+  | { kind: 'media'; mediaBase64: string; mediaMimeType: string; mediaFilename: string; mediaKind: 'image' | 'video' | 'audio' | 'document'; caption?: string; replyToMessageId?: string }
 
 // The messages an Inbox has sent and not yet seen come back from the server:
 // the bubble drawn at once, its "sent" tick, its "failed" state and the retry,
@@ -49,6 +49,11 @@ export function useInboxOutbox<M extends ThreadMessage & { pending?: boolean }>(
   function markPendingRetrying(id: string) {
     patch(id, { pending: true, status: 'pending' })
   }
+  /** Throws away a bubble that never went out, and what a retry of it needed. */
+  function discardPending(id: string) {
+    pendingMessages.value = pendingMessages.value.filter((m) => m.id !== id)
+    delete retryPayloads.value[id]
+  }
   /** Once the re-read thread holds the real row: hand it the bubble's key, drop the bubble and its retry. */
   function settlePending(tempId: string, server: readonly M[]) {
     const rowId = matchPendingToServer(server, pendingMessages.value).get(tempId)
@@ -57,5 +62,5 @@ export function useInboxOutbox<M extends ThreadMessage & { pending?: boolean }>(
     delete retryPayloads.value[tempId]
   }
 
-  return { pendingMessages, keptKeys, retryPayloads, queuePending, markPendingSent, markPendingFailed, markPendingRetrying, settlePending }
+  return { pendingMessages, keptKeys, retryPayloads, queuePending, markPendingSent, markPendingFailed, markPendingRetrying, discardPending, settlePending }
 }

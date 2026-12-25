@@ -15,6 +15,14 @@ import { RECEPTIONIST_TRIAL_REPLIES, receptionistLimitReached, receptionistOnTri
 
 export type ReceptionistQuiet = 'off' | 'limit' | 'trial' | null
 
+/** Why the receptionist is writing nowhere, as the Inbox says it. Null while it is. */
+export function receptionistQuietText(quiet: ReceptionistQuiet | undefined, t: (en: string, es: string) => string): string | null {
+  if (quiet === 'limit') return t('The receptionist has reached its monthly reply limit, so it is not drafting or answering until the 1st.', 'La recepcionista ha llegado a su límite mensual de respuestas, así que no redacta ni contesta hasta el día 1.')
+  if (quiet === 'trial') return t(`The receptionist has used the free trial's ${RECEPTIONIST_TRIAL_REPLIES} replies. Add it under Subscription to keep it answering.`, `La recepcionista ha usado las ${RECEPTIONIST_TRIAL_REPLIES} respuestas de la prueba. Añádela en Suscripción para que siga respondiendo.`)
+  if (quiet === 'off') return t('The receptionist is switched off, so nothing is drafted here.', 'La recepcionista está desactivada, así que aquí no se redacta nada.')
+  return null
+}
+
 export function useReceptionistQuiet(enabled: Ref<boolean> | ComputedRef<boolean>, accountId: () => string | null | undefined) {
   const supabase = useSupabaseClient()
   const quiet = ref<ReceptionistQuiet>(null)

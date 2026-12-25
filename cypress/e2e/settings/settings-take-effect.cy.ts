@@ -61,13 +61,13 @@ describe('Settings take effect where they are used', () => {
 
       cy.visit('/inbox')
       cy.contains('Rita Respuesta').click()
-      cy.get('textarea[placeholder="Type a message…"]').should('be.visible')
+      cy.get('[data-cy=composer-text]').should('be.visible')
       // force: under `nuxt dev` the DevTools launcher floats over the bottom
       // of the composer; the production build CI runs has no such overlay.
       cy.get('[data-cy="composer-attach"]').click({ force: true })
       cy.get('[data-cy="composer-menu-saved"]').click()
-      cy.contains('[data-cy="saved-replies-list"] button', 'Horario').click()
-      cy.get('textarea[placeholder="Type a message…"]').should('have.value', 'Abrimos de 9 a 20.')
+      cy.contains('[data-cy="saved-replies-list"] [data-cy="saved-reply"]', 'Horario').click()
+      cy.get('[data-cy=composer-text]').should('have.value', 'Abrimos de 9 a 20.')
     })
   })
 

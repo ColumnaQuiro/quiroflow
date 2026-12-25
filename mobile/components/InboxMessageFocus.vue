@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { QUICK_REACTIONS } from '../../utils/whatsappInbound'
-import type { InboxMessageAction } from '~/utils/inboxThread'
+import type { InboxMessageAction } from '../../utils/inboxMessageActions'
 
 // A message held down, WhatsApp's way: the screen blurs behind it, the
 // message stays where it was (moved only as much as it takes for everything

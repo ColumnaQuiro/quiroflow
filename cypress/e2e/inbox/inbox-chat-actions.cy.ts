@@ -14,7 +14,7 @@ function row(key: string) {
 function minutesAgo(n: number) {
   return new Date(Date.now() - n * 60000).toISOString()
 }
-const composer = () => cy.get('textarea[placeholder="Type a message…"]')
+const composer = () => cy.get('[data-cy=composer-text]')
 
 describe('Inbox, actions from the chat', () => {
   it('puts the booking link in the reply without sending it, and books from the conversation', () => {
@@ -27,7 +27,8 @@ describe('Inbox, actions from the chat', () => {
         row(vera.id).click()
         cy.get('[data-cy=thread-message]').should('have.length', 1)
 
-        cy.get('[data-cy=thread-more]').click()
+        // In the + of the message box, with everything else that goes in a message.
+        cy.get('[data-cy=composer-attach]').click()
         cy.get('[data-cy=thread-action-booking-link]').should('not.be.disabled').click()
         composer().invoke('val').should('contain', `/book/${account.accountSlug}`)
         // In the box, not sent.
@@ -52,7 +53,7 @@ describe('Inbox, actions from the chat', () => {
         cy.login(account.email, account.password)
         openInbox()
         row(w.id).click()
-        cy.get('[data-cy=thread-more]').click()
+        cy.get('[data-cy=composer-attach]').click()
         cy.get('[data-cy=thread-action-pay-link]').click()
         // The unpaid one only.
         cy.get('[data-cy=thread-action-invoice]').should('have.length', 1).and('contain.text', '45,00')
@@ -63,9 +64,9 @@ describe('Inbox, actions from the chat', () => {
     })
   })
 
-  // With `.click()` these pass even when the menu closes under a real mouse
+  // With `.click()` this passes even when the menu closes under a real mouse
   // (cy.trustedClick says why), so every step here is a real click.
-  it('stays open on the second step of each item, and on Back, with a real click', () => {
+  it('keeps ··· and + open on their second step, and on Back, with a real click', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Tomás', lastName: 'Tena' }).then((tomas) => {
         cy.task('db:createWhatsappMessage', { accountId: account.accountId, patientId: tomas.id, phoneNumber: '+34600987987', direction: 'inbound', bodyPreview: 'Hola', createdAt: minutesAgo(10) })
@@ -75,15 +76,12 @@ describe('Inbox, actions from the chat', () => {
         openInbox()
         row(tomas.id).click()
         cy.get('[data-cy=thread-message]').should('have.length', 1)
-        cy.get('[data-cy=thread-more]').trustedClick()
-        // Its address loaded, so nothing in the menu moves any more.
-        cy.get('[data-cy=thread-action-booking-link]').should('not.be.disabled')
 
+        cy.get('[data-cy=thread-more]').trustedClick()
         const steps = [
           { item: 'thread-labels', opens: 'thread-labels-list' },
           { item: 'thread-assign', opens: 'thread-assign-menu' },
           { item: 'thread-snooze', opens: 'thread-snooze-menu' },
-          { item: 'thread-action-pay-link', opens: 'thread-action-invoice' },
         ]
         for (const { item, opens } of steps) {
           cy.get(`[data-cy=${item}]`).trustedClick()
@@ -91,10 +89,15 @@ describe('Inbox, actions from the chat', () => {
           cy.contains('[data-cy=thread-more-menu] button', 'Back').trustedClick()
           cy.get(`[data-cy=${item}]`).should('be.visible')
         }
-
         // Outside it still closes.
         cy.get('[data-cy=thread-name]').trustedClick()
         cy.get('[data-cy=thread-more-menu]').should('not.exist')
+
+        cy.get('[data-cy=composer-attach]').trustedClick()
+        cy.get('[data-cy=thread-action-pay-link]').trustedClick()
+        cy.get('[data-cy=thread-action-invoice]').should('be.visible')
+        cy.contains('button', 'Which invoice?').trustedClick()
+        cy.get('[data-cy=thread-action-pay-link]').should('be.visible')
       })
     })
   })

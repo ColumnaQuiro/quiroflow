@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { BUTTON_PARAM_SOURCES, VARIABLE_SOURCES, say } from '~/utils/automationCatalog'
 import { ANSWER_PREFIX, DEFAULT_ANSWER_FALLBACK } from '~/utils/automationFields'
-import { FIELD, HINT, LABEL, NOTE, SECTION, WARN } from '~/utils/automationUi'
+import { HINT, LABEL, NOTE, SECTION, WARN } from '~/utils/automationUi'
 import { serverMessage } from '~/utils/serverMessage'
 import { WHATSAPP_HEADER_MEDIA_MAX_BYTES, whatsappHeaderMediaProblem } from '~/utils/whatsappHeaderMedia'
 import { isFormButton, type EditedTemplateResult } from '~/utils/whatsappTemplateDraft'
@@ -332,10 +332,10 @@ function templateEdited(result: EditedTemplateResult) {
     <p v-if="b.templatesError.value" :class="WARN" data-test="templates-error">{{ b.templatesError.value }}</p>
     <label v-else :class="LABEL">
       {{ t('Template approved by Meta', 'Plantilla aprobada por Meta') }}
-      <select :class="FIELD" :value="currentKey" data-test="template-select" @change="selectTemplate(($event.target as HTMLSelectElement).value)">
+      <UiSelect class="w-full min-w-0" :model-value="currentKey" data-test="template-select" @update:model-value="selectTemplate(String($event))">
         <option value="" disabled>{{ b.templates.value.length === 0 ? t('No approved templates found', 'No hay plantillas aprobadas') : t('Choose a template…', 'Elige una plantilla…') }}</option>
         <option v-for="tpl in b.templates.value" :key="key(tpl.name, tpl.language)" :value="key(tpl.name, tpl.language)">{{ tpl.name }} · {{ tpl.language }} · {{ tpl.category === 'MARKETING' ? t('Marketing', 'Marketing') : tpl.category === 'UTILITY' ? t('Utility', 'Servicio') : tpl.category }}</option>
-      </select>
+      </UiSelect>
     </label>
     <p v-if="currentInReview" :class="WARN" data-test="template-in-review">
       {{ t(`"${currentInReview.name}" is not approved at Meta right now (${reviewWord(currentInReview.status)}). Until it is, this step may not send.`, `«${currentInReview.name}» no está aprobada en Meta ahora mismo (${reviewWord(currentInReview.status)}). Hasta que lo esté, puede que este paso no se envíe.`) }}
@@ -383,11 +383,11 @@ function templateEdited(result: EditedTemplateResult) {
     <div v-if="headerFormat === 'LOCATION'" class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle p-3" data-test="header-location">
       <span class="text-[12px] font-normal text-ink-700">{{ t('Location shown at the top of the message', 'Ubicación al principio del mensaje') }}</span>
       <div class="grid grid-cols-2 gap-2">
-        <input :class="FIELD" inputmode="decimal" :value="header.latitude ?? ''" :placeholder="t('Latitude', 'Latitud')" @input="setLocation({ latitude: ($event.target as HTMLInputElement).value })" />
-        <input :class="FIELD" inputmode="decimal" :value="header.longitude ?? ''" :placeholder="t('Longitude', 'Longitud')" @input="setLocation({ longitude: ($event.target as HTMLInputElement).value })" />
+        <AutomationsDraftInput class="w-full min-w-0" inputmode="decimal" :model-value="header.latitude ?? ''" :placeholder="t('Latitude', 'Latitud')" @update:model-value="setLocation({ latitude: $event })" />
+        <AutomationsDraftInput class="w-full min-w-0" inputmode="decimal" :model-value="header.longitude ?? ''" :placeholder="t('Longitude', 'Longitud')" @update:model-value="setLocation({ longitude: $event })" />
       </div>
-      <input :class="FIELD" :value="header.name ?? ''" :placeholder="t('Place name', 'Nombre del sitio')" @input="setLocation({ name: ($event.target as HTMLInputElement).value })" />
-      <input :class="FIELD" :value="header.address ?? ''" :placeholder="t('Street address', 'Dirección')" @input="setLocation({ address: ($event.target as HTMLInputElement).value })" />
+      <UiInput class="w-full min-w-0" :model-value="header.name ?? ''" :placeholder="t('Place name', 'Nombre del sitio')" @update:model-value="setLocation({ name: String($event) })" />
+      <UiInput class="w-full min-w-0" :model-value="header.address ?? ''" :placeholder="t('Street address', 'Dirección')" @update:model-value="setLocation({ address: String($event) })" />
       <span v-if="keptLocation" :class="HINT" data-test="header-location-kept">{{ t(`Left empty, it sends the template's own place: ${keptLocation.name || keptLocation.address}.`, `Si lo dejas vacío, envía el sitio de la plantilla: ${keptLocation.name || keptLocation.address}.`) }}</span>
     </div>
     <div v-else-if="headerFormat" class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle p-3" data-test="header-media">
@@ -403,25 +403,25 @@ function templateEdited(result: EditedTemplateResult) {
       <span :class="SECTION">{{ t('Variables', 'Variables') }}</span>
       <div v-for="(v, i) in variableRows" :key="i" class="flex items-center gap-2" :data-test="`variable-${i + 1}`">
         <span class="w-10 shrink-0 tabular-nums text-[12px] text-ink-muted" v-text="slotLabel(i)" />
-        <select :class="FIELD" :value="v.source" :aria-label="t(`Variable ${i + 1}`, `Variable ${i + 1}`)" @change="setVariable(i, { source: ($event.target as HTMLSelectElement).value })">
+        <UiSelect class="w-full min-w-0" :model-value="v.source" :aria-label="t(`Variable ${i + 1}`, `Variable ${i + 1}`)" @update:model-value="setVariable(i, { source: String($event) })">
           <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
           <option v-for="s in VARIABLE_SOURCES" :key="s.value" :value="s.value">{{ say(t, s.label) }}</option>
           <optgroup v-if="answerSources.length" :label="t('Form answers', 'Respuestas del formulario')">
             <option v-for="s in answerSources" :key="s.value" :value="s.value">{{ s.label }}</option>
           </optgroup>
-        </select>
-        <input v-if="v.source === 'text'" :class="FIELD" :value="v.text ?? ''" :placeholder="t('Fixed value', 'Valor fijo')" @input="setVariable(i, { text: ($event.target as HTMLInputElement).value })" />
+        </UiSelect>
+        <UiInput v-if="v.source === 'text'" class="w-full min-w-0" :model-value="v.text ?? ''" :placeholder="t('Fixed value', 'Valor fijo')" @update:model-value="setVariable(i, { text: String($event) })" />
         <!-- A lead who skipped the question still gets the message: an empty
         variable makes Meta refuse the whole thing. -->
-        <input
+        <UiInput
           v-if="v.source?.startsWith(ANSWER_PREFIX)"
-          :class="FIELD"
-          :value="v.fallback ?? ''"
+          class="w-full min-w-0"
+          :model-value="v.fallback ?? ''"
           :placeholder="t(`If unanswered: ${DEFAULT_ANSWER_FALLBACK}`, `Si no respondió: ${DEFAULT_ANSWER_FALLBACK}`)"
           :aria-label="t(`Variable ${i + 1} if they did not answer`, `Variable ${i + 1} si no respondió`)"
           :title="t('Sent when the lead left this question blank', 'Se envía si el lead dejó esta pregunta en blanco')"
           data-test="answer-fallback"
-          @input="setVariable(i, { fallback: ($event.target as HTMLInputElement).value })"
+          @update:model-value="setVariable(i, { fallback: String($event) })"
         />
         <UiIconBtn v-if="!current" icon="close" size="md" tone="danger" :label="t('Remove variable', 'Quitar variable')" @click="removeVariable(i)" />
       </div>
@@ -447,22 +447,22 @@ function templateEdited(result: EditedTemplateResult) {
       <div v-for="i in slotCount" :key="i" class="flex flex-col gap-1.5" :data-test="`button-slot-${i - 1}`">
         <label v-if="!bodyDocSlot" :class="LABEL">
           {{ t(`Button "${dynamicButtons[i - 1]?.text || i}"`, `Botón «${dynamicButtons[i - 1]?.text || i}»`) }}
-          <select :class="FIELD" :value="slotSource(i - 1)" @change="setSlot(i - 1, ($event.target as HTMLSelectElement).value)">
+          <UiSelect class="w-full min-w-0" :model-value="slotSource(i - 1)" @update:model-value="setSlot(i - 1, String($event))">
             <option v-for="s in BUTTON_PARAM_SOURCES" :key="s.value" :value="s.value">{{ say(t, s.label) }}</option>
-          </select>
+          </UiSelect>
         </label>
-        <select
+        <UiSelect
           v-if="bodyDocSlot || slotSource(i - 1) === 'doc'"
-          :class="FIELD"
-          :value="docIds[i - 1] ?? ''"
+          class="w-full min-w-0"
+          :model-value="docIds[i - 1] ?? ''"
           :aria-label="t('Document', 'Documento')"
           data-test="doc-select"
-          @change="setSlotDoc(i - 1, ($event.target as HTMLSelectElement).value)"
+          @update:model-value="setSlotDoc(i - 1, String($event))"
         >
           <option value="">{{ t('No document', 'Sin documento') }}</option>
           <option v-for="d in b.docTemplates.value" :key="d.id" :value="d.id">{{ d.title }}</option>
-        </select>
-        <input v-if="!bodyDocSlot && slotSource(i - 1) === 'text'" :class="FIELD" :value="params[i - 1]?.text ?? ''" :placeholder="t('What goes at the end of the link', 'Lo que va al final del enlace')" @input="setSlotText(i - 1, ($event.target as HTMLInputElement).value)" />
+        </UiSelect>
+        <UiInput v-if="!bodyDocSlot && slotSource(i - 1) === 'text'" class="w-full min-w-0" :model-value="params[i - 1]?.text ?? ''" :placeholder="t('What goes at the end of the link', 'Lo que va al final del enlace')" @update:model-value="setSlotText(i - 1, String($event))" />
         <span v-if="!bodyDocSlot && slotSource(i - 1) === '' && keptSuffix(i - 1)" :class="HINT" :data-test="`button-slot-${i - 1}-kept`">{{ t(`By default it ends in ${keptSuffix(i - 1)}, as the template was made.`, `Por defecto termina en ${keptSuffix(i - 1)}, como se hizo la plantilla.`) }}</span>
       </div>
       <p v-if="bodyDocSlot" :class="HINT">{{ t('Sent as the last variable, after the ones above.', 'Se envía como la última variable, después de las de arriba.') }}</p>
@@ -479,13 +479,13 @@ function templateEdited(result: EditedTemplateResult) {
       <template v-if="sessionOn">
         <label :class="LABEL">
           {{ t('Message', 'Mensaje') }}
-          <textarea
-            :class="[FIELD, 'min-h-[96px]']"
-            :value="session.text ?? ''"
+          <UiTextarea
+            class="w-full min-w-0 min-h-[96px]"
+            :model-value="session.text ?? ''"
             :placeholder="t('Hi {{first_name}}! …', '¡Hola {{first_name}}! …')"
             maxlength="4096"
             data-test="whatsapp-session-text"
-            @input="patchSession({ text: ($event.target as HTMLTextAreaElement).value })"
+            @update:model-value="patchSession({ text: $event ?? '' })"
           />
         </label>
         <div class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle p-3" data-test="whatsapp-session-audio">
@@ -504,10 +504,10 @@ function templateEdited(result: EditedTemplateResult) {
     <div class="flex flex-col gap-2.5 border-t border-line-divider pt-4" data-test="whatsapp-fallback">
       <label :class="LABEL">
         {{ t('If it cannot go by WhatsApp', 'Si no se puede por WhatsApp') }}
-        <select :class="FIELD" :value="fallbackOn ? 'email' : ''" data-test="whatsapp-fallback-select" @change="setFallback(($event.target as HTMLSelectElement).value)">
+        <UiSelect class="w-full min-w-0" :model-value="fallbackOn ? 'email' : ''" data-test="whatsapp-fallback-select" @update:model-value="setFallback(String($event))">
           <option value="email">{{ t('Send it by email', 'Enviarlo por email') }}</option>
           <option value="">{{ t('Send nothing', 'No enviar nada') }}</option>
-        </select>
+        </UiSelect>
       </label>
       <p :class="HINT">
         {{ b.draft.value.rule.is_marketing

@@ -13,8 +13,6 @@ const router = useRouter()
 
 const name = ref('')
 const start = ref<'event' | 'segment'>('event')
-const input = ref<HTMLInputElement | null>(null)
-onMounted(() => input.value?.focus())
 
 function create() {
   const clean = name.value.trim()
@@ -41,15 +39,14 @@ const OPTIONS = computed(() => [
     <form id="new-automation-form" class="flex flex-col gap-6" @submit.prevent="create">
       <label class="flex flex-col gap-1.5">
         <span class="text-[13px] text-ink-muted">{{ t('Name', 'Nombre') }}</span>
-        <input
-          ref="input"
+        <UiInput
           v-model="name"
           type="text"
           maxlength="120"
           :placeholder="t('Follow-up after the first visit', 'Seguimiento tras la primera visita')"
-          class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 placeholder:text-ink-muted2 focus:border-ink-900 focus:outline-none"
+          data-autofocus
           data-test="new-name"
-        >
+        />
       </label>
       <fieldset class="flex flex-col">
         <legend class="mb-1 text-[13px] text-ink-muted">{{ t('When does it start?', '¿Cuándo empieza?') }}</legend>

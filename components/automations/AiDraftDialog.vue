@@ -91,14 +91,13 @@ async function draft() {
       </p>
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('What should it do?', '¿Qué debe hacer?') }}
-        <textarea
+        <UiTextarea
           v-model="description"
           rows="5"
           :maxlength="AI_AUTOMATION_MAX_DESCRIPTION"
           :disabled="busy"
           data-test="automation-ai-description"
           :placeholder="t('E.g. two days after a visit, ask happy patients for a Google review…', 'P. ej. dos días después de una visita, pedir una reseña en Google…')"
-          class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] font-normal leading-snug text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
         />
       </label>
       <div class="flex flex-wrap gap-2">

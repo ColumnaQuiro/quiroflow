@@ -59,8 +59,21 @@ export async function sendWhatsAppReaction(account: WhatsAppAccount, to: string,
   return metaSend(account, { recipient_type: 'individual', to, type: 'reaction', reaction: { message_id: messageId, emoji } })
 }
 
-export async function sendWhatsAppText(account: WhatsAppAccount, to: string, body: string) {
-  return metaSend(account, { to, type: 'text', text: { body, preview_url: false } })
+/** Quotes a message (its wamid) above the one being sent, as "Reply" does on the phone. */
+const quoting = (replyTo?: string | null) => (replyTo ? { context: { message_id: replyTo } } : {})
+
+export async function sendWhatsAppText(account: WhatsAppAccount, to: string, body: string, replyTo?: string | null) {
+  return metaSend(account, { to, type: 'text', text: { body, preview_url: false }, ...quoting(replyTo) })
+}
+
+/**
+ * Shows "typing…" on their phone, for up to 25 seconds or until the reply
+ * arrives. WhatsApp ties it to the message being answered (its wamid) and
+ * marks that message as read at the same time: there is no way to ask for one
+ * without the other.
+ */
+export async function sendWhatsAppTyping(account: WhatsAppAccount, messageId: string) {
+  await metaSend(account, { status: 'read', message_id: messageId, typing_indicator: { type: 'text' } })
 }
 
 /**
@@ -110,12 +123,12 @@ export async function sendWhatsAppMedia(
   to: string,
   mediaType: MediaKind,
   mediaId: string,
-  opts?: { caption?: string; filename?: string },
+  opts?: { caption?: string; filename?: string; replyTo?: string | null },
 ) {
   const mediaObj: Record<string, unknown> = { id: mediaId }
   if (opts?.caption && (mediaType === 'image' || mediaType === 'video' || mediaType === 'document')) mediaObj.caption = opts.caption
   if (opts?.filename && mediaType === 'document') mediaObj.filename = opts.filename
-  return metaSend(account, { to, type: mediaType, [mediaType]: mediaObj })
+  return metaSend(account, { to, type: mediaType, [mediaType]: mediaObj, ...quoting(opts?.replyTo) })
 }
 
 /**

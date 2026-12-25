@@ -41,3 +41,15 @@ describe('inboxMediaSendRequest', () => {
     expect(sent(inboxMediaSendRequest(lead, media)).body).toMatchObject({ leadId: 'l1' })
   })
 })
+
+describe('quoting a message', () => {
+  it('goes with a WhatsApp reply, text or file', () => {
+    expect(sent(inboxTextSendRequest('whatsapp', patient, 'Hola', 'm1')).body).toEqual({ patientId: 'p1', text: 'Hola', replyToMessageId: 'm1' })
+    const media = { mediaBase64: 'AAAA', mediaMimeType: 'image/jpeg', mediaFilename: 'foto.jpg', mediaKind: 'image' as const, caption: 'Tu ejercicio' }
+    expect(sent(inboxMediaSendRequest(patient, media, 'm1')).body).toEqual({ patientId: 'p1', ...media, replyToMessageId: 'm1' })
+  })
+  it('is left out where the channel has no quotes', () => {
+    expect(sent(inboxTextSendRequest('in_app', patient, 'Hola', 'm1')).body).not.toHaveProperty('replyToMessageId')
+    expect(sent(inboxTextSendRequest('instagram', instagramSender, 'Hola', 'm1')).body).not.toHaveProperty('replyToMessageId')
+  })
+})

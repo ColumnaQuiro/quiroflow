@@ -500,6 +500,8 @@ export default defineEventHandler(async (event) => {
           // When they sent it, which is not when it reached us for the burst
           // WhatsApp delivers right after a number is connected (deliveredLate).
           sent_at: whatsappSentAt(msg.timestamp),
+          // The message they quoted, drawn above theirs in the Inbox.
+          reply_to_wamid: msg.context?.id ?? null,
         }
 
         if (mediaKind && media && account.whatsapp_access_token) {

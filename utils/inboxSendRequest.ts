@@ -27,6 +27,7 @@ export interface InboxMediaPayload {
   mediaMimeType: string
   mediaFilename: string
   mediaKind: 'image' | 'video' | 'audio' | 'document'
+  caption?: string
 }
 
 /** WhatsApp's recipient: the patient; else the lead, which the route turns into its number; else the bare number. */
@@ -38,8 +39,12 @@ function whatsappRecipient(target: InboxSendTarget) {
   }
 }
 
-/** A text reply. Throws when the conversation has nobody the channel can reach. */
-export function inboxTextSendRequest(channel: string, target: InboxSendTarget, text: string): InboxSendRequest {
+/**
+ * A text reply. Throws when the conversation has nobody the channel can reach.
+ * `replyToMessageId` quotes a message; only WhatsApp has it, so the other
+ * channels never carry it.
+ */
+export function inboxTextSendRequest(channel: string, target: InboxSendTarget, text: string, replyToMessageId?: string): InboxSendRequest {
   if (channel === 'in_app') {
     if (!target.patientId) throw new Error('In-app messages require a linked patient')
     return { url: '/api/patient-messages/send', body: { patientId: target.patientId, text } }
@@ -59,10 +64,10 @@ export function inboxTextSendRequest(channel: string, target: InboxSendTarget, t
     const url = channel === 'instagram' ? '/api/instagram/send' : channel === 'messenger' ? '/api/messenger/send' : '/api/webchat/send'
     return { url, body: { leadId: target.leadId ?? undefined, recipientId: target.leadId ? undefined : target.externalContactId, text } }
   }
-  return { url: '/api/whatsapp/inbox-send', body: { ...whatsappRecipient(target), text } }
+  return { url: '/api/whatsapp/inbox-send', body: { ...whatsappRecipient(target), text, replyToMessageId } }
 }
 
 /** A photo, video, voice note or document: WhatsApp only. */
-export function inboxMediaSendRequest(target: InboxSendTarget, media: InboxMediaPayload): InboxSendRequest {
-  return { url: '/api/whatsapp/inbox-send', body: { ...whatsappRecipient(target), ...media } }
+export function inboxMediaSendRequest(target: InboxSendTarget, media: InboxMediaPayload, replyToMessageId?: string): InboxSendRequest {
+  return { url: '/api/whatsapp/inbox-send', body: { ...whatsappRecipient(target), ...media, replyToMessageId } }
 }

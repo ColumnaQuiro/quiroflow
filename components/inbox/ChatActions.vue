@@ -13,7 +13,7 @@ import { formatMoney } from '../../utils/money'
 // the links stay, and the caller adds the rest below them (default slot:
 // assign, snooze, mark unread, archive). An item that needs a second step
 // calls go('name') and fills the `view` slot, which gets a Back of its own.
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   accountId: string
   patientId: string | null
   /** Where the clinic's booking page lives (the web's origin; the app's deployed one). */
@@ -29,17 +29,20 @@ const props = defineProps<{
   dots?: boolean
   /** The trigger's data-cy; the menu's is this plus -menu. */
   cy?: string
-}>()
+  /** Off in the staff app, where the links are in the + panel beside the box. */
+  links?: boolean
+}>(), { size: 'sm', cy: undefined, links: true })
 const emit = defineEmits<{ insert: [text: string]; book: []; 'open-record': [] }>()
 
 const t = useT()
-const supabase = useSupabaseClient()
 const open = ref(false)
 const root = ref<HTMLElement>()
-const slug = ref<string | null>(null)
-const invoices = ref<{ id: string; invoice_number: string; total_cents: number }[] | null>(null)
-const paying = ref<string | null>(null)
-const error = ref('')
+const { slug, bookingUrl, bookingText, loadSlug, invoices, loadInvoices, paying, payText, error } = useInboxLinks({
+  accountId: () => props.accountId,
+  patientId: () => props.patientId,
+  baseUrl: () => props.baseUrl,
+  payLink: (id) => props.payLink(id),
+})
 const view = ref<string>('menu')
 function close() {
   open.value = false
@@ -54,43 +57,24 @@ watch(open, async (o) => {
     error.value = ''
     return
   }
-  if (slug.value === null) {
-    const { data } = await supabase.from('accounts').select('slug').eq('id', props.accountId).maybeSingle()
-    slug.value = (data as { slug: string | null } | null)?.slug ?? ''
-  }
+  if (props.links) await loadSlug()
 })
-const bookingUrl = computed(() => (slug.value ? `${props.baseUrl.replace(/\/$/, '')}/book/${slug.value}` : null))
 
 function sendBookingLink() {
-  if (!bookingUrl.value) return
-  emit('insert', t(`You can book your visit here: ${bookingUrl.value}`, `Puedes reservar tu cita aquí: ${bookingUrl.value}`))
+  const text = bookingText()
+  if (!text) return
+  emit('insert', text)
   open.value = false
 }
-
-async function showInvoices() {
+function showInvoices() {
   view.value = 'pay'
-  error.value = ''
-  invoices.value = null
-  const { data } = await supabase.from('invoices').select('id, invoice_number, total_cents').eq('patient_id', props.patientId!).eq('status', 'unpaid').eq('is_refund', false).order('created_at', { ascending: false }).limit(10)
-  invoices.value = (data as { id: string; invoice_number: string; total_cents: number }[] | null) ?? []
+  void loadInvoices()
 }
-async function payLinkFor(inv: { id: string; invoice_number: string }) {
-  paying.value = inv.id
-  error.value = ''
-  try {
-    const { url, remainingCents } = await props.payLink(inv.id)
-    emit('insert', t(`You can pay invoice ${inv.invoice_number} (${formatMoney(remainingCents)}) here: ${url}`, `Puedes pagar la factura ${inv.invoice_number} (${formatMoney(remainingCents)}) aquí: ${url}`))
-    open.value = false
-  } catch (e) {
-    const msg = (e as { data?: { statusMessage?: string }; statusMessage?: string })?.data?.statusMessage ?? (e as { statusMessage?: string })?.statusMessage ?? ''
-    error.value = /not configured/i.test(msg)
-      ? t('Online payment is not set up for this clinic.', 'El pago online no está configurado en esta clínica.')
-      : /settled/i.test(msg)
-        ? t('That invoice is already paid.', 'Esa factura ya está pagada.')
-        : t("Couldn't create the link. Try again.", 'No se ha podido crear el enlace. Inténtalo de nuevo.')
-  } finally {
-    paying.value = null
-  }
+async function payLinkFor(inv: { id: string; invoice_number: string; total_cents: number }) {
+  const text = await payText(inv)
+  if (!text) return
+  emit('insert', text)
+  open.value = false
 }
 
 function onDocClick(e: MouseEvent) {
@@ -125,14 +109,14 @@ const btn = computed(() => (props.size === 'lg' ? 'h-11 w-11' : props.size === '
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5" /></svg>
           {{ t('Book a visit', 'Reservar cita') }}
         </button>
-        <button type="button" role="menuitem" :class="item" :disabled="!bookingUrl" data-cy="thread-action-booking-link" @click="sendBookingLink">
+        <button v-if="links" type="button" role="menuitem" :class="item" :disabled="!bookingUrl" data-cy="thread-action-booking-link" @click="sendBookingLink">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" /></svg>
           <span class="min-w-0 flex-1">
             {{ t('Put the booking link in the reply', 'Poner el enlace de reserva en la respuesta') }}
             <span v-if="slug === ''" class="block text-[11.5px] text-ink-faint">{{ t('Online booking has no address yet (Settings).', 'La reserva online aún no tiene dirección (Ajustes).') }}</span>
           </span>
         </button>
-        <button v-if="patientId && canPay" type="button" role="menuitem" :class="item" data-cy="thread-action-pay-link" @click="showInvoices">
+        <button v-if="links && patientId && canPay" type="button" role="menuitem" :class="item" data-cy="thread-action-pay-link" @click="showInvoices">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M2.5 10h19M6.5 15h3" /></svg>
           {{ t('Put a payment link in the reply', 'Poner un enlace de pago en la respuesta') }}
         </button>
@@ -140,8 +124,8 @@ const btn = computed(() => (props.size === 'lg' ? 'h-11 w-11' : props.size === '
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.5 3.1-5.5 7-5.5s7 2 7 5.5" /></svg>
           {{ t('Open their record', 'Abrir su ficha') }}
         </button>
-        <p class="px-2.5 pb-1 pt-1.5 text-[11.5px] leading-snug text-ink-faint">{{ t('Links go in the reply box; nothing is sent until you press Send.', 'Los enlaces van al cuadro de respuesta; no se envía nada hasta que pulses Enviar.') }}</p>
-        <div v-if="$slots.default" class="mt-1 border-t border-line-divider pt-1">
+        <p v-if="links" class="px-2.5 pb-1 pt-1.5 text-[11.5px] leading-snug text-ink-faint">{{ t('Links go in the reply box; nothing is sent until you press Send.', 'Los enlaces van al cuadro de respuesta; no se envía nada hasta que pulses Enviar.') }}</p>
+        <div v-if="$slots.default" :class="links && 'mt-1 border-t border-line-divider pt-1'">
           <slot :close="close" :go="go" />
         </div>
       </template>

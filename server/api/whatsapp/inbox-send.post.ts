@@ -17,6 +17,8 @@ export default defineEventHandler(async (event) => {
     mediaFilename?: string
     mediaKind?: MediaKind
     caption?: string
+    /** The message being answered: quoted above the reply. */
+    replyToMessageId?: string
   }>(event)
 
   if (!body?.patientId && !body?.phoneNumber && !body?.leadId) {
@@ -38,6 +40,7 @@ export default defineEventHandler(async (event) => {
     mediaFilename: body.mediaFilename,
     mediaKind: body.mediaKind,
     caption: body.caption,
+    replyToMessageId: body.replyToMessageId,
   })
 
   return { success: true }

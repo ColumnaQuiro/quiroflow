@@ -54,7 +54,7 @@ function tryAgain() {
         <img src="/logo/quiroflow-mark.svg" alt="" class="h-[26px] w-[26px]" />
         <span class="text-[16px] font-semibold tracking-tightTitle text-ink-900">QuiroFlow</span>
       </div>
-      <p class="tabular-nums text-[12px] font-medium uppercase tracking-[.08em] text-ink-muted">Error {{ error.statusCode }}</p>
+      <p class="tabular-nums text-[12px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Error', 'Error') }} {{ error.statusCode }}</p>
       <h1 class="mt-2 text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900">{{ title }}</h1>
       <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted">{{ body }}</p>
       <div class="mt-6 flex flex-wrap items-center gap-2">

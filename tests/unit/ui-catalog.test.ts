@@ -51,6 +51,51 @@ describe('Interface catalog lookup', () => {
     expect(tr('Bad thing')).to.eq('Bad thing')
   })
 
+  // The error page once read "... tell us ab Help." in German: nobody had
+  // translated its sentence, and '{0} from {1}' matched the middle of it.
+  describe('a sentence nobody translated', () => {
+    const loose = compileCatalog({
+      s: {},
+      p: {
+        '{0} from {1}': '{0} ab {1}',
+        '{0} and {1}': '{0} und {1}',
+        '{0} day{1}': '{0} Tag{1|=|s=e}',
+        'Add {0}': '{0} hinzufügen',
+        'with {0}': 'mit {0}',
+        'Not saved: {0}': 'Nicht gespeichert: {0}',
+        'only if «{0}»': 'nur wenn «{0}»',
+        '{0} h after {1}': '{0} h nach {1|the visit=der Behandlung}',
+        'Could not read {0} from the file': '{0} konnte nicht aus der Datei gelesen werden',
+      },
+    })
+    const de = (en: string) => translateWithCatalog(loose, en)
+
+    it('stays whole in English instead of matching a short pattern', () => {
+      for (const en of [
+        'This page could not load. Try again; if it keeps happening, tell us from Help.',
+        'Files come from PracticeHub. Nothing is sent from Settings.',
+        'Your clinic and its team',
+        'Everything that happened in the last 30 days',
+        'Add the legal name',
+      ]) expect(de(en)).to.eq(en)
+    })
+
+    it('still matches what a short pattern is meant for', () => {
+      expect(de('Sra. López from 9:00')).to.eq('Sra. López ab 9:00')
+      expect(de('Dr. García and Ana')).to.eq('Dr. García und Ana')
+      expect(de('3 days')).to.eq('3 Tage')
+      expect(de('Add Clínica do Porto')).to.eq('Clínica do Porto hinzufügen')
+      expect(de('with Ana and Luis')).to.eq('mit Ana and Luis')
+    })
+
+    it('leaves alone a value that is announced, listed or in a longer pattern', () => {
+      expect(de('Not saved: the connection was lost. Try again.')).to.eq('Nicht gespeichert: the connection was lost. Try again.')
+      expect(de('only if «Is this your first visit?»')).to.eq('nur wenn «Is this your first visit?»')
+      expect(de('24 h after the visit')).to.eq('24 h nach der Behandlung')
+      expect(de('Could not read notes from Ana from the file')).to.eq('notes from Ana konnte nicht aus der Datei gelesen werden')
+    })
+  })
+
   it('shows anything it does not know in English', () => {
     expect(tr('Something new')).to.eq('Something new')
   })

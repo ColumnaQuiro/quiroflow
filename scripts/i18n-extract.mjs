@@ -40,10 +40,15 @@ import { parse as parseSfc } from '@vue/compiler-sfc'
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 export const LANGS = ['pt', 'de']
 const DIRS = [
-  'components', 'pages', 'layouts', 'composables', 'utils', 'middleware', 'plugins', 'stores', 'app.vue',
+  'components', 'pages', 'layouts', 'composables', 'utils', 'middleware', 'plugins', 'stores', 'app.vue', 'error.vue',
   'mobile/components', 'mobile/pages', 'mobile/layouts', 'mobile/composables', 'mobile/plugins',
   'mobile/middleware', 'mobile/utils', 'mobile/app.vue',
 ]
+// Read for their t() calls only. The import jobs write what went wrong in the
+// language of whoever started them, through the same catalog (importJobT).
+// The [en, es] pairs and { en, es } objects on the server are emails and
+// messages a clinic sends, which are not translated by catalog.
+const CALLS_ONLY_DIRS = ['server']
 
 // Not translated by catalog, on purpose:
 //  - the legal pages, which read English or Spanish (a machine-translated
@@ -104,16 +109,16 @@ function looksLikePair(en, es) {
   return true
 }
 
-function collectFromCode(code, file, found, offsetLine = 0) {
+function collectFromCode(code, file, found, offsetLine = 0, callsOnly = false) {
   const src = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   const lineOf = (node) => src.getLineAndCharacterOfPosition(node.getStart(src)).line + 1 + offsetLine
   const visit = (node) => {
-    if (ts.isArrayLiteralExpression(node) && node.elements.length === 2) {
+    if (!callsOnly && ts.isArrayLiteralExpression(node) && node.elements.length === 2) {
       const en = argText(node.elements[0], src)
       const es = argText(node.elements[1], src)
       if (en && es && looksLikePair(en, es)) found.push({ en, es, file: `${file}:${lineOf(node)}` })
     }
-    if (ts.isObjectLiteralExpression(node)) {
+    if (!callsOnly && ts.isObjectLiteralExpression(node)) {
       const prop = (name) => node.properties.find((p) => ts.isPropertyAssignment(p) && p.name.getText(src) === name)
       const enProp = prop('en')
       const esProp = prop('es')
@@ -194,6 +199,9 @@ export function extract() {
     } else {
       collectFromCode(code, file, found)
     }
+  }
+  for (const file of CALLS_ONLY_DIRS.flatMap((d) => walk(d, []))) {
+    collectFromCode(fs.readFileSync(path.join(ROOT, file), 'utf8'), file, found, 0, true)
   }
 
   const strings = new Map() // key -> { es, files: Set, exprs }

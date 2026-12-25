@@ -26,7 +26,7 @@ window.__cy = (() => {
   const matches = (el, t) => {
     if (isButtonInput(el)) return t.test(el.value)
     const content = el.textContent || ''
-    return t.pre(content) && t.test(el.innerText || content)
+    return t.pre(content) && (t.test(el.innerText || content) || t.test(content))
   }
   // The first element in document order whose text matches, then the deepest
   // one inside it that still does.
@@ -67,10 +67,12 @@ window.__cy = (() => {
     return null
   }
 
-  const visible = (el) => {
+  // `reachable`: only scrolled away in a box that scrolls counts as visible.
+  // Cypress puts what it clicks at the top, so specs see things a real click leaves lower down.
+  const visible = (el, reachable) => {
     if (!el || !el.isConnected) return false
     if (el === document.body || el === document.documentElement) return true
-    if (el.tagName === 'OPTION' || el.tagName === 'OPTGROUP') { const s = el.closest('select'); return !!s && visible(s) }
+    if (el.tagName === 'OPTION' || el.tagName === 'OPTGROUP') { const s = el.closest('select'); return !!s && visible(s, reachable) }
     const style = getComputedStyle(el)
     if (style.visibility === 'hidden' || style.visibility === 'collapse' || style.display === 'none') return false
     for (let up = el; up; up = up.parentElement) if (getComputedStyle(up).opacity === '0') return false
@@ -78,7 +80,7 @@ window.__cy = (() => {
     const box = el.getBoundingClientRect()
     if ((box.width <= 0 || box.height <= 0) && style.display !== 'contents') {
       // A box of no size still shows children that overflow it.
-      if (style.overflow === 'hidden' || ![...el.children].some(visible)) {
+      if (style.overflow === 'hidden' || ![...el.children].some((x) => visible(x, reachable))) {
         const range = document.createRange()
         range.selectNodeContents(el)
         const inner = range.getBoundingClientRect()
@@ -96,14 +98,13 @@ window.__cy = (() => {
       const b = up.getBoundingClientRect()
       if (b.width <= 0 || b.height <= 0) return false
       if (box.width > 0 && box.height > 0 && (box.left >= b.right || box.right <= b.left || box.top >= b.bottom || box.bottom <= b.top)) {
-        // Only scrolled away in a box that scrolls: still reachable.
-        if (/auto|scroll/.test(s.overflow + s.overflowX + s.overflowY)) return false
+        if (reachable === true && /auto|scroll/.test(s.overflow + s.overflowX + s.overflowY)) { position = 'fixed'; continue }
         return false
       }
     }
     return true
   }
-  $.expr.pseudos.visible = visible
+  $.expr.pseudos.visible = (el) => visible(el)
   $.expr.pseudos.hidden = (el) => !visible(el)
   $.expr.pseudos.contains = $.expr.createPseudo((text) => { const t = tester(text); return (el) => matches(el, t) })
 
@@ -136,8 +137,8 @@ window.__cy = (() => {
     if (count[name]) return { pass: count[name](els.length, Number(a[0])), got: els.length + ' elements' }
     switch (name) {
       case 'exist': return { pass: els.length > 0 && els.every((el) => el.isConnected !== false), got: els.length + ' elements' }
-      case 'be.visible': return { pass: els.every(visible), all: els.every((el) => !visible(el)), got: 'visible: ' + els.map(visible) }
-      case 'be.hidden': return { pass: els.every((el) => !visible(el)), got: 'visible: ' + els.map(visible) }
+      case 'be.visible': return { pass: els.every((el) => visible(el, true)), all: els.every((el) => !visible(el)), got: 'visible: ' + els.map((el) => visible(el, true)) }
+      case 'be.hidden': return { pass: els.every((el) => !visible(el)), got: 'visible: ' + els.map((el) => visible(el)) }
       case 'contain': case 'include': {
         const w = String(a[0]), t = tester(a[0])
         return { pass: els.some((el) => (el.textContent || '').includes(w) || norm(el.textContent || '').includes(norm(w)) || matches(el, t)), got: text().slice(0, 300) }
@@ -192,7 +193,7 @@ window.__cy = (() => {
         if (!cur.length) return { error: 'Expected to find element: ' + label(items.slice(0, i)) + ', but never found it.' }
         const $c = $(cur)
         let value = it.op === 'invoke' ? $c[it.args[0]](...it.args.slice(1)) : String(it.args[0]).split('.').reduce((v, k) => (v == null ? v : v[k]), $c)
-        if (value instanceof Element) { cur = [value]; continue }
+        if (value && value.nodeType === 1) { cur = [value]; continue }
         if (value && value.jquery) { cur = value.toArray(); continue }
         if (value === undefined) return { error: `.${it.op}('${it.args[0]}') is undefined on ${describe(cur)}` }
         return { value, next: i + 1 }
@@ -236,9 +237,10 @@ window.__cy = (() => {
     return [x, y]
   }
   const trigger = (el, type, where, options) => {
-    const view = el.ownerDocument.defaultView
-    const b = el.getBoundingClientRect()
-    const [x, y] = at(el, where)
+    const page = el === window || el === document
+    const view = page ? window : el.ownerDocument.defaultView
+    const b = page ? { left: 0, top: 0 } : el.getBoundingClientRect()
+    const [x, y] = page ? [0, 0] : at(el, where)
     const init = { bubbles: true, cancelable: true, composed: true, view, clientX: b.left + x, clientY: b.top + y, ...options }
     const Type = /^pointer/.test(type) ? view.PointerEvent : /^(mouse|click|dblclick|contextmenu)/.test(type) ? view.MouseEvent : /^drag|^drop/.test(type) ? view.DragEvent : /^key/.test(type) ? view.KeyboardEvent : /^wheel/.test(type) ? view.WheelEvent : /^(focus|blur)/.test(type) ? view.FocusEvent : view.Event
     if (Type === view.DragEvent && !init.dataTransfer) init.dataTransfer = window.__cyDrag = type === 'dragstart' ? new DataTransfer() : window.__cyDrag || new DataTransfer()

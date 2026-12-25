@@ -48,6 +48,8 @@ export class Remote {
   private functions = new Map<number, AnyFn>()
   private functionSeq = 0
   private debugging = false
+  /** Where an error thrown by onBeforeLoad goes. */
+  onError: (error: Error) => void = () => {}
   private closed = false
   private stopped = false
   private epoch = 0
@@ -153,7 +155,9 @@ export class Remote {
   onDocumentStart(fn: (win: any) => void) {
     this.enableCalls()
     const id = ++this.functionSeq
-    this.functions.set(id, () => { fn(this.evaluate('window')) })
+    this.functions.set(id, () => {
+      try { fn(this.evaluate('window')) } catch (error) { this.onError(error as Error) }
+    })
     this.send('Page.enable', {})
     const { identifier } = this.send('Page.addScriptToEvaluateOnNewDocument', {
       source: `if (window.top === window && location.href !== 'about:blank') { const c = window.__cyCall = { id: ${id}, args: [], ret: undefined, err: undefined }; debugger; if (c.err) throw new Error('onBeforeLoad: ' + c.err) }`,
@@ -188,6 +192,14 @@ export class Remote {
     if (v instanceof RegExp) return this.call('function (s, f) { return new RegExp(s, f) }', win, [v.source, v.flags])
     if (v instanceof Date) return this.call('function (t) { return new Date(t) }', win, [v.getTime()])
     if (v instanceof Event) return this.call('function (t, i) { return new Event(t, i) }', win, [v.type, { bubbles: v.bubbles, cancelable: v.cancelable }])
+    if (v instanceof FormData) {
+      const form = this.call('function () { return new FormData() }', win, [])
+      for (const [name, item] of v.entries()) {
+        if (typeof item !== 'string') throw new Error('a file in a FormData cannot be handed to the page')
+        form.append(name, item)
+      }
+      return form
+    }
     if (v instanceof Promise) throw new Error('a promise cannot be handed to the page')
     if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) {
       const bytes = ArrayBuffer.isView(v) ? Buffer.from(v.buffer, v.byteOffset, v.byteLength) : Buffer.from(v)
@@ -253,7 +265,15 @@ export class Remote {
         if (key === Symbol.iterator) return () => iterate()[Symbol.iterator]()
         if (key === Symbol.toPrimitive) return () => this.call('function () { return String(this) }', me, [])
         if (key === inspect.custom) return () => `[page ${ref.className ?? 'object'}]`
-        if (typeof key === 'symbol' || key === 'then') return undefined
+        if (typeof key === 'symbol') return undefined
+        // A query of the Supabase client is awaited like a promise.
+        if (key === 'then') {
+          if (callable || ref.subtype || /^(Window|global)$/.test(ref.className ?? '')) return undefined
+          try {
+            if (this.call('function () { return typeof this.then }', me, []) !== 'function') return undefined
+          } catch { return undefined }
+          return (...on: any[]) => Promise.resolve(this.call('function () { return new Promise((yes, no) => this.then(yes, no)) }', me, [])).then(...on)
+        }
         if (key === 'toJSON') return () => JSON.parse(this.call('function () { return JSON.stringify(this) ?? "null" }', me, []))
         // Array methods with a function of ours run here, over the items.
         if (['map', 'filter', 'some', 'every', 'find', 'findIndex', 'forEach', 'reduce', 'flatMap', 'sort'].includes(key) && ref.subtype === 'array') return (...args: any[]) => (iterate() as any)[key](...args)
@@ -285,6 +305,10 @@ export class Remote {
       deleteProperty: (_t, key) => { this.call('function (k) { delete this[k] }', me, [key as string]); return true },
       apply: (_t, _self, args) => this.call('function (self, ...args) { return this.apply(self, args) }', me, [self, ...args]),
       construct: (_t, args) => this.call('function (...args) { return new this(...args) }', me, args),
+      ...(callable ? {} : {
+        ownKeys: () => JSON.parse(this.call('function () { return JSON.stringify(Object.keys(this)) }', me, [])),
+        getOwnPropertyDescriptor: (_t: unknown, key: string | symbol) => (typeof key === 'string' && this.call('function (k) { return Object.prototype.hasOwnProperty.call(this, k) }', me, [key]) ? { value: read(key), enumerable: true, configurable: true, writable: true } : undefined),
+      }),
       getPrototypeOf: () => (ref.subtype === 'array' ? Array.prototype : Object.prototype),
     })
     return me

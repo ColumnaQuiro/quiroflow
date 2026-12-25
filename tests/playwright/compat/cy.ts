@@ -63,11 +63,16 @@ class Run {
   cdp?: CDPSession
   /** Something was clicked or typed since the last time we waited for its saves. */
   acted = false
+  /** The same, since a callback last read the page. */
+  touched = false
   saving = new Set<Request>()
   constructor(public page: Page, public context: BrowserContext, public debugPort: number) {}
 
   async openRemote() {
-    this.remote ??= await Remote.open(this.page, this.debugPort)
+    if (!this.remote) {
+      this.remote = await Remote.open(this.page, this.debugPort)
+      this.remote.onError = (error) => this.errors.push(`onBeforeLoad: ${error.stack}`)
+    }
     return this.remote
   }
 
@@ -93,6 +98,7 @@ export async function startTest(page: Page, context: BrowserContext, debugPort: 
   context.on('request', (q) => { if (/^(POST|PATCH|PUT|DELETE)$/.test(q.method())) r.saving.add(q) })
   context.on('requestfinished', done)
   context.on('requestfailed', done)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   // Cypress answers yes to every confirm().
   page.on('dialog', (dialog) => void dialog.accept().catch(() => {}))
   page.on('download', (download) => {
@@ -145,6 +151,17 @@ async function saved() {
     await sleep(20)
     quiet = r.saving.size ? 0 : quiet + 1
   }
+}
+
+/**
+ * Between one action and the next: what the last one changed gets drawn, and
+ * a save it started gets a moment to land. Nobody's hands are faster.
+ */
+async function settleDown() {
+  const r = run()
+  if (!r.acted) return
+  await inPage(() => new Promise<void>((done) => { requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 100) }), null).catch(() => {})
+  for (const end = Date.now() + 500; r.saving.size && Date.now() < end;) await sleep(10)
 }
 
 const failOnPageError = () => {
@@ -233,7 +250,11 @@ async function once(base: Subject, ops: Op[], end: number): Promise<Subject> {
       // A step meant for elements, on a value: the same check, by chai.
       const { page: item } = op
       if (item.should) got = assertValue(got, item.should, (item.args ?? []).map((a: any) => (a?.__re ? new RegExp(a.__re[0], a.__re[1]) : a)))
-      else if (item.op === 'its') got = path(got, item.args![0] as string)
+      else if (item.op === 'its') {
+        // `.its('gone').should('be.undefined')`: the check decides.
+        const next = ops[i]
+        got = path(got, item.args![0] as string, !!next && ('page' in next ? !!next.page.should : !!next.keeps))
+      }
       else if (item.op === 'invoke') got = invoke(got, item.args!)
       else {
         const s = subjectOf(got)
@@ -259,10 +280,10 @@ async function once(base: Subject, ops: Op[], end: number): Promise<Subject> {
   return value(got)
 }
 
-function path(from: any, keys: string | number) {
+function path(from: any, keys: string | number, missing = false) {
   let v = from
   for (const key of String(keys).split('.')) v = v?.[key]
-  if (v === undefined) throw new Error(`cy.its(): '${keys}' does not exist on ${preview(from)}`)
+  if (v === undefined && !missing) throw new Error(`cy.its(): '${keys}' does not exist on ${preview(from)}`)
   return v
 }
 function invoke(from: any, [name, ...args]: unknown[]) {
@@ -300,6 +321,14 @@ chai.use((c, utils) => {
     if (onElements(utils.flag(this, 'object'))) check(this, 'be.empty', [])
     else original.call(this)
   })
+  // Each read of an element from the page is a new object here.
+  for (const name of ['equal', 'equals', 'eq']) {
+    A.overwriteMethod(name, (original: Callback) => function (this: any, ...args: unknown[]) {
+      const v = utils.flag(this, 'object')
+      if (isRemote(v) && isRemote(args[0]) && !utils.flag(this, 'deep')) this.assert(run().remote!.call('function (o) { return this === o }', v, [args[0]]), 'expected the same object of the page', 'expected another object of the page')
+      else original.apply(this, args)
+    })
+  }
   const containOnElements = (original: Callback) => function (this: any, ...args: unknown[]) {
     if (onElements(utils.flag(this, 'object'))) check(this, 'contain', args)
     else original.apply(this, args)
@@ -410,6 +439,11 @@ export async function runBody(fn: Callback, self: Record<string, unknown>) {
 async function handOver(subject: Subject, fn: Callback): Promise<any> {
   if (!isPage(subject)) return subject.get()
   if (fn.length === 0) return undefined
+  // Read once, so what was just clicked gets to be drawn first.
+  if (run().touched) {
+    run().touched = false
+    await inPage(() => new Promise<void>((done) => { requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 100) }), null)
+  }
   const { id } = await settle(subject)
   await run().openRemote()
   return $(id)
@@ -529,21 +563,37 @@ class Chain {
       const end = Date.now() + (options.timeout ?? TIMEOUT)
       const from = query()
       this.query = undefined
-      for (;;) {
+      await settleDown()
+      // `cy.window().trigger('pointermove')`: the rest of a drag happens there.
+      if (name === 'trigger' && !isPage(subject)) {
+        const got: any = await subject.get()
+        if (isRemote(got) && got.nodeType !== 1 && got.jquery === undefined) {
+          const { force: _f, timeout: _t, scrollBehavior: _s, eventConstructor: _e, waitForAnimations: _w, ...event } = options
+          run().acted = run().touched = true
+          await inPage(([on, t, o]: any) => (window as any).__cy.trigger(on === 9 ? document : window, t, null, o), [got.nodeType ?? 0, this.eventType, event])
+          return subject
+        }
+      }
+      // Short tries, each on what the query finds by then: a day that was free
+      // when it was found and is not any more is not the one to click.
+      for (let attempt = 1_000; ; attempt = Math.min(attempt * 2, 4_000)) {
         const { id, count } = await settle(subject, options.timeout)
         if (!count) throw new Error(`cy.${name}() found nothing to act on`)
         if (count > 1 && !many && !options.multiple) throw new Error(`cy.${name}() can only be called on a single element, and this is ${count}`)
+        const left = end - Date.now()
         try {
           for (let i = 0; i < count; i++) {
             const handle = await inHandle(id, i)
             if (!handle) throw new Error('Element is not attached to the DOM')
-            run().acted = true
-            await one(handle, rest, options)
+            run().acted = run().touched = true
+            await one(handle, rest, { ...options, timeout: from ? Math.max(200, Math.min(attempt, left)) : Math.max(200, left) })
           }
           return elements(id)
         } catch (error) {
-          // Rendered again between being found and being used: find it again.
-          if (!/not attached|not connected|context was destroyed/i.test(String((error as Error).message)) || Date.now() > end || !from) throw new Error(`cy.${name}(): ${(error as Error).message}`, { cause: error })
+          const text = String((error as Error).message)
+          const again = /not attached|not connected|context was destroyed/i.test(text) || (/Timeout .* exceeded/.test(text) && !/action done/.test(text))
+          if (!again || !from || Date.now() > end) throw new Error(`cy.${name}(): ${text}`, { cause: error })
+          failOnPageError()
           subject = await resolveOps(from.base, from.ops, Math.max(1, end - Date.now()))
         }
       }
@@ -593,7 +643,9 @@ class Chain {
   }
   scrollIntoView(options: Options = {}) { return this.act('scrollIntoView', [options], (el) => el.evaluate((e) => e.scrollIntoView({ block: 'start', inline: 'nearest' }))) }
   scrollTo(...args: any[]) { return this.act('scrollTo', args, (el, rest) => el.evaluate(scrollTo, rest)) }
+  private eventType = ''
   trigger(type: string, ...args: any[]) {
+    this.eventType = type
     return this.act('trigger', args, async (el, rest, { force, scrollBehavior, timeout, eventConstructor: _e, waitForAnimations: _w, ...event }) => {
       if (!force) await el.waitForElementState('visible', { timeout: timeout ?? TIMEOUT })
       if (!force && scrollBehavior !== false) await el.scrollIntoViewIfNeeded({ timeout: timeout ?? TIMEOUT })
@@ -646,7 +698,15 @@ async function click(el: ElementHandle<HTMLElement>, rest: any[], o: Options) {
   const at = rest.length > 1 ? rest : rest[0]
   if (o.force) return el.evaluate((e, a) => (window as any).__cy.forceClick(e, a), at)
   const modifiers = [o.ctrlKey && 'Control', o.metaKey && 'Meta', o.shiftKey && 'Shift', o.altKey && 'Alt'].filter(Boolean) as any
+  await el.evaluate((e) => {
+    const w = e.ownerDocument.defaultView as any
+    w.__cyClicked = false
+    w.addEventListener('click', () => { w.__cyClicked = true }, { capture: true, once: true })
+  })
   await el.click({ timeout: o.timeout ?? TIMEOUT, position: await position(el, at), modifiers })
+  // Drawn again between the button going down and coming up: no click at all.
+  const lost = await el.evaluate((e) => !e.isConnected && (e.ownerDocument.defaultView as any)?.__cyClicked === false).catch(() => false)
+  if (lost) throw new Error('Element is not attached to the DOM any more, and was not clicked')
 }
 
 const KEYS: Record<string, string> = {
@@ -682,7 +742,10 @@ async function type(el: ElementHandle<HTMLElement>, text: string, o: Options) {
     } else if (MODIFIERS[name]) {
       held.push(MODIFIERS[name]!)
       await page.keyboard.down(MODIFIERS[name]!)
-    } else if (KEYS[name]) await page.keyboard.press(KEYS[name]!)
+    } else if (KEYS[name]) {
+      await page.keyboard.press(KEYS[name]!)
+      await settleDown()
+    }
     else throw new Error(`cy.type(): ${part} is not a key`)
   }
   for (const key of held) await page.keyboard.up(key)
@@ -872,6 +935,14 @@ async function intercept(self: Intercept, args: any[]) {
       })().finally(finish)
     }
     try {
+      // What answers a save is read before the page has it: once the page
+      // moves on, the browser no longer has the body.
+      if (handler === undefined && q.method() !== 'GET') {
+        const response = await route.fetch()
+        const raw = await response.body()
+        record.response = { statusCode: response.status(), headers: response.headers(), body: parseBody(raw.toString('utf8')) }
+        return await route.fulfill({ response, body: raw })
+      }
       if (handler === undefined) return await pass()
       if (typeof handler !== 'function') {
         const reply = asReply(handler)
@@ -1056,7 +1127,13 @@ const commands: Record<string, Callback> = {
   url: (options: Options = {}) => from(() => run().page.url(), options.timeout),
   title: (options: Options = {}) => from(() => run().page.title(), options.timeout),
   hash: () => from(() => new URL(run().page.url()).hash),
-  window: (options: Options = {}) => from(async () => (await run().openRemote()).evaluate('window'), options.timeout),
+  window: (options: Options = {}) => from(async () => {
+    const { page } = run()
+    // After cy.login() Cypress is on a page of the app, whose localStorage the
+    // specs fill before the first visit. A file of the site has the same one.
+    if (page.url() === 'about:blank') await page.goto(`${BASE_URL}/favicon.svg`)
+    return (await run().openRemote()).evaluate('window')
+  }, options.timeout),
   document: (options: Options = {}) => from(async () => (await run().openRemote()).evaluate('document'), options.timeout),
   viewport: (a: any, b: any) => start(async () => { await run().page.setViewportSize({ width: a, height: b }); return value(null) }),
   wait: (what: any, options: Options = {}) => start(async () => {
@@ -1162,6 +1239,7 @@ export const cy = commands
 
 /** Names a spec uses as if it ran in the page, which in Cypress it did. */
 export const pageGlobals = {
+  Node: { DOCUMENT_POSITION_PRECEDING: 2, DOCUMENT_POSITION_FOLLOWING: 4, DOCUMENT_POSITION_CONTAINS: 8, DOCUMENT_POSITION_CONTAINED_BY: 16 },
   getComputedStyle: (...args: unknown[]) => run().remote!.evaluate('window').getComputedStyle(...args),
 }
 

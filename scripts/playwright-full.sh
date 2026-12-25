@@ -26,7 +26,7 @@ pass() { # name, workers, specs
   [ -n "$3" ] || return 0
   local began=$SECONDS
   # shellcheck disable=SC2086
-  PLAYWRIGHT_JSON_OUTPUT_FILE="playwright-results/$1.json" npx playwright test -c playwright.compat.config.ts --project specs --workers "$2" $3 || failed=1
+  PLAYWRIGHT_JSON_OUTPUT_FILE="playwright-results/$1.json" npx playwright test -c playwright.compat.config.ts --project=specs --workers "$2" $3 || failed=1
   echo "FULL | shard $shard | $1 | $(echo "$3" | wc -l | tr -d ' ') files | $2 at once | $((SECONDS - began)) s"
 }
 pass together "$workers" "$together"

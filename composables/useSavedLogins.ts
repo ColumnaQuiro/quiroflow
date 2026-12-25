@@ -55,6 +55,8 @@ export interface SavedLoginsOptions {
   switchRefused?: () => Promise<void>
   /** The other login's session is set; the page has not been loaded again yet. */
   afterSwitch?: (session: Session) => Promise<void>
+  /** Just before /login is loaded from scratch to add a login or type its password. */
+  beforeSignInPage?: () => void
 }
 
 export function useSavedLogins(options: SavedLoginsOptions = {}) {
@@ -110,11 +112,13 @@ export function useSavedLogins(options: SavedLoginsOptions = {}) {
     } catch {
       // The form just starts empty.
     }
+    options.beforeSignInPage?.()
     window.location.assign('/login?add=1')
   }
 
   async function addAnother() {
     await keepCurrent()
+    options.beforeSignInPage?.()
     window.location.assign('/login?add=1')
   }
 

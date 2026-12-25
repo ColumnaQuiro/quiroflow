@@ -107,6 +107,8 @@ function selectSide(next: 'staff' | 'patient') {
 const appLock = useAppLock()
 onMounted(() => appLock.init())
 const faceIdBusy = ref(false)
+// Whose sign-in it opens: after a reinstall nothing else on this screen says.
+const faceIdAccount = computed(() => maskedEmail(appLock.account.value))
 async function signInWithFaceId() {
   error.value = ''
   faceIdBusy.value = true
@@ -114,6 +116,7 @@ async function signInWithFaceId() {
   faceIdBusy.value = false
   if (result === 'ok') await navigateTo('/')
   else if (result === 'expired') error.value = t('That sign-in has expired. Enter your password.', 'Ese acceso ha caducado. Introduce tu contraseña.')
+  else if (result === 'offline') error.value = t('Could not connect. Check your internet connection and try again.', 'No se ha podido conectar. Comprueba tu conexión a internet e inténtalo de nuevo.')
 }
 
 async function onSubmit() {
@@ -134,7 +137,7 @@ async function onSubmit() {
     // A full load, so nothing of the first clinic stays in memory under the
     // second; pages/index.vue asks for the code where one is owed.
     loading.value = true
-    await appLock.keep(signedIn.session?.refresh_token)
+    await appLock.keep(signedIn.session)
     await useHomeWidget().clear()
     markJustSwitched()
     window.location.assign('/')
@@ -260,7 +263,7 @@ async function onSubmit() {
         data-cy="login-faceid"
         @click="signInWithFaceId"
       >
-        {{ t(`Sign in with ${appLock.label.value}`, `Entrar con ${appLock.label.value}`) }}
+        {{ t(`Sign in with ${appLock.label.value}`, `Entrar con ${appLock.label.value}`) }}<span v-if="faceIdAccount" class="text-ink-muted" data-cy="login-faceid-account"> · {{ faceIdAccount }}</span>
       </button>
 
       <AuthQuietLink v-if="side === 'patient'" to="/signup" :label="t('Create your account', 'Crea tu cuenta de paciente')">

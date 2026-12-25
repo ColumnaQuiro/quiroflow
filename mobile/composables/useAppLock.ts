@@ -18,7 +18,10 @@
 //
 // Signing out forgets all of it, on purpose: a clinic iPad is shared, and
 // whoever signs out must leave nothing behind for the next person. So does
-// "Usar contraseña" from the lock, for the same reason.
+// "Usar contraseña" from the lock, for the same reason. And so does a session
+// that ends by itself (revoked from another device, refused by the server):
+// the kept token is that session's own, so the button it left on the sign-in
+// screen could only ever answer "that sign-in has expired".
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth'
 import { KeychainAccess, SecureStorage } from '@aparajita/capacitor-secure-storage'
 
@@ -26,8 +29,22 @@ import { KeychainAccess, SecureStorage } from '@aparajita/capacitor-secure-stora
 export const LOCK_AFTER_MS = 2 * 60 * 60 * 1000
 
 const TOKEN_KEY = 'faceid_refresh_token'
+// Whose sign-in is kept, for the button to say so. Beside the token, not in
+// localStorage: it has to outlive a reinstall, which is when it is read.
+const ACCOUNT_KEY = 'faceid_account'
+// In localStorage on purpose: "the kept sign-in's session was in this
+// WebView". A reinstall, or iOS clearing the storage, takes it away together
+// with the session; a session that ended by itself leaves it behind. That is
+// what tells the two apart on a cold start (dropIfSessionEnded).
+const SESSION_HERE_KEY = 'faceid_session_here'
 const BACKGROUND_KEY = 'faceid_backgrounded_at'
 const OFFERED_PREFIX = 'faceid_offered:'
+
+/** What is kept of a session: its refresh token, and whose it is. */
+interface KeptSession {
+  refresh_token: string
+  user?: { email?: string | null } | null
+}
 
 export type Biometry = 'faceId' | 'touchId' | 'other'
 
@@ -35,10 +52,11 @@ const locked = ref(false)
 const enabled = ref(false)
 const biometry = ref<Biometry | null>(null)
 const ready = ref(false)
+const account = ref<string | null>(null)
 let storageConfigured = false
 
 function isNative() {
-  return import.meta.client && !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+  return typeof window !== 'undefined' && !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
 }
 
 // Configures the store once; callers then use SecureStorage directly. It is
@@ -76,6 +94,7 @@ export function useAppLock() {
     try {
       await configureStorage()
       enabled.value = !!(await SecureStorage.get(TOKEN_KEY))
+      account.value = enabled.value ? (((await SecureStorage.get(ACCOUNT_KEY)) as string | null) ?? null) : null
     } catch {
       enabled.value = false
     }
@@ -94,15 +113,70 @@ export function useAppLock() {
   }
 
   /** Keeps the latest refresh token, so a restored session is never a revoked one. */
-  async function keep(refreshToken: string | null | undefined): Promise<boolean> {
-    if (!enabled.value || !refreshToken) return false
+  async function keep(session: KeptSession | null | undefined): Promise<boolean> {
+    if (!enabled.value || !session?.refresh_token) return false
     try {
       await configureStorage()
-      await SecureStorage.set(TOKEN_KEY, refreshToken)
-      return true
+      await SecureStorage.set(TOKEN_KEY, session.refresh_token)
     } catch {
       return false
     }
+    // The name on the button is a courtesy: failing to keep it is not failing.
+    const email = session.user?.email || null
+    try {
+      if (email) await SecureStorage.set(ACCOUNT_KEY, email)
+      else await SecureStorage.remove(ACCOUNT_KEY)
+      account.value = email
+    } catch {
+      account.value = null
+    }
+    // Forgotten while this was being written: it must not come back.
+    if (!enabled.value) {
+      await forget()
+      return false
+    }
+    markSessionHere()
+    return true
+  }
+
+  function markSessionHere() {
+    try {
+      localStorage.setItem(SESSION_HERE_KEY, '1')
+    } catch {
+      // Storage blocked: the key is then only dropped when it is tried.
+    }
+  }
+
+  /**
+   * The session ended without anybody signing out here. Forgets the kept
+   * sign-in, and takes the lock off -- after leaving the page it covers, so
+   * lifting it shows the sign-in screen and not the clinic's data. A sign-out
+   * made in the app has already forgotten, and stops at the first line.
+   */
+  async function sessionEnded() {
+    if (!enabled.value) return
+    if (locked.value) await navigateTo('/login')
+    await forget()
+  }
+
+  /**
+   * The same on a cold start, where nobody hears the session end: the
+   * Supabase plugin refreshes it, and drops it if refused, before
+   * plugins/app-lock.client.ts can listen. An error is not an ending: with no
+   * connection the session is still there, only unread.
+   */
+  async function dropIfSessionEnded() {
+    if (!enabled.value) return
+    const { data, error } = await supabase.auth.getSession()
+    if (data.session) return markSessionHere()
+    if (error) return
+    let wasHere = false
+    try {
+      wasHere = localStorage.getItem(SESSION_HERE_KEY) === '1'
+    } catch {
+      wasHere = false
+    }
+    if (wasHere) await forget()
   }
 
   async function enable(): Promise<boolean> {
@@ -113,7 +187,7 @@ export function useAppLock() {
     enabled.value = true
     // Whether it is on is whether the Keychain holds the sign-in: if it
     // refused, saying "on" would be true only until the app is next opened.
-    if (!(await keep(data.session?.refresh_token))) {
+    if (!(await keep(data.session))) {
       enabled.value = false
       return false
     }
@@ -124,15 +198,18 @@ export function useAppLock() {
   async function forget() {
     enabled.value = false
     locked.value = false
+    account.value = null
     try {
       await configureStorage()
       await SecureStorage.remove(TOKEN_KEY)
+      await SecureStorage.remove(ACCOUNT_KEY)
     } catch {
       // Nothing kept.
     }
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith(OFFERED_PREFIX)) localStorage.removeItem(k)
       localStorage.removeItem(BACKGROUND_KEY)
+      localStorage.removeItem(SESSION_HERE_KEY)
     } catch {
       // Storage blocked.
     }
@@ -159,7 +236,7 @@ export function useAppLock() {
   }
 
   /** The sign-in screen's "Entrar con Face ID": the kept session back, after Face ID. */
-  async function signIn(): Promise<'ok' | 'cancelled' | 'expired'> {
+  async function signIn(): Promise<'ok' | 'cancelled' | 'expired' | 'offline'> {
     const ok = await confirm(t('Sign in to QuiroFlow', 'Entrar en QuiroFlow'))
     if (!ok) return 'cancelled'
     let token: string | null = null
@@ -174,6 +251,9 @@ export function useAppLock() {
       return 'expired'
     }
     const { data, error } = await supabase.auth.refreshSession({ refresh_token: token })
+    // No connection, or the server down: nobody has refused this sign-in, so
+    // it is kept for the next try. (auth-js's own name for "no answer".)
+    if (error?.name === 'AuthRetryableFetchError') return 'offline'
     if (error || !data.session) {
       // Signed out elsewhere ("Cerrar las demás") or revoked: the password it is.
       await forget()
@@ -181,7 +261,7 @@ export function useAppLock() {
     }
     enabled.value = true
     locked.value = false
-    await keep(data.session.refresh_token)
+    await keep(data.session)
     return 'ok'
   }
 
@@ -230,6 +310,8 @@ export function useAppLock() {
     enabled: readonly(enabled),
     biometry: readonly(biometry),
     ready: readonly(ready),
+    /** The address of the kept sign-in, or null when it was kept before this was. */
+    account: readonly(account),
     label,
     native: isNative,
     init,
@@ -239,6 +321,8 @@ export function useAppLock() {
     verify,
     signIn,
     keep,
+    sessionEnded,
+    dropIfSessionEnded,
     backgrounded,
     resumed,
     lockIfSignedIn,

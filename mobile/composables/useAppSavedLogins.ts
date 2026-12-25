@@ -32,10 +32,14 @@ export function useAppSavedLogins() {
     // where two-factor is pending.
     home: '/',
     afterSwitch: async (session) => {
-      await appLock.keep(session.refresh_token)
+      await appLock.keep(session)
       await useHomeWidget().clear()
       markJustSwitched()
     },
+    // "Añadir otra cuenta" loads the app again too: without this the lock
+    // came up over the sign-in form, asking whoever had just tapped the
+    // button for Face ID, and its "Usar contraseña" signed them out.
+    beforeSignInPage: markJustSwitched,
   })
 
   async function forget(userId: string) {

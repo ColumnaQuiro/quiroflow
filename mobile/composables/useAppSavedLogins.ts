@@ -32,7 +32,7 @@ export function useAppSavedLogins() {
     // where two-factor is pending.
     home: '/',
     afterSwitch: async (session) => {
-      await appLock.keep(session.refresh_token)
+      await appLock.keep(session)
       await useHomeWidget().clear()
       markJustSwitched()
     },

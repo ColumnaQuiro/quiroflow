@@ -4,7 +4,7 @@ import { App } from '@capacitor/app'
 // start, notes when the app goes to the background and locks again on the way
 // back after LOCK_AFTER_MS, and keeps the kept sign-in in step with every
 // token refresh. Native only; the web portal has none of this.
-export default defineNuxtPlugin(async () => {
+export default defineNuxtPlugin(async (nuxtApp) => {
   const lock = useAppLock()
   if (!lock.native()) return
 
@@ -15,6 +15,7 @@ export default defineNuxtPlugin(async () => {
   await timeboxed(
     (async () => {
       await lock.init()
+      await lock.dropIfSessionEnded()
       // Opened from closed: always asked, however recently it was used --
       // except the reload that follows changing account
       // (useAppSavedLogins.ts), which is the same person a moment later.
@@ -38,8 +39,10 @@ export default defineNuxtPlugin(async () => {
   // The refresh token rotates; the one kept must be the live one, or
   // "Entrar con Face ID" would restore a session the server already retired.
   useSupabaseClient().auth.onAuthStateChange((event, session) => {
+    // Not awaited: auth waits for this callback, and the lock may ask it back.
+    if (event === 'SIGNED_OUT') void nuxtApp.runWithContext(() => lock.sessionEnded())
     if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'MFA_CHALLENGE_VERIFIED' || event === 'USER_UPDATED')) {
-      lock.keep(session.refresh_token)
+      lock.keep(session)
     }
   })
 })

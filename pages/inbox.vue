@@ -2089,7 +2089,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             :patient-drafts="patientDrafts"
             :patient-ai-states="patientAiStates"
             :patient-paused-by="patientPausedBy"
-            :my-name="myName"
+            :my-name="myName" :quiet="!!receptionistQuiet"
             :unsent="unsentElsewhere"
             :lead-owners="leadOwners"
             :lead-snoozes="leadSnoozes"

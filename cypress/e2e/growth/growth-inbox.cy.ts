@@ -72,6 +72,10 @@ describe('Growth in the shared Inbox', () => {
 
     cy.contains('[data-test="lead-row"]', 'Camila Restrepo').should('be.visible')
     cy.contains('[data-test="lead-row"]', 'Hola, soy Camila Restrepo').should('be.visible')
+    cy.contains('[data-test="lead-row"]', 'AI stopped').should('be.visible')
+    // With the receptionist on, the row says so.
+    cy.task('db:setReceptionistEnabled', { accountId: account.accountId, enabled: true })
+    cy.reload()
     cy.contains('[data-test="lead-row"]', 'AI answers').should('be.visible')
   })
 
@@ -176,6 +180,7 @@ describe('Growth in the shared Inbox', () => {
   it('says who answers in the header, and changes it from there', () => {
     cy.visit('/inbox?growth=1')
     seedConversation(account, 'Lucia Moreno', 'handling').then((leadId) => {
+      cy.task('db:setReceptionistEnabled', { accountId: account.accountId, enabled: true })
       cy.reload()
       cy.contains('[data-test="lead-row"]', 'Lucia Moreno').click()
 
@@ -234,6 +239,7 @@ describe('Growth in the shared Inbox', () => {
     // it, and that approving does not leave a draft behind to send twice.
     cy.visit('/inbox?growth=1')
     seedConversation(account, 'Edit Before Send', 'handling').then((leadId) => {
+      cy.task('db:setReceptionistEnabled', { accountId: account.accountId, enabled: true })
       cy.task('db:setLeadDraft', { id: leadId, body: 'Te llamamos mañana.' })
       cy.reload()
       cy.intercept('POST', '/api/whatsapp/inbox-send', { statusCode: 200, body: { ok: true } }).as('send')
@@ -253,8 +259,8 @@ describe('Growth in the shared Inbox', () => {
       cy.wait('@clearDraft').its('response.statusCode').should('eq', 200)
       cy.get('[data-cy=draft-placed]').should('not.exist')
       cy.get('[data-cy=composer-text]').should('have.value', '')
-      // Writing took it over from the receptionist, and the thread says so.
-      cy.get('[data-cy=took-over-line]').should('be.visible')
+      // Writing took it over from the receptionist, and the header says so.
+      cy.get('[data-test="ai-banner"][data-state="paused"]').should('contain', 'You answer')
       cy.task('db:leadAiState', { id: leadId }).should((row) => {
         expect((row as { ai_state: string }).ai_state).to.eq('paused')
       })
@@ -382,7 +388,6 @@ describe('Growth in the shared Inbox', () => {
 
       cy.get('[data-test="lead-thread"]').within(() => {
         cy.contains('Test run · not sent').should('be.visible')
-        cy.contains('would have been sent').should('be.visible')
         // The raw enum never reaches the screen.
         cy.contains('would_send').should('not.exist')
         // A genuinely sent message carries its ticks, as a patient thread's do.

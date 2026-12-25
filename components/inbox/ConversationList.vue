@@ -30,6 +30,8 @@ const props = defineProps<{
   /** Who took each paused patient conversation, by name. */
   patientPausedBy: Record<string, string | null>
   myName: string | null
+  /** The receptionist is writing nowhere in this clinic. */
+  quiet: boolean
   /** What was written and not sent, by conversation. */
   unsent: Record<string, string>
   leadOwners: Record<string, string>
@@ -63,7 +65,7 @@ const patientWindowPill = (c: C) => inboxMessageWindowPill(c.lastMessage, props.
 const leadWindowPill = (c: LeadConversation) => inboxLeadWindowPill(c, props.now)
 const leadSnoozeState = (c: LeadConversation) => snoozeStateOf(props.leadSnoozes[c.key], c.lastMessageAt, props.leadReads[c.key])
 // Who has it, in the header's own words (InboxWhoAnswers).
-const whoAnswers = (state: 'handling' | 'paused' | 'needs_human', by?: string | null) => whoAnswersLabel({ state, by: by ?? null }, props.myName, t)
+const whoAnswers = (state: 'handling' | 'paused' | 'needs_human', by?: string | null) => whoAnswersLabel({ state, by: by ?? null }, props.myName, t, props.quiet)
 const labelOf = (id: string) => props.labels.find((l) => l.id === id)
 </script>
 

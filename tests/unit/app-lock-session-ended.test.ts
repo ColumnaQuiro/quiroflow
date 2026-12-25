@@ -35,6 +35,23 @@ vi.mock('@aparajita/capacitor-secure-storage', () => storage)
 vi.mock('../../mobile/node_modules/@aparajita/capacitor-secure-storage', () => storage)
 vi.mock('../../mobile/node_modules/@aparajita/capacitor-secure-storage/dist/esm/index.js', () => storage)
 
+// By a path TypeScript does not follow: CI's web typecheck has none of the
+// app's packages, which this file imports. The app's own typecheck covers it.
+const APP_FILE = '../../mobile/composables/useAppLock.ts'
+interface AppLock {
+  enabled: { value: boolean }
+  locked: { value: boolean }
+  account: { value: string | null }
+  init: () => Promise<void>
+  enable: () => Promise<boolean>
+  forget: () => Promise<void>
+  keep: (session: typeof SESSION) => Promise<boolean>
+  signIn: () => Promise<string>
+  lockIfSignedIn: () => Promise<void>
+  sessionEnded: () => Promise<void>
+  dropIfSessionEnded: () => Promise<void>
+}
+
 const SESSION = { refresh_token: 'token-1', user: { email: 'persona@example.com' } }
 let answer: { data: { session: typeof SESSION | null }; error: unknown }
 let refreshed: { data: { session: typeof SESSION | null }; error: unknown }
@@ -52,7 +69,7 @@ function fakeLocalStorage() {
 
 async function openApp() {
   vi.resetModules()
-  const { useAppLock } = await import('../../mobile/composables/useAppLock')
+  const { useAppLock } = (await import(/* @vite-ignore */ APP_FILE)) as { useAppLock: () => AppLock }
   const lock = useAppLock()
   vi.stubGlobal('navigateTo', async () => {
     lockedWhenLeaving = lock.locked.value

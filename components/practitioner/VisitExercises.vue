@@ -101,8 +101,8 @@ async function confirmEdit() {
       </span>
     </template>
     <template v-if="editable">
-      <button type="button" class="ml-1 text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="visit-exercise-add" @click="openAdd">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</button>
-      <button type="button" class="text-[12.5px] text-ink-muted2 underline decoration-line-control underline-offset-[3px] hover:text-ink-900" data-cy="visit-exercise-plan" @click="emit('plan')">{{ t('or a programme', 'o una pauta') }}</button>
+      <UiBtn variant="link" tone="ink" size="sm" class="ml-1" data-cy="visit-exercise-add" @click="openAdd">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</UiBtn>
+      <UiBtn variant="link" tone="ink" size="sm" data-cy="visit-exercise-plan" @click="emit('plan')">{{ t('or a programme', 'o una pauta') }}</UiBtn>
     </template>
     <p v-if="error && !adding && !editing" role="alert" class="w-full text-[12.5px] text-ink-900">{{ error }}</p>
 

@@ -294,15 +294,14 @@ const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
 
     <div v-if="selectionCount > 0" class="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-surface py-2 text-[13px]" data-cy="overview-bulk-bar">
       <span class="font-medium text-ink-900" data-cy="overview-selection-count">{{ selectionCount === 1 ? t('1 selected', '1 seleccionado') : t(`${selectionCount} selected`, `${selectionCount} seleccionados`) }}</span>
-      <button
+      <UiBtn
         v-if="!allMatching && pageAll && total > rows.length"
-        type="button"
-        class="text-[12.5px] font-normal text-ink-900 underline decoration-line-control underline-offset-[3px]"
+        variant="link" tone="ink" size="sm"
         data-cy="overview-select-all-matching"
         @click="allMatching = true"
       >
         {{ t(`Select all ${total} that match`, `Seleccionar los ${total} que cumplen el filtro`) }}
-      </button>
+      </UiBtn>
       <span class="flex-1" />
       <UiBtn variant="primary" size="sm" data-cy="overview-bulk-assign" @click="dialog = 'assign'">{{ t('Assign exercises', 'Asignar ejercicios') }}</UiBtn>
       <UiBtn v-if="can('patients_edit')" size="sm" data-cy="overview-bulk-type" @click="dialog = 'type'">{{ t('Patient type', 'Tipo de paciente') }}</UiBtn>
@@ -326,7 +325,7 @@ const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
           <tr v-for="i in 5" :key="i" class="border-b border-line-divider"><td colspan="6" class="px-4 py-3"><UiSkeleton class="h-4 w-full rounded-ctlSm" /></td></tr>
         </tbody>
         <tbody v-else-if="loadError">
-          <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t("The patients couldn't be loaded.", 'No se han podido cargar los pacientes.') }} <button type="button" class="font-normal text-ink-900 underline decoration-line-control underline-offset-[3px]" @click="load">{{ t('Retry', 'Reintentar') }}</button></td></tr>
+          <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t("The patients couldn't be loaded.", 'No se han podido cargar los pacientes.') }} <UiBtn variant="link" tone="ink" inline @click="load">{{ t('Retry', 'Reintentar') }}</UiBtn></td></tr>
         </tbody>
         <tbody v-else-if="rows.length === 0">
           <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t('No patient matches these filters.', 'Ningún paciente cumple estos filtros.') }}</td></tr>

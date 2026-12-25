@@ -281,11 +281,13 @@ const fieldHint = computed(() => t('{ } Field, or typing {{, inserts their detai
       <UiIconBtn :label="t('Italic', 'Cursiva')" @click="exec('italic')"><span class="text-[13px] italic">I</span></UiIconBtn>
       <UiIconBtn :label="t('Underline', 'Subrayado')" @click="exec('underline')"><span class="text-[13px] underline">U</span></UiIconBtn>
       <span class="mx-1 h-4 w-px bg-line-control"></span>
+      <!-- ui-primitives-ok: the words of a formatting bar, on its grey -->
       <button type="button" class="rounded-ctlSm px-2 py-1 text-[12px] font-normal text-ink-600 hover:bg-line-faint" :title="t('Link (Ctrl/Cmd + K)', 'Enlace (Ctrl/Cmd + K)')" @click="insertLink">{{ t('Link', 'Enlace') }}</button>
       <button type="button" class="rounded-ctlSm px-2 py-1 text-[12px] font-normal text-ink-600 hover:bg-line-faint" :disabled="uploading" @click="pickImage">
         {{ uploading ? t('Uploading…', 'Subiendo…') : t('Image', 'Imagen') }}
       </button>
       <input ref="fileInputRef" type="file" accept="image/*" class="hidden" @change="onFileChosen" />
+      <!-- ui-primitives-ok: the words of a formatting bar, on its grey -->
       <button
         ref="pickerButton"
         type="button"

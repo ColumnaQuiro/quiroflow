@@ -195,9 +195,9 @@ defineExpose({ reload: load })
         />
       </li>
     </ul>
-    <button v-if="ordered.length > SHOWN" type="button" class="self-start pt-2 text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700" @click="showAll = !showAll">
+    <UiBtn v-if="ordered.length > SHOWN" variant="link" tone="ink" size="sm" class="self-start pt-2" @click="showAll = !showAll">
       {{ showAll ? t('Show fewer', 'Ver menos') : t(`Show all ${ordered.length}`, `Ver las ${ordered.length}`) }}
-    </button>
+    </UiBtn>
   </section>
   <section v-else-if="!plain && loaded && (rows.length > 0 || everyone)" class="overflow-hidden rounded-card border border-line bg-surface shadow-card" data-cy="needs-confirming">
     <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line-row px-4 py-2.5">

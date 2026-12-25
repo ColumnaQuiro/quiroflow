@@ -224,10 +224,10 @@ const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
           <!-- The builder -->
           <section v-else data-cy="note-template-editor">
             <div class="flex items-center gap-3">
-              <button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] text-ink-500 hover:bg-surface-subtle touch:h-11" data-cy="note-template-back" @click="backToList">
+              <UiBtn variant="ghost" data-cy="note-template-back" @click="backToList">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
                 {{ t('Note templates', 'Plantillas de nota') }}
-              </button>
+              </UiBtn>
               <span class="flex-1" />
               <UiBtn v-if="!active.id" variant="primary" :disabled="creating" data-cy="note-template-save" @click="create">{{ creating ? t('Creating…', 'Creando…') : t('Create template', 'Crear plantilla') }}</UiBtn>
             </div>

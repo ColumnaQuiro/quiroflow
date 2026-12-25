@@ -125,6 +125,7 @@ const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived',
       <!-- Arrival, only where the clinic marks it. Marked: a light grey
       circle with a dark tick, and the time; pressed again it is undone. -->
       <template v-if="marksArrival && visit.status === 'booked' && canAct">
+        <!-- ui-primitives-ok: the arrival time, pressed again to undo it -->
         <button
           v-if="visit.checked_in_at"
           type="button"

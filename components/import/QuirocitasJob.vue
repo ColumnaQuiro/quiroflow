@@ -123,9 +123,9 @@ watch(() => props.job.id, () => { stopping.value = false })
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-muted2">
         <span data-cy="qc-job-now">{{ now }}</span>
         <span v-if="job.steps.length > 1" class="text-ink-faint">{{ t(`Step ${job.step_index + 1} of ${job.steps.length}`, `Paso ${job.step_index + 1} de ${job.steps.length}`) }}</span>
-        <button type="button" class="font-normal text-ink-700 hover:underline disabled:opacity-50" :disabled="stopping || job.cancel_requested" data-cy="qc-job-stop" @click="cancel">
+        <UiBtn variant="link" tone="ink" inline :disabled="stopping || job.cancel_requested" data-cy="qc-job-stop" @click="cancel">
           {{ stopping || job.cancel_requested ? t('Stopping…', 'Parando…') : t('Stop', 'Parar') }}
-        </button>
+        </UiBtn>
       </div>
       <p class="text-[12.5px] text-ink-muted2">{{ t('This runs on QuiroFlow\'s server: you can close this page or the browser. You will get an email when it finishes.', 'Esto se hace en el servidor de QuiroFlow: puedes cerrar esta página o el navegador. Te llegará un email cuando termine.') }}</p>
       <p v-if="progress.paused" class="text-[12.5px] text-warning-text" data-cy="qc-job-paused">{{ t('Paused for a moment: QuiroFlow\'s database is busy, and the import waits so the clinics are not slowed down. It carries on by itself.', 'En pausa un momento: la base de datos de QuiroFlow está ocupada y la importación espera para no ralentizar a las clínicas. Sigue sola.') }}</p>

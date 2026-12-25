@@ -129,7 +129,7 @@ const timeInput = 'h-9 w-[92px] rounded-ctl border border-line-control bg-surfac
       <p v-if="problems[d.key]" class="w-full text-[13px] text-danger-text" data-cy="hours-problem">{{ problemText(problems[d.key]!) }}</p>
       <p v-for="s in disabled ? [] : smallHours(d.key)" :key="`small-${s.i}`" class="w-full text-[13px] text-ink-500" data-cy="hours-small-hours">
         {{ t(`It starts at ${s.start}, in the middle of the night.`, `Empieza a las ${s.start}, de madrugada.`) }}
-        <button type="button" class="text-ink-900 underline decoration-line-control underline-offset-[3px] touch:min-h-[44px]" data-cy="hours-use-afternoon" @click="edit(d.key, s.i, 0, s.later)">{{ t(`Change it to ${s.later}`, `Cambiar a las ${s.later}`) }}</button>
+        <UiBtn variant="link" tone="ink" inline class="touch:min-h-[44px]" data-cy="hours-use-afternoon" @click="edit(d.key, s.i, 0, s.later)">{{ t(`Change it to ${s.later}`, `Cambiar a las ${s.later}`) }}</UiBtn>
       </p>
     </div>
   </div>

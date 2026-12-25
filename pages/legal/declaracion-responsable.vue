@@ -92,13 +92,9 @@ function printDeclaration() {
     <div class="mx-auto max-w-[760px] px-6 py-16 print:py-0">
       <div class="flex items-center justify-between gap-4 print:hidden">
         <NuxtLink to="/" class="text-[13px] font-normal text-brand-text hover:text-brand-hover">&larr; QuiroFlow</NuxtLink>
-        <button
-          type="button"
-          class="text-[13px] font-normal text-brand-text hover:text-brand-hover"
-          @click="printDeclaration"
-        >
+        <UiBtn variant="link" @click="printDeclaration">
           Descargar o imprimir (PDF)
-        </button>
+        </UiBtn>
       </div>
 
       <div

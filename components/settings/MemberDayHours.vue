@@ -117,7 +117,6 @@ async function remove(day: string) {
   await load()
 }
 
-const button = 'h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-muted2 hover:bg-surface-subtle disabled:opacity-50'
 const inputClass = UI_CONTROL_CLASS
 </script>
 
@@ -129,7 +128,7 @@ const inputClass = UI_CONTROL_CLASS
         <UiInfoTip :text="t('A day they work outside their usual hours, or one they do not work. Only that date changes: the calendar, online booking and the receptionist offer it as set here.', 'Un día que trabaja fuera de su horario, o uno que no trabaja. Solo cambia esa fecha: la agenda, la reserva online y la recepcionista lo ofrecen tal como lo pongas aquí.')" />
       </span>
       <span class="flex-1 text-[14px] text-ink-500">{{ days.length ? '' : t('None', 'Ninguno') }}</span>
-      <button v-if="!adding" type="button" :class="button" :disabled="!loaded" data-cy="member-day-hours-add" @click="startAdding">{{ t('Add a day', 'Añadir un día') }}</button>
+      <UiBtn v-if="!adding" variant="ghost" size="sm" :disabled="!loaded" data-cy="member-day-hours-add" @click="startAdding">{{ t('Add a day', 'Añadir un día') }}</UiBtn>
     </div>
 
     <ul v-if="days.length" class="flex flex-col sm:pl-[276px]">
@@ -138,7 +137,7 @@ const inputClass = UI_CONTROL_CLASS
         <span v-if="d.ranges.length" class="text-ink-700">{{ formatShift(d.ranges) }}</span>
         <span v-if="d.ranges.length && d.like_weekday" class="text-ink-500" data-cy="member-day-hours-like">{{ t(`special slots like ${likeLabel(d.like_weekday)}`, `citas especiales como ${likeLabel(d.like_weekday)}`) }}</span>
         <span v-else class="text-ink-500">{{ t('Not working', 'No trabaja') }}</span>
-        <button type="button" class="h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50" :disabled="removing === d.day" data-cy="member-day-hours-remove" @click="remove(d.day)">{{ t('Remove', 'Quitar') }}</button>
+        <UiBtn variant="ghost" size="sm" :disabled="removing === d.day" data-cy="member-day-hours-remove" @click="remove(d.day)">{{ t('Remove', 'Quitar') }}</UiBtn>
       </li>
     </ul>
 
@@ -190,7 +189,7 @@ const inputClass = UI_CONTROL_CLASS
       <p v-if="formProblem && (form.day || form.hours)" class="text-[13px] text-danger-text" data-cy="member-day-hours-problem">{{ formProblem }}</p>
       <div class="flex gap-2">
         <UiBtn variant="primary" type="submit" :disabled="saving || !!formProblem" data-cy="member-day-hours-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
-        <button type="button" :class="button" @click="adding = false">{{ t('Cancel', 'Cancelar') }}</button>
+        <UiBtn variant="ghost" size="sm" @click="adding = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
       </div>
     </form>
   </div>

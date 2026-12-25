@@ -305,7 +305,7 @@ const H3 = 'text-[14px] font-medium text-ink-900'
             <NuxtLink v-if="n.to" :to="n.to" class="outline-none hover:underline focus-visible:shadow-focus" :class="n.tone === 'danger' && !n.label ? 'text-danger-text' : 'text-ink-900'">{{ n.text }}</NuxtLink>
             <span v-else :class="n.tone === 'danger' && !n.label ? 'text-danger-text' : 'text-ink-900'">{{ n.text }}</span>
           </p>
-          <button v-if="n.action" type="button" class="shrink-0 text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-ink-700 focus-visible:shadow-focus" @click="n.action.go()">{{ n.action.label }}</button>
+          <UiBtn v-if="n.action" variant="link" tone="ink" class="shrink-0" @click="n.action.go()">{{ n.action.label }}</UiBtn>
         </li>
         <li v-if="patient.is_minor && tutor" class="text-ink-900">
           {{ t('Messages go to', 'Los mensajes van a') }}
@@ -315,7 +315,7 @@ const H3 = 'text-[14px] font-medium text-ink-900'
         <template v-if="failed">
           <li class="text-ink-muted2" data-cy="overview-next-failed">
             {{ t("Couldn't load their appointments.", 'No se han podido cargar sus citas.') }}
-            <button type="button" class="underline decoration-line-control underline-offset-[3px] disabled:opacity-50" :disabled="retrying" @click="retry">{{ t('Try again', 'Reintentar') }}</button>
+            <UiBtn variant="link" tone="inherit" :disabled="retrying" @click="retry">{{ t('Try again', 'Reintentar') }}</UiBtn>
           </li>
           <li class="text-ink-muted2" data-cy="overview-attention-failed">{{ t("Couldn't check for unpaid charges or forms not returned.", 'No se ha podido comprobar si hay cargos sin pagar o formularios sin devolver.') }}</li>
         </template>
@@ -348,7 +348,7 @@ const H3 = 'text-[14px] font-medium text-ink-900'
       <UiSkeleton v-if="loading" class="mt-3 h-3.5 w-40 rounded-ctlSm" />
       <p v-else-if="failed" class="mt-3 text-[13.5px] text-ink-muted2" data-cy="overview-plan-failed">
         {{ t("Couldn't load their care plan.", 'No se ha podido cargar su plan de cuidados.') }}
-        <button type="button" class="underline decoration-line-control underline-offset-[3px] disabled:opacity-50" :disabled="retrying" @click="retry">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="inherit" :disabled="retrying" @click="retry">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
       <template v-else-if="plan">
         <p class="mt-3 text-[13.5px]" :data-cy="plan.total_visits === null ? 'overview-plan-open-ended' : undefined"><span class="text-ink-900">{{ plan.name }}</span><span class="text-ink-muted2"> · {{ planLine }}</span></p>

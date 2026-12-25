@@ -585,11 +585,11 @@ const inputClass = `${UI_CONTROL_CLASS} w-full`
               <UiPlainSelect v-model="use" :label="t('Use', 'Uso')" :options="useOptions" default-value="all" data-cy="library-filter-use" />
             </div>
             <div v-if="!loading && (chosen.length > 0 || query.trim())" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-[18px] pb-3 text-[13px] text-ink-muted" data-cy="library-filters-chosen">
-              <span data-cy="library-filters-count">{{ t(`${shown.length} of ${active.length}`, `${shown.length} de ${active.length}`) }}</span>
+              <span data-cy="library-filters-count">{{ t(`${shown.length} of ${active.length}`, `${shown.length} de ${active.length}`) }}</span> <!-- ui-primitives-ok: a filter in use, pressed to take it off -->
               <button v-for="c in chosen" :key="c.key" type="button" class="flex items-center gap-1 text-ink-700 hover:text-ink-900" :aria-label="t(`Remove the filter ${c.label}`, `Quitar el filtro ${c.label}`)" :data-cy="`library-chosen-${c.key}`" @click="c.clear()">
                 {{ c.label }}<span aria-hidden="true" class="text-ink-faint">×</span>
               </button>
-              <button type="button" class="text-ink-700 underline-offset-2 hover:underline" data-cy="library-clear-filters" @click="clearSearch">{{ t('Clear filters', 'Borrar filtros') }}</button>
+              <UiBtn variant="link" tone="ink" inline data-cy="library-clear-filters" @click="clearSearch">{{ t('Clear filters', 'Borrar filtros') }}</UiBtn>
             </div>
             <div v-if="!loading && shown.length > 0" class="hidden items-center gap-3 border-t border-line-row py-1.5 pl-[18px] pr-3 text-[12px] font-normal text-ink-muted sm:flex" aria-hidden="true">
               <span class="w-20 shrink-0" />
@@ -760,9 +760,9 @@ const inputClass = `${UI_CONTROL_CLASS} w-full`
 
         <div v-if="!isPrincipal" class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-[12.5px] text-ink-muted">{{ t(`Patients whose language is ${languageName(formLang)} see it like this.`, `Así lo ven los pacientes que tienen el ${languageName(formLang)} como idioma.`) }}</p>
-          <button type="button" class="text-[12.5px] text-brand-text disabled:opacity-60" :disabled="translating" data-cy="library-translate" @click="translateDraft">
+          <UiBtn variant="link" size="sm" :disabled="translating" data-cy="library-translate" @click="translateDraft">
             {{ translating ? t('Translating…', 'Traduciendo…') : t(`Translate from ${languageName(form.language)}`, `Traducir desde ${languageName(form.language)}`) }}
-          </button>
+          </UiBtn>
         </div>
 
         <label class="block text-[12.5px] font-normal text-ink-700">
@@ -797,9 +797,9 @@ const inputClass = `${UI_CONTROL_CLASS} w-full`
           <ExercisesMediaField v-if="store.accountId" :key="`media-${formLang}`" v-model="draft.media_path" :account-id="store.accountId" @uploading="uploading = $event" />
         </template>
         <p v-if="isPrincipal && editingCatalog && !draft.media_path" class="text-[12.5px] text-ink-muted">{{ t('From the QuiroFlow catalogue: its demonstration video plays for patients unless you upload your own.', 'Del catálogo de QuiroFlow: los pacientes ven su vídeo de demostración salvo que subas uno propio.') }}</p>
-        <button v-if="!isPrincipal" type="button" class="self-start text-[12.5px] text-ink-muted hover:text-danger-text" data-cy="library-remove-language" @click="removeLanguage(formLang)">
+        <UiBtn v-if="!isPrincipal" variant="link" tone="muted" size="sm" class="self-start" data-cy="library-remove-language" @click="removeLanguage(formLang)">
           {{ t(`Remove ${languageName(formLang)}`, `Quitar ${languageName(formLang)}`) }}
-        </button>
+        </UiBtn>
 
         <!-- What every language shares: what the library's filters read. -->
         <div class="mt-2 flex flex-col gap-2 border-t border-line pt-3" data-cy="library-facets">

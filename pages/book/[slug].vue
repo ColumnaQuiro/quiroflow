@@ -1967,7 +1967,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                 <textarea :id="`${fieldId}-note`" v-model="note" rows="3" :placeholder="say({ es: '¿Algo que quiera que sepamos?', en: 'Anything you would like us to know?', fr: 'Quelque chose que vous souhaitez nous dire ?' })" :class="FIELD_CLASS" class="!h-auto py-2"></textarea>
               </div>
               <div v-if="giftOffered" class="mt-4" data-cy="booking-gift">
-                <button v-if="!giftOpen" type="button" class="inline-flex items-center text-sm font-normal text-brand-text hover:underline touch:min-h-[44px]" data-cy="booking-gift-open" @click="giftOpen = true">{{ say({ es: 'Tengo un bono regalo', en: 'I have a gift voucher', fr: 'J’ai un bon cadeau' }) }}</button>
+                <UiBtn v-if="!giftOpen" variant="link" size="lg" class="touch:min-h-[44px]" data-cy="booking-gift-open" @click="giftOpen = true">{{ say({ es: 'Tengo un bono regalo', en: 'I have a gift voucher', fr: 'J’ai un bon cadeau' }) }}</UiBtn>
                 <template v-else>
                   <label for="gift-code" :class="LABEL_CLASS">{{ say({ es: 'Código del bono regalo', en: 'Gift voucher code', fr: 'Code du bon cadeau' }) }}</label>
                   <div class="mt-1 flex max-w-[320px] items-start gap-2">

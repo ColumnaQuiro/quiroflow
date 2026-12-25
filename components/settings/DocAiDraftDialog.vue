@@ -172,16 +172,9 @@ async function draft() {
           {{ ex.label }}
         </button>
       </div>
-      <button
-        v-if="!pasting"
-        type="button"
-        class="self-start text-[13.5px] font-normal text-brand-text hover:underline"
-        data-cy="doc-ai-paste-toggle"
-        :disabled="busy"
-        @click="pasting = true"
-      >
+      <UiBtn v-if="!pasting" variant="link" size="lg" class="self-start" data-cy="doc-ai-paste-toggle" :disabled="busy" @click="pasting = true">
         + {{ t('Paste a form from your previous software', 'Pegar un formulario de tu programa anterior') }}
-      </button>
+      </UiBtn>
       <label v-else class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Your current form', 'Tu formulario actual') }}
         <textarea

@@ -207,7 +207,6 @@ const labelCol = 'flex w-[220px] shrink-0 items-center gap-1 text-[14.5px] text-
 const hint = 'text-[14px] text-ink-500'
 const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
-const ghostBtn = 'inline-flex h-[34px] items-center rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11'
 
 const keepFormId = useId()
 </script>
@@ -263,7 +262,7 @@ const keepFormId = useId()
                 {{ t(`Records past their period · ${due.length}`, `Historias fuera de plazo · ${due.length}`) }}
                 <UiInfoTip :text="t('Once past the period they can be anonymised: notes, files, photos, documents, messages and contact details are deleted. Visits and facturas stay: tax law and VeriFactu need them kept separately.', 'Pasado el plazo, se pueden anonimizar: se borran notas, archivos, fotos, documentos, mensajes y datos de contacto. Las visitas y las facturas se quedan: Hacienda y VeriFactu las piden aparte.')" />
               </h3>
-              <button v-if="due.length" type="button" :class="ghostBtn" class="-mt-2" data-cy="retention-select-all" @click="toggleAll">{{ allSelected ? t('Choose none', 'No elegir ninguna') : t('Choose all', 'Elegir todas') }}</button>
+              <UiBtn v-if="due.length" variant="ghost" class="-mt-2" data-cy="retention-select-all" @click="toggleAll">{{ allSelected ? t('Choose none', 'No elegir ninguna') : t('Choose all', 'Elegir todas') }}</UiBtn>
             </div>
             <div class="border-b border-line-row">
               <template v-if="loading">

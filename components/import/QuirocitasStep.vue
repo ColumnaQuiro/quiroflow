@@ -137,9 +137,9 @@ async function apply() {
         <template v-else>{{ t(`The Quirocitas read has not finished: ${nf.format(readState.read)} patients read, cash ledger not yet.`, `La lectura de Quirocitas no ha terminado: ${nf.format(readState.read)} pacientes leídos, y la caja sin leer.`) }}</template>
       </p>
       <p>{{ t('Importing now would leave out every patient not read yet, with all their visits. Go back to Read and press "Carry on reading": it picks up where it stopped, on the server.', 'Importar ahora dejaría fuera a todos los pacientes aún sin leer, con todas sus visitas. Vuelve a Leer y pulsa «Seguir leyendo»: sigue donde se quedó, en el servidor.') }}</p>
-      <button type="button" class="text-[12.5px] font-normal underline" data-cy="qc-import-partial" @click="partialChosen = true">
+      <UiBtn variant="link" tone="inherit" data-cy="qc-import-partial" @click="partialChosen = true">
         {{ t('Import only what has been read', 'Importar solo lo leído') }}
-      </button>
+      </UiBtn>
     </div>
 
     <template v-else-if="stage === 'idle' || stage === 'error'">

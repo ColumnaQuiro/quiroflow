@@ -143,7 +143,7 @@ const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
             </label>
           </div>
         </div>
-        <button type="button" class="text-[13px] font-normal text-brand-text" data-cy="program-item-add" @click="editing.items.push(blankItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</button>
+        <UiBtn variant="link" data-cy="program-item-add" @click="editing.items.push(blankItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</UiBtn>
       </div>
       <p v-if="formError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
       <div class="flex gap-2">

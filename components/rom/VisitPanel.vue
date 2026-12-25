@@ -104,7 +104,6 @@ const optClass = (on: boolean) =>
   `h-10 min-w-[42px] rounded-ctlSm px-2 text-[14px] tabular-nums ${on ? 'bg-ink-900 font-medium text-surface' : 'border border-line-control bg-surface text-ink-900 hover:bg-surface-subtle'} ${props.editable ? '' : 'cursor-default'}`
 const painClass = (on: boolean) =>
   `inline-flex h-10 items-center gap-2 rounded-ctlSm bg-surface px-3 text-[14px] ${on ? 'border-[1.5px] border-brand text-brand-text' : 'border border-line-control text-ink-900 hover:bg-surface-subtle'} ${props.editable ? '' : 'cursor-default'}`
-const linkClass = 'text-[13px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900 disabled:text-ink-muted2 disabled:no-underline'
 </script>
 
 <template>
@@ -135,9 +134,9 @@ const linkClass = 'text-[13px] text-ink-900 underline decoration-line-control un
         {{ t(`See last time (${prevDay})`, `Ver la última vez (${prevDay})`) }}
       </label>
       <template v-if="editable">
-        <button v-if="prevHere && isEmptyRecord(current)" type="button" :class="linkClass" data-cy="rom-same-as-last" @click="sameAsLast">{{ t('Same as last time', 'Igual que la última') }}</button>
-        <button type="button" :class="linkClass" data-cy="rom-all-normal" @click="allNormal">{{ t('All normal', 'Todo normal') }}</button>
-        <button type="button" :class="linkClass" :disabled="isEmptyRecord(current)" data-cy="rom-clear" @click="clearZone">{{ t('Clear', 'Borrar') }}</button>
+        <UiBtn v-if="prevHere && isEmptyRecord(current)" variant="link" tone="ink" data-cy="rom-same-as-last" @click="sameAsLast">{{ t('Same as last time', 'Igual que la última') }}</UiBtn>
+        <UiBtn variant="link" tone="ink" data-cy="rom-all-normal" @click="allNormal">{{ t('All normal', 'Todo normal') }}</UiBtn>
+        <UiBtn variant="link" tone="ink" :disabled="isEmptyRecord(current)" data-cy="rom-clear" @click="clearZone">{{ t('Clear', 'Borrar') }}</UiBtn>
       </template>
     </div>
 

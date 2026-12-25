@@ -417,7 +417,6 @@ const input = 'h-9 touch:h-11 w-full min-w-0 rounded-ctl border border-line-cont
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
 const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
-const ghostBtn = 'inline-flex h-[34px] items-center gap-1.5 rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11'
 const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-cols-[minmax(0,1fr)_190px_250px_28px]'
 </script>
 
@@ -615,7 +614,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
             {{ t('Paying in plazos', 'Pago en plazos') }}
             <UiHelpIcon :text="t('Optional. Each option has its own price, which can add up to more than paying at once.', 'Opcional. Cada opción tiene su precio, que puede sumar más que pagar de una vez.')" />
           </h3>
-          <button type="button" :class="ghostBtn" data-cy="package-option-add" :disabled="optionsOf(current).length >= 12 || optEditing !== null" @click="startAddOption">{{ t('Add option', 'Añadir opción') }}</button>
+          <UiBtn variant="ghost" data-cy="package-option-add" :disabled="optionsOf(current).length >= 12 || optEditing !== null" @click="startAddOption">{{ t('Add option', 'Añadir opción') }}</UiBtn>
         </div>
 
         <template v-for="(o, i) in optionsOf(current)" :key="o.installments">

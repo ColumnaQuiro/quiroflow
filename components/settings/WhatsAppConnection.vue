@@ -64,9 +64,9 @@ defineExpose({ open })
 <template>
   <SettingsSidePanel v-if="panel === 'connect'" :title="props.connected ? t('Reconnect WhatsApp', 'Volver a conectar WhatsApp') : t('Connect WhatsApp', 'Conectar WhatsApp')" cy="whatsapp-connect-panel" @close="panel = null">
     <SettingsWhatsAppConnectCard :connected-waba-id="props.connected ? 'connected' : null" :business-app-since="props.businessAppSince" @connected="changed" />
-    <button v-if="!props.connected && ownApp" type="button" class="self-start text-[13.5px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900" data-cy="whatsapp-open-manual" @click="panel = 'manual'">
+    <UiBtn v-if="!props.connected && ownApp" variant="link" tone="ink" size="lg" class="self-start" data-cy="whatsapp-open-manual" @click="panel = 'manual'">
       {{ t('Set up by hand, with your own Meta app', 'Configurar a mano, con tu propia app de Meta') }}
-    </button>
+    </UiBtn>
   </SettingsSidePanel>
 
   <SettingsWhatsAppManualSetup v-if="panel === 'manual'" @close="panel = null" @saved="changed" />

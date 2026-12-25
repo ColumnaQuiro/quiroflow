@@ -71,14 +71,14 @@ function bringAll(d: DocAnswers) {
       </button>
       <div v-if="open === d.id" class="border-t border-line-divider px-3 py-2">
         <div class="mb-1 flex justify-end">
-          <button v-if="editable" type="button" class="text-[12px] font-normal text-brand-text" data-cy="form-answers-bring-all" @click="bringAll(d)">{{ t('Bring all to Subjective', 'Traer todo a Subjetivo') }}</button>
+          <UiBtn v-if="editable" variant="link" size="sm" data-cy="form-answers-bring-all" @click="bringAll(d)">{{ t('Bring all to Subjective', 'Traer todo a Subjetivo') }}</UiBtn>
         </div>
         <div v-for="a in d.answers" :key="a.label" class="flex items-start justify-between gap-2 py-1" data-cy="form-answer">
           <p class="min-w-0 text-[12.5px] leading-snug">
             <span class="text-ink-muted">{{ a.label }}</span>
             <span class="block whitespace-pre-line text-ink-900">{{ a.text }}</span>
           </p>
-          <button v-if="editable" type="button" class="shrink-0 text-[12px] font-normal text-brand-text" data-cy="form-answer-bring" @click="emit('bring', 'Subjective', answerLine(a))">{{ t('Bring', 'Traer') }}</button>
+          <UiBtn v-if="editable" variant="link" size="sm" class="shrink-0" data-cy="form-answer-bring" @click="emit('bring', 'Subjective', answerLine(a))">{{ t('Bring', 'Traer') }}</UiBtn>
         </div>
       </div>
     </div>

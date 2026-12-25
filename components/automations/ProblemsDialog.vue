@@ -30,7 +30,7 @@ const firstStep = computed(() => props.problems.find((p) => p.stepId)?.stepId ??
           <p class="text-[14.5px] text-ink-900">{{ t(p.message[0], p.message[1]) }}</p>
           <p v-if="p.stepId && where?.(p.stepId)" class="mt-0.5 truncate text-[13px] text-ink-muted">{{ where(p.stepId) }}</p>
         </div>
-        <button v-if="p.stepId" type="button" class="shrink-0 text-[13.5px] text-ink-900 underline underline-offset-2 hover:text-brand-text touch:min-h-11" data-test="problem-goto" @click="emit('goto', p.stepId)">{{ t('Go to the step', 'Ir al paso') }}</button>
+        <UiBtn v-if="p.stepId" variant="link" tone="ink" size="lg" class="shrink-0 touch:min-h-11" data-test="problem-goto" @click="emit('goto', p.stepId)">{{ t('Go to the step', 'Ir al paso') }}</UiBtn>
       </li>
     </ul>
     <template #footer>

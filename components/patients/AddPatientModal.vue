@@ -296,7 +296,7 @@ async function onSubmit() {
           <label class="block text-sm font-normal text-ink-700" for="add-referred-by">{{ t('Recommended by', 'Recomendado por') }}</label>
           <div v-if="referredBy" class="mt-1 flex h-9 items-center gap-2 touch:h-11">
             <span class="text-[14px] text-ink-900" data-cy="add-referred-by-name">{{ referrerName(referredBy) }}</span>
-            <button type="button" class="text-[12px] text-danger-text hover:underline" data-cy="add-referred-by-remove" @click="referredBy = null">{{ t('Remove', 'Quitar') }}</button>
+            <UiBtn variant="link" tone="danger" size="sm" data-cy="add-referred-by-remove" @click="referredBy = null">{{ t('Remove', 'Quitar') }}</UiBtn>
           </div>
           <div v-else class="relative mt-1">
             <input

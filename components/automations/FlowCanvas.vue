@@ -292,16 +292,14 @@ function pickStep(type: string) {
       <UiIconBtn icon="minus" size="md" :label="t('Zoom out', 'Alejar')" @click="zoomBy(1 / 1.2)" />
       <span class="w-12 text-center tabular-nums text-[11.5px] text-ink-muted" data-test="canvas-zoom">{{ Math.round(zoom * 100) }} %</span>
       <UiIconBtn icon="plus" size="md" :label="t('Zoom in', 'Acercar')" @click="zoomBy(1.2)" />
-      <button type="button" class="h-8 rounded-ctl px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="canvas-fit" @click="fit">{{ t('Fit', 'Ajustar') }}</button>
+      <UiBtn variant="ghost" data-test="canvas-fit" @click="fit">{{ t('Fit', 'Ajustar') }}</UiBtn>
       <span class="mx-0.5 h-5 w-px bg-line-divider" />
-      <button
-        type="button"
-        class="h-8 rounded-ctl px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40 touch:h-11"
+      <UiBtn variant="ghost"
         :disabled="!b.canUndo.value || readOnly"
         :title="t('Undo (Ctrl/Cmd + Z)', 'Deshacer (Ctrl/Cmd + Z)')"
         data-test="canvas-undo"
         @click="b.undo()"
-      >{{ t('Undo', 'Deshacer') }}</button>
+      >{{ t('Undo', 'Deshacer') }}</UiBtn>
     </div>
     <span class="sr-only">{{ t('Each step is a button; the panel beside the canvas edits the selected one.', 'Cada paso es un botón; el panel junto al lienzo edita el seleccionado.') }}</span>
   </div>

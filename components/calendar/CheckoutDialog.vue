@@ -1494,9 +1494,9 @@ watch(billingOpen, (isOpen) => {
         <section v-if="!noBilling" class="flex min-w-0 flex-col gap-3 border-t border-line p-5 md:overflow-y-auto md:border-t-0" :aria-label="t('Payment', 'Cobro')" data-cy="checkout-dialog-cobro">
           <div class="flex items-center gap-2">
             <h3 class="flex-1 text-[14px] font-semibold tracking-[-0.012em] text-ink-900">{{ t('Payment', 'Cobro') }}</h3>
-            <button v-if="billingOpen" type="button" class="h-8 rounded-ctl px-2 text-[12.5px] text-brand-text hover:bg-brand-tint touch:h-11" data-cy="checkout-dialog-billing-back" @click="billingOpen = false">
+            <UiBtn v-if="billingOpen" variant="ghost" tone="brand" size="sm" data-cy="checkout-dialog-billing-back" @click="billingOpen = false">
               {{ t('Back to the quick charge', 'Volver al cobro rápido') }}
-            </button>
+            </UiBtn>
           </div>
           <div v-if="billingOpen" data-cy="checkout-dialog-billing">
             <CalendarAppointmentBillingTab
@@ -1527,7 +1527,7 @@ watch(billingOpen, (isOpen) => {
             />
             <p v-if="!recharging && !checkoutOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
               {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
-              <button type="button" class="ml-1 font-normal text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="openBilling">{{ t('Open billing', 'Abrir el cobro') }}</button>
+              <UiBtn variant="link" inline class="ml-1" data-cy="checkout-dialog-open-billing" @click="openBilling">{{ t('Open billing', 'Abrir el cobro') }}</UiBtn>
             </p>
             <CalendarCheckoutPending
               ref="pending"
@@ -1607,9 +1607,9 @@ watch(billingOpen, (isOpen) => {
           <!-- The plan chosen and when its first visit falls; "cambiar" opens its type, name and cadence. -->
           <div v-if="planFollows && !booked.length" class="flex items-center gap-2 text-[12.5px]" data-cy="checkout-plan-summary">
             <span class="min-w-0 truncate text-ink-700">{{ planNextLabel }}</span>
-            <button v-if="!readOnly && !planApplied" type="button" class="shrink-0 rounded-ctlSm px-1 text-[12px] text-brand-text hover:bg-brand-tint" :aria-expanded="planEditing" data-cy="checkout-plan-change" @click="planEditing = !planEditing">
+            <UiBtn v-if="!readOnly && !planApplied" variant="link" size="sm" class="shrink-0" :aria-expanded="planEditing" data-cy="checkout-plan-change" @click="planEditing = !planEditing">
               {{ planEditing ? t('Done', 'Listo') : t('change', 'cambiar') }}
-            </button>
+            </UiBtn>
           </div>
           <div v-if="planFollows && planEditing && !booked.length" class="flex flex-col gap-2.5 rounded-ctl border border-line p-2.5" data-cy="checkout-plan-editor">
             <label class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
@@ -1682,16 +1682,16 @@ watch(billingOpen, (isOpen) => {
                 </button>
               </div>
             </div>
-            <button
+            <UiBtn
               v-if="weekHasTimes && (hasMoreTimes || moreTimes)"
-              type="button"
-              class="-mt-0.5 self-start rounded-ctlSm px-1 text-[12px] text-ink-muted underline-offset-2 hover:text-ink-900 hover:underline"
+              variant="link" tone="muted" size="sm"
+              class="-mt-0.5 self-start px-1"
               :aria-expanded="moreTimes"
               data-cy="checkout-more-times"
               @click="moreTimes = !moreTimes"
             >
               {{ moreTimes ? t('Fewer times', 'Menos horas') : t('More times', 'Más horas') }}
-            </button>
+            </UiBtn>
             <p v-if="!weekHasTimes" class="text-[13px] text-ink-muted" data-cy="checkout-week-empty">{{ nextWho === DUTY ? t('No places left this week.', 'No quedan plazas esta semana.') : nextWho === ANY && showWho ? t('Nobody has free time this week.', 'Nadie tiene huecos libres esta semana.') : t('No free time this week for this practitioner.', 'No hay huecos libres esta semana para este profesional.') }}</p>
           </template>
           <p v-if="!readOnly && !booked.length && !picked.length" class="text-[12px] text-ink-muted" data-cy="checkout-pick-hint">

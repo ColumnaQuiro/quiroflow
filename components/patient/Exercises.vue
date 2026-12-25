@@ -86,16 +86,16 @@ async function toggleUpload(pe: { id: string; exercises: { media_path?: string |
           <span v-for="d in exerciseWeek(pe.patient_exercise_logs.map((l) => l.done_on))" :key="d.date" class="relative flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-chip-bg text-[11px] font-normal transition-colors duration-500" :class="[d.done ? 'text-success-on' : 'text-ink-faint', d.isToday ? 'ring-2 ring-brand/40' : '']"><UiLiquid :on="d.done" /><span class="relative">{{ d.initial }}</span></span>
         </div>
         <div v-if="pe.exercises?.instructions || pe.exercises?.media_url || pe.exercises?.media_path" class="mt-2.5 flex flex-wrap items-center gap-3">
-          <button v-if="pe.exercises?.instructions" type="button" class="text-[12.5px] font-normal text-brand-text" @click="openId = openId === pe.id ? null : pe.id">
+          <UiBtn v-if="pe.exercises?.instructions" variant="link" size="sm" @click="openId = openId === pe.id ? null : pe.id">
             {{ openId === pe.id ? t('Hide how to do it', 'Ocultar cómo hacerlo') : t('How to do it', 'Cómo hacerlo') }}
-          </button>
-          <button v-if="pe.exercises?.media_path" type="button" class="text-[12.5px] font-normal text-brand-text" data-cy="exercise-upload-toggle" @click="toggleUpload(pe)">
+          </UiBtn>
+          <UiBtn v-if="pe.exercises?.media_path" variant="link" size="sm" data-cy="exercise-upload-toggle" @click="toggleUpload(pe)">
             {{ playingId === pe.id ? t('Hide', 'Ocultar') : exerciseMediaKind(pe.exercises.media_path) === 'video' ? t('▶ Watch the video', '▶ Ver el vídeo') : t('See the photo', 'Ver la foto') }}
-          </button>
-          <button v-if="videoEmbedUrl(pe.exercises?.media_url)" type="button" class="text-[12.5px] font-normal text-brand-text" :aria-expanded="embedId === pe.id" data-cy="exercise-embed-toggle" @click="embedId = embedId === pe.id ? null : pe.id">
+          </UiBtn>
+          <UiBtn v-if="videoEmbedUrl(pe.exercises?.media_url)" variant="link" size="sm" :aria-expanded="embedId === pe.id" data-cy="exercise-embed-toggle" @click="embedId = embedId === pe.id ? null : pe.id">
             {{ embedId === pe.id ? t('Hide the video', 'Ocultar el vídeo') : pe.exercises?.media_path ? t('▶ Watch the linked video', '▶ Ver el vídeo del enlace') : t('▶ Watch the video', '▶ Ver el vídeo') }}
-          </button>
-          <button v-else-if="pe.exercises?.media_url" type="button" class="text-[12.5px] font-normal text-brand-text" data-cy="exercise-media" @click="openMedia(pe.exercises!.media_url!)">{{ pe.exercises?.media_path ? t('Open the link', 'Abrir el enlace') : t('Watch the video', 'Ver el vídeo') }}</button>
+          </UiBtn>
+          <UiBtn v-else-if="pe.exercises?.media_url" variant="link" size="sm" data-cy="exercise-media" @click="openMedia(pe.exercises!.media_url!)">{{ pe.exercises?.media_path ? t('Open the link', 'Abrir el enlace') : t('Watch the video', 'Ver el vídeo') }}</UiBtn>
         </div>
         <div v-if="embedId === pe.id && videoEmbedUrl(pe.exercises?.media_url)" class="relative mt-2.5 w-full overflow-hidden rounded-ctl bg-ink-900" style="padding-top: 56.25%" data-cy="exercise-embed-player">
           <iframe :src="videoEmbedUrl(pe.exercises?.media_url)!" :title="pe.exercises?.name ?? ''" class="absolute inset-0 h-full w-full" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" />

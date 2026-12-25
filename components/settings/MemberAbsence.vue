@@ -155,7 +155,7 @@ const inputClass = UI_CONTROL_CLASS
       <p v-if="a.note" class="text-[13px] text-ink-500">{{ a.note }}</p>
       <p v-if="isPractitioner && bookedInside[a.id]" class="text-[13px] text-ink-700" data-cy="member-absence-booked">
         {{ t(`${bookedInside[a.id]} visits are still booked with them in these days.`, `Aún tiene ${bookedInside[a.id]} citas en estos días.`) }}
-        <button type="button" class="font-normal text-brand-text hover:underline" data-cy="member-absence-move" @click="moving = a">{{ t('Move or cancel them', 'Mover o cancelar sus citas') }}</button>
+        <UiBtn variant="link" inline data-cy="member-absence-move" @click="moving = a">{{ t('Move or cancel them', 'Mover o cancelar sus citas') }}</UiBtn>
       </p>
       <div v-if="store.isOwner" class="flex flex-wrap gap-2">
         <UiBtn v-if="a.starts_on <= today" :disabled="returnBusy" data-cy="member-absence-back" @click="setReturn(a, today)">{{ t('Back today', 'Ha vuelto hoy') }}</UiBtn>

@@ -408,13 +408,9 @@ const stats = computed(() => [
             </div>
 
             <div class="flex shrink-0 items-center gap-3">
-              <button
-                type="button"
-                class="text-[12px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
-                @click="notesAppointmentId = appt.id"
-              >
+              <UiBtn variant="link" size="sm" @click="notesAppointmentId = appt.id">
                 {{ t('Notes', 'Notas') }}
-              </button>
+              </UiBtn>
               <UiBtn v-if="group.key === 'upcoming'" size="sm" variant="secondary" @click="confirmingAppointment = appt">
                 {{ t('Send confirmation', 'Enviar confirmación') }}
               </UiBtn>

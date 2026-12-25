@@ -255,16 +255,12 @@ const summary = computed(() => {
   <div class="flex flex-col gap-4">
     <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
       <div class="flex-1">
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 text-[12.5px] rounded-ctlSm text-ink-muted outline-none hover:text-ink-700 focus-visible:text-ink-700 focus-visible:shadow-focus"
-          @click="emit('back')"
-        >
+        <UiBtn variant="link" tone="muted" size="sm" @click="emit('back')">
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3">
             <path d="M9.5 4L5.5 8L9.5 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
           {{ t('Back to subscription', 'Volver a la suscripción') }}
-        </button>
+        </UiBtn>
         <h2 class="mt-2 text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ t('Change plan', 'Cambiar de plan') }}</h2>
       </div>
       <div class="flex items-center gap-2.5">

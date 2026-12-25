@@ -127,14 +127,14 @@ const roomQueue = computed(() => (props.marksArrival && props.waiting.length >= 
           data-cy="practitioner-open-appointment"
           @click="emit('details')"
         >{{ t('Appointment details', 'Detalles de la cita') }}</button>
-        <button
+        <UiBtn
           v-if="canAct && !visit.checked_in_at"
-          type="button"
-          class="ml-auto inline-flex h-11 items-center rounded-[10px] px-3 text-[14px] text-ink-700 hover:bg-surface-subtle2"
+          variant="ghost"
+          class="ml-auto"
           :title="t('Opens the appointment, where it is marked as a no-show (and any fee for it)', 'Abre la cita, donde se marca «No vino» (y la penalización, si la hay)')"
           data-cy="myday-now-no-show"
           @click="emit('noShow')"
-        >{{ t("Didn't come", 'No ha venido') }}</button>
+        >{{ t("Didn't come", 'No ha venido') }}</UiBtn>
       </div>
     </div>
 

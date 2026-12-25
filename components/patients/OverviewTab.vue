@@ -241,7 +241,7 @@ defineExpose({ reload: () => { timeline.value?.reload({ silent: true }); loadTas
       <div v-if="tasksLoading" class="space-y-4 pt-4"><UiSkeleton v-for="i in 3" :key="i" class="h-3.5 w-full rounded-ctlSm" /></div>
       <p v-else-if="tasksFailed" class="py-6 text-[13.5px] text-ink-muted2">
         {{ t("Couldn't load the tasks.", 'No se han podido cargar las tareas.') }}
-        <button type="button" class="underline decoration-line-control underline-offset-[3px]" @click="loadTasks">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="inherit" @click="loadTasks">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
       <p v-else-if="!tasks.length && !adding" class="py-6 text-[13.5px] text-ink-muted2">{{ t('No tasks of yours for this patient.', 'No tienes tareas con este paciente.') }}</p>
       <ul v-else>

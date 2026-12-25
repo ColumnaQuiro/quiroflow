@@ -877,9 +877,9 @@ const numberOf = (i: number) => {
                 @change="setVideoUrl(b.id, ($event.target as HTMLInputElement).value)"
               />
               <div v-if="uploadVideo" class="flex items-center gap-2 text-[12.5px]">
-                <button type="button" class="text-ink-700 hover:text-ink-900 disabled:text-ink-muted" :disabled="uploadingVideo === b.id" data-cy="learn-block-video-upload" @click="pickVideo(b.id)">
+                <UiBtn variant="link" tone="ink" inline :disabled="uploadingVideo === b.id" data-cy="learn-block-video-upload" @click="pickVideo(b.id)">
                   {{ uploadingVideo === b.id ? t('Uploading… it can take a minute', 'Subiendo… puede tardar un minuto') : t('Or upload a video', 'O sube un vídeo') }}
-                </button>
+                </UiBtn>
                 <span class="text-ink-faint">{{ t('up to 200 MB', 'hasta 200 MB') }}</span>
               </div>
               <p v-if="videoError?.id === b.id" class="text-[12.5px] text-danger-text">{{ videoError.message }}</p>
@@ -928,11 +928,11 @@ const numberOf = (i: number) => {
         <button type="button" class="h-7 w-8 rounded-ctlSm text-[14px] italic text-ink-800 hover:bg-surface-subtle" :title="t('Italic (⌘I)', 'Cursiva (⌘I)')" data-cy="learn-format-italic" @click="format('italic')">I</button>
         <button type="button" class="h-7 w-8 rounded-ctlSm text-[14px] text-ink-800 underline hover:bg-surface-subtle" :title="t('Underline (⌘U)', 'Subrayado (⌘U)')" @click="format('underline')">U</button>
         <button type="button" class="h-7 w-8 rounded-ctlSm text-[14px] text-ink-800 line-through hover:bg-surface-subtle" :title="t('Strikethrough (⌘⇧X)', 'Tachado (⌘⇧X)')" @click="format('strikeThrough')">S</button>
-        <span class="mx-0.5 h-5 w-px bg-line" />
+        <span class="mx-0.5 h-5 w-px bg-line" /> <!-- ui-primitives-ok: a word of the format bar -->
         <button type="button" class="h-7 rounded-ctlSm px-2 text-[13px] font-normal text-ink-800 hover:bg-surface-subtle" :title="t('Link (⌘K)', 'Enlace (⌘K)')" data-cy="learn-format-link" @click="openLink">{{ t('Link', 'Enlace') }}</button>
       </template>
       <form v-else class="flex items-center gap-1" @submit.prevent="applyLink">
-        <input ref="linkInput" v-model="bar.href" type="text" inputmode="url" placeholder="https://" class="h-7 w-56 rounded-ctlSm border border-line-control px-2 text-[13px] focus:border-brand focus:outline-none" data-cy="learn-link-input" @keydown.esc.prevent="bar = null" />
+        <input ref="linkInput" v-model="bar.href" type="text" inputmode="url" placeholder="https://" class="h-7 w-56 rounded-ctlSm border border-line-control px-2 text-[13px] focus:border-brand focus:outline-none" data-cy="learn-link-input" @keydown.esc.prevent="bar = null" /> <!-- ui-primitives-ok: the format bar's own height -->
         <button type="submit" class="h-7 rounded-ctlSm px-2 text-[13px] font-normal text-brand-text hover:bg-surface-subtle">{{ bar.href.trim() ? t('Apply', 'Aplicar') : t('Remove', 'Quitar') }}</button>
       </form>
     </div>

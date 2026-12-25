@@ -491,9 +491,9 @@ const inputClass = UI_CONTROL_CLASS
               <UiBtn v-else-if="status === 'closed'" variant="strong" size="sm" :disabled="savingClinics || bookingClinics.length === 0" data-cy="booking-open" @click="openBooking">
                 {{ t('Enable', 'Habilitar') }}
               </UiBtn>
-              <button v-else type="button" :disabled="savingClinics" class="inline-flex h-8 items-center rounded-ctl px-3 text-[13.5px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11" data-cy="booking-close" @click="closing = true">
+              <UiBtn v-else variant="ghost" size="sm" :disabled="savingClinics" data-cy="booking-close" @click="closing = true">
                 {{ t('Close', 'Cerrar') }}
-              </button>
+              </UiBtn>
             </div>
           </header>
 
@@ -648,9 +648,9 @@ const inputClass = UI_CONTROL_CLASS
                       {{ t('The page’s own words', 'Los textos de la página') }}
                       <span :class="hint" data-cy="booking-texts-count">{{ t(`${changedTexts} changed of ${OVERRIDABLE_STRINGS.length}`, `${changedTexts} cambiados de ${OVERRIDABLE_STRINGS.length}`) }}</span>
                     </div>
-                    <button type="button" class="text-[13px] text-ink-900 underline-offset-[3px] hover:underline" :aria-expanded="textsOpen" data-cy="booking-texts-toggle" @click="textsOpen = !textsOpen">
+                    <UiBtn variant="link" tone="ink" :aria-expanded="textsOpen" data-cy="booking-texts-toggle" @click="textsOpen = !textsOpen">
                       {{ textsOpen ? t('Hide', 'Ocultar') : t('See all', 'Ver todos') }}
-                    </button>
+                    </UiBtn>
                   </div>
                   <template v-if="textsOpen">
                     <p :class="hint" class="pb-3">{{ t('Leave a line empty to keep the original. They replace the Spanish page: a patient booking in English or French sees its own translation.', 'Deja una línea vacía para mantener el original. Sustituyen la página en español: quien reserva en inglés o francés ve su traducción.') }}</p>

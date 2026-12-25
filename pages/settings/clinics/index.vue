@@ -211,9 +211,9 @@ async function reactivate(c: ClinicRow) {
             <span v-if="fiscalClinic && !fiscalClinic.tax_id" class="text-warning-text" data-cy="clinic-card-missing-nif">{{ active.length > 1 ? t('the tax ID is missing, in', 'falta el NIF, en') : t('The tax ID is missing, in', 'Falta el NIF, en') }}</span>
             <span v-else>{{ active.length > 1 ? t('fiscal data for each location, in', 'los datos fiscales de cada sede, en') : t('Fiscal data for each location, in', 'Los datos fiscales de cada sede, en') }}</span>
             <span><NuxtLink to="/settings/invoicing#fiscal" class="text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('Invoicing', 'Facturación') }}</NuxtLink>.</span>
-            <button v-if="archived.length" type="button" class="ml-auto text-ink-900 underline decoration-line-control underline-offset-[3px]" data-cy="clinics-archived-toggle" :aria-expanded="showArchived" @click="showArchived = !showArchived">
+            <UiBtn v-if="archived.length" variant="link" tone="ink" inline class="ml-auto" data-cy="clinics-archived-toggle" :aria-expanded="showArchived" @click="showArchived = !showArchived">
               {{ t(`Archived (${archived.length})`, `Archivadas (${archived.length})`) }}
-            </button>
+            </UiBtn>
           </p>
 
           <section v-if="archived.length > 0 && showArchived" class="mt-6" data-cy="clinics-archived" aria-labelledby="h-archived">

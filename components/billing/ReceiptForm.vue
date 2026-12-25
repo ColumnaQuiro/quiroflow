@@ -231,9 +231,9 @@ const fieldId = useId()
           <UiIconBtn icon="close" tone="danger" :label="t('Remove line', 'Quitar línea')" @click="removeLine(i)" />
         </div>
       </div>
-      <button type="button" class="mt-2 inline-flex h-8 items-center text-[13px] font-normal text-brand-text hover:text-brand-hover touch:h-11" @click="addLine">
+      <UiBtn variant="link" class="mt-2 h-8 touch:h-11" @click="addLine">
         + {{ t('Add line', 'Añadir línea') }}
-      </button>
+      </UiBtn>
 
       <div class="mt-4 flex justify-end border-t border-line-row2 pt-4 text-[13px]">
         <span class="font-normal text-ink-900">

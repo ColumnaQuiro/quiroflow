@@ -84,15 +84,15 @@ const link = 'text-ink-900 underline decoration-line-controlHover underline-offs
       <span v-else class="min-w-0 flex-1 truncate">{{ t('The receptionist answers here when they write.', 'La recepcionista responde aquí cuando escriban.') }}</span>
 
       <span class="flex shrink-0 items-center gap-3">
-        <button v-if="state === 'handling' || ((!state || state === 'none') && !quiet && kind === 'patient') || (state === 'needs_human' && kind === 'patient')" type="button" :class="link" data-test="take-over" @click="$emit('takeOver')">
+        <UiBtn v-if="state === 'handling' || ((!state || state === 'none') && !quiet && kind === 'patient') || (state === 'needs_human' && kind === 'patient')" variant="link" tone="ink" inline data-test="take-over" @click="$emit('takeOver')">
           {{ t('Take over', 'Tomar el control') }}
-        </button>
-        <button v-if="state === 'paused' || (state === 'needs_human' && kind === 'lead')" type="button" :class="link" data-test="hand-back" @click="$emit('handBack')">
+        </UiBtn>
+        <UiBtn v-if="state === 'paused' || (state === 'needs_human' && kind === 'lead')" variant="link" tone="ink" inline data-test="hand-back" @click="$emit('handBack')">
           {{ t('Hand back to AI', 'Devolver a la IA') }}
-        </button>
-        <button v-if="state === 'needs_human'" type="button" :class="link" data-test="mark-handled" @click="$emit('markHandled')">
+        </UiBtn>
+        <UiBtn v-if="state === 'needs_human'" variant="link" tone="ink" inline data-test="mark-handled" @click="$emit('markHandled')">
           {{ t("I've handled it", 'Ya lo he atendido') }}
-        </button>
+        </UiBtn>
         <NuxtLink v-if="state === 'blocked' && links" to="/settings/integrations" :class="link">{{ t('Reconnect number', 'Reconectar número') }}</NuxtLink>
         <NuxtLink v-else-if="(!state || state === 'none') && quiet && links" to="/growth/receptionist" :class="link">{{ t('Receptionist settings', 'Ajustes de la recepcionista') }}</NuxtLink>
       </span>
@@ -136,9 +136,9 @@ const link = 'text-ink-900 underline decoration-line-controlHover underline-offs
         <template v-else>{{ t("AI paused: a person took over. It won't reply until someone hands it back.", 'IA en pausa: una persona ha tomado el control. No responderá hasta que alguien se la devuelva.') }}</template>
       </span>
     </div>
-    <button type="button" class="shrink-0 text-[11.5px] font-normal text-brand-text hover:underline" data-test="hand-back" @click="$emit('handBack')">
+    <UiBtn variant="link" size="sm" class="shrink-0" data-test="hand-back" @click="$emit('handBack')">
       {{ t('Hand back to AI', 'Devolver a la IA') }}
-    </button>
+    </UiBtn>
   </div>
 
   <!-- Handed over: why, and what to do once it is dealt with. It used to say
@@ -161,14 +161,14 @@ const link = 'text-ink-900 underline decoration-line-controlHover underline-offs
       </div>
     </div>
     <div class="flex shrink-0 items-center gap-3">
-      <button v-if="kind === 'lead'" type="button" class="text-[11.5px] font-normal text-warning-text hover:underline" data-test="hand-back" @click="$emit('handBack')">
+      <UiBtn v-if="kind === 'lead'" variant="link" tone="warning" size="sm" data-test="hand-back" @click="$emit('handBack')">
         {{ t('Hand back to AI', 'Devolver a la IA') }}
-      </button>
+      </UiBtn>
       <!-- A patient's handover lifts once somebody writes; taking it over
       keeps the receptionist out after that too. -->
-      <button v-else type="button" class="text-[11.5px] font-normal text-warning-text hover:underline" data-test="take-over" @click="$emit('takeOver')">
+      <UiBtn v-else variant="link" tone="warning" size="sm" data-test="take-over" @click="$emit('takeOver')">
         {{ t('Take over', 'Tomar el control') }}
-      </button>
+      </UiBtn>
       <UiBtn variant="secondary" size="sm" data-test="mark-handled" @click="$emit('markHandled')">
         {{ t("I've handled it", 'Ya lo he atendido') }}
       </UiBtn>
@@ -212,9 +212,9 @@ const link = 'text-ink-900 underline decoration-line-controlHover underline-offs
     data-state="none"
   >
     <span class="text-[11.5px] text-ink-muted">{{ t('The receptionist answers here when they write.', 'La recepcionista responde aquí cuando escriban.') }}</span>
-    <button type="button" class="shrink-0 text-[11.5px] font-normal text-brand-text hover:underline" data-test="take-over" @click="$emit('takeOver')">
+    <UiBtn variant="link" size="sm" class="shrink-0" data-test="take-over" @click="$emit('takeOver')">
       {{ t('Take over', 'Tomar el control') }}
-    </button>
+    </UiBtn>
   </div>
   </template>
 </template>

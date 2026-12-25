@@ -109,7 +109,7 @@ const sending = ref(false)
           <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
             <span class="text-[14.5px] text-ink-900" :class="i.removed ? 'text-ink-500' : ''">{{ i.title }}</span>
             <span class="text-[13px] leading-snug text-ink-500">
-              <span class="line-clamp-1">{{ kindLine(i) }}<template v-if="live(i)"> · <button type="button" class="text-ink-900 underline-offset-[3px] hover:underline disabled:opacity-50" :disabled="removingId === i.id" data-cy="app-notice-remove" @click="remove(i)">{{ t('Remove', 'Quitar') }}</button></template></span>
+              <span class="line-clamp-1">{{ kindLine(i) }}<template v-if="live(i)"> · <UiBtn variant="link" tone="ink" inline :disabled="removingId === i.id" data-cy="app-notice-remove" @click="remove(i)">{{ t('Remove', 'Quitar') }}</UiBtn></template></span>
             </span>
           </div>
           <div class="shrink-0 text-right text-[13px] leading-snug text-ink-500">

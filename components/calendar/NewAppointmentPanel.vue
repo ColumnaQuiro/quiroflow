@@ -1044,7 +1044,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
     </div>
 
     <div v-if="activeTab === 'availability'" class="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
-      <button type="button" class="-ml-2 mb-3 flex h-9 items-center gap-1 rounded-ctl px-2 text-[13px] font-normal text-brand-text hover:bg-brand-tint touch:h-11" @click="activeTab = 'create'"><UiChevron dir="left" />{{ t('Back to the booking', 'Volver a la cita') }}</button>
+      <UiBtn variant="ghost" tone="brand" class="-ml-3.5 mb-3" @click="activeTab = 'create'"><UiChevron dir="left" />{{ t('Back to the booking', 'Volver a la cita') }}</UiBtn>
       <CalendarAvailabilityBlockInline :clinic-id="clinicId" :rooms="rooms" :prefill-date="date" :prefill-time="time" :prefill-room-id="roomId" @close="emit('close')" @saved="emit('saved')" />
     </div>
 
@@ -1059,7 +1059,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <span class="truncate text-[14px] font-normal text-ink-900 pii">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</span>
               <span class="truncate text-[12px] text-ink-muted">{{ selectedPatient.sub }}<template v-for="f in selectedPatient.flags" :key="f"> · {{ f }}</template></span>
             </span>
-            <button type="button" class="h-9 touch:h-11 shrink-0 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-surface" @click="clearPatient">{{ t('Change', 'Cambiar') }}</button>
+            <UiBtn variant="ghost" tone="brand" class="shrink-0" @click="clearPatient">{{ t('Change', 'Cambiar') }}</UiBtn>
           </div>
           <div v-else-if="patientMode === 'existing'" class="flex flex-col gap-1.5">
             <div class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border-[1.5px] border-brand bg-surface px-3">
@@ -1118,7 +1118,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             message down by the Book button can be off-screen at the moment it
             appears. -->
             <p v-if="newPatientPhoneError" class="col-span-2 text-[12.5px] text-danger-text">{{ newPatientPhoneError }}</p>
-            <button type="button" class="col-span-2 justify-self-start text-[12.5px] font-normal text-brand-text" @click="clearPatient">{{ t('Search existing patients instead', 'Buscar un paciente existente') }}</button>
+            <UiBtn variant="link" size="sm" class="col-span-2 justify-self-start" @click="clearPatient">{{ t('Search existing patients instead', 'Buscar un paciente existente') }}</UiBtn>
           </div>
         </section>
 
@@ -1157,9 +1157,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           <span class="font-normal">{{ t(`Visit ${singleMarker.visit_number} of the plan · ${visitMarkerLabel(singleMarker, t)}`, `Visita ${singleMarker.visit_number} del plan · ${visitMarkerLabel(singleMarker, t)}`) }}</span>
           <template v-if="singleMarkerMismatch">
             <span class="w-full">{{ t(`The plan books it as ${singleMarker.expected_type_name}.`, `El plan la reserva como ${singleMarker.expected_type_name}.`) }}</span>
-            <button v-if="markerTypeBookable" type="button" class="font-normal underline hover:no-underline" data-cy="create-marker-fix" @click="chooseType(singleMarker.expected_appointment_type_id!)">
+            <UiBtn v-if="markerTypeBookable" variant="link" tone="inherit" data-cy="create-marker-fix" @click="chooseType(singleMarker.expected_appointment_type_id!)">
               {{ t(`Use ${singleMarker.expected_type_name}`, `Usar ${singleMarker.expected_type_name}`) }}
-            </button>
+            </UiBtn>
           </template>
         </div>
         <p v-else-if="isSeries && bookingMarkers.length" class="-mt-3 flex items-start gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2 text-[12.5px] text-brand-text" data-cy="create-series-markers">
@@ -1311,7 +1311,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               </label>
             </div>
             </template>
-            <button type="button" class="text-[12.5px] font-normal text-brand-text" @click="activeTab = 'availability'">{{ t('Block this time instead…', 'Bloquear este horario en su lugar…') }}</button>
+            <UiBtn variant="link" size="sm" @click="activeTab = 'availability'">{{ t('Block this time instead…', 'Bloquear este horario en su lugar…') }}</UiBtn>
           </div>
         </details>
 

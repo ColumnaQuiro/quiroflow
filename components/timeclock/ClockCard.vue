@@ -112,14 +112,14 @@ async function clock(kind: 'in' | 'break_start' | 'break_end' | 'out') {
         <span class="tabular-nums" data-cy="clock-worked">{{ formatWorked(day.workedMinutes) }}</span>
       </span>
       <span class="sr-only" data-cy="clock-detail">{{ detail }}</span>
-      <button v-if="state === 'off'" type="button" class="inline-flex h-9 items-center gap-1.5 rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50 touch:h-11" :disabled="busy" data-cy="clock-in" @click="clock('in')">
+      <UiBtn v-if="state === 'off'" variant="ghost" :disabled="busy" data-cy="clock-in" @click="clock('in')">
         <svg v-if="!day" class="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" stroke-linecap="round" /></svg>
         {{ day ? t('Clock in again', 'Volver a fichar') : t('Clock in', 'Fichar entrada') }}
-      </button>
+      </UiBtn>
       <template v-else>
-        <button v-if="state === 'working'" type="button" class="inline-flex h-9 items-center rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50 touch:h-11" :disabled="busy" data-cy="clock-break" @click="clock('break_start')">{{ t('Break', 'Pausa') }}</button>
-        <button v-else type="button" class="inline-flex h-9 items-center rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50 touch:h-11" :disabled="busy" data-cy="clock-back" @click="clock('break_end')">{{ t('Back', 'Vuelta') }}</button>
-        <button type="button" class="inline-flex h-9 items-center rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50 touch:h-11" :disabled="busy" data-cy="clock-out" @click="clock('out')">{{ t('Clock out', 'Salida') }}</button>
+        <UiBtn v-if="state === 'working'" variant="ghost" :disabled="busy" data-cy="clock-break" @click="clock('break_start')">{{ t('Break', 'Pausa') }}</UiBtn>
+        <UiBtn v-else variant="ghost" :disabled="busy" data-cy="clock-back" @click="clock('break_end')">{{ t('Back', 'Vuelta') }}</UiBtn>
+        <UiBtn variant="ghost" :disabled="busy" data-cy="clock-out" @click="clock('out')">{{ t('Clock out', 'Salida') }}</UiBtn>
       </template>
     </template>
     <NuxtLink :to="monthTo" class="inline-flex h-9 items-center rounded-ctl px-2 text-[13px] text-ink-muted2 hover:bg-surface-subtle hover:text-ink-700 touch:h-11" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</NuxtLink>

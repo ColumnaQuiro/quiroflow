@@ -120,14 +120,14 @@ const heading = computed(() => {
         <div v-if="summary" class="mt-3 rounded-ctl border border-line bg-surface px-3 py-2" data-cy="previous-visit-listing">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Listing', 'Listado') }}</span>
-            <button v-if="editable" type="button" class="text-[12px] font-normal text-brand-text" data-cy="previous-visit-use-listing" @click="emit('useListings', { ...found.listings! })">{{ t('Use today', 'Usar hoy') }}</button>
+            <UiBtn v-if="editable" variant="link" size="sm" data-cy="previous-visit-use-listing" @click="emit('useListings', { ...found.listings! })">{{ t('Use today', 'Usar hoy') }}</UiBtn>
           </div>
           <p class="mt-1 text-[13px] font-normal text-ink-900">{{ summary }}</p>
         </div>
         <div v-for="p in parts" :key="p.key" :class="collapsible ? 'mt-3 pb-1' : 'mt-3'" data-cy="previous-visit-section">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ LABEL[p.key] }}</span>
-            <button v-if="editable" type="button" class="text-[12px] font-normal text-brand-text" :data-cy="`previous-visit-bring-${p.key}`" @click="emit('bring', p.key, p.text)">{{ t('Bring over', 'Traer') }}</button>
+            <UiBtn v-if="editable" variant="link" size="sm" :data-cy="`previous-visit-bring-${p.key}`" @click="emit('bring', p.key, p.text)">{{ t('Bring over', 'Traer') }}</UiBtn>
           </div>
           <p class="mt-1 whitespace-pre-line text-[13px] leading-snug text-ink-700">{{ p.text }}</p>
         </div>

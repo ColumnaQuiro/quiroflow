@@ -500,7 +500,7 @@ const tools: { key: Tool; label: [string, string]; path: string }[] = [
         <UiIconBtn size="lg" :disabled="!undone.length" :label="t('Redo', 'Rehacer')" @click="redo">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 000 12h3" /></svg>
         </UiIconBtn>
-        <button type="button" class="hidden h-10 rounded-ctl px-3 text-[14px] text-ink-700 hover:bg-surface-subtle disabled:opacity-35 sm:inline-flex sm:items-center" :disabled="!hasInk" @click="clearAll">{{ t('Clear all', 'Borrar todo') }}</button>
+        <UiBtn variant="ghost" class="hidden sm:inline-flex" :disabled="!hasInk" @click="clearAll">{{ t('Clear all', 'Borrar todo') }}</UiBtn>
         <UiBtn variant="primary" data-cy="whiteboard-done" @click="done">{{ t('Done', 'Listo') }}</UiBtn>
       </div>
 

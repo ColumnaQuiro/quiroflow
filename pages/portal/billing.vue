@@ -154,9 +154,9 @@ const visibleInvoices = computed(() => (showAll.value ? invoices.value : invoice
         <PatientEmpty v-else :text="t('No charges yet.', 'Todavía no hay cargos.')" />
         <p v-if="payError" role="alert" class="border-t border-line-divider px-4 py-2.5 text-[12.5px] text-danger-text">{{ payError }}</p>
         <div v-if="!showAll && invoices.length > PREVIEW" class="border-t border-line-divider px-4 py-2.5">
-          <button type="button" class="text-[12.5px] font-normal text-ink-muted hover:text-ink-700" @click="showAll = true">
+          <UiBtn variant="link" tone="muted" size="sm" @click="showAll = true">
             {{ t(`Show all ${invoices.length} charges`, `Ver los ${invoices.length} cargos`) }}
-          </button>
+          </UiBtn>
         </div>
       </PatientCard>
     </div>

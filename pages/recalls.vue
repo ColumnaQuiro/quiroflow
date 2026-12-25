@@ -743,7 +743,6 @@ function dropClass(offDefault: boolean) {
   ]
 }
 const MENU_ITEM = 'min-h-9 touch:min-h-11 rounded-ctlSm px-2.5 text-left text-[13.5px] text-ink-900 hover:bg-surface-subtle'
-const LINK_BTN = 'h-9 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle hover:text-ink-900'
 // The queue's columns, from xl. Below that the row stacks: eight columns
 // beside a 236px sidebar left the patient's name ~30px at 1024 and wrapped
 // the overdue chip into two lines even at 1440. The practitioner now sits
@@ -880,7 +879,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
           >
             {{ t('Not contacted yet', 'Sin contactar') }}
           </button>
-          <button v-if="extraFilterCount" type="button" :class="LINK_BTN" @click="clearExtraFilters">{{ t('Clear', 'Borrar') }}</button>
+          <UiBtn v-if="extraFilterCount" variant="ghost" @click="clearExtraFilters">{{ t('Clear', 'Borrar') }}</UiBtn>
         </div>
 
         <!-- The list: white, hairlines, no box around it -->
@@ -893,28 +892,28 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
             </UiBtn>
             <span v-if="unreachableCount" class="text-[12.5px] text-ink-muted" data-cy="recalls-bulk-skipped">{{ t(`${unreachableCount} without a phone, skipped`, `${unreachableCount} sin teléfono, se salta`) }}</span>
             <div class="relative" data-row-menu>
-              <button type="button" data-cy="recalls-bulk-assign" :disabled="assigning" :class="LINK_BTN" class="disabled:opacity-50" @click="assignToMenuOpen = !assignToMenuOpen">{{ t('Assign to…', 'Asignar a…') }}</button>
+              <UiBtn variant="ghost" data-cy="recalls-bulk-assign" :disabled="assigning" @click="assignToMenuOpen = !assignToMenuOpen">{{ t('Assign to…', 'Asignar a…') }}</UiBtn>
               <div v-if="assignToMenuOpen" role="menu" class="absolute left-0 top-full z-20 mt-1 flex w-52 flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover" data-cy="recalls-bulk-assign-menu">
                 <button type="button" role="menuitem" :class="MENU_ITEM" class="!text-ink-muted" @click="assignRecalls(selectedRecalls.map((r) => r.patient_id!), null)">{{ t('Nobody', 'Nadie') }}</button>
                 <button v-for="m in assignableMembers" :key="m.id" type="button" role="menuitem" :class="MENU_ITEM" @click="assignRecalls(selectedRecalls.map((r) => r.patient_id!), m.id)">{{ m.full_name }}</button>
               </div>
             </div>
             <div class="relative" data-row-menu>
-              <button type="button" :class="LINK_BTN" @click="assignMenuOpen = !assignMenuOpen">{{ t('Assign practitioner', 'Asignar profesional') }}</button>
+              <UiBtn variant="ghost" @click="assignMenuOpen = !assignMenuOpen">{{ t('Assign practitioner', 'Asignar profesional') }}</UiBtn>
               <div v-if="assignMenuOpen" role="menu" class="absolute left-0 top-full z-20 mt-1 flex w-52 flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover">
                 <button v-for="m in teamMembers" :key="m.id" type="button" role="menuitem" :class="MENU_ITEM" @click="bulkAssignPractitioner(m.id)">{{ m.full_name }}</button>
               </div>
             </div>
-            <button type="button" data-cy="recalls-bulk-snooze" :class="LINK_BTN" @click="openSnooze(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Snooze…', 'Posponer…') }}</button>
-            <button type="button" data-cy="recalls-bulk-dismiss" :class="LINK_BTN" @click="openDismiss(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Dismiss…', 'Descartar…') }}</button>
-            <button type="button" class="ml-auto" :class="LINK_BTN" @click="selectedIds = new Set()">{{ t('Clear selection', 'Quitar selección') }}</button>
+            <UiBtn variant="ghost" data-cy="recalls-bulk-snooze" @click="openSnooze(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Snooze…', 'Posponer…') }}</UiBtn>
+            <UiBtn variant="ghost" data-cy="recalls-bulk-dismiss" @click="openDismiss(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Dismiss…', 'Descartar…') }}</UiBtn>
+            <UiBtn variant="ghost" class="ml-auto" @click="selectedIds = new Set()">{{ t('Clear selection', 'Quitar selección') }}</UiBtn>
           </div>
 
           <!-- A failed read: one line, with a way to try again. -->
           <p v-if="!loading && loadError" role="alert" class="flex flex-wrap items-center gap-2 py-4 text-[13px] text-ink-900" data-cy="recalls-load-error">
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
             {{ t(`Couldn't load the list. Nothing has been changed.`, 'No se ha podido cargar la lista. No se ha cambiado nada.') }}
-            <button type="button" class="underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
+            <UiBtn variant="link" tone="inherit" @click="load()">{{ t('Try again', 'Reintentar') }}</UiBtn>
           </p>
 
           <!-- Queue -->
@@ -953,6 +952,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                   <p v-if="subParts(r).length" class="mt-0.5 text-[12px] leading-snug text-ink-muted">
                     <template v-for="(part, i) in subParts(r)" :key="i">
                       <span v-if="i > 0" aria-hidden="true"> · </span>
+                      <!-- ui-primitives-ok: part of a grey line, not a link until pointed at -->
                       <button v-if="part.kind === 'plan'" type="button" class="hover:text-ink-900 hover:underline" :data-tip="t('See care plans late', 'Ver planes con retraso')" @click="tab = 'late'">{{ part.text }}</button>
                       <span v-else :class="part.kind === 'priority' ? 'font-medium text-ink-900' : ''" :data-cy="part.cy">{{ part.text }}</span>
                     </template>
@@ -1078,9 +1078,9 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                 :title="stopByPatient[p.patient_id!]?.note ?? undefined"
                 @click="stopFor = p"
               >{{ stopByPatient[p.patient_id!] ? stopReasonName(stopByPatient[p.patient_id!]!.reason_id) : t('Add reason', 'Añadir motivo') }}</button>
-              <button type="button" data-cy="parked-restore" :class="LINK_BTN" class="font-medium !text-ink-900" @click="restore(p)">
+              <UiBtn variant="ghost" data-cy="parked-restore" @click="restore(p)">
                 {{ p.parked_as === 'snoozed' ? t('Bring back now', 'Reactivar ya') : t('Restore', 'Restaurar') }}
-              </button>
+              </UiBtn>
             </div>
           </template>
         </div>

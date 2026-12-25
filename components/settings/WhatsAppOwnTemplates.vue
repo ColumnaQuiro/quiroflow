@@ -163,9 +163,9 @@ const hint = 'text-[13px] leading-snug text-ink-500'
         </li>
       </ul>
       <p v-if="!matching.length" class="text-[13.5px] text-ink-500">{{ t('No template matches.', 'Ninguna plantilla coincide.') }}</p>
-      <button v-if="!narrowed && !showAll && matching.length > LIMIT" type="button" class="self-start text-[14px] text-ink-900 underline underline-offset-[3px]" data-cy="own-templates-more" @click="showAll = true">
+      <UiBtn v-if="!narrowed && !showAll && matching.length > LIMIT" variant="link" tone="ink" size="lg" class="self-start" data-cy="own-templates-more" @click="showAll = true">
         {{ t(`See all ${matching.length}`, `Ver las ${matching.length}`) }}
-      </button>
+      </UiBtn>
     </template>
     <p v-else-if="loaded" :class="hint" data-cy="own-templates-empty">{{ t('None yet. QuiroFlow’s own are enough to start.', 'Todavía ninguna. Con las de QuiroFlow basta para empezar.') }}</p>
   </section>

@@ -129,14 +129,7 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
       </p>
       <span class="flex items-center gap-2 text-[11px] text-ink-faint">
         <span v-if="ranLabel" data-test="suggestions-ran">{{ t(`Checked ${ranLabel}`, `Revisado el ${ranLabel}`) }}</span>
-        <button
-          v-if="s.canRefresh"
-          type="button"
-          class="font-normal text-brand-text hover:underline disabled:opacity-50"
-          :disabled="s.busy !== null"
-          data-test="suggestions-refresh"
-          @click="s.refresh()"
-        >{{ s.busy === 'refresh' ? t('Checking…', 'Revisando…') : t('Check now', 'Revisar ahora') }}</button>
+        <UiBtn v-if="s.canRefresh" variant="link" inline :disabled="s.busy !== null" data-test="suggestions-refresh" @click="s.refresh()">{{ s.busy === 'refresh' ? t('Checking…', 'Revisando…') : t('Check now', 'Revisar ahora') }}</UiBtn>
       </span>
     </div>
 
@@ -271,7 +264,7 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
       </template>
       <template v-else>
         <span>{{ t(`Dismissed “${d.suggestion.title}”. It will not be suggested again.`, `Descartada «${d.suggestion.title}». No volveremos a sugerirla.`) }}</span>
-        <button type="button" class="ml-auto font-normal text-ink-700 underline disabled:opacity-50" :disabled="s.busy !== null" data-test="suggestion-restore" @click="s.restore(d.suggestion)">{{ t('Undo', 'Deshacer') }}</button>
+        <UiBtn variant="link" tone="ink" inline class="ml-auto" :disabled="s.busy !== null" data-test="suggestion-restore" @click="s.restore(d.suggestion)">{{ t('Undo', 'Deshacer') }}</UiBtn>
       </template>
     </div>
 

@@ -190,8 +190,8 @@ function useDifferentEmail() {
 
         <p class="mt-5 border-t border-line-divider pt-[18px] text-[13.5px] leading-[1.55] text-ink-muted">
           {{ t('Nothing arrived? Check spam, or', '¿No ha llegado? Mira en spam, o') }}
-          <button type="button" class="font-normal text-brand-text hover:text-brand-hover" @click="useDifferentEmail">
-            {{ t('use a different email', 'usa otro correo') }}</button>.
+          <UiBtn variant="link" inline @click="useDifferentEmail">
+            {{ t('use a different email', 'usa otro correo') }}</UiBtn>.
         </p>
       </div>
     </template>

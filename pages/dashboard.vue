@@ -287,7 +287,7 @@ function widgetMeta(type: string): string | undefined {
         <p v-if="figuresFailed" role="alert" class="flex items-center gap-2 text-[13px] text-ink-900" data-cy="panel-figures-error">
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
           {{ t("Couldn't load the figures", 'No se han podido cargar las cifras') }} ·
-          <button type="button" class="underline decoration-line-controlHover underline-offset-[3px] hover:decoration-ink-900" @click="panel.load()">{{ t('Try again', 'Reintentar') }}</button>
+          <UiBtn variant="link" tone="inherit" @click="panel.load()">{{ t('Try again', 'Reintentar') }}</UiBtn>
         </p>
         <template v-else>
           <DashboardPanelFigures :figures="figures" :loading="figuresLoading" :period-phrase="periodPhrase" :previous-phrase="previousPhrase" />

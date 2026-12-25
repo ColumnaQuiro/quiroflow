@@ -554,7 +554,7 @@ const fieldId = useId()
       <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
     </form>
     <template #footer>
-      <UiBtn v-if="block" variant="link" class="mr-auto !text-danger-text" :disabled="saving" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : isBand ? t('Remove band', 'Eliminar franja') : t('Remove block', 'Eliminar bloqueo') }}</UiBtn>
+      <UiBtn v-if="block" variant="link" tone="danger" class="mr-auto" :disabled="saving" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : isBand ? t('Remove band', 'Eliminar franja') : t('Remove block', 'Eliminar bloqueo') }}</UiBtn>
       <UiBtn variant="secondary" :disabled="saving" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
       <UiBtn type="submit" :form="formId" variant="primary" :loading="saving" data-cy="block-save">{{ saving ? t('Saving…', 'Guardando…') : clashCount && !isBand ? t('Block anyway', 'Bloquear igualmente') : t('Save', 'Guardar') }}</UiBtn>
     </template>

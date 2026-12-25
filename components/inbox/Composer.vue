@@ -232,7 +232,7 @@ function recordingLabel(secs: number) {
   <div v-if="recording" class="flex items-center gap-3 rounded-ctl border border-line-control bg-surface-subtle px-3 py-2" data-cy="composer-recording">
     <span class="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-danger-text" />
     <span class="flex-1 text-[13.5px] text-ink-700">{{ t('Recording…', 'Grabando…') }} {{ recordingLabel(seconds) }}</span>
-    <button type="button" class="shrink-0 text-[12.5px] text-ink-faint hover:text-ink-muted" @click="cancelRecording">{{ t('Cancel', 'Cancelar') }}</button>
+    <UiBtn variant="link" tone="muted" size="sm" class="shrink-0" @click="cancelRecording">{{ t('Cancel', 'Cancelar') }}</UiBtn>
     <UiBtn variant="primary" size="sm" @click="toggleRecording">{{ t('Send', 'Enviar') }}</UiBtn>
   </div>
   <!-- Same bar as the app's (PractitionerInbox): + on the left, the box, and
@@ -285,10 +285,10 @@ function recordingLabel(secs: number) {
             </button>
           </template>
           <template v-else>
-            <button type="button" class="mb-1 flex items-center gap-1.5 px-2 py-1 text-[12.5px] text-ink-muted hover:text-ink-700" @click="menuView = 'main'">
+            <UiBtn variant="link" tone="muted" size="sm" class="mb-1 px-2 py-1" @click="menuView = 'main'">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
               {{ t('Saved replies', 'Respuestas guardadas') }}
-            </button>
+            </UiBtn>
             <div class="max-h-72 overflow-y-auto">
               <InboxSavedRepliesList @pick="pickSaved" />
             </div>

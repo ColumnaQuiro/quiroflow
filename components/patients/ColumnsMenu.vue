@@ -71,9 +71,9 @@ function toggle(key: PatientColumn) {
         {{ c.label }}
       </label>
       <div class="mt-1 border-t border-line-divider px-2.5 pb-1 pt-2">
-        <button type="button" data-cy="columns-reset" class="rounded-ctlSm text-[13px] text-ink-muted outline-none hover:text-ink-900 focus-visible:shadow-focus" @click="columns = [...DEFAULT_PATIENT_COLUMNS]">
+        <UiBtn variant="link" tone="muted" data-cy="columns-reset" @click="columns = [...DEFAULT_PATIENT_COLUMNS]">
           {{ t('Reset', 'Reiniciar') }}
-        </button>
+        </UiBtn>
       </div>
     </div>
   </div>

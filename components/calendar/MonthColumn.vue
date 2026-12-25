@@ -129,6 +129,7 @@ const WEEK_JUMPS = [1, 2, 3, 4, 6, 8, 10, 12]
   <div class="flex flex-col gap-3.5">
     <section v-for="(m, i) in months" :key="i" data-cy="month-column-month" :data-month="m.key">
       <div class="flex h-7 items-center">
+        <!-- ui-primitives-ok: the month's heading, which folds it -->
         <button
           type="button"
           class="flex h-7 min-w-0 items-center gap-1.5 rounded-ctlSm px-1 text-[12.5px] font-medium text-ink-900 hover:bg-surface-subtle touch:h-10"

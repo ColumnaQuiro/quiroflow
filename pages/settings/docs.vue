@@ -357,10 +357,10 @@ const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
           <!-- The builder -->
           <section v-else data-cy="doc-editor">
             <div class="flex flex-wrap items-center gap-3 pb-3">
-              <button type="button" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle" data-cy="doc-editor-back" @click="backToList">
+              <UiBtn variant="ghost" data-cy="doc-editor-back" @click="backToList">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
                 {{ t('Docs', 'Documentos') }}
-              </button>
+              </UiBtn>
               <span class="flex-1" />
               <UiBtn variant="primary" :disabled="saving" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
             </div>
@@ -392,15 +392,15 @@ const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
                   >{{ missingIn(code) }}</span>
                 </button>
                 <div v-if="addableLanguages.length" ref="languageMenu" class="relative">
-                  <button
-                    type="button"
-                    class="inline-flex h-10 touch:h-11 items-center px-3 text-[13.5px] font-normal text-brand-text hover:underline"
+                  <UiBtn
+                    variant="link" size="lg"
+                    class="h-10 touch:h-11 px-3"
                     :aria-expanded="languageMenuOpen"
                     data-cy="doc-add-language"
                     @click="languageMenuOpen = !languageMenuOpen"
                   >
                     + {{ t('Add a language', 'Añadir idioma') }}
-                  </button>
+                  </UiBtn>
                   <div v-if="languageMenuOpen" class="absolute left-0 z-10 mt-1 max-h-72 w-48 overflow-y-auto rounded-ctl border border-line bg-surface py-1 shadow-popover">
                     <button
                       v-for="code in addableLanguages"

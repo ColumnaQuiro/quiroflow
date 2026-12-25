@@ -181,10 +181,10 @@ const label = 'block text-[12px] font-normal text-ink-700'
           <span v-if="c.valid_until" class="text-[12.5px] text-ink-muted">{{ t('until', 'hasta') }} {{ formatShortDateYear(`${c.valid_until}T00:00:00`) }}</span>
           <span class="flex-1" />
           <template v-if="canEdit">
-            <button type="button" class="text-[12px] font-normal text-brand-text hover:text-brand-hover" @click="edit(c)">{{ t('Edit', 'Editar') }}</button>
-            <button type="button" class="text-[12px] font-normal text-ink-muted hover:text-ink-900" @click="setActive(c, !c.active)">
+            <UiBtn variant="link" size="sm" @click="edit(c)">{{ t('Edit', 'Editar') }}</UiBtn>
+            <UiBtn variant="link" tone="muted" size="sm" @click="setActive(c, !c.active)">
               {{ c.active ? t('End', 'Finalizar') : t('Reopen', 'Reabrir') }}
-            </button>
+            </UiBtn>
           </template>
         </div>
         <p v-for="w in warningsFor(c)" :key="w" class="mt-1 rounded-ctl bg-warning-bg px-2 py-1 text-[12.5px] font-normal text-warning-text" data-cy="patient-tp-warning">{{ w }}</p>

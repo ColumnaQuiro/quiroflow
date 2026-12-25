@@ -185,7 +185,7 @@ function marketingLabel(row: AudiencePatientRow) {
       <div class="min-h-0 flex-1 overflow-auto border-t border-line" :aria-busy="loading">
         <p v-if="failed" class="px-6 py-6 text-[13px] text-danger-text" data-test="audience-table-error">
           {{ t('The list could not be loaded. Try again in a moment.', 'No se ha podido cargar la lista. Vuelve a intentarlo en un momento.') }}
-          <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Retry', 'Reintentar') }}</button>
+          <UiBtn variant="link" tone="inherit" class="ml-1" @click="load">{{ t('Retry', 'Reintentar') }}</UiBtn>
         </p>
         <table v-else class="w-full border-collapse text-[13px] [&_td:first-child]:pl-6 [&_th:first-child]:pl-6">
           <thead>

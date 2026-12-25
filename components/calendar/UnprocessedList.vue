@@ -38,7 +38,7 @@ const t = useT()
     </ul>
     <div class="flex items-center gap-2 border-t border-line-divider px-3 pb-1.5 pt-2">
       <span class="flex-1 text-[12px] text-ink-muted">{{ t('Press a name to open its checkout.', 'Pulsa un nombre para abrir su salida.') }}</span>
-      <button v-if="listLink" type="button" class="text-[12px] font-normal text-brand-text hover:underline" data-cy="unprocessed-see-list" @click="emit('see-list')">{{ t('See in the list', 'Ver en lista') }}</button>
+      <UiBtn v-if="listLink" variant="link" size="sm" data-cy="unprocessed-see-list" @click="emit('see-list')">{{ t('See in the list', 'Ver en lista') }}</UiBtn>
     </div>
   </div>
 </template>

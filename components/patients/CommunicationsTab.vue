@@ -278,23 +278,17 @@ onMounted(loadTemplates)
                     <span v-if="m.error_code" class="tabular-nums text-[11px]"> ({{ m.error_code }})</span>
                   </p>
                   <div v-if="canContact" class="mt-1.5 flex flex-wrap gap-3">
-                    <button
-                      v-if="m.template_name"
-                      type="button"
-                      class="text-[12px] font-normal text-danger-text underline outline-none focus-visible:shadow-focusDanger"
-                      @click="sendAgain(m)"
-                    >
+                    <UiBtn v-if="m.template_name" variant="link" tone="danger" size="sm" @click="sendAgain(m)">
                       {{ t('Send again', 'Enviar de nuevo') }}
-                    </button>
-                    <button
+                    </UiBtn>
+                    <UiBtn
                       v-if="m.channel === 'whatsapp' && m.body_preview"
-                      type="button"
+                      variant="link" tone="danger" size="sm"
                       :disabled="emailingId === m.id"
-                      class="text-[12px] font-normal text-danger-text underline outline-none focus-visible:shadow-focusDanger disabled:no-underline disabled:opacity-60"
                       @click="sendByEmailInstead(m)"
                     >
                       {{ emailingId === m.id ? t('Sending…', 'Enviando…') : t('Send by email instead', 'Enviar por correo') }}
-                    </button>
+                    </UiBtn>
                   </div>
                 </template>
 

@@ -246,9 +246,9 @@ const label = 'flex flex-col gap-1 text-[12.5px] text-ink-muted'
           </span>
           <span class="shrink-0 text-[13px] text-brand-text">{{ t('Link', 'Vincular') }}</span>
         </button>
-        <button type="button" class="mt-1 min-h-11 self-start text-[13px] text-ink-700 underline underline-offset-[3px] disabled:opacity-60" :disabled="busy" data-cy="inbox-signup-create-anyway" @click="createAnyway">
+        <UiBtn variant="link" tone="ink" class="mt-1 min-h-11 self-start" :disabled="busy" data-cy="inbox-signup-create-anyway" @click="createAnyway">
           {{ t('Create a new record anyway', 'Crear una ficha nueva igualmente') }}
-        </button>
+        </UiBtn>
       </div>
 
       <template v-else>

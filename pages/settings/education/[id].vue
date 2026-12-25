@@ -495,7 +495,7 @@ const languageName = (code: string) => docLanguageName(code, t)
               <span v-else-if="!translations[code]?.title.trim()" class="h-1.5 w-1.5 rounded-full bg-warning-text" :title="t('Still to translate', 'Por traducir')" />
             </button>
             <div v-if="addable.length" ref="languageMenu" class="relative">
-              <button type="button" class="inline-flex h-10 items-center px-3 text-[13.5px] font-normal text-brand-text hover:underline" :aria-expanded="languageMenuOpen" data-cy="learn-add-language" @click="languageMenuOpen = !languageMenuOpen">+ {{ t('Add a language', 'Añadir idioma') }}</button>
+              <UiBtn variant="link" size="lg" class="h-10 px-3" :aria-expanded="languageMenuOpen" data-cy="learn-add-language" @click="languageMenuOpen = !languageMenuOpen">+ {{ t('Add a language', 'Añadir idioma') }}</UiBtn>
               <div v-if="languageMenuOpen" class="absolute left-0 z-10 mt-1 w-44 rounded-ctl border border-line bg-surface py-1 shadow-popover">
                 <button v-for="code in addable" :key="code" type="button" :data-cy="`learn-add-language-${code}`" class="block w-full px-3 py-1.5 text-left text-[13.5px] text-ink-700 hover:bg-surface-subtle" @click="addLanguage(code)">{{ languageName(code) }}</button>
               </div>
@@ -504,11 +504,11 @@ const languageName = (code: string) => docLanguageName(code, t)
 
           <div v-if="!original" class="mb-4 flex flex-wrap items-center gap-3 rounded-ctl bg-surface-subtle px-3.5 py-2.5 text-[13px] text-ink-700" data-cy="learn-translation-note">
             <span class="min-w-0 flex-1">{{ t(`Patients whose language is ${languageName(activeLanguage)} read this version. It started as a copy of the Spanish: write over it. The cover, video and tags are shared.`, `Los pacientes con idioma ${languageName(activeLanguage).toLowerCase()} leen esta versión. Empieza como copia del español: escribe encima. La portada, el vídeo y las etiquetas son comunes.`) }}</span>
-            <button v-if="!removingLanguage" type="button" class="font-normal text-ink-muted hover:text-danger-text" @click="removingLanguage = true">{{ t('Remove this language', 'Quitar este idioma') }}</button>
+            <UiBtn v-if="!removingLanguage" variant="link" tone="muted" inline @click="removingLanguage = true">{{ t('Remove this language', 'Quitar este idioma') }}</UiBtn>
             <template v-else>
               <span class="font-normal text-danger-text">{{ t('Remove it?', '¿Quitarlo?') }}</span>
-              <button type="button" class="font-normal text-danger-text underline" data-cy="learn-remove-language" @click="removeLanguage">{{ t('Remove', 'Quitar') }}</button>
-              <button type="button" class="font-normal text-ink-muted" @click="removingLanguage = false">{{ t('Cancel', 'Cancelar') }}</button>
+              <UiBtn variant="link" tone="danger" inline data-cy="learn-remove-language" @click="removeLanguage">{{ t('Remove', 'Quitar') }}</UiBtn>
+              <UiBtn variant="link" tone="muted" inline @click="removingLanguage = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
             </template>
           </div>
 
@@ -543,9 +543,9 @@ const languageName = (code: string) => docLanguageName(code, t)
                   <button type="button" class="rounded-ctl bg-surface px-2.5 py-1 text-[12.5px] font-normal text-ink-800 shadow" data-cy="learn-cover-video-remove" @click="removeCoverVideo">{{ t('Remove', 'Quitar') }}</button>
                 </div>
               </div>
-              <button v-else-if="original" type="button" class="text-[13px] font-normal text-ink-muted hover:text-ink-800 disabled:opacity-60" :disabled="uploadingCover || uploadingVideo" data-cy="learn-cover-add" @click="coverMenu = !coverMenu">
+              <UiBtn v-else-if="original" variant="link" tone="muted" :disabled="uploadingCover || uploadingVideo" data-cy="learn-cover-add" @click="coverMenu = !coverMenu">
                 {{ uploadingCover || uploadingVideo ? t('Uploading…', 'Subiendo…') : `🖼 ${t('Add a cover: photo or video', 'Añadir portada: foto o vídeo')}` }}
-              </button>
+              </UiBtn>
               <div v-if="coverMenu" class="absolute left-0 top-full z-30 mt-1.5 flex w-80 flex-col rounded-card border border-line bg-surface py-1 shadow-lg" data-cy="learn-cover-menu">
                 <button type="button" class="px-3.5 py-2 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle" data-cy="learn-cover-photo" @click="pickCoverPhoto">{{ t('Upload a photo', 'Subir una foto') }}</button>
                 <button type="button" class="px-3.5 py-2 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle" data-cy="learn-media-upload" @click="pickCoverVideo">
@@ -553,7 +553,7 @@ const languageName = (code: string) => docLanguageName(code, t)
                 </button>
                 <form class="flex items-center gap-2 border-t border-line-row px-3.5 py-2.5" @submit.prevent="setCoverLink">
                   <input v-model="coverLink" type="text" inputmode="url" autocapitalize="off" :placeholder="t('YouTube or Vimeo link', 'Enlace de YouTube o Vimeo')" class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-900 focus:border-ink-500 focus:outline-none" data-cy="learn-video-url" />
-                  <button type="submit" class="text-[13px] text-ink-900 disabled:text-ink-faint" :disabled="!coverLink.trim()" data-cy="learn-cover-video-add">{{ t('Add', 'Añadir') }}</button>
+                  <UiBtn variant="link" tone="ink" type="submit" :disabled="!coverLink.trim()" data-cy="learn-cover-video-add">{{ t('Add', 'Añadir') }}</UiBtn>
                 </form>
               </div>
             </div>
@@ -608,7 +608,7 @@ const languageName = (code: string) => docLanguageName(code, t)
             </span>
             <div class="flex flex-wrap items-center gap-1.5">
               <button v-for="key in form.tags" :key="key" type="button" aria-pressed="true" :class="pill" :title="t('Remove', 'Quitar')" :data-cy="`learn-tag-${key}`" @click="toggleTag(key)">{{ learnTagLabel(key) }} <span aria-hidden="true" class="ml-1 text-ink-faint">✕</span></button>
-              <button type="button" class="h-7 rounded-full px-2 text-[13px] text-ink-700 hover:bg-surface-subtle" :aria-expanded="tagMenuOpen" data-cy="learn-tag-add" @click="tagMenuOpen = !tagMenuOpen">+ {{ t('Add', 'Añadir') }}</button>
+              <UiBtn variant="ghost" size="sm" :aria-expanded="tagMenuOpen" data-cy="learn-tag-add" @click="tagMenuOpen = !tagMenuOpen">+ {{ t('Add', 'Añadir') }}</UiBtn>
             </div>
             <div v-if="tagMenuOpen" class="flex flex-col gap-2 rounded-ctl border border-line p-2" data-cy="learn-tag-menu">
               <div class="flex flex-wrap gap-1.5">

@@ -255,12 +255,12 @@ function metaFor(letter: Letter) {
             <p class="text-[11.5px] text-ink-faint">{{ metaFor(letter) }}</p>
           </button>
           <div class="flex w-full flex-wrap items-center gap-x-2.5 gap-y-1 pl-[38px] sm:w-auto sm:flex-nowrap sm:pl-0">
-            <button type="button" class="text-[11.5px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-60 touch:min-h-11" :disabled="busyId === letter.id" data-cy="letter-download" @click="download(letter)">
+            <UiBtn variant="link" size="sm" class="touch:min-h-11" :disabled="busyId === letter.id" data-cy="letter-download" @click="download(letter)">
               {{ t('Download', 'Descargar') }}
-            </button>
-            <button type="button" class="text-[11.5px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-60 touch:min-h-11" :disabled="busyId === letter.id" data-cy="letter-print" @click="print(letter)">
+            </UiBtn>
+            <UiBtn variant="link" size="sm" class="touch:min-h-11" :disabled="busyId === letter.id" data-cy="letter-print" @click="print(letter)">
               {{ t('Print', 'Imprimir') }}
-            </button>
+            </UiBtn>
             <UiIconBtn v-if="can('patient_docs_delete')" icon="trash" tone="danger" data-cy="letter-delete" :label="t('Delete', 'Eliminar')" @click="deleting = letter" />
           </div>
         </li>
@@ -269,7 +269,7 @@ function metaFor(letter: Letter) {
 
     <template v-else>
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line-divider px-4 py-3">
-        <button type="button" class="-ml-1 inline-flex h-8 items-center gap-1 rounded-ctlSm pl-0.5 pr-1.5 text-[13px] text-ink-muted outline-none hover:text-ink-700 focus-visible:shadow-focus touch:h-11" @click="closeEditor"><UiChevron />{{ t('Clinical reports', 'Informes clínicos') }}</button>
+        <UiBtn variant="link" tone="muted" class="-ml-1 h-8 pl-0.5 pr-1.5 touch:h-11" @click="closeEditor"><UiChevron />{{ t('Clinical reports', 'Informes clínicos') }}</UiBtn>
         <UiBtn v-if="!readOnly" variant="primary" size="sm" :disabled="saving" data-cy="letter-save" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save report', 'Guardar informe') }}</UiBtn>
       </div>
       <div class="flex flex-col gap-3 p-4" data-cy="letter-editor">

@@ -1400,25 +1400,21 @@ const tableMinWidth = computed(() => `${40 + 44 + 220 + columns.value.reduce((su
                 </svg>
               </button>
             </span>
-            <button
-              type="button"
-              class="rounded-ctlSm px-1.5 py-0.5 text-[12.5px] font-normal text-ink-muted outline-none hover:text-ink-900 focus-visible:shadow-focus touch:min-h-11"
-              @click="clearAllFilters"
-            >
+            <UiBtn variant="link" tone="muted" size="sm" class="px-1.5 py-0.5 touch:min-h-11" @click="clearAllFilters">
               {{ t('Clear all', 'Quitar todo') }}
-            </button>
-            <button
+            </UiBtn>
+            <UiBtn
               v-if="!activeSegment || segmentModified"
-              type="button"
+              variant="link" tone="ink" size="sm"
               data-cy="save-segment"
-              class="ml-auto inline-flex items-center gap-1 rounded-ctlSm px-1.5 py-0.5 text-[12.5px] font-normal text-ink-900 outline-none hover:underline focus-visible:shadow-focus touch:min-h-11"
+              class="ml-auto px-1.5 py-0.5 touch:min-h-11"
               @click="segmentDialog = 'create'"
             >
               <svg viewBox="0 0 12 12" aria-hidden="true" class="h-3 w-3">
                 <path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
               </svg>
               {{ activeSegment ? t('Save as new segment', 'Guardar como nuevo segmento') : t('Save as segment', 'Guardar como segmento') }}
-            </button>
+            </UiBtn>
           </div>
 
           <!-- The first load failed: there are no rows to keep, and a skeleton
@@ -1494,6 +1490,7 @@ const tableMinWidth = computed(() => `${40 + 44 + 220 + columns.value.reduce((su
                       </label>
                     </th>
                     <th scope="col" class="px-3 py-2.5 text-left font-normal max-md:sticky max-md:left-0 max-md:z-[1] max-md:bg-surface" :aria-sort="sortDir === 'asc' ? 'ascending' : 'descending'">
+                      <!-- ui-primitives-ok: a column's heading, which sorts it -->
                       <button
                         type="button"
                         class="inline-flex items-center gap-1 outline-none hover:text-ink-900 focus-visible:shadow-focus"

@@ -117,13 +117,13 @@ const basisWord = (b: string) => (b === 'guardian' ? t('guardian', 'tutor/a') : 
         · {{ basisWord(e.link.basis) }} · {{ accessWord(e.link.access) }}
         <template v-if="!e.manager.user_id"> · {{ t('no app yet', 'aún sin app') }}</template>
       </span>
-      <button v-if="can('patients_edit')" type="button" class="shrink-0 text-[12px] text-ink-muted hover:text-danger-text hover:underline" data-cy="family-app-access-remove" @click="revoke(e.link.id)">
+      <UiBtn v-if="can('patients_edit')" variant="link" tone="muted" size="sm" class="shrink-0" data-cy="family-app-access-remove" @click="revoke(e.link.id)">
         {{ t('Remove', 'Quitar') }}
-      </button>
+      </UiBtn>
     </p>
-    <button v-if="free.length && can('patients_edit') && !open" type="button" class="text-[12px] font-normal text-brand-text hover:underline" data-cy="family-app-access-add" @click="start">
+    <UiBtn v-if="free.length && can('patients_edit') && !open" variant="link" size="sm" data-cy="family-app-access-add" @click="start">
       {{ t('App access…', 'Acceso en la app…') }}
-    </button>
+    </UiBtn>
 
     <form v-if="open" class="space-y-2 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" data-cy="family-app-access-form" @submit.prevent="save">
       <label v-if="free.length > 1" class="block text-[12px] text-ink-muted2">

@@ -176,7 +176,6 @@ const num = `${input} w-[52px] text-center tabular-nums`
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[120px] shrink-0 items-center gap-1 text-ink-500'
 const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
-const ghostBtn = 'inline-flex h-[34px] items-center gap-1.5 rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11'
 </script>
 
 <template>
@@ -219,10 +218,10 @@ const ghostBtn = 'inline-flex h-[34px] items-center gap-1.5 rounded-ctl px-2.5 t
         <UiIconBtn v-if="i > 0" icon="close" size="md" class="ml-auto" :label="t(`Remove phase ${i + 1}`, `Quitar la fase ${i + 1}`)" data-cy="template-phase-remove" @click="removePhase(i)" />
       </div>
       <div class="flex flex-wrap items-center gap-4 border-t border-line-row py-2">
-        <button type="button" :class="ghostBtn" :disabled="phases.length > MAX_NEXT_PHASES" data-cy="template-phase-add" @click="addPhase">
+        <UiBtn variant="ghost" :disabled="phases.length > MAX_NEXT_PHASES" data-cy="template-phase-add" @click="addPhase">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           {{ t('Add phase', 'Añadir fase') }}
-        </button>
+        </UiBtn>
         <label class="ml-auto flex items-center gap-2 text-[14px] text-ink-900">
           <input v-model="lastOpen" type="checkbox" class="h-4 w-4 accent-ink-900" data-cy="template-last-open" @change="save" />
           {{ t('The last one goes on with no end', 'La última sigue sin fin') }}
@@ -253,10 +252,10 @@ const ghostBtn = 'inline-flex h-[34px] items-center gap-1.5 rounded-ctl px-2.5 t
         <UiIconBtn icon="close" size="md" :label="t(`Remove the re-exam at visit ${m.at}`, `Quitar la revisión de la visita ${m.at}`)" data-cy="template-marker-remove" @click="removeMarker(i)" />
       </div>
       <div class="border-t border-line-row py-2">
-        <button type="button" :class="ghostBtn" :disabled="markers.length >= MAX_VISIT_MARKERS" data-cy="template-marker-add" @click="addMarker">
+        <UiBtn variant="ghost" :disabled="markers.length >= MAX_VISIT_MARKERS" data-cy="template-marker-add" @click="addMarker">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           {{ t('Add re-exam', 'Añadir revisión') }}
-        </button>
+        </UiBtn>
       </div>
       <div class="border-t border-line-row" />
     </section>

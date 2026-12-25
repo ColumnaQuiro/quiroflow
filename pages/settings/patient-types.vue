@@ -118,7 +118,6 @@ async function convert() {
 }
 
 const grid = 'grid grid-cols-[20px_minmax(0,1fr)_76px] items-center gap-x-3 sm:gap-x-4'
-const ghostBtn = 'inline-flex h-[34px] items-center rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11'
 const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const colourName = (c: PatientTypeColor) =>
   ({
@@ -150,7 +149,7 @@ const colourName = (c: PatientTypeColor) =>
                 )"
               />
             </div>
-            <button type="button" :class="ghostBtn" data-cy="type-from-tag" @click="openConvert">{{ t('From a tag', 'Desde una etiqueta') }}</button>
+            <UiBtn variant="ghost" data-cy="type-from-tag" @click="openConvert">{{ t('From a tag', 'Desde una etiqueta') }}</UiBtn>
             <UiBtn variant="primary" data-cy="type-add" @click="startAdd">{{ t('New type', 'Nuevo tipo') }}</UiBtn>
           </header>
 

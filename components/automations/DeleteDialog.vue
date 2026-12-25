@@ -46,9 +46,9 @@ async function remove() {
     </p>
     <p v-if="error" class="text-[13px] text-danger-text">{{ error }}</p>
     <template v-if="enabled" #aside>
-      <button type="button" class="rounded-ctlSm text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px] outline-none focus-visible:shadow-focus" data-test="delete-pause-instead" @click="emit('pause')">
+      <UiBtn variant="link" tone="ink" size="lg" data-test="delete-pause-instead" @click="emit('pause')">
         {{ t('Pause it instead', 'Pausar en su lugar') }}
-      </button>
+      </UiBtn>
     </template>
   </UiConfirmDialog>
 </template>

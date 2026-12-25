@@ -400,7 +400,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
 
       <div class="flex items-center border-t border-line-row pt-4">
         <span class="flex-1" />
-        <UiBtn variant="ghost" class="!text-danger-text" data-cy="webhook-delete" @click="deleting = open">{{ t('Delete endpoint', 'Eliminar endpoint') }}</UiBtn>
+        <UiBtn variant="ghost" tone="danger" data-cy="webhook-delete" @click="deleting = open">{{ t('Delete endpoint', 'Eliminar endpoint') }}</UiBtn>
       </div>
     </SettingsSidePanel>
 

@@ -131,7 +131,7 @@ const PACE: Record<string, { label: [string, string]; bar: string; text: string 
           <span class="absolute top-0 h-full w-px bg-ink-faint" :style="{ left: `${Math.round(elapsed * 100)}%` }" aria-hidden="true" />
         </div>
       </div>
-      <button type="button" class="self-start text-[12px] font-normal text-brand-text" data-cy="monthly-goals-edit" @click="startEditing">{{ t('Change goals', 'Cambiar objetivos') }}</button>
+      <UiBtn variant="link" size="sm" class="self-start" data-cy="monthly-goals-edit" @click="startEditing">{{ t('Change goals', 'Cambiar objetivos') }}</UiBtn>
     </div>
   </div>
 </template>

@@ -73,16 +73,9 @@ async function toggleEditing() {
         data-cy="sticky-note-edit"
         @click="toggleEditing"
       />
-      <button
-        v-else-if="editing"
-        type="button"
-        class="text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-ink-700 focus-visible:shadow-focus disabled:opacity-50"
-        :disabled="saving"
-        data-cy="sticky-note-done"
-        @click="toggleEditing"
-      >
+      <UiBtn v-else-if="editing" variant="link" tone="ink" :disabled="saving" data-cy="sticky-note-done" @click="toggleEditing">
         {{ t('Done', 'Listo') }}
-      </button>
+      </UiBtn>
     </div>
 
     <p v-if="loadError" role="alert" class="mt-3 text-[13.5px] text-danger-text" data-cy="sticky-note-load-error">{{ t('The note could not be loaded. Reload the page before editing it.', 'No se ha podido cargar la nota. Recarga la página antes de editarla.') }}</p>

@@ -186,7 +186,7 @@ const clinicInitials = computed(() =>
             <PatientFamilyList @select="choose" />
           </div>
         </span>
-        <button type="button" class="text-[13px] text-ink-muted hover:text-ink-700" @click="signOut">{{ t('Sign out', 'Cerrar sesión') }}</button>
+        <UiBtn variant="link" tone="muted" @click="signOut">{{ t('Sign out', 'Cerrar sesión') }}</UiBtn>
       </span>
     </header>
 

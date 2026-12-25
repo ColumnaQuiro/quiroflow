@@ -71,17 +71,11 @@ async function resend() {
       </p>
 
       <div class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line-divider pt-5 text-[14px]">
-        <button
-          type="button"
-          class="text-ink-900 hover:underline disabled:cursor-default disabled:text-ink-muted disabled:no-underline"
-          :disabled="resendIn > 0 || resending || !email"
-          data-cy="check-email-resend"
-          @click="resend"
-        >
+        <UiBtn variant="link" tone="ink" inline :disabled="resendIn > 0 || resending || !email" data-cy="check-email-resend" @click="resend">
           <template v-if="resending">{{ t('Sending…', 'Enviando…') }}</template>
           <template v-else-if="resendIn > 0">{{ t(`Resend link in ${countdown}`, `Reenviar enlace en ${countdown}`) }}</template>
           <template v-else>{{ t('Resend link', 'Reenviar enlace') }}</template>
-        </button>
+        </UiBtn>
         <NuxtLink to="/signup" class="text-ink-muted hover:text-ink-900">{{ t('Use a different address', 'Usar otra dirección') }}</NuxtLink>
         <span v-if="resent && resendIn > 0" class="text-[13px] text-ink-muted" role="status">{{ t('Sent again.', 'Enviado de nuevo.') }}</span>
       </div>

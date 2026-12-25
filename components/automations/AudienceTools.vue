@@ -67,16 +67,15 @@ function loaded(patch: AudienceSegmentDraft) {
   open.value = null
   emit('update', patch)
 }
-const BTN = 'text-[12.5px] font-normal text-brand-text underline-offset-2 hover:underline touch:min-h-11'
 </script>
 
 <template>
   <div class="flex flex-col gap-1.5" data-test="audience-tools">
     <div v-if="!bare" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <button type="button" :class="BTN" data-test="audience-view" @click="open = 'table'">{{ t('See the patients', 'Ver los pacientes') }}</button>
-      <span class="inline-flex items-center"><button type="button" :class="BTN" class="disabled:pointer-events-none disabled:opacity-50" :disabled="exportsBlocked" data-test="audience-export-open" @click="openExport(false)">{{ t('Export', 'Exportar') }}</button><ExportTrialTip /></span>
-      <button v-if="byFilters" type="button" :class="BTN" data-test="audience-save" @click="startSave">{{ t('Save as segment', 'Guardar como segmento') }}</button>
-      <button type="button" :class="BTN" data-test="audience-load-open" @click="open = 'load'">{{ t('Load a segment', 'Cargar un segmento') }}</button>
+      <UiBtn variant="link" size="sm" data-test="audience-view" @click="open = 'table'" class="touch:min-h-11">{{ t('See the patients', 'Ver los pacientes') }}</UiBtn>
+      <span class="inline-flex items-center"><UiBtn variant="link" size="sm" class="touch:min-h-11" :disabled="exportsBlocked" data-test="audience-export-open" @click="openExport(false)">{{ t('Export', 'Exportar') }}</UiBtn><ExportTrialTip /></span>
+      <UiBtn v-if="byFilters" variant="link" size="sm" data-test="audience-save" @click="startSave" class="touch:min-h-11">{{ t('Save as segment', 'Guardar como segmento') }}</UiBtn>
+      <UiBtn variant="link" size="sm" data-test="audience-load-open" @click="open = 'load'" class="touch:min-h-11">{{ t('Load a segment', 'Cargar un segmento') }}</UiBtn>
     </div>
     <p v-if="unsupportedShown && unsupportedLabels.length" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] leading-snug text-warning-text" data-test="audience-save-unsupported">
       {{ t('This condition cannot be saved as a segment yet:', 'Esta condición aún no se puede guardar como segmento:') }}

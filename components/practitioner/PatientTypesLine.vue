@@ -69,15 +69,15 @@ onUnmounted(() => document.removeEventListener('click', closeOutside))
   <section class="flex flex-col gap-2 border-t border-line pt-[18px]" data-cy="rail-types">
     <div ref="menu" class="relative flex items-baseline">
       <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2">{{ t('Patient type', 'Tipo de paciente') }}</h3>
-      <button
+      <UiBtn
         v-if="canEdit && choices.length"
-        type="button"
-        class="ml-auto text-[12px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900 disabled:opacity-50"
+        variant="link" tone="ink" size="sm"
+        class="ml-auto"
         :aria-expanded="open"
         :disabled="busy"
         data-cy="rail-types-change"
         @click="open = !open"
-      >{{ t('Change', 'Cambiar') }}</button>
+      >{{ t('Change', 'Cambiar') }}</UiBtn>
       <div v-if="open" class="absolute right-0 top-full z-30 mt-1 min-w-[220px] rounded-ctl border border-line bg-surface py-1 shadow-popover" role="menu">
         <button
           v-for="ty in choices"

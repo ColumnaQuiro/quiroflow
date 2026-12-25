@@ -65,8 +65,8 @@ const inputClass = 'mt-1 w-full rounded-md border border-line-control bg-surface
       <div class="flex flex-wrap items-center gap-3">
         <UiBtn variant="primary" type="submit" :disabled="busy">{{ t('Confirm code', 'Confirmar código') }}</UiBtn>
         <template v-if="status.code.method === 'email'">
-          <button type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="busy" @click="resend('email')">{{ t('Send it again by email', 'Enviar de nuevo por correo') }}</button>
-          <button v-if="status.code.phone" type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="busy" @click="resend('sms')">{{ t(`Send by SMS to ${status.code.phone}`, `Enviar por SMS al ${status.code.phone}`) }}</button>
+          <UiBtn variant="link" tone="muted" size="lg" :disabled="busy" @click="resend('email')">{{ t('Send it again by email', 'Enviar de nuevo por correo') }}</UiBtn>
+          <UiBtn v-if="status.code.phone" variant="link" tone="muted" size="lg" :disabled="busy" @click="resend('sms')">{{ t(`Send by SMS to ${status.code.phone}`, `Enviar por SMS al ${status.code.phone}`) }}</UiBtn>
         </template>
       </div>
       <p v-if="resent" class="text-[12.5px] text-ink-muted2">{{ t('PracticeHub was asked to send a new code.', 'Se ha pedido a PracticeHub un código nuevo.') }}</p>
@@ -84,15 +84,15 @@ const inputClass = 'mt-1 w-full rounded-md border border-line-control bg-surface
       </div>
       <div class="flex items-center gap-3">
         <UiBtn variant="primary" type="submit" :disabled="busy" data-cy="ph-web-connect-submit">{{ busy ? t('Signing in…', 'Entrando…') : t('Sign in to PracticeHub', 'Entrar en PracticeHub') }}</UiBtn>
-        <button v-if="changing" type="button" class="text-sm font-normal text-ink-600 hover:underline" @click="changing = false">{{ t('Cancel', 'Cancelar') }}</button>
+        <UiBtn v-if="changing" variant="link" tone="muted" size="lg" @click="changing = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
       </div>
     </form>
 
     <div v-else class="mt-4 space-y-4">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-700">
         <span data-cy="ph-web-connected">{{ status.connected ? t(`Signed in to PracticeHub as ${status.email}`, `Sesión iniciada en PracticeHub como ${status.email}`) : t(`Saved sign-in: ${status.email}`, `Acceso guardado: ${status.email}`) }}</span>
-        <button type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="busy || locked" @click="changing = true">{{ t('Change', 'Cambiar') }}</button>
-        <button type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="busy || locked" @click="forget">{{ t('Remove', 'Quitar') }}</button>
+        <UiBtn variant="link" tone="muted" size="lg" :disabled="busy || locked" @click="changing = true">{{ t('Change', 'Cambiar') }}</UiBtn>
+        <UiBtn variant="link" tone="muted" size="lg" :disabled="busy || locked" @click="forget">{{ t('Remove', 'Quitar') }}</UiBtn>
       </div>
       <slot />
     </div>

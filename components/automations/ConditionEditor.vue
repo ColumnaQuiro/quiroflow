@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AUDIENCE_FIELDS, FIELD_GROUPS, newCondition, normalizeGroups, type AudienceCondition, type AudienceRules } from '~/utils/audienceRules'
 import { say } from '~/utils/automationCatalog'
-import { FIELD, HINT, LINK_BTN, SECTION } from '~/utils/automationUi'
+import { FIELD, HINT, SECTION } from '~/utils/automationUi'
 
 // "Patients who…" of a group send: conditions in three blocks, as the one SQL
 // evaluator reads them (audience_rule_ids, utils/audienceRules.ts) --
@@ -146,9 +146,9 @@ const countAt = (i: number) => props.counts?.[i] ?? null
         </select>
       </label>
     </div>
-    <button v-else-if="all.length" type="button" :class="LINK_BTN" :data-test="`${testPrefix}-add-group`" @click="pendingGroup = true">
+    <UiBtn v-else-if="all.length" variant="link" size="sm" :data-test="`${testPrefix}-add-group`" @click="pendingGroup = true" class="self-start touch:min-h-11">
       + {{ t('Or also… (another group of patients)', 'O también… (otro grupo de pacientes)') }}
-    </button>
+    </UiBtn>
 
     <!-- Never -->
     <section class="flex flex-col gap-2" :aria-label="t('Never patients who meet any of these', 'Nunca a quienes cumplan alguna de estas')">

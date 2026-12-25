@@ -415,7 +415,7 @@ const fieldId = useId()
                 />
                 <UiIconBtn icon="close" :label="t('Remove option', 'Quitar opción')" @click="removeOption(i, oi)" />
               </div>
-              <button type="button" class="self-start text-[13px] text-ink-700 hover:text-ink-900" @click="addOption(i)">+ {{ t('Add option', 'Añadir opción') }}</button>
+              <UiBtn variant="link" tone="ink" class="self-start" @click="addOption(i)">+ {{ t('Add option', 'Añadir opción') }}</UiBtn>
               <label class="flex items-center gap-2">
                 <input type="checkbox" :checked="field.multiple" class="h-4 w-4 accent-ink-900" @change="update(i, { multiple: ($event.target as HTMLInputElement).checked, value: ($event.target as HTMLInputElement).checked ? [] : null })" />
                 {{ t('Allow multiple selections', 'Permitir varias selecciones') }}
@@ -539,8 +539,8 @@ const fieldId = useId()
             </div>
 
             <span class="flex gap-1">
-              <button type="button" class="h-7 rounded-ctl px-2 text-[12.5px] text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-30" :disabled="i === 0" @click="move(i, -1)">↑ {{ t('Move up', 'Subir') }}</button>
-              <button type="button" class="h-7 rounded-ctl px-2 text-[12.5px] text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-30" :disabled="i === fields.length - 1" @click="move(i, 1)">↓ {{ t('Move down', 'Bajar') }}</button>
+              <UiBtn variant="ghost" size="sm" :disabled="i === 0" @click="move(i, -1)">↑ {{ t('Move up', 'Subir') }}</UiBtn>
+              <UiBtn variant="ghost" size="sm" :disabled="i === fields.length - 1" @click="move(i, 1)">↓ {{ t('Move down', 'Bajar') }}</UiBtn>
             </span>
           </div>
         </div>
@@ -706,10 +706,10 @@ const fieldId = useId()
     </template>
 
     <div v-if="mode === 'build'" ref="addMenuRoot" class="border-t border-line-row pt-3">
-      <button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-ctl px-2 text-[14px] text-ink-700 hover:bg-surface-subtle hover:text-ink-900 touch:h-11" :aria-expanded="showAddMenu" data-cy="doc-add-block" @click="toggleAddMenu">
+      <UiBtn variant="ghost" :aria-expanded="showAddMenu" data-cy="doc-add-block" @click="toggleAddMenu">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         {{ t('Add field', 'Añadir campo') }}
-      </button>
+      </UiBtn>
       <!-- In the flow, not `absolute`: the editor this sits in can be
            `overflow-hidden`, and a floating menu under the last row was
            clipped down to its top edge (doc-template-add-blocks.cy.ts). -->

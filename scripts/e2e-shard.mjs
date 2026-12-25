@@ -6,6 +6,8 @@
 //                                                 --spec` takes
 //   node scripts/e2e-shard.mjs --plan <total>     every shard, with its specs
 //                                                 and estimated seconds
+//   node scripts/e2e-shard.mjs --api-shard        the shard that also runs the
+//                                                 API tests (tests/api)
 //
 // The shards used to be folder globs written into e2e.yml by hand, rebalanced
 // from a timing table whenever one shard grew into the critical path. That
@@ -31,6 +33,13 @@ import { fileURLToPath } from 'node:url'
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const e2eDir = join(root, 'cypress/e2e')
 const timingsFile = join(root, 'cypress/e2e-timings.json')
+
+/**
+ * The API tests (tests/api, Vitest) run inside one shard, before its specs:
+ * scripts/e2e-shard-run.sh. The seconds are what they took in CI, and they
+ * are counted here so that shard is given fewer specs.
+ */
+export const API_TESTS = { shard: 1, seconds: 130 }
 
 /** Every spec file, as a repo-relative path with forward slashes, sorted. */
 export function specsOnDisk(dir = e2eDir) {
@@ -61,7 +70,7 @@ export function planShards(specs, timings, total) {
     .map((spec) => ({ spec, seconds: timings[spec] ?? fallback }))
     // Ties broken by name, so the plan never depends on readdir order.
     .sort((a, b) => b.seconds - a.seconds || a.spec.localeCompare(b.spec))
-  const shards = Array.from({ length: total }, () => ({ specs: [], seconds: 0 }))
+  const shards = Array.from({ length: total }, (_, i) => ({ specs: [], seconds: i + 1 === API_TESTS.shard ? API_TESTS.seconds : 0 }))
   for (const { spec, seconds } of costed) {
     const lightest = shards.reduce((best, shard) => (shard.seconds < best.seconds ? shard : best))
     lightest.specs.push(spec)
@@ -72,6 +81,10 @@ export function planShards(specs, timings, total) {
 }
 
 function main(args) {
+  if (args[0] === '--api-shard') {
+    console.log(API_TESTS.shard)
+    return
+  }
   if (args[0] === '--plan') {
     const total = Number(args[1])
     if (!Number.isInteger(total) || total < 1) usage()
@@ -91,7 +104,7 @@ function main(args) {
 }
 
 function usage() {
-  console.error('usage: e2e-shard.mjs <shard> <total>   |   e2e-shard.mjs --plan <total>')
+  console.error('usage: e2e-shard.mjs <shard> <total>   |   e2e-shard.mjs --plan <total>   |   e2e-shard.mjs --api-shard')
   process.exit(2)
 }
 

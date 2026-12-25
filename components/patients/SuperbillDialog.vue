@@ -124,7 +124,6 @@ async function send() {
 }
 
 const missingNpi = computed(() => (preview.value?.providers ?? []).some((p) => !p.npi))
-const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>
@@ -134,9 +133,9 @@ const inputClass = UI_CONTROL_CLASS
       <div class="flex flex-col gap-2">
         <span class="text-[13px] text-ink-500">{{ t('Period', 'Periodo') }}</span>
         <div class="flex flex-wrap items-center gap-2">
-          <input v-model="from" type="date" :max="to" :class="[inputClass, 'w-[150px]']" :aria-label="t('From', 'Desde')" data-cy="superbill-from" />
+          <UiInput v-model="from" type="date" :max="to" class="w-[150px]" :aria-label="t('From', 'Desde')" data-cy="superbill-from" />
           <span class="text-ink-500">–</span>
-          <input v-model="to" type="date" :min="from" :class="[inputClass, 'w-[150px]']" :aria-label="t('To', 'Hasta')" data-cy="superbill-to" />
+          <UiInput v-model="to" type="date" :min="from" class="w-[150px]" :aria-label="t('To', 'Hasta')" data-cy="superbill-to" />
         </div>
         <div class="flex flex-wrap gap-3">
           <UiBtn v-for="p in presets" :key="p.key" variant="link" tone="muted" @click="usePreset(p)">{{ p.label }}</UiBtn>
@@ -172,7 +171,7 @@ const inputClass = UI_CONTROL_CLASS
       <!-- Diagnosis codes -->
       <label class="flex flex-col gap-1.5 text-[13px] text-ink-500">
         {{ t('Diagnosis codes (ICD-10)', 'Códigos de diagnóstico (ICD-10)') }}
-        <input v-model="codesText" type="text" placeholder="M99.01, M99.02, M99.04" :class="[inputClass, 'w-full font-mono', badCodes.length ? 'border-danger-text' : '']" data-cy="superbill-codes" @change="onCodesChange" />
+        <UiInput v-model="codesText" type="text" placeholder="M99.01, M99.02, M99.04" :invalid="!!badCodes.length" class="w-full font-mono" data-cy="superbill-codes" @change="onCodesChange" />
         <span v-if="badCodes.length" class="text-danger-text">{{ t(`Not an ICD-10 code: ${badCodes.join(', ')}`, `No es un código ICD-10: ${badCodes.join(', ')}`) }}</span>
         <span v-else-if="preview" class="leading-snug">{{ preview.diagnoses.map((d) => (d.description ? `${d.code} ${d.description}` : d.code)).join(' · ') }}</span>
       </label>

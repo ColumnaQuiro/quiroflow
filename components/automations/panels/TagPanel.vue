@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, LABEL, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
+import { HINT, LABEL, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 
 // Add or remove a tag on the patient's record. Tags are free text in
 // patients.tags, so the list offered is the ones the clinic already uses.
@@ -40,7 +40,7 @@ const suggestions = computed(() => {
     </div>
     <label :class="LABEL">
       {{ t('Tag', 'Etiqueta') }}
-      <input :class="FIELD" :value="config.tag ?? ''" data-test="tag-input" @input="set({ tag: ($event.target as HTMLInputElement).value })" />
+      <UiInput class="w-full min-w-0" :model-value="config.tag ?? ''" data-test="tag-input" @update:model-value="set({ tag: String($event) })" />
     </label>
     <div v-if="suggestions.length" class="-mt-2 flex flex-wrap gap-1.5" data-test="tag-suggestions">
       <button

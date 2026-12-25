@@ -35,7 +35,8 @@ export default <Partial<Config>>{
       },
     },
   },
-  content: ['./components/**/*.{vue,js,ts}', './pages/**/*.vue', './layouts/**/*.vue', './app.vue', '../components/**/*.vue'],
+  // ../utils holds classes too: the look of a field is utils/uiControl.ts.
+  content: ['./components/**/*.{vue,js,ts}', './pages/**/*.vue', './layouts/**/*.vue', './app.vue', '../components/**/*.vue', '../utils/**/*.ts'],
   // The shared components size controls with touch:h-11; without the variant
   // they would be 36px on a phone.
   plugins: [touchVariant],

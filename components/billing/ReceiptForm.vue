@@ -153,7 +153,7 @@ const fieldId = useId()
   <div class="space-y-4" data-cy="receipt-form">
     <div class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
       <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-normal text-ink-500">{{ t('Patient', 'Paciente') }}</label>
-      <input :id="`${fieldId}-patientQuery`"
+      <UiInput :id="`${fieldId}-patientQuery`"
         :data-autofocus="autofocus || undefined"
         v-model="patientQuery"
         type="search"
@@ -163,7 +163,7 @@ const fieldId = useId()
         data-1p-ignore
         data-lpignore="true"
         :placeholder="selectedPatientLabel || t('Search patients…', 'Buscar pacientes…')"
-        class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+        class="mt-1 w-full"
       />
       <!-- Buttons, so a patient can be picked from the keyboard as well. -->
       <ul v-if="patientQuery" class="mt-1 max-h-48 overflow-y-auto rounded-ctl border border-line bg-surface">
@@ -193,32 +193,32 @@ const fieldId = useId()
              last: in one row the description ran off the card and the
              amount was not on screen at all. -->
         <div v-for="(line, i) in lines" :key="i" class="flex flex-wrap items-center gap-2 border-b border-line-row2 pb-3 last:border-b-0 sm:flex-nowrap sm:border-b-0 sm:pb-0">
-          <select
+          <UiSelect
             v-model="line.serviceId"
             :aria-label="t('Service', 'Servicio')"
             data-cy="receipt-line-service"
-            class="h-9 w-full shrink-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11 sm:w-40"
+            class="w-full shrink-0 sm:w-40"
             @change="onServiceChange(line)"
           >
             <option value="">{{ t('Custom', 'Personalizado') }}</option>
             <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }}</option>
-          </select>
-          <input
+          </UiSelect>
+          <UiInput
             v-model="line.description"
             type="text"
             data-cy="receipt-line-description"
             :placeholder="t('Description', 'Descripción')"
             :aria-label="t('Description', 'Descripción')"
-            class="h-9 w-full min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11 sm:w-auto sm:flex-1"
+            class="w-full min-w-0 sm:w-auto sm:flex-1"
           />
-          <input
+          <UiInput
             v-model.number="line.quantity"
             type="number"
             min="1"
             :aria-label="t('Quantity', 'Cantidad')"
-            class="h-9 w-16 rounded-ctl border border-line-control bg-surface px-2 text-right tabular-nums text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="w-16 text-right tabular-nums"
           />
-          <input
+          <UiInput
             v-model="line.priceEuros"
             type="number"
             step="0.01"
@@ -226,7 +226,7 @@ const fieldId = useId()
             placeholder="0.00"
             data-cy="receipt-line-price"
             :aria-label="withCurrencySymbol(t('Price (€)', 'Precio (€)'))"
-            class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-right tabular-nums text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11 sm:w-24 sm:flex-none"
+            class="min-w-0 flex-1 text-right tabular-nums sm:w-24 sm:flex-none"
           />
           <UiIconBtn icon="close" tone="danger" :label="t('Remove line', 'Quitar línea')" @click="removeLine(i)" />
         </div>

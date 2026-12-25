@@ -42,24 +42,22 @@ const fieldId = useId()
     </p>
     <label :for="`${fieldId}-list`" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('List', 'Lista') }}
-      <select
+      <UiSelect
         :id="`${fieldId}-list`"
         v-model="choice"
         data-cy="add-to-list-choice"
-        class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
       >
         <option v-for="list in lists" :key="list.id" :value="list.id">{{ list.name }}</option>
         <option :value="NEW">{{ t('New list…', 'Nueva lista…') }}</option>
-      </select>
+      </UiSelect>
     </label>
     <template v-if="choice === NEW">
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Name of the new list', 'Nombre de la nueva lista') }}
-        <input
+        <UiInput
           v-model="newName"
           data-cy="add-to-list-new-name"
           maxlength="80"
-          class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           @keydown.enter.prevent="add"
         />
       </label>

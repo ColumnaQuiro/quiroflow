@@ -452,7 +452,6 @@ async function save() {
   emit('close')
 }
 
-const inputClass = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none'
 const labelClass = 'block text-[12px] font-normal text-ink-muted'
 
 // Ties each visible <label> to the field under it (for/id), so a screen
@@ -584,65 +583,65 @@ const formId = useId()
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label :for="`${fieldId}-firstName`" :class="labelClass">{{ t('First name', 'Nombre') }}</label>
-            <input :id="`${fieldId}-firstName`" v-model="firstName" type="text" required data-autofocus :class="inputClass" />
+            <UiInput :id="`${fieldId}-firstName`" v-model="firstName" type="text" required data-autofocus class="mt-1 w-full" />
           </div>
           <div>
             <label :for="`${fieldId}-lastName`" :class="labelClass">{{ t('Last name', 'Apellidos') }}</label>
-            <input :id="`${fieldId}-lastName`" v-model="lastName" type="text" :class="inputClass" />
+            <UiInput :id="`${fieldId}-lastName`" v-model="lastName" type="text" class="mt-1 w-full" />
           </div>
           <div>
             <label :for="`${fieldId}-preferredName`" :class="labelClass">{{ t('Preferred name', 'Nombre preferido') }}</label>
-            <input :id="`${fieldId}-preferredName`" v-model="preferredName" type="text" :class="inputClass" :placeholder="t('What they like to be called', 'Cómo le gusta que le llamen')" data-cy="patient-preferred-name-input" />
+            <UiInput :id="`${fieldId}-preferredName`" v-model="preferredName" type="text" class="mt-1 w-full" :placeholder="t('What they like to be called', 'Cómo le gusta que le llamen')" data-cy="patient-preferred-name-input" />
           </div>
           <div>
             <label :for="`${fieldId}-dateOfBirth`" :class="labelClass">{{ t('Date of birth', 'Fecha de nacimiento') }}</label>
-            <input :id="`${fieldId}-dateOfBirth`" v-model="dateOfBirth" type="date" :class="inputClass" />
+            <UiInput :id="`${fieldId}-dateOfBirth`" v-model="dateOfBirth" type="date" class="mt-1 w-full" />
             <p v-if="birthDateCheck" class="mt-1 text-[12px] text-warning-text" data-cy="patient-birth-date-check">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</p>
             <p v-else-if="typedAge !== null" class="mt-1 text-[12px] text-ink-muted2" data-cy="patient-age">{{ ageText(typedAge) }}</p>
           </div>
           <div>
             <label :for="`${fieldId}-email`" :class="labelClass">{{ t('Email', 'Correo electrónico') }}</label>
-            <input :id="`${fieldId}-email`" v-model="email" type="email" :class="inputClass" />
+            <UiInput :id="`${fieldId}-email`" v-model="email" type="email" class="mt-1 w-full" />
           </div>
           <div>
             <label :for="`${fieldId}-address`" :class="labelClass">{{ t('Street address', 'Dirección') }}</label>
-            <input :id="`${fieldId}-address`" v-model="address" type="text" :class="inputClass" />
+            <UiInput :id="`${fieldId}-address`" v-model="address" type="text" class="mt-1 w-full" />
           </div>
           <div>
             <label :for="`${fieldId}-postalCode`" :class="labelClass">{{ t('Postal code', 'Código postal') }}</label>
-            <input :id="`${fieldId}-postalCode`" v-model="postalCode" type="text" :class="inputClass" />
+            <UiInput :id="`${fieldId}-postalCode`" v-model="postalCode" type="text" class="mt-1 w-full" />
           </div>
           <div>
             <label :for="`${fieldId}-city`" :class="labelClass">{{ t('City', 'Ciudad') }}</label>
-            <input :id="`${fieldId}-city`" v-model="city" type="text" :class="inputClass" />
+            <UiInput :id="`${fieldId}-city`" v-model="city" type="text" class="mt-1 w-full" />
           </div>
           <div>
             <label :for="`${fieldId}-country`" :class="labelClass">{{ t('Country', 'País') }}</label>
-            <input :id="`${fieldId}-country`" v-model="country" type="text" :class="inputClass" />
+            <UiInput :id="`${fieldId}-country`" v-model="country" type="text" class="mt-1 w-full" />
           </div>
           <div>
             <label :for="`${fieldId}-nationalId`" :class="labelClass">{{ t('National ID', 'DNI/NIE') }}</label>
-            <input :id="`${fieldId}-nationalId`" v-model="nationalId" type="text" data-cy="patient-national-id" :class="inputClass" />
+            <UiInput :id="`${fieldId}-nationalId`" v-model="nationalId" type="text" data-cy="patient-national-id" class="mt-1 w-full" />
             <p v-if="nationalIdMessage" data-cy="patient-national-id-warning" class="mt-1 text-[12px]" :class="nationalIdCheck.kind === 'invalid' ? 'text-danger-text' : 'text-warning-text'">
               {{ nationalIdMessage }}
             </p>
           </div>
           <div>
             <label :for="`${fieldId}-occupation`" :class="labelClass">{{ t('Occupation', 'Profesión') }}</label>
-            <input :id="`${fieldId}-occupation`" v-model="occupation" type="text" :class="inputClass" />
+            <UiInput :id="`${fieldId}-occupation`" v-model="occupation" type="text" class="mt-1 w-full" />
           </div>
           <div>
             <label :for="`${fieldId}-emergencyContact`" :class="labelClass">{{ t('Emergency contact', 'Contacto de emergencia') }}</label>
-            <input :id="`${fieldId}-emergencyContact`" v-model="emergencyContact" type="text" :class="inputClass" />
+            <UiInput :id="`${fieldId}-emergencyContact`" v-model="emergencyContact" type="text" class="mt-1 w-full" />
           </div>
           <div>
             <label :for="`${fieldId}-referralSource`" :class="labelClass">{{ t('Referral source', 'Fuente de referencia') }}</label>
-            <select :id="`${fieldId}-referralSource`" v-model="referralSource" :class="inputClass" data-cy="referral-source-select">
+            <UiSelect :id="`${fieldId}-referralSource`" v-model="referralSource" class="mt-1 w-full" data-cy="referral-source-select">
               <option value="">{{ t('Not set', 'Sin especificar') }}</option>
               <option v-for="s in referralSources" :key="s.id" :value="s.name">{{ s.name }}</option>
               <!-- Preserves legacy freeform data that doesn't match a configured source. -->
               <option v-if="referralSource && !referralSources.some((s) => s.name === referralSource)" :value="referralSource">{{ referralSource }}</option>
-            </select>
+            </UiSelect>
             <div v-if="isPatientReferral(referralSource, referralSources)" class="mt-2" data-cy="referred-by-picker">
               <label :class="labelClass">{{ t('Referred by (existing patient)', 'Referido por (paciente existente)') }}</label>
               <div v-if="selectedReferredBy || referredByUnresolved" class="mt-1 flex items-center gap-2">
@@ -650,7 +649,7 @@ const formId = useId()
                 <UiBtn variant="link" tone="danger" size="sm" data-cy="referred-by-remove" @click="removeReferredBy">{{ t('Remove', 'Quitar') }}</UiBtn>
               </div>
               <div v-else class="relative mt-1">
-                <input data-cy="referred-by-search" v-model="referredBySearch" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')" :class="inputClass" />
+                <UiInput data-cy="referred-by-search" v-model="referredBySearch" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')" class="mt-1 w-full" />
                 <ul v-if="referredByResults.length > 0" class="absolute z-10 mt-1 w-full rounded-ctl border border-line bg-surface py-1 shadow-popover">
                   <li v-for="p in referredByResults" :key="p.id">
                     <button type="button" class="block w-full px-3 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="pickReferredBy(p)">
@@ -663,34 +662,34 @@ const formId = useId()
           </div>
           <div>
             <label :for="`${fieldId}-preferredLanguage`" :class="labelClass">{{ t('Preferred language', 'Idioma preferido') }}</label>
-            <select :id="`${fieldId}-preferredLanguage`" v-model="preferredLanguage" :class="inputClass">
+            <UiSelect :id="`${fieldId}-preferredLanguage`" v-model="preferredLanguage" class="mt-1 w-full">
               <option v-for="l in LANGUAGES" :key="l.code" :value="l.code">{{ l.label }}</option>
-            </select>
+            </UiSelect>
           </div>
           <div>
             <label :for="`${fieldId}-defaultPractitionerId`" :class="labelClass">{{ t('Default practitioner', 'Profesional predeterminado') }}</label>
-            <select :id="`${fieldId}-defaultPractitionerId`" v-model="defaultPractitionerId" :class="inputClass">
+            <UiSelect :id="`${fieldId}-defaultPractitionerId`" v-model="defaultPractitionerId" class="mt-1 w-full">
               <option value="">{{ t('None', 'Ninguno') }}</option>
               <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-            </select>
+            </UiSelect>
           </div>
           <div>
             <label :for="`${fieldId}-clinicId`" :class="labelClass">{{ t('Clinic', 'Clínica') }}</label>
-            <select :id="`${fieldId}-clinicId`" v-model="clinicId" :class="inputClass">
+            <UiSelect :id="`${fieldId}-clinicId`" v-model="clinicId" class="mt-1 w-full">
               <option value="">{{ t('No primary clinic', 'Sin clínica principal') }}</option>
               <option v-for="clinic in store.clinics" :key="clinic.id" :value="clinic.id">{{ clinic.name }}</option>
-            </select>
+            </UiSelect>
           </div>
           <div class="sm:col-span-3">
             <label :for="`${fieldId}-tagsInput`" :class="labelClass">{{ t('Tags', 'Etiquetas') }}</label>
-            <input :id="`${fieldId}-tagsInput`" v-model="tagsInput" type="text" :placeholder="t('comma, separated, tags', 'etiquetas, separadas, por, comas')" :class="inputClass" />
+            <UiInput :id="`${fieldId}-tagsInput`" v-model="tagsInput" type="text" :placeholder="t('comma, separated, tags', 'etiquetas, separadas, por, comas')" class="mt-1 w-full" />
           </div>
           <div>
             <label :for="`${fieldId}-status`" :class="labelClass">{{ t('Status', 'Estado') }}</label>
-            <select :id="`${fieldId}-status`" v-model="status" :class="inputClass">
+            <UiSelect :id="`${fieldId}-status`" v-model="status" class="mt-1 w-full">
               <option value="active">{{ t('Active', 'Activo') }}</option>
               <option value="inactive">{{ t('Inactive', 'Inactivo') }}</option>
-            </select>
+            </UiSelect>
           </div>
         </div>
 
@@ -715,7 +714,7 @@ const formId = useId()
               <UiBtn variant="link" tone="danger" size="sm" data-cy="tutor-remove" @click="removeTutor">{{ t('Remove', 'Quitar') }}</UiBtn>
             </div>
             <div v-else class="relative mt-1">
-              <input v-model="tutorSearch" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')" :class="inputClass" />
+              <UiInput v-model="tutorSearch" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')" class="mt-1 w-full" />
               <ul v-if="tutorResults.length > 0" class="absolute z-10 mt-1 w-full rounded-ctl border border-line bg-surface py-1 shadow-popover">
                 <li v-for="t in tutorResults" :key="t.id">
                   <button type="button" class="block w-full px-3 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="pickTutor(t)">
@@ -755,16 +754,16 @@ const formId = useId()
           <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label :for="`${fieldId}-reminderChannel`" :class="labelClass">{{ t('Reminder type', 'Tipo de recordatorio') }}</label>
-              <select :id="`${fieldId}-reminderChannel`" v-model="reminderChannel" :class="inputClass" data-cy="patient-reminder-channel">
+              <UiSelect :id="`${fieldId}-reminderChannel`" v-model="reminderChannel" class="mt-1 w-full" data-cy="patient-reminder-channel">
                 <option v-for="opt in CHANNEL_OPTIONS" :key="opt.value" :value="opt.value">{{ t(opt.en, opt.es) }}</option>
-              </select>
+              </UiSelect>
               <p v-if="unusedChannelNote(reminderChannel, 'reminder')" class="mt-1 text-[11px] text-ink-muted2">{{ unusedChannelNote(reminderChannel, 'reminder') }}</p>
             </div>
             <div>
               <label :for="`${fieldId}-confirmationChannel`" :class="labelClass">{{ t('Confirmation type', 'Tipo de confirmación') }}</label>
-              <select :id="`${fieldId}-confirmationChannel`" v-model="confirmationChannel" :class="inputClass" data-cy="patient-confirmation-channel">
+              <UiSelect :id="`${fieldId}-confirmationChannel`" v-model="confirmationChannel" class="mt-1 w-full" data-cy="patient-confirmation-channel">
                 <option v-for="opt in CHANNEL_OPTIONS" :key="opt.value" :value="opt.value">{{ t(opt.en, opt.es) }}</option>
-              </select>
+              </UiSelect>
               <p v-if="unusedChannelNote(confirmationChannel, 'confirmation')" class="mt-1 text-[11px] text-ink-muted2">{{ unusedChannelNote(confirmationChannel, 'confirmation') }}</p>
             </div>
           </div>
@@ -779,10 +778,10 @@ const formId = useId()
 
           <div class="mt-3">
             <label :class="labelClass" for="patient-reminder-hours">{{ t('Appointment reminder', 'Recordatorio de cita') }}</label>
-            <select id="patient-reminder-hours" v-model="reminderHours" :class="inputClass" data-cy="patient-reminder-hours">
+            <UiSelect id="patient-reminder-hours" v-model="reminderHours" class="mt-1 w-full" data-cy="patient-reminder-hours">
               <option :value="null">{{ reminderTimingLabel(null) }}</option>
               <option v-for="h in reminderHourChoices" :key="h" :value="h">{{ hoursLabel(h) }}</option>
-            </select>
+            </UiSelect>
             <p v-if="!clinicRemindersOn" class="mt-1 text-[11px] text-ink-muted2">
               {{ t('Appointment reminders are off for the clinic (Settings > Messages), so none is sent until they are switched on.', 'Los recordatorios de cita están desactivados en la clínica (Ajustes > Mensajes): no se envía ninguno hasta activarlos.') }}
             </p>

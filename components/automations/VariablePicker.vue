@@ -77,7 +77,7 @@ function handleKey(e: KeyboardEvent): boolean {
 defineExpose({ handleKey })
 
 const panel = ref<HTMLElement | null>(null)
-const search = ref<HTMLInputElement | null>(null)
+const search = ref<{ focus: () => void } | null>(null)
 // Kept inside the window: flipped above the point when there is no room
 // below, and pulled left when it would run off the right edge.
 const WIDTH = 300
@@ -115,7 +115,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onOutside, true))
       data-test="variable-picker"
       @mousedown="!searchable && $event.preventDefault()"
     >
-      <input
+      <UiInput
         v-if="searchable"
         ref="search"
         v-model="own"
@@ -124,10 +124,10 @@ onUnmounted(() => document.removeEventListener('pointerdown', onOutside, true))
         name="search"
         data-1p-ignore
         data-lpignore="true"
-        class="mb-1 h-9 w-full shrink-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11"
+        class="mb-1 w-full shrink-0"
         :placeholder="t('Search fields…', 'Buscar campo…')"
         data-test="variable-search"
-        @keydown="(e) => (e.key === 'Escape' ? emit('close') : handleKey(e))"
+        @keydown="(e: KeyboardEvent) => (e.key === 'Escape' ? emit('close') : handleKey(e))"
       />
       <div ref="listRef" class="min-h-0 overflow-y-auto" role="listbox">
         <p v-if="!flat.length" class="px-2.5 py-2 text-[12.5px] text-ink-muted">{{ t('No field matches.', 'Ningún campo coincide.') }}</p>

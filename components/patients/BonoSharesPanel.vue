@@ -56,7 +56,7 @@ async function remove(patientId: string) {
       </li>
     </ul>
     <div class="relative mt-1.5 max-w-sm">
-      <input
+      <UiInput
         v-model="search"
         type="search"
         autocomplete="off"
@@ -64,7 +64,7 @@ async function remove(patientId: string) {
         data-1p-ignore
         data-lpignore="true"
         :placeholder="t('Search a patient to share with…', 'Buscar un paciente con quien compartir…')"
-        class="w-full rounded-ctlSm border border-line-control bg-surface px-2.5 py-1.5 text-[12px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+        size="sm" class="w-full"
       />
       <ul v-if="results.length" class="absolute z-10 mt-1 w-full rounded-ctlSm border border-line bg-surface shadow-popover">
         <li v-for="sp in results" :key="sp.id" class="cursor-pointer px-2 py-1 text-[11.5px] text-ink-700 hover:bg-surface-subtle" @click="add(sp)"><span class="pii">{{ sp.first_name }} {{ sp.last_name }}</span></li>

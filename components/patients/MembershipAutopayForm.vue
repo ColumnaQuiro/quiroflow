@@ -124,22 +124,22 @@ async function startDirectDebit() {
 
 <template>
   <form class="flex flex-wrap items-end gap-1.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" data-cy="membership-autopay-form" @submit.prevent="start">
-    <select v-if="hasCard && mandateId" v-model="method" :title="t('Collect by', 'Cobrar con')" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" data-cy="membership-autopay-method">
+    <UiSelect v-if="hasCard && mandateId" v-model="method" :title="t('Collect by', 'Cobrar con')" size="sm" data-cy="membership-autopay-method">
       <option value="card">{{ t('Card', 'Tarjeta') }}</option>
       <option value="direct_debit">{{ t('Direct debit', 'Domiciliación') }}</option>
-    </select>
+    </UiSelect>
     <template v-if="method === 'card'">
-      <input v-model.number="intervalCount" type="number" min="1" :title="t('Every', 'Cada')" class="h-8 touch:h-11 w-12 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" />
-      <select v-model="interval" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]">
+      <UiInput v-model.number="intervalCount" type="number" min="1" :title="t('Every', 'Cada')" size="sm" class="w-12 !px-1.5" />
+      <UiSelect v-model="interval" size="sm">
         <option value="day">{{ t('day(s)', 'día(s)') }}</option>
         <option value="week">{{ t('week(s)', 'semana(s)') }}</option>
         <option value="month">{{ t('month(s)', 'mes(es)') }}</option>
         <option value="year">{{ t('year(s)', 'año(s)') }}</option>
-      </select>
+      </UiSelect>
     </template>
     <label class="flex flex-col gap-0.5 text-[11px] text-ink-muted2">
       {{ t('First charge on or after', 'Primer cobro a partir del') }}
-      <input v-model="startDate" type="date" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" data-cy="membership-autopay-start" />
+      <UiInput v-model="startDate" type="date" size="sm" data-cy="membership-autopay-start" />
     </label>
     <span v-if="paidUntil && startDate === paidUntil" class="w-full text-[11.5px] text-ink-700" data-cy="membership-autopay-paid-until">
       {{ t('Already paid up to that date, so autopay starts there and nothing is charged twice.', 'Ya está pagado hasta esa fecha: el pago automático empieza ahí y no se cobra dos veces.') }}

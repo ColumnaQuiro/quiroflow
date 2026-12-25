@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT } from '~/utils/automationUi'
+import { HINT } from '~/utils/automationUi'
 import { MAX_PICKED_PATIENTS } from '~/utils/automationAudience'
 
 // Patients chosen one by one, for a one-off send (segment.patient_ids): a
@@ -50,14 +50,14 @@ function remove(id: string) {
 <template>
   <div class="flex flex-col gap-2" data-test="segment-patients">
     <div class="relative">
-      <input
+      <UiInput
         v-model="query"
         type="search"
         autocomplete="off"
         name="search"
         data-1p-ignore
         data-lpignore="true"
-        :class="FIELD"
+        class="w-full min-w-0"
         :disabled="full"
         :placeholder="t('Search a patient to add…', 'Busca un paciente para añadir…')"
         :aria-label="t('Add a patient', 'Añadir un paciente')"

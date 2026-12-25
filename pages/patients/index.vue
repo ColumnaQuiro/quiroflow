@@ -1353,7 +1353,7 @@ const tableMinWidth = computed(() => `${40 + 44 + 220 + columns.value.reduce((su
                 <circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none" />
                 <path d="M9.2 9.2L12 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
               </svg>
-              <input
+              <UiInput
                 v-model="search"
                 type="search"
                 autocomplete="off"
@@ -1362,7 +1362,7 @@ const tableMinWidth = computed(() => `${40 + 44 + 220 + columns.value.reduce((su
                 data-lpignore="true"
                 :aria-label="t('Search patients', 'Buscar pacientes')"
                 :placeholder="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
-                class="h-[34px] w-full rounded-ctl border border-line-control bg-surface pl-[31px] pr-3 text-[13px] text-ink-700 outline-none placeholder:text-ink-faint2 focus:border-ink-500 focus-visible:shadow-focus touch:h-11"
+                class="w-full pl-[31px]"
               />
             </div>
             <PatientsFilterPanel

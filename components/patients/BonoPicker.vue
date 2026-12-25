@@ -31,7 +31,7 @@ const query = ref('')
 const active = ref(0)
 const root = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
-const search = ref<HTMLInputElement | null>(null)
+const search = ref<{ focus: () => void } | null>(null)
 const list = ref<HTMLElement | null>(null)
 
 const selected = computed(() => props.templates.find((b) => b.id === model.value) ?? null)
@@ -105,7 +105,7 @@ defineExpose({ openPicker, el: root })
 
     <div v-if="open" class="absolute left-0 top-full z-30 mt-1 w-full min-w-[300px] rounded-card border border-line bg-surface shadow-popover sm:w-[420px]" data-cy="sell-package-popover">
       <div class="border-b border-line-row p-2">
-        <input
+        <UiInput
           ref="search"
           v-model="query"
           type="search"
@@ -120,7 +120,7 @@ defineExpose({ openPicker, el: root })
           :aria-activedescendant="shown[active] ? `${listId}-${shown[active]!.id}` : undefined"
           :aria-label="t('Search bonos', 'Buscar bono')"
           :placeholder="t('Search bonos…', 'Buscar bono…')"
-          class="h-8 w-full rounded-ctlSm border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11"
+          size="sm" class="w-full"
           @keydown="onKeydown"
         />
       </div>

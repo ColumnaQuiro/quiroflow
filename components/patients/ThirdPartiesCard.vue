@@ -154,7 +154,6 @@ async function setActive(c: Cover, value: boolean) {
   c.active = value
 }
 
-const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none'
 const label = 'block text-[12px] font-normal text-ink-700'
 </script>
 
@@ -195,29 +194,29 @@ const label = 'block text-[12px] font-normal text-ink-700'
       <div class="grid gap-2 sm:grid-cols-2">
         <div>
           <label :class="label" for="ptp-tp">{{ t('Third party', 'Tercero') }}</label>
-          <select id="ptp-tp" v-model="draft.third_party_id" data-cy="patient-tp-third-party" :class="input">
+          <UiSelect id="ptp-tp" v-model="draft.third_party_id" data-cy="patient-tp-third-party" class="w-full">
             <option v-for="tp in activeThirdParties" :key="tp.id" :value="tp.id">{{ tp.name }}</option>
-          </select>
+          </UiSelect>
         </div>
         <div>
           <label :class="label" for="ptp-policy">{{ t('Policy / case number', 'Nº de póliza / expediente') }}</label>
-          <input id="ptp-policy" v-model="draft.policy_number" data-cy="patient-tp-policy" :class="input" type="text" />
+          <UiInput id="ptp-policy" v-model="draft.policy_number" data-cy="patient-tp-policy" class="w-full" type="text" />
         </div>
         <div>
           <label :class="label" for="ptp-auth">{{ t('Authorisation number', 'Nº de autorización') }}</label>
-          <input id="ptp-auth" v-model="draft.authorization_number" :class="input" type="text" />
+          <UiInput id="ptp-auth" v-model="draft.authorization_number" class="w-full" type="text" />
         </div>
         <div>
           <label :class="label" for="ptp-sessions">{{ t('Authorised sessions', 'Sesiones autorizadas') }}</label>
-          <input id="ptp-sessions" v-model="draft.authorized_sessions" data-cy="patient-tp-sessions-input" :class="input" type="number" min="1" step="1" />
+          <UiInput id="ptp-sessions" v-model="draft.authorized_sessions" data-cy="patient-tp-sessions-input" class="w-full" type="number" min="1" step="1" />
         </div>
         <div>
           <label :class="label" for="ptp-until">{{ t('Valid until', 'Válida hasta') }}</label>
-          <input id="ptp-until" v-model="draft.valid_until" :class="input" type="date" />
+          <UiInput id="ptp-until" v-model="draft.valid_until" class="w-full" type="date" />
         </div>
         <div>
           <label :class="label" for="ptp-notes">{{ t('Notes', 'Notas') }}</label>
-          <input id="ptp-notes" v-model="draft.notes" :class="input" type="text" />
+          <UiInput id="ptp-notes" v-model="draft.notes" class="w-full" type="text" />
         </div>
       </div>
       <div class="flex items-center gap-2">

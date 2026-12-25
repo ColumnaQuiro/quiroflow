@@ -499,20 +499,20 @@ const fieldId = useId()
           <form v-if="canTakePayments && invoice.status !== 'void' && balanceDueCents > 0" class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="recordPayment">
             <div>
               <label :for="`${fieldId}-paymentAmount`" class="block text-[12.5px] font-normal text-ink-500">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
-              <input :id="`${fieldId}-paymentAmount`"
+              <UiInput :id="`${fieldId}-paymentAmount`"
                 v-model="paymentAmount"
                 type="number"
                 step="0.01"
                 min="0"
-                class="mt-1 h-9 w-28 rounded-ctl border border-line-control bg-surface px-3 text-right tabular-nums text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+                class="mt-1 w-28 text-right tabular-nums"
               />
             </div>
             <div class="min-w-0 max-w-full">
               <label :for="`${fieldId}-paymentMethod`" class="block text-[12.5px] font-normal text-ink-500">{{ t('Method', 'Método') }}</label>
-              <select :id="`${fieldId}-paymentMethod`" v-model="paymentMethod" class="mt-1 h-9 max-w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11">
+              <UiSelect :id="`${fieldId}-paymentMethod`" v-model="paymentMethod" class="mt-1 max-w-full">
                 <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
                 <option v-if="spendableCreditCents > 0" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
-              </select>
+              </UiSelect>
             </div>
             <UiBtn type="submit" variant="primary" :disabled="savingPayment">
               {{ savingPayment ? t('Recording…', 'Registrando…') : t('Record payment', 'Registrar pago') }}

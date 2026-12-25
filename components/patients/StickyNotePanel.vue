@@ -84,14 +84,14 @@ async function toggleEditing() {
       <p v-else class="mt-3 text-[13.5px] text-ink-muted2">{{ t('No note.', 'Sin nota.') }}</p>
     </template>
 
-    <textarea
+    <UiTextarea
       v-else
       v-model="stickyNote"
       rows="4"
       :placeholder="t('A note that stays on this patient. It also shows on the calendar when you hover over one of their appointments.', 'Una nota que se queda en este paciente. También aparece en el calendario al pasar el ratón por una de sus citas.')"
-      class="mt-3 w-full rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[13.5px] leading-[1.5] text-ink-900 focus:border-ink-900 focus:outline-none"
+      class="mt-3 w-full"
       @blur="save"
-    ></textarea>
+    />
     <p v-if="saveError" role="alert" class="mt-1.5 text-[12.5px] text-danger-text" data-cy="sticky-note-error">{{ saveError }}</p>
   </section>
 </template>

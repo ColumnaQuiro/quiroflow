@@ -185,13 +185,13 @@ function confirm() {
                 )
               }}
             </span>
-            <input
+            <UiInput
               v-if="selected === NEW"
               v-model="newDate"
               data-cy="log-session-date"
               type="date"
               :max="today"
-              class="mt-2 rounded-ctlSm border border-line-control bg-surface px-2 py-1 text-[13px]"
+              size="sm" class="mt-2"
             />
           </span>
         </label>

@@ -106,12 +106,12 @@ async function confirm() {
       </div>
       <label class="flex items-center gap-3">
         <span class="w-[96px] shrink-0 text-ink-500">{{ t('Or a date', 'U otra fecha') }}</span>
-        <input
+        <UiInput
           v-model="customDate"
           type="date"
           :min="tomorrow"
           data-cy="bono-expiry-date"
-          class="h-10 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none"
+          class="flex-1"
           @focus="choice = 'date'"
           @input="choice = 'date'"
         />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, LABEL } from '~/utils/automationUi'
+import { LABEL } from '~/utils/automationUi'
 import type { EmailTemplate } from '~/composables/useEmailTemplates'
 
 // "Save as template": a name for it, or one of the clinic's templates to
@@ -31,14 +31,14 @@ watch(replaceId, (id) => {
     <p class="text-[14px] leading-relaxed text-ink-500">{{ t("Its blocks, branding and subject, for anyone at the clinic to start an email from.", 'Sus bloques, su marca y su asunto, para que cualquiera de la clínica empiece un email con ella.') }}</p>
     <label :class="LABEL">
       {{ t('Name', 'Nombre') }}
-      <input v-model="name" :class="FIELD" maxlength="120" data-test="email-template-name" />
+      <UiInput v-model="name" class="w-full min-w-0" maxlength="120" data-test="email-template-name" />
     </label>
     <label v-if="templates.length" :class="LABEL">
       {{ t('Or replace', 'O sustituir') }}
-      <select v-model="replaceId" :class="FIELD" data-test="email-template-replace">
+      <UiSelect v-model="replaceId" class="w-full min-w-0" data-test="email-template-replace">
         <option value="">{{ t('Nothing, a new template', 'Nada, una plantilla nueva') }}</option>
         <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.name }}</option>
-      </select>
+      </UiSelect>
     </label>
     <p v-if="error" class="text-[13px] text-danger-text" role="alert">{{ error }}</p>
   </UiConfirmDialog>

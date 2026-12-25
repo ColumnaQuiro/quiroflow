@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { FIELD } from '~/utils/automationUi'
 import type { PickerVariable } from './VariablePicker.vue'
 
 // A one-line field that takes merge fields: the { } button at its end opens
@@ -11,7 +10,8 @@ defineProps<{ modelValue: string; variables: PickerVariable[]; placeholder?: str
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const t = useT()
 
-const input = ref<HTMLInputElement | null>(null)
+const field = ref<{ el: HTMLInputElement | null } | null>(null)
+const input = computed(() => field.value?.el ?? null)
 const button = ref<HTMLButtonElement | null>(null)
 const picker = ref<{ handleKey: (e: KeyboardEvent) => boolean } | null>(null)
 const open = ref<null | { at: { x: number; y: number }; typed: boolean; query: string }>(null)
@@ -30,8 +30,8 @@ function caretPoint() {
   return { x: r.left + Math.min(r.width - 40, 10 + chars * 6.6), y: r.bottom }
 }
 
-function onInput(e: Event) {
-  emit('update:modelValue', (e.target as HTMLInputElement).value)
+function onInput(value: string) {
+  emit('update:modelValue', value)
   const q = typedQuery()
   if (q !== null) open.value = { at: caretPoint(), typed: true, query: q }
   else if (open.value?.typed) open.value = null
@@ -65,13 +65,13 @@ function pick(key: string) {
 
 <template>
   <div class="relative">
-    <input
-      ref="input"
-      :class="[FIELD, 'pr-10']"
-      :value="modelValue"
+    <UiInput
+      ref="field"
+      class="w-full min-w-0 pr-10"
+      :model-value="modelValue"
       :placeholder="placeholder"
       :data-test="testId"
-      @input="onInput"
+      @update:model-value="onInput(String($event ?? ''))"
       @keydown="onKeydown"
       @blur="open?.typed && (open = null)"
     />

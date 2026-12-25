@@ -1,4 +1,4 @@
-import type { StaffAccount } from '../../support/commands'
+import type { StaffAccount } from '../../../cypress/support/commands'
 
 // Two things the recall queue and the care-plan alerts got wrong.
 //

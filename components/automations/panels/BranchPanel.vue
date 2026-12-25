@@ -11,7 +11,7 @@ import {
   say,
   type ConditionFieldDef,
 } from '~/utils/automationCatalog'
-import { FIELD, FIELD_NUMBER, HINT, LABEL, NOTE, SEGMENT_WRAP, SECTION, segmentBtn } from '~/utils/automationUi'
+import { HINT, LABEL, NOTE, SEGMENT_WRAP, SECTION, segmentBtn } from '~/utils/automationUi'
 import { formsSentBefore, stepsBefore } from '~/utils/automationTree'
 import type { DocField } from '~/utils/docFields'
 import { emptyAudienceRules, sanitizeAudienceRules, type AudienceRules } from '~/utils/audienceRules'
@@ -151,7 +151,7 @@ function setBalance(i: number, value: string) {
   <div class="flex flex-col gap-4">
     <label :class="LABEL">
       {{ t('Question (shown on the canvas)', 'Pregunta (se ve en el lienzo)') }}
-      <input :class="FIELD" :value="config.title ?? ''" :placeholder="t('Has a future appointment?', '¿Tiene una cita futura?')" data-test="branch-title" @input="set({ title: ($event.target as HTMLInputElement).value })" />
+      <UiInput class="w-full min-w-0" :model-value="config.title ?? ''" :placeholder="t('Has a future appointment?', '¿Tiene una cita futura?')" data-test="branch-title" @update:model-value="set({ title: String($event) })" />
     </label>
 
     <p class="text-[13px] leading-snug text-ink-700">
@@ -166,86 +166,86 @@ function setBalance(i: number, value: string) {
 
     <div v-for="(c, i) in conditions" :key="i" class="flex items-start gap-2" :data-test="`condition-${i}`">
       <div class="flex min-w-0 flex-1 flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle p-2.5">
-        <select :class="FIELD" :value="c.field" :aria-label="t('Question', 'Pregunta')" data-test="condition-field" @change="setField(i, ($event.target as HTMLSelectElement).value)">
+        <UiSelect class="w-full min-w-0" :model-value="c.field" :aria-label="t('Question', 'Pregunta')" data-test="condition-field" @update:model-value="setField(i, String($event))">
           <option v-for="f in fields" :key="f.field" :value="f.field">{{ say(t, f.label) }}</option>
-        </select>
+        </UiSelect>
         <template v-if="c.field === 'doc_answer'">
-          <select :class="FIELD" :value="c.doc_template_id ?? ''" :aria-label="t('Form', 'Formulario')" data-test="condition-doc" @change="setForm(i, ($event.target as HTMLSelectElement).value)">
+          <UiSelect class="w-full min-w-0" :model-value="c.doc_template_id ?? ''" :aria-label="t('Form', 'Formulario')" data-test="condition-doc" @update:model-value="setForm(i, String($event))">
             <option value="" disabled>{{ t('Choose a form…', 'Elige un formulario…') }}</option>
             <option v-for="d in formOptions" :key="d.id" :value="d.id">{{ d.title }}</option>
-          </select>
-          <select :class="FIELD" :value="c.doc_field_id ?? ''" :aria-label="t('Question on the form', 'Pregunta del formulario')" data-test="condition-doc-field" @change="setQuestion(i, ($event.target as HTMLSelectElement).value)">
+          </UiSelect>
+          <UiSelect class="w-full min-w-0" :model-value="c.doc_field_id ?? ''" :aria-label="t('Question on the form', 'Pregunta del formulario')" data-test="condition-doc-field" @update:model-value="setQuestion(i, String($event))">
             <option value="" disabled>{{ t('Choose a question…', 'Elige una pregunta…') }}</option>
             <option v-for="q in questionsOf(c.doc_template_id)" :key="q.id" :value="q.id">{{ q.label }}</option>
-          </select>
+          </UiSelect>
           <div class="flex flex-wrap gap-1.5">
-            <select :class="[FIELD, 'w-auto flex-none']" :value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @change="update(i, { ...c, op: ($event.target as HTMLSelectElement).value })">
+            <UiSelect class="w-auto min-w-0 flex-auto" :model-value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @update:model-value="update(i, { ...c, op: String($event) })">
               <option v-for="o in answerOps(c)" :key="o.op" :value="o.op">{{ say(t, o.label) }}</option>
-            </select>
-            <input
+            </UiSelect>
+            <AutomationsDraftInput
               v-if="isNumeric(questionOf(c))"
               type="number"
               :min="questionOf(c)!.type === 'rating' ? 1 : 0"
               :max="questionOf(c)!.type === 'rating' ? 5 : 10"
-              :class="FIELD_NUMBER"
-              :value="c.value as number"
+              class="w-20"
+              :model-value="c.value as number"
               data-test="condition-value"
-              @input="update(i, { ...c, value: ($event.target as HTMLInputElement).value === '' ? undefined : Number(($event.target as HTMLInputElement).value) })"
+              @update:model-value="update(i, { ...c, value: $event === '' ? undefined : Number($event) })"
             />
-            <select
+            <UiSelect
               v-else-if="questionOf(c)?.type === 'choice' && questionOf(c)!.options?.length"
-              :class="[FIELD, 'flex-1']"
-              :value="(c.value as string) ?? ''"
+              class="min-w-[120px] flex-1"
+              :model-value="(c.value as string) ?? ''"
               data-test="condition-value"
-              @change="update(i, { ...c, value: ($event.target as HTMLSelectElement).value })"
+              @update:model-value="update(i, { ...c, value: String($event) })"
             >
               <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
               <option v-for="o in questionOf(c)!.options" :key="o" :value="o">{{ o }}</option>
-            </select>
-            <input v-else :class="[FIELD, 'flex-1']" :value="(c.value as string) ?? ''" data-test="condition-value" @input="update(i, { ...c, value: ($event.target as HTMLInputElement).value })" />
+            </UiSelect>
+            <UiInput v-else class="min-w-[120px] flex-1" :model-value="(c.value as string) ?? ''" data-test="condition-value" @update:model-value="update(i, { ...c, value: String($event) })" />
           </div>
           <p v-if="questionOf(c)?.type === 'scale'" :class="HINT">{{ t('The scale goes from 0 to 10.', 'La escala va de 0 a 10.') }}</p>
           <p v-else-if="questionOf(c)?.type === 'rating'" :class="HINT">{{ t('Stars, from 1 to 5.', 'Estrellas, de 1 a 5.') }}</p>
         </template>
         <template v-else-if="c.field === 'doc_completed'">
           <div class="flex flex-wrap gap-1.5">
-            <select :class="[FIELD, 'w-auto flex-none']" :value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @change="update(i, { ...c, op: ($event.target as HTMLSelectElement).value })">
+            <UiSelect class="w-auto min-w-0 flex-auto" :model-value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @update:model-value="update(i, { ...c, op: String($event) })">
               <option v-for="o in conditionFieldDef('doc_completed')!.ops" :key="o.op" :value="o.op">{{ say(t, o.label) }}</option>
-            </select>
-            <select :class="[FIELD, 'flex-1']" :value="c.doc_template_id ?? ''" :aria-label="t('Form', 'Formulario')" data-test="condition-doc" @change="update(i, { ...c, doc_template_id: ($event.target as HTMLSelectElement).value })">
+            </UiSelect>
+            <UiSelect class="min-w-[120px] flex-1" :model-value="c.doc_template_id ?? ''" :aria-label="t('Form', 'Formulario')" data-test="condition-doc" @update:model-value="update(i, { ...c, doc_template_id: String($event) })">
               <option value="" disabled>{{ t('Choose a form…', 'Elige un formulario…') }}</option>
               <option v-for="d in formOptions" :key="d.id" :value="d.id">{{ d.title }}</option>
-            </select>
+            </UiSelect>
           </div>
           <p :class="HINT">{{ t('A copy this automation sent, completed since it started. One filled in earlier for another visit does not count.', 'Una copia que envió esta automatización, rellenada desde que empezó. Una rellenada antes para otra visita no cuenta.') }}</p>
         </template>
         <template v-else-if="c.field === 'lead_answer'">
-          <select :class="FIELD" :value="c.answer_key ?? ''" :aria-label="t('Question on the lead form', 'Pregunta del formulario')" data-test="condition-lead-question" @change="setLeadQuestion(i, ($event.target as HTMLSelectElement).value)">
+          <UiSelect class="w-full min-w-0" :model-value="c.answer_key ?? ''" :aria-label="t('Question on the lead form', 'Pregunta del formulario')" data-test="condition-lead-question" @update:model-value="setLeadQuestion(i, String($event))">
             <option value="" disabled>{{ t('Choose a question…', 'Elige una pregunta…') }}</option>
             <option v-for="q in leadQuestionOptions" :key="q.key" :value="q.key">{{ q.question }}</option>
-          </select>
+          </UiSelect>
           <div class="flex flex-wrap gap-1.5">
-            <select :class="[FIELD, 'w-auto flex-none']" :value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @change="setLeadOp(i, ($event.target as HTMLSelectElement).value)">
+            <UiSelect class="w-auto min-w-0 flex-auto" :model-value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @update:model-value="setLeadOp(i, String($event))">
               <option v-for="o in conditionFieldDef('lead_answer')!.ops" :key="o.op" :value="o.op">{{ say(t, o.label) }}</option>
-            </select>
-            <input
+            </UiSelect>
+            <AutomationsDraftInput
               v-if="leadNumberOp(c.op)"
               type="number"
-              :class="FIELD_NUMBER"
-              :value="c.value as number"
+              class="w-20"
+              :model-value="c.value as number"
               data-test="condition-value"
-              @input="update(i, { ...c, value: ($event.target as HTMLInputElement).value === '' ? undefined : Number(($event.target as HTMLInputElement).value) })"
+              @update:model-value="update(i, { ...c, value: $event === '' ? undefined : Number($event) })"
             />
-            <input v-else :class="[FIELD, 'flex-1']" :value="(c.value as string) ?? ''" data-test="condition-value" @input="update(i, { ...c, value: ($event.target as HTMLInputElement).value })" />
+            <UiInput v-else class="min-w-[120px] flex-1" :model-value="(c.value as string) ?? ''" data-test="condition-value" @update:model-value="update(i, { ...c, value: String($event) })" />
           </div>
           <p v-if="!leadQuestionOptions.length" :class="HINT">{{ t('The questions appear once a lead has come in through a form.', 'Las preguntas aparecen cuando ha entrado algún lead por un formulario.') }}</p>
           <p v-else-if="leadNumberOp(c.op)" :class="HINT">{{ t('Answers are free text: one that does not start with a number goes down "No".', 'Las respuestas son texto libre: si no empieza por un número, va por «No».') }}</p>
         </template>
         <template v-else-if="c.field === 'patient_rules'">
-          <select :class="[FIELD, 'w-auto']" :value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @change="update(i, { ...c, op: ($event.target as HTMLSelectElement).value })">
+          <UiSelect class="w-auto min-w-0" :model-value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @update:model-value="update(i, { ...c, op: String($event) })">
             <option value="is_true">{{ t('Meets them', 'Las cumple') }}</option>
             <option value="is_false">{{ t('Does not meet them', 'No las cumple') }}</option>
-          </select>
+          </UiSelect>
           <AutomationsConditionEditor
             :model-value="rulesOf(c)"
             :hidden-fields="['status']"
@@ -255,34 +255,34 @@ function setBalance(i: number, value: string) {
           />
         </template>
         <template v-else-if="conditionFieldDef(c.field)">
-          <select v-if="conditionFieldDef(c.field)!.value === 'balance'" :class="FIELD" :value="balanceValue(c)" @change="setBalance(i, ($event.target as HTMLSelectElement).value)">
+          <UiSelect v-if="conditionFieldDef(c.field)!.value === 'balance'" class="w-full min-w-0" :model-value="balanceValue(c)" @update:model-value="setBalance(i, String($event))">
             <option v-for="o in BALANCE_OPTIONS" :key="o.value" :value="o.value">{{ say(t, o.label) }}</option>
-          </select>
+          </UiSelect>
           <div v-else class="flex flex-wrap gap-1.5">
-            <select :class="[FIELD, 'w-auto flex-none']" :value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @change="setOp(i, ($event.target as HTMLSelectElement).value)">
+            <UiSelect class="w-auto min-w-0 flex-auto" :model-value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @update:model-value="setOp(i, String($event))">
               <option v-for="o in conditionFieldDef(c.field)!.ops" :key="o.op" :value="o.op">{{ say(t, o.label) }}</option>
-            </select>
+            </UiSelect>
             <template v-if="!VALUELESS_OPS.includes(c.op)">
               <AutomationsMultiPick
                 v-if="conditionFieldDef(c.field)!.value === 'multi'"
-                class="flex-1"
+                class="min-w-[120px] flex-1"
                 :model-value="Array.isArray(c.value) ? (c.value as string[]) : []"
                 :options="multiOptions(conditionFieldDef(c.field)!)"
                 :placeholder="t('Choose…', 'Elige…')"
                 @update:model-value="update(i, { ...c, value: $event })"
               />
-              <select v-else-if="conditionFieldDef(c.field)!.value === 'channel'" :class="[FIELD, 'flex-1']" :value="c.value as string" @change="update(i, { ...c, value: ($event.target as HTMLSelectElement).value })">
+              <UiSelect v-else-if="conditionFieldDef(c.field)!.value === 'channel'" class="min-w-[120px] flex-1" :model-value="c.value as string" @update:model-value="update(i, { ...c, value: String($event) })">
                 <option v-for="o in CONSENT_CHANNEL_OPTIONS" :key="o.value" :value="o.value">{{ say(t, o.label) }}</option>
-              </select>
-              <input
+              </UiSelect>
+              <AutomationsDraftInput
                 v-else-if="conditionFieldDef(c.field)!.value === 'number'"
                 type="number"
                 min="0"
-                :class="FIELD_NUMBER"
-                :value="c.value as number"
-                @input="update(i, { ...c, value: Number(($event.target as HTMLInputElement).value) })"
+                class="w-20"
+                :model-value="c.value as number"
+                @update:model-value="update(i, { ...c, value: Number($event) })"
               />
-              <input v-else :class="[FIELD, 'flex-1']" :value="(c.value as string) ?? ''" data-test="condition-value" @input="update(i, { ...c, value: ($event.target as HTMLInputElement).value })" />
+              <UiInput v-else class="min-w-[120px] flex-1" :model-value="(c.value as string) ?? ''" data-test="condition-value" @update:model-value="update(i, { ...c, value: String($event) })" />
             </template>
           </div>
         </template>

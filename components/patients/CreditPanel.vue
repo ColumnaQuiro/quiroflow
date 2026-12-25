@@ -179,21 +179,21 @@ const fieldId = useId()
     <form class="flex flex-wrap items-end gap-2" @submit.prevent="addCredit">
       <div>
         <label :for="`${fieldId}-addCreditAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
-        <input :id="`${fieldId}-addCreditAmount`" v-model="addAmount" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
+        <UiInput :id="`${fieldId}-addCreditAmount`" v-model="addAmount" type="number" min="0" step="0.01" size="sm" class="mt-0.5 w-24" />
       </div>
       <div>
         <label :for="`${fieldId}-addCreditMethod`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-        <select :id="`${fieldId}-addCreditMethod`" v-model="addMethod" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
+        <UiSelect :id="`${fieldId}-addCreditMethod`" v-model="addMethod" size="sm" class="mt-0.5">
           <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-        </select>
+        </UiSelect>
       </div>
       <div>
         <label :for="`${fieldId}-addCreditDate`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-        <input :id="`${fieldId}-addCreditDate`" v-model="addDate" type="date" :max="todayPaymentDate()" data-cy="add-credit-date" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
+        <UiInput :id="`${fieldId}-addCreditDate`" v-model="addDate" type="date" :max="todayPaymentDate()" data-cy="add-credit-date" size="sm" class="mt-0.5" />
       </div>
       <div class="flex-1">
         <label :for="`${fieldId}-addCreditReason`" class="block text-[11px] text-ink-muted">{{ t('Reason', 'Motivo') }}</label>
-        <input :id="`${fieldId}-addCreditReason`" v-model="addReason" type="text" :placeholder="t('e.g. Birthday gift', 'p. ej. regalo de cumpleaños')" class="mt-0.5 w-full rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
+        <UiInput :id="`${fieldId}-addCreditReason`" v-model="addReason" type="text" :placeholder="t('e.g. Birthday gift', 'p. ej. regalo de cumpleaños')" size="sm" class="mt-0.5 w-full" />
       </div>
       <UiBtn variant="primary" size="sm" :disabled="!addAmount || adding" @click="addCredit">{{ adding ? t('Adding…', 'Añadiendo…') : t('Add credit', 'Añadir crédito') }}</UiBtn>
     </form>
@@ -201,14 +201,14 @@ const fieldId = useId()
     <form v-if="spendableCreditCents > 0 && unpaidInvoices.length > 0" class="mt-3 flex flex-wrap items-end gap-2 border-t border-line-divider pt-3" @submit.prevent="applyCredit">
       <div>
         <label :for="`${fieldId}-applyCreditInvoiceId`" class="block text-[11px] text-ink-muted">{{ t('Apply to receipt', 'Aplicar a recibo') }}</label>
-        <select :id="`${fieldId}-applyCreditInvoiceId`" v-model="applyInvoiceId" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
+        <UiSelect :id="`${fieldId}-applyCreditInvoiceId`" v-model="applyInvoiceId" size="sm" class="mt-0.5">
           <option value="" disabled>{{ t('Select receipt…', 'Seleccionar recibo…') }}</option>
           <option v-for="inv in unpaidInvoices" :key="inv.id" :value="inv.id">{{ inv.invoice_number }} ({{ formatMoney(inv.total_cents) }})</option>
-        </select>
+        </UiSelect>
       </div>
       <div>
         <label :for="`${fieldId}-applyCreditAmount`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
-        <input :id="`${fieldId}-applyCreditAmount`" v-model="applyAmount" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
+        <UiInput :id="`${fieldId}-applyCreditAmount`" v-model="applyAmount" type="number" min="0" step="0.01" size="sm" class="mt-0.5 w-24" />
       </div>
       <UiBtn variant="secondary" size="sm" :disabled="!applyInvoiceId || !applyAmount || applying" @click="applyCredit">
         {{ applying ? t('Applying…', 'Aplicando…') : t('Apply credit', 'Aplicar crédito') }}

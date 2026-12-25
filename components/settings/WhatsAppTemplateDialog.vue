@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, LABEL, SECTION, segmentBtn, SEGMENT_WRAP } from '~/utils/automationUi'
+import { HINT, LABEL, SECTION, segmentBtn, SEGMENT_WRAP } from '~/utils/automationUi'
 import { withServerDetail } from '~/utils/serverMessage'
 import {
   APPROVED_EDIT_LIMIT,
@@ -206,7 +206,7 @@ watch(needed, (n) => {
 }, { immediate: true })
 
 const bodyField = ref<HTMLTextAreaElement | null>(null)
-const footerField = ref<HTMLInputElement | null>(null)
+const footerField = ref<{ el: HTMLInputElement | null } | null>(null)
 function insertVariable() {
   const el = bodyField.value
   const token = slot(needed.value + 1)
@@ -391,16 +391,16 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
         </div>
         <label v-else :class="LABEL">
           {{ t('Name', 'Nombre') }}
-          <input v-model="title" :class="FIELD" :placeholder="t('Post-adjustment guide', 'Guía después del ajuste')" data-cy="template-title" />
+          <UiInput v-model="title" class="w-full min-w-0" :placeholder="t('Post-adjustment guide', 'Guía después del ajuste')" data-cy="template-title" />
           <span v-if="name" :class="HINT">{{ t('Saved at Meta as', 'Se guarda en Meta como') }} <span class="tabular-nums text-ink-700" data-cy="template-name">{{ name }}</span></span>
         </label>
 
         <div class="grid grid-cols-1 gap-4" :class="editing ? '' : 'sm:grid-cols-2'">
           <label v-if="!editing" :class="LABEL">
             {{ t('Language', 'Idioma') }}
-            <select v-model="language" :class="FIELD" data-cy="template-language">
+            <UiSelect v-model="language" class="w-full min-w-0" data-cy="template-language">
               <option v-for="l in TEMPLATE_LANGUAGES" :key="l.code" :value="l.code">{{ t(l.label.en, l.label.es) }}</option>
-            </select>
+            </UiSelect>
           </label>
           <div :class="LABEL">
             <span id="tpl-category">{{ t('Category', 'Categoría') }}</span>
@@ -443,7 +443,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           </template>
 
           <div v-else-if="header === 'text'" class="flex flex-col gap-2" data-cy="template-heading">
-            <input v-model="headerText" :class="FIELD" :placeholder="t('Your appointment is confirmed', 'Tu cita está confirmada')" :aria-label="t('Heading', 'Título')" data-cy="template-heading-text" />
+            <UiInput v-model="headerText" class="w-full min-w-0" :placeholder="t('Your appointment is confirmed', 'Tu cita está confirmada')" :aria-label="t('Heading', 'Título')" data-cy="template-heading-text" />
             <div class="-mt-1 flex items-center gap-3">
               <UiBtn v-if="!headerHasSlot" variant="link" size="sm" data-cy="template-heading-add-variable" @click="insertHeaderVariable" class="self-start touch:min-h-11">+ {{ t('Insert a variable', 'Insertar una variable') }}</UiBtn>
               <span class="ml-auto" :class="[COUNTER, headerText.trim().length > HEADER_TEXT_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ headerText.trim().length }}/{{ HEADER_TEXT_MAX }}</span>
@@ -451,16 +451,16 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
             <div v-if="headerHasSlot" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label :class="LABEL">
                 {{ t('Example for Meta', 'Ejemplo para Meta') }}
-                <input v-model="headerExample" :class="FIELD" data-cy="template-heading-example" />
+                <UiInput v-model="headerExample" class="w-full min-w-0" data-cy="template-heading-example" />
               </label>
               <label :class="LABEL">
                 {{ t('Each send puts', 'En cada envío va') }}
-                <select v-model="headerSourceKind" :class="FIELD" data-cy="template-heading-source">
+                <UiSelect v-model="headerSourceKind" class="w-full min-w-0" data-cy="template-heading-source">
                   <option value="first_name">{{ t('Their first name', 'Su nombre') }}</option>
                   <option value="text">{{ t('A fixed text', 'Un texto fijo') }}</option>
-                </select>
+                </UiSelect>
               </label>
-              <input v-if="headerSourceKind === 'text'" v-model="headerSourceText" :class="FIELD" class="sm:col-span-2" :aria-label="t('Fixed text', 'Texto fijo')" data-cy="template-heading-source-text" />
+              <UiInput v-if="headerSourceKind === 'text'" v-model="headerSourceText" class="w-full min-w-0 sm:col-span-2" :aria-label="t('Fixed text', 'Texto fijo')" data-cy="template-heading-source-text" />
             </div>
           </div>
 
@@ -468,19 +468,19 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label :class="LABEL">
                 {{ t('Place name', 'Nombre del sitio') }}
-                <input v-model="location.name" :class="FIELD" data-cy="template-location-name" />
+                <UiInput v-model="location.name" class="w-full min-w-0" data-cy="template-location-name" />
               </label>
               <label :class="LABEL">
                 {{ t('Address', 'Dirección') }}
-                <input v-model="location.address" :class="FIELD" data-cy="template-location-address" />
+                <UiInput v-model="location.address" class="w-full min-w-0" data-cy="template-location-address" />
               </label>
               <label :class="LABEL">
                 {{ t('Latitude', 'Latitud') }}
-                <input :value="location.latitude" inputmode="decimal" :class="FIELD" placeholder="40.4168" data-cy="template-location-latitude" @input="onCoordinates('latitude', ($event.target as HTMLInputElement).value)" />
+                <input :value="location.latitude" inputmode="decimal" :class="[UI_CONTROL_CLASS, 'w-full']" placeholder="40.4168" data-cy="template-location-latitude" @input="onCoordinates('latitude', ($event.target as HTMLInputElement).value)" />
               </label>
               <label :class="LABEL">
                 {{ t('Longitude', 'Longitud') }}
-                <input :value="location.longitude" inputmode="decimal" :class="FIELD" placeholder="-3.7038" data-cy="template-location-longitude" @input="onCoordinates('longitude', ($event.target as HTMLInputElement).value)" />
+                <input :value="location.longitude" inputmode="decimal" :class="[UI_CONTROL_CLASS, 'w-full']" placeholder="-3.7038" data-cy="template-location-longitude" @input="onCoordinates('longitude', ($event.target as HTMLInputElement).value)" />
               </label>
             </div>
             <span :class="HINT">{{ t('WhatsApp shows it as a map that opens in their maps app. In Google Maps, right-click the place to copy both numbers, and paste them in either box.', 'WhatsApp lo muestra como un mapa que se abre en su app de mapas. En Google Maps, haz clic derecho en el sitio para copiar los dos números y pégalos en cualquiera de las casillas.') }}</span>
@@ -505,7 +505,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           <span :class="SECTION">{{ t('Examples for Meta', 'Ejemplos para Meta') }}</span>
           <div v-for="(_, i) in examples" :key="i" class="flex items-center gap-2" :data-cy="`template-example-${i + 1}`">
             <span class="w-10 shrink-0 tabular-nums text-[12px] text-ink-muted" v-text="slot(i + 1)" />
-            <input v-model="examples[i]" :class="FIELD" :aria-label="t(`Example for variable ${i + 1}`, `Ejemplo para la variable ${i + 1}`)" />
+            <UiInput v-model="examples[i]" class="w-full min-w-0" :aria-label="t(`Example for variable ${i + 1}`, `Ejemplo para la variable ${i + 1}`)" />
           </div>
         </div>
 
@@ -513,8 +513,8 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           <label :for="`${fieldId}-footer`">{{ t('Footer', 'Pie') }} <span class="font-normal text-ink-faint">{{ t('(optional)', '(opcional)') }}</span></label>
           <!-- A footer takes emoji, but no formatting and no variables. -->
           <div class="flex items-center gap-1">
-            <input :id="`${fieldId}-footer`" ref="footerField" v-model="footer" :class="FIELD" :placeholder="t('Your clinic', 'Tu clínica')" data-cy="template-footer" />
-            <SettingsWhatsAppFormatToolbar v-model="footer" :field="footerField" :formatting="false" />
+            <UiInput :id="`${fieldId}-footer`" ref="footerField" v-model="footer" class="w-full min-w-0" :placeholder="t('Your clinic', 'Tu clínica')" data-cy="template-footer" />
+            <SettingsWhatsAppFormatToolbar v-model="footer" :field="footerField?.el ?? null" :formatting="false" />
           </div>
         </div>
         <span class="-mt-3" :class="[COUNTER, footer.trim().length > FOOTER_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ footer.trim().length }}/{{ FOOTER_MAX }}</span>
@@ -546,7 +546,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
             <template v-if="b.kind !== 'copy_code'">
               <label :class="LABEL">
                 {{ t('Button text', 'Texto del botón') }}
-                <input v-model="b.text" :class="FIELD" data-cy="template-button-text" />
+                <UiInput v-model="b.text" class="w-full min-w-0" data-cy="template-button-text" />
               </label>
               <span class="-mt-1" :class="[COUNTER, b.text.trim().length > BUTTON_TEXT_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ b.text.trim().length }}/{{ BUTTON_TEXT_MAX }}</span>
             </template>
@@ -556,7 +556,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
             <template v-else-if="b.kind === 'url'">
               <label :class="LABEL">
                 {{ t('Link', 'Enlace') }}
-                <input v-model="b.url" type="url" inputmode="url" :class="FIELD" placeholder="https://" data-cy="template-button-url" />
+                <UiInput v-model="b.url" type="url" inputmode="url" class="w-full min-w-0" placeholder="https://" data-cy="template-button-url" />
               </label>
               <div :class="SEGMENT_WRAP" v-glide role="radiogroup" :aria-label="t('Link', 'Enlace')" class="flex-wrap self-start">
                 <button type="button" role="radio" :aria-checked="!b.dynamic" :class="segmentBtn(!b.dynamic)" data-cy="template-button-static" @click="b.dynamic = false">{{ t('Always the same', 'Siempre el mismo') }}</button>
@@ -567,24 +567,23 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <label :class="LABEL">
                     {{ t('At the end goes', 'Al final va') }}
-                    <select :value="sourceKind(b.suffix)" :class="FIELD" data-cy="template-button-suffix" @change="setSuffixKind(b, ($event.target as HTMLSelectElement).value)">
+                    <UiSelect :model-value="sourceKind(b.suffix)" class="w-full min-w-0" data-cy="template-button-suffix" @update:model-value="setSuffixKind(b, String($event))">
                       <option value="phone">{{ t('Their phone number', 'Su teléfono') }}</option>
                       <option value="first_name">{{ t('Their first name', 'Su nombre') }}</option>
                       <option value="text">{{ t('A fixed text', 'Un texto fijo') }}</option>
-                    </select>
+                    </UiSelect>
                   </label>
                   <label :class="LABEL">
                     {{ t('Example for Meta', 'Ejemplo para Meta') }}
-                    <input v-model="b.example" :class="FIELD" placeholder="34600000000" data-cy="template-button-example" />
+                    <UiInput v-model="b.example" class="w-full min-w-0" placeholder="34600000000" data-cy="template-button-example" />
                   </label>
-                  <input
+                  <UiInput
                     v-if="b.suffix?.source === 'text'"
-                    :value="b.suffix.text"
-                    :class="FIELD"
-                    class="sm:col-span-2"
+                    :model-value="b.suffix.text"
+                    class="w-full min-w-0 sm:col-span-2"
                     :aria-label="t('Fixed text', 'Texto fijo')"
                     data-cy="template-button-suffix-text"
-                    @input="setSuffixText(b, ($event.target as HTMLInputElement).value)"
+                    @update:model-value="setSuffixText(b, String($event))"
                   />
                 </div>
                 <span class="break-all font-mono text-[11.5px] text-ink-muted" data-cy="template-button-url-preview">{{ b.url.trim() }}<span class="text-brand-text">{{ b.example?.trim() || slot(1) }}</span></span>
@@ -593,13 +592,13 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
 
             <label v-else-if="b.kind === 'phone'" :class="LABEL">
               {{ t('Phone number', 'Teléfono') }}
-              <input v-model="b.phone" type="tel" inputmode="tel" :class="FIELD" placeholder="+34 600 000 000" data-cy="template-button-phone" />
+              <UiInput v-model="b.phone" type="tel" inputmode="tel" class="w-full min-w-0" placeholder="+34 600 000 000" data-cy="template-button-phone" />
             </label>
 
             <template v-else-if="b.kind === 'copy_code'">
               <label :class="LABEL">
                 {{ t('Code it copies', 'Código que copia') }}
-                <input v-model="b.code" :class="FIELD" placeholder="BIENVENIDA10" data-cy="template-button-code" />
+                <UiInput v-model="b.code" class="w-full min-w-0" placeholder="BIENVENIDA10" data-cy="template-button-code" />
               </label>
               <span class="-mt-1" :class="[COUNTER, b.code.trim().length > COPY_CODE_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ b.code.trim().length }}/{{ COPY_CODE_MAX }}</span>
               <span :class="HINT">{{ t('WhatsApp labels the button itself ("Copy code"). Meta reviews it with this code, and every send copies this one.', 'WhatsApp pone el texto del botón («Copiar código»). Meta la revisa con este código, y cada envío copia este.') }}</span>
@@ -608,10 +607,10 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
             <template v-else-if="b.kind === 'form'">
               <label :class="LABEL">
                 {{ t('Form', 'Formulario') }}
-                <select v-model="b.docTemplateId" :class="FIELD" data-cy="template-button-form-select">
+                <UiSelect v-model="b.docTemplateId" class="w-full min-w-0" data-cy="template-button-form-select">
                   <option value="" disabled>{{ t('Choose a form…', 'Elige un formulario…') }}</option>
                   <option v-for="f in forms" :key="f.id" :value="f.id">{{ f.title }}</option>
-                </select>
+                </UiSelect>
               </label>
               <span v-if="formsFailed" class="flex flex-wrap items-center gap-2 text-[12.5px] text-danger-text" role="alert" data-cy="template-forms-failed">
                 {{ t('Could not load the forms.', 'No se han podido cargar los formularios.') }}

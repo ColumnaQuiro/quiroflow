@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, LABEL } from '~/utils/automationUi'
+import { HINT, LABEL } from '~/utils/automationUi'
 import { serverMessage } from '~/utils/serverMessage'
 import type { MergePreviewPatient } from '~/composables/useMergeSamples'
 
@@ -70,10 +70,10 @@ const options = computed(() => (viewAs.value && !patients.value.some((p) => p.id
   <div v-if="!b.isLead.value" class="flex flex-col gap-1" data-test="email-view-as">
     <label :class="LABEL">
       {{ t('View as', 'Ver como') }}
-      <select :class="FIELD" :value="viewAs?.id ?? ''" :disabled="loading" data-test="email-view-as-select" @change="choose(($event.target as HTMLSelectElement).value)">
+      <UiSelect class="w-full min-w-0" :model-value="viewAs?.id ?? ''" :disabled="loading" data-test="email-view-as-select" @update:model-value="choose(String($event))">
         <option value="">{{ t('An example patient', 'Un paciente de ejemplo') }}</option>
         <option v-for="p in options" :key="p.id" :value="p.id">{{ p.name }}</option>
-      </select>
+      </UiSelect>
     </label>
     <p v-if="error" class="text-[12px] text-danger-text" role="alert">{{ error }}</p>
     <p v-else-if="viewAs" :class="HINT" data-test="email-view-as-hint">

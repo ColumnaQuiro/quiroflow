@@ -15,6 +15,8 @@
 //     the workflow actually runs;
 //   - e2e.yml really runs the splitter, rather than having drifted back to
 //     hand-written globs that nothing here would check;
+//   - e2e.yml runs them through scripts/e2e-shard-run.sh, which is also what
+//     runs the API tests (tests/api), on a shard that exists;
 //   - no shard is empty, which would mean a runner set up Supabase to run
 //     nothing.
 //
@@ -23,7 +25,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { planShards, readTimings, root, specsOnDisk } from './e2e-shard.mjs'
+import { API_TESTS, planShards, readTimings, root, specsOnDisk } from './e2e-shard.mjs'
 
 const workflow = readFileSync(join(root, '.github/workflows/e2e.yml'), 'utf8')
 const fail = (lines) => {
@@ -48,6 +50,13 @@ if (!/node scripts\/e2e-shard\.mjs \$\{\{ matrix\.shard \}\} \$\{\{ strategy\.jo
     'check-e2e-shards: e2e.yml no longer picks each shard\'s specs with',
     '`node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }}`,',
     'so nothing proves every spec still runs. Restore that, or update this script.',
+  ])
+}
+
+if (!/scripts\/e2e-shard-run\.sh \$\{\{ matrix\.shard \}\}/.test(workflow) || API_TESTS.shard > total) {
+  fail([
+    'check-e2e-shards: e2e.yml does not run `scripts/e2e-shard-run.sh ${{ matrix.shard }} ...` on',
+    `shard ${API_TESTS.shard}, so the API tests in tests/api would run nowhere.`,
   ])
 }
 

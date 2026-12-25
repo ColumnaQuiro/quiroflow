@@ -32,7 +32,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocClick))
   <div ref="root" class="relative min-w-0">
     <button
       type="button"
-      class="flex h-9 w-full items-center justify-between gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-left text-[13px] text-ink-900 hover:border-line-controlHover touch:h-11"
+      :class="[UI_CONTROL_CLASS, 'flex w-full items-center justify-between gap-1.5 text-left']"
       aria-haspopup="listbox"
       :aria-expanded="open"
       :data-test="testId"

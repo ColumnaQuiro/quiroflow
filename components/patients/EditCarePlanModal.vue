@@ -238,33 +238,33 @@ const fieldId = useId()
     <form :id="`${fieldId}-form`" class="space-y-4" @submit.prevent="save">
       <div v-if="!asTemplate && templates.length" data-cy="plan-from-template">
         <label :for="`${fieldId}-template`" class="block text-sm font-normal text-ink-700">{{ t('Start from a template', 'Empezar desde una plantilla') }}</label>
-        <select :id="`${fieldId}-template`" v-model="templateId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900" data-cy="plan-template-select" @change="applyTemplate">
+        <UiSelect :id="`${fieldId}-template`" v-model="templateId" class="mt-1 w-full" data-cy="plan-template-select" @change="applyTemplate">
           <option value="">{{ t('None · fill it in by hand', 'Ninguna · rellenarlo a mano') }}</option>
           <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.name }} · {{ carePlanTemplateSummary(tpl, t) }}</option>
-        </select>
+        </UiSelect>
       </div>
       <div>
         <label :for="`${fieldId}-name`" class="block text-sm font-normal text-ink-700">{{ t('Name', 'Nombre') }}</label>
-        <input :id="`${fieldId}-name`" v-model="name" type="text" maxlength="80" data-cy="plan-name" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900" />
+        <UiInput :id="`${fieldId}-name`" v-model="name" type="text" maxlength="80" data-cy="plan-name" class="mt-1 w-full" />
       </div>
       <div class="flex flex-wrap items-end gap-2">
         <div>
           <label :for="`${fieldId}-visitsPerPeriod`" class="block text-sm font-normal text-ink-700">{{ t('Visits', 'Visitas') }}</label>
-          <input :id="`${fieldId}-visitsPerPeriod`" v-model.number="visitsPerPeriod" type="number" min="1" max="7" class="mt-1 w-16 rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900" data-cy="plan-visits-per-period" />
+          <UiInput :id="`${fieldId}-visitsPerPeriod`" v-model.number="visitsPerPeriod" type="number" min="1" max="7" class="mt-1 w-16" data-cy="plan-visits-per-period" />
         </div>
         <span class="pb-2 text-sm text-ink-muted">{{ t('every', 'cada') }}</span>
-        <input v-model.number="frequencyValue" type="number" min="1" :aria-label="t('Every how many', 'Cada cuántas')" class="w-16 rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900" data-cy="plan-every" />
+        <UiInput v-model.number="frequencyValue" type="number" min="1" :aria-label="t('Every how many', 'Cada cuántas')" class="w-16" data-cy="plan-every" />
         <div class="min-w-[7rem] flex-1">
-          <select v-model="frequencyUnit" :aria-label="t('Period', 'Periodo')" class="w-full rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900" data-cy="plan-unit">
+          <UiSelect v-model="frequencyUnit" :aria-label="t('Period', 'Periodo')" class="w-full" data-cy="plan-unit">
             <option value="week">{{ frequencyValue > 1 ? t('weeks', 'semanas') : t('week', 'semana') }}</option>
             <option value="month">{{ frequencyValue > 1 ? t('months', 'meses') : t('month', 'mes') }}</option>
-          </select>
+          </UiSelect>
         </div>
         <p class="w-full text-[12px] text-ink-muted" data-cy="plan-cadence-preview">{{ carePlanCadenceLabel({ frequency_value: frequencyValue || 1, frequency_unit: frequencyUnit, visits_per_period: visitsPerPeriod || 1 }, t) }}</p>
       </div>
       <div>
         <label :for="`${fieldId}-totalVisits`" class="block text-sm font-normal text-ink-700">{{ t('Total visits in plan', 'Visitas totales en el plan') }}</label>
-        <input :id="`${fieldId}-totalVisits`" v-model.number="totalVisits" type="number" min="1" :disabled="noEnd" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900 disabled:opacity-50" data-cy="plan-total-visits" />
+        <UiInput :id="`${fieldId}-totalVisits`" v-model.number="totalVisits" type="number" min="1" :disabled="noEnd" class="mt-1 w-full" data-cy="plan-total-visits" />
         <label class="mt-1.5 flex items-center gap-2 text-[13px] text-ink-700">
           <input v-model="noEnd" type="checkbox" class="h-4 w-4 accent-brand" data-cy="plan-no-end" />
           {{ t('No end · runs until a new plan replaces it', 'Sin fin · sigue hasta que lo sustituya un plan nuevo') }}
@@ -272,7 +272,7 @@ const fieldId = useId()
       </div>
       <div v-if="!asTemplate">
         <label :for="`${fieldId}-startedAt`" class="block text-sm font-normal text-ink-700">{{ t('Start date', 'Fecha de inicio') }}</label>
-        <input :id="`${fieldId}-startedAt`" v-model="startedAt" type="date" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900" />
+        <UiInput :id="`${fieldId}-startedAt`" v-model="startedAt" type="date" class="mt-1 w-full" />
       </div>
 
       <fieldset v-if="!noEnd" data-cy="plan-next-phases">
@@ -280,25 +280,26 @@ const fieldId = useId()
         <p class="text-[12px] text-ink-muted">{{ t('Each phase starts by itself the day after the last visit of the one before is marked done.', 'Cada fase empieza sola el día después de marcar como hecha la última visita de la anterior.') }}</p>
         <div v-for="(p, i) in nextPhases" :key="i" class="mt-2 space-y-1.5 rounded-ctl border border-line p-2" data-cy="plan-next-phase">
           <div class="flex flex-wrap items-center gap-1.5 text-sm text-ink-700">
-            <input v-model.number="p.visits_per_period" type="number" min="1" max="7" :aria-label="t('Visits', 'Visitas')" class="w-14 rounded-ctl border border-line-control px-2 py-1 text-sm bg-surface text-ink-900" data-cy="plan-next-per-period" />
+            <UiInput v-model.number="p.visits_per_period" type="number" min="1" max="7" :aria-label="t('Visits', 'Visitas')" size="sm" class="w-14 !px-1.5" data-cy="plan-next-per-period" />
             <span>{{ p.visits_per_period === 1 ? t('visit every', 'visita cada') : t('visits every', 'visitas cada') }}</span>
-            <input v-model.number="p.frequency_value" type="number" min="1" max="52" :aria-label="t('Every how many', 'Cada cuántas')" class="w-14 rounded-ctl border border-line-control px-2 py-1 text-sm bg-surface text-ink-900" data-cy="plan-next-every" />
-            <select v-model="p.frequency_unit" :aria-label="t('Period', 'Periodo')" class="rounded-ctl border border-line-control px-2 py-1 text-sm bg-surface text-ink-900" data-cy="plan-next-unit">
+            <UiInput v-model.number="p.frequency_value" type="number" min="1" max="52" :aria-label="t('Every how many', 'Cada cuántas')" size="sm" class="w-14 !px-1.5" data-cy="plan-next-every" />
+            <UiSelect v-model="p.frequency_unit" :aria-label="t('Period', 'Periodo')" size="sm" data-cy="plan-next-unit">
               <option value="week">{{ p.frequency_value > 1 ? t('weeks', 'semanas') : t('week', 'semana') }}</option>
               <option value="month">{{ p.frequency_value > 1 ? t('months', 'meses') : t('month', 'mes') }}</option>
-            </select>
+            </UiSelect>
             <UiIconBtn icon="close" class="ml-auto" :label="t('Remove', 'Quitar')" data-cy="plan-next-remove" @click="nextPhases.splice(i, 1)" />
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-sm text-ink-700">
             <span>{{ t('for', 'durante') }}</span>
-            <input
-              :value="p.total_visits ?? 4"
+            <UiInput
+              :model-value="p.total_visits ?? 4"
               type="number"
               min="1"
               max="200"
               :disabled="p.total_visits === null"
               :aria-label="t('Visits in this phase', 'Visitas de esta fase')"
-              class="w-16 rounded-ctl border border-line-control px-2 py-1 text-sm bg-surface text-ink-900 disabled:opacity-50"
+              size="sm"
+              class="w-16"
               data-cy="plan-next-total"
               @change="p.total_visits = Math.min(200, Math.max(1, Math.round(Number(($event.target as HTMLInputElement).value) || 1)))"
             />
@@ -321,21 +322,21 @@ const fieldId = useId()
         <div v-for="(m, i) in markers" :key="i" class="mt-2 space-y-1.5 rounded-ctl border border-line p-2" data-cy="plan-marker">
           <div class="flex flex-wrap items-center gap-1.5 text-sm text-ink-700">
             <span>{{ t('Visit', 'Visita') }}</span>
-            <input v-model.number="m.at" type="number" min="1" max="999" :aria-label="t('Visit number', 'Número de visita')" class="w-16 rounded-ctl border border-line-control px-2 py-1 text-sm bg-surface text-ink-900" data-cy="plan-marker-at" />
+            <UiInput v-model.number="m.at" type="number" min="1" max="999" :aria-label="t('Visit number', 'Número de visita')" size="sm" class="w-16" data-cy="plan-marker-at" />
             <label class="inline-flex items-center gap-1">
               <input v-model="m.repeat" type="checkbox" data-cy="plan-marker-repeat" />
               {{ t('then every', 'y luego cada') }}
             </label>
-            <input v-if="m.repeat" v-model.number="m.every" type="number" min="1" max="999" :aria-label="t('Every how many visits', 'Cada cuántas visitas')" class="w-16 rounded-ctl border border-line-control px-2 py-1 text-sm bg-surface text-ink-900" data-cy="plan-marker-every" />
+            <UiInput v-if="m.repeat" v-model.number="m.every" type="number" min="1" max="999" :aria-label="t('Every how many visits', 'Cada cuántas visitas')" size="sm" class="w-16" data-cy="plan-marker-every" />
             <span v-if="m.repeat">{{ t('visits', 'visitas') }}</span>
             <UiIconBtn icon="close" class="ml-auto" :label="t('Remove', 'Quitar')" data-cy="plan-marker-remove" @click="markers.splice(i, 1)" />
           </div>
           <div class="flex gap-1.5">
-            <select v-model="m.appointment_type_id" :aria-label="t('Booked as', 'Se reserva como')" class="min-w-0 flex-1 rounded-ctl border border-line-control px-2 py-1 text-sm bg-surface text-ink-900" data-cy="plan-marker-type">
+            <UiSelect v-model="m.appointment_type_id" :aria-label="t('Booked as', 'Se reserva como')" size="sm" class="min-w-0 flex-1" data-cy="plan-marker-type">
               <option value="">{{ t('Any type (highlight only)', 'Cualquier tipo (solo destacar)') }}</option>
               <option v-for="ty in appointmentTypes" :key="ty.id" :value="ty.id">{{ t(`Booked as ${ty.name}`, `Como ${ty.name}`) }}</option>
-            </select>
-            <input v-model="m.label" type="text" maxlength="40" :placeholder="t('Re-exam', 'Revisión')" :aria-label="t('Label', 'Etiqueta')" class="w-28 rounded-ctl border border-line-control px-2 py-1 text-sm bg-surface text-ink-900" data-cy="plan-marker-label" />
+            </UiSelect>
+            <UiInput v-model="m.label" type="text" maxlength="40" :placeholder="t('Re-exam', 'Revisión')" :aria-label="t('Label', 'Etiqueta')" size="sm" class="w-28" data-cy="plan-marker-label" />
           </div>
           <p class="text-[12px] text-ink-muted" data-cy="plan-marker-preview">{{ markerPreview(m) }}</p>
         </div>
@@ -363,14 +364,14 @@ const fieldId = useId()
         <p v-if="asTemplate && paymentKind !== 'per_visit'" class="mt-1.5 text-[12px] text-ink-muted" data-cy="template-pay-note">
           {{ paymentKind === 'bono' ? t("The patient's bono is chosen when the plan starts.", 'El bono del paciente se elige al empezar el plan.') : t("The patient's membership is chosen when the plan starts.", 'La membresía del paciente se elige al empezar el plan.') }}
         </p>
-        <select v-if="!asTemplate && paymentKind === 'bono'" v-model="bonoId" class="mt-2 w-full rounded-ctl border border-line-control px-3 py-2 text-sm bg-surface text-ink-900" data-cy="plan-pay-bono-select">
+        <UiSelect v-if="!asTemplate && paymentKind === 'bono'" v-model="bonoId" class="mt-2 w-full" data-cy="plan-pay-bono-select">
           <option value="" disabled>{{ bonos.length ? t('Choose a bono…', 'Elige un bono…') : t('No open bono: sell one in Money', 'Sin bono abierto: véndelo en Dinero') }}</option>
           <option v-for="b in bonos" :key="b.id" :value="b.id">{{ b.label }}</option>
-        </select>
-        <select v-if="!asTemplate && paymentKind === 'membership'" v-model="membershipId" class="mt-2 w-full rounded-ctl border border-line-control px-3 py-2 text-sm bg-surface text-ink-900" data-cy="plan-pay-membership-select">
+        </UiSelect>
+        <UiSelect v-if="!asTemplate && paymentKind === 'membership'" v-model="membershipId" class="mt-2 w-full" data-cy="plan-pay-membership-select">
           <option value="" disabled>{{ memberships.length ? t('Choose a membership…', 'Elige una membresía…') : t('No active membership: start one in Money', 'Sin membresía activa: empiézala en Dinero') }}</option>
           <option v-for="m in memberships" :key="m.id" :value="m.id">{{ m.label }}</option>
-        </select>
+        </UiSelect>
         <p v-if="paymentKind === 'per_visit'" class="mt-1.5 text-[12px] text-ink-muted">{{ t('Each visit is charged at its normal price.', 'Cada visita se cobra a su precio habitual.') }}</p>
       </fieldset>
 

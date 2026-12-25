@@ -44,6 +44,7 @@
     "prepare": "husky",
     "apply:migrations": "./scripts/with-node.sh node scripts/apply-migrations.mjs",
     "backup:storage": "./scripts/with-node.sh node scripts/backup-storage.mjs",
+    "test:api": "./scripts/with-node.sh vitest run --config vitest.api.config.ts",
     "test:unit": "./scripts/with-node.sh vitest run",
     "eval:receptionist": "./scripts/with-node.sh vitest run --config vitest.evals.config.ts tests/evals/receptionist",
     "eval:forms": "./scripts/with-node.sh vitest run --config vitest.evals.config.ts tests/evals/forms",

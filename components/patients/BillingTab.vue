@@ -2437,7 +2437,7 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
               <UiBtn size="sm" variant="secondary" class="hover:border-danger-border hover:text-danger-text" @click="logPayment(m, 'failed')">{{ t('Log failed payment', 'Registrar pago fallido') }}</UiBtn>
               <select
                 :value="m.status"
-                class="ml-auto h-8 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[12.5px] text-ink-500 hover:border-line-controlHover focus:border-brand focus:outline-none"
+                :class="[UI_CONTROL_SM_CLASS, 'ml-auto']"
                 @change="setMembershipStatus(m, ($event.target as HTMLSelectElement).value)"
               >
                 <option value="active">{{ t('active', 'activa') }}</option>

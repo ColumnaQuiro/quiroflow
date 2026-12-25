@@ -116,11 +116,11 @@ async function confirm() {
     </fieldset>
     <label class="mt-3 block text-[12.5px] font-normal text-ink-700">
       {{ mode === 'anulacion' ? t('Reason (kept with the factura)', 'Motivo (se guarda con la factura)') : t('Reason (on the rectifying factura)', 'Motivo (aparece en la rectificativa)') }}
-      <input
+      <UiInput
         v-model="reason"
         type="text"
         data-cy="factura-annul-reason"
-        class="mt-1 w-full rounded-ctl border border-line-control px-2.5 py-1.5 text-[13px] focus:border-brand focus:outline-none"
+        size="sm" class="mt-1 w-full"
         :placeholder="t('payment recorded in error, no money was taken', 'cobro registrado por error, no se cobró nada')"
       />
     </label>

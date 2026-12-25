@@ -168,23 +168,23 @@ const fieldId = useId()
 <template>
   <div>
     <form class="mt-3 flex flex-wrap items-end gap-2 border-t border-line-divider pt-3" data-cy="activate-membership-form" @submit.prevent="activate">
-      <select v-model="membershipId" class="bg-surface w-full flex-1 rounded-ctl border border-line-control px-2.5 py-1.5 text-[12.5px] sm:max-w-xs">
+      <UiSelect v-model="membershipId" size="sm" class="flex-1 sm:max-w-xs">
         <option value="" disabled>{{ t('Activate a membership…', 'Activar una membresía…') }}</option>
         <option v-for="m in membershipTemplates" :key="m.id" :value="m.id">{{ m.name }} ({{ formatMoney(m.price_cents) }})</option>
-      </select>
+      </UiSelect>
       <div v-if="membershipId">
         <label :for="`${fieldId}-activateAmountPaid`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) }}</label>
-        <input :id="`${fieldId}-activateAmountPaid`" v-model="amountPaid" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]" />
+        <UiInput :id="`${fieldId}-activateAmountPaid`" v-model="amountPaid" type="number" min="0" step="0.01" size="sm" class="mt-0.5 w-24" />
       </div>
       <div v-if="membershipId && Number(amountPaid) > 0">
         <label :for="`${fieldId}-activateMethod`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-        <select :id="`${fieldId}-activateMethod`" v-model="method" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]">
+        <UiSelect :id="`${fieldId}-activateMethod`" v-model="method" size="sm" class="mt-0.5">
           <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
           <option value="credit" :disabled="spendableCreditCents <= 0">
             {{ t('Credit on account', 'Crédito en cuenta') }}
             ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
           </option>
-        </select>
+        </UiSelect>
       </div>
       <UiBtn size="sm" variant="secondary" :disabled="!membershipId || activating" @click="activate">{{ activating ? t('Activating…', 'Activando…') : t('Activate', 'Activar') }}</UiBtn>
     </form>

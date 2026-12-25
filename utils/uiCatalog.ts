@@ -26,7 +26,10 @@ import type { UiLanguage } from './uiLanguage'
 // have, or a pattern with neither a letter outside its placeholders nor a
 // word list, is never used.
 //
-// Anything not in the catalog shows in English.
+// Anything not in the catalog shows in English -- all of it. A short pattern
+// such as "{0} from {1}" would otherwise match any sentence with "from" in it,
+// and one nobody had translated came out half in each language ("... tell us ab
+// Help."). See readsAsProse.
 
 export type CatalogLanguage = Exclude<UiLanguage, 'en' | 'es'>
 export const CATALOG_LANGUAGES: readonly CatalogLanguage[] = ['pt', 'de']
@@ -41,6 +44,8 @@ interface Pattern {
   // The placeholder each capture group holds, in order.
   order: number[]
   score: number
+  // Too few words of its own to say what it matched: check what it captured.
+  loose: boolean
   parts: Array<string | { index: number; words?: Map<string, string> }>
 }
 
@@ -151,7 +156,40 @@ function compilePattern(key: string, value: string): Pattern | null {
     at = m.index! + m[0].length
   }
   source += escapeRe(key.slice(at)) + '$'
-  return { re: new RegExp(source, 'u'), order, score: literal.length + words.size * 1000, parts }
+  return { re: new RegExp(source, 'u'), order, score: literal.length + words.size * 1000, loose: isLoose(literal), parts }
+}
+
+// What a short pattern is really given is a name, a number, a date or a label
+// already translated. English prose in its place means it has matched part of
+// some other sentence. Prose is a sentence that ends inside the value ("could
+// not load. Try again": a lower-case word, so "Sra. López" is not one), or one
+// of these words, which are chosen because Portuguese, German and Spanish have
+// none of them ("a", "as", "do", "will", "was", "not" would be wrong here).
+// "and" and "or" are left out too: they join names ("Ana and Luis").
+const SENTENCE_BREAK = /(?<!\p{L})\p{Ll}{3,}[.!?;]\s/u
+const ENGLISH_WORD =
+  /(?<![\p{L}'’])(?:the|this|that|these|those|your|you|our|they|them|their|it|its|is|are|isn['’]t|aren['’]t|were|been|be|cannot|can['’]t|don['’]t|doesn['’]t|didn['’]t|could|should|would|must|has|have|had|does|did|if|when|which|what|who|because|with|without|into|to|from|by|of|at|every|each|any|there|where|how)(?![\p{L}'’])/iu
+
+function readsAsProse(value: string): boolean {
+  return SENTENCE_BREAK.test(value) || ENGLISH_WORD.test(value)
+}
+
+// One or two words around the placeholders, and nothing that sets a value
+// apart from them. "Not saved: {0}" and "only if «{0}»" announce a value that
+// can be any text at all, an error message included.
+function isLoose(literal: string): boolean {
+  return (literal.match(/\p{L}+/gu) ?? []).length <= 2 && !/[:«»"“”()·]/.test(literal)
+}
+
+// Whether a match is of something else entirely. A value from a word list is
+// English by design and always fine.
+function matchedOtherText(pattern: Pattern, match: RegExpExecArray): boolean {
+  if (!pattern.loose) return false
+  return pattern.order.some((index, i) => {
+    const value = match[i + 1] ?? ''
+    const listed = pattern.parts.some((part) => typeof part !== 'string' && part.index === index && part.words?.has(value))
+    return !listed && readsAsProse(value)
+  })
 }
 
 function fill(pattern: Pattern, match: RegExpExecArray): string {
@@ -178,7 +216,7 @@ export function translateWithCatalog(cat: Compiled, en: string): string {
     let found = false
     for (const pattern of list) {
       const m = pattern.re.exec(en)
-      if (m) {
+      if (m && !matchedOtherText(pattern, m)) {
         out = fill(pattern, m)
         found = true
         break

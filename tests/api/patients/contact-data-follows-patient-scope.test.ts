@@ -1,4 +1,4 @@
-import type { StaffAccount } from '../../support/commands'
+import type { StaffAccount } from '../../../cypress/support/commands'
 
 // A practitioner whose role sees only their own patients ('own' patients
 // scope) could still read every patient's phone numbers, care plans, emails,

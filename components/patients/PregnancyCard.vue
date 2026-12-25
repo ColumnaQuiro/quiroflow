@@ -69,7 +69,6 @@ const TRIMESTER = computed(() => ({
   3: t('3rd trimester', '3.er trimestre'),
 }))
 const multiplesLabel = (n: number) => (n === 2 ? t('Twins', 'Gemelos') : n === 3 ? t('Triplets', 'Trillizos') : t(`${n} babies`, `${n} bebés`))
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none'
 </script>
 
 <template>
@@ -103,19 +102,19 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
     <form v-else class="mt-3 flex flex-col gap-2.5" @submit.prevent="save">
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">
         {{ t('Due date', 'Fecha prevista de parto') }}
-        <input v-model="dueDate" type="date" data-cy="pregnancy-due-input" :class="inputClass" />
+        <UiInput v-model="dueDate" type="date" data-cy="pregnancy-due-input" />
       </label>
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">
         {{ t('Babies', 'Bebés') }}
-        <select v-model="multiples" data-cy="pregnancy-multiples" :class="inputClass">
+        <UiSelect v-model="multiples" data-cy="pregnancy-multiples">
           <option :value="null">{{ t('One', 'Uno') }}</option>
           <option :value="2">{{ t('Twins', 'Gemelos') }}</option>
           <option :value="3">{{ t('Triplets', 'Trillizos') }}</option>
-        </select>
+        </UiSelect>
       </label>
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">
         {{ t('Note', 'Nota') }}
-        <textarea v-model="notes" rows="2" maxlength="1000" data-cy="pregnancy-notes" class="resize-y rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[14px] text-ink-900 focus:border-brand focus:outline-none" />
+        <UiTextarea v-model="notes" rows="2" maxlength="1000" data-cy="pregnancy-notes" class="resize-y" />
       </label>
       <div class="flex flex-wrap items-center gap-2">
         <UiBtn variant="primary" :disabled="saving" data-cy="pregnancy-save" @click="save">{{ t('Save', 'Guardar') }}</UiBtn>

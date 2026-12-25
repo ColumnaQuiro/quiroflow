@@ -14,7 +14,7 @@ const t = useT()
 
 const name = ref(props.initialName ?? '')
 const shared = ref(props.initialShared ?? true)
-const input = ref<HTMLInputElement | null>(null)
+const input = ref<{ focus: () => void } | null>(null)
 // After the dialog's own onMounted, which focuses Cancel.
 onMounted(() => nextTick(() => input.value?.focus()))
 
@@ -44,13 +44,12 @@ function save() {
     </p>
     <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Name', 'Nombre') }}
-      <input
+      <UiInput
         ref="input"
         v-model="name"
         data-cy="segment-name"
         maxlength="80"
         :placeholder="kind === 'list' ? t('e.g. Open day contacts', 'p. ej. Contactos jornada de puertas abiertas') : t('e.g. Bono almost used up', 'p. ej. Bono casi gastado')"
-        class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
         @keydown.enter.prevent="save"
       />
     </label>

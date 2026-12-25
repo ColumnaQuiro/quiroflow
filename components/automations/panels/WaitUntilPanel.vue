@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WAIT_EVENTS, durationText, say, waitEventDef } from '~/utils/automationCatalog'
-import { FIELD, HINT, LABEL } from '~/utils/automationUi'
+import { HINT, LABEL } from '~/utils/automationUi'
 import { formsSentBefore } from '~/utils/automationTree'
 
 // Wait until something happens -- they book, reply, pay, open or click the
@@ -31,16 +31,16 @@ function setEvent(event: string) {
   <div class="flex flex-col gap-4">
     <label :class="LABEL">
       {{ t('Until', 'Hasta que') }}
-      <select :class="FIELD" :value="config.event" data-test="wait-event" @change="setEvent(($event.target as HTMLSelectElement).value)">
+      <UiSelect class="w-full min-w-0" :model-value="config.event" data-test="wait-event" @update:model-value="setEvent(String($event))">
         <option v-for="w in events" :key="w.value" :value="w.value">{{ say(t, w.label) }}</option>
-      </select>
+      </UiSelect>
     </label>
     <label v-if="config.event === 'doc.completed'" :class="LABEL">
       {{ t('Which form', 'Qué formulario') }}
-      <select :class="FIELD" :value="config.doc_template_id ?? ''" data-test="wait-doc" @change="set({ doc_template_id: ($event.target as HTMLSelectElement).value || undefined })">
+      <UiSelect class="w-full min-w-0" :model-value="config.doc_template_id ?? ''" data-test="wait-doc" @update:model-value="set({ doc_template_id: String($event) || undefined })">
         <option value="">{{ t('Any form', 'Cualquier formulario') }}</option>
         <option v-for="d in formOptions" :key="d.id" :value="d.id">{{ d.title }}</option>
-      </select>
+      </UiSelect>
       <span :class="HINT">{{ t('Only a copy sent after they entered this automation counts.', 'Solo cuenta una copia enviada después de que entrara en esta automatización.') }}</span>
     </label>
     <div :class="LABEL">

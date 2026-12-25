@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AUDIENCE_FIELDS, FIELD_GROUPS, newCondition, normalizeGroups, type AudienceCondition, type AudienceRules } from '~/utils/audienceRules'
 import { say } from '~/utils/automationCatalog'
-import { FIELD, HINT, SECTION } from '~/utils/automationUi'
+import { HINT, SECTION } from '~/utils/automationUi'
 
 // "Patients who…" of a group send: conditions in three blocks, as the one SQL
 // evaluator reads them (audience_rule_ids, utils/audienceRules.ts) --
@@ -57,6 +57,8 @@ function setAny(g: number, i: number, c: AudienceCondition | null) {
 
 /** Which block an add-select is for, while a new group waits for its first row. */
 const pendingGroup = ref(false)
+// The four add-selects stay native: each goes back to its first line by hand
+// once something is chosen, and UiSelect would keep showing what was picked.
 function add(where: 'all' | 'never' | number | 'new-group', field: string, el: HTMLSelectElement) {
   el.value = ''
   const c = newCondition(field)
@@ -93,7 +95,7 @@ const countAt = (i: number) => props.counts?.[i] ?? null
       />
       <label class="flex items-center gap-2">
         <span class="sr-only">{{ t('Add a condition', 'Añadir una condición') }}</span>
-        <select :class="[FIELD, 'w-auto']" value="" :data-test="`${testPrefix}-add-all`" @change="add('all', ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
+        <select :class="UI_CONTROL_CLASS" value="" :data-test="`${testPrefix}-add-all`" @change="add('all', ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
           <option value="" disabled>+ {{ all.length ? t('And also…', 'Y además…') : t('Add a condition', 'Añadir una condición') }}</option>
           <optgroup v-for="g in offered" :key="g.key" :label="say(t, g.label)">
             <option v-for="f in g.fields" :key="f.field" :value="f.field" :title="say(t, f.hint)">{{ say(t, f.label) }}</option>
@@ -125,7 +127,7 @@ const countAt = (i: number) => props.counts?.[i] ?? null
       />
       <label class="flex items-center gap-2">
         <span class="sr-only">{{ t('Add a condition to this group', 'Añadir una condición a este grupo') }}</span>
-        <select :class="[FIELD, 'w-auto']" value="" :data-test="`${testPrefix}-add-any-${g}`" @change="add(g, ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
+        <select :class="UI_CONTROL_CLASS" value="" :data-test="`${testPrefix}-add-any-${g}`" @change="add(g, ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
           <option value="" disabled>+ {{ t('And also…', 'Y además…') }}</option>
           <optgroup v-for="og in offered" :key="og.key" :label="say(t, og.label)">
             <option v-for="f in og.fields" :key="f.field" :value="f.field" :title="say(t, f.hint)">{{ say(t, f.label) }}</option>
@@ -138,7 +140,7 @@ const countAt = (i: number) => props.counts?.[i] ?? null
       <span :class="SECTION">{{ t('Or also, who meet all of these', 'O también, quienes cumplan todo esto') }}</span>
       <label class="flex items-center gap-2">
         <span class="sr-only">{{ t('First condition of the group', 'Primera condición del grupo') }}</span>
-        <select :class="[FIELD, 'w-auto']" value="" :data-test="`${testPrefix}-add-new-group`" @change="add('new-group', ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
+        <select :class="UI_CONTROL_CLASS" value="" :data-test="`${testPrefix}-add-new-group`" @change="add('new-group', ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
           <option value="" disabled>+ {{ t('Add a condition', 'Añadir una condición') }}</option>
           <optgroup v-for="og in offered" :key="og.key" :label="say(t, og.label)">
             <option v-for="f in og.fields" :key="f.field" :value="f.field" :title="say(t, f.hint)">{{ say(t, f.label) }}</option>
@@ -164,7 +166,7 @@ const countAt = (i: number) => props.counts?.[i] ?? null
       />
       <label class="flex items-center gap-2">
         <span class="sr-only">{{ t('Add an exclusion', 'Añadir una exclusión') }}</span>
-        <select :class="[FIELD, 'w-auto']" value="" :data-test="`${testPrefix}-add-never`" @change="add('never', ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
+        <select :class="UI_CONTROL_CLASS" value="" :data-test="`${testPrefix}-add-never`" @change="add('never', ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
           <option value="" disabled>+ {{ t('Leave out…', 'Excluir a…') }}</option>
           <optgroup v-for="g in offered" :key="g.key" :label="say(t, g.label)">
             <option v-for="f in g.fields" :key="f.field" :value="f.field" :title="say(t, f.hint)">{{ say(t, f.label) }}</option>

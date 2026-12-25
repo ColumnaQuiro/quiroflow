@@ -2,7 +2,6 @@
 import { OUTCOMES, STOP_REASONS, say } from '~/utils/automationCatalog'
 import { runEventDetailText } from '~/utils/automationFallback'
 import { stepTitle } from '~/utils/automationDescribe'
-import { FIELD } from '~/utils/automationUi'
 import { serverMessage } from '~/utils/serverMessage'
 import { buildJourney, defaultJourneyStep, type CanvasJourney, type JourneyMessage, type StepJourney } from '~/utils/automationJourney'
 
@@ -267,10 +266,10 @@ const inboxLink = computed(() => {
           :data-test="`people-tab-${x.key}`"
           @click="tab = x.key"
         >{{ x.label }} · {{ x.count }}</button>
-        <select v-model="stepFilter" :class="[FIELD, 'ml-auto w-auto max-w-[240px]']" :aria-label="t('Step', 'Paso')" data-test="people-step">
+        <UiSelect v-model="stepFilter" class="min-w-0 ml-auto w-auto max-w-[240px]" :aria-label="t('Step', 'Paso')" data-test="people-step">
           <option value="">{{ t('At any step', 'En cualquier paso') }}</option>
           <option v-for="s in stepOptions" :key="s.id" :value="s.id">{{ s.label }}</option>
-        </select>
+        </UiSelect>
       </div>
 
       <p v-if="paused" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[12.5px] text-warning-text" data-test="people-paused">

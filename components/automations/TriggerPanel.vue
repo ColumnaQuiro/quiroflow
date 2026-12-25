@@ -2,7 +2,7 @@
 import { ENTRY_MODES, LEAD_STAGE_OPTIONS, LEAD_STOP_STAGES, say, weekdayName, type FilterKey } from '~/utils/automationCatalog'
 import { TRIGGER_SUBJECTS, defaultAtom, momentDef, momentsOf, type TimingUnit, type TriggerAtom, type TriggerSubject, type TriggerTiming } from '~/utils/automationTrigger'
 import { timingText } from '~/utils/automationTriggerText'
-import { FIELD, FIELD_NUMBER, HINT, LABEL, NOTE, SECTION, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
+import { HINT, LABEL, NOTE, SECTION, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 import type { AudienceRef } from '~/utils/automationAudience'
 import { emptyAudienceRules, rulesAreEmpty, sanitizeAudienceRules, segmentConditions, type AudienceRules } from '~/utils/audienceRules'
 
@@ -221,16 +221,16 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
       <div v-if="!(isSegment && props.hideGroup)" class="grid grid-cols-2 gap-2.5">
         <label :class="LABEL">
           {{ t('When…', 'Cuando…') }}
-          <select :class="FIELD" :value="atom.subject" data-test="trigger-subject" @change="chooseSubject(($event.target as HTMLSelectElement).value)">
+          <UiSelect class="w-full min-w-0" :model-value="atom.subject" data-test="trigger-subject" @update:model-value="chooseSubject(String($event))">
             <option v-for="s in subjects" :key="s.subject" :value="s.subject" :disabled="s.growth && !b.hasGrowth.value && atom.subject !== s.subject">{{ say(t, s.label) }}{{ s.growth ? ' · GROWTH' : '' }}</option>
             <option v-if="!props.hideGroup" value="group">{{ t('A group of patients (a send)', 'Un grupo de pacientes (un envío)') }}</option>
-          </select>
+          </UiSelect>
         </label>
         <label v-if="!isSegment" :class="LABEL">
           <span class="invisible" aria-hidden="true">·</span>
-          <select :class="FIELD" :value="atom.moment" :aria-label="t('What happens', 'Qué ocurre')" data-test="trigger-moment" @change="chooseMoment(($event.target as HTMLSelectElement).value)">
+          <UiSelect class="w-full min-w-0" :model-value="atom.moment" :aria-label="t('What happens', 'Qué ocurre')" data-test="trigger-moment" @update:model-value="chooseMoment(String($event))">
             <option v-for="m in momentsOf(atom.subject)" :key="m.moment" :value="m.moment">{{ say(t, m.label) }}</option>
-          </select>
+          </UiSelect>
         </label>
       </div>
       <p v-if="def && !isSegment" :class="HINT">{{ say(t, def.hint) }}</p>
@@ -242,10 +242,10 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
           <button type="button" :class="segmentBtn(!!atom.timing)" :aria-pressed="!!atom.timing" data-test="trigger-timing-later" @click="setTimed(true)">{{ def.kind === 'event' ? t('Some time later', 'Un tiempo después') : t('Counting from its date', 'Contando desde su fecha') }}</button>
         </span>
         <div v-if="atom.timing" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
-          <input type="number" min="0" :class="FIELD_NUMBER" :value="atom.timing.amount" :aria-label="t('How long', 'Cuánto')" data-test="trigger-amount" @input="setTiming({ amount: Math.max(0, Math.round(Number(($event.target as HTMLInputElement).value) || 0)) })" />
-          <select :class="[FIELD, 'w-28']" :value="atom.timing.unit" :aria-label="t('Unit', 'Unidad')" data-test="trigger-unit" @change="setTiming({ unit: ($event.target as HTMLSelectElement).value as TimingUnit })">
+          <AutomationsDraftInput type="number" min="0" class="w-20" :model-value="atom.timing.amount" :aria-label="t('How long', 'Cuánto')" data-test="trigger-amount" @update:model-value="setTiming({ amount: Math.max(0, Math.round(Number($event) || 0)) })" />
+          <UiSelect class="min-w-0 w-28" :model-value="atom.timing.unit" :aria-label="t('Unit', 'Unidad')" data-test="trigger-unit" @update:model-value="setTiming({ unit: String($event) as TimingUnit })">
             <option v-for="u in units" :key="u" :value="u">{{ unitLabel(u) }}</option>
-          </select>
+          </UiSelect>
           <span v-if="directions.length > 1" :class="SEGMENT_WRAP" role="group" :aria-label="t('Before or after', 'Antes o después')">
             <button type="button" :class="segmentBtn(atom.timing.direction === 'before')" :aria-pressed="atom.timing.direction === 'before'" data-test="trigger-before" @click="setTiming({ direction: 'before' })">{{ t('before', 'antes') }}</button>
             <button type="button" :class="segmentBtn(atom.timing.direction === 'after')" :aria-pressed="atom.timing.direction === 'after'" data-test="trigger-after" @click="setTiming({ direction: 'after' })">{{ t('after', 'después') }}</button>
@@ -255,7 +255,7 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
         <label v-if="atom.timing && def.allowsAt && atom.timing.unit === 'days'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
           <input type="checkbox" class="h-4 w-4 accent-brand" :checked="!!atom.timing.at" data-test="trigger-at-on" @change="setTiming({ at: ($event.target as HTMLInputElement).checked ? '09:00' : null })" />
           {{ t('At a time of day', 'A una hora del día') }}
-          <input v-if="atom.timing.at" type="time" step="300" :class="[FIELD, 'w-28']" :value="atom.timing.at" data-test="trigger-at" @change="setTiming({ at: ($event.target as HTMLInputElement).value || '09:00' })" />
+          <AutomationsDraftInput v-if="atom.timing.at" type="time" step="300" class="w-28" :model-value="atom.timing.at" data-test="trigger-at" @update:model-value="setTiming({ at: $event || '09:00' })" />
         </label>
         <p v-if="atom.timing" :class="HINT" data-test="trigger-timing-text">{{ timingText(t, atom, rule.filters) }}{{ timingHint }}</p>
       </div>
@@ -270,25 +270,25 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
       </label>
       <label v-if="key === 'patient.tag_added' || key === 'patient.tag_removed'" :class="LABEL">
         {{ t('Which tag', 'Qué etiqueta') }}
-        <input :class="FIELD" :value="atom.options.trigger_tag ?? ''" :placeholder="t('Any tag', 'Cualquier etiqueta')" data-test="trigger-tag" @input="setOptions({ trigger_tag: ($event.target as HTMLInputElement).value })" />
+        <UiInput class="w-full min-w-0" :model-value="String(atom.options.trigger_tag ?? '')" :placeholder="t('Any tag', 'Cualquier etiqueta')" data-test="trigger-tag" @update:model-value="setOptions({ trigger_tag: String($event) })" />
         <span :class="HINT">{{ t('Capitals do not matter. Left empty, any tag starts it.', 'Da igual mayúsculas o minúsculas. Si se deja vacía, la inicia cualquier etiqueta.') }}</span>
       </label>
       <label v-if="key === 'patient.type_added' || key === 'patient.type_removed'" :class="LABEL">
         {{ t('Which type', 'Qué tipo') }}
-        <select
-          :class="FIELD"
-          :value="atom.options.trigger_type_id ?? ''"
+        <UiSelect
+          class="w-full min-w-0"
+          :model-value="atom.options.trigger_type_id ?? ''"
           data-test="trigger-patient-type"
-          @change="
+          @update:model-value="
             setOptions({
-              trigger_type_id: ($event.target as HTMLSelectElement).value || undefined,
-              trigger_type_name: (b.lookup.value.patientTypes ?? []).find((x) => x.id === ($event.target as HTMLSelectElement).value)?.name || undefined,
+              trigger_type_id: String($event) || undefined,
+              trigger_type_name: (b.lookup.value.patientTypes ?? []).find((x) => x.id === String($event))?.name || undefined,
             })
           "
         >
           <option value="">{{ t('Any type', 'Cualquier tipo') }}</option>
           <option v-for="ty in b.lookup.value.patientTypes ?? []" :key="ty.id" :value="ty.id">{{ ty.name }}</option>
-        </select>
+        </UiSelect>
         <span :class="HINT">{{ t('Patient types are set up in Settings > Patient types.', 'Los tipos de paciente se crean en Ajustes › Tipos de paciente.') }}</span>
       </label>
       <div v-if="key === 'rating.answered'" :class="LABEL">
@@ -310,18 +310,18 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
       </div>
       <label v-if="key === 'lead.stage_changed'" :class="LABEL">
         {{ t('Moved to', 'Movido a') }}
-        <select :class="FIELD" :value="atom.options.trigger_lead_stage ?? ''" data-test="trigger-lead-stage" @change="setOptions({ trigger_lead_stage: ($event.target as HTMLSelectElement).value || undefined })">
+        <UiSelect class="w-full min-w-0" :model-value="atom.options.trigger_lead_stage ?? ''" data-test="trigger-lead-stage" @update:model-value="setOptions({ trigger_lead_stage: String($event) || undefined })">
           <option value="">{{ t('Any stage', 'Cualquier etapa') }}</option>
           <option v-for="o in LEAD_STAGE_OPTIONS.filter((x) => !LEAD_STOP_STAGES.includes(x.value))" :key="o.value" :value="o.value">{{ say(t, o.label) }}</option>
-        </select>
+        </UiSelect>
         <span :class="HINT">{{ t('Each lead enters once. Not offered: Patient and Lost, because automations stop for a lead in either. A booking moving the lead to "Booked" by itself does not count; for that, use "Wait until they book" in a New lead automation.', 'Cada lead entra una vez. No se ofrecen Paciente ni Perdido, porque las automatizaciones se detienen para un lead en cualquiera de las dos. Que una reserva lo pase sola a «Con cita» no cuenta; para eso, usa «Esperar hasta que reserve» en una automatización de Lead nuevo.') }}</span>
       </label>
       <label v-if="key === 'patient.date_field'" :class="LABEL">
         {{ t('Which date', 'Qué fecha') }}
-        <select :class="FIELD" :value="atom.options.trigger_date ?? ''" data-test="trigger-date-field" @change="setOptions({ trigger_date: ($event.target as HTMLSelectElement).value || undefined })">
+        <UiSelect class="w-full min-w-0" :model-value="atom.options.trigger_date ?? ''" data-test="trigger-date-field" @update:model-value="setOptions({ trigger_date: String($event) || undefined })">
           <option value="" disabled>{{ dateFields.length ? t('Choose a date field', 'Elige un campo de fecha') : t('No date fields yet (Settings > Patient fields)', 'Aún no hay campos de fecha (Ajustes › Campos del paciente)') }}</option>
           <option v-for="f in dateFields" :key="f.id" :value="`field:${f.id}`">{{ f.label }}</option>
-        </select>
+        </UiSelect>
       </label>
       <template v-if="key === 'patient.entered_audience'">
         <div :class="LABEL">
@@ -346,7 +346,7 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
         </div>
         <label v-if="atom.options.trigger_milestone === 'visit'" :class="LABEL">
           {{ t('Visit number', 'Visita número') }}
-          <input type="number" min="1" :class="FIELD_NUMBER" :value="atom.options.trigger_visit_number ?? 6" data-test="trigger-visit-number" @input="setOptions({ trigger_visit_number: Math.max(1, Math.round(Number(($event.target as HTMLInputElement).value) || 1)) })" />
+          <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="Number(atom.options.trigger_visit_number ?? 6)" data-test="trigger-visit-number" @update:model-value="setOptions({ trigger_visit_number: Math.max(1, Math.round(Number($event) || 1)) })" />
         </label>
       </template>
       <div v-if="key === 'bono.running_low'" :class="LABEL">
@@ -367,34 +367,34 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
         <div v-if="recurring" class="grid grid-cols-2 gap-2.5">
           <label :class="LABEL">
             {{ t('Looks for them every', 'Los busca cada') }}
-            <select
-              :class="FIELD"
-              :value="segment.schedule?.kind === 'daily' ? 'daily' : String(segment.schedule?.weekday ?? 1)"
+            <UiSelect
+              class="w-full min-w-0"
+              :model-value="segment.schedule?.kind === 'daily' ? 'daily' : String(segment.schedule?.weekday ?? 1)"
               data-test="segment-day"
-              @change="(e) => { const v = (e.target as HTMLSelectElement).value; setSchedule(v === 'daily' ? { kind: 'daily', weekday: undefined } : { kind: 'weekly', weekday: Number(v) }) }"
+              @update:model-value="setSchedule($event === 'daily' ? { kind: 'daily', weekday: undefined } : { kind: 'weekly', weekday: Number($event) })"
             >
               <option value="daily">{{ t('Day', 'Día') }}</option>
               <option v-for="d in 7" :key="d" :value="String(d)">{{ weekdayName(t, d) }}</option>
-            </select>
+            </UiSelect>
           </label>
           <label :class="LABEL">
             {{ t('At', 'A las') }}
-            <select :class="FIELD" :value="segment.schedule?.time ?? '10:00'" data-test="segment-time" @change="setSchedule({ time: ($event.target as HTMLSelectElement).value })">
+            <UiSelect class="w-full min-w-0" :model-value="segment.schedule?.time ?? '10:00'" data-test="segment-time" @update:model-value="setSchedule({ time: String($event) })">
               <option v-for="tm in TIMES" :key="tm" :value="tm">{{ clockLabel(tm) }}</option>
-            </select>
+            </UiSelect>
           </label>
         </div>
         <AutomationsOnceSchedule v-else />
         <label :class="LABEL">
           {{ t('At most, per day', 'Como mucho, al día') }}
-          <input
+          <AutomationsDraftInput
             type="number"
             min="1"
-            :class="FIELD_NUMBER"
-            :value="segment.daily_limit ?? ''"
+            class="w-28"
+            :model-value="segment.daily_limit ?? ''"
             :placeholder="t('no limit', 'sin límite')"
             data-test="segment-daily-limit"
-            @input="setSegment({ daily_limit: Number(($event.target as HTMLInputElement).value) >= 1 ? Math.round(Number(($event.target as HTMLInputElement).value)) : null })"
+            @update:model-value="setSegment({ daily_limit: Number($event) >= 1 ? Math.round(Number($event)) : null })"
           />
           <span :class="HINT">{{ t('Patients who enter each day, the most recently seen first; the rest wait for the next day. Keeps a long list from going out in one morning (failed sends count against the WhatsApp number) and the Inbox answerable.', 'Pacientes que entran cada día, primero los vistos más recientemente; el resto espera al día siguiente. Evita que una lista larga salga en una mañana (los envíos fallidos cuentan contra el número de WhatsApp) y que el Inbox se desborde.') }}</span>
         </label>
@@ -408,14 +408,14 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
           <label class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700 touch:min-h-11">
             <input type="radio" name="reentry" class="h-4 w-4 accent-brand" :checked="reentry === 'after'" data-test="segment-reentry-after" @change="setReentry('after')" />
             {{ t('Again, but not before', 'Otra vez, pero no antes de') }}
-            <input
+            <AutomationsDraftInput
               type="number"
               min="1"
-              :class="FIELD_NUMBER"
-              :value="segment.reentry_days ?? 90"
+              class="w-20"
+              :model-value="segment.reentry_days ?? 90"
               :aria-label="t('days', 'días')"
               :disabled="reentry !== 'after'"
-              @input="setSegment({ reentry_days: Math.max(1, Math.round(Number(($event.target as HTMLInputElement).value) || 90)) })"
+              @update:model-value="setSegment({ reentry_days: Math.max(1, Math.round(Number($event) || 90)) })"
             />
             {{ t('days', 'días') }}
           </label>

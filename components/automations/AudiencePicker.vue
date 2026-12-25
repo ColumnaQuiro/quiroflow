@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { FIELD } from '~/utils/automationUi'
 import type { AudienceRef } from '~/utils/automationAudience'
 
 // One of the clinic's patient lists or segments (Patients › Lists, saved
@@ -57,7 +56,7 @@ const label = (o: Option) => (o.count === null ? o.name : `${o.name} · ${o.coun
 
 <template>
   <div class="flex flex-col gap-1">
-    <select :class="FIELD" :value="value" :data-test="testId" @change="onChange(($event.target as HTMLSelectElement).value)">
+    <UiSelect class="w-full min-w-0" :model-value="value" :data-test="testId" @update:model-value="onChange(String($event))">
       <option value="">{{ placeholder ?? t('Choose a list or segment', 'Elige una lista o un segmento') }}</option>
       <option v-if="missing" :value="value">{{ t('A list that no longer exists', 'Una lista que ya no existe') }}</option>
       <optgroup v-if="options.some((o) => o.kind === 'list')" :label="t('Lists', 'Listas')">
@@ -66,7 +65,7 @@ const label = (o: Option) => (o.count === null ? o.name : `${o.name} · ${o.coun
       <optgroup v-if="options.some((o) => o.kind === 'segment')" :label="t('Segments', 'Segmentos')">
         <option v-for="o in options.filter((x) => x.kind === 'segment')" :key="o.id" :value="`segment:${o.id}`">{{ label(o) }}</option>
       </optgroup>
-    </select>
+    </UiSelect>
     <p v-if="loaded && !options.length" class="text-[12px] text-ink-muted">
       {{ t('No lists or segments yet. Make one in Patients: save the filters as a segment, or add people to a list.', 'Aún no hay listas ni segmentos. Créalos en Pacientes: guarda los filtros como segmento, o añade personas a una lista.') }}
     </p>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { DEFAULT_QUIET_HOURS, quietHoursText, weekdayName } from '~/utils/automationCatalog'
-import { FIELD } from '~/utils/automationUi'
 
 // The days and hours an automation may send in (`quiet_hours`): step 2 of
 // the builder and Settings show the same control. Off, it may send at any
@@ -35,13 +34,13 @@ const TIMES = Array.from({ length: 33 }, (_, i) => `${String(6 + Math.floor(i / 
     <div v-if="quiet" class="flex flex-col gap-3 border-t border-line-row py-3">
       <div class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
         {{ t('Between', 'Entre') }}
-        <select :class="[FIELD, 'w-24']" :value="quiet.from" :aria-label="t('From', 'Desde')" data-test="quiet-hours-from" @change="setQuiet({ from: ($event.target as HTMLSelectElement).value })">
+        <UiSelect class="min-w-0 w-24" :model-value="quiet.from" :aria-label="t('From', 'Desde')" data-test="quiet-hours-from" @update:model-value="setQuiet({ from: String($event) })">
           <option v-for="tm in TIMES" :key="tm" :value="tm">{{ clockLabel(tm) }}</option>
-        </select>
+        </UiSelect>
         {{ t('and', 'y') }}
-        <select :class="[FIELD, 'w-24']" :value="quiet.to" :aria-label="t('To', 'Hasta')" data-test="quiet-hours-to" @change="setQuiet({ to: ($event.target as HTMLSelectElement).value })">
+        <UiSelect class="min-w-0 w-24" :model-value="quiet.to" :aria-label="t('To', 'Hasta')" data-test="quiet-hours-to" @update:model-value="setQuiet({ to: String($event) })">
           <option v-for="tm in TIMES" :key="tm" :value="tm">{{ clockLabel(tm) }}</option>
-        </select>
+        </UiSelect>
       </div>
       <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Days', 'Días')">
         <button

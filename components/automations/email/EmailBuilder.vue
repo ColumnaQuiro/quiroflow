@@ -377,9 +377,9 @@ async function openSave() {
             </label>
             <label :class="LABEL">
               {{ t('Typeface', 'Tipo de letra') }}
-              <select class="h-9 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] font-normal text-ink-900 touch:h-11" :value="theme.font" @change="setTheme('font', ($event.target as HTMLSelectElement).value)">
+              <UiSelect class="w-full" :model-value="theme.font" @update:model-value="setTheme('font', String($event))">
                 <option v-for="f in EMAIL_FONTS" :key="f.value" :value="f.value">{{ f.label }}</option>
-              </select>
+              </UiSelect>
             </label>
             <p :class="HINT">{{ t('Fonts every mail client has, so the email looks the same everywhere.', 'Tipos que tienen todos los programas de correo, para que se vea igual en todas partes.') }}</p>
             <div v-if="Object.keys(ownTheme).length" class="flex flex-col gap-2 border-t border-line-divider pt-3">

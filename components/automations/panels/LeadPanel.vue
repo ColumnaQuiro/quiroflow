@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LEAD_STAGE_OPTIONS, say } from '~/utils/automationCatalog'
-import { FIELD, HINT, LABEL, NOTE } from '~/utils/automationUi'
+import { HINT, LABEL, NOTE } from '~/utils/automationUi'
 
 // The two lead steps (Growth): move the lead to a stage, or assign it to
 // someone on the team. Only in lead automations.
@@ -18,18 +18,18 @@ const set = (patch: Record<string, any>) => b.updateStepConfig(props.stepId, pat
     <template v-if="step.action_type === 'lead_stage'">
       <label :class="LABEL">
         {{ t('New stage', 'Nueva etapa') }}
-        <select :class="FIELD" :value="step.config.stage" :disabled="!b.hasGrowth.value" data-test="lead-stage" @change="set({ stage: ($event.target as HTMLSelectElement).value })">
+        <UiSelect class="w-full min-w-0" :model-value="step.config.stage" :disabled="!b.hasGrowth.value" data-test="lead-stage" @update:model-value="set({ stage: String($event) })">
           <option v-for="s in LEAD_STAGE_OPTIONS" :key="s.value" :value="s.value">{{ say(t, s.label) }}</option>
-        </select>
+        </UiSelect>
       </label>
       <p :class="HINT">{{ t('Moving a lead to "Lost" or "Patient" ends its journey.', 'Pasar a «Perdido» o «Paciente» termina su recorrido.') }}</p>
     </template>
     <label v-else :class="LABEL">
       {{ t('Assign to', 'Asignar a') }}
-      <select :class="FIELD" :value="step.config.team_member_id ?? ''" :disabled="!b.hasGrowth.value" data-test="lead-assign" @change="set({ team_member_id: ($event.target as HTMLSelectElement).value || null })">
+      <UiSelect class="w-full min-w-0" :model-value="step.config.team_member_id ?? ''" :disabled="!b.hasGrowth.value" data-test="lead-assign" @update:model-value="set({ team_member_id: String($event) || null })">
         <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
         <option v-for="m in b.lookup.value.members" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-      </select>
+      </UiSelect>
     </label>
   </div>
 </template>

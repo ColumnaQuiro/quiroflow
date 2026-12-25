@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, LABEL, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
+import { HINT, LABEL, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 import { scheduledSendLabel } from '~/utils/automationDescribe'
 import { clinicTimeLabel } from '~/utils/bookingSlots'
 import { clinicDateOf, wallClockToUtc } from '~/utils/clinicClock'
@@ -55,11 +55,11 @@ const id = (suffix: string) => `${props.testPrefix}-${suffix}`
     <div v-if="scheduledAt" class="grid grid-cols-2 gap-2.5">
       <label :class="LABEL">
         {{ t('Day', 'Día') }}
-        <input type="date" :class="FIELD" :value="scheduledDate" :data-test="id('date')" @change="setOnceAt(($event.target as HTMLInputElement).value, scheduledTime)" />
+        <UiInput type="date" class="w-full min-w-0" :model-value="scheduledDate" :data-test="id('date')" @change="setOnceAt(($event.target as HTMLInputElement).value, scheduledTime)" />
       </label>
       <label :class="LABEL">
         {{ t('At', 'A las') }}
-        <input type="time" step="300" :class="FIELD" :value="scheduledTime" :data-test="id('time')" @change="setOnceAt(scheduledDate, ($event.target as HTMLInputElement).value)" />
+        <UiInput type="time" step="300" class="w-full min-w-0" :model-value="scheduledTime" :data-test="id('time')" @change="setOnceAt(scheduledDate, ($event.target as HTMLInputElement).value)" />
       </label>
     </div>
     <p v-if="scheduledAt && scheduledPast" :class="HINT" class="!text-warning-text" :data-test="id('past')">{{ t('That time has passed: they would enter at the next check after it is switched on.', 'Esa hora ya ha pasado: entrarían en la siguiente revisión tras activarla.') }}</p>

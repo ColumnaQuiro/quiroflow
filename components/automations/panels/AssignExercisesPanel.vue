@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, LABEL, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
+import { HINT, LABEL, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 
 // Assign home exercises: a programme from the library, or a schedule by
 // visit. An exercise the patient already has is not given twice, and a
@@ -20,17 +20,17 @@ const mode = computed(() => (config.value.kind === 'schedule' || config.value.sc
     </div>
     <label v-if="mode === 'program'" :class="LABEL">
       {{ t('Programme', 'Programa') }}
-      <select :class="FIELD" :value="config.program_id ?? ''" data-test="assign-exercises-program" @change="set({ program_id: ($event.target as HTMLSelectElement).value || null })">
+      <UiSelect class="w-full min-w-0" :model-value="config.program_id ?? ''" data-test="assign-exercises-program" @update:model-value="set({ program_id: String($event) || null })">
         <option value="">{{ t('Choose a programme…', 'Elige un programa…') }}</option>
         <option v-for="p in b.lookup.value.exercisePrograms ?? []" :key="p.id" :value="p.id">{{ p.name }}</option>
-      </select>
+      </UiSelect>
     </label>
     <label v-else :class="LABEL">
       {{ t('Schedule', 'Pauta') }}
-      <select :class="FIELD" :value="config.schedule_id ?? ''" data-test="assign-exercises-schedule" @change="set({ schedule_id: ($event.target as HTMLSelectElement).value || null })">
+      <UiSelect class="w-full min-w-0" :model-value="config.schedule_id ?? ''" data-test="assign-exercises-schedule" @update:model-value="set({ schedule_id: String($event) || null })">
         <option value="">{{ t('Choose a schedule…', 'Elige una pauta…') }}</option>
         <option v-for="s in b.lookup.value.exerciseSchedules ?? []" :key="s.id" :value="s.id">{{ s.name }}</option>
-      </select>
+      </UiSelect>
     </label>
     <p :class="HINT">{{ t('The patient gets a notification in the app, as when a practitioner assigns them.', 'El paciente recibe un aviso en la app, como cuando se los asigna un profesional.') }}</p>
   </div>

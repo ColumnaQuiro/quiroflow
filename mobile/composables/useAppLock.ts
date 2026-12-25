@@ -236,7 +236,7 @@ export function useAppLock() {
   }
 
   /** The sign-in screen's "Entrar con Face ID": the kept session back, after Face ID. */
-  async function signIn(): Promise<'ok' | 'cancelled' | 'expired'> {
+  async function signIn(): Promise<'ok' | 'cancelled' | 'expired' | 'offline'> {
     const ok = await confirm(t('Sign in to QuiroFlow', 'Entrar en QuiroFlow'))
     if (!ok) return 'cancelled'
     let token: string | null = null
@@ -251,6 +251,9 @@ export function useAppLock() {
       return 'expired'
     }
     const { data, error } = await supabase.auth.refreshSession({ refresh_token: token })
+    // No connection, or the server down: nobody has refused this sign-in, so
+    // it is kept for the next try. (auth-js's own name for "no answer".)
+    if (error?.name === 'AuthRetryableFetchError') return 'offline'
     if (error || !data.session) {
       // Signed out elsewhere ("Cerrar las demás") or revoked: the password it is.
       await forget()

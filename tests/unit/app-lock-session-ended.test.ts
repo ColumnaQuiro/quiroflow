@@ -8,23 +8,36 @@ import { maskedEmail } from '../../utils/maskedEmail'
 // gone. It must go with the session -- but not on a reinstall, which is what
 // it is kept for, nor when the session only could not be read.
 
-const keychain = new Map<string, string>()
-vi.mock('@aparajita/capacitor-biometric-auth', () => ({
-  BiometricAuth: { checkBiometry: async () => ({ isAvailable: true, biometryType: 2 }), authenticate: async () => {} },
-}))
-vi.mock('@aparajita/capacitor-secure-storage', () => ({
-  KeychainAccess: { whenUnlockedThisDeviceOnly: 0 },
-  SecureStorage: {
-    setSynchronize: async () => {},
-    setDefaultKeychainAccess: async () => {},
-    get: async (k: string) => keychain.get(k) ?? null,
-    set: async (k: string, v: string) => void keychain.set(k, v),
-    remove: async (k: string) => keychain.delete(k),
-  },
-}))
+const { keychain, biometric, storage } = vi.hoisted(() => {
+  const keychain = new Map<string, string>()
+  return {
+    keychain,
+    biometric: { BiometricAuth: { checkBiometry: async () => ({ isAvailable: true, biometryType: 2 }), authenticate: async () => {} } },
+    storage: {
+      KeychainAccess: { whenUnlockedThisDeviceOnly: 0 },
+      SecureStorage: {
+        setSynchronize: async () => {},
+        setDefaultKeychainAccess: async () => {},
+        get: async (k: string) => keychain.get(k) ?? null,
+        set: async (k: string, v: string) => void keychain.set(k, v),
+        remove: async (k: string) => keychain.delete(k),
+      },
+    },
+  }
+})
+// Twice each: these packages are only in mobile/node_modules, so the name
+// resolves to that path where the app's dependencies are installed and stays
+// a bare name where they are not. The test has to pass either way.
+vi.mock('@aparajita/capacitor-biometric-auth', () => biometric)
+vi.mock('../../mobile/node_modules/@aparajita/capacitor-biometric-auth', () => biometric)
+vi.mock('../../mobile/node_modules/@aparajita/capacitor-biometric-auth/dist/esm/index.js', () => biometric)
+vi.mock('@aparajita/capacitor-secure-storage', () => storage)
+vi.mock('../../mobile/node_modules/@aparajita/capacitor-secure-storage', () => storage)
+vi.mock('../../mobile/node_modules/@aparajita/capacitor-secure-storage/dist/esm/index.js', () => storage)
 
 const SESSION = { refresh_token: 'token-1', user: { email: 'persona@example.com' } }
 let answer: { data: { session: typeof SESSION | null }; error: unknown }
+let refreshed: { data: { session: typeof SESSION | null }; error: unknown }
 let lockedWhenLeaving: boolean | null
 
 // `Object.keys(localStorage)` lists the stored keys, as in a browser.
@@ -59,7 +72,7 @@ beforeEach(async () => {
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('readonly', readonly)
   vi.stubGlobal('useT', () => (en: string) => en)
-  vi.stubGlobal('useSupabaseClient', () => ({ auth: { getSession: async () => answer } }))
+  vi.stubGlobal('useSupabaseClient', () => ({ auth: { getSession: async () => answer, refreshSession: async () => refreshed } }))
   const lock = await openApp()
   expect(await lock.enable()).toBe(true)
 })
@@ -98,6 +111,25 @@ describe('the sign-in Face ID keeps', () => {
     await lock.sessionEnded()
     expect(lockedWhenLeaving).toBe(true)
     expect(lock.locked.value).toBe(false)
+    expect(keychain.size).toBe(0)
+  })
+
+  it('stays when tried with no connection, and opens once it is back', async () => {
+    const lock = await openApp()
+    refreshed = { data: { session: null }, error: { name: 'AuthRetryableFetchError', status: 0 } }
+    expect(await lock.signIn()).toBe('offline')
+    expect(lock.enabled.value).toBe(true)
+    expect(keychain.get('faceid_refresh_token')).toBe('token-1')
+
+    refreshed = { data: { session: { ...SESSION, refresh_token: 'token-2' } }, error: null }
+    expect(await lock.signIn()).toBe('ok')
+    expect(keychain.get('faceid_refresh_token')).toBe('token-2')
+  })
+
+  it('goes when the server refuses it', async () => {
+    const lock = await openApp()
+    refreshed = { data: { session: null }, error: { name: 'AuthApiError', status: 400 } }
+    expect(await lock.signIn()).toBe('expired')
     expect(keychain.size).toBe(0)
   })
 

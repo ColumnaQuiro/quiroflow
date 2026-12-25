@@ -116,6 +116,7 @@ async function signInWithFaceId() {
   faceIdBusy.value = false
   if (result === 'ok') await navigateTo('/')
   else if (result === 'expired') error.value = t('That sign-in has expired. Enter your password.', 'Ese acceso ha caducado. Introduce tu contraseña.')
+  else if (result === 'offline') error.value = t('Could not connect. Check your internet connection and try again.', 'No se ha podido conectar. Comprueba tu conexión a internet e inténtalo de nuevo.')
 }
 
 async function onSubmit() {

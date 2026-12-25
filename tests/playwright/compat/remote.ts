@@ -51,7 +51,7 @@ export class Remote {
   /** Where an error thrown by onBeforeLoad goes. */
   onError: (error: Error) => void = () => {}
   private closed = false
-  private stopped = false
+  private reading = false
   private epoch = 0
   private linked = new WeakMap<object, any>()
 
@@ -118,7 +118,6 @@ export class Remote {
   /** The page has stopped inside a function made by `fn` below. */
   private paused() {
     this.epoch++
-    this.stopped = true
     try {
       const call = this.evaluate('window.__cyCall')
       if (call) {
@@ -132,7 +131,6 @@ export class Remote {
         }
       }
     } finally {
-      this.stopped = false
       this.port.postMessage({ id: ++this.seq, method: 'Debugger.resume', params: {} })
     }
   }
@@ -240,17 +238,26 @@ export class Remote {
     return this.proxy({ id: o.objectId, subtype: o.subtype, className: o.className }, o.type === 'function')
   }
 
+  /** Forgets what was read once the running callback returns or awaits. */
+  private untilItLetsGo() {
+    if (this.reading) return
+    this.reading = true
+    queueMicrotask(() => { this.reading = false; this.epoch++ })
+  }
+
   private proxy(ref: Ref, callable: boolean, self?: any): any {
     const target = callable ? function () {} : {}
-    // While the page is stopped in a call of ours nothing in it can change, and
-    // a callback may well read `img.width` once per pixel.
+    // In Cypress nothing on the page changes while a callback runs, unless the
+    // callback changes it; so what it has read stays read until it calls or
+    // writes something, or lets go. A pixel loop asks for `img.width` each time.
     let seen = new Map<string, unknown>()
     let at = -1
     const read = (key: string) => {
-      if (this.stopped && at !== this.epoch) { seen = new Map(); at = this.epoch }
-      if (this.stopped && seen.has(key)) return seen.get(key)
+      this.untilItLetsGo()
+      if (at !== this.epoch) { seen = new Map(); at = this.epoch }
+      if (seen.has(key)) return seen.get(key)
       const got = this.call('function (k) { return this[k] }', me, [key])
-      if (this.stopped && (typeof got === 'number' || typeof got === 'string')) seen.set(key, got)
+      if (typeof got === 'number' || typeof got === 'string') seen.set(key, got)
       return got
     }
     const iterate = () => {
@@ -303,7 +310,7 @@ export class Remote {
         return true
       },
       deleteProperty: (_t, key) => { this.call('function (k) { delete this[k] }', me, [key as string]); return true },
-      apply: (_t, _self, args) => this.call('function (self, ...args) { return this.apply(self, args) }', me, [self, ...args]),
+      apply: (_t, _self, args) => { this.epoch++; return this.call('function (self, ...args) { return this.apply(self, args) }', me, [self, ...args]) },
       construct: (_t, args) => this.call('function (...args) { return new this(...args) }', me, args),
       ...(callable ? {} : {
         ownKeys: () => JSON.parse(this.call('function () { return JSON.stringify(Object.keys(this)) }', me, [])),

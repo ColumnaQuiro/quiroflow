@@ -26,7 +26,10 @@ window.__cy = (() => {
   const matches = (el, t) => {
     if (isButtonInput(el)) return t.test(el.value)
     const content = el.textContent || ''
-    return t.pre(content) && (t.test(el.innerText || content) || t.test(content))
+    if (!t.pre(content)) return false
+    const shown = el.innerText || content
+    // CSS capitals: the words as they were written count too.
+    return t.test(shown) || (shown !== content && squash(shown) === squash(content) && t.test(content))
   }
   // The first element in document order whose text matches, then the deepest
   // one inside it that still does.

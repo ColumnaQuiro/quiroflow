@@ -563,7 +563,10 @@ class Chain {
       const end = Date.now() + (options.timeout ?? TIMEOUT)
       const from = query()
       this.query = undefined
+      const looked = run().acted && from
       await settleDown()
+      // Found before the page had settled: look again.
+      if (looked) subject = await resolveOps(looked.base, looked.ops, Math.max(1, end - Date.now()))
       // `cy.window().trigger('pointermove')`: the rest of a drag happens there.
       if (name === 'trigger' && !isPage(subject)) {
         const got: any = await subject.get()
@@ -591,10 +594,19 @@ class Chain {
           return elements(id)
         } catch (error) {
           const text = String((error as Error).message)
+          // Clicked; what was still going on is the page it led to.
+          if (/click action done/.test(text)) return elements(id)
           const again = /not attached|not connected|context was destroyed/i.test(text) || (/Timeout .* exceeded/.test(text) && !/action done/.test(text))
           if (!again || !from || Date.now() > end) throw new Error(`cy.${name}(): ${text}`, { cause: error })
           failOnPageError()
-          subject = await resolveOps(from.base, from.ops, Math.max(1, end - Date.now()))
+          const pressed = /was not clicked/.test(text)
+          try {
+            subject = await resolveOps(from.base, from.ops, pressed ? 200 : Math.max(1, end - Date.now()))
+          } catch (gone) {
+            // Pressing it was enough: it did its work and went away.
+            if (pressed) return elements(id)
+            throw gone
+          }
         }
       }
     })
@@ -701,6 +713,8 @@ async function click(el: ElementHandle<HTMLElement>, rest: any[], o: Options) {
   await el.evaluate((e) => {
     const w = e.ownerDocument.defaultView as any
     w.__cyClicked = false
+    // A menu that acts on the press itself says so by preventing it.
+    w.addEventListener('mousedown', (press: Event) => { if (press.defaultPrevented) w.__cyClicked = true }, { once: true })
     w.addEventListener('click', () => { w.__cyClicked = true }, { capture: true, once: true })
   })
   await el.click({ timeout: o.timeout ?? TIMEOUT, position: await position(el, at), modifiers })

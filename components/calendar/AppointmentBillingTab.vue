@@ -274,15 +274,15 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
       <p class="text-[13px] font-normal text-ink-700">{{ t('Not charged yet', 'Sin cobrar') }}</p>
       <p class="mt-0.5 text-[12.5px] text-ink-muted2">
         {{ appointmentTypeName || t('Appointment', 'Cita') }}<span v-if="visitPriceCents > 0"> — {{ formatMoney(visitPriceCents) }}</span>
-        <button
+        <UiBtn
           v-if="canPriceUnbilled && priceEditLineId !== UNBILLED"
-          type="button"
+          variant="ghost" tone="brand" size="sm"
           data-cy="appt-visit-change-price"
-          class="-my-1 ml-1 inline-flex h-7 items-center rounded-ctlSm px-1.5 text-[12px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
+          class="-my-1 ml-1"
           @click="priceEditLineId = UNBILLED"
         >
           {{ t('Change price', 'Cambiar precio') }}
-        </button>
+        </UiBtn>
       </p>
       <CalendarSpecialPriceEditor
         v-if="canPriceUnbilled && priceEditLineId === UNBILLED"
@@ -338,27 +338,27 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
             {{ invoice.status === 'paid' ? t('Paid', 'Pagado') : invoice.status === 'void' ? t('Void', 'Anulado') : t('Unpaid', 'Sin pagar') }}
           </UiPill>
           <span v-if="sendResult" class="text-[12px] text-ink-muted">{{ sendResult }}</span>
-          <button
+          <UiBtn
             v-else-if="can('billing_access')"
-            type="button"
-            class="-my-1 flex h-8 items-center rounded-ctlSm px-2 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint disabled:opacity-50 touch:h-11"
+            variant="ghost" tone="brand" size="sm"
+            class="-my-1"
             :disabled="sendingInvoice"
             @click="sendInvoiceEmail"
           >
             {{ sendingInvoice ? t('Sending…', 'Enviando…') : t('Send receipt', 'Enviar recibo') }}
-          </button>
+          </UiBtn>
           <template v-if="can('billing_access')">
             <span v-if="whatsapp.results.value[invoice.id]" class="max-w-[200px] text-[12px]" :class="whatsapp.results.value[invoice.id]!.ok ? 'text-ink-muted' : 'text-danger-text'" data-cy="appt-whatsapp-result">{{ whatsapp.results.value[invoice.id]!.message }}</span>
             <span v-else :title="whatsapp.reason.value || undefined">
-              <button
-                type="button"
+              <UiBtn
+                variant="ghost" tone="brand" size="sm"
                 data-cy="appt-send-whatsapp"
-                class="-my-1 flex h-8 items-center rounded-ctlSm px-2 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint disabled:opacity-50 touch:h-11"
+                class="-my-1"
                 :disabled="!whatsapp.canSend.value || whatsapp.sendingId.value === invoice.id"
                 @click="whatsapp.send('invoice', invoice.id)"
               >
                 {{ whatsapp.sendingId.value === invoice.id ? t('Sending…', 'Enviando…') : t('WhatsApp', 'WhatsApp') }}
-              </button>
+              </UiBtn>
             </span>
           </template>
         </div>
@@ -368,15 +368,15 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
           <div class="flex items-center justify-between gap-2">
             <span>{{ line.description }} &times;{{ line.quantity }}</span>
             <span class="flex shrink-0 items-center gap-1">
-              <button
+              <UiBtn
                 v-if="canChangeLinePrice(line) && priceEditLineId !== line.id"
-                type="button"
+                variant="ghost" tone="brand" size="sm"
                 data-cy="appt-line-change-price"
-                class="-my-1 flex h-7 items-center rounded-ctlSm px-1.5 text-[12px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
+                class="-my-1"
                 @click="priceEditLineId = line.id"
               >
                 {{ t('Change price', 'Cambiar precio') }}
-              </button>
+              </UiBtn>
               <!-- The price it would have been, so a special price is never a
               mystery on the receipt. -->
               <s
@@ -385,16 +385,15 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
                 :title="t('Normal price', 'Precio normal')"
               >{{ formatMoney(line.list_price_cents) }}</s>
               <span class="tabular-nums">{{ formatMoney((line.price_cents * line.quantity)) }}</span>
-              <button
+              <UiIconBtn
                 v-if="can('billing_access') && receiptEditable"
-                type="button"
-                :aria-label="t(`Remove ${line.description}`, `Quitar ${line.description}`)"
+                icon="close"
+                tone="danger"
+                class="-my-1 -mr-1.5"
+                :label="t(`Remove ${line.description}`, `Quitar ${line.description}`)"
                 :title="t('Remove', 'Quitar')"
-                class="-my-1 -mr-1.5 flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-danger-bg hover:text-danger-text touch:h-11 touch:w-11"
                 @click="removeLineItem(line)"
-              >
-                <UiCloseIcon />
-              </button>
+              />
             </span>
           </div>
           <CalendarSpecialPriceEditor
@@ -458,14 +457,14 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
               <option v-if="spendableCreditCents > 0" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
             </select>
           </div>
-          <button v-if="paymentRows.length > 1" type="button" class="flex h-9 items-center rounded-ctlSm px-2 text-[12.5px] text-ink-muted hover:bg-danger-bg hover:text-danger-text touch:h-11" @click="removePaymentRow(i)">
+          <UiBtn v-if="paymentRows.length > 1" variant="ghost" @click="removePaymentRow(i)">
             {{ t('Remove', 'Quitar') }}
-          </button>
+          </UiBtn>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          <button type="button" class="-ml-2 flex h-9 items-center rounded-ctlSm px-2 text-[12.5px] font-normal text-ink-muted hover:bg-brand-tint hover:text-brand-text touch:h-11" @click="addPaymentRow">
+          <UiBtn variant="ghost" class="-ml-3.5" @click="addPaymentRow">
             + {{ t('Split into another method', 'Dividir en otro método') }}
-          </button>
+          </UiBtn>
           <span v-if="paymentRows.length > 1" class="text-[12px] text-ink-muted">{{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatMoney(paymentTotalCents) }}</span></span>
           <UiBtn type="submit" variant="primary" :disabled="savingPayment || paymentTotalCents <= 0">
             {{ savingPayment ? t('Processing…', 'Procesando…') : t('Process', 'Procesar') }}

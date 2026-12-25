@@ -294,15 +294,14 @@ const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
 
     <div v-if="selectionCount > 0" class="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-surface py-2 text-[13px]" data-cy="overview-bulk-bar">
       <span class="font-medium text-ink-900" data-cy="overview-selection-count">{{ selectionCount === 1 ? t('1 selected', '1 seleccionado') : t(`${selectionCount} selected`, `${selectionCount} seleccionados`) }}</span>
-      <button
+      <UiBtn
         v-if="!allMatching && pageAll && total > rows.length"
-        type="button"
-        class="text-[12.5px] font-normal text-ink-900 underline decoration-line-control underline-offset-[3px]"
+        variant="link" tone="ink" size="sm"
         data-cy="overview-select-all-matching"
         @click="allMatching = true"
       >
         {{ t(`Select all ${total} that match`, `Seleccionar los ${total} que cumplen el filtro`) }}
-      </button>
+      </UiBtn>
       <span class="flex-1" />
       <UiBtn variant="primary" size="sm" data-cy="overview-bulk-assign" @click="dialog = 'assign'">{{ t('Assign exercises', 'Asignar ejercicios') }}</UiBtn>
       <UiBtn v-if="can('patients_edit')" size="sm" data-cy="overview-bulk-type" @click="dialog = 'type'">{{ t('Patient type', 'Tipo de paciente') }}</UiBtn>
@@ -326,7 +325,7 @@ const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
           <tr v-for="i in 5" :key="i" class="border-b border-line-divider"><td colspan="6" class="px-4 py-3"><UiSkeleton class="h-4 w-full rounded-ctlSm" /></td></tr>
         </tbody>
         <tbody v-else-if="loadError">
-          <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t("The patients couldn't be loaded.", 'No se han podido cargar los pacientes.') }} <button type="button" class="font-normal text-ink-900 underline decoration-line-control underline-offset-[3px]" @click="load">{{ t('Retry', 'Reintentar') }}</button></td></tr>
+          <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t("The patients couldn't be loaded.", 'No se han podido cargar los pacientes.') }} <UiBtn variant="link" tone="ink" inline @click="load">{{ t('Retry', 'Reintentar') }}</UiBtn></td></tr>
         </tbody>
         <tbody v-else-if="rows.length === 0">
           <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t('No patient matches these filters.', 'Ningún paciente cumple estos filtros.') }}</td></tr>
@@ -368,12 +367,8 @@ const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
     </div>
     <div v-if="totalPages > 1" class="flex items-center justify-end gap-1 text-[13px] text-ink-muted">
       <span class="mr-1 tabular-nums">{{ page + 1 }} / {{ totalPages }}</span>
-      <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11 touch:w-11" :disabled="page === 0" :aria-label="t('Previous', 'Anterior')" :data-tip="t('Previous', 'Anterior')" @click="page--">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
-      </button>
-      <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11 touch:w-11" :disabled="page + 1 >= totalPages" :aria-label="t('Next', 'Siguiente')" :data-tip="t('Next', 'Siguiente')" @click="page++">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
-      </button>
+      <UiIconBtn icon="chevron-left" size="md" :label="t('Previous', 'Anterior')" :disabled="page === 0" :data-tip="t('Previous', 'Anterior')" @click="page--" />
+      <UiIconBtn icon="chevron-right" size="md" :label="t('Next', 'Siguiente')" :disabled="page + 1 >= totalPages" :data-tip="t('Next', 'Siguiente')" @click="page++" />
     </div>
 
     <ExercisesBulkAssignDialog v-if="dialog === 'assign'" :selection="selection" :count="selectionCount" @done="done" @cancel="dialog = ''" />

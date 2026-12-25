@@ -270,9 +270,9 @@ const fieldId = useId()
         <UiBtn variant="primary" type="submit" :disabled="saving">
           {{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
         </UiBtn>
-        <button v-if="hasStoredKey" type="button" class="text-sm font-normal text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
+        <UiBtn v-if="hasStoredKey" variant="link" tone="danger" size="lg" :disabled="saving" @click="disconnecting = true">
           {{ t('Disconnect', 'Desconectar') }}
-        </button>
+        </UiBtn>
       </div>
     </form>
 

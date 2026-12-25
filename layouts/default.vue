@@ -238,6 +238,7 @@ watch(supabaseFailure, (f) => {
             every screen (12 Dec 2026). Its end is BillingBanner's. -->
             <BillingTrialLine />
             <AppNewMenu />
+            <!-- ui-primitives-ok: one of the top bar's four, tinted while open -->
             <button
               type="button"
               data-cy="top-bar-search"
@@ -268,11 +269,11 @@ watch(supabaseFailure, (f) => {
           class="flex items-center justify-between gap-3 border-b border-info-border bg-info-bg px-6 py-2 text-sm text-info-text"
         >
           <span>{{ t('A new version of QuiroFlow is available. It loads when you change screen.', 'Hay una versión nueva de QuiroFlow. Se cargará al cambiar de pantalla.') }}</span>
-          <button type="button" class="shrink-0 font-normal underline" @click="reloadForNewVersion">{{ t('Reload now', 'Recargar ahora') }}</button>
+          <UiBtn variant="link" tone="inherit" class="shrink-0" @click="reloadForNewVersion">{{ t('Reload now', 'Recargar ahora') }}</UiBtn>
         </div>
         <div v-if="showDenied" class="flex items-center justify-between bg-warning-bg px-6 py-2 text-sm text-warning-text">
           <span>{{ t("You don't have access to that section.", 'No tienes acceso a esa sección.') }}</span>
-          <button type="button" class="font-normal underline" @click="dismissDenied">{{ t('Dismiss', 'Cerrar') }}</button>
+          <UiBtn variant="link" tone="inherit" @click="dismissDenied">{{ t('Dismiss', 'Cerrar') }}</UiBtn>
         </div>
         <main id="main-content" tabindex="-1" class="flex flex-1 flex-col overflow-hidden outline-none">
           <slot />

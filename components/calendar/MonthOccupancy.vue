@@ -127,7 +127,7 @@ const dayLabel = (d: Date) => d.toLocaleDateString(regionalLocale(t('en-GB', 'es
 
     <p v-if="failed" class="mt-3 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13px] text-danger-text">
       {{ t('The month could not be loaded.', 'No se ha podido cargar el mes.') }}
-      <button type="button" class="ml-2 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <UiBtn variant="link" tone="inherit" class="ml-2" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
     </p>
 
     <div class="mt-3 grid grid-cols-7 gap-px overflow-hidden rounded-card border border-line bg-line">

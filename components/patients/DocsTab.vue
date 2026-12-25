@@ -466,13 +466,9 @@ function metaFor(doc: Doc) {
                  gives you no way to check you are sending the right one. -->
             <p class="mt-1 flex items-center gap-1.5">
               <span class="min-w-0 truncate rounded-ctlSm bg-surface-subtle2 px-1.5 py-0.5 tabular-nums text-[11px] text-ink-muted2">{{ docLink(doc) }}</span>
-              <button
-                type="button"
-                class="shrink-0 text-[11px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
-                @click="copyLink(doc)"
-              >
+              <UiBtn variant="link" size="sm" class="shrink-0" @click="copyLink(doc)">
                 {{ copiedId === doc.id ? t('Copied!', '¡Copiado!') : t('Copy', 'Copiar') }}
-              </button>
+              </UiBtn>
             </p>
           </div>
           <div class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 pl-[38px] sm:w-auto sm:flex-nowrap sm:pl-0">
@@ -490,22 +486,22 @@ function metaFor(doc: Doc) {
               {{ t('View answers', 'Ver respuestas') }}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-3 w-3 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" /></svg>
             </a>
-            <button v-else type="button" class="text-[11.5px] font-normal text-brand-text hover:text-brand-hover touch:min-h-11" :title="t('Open patient link in a new tab', 'Abrir el enlace del paciente en una pestaña nueva')" @click="openLink(doc)">
+            <UiBtn v-else variant="link" size="sm" class="touch:min-h-11" :title="t('Open patient link in a new tab', 'Abrir el enlace del paciente en una pestaña nueva')" @click="openLink(doc)">
               {{ t('Open', 'Abrir') }}
-            </button>
-            <button type="button" class="text-[11.5px] font-normal text-brand-text hover:text-brand-hover touch:min-h-11" :title="t('Copy patient link', 'Copiar el enlace del paciente')" @click="copyLink(doc)">
+            </UiBtn>
+            <UiBtn variant="link" size="sm" class="touch:min-h-11" :title="t('Copy patient link', 'Copiar el enlace del paciente')" @click="copyLink(doc)">
               {{ copiedId === doc.id ? t('Copied!', '¡Copiado!') : t('Copy link', 'Copiar enlace') }}
-            </button>
-            <button
+            </UiBtn>
+            <UiBtn
               v-if="!doc.completed_at"
-              type="button"
-              class="text-[11.5px] font-normal text-success-text hover:text-success-deep touch:min-h-11"
+              variant="link" size="sm"
+              class="touch:min-h-11"
               :title="t('Send the patient their link by email or WhatsApp', 'Enviar al paciente su enlace por email o WhatsApp')"
               data-cy="doc-send"
               @click="askToSend(doc)"
             >
               {{ t('Send', 'Enviar') }}
-            </button>
+            </UiBtn>
             <UiIconBtn v-if="can('patient_docs_delete')" icon="trash" tone="danger" data-cy="doc-delete" :label="t('Delete', 'Eliminar')" @click="deleteAsk = doc" />
           </div>
           </div>
@@ -515,7 +511,7 @@ function metaFor(doc: Doc) {
 
     <template v-else>
       <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
-        <button type="button" class="-ml-1 inline-flex h-8 items-center gap-1 rounded-ctlSm pl-0.5 pr-1.5 text-[13px] text-ink-muted outline-none hover:text-ink-700 focus-visible:shadow-focus touch:h-11" @click="backToList"><UiChevron />{{ t('Documents', 'Documentos') }}</button>
+        <UiBtn variant="link" tone="muted" class="-ml-1 h-8 pl-0.5 pr-1.5 touch:h-11" @click="backToList"><UiChevron />{{ t('Documents', 'Documentos') }}</UiBtn>
         <div class="flex items-center gap-3">
           <UiBtn size="sm" :aria-pressed="!!activeDoc?.completed_at" :class="activeDoc?.completed_at ? '!border-success-border !bg-success-bg !text-success-text' : ''" @click="toggleComplete">
             <svg v-if="activeDoc?.completed_at" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
@@ -571,12 +567,12 @@ function metaFor(doc: Doc) {
         >{{ t('Open it in WhatsApp on this computer instead', 'Abrirlo en WhatsApp en este ordenador') }}</a>
       </div>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-divider pt-3 text-[13px]">
-        <button v-if="sendChannels.length" type="button" class="font-normal text-brand-text hover:text-brand-hover touch:min-h-11" @click="copyLink(sendAsk)">
+        <UiBtn v-if="sendChannels.length" variant="link" inline class="touch:min-h-11" @click="copyLink(sendAsk)">
           {{ copiedId === sendAsk.id ? t('Copied!', '¡Copiado!') : t('Copy link', 'Copiar enlace') }}
-        </button>
-        <button type="button" class="font-normal text-brand-text hover:text-brand-hover touch:min-h-11" :title="t('Opens the patient’s form in a new tab, to fill in at the clinic', 'Abre el formulario del paciente en una pestaña nueva, para rellenarlo en la clínica')" data-cy="doc-fill-here" @click="fillHere(sendAsk)">
+        </UiBtn>
+        <UiBtn variant="link" inline class="touch:min-h-11" :title="t('Opens the patient’s form in a new tab, to fill in at the clinic', 'Abre el formulario del paciente en una pestaña nueva, para rellenarlo en la clínica')" data-cy="doc-fill-here" @click="fillHere(sendAsk)">
           {{ t('They are here: fill it in on this screen', 'Está aquí: rellenarlo en esta pantalla') }}
-        </button>
+        </UiBtn>
       </div>
     </UiConfirmDialog>
 

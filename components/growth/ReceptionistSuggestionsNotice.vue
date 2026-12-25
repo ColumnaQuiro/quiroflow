@@ -12,7 +12,7 @@ const t = useT()
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="mt-px shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
     <span>
       {{ count === 1 ? t(`1 improvement for ${personaName}`, `1 mejora para ${personaName}`) : t(`${count} improvements for ${personaName}`, `${count} mejoras para ${personaName}`) }}<span class="text-ink-muted">: {{ t('things it could not answer this week and your team could', 'cosas que no supo contestar esta semana y tu equipo sí') }}</span>
-      · <button type="button" class="underline decoration-line-control underline-offset-[3px]" data-test="suggestions-notice-review" @click="$emit('review')">{{ t('Review', 'Revisar') }}</button>
+      · <UiBtn variant="link" tone="inherit" data-test="suggestions-notice-review" @click="$emit('review')">{{ t('Review', 'Revisar') }}</UiBtn>
     </span>
   </p>
 </template>

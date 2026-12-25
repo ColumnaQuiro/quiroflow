@@ -193,9 +193,9 @@ const textLink = 'whitespace-nowrap text-[14px] underline decoration-line-contro
           {{ t('Getting started', 'Para empezar') }}
           <span class="pl-1.5 font-normal tabular-nums text-ink-muted">{{ t(`${doneRows} of 4`, `${doneRows} de 4`) }}</span>
         </h2>
-        <button type="button" class="h-[30px] shrink-0 text-[13.5px] text-ink-muted hover:text-ink-900 touch:h-10" data-cy="first-steps-dismiss" @click="dismiss">
+        <UiBtn variant="link" tone="muted" size="lg" class="h-[30px] shrink-0 touch:h-10" data-cy="first-steps-dismiss" @click="dismiss">
           {{ t('Hide', 'Ocultar') }}
-        </button>
+        </UiBtn>
       </div>
 
       <ol class="mt-2 border-b border-line-row">
@@ -233,7 +233,7 @@ const textLink = 'whitespace-nowrap text-[14px] underline decoration-line-contro
           <span v-if="!row.done" class="flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 pl-[38px] sm:w-auto sm:shrink-0 sm:flex-nowrap sm:pl-0">
             <template v-for="link in row.links" :key="link.cy">
               <NuxtLink v-if="link.to" :to="link.to" :class="textLink" class="text-ink-muted" :data-cy="link.cy">{{ link.label }}</NuxtLink>
-              <button v-else type="button" :class="textLink" class="text-ink-muted" :data-cy="link.cy" @click="link.onClick?.()">{{ link.label }}</button>
+              <UiBtn v-else variant="link" tone="ink" size="lg" class="whitespace-nowrap" :data-cy="link.cy" @click="link.onClick?.()">{{ link.label }}</UiBtn>
             </template>
             <template v-if="row.action">
               <NuxtLink
@@ -266,9 +266,9 @@ const textLink = 'whitespace-nowrap text-[14px] underline decoration-line-contro
       <NuxtLink to="/setup" class="text-ink-900 underline decoration-line-controlHover underline-offset-[3px] hover:decoration-current" data-cy="setup-progress-open">
         {{ t('See all the steps', 'Ver todos los pasos') }}
       </NuxtLink>
-      <button type="button" class="ml-3 text-[13px] text-ink-muted hover:text-ink-900 touch:h-10" data-cy="setup-progress-hide" @click="hideLine">
+      <UiBtn variant="link" tone="muted" class="ml-3 touch:h-10" data-cy="setup-progress-hide" @click="hideLine">
         {{ t('Hide', 'Ocultar') }}
-      </button>
+      </UiBtn>
     </p>
   </div>
 </template>

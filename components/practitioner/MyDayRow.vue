@@ -125,6 +125,7 @@ const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived',
       <!-- Arrival, only where the clinic marks it. Marked: a light grey
       circle with a dark tick, and the time; pressed again it is undone. -->
       <template v-if="marksArrival && visit.status === 'booked' && canAct">
+        <!-- ui-primitives-ok: the arrival time, pressed again to undo it -->
         <button
           v-if="visit.checked_in_at"
           type="button"
@@ -149,18 +150,17 @@ const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived',
       </template>
       <span v-if="dense && stateLabel" class="min-w-[56px] text-right text-[12px] text-ink-muted2">{{ stateLabel }}</span>
 
-      <button
-        type="button"
+      <UiIconBtn
+        size="md"
         data-cy="practitioner-open-appointment"
-        class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 opacity-0 hover:bg-surface-subtle2 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 touch:h-10 touch:w-10"
+        class="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
         :class="{ 'animate-pulse opacity-100': opening }"
         :aria-busy="opening || undefined"
-        :title="t('Appointment details', 'Detalles de la cita')"
-        :aria-label="t('Appointment details', 'Detalles de la cita')"
+        :label="t('Appointment details', 'Detalles de la cita')"
         @click="emit('details')"
       >
         <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" stroke-linecap="round" /></svg>
-      </button>
+      </UiIconBtn>
     </span>
   </li>
 </template>

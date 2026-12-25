@@ -176,7 +176,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
                 <template v-else>
                   <span :title="costTitle(r)">{{ money(r.costCents) }}</span>
                   <UiPill v-if="r.costSource === 'estimated'" tone="warning" class="ml-1.5 font-sans" data-cy="profitability-estimated">{{ t('estimated', 'estimado') }}</UiPill>
-                  <button v-if="r.employmentType === 'employee'" type="button" class="ml-2 font-sans text-[12px] font-normal text-brand-text hover:underline" data-cy="profitability-cost-edit" @click="startEdit(r.id)">{{ costs.has(r.id) ? t('Change', 'Cambiar') : t('Enter cost', 'Poner coste') }}</button>
+                  <UiBtn v-if="r.employmentType === 'employee'" variant="link" size="sm" class="ml-2" data-cy="profitability-cost-edit" @click="startEdit(r.id)">{{ costs.has(r.id) ? t('Change', 'Cambiar') : t('Enter cost', 'Poner coste') }}</UiBtn>
                 </template>
               </td>
               <td :class="td" data-cy="profitability-margin">
@@ -197,7 +197,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
                 {{ formatMoney(result.frontDesk.costCents) }}
                 <UiPill v-if="result.frontDesk.estimated" tone="warning" class="ml-1.5 font-sans">{{ t('estimated', 'estimado') }}</UiPill>
                 <span class="block font-sans text-[12px]">
-                  <button v-for="p in result.frontDesk.people" :key="p.id" type="button" class="mr-2 font-normal text-brand-text hover:underline" data-cy="profitability-front-desk-edit" @click="startEdit(p.id)">{{ p.name }}</button>
+                  <UiBtn v-for="p in result.frontDesk.people" :key="p.id" variant="link" inline class="mr-2" data-cy="profitability-front-desk-edit" @click="startEdit(p.id)">{{ p.name }}</UiBtn>
                 </span>
                 <form v-if="editing && result.frontDesk.people.some((p) => p.id === editing)" class="mt-1 flex items-center gap-1.5" @submit.prevent="saveCost(editing!)">
                   <input v-model="draft" inputmode="decimal" :class="inputClass" :aria-label="t('Cost to the clinic', 'Coste empresa')" />

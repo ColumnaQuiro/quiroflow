@@ -109,7 +109,7 @@ const DOT: Record<LeadTimelineKind, string> = {
                 @keydown.escape.stop="editingValue = false"
               />
               <span class="text-[11.5px] text-ink-muted">{{ currencySymbol() }}</span>
-              <button type="submit" class="text-[11px] font-normal text-brand-text hover:underline" :disabled="savingValue" data-test="lead-value-save">{{ t('Save', 'Guardar') }}</button>
+              <UiBtn variant="link" size="sm" type="submit" :disabled="savingValue" data-test="lead-value-save">{{ t('Save', 'Guardar') }}</UiBtn>
             </form>
             <button
               v-else

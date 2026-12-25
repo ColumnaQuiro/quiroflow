@@ -27,9 +27,9 @@ const sizeLabel = fileSizeLabel
               <template v-if="sizeLabel(file.size_bytes)"> &middot; {{ sizeLabel(file.size_bytes) }}</template>
             </p>
           </div>
-          <button type="button" class="shrink-0 text-[12.5px] font-normal text-brand-text" :disabled="busyId === file.id" @click="open(file)">
+          <UiBtn variant="link" size="sm" class="shrink-0" :disabled="busyId === file.id" @click="open(file)">
             {{ busyId === file.id ? t('Opening…', 'Abriendo…') : t('Open', 'Abrir') }}
-          </button>
+          </UiBtn>
         </li>
       </ul>
     </div>

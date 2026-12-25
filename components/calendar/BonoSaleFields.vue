@@ -71,9 +71,9 @@ const t = useT()
         </select>
       </label>
     </div>
-    <button v-if="template && installments === 1" type="button" :disabled="disabled" class="self-start text-[11.5px] font-normal text-brand hover:underline disabled:opacity-50" data-cy="checkout-sell-discount-toggle" @click="discounting = !discounting">
+    <UiBtn v-if="template && installments === 1" variant="link" size="sm" :disabled="disabled" class="self-start" data-cy="checkout-sell-discount-toggle" @click="discounting = !discounting">
       {{ discounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
-    </button>
+    </UiBtn>
     <p v-if="template && installments === 1 && props.specialPriceCents !== null" class="text-[11.5px] font-normal" :class="props.specialPriceCents > template.price_cents || props.specialPriceCents < 0 ? 'text-danger-text' : 'text-warning-text'" data-cy="checkout-sell-discount-note">
       {{
         props.specialPriceCents > template.price_cents || props.specialPriceCents < 0

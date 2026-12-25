@@ -152,8 +152,8 @@ const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
             </p>
           </div>
           <div class="flex shrink-0 gap-3">
-            <button type="button" class="text-[12px] font-normal text-brand-text" data-cy="patient-schedule-edit" @click="openEdit">{{ t('Edit', 'Editar') }}</button>
-            <button type="button" class="text-[12px] font-normal text-ink-muted hover:text-ink-700" data-cy="patient-schedule-end" @click="confirmEnd = true">{{ t('Stop', 'Detener') }}</button>
+            <UiBtn variant="link" size="sm" data-cy="patient-schedule-edit" @click="openEdit">{{ t('Edit', 'Editar') }}</UiBtn>
+            <UiBtn variant="link" tone="muted" size="sm" data-cy="patient-schedule-end" @click="confirmEnd = true">{{ t('Stop', 'Detener') }}</UiBtn>
           </div>
         </div>
         <ol class="mt-2 space-y-1">

@@ -343,14 +343,14 @@ const fieldId = useId()
              it names, so the eye landed on the hint first. -->
         <label :for="`${fieldId}-${f.key}`" class="text-[16px] font-medium text-ink-900">{{ f.label }}</label>
         <slot :name="`head-${f.key}`" />
-        <button
+        <UiBtn
           v-if="f.key === 'Objective'"
-          type="button"
-          class="ml-auto text-[12.5px] text-ink-muted2 underline decoration-line-control underline-offset-[3px] hover:text-ink-900 hover:decoration-ink-900"
+          variant="link" tone="ink" size="sm"
+          class="ml-auto"
           :aria-expanded="advancedOpen"
           data-cy="soap-findings-toggle"
           @click="advancedOpen = !advancedOpen"
-        >{{ advancedOpen ? t('Hide findings', 'Ocultar hallazgos') : t('+ Findings', '+ Hallazgos') }}</button>
+        >{{ advancedOpen ? t('Hide findings', 'Ocultar hallazgos') : t('+ Findings', '+ Hallazgos') }}</UiBtn>
       </div>
       <textarea
         :id="`${fieldId}-${f.key}`"
@@ -404,10 +404,10 @@ const fieldId = useId()
               <span v-if="selectedModifier"> &middot; {{ selectedModifier }}</span>
             </p>
             <div class="mt-2 grid grid-cols-4 gap-1 text-[11px]">
-              <button type="button" class="rounded-ctlSm py-1.5 font-normal text-ink-600 hover:bg-surface-subtle" @click="insertDatestamp">{{ t('Datestamp', 'Marca de fecha') }}</button>
-              <button type="button" class="rounded-ctlSm py-1.5 font-normal text-ink-600 hover:bg-surface-subtle" @click="clearAll">{{ t('Clear all', 'Borrar todo') }}</button>
-              <button type="button" class="rounded-ctlSm py-1.5 font-normal text-ink-600 hover:bg-surface-subtle" @click="newLine">{{ t('New line', 'Nueva línea') }}</button>
-              <button type="button" class="rounded-ctlSm py-1.5 font-normal text-ink-600 hover:bg-surface-subtle" @click="undoLast">{{ t('Undo last', 'Deshacer último') }}</button>
+              <UiBtn variant="ghost" size="sm" @click="insertDatestamp">{{ t('Datestamp', 'Marca de fecha') }}</UiBtn>
+              <UiBtn variant="ghost" size="sm" @click="clearAll">{{ t('Clear all', 'Borrar todo') }}</UiBtn>
+              <UiBtn variant="ghost" size="sm" @click="newLine">{{ t('New line', 'Nueva línea') }}</UiBtn>
+              <UiBtn variant="ghost" size="sm" @click="undoLast">{{ t('Undo last', 'Deshacer último') }}</UiBtn>
             </div>
             <div class="mt-1 grid grid-cols-6 gap-1 text-[11px]">
               <button

@@ -56,16 +56,16 @@ const name = (first: string, last: string | null) => [first, last].filter(Boolea
           <span class="min-w-0 truncate text-[13.5px] text-ink-900">
             {{ personName(p) }}<span class="text-ink-muted"> · {{ p.access === 'admin' ? t('visits and payments', 'citas y pagos') : t('full access', 'acceso completo') }}</span>
           </span>
-          <button
+          <UiBtn
             v-if="p.linkId"
-            type="button"
-            class="shrink-0 text-[12.5px] font-normal text-ink-muted disabled:opacity-50"
+            variant="link" tone="muted" size="sm"
+            class="shrink-0"
             :disabled="busy === p.linkId"
             :data-cy="`family-stop-${p.firstName}`"
             @click="withdraw(p.linkId)"
           >
             {{ busy === p.linkId ? t('Removing…', 'Quitando…') : confirming === p.linkId ? t('Yes, stop managing', 'Sí, dejar de gestionar') : t('Stop managing', 'Dejar de gestionar') }}
-          </button>
+          </UiBtn>
         </li>
       </ul>
     </div>
@@ -76,15 +76,15 @@ const name = (first: string, last: string | null) => [first, last].filter(Boolea
           <span class="min-w-0 truncate text-[13.5px] text-ink-900">
             {{ name(m.manager_first_name, m.manager_last_name) }}<span class="text-ink-muted"> · {{ m.access === 'admin' ? t('visits and payments', 'citas y pagos') : t('full access', 'acceso completo') }}</span>
           </span>
-          <button
-            type="button"
-            class="shrink-0 text-[12.5px] font-normal text-danger-text disabled:opacity-50"
+          <UiBtn
+            variant="link" tone="danger" size="sm"
+            class="shrink-0"
             :disabled="busy === m.link_id"
             :data-cy="`family-withdraw-${m.manager_first_name}`"
             @click="withdraw(m.link_id)"
           >
             {{ busy === m.link_id ? t('Removing…', 'Quitando…') : confirming === m.link_id ? t('Yes, remove access', 'Sí, quitar acceso') : t('Remove access', 'Quitar acceso') }}
-          </button>
+          </UiBtn>
         </li>
       </ul>
     </div>

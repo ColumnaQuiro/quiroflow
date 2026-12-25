@@ -63,28 +63,22 @@ const sizeLabel = computed(() => ({ sm: t('Narrow', 'Estrecho'), md: t('Wide', '
         <template v-if="editing">
           <!-- Dragging is mouse-only, so the arrows are the way to reorder
                from a keyboard or on the front-desk iPad. -->
-          <button
-            type="button"
-            class="inline-flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-ink-700 disabled:cursor-not-allowed disabled:opacity-40 touch:h-10 touch:w-10"
-            :aria-label="t(`Move ${title} earlier`, `Mover ${title} antes`)"
+          <UiIconBtn
+            icon="chevron-left"
+            :label="t(`Move ${title} earlier`, `Mover ${title} antes`)"
             :title="t('Move earlier', 'Mover antes')"
             :disabled="isFirst"
             data-cy="widget-move-earlier"
             @click="emit('move', -1)"
-          >
-            <UiChevron dir="left" />
-          </button>
-          <button
-            type="button"
-            class="inline-flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-ink-700 disabled:cursor-not-allowed disabled:opacity-40 touch:h-10 touch:w-10"
-            :aria-label="t(`Move ${title} later`, `Mover ${title} después`)"
+          />
+          <UiIconBtn
+            icon="chevron-right"
+            :label="t(`Move ${title} later`, `Mover ${title} después`)"
             :title="t('Move later', 'Mover después')"
             :disabled="isLast"
             data-cy="widget-move-later"
             @click="emit('move', 1)"
-          >
-            <UiChevron dir="right" />
-          </button>
+          />
           <!-- ui-primitives-ok: says the width it is and steps to the next one -->
           <button
             type="button"
@@ -96,18 +90,14 @@ const sizeLabel = computed(() => ({ sm: t('Narrow', 'Estrecho'), md: t('Wide', '
           >
             {{ sizeLabel }}
           </button>
-          <button
-            type="button"
-            class="inline-flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-danger-bg hover:text-danger-text touch:h-10 touch:w-10"
+          <UiIconBtn
+            icon="close"
+            tone="danger"
+            :label="t(`Remove ${title} from dashboard`, `Quitar ${title} del panel`)"
             :title="t('Remove from dashboard', 'Quitar del panel')"
-            :aria-label="t(`Remove ${title} from dashboard`, `Quitar ${title} del panel`)"
             data-cy="widget-remove"
             @click="emit('remove')"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
+          />
         </template>
       </div>
     </div>

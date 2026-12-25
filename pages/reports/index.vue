@@ -190,7 +190,7 @@ async function createPage() {
             {{ t('The numbers you look at together, on one page. Start with', 'Las cifras que miras juntas, en una página. Empieza con') }}
             <template v-for="(tpl, i) in templates" :key="tpl.key">
               <span v-if="i > 0">{{ i === templates.length - 1 ? ` ${t('or', 'o')} ` : ', ' }}</span>
-              <button type="button" class="text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-500" :data-cy="`report-template-${tpl.key}`" @click="openCreate(tpl.key)">{{ tpl.name }}</button>
+              <UiBtn variant="link" tone="ink" inline :data-cy="`report-template-${tpl.key}`" @click="openCreate(tpl.key)">{{ tpl.name }}</UiBtn>
             </template>.
           </p>
           <div v-else class="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">

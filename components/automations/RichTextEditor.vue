@@ -277,15 +277,17 @@ const fieldHint = computed(() => t('{ } Field, or typing {{, inserts their detai
 <template>
   <div class="overflow-hidden rounded-ctl border border-line-control">
     <div class="flex flex-wrap items-center gap-1 border-b border-line-control bg-surface-subtle px-2 py-1.5">
-      <button type="button" class="flex h-6 w-6 items-center justify-center rounded-ctlSm text-[13px] font-semibold text-ink-600 hover:bg-line-faint touch:h-10 touch:w-10" @click="exec('bold')">B</button>
-      <button type="button" class="flex h-6 w-6 items-center justify-center rounded-ctlSm text-[13px] italic text-ink-600 hover:bg-line-faint touch:h-10 touch:w-10" @click="exec('italic')">I</button>
-      <button type="button" class="flex h-6 w-6 items-center justify-center rounded-ctlSm text-[13px] underline text-ink-600 hover:bg-line-faint touch:h-10 touch:w-10" @click="exec('underline')">U</button>
+      <UiIconBtn :label="t('Bold', 'Negrita')" @click="exec('bold')"><span class="text-[13px] font-semibold">B</span></UiIconBtn>
+      <UiIconBtn :label="t('Italic', 'Cursiva')" @click="exec('italic')"><span class="text-[13px] italic">I</span></UiIconBtn>
+      <UiIconBtn :label="t('Underline', 'Subrayado')" @click="exec('underline')"><span class="text-[13px] underline">U</span></UiIconBtn>
       <span class="mx-1 h-4 w-px bg-line-control"></span>
+      <!-- ui-primitives-ok: the words of a formatting bar, on its grey -->
       <button type="button" class="rounded-ctlSm px-2 py-1 text-[12px] font-normal text-ink-600 hover:bg-line-faint" :title="t('Link (Ctrl/Cmd + K)', 'Enlace (Ctrl/Cmd + K)')" @click="insertLink">{{ t('Link', 'Enlace') }}</button>
       <button type="button" class="rounded-ctlSm px-2 py-1 text-[12px] font-normal text-ink-600 hover:bg-line-faint" :disabled="uploading" @click="pickImage">
         {{ uploading ? t('Uploading…', 'Subiendo…') : t('Image', 'Imagen') }}
       </button>
       <input ref="fileInputRef" type="file" accept="image/*" class="hidden" @change="onFileChosen" />
+      <!-- ui-primitives-ok: the words of a formatting bar, on its grey -->
       <button
         ref="pickerButton"
         type="button"

@@ -38,19 +38,17 @@ function toggle(key: PatientColumn) {
 
 <template>
   <div ref="root" class="relative" @keydown.esc="open = false">
-    <button
-      type="button"
+    <UiIconBtn
+      size="md"
+      :label="t('Columns', 'Columnas')"
       data-cy="columns-toggle"
       :aria-expanded="open"
       aria-haspopup="menu"
-      :aria-label="t('Columns', 'Columnas')"
       :data-tip="t('Columns', 'Columnas')"
-      class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-700 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11 touch:w-11"
-      :class="open ? 'bg-surface-subtle' : ''"
       @click="open = !open"
     >
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9.5 4.5v15M14.5 4.5v15" /></svg>
-    </button>
+    </UiIconBtn>
 
     <div
       v-if="open"
@@ -73,9 +71,9 @@ function toggle(key: PatientColumn) {
         {{ c.label }}
       </label>
       <div class="mt-1 border-t border-line-divider px-2.5 pb-1 pt-2">
-        <button type="button" data-cy="columns-reset" class="rounded-ctlSm text-[13px] text-ink-muted outline-none hover:text-ink-900 focus-visible:shadow-focus" @click="columns = [...DEFAULT_PATIENT_COLUMNS]">
+        <UiBtn variant="link" tone="muted" data-cy="columns-reset" @click="columns = [...DEFAULT_PATIENT_COLUMNS]">
           {{ t('Reset', 'Reiniciar') }}
-        </button>
+        </UiBtn>
       </div>
     </div>
   </div>

@@ -65,27 +65,17 @@ async function toggleEditing() {
   <section v-if="!loading" data-cy="sticky-note" :aria-label="t('Pinned note', 'Nota fija')">
     <div class="flex items-center">
       <h2 class="flex-1 text-[14px] font-medium text-ink-900">{{ t('Pinned note', 'Nota fija') }}</h2>
-      <button
+      <UiIconBtn
         v-if="can('patients_edit') && !editing && !loadError"
-        type="button"
-        class="-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-muted2 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-10 touch:w-10"
-        :title="t('Edit the pinned note', 'Editar la nota fija')"
-        :aria-label="t('Edit the pinned note', 'Editar la nota fija')"
+        icon="pencil"
+        class="-my-1"
+        :label="t('Edit the pinned note', 'Editar la nota fija')"
         data-cy="sticky-note-edit"
         @click="toggleEditing"
-      >
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M10.5 2.5l3 3-8 8H2.5v-3z" /></svg>
-      </button>
-      <button
-        v-else-if="editing"
-        type="button"
-        class="text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-ink-700 focus-visible:shadow-focus disabled:opacity-50"
-        :disabled="saving"
-        data-cy="sticky-note-done"
-        @click="toggleEditing"
-      >
+      />
+      <UiBtn v-else-if="editing" variant="link" tone="ink" :disabled="saving" data-cy="sticky-note-done" @click="toggleEditing">
         {{ t('Done', 'Listo') }}
-      </button>
+      </UiBtn>
     </div>
 
     <p v-if="loadError" role="alert" class="mt-3 text-[13.5px] text-danger-text" data-cy="sticky-note-load-error">{{ t('The note could not be loaded. Reload the page before editing it.', 'No se ha podido cargar la nota. Recarga la página antes de editarla.') }}</p>

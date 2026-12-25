@@ -109,9 +109,9 @@ function nextPath() {
             <span class="w-full truncate text-[14px] text-ink-900">{{ login.clinic || login.name || login.email }}</span>
             <span class="w-full truncate text-[12.5px] text-ink-muted">{{ login.tokens ? login.email : t('Sign in again', 'Vuelve a iniciar sesión') }}</span>
           </button>
-          <button type="button" class="shrink-0 text-[12.5px] font-normal text-ink-muted hover:text-ink-700" data-cy="saved-login-forget" @click="forget(login.userId)">
+          <UiBtn variant="link" tone="muted" size="sm" class="shrink-0" data-cy="saved-login-forget" @click="forget(login.userId)">
             {{ t('Remove', 'Quitar') }}
-          </button>
+          </UiBtn>
         </li>
       </ul>
       <p class="mt-4 text-[13px] text-ink-muted">{{ t('Or sign in to another one', 'O entra en otra') }}</p>

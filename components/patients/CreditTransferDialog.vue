@@ -75,7 +75,7 @@ async function submit() {
         <p class="text-[14px] text-ink-900">{{ t('To patient', 'Al paciente') }}</p>
         <div class="flex min-h-9 items-center justify-between rounded-ctl border border-line-control pl-3 pr-1.5 text-[14px] text-ink-900 touch:min-h-11">
           <span class="pii">{{ target.first_name }} {{ target.last_name }}</span>
-          <button type="button" :aria-label="t('Choose another patient', 'Elegir otro paciente')" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint outline-none hover:text-danger-text focus-visible:shadow-focus touch:h-10 touch:w-10" @click="target = null"><UiCloseIcon /></button>
+          <UiIconBtn icon="close" tone="danger" :label="t('Choose another patient', 'Elegir otro paciente')" @click="target = null" />
         </div>
       </div>
       <UiField v-else :label="t('To patient', 'Al paciente')">

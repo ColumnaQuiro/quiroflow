@@ -166,18 +166,15 @@ function closeNotes() {
     <section aria-labelledby="clin-band" class="border-b border-line-divider pb-5 pt-2">
       <div class="flex items-center">
         <h2 id="clin-band" class="flex-1 text-[16px] font-medium text-ink-900">{{ t('Clinical details', 'Datos clínicos') }}</h2>
-        <button
+        <UiIconBtn
           v-if="can('patients_edit')"
-          type="button"
-          class="-my-1 flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted2 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-10 touch:w-10"
-          :title="t('Edit clinical details', 'Editar datos clínicos')"
-          :aria-label="t('Edit clinical details', 'Editar datos clínicos')"
+          icon="pencil"
+          size="md"
+          class="-my-1"
+          :label="t('Edit clinical details', 'Editar datos clínicos')"
           data-cy="clinical-edit"
           @click="editingClinical = true"
-        >
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M10.5 2.5l3 3-8 8H2.5v-3z" /></svg>
-          <span class="sr-only">{{ t('Edit clinical details', 'Editar datos clínicos') }}</span>
-        </button>
+        />
       </div>
       <div v-if="loading" class="mt-4 flex flex-col gap-2"><UiSkeleton class="h-4 w-64 rounded" /><UiSkeleton class="h-4 w-48 rounded" /></div>
       <dl v-else class="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-[14px]">
@@ -198,18 +195,16 @@ function closeNotes() {
           {{ t('Visit notes', 'Notas de visita') }}
           <span v-if="!loading" class="ml-1 font-normal text-ink-muted2">{{ notes.length }}</span>
         </h2>
-        <button
+        <UiIconBtn
           v-if="!loading && notes.length > 0"
-          type="button"
-          class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-10 touch:w-10"
+          icon="download"
+          size="md"
+          :label="t('Download PDF', 'Descargar PDF')"
           :disabled="downloading"
           :title="downloading ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF')"
-          :aria-label="t('Download PDF', 'Descargar PDF')"
           data-cy="clinical-history-pdf"
           @click="downloadHistory"
-        >
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M8 2.5v8M4.75 7.5 8 10.75 11.25 7.5M3 13.25h10" /></svg>
-        </button>
+        />
         <UiBtn v-if="!loading && notes.length > 1" variant="ghost" size="sm" data-cy="notes-toggle-all" @click="toggleAll">
           {{ allOpen ? t('Close all', 'Cerrar todas') : t('Open all', 'Abrir todas') }}
         </UiBtn>
@@ -276,9 +271,9 @@ function closeNotes() {
     <section aria-labelledby="clin-goals" class="border-b border-line-divider py-7">
       <div class="flex items-center">
         <h2 id="clin-goals" class="flex-1 text-[16px] font-medium text-ink-900">{{ t('Goals', 'Objetivos') }}</h2>
-        <button v-if="can('patients_edit')" type="button" class="text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-ink-700 focus-visible:shadow-focus" @click="editingClinical = true">
+        <UiBtn v-if="can('patients_edit')" variant="link" tone="ink" @click="editingClinical = true">
           {{ goalChips.length ? t('Edit', 'Editar') : t('Add', 'Añadir') }}
-        </button>
+        </UiBtn>
       </div>
       <!-- Goals are one free-text column, so they have no per-goal state to
            show and no outcome measures behind them. -->

@@ -55,7 +55,6 @@ function approve() {
   emit('approve', text)
 }
 
-const btnH = computed(() => (props.size === 'lg' ? 'h-10' : 'h-8 touch:h-10'))
 
 function time(at: string) {
   return new Date(at).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
@@ -93,17 +92,14 @@ function time(at: string) {
         data-test="ai-draft-approve"
         @click="approve"
       >{{ sending ? t('Sending…', 'Enviando…') : t('Approve and send', 'Aprobar y enviar') }}</UiBtn>
-      <button
-        type="button"
-        class="flex items-center px-2 text-[13px] text-ink-muted hover:text-danger-text disabled:opacity-50"
-        :class="btnH"
+      <UiBtn variant="ghost" :size="size === 'lg' ? 'lg' : 'sm'"
         :disabled="sending"
         data-test="ai-draft-discard"
         @click="emit('discard')"
-      >{{ t('Discard', 'Descartar') }}</button>
+      >{{ t('Discard', 'Descartar') }}</UiBtn>
       <span v-if="changed" class="ml-auto flex items-center gap-2 text-[11px] text-ink-muted" data-test="ai-draft-edited">
         {{ t('Edited', 'Editado') }}
-        <button type="button" class="text-[12px] text-brand-text underline underline-offset-2 hover:text-brand-hover" data-test="ai-draft-undo" @click="edited = draft">{{ t('Undo changes', 'Deshacer cambios') }}</button>
+        <UiBtn variant="link" size="sm" data-test="ai-draft-undo" @click="edited = draft">{{ t('Undo changes', 'Deshacer cambios') }}</UiBtn>
       </span>
       <span v-else class="ml-auto text-[11px] text-ink-muted">
         {{ t('Nothing sends without your approval', 'No se envía nada sin tu aprobación') }}

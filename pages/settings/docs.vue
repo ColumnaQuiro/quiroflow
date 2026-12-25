@@ -298,7 +298,6 @@ async function confirmDelete() {
 const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14.5px]'
 const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 </script>
 
 <template>
@@ -346,15 +345,9 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                   {{ docLanguageName('es', t) }}<template v-for="code in docLanguagesOf(tpl.translations)" :key="code">, <span data-cy="doc-language">{{ docLanguageName(code, t) }}</span></template>
                 </span>
                 <span class="flex justify-end">
-                  <button type="button" :class="iconBtn" :aria-label="t(`Edit ${tpl.title}`, `Editar ${tpl.title}`)" :title="t('Edit', 'Editar')" data-cy="doc-edit" @click="openTemplate(tpl)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                  </button>
-                  <button type="button" :class="iconBtn" :aria-label="t(`Duplicate ${tpl.title}`, `Duplicar ${tpl.title}`)" :title="t('Duplicate', 'Duplicar')" data-cy="doc-duplicate" @click="duplicateTemplate(tpl)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10" /></svg>
-                  </button>
-                  <button type="button" :class="iconBtn" :aria-label="t(`Delete ${tpl.title}`, `Eliminar ${tpl.title}`)" :title="t('Delete', 'Eliminar')" data-cy="doc-delete" @click="deleting = tpl">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                  </button>
+                  <UiIconBtn icon="pencil" size="md" :label="t(`Edit ${tpl.title}`, `Editar ${tpl.title}`)" :title="t('Edit', 'Editar')" data-cy="doc-edit" @click="openTemplate(tpl)" />
+                  <UiIconBtn icon="copy" size="md" :label="t(`Duplicate ${tpl.title}`, `Duplicar ${tpl.title}`)" :title="t('Duplicate', 'Duplicar')" data-cy="doc-duplicate" @click="duplicateTemplate(tpl)" />
+                  <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${tpl.title}`, `Eliminar ${tpl.title}`)" :title="t('Delete', 'Eliminar')" data-cy="doc-delete" @click="deleting = tpl" />
                 </span>
               </div>
               <div class="border-t border-line-row" />
@@ -364,10 +357,10 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
           <!-- The builder -->
           <section v-else data-cy="doc-editor">
             <div class="flex flex-wrap items-center gap-3 pb-3">
-              <button type="button" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle" data-cy="doc-editor-back" @click="backToList">
+              <UiBtn variant="ghost" data-cy="doc-editor-back" @click="backToList">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
                 {{ t('Docs', 'Documentos') }}
-              </button>
+              </UiBtn>
               <span class="flex-1" />
               <UiBtn variant="primary" :disabled="saving" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
             </div>
@@ -399,15 +392,15 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                   >{{ missingIn(code) }}</span>
                 </button>
                 <div v-if="addableLanguages.length" ref="languageMenu" class="relative">
-                  <button
-                    type="button"
-                    class="inline-flex h-10 touch:h-11 items-center px-3 text-[13.5px] font-normal text-brand-text hover:underline"
+                  <UiBtn
+                    variant="link" size="lg"
+                    class="h-10 touch:h-11 px-3"
                     :aria-expanded="languageMenuOpen"
                     data-cy="doc-add-language"
                     @click="languageMenuOpen = !languageMenuOpen"
                   >
                     + {{ t('Add a language', 'Añadir idioma') }}
-                  </button>
+                  </UiBtn>
                   <div v-if="languageMenuOpen" class="absolute left-0 z-10 mt-1 max-h-72 w-48 overflow-y-auto rounded-ctl border border-line bg-surface py-1 shadow-popover">
                     <button
                       v-for="code in addableLanguages"

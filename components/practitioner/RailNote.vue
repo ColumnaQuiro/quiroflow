@@ -63,12 +63,7 @@ const bodyId = useId()
         :class="more ? '' : 'line-clamp-3'"
         :data-cy="cy ? `${cy}-text` : undefined"
       >{{ text }}</p>
-      <button
-        v-if="long || more"
-        type="button"
-        class="self-start text-[12px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
-        @click="more = !more"
-      >{{ more ? t('See less', 'Ver menos') : t('See more', 'Ver más') }}</button>
+      <UiBtn v-if="long || more" variant="link" tone="ink" size="sm" class="self-start" @click="more = !more">{{ more ? t('See less', 'Ver menos') : t('See more', 'Ver más') }}</UiBtn>
     </template>
   </section>
 </template>

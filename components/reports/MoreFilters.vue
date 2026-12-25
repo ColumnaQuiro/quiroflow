@@ -19,18 +19,16 @@ const tip = computed(() => (props.hint ? `${t('More filters', 'Más filtros')}: 
 
 <template>
   <div ref="root" class="relative" data-pdf-skip>
-    <button
-      type="button"
+    <UiIconBtn
+      icon="filter"
+      size="md"
+      :active="active"
       data-cy="report-more-filters"
       :aria-expanded="open"
-      :aria-label="t('More filters', 'Más filtros')"
+      :label="t('More filters', 'Más filtros')"
       :data-tip="open ? '' : tip"
-      class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 outline-none transition-colors hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
-      :class="active ? 'bg-chip-bg2 text-ink-900' : ''"
       @click="open = !open"
-    >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11L9.2 8.2v4.3l-2.4 1V8.2z" /></svg>
-    </button>
+    />
     <div v-if="open" class="absolute left-0 top-[calc(100%+6px)] z-30 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-card border border-line bg-surface p-2 shadow-popover" data-cy="report-more-filters-panel">
       <slot />
     </div>

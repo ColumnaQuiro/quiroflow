@@ -218,23 +218,23 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
     <p class="mt-0.5 text-[12.5px] text-ink-muted2">
       {{ t("Not part of the patient's balance. Collected from the third party under Billing → Third parties.", 'No forma parte del saldo del paciente. Se cobra al tercero en Facturación → Terceros.') }}
     </p>
-    <button
+    <UiBtn
       v-if="allocatedCents === 0 && can('billing_access')"
-      type="button"
+      variant="link" tone="muted" size="sm"
       data-cy="tp-visit-remove"
-      class="mt-1.5 text-xs font-normal text-ink-muted hover:text-danger-text disabled:opacity-50"
+      class="mt-1.5"
       :disabled="saving"
       @click="remove"
     >
       {{ t('Take the third party off this visit', 'Quitar el tercero de esta visita') }}
-    </button>
+    </UiBtn>
     <p v-if="error" class="mt-1 text-[12.5px] text-danger-text">{{ error }}</p>
   </div>
 
   <div v-else-if="canOffer" class="rounded-card border border-line bg-surface p-3">
-    <button v-if="!open" type="button" data-cy="tp-visit-start" class="text-[13px] font-normal text-brand-text hover:text-brand-hover" @click="start">
+    <UiBtn v-if="!open" variant="link" data-cy="tp-visit-start" @click="start">
       {{ t('Bill a third party (insurer, mutua, company)…', 'Facturar a un tercero (aseguradora, mutua, empresa)…') }}
-    </button>
+    </UiBtn>
     <form v-else class="space-y-2" @submit.prevent="save">
       <p class="text-[13px] font-normal text-ink-700">{{ t('Bill a third party', 'Facturar a un tercero') }}</p>
       <div>
@@ -266,7 +266,7 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
         <UiBtn type="submit" variant="primary" :loading="saving" data-cy="tp-visit-save" :disabled="!selectedThirdPartyId">
           {{ saving ? t('Working…', 'Procesando…') : t('Bill', 'Facturar') }}
         </UiBtn>
-        <button type="button" class="text-xs font-normal text-ink-muted hover:text-ink-900" @click="open = false">{{ t('Cancel', 'Cancelar') }}</button>
+        <UiBtn variant="link" tone="muted" size="sm" @click="open = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
       </div>
       <p v-if="error" class="text-[12.5px] text-danger-text">{{ error }}</p>
     </form>

@@ -335,7 +335,6 @@ onMounted(() => {
   if (window.location.hash === '#importados') nextTick(() => document.getElementById('importados')?.scrollIntoView())
 })
 
-const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11'
 </script>
 
 <template>
@@ -442,15 +441,13 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-ctl text-ink-5
                 <span class="text-[14.5px] text-ink-900">{{ inviteTitle(inv) }}</span>
                 <span class="text-[13px] text-ink-500">{{ inviteMeta(inv) }}</span>
               </span>
-              <button type="button" data-cy="team-invite-copy" :class="iconBtn" :aria-label="t('Copy link', 'Copiar enlace')" :title="t('Copy link', 'Copiar enlace')" @click="copyInvite(inv)">
+              <UiIconBtn size="md" :label="t('Copy link', 'Copiar enlace')" data-cy="team-invite-copy" @click="copyInvite(inv)">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>
-              </button>
-              <button v-if="inv.email" type="button" data-cy="team-invite-resend" :class="iconBtn" :disabled="resending === inv.id" :aria-label="t('Resend email', 'Reenviar email')" :title="t('Resend email', 'Reenviar email')" @click="resend(inv)">
+              </UiIconBtn>
+              <UiIconBtn v-if="inv.email" size="md" :label="t('Resend email', 'Reenviar email')" data-cy="team-invite-resend" :disabled="resending === inv.id" @click="resend(inv)">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13" /><path d="M22 2l-7 20-4-9-9-4 20-7z" /></svg>
-              </button>
-              <button type="button" data-cy="team-invite-revoke" :class="iconBtn" :aria-label="t('Revoke', 'Revocar')" :title="t('Revoke', 'Revocar')" @click="revokeFor = inv">
-                <UiCloseIcon class="!h-3.5 !w-3.5" />
-              </button>
+              </UiIconBtn>
+              <UiIconBtn icon="close" size="md" :label="t('Revoke', 'Revocar')" data-cy="team-invite-revoke" @click="revokeFor = inv" />
             </div>
           </section>
 

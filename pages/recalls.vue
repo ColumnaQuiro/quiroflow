@@ -742,9 +742,7 @@ function dropClass(offDefault: boolean) {
     offDefault ? 'bg-surface-subtle font-medium text-ink-900' : 'bg-transparent text-ink-700 hover:bg-surface-subtle',
   ]
 }
-const ICON_BTN = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:cursor-not-allowed disabled:text-ink-faint3 disabled:hover:bg-transparent touch:h-11 touch:w-11'
 const MENU_ITEM = 'min-h-9 touch:min-h-11 rounded-ctlSm px-2.5 text-left text-[13.5px] text-ink-900 hover:bg-surface-subtle'
-const LINK_BTN = 'h-9 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle hover:text-ink-900'
 // The queue's columns, from xl. Below that the row stacks: eight columns
 // beside a 236px sidebar left the patient's name ~30px at 1024 and wrapped
 // the overdue chip into two lines even at 1440. The practitioner now sits
@@ -775,18 +773,17 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
             <span v-if="tb.count !== null" class="text-[12px] font-normal tabular-nums text-ink-muted">{{ tb.count }}</span>
           </button>
         </div>
-        <button
+        <UiIconBtn
           v-if="tab === 'queue'"
-          type="button"
+          icon="upload"
+          size="md"
+          :label="t('Export CSV', 'Exportar CSV')"
           data-cy="recalls-export"
-          :class="ICON_BTN"
-          :disabled="exporting || exportsBlocked"
-          :aria-label="t('Export CSV', 'Exportar CSV')"
+          :loading="exporting"
+          :disabled="exportsBlocked"
           :data-tip="exporting ? t('Exporting…', 'Exportando…') : t('Export CSV', 'Exportar CSV')"
           @click="exportCsv"
-        >
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="h-4 w-4"><path d="M8 10V2.25M4.75 5.25L8 2.25l3.25 3" /><path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" /></svg>
-        </button>
+        />
         <ExportTrialTip v-if="tab === 'queue'" />
       </div>
 
@@ -816,19 +813,19 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                 </select>
                 <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-500"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
               </span>
-              <button
-                type="button"
+              <UiIconBtn
+                size="md"
+                :active="!!extraFilterCount"
                 data-cy="recalls-more-filters"
                 :aria-expanded="moreFiltersOpen"
-                :aria-label="t('More filters', 'Más filtros')"
+                :label="t('More filters', 'Más filtros')"
                 :data-tip="t('More filters: practitioner, contact, balance, tag', 'Más filtros: profesional, contacto, saldo, etiqueta')"
                 class="relative"
-                :class="[ICON_BTN, extraFilterCount || moreFiltersOpen ? 'bg-surface-subtle text-ink-900' : '']"
                 @click="moreFiltersOpen = !moreFiltersOpen"
               >
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M2.5 3h11L9.2 8.2v4.3l-2.4 1V8.2z" /></svg>
                 <span v-if="extraFilterCount" class="absolute right-1 top-1 text-[10px] font-semibold leading-none tabular-nums text-ink-900">{{ extraFilterCount }}</span>
-              </button>
+              </UiIconBtn>
             </template>
             <span v-else class="relative inline-flex">
               <select v-model="practitionerFilter" :aria-label="t('Practitioner', 'Profesional')" :class="dropClass(!!practitionerFilter)">
@@ -882,7 +879,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
           >
             {{ t('Not contacted yet', 'Sin contactar') }}
           </button>
-          <button v-if="extraFilterCount" type="button" :class="LINK_BTN" @click="clearExtraFilters">{{ t('Clear', 'Borrar') }}</button>
+          <UiBtn v-if="extraFilterCount" variant="ghost" @click="clearExtraFilters">{{ t('Clear', 'Borrar') }}</UiBtn>
         </div>
 
         <!-- The list: white, hairlines, no box around it -->
@@ -895,28 +892,28 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
             </UiBtn>
             <span v-if="unreachableCount" class="text-[12.5px] text-ink-muted" data-cy="recalls-bulk-skipped">{{ t(`${unreachableCount} without a phone, skipped`, `${unreachableCount} sin teléfono, se salta`) }}</span>
             <div class="relative" data-row-menu>
-              <button type="button" data-cy="recalls-bulk-assign" :disabled="assigning" :class="LINK_BTN" class="disabled:opacity-50" @click="assignToMenuOpen = !assignToMenuOpen">{{ t('Assign to…', 'Asignar a…') }}</button>
+              <UiBtn variant="ghost" data-cy="recalls-bulk-assign" :disabled="assigning" @click="assignToMenuOpen = !assignToMenuOpen">{{ t('Assign to…', 'Asignar a…') }}</UiBtn>
               <div v-if="assignToMenuOpen" role="menu" class="absolute left-0 top-full z-20 mt-1 flex w-52 flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover" data-cy="recalls-bulk-assign-menu">
                 <button type="button" role="menuitem" :class="MENU_ITEM" class="!text-ink-muted" @click="assignRecalls(selectedRecalls.map((r) => r.patient_id!), null)">{{ t('Nobody', 'Nadie') }}</button>
                 <button v-for="m in assignableMembers" :key="m.id" type="button" role="menuitem" :class="MENU_ITEM" @click="assignRecalls(selectedRecalls.map((r) => r.patient_id!), m.id)">{{ m.full_name }}</button>
               </div>
             </div>
             <div class="relative" data-row-menu>
-              <button type="button" :class="LINK_BTN" @click="assignMenuOpen = !assignMenuOpen">{{ t('Assign practitioner', 'Asignar profesional') }}</button>
+              <UiBtn variant="ghost" @click="assignMenuOpen = !assignMenuOpen">{{ t('Assign practitioner', 'Asignar profesional') }}</UiBtn>
               <div v-if="assignMenuOpen" role="menu" class="absolute left-0 top-full z-20 mt-1 flex w-52 flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover">
                 <button v-for="m in teamMembers" :key="m.id" type="button" role="menuitem" :class="MENU_ITEM" @click="bulkAssignPractitioner(m.id)">{{ m.full_name }}</button>
               </div>
             </div>
-            <button type="button" data-cy="recalls-bulk-snooze" :class="LINK_BTN" @click="openSnooze(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Snooze…', 'Posponer…') }}</button>
-            <button type="button" data-cy="recalls-bulk-dismiss" :class="LINK_BTN" @click="openDismiss(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Dismiss…', 'Descartar…') }}</button>
-            <button type="button" class="ml-auto" :class="LINK_BTN" @click="selectedIds = new Set()">{{ t('Clear selection', 'Quitar selección') }}</button>
+            <UiBtn variant="ghost" data-cy="recalls-bulk-snooze" @click="openSnooze(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Snooze…', 'Posponer…') }}</UiBtn>
+            <UiBtn variant="ghost" data-cy="recalls-bulk-dismiss" @click="openDismiss(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Dismiss…', 'Descartar…') }}</UiBtn>
+            <UiBtn variant="ghost" class="ml-auto" @click="selectedIds = new Set()">{{ t('Clear selection', 'Quitar selección') }}</UiBtn>
           </div>
 
           <!-- A failed read: one line, with a way to try again. -->
           <p v-if="!loading && loadError" role="alert" class="flex flex-wrap items-center gap-2 py-4 text-[13px] text-ink-900" data-cy="recalls-load-error">
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
             {{ t(`Couldn't load the list. Nothing has been changed.`, 'No se ha podido cargar la lista. No se ha cambiado nada.') }}
-            <button type="button" class="underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
+            <UiBtn variant="link" tone="inherit" @click="load()">{{ t('Try again', 'Reintentar') }}</UiBtn>
           </p>
 
           <!-- Queue -->
@@ -955,6 +952,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                   <p v-if="subParts(r).length" class="mt-0.5 text-[12px] leading-snug text-ink-muted">
                     <template v-for="(part, i) in subParts(r)" :key="i">
                       <span v-if="i > 0" aria-hidden="true"> · </span>
+                      <!-- ui-primitives-ok: part of a grey line, not a link until pointed at -->
                       <button v-if="part.kind === 'plan'" type="button" class="hover:text-ink-900 hover:underline" :data-tip="t('See care plans late', 'Ver planes con retraso')" @click="tab = 'late'">{{ part.text }}</button>
                       <span v-else :class="part.kind === 'priority' ? 'font-medium text-ink-900' : ''" :data-cy="part.cy">{{ part.text }}</span>
                     </template>
@@ -1000,41 +998,36 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
               </div>
               <!-- Row actions: icons, each named on hover -->
               <div class="relative col-start-2 -ml-2 flex items-center gap-0.5 xl:col-start-auto xl:ml-0 xl:justify-end" data-row-menu>
-                <button
-                  type="button"
+                <UiIconBtn
+                  icon="message"
+                  size="md"
+                  :label="t('Send the recall on WhatsApp', 'Enviar el recordatorio por WhatsApp')"
                   data-cy="recall-whatsapp"
-                  :class="ICON_BTN"
                   :disabled="!hasPhone(r.patient_id!)"
-                  :aria-label="t('Send the recall on WhatsApp', 'Enviar el recordatorio por WhatsApp')"
                   :data-tip="hasPhone(r.patient_id!) ? t('Send the recall on WhatsApp', 'Enviar el recordatorio por WhatsApp') : t('No phone: add one on their chart', 'Sin teléfono: añádelo en su ficha')"
                   @click="sendingTo = r"
-                >
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M2.5 3.5h11v7.5H6.5L3.5 13.5V11h-1z" /></svg>
-                </button>
-                <button
-                  type="button"
+                />
+                <UiIconBtn
+                  size="md"
+                  :label="t('Log call', 'Registrar')"
                   data-cy="recall-log"
-                  :class="ICON_BTN"
                   aria-haspopup="menu"
                   :aria-expanded="openMenu?.id === r.patient_id && openMenu?.kind === 'log'"
-                  :aria-label="t('Log call', 'Registrar')"
                   :data-tip="t('Log a call', 'Registrar llamada')"
                   @click="toggleMenu(r.patient_id!, 'log')"
                 >
                   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M3 4.5l1.3 1.3L6.8 3.3M3 10.5l1.3 1.3 2.5-2.5M9 5h4.5M9 11h4.5" /></svg>
-                </button>
-                <button
-                  type="button"
+                </UiIconBtn>
+                <UiIconBtn
+                  icon="more"
+                  size="md"
+                  :label="t(`More for ${fullNameOf(r)}`, `Más acciones para ${fullNameOf(r)}`)"
                   data-cy="recall-more"
-                  :class="ICON_BTN"
-                  :aria-label="t(`More for ${fullNameOf(r)}`, `Más acciones para ${fullNameOf(r)}`)"
                   :data-tip="t('Priority, snooze, dismiss', 'Prioridad, posponer, descartar')"
                   aria-haspopup="menu"
                   :aria-expanded="openMenu?.id === r.patient_id && openMenu?.kind === 'more'"
                   @click="toggleMenu(r.patient_id!, 'more')"
-                >
-                  <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="h-4 w-4"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
-                </button>
+                />
                 <div v-if="openMenu?.id === r.patient_id && openMenu?.kind === 'log'" role="menu" class="absolute right-0 top-full z-20 mt-1 flex w-60 flex-col rounded-ctl border border-line bg-surface p-1.5 shadow-popover" data-cy="recall-log-menu">
                   <span class="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Log a call', 'Registrar llamada') }}</span>
                   <button type="button" role="menuitem" data-cy="recall-log-no-answer" :class="MENU_ITEM" @click="logCall(r, 'called_no_answer')">{{ t('No answer', 'Sin respuesta') }}</button>
@@ -1085,9 +1078,9 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                 :title="stopByPatient[p.patient_id!]?.note ?? undefined"
                 @click="stopFor = p"
               >{{ stopByPatient[p.patient_id!] ? stopReasonName(stopByPatient[p.patient_id!]!.reason_id) : t('Add reason', 'Añadir motivo') }}</button>
-              <button type="button" data-cy="parked-restore" :class="LINK_BTN" class="font-medium !text-ink-900" @click="restore(p)">
+              <UiBtn variant="ghost" data-cy="parked-restore" @click="restore(p)">
                 {{ p.parked_as === 'snoozed' ? t('Bring back now', 'Reactivar ya') : t('Restore', 'Restaurar') }}
-              </button>
+              </UiBtn>
             </div>
           </template>
         </div>

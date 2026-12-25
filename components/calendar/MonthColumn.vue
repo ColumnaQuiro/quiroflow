@@ -129,6 +129,7 @@ const WEEK_JUMPS = [1, 2, 3, 4, 6, 8, 10, 12]
   <div class="flex flex-col gap-3.5">
     <section v-for="(m, i) in months" :key="i" data-cy="month-column-month" :data-month="m.key">
       <div class="flex h-7 items-center">
+        <!-- ui-primitives-ok: the month's heading, which folds it -->
         <button
           type="button"
           class="flex h-7 min-w-0 items-center gap-1.5 rounded-ctlSm px-1 text-[12.5px] font-medium text-ink-900 hover:bg-surface-subtle touch:h-10"
@@ -142,12 +143,8 @@ const WEEK_JUMPS = [1, 2, 3, 4, 6, 8, 10, 12]
         </button>
         <template v-if="i === 0">
           <span class="grow" />
-          <button type="button" class="flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-10 touch:w-10" :aria-label="t('Previous month', 'Mes anterior')" data-cy="month-column-prev" @click="emit('shift', -1)">
-            <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          </button>
-          <button type="button" class="flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-10 touch:w-10" :aria-label="t('Next month', 'Mes siguiente')" data-cy="month-column-next" @click="emit('shift', 1)">
-            <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          </button>
+          <UiIconBtn icon="chevron-left" :label="t('Previous month', 'Mes anterior')" data-cy="month-column-prev" @click="emit('shift', -1)" />
+          <UiIconBtn icon="chevron-right" :label="t('Next month', 'Mes siguiente')" data-cy="month-column-next" @click="emit('shift', 1)" />
         </template>
       </div>
       <div v-if="!folded[i]" class="mt-1" role="group" :aria-label="m.label">

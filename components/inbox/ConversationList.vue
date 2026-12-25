@@ -187,8 +187,8 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
     </button>
   </template>
   <div v-if="hasMore && !loading" class="px-4 py-3">
-    <button type="button" data-cy="inbox-load-more" class="text-[13px] text-ink-700 underline decoration-line-controlHover underline-offset-[3px] hover:text-ink-900 disabled:opacity-60" :disabled="loadingMore" @click="emit('loadMore')">
+    <UiBtn variant="link" tone="ink" data-cy="inbox-load-more" :disabled="loadingMore" @click="emit('loadMore')">
       {{ loadingMore ? t('Loading…', 'Cargando…') : loadMoreFailed ? t(`Couldn't load them. Try again`, 'No se han podido cargar. Reintentar') : t('Load older conversations', 'Cargar conversaciones anteriores') }}
-    </button>
+    </UiBtn>
   </div>
 </template>

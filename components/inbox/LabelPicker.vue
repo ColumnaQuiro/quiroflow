@@ -59,9 +59,9 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2.5h5.2l6 6-5.2 5.2-6-6z" /><circle cx="5.3" cy="5.3" r=".9" fill="currentColor" /></svg>
       <span v-if="appliedIds.length" class="tabular-nums text-[12px]">{{ appliedIds.length }}</span>
     </button>
-    <button v-else-if="!inline" type="button" class="shrink-0 text-[12.5px] text-ink-muted hover:text-ink-700" @click="open = !open">
+    <UiBtn v-else-if="!inline" variant="link" tone="muted" size="sm" class="shrink-0" @click="open = !open">
       {{ t('Labels', 'Etiquetas') }}<template v-if="appliedIds.length"> ({{ appliedIds.length }})</template>
-    </button>
+    </UiBtn>
 
     <div v-if="open || inline" :class="inline ? 'px-1 pb-1' : 'absolute right-0 top-[calc(100%+4px)] z-20 w-64 rounded-ctl border border-line bg-surface p-2 shadow-popover'" data-cy="thread-labels-list">
       <p v-if="labels.length === 0" class="px-1 py-1 text-[12.5px] text-ink-faint">{{ t('No labels yet. Add one below.', 'Aún no hay etiquetas. Añade una abajo.') }}</p>
@@ -94,9 +94,9 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
           class="h-7 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] text-ink-700 placeholder:text-ink-faint focus:border-brand focus:outline-none"
           @keydown.enter.prevent="submitNewLabel"
         />
-        <button type="button" class="shrink-0 text-[12px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-40" :disabled="!newName.trim()" @click="submitNewLabel">
+        <UiBtn variant="link" size="sm" class="shrink-0" :disabled="!newName.trim()" @click="submitNewLabel">
           {{ t('Add', 'Añadir') }}
-        </button>
+        </UiBtn>
       </div>
     </div>
   </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { BUTTON_PARAM_SOURCES, VARIABLE_SOURCES, say } from '~/utils/automationCatalog'
 import { ANSWER_PREFIX, DEFAULT_ANSWER_FALLBACK } from '~/utils/automationFields'
-import { FIELD, HINT, LABEL, LINK_BTN, NOTE, REMOVE_BTN, SECTION, WARN } from '~/utils/automationUi'
+import { FIELD, HINT, LABEL, NOTE, SECTION, WARN } from '~/utils/automationUi'
 import { serverMessage } from '~/utils/serverMessage'
 import { WHATSAPP_HEADER_MEDIA_MAX_BYTES, whatsappHeaderMediaProblem } from '~/utils/whatsappHeaderMedia'
 import { isFormButton, type EditedTemplateResult } from '~/utils/whatsappTemplateDraft'
@@ -340,11 +340,11 @@ function templateEdited(result: EditedTemplateResult) {
     <p v-if="currentInReview" :class="WARN" data-test="template-in-review">
       {{ t(`"${currentInReview.name}" is not approved at Meta right now (${reviewWord(currentInReview.status)}). Until it is, this step may not send.`, `«${currentInReview.name}» no está aprobada en Meta ahora mismo (${reviewWord(currentInReview.status)}). Hasta que lo esté, puede que este paso no se envíe.`) }}
     </p>
-    <button v-if="!b.templatesError.value" type="button" :class="LINK_BTN" class="-mt-2" data-test="template-create" @click="creating = true">+ {{ t('Create a new template', 'Crear una plantilla nueva') }}</button>
+    <UiBtn v-if="!b.templatesError.value" variant="link" size="sm" class="-mt-2 self-start touch:min-h-11" data-test="template-create" @click="creating = true">+ {{ t('Create a new template', 'Crear una plantilla nueva') }}</UiBtn>
     <p v-if="submitted" :class="NOTE" data-test="template-submitted">
       {{ t(`"${submitted}" was sent to Meta for review. It appears in the list above once approved, usually within minutes.`, `«${submitted}» se ha enviado a Meta para revisión. Aparecerá en la lista de arriba cuando la aprueben, normalmente en unos minutos.`) }}
     </p>
-    <button v-if="editable && !editBlocker" type="button" :class="LINK_BTN" class="-mt-3" data-test="template-edit" @click="editing = true">{{ t('Edit this template', 'Editar esta plantilla') }}</button>
+    <UiBtn v-if="editable && !editBlocker" variant="link" size="sm" class="-mt-3 self-start touch:min-h-11" data-test="template-edit" @click="editing = true">{{ t('Edit this template', 'Editar esta plantilla') }}</UiBtn>
     <p v-if="edited" :class="NOTE" data-test="template-edited">
       {{ t(`The change to "${edited}" was sent to Meta. It reviews it again, usually within minutes.`, `El cambio en «${edited}» se ha enviado a Meta. La vuelve a revisar, normalmente en unos minutos.`) }}
     </p>
@@ -423,7 +423,7 @@ function templateEdited(result: EditedTemplateResult) {
           data-test="answer-fallback"
           @input="setVariable(i, { fallback: ($event.target as HTMLInputElement).value })"
         />
-        <button v-if="!current" type="button" :class="REMOVE_BTN" :aria-label="t('Remove variable', 'Quitar variable')" @click="removeVariable(i)"><UiCloseIcon /></button>
+        <UiIconBtn v-if="!current" icon="close" size="md" tone="danger" :label="t('Remove variable', 'Quitar variable')" @click="removeVariable(i)" />
       </div>
       <!-- An empty slot is not left empty: the sender fills it with the first
       name so Meta does not refuse the message (runAutomationActions.ts). Say
@@ -431,7 +431,7 @@ function templateEdited(result: EditedTemplateResult) {
       <p v-for="n in unassignedSlots" :key="`unassigned-${n}`" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] leading-snug text-warning-text" :data-test="`variable-${n}-unassigned`">
         {{ unassignedWarning(n) }}
       </p>
-      <button v-if="!current" type="button" :class="LINK_BTN" @click="addVariable">+ {{ t('Add variable', 'Añadir variable') }}</button>
+      <UiBtn v-if="!current" variant="link" size="sm" @click="addVariable" class="self-start touch:min-h-11">+ {{ t('Add variable', 'Añadir variable') }}</UiBtn>
       <p v-if="b.isLead.value" :class="HINT" data-test="variables-lead-hint">
         {{
           b.leadQuestions.value.length
@@ -492,7 +492,7 @@ function templateEdited(result: EditedTemplateResult) {
           <span class="text-[12px] font-normal text-ink-700">{{ t('Voice note (optional), sent after the message', 'Nota de voz (opcional), se envía después del mensaje') }}</span>
           <div v-if="session.audio" class="flex items-center gap-2 text-[12px] text-ink-700">
             <span data-test="whatsapp-session-audio-name">{{ session.audio.filename || t('Audio', 'Audio') }}</span>
-            <button type="button" :class="REMOVE_BTN" :aria-label="t('Remove voice note', 'Quitar nota de voz')" data-test="whatsapp-session-audio-remove" @click="patchSession({ audio: undefined })"><UiCloseIcon /></button>
+            <UiIconBtn icon="close" size="md" tone="danger" :label="t('Remove voice note', 'Quitar nota de voz')" data-test="whatsapp-session-audio-remove" @click="patchSession({ audio: undefined })" />
           </div>
           <input type="file" accept="audio/*" class="block w-full text-[12px] text-ink-muted file:mr-2 file:rounded-ctl file:border-0 file:bg-chip-bg file:px-2.5 file:py-1.5 file:text-[12px] file:text-ink-700" :disabled="audioUploading" data-test="whatsapp-session-audio-input" @change="uploadAudio" />
           <span v-if="audioUploading" :class="HINT">{{ t('Uploading…', 'Subiendo…') }}</span>

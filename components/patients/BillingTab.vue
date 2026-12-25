@@ -2340,7 +2340,7 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
                   ? t(`1 visit has no session or payment: ${formatShortDate(unpaidVisits[0].starts_at)}.`, `1 visita no tiene sesión ni pago: ${formatShortDate(unpaidVisits[0].starts_at)}.`)
                   : t(`${unpaidVisits.length} visits have no session or payment.`, `${unpaidVisits.length} visitas no tienen sesión ni pago.`)
               }}
-              <button v-if="canManagePackages" type="button" class="ml-1 font-normal underline" @click="openLogSession(p)">{{ t('Log it', 'Registrarla') }}</button>
+              <UiBtn v-if="canManagePackages" variant="link" tone="inherit" class="ml-1" @click="openLogSession(p)">{{ t('Log it', 'Registrarla') }}</UiBtn>
             </p>
 
             <PatientsBonoSharesPanel v-if="openSharesPackageId === p.id" :package-id="p.id" :patient-id="patientId" @count="shareCounts[p.id] = $event" />
@@ -2694,36 +2694,28 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
               >
                 {{ t('PDF', 'PDF') }}
               </a>
-              <button
+              <UiBtn
                 v-if="canAnnulFactura(f, facturas) && can('financials_edit_all') && can('payments_allocate')"
-                type="button"
+                variant="link" tone="danger" size="sm"
                 data-cy="factura-annul"
-                class="text-[12px] font-normal text-danger-text hover:opacity-80"
                 @click="annullingFactura = f"
               >
                 {{ t('Annul', 'Anular') }}
-              </button>
+              </UiBtn>
               <span v-if="facturaSendResult[f.id]" class="text-[12px] text-ink-faint">{{ facturaSendResult[f.id] }}</span>
-              <button
-                v-else
-                type="button"
-                class="text-[12px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-50"
-                :disabled="sendingFacturaId === f.id"
-                @click="sendFactura(f.id)"
-              >
+              <UiBtn v-else variant="link" size="sm" :disabled="sendingFacturaId === f.id" @click="sendFactura(f.id)">
                 {{ sendingFacturaId === f.id ? t('Sending…', 'Enviando…') : t('Send', 'Enviar') }}
-              </button>
+              </UiBtn>
               <span v-if="whatsapp.results.value[f.id]" class="max-w-[220px] text-[12px]" :class="whatsapp.results.value[f.id]!.ok ? 'text-ink-faint' : 'text-danger-text'" data-cy="factura-whatsapp-result">{{ whatsapp.results.value[f.id]!.message }}</span>
               <span v-else :title="whatsapp.reason.value || undefined">
-                <button
-                  type="button"
+                <UiBtn
+                  variant="link" size="sm"
                   data-cy="factura-send-whatsapp"
-                  class="text-[12px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-50"
                   :disabled="!whatsapp.canSend.value || whatsapp.sendingId.value === f.id"
                   @click="whatsapp.send('factura', f.id)"
                 >
                   {{ whatsapp.sendingId.value === f.id ? t('Sending…', 'Enviando…') : t('WhatsApp', 'WhatsApp') }}
-                </button>
+                </UiBtn>
               </span>
             </div>
           </li>

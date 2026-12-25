@@ -173,7 +173,7 @@ const dropdown = (on: boolean) => ['h-8 cursor-pointer rounded-ctl border-0 px-2
               <tr v-else-if="loadError">
                 <td colspan="7" class="px-4 py-6 text-center text-danger-text">
                   {{ t("Couldn't load the messages.", 'No se han podido cargar los mensajes.') }}
-                  <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+                  <UiBtn variant="link" tone="inherit" class="ml-1" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
                 </td>
               </tr>
               <tr v-else-if="!rows.length">

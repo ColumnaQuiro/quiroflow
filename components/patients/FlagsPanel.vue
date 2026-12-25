@@ -128,9 +128,9 @@ const fieldId = useId()
   <div v-else class="rounded-card border border-danger-border bg-danger-bg3 p-4 shadow-card">
     <div class="flex items-center justify-between gap-2">
       <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Flags', 'Alertas') }}</p>
-      <button type="button" class="-mr-1.5 inline-flex h-8 items-center rounded-ctlSm px-1.5 text-[12.5px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:h-11" data-cy="flags-done" @click="toggleEditing">
+      <UiBtn variant="link" size="sm" class="-mr-1.5 h-8 px-1.5 touch:h-11" data-cy="flags-done" @click="toggleEditing">
         {{ editing ? t('Done', 'Listo') : t('Edit', 'Editar') }}
-      </button>
+      </UiBtn>
     </div>
 
     <template v-if="!editing">

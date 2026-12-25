@@ -554,8 +554,8 @@ function hideBanner() {
             <span>
               {{ t(`${delayChanged.length} older automation${delayChanged.length === 1 ? ' had "Wait" steps that were' : 's had "Wait" steps that were'} not honoured:`, `${delayChanged.length} ${delayChanged.length === 1 ? 'automatización antigua tenía' : 'automatizaciones antiguas tenían'} pasos de «Esperar» que no se cumplían:`) }}
               {{ t('everything was sent at once. From now on they really wait.', 'todo se enviaba a la vez. Desde ahora esperan de verdad.') }}
-              · <button type="button" class="underline decoration-line-control underline-offset-[3px]" @click="bannerOpen = !bannerOpen">{{ bannerOpen ? t('Hide', 'Ocultar') : t('See which', 'Ver cuáles') }}</button>
-              · <button type="button" class="underline decoration-line-control underline-offset-[3px]" @click="hideBanner">{{ t('Dismiss', 'Entendido') }}</button>
+              · <UiBtn variant="link" tone="inherit" @click="bannerOpen = !bannerOpen">{{ bannerOpen ? t('Hide', 'Ocultar') : t('See which', 'Ver cuáles') }}</UiBtn>
+              · <UiBtn variant="link" tone="inherit" @click="hideBanner">{{ t('Dismiss', 'Entendido') }}</UiBtn>
             </span>
           </p>
           <ul v-if="bannerOpen" class="flex flex-col gap-1 pl-6">
@@ -589,7 +589,7 @@ function hideBanner() {
               <UiBtn size="sm" :disabled="!!fromTemplate.creating.value" :data-test="`empty-use-${tpl.key}`" @click="useSuggested(tpl)">{{ fromTemplate.creating.value === tpl.key ? t('Creating…', 'Creando…') : t('Use', 'Usar') }}</UiBtn>
             </li>
           </ul>
-          <button type="button" class="mt-4 text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px]" data-test="empty-templates" @click="templatesOpen = true">{{ t('See all the templates', 'Ver todas las plantillas') }}</button>
+          <UiBtn variant="link" tone="ink" size="lg" class="mt-4" data-test="empty-templates" @click="templatesOpen = true">{{ t('See all the templates', 'Ver todas las plantillas') }}</UiBtn>
         </section>
         <section v-else-if="view === 'sends' && viewCounts.sends === 0" class="mx-auto mt-20 w-full max-w-[640px]" data-test="empty-sends">
           <h2 class="text-[20px] font-semibold text-ink-900">{{ t('No campaigns yet', 'Aún no has enviado ninguna campaña') }}</h2>
@@ -605,12 +605,12 @@ function hideBanner() {
           <div v-if="selected.size" role="toolbar" :aria-label="t('Actions for the selected ones', 'Acciones para las seleccionadas')" class="mt-5 flex h-9 items-center gap-4 text-[14px] touch:h-11" data-test="bulk-bar">
             <span class="font-medium text-ink-900" data-test="bulk-count">{{ selected.size === 1 ? t('1 selected', '1 seleccionada') : t(`${selected.size} selected`, `${selected.size} seleccionadas`) }}</span>
             <span aria-hidden="true" class="h-4 w-px bg-line" />
-            <button type="button" class="text-ink-900 outline-none hover:underline focus-visible:shadow-focus disabled:opacity-50" :disabled="bulkBusy" data-test="bulk-activate" @click="bulkEnable(true)">{{ t('Switch on', 'Activar') }}</button>
+            <UiBtn variant="link" tone="ink" inline :disabled="bulkBusy" data-test="bulk-activate" @click="bulkEnable(true)">{{ t('Switch on', 'Activar') }}</UiBtn>
             <span aria-hidden="true" class="h-4 w-px bg-line" />
-            <button type="button" class="text-ink-900 outline-none hover:underline focus-visible:shadow-focus disabled:opacity-50" :disabled="bulkBusy" data-test="bulk-pause" @click="bulkEnable(false)">{{ t('Pause', 'Pausar') }}</button>
+            <UiBtn variant="link" tone="ink" inline :disabled="bulkBusy" data-test="bulk-pause" @click="bulkEnable(false)">{{ t('Pause', 'Pausar') }}</UiBtn>
             <span aria-hidden="true" class="h-4 w-px bg-line" />
-            <button type="button" class="text-danger-text outline-none hover:underline focus-visible:shadow-focus disabled:opacity-50" :disabled="bulkBusy" data-test="bulk-delete" @click="bulkDelete">{{ t('Delete…', 'Eliminar…') }}</button>
-            <button type="button" class="ml-auto text-ink-muted outline-none hover:text-ink-900 focus-visible:shadow-focus" data-test="bulk-clear" @click="selected = new Set()">{{ t('Cancel', 'Cancelar') }}</button>
+            <UiBtn variant="link" tone="danger" inline :disabled="bulkBusy" data-test="bulk-delete" @click="bulkDelete">{{ t('Delete…', 'Eliminar…') }}</UiBtn>
+            <UiBtn variant="link" tone="muted" inline class="ml-auto" data-test="bulk-clear" @click="selected = new Set()">{{ t('Cancel', 'Cancelar') }}</UiBtn>
           </div>
           <div v-else class="mt-5 flex flex-wrap items-center gap-2">
             <label class="relative block w-full sm:w-[300px]">

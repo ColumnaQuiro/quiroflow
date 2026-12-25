@@ -968,14 +968,9 @@ async function addPaymentMethod() {
                  cannot reach "Cancel subscription" because of that has no way
                  out of a plan they are paying for. -->
             <div v-if="subscription.stripe_subscription_id && state !== 'canceled'" class="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-              <button
-                type="button"
-                class="text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
-                data-cy="subscription-cancel"
-                @click="openStripeCancel"
-              >
+              <UiBtn variant="link" tone="ink" size="lg" data-cy="subscription-cancel" @click="openStripeCancel">
                 {{ t('Cancel subscription', 'Cancelar la suscripción') }}
-              </button>
+              </UiBtn>
               <span class="text-[14px] text-ink-muted">
                 <template v-if="billingInfo?.nextPaymentDate">{{ t(`If you cancel, you keep access until ${formatLongDate(billingInfo.nextPaymentDate)}.`, `Si la cancelas, sigues teniendo acceso hasta el ${formatLongDate(billingInfo.nextPaymentDate)}.`) }}</template>
                 <template v-else>{{ t('If you cancel, you keep access until the end of the period you have paid for.', 'Si la cancelas, sigues teniendo acceso hasta el final del periodo pagado.') }}</template>

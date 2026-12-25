@@ -43,6 +43,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t(
       type="button"
       role="switch"
       :aria-checked="!paused"
+      :aria-label="t('Payment reminders', 'Recordatorios de pago')"
       :disabled="!canEdit || saving"
       class="relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50"
       :class="paused ? 'bg-line-control' : 'bg-brand'"

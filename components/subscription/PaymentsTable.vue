@@ -58,28 +58,20 @@ function statusLabel(p: PaymentEntry) {
           <span class="min-w-0 flex-1 truncate">{{ p.product }}</span>
           <span class="hidden w-[90px] shrink-0 text-[14px] sm:block" :class="p.status === 'failed' ? 'text-danger-text' : 'text-ink-muted'">{{ statusLabel(p) }}</span>
           <span class="w-[100px] shrink-0 text-right tabular-nums">{{ formatBilling(p.transactionAmountCents) }}</span>
-          <a
+          <UiIconBtn
             v-if="p.pdfUrl || p.invoiceUrl"
-            :href="(p.pdfUrl ?? p.invoiceUrl)!"
+            icon="download"
+            size="md"
+            :to="(p.pdfUrl ?? p.invoiceUrl)!"
+            :label="t(`Download the invoice for ${p.product}`, `Descargar la factura de ${p.product}`)"
             target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-ink-muted hover:bg-surface-subtle hover:text-ink-900"
-            :aria-label="t(`Download the invoice for ${p.product}`, `Descargar la factura de ${p.product}`)"
-            :title="t(`Download the invoice for ${p.product}`, `Descargar la factura de ${p.product}`)"
-          >
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7l3.2 3.2L11.2 7M3 13.5h10" /></svg>
-          </a>
+          />
           <span v-else class="w-8 shrink-0" aria-hidden="true" />
         </div>
       </div>
-      <button
-        v-if="payments.length > shown"
-        type="button"
-        class="mt-3 text-[14px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
-        @click="shown += PAGE"
-      >
+      <UiBtn v-if="payments.length > shown" variant="link" tone="ink" size="lg" class="mt-3" @click="shown += PAGE">
         {{ t(`Show more (${payments.length - shown})`, `Ver más (${payments.length - shown})`) }}
-      </button>
+      </UiBtn>
     </template>
   </section>
 </template>

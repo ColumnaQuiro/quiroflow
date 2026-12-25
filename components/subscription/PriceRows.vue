@@ -59,16 +59,7 @@ const t = useT()
         <span class="min-w-[180px] sm:w-[240px] sm:flex-none">{{ row.label }}</span>
         <span class="min-w-0 flex-1 text-[14px] leading-[1.45] text-ink-muted">{{ row.detail }}</span>
         <span class="w-[110px] text-right tabular-nums">{{ formatBilling(row.amountCents) }}</span>
-        <button
-          v-if="row.editLabel && canChange"
-          type="button"
-          class="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-ink-muted hover:bg-surface-subtle hover:text-ink-900"
-          :aria-label="row.editLabel"
-          :title="row.editLabel"
-          @click="emit('edit', row.key)"
-        >
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.8l2.7 2.7L6 12.7l-3.3.6.6-3.3z" /></svg>
-        </button>
+        <UiIconBtn v-if="row.editLabel && canChange" icon="pencil" size="md" :label="row.editLabel" @click="emit('edit', row.key)" />
         <span v-else-if="rows.some((r) => r.editLabel) && canChange" class="w-8" aria-hidden="true" />
       </div>
       <div class="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-row py-2.5 text-ink-900" data-cy="subscription-line-total">

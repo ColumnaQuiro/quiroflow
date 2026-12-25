@@ -68,16 +68,9 @@ defineExpose({ openPanel })
 
 <template>
   <div v-if="hidden && beside" class="flex w-11 shrink-0 flex-col items-center border-l border-line bg-surface-subtle2 pt-4" data-cy="myday-history" data-hidden="true">
-    <button
-      type="button"
-      class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle"
-      :title="t('Show the history', 'Mostrar el historial')"
-      :aria-label="t('Show the history', 'Mostrar el historial')"
-      data-cy="myday-history-show"
-      @click="setHidden(false)"
-    >
+    <UiIconBtn size="md" :label="t('Show the history', 'Mostrar el historial')" data-cy="myday-history-show" @click="setHidden(false)">
       <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M10 2.5v11M7.5 6.5L6 8l1.5 1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-    </button>
+    </UiIconBtn>
   </div>
   <aside
     v-else
@@ -88,27 +81,19 @@ defineExpose({ openPanel })
   >
     <div class="flex items-center gap-1 px-[22px] pb-2.5 pt-[18px]">
       <h3 class="text-[15px] font-semibold text-ink-900">{{ t('History', 'Historial') }}</h3>
-      <button
-        type="button"
-        class="ml-auto flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-11 touch:w-11"
-        :title="t('Expand the history', 'Ampliar el historial')"
-        :aria-label="t('Expand the history', 'Ampliar el historial')"
-        data-cy="myday-history-expand"
-        @click="openPanel()"
-      >
+      <UiIconBtn size="md" class="ml-auto" :label="t('Expand the history', 'Ampliar el historial')" data-cy="myday-history-expand" @click="openPanel()">
         <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </button>
-      <button
+      </UiIconBtn>
+      <UiIconBtn
         v-if="!stacked"
-        type="button"
-        class="hidden h-8 w-8 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle lg:flex"
-        :title="t('Hide the history', 'Ocultar el historial')"
-        :aria-label="t('Hide the history', 'Ocultar el historial')"
+        size="md"
+        class="hidden lg:flex"
+        :label="t('Hide the history', 'Ocultar el historial')"
         data-cy="myday-history-hide"
         @click="setHidden(true)"
       >
         <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M10 2.5v11M6 6.5L7.5 8 6 9.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </button>
+      </UiIconBtn>
     </div>
     <div class="flex gap-px overflow-x-auto border-b border-line px-3.5 pb-2.5 [scrollbar-width:none]" role="group" :aria-label="t('Show', 'Mostrar')">
       <button
@@ -133,16 +118,7 @@ defineExpose({ openPanel })
               <span class="shrink-0 font-medium tabular-nums text-ink-900">{{ day(it.at) }}</span>
               <span class="min-w-0 truncate text-ink-700">{{ it.title }}</span>
               <span class="min-w-0 truncate text-[12px] text-ink-muted2">{{ it.meta }}</span>
-              <button
-                type="button"
-                class="ml-auto flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle hover:text-ink-900"
-                :title="ACTION[it.kind]()"
-                :aria-label="ACTION[it.kind]()"
-                data-cy="myday-history-open"
-                @click="openPanel(it.kind)"
-              >
-                <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </button>
+              <UiIconBtn icon="chevron-right" class="ml-auto self-center" :label="ACTION[it.kind]()" data-cy="myday-history-open" @click="openPanel(it.kind)" />
             </div>
             <p v-for="(l, i) in it.lines.slice(0, 2)" :key="i" class="flex gap-2.5 text-[13px] leading-[1.5]">
               <span class="w-[66px] shrink-0 truncate text-[12.5px] text-ink-muted2">{{ l.k }}</span>

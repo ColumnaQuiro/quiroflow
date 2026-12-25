@@ -187,9 +187,9 @@ const fieldId = useId()
       <UiBtn size="sm" variant="secondary" :disabled="!packageId || selling || specialPriceInvalid" @click="sell">{{ selling ? t('Selling…', 'Vendiendo…') : t('Sell', 'Vender') }}</UiBtn>
     </form>
     <p v-if="error" class="mt-1.5 text-[12px] text-danger-text" data-cy="sell-package-error">{{ error }}</p>
-    <button v-if="template && installments === 1" type="button" class="mt-1.5 text-[11px] font-normal text-brand hover:underline" data-cy="sell-package-discount-toggle" @click="toggleDiscount">
+    <UiBtn v-if="template && installments === 1" variant="link" size="sm" class="mt-1.5" data-cy="sell-package-discount-toggle" @click="toggleDiscount">
       {{ discounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
-    </button>
+    </UiBtn>
     <p v-if="template && specialPriceCents !== null" class="mt-1.5 text-[11.5px] font-normal" :class="specialPriceInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="sell-package-discount-note">
       {{
         specialPriceInvalid

@@ -160,9 +160,7 @@ function printSummary() {
           <UiPill v-else tone="warning" data-cy="list-cash-past-unclosed">{{ t('Not closed', 'Sin cerrar') }}</UiPill>
         </template>
         <UiPill v-else-if="shift" tone="success">{{ t('Open', 'Abierto') }}</UiPill>
-        <button v-if="closable" type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle touch:h-11 touch:w-11" data-cy="list-cash-panel-close" @click="emit('close')">
-          <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
-        </button>
+        <UiIconBtn v-if="closable" icon="close" size="md" class="-mr-2" :label="t('Close', 'Cerrar')" data-cy="list-cash-panel-close" @click="emit('close')" />
       </div>
       <p v-if="pastDay && !loading && !pastClosed" class="mt-0.5 text-[12px] text-ink-muted">
         {{ shift ? t('Nobody closed it that day. Close it now with its count.', 'Nadie lo cerró ese día. Ciérralo ahora con su recuento.') : t('Nobody opened the cash that day. Close it now with its count.', 'Nadie abrió la caja ese día. Ciérralo ahora con su recuento.') }}
@@ -202,9 +200,9 @@ function printSummary() {
           <span class="grow text-[13px] font-normal text-warning-text">
             {{ unprocessed.length === 1 ? t('1 visit still to process', 'Falta 1 visita por procesar') : t(`${unprocessed.length} visits still to process`, `Faltan ${unprocessed.length} visitas por procesar`) }}
           </span>
-          <button v-if="listLink" type="button" class="text-[12px] font-normal text-warning-text hover:underline touch:min-h-11" data-cy="list-cash-show-unprocessed" @click="emit('showUnprocessed')">
+          <UiBtn v-if="listLink" variant="link" tone="warning" size="sm" class="touch:min-h-11" data-cy="list-cash-show-unprocessed" @click="emit('showUnprocessed')">
             {{ t('See in the list', 'Ver en la lista') }}
-          </button>
+          </UiBtn>
         </div>
         <div class="flex flex-wrap gap-1.5">
           <button
@@ -298,9 +296,9 @@ function printSummary() {
           class="resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[12.5px] text-ink-900"
           data-cy="list-cash-note"
         />
-        <button v-if="!pastDay" type="button" class="self-start text-[12px] font-normal text-brand-text hover:underline touch:min-h-11" data-cy="list-cash-more" @click="emit('more')">
+        <UiBtn v-if="!pastDay" variant="link" size="sm" class="self-start touch:min-h-11" data-cy="list-cash-more" @click="emit('more')">
           {{ t('Cash in and out…', 'Entradas y salidas…') }}
-        </button>
+        </UiBtn>
       </div>
 
       <p v-if="error" class="px-[22px] pt-2 text-[12px] text-danger-text">{{ error }}</p>

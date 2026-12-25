@@ -250,22 +250,19 @@ const showClinic = computed(() => store.clinics.length > 1 && !!props.clinicName
 const familyPreload = computed(() => (overview.value ? { links: overview.value.family_links ?? [], managers: overview.value.family_managers ?? [] } : overviewFailed.value ? undefined : null))
 
 const H3 = 'text-[14px] font-medium text-ink-900'
-const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-muted2 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-10 touch:w-10'
 </script>
 
 <template>
   <aside class="flex flex-col text-ink-700" data-cy="patient-record-column" :aria-label="t('Patient', 'Paciente')">
     <!-- Who -->
     <div class="flex items-start gap-3 pb-4">
-      <NuxtLink
+      <UiIconBtn
+        icon="chevron-left"
         :to="backTo ?? '/patients'"
-        :aria-label="backTo?.startsWith('/calendar') ? t('Back to the calendar', 'Volver a la agenda') : t('Back to patients', 'Volver a pacientes')"
-        :title="backTo?.startsWith('/calendar') ? t('Back to the calendar', 'Volver a la agenda') : t('Back to patients', 'Volver a pacientes')"
+        class="-ml-2 mt-2.5 hidden lg:flex"
+        :label="backTo?.startsWith('/calendar') ? t('Back to the calendar', 'Volver a la agenda') : t('Back to patients', 'Volver a pacientes')"
         data-cy="patient-back"
-        class="-ml-2 mt-2.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-ctlSm text-ink-muted2 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus lg:flex"
-      >
-        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5"><path d="M10 3.5L5 8l5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </NuxtLink>
+      />
       <PatientsPhotoUpload class="shrink-0" :patient-id="patient.id" :photo-storage-path="patient.photo_storage_path" :initials="initials" @uploaded="emit('photoUpdated')" />
       <div class="min-w-0 flex-1">
         <h1 class="text-[18px] font-semibold leading-tight tracking-tightTitle text-ink-900 [overflow-wrap:anywhere]"><span class="pii">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }}</span> <PatientsSampleMark :patient-id="patient.id" class="relative -top-px ml-1 align-middle" /></h1>
@@ -298,9 +295,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
     <section class="border-t border-line-divider py-[18px]" data-cy="record-notices" aria-labelledby="rc-notices">
       <div class="flex items-center">
         <h2 id="rc-notices" :class="H3" class="flex-1">{{ t('Notices', 'Avisos') }}</h2>
-        <button v-if="canEdit" type="button" :class="ICON_BTN" :title="t('Add a notice', 'Añadir aviso')" :aria-label="t('Add a notice', 'Añadir aviso')" data-cy="record-notice-add" @click="flagsOpen = true">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="h-4 w-4"><path d="M8 3v10M3 8h10" /></svg>
-        </button>
+        <UiIconBtn v-if="canEdit" icon="plus" class="-my-1" :label="t('Add a notice', 'Añadir aviso')" data-cy="record-notice-add" @click="flagsOpen = true" />
       </div>
       <div v-if="loading && !notices.length" class="mt-3 space-y-2"><UiSkeleton class="h-3.5 w-full rounded-ctlSm" /><UiSkeleton class="h-3.5 w-2/3 rounded-ctlSm" /></div>
       <ul v-else class="mt-3 flex flex-col gap-2 text-[13.5px] leading-[1.45]">
@@ -310,7 +305,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
             <NuxtLink v-if="n.to" :to="n.to" class="outline-none hover:underline focus-visible:shadow-focus" :class="n.tone === 'danger' && !n.label ? 'text-danger-text' : 'text-ink-900'">{{ n.text }}</NuxtLink>
             <span v-else :class="n.tone === 'danger' && !n.label ? 'text-danger-text' : 'text-ink-900'">{{ n.text }}</span>
           </p>
-          <button v-if="n.action" type="button" class="shrink-0 text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-ink-700 focus-visible:shadow-focus" @click="n.action.go()">{{ n.action.label }}</button>
+          <UiBtn v-if="n.action" variant="link" tone="ink" class="shrink-0" @click="n.action.go()">{{ n.action.label }}</UiBtn>
         </li>
         <li v-if="patient.is_minor && tutor" class="text-ink-900">
           {{ t('Messages go to', 'Los mensajes van a') }}
@@ -320,7 +315,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
         <template v-if="failed">
           <li class="text-ink-muted2" data-cy="overview-next-failed">
             {{ t("Couldn't load their appointments.", 'No se han podido cargar sus citas.') }}
-            <button type="button" class="underline decoration-line-control underline-offset-[3px] disabled:opacity-50" :disabled="retrying" @click="retry">{{ t('Try again', 'Reintentar') }}</button>
+            <UiBtn variant="link" tone="inherit" :disabled="retrying" @click="retry">{{ t('Try again', 'Reintentar') }}</UiBtn>
           </li>
           <li class="text-ink-muted2" data-cy="overview-attention-failed">{{ t("Couldn't check for unpaid charges or forms not returned.", 'No se ha podido comprobar si hay cargos sin pagar o formularios sin devolver.') }}</li>
         </template>
@@ -331,9 +326,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
     <section class="border-t border-line-divider py-[18px]" data-cy="record-types-tags" aria-labelledby="rc-types">
       <div class="flex items-center">
         <h2 id="rc-types" :class="H3" class="flex-1">{{ t('Type and tags', 'Tipo y etiquetas') }}</h2>
-        <button v-if="canEdit" type="button" :class="ICON_BTN" :title="t('Add a tag', 'Añadir etiqueta')" :aria-label="t('Add a tag', 'Añadir etiqueta')" data-cy="record-tag-add" @click="flagsOpen = true">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="h-4 w-4"><path d="M8 3v10M3 8h10" /></svg>
-        </button>
+        <UiIconBtn v-if="canEdit" icon="plus" class="-my-1" :label="t('Add a tag', 'Añadir etiqueta')" data-cy="record-tag-add" @click="flagsOpen = true" />
       </div>
       <dl class="mt-3 grid grid-cols-[74px_1fr] gap-x-3 gap-y-2 text-[13.5px]">
         <dt class="text-ink-muted2">{{ t('Type', 'Tipo') }}</dt>
@@ -350,14 +343,12 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
     <section class="border-t border-line-divider py-[18px]" data-cy="record-plan" aria-labelledby="rc-plan">
       <div class="flex items-center">
         <h2 id="rc-plan" :class="H3" class="flex-1">{{ clinicType.planWord.value }}</h2>
-        <NuxtLink :to="`/patients/${patient.id}?tab=clinical`" :class="ICON_BTN" :title="t('Open the care plan', 'Abrir el plan de cuidados')" :aria-label="t('Open the care plan', 'Abrir el plan de cuidados')">
-          <UiChevron dir="right" />
-        </NuxtLink>
+        <UiIconBtn icon="chevron-right" :to="`/patients/${patient.id}?tab=clinical`" class="-my-1" :label="t('Open the care plan', 'Abrir el plan de cuidados')" />
       </div>
       <UiSkeleton v-if="loading" class="mt-3 h-3.5 w-40 rounded-ctlSm" />
       <p v-else-if="failed" class="mt-3 text-[13.5px] text-ink-muted2" data-cy="overview-plan-failed">
         {{ t("Couldn't load their care plan.", 'No se ha podido cargar su plan de cuidados.') }}
-        <button type="button" class="underline decoration-line-control underline-offset-[3px] disabled:opacity-50" :disabled="retrying" @click="retry">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="inherit" :disabled="retrying" @click="retry">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
       <template v-else-if="plan">
         <p class="mt-3 text-[13.5px]" :data-cy="plan.total_visits === null ? 'overview-plan-open-ended' : undefined"><span class="text-ink-900">{{ plan.name }}</span><span class="text-ink-muted2"> · {{ planLine }}</span></p>
@@ -383,10 +374,7 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
     <section class="border-t border-line-divider py-[18px]" data-cy="record-contact" aria-labelledby="rc-contact">
       <div class="flex items-center">
         <h2 id="rc-contact" :class="H3" class="flex-1">{{ t('Contact', 'Contacto') }}</h2>
-        <button type="button" :class="ICON_BTN" :title="canEdit ? t('Edit all details', 'Editar todos los datos') : t('View all details', 'Ver todos los datos')" data-cy="record-details" @click="detailsOpen = true">
-          <span class="sr-only">{{ canEdit ? t('Edit all details', 'Editar todos los datos') : t('View all details', 'Ver todos los datos') }}</span>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M10.5 2.5l3 3-8 8H2.5v-3z" /></svg>
-        </button>
+        <UiIconBtn icon="pencil" class="-my-1" :label="canEdit ? t('Edit all details', 'Editar todos los datos') : t('View all details', 'Ver todos los datos')" data-cy="record-details" @click="detailsOpen = true" />
       </div>
       <ul class="mt-3 flex flex-col gap-2 text-[13.5px]">
         <li v-if="phone" class="flex items-center gap-2.5">
@@ -395,17 +383,13 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
           <span v-if="primaryNumber" aria-hidden="true">{{ countryByCode(primaryNumber.country_code).flag }}</span>
           <a v-if="telHref && canMessage" :href="telHref" class="tabular-nums text-ink-900 hover:underline"><span class="pii">{{ phone }}</span></a>
           <span v-else class="tabular-nums text-ink-900 pii">{{ phone }}</span>
-          <button type="button" :aria-label="t('Copy phone number', 'Copiar teléfono')" :title="t('Copy phone number', 'Copiar teléfono')" class="flex h-5 w-5 items-center justify-center rounded text-ink-faint outline-none hover:text-ink-700 focus-visible:shadow-focus" @click="copy(phone, 'phone')">
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="M10.5 5.5v-1a1.6 1.6 0 0 0-1.6-1.6H4a1.6 1.6 0 0 0-1.6 1.6v4.9c0 .9.7 1.6 1.6 1.6h1" stroke="currentColor" stroke-width="1.3" /></svg>
-          </button>
+          <UiIconBtn icon="copy" :label="t('Copy phone number', 'Copiar teléfono')" @click="copy(phone, 'phone')" />
           <span v-if="copied === 'phone'" class="text-[12px] text-ink-muted2">{{ t('Copied', 'Copiado') }}</span>
         </li>
         <li v-if="patient.email" class="flex min-w-0 items-center gap-2.5">
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><rect x="2" y="3.8" width="12" height="8.4" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="m2.4 4.6 5.6 3.8 5.6-3.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
           <span class="truncate text-ink-900 pii" :title="patient.email">{{ patient.email }}</span>
-          <button type="button" :aria-label="t('Copy email address', 'Copiar correo')" :title="t('Copy email address', 'Copiar correo')" class="flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-faint outline-none hover:text-ink-700 focus-visible:shadow-focus" @click="copy(patient.email!, 'email')">
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="M10.5 5.5v-1a1.6 1.6 0 0 0-1.6-1.6H4a1.6 1.6 0 0 0-1.6 1.6v4.9c0 .9.7 1.6 1.6 1.6h1" stroke="currentColor" stroke-width="1.3" /></svg>
-          </button>
+          <UiIconBtn icon="copy" :label="t('Copy email address', 'Copiar correo')" @click="copy(patient.email!, 'email')" />
           <span v-if="copied === 'email'" class="shrink-0 text-[12px] text-ink-muted2">{{ t('Copied', 'Copiado') }}</span>
         </li>
         <li v-if="practitionerName" class="flex items-center gap-2.5">

@@ -19,7 +19,7 @@ function typeId(value: string) {
 
 function openDetails(patientId: string) {
   cy.visit(`/patients/${patientId}`)
-  cy.contains('button', 'Edit all details').click()
+  cy.get('button[aria-label="Edit all details"]').click()
   cy.get('[data-cy="patient-national-id"]').should('be.visible')
 }
 

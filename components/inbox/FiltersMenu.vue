@@ -222,9 +222,9 @@ onUnmounted(() => {
         <button type="button" data-cy="inbox-select" class="flex min-h-9 touch:min-h-11 flex-1 items-center rounded-ctlSm px-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="startSelecting">
           {{ t('Select several', 'Seleccionar varias') }}
         </button>
-        <button v-if="activeFilterNames.length" type="button" data-cy="inbox-filters-clear" class="min-h-9 touch:min-h-11 shrink-0 px-1.5 text-[13px] text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" @click="clearFilters">
+        <UiBtn v-if="activeFilterNames.length" variant="link" tone="ink" data-cy="inbox-filters-clear" class="min-h-9 touch:min-h-11 shrink-0 px-1.5" @click="clearFilters">
           {{ t('Clear filters', 'Quitar filtros') }}
-        </button>
+        </UiBtn>
       </div>
     </div>
   </div>

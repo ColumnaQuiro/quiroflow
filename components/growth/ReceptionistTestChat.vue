@@ -75,14 +75,14 @@ watch(() => turns.value.length + (thinking.value ? 1 : 0), () => {
         :data-test="`test-chat-scenario-${s.key}`"
         @click="pick(s.key)"
       >{{ s.label }}</button>
-      <button
+      <UiBtn
         v-if="turns.length"
-        type="button"
-        class="ml-auto text-[11px] font-normal text-ink-muted hover:text-danger-text"
+        variant="link" tone="muted" size="sm"
+        class="ml-auto"
         :disabled="thinking"
         data-test="test-chat-reset"
         @click="reset"
-      >{{ t('Start over', 'Empezar de nuevo') }}</button>
+      >{{ t('Start over', 'Empezar de nuevo') }}</UiBtn>
     </div>
 
     <div ref="scroller" class="flex-1 space-y-2 overflow-y-auto border-b border-line py-4">

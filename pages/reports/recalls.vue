@@ -154,7 +154,7 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
 
       <p v-if="failed" class="mt-4 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13.5px] text-danger-text" data-cy="recalls-failed">
         {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-2 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="inherit" class="ml-2" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
 
       <div v-if="ruleOptions.length" class="mt-3 flex flex-wrap gap-1.5" role="group" :aria-label="t('Rules', 'Reglas')" data-pdf-skip>

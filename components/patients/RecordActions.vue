@@ -30,12 +30,12 @@ const phone = computed(() => props.hasPhone)
 
 const menuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
-const menuButton = ref<HTMLButtonElement | null>(null)
+const menuButton = ref<{ $el: HTMLElement } | null>(null)
 
 function closeMenu(restoreFocus = true) {
   if (!menuOpen.value) return
   menuOpen.value = false
-  if (restoreFocus) menuButton.value?.focus()
+  if (restoreFocus) menuButton.value?.$el.focus()
 }
 function onPointerDown(event: PointerEvent) {
   if (menuOpen.value && !menuRoot.value?.contains(event.target as Node)) closeMenu(false)
@@ -55,61 +55,54 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="menuRoot" class="relative flex shrink-0 items-center gap-1">
-    <button
+    <UiIconBtn
       v-if="messageable"
-      type="button"
+      icon="message"
+      size="md"
+      class="hidden lg:flex"
+      :label="t('Send a message', 'Enviar un mensaje')"
       data-cy="banner-message"
-      :aria-label="t('Send a message', 'Enviar un mensaje')"
       :data-tip="t('Send a message', 'Enviar un mensaje')"
-      class="hidden h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11 lg:flex"
       @click="$emit('message')"
-    >
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
-        <path d="M2.75 4.25a1.5 1.5 0 0 1 1.5-1.5h7.5a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H7l-3 2.25v-2.25h.25a1.5 1.5 0 0 1-1.5-1.5z" />
-      </svg>
-    </button>
-    <button
+    />
+    <UiIconBtn
       v-if="canEdit && canCharge !== false"
-      type="button"
+      size="md"
+      class="hidden lg:flex"
+      :label="t('Take payment', 'Cobrar')"
       data-cy="banner-charge"
-      :aria-label="t('Take payment', 'Cobrar')"
       :data-tip="t('Take payment', 'Cobrar')"
-      class="hidden h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11 lg:flex"
       @click="$emit('charge')"
     >
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
         <rect x="1.75" y="3.75" width="12.5" height="8.5" rx="1.5" />
         <path d="M1.75 6.75h12.5M4.5 9.75h2" />
       </svg>
-    </button>
-    <button
+    </UiIconBtn>
+    <UiIconBtn
       v-if="canBook"
-      type="button"
+      size="md"
+      class="hidden lg:flex"
+      :label="t('Book visit', 'Reservar visita')"
       data-cy="banner-book"
-      :aria-label="t('Book visit', 'Reservar visita')"
       :data-tip="t('Book visit', 'Reservar visita')"
-      class="hidden h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11 lg:flex"
       @click="$emit('book')"
     >
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
         <rect x="2.25" y="3.25" width="11.5" height="10.5" rx="1.5" />
         <path d="M2.25 6.5h11.5M5.5 1.75v2.5M10.5 1.75v2.5M8 8.5v3.25M6.375 10.125h3.25" />
       </svg>
-    </button>
-    <button
+    </UiIconBtn>
+    <UiIconBtn
       v-if="canManageRecord || canEdit"
       ref="menuButton"
-      type="button"
-      :aria-label="t('More actions', 'Más acciones')"
+      icon="more"
+      size="md"
+      :label="t('More actions', 'Más acciones')"
       :data-tip="menuOpen ? undefined : t('More actions', 'Más acciones')"
       :aria-expanded="menuOpen"
-      class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus"
       @click="menuOpen = !menuOpen"
-    >
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="h-[18px] w-[18px]">
-        <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
-      </svg>
-    </button>
+    />
 
     <div v-if="menuOpen" class="absolute right-0 top-full z-20 mt-1 w-[220px] rounded-card border border-line bg-surface py-1 shadow-popover">
       <!-- Taking a payment was a button in the rail; the rail is gone and

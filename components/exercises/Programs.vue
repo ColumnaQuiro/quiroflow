@@ -101,7 +101,6 @@ const dose = (i: ProgramItem) => exerciseDoseLabel(i, t)
 defineExpose({ reload: load, count: computed(() => programs.value.length) })
 
 const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-700'
 </script>
 
 <template>
@@ -130,9 +129,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
             <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
             <option v-for="ex in optionsFor(item)" :key="ex.id" :value="ex.id">{{ ex.name }}</option>
           </select>
-          <button type="button" :class="[iconBtn, 'sm:order-last']" :aria-label="t('Remove from the programme', 'Quitar del programa')" data-cy="program-item-remove" @click="editing.items.splice(idx, 1)">
-            <svg width="15" height="15" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
-          </button>
+          <UiIconBtn icon="close" size="md" class="sm:order-last" :label="t('Remove from the programme', 'Quitar del programa')" data-cy="program-item-remove" @click="editing.items.splice(idx, 1)" />
           <div class="col-span-2 grid grid-cols-3 gap-2 sm:col-span-3 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.3fr)]">
             <template v-if="!item.progressive">
               <input v-model="item.sets" inputmode="numeric" :class="input" :placeholder="t('Sets', 'Series')" data-cy="program-item-sets" />
@@ -146,7 +143,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
             </label>
           </div>
         </div>
-        <button type="button" class="text-[13px] font-normal text-brand-text" data-cy="program-item-add" @click="editing.items.push(blankItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</button>
+        <UiBtn variant="link" data-cy="program-item-add" @click="editing.items.push(blankItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</UiBtn>
       </div>
       <p v-if="formError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
       <div class="flex gap-2">
@@ -176,12 +173,8 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
           </li>
         </ul>
       </div>
-      <button type="button" :class="iconBtn" :aria-label="t(`Edit ${p.name}`, `Editar ${p.name}`)" data-cy="program-edit" @click="openEdit(p)">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
-      </button>
-      <button type="button" :class="iconBtn" :aria-label="t(`Delete ${p.name}`, `Eliminar ${p.name}`)" data-cy="program-delete" @click="deleting = { id: p.id, name: p.name }">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-      </button>
+      <UiIconBtn icon="pencil" size="md" :label="t(`Edit ${p.name}`, `Editar ${p.name}`)" data-cy="program-edit" @click="openEdit(p)" />
+      <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${p.name}`, `Eliminar ${p.name}`)" data-cy="program-delete" @click="deleting = { id: p.id, name: p.name }" />
     </div>
 
     <UiConfirmDialog

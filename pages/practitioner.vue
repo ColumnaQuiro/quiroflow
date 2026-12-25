@@ -513,17 +513,17 @@ onMounted(() => warmChunks(() => [
     >
       <PractitionerUnsignedNotes ref="unsignedRef" :clinic-id="store.currentClinicId" :practitioner-id="practitionerId || null" :privacy-mode="privacyMode" @open="openUnsigned" />
       <template #visit>
-        <NuxtLink
+        <UiIconBtn
           v-if="selectedAppointment"
+          size="md"
           :to="`/patients/${selectedAppointment.patient_id}`"
+          :label="t(`Open the patient's record`, 'Ver ficha del paciente')"
           target="_blank"
-          class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-11 touch:w-11"
           :title="t('Open the record', 'Ver ficha')"
-          :aria-label="t(`Open the patient's record`, 'Ver ficha del paciente')"
           data-cy="rail-profile"
         >
           <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 14c.6-2.6 2.7-4.25 5.25-4.25s4.65 1.65 5.25 4.25" stroke-linecap="round" /></svg>
-        </NuxtLink>
+        </UiIconBtn>
         <NuxtLink
           v-if="selectedAppointment && videoVisit.online.value && selectedAppointment.status === 'booked'"
           :to="videoVisit.href.value"
@@ -568,16 +568,15 @@ onMounted(() => warmChunks(() => [
       >
         <!-- Folded: the times only -- done grey, missed struck through, this one marked. -->
         <div v-if="listFolded" class="flex items-center gap-0.5 overflow-x-auto px-2 py-2 lg:flex-col lg:overflow-x-visible lg:px-0 lg:py-3">
-          <button
-            type="button"
-            class="flex h-9 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle lg:mb-1.5 touch:h-11"
-            :title="t('Show the whole day', 'Ver el día entero')"
-            :aria-label="t('Show the whole day', 'Ver el día entero')"
+          <UiIconBtn
+            size="md"
+            class="lg:mb-1.5"
+            :label="t('Show the whole day', 'Ver el día entero')"
             data-cy="myday-list-open"
             @click="listOpen = true"
           >
             <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke-linecap="round" /></svg>
-          </button>
+          </UiIconBtn>
           <button
             v-for="a in appointments"
             :key="a.id"

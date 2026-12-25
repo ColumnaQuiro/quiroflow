@@ -109,15 +109,9 @@ function save() {
         {{ saving ? t('Saving…', 'Guardando…') : t('Save price', 'Guardar precio') }}
       </UiBtn>
       <UiBtn variant="ghost" size="sm" @click="emit('cancel')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-      <button
-        v-if="hasSpecial"
-        type="button"
-        class="ml-auto flex h-8 items-center rounded-ctlSm px-2 text-[12px] font-normal text-ink-muted hover:bg-brand-tint hover:text-brand-text disabled:opacity-50 touch:h-11"
-        :disabled="saving"
-        @click="emit('restore')"
-      >
+      <UiBtn v-if="hasSpecial" variant="ghost" size="sm" class="ml-auto" :disabled="saving" @click="emit('restore')">
         {{ t('Back to the normal price', 'Volver al precio normal') }}
-      </button>
+      </UiBtn>
     </div>
   </form>
 </template>

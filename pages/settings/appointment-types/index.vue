@@ -338,28 +338,24 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
                   </span>
                   <span class="flex items-center justify-end gap-0.5">
                     <template v-if="canReorder">
-                      <button
-                        type="button"
+                      <UiIconBtn
+                        icon="chevron-up"
+                        size="md"
                         data-cy="type-move-up"
                         :disabled="i === 0 || reordering"
-                        :aria-label="t(`Move ${x.name} up`, `Subir ${x.name}`)"
-                        :title="t(`Move ${x.name} up`, `Subir ${x.name}`)"
-                        class="relative z-10 flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-muted opacity-0 transition-opacity hover:bg-surface-subtle hover:text-ink-900 focus-visible:opacity-100 disabled:!opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+                        :label="t(`Move ${x.name} up`, `Subir ${x.name}`)"
+                        class="relative z-10 opacity-0 transition-opacity focus-visible:opacity-100 disabled:!opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
                         @click="move(i, -1)"
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
-                      </button>
-                      <button
-                        type="button"
+                      />
+                      <UiIconBtn
+                        icon="chevron-down"
+                        size="md"
                         data-cy="type-move-down"
                         :disabled="i === shown.length - 1 || reordering"
-                        :aria-label="t(`Move ${x.name} down`, `Bajar ${x.name}`)"
-                        :title="t(`Move ${x.name} down`, `Bajar ${x.name}`)"
-                        class="relative z-10 flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-muted opacity-0 transition-opacity hover:bg-surface-subtle hover:text-ink-900 focus-visible:opacity-100 disabled:!opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+                        :label="t(`Move ${x.name} down`, `Bajar ${x.name}`)"
+                        class="relative z-10 opacity-0 transition-opacity focus-visible:opacity-100 disabled:!opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
                         @click="move(i, 1)"
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-                      </button>
+                      />
                     </template>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1 shrink-0 text-ink-faint" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                   </span>

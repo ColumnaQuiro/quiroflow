@@ -170,14 +170,14 @@ async function confirmRemove() {
           <span class="min-w-0 flex-1 text-ink-900">{{ range(c) }}<span v-if="c.note" class="text-ink-500"> · {{ c.note }}</span></span>
           <span v-if="c.public_holiday" class="text-[13px] text-ink-500" data-cy="clinic-closure-official">{{ t('official', 'oficial') }}</span>
           <span v-else class="text-[13px] text-ink-500">{{ t('added by hand', 'añadido a mano') }}</span>
-          <button
-            type="button"
+          <UiIconBtn
+            icon="close"
+            size="md"
+            :label="t(`Remove the closure ${range(c)}`, `Quitar el cierre ${range(c)}`)"
             data-cy="clinic-closure-remove"
-            class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-faint3 hover:bg-surface-subtle hover:text-ink-700 touch:h-11 touch:w-11"
-            :aria-label="t(`Remove the closure ${range(c)}`, `Quitar el cierre ${range(c)}`)"
             :title="t('Remove', 'Quitar')"
             @click="removing = c"
-          ><UiCloseIcon class="!h-3.5 !w-3.5" /></button>
+          />
         </li>
       </ul>
     </div>

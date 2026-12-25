@@ -46,9 +46,9 @@ function problemReason(p: SeriesProblem) {
       <UiBtn wrap data-cy="create-series-anyway" @click="emit('all')">
         {{ t('Book all anyway', 'Reservar todas igualmente') }}
       </UiBtn>
-      <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-surface" data-cy="create-series-back" @click="emit('back')">
+      <UiBtn variant="ghost" tone="brand" data-cy="create-series-back" @click="emit('back')">
         {{ t('Go back', 'Volver') }}
-      </button>
+      </UiBtn>
     </div>
   </div>
 </template>

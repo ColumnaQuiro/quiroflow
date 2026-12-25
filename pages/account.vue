@@ -407,7 +407,6 @@ const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
 const hint = 'text-[14px] text-ink-500'
 const value = 'min-w-0 flex-1 text-[14.5px] text-ink-900'
 const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
-const quietBtn = 'inline-flex h-[34px] shrink-0 items-center rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:cursor-not-allowed disabled:hover:bg-transparent touch:h-11'
 const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted'
 </script>
 
@@ -463,7 +462,7 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
                       @uploaded="store.load()"
                       @failed="(m) => showToast(t(`Could not change your photo: ${m}`, `No se pudo cambiar tu foto: ${m}`), 'error', 8000)"
                     />
-                    <button type="button" :class="quietBtn" data-cy="account-photo-change" @click="photo?.pick()">{{ t('Change', 'Cambiar') }}</button>
+                    <UiBtn variant="ghost" data-cy="account-photo-change" @click="photo?.pick()" class="shrink-0">{{ t('Change', 'Cambiar') }}</UiBtn>
                   </span>
                 </div>
                 <div :class="row">
@@ -610,7 +609,7 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
                   </span>
                   <span class="flex min-w-0 flex-1 items-center gap-3">
                     <span class="flex-1 tracking-[.2em] text-ink-900" aria-hidden="true">••••••••</span>
-                    <button type="button" :class="quietBtn" data-cy="account-password-open" @click="passwordOpen = true">{{ t('Change', 'Cambiar') }}</button>
+                    <UiBtn variant="ghost" data-cy="account-password-open" @click="passwordOpen = true" class="shrink-0">{{ t('Change', 'Cambiar') }}</UiBtn>
                   </span>
                 </div>
 
@@ -629,7 +628,7 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
                       <span v-else class="text-ink-500">{{ t('Off', 'Desactivada') }}</span>
                     </span>
                     <span v-if="twoFactorEnabled && store.requireTwoFactor" :class="hint" data-cy="account-two-factor-required">{{ t('Your clinic requires it', 'Tu clínica la exige') }}</span>
-                    <button v-else-if="twoFactorEnabled" type="button" :class="quietBtn" data-cy="account-two-factor-off" @click="confirmingTwoFactorOff = true">{{ t('Turn off', 'Desactivar') }}</button>
+                    <UiBtn v-else-if="twoFactorEnabled" variant="ghost" data-cy="account-two-factor-off" @click="confirmingTwoFactorOff = true" class="shrink-0">{{ t('Turn off', 'Desactivar') }}</UiBtn>
                     <UiBtn v-else-if="twoFactorEnabled === false" data-cy="account-two-factor-on" @click="settingUpTwoFactor = true">{{ t('Turn on', 'Activar') }}</UiBtn>
                   </span>
                 </div>
@@ -641,9 +640,9 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
                   </span>
                   <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
                     <span class="flex-1 text-[14.5px] text-ink-900" data-cy="account-last-sign-in">{{ lastSignIn }}</span>
-                    <button type="button" :class="quietBtn" data-cy="account-sign-out-others" :disabled="signingOutOthers || signedOutOthers" @click="signOutOthers">
+                    <UiBtn variant="ghost" data-cy="account-sign-out-others" :disabled="signingOutOthers || signedOutOthers" @click="signOutOthers" class="shrink-0">
                       {{ signedOutOthers ? t('Signed out', 'Sesiones cerradas') : signingOutOthers ? t('Signing out…', 'Cerrando…') : t('Sign out the others', 'Cerrar las demás') }}
-                    </button>
+                    </UiBtn>
                   </span>
                 </div>
               </div>
@@ -652,15 +651,14 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
             <!-- Removing your own access: a red link at the end, asked in a dialog -->
             <section :aria-label="t('Remove my access', 'Eliminar mi acceso')" data-cy="account-remove-access" class="flex flex-col gap-2">
               <span class="flex items-center gap-1">
-                <button
-                  type="button"
+                <UiBtn
+                  variant="link" tone="danger" size="lg"
                   data-cy="account-remove-access-open"
                   :disabled="soleOwner"
-                  class="text-[14px] text-danger-text hover:underline disabled:cursor-not-allowed disabled:text-ink-faint disabled:no-underline"
                   @click="confirmingDelete = true"
                 >
                   {{ t('Remove my access…', 'Eliminar mi acceso…') }}
-                </button>
+                </UiBtn>
                 <UiInfoTip :text="t(`Your login stops working and you're signed out of QuiroFlow. Your name stays on the appointments, payments and records that already exist.`, 'Tu usuario deja de funcionar y sales de QuiroFlow. Tu nombre se queda en las citas, cobros y registros que ya existen.')" />
               </span>
               <p v-if="soleOwner" :class="hint" data-cy="account-sole-owner">

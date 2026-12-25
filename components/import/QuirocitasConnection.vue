@@ -118,9 +118,9 @@ async function disconnect() {
         <UiBtn v-if="hasStoredPassword" :disabled="checking || saving" @click="check">
           {{ checking ? t('Checking…', 'Comprobando…') : t('Test connection', 'Probar conexión') }}
         </UiBtn>
-        <button v-if="hasStoredPassword" type="button" class="text-sm font-normal text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
+        <UiBtn v-if="hasStoredPassword" variant="link" tone="danger" size="lg" :disabled="saving" @click="disconnecting = true">
           {{ t('Disconnect', 'Desconectar') }}
-        </button>
+        </UiBtn>
       </div>
       <p v-if="checkResult !== null" class="text-sm text-success-text" data-cy="qc-check-result">
         {{ t(`Signed in. ${checkResult} patients in Quirocitas.`, `Sesión iniciada. ${checkResult} pacientes en Quirocitas.`) }}

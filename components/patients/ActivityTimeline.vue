@@ -109,28 +109,22 @@ const full = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-
             :class="[e.tone === 'danger' ? 'text-danger-text' : 'text-ink-900', e.category === 'note' ? 'whitespace-pre-line break-words' : '', opened.has(e.key) ? '' : 'line-clamp-3']"
             data-cy="timeline-text"
           >{{ e.text }}</p>
-          <button
+          <UiBtn
             v-if="isLong(e)"
-            type="button"
-            class="mt-0.5 text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700"
+            variant="link" tone="ink"
+            class="mt-0.5"
             :aria-expanded="opened.has(e.key)"
             data-cy="timeline-note-toggle"
             @click="toggle(e.key)"
           >
             {{ opened.has(e.key) ? t('Show less', 'Ver menos') : t('Show all', 'Ver todo') }}
-          </button>
+          </UiBtn>
           <p class="mt-0.5 text-[12.5px] text-ink-muted2" data-cy="timeline-actor">{{ actorLabel(e) }}</p>
         </div>
       </li>
     </ol>
-    <button
-      v-if="!loading && filtered.length > shown"
-      type="button"
-      class="mt-4 text-[13px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700"
-      data-cy="timeline-more"
-      @click="shown = filtered.length"
-    >
+    <UiBtn v-if="!loading && filtered.length > shown" variant="link" tone="ink" class="mt-4" data-cy="timeline-more" @click="shown = filtered.length">
       {{ t(`See all ${filtered.length}`, `Ver las ${filtered.length}`) }}
-    </button>
+    </UiBtn>
   </section>
 </template>

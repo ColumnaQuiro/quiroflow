@@ -588,26 +588,23 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
                       <a href="https://www.boe.es/buscar/doc.php?id=BOE-A-2024-27600" target="_blank" rel="noopener" class="underline underline-offset-[3px] hover:text-ink-900">BOE-A-2024-27600</a>){{ t(', filled in for you to sign.', '), rellenado para que lo firmes.') }}
                     </span>
                   </span>
-                  <button
+                  <UiIconBtn
                     v-if="settings.delegation?.signedDocumentUploadedAt && docState !== 'returned'"
-                    type="button"
-                    :aria-label="t('See the signed document', 'Ver el documento firmado')"
-                    :title="t('See the signed document', 'Ver el documento firmado')"
+                    icon="eye"
+                    size="md"
+                    class="-m-2"
+                    :label="t('See the signed document', 'Ver el documento firmado')"
                     data-cy="verifactu-signed-document-view"
-                    class="-m-2 p-2 text-ink-muted hover:text-ink-900 touch:-m-3 touch:p-3"
                     @click="downloadBlob('/api/verifactu/delegation-document', settings.delegation.signedDocumentName ?? 'documento-representacion.pdf')"
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
-                  </button>
-                  <button
+                  />
+                  <UiBtn
                     v-if="docState === 'in-review' || docState === 'confirmed'"
-                    type="button"
-                    class="text-[13px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900"
+                    variant="link" tone="ink"
                     data-cy="verifactu-sign-replace"
                     @click="signOpen = true"
                   >
                     {{ t('Replace', 'Sustituir') }}
-                  </button>
+                  </UiBtn>
                   <p v-if="docState === 'confirmed'" class="w-full text-[12.5px] text-ink-500" data-cy="verifactu-replace-warning">
                     {{ t('Replacing it sends it back to QuiroFlow for confirmation, and nothing is sent to the AEAT for you until it is confirmed again.', 'Sustituirlo lo devuelve a QuiroFlow para confirmarlo, y no se envía nada a la AEAT por ti hasta que se confirme de nuevo.') }}
                   </p>
@@ -754,8 +751,8 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
                   <span v-if="d.returnReason && delegationState(d) === 'returned'" class="text-[12.5px] text-warning-text">{{ d.returnReason }}</span>
                 </div>
                 <template v-if="d.route === 'colaboracion_social' && d.signedDocumentUploadedAt">
-                  <button type="button" class="text-[13px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900" data-cy="verifactu-delegation-document" @click="downloadSignedDocument(d)">{{ t('Document', 'Documento') }}</button>
-                  <button v-if="d.hasSignerId" type="button" class="text-[13px] text-ink-500 underline underline-offset-[3px] hover:text-ink-900" data-cy="verifactu-delegation-id" @click="downloadSignedDocument(d, 'id')">{{ t('ID card', 'DNI') }}</button>
+                  <UiBtn variant="link" tone="ink" data-cy="verifactu-delegation-document" @click="downloadSignedDocument(d)">{{ t('Document', 'Documento') }}</UiBtn>
+                  <UiBtn v-if="d.hasSignerId" variant="link" tone="ink" data-cy="verifactu-delegation-id" @click="downloadSignedDocument(d, 'id')">{{ t('ID card', 'DNI') }}</UiBtn>
                 </template>
                 <UiBtn v-if="delegationState(d) === 'in-review' && d.route === 'colaboracion_social'" size="sm" data-cy="verifactu-delegation-return" :disabled="decidingFor === d.accountId" @click="returnAsk = d">{{ t('Return', 'Devolver') }}</UiBtn>
                 <UiBtn v-if="!d.acceptedAt" variant="primary" size="sm" data-cy="verifactu-delegation-accept" :disabled="decidingFor === d.accountId || (d.route === 'colaboracion_social' && delegationState(d) !== 'in-review')" @click="acceptAsk = d">{{ t('Confirm', 'Confirmar') }}</UiBtn>

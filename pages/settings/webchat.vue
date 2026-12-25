@@ -68,7 +68,6 @@ async function copy() {
 }
 
 const hint = 'text-[13px] leading-snug text-ink-500'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 </script>
 
 <template>
@@ -117,9 +116,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                 <span :class="hint">{{ t('Paste it once, before </body>, on every page. Whoever manages your website can do it in a minute.', 'Pégalo una vez, antes de </body>, en todas las páginas. Quien lleve tu web lo hace en un minuto.') }}</span>
                 <div class="flex items-center gap-2">
                   <code class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-ctl bg-surface-subtle px-3 py-2 font-mono text-[12.5px] text-ink-700" data-cy="webchat-snippet">{{ snippet }}</code>
-                  <button type="button" :class="iconBtn" :title="t('Copy', 'Copiar')" :aria-label="t('Copy', 'Copiar')" data-cy="webchat-copy" @click="copy">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a1 1 0 0 1 1-1h9" /></svg>
-                  </button>
+                  <UiIconBtn icon="copy" size="md" :label="t('Copy', 'Copiar')" data-cy="webchat-copy" @click="copy" />
                 </div>
               </template>
               <span v-else :class="hint">

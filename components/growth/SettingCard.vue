@@ -11,12 +11,7 @@ defineEmits<{ action: [] }>()
   <section class="flex flex-col gap-3">
     <div class="flex items-baseline justify-between gap-3">
       <h2 class="text-[13px] font-semibold text-ink-900">{{ title }}</h2>
-      <button
-        v-if="action"
-        type="button"
-        class="shrink-0 text-[12.5px] font-normal text-ink-muted underline decoration-line-control underline-offset-[3px] hover:text-ink-900"
-        @click="$emit('action')"
-      >{{ action }}</button>
+      <UiBtn v-if="action" variant="link" tone="ink" size="sm" class="shrink-0" @click="$emit('action')">{{ action }}</UiBtn>
     </div>
     <slot />
   </section>

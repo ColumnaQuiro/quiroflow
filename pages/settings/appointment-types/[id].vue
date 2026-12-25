@@ -819,19 +819,16 @@ const errorText = 'text-[13px] font-normal text-danger-text'
               <h1 class="min-w-0 truncate text-[26px] font-medium tracking-tightTitle text-ink-900" data-cy="type-title">{{ saved.name }}</h1>
               <span v-if="archivedAt" class="text-[14px] text-ink-500" data-cy="type-archived-chip">{{ t('Archived', 'Archivado') }}</span>
               <div v-if="!archivedAt" ref="menuRoot" class="relative ml-auto">
-                <button
-                  type="button"
+                <UiIconBtn
+                  icon="more"
+                  size="md"
+                  :label="t('More actions: archive or delete', 'Más acciones: archivar o eliminar')"
                   data-cy="type-more"
-                  :aria-label="t('More actions: archive or delete', 'Más acciones: archivar o eliminar')"
                   :title="t('Archive or delete', 'Archivar o eliminar')"
                   :aria-expanded="menuOpen"
                   aria-haspopup="menu"
-                  class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
-                  :class="menuOpen ? 'bg-surface-subtle text-ink-900' : ''"
                   @click="menuOpen = !menuOpen"
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="12.5" cy="8" r="1.3" /></svg>
-                </button>
+                />
                 <div v-if="menuOpen" role="menu" class="absolute right-0 top-10 z-20 flex w-[300px] flex-col rounded-card border border-line bg-surface p-1.5 shadow-popover">
                   <button
                     type="button"
@@ -1058,17 +1055,13 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   <span v-if="!saved?.online" :class="hint" data-cy="type-booking-link-unsaved">{{ t('It works once you save this type as bookable online.', 'Funciona cuando guardes este tipo como reservable online.') }}</span>
                   <NuxtLink :to="`/settings/online-booking?type=${typeId}#booking-link-builder`" :class="hint" class="self-start underline underline-offset-[3px] hover:text-ink-900" data-cy="type-booking-link-builder">{{ t('More options: where it goes, practitioner, language', 'Más opciones: dónde va, profesional, idioma') }}</NuxtLink>
                 </span>
-                <button
-                  type="button"
+                <UiIconBtn
+                  :icon="typeLinkCopied ? 'check' : 'copy'"
+                  size="md"
+                  :label="typeLinkCopied ? t('Copied', 'Copiado') : t('Copy link', 'Copiar enlace')"
                   data-cy="type-booking-link-copy"
-                  :aria-label="typeLinkCopied ? t('Copied', 'Copiado') : t('Copy link', 'Copiar enlace')"
-                  :title="typeLinkCopied ? t('Copied', 'Copiado') : t('Copy link', 'Copiar enlace')"
-                  class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
                   @click="copyTypeLink"
-                >
-                  <svg v-if="typeLinkCopied" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                  <svg v-else width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 3.5v-.5a1 1 0 00-1-1h-6a1 1 0 00-1 1v6a1 1 0 001 1h.5" /></svg>
-                </button>
+                />
               </div>
               <label :class="[row, '!items-start']">
                 <span :class="labelCol">
@@ -1091,7 +1084,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   {{ t('In English and French', 'En inglés y francés') }}
                   <span :class="hint">
                     {{ t('Whoever books in English or French sees it translated, like the name.', 'Quien reserva en inglés o francés la ve traducida, igual que el nombre.') }}
-                    <button type="button" class="underline underline-offset-[3px] hover:text-ink-900" data-cy="type-translations-toggle" :aria-expanded="translationsOpen" @click="translationsOpen = !translationsOpen">{{ translationsOpen ? t('Hide translations', 'Ocultar traducciones') : t('See translations', 'Ver traducciones') }}</button>
+                    <UiBtn variant="link" tone="inherit" data-cy="type-translations-toggle" :aria-expanded="translationsOpen" @click="translationsOpen = !translationsOpen">{{ translationsOpen ? t('Hide translations', 'Ocultar traducciones') : t('See translations', 'Ver traducciones') }}</UiBtn>
                   </span>
                   <span v-if="translationsOutdated" class="text-[13px] leading-snug text-ink-700" data-cy="type-translations-outdated">{{ t('You changed the name or description: saving translates it again.', 'Has cambiado el nombre o la descripción: al guardar se vuelve a traducir.') }}</span>
                 </span>
@@ -1173,7 +1166,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                     {{ t('When it is offered', 'Cuándo se ofrece') }}
                     <span v-if="form.windowsOn" :class="hint">{{ t('Online only inside these times, when the practitioner also works. The team can still book it at any time.', 'Online solo dentro de estas horas, si el profesional también trabaja. El equipo puede darla a cualquier hora.') }}</span>
                   </span>
-                  <button v-if="form.windowsOn" type="button" data-cy="type-windows-clear" class="h-9 rounded-ctl px-3 text-[13.5px] text-ink-700 underline underline-offset-[3px] hover:bg-surface-subtle touch:h-11" @click="form.windowsOn = false">{{ t('At any free time', 'En cualquier hueco') }}</button>
+                  <UiBtn v-if="form.windowsOn" variant="ghost" data-cy="type-windows-clear" @click="form.windowsOn = false">{{ t('At any free time', 'En cualquier hueco') }}</UiBtn>
                 </div>
                 <template v-if="form.windowsOn">
                   <SettingsClinicHoursEditor
@@ -1187,7 +1180,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                     <div v-for="p in windowPractitioners" :key="p.id" class="flex flex-col gap-3 border-t border-line-row pt-3" data-cy="type-windows-practitioner">
                       <div class="flex flex-wrap items-center gap-3">
                         <span class="min-w-0 flex-1 text-[14px] text-ink-900">{{ p.full_name }}</span>
-                        <button v-if="form.windowsOwn[p.id]" type="button" data-cy="type-windows-own-clear" class="h-9 rounded-ctl px-3 text-[13.5px] text-ink-700 underline underline-offset-[3px] hover:bg-surface-subtle touch:h-11" @click="clearOwnWindows(p.id)">{{ t('Same as everyone', 'Las mismas que el resto') }}</button>
+                        <UiBtn v-if="form.windowsOwn[p.id]" variant="ghost" data-cy="type-windows-own-clear" @click="clearOwnWindows(p.id)">{{ t('Same as everyone', 'Las mismas que el resto') }}</UiBtn>
                         <template v-else>
                           <span class="text-[13.5px] text-ink-500">{{ t('Same as everyone', 'Las mismas que el resto') }}</span>
                           <UiBtn data-cy="type-windows-own-set" @click="setOwnWindows(p.id)">{{ t('Set their own', 'Poner las suyas') }}</UiBtn>
@@ -1334,17 +1327,15 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                       :aria-label="t(`Price for ${p.full_name}`, `Precio de ${p.full_name}`)"
                       :class="[inputClass, 'w-full text-right', overrideProblems[p.id]?.price ? 'border-danger-text' : 'border-line-control']"
                     />
-                    <button
+                    <UiIconBtn
                       v-if="classType && hasOwn(p.id)"
-                      type="button"
+                      icon="close"
                       data-cy="type-override-clear"
-                      :aria-label="t(`Remove ${p.full_name}'s own price`, `Quitar el precio propio de ${p.full_name}`)"
+                      :label="t(`Remove ${p.full_name}'s own price`, `Quitar el precio propio de ${p.full_name}`)"
                       :title="t('Use the type\'s own', 'Usar lo del tipo')"
-                      class="absolute -right-8 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900"
+                      class="absolute -right-8 top-1/2 -translate-y-1/2"
                       @click="form.overrides[p.id] = { duration: '', price: '', places: '' }"
-                    >
-                      <UiCloseIcon />
-                    </button>
+                    />
                   </span>
                   <span v-if="!classType" role="cell" class="relative">
                     <input
@@ -1358,17 +1349,15 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                       :aria-label="t(`Patients at a time for ${p.full_name}`, `Pacientes a la vez de ${p.full_name}`)"
                       :class="[inputClass, 'w-full text-right', overrideProblems[p.id]?.places ? 'border-danger-text' : 'border-line-control']"
                     />
-                    <button
+                    <UiIconBtn
                       v-if="hasOwn(p.id)"
-                      type="button"
+                      icon="close"
                       data-cy="type-override-clear"
-                      :aria-label="t(`Remove ${p.full_name}'s own price`, `Quitar el precio propio de ${p.full_name}`)"
+                      :label="t(`Remove ${p.full_name}'s own price`, `Quitar el precio propio de ${p.full_name}`)"
                       :title="t('Use the type\'s own', 'Usar lo del tipo')"
-                      class="absolute -right-8 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900"
+                      class="absolute -right-8 top-1/2 -translate-y-1/2"
                       @click="form.overrides[p.id] = { duration: '', price: '', places: '' }"
-                    >
-                      <UiCloseIcon />
-                    </button>
+                    />
                   </span>
                 </template>
                 <span v-else role="cell" class="text-[13px] text-ink-500" :class="classType ? 'col-span-2' : 'col-span-3'">{{ t('Does not do it', 'No lo hace') }}</span>

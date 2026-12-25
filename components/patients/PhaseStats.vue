@@ -130,9 +130,9 @@ function bookPlan() {
     <template v-else>
       <div class="flex items-center justify-between gap-2">
         <p class="truncate text-[13.5px] font-normal text-ink-700">{{ plan ? plan.name : (clinicType.types.value.includes('chiropractic') ? t('No care plan', 'Sin plan de cuidados') : t('No treatment plan', 'Sin plan de tratamiento')) }}</p>
-        <button v-if="editable" type="button" class="shrink-0 text-[12px] font-normal text-brand-text hover:text-brand-hover" data-cy="care-plan-edit" @click="editOpen = true">
+        <UiBtn v-if="editable" variant="link" size="sm" class="shrink-0" data-cy="care-plan-edit" @click="editOpen = true">
           {{ plan ? t('Edit', 'Editar') : t('+ Add plan', '+ Añadir plan') }}
-        </button>
+        </UiBtn>
       </div>
 
       <template v-if="plan">
@@ -154,7 +154,7 @@ function bookPlan() {
         </template>
         <p v-if="ended && plan.ended_at" class="mt-2 flex items-center gap-2 text-[12px] text-ink-muted2" data-cy="care-plan-ended">
           <span class="flex-1">{{ t(`Closed on ${formatLongDate(plan.ended_at)}`, `Cerrado el ${formatLongDate(plan.ended_at)}`) }}</span>
-          <button v-if="editable" type="button" class="shrink-0 text-[12px] font-normal text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700 disabled:opacity-50" :disabled="reopening" data-cy="care-plan-reopen" @click="reopen">{{ t('Reopen', 'Reabrir') }}</button>
+          <UiBtn v-if="editable" variant="link" tone="ink" size="sm" class="shrink-0" :disabled="reopening" data-cy="care-plan-reopen" @click="reopen">{{ t('Reopen', 'Reabrir') }}</UiBtn>
         </p>
         <p v-if="openEnded && !ended && upcomingInPlan === 0" class="mt-2 rounded-ctl bg-warning-bg px-2.5 py-1.5 text-[12px] font-normal text-warning-text" data-cy="care-plan-no-next">
           {{ t('No next visit booked.', 'No tiene la próxima visita reservada.') }}
@@ -171,11 +171,11 @@ function bookPlan() {
 
       <div v-if="plan && editable && toBook > 0" class="mt-2.5 rounded-ctl px-3 py-2" :class="justSaved ? 'bg-brand-tint' : 'bg-surface-subtle'" data-cy="care-plan-book">
         <p v-if="justSaved" class="text-[12.5px] font-normal text-ink-900">{{ t('Plan saved. Book its visits now?', 'Plan guardado. ¿Reservas ya sus visitas?') }}</p>
-        <button type="button" class="inline-flex items-center gap-0.5 text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus" data-cy="care-plan-book-open" @click="bookPlan">
+        <UiBtn variant="link" size="sm" data-cy="care-plan-book-open" @click="bookPlan">
           <template v-if="openEnded">{{ toBook === 1 ? t('Book the next visit', 'Reservar la próxima visita') : t(`Book the next ${toBook} visits`, `Reservar las próximas ${toBook} visitas`) }}</template>
           <template v-else>{{ toBook === 1 ? t('Book the 1 visit left', 'Reservar la visita que falta') : t(`Book the ${toBook} visits left`, `Reservar las ${toBook} visitas que faltan`) }}</template>
           <UiChevron dir="right" class="!h-3.5 !w-3.5" />
-        </button>
+        </UiBtn>
       </div>
     </template>
 

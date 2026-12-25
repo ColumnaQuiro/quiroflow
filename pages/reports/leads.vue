@@ -492,7 +492,7 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
 
         <p v-if="failed" class="mt-4 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13.5px] text-danger-text" data-cy="leads-report-failed">
           {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
-          <button type="button" class="ml-2 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+          <UiBtn variant="link" tone="inherit" class="ml-2" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
         </p>
         <p v-if="metaWarning" class="mt-3 text-[13px] text-ink-700" data-cy="leads-report-meta-warning">{{ metaWarning }}</p>
 
@@ -665,7 +665,7 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
           </div>
           <p v-if="listed.length > LIST_LIMIT" class="mt-2 text-[12.5px] text-ink-muted" data-pdf-skip>
             {{ showAll ? t(`Showing all ${listed.length}`, `Mostrando los ${listed.length}`) : t(`Showing ${LIST_LIMIT} of ${listed.length}`, `Mostrando ${LIST_LIMIT} de ${listed.length}`) }}
-            <button v-if="!showAll" type="button" class="ml-1 font-normal text-brand-text hover:underline" data-cy="leads-report-show-all" @click="showAll = true">{{ t('Show all', 'Ver todos') }}</button>
+            <UiBtn v-if="!showAll" variant="link" inline class="ml-1" data-cy="leads-report-show-all" @click="showAll = true">{{ t('Show all', 'Ver todos') }}</UiBtn>
           </p>
         </ReportsModule>
       </template>

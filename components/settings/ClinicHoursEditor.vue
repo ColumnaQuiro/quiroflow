@@ -99,12 +99,7 @@ function problemText(p: HoursProblem) {
               class="h-9 rounded-ctlSm bg-transparent px-1 tabular-nums text-[13.5px] text-ink-900 focus:outline-none focus:ring-1 focus:ring-brand"
               @input="edit(d.key, j, 1, ($event.target as HTMLInputElement).value)"
             />
-            <button
-              type="button"
-              class="flex h-9 w-9 items-center justify-center rounded-ctlSm text-ink-muted hover:bg-surface-subtle hover:text-ink-700 touch:h-11 touch:w-11"
-              :aria-label="t(`Remove ${r[0]}–${r[1]}`, `Quitar ${r[0]}–${r[1]}`)"
-              @click="removeRange(d.key, j)"
-            ><UiCloseIcon class="!h-3.5 !w-3.5" /></button>
+            <UiIconBtn icon="close" size="md" :label="t(`Remove ${r[0]}–${r[1]}`, `Quitar ${r[0]}–${r[1]}`)" @click="removeRange(d.key, j)" />
           </span>
           <button
             type="button"

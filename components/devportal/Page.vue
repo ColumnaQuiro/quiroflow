@@ -87,6 +87,7 @@ const chatGptUrl = computed(() => `https://chatgpt.com/?hints=search&q=${encodeU
         <!-- For people only: data-md-skip keeps it out of the page's Markdown. -->
         <div ref="menu" data-md-skip class="relative mt-1 hidden shrink-0 sm:block">
           <div class="flex h-8 items-stretch rounded-ctl border border-line-control text-[12.5px] text-ink-700">
+            <!-- ui-primitives-ok: half of a split button -->
             <button type="button" class="flex items-center gap-1.5 rounded-l-ctl px-2.5 hover:bg-surface-subtle" @click="copyPage">
               <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.6">
                 <rect x="6.5" y="6.5" width="10" height="10" rx="2" />

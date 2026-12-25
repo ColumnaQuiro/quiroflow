@@ -153,15 +153,7 @@ watch(
   the screen and pushed the composer out of sight instead of scrolling. -->
   <div class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface" data-test="lead-thread">
     <div class="flex min-h-16 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-2.5 sm:pl-6 sm:pr-4">
-      <button
-        type="button"
-        class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle md:hidden"
-        :aria-label="t('Back to conversations', 'Volver a conversaciones')"
-        :title="t('Back to conversations', 'Volver a conversaciones')"
-        @click="emit('back')"
-      >
-        <svg width="8" height="13" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M7 1L1 6.5L7 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </button>
+      <UiIconBtn icon="chevron-left" size="md" class="md:hidden" :label="t('Back to conversations', 'Volver a conversaciones')" @click="emit('back')" />
       <!-- min-w on a phone so the actions after it (convert, assign) wrap
       onto a second row, as on a patient thread, instead of squeezing the
       name to its first letter. -->
@@ -260,10 +252,10 @@ watch(
     <!-- A note can be left whatever state the reply box is in -- the AI
     answering, the window shut -- since it is never sent to anybody. -->
     <div v-if="thread.messages.length && !noteMode" class="flex shrink-0 px-3 pb-2 sm:px-6">
-      <button type="button" class="flex h-8 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] font-normal text-ink-600 hover:bg-surface-subtle hover:text-ink-900" :title="t('Only the team sees it', 'Solo la ve el equipo')" data-cy="lead-note-open" @click="noteMode = true">
+      <UiBtn variant="ghost" size="sm" :title="t('Only the team sees it', 'Solo la ve el equipo')" data-cy="lead-note-open" @click="noteMode = true">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z" /></svg>
         {{ t('Internal note', 'Nota interna') }}
-      </button>
+      </UiBtn>
     </div>
     <div v-if="noteMode" class="shrink-0 border-t border-line bg-surface p-3">
       <InboxNoteComposer :team="team" :my-id="myId" :saving="noteSaving" :error="noteError" @save="(body, mentions) => emit('saveNote', body, mentions)" @cancel="noteMode = false" />

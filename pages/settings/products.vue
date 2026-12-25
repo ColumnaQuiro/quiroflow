@@ -335,8 +335,6 @@ const input = 'h-9 touch:h-11 w-full min-w-0 rounded-ctl border border-line-cont
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
 const h3 = 'flex-1 text-[15px] font-medium text-ink-900'
-const ghostBtn = 'inline-flex h-[34px] items-center gap-1.5 rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_96px_110px_120px_76px_28px] sm:gap-x-4'
 </script>
 
@@ -357,7 +355,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
                 )"
               />
             </div>
-            <button v-if="products.length" type="button" :class="ghostBtn" data-cy="receive-open" @click="openDelivery">{{ t('Receive a delivery', 'Recibir mercancía') }}</button>
+            <UiBtn v-if="products.length" variant="ghost" data-cy="receive-open" @click="openDelivery">{{ t('Receive a delivery', 'Recibir mercancía') }}</UiBtn>
             <UiBtn variant="primary" data-cy="product-new" @click="open(null)">{{ t('New product', 'Nuevo producto') }}</UiBtn>
           </header>
 
@@ -448,8 +446,8 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         <div class="flex items-center gap-1 pb-2">
           <h3 id="h-stock" :class="h3">{{ t('Stock', 'Stock') }}</h3>
           <template v-if="current && current.stock_units !== null">
-            <button type="button" :class="ghostBtn" data-cy="product-adjust" @click="openAdjust">{{ t('Adjust', 'Ajustar') }}</button>
-            <button type="button" :class="ghostBtn" data-cy="product-receive" @click="openReceive">{{ t('Receive', 'Recibir') }}</button>
+            <UiBtn variant="ghost" data-cy="product-adjust" @click="openAdjust">{{ t('Adjust', 'Ajustar') }}</UiBtn>
+            <UiBtn variant="ghost" data-cy="product-receive" @click="openReceive">{{ t('Receive', 'Recibir') }}</UiBtn>
           </template>
         </div>
         <div :class="fieldRow">
@@ -475,12 +473,8 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
         <form v-if="adjustOpen" class="flex flex-wrap items-center gap-2 border-t border-line-row py-2" data-cy="adjust-form" @submit.prevent="adjust">
           <input v-model="adjustDelta" data-cy="adjust-delta" inputmode="numeric" placeholder="-2" :aria-label="t('Units (+/−)', 'Unidades (+/−)')" :class="[input, '!w-20 text-right']" @keydown.esc="adjustOpen = false" />
           <input v-model="adjustReason" data-cy="adjust-reason" :placeholder="t('Expired, broken, counted…', 'Caducado, roto, recuento…')" :aria-label="t('Reason', 'Motivo')" :class="[input, 'flex-1']" @keydown.esc="adjustOpen = false" />
-          <button type="submit" data-cy="adjust-save" :class="iconBtn" :disabled="stockBusy" :aria-label="t('Adjust stock', 'Ajustar stock')" :title="t('Adjust stock', 'Ajustar stock')">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-          </button>
-          <button type="button" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="adjustOpen = false">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-          </button>
+          <UiIconBtn type="submit" icon="check" size="md" :label="t('Adjust stock', 'Ajustar stock')" data-cy="adjust-save" :disabled="stockBusy" />
+          <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" @click="adjustOpen = false" />
         </form>
 
         <!-- Recibir: one delivery of this product -->
@@ -488,12 +482,8 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
           <input v-model="receiveUnits" data-cy="receive-units" inputmode="numeric" :placeholder="t('Units', 'Unidades')" :aria-label="t('Units', 'Unidades')" :class="[input, '!w-24 text-right']" @keydown.esc="receiveOpen = false" />
           <input v-model="receiveCost" data-cy="receive-cost" inputmode="decimal" :placeholder="withCurrencySymbol(t('Cost € (optional)', 'Coste € (opcional)'))" :aria-label="withCurrencySymbol(t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)'))" :class="[input, '!w-36 text-right']" @keydown.esc="receiveOpen = false" />
           <input v-model="receiveSupplier" data-cy="receive-supplier" :placeholder="t('Supplier (optional)', 'Proveedor (opcional)')" :aria-label="t('Supplier (optional)', 'Proveedor (opcional)')" :class="[input, 'min-w-[140px] flex-1']" @keydown.esc="receiveOpen = false" />
-          <button type="submit" data-cy="receive-save" :class="iconBtn" :disabled="stockBusy" :aria-label="t('Add to stock', 'Sumar al stock')" :title="t('Add to stock', 'Sumar al stock')">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-          </button>
-          <button type="button" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="receiveOpen = false">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-          </button>
+          <UiIconBtn type="submit" icon="check" size="md" :label="t('Add to stock', 'Sumar al stock')" data-cy="receive-save" :disabled="stockBusy" />
+          <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" @click="receiveOpen = false" />
         </form>
         <p v-if="stockError" role="alert" class="pt-1 text-[13px] text-danger-text" data-cy="stock-error">{{ stockError }}</p>
         <div class="border-t border-line-row" />
@@ -522,9 +512,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
           </select>
           <input v-model="l.units" data-cy="delivery-units" inputmode="numeric" :aria-label="t('Units', 'Unidades')" :class="[input, 'text-right']" />
           <input v-model="l.cost" data-cy="delivery-cost" inputmode="decimal" :placeholder="t('optional', 'opcional')" :aria-label="withCurrencySymbol(t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)'))" :class="[input, 'text-right']" />
-          <button v-if="deliveryLines.length > 1" type="button" :class="iconBtn" :aria-label="t('Remove this product', 'Quitar este producto')" :title="t('Remove', 'Quitar')" @click="deliveryLines.splice(i, 1)">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-          </button>
+          <UiIconBtn v-if="deliveryLines.length > 1" icon="close" size="md" :label="t('Remove this product', 'Quitar este producto')" :title="t('Remove', 'Quitar')" @click="deliveryLines.splice(i, 1)" />
         </div>
         <button v-if="deliveryLines.length < products.length" type="button" class="flex min-h-[44px] items-center gap-2 border-t border-line-row text-left text-[14px] text-ink-500 hover:text-ink-900" data-cy="delivery-add-line" @click="addDeliveryLine">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>

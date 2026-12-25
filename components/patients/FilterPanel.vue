@@ -97,20 +97,17 @@ const labelClass = 'pt-1.5 text-[13px] text-ink-muted'
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
       {{ count }}
     </button>
-    <button
+    <UiIconBtn
       v-else
-      type="button"
+      icon="filter"
+      size="md"
+      :label="t('Filter patients', 'Filtrar pacientes')"
       data-cy="filters-toggle"
       :aria-expanded="open"
       aria-haspopup="dialog"
-      :aria-label="t('Filter patients', 'Filtrar pacientes')"
       :data-tip="t('Filter patients', 'Filtrar pacientes')"
-      class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-700 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11 touch:w-11"
-      :class="open ? 'bg-surface-subtle' : ''"
       @click="open = !open"
-    >
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
-    </button>
+    />
 
     <section
       v-if="open"
@@ -267,17 +264,11 @@ const labelClass = 'pt-1.5 text-[13px] text-ink-muted'
       </div>
 
       <div class="flex shrink-0 items-center justify-between border-t border-line-divider px-5 py-2.5">
-        <button type="button" data-cy="filters-clear" class="rounded-ctlSm py-1 text-[13px] text-ink-muted outline-none hover:text-ink-900 focus-visible:shadow-focus" @click="emit('clear')">{{ t('Clear all', 'Quitar todo') }}</button>
-        <button
-          v-if="saveLabel"
-          type="button"
-          data-cy="filters-save-segment"
-          class="inline-flex items-center gap-1.5 rounded-ctlSm py-1 text-[13px] text-ink-900 outline-none hover:underline focus-visible:shadow-focus"
-          @click="open = false; emit('save')"
-        >
+        <UiBtn variant="link" tone="muted" data-cy="filters-clear" class="py-1" @click="emit('clear')">{{ t('Clear all', 'Quitar todo') }}</UiBtn>
+        <UiBtn v-if="saveLabel" variant="link" tone="ink" data-cy="filters-save-segment" class="py-1" @click="open = false; emit('save')">
           <svg viewBox="0 0 12 12" aria-hidden="true" class="h-3 w-3"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
           {{ saveLabel }}
-        </button>
+        </UiBtn>
       </div>
     </section>
   </div>

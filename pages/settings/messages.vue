@@ -292,7 +292,6 @@ async function confirmDelete() {
 }
 
 const hint = 'text-[13px] leading-snug text-ink-500'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 </script>
 
 <template>
@@ -316,9 +315,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                 <span class="h-[7px] w-[7px] rounded-full bg-warning-accent" aria-hidden="true" />
                 <span class="text-ink-700">{{ t('WhatsApp not connected', 'WhatsApp sin conectar') }}</span>
               </template>
-              <NuxtLink to="/settings/integrations" :class="iconBtn" :title="connected ? t('Open in Integrations', 'Abrir en Integraciones') : t('Connect in Integrations', 'Conectar en Integraciones')" :aria-label="connected ? t('Open in Integrations', 'Abrir en Integraciones') : t('Connect in Integrations', 'Conectar en Integraciones')" data-cy="messages-integrations-link">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
-              </NuxtLink>
+              <UiIconBtn icon="external" size="md" to="/settings/integrations" :label="connected ? t('Open in Integrations', 'Abrir en Integraciones') : t('Connect in Integrations', 'Conectar en Integraciones')" data-cy="messages-integrations-link" />
             </div>
           </header>
 
@@ -337,7 +334,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                   </p>
                   <p v-else-if="templatesFailed" class="flex items-center gap-3 text-[13px] text-ink-500" data-cy="whatsapp-templates-failed">
                     {{ t('Meta’s list of templates could not be read.', 'No se ha podido leer la lista de plantillas de Meta.') }}
-                    <button type="button" class="text-ink-900 underline underline-offset-[3px]" @click="loadTemplates">{{ t('Try again', 'Reintentar') }}</button>
+                    <UiBtn variant="link" tone="ink" inline @click="loadTemplates">{{ t('Try again', 'Reintentar') }}</UiBtn>
                   </p>
                 </div>
                 <UiBtn v-if="connected && templatesLoaded && missing.length" variant="primary" :disabled="sending" data-cy="whatsapp-defaults-send-missing" @click="sendMissing">
@@ -388,9 +385,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                       <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="enabledOf(d) ? 'translate-x-[18px]' : 'translate-x-0'" />
                     </button>
                   </span>
-                  <button type="button" :class="iconBtn" :aria-label="t(`Open ${d.title.en}`, `Abrir ${d.title.es}`)" :title="t('Open', 'Abrir')" data-cy="message-open" @click.stop="openKey = d.key">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                  </button>
+                  <UiIconBtn icon="chevron-right" size="md" :label="t(`Open ${d.title.en}`, `Abrir ${d.title.es}`)" :title="t('Open', 'Abrir')" data-cy="message-open" @click.stop="openKey = d.key" />
                 </div>
               </div>
             </section>

@@ -61,12 +61,12 @@ async function forget() {
       <UiBtn variant="primary" :disabled="starting" data-cy="qc-read-start" @click="read(false)">
         {{ copy ? (copy.state.finished ? t('Read again for changes', 'Volver a leer los cambios') : t('Carry on reading', 'Seguir leyendo')) : t('Read Quirocitas', 'Leer Quirocitas') }}
       </UiBtn>
-      <button v-if="copy" type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="starting" @click="read(true)">
+      <UiBtn v-if="copy" variant="link" tone="muted" size="lg" :disabled="starting" @click="read(true)">
         {{ t('Read everything from scratch', 'Leer todo desde cero') }}
-      </button>
-      <button v-if="copy" type="button" class="text-sm font-normal text-danger-text hover:underline" @click="forgetting = true">
+      </UiBtn>
+      <UiBtn v-if="copy" variant="link" tone="danger" size="lg" @click="forgetting = true">
         {{ t('Delete the copy', 'Borrar la copia') }}
-      </button>
+      </UiBtn>
     </div>
     <p v-if="error" class="text-sm text-danger-text">{{ error }}</p>
 

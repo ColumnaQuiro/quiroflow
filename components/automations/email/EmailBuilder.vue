@@ -357,8 +357,8 @@ async function openSave() {
                 :class="block.id === selectedId ? 'bg-brand-tint' : 'hover:bg-surface-subtle'"
               >
                 <button type="button" class="min-w-0 flex-1 truncate py-1.5 text-left text-[12.5px] touch:min-h-11" :class="block.id === selectedId ? 'font-semibold text-brand-text' : 'text-ink-700'" :data-test="`email-block-${block.type}`" @click="selectedId = block.id">{{ rowLabel(block) }}</button>
-                <button type="button" class="flex h-7 w-6 items-center justify-center rounded-ctlSm text-ink-muted hover:text-ink-900 disabled:opacity-30 touch:h-11 touch:w-9" :disabled="i === 0" :aria-label="t('Move up', 'Subir')" @click="move(block.id, -1)"><svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" /></svg></button>
-                <button type="button" class="flex h-7 w-6 items-center justify-center rounded-ctlSm text-ink-muted hover:text-ink-900 disabled:opacity-30 touch:h-11 touch:w-9" :disabled="i === design.blocks.length - 1" :aria-label="t('Move down', 'Bajar')" @click="move(block.id, 1)"><svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg></button>
+                <UiIconBtn icon="chevron-up" :disabled="i === 0" :label="t('Move up', 'Subir')" @click="move(block.id, -1)" />
+                <UiIconBtn icon="chevron-down" :disabled="i === design.blocks.length - 1" :label="t('Move down', 'Bajar')" @click="move(block.id, 1)" />
               </li>
             </ol>
             <p v-if="!design.blocks.length" :class="HINT">{{ t('Empty. Add a block above.', 'Vacío. Añade un bloque arriba.') }}</p>

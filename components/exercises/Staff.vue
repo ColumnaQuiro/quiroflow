@@ -354,7 +354,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
     <div v-if="loading" class="mt-3 grid gap-2.5 md:grid-cols-2"><UiSkeleton v-for="i in 2" :key="i" class="h-[76px] rounded-ctl" /></div>
     <p v-else-if="loadError" class="mt-2 text-[12.5px] text-danger-text">
       {{ t("Couldn't load them.", 'No se han podido cargar.') }}
-      <button type="button" class="ml-1 font-normal text-brand-text" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <UiBtn variant="link" inline class="ml-1" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
     </p>
     <!-- grid-cols-1 (minmax(0,1fr)), not the implicit auto column: on a phone
          the week's seven days plus "0 of 7 days" are wider than the card, and
@@ -372,8 +372,8 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
           <div class="flex items-start justify-between gap-2">
             <p class="min-w-0 text-[13.5px] font-normal leading-snug text-ink-900">{{ pe.exercises?.name }}</p>
             <span v-if="editingId !== pe.id" class="flex shrink-0 gap-3">
-              <button type="button" class="text-[12px] font-normal text-ink-muted hover:text-ink-700" :data-cy="`exercise-edit-${pe.id}`" @click="startEdit(pe)">{{ t('Edit', 'Editar') }}</button>
-              <button type="button" class="text-[12px] font-normal text-ink-muted hover:text-ink-700" :data-cy="`exercise-end-${pe.id}`" @click="end(pe.id)">{{ t('Remove', 'Quitar') }}</button>
+              <UiBtn variant="link" tone="muted" size="sm" :data-cy="`exercise-edit-${pe.id}`" @click="startEdit(pe)">{{ t('Edit', 'Editar') }}</UiBtn>
+              <UiBtn variant="link" tone="muted" size="sm" :data-cy="`exercise-end-${pe.id}`" @click="end(pe.id)">{{ t('Remove', 'Quitar') }}</UiBtn>
             </span>
           </div>
           <form v-if="editingId === pe.id" class="mt-2" data-cy="exercise-edit-form" @submit.prevent="saveEdit">
@@ -416,7 +416,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
 
     <p v-if="notice" class="mt-1.5 text-[12.5px] text-success-text" data-cy="exercises-notice">{{ notice }}</p>
     <div v-if="!loading && !open && assigned.length >= 2 && can('exercises_manage')" class="mt-1">
-      <button v-if="!savingAs" type="button" class="text-[12px] font-normal text-ink-muted hover:text-brand-text" data-cy="exercises-save-as-program" @click="savingAs = true; notice = ''">{{ t('Save these as a programme…', 'Guardar como programa…') }}</button>
+      <UiBtn v-if="!savingAs" variant="link" tone="muted" size="sm" data-cy="exercises-save-as-program" @click="savingAs = true; notice = ''">{{ t('Save these as a programme…', 'Guardar como programa…') }}</UiBtn>
       <form v-else class="mt-1.5 flex flex-wrap gap-2" @submit.prevent="saveAsProgram">
         <input v-model="programName" :class="[input, 'min-w-0 flex-1']" :placeholder="t('Programme name, e.g. Low back basics', 'Nombre, p. ej. Lumbalgia básica')" data-cy="exercises-program-name" />
         <UiBtn type="submit" variant="primary" data-cy="exercises-program-save">{{ t('Save', 'Guardar') }}</UiBtn>
@@ -444,9 +444,9 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
           <template v-for="l in lists" :key="l.key">
             <p class="sticky top-0 z-[1] flex items-center justify-between gap-2 bg-surface-subtle px-3 py-1.5 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">
               {{ l.label }}
-              <button v-if="l.all" type="button" class="text-[11.5px] font-normal normal-case tracking-normal text-brand-text" data-cy="exercise-group-all" @click="toggleGroup(l.entries)">
+              <UiBtn v-if="l.all" variant="link" size="sm" class="normal-case tracking-normal" data-cy="exercise-group-all" @click="toggleGroup(l.entries)">
                 {{ allChosen(l.entries) ? t('Untick all', 'Quitar todos') : t('Tick all', 'Marcar todos') }}
-              </button>
+              </UiBtn>
             </p>
             <label v-for="e in l.entries" :key="e.key" class="flex items-center gap-2.5 px-3 py-2" :class="e.had ? 'opacity-60' : 'cursor-pointer hover:bg-surface-subtle'" data-cy="exercise-option">
               <input type="checkbox" class="rounded border-line-control text-brand-text focus:ring-brand" :checked="e.had || isChosen(e.key)" :disabled="e.had" @change="toggle(e)" />
@@ -458,7 +458,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
           </template>
           <p v-if="!clinicPrograms.length && !catalogPrograms.length && !lists.length" class="px-3 py-3 text-[13px] text-ink-faint">{{ t('Nothing matches.', 'No hay coincidencias.') }}</p>
         </div>
-        <button type="button" class="text-[12.5px] font-normal text-brand-text" data-cy="exercise-new" @click="creating = true; formError = ''">{{ t('+ New exercise', '+ Ejercicio nuevo') }}</button>
+        <UiBtn variant="link" size="sm" data-cy="exercise-new" @click="creating = true; formError = ''">{{ t('+ New exercise', '+ Ejercicio nuevo') }}</UiBtn>
 
         <div v-if="preview?.slug" class="max-w-[360px]" data-cy="exercise-pick-preview">
           <ExercisesCatalogVideo :key="preview.slug" :slug="preview.slug" :label="preview.name" />
@@ -479,7 +479,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
                 <img v-if="poster(c.slug)" :src="poster(c.slug)!" alt="" class="h-[27px] w-12 shrink-0 rounded-ctlSm bg-surface object-cover" />
                 <span class="min-w-0 text-[13.5px] font-normal text-ink-900">{{ c.name }}</span>
               </span>
-              <button type="button" class="shrink-0 text-[12px] font-normal text-ink-muted" data-cy="exercise-chosen-remove" @click="drop(c.key)">{{ t('Remove', 'Quitar') }}</button>
+              <UiBtn variant="link" tone="muted" size="sm" class="shrink-0" data-cy="exercise-chosen-remove" @click="drop(c.key)">{{ t('Remove', 'Quitar') }}</UiBtn>
             </div>
             <div class="mt-1.5 grid grid-cols-[4.5rem_1fr_1fr] gap-2">
               <template v-if="!c.progressive">
@@ -499,7 +499,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
       </template>
 
       <template v-else>
-        <button type="button" class="text-[12.5px] font-normal text-ink-muted hover:text-brand-text" data-cy="exercise-back" @click="creating = false; formError = ''">{{ t('← Back to the list', '← Volver a la lista') }}</button>
+        <UiBtn variant="link" tone="muted" size="sm" data-cy="exercise-back" @click="creating = false; formError = ''">{{ t('← Back to the list', '← Volver a la lista') }}</UiBtn>
         <input v-model="name" :class="input" :placeholder="t('Name, e.g. Cat-camel', 'Nombre, p. ej. Gato-camello')" data-cy="exercise-name" />
         <textarea v-model="instructions" rows="2" :class="[input, 'h-auto py-2']" :placeholder="t('How to do it (optional)', 'Cómo hacerlo (opcional)')" />
         <input v-model="mediaUrl" type="url" inputmode="url" :class="input" :placeholder="t('YouTube or other video link (optional)', 'Enlace de YouTube u otro vídeo (opcional)')" data-cy="exercise-link" />

@@ -165,7 +165,6 @@ async function setStatus(s: Source, status: 'active' | 'inactive') {
 
 const grid = 'grid grid-cols-[28px_minmax(0,1fr)_112px_76px] items-center gap-x-3 sm:gap-x-4'
 const inputClass = `${UI_CONTROL_CLASS} w-full min-w-0`
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 </script>
 
 <template>
@@ -229,12 +228,8 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                 </button>
                 <form v-if="renamingId === s.id" class="col-span-3 flex min-w-0 items-center gap-1" @submit.prevent="saveRename(s)">
                   <input v-model="renameValue" data-cy="source-rename" type="text" maxlength="80" :aria-label="t('Option name', 'Nombre de la opción')" :class="[inputClass, 'mr-1 flex-1']" @keydown.esc="renamingId = null" />
-                  <button type="submit" data-cy="source-rename-save" :class="iconBtn" :aria-label="t('Save', 'Guardar')" :title="t('Save', 'Guardar')">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                  </button>
-                  <button type="button" data-cy="source-rename-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="renamingId = null">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                  </button>
+                  <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="source-rename-save" />
+                  <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="source-rename-cancel" @click="renamingId = null" />
                 </form>
                 <template v-else>
                   <span class="truncate text-[14.5px] text-ink-900" data-cy="source-name">{{ s.name }}</span>
@@ -244,12 +239,10 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                   <span v-if="s.is_patient_referral" class="text-[13.5px] text-ink-700" data-cy="source-status" :title="t('Choosing it asks which patient recommended them, for Reports › Referrals. It can be renamed, not switched off.', 'Al elegirla se pregunta qué paciente lo recomendó, para Informes › Recomendaciones. Se puede renombrar, no desactivar.')">{{ t('Always on', 'Siempre activa') }}</span>
                   <span v-else class="text-[13.5px] text-ink-700" data-cy="source-status">{{ t('Active', 'Activa') }}</span>
                   <span class="flex justify-end">
-                    <button type="button" data-cy="source-rename-start" :class="iconBtn" :aria-label="t(`Rename ${s.name}`, `Renombrar ${s.name}`)" :title="t('Rename', 'Renombrar')" @click="startRename(s)">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                    </button>
-                    <button v-if="!s.is_patient_referral" type="button" data-cy="source-toggle" :class="iconBtn" :aria-label="t(`Deactivate ${s.name}`, `Desactivar ${s.name}`)" :title="t('Deactivate', 'Desactivar')" @click="setStatus(s, 'inactive')">
+                    <UiIconBtn icon="pencil" size="md" :label="t(`Rename ${s.name}`, `Renombrar ${s.name}`)" data-cy="source-rename-start" :title="t('Rename', 'Renombrar')" @click="startRename(s)" />
+                    <UiIconBtn v-if="!s.is_patient_referral" size="md" :label="t(`Deactivate ${s.name}`, `Desactivar ${s.name}`)" data-cy="source-toggle" :title="t('Deactivate', 'Desactivar')" @click="setStatus(s, 'inactive')">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.8 3.6M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 19 12 19a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
-                    </button>
+                    </UiIconBtn>
                   </span>
                 </template>
               </li>
@@ -269,12 +262,8 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
                 @keydown.esc="addingNew = false"
               />
               <span class="flex justify-end">
-                <button type="submit" data-cy="source-new-save" :class="iconBtn" :disabled="saving || !newName.trim()" :aria-label="t('Add option', 'Añadir opción')" :title="t('Add option', 'Añadir opción')">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                </button>
-                <button type="button" data-cy="source-new-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="addingNew = false">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                </button>
+                <UiIconBtn type="submit" icon="check" size="md" :label="t('Add option', 'Añadir opción')" data-cy="source-new-save" :disabled="saving || !newName.trim()" />
+                <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="source-new-cancel" @click="addingNew = false" />
               </span>
               <p v-if="addError" class="col-span-full pt-1 text-[12.5px] text-danger-text" data-cy="source-new-error">{{ addError }}</p>
             </form>
@@ -284,9 +273,9 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
               <span class="truncate text-[14.5px] text-ink-500" data-cy="source-name">{{ s.name }}</span>
               <span class="text-[13.5px] text-ink-500" data-cy="source-status">{{ t('Inactive', 'Inactiva') }}</span>
               <span class="flex justify-end">
-                <button type="button" data-cy="source-toggle" :class="iconBtn" :aria-label="t(`Activate ${s.name}`, `Activar ${s.name}`)" :title="t('Activate', 'Activar')" @click="setStatus(s, 'active')">
+                <UiIconBtn size="md" :label="t(`Activate ${s.name}`, `Activar ${s.name}`)" data-cy="source-toggle" :title="t('Activate', 'Activar')" @click="setStatus(s, 'active')">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>
-                </button>
+                </UiIconBtn>
               </span>
             </div>
             <div class="border-t border-line-row" />

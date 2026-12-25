@@ -593,16 +593,16 @@ async function charge() {
                 <span class="tabular-nums">{{ formatMoney(specialVisitCents ?? normalVisitCents) }}</span>
                 <span v-if="specialVisitCents != null && visitLine?.price_change_reason" class="text-ink-muted">· {{ visitLine.price_change_reason }}</span>
               </span>
-              <button
+              <UiBtn
                 v-if="!priceOpen"
-                type="button"
+                variant="ghost" tone="brand" size="sm"
                 data-cy="checkout-change-price"
                 :disabled="saving || processing"
-                class="-my-1 flex h-7 shrink-0 items-center rounded-ctlSm px-1.5 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
+                class="-my-1 shrink-0"
                 @click="priceOpen = true"
               >
                 {{ t('Change price', 'Cambiar precio') }}
-              </button>
+              </UiBtn>
             </div>
             <CalendarSpecialPriceEditor
               v-if="priceOpen"
@@ -619,9 +619,7 @@ async function charge() {
             <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex items-center gap-2 text-[13px] text-ink-700">
               <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
               <span class="tabular-nums text-[12.5px]">{{ formatMoney(s.price_cents) }}</span>
-              <button type="button" data-cy="checkout-extra-off" :disabled="saving || processing" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" @click="takeOffExtra(i)">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-              </button>
+              <UiIconBtn icon="close" :label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" :disabled="saving || processing" @click="takeOffExtra(i)" />
             </li>
           </ul>
           <select v-if="canAddService" v-model="addPick" data-cy="checkout-add-service" :disabled="saving || processing" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
@@ -662,18 +660,16 @@ async function charge() {
                 <select v-model="p.method" data-cy="checkout-split-method" :disabled="saving || processing" :aria-label="t('Method', 'Método')" class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
                   <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
                 </select>
-                <button type="button" data-cy="checkout-split-remove" :disabled="saving || processing" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" :aria-label="t(`Take off ${methodName(p.method)}`, `Quitar ${methodName(p.method)}`)" @click="removePart(i)">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-                </button>
+                <UiIconBtn icon="close" :label="t(`Take off ${methodName(p.method)}`, `Quitar ${methodName(p.method)}`)" data-cy="checkout-split-remove" :disabled="saving || processing" @click="removePart(i)" />
               </div>
               <p v-if="split.error" role="alert" class="text-[12px] text-danger-text" data-cy="checkout-split-error">
                 {{ split.error === 'over' ? t(`The parts add up to more than ${formatMoney(restCents)}.`, `Las partes suman más de ${formatMoney(restCents)}.`) : t('One of the amounts is not an amount.', 'Uno de los importes no es un importe.') }}
               </p>
               <p v-else class="text-[12px] text-ink-muted">{{ t('The last part is always the rest: no adding up.', 'La última parte es siempre el resto: no hay que sumar.') }}</p>
             </div>
-            <button v-if="canSplit" type="button" data-cy="checkout-split-add" :disabled="saving || processing" class="self-start text-[12.5px] font-normal text-ink-muted underline-offset-2 hover:underline" @click="addPart">
+            <UiBtn v-if="canSplit" variant="link" tone="muted" size="sm" data-cy="checkout-split-add" :disabled="saving || processing" class="self-start" @click="addPart">
               {{ splitting ? t('+ Another method', '+ Otro método') : t('Split between methods', 'Dividir entre métodos') }}
-            </button>
+            </UiBtn>
           </template>
         </div>
       </div>
@@ -729,9 +725,9 @@ async function charge() {
       <UiBtn v-if="!external" variant="primary" size="lg" wrap :loading="saving || processing" data-cy="checkout-process" :disabled="choice === '' || (choice === 'sell' && !sellTemplate) || (choice === 'money' && !canTakeMoney)" @click="process">
         {{ buttonLabel }}
       </UiBtn>
-      <button type="button" data-cy="checkout-details" class="h-9 touch:h-11 text-[12.5px] font-normal text-ink-muted underline-offset-2 hover:underline" @click="emit('details')">
+      <UiBtn variant="link" tone="muted" size="sm" data-cy="checkout-details" class="h-9 touch:h-11" @click="emit('details')">
         {{ t('See the detail', 'Ver el detalle') }}
-      </button>
+      </UiBtn>
     </div>
     <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text" data-cy="checkout-error">{{ error }}</p>
   </section>
@@ -788,7 +784,7 @@ async function charge() {
           <UiBtn variant="primary" size="lg" wrap :loading="saving" data-cy="next-bono-sell" :disabled="!sellTemplate" @click="sellNext">
             {{ saving ? t('Selling…', 'Vendiendo…') : sellTemplate ? t(`Sell ${sellTemplate.name}`, `Vender ${sellTemplate.name}`) : t('Choose a bono', 'Elige un bono') }}
           </UiBtn>
-          <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-ink-muted hover:bg-surface-subtle" :disabled="saving" @click="nextBonoOpen = false">{{ t('Cancel', 'Cancelar') }}</button>
+          <UiBtn variant="ghost" :disabled="saving" @click="nextBonoOpen = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
         </div>
       </template>
     </div>

@@ -487,7 +487,6 @@ const rowLabel = 'flex items-center gap-1 text-[14.5px] text-ink-900 sm:w-[260px
 const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
 const segBtn = 'h-[30px] rounded-[7px] px-3.5 text-[14px] touch:h-11'
 const segOn = 'bg-surface font-medium text-ink-900 shadow-card'
-const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
 </script>
 
 <template>
@@ -592,9 +591,7 @@ const linkIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl 
                   <select :value="form.role_id" data-cy="member-role" :disabled="isMe" :class="[inputClass, 'max-w-[280px] border-line-control disabled:opacity-60']" @change="saveField('role_id', ($event.target as HTMLSelectElement).value || null)">
                     <option v-for="r in roles" :key="r.id" :value="r.id">{{ roleLabel(r.name) }}</option>
                   </select>
-                  <NuxtLink v-if="form.role_id" :to="`/settings/roles/${form.role_id}`" :class="linkIcon" :aria-label="t('See its permissions', 'Ver sus permisos')" :title="t('See its permissions', 'Ver sus permisos')" data-cy="member-role-open">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7" /><path d="M8 7h9v9" /></svg>
-                  </NuxtLink>
+                  <UiIconBtn v-if="form.role_id" icon="external" size="md" :to="`/settings/roles/${form.role_id}`" :label="t('See its permissions', 'Ver sus permisos')" data-cy="member-role-open" />
                 </span>
               </div>
               <div :class="row">

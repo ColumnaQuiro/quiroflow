@@ -148,8 +148,6 @@ function state(v: Voucher): { text: string; dot: string } {
 const input = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2 text-[14.5px]'
 const h2 = 'flex items-center gap-1 text-[16px] font-medium text-ink-900'
-const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
-const ghostBtn = 'inline-flex h-[34px] items-center rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11'
 const th = 'pb-2.5 pr-3 text-left text-[13px] font-normal text-ink-500'
 const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
 </script>
@@ -173,12 +171,8 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
             </div>
             <span v-if="pageUrl" class="flex min-w-0 items-center gap-0.5">
               <span class="mr-1 min-w-0 truncate font-mono text-[12.5px] text-ink-500" data-cy="gift-page-link">{{ shownUrl }}</span>
-              <button type="button" :class="iconBtn" :aria-label="t('Copy the link', 'Copiar el enlace')" :title="t('Copy the link', 'Copiar el enlace')" data-cy="gift-copy-link" @click="copyLink">
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /></svg>
-              </button>
-              <a :href="pageUrl" target="_blank" rel="noopener" :class="iconBtn" :aria-label="t('Open the gift page', 'Abrir la página de regalos')" :title="t('Open the gift page', 'Abrir la página de regalos')" data-cy="gift-open-page">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" /></svg>
-              </a>
+              <UiIconBtn icon="copy" size="md" :label="t('Copy the link', 'Copiar el enlace')" data-cy="gift-copy-link" @click="copyLink" />
+              <UiIconBtn icon="external" size="md" :to="pageUrl" :label="t('Open the gift page', 'Abrir la página de regalos')" target="_blank" data-cy="gift-open-page" />
             </span>
           </header>
 
@@ -214,9 +208,9 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
               <UiBtn v-else-if="status === 'closed'" variant="strong" size="sm" data-cy="gift-open" @click="setEnabled(true)">
                 {{ t('Enable', 'Habilitar') }}
               </UiBtn>
-              <button v-else type="button" class="inline-flex h-8 items-center rounded-ctl px-3 text-[13.5px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11" data-cy="gift-close" @click="setEnabled(false)">
+              <UiBtn v-else variant="ghost" size="sm" data-cy="gift-close" @click="setEnabled(false)">
                 {{ t('Close', 'Cerrar') }}
-              </button>
+              </UiBtn>
             </div>
 
             <section aria-labelledby="h-amounts">
@@ -229,13 +223,11 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                 <div class="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
                   <span v-for="c in settings.amounts_cents" :key="c" class="inline-flex items-center tabular-nums text-ink-900" data-cy="gift-amount">
                     {{ formatMoney(c) }}
-                    <button type="button" class="ml-0.5 flex h-7 w-7 items-center justify-center rounded-ctl text-ink-faint3 hover:bg-surface-subtle hover:text-ink-900 touch:h-10 touch:w-10" :aria-label="t(`Remove ${formatMoney(c)}`, `Quitar ${formatMoney(c)}`)" :title="t('Remove', 'Quitar')" @click="removeAmount(c)">
-                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                    </button>
+                    <UiIconBtn icon="close" class="ml-0.5" :label="t(`Remove ${formatMoney(c)}`, `Quitar ${formatMoney(c)}`)" :title="t('Remove', 'Quitar')" @click="removeAmount(c)" />
                   </span>
                   <form class="flex items-center gap-1" @submit.prevent="addAmount">
                     <input v-model="newAmount" :class="[input, 'w-28']" inputmode="decimal" :placeholder="t('e.g. 75', 'p. ej. 75')" :aria-label="t('Add an amount', 'Añadir importe')" data-cy="gift-new-amount" />
-                    <button type="submit" :class="ghostBtn" data-cy="gift-add-amount">{{ t('Add', 'Añadir') }}</button>
+                    <UiBtn variant="ghost" type="submit" data-cy="gift-add-amount">{{ t('Add', 'Añadir') }}</UiBtn>
                   </form>
                 </div>
               </div>
@@ -255,9 +247,9 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                   {{ t('Services and bonos', 'Servicios y bonos') }}
                   <UiHelpIcon :text="t('A service becomes credit for its price; a bono becomes that bono.', 'Un servicio se convierte en saldo por su precio; un bono, en ese bono.')" />
                 </h3>
-                <button v-if="giftables.length > 6" type="button" class="text-[13px] text-ink-500 hover:text-ink-900" data-cy="gift-items-all" @click="showAll = !showAll">
+                <UiBtn v-if="giftables.length > 6" variant="link" tone="muted" data-cy="gift-items-all" @click="showAll = !showAll">
                   {{ showAll ? t('Show fewer', 'Ver menos') : t(`See all ${giftables.length}`, `Ver los ${giftables.length}`) }}
-                </button>
+                </UiBtn>
               </div>
               <p v-if="!giftables.length" :class="[row, 'text-[13.5px] text-ink-500']">{{ t('No appointment types or bonos yet.', 'Todavía no hay tipos de cita ni bonos.') }}</p>
               <div v-for="g in shownGiftables" :key="g.key" :class="row" data-cy="gift-item" :data-name="g.name">
@@ -317,18 +309,17 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                     </td>
                     <td :class="td" class="w-[44px] !pr-0 text-right">
                       <!-- The one thing to do with a voucher here: send it (again). -->
-                      <button
+                      <UiIconBtn
                         v-if="v.status === 'paid' && !expired(v)"
-                        type="button"
-                        :class="iconBtn"
+                        size="md"
+                        :label="v.sent_at ? t(`Resend ${v.code}`, `Reenviar ${v.code}`) : t(`Send ${v.code} now`, `Enviar ${v.code} ya`)"
                         :disabled="resendingId === v.id"
-                        :aria-label="v.sent_at ? t(`Resend ${v.code}`, `Reenviar ${v.code}`) : t(`Send ${v.code} now`, `Enviar ${v.code} ya`)"
                         :title="v.sent_at ? t('Resend', 'Reenviar') : t('Send now', 'Enviar ya')"
                         data-cy="gift-resend"
                         @click="resend(v)"
                       >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z" /></svg>
-                      </button>
+                      </UiIconBtn>
                     </td>
                   </tr>
                 </tbody>

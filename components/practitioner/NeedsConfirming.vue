@@ -184,32 +184,20 @@ defineExpose({ reload: load })
           class="shrink-0 px-1 text-[12.5px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
           data-cy="needs-confirming-call"
         >{{ t('Call', 'Llamar') }}</a>
-        <button
-          type="button"
-          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-10 touch:w-10"
-          :title="t('Message', 'Escribir')"
-          :aria-label="t('Message', 'Escribir')"
-          data-cy="needs-confirming-message"
-          @click="emit('message', r.patient_id)"
-        >
-          <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 3.5h11v7.5H6.5L3.5 13.5V11h-1z" stroke-linejoin="round" /></svg>
-        </button>
-        <button
-          type="button"
-          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle disabled:opacity-40 touch:h-10 touch:w-10"
+        <UiIconBtn icon="message" size="md" :label="t('Message', 'Escribir')" data-cy="needs-confirming-message" @click="emit('message', r.patient_id)" />
+        <UiIconBtn
+          icon="check"
+          size="md"
+          :label="t('Mark as confirmed', 'Marcar como confirmada')"
           :disabled="confirmingId === r.id"
-          :title="t('Mark as confirmed', 'Marcar como confirmada')"
-          :aria-label="t('Mark as confirmed', 'Marcar como confirmada')"
           data-cy="needs-confirming-confirm"
           @click="markConfirmed(r)"
-        >
-          <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
+        />
       </li>
     </ul>
-    <button v-if="ordered.length > SHOWN" type="button" class="self-start pt-2 text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700" @click="showAll = !showAll">
+    <UiBtn v-if="ordered.length > SHOWN" variant="link" tone="ink" size="sm" class="self-start pt-2" @click="showAll = !showAll">
       {{ showAll ? t('Show fewer', 'Ver menos') : t(`Show all ${ordered.length}`, `Ver las ${ordered.length}`) }}
-    </button>
+    </UiBtn>
   </section>
   <section v-else-if="!plain && loaded && (rows.length > 0 || everyone)" class="overflow-hidden rounded-card border border-line bg-surface shadow-card" data-cy="needs-confirming">
     <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line-row px-4 py-2.5">

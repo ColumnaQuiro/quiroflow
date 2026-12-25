@@ -212,6 +212,7 @@ const BTN = 'flex h-7 min-w-7 items-center justify-center rounded-ctlSm px-1 tex
   <div ref="wrap" class="relative flex flex-wrap items-center gap-0.5" role="toolbar" :aria-label="t('Formatting', 'Formato')" data-cy="wa-format-toolbar">
     <template v-if="formatting">
       <!-- mousedown.prevent keeps the box's selection while the button is pressed. -->
+      <!-- ui-primitives-ok: the letters of a formatting bar -->
       <button
         v-for="s in STYLES"
         :key="s.style"
@@ -226,6 +227,7 @@ const BTN = 'flex h-7 min-w-7 items-center justify-center rounded-ctlSm px-1 tex
         <span :class="s.glyphClass" aria-hidden="true">{{ s.glyph }}</span>
       </button>
       <span class="mx-1 h-4 w-px bg-line-row" aria-hidden="true" />
+      <!-- ui-primitives-ok: the letters of a formatting bar -->
       <button
         v-for="l in LINES"
         :key="l.kind"
@@ -267,7 +269,7 @@ const BTN = 'flex h-7 min-w-7 items-center justify-center rounded-ctlSm px-1 tex
       <p v-if="loading" class="px-3 py-6 text-center text-[12.5px] text-ink-muted">{{ t('Loading…', 'Cargando…') }}</p>
       <p v-else-if="failed" class="px-3 py-6 text-center text-[12.5px] text-danger-text">
         {{ t('The emoji could not be loaded.', 'No se han podido cargar los emojis.') }}
-        <button type="button" class="font-normal underline" @click="mountPicker">{{ t('Try again', 'Reintentar') }}</button>
+        <UiBtn variant="link" tone="inherit" @click="mountPicker">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </p>
       <div ref="pickerHost" />
     </div>

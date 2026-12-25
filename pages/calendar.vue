@@ -4422,7 +4422,7 @@ function showNowLineOn(day: Date) {
         </span>
         <span v-else-if="bookAgain && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-ctl bg-success-bg pl-3 pr-1.5 text-[12.5px] font-normal text-success-text">
           <span class="truncate">{{ t(`Booked for ${sayName(bookAgain.name)}`, `Reservada para ${sayName(bookAgain.name)}`) }}</span>
-          <button type="button" class="shrink-0 rounded-pill px-2 py-0.5 text-brand-text underline-offset-2 hover:underline" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</button>
+          <UiBtn variant="link" inline class="shrink-0 px-2 py-0.5" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</UiBtn>
           <button type="button" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-pill hover:bg-surface relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']" :aria-label="t('Dismiss', 'Descartar')" @click="bookAgain = null"><UiCloseIcon /></button>
         </span>
         <span v-else-if="readOnly" class="inline-flex h-7 items-center rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text">{{ t('Read-only', 'Solo lectura') }}</span>
@@ -4546,7 +4546,7 @@ function showNowLineOn(day: Date) {
          rule, without searching for them again. -->
     <div v-else-if="bookAgain && !readOnly" class="hidden h-10 shrink-0 items-center gap-3 border-b border-line bg-success-bg px-4 md:flex lg:px-5" data-cy="book-again">
       <span class="min-w-0 truncate text-[13px] font-normal text-success-text">{{ t(`Booked for ${sayName(bookAgain.name)}`, `Reservada para ${sayName(bookAgain.name)}`) }}</span>
-      <button type="button" class="h-7 shrink-0 rounded-ctlSm px-2 text-[13px] font-normal text-brand-text hover:bg-surface" data-cy="book-again-start" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</button>
+      <UiBtn variant="ghost" tone="brand" size="sm" class="shrink-0" data-cy="book-again-start" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</UiBtn>
       <button
         type="button"
         class="relative ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill text-success-text hover:bg-surface touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
@@ -4813,7 +4813,7 @@ function showNowLineOn(day: Date) {
                     <span class="truncate text-[13px] font-semibold text-ink-900">{{ g.name }}</span>
                     <span v-if="!loading" class="shrink-0 whitespace-nowrap text-[12px] text-ink-muted" data-cy="clinic-group-count">{{ clinicVisitCount(g.id) === 1 ? t('1 appointment', '1 cita') : t(`${clinicVisitCount(g.id)} appointments`, `${clinicVisitCount(g.id)} citas`) }}</span>
                     <span class="grow" />
-                    <button type="button" class="shrink-0 whitespace-nowrap rounded-ctlSm px-1 text-[12px] text-ink-muted hover:text-ink-900" data-cy="clinic-only-this" :aria-label="t(`Show only ${g.name}`, `Ver solo ${g.name}`)" @click="showOnlyClinic(g.id)">{{ t('Only this clinic', 'Solo esta') }}</button>
+                    <UiBtn variant="link" tone="muted" size="sm" class="shrink-0 whitespace-nowrap px-1" data-cy="clinic-only-this" :aria-label="t(`Show only ${g.name}`, `Ver solo ${g.name}`)" @click="showOnlyClinic(g.id)">{{ t('Only this clinic', 'Solo esta') }}</UiBtn>
                   </div>
                 </div>
                 <div v-if="hasColumnNames" class="flex">
@@ -5347,9 +5347,7 @@ function showNowLineOn(day: Date) {
       >
         <div class="sticky top-0 z-10 flex h-11 items-center justify-between bg-surface-sidebar pl-4 pr-2">
           <span class="text-[13px] font-normal text-ink-900">{{ t('Today in the clinic', 'Hoy en la clínica') }}</span>
-          <button type="button" data-cy="calendar-today-close" :aria-label="t('Close', 'Cerrar')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle touch:h-11 touch:w-11" @click="toggleToday">
-            <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
-          </button>
+          <UiIconBtn icon="close" size="md" :label="t('Close', 'Cerrar')" data-cy="calendar-today-close" @click="toggleToday" />
         </div>
 
         <!-- A phone has no toolbar: the mini month comes here. -->

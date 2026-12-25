@@ -49,9 +49,9 @@ const link = 'whitespace-nowrap text-ink-900 underline decoration-line-control u
       <span class="h-2 w-2 shrink-0 rounded-full bg-danger-text" aria-hidden="true" />
       <span>{{ t('Your last payment failed. Update your card to avoid losing access.', 'El último pago ha fallado. Actualiza la tarjeta para no perder el acceso.') }}</span>
     </span>
-    <button type="button" :class="link" :disabled="loadingPortal" @click="openPortal()">
+    <UiBtn variant="link" tone="ink" inline :disabled="loadingPortal" @click="openPortal()" class="whitespace-nowrap">
       {{ loadingPortal ? t('Opening…', 'Abriendo…') : t('Update card', 'Actualizar tarjeta') }}
-    </button>
+    </UiBtn>
     <a v-if="portalError" :href="upgradeHref" :class="link">{{ t('Email us', 'Escríbenos') }}</a>
   </div>
 

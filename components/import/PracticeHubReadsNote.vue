@@ -10,8 +10,8 @@ const reads = usePracticeHubReads()
 <template>
   <p v-if="reads.held.value" class="text-[12.5px] text-ink-muted2" data-cy="ph-reads-held">
     {{ t('Lists read by an earlier step in the last few minutes are reused, so this one starts sooner.', 'Las listas que un paso anterior leyó en los últimos minutos se reutilizan, así que este empieza antes.') }}
-    <button type="button" class="font-normal text-brand-text hover:underline" data-cy="ph-reads-forget" @click="reads.forget()">
+    <UiBtn variant="link" inline data-cy="ph-reads-forget" @click="reads.forget()">
       {{ t('Read PracticeHub afresh', 'Volver a leer PracticeHub') }}
-    </button>
+    </UiBtn>
   </p>
 </template>

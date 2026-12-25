@@ -449,8 +449,8 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
             <UiBtn v-if="touch" variant="primary" data-cy="posture-camera" @click="openCamera">{{ t('Take photo', 'Hacer foto') }}</UiBtn>
             <UiBtn :variant="touch ? undefined : 'primary'" data-cy="posture-take" @click="openGallery">{{ touch ? t('Choose from gallery', 'Elegir de la galería') : t('Choose photo', 'Elegir foto') }}</UiBtn>
           </div>
-          <button v-if="canSkipView" type="button" class="text-[13px] font-normal text-ink-muted" data-cy="posture-skip-view" @click="step = next">{{ t('Skip this view', 'Saltar esta vista') }}</button>
-          <button v-if="!isSquat && canFinish" type="button" class="text-[13px] font-normal text-ink-muted" data-cy="posture-skip" @click="step = 'result'">{{ t('Skip to the result', 'Saltar al resultado') }}</button>
+          <UiBtn v-if="canSkipView" variant="link" tone="muted" data-cy="posture-skip-view" @click="step = next">{{ t('Skip this view', 'Saltar esta vista') }}</UiBtn>
+          <UiBtn v-if="!isSquat && canFinish" variant="link" tone="muted" data-cy="posture-skip" @click="step = 'result'">{{ t('Skip to the result', 'Saltar al resultado') }}</UiBtn>
           <p v-else-if="!isSquat && step === 'left' && heightOk" class="text-[12.5px] text-warning-text" data-cy="posture-missing">{{ t('The result needs at least one photo.', 'Para ver el resultado hace falta al menos una foto.') }}</p>
         </div>
         <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
@@ -469,8 +469,8 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
                 {{ t('Values on the photo', 'Valores en la foto') }}
               </label>
               <template v-if="step === 'front'">
-                <button v-if="!hasQAngle(current.points)" type="button" class="h-9 text-[13px] font-normal text-brand-text touch:h-11" data-cy="posture-q-add" @click="addQAngle">{{ t('+ Q-angle', '+ Ángulo Q') }}</button>
-                <button v-else type="button" class="h-9 text-[13px] font-normal text-ink-muted touch:h-11" data-cy="posture-q-remove" @click="removeQAngle">{{ t('Remove Q-angle', 'Quitar ángulo Q') }}</button>
+                <UiBtn v-if="!hasQAngle(current.points)" variant="link" class="h-9 touch:h-11" data-cy="posture-q-add" @click="addQAngle">{{ t('+ Q-angle', '+ Ángulo Q') }}</UiBtn>
+                <UiBtn v-else variant="link" tone="muted" class="h-9 touch:h-11" data-cy="posture-q-remove" @click="removeQAngle">{{ t('Remove Q-angle', 'Quitar ángulo Q') }}</UiBtn>
               </template>
             </div>
             <p v-if="!current.cutout && current.noCutout && current.noCutout !== 'no-person'" class="mt-2 text-center text-[12.5px] text-ink-muted" data-cy="posture-no-cutout" :data-reason="current.noCutout">
@@ -540,7 +540,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
               <UiBtn v-if="touch" class="flex-1" :disabled="busy" data-cy="posture-regallery" @click="openGallery">{{ t('Gallery', 'Galería') }}</UiBtn>
               <UiBtn class="flex-1" variant="primary" :disabled="next === 'result' && !canFinish" data-cy="posture-next" @click="step = next">{{ next === 'result' ? t('See result', 'Ver resultado') : t(`Next: ${label(next).toLowerCase()}`, `Siguiente: ${label(next).toLowerCase()}`) }}</UiBtn>
             </div>
-            <button v-if="!isSquat && canFinish && next !== 'result'" type="button" class="text-[12.5px] font-normal text-ink-muted" data-cy="posture-skip" @click="step = 'result'">{{ t('Skip to the result', 'Saltar al resultado') }}</button>
+            <UiBtn v-if="!isSquat && canFinish && next !== 'result'" variant="link" tone="muted" size="sm" data-cy="posture-skip" @click="step = 'result'">{{ t('Skip to the result', 'Saltar al resultado') }}</UiBtn>
           </aside>
         </div>
       </template>

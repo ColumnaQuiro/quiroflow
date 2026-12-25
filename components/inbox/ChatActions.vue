@@ -146,11 +146,11 @@ const btn = computed(() => (props.size === 'lg' ? 'h-11 w-11' : props.size === '
         </div>
       </template>
       <template v-else-if="view !== 'pay'">
-        <button type="button" class="mb-1 flex h-9 items-center gap-1 px-1.5 text-[13px] font-normal text-brand-text" @click="view = 'menu'">‹ {{ t('Back', 'Volver') }}</button>
+        <UiBtn variant="link" class="mb-1 h-9 px-1.5" @click="view = 'menu'">‹ {{ t('Back', 'Volver') }}</UiBtn>
         <slot name="view" :view="view" :close="close" />
       </template>
       <template v-else>
-        <button type="button" class="mb-1 flex h-9 items-center gap-1 px-1.5 text-[13px] font-normal text-brand-text" @click="view = 'menu'">‹ {{ t('Back', 'Volver') }}</button>
+        <UiBtn variant="link" class="mb-1 h-9 px-1.5" @click="view = 'menu'">‹ {{ t('Back', 'Volver') }}</UiBtn>
         <p class="px-2.5 pb-1 text-[12.5px] font-normal text-ink-muted">{{ t('Which invoice?', '¿Qué factura?') }}</p>
         <p v-if="invoices === null" class="px-2.5 py-2 text-[13px] text-ink-faint">{{ t('Loading…', 'Cargando…') }}</p>
         <p v-else-if="invoices.length === 0" class="px-2.5 py-2 text-[13px] text-ink-muted" data-cy="thread-action-no-invoices">{{ t('Nothing unpaid.', 'No tiene nada pendiente.') }}</p>

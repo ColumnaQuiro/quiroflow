@@ -85,16 +85,16 @@ watch(() => props.body, () => nextTick(measure))
         </template>
       </dl>
     </section>
-    <button
+    <UiBtn
       v-if="collapsible && templatedAnswers > FOLDED_ANSWERS"
-      type="button"
-      class="-mx-1 mt-0.5 inline-flex h-8 items-center gap-1 rounded-ctlSm px-1 text-[12.5px] font-normal text-brand-text hover:underline touch:h-10"
+      variant="link" size="sm"
+      class="-mx-1 mt-0.5 h-8 px-1 touch:h-10"
       :aria-expanded="expanded"
       data-cy="note-expand"
       @click="expanded = !expanded"
     >
       {{ expanded ? t('Show less', 'Ver menos') : t('Show full note', 'Ver nota completa') }}
-    </button>
+    </UiBtn>
   </div>
   <div v-else ref="root">
     <!-- A definition list: each section's name is the term, what was
@@ -116,16 +116,16 @@ watch(() => props.body, () => nextTick(measure))
         >{{ clamped ? flat(row.text) : row.text }}</dd>
       </div>
     </dl>
-    <button
+    <UiBtn
       v-if="collapsible && (overflowing || expanded)"
-      type="button"
-      class="-mx-1 mt-0.5 inline-flex h-8 items-center gap-1 rounded-ctlSm px-1 text-[12.5px] font-normal text-brand-text hover:underline touch:h-10"
+      variant="link" size="sm"
+      class="-mx-1 mt-0.5 h-8 px-1 touch:h-10"
       :aria-expanded="expanded"
       data-cy="note-expand"
       @click="expanded = !expanded"
     >
       {{ expanded ? t('Show less', 'Ver menos') : t('Show full note', 'Ver nota completa') }}
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="transition-transform" :class="expanded ? 'rotate-180' : ''" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
-    </button>
+    </UiBtn>
   </div>
 </template>

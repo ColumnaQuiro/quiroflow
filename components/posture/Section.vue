@@ -402,7 +402,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
               <label class="mt-1 flex items-center gap-1.5 text-[12px] text-ink-700"><input type="checkbox" :checked="a.shared_with_patient" :disabled="!can('visit_notes_edit')" data-cy="posture-share" @change="setShared(a, ($event.target as HTMLInputElement).checked)" />{{ t('Patient can see it', 'Lo ve el paciente') }}</label>
               <UiBtn size="sm" :loading="reporting === a.id" class="mt-1.5" data-cy="posture-report" @click="openReport(a)">{{ reporting === a.id ? t('Preparing…', 'Preparando…') : t('Report (PDF)', 'Informe (PDF)') }}</UiBtn>
             </div>
-            <button v-if="can('visit_notes_delete')" type="button" class="text-[12px] text-ink-muted hover:text-danger-text" :aria-label="t('Delete', 'Eliminar')" @click="removing = a">✕</button>
+            <UiIconBtn v-if="can('visit_notes_delete')" icon="trash" tone="danger" :label="t('Delete', 'Eliminar')" @click="removing = a" />
           </li>
         </ul>
 
@@ -455,9 +455,9 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
               </label>
               <UiBtn type="submit" variant="primary" :loading="scaleSaving" :disabled="!scaleValid" data-cy="posture-scale-save">{{ t('Save', 'Guardar') }}</UiBtn>
               <UiBtn v-if="balance.scale" :disabled="scaleSaving" data-cy="posture-scale-clear" @click="saveScale(true)">{{ t('Remove', 'Quitar') }}</UiBtn>
-              <button type="button" class="inline-flex h-9 items-center px-2 text-[13px] text-ink-muted hover:text-ink-900 touch:h-11" @click="scaleEditing = false">{{ t('Cancel', 'Cancelar') }}</button>
+              <UiBtn variant="link" tone="muted" class="h-9 px-2 touch:h-11" @click="scaleEditing = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
             </form>
-            <button v-else type="button" class="mt-1 self-start text-[12.5px] font-normal text-brand-text hover:underline" data-cy="posture-scale-edit" @click="editScale">{{ balance.scale ? t('Edit scale readings', 'Editar pesos de báscula') : t('Add scale readings (one under each foot)', 'Añadir pesos de báscula (una bajo cada pie)') }}</button>
+            <UiBtn v-else variant="link" size="sm" class="mt-1 self-start" data-cy="posture-scale-edit" @click="editScale">{{ balance.scale ? t('Edit scale readings', 'Editar pesos de báscula') : t('Add scale readings (one under each foot)', 'Añadir pesos de báscula (una bajo cada pie)') }}</UiBtn>
           </template>
         </PostureBalance>
       </section>
@@ -478,7 +478,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
             </div>
             <label class="flex h-9 items-center gap-1.5 text-[12.5px] text-ink-700 touch:h-11"><input type="checkbox" :checked="c.shared_with_patient" :disabled="!can('visit_notes_access')" data-cy="posture-sent-share" @change="setSentShared(c, ($event.target as HTMLInputElement).checked)" />{{ t('Patient can see it', 'Lo ve el paciente') }}</label>
             <UiBtn data-cy="posture-sent-show" @click="showSent(c)">{{ t('Show', 'Ver') }}</UiBtn>
-            <button type="button" class="inline-flex h-9 items-center px-1 text-[12.5px] font-normal text-ink-muted hover:text-danger-text touch:h-11" data-cy="posture-sent-delete" @click="unsending = c">{{ t('Delete', 'Eliminar') }}</button>
+            <UiBtn variant="link" tone="muted" size="sm" class="h-9 px-1 touch:h-11" data-cy="posture-sent-delete" @click="unsending = c">{{ t('Delete', 'Eliminar') }}</UiBtn>
           </li>
         </ul>
       </section>

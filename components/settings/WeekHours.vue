@@ -105,33 +105,31 @@ const timeInput = 'h-9 w-[92px] rounded-ctl border border-line-control bg-surfac
             :class="timeInput"
             @input="edit(d.key, j, 1, ($event.target as HTMLInputElement).value)"
           />
-          <button
+          <UiIconBtn
             v-if="!disabled && (modelValue[d.key] ?? []).length > 1"
-            type="button"
+            icon="close"
+            size="md"
+            :label="t(`Remove ${r[0]}–${r[1]}`, `Quitar ${r[0]}–${r[1]}`)"
             data-cy="hours-remove-range"
-            class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-faint3 hover:bg-surface-subtle hover:text-ink-700 touch:h-11 touch:w-11"
-            :aria-label="t(`Remove ${r[0]}–${r[1]}`, `Quitar ${r[0]}–${r[1]}`)"
             :title="t('Remove range', 'Quitar tramo')"
             @click="removeRange(d.key, j)"
-          ><UiCloseIcon class="!h-3.5 !w-3.5" /></button>
+          />
         </span>
-        <button
+        <UiIconBtn
           v-if="!disabled"
-          type="button"
+          icon="plus"
+          size="md"
+          :label="t(`Add a range on ${d.en}`, `Añadir un tramo el ${d.es.toLowerCase()}`)"
           data-cy="hours-add-range"
-          class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
-          :aria-label="t(`Add a range on ${d.en}`, `Añadir un tramo el ${d.es.toLowerCase()}`)"
           :title="t('Add range', 'Añadir tramo')"
           @click="addRange(d.key)"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
+        />
       </div>
       <span v-else class="flex-1 text-[14px] text-ink-500">{{ t('Closed', 'Cerrado') }}</span>
       <p v-if="problems[d.key]" class="w-full text-[13px] text-danger-text" data-cy="hours-problem">{{ problemText(problems[d.key]!) }}</p>
       <p v-for="s in disabled ? [] : smallHours(d.key)" :key="`small-${s.i}`" class="w-full text-[13px] text-ink-500" data-cy="hours-small-hours">
         {{ t(`It starts at ${s.start}, in the middle of the night.`, `Empieza a las ${s.start}, de madrugada.`) }}
-        <button type="button" class="text-ink-900 underline decoration-line-control underline-offset-[3px] touch:min-h-[44px]" data-cy="hours-use-afternoon" @click="edit(d.key, s.i, 0, s.later)">{{ t(`Change it to ${s.later}`, `Cambiar a las ${s.later}`) }}</button>
+        <UiBtn variant="link" tone="ink" inline class="touch:min-h-[44px]" data-cy="hours-use-afternoon" @click="edit(d.key, s.i, 0, s.later)">{{ t(`Change it to ${s.later}`, `Cambiar a las ${s.later}`) }}</UiBtn>
       </p>
     </div>
   </div>

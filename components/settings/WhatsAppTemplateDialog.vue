@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FIELD, HINT, LABEL, LINK_BTN, SECTION, segmentBtn, SEGMENT_WRAP } from '~/utils/automationUi'
+import { FIELD, HINT, LABEL, SECTION, segmentBtn, SEGMENT_WRAP } from '~/utils/automationUi'
 import { withServerDetail } from '~/utils/serverMessage'
 import {
   APPROVED_EDIT_LIMIT,
@@ -350,7 +350,6 @@ const fieldId = useId()
 // The body's box draws its border around the toolbar too, so the textarea has none of its own.
 const BODY_TEXTAREA = 'block w-full min-w-0 resize-y rounded-b-ctl border-0 bg-transparent px-2.5 py-2 text-[13px] font-normal leading-relaxed text-ink-900 focus:outline-none'
 const COUNTER = 'self-end text-[12px] tabular-nums'
-const ICON_BTN = 'flex h-7 w-7 items-center justify-center rounded-ctlSm text-[13px] text-ink-muted hover:bg-surface disabled:opacity-30 touch:h-11 touch:w-11'
 const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
   { kind: 'none', en: 'Nothing', es: 'Nada' },
   { kind: 'text', en: 'Heading', es: 'Título' },
@@ -446,7 +445,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           <div v-else-if="header === 'text'" class="flex flex-col gap-2" data-cy="template-heading">
             <input v-model="headerText" :class="FIELD" :placeholder="t('Your appointment is confirmed', 'Tu cita está confirmada')" :aria-label="t('Heading', 'Título')" data-cy="template-heading-text" />
             <div class="-mt-1 flex items-center gap-3">
-              <button v-if="!headerHasSlot" type="button" :class="LINK_BTN" data-cy="template-heading-add-variable" @click="insertHeaderVariable">+ {{ t('Insert a variable', 'Insertar una variable') }}</button>
+              <UiBtn v-if="!headerHasSlot" variant="link" size="sm" data-cy="template-heading-add-variable" @click="insertHeaderVariable" class="self-start touch:min-h-11">+ {{ t('Insert a variable', 'Insertar una variable') }}</UiBtn>
               <span class="ml-auto" :class="[COUNTER, headerText.trim().length > HEADER_TEXT_MAX ? 'text-danger-text' : 'text-ink-faint']">{{ headerText.trim().length }}/{{ HEADER_TEXT_MAX }}</span>
             </div>
             <div v-if="headerHasSlot" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -497,7 +496,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           </div>
         </div>
         <div class="-mt-2 flex items-center gap-3">
-          <button type="button" :class="LINK_BTN" data-cy="template-add-variable" @click="insertVariable">+ {{ t('Insert a variable', 'Insertar una variable') }}</button>
+          <UiBtn variant="link" size="sm" data-cy="template-add-variable" @click="insertVariable" class="self-start touch:min-h-11">+ {{ t('Insert a variable', 'Insertar una variable') }}</UiBtn>
           <span class="ml-auto text-[12px] tabular-nums" :class="body.trim().length > BODY_MAX ? 'text-danger-text' : 'text-ink-faint'">{{ body.trim().length }}/{{ BODY_MAX }}</span>
         </div>
         <p :class="HINT" class="-mt-2">{{ t('A variable is what changes with each send, like the name. The automation chooses what fills it.', 'Una variable es lo que cambia en cada envío, como el nombre. La automatización elige con qué se rellena.') }}</p>
@@ -538,9 +537,9 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
             <div class="flex items-center gap-2">
               <span class="text-[12.5px] font-normal text-ink-700"><span aria-hidden="true">{{ kindOf(b.kind).icon }}</span> {{ kindLabel(b.kind) }}</span>
               <div class="ml-auto flex items-center gap-0.5">
-                <button type="button" :class="ICON_BTN" :disabled="i === 0" :aria-label="t('Move up', 'Subir')" @click="moveButton(i, -1)">↑</button>
-                <button type="button" :class="ICON_BTN" :disabled="i === buttons.length - 1" :aria-label="t('Move down', 'Bajar')" @click="moveButton(i, 1)">↓</button>
-                <button type="button" :class="ICON_BTN" :aria-label="t('Remove the button', 'Quitar el botón')" data-cy="template-button-remove" @click="removeButton(b.id)">✕</button>
+                <UiIconBtn icon="chevron-up" :disabled="i === 0" :label="t('Move up', 'Subir')" @click="moveButton(i, -1)" />
+                <UiIconBtn icon="chevron-down" :disabled="i === buttons.length - 1" :label="t('Move down', 'Bajar')" @click="moveButton(i, 1)" />
+                <UiIconBtn icon="close" :label="t('Remove the button', 'Quitar el botón')" data-cy="template-button-remove" @click="removeButton(b.id)" />
               </div>
             </div>
 

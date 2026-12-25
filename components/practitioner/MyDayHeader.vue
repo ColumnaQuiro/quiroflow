@@ -26,13 +26,9 @@ const memberName = computed(() => props.teamMembers.find((m) => m.id === practit
   <header class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-4 py-3 sm:px-7 lg:h-16 lg:py-0">
     <h1 class="text-[20px] font-semibold tracking-[-.015em] text-ink-900">{{ t('My Day', 'Mi Día') }}</h1>
     <div v-if="!visitOpen" class="flex items-center gap-0.5">
-      <button type="button" class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-11 touch:w-11" :title="t('Previous day', 'Día anterior')" :aria-label="t('Previous day', 'Día anterior')" data-cy="myday-prev" @click="emit('prev')">
-        <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </button>
-      <button type="button" class="flex h-9 items-center rounded-ctl px-2.5 text-[13px] text-ink-600 hover:bg-surface-subtle touch:h-11" data-cy="myday-today-btn" @click="emit('today')">{{ t('Today', 'Hoy') }}</button>
-      <button type="button" class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-11 touch:w-11" :title="t('Next day', 'Día siguiente')" :aria-label="t('Next day', 'Día siguiente')" data-cy="myday-next" @click="emit('next')">
-        <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </button>
+      <UiIconBtn icon="chevron-left" size="md" :label="t('Previous day', 'Día anterior')" data-cy="myday-prev" @click="emit('prev')" />
+      <UiBtn variant="ghost" data-cy="myday-today-btn" @click="emit('today')">{{ t('Today', 'Hoy') }}</UiBtn>
+      <UiIconBtn icon="chevron-right" size="md" :label="t('Next day', 'Día siguiente')" data-cy="myday-next" @click="emit('next')" />
     </div>
     <p class="text-[14px] text-ink-600 first-letter:uppercase" data-cy="myday-date">{{ dayLabel }}</p>
 

@@ -166,7 +166,7 @@ const who = computed(() => visit.value?.practitionerName?.split(' ')[0] || 'tu p
           <div v-if="previewOn" class="overflow-hidden rounded-ctl bg-[#18181b]">
             <video ref="preview" autoplay muted playsinline class="aspect-video w-full -scale-x-100 object-cover" data-cy="video-visit-preview" />
           </div>
-          <button v-else type="button" class="text-[13.5px] text-ink-700 underline underline-offset-2" data-cy="video-visit-test" @click="startPreview">Probar cámara y micrófono</button>
+          <UiBtn v-else variant="link" tone="ink" size="lg" data-cy="video-visit-test" @click="startPreview">Probar cámara y micrófono</UiBtn>
           <p v-if="previewError" class="mt-2 text-[12.5px] text-danger-text">{{ previewError }}</p>
         </div>
 

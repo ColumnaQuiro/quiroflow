@@ -457,7 +457,6 @@ const row = 'flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line-ro
 const labelCol = 'flex min-w-[200px] flex-1 flex-col gap-0.5 text-[14.5px] text-ink-900'
 const hint = 'text-[13px] leading-snug text-ink-500'
 const h2 = 'pb-1.5 text-[17px] font-medium tracking-tightTitle text-ink-900'
-const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11'
 const inputClass = UI_CONTROL_CLASS
 </script>
 
@@ -473,12 +472,8 @@ const inputClass = UI_CONTROL_CLASS
               <h2 class="mr-auto hidden text-[22px] font-medium tracking-tightTitle text-ink-900 lg:block">{{ t('Online Booking', 'Reserva online') }}</h2>
               <template v-if="store.accountSlug && mounted">
                 <span class="mr-1 min-w-0 truncate font-mono text-[12.5px] text-ink-500" data-cy="booking-url">{{ shownUrl }}</span>
-                <button type="button" :class="iconBtn" :aria-label="t('Copy the link', 'Copiar el enlace')" :title="t('Copy the link', 'Copiar el enlace')" data-cy="booking-copy-link" @click="copy(bookingUrl(store.accountSlug), 'link')">
-                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /></svg>
-                </button>
-                <a :href="bookingUrl(store.accountSlug)" target="_blank" rel="noopener" :class="iconBtn" :aria-label="t('Open the booking page', 'Abrir la página de reservas')" :title="t('Open the booking page', 'Abrir la página de reservas')" data-cy="booking-open-page">
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" /></svg>
-                </a>
+                <UiIconBtn icon="copy" size="md" :label="t('Copy the link', 'Copiar el enlace')" data-cy="booking-copy-link" @click="copy(bookingUrl(store.accountSlug), 'link')" />
+                <UiIconBtn icon="external" size="md" :to="bookingUrl(store.accountSlug)" :label="t('Open the booking page', 'Abrir la página de reservas')" target="_blank" data-cy="booking-open-page" />
               </template>
             </div>
 
@@ -496,9 +491,9 @@ const inputClass = UI_CONTROL_CLASS
               <UiBtn v-else-if="status === 'closed'" variant="strong" size="sm" :disabled="savingClinics || bookingClinics.length === 0" data-cy="booking-open" @click="openBooking">
                 {{ t('Enable', 'Habilitar') }}
               </UiBtn>
-              <button v-else type="button" :disabled="savingClinics" class="inline-flex h-8 items-center rounded-ctl px-3 text-[13.5px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11" data-cy="booking-close" @click="closing = true">
+              <UiBtn v-else variant="ghost" size="sm" :disabled="savingClinics" data-cy="booking-close" @click="closing = true">
                 {{ t('Close', 'Cerrar') }}
-              </button>
+              </UiBtn>
             </div>
           </header>
 
@@ -653,9 +648,9 @@ const inputClass = UI_CONTROL_CLASS
                       {{ t('The page’s own words', 'Los textos de la página') }}
                       <span :class="hint" data-cy="booking-texts-count">{{ t(`${changedTexts} changed of ${OVERRIDABLE_STRINGS.length}`, `${changedTexts} cambiados de ${OVERRIDABLE_STRINGS.length}`) }}</span>
                     </div>
-                    <button type="button" class="text-[13px] text-ink-900 underline-offset-[3px] hover:underline" :aria-expanded="textsOpen" data-cy="booking-texts-toggle" @click="textsOpen = !textsOpen">
+                    <UiBtn variant="link" tone="ink" :aria-expanded="textsOpen" data-cy="booking-texts-toggle" @click="textsOpen = !textsOpen">
                       {{ textsOpen ? t('Hide', 'Ocultar') : t('See all', 'Ver todos') }}
-                    </button>
+                    </UiBtn>
                   </div>
                   <template v-if="textsOpen">
                     <p :class="hint" class="pb-3">{{ t('Leave a line empty to keep the original. They replace the Spanish page: a patient booking in English or French sees its own translation.', 'Deja una línea vacía para mantener el original. Sustituyen la página en español: quien reserva en inglés o francés ve su traducción.') }}</p>
@@ -679,9 +674,7 @@ const inputClass = UI_CONTROL_CLASS
                       <span :class="hint">{{ codeMeta(c) }}</span>
                     </div>
                     <UiSwitch tone="ink" :model-value="c.active" :aria-label="t(`${c.code} active`, `${c.code} activo`)" @update:model-value="toggleCodeActive(c)" />
-                    <button type="button" :class="iconBtn" :aria-label="t(`Delete ${c.code}`, `Eliminar ${c.code}`)" data-cy="code-delete" @click="deletingCode = c">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                    </button>
+                    <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${c.code}`, `Eliminar ${c.code}`)" data-cy="code-delete" @click="deletingCode = c" />
                   </div>
                   <form class="grid grid-cols-2 items-end gap-2.5 border-t border-line-row py-3.5 sm:grid-cols-[1.3fr_.7fr_.7fr_1fr_.8fr_auto]" @submit.prevent="addCode">
                     <label class="col-span-2 flex flex-col gap-1.5 text-[12.5px] text-ink-500 sm:col-span-1">{{ t('Code', 'Código') }}<input v-model="newCode" type="text" required placeholder="BIENVENIDA" :class="[inputClass, 'uppercase']" /></label>
@@ -732,9 +725,7 @@ const inputClass = UI_CONTROL_CLASS
                       :aria-label="t('Website embed code', 'Código para insertar en tu web')"
                       class="min-w-0 flex-1 resize-none rounded-ctlSm border-0 bg-surface-subtle px-2.5 py-2 font-mono text-[12px] leading-relaxed text-ink-500"
                     />
-                    <button type="button" :class="iconBtn" :aria-label="t('Copy the code', 'Copiar el código')" :title="t('Copy the code', 'Copiar el código')" data-cy="booking-copy-embed" @click="copy(embedSnippet(store.accountSlug), 'code')">
-                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /></svg>
-                    </button>
+                    <UiIconBtn icon="copy" size="md" :label="t('Copy the code', 'Copiar el código')" data-cy="booking-copy-embed" @click="copy(embedSnippet(store.accountSlug), 'code')" />
                   </div>
                   <div :class="row">
                     <label for="background" :class="labelCol">

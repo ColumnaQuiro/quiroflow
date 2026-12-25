@@ -57,15 +57,14 @@ const timeOnly = (a: Visit) => fmt(a, { hour: '2-digit', minute: '2-digit' })
                      app has -- so the portal offers cancelling and says
                      where to change a time, rather than showing a button
                      that leads nowhere. -->
-                <button
+                <UiBtn
                   v-if="settings.cancelEnabled"
-                  type="button"
-                  class="text-[12.5px] font-normal text-danger-text hover:opacity-80"
+                  variant="link" tone="danger" size="sm"
                   :disabled="busyId === appt.id"
                   @click="cancel(appt, formatWhen(appt))"
                 >
                   {{ busyId === appt.id ? t('Cancelling…', 'Cancelando…') : t('Cancel appointment', 'Cancelar cita') }}
-                </button>
+                </UiBtn>
                 <span v-if="settings.rescheduleEnabled" class="text-[12px] text-ink-faint">
                   {{ t('To move it, use the app or call the clinic.', 'Para cambiarla, usa la app o llama a la clínica.') }}
                 </span>
@@ -89,16 +88,16 @@ const timeOnly = (a: Visit) => fmt(a, { hour: '2-digit', minute: '2-digit' })
               <p class="text-[13px] text-ink-700">{{ formatWhen(appt) }}</p>
               <p class="text-[12px] text-ink-faint">{{ appt.appointment_types?.name ?? t('Appointment', 'Cita') }}</p>
               <!-- The justificante, as in the app's Plan: only for a visit they came to. -->
-              <button
+              <UiBtn
                 v-if="hasCertificate(appt)"
-                type="button"
-                class="mt-1 text-[12.5px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-60"
+                variant="link" size="sm"
+                class="mt-1"
                 :disabled="certificateBusyId === appt.id"
                 data-cy="patient-attendance-certificate"
                 @click="openCertificate(appt)"
               >
                 {{ certificateBusyId === appt.id ? t('Preparing…', 'Preparando…') : t('Certificate of attendance', 'Justificante de asistencia') }}
-              </button>
+              </UiBtn>
             </div>
             <span class="shrink-0 rounded-pill bg-chip-bg px-2 py-0.5 text-[11.5px] font-normal text-chip-text">
               {{ t(PATIENT_APPOINTMENT_STATUS[appt.status]?.[0] ?? appt.status, PATIENT_APPOINTMENT_STATUS[appt.status]?.[1] ?? appt.status) }}

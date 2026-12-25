@@ -198,8 +198,8 @@ function clear() {
       @pointercancel="end"
       @pointerleave="leave"
     ></canvas>
-    <button type="button" class="mt-1 text-xs font-normal text-brand-text hover:text-brand-text2" @click="clear">
+    <UiBtn variant="link" size="sm" class="mt-1" @click="clear">
       {{ hasInk ? t('Clear signature', 'Borrar firma') : t('Clear', 'Borrar') }}
-    </button>
+    </UiBtn>
   </div>
 </template>

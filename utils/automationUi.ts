@@ -14,6 +14,5 @@ export const segmentBtn = (active: boolean) =>
   `h-8 rounded-ctlSm px-3 text-[12.5px] font-normal touch:h-10 ${active ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'}`
 export const REMOVE_BTN =
   'flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-danger-text touch:h-11 touch:w-11'
-export const LINK_BTN = 'self-start text-[12.5px] font-normal text-brand-text hover:underline touch:min-h-11'
 export const NOTE = 'rounded-ctl border border-line bg-surface-subtle px-3 py-2.5 text-[12.5px] leading-snug text-ink-500'
 export const WARN = 'rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[12.5px] leading-snug text-warning-text'

@@ -325,7 +325,7 @@ const everyLabel = (unit: string, n: number) => {
                 >
                   {{ p.first_name }} {{ p.last_name }} <span class="text-ink-muted">{{ p.email }}</span>
                 </button>
-                <button type="button" class="self-start text-[12.5px] text-ink-600 hover:underline" @click="picking = null">{{ t('Cancel', 'Cancelar') }}</button>
+                <UiBtn variant="link" tone="muted" size="sm" class="self-start" @click="picking = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
               </div>
             </div>
 
@@ -362,7 +362,7 @@ const everyLabel = (unit: string, n: number) => {
               <span v-else-if="!m.matched && !s.ours && s.syncedAs === null" class="text-ink-muted">· {{ t('pair the mandate to sync it', 'empareja la domiciliación para sincronizarla') }}</span>
               <template v-else-if="s.syncedAs !== null">
                 <span class="flex-1" />
-                <button type="button" class="text-ink-600 hover:underline" :disabled="syncing === s.id" data-cy="gocardless-unsync" @click="unsync(s)">{{ t('Undo', 'Deshacer') }}</button>
+                <UiBtn variant="link" tone="muted" inline :disabled="syncing === s.id" data-cy="gocardless-unsync" @click="unsync(s)">{{ t('Undo', 'Deshacer') }}</UiBtn>
               </template>
             </li>
           </ul>

@@ -264,7 +264,7 @@ const showNote = computed(() => shows('note') && !!props.stickyNote?.trim())
         />
         <p class="text-[11.5px] text-ink-muted">
           {{ t('Sold with the button below, after this visit is charged. Its first session is their next visit.', 'Se vende con el botón de abajo, después de cobrar esta visita. Su primera sesión será la próxima visita.') }}
-          <button type="button" class="ml-1 font-normal text-brand-text hover:underline" :disabled="saving" @click="cancelRenew">{{ t('Don\'t renew', 'No renovar') }}</button>
+          <UiBtn variant="link" inline class="ml-1" :disabled="saving" @click="cancelRenew">{{ t('Don\'t renew', 'No renovar') }}</UiBtn>
         </p>
       </template>
       <p v-if="saleError" role="alert" class="text-[12px] text-danger-text" data-cy="checkout-renew-error">{{ saleError }}</p>

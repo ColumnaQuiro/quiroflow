@@ -43,15 +43,15 @@ async function clear() {
         )
       }}
     </p>
-    <button
+    <UiBtn
       v-if="can('data_admin')"
-      type="button"
-      class="shrink-0 whitespace-nowrap text-[14px] text-ink-900 underline decoration-line-controlHover underline-offset-[3px] hover:decoration-ink-900"
+      variant="link" tone="ink" size="lg"
+      class="shrink-0 whitespace-nowrap"
       data-cy="sample-data-clear"
       @click="confirming = true"
     >
       {{ t('Delete sample data', 'Borrar datos de ejemplo') }}
-    </button>
+    </UiBtn>
 
     <UiConfirmDialog
       v-if="confirming"

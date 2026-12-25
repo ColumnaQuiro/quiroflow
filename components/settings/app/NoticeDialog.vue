@@ -217,8 +217,8 @@ const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-i
             <div class="flex items-center gap-3">
               <img v-if="imageUrl" :src="imageUrl" alt="" class="h-12 w-[72px] rounded-ctl object-cover" />
               <span class="min-w-0 flex-1 truncate text-[13.5px] text-ink-500">{{ uploading ? t('Uploading…', 'Subiendo…') : imageName || t('None', 'Ninguna') }}</span>
-              <button v-if="imagePath" type="button" class="text-[14px] text-ink-500 hover:text-ink-900" @click="imagePath = null; imageName = ''">{{ t('Remove', 'Quitar') }}</button>
-              <button type="button" class="text-[14px] text-ink-900 underline-offset-[3px] hover:underline" :disabled="uploading" data-cy="app-banner-image" @click="fileInput?.click()">{{ imagePath ? t('Change', 'Cambiar') : t('Choose', 'Elegir') }}</button>
+              <UiBtn v-if="imagePath" variant="link" tone="muted" size="lg" @click="imagePath = null; imageName = ''">{{ t('Remove', 'Quitar') }}</UiBtn>
+              <UiBtn variant="link" tone="ink" size="lg" :disabled="uploading" data-cy="app-banner-image" @click="fileInput?.click()">{{ imagePath ? t('Change', 'Cambiar') : t('Choose', 'Elegir') }}</UiBtn>
               <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" data-cy="app-banner-image-input" @change="onImage" />
             </div>
           </div>

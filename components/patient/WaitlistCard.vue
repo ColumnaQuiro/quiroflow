@@ -19,9 +19,9 @@ const mine = computed(() => entries.value.find((e) => e.clinic_id === props.clin
           ? t('The clinic has offered you a slot: check your messages.', 'La clínica te ha ofrecido un hueco: revisa tus mensajes.')
           : t("We'll let you know if an earlier slot frees up.", 'Te avisaremos si queda libre un hueco antes.') }}
       </p>
-      <button v-if="mine.status === 'waiting'" type="button" class="mt-2 text-[12.5px] font-normal text-danger-text" :disabled="busy" data-cy="patient-waitlist-leave" @click="leave(mine.id)">
+      <UiBtn v-if="mine.status === 'waiting'" variant="link" tone="danger" size="sm" class="mt-2" :disabled="busy" data-cy="patient-waitlist-leave" @click="leave(mine.id)">
         {{ t('Leave the waitlist', 'Salir de la lista de espera') }}
-      </button>
+      </UiBtn>
     </template>
     <template v-else>
       <p class="text-[13.5px] font-normal text-ink-900">{{ hasNextVisit ? t('Would earlier suit you?', '¿Te vendría bien antes?') : t('No slot that suits you?', '¿No encuentras hueco?') }}</p>

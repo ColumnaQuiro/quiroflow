@@ -16,8 +16,8 @@ const { active, me, switchTo } = useFamily()
         `La clínica te permite gestionar las citas y los pagos de ${active?.firstName ?? 'esta persona'}. Sus documentos, ejercicios y mensajes son solo suyos.`,
       ) }}
     </p>
-    <button v-if="me" type="button" class="mt-4 text-[13px] font-normal text-brand-text" @click="switchTo(me.patientId)">
+    <UiBtn v-if="me" variant="link" class="mt-4" @click="switchTo(me.patientId)">
       {{ t('Back to my account', 'Volver a mi cuenta') }}
-    </button>
+    </UiBtn>
   </div>
 </template>

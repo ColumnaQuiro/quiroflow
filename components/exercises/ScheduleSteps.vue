@@ -43,7 +43,6 @@ function copyProgram(step: DraftScheduleStep, programId: string) {
 
 const fieldId = useId()
 const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-700'
 </script>
 
 <template>
@@ -69,9 +68,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
             {{ t('Name (optional)', 'Nombre (opcional)') }}
             <input :id="`${fieldId}-l-${sIdx}`" v-model="step.label" maxlength="40" :class="[input, 'mt-1']" :placeholder="t('e.g. Week 2, Maintenance', 'p. ej. Semana 2, Mantenimiento')" data-cy="schedule-step-label" />
           </label>
-          <button type="button" :class="iconBtn" :aria-label="t('Remove this step', 'Quitar este paso')" data-cy="schedule-step-remove" @click="steps.splice(sIdx, 1)">
-            <svg width="15" height="15" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
-          </button>
+          <UiIconBtn icon="close" size="md" :label="t('Remove this step', 'Quitar este paso')" data-cy="schedule-step-remove" @click="steps.splice(sIdx, 1)" />
         </div>
         <label v-if="sIdx > 0" class="mt-2 flex items-center gap-2 text-[12.5px] text-ink-700">
           <input v-model="step.keep_previous" type="checkbox" class="rounded border-line-control text-brand-text focus:ring-brand" data-cy="schedule-step-keep" />
@@ -84,9 +81,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
               <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
               <option v-for="ex in optionsFor(item.exercise_id)" :key="ex.id" :value="ex.id">{{ ex.name }}</option>
             </select>
-            <button type="button" :class="[iconBtn, 'sm:order-last']" :aria-label="t('Remove from the step', 'Quitar del paso')" @click="step.items.splice(iIdx, 1)">
-              <svg width="15" height="15" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
-            </button>
+            <UiIconBtn icon="close" size="md" class="sm:order-last" :label="t('Remove from the step', 'Quitar del paso')" @click="step.items.splice(iIdx, 1)" />
             <div class="col-span-2 grid grid-cols-3 gap-2 sm:col-span-3 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.3fr)]">
               <template v-if="!item.progressive">
                 <input v-model="item.sets" inputmode="numeric" :class="input" :placeholder="t('Sets', 'Series')" :aria-label="t('Sets', 'Series')" />
@@ -101,7 +96,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <button v-if="step.items.length < MAX_STEP_ITEMS" type="button" class="text-[13px] font-normal text-brand-text" data-cy="schedule-item-add" @click="step.items.push(blankScheduleItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</button>
+            <UiBtn v-if="step.items.length < MAX_STEP_ITEMS" variant="link" data-cy="schedule-item-add" @click="step.items.push(blankScheduleItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</UiBtn>
             <select v-if="programs?.length" class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[12.5px] text-ink-700" :aria-label="t('Add a programme to this step', 'Añadir un programa a este paso')" data-cy="schedule-step-program" @change="copyProgram(step, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
               <option value="">{{ t('+ Add a programme…', '+ Añadir un programa…') }}</option>
               <option v-for="p in programs" :key="p.id" :value="p.id">{{ p.name }}</option>
@@ -111,6 +106,6 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
       </template>
     </div>
 
-    <button v-if="steps.length < MAX_SCHEDULE_STEPS" type="button" class="text-[13px] font-normal text-brand-text" data-cy="schedule-step-add" @click="addStep">{{ t('+ Add step', '+ Añadir paso') }}</button>
+    <UiBtn v-if="steps.length < MAX_SCHEDULE_STEPS" variant="link" data-cy="schedule-step-add" @click="addStep">{{ t('+ Add step', '+ Añadir paso') }}</UiBtn>
   </div>
 </template>

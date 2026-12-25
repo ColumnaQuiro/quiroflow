@@ -218,7 +218,7 @@ const showAll = ref(false)
           <span v-if="c.by" class="text-[12px] text-ink-muted">{{ t(`Sent by ${c.by}`, `Te la envía ${c.by}`) }}</span>
         </button>
         <p v-if="opened?.note" class="whitespace-pre-line rounded-ctl bg-surface-subtle px-3 py-2.5 text-[14px] leading-relaxed text-ink-900" data-cy="patient-posture-sent-note">{{ opened.note }}</p>
-        <button v-if="opened && list.length > 1" type="button" class="h-11 self-start text-[13px] font-normal text-brand-text" data-cy="patient-posture-own" @click="sentId = null">{{ t('Compare other dates myself', 'Comparar yo otras fechas') }}</button>
+        <UiBtn v-if="opened && list.length > 1" variant="link" class="h-11 self-start" data-cy="patient-posture-own" @click="sentId = null">{{ t('Compare other dates myself', 'Comparar yo otras fechas') }}</UiBtn>
       </section>
 
       <p v-if="list.length" class="text-[13px] text-ink-muted">
@@ -329,9 +329,9 @@ const showAll = ref(false)
         <ul class="divide-y divide-line-divider">
           <li v-for="a in showAll ? history : history.slice(0, 4)" :key="a.id" class="flex items-center gap-3 px-4 py-2">
             <span class="flex-1 text-[13.5px] text-ink-900">{{ longDay(a.takenAt) }}</span>
-            <button type="button" class="h-11 text-[13px] font-normal text-brand-text disabled:opacity-60" :disabled="reporting !== null" @click="openReport(a.id)">
+            <UiBtn variant="link" class="h-11" :disabled="reporting !== null" @click="openReport(a.id)">
               {{ reporting === a.id ? t('Preparing…', 'Preparando…') : t('Report', 'Informe') }}
-            </button>
+            </UiBtn>
           </li>
         </ul>
         <button v-if="!showAll && history.length > 4" type="button" class="h-11 w-full border-t border-line-divider text-[13px] font-normal text-ink-muted" @click="showAll = true">

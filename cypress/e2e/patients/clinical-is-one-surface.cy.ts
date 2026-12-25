@@ -254,7 +254,7 @@ describe('The Clinical tab', () => {
         })
 
         // And it is still editable -- the panel moved behind a button.
-        cy.contains('button', 'Edit clinical details').click()
+        cy.get('button[aria-label="Edit clinical details"]').click()
         cy.contains('Rotator cuff tendinopathy').should('exist')
       })
     })

@@ -89,13 +89,13 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
   <section class="rounded-card border border-line bg-surface px-3.5 py-3 shadow-card" data-cy="learn-staff" :data-ready="loading ? undefined : 'true'">
     <div class="flex items-center justify-between gap-2">
       <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Reading', 'Lecturas') }}</h2>
-      <button v-if="!open && articles.length" type="button" class="text-[12.5px] font-normal text-brand-text" data-cy="learn-send-open" @click="open = true">{{ t('+ Send', '+ Enviar') }}</button>
+      <UiBtn v-if="!open && articles.length" variant="link" size="sm" data-cy="learn-send-open" @click="open = true">{{ t('+ Send', '+ Enviar') }}</UiBtn>
     </div>
 
     <div v-if="loading" class="mt-2"><UiSkeleton class="h-4 w-40 rounded-ctlSm" /></div>
     <p v-else-if="loadError" class="mt-2 text-[12.5px] text-danger-text">
       {{ t("Couldn't load them.", 'No se han podido cargar.') }}
-      <button type="button" class="ml-1 font-normal text-brand-text" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <UiBtn variant="link" inline class="ml-1" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
     </p>
     <template v-else>
       <p v-if="!articles.length" class="mt-1.5 text-[13px] text-ink-faint" data-cy="learn-empty-library">
@@ -116,7 +116,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
       <template v-else-if="result.channel === 'email'">{{ t('They have no app: sent by email.', 'No tiene la app: enviada por email.') }}</template>
       <template v-else>
         {{ t('No app and no email: copy the link and send it by WhatsApp.', 'Sin app ni email: copia el enlace y envíaselo por WhatsApp.') }}
-        <button type="button" class="ml-1 font-normal underline" data-cy="learn-copy-link" @click="copy">{{ copied ? t('Copied', 'Copiado') : t('Copy link', 'Copiar enlace') }}</button>
+        <UiBtn variant="link" tone="inherit" class="ml-1" data-cy="learn-copy-link" @click="copy">{{ copied ? t('Copied', 'Copiado') : t('Copy link', 'Copiar enlace') }}</UiBtn>
       </template>
     </div>
 

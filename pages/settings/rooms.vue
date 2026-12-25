@@ -119,7 +119,6 @@ async function confirmDelete() {
 }
 
 const inputClass = `${UI_CONTROL_CLASS} min-w-0 flex-1`
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 </script>
 
 <template>
@@ -155,37 +154,26 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
           >
             <div class="flex min-h-[34px] items-center gap-2 border-b border-line pb-1.5" :class="multiClinic ? '' : 'sr-only'">
               <h3 :id="`h-clinic-${g.clinic.id}`" class="flex-1 text-[13.5px] font-medium text-ink-900">{{ roomsHeading(g.clinic.name, g.rooms.length) }}</h3>
-              <button
+              <UiIconBtn
                 v-if="multiClinic"
-                type="button"
+                icon="plus"
+                size="md"
+                :label="t(`Add room to ${g.clinic.name}`, `Añadir sala a ${g.clinic.name}`)"
                 data-cy="room-clinic-add"
-                :class="iconBtn"
-                :aria-label="t(`Add room to ${g.clinic.name}`, `Añadir sala a ${g.clinic.name}`)"
-                :title="t(`Add room to ${g.clinic.name}`, `Añadir sala a ${g.clinic.name}`)"
                 @click="startAdd(g.clinic.id)"
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-              </button>
+              />
             </div>
 
             <div v-for="r in g.rooms" :key="r.id" data-cy="room-row" class="flex min-h-[46px] items-center gap-2 border-b border-line-row py-1.5">
               <form v-if="renamingId === r.id" class="flex min-w-0 flex-1 items-center gap-1" @submit.prevent="saveRename(r)">
                 <input v-model="renameValue" data-cy="room-rename" type="text" :aria-label="t('Room name', 'Nombre de la sala')" :class="[inputClass, 'mr-1']" @keydown.esc="renamingId = null" />
-                <button type="submit" data-cy="room-rename-save" :class="iconBtn" :aria-label="t('Save', 'Guardar')" :title="t('Save', 'Guardar')">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                </button>
-                <button type="button" data-cy="room-rename-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="renamingId = null">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                </button>
+                <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="room-rename-save" />
+                <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="room-rename-cancel" @click="renamingId = null" />
               </form>
               <template v-else>
                 <span class="min-w-0 flex-1 truncate text-[13.5px] text-ink-900" data-cy="room-name">{{ r.name }}</span>
-                <button type="button" data-cy="room-rename-start" :class="iconBtn" :aria-label="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" :title="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" @click="startRename(r)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                </button>
-                <button type="button" data-cy="room-delete" :class="iconBtn" :aria-label="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" :title="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" @click="deleting = r">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                </button>
+                <UiIconBtn icon="pencil" size="md" :label="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" data-cy="room-rename-start" @click="startRename(r)" />
+                <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" data-cy="room-delete" @click="deleting = r" />
               </template>
             </div>
 
@@ -195,12 +183,8 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
 
             <form v-if="addingFor === g.clinic.id" class="flex flex-wrap items-center gap-1 border-b border-line-row py-1.5" @submit.prevent="addRoom">
               <input v-model="newName" data-cy="room-new-name" type="text" required :placeholder="t('E.g. Sala 2', 'Ej. Sala 2')" :aria-label="t('New room name', 'Nombre de la nueva sala')" :class="[inputClass, 'mr-1']" @keydown.esc="addingFor = null" />
-              <button type="submit" data-cy="room-new-save" :class="iconBtn" :disabled="saving || !newName.trim()" :aria-label="t('Add room', 'Añadir sala')" :title="t('Add room', 'Añadir sala')">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-              </button>
-              <button type="button" data-cy="room-new-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="addingFor = null">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-              </button>
+              <UiIconBtn type="submit" icon="check" size="md" :label="t('Add room', 'Añadir sala')" data-cy="room-new-save" :disabled="saving || !newName.trim()" />
+              <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="room-new-cancel" @click="addingFor = null" />
               <p v-if="addError" class="w-full text-[12.5px] font-normal text-danger-text">{{ addError }}</p>
             </form>
           </section>

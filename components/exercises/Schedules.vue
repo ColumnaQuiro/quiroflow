@@ -72,7 +72,6 @@ async function confirmDelete() {
 defineExpose({ reload: load, count: computed(() => templates.value.length) })
 
 const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-700'
 </script>
 
 <template>
@@ -123,12 +122,8 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
           </li>
         </ul>
       </div>
-      <button type="button" :class="iconBtn" :aria-label="t(`Edit ${s.name}`, `Editar ${s.name}`)" data-cy="schedule-edit" @click="openEdit(s)">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
-      </button>
-      <button type="button" :class="iconBtn" :aria-label="t(`Delete ${s.name}`, `Eliminar ${s.name}`)" data-cy="schedule-delete" @click="deleting = { id: s.id, name: s.name }">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-      </button>
+      <UiIconBtn icon="pencil" size="md" :label="t(`Edit ${s.name}`, `Editar ${s.name}`)" data-cy="schedule-edit" @click="openEdit(s)" />
+      <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${s.name}`, `Eliminar ${s.name}`)" data-cy="schedule-delete" @click="deleting = { id: s.id, name: s.name }" />
     </div>
 
     <UiConfirmDialog

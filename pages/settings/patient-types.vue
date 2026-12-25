@@ -118,8 +118,6 @@ async function convert() {
 }
 
 const grid = 'grid grid-cols-[20px_minmax(0,1fr)_76px] items-center gap-x-3 sm:gap-x-4'
-const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
-const ghostBtn = 'inline-flex h-[34px] items-center rounded-ctl px-2.5 text-[14px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11'
 const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const colourName = (c: PatientTypeColor) =>
   ({
@@ -151,7 +149,7 @@ const colourName = (c: PatientTypeColor) =>
                 )"
               />
             </div>
-            <button type="button" :class="ghostBtn" data-cy="type-from-tag" @click="openConvert">{{ t('From a tag', 'Desde una etiqueta') }}</button>
+            <UiBtn variant="ghost" data-cy="type-from-tag" @click="openConvert">{{ t('From a tag', 'Desde una etiqueta') }}</UiBtn>
             <UiBtn variant="primary" data-cy="type-add" @click="startAdd">{{ t('New type', 'Nuevo tipo') }}</UiBtn>
           </header>
 
@@ -203,12 +201,8 @@ const colourName = (c: PatientTypeColor) =>
                   </span>
                 </span>
                 <span class="flex justify-end">
-                  <button type="submit" data-cy="type-save" :class="iconBtn" :disabled="saving || !editName.trim()" :aria-label="t('Save', 'Guardar')" :title="t('Save', 'Guardar')">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                  </button>
-                  <button type="button" data-cy="type-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="cancelEdit">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                  </button>
+                  <UiIconBtn type="submit" icon="check" size="md" :label="t('Save', 'Guardar')" data-cy="type-save" :disabled="saving || !editName.trim()" />
+                  <UiIconBtn icon="close" size="md" :label="t('Cancel', 'Cancelar')" data-cy="type-cancel" @click="cancelEdit" />
                 </span>
                 <p v-if="editError" class="col-span-full pt-1 text-[12.5px] text-danger-text" data-cy="type-error">{{ editError }}</p>
               </form>
@@ -216,12 +210,10 @@ const colourName = (c: PatientTypeColor) =>
                 <span class="h-3 w-3 rounded-full" :style="{ background: PATIENT_TYPE_DOT[row.color] }" aria-hidden="true" />
                 <span class="truncate text-[14.5px] text-ink-900" data-cy="type-name">{{ row.name }}</span>
                 <span class="flex justify-end">
-                  <button type="button" :class="iconBtn" :aria-label="t(`Edit ${row.name}`, `Editar ${row.name}`)" :title="t('Edit', 'Editar')" data-cy="type-edit-start" @click="startEdit(row)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                  </button>
-                  <button type="button" :class="iconBtn" :aria-label="t(`Archive ${row.name}`, `Archivar ${row.name}`)" :title="t('Archive', 'Archivar')" data-cy="type-archive" @click="setArchived(row, true)">
+                  <UiIconBtn icon="pencil" size="md" :label="t(`Edit ${row.name}`, `Editar ${row.name}`)" :title="t('Edit', 'Editar')" data-cy="type-edit-start" @click="startEdit(row)" />
+                  <UiIconBtn size="md" :label="t(`Archive ${row.name}`, `Archivar ${row.name}`)" :title="t('Archive', 'Archivar')" data-cy="type-archive" @click="setArchived(row, true)">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11h14V8M10 12h4" /></svg>
-                  </button>
+                  </UiIconBtn>
                 </span>
               </div>
             </template>
@@ -231,12 +223,8 @@ const colourName = (c: PatientTypeColor) =>
               <span class="h-3 w-3 rounded-full opacity-40" :style="{ background: PATIENT_TYPE_DOT[ty.color] }" aria-hidden="true" />
               <span class="truncate text-[14.5px] text-ink-500">{{ ty.name }} <span class="text-[13px]">· {{ t('Archived', 'Archivado') }}</span></span>
               <span class="flex justify-end">
-                <button type="button" :class="iconBtn" :aria-label="t(`Restore ${ty.name}`, `Recuperar ${ty.name}`)" :title="t('Restore', 'Recuperar')" data-cy="type-restore" @click="setArchived(ty, false)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
-                </button>
-                <button type="button" :class="iconBtn" :aria-label="t(`Delete ${ty.name}`, `Eliminar ${ty.name}`)" :title="t('Delete', 'Eliminar')" data-cy="type-delete" @click="deleting = ty">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                </button>
+                <UiIconBtn icon="restore" size="md" :label="t(`Restore ${ty.name}`, `Recuperar ${ty.name}`)" :title="t('Restore', 'Recuperar')" data-cy="type-restore" @click="setArchived(ty, false)" />
+                <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${ty.name}`, `Eliminar ${ty.name}`)" :title="t('Delete', 'Eliminar')" data-cy="type-delete" @click="deleting = ty" />
               </span>
             </div>
             <div class="border-t border-line-row" />

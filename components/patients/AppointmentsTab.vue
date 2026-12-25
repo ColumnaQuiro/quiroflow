@@ -285,18 +285,14 @@ const stats = computed(() => [
           <div v-if="group.key === 'upcoming'" class="flex items-center gap-2">
             <UiBtn variant="primary" size="sm" @click="navigateTo({ path: '/calendar', query: { patient: patientId } })">{{ t('Book visit', 'Reservar visita') }}</UiBtn>
             <div v-if="canCancelAll && upcoming.length >= 2" ref="upcomingMenuRoot" class="relative">
-              <button
-                type="button"
-                :aria-label="t('More actions for upcoming visits', 'Más acciones de las próximas citas')"
+              <UiIconBtn
+                icon="more"
+                size="md"
+                :label="t('More actions for upcoming visits', 'Más acciones de las próximas citas')"
                 :aria-expanded="upcomingMenuOpen"
-                class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
                 data-cy="upcoming-more"
                 @click="upcomingMenuOpen = !upcomingMenuOpen"
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="h-[18px] w-[18px]">
-                  <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
-                </svg>
-              </button>
+              />
               <div v-if="upcomingMenuOpen" class="absolute right-0 z-10 mt-1 w-[200px] rounded-card border border-line bg-surface py-1 shadow-popover">
                 <button
                   type="button"
@@ -412,13 +408,9 @@ const stats = computed(() => [
             </div>
 
             <div class="flex shrink-0 items-center gap-3">
-              <button
-                type="button"
-                class="text-[12px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
-                @click="notesAppointmentId = appt.id"
-              >
+              <UiBtn variant="link" size="sm" @click="notesAppointmentId = appt.id">
                 {{ t('Notes', 'Notas') }}
-              </button>
+              </UiBtn>
               <UiBtn v-if="group.key === 'upcoming'" size="sm" variant="secondary" @click="confirmingAppointment = appt">
                 {{ t('Send confirmation', 'Enviar confirmación') }}
               </UiBtn>

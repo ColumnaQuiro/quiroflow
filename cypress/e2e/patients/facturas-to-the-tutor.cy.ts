@@ -23,7 +23,7 @@ describe('Facturas in the tutor’s name', () => {
 
           cy.login(account.email, account.password)
           cy.visit(`/patients/${child.id}`)
-          cy.contains('button', 'Edit all details').click()
+          cy.get('button[aria-label="Edit all details"]').click()
           cy.get('[data-cy=patient-bill-to-tutor]').check({ scrollBehavior: 'center' })
           cy.get('[data-cy=patient-details-save]').click()
           cy.contains('Patient saved').should('be.visible')

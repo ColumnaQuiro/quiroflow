@@ -323,8 +323,8 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
                   {{ p.first_name }} {{ p.last_name }} <span class="text-ink-muted">{{ p.email }}</span>
                 </button>
                 <div class="flex gap-3">
-                  <button type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" data-cy="stripe-create-patient" @click="choose(s, 'new')">{{ t('Create a new patient', 'Crear un paciente nuevo') }}</button>
-                  <button type="button" class="text-[12.5px] text-ink-600 hover:underline" @click="picking = null">{{ t('Cancel', 'Cancelar') }}</button>
+                  <UiBtn variant="link" size="sm" data-cy="stripe-create-patient" @click="choose(s, 'new')">{{ t('Create a new patient', 'Crear un paciente nuevo') }}</UiBtn>
+                  <UiBtn variant="link" tone="muted" size="sm" @click="picking = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
                 </div>
               </div>
             </div>

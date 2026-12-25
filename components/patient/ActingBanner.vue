@@ -18,14 +18,13 @@ const { active, me, actingForOther, switchTo } = useFamily()
       {{ t(`You are viewing ${active.firstName}'s account`, `Estás viendo la cuenta de ${active.firstName}`) }}
       <span v-if="active.access === 'admin'" class="block text-[12px] opacity-80">{{ t('Only visits, bookings and payments', 'Solo citas, reservas y pagos') }}</span>
     </p>
-    <button
+    <UiBtn variant="link" tone="inherit"
       v-if="me"
-      type="button"
-      class="shrink-0 rounded-ctlSm px-2 py-1.5 text-[12.5px] font-normal text-info-text underline-offset-2 hover:underline"
+      class="shrink-0 px-2 py-1.5 text-[12.5px] text-info-text"
       data-cy="acting-banner-back"
       @click="switchTo(me.patientId)"
     >
       {{ t('Back to mine', 'Volver a la mía') }}
-    </button>
+    </UiBtn>
   </div>
 </template>

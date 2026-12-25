@@ -9,7 +9,18 @@
 // - ghost: a quiet action in a row or a toolbar.
 // - danger: commits something that destroys or cancels.
 // - strong: the near-black commit of a confirmation (DESIGN.md, Buttons).
-// - link: reads as a link inside text; no box, no height.
+// - link: reads as a link; no box, no height.
+//
+// `tone` is the colour of a link, or of a ghost. Links came in about forty
+// combinations of colour, size and underline (25 Dec 2026); these are the ones
+// that meant something:
+// - brand (a link's default): an action on the thing beside it.
+// - ink: the same in black, underlined, where the brand would shout.
+// - muted: the way out, or something rarely needed ("Cancel", "Skip").
+// - danger, warning: takes something away; belongs to a warning.
+// - inherit: "Try again" at the end of a message, in the message's own colour.
+// `inline` is for a link in the middle of a sentence: it takes the sentence's
+// size instead of its own. `inherit` always does.
 //
 // `loading` shows a spinner before the label, disables the button and marks
 // it aria-busy, so a double click cannot send the same thing twice.
@@ -20,12 +31,30 @@ const props = withDefaults(
   defineProps<{
     variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'strong' | 'link'
     size?: 'lg' | 'md' | 'sm'
+    tone?: 'brand' | 'ink' | 'muted' | 'danger' | 'warning' | 'inherit'
+    inline?: boolean
     loading?: boolean
     disabled?: boolean
     wrap?: boolean
   }>(),
-  { variant: 'secondary', size: 'md', loading: false, disabled: false, wrap: false },
+  { variant: 'secondary', size: 'md', tone: undefined, inline: false, loading: false, disabled: false, wrap: false },
 )
+
+const LINK_TONES = {
+  brand: 'text-brand-text underline-offset-2 hover:underline',
+  ink: 'text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900',
+  muted: 'text-ink-muted hover:text-ink-900',
+  danger: 'text-danger-text underline-offset-2 hover:underline',
+  warning: 'text-warning-text underline-offset-2 hover:underline',
+  inherit: 'underline underline-offset-[3px]',
+}
+// The brand's fill is a wash, so it also shows on a panel already tinted.
+const GHOST_TONES: Partial<Record<NonNullable<typeof props.tone>, string>> = {
+  muted: 'text-ink-muted2 hover:bg-surface-subtle',
+  brand: 'text-brand-text hover:bg-brand/10',
+  danger: 'text-danger-text hover:bg-danger-bg',
+}
+const LINK_SIZES = { lg: 'text-[14px]', md: 'text-[13px]', sm: 'text-[12.5px]' }
 </script>
 
 <template>
@@ -33,13 +62,14 @@ const props = withDefaults(
     type="button"
     class="inline-flex items-center justify-center gap-1.5 font-normal disabled:cursor-not-allowed disabled:opacity-50"
     :class="[
-      props.wrap ? 'max-w-full py-1.5' : 'whitespace-nowrap',
+      // A long link takes a second line, as text does.
+      props.variant === 'link' ? '' : props.wrap ? 'max-w-full py-1.5' : 'whitespace-nowrap',
       // The site's scale (tailwind.tokens.ts, touchVariant): md is the
       // standard control, 36px under a mouse; sm the compact one, 32px. Both
       // grow on a touch screen. lg is 44px everywhere, for the buttons a thumb
       // aims at in the app. A link has no box, so it takes none of them.
       props.variant === 'link'
-        ? 'rounded-ctlSm text-[13px] text-brand-text underline-offset-2 hover:underline'
+        ? ['rounded-ctlSm', LINK_TONES[props.tone ?? 'brand'], !props.inline && props.tone !== 'inherit' && LINK_SIZES[props.size]]
         : [
             'rounded-ctl',
             props.size === 'lg' ? 'px-4 text-[14px]' : props.size === 'md' ? 'px-3.5 text-[13px]' : 'px-2.5 text-[12.5px]',
@@ -49,7 +79,7 @@ const props = withDefaults(
           ],
       props.variant === 'primary' && 'border border-brand bg-brand text-brand-on hover:bg-brand-hover',
       props.variant === 'secondary' && 'border border-line-control bg-surface text-ink-500 hover:border-line-controlHover',
-      props.variant === 'ghost' && 'border border-transparent text-ink-muted2 hover:bg-surface-subtle',
+      props.variant === 'ghost' && ['border border-transparent', GHOST_TONES[props.tone ?? 'muted'] ?? GHOST_TONES.muted],
       props.variant === 'danger' && 'border border-danger-text bg-danger-text text-danger-on hover:opacity-90',
       props.variant === 'strong' && 'border border-ink-900 bg-ink-900 text-surface hover:opacity-90',
     ]"

@@ -51,22 +51,17 @@ async function toggle(step: CalendarFlowStep) {
       <label :for="`clinic-step-${sw.key}`" class="text-ink-700" :class="canSteps ? 'cursor-pointer' : ''">{{ sw.label }}</label>
       <UiInfoTip v-if="sw.info" :text="sw.info" />
       <span class="flex-1" />
-      <button
+      <UiSwitch
         :id="`clinic-step-${sw.key}`"
-        type="button"
-        role="switch"
-        :aria-checked="settings.flowSteps.includes(sw.key)"
         :aria-description="sw.info || undefined"
         :disabled="!canSteps || saving"
         :title="canSteps ? undefined : t('Only owners or whoever can change the clinic settings.', 'Solo dueños o quien pueda cambiar los ajustes de la clínica.')"
-        class="flex h-9 shrink-0 items-center pl-3 touch:h-11"
         :data-cy="`clinic-step-${sw.key}`"
-        @click="toggle(sw.key)"
-      >
-        <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="settings.flowSteps.includes(sw.key) ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
-          <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="settings.flowSteps.includes(sw.key) ? 'translate-x-[14px]' : 'translate-x-0.5'" />
-        </span>
-      </button>
+        :model-value="settings.flowSteps.includes(sw.key)"
+        size="sm"
+        class="h-9 pl-3 touch:h-11"
+        @update:model-value="toggle(sw.key)"
+      />
     </div>
     <p v-if="error" role="alert" class="mt-2 rounded-ctl bg-danger-bg px-3 py-2 text-[13px] text-danger-text">{{ error }}</p>
   </div>

@@ -420,9 +420,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
              Pressing it leaves the menu open, to print next. -->
         <button v-if="printMode === 'week'" type="button" role="menuitemcheckbox" :aria-checked="weekNotes" data-cy="calendar-print-notes" class="flex h-9 w-full items-center justify-between gap-2.5 pl-[39px] pr-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="weekNotes = !weekNotes">
           {{ t('With notes', 'Con notas') }}
-          <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="weekNotes ? 'bg-ink-900' : 'bg-toggle-off'" aria-hidden="true">
-            <span class="inline-block h-3 w-3 transform rounded-full transition-transform" :class="weekNotes ? 'translate-x-[14px] bg-surface' : 'translate-x-0.5 bg-white'" />
-          </span>
+          <UiSwitchTrack :on="weekNotes" tone="ink" />
         </button>
       </div>
     </div>

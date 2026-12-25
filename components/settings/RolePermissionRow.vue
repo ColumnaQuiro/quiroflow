@@ -44,20 +44,15 @@ function onKey(e: KeyboardEvent, index: number) {
       <label :for="uid" class="cursor-pointer text-[14.5px] text-ink-900" :class="disabled ? 'cursor-default' : ''">{{ row.label }}</label>
       <UiInfoTip v-if="row.description" :text="row.description" />
     </span>
-    <button
+    <UiSwitch
       :id="uid"
-      type="button"
-      role="switch"
-      :aria-checked="modelValue === true"
       :aria-description="row.description || undefined"
       :disabled="disabled"
       data-cy="role-perm-switch"
-      class="relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-      :class="modelValue === true ? 'bg-ink-900' : 'bg-toggle-off'"
-      @click="emit('update:modelValue', !(modelValue === true))"
-    >
-      <span class="absolute left-[3px] top-[3px] h-4 w-4 rounded-full bg-surface shadow-card transition-transform" :class="modelValue === true ? 'translate-x-4' : 'translate-x-0'" />
-    </button>
+      :model-value="modelValue === true"
+      tone="ink"
+      @update:model-value="emit('update:modelValue', !(modelValue === true))"
+    />
   </div>
 
   <div v-else class="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2" data-cy="role-perm" :data-key="row.key">

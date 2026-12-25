@@ -118,7 +118,7 @@ const dd = 'text-[14px] text-ink-900'
       <StaffPlanGate v-if="!store.hasStaffSection" class="mt-8" />
       <UiEmptyState v-else-if="loaded && !person" :title="t('This person is not on your team.', 'Esta persona no está en tu equipo.')" data-cy="staff-file-missing">
         <template #actions>
-          <NuxtLink to="/personal" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to Staff', 'Volver a Personal') }}</NuxtLink>
+          <UiBtn to="/personal">{{ t('Back to Staff', 'Volver a Personal') }}</UiBtn>
         </template>
       </UiEmptyState>
 

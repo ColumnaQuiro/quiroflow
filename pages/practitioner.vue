@@ -524,15 +524,14 @@ onMounted(() => warmChunks(() => [
         >
           <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 14c.6-2.6 2.7-4.25 5.25-4.25s4.65 1.65 5.25 4.25" stroke-linecap="round" /></svg>
         </UiIconBtn>
-        <NuxtLink
+        <UiBtn
           v-if="selectedAppointment && videoVisit.online.value && selectedAppointment.status === 'booked'"
-          :to="videoVisit.href.value"
-          class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line-control bg-surface px-4 text-[14px] text-ink-900 hover:bg-surface-subtle touch:h-11"
+          size="lg" :to="videoVisit.href.value"
           data-cy="myday-video"
         >
           <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
           {{ t('Video call', 'Videoconsulta') }}
-        </NuxtLink>
+        </UiBtn>
         <template v-if="selectedAppointment && openedCompleted && selectedAppointment.status === 'completed'">
           <span class="inline-flex items-center gap-1.5 px-1 text-[13px] text-ink-muted" data-cy="myday-visit-completed">
             <svg class="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>

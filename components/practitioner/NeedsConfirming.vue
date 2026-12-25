@@ -233,7 +233,7 @@ defineExpose({ reload: load })
         <span class="ml-auto flex shrink-0 items-center gap-1.5">
           <!-- A link, so UiBtn's own classes (secondary, sm) rather than the
                component, which only renders a button. -->
-          <a v-if="phones.get(r.patient_id)" :href="telHref(phones.get(r.patient_id)!)" class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-500 hover:border-line-controlHover touch:h-10" data-cy="needs-confirming-call">{{ t('Call', 'Llamar') }}</a>
+          <UiBtn v-if="phones.get(r.patient_id)" size="sm" :to="telHref(phones.get(r.patient_id)!)" data-cy="needs-confirming-call">{{ t('Call', 'Llamar') }}</UiBtn>
           <UiBtn size="sm" data-cy="needs-confirming-message" @click="emit('message', r.patient_id)">{{ t('Message', 'Escribir') }}</UiBtn>
           <UiBtn variant="primary" size="sm" :disabled="confirmingId === r.id" data-cy="needs-confirming-confirm" @click="markConfirmed(r)">{{ t('Confirmed', 'Confirmada') }}</UiBtn>
         </span>

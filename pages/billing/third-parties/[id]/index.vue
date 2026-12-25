@@ -320,14 +320,13 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2 text-[
         </div>
         <label class="text-[12px] font-normal text-ink-700">{{ t('From', 'Desde') }}<input v-model="stmtFrom" type="date" :class="field" class="mt-1 block" /></label>
         <label class="text-[12px] font-normal text-ink-700">{{ t('To', 'Hasta') }}<input v-model="stmtTo" type="date" :class="field" class="mt-1 block" /></label>
-        <NuxtLink
+        <UiBtn
           :to="`/billing/third-parties/${id}/statement?from=${stmtFrom}&to=${stmtTo}`"
           target="_blank"
           data-cy="tp-statement-link"
-          class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11"
         >
           {{ t('Open statement', 'Abrir liquidación') }}
-        </NuxtLink>
+        </UiBtn>
       </section>
     </div>
 

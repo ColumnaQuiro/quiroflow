@@ -428,9 +428,9 @@ const introNotes = computed(() => [
         </ul>
       </div>
       <div class="flex gap-3">
-        <NuxtLink to="/settings/appointment-types" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover">
+        <UiBtn variant="primary" to="/settings/appointment-types">
           {{ t('Review appointment types', 'Revisar tipos de cita') }}
-        </NuxtLink>
+        </UiBtn>
         <UiBtn variant="ghost" @click="reset">
           {{ t('Run again', 'Ejecutar de nuevo') }}
         </UiBtn>

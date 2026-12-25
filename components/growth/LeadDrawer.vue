@@ -221,24 +221,24 @@ const DOT: Record<LeadTimelineKind, string> = {
       action taking the rest. It wrapped into two rows there, under a
       timeline that had already lost the room. -->
       <div class="flex w-full flex-wrap items-center gap-2 max-sm:flex-nowrap">
-        <NuxtLink :to="inboxHref" class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle max-sm:w-11 max-sm:shrink-0 max-sm:justify-center max-sm:px-0" data-test="lead-message">
+        <UiBtn :to="inboxHref" class="max-sm:w-11 max-sm:shrink-0 max-sm:px-0" data-test="lead-message">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" class="sm:hidden" aria-hidden="true"><path d="M4 5h16v11H9l-4 3.5V16H4z" /></svg>
           <span class="max-sm:sr-only">{{ t('Message', 'Mensaje') }}</span>
-        </NuxtLink>
-        <a v-if="phoneHref" :href="phoneHref" class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle max-sm:w-11 max-sm:shrink-0 max-sm:justify-center max-sm:px-0" data-test="lead-call">
+        </UiBtn>
+        <UiBtn v-if="phoneHref" :to="phoneHref" class="max-sm:w-11 max-sm:shrink-0 max-sm:px-0" data-test="lead-call">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" class="sm:hidden" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z" /></svg>
           <span class="max-sm:sr-only">{{ t('Call', 'Llamar') }}</span>
-        </a>
-        <NuxtLink v-if="bookHref" :to="bookHref" class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle max-sm:w-11 max-sm:shrink-0 max-sm:justify-center max-sm:px-0" data-test="lead-book">
+        </UiBtn>
+        <UiBtn v-if="bookHref" :to="bookHref" class="max-sm:w-11 max-sm:shrink-0 max-sm:px-0" data-test="lead-book">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="sm:hidden" aria-hidden="true"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5V7.5A2.5 2.5 0 0 1 6 5zM3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5" /></svg>
           <span class="max-sm:sr-only">{{ t('Book appointment', 'Reservar cita') }}</span>
-        </NuxtLink>
+        </UiBtn>
         <GrowthConvertLeadButton
           v-else
           :lead-id="lead.id"
           :lead-name="lead.name"
           then="book"
-          class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60 max-sm:w-11 max-sm:shrink-0 max-sm:justify-center max-sm:px-0"
+          class="max-sm:w-11 max-sm:shrink-0 max-sm:px-0"
           data-test="lead-book"
           @converted="(id: string) => emit('converted', id)"
         >
@@ -254,7 +254,8 @@ const DOT: Record<LeadTimelineKind, string> = {
             v-slot="{ converting }"
             :lead-id="lead.id"
             :lead-name="lead.name"
-            class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl bg-brand px-4 text-[12.5px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60 max-sm:justify-center max-sm:px-3 max-sm:text-[13.5px]"
+            variant="primary"
+            class="max-sm:px-3"
             data-test="convert-lead"
             @converted="(id: string) => emit('converted', id)"
           >

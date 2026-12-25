@@ -563,7 +563,6 @@ const groups = computed(() => GROUPS.value.map((g) => ({ ...g, rows: rows.value.
 const whatsappRow = computed(() => rows.value.find((r) => r.key === 'whatsapp'))
 const instagramRow = computed(() => rows.value.find((r) => r.key === 'instagram'))
 
-const linkBtn = 'inline-flex h-9 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] text-ink-500 hover:border-line-controlHover touch:h-11' // a link that looks like UiBtn md
 const hint = 'text-[13px] leading-snug text-ink-500'
 </script>
 
@@ -618,15 +617,13 @@ const hint = 'text-[13px] leading-snug text-ink-500'
               <!-- Its fix, as a button, when it has stopped working. -->
               <template v-if="row.status?.connected && row.status.fix">
                 <UiBtn v-if="row.status.fix.action" class="shrink-0" :data-cy="`integration-fix-${row.key}`" @click="row.status.fix.action?.()">{{ row.status.fix.label }}</UiBtn>
-                <a v-else-if="row.status.fix.external" :href="row.status.fix.to" :class="linkBtn" :data-cy="`integration-fix-${row.key}`">{{ row.status.fix.label }}</a>
-                <NuxtLink v-else :to="row.status.fix.to!" :class="linkBtn" :data-cy="`integration-fix-${row.key}`">{{ row.status.fix.label }}</NuxtLink>
+                <UiBtn v-else class="shrink-0" :to="row.status.fix.to" :external="row.status.fix.external" :data-cy="`integration-fix-${row.key}`">{{ row.status.fix.label }}</UiBtn>
               </template>
 
               <!-- Not connected: Connect. -->
               <template v-if="row.status && !row.status.connected">
                 <UiBtn v-if="row.connect.action" class="shrink-0" :loading="connecting === row.key" :data-cy="`integration-connect-${row.key}`" @click="row.connect.action?.()">{{ row.connect.label }}</UiBtn>
-                <a v-else-if="row.connect.external" :href="row.connect.to" :class="linkBtn" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</a>
-                <NuxtLink v-else :to="row.connect.to!" :class="linkBtn" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</NuxtLink>
+                <UiBtn v-else class="shrink-0" :to="row.connect.to" :external="row.connect.external" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</UiBtn>
               </template>
 
               <!-- Everything else about it, in its ⋯. -->

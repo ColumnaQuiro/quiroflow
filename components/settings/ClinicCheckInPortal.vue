@@ -140,7 +140,7 @@ const WORDING_INFO = computed(() =>
         <code class="min-w-0 flex-1 truncate font-mono text-[13px] text-ink-500" data-cy="clinic-check-in-portal-url">{{ url }}</code>
         <span class="flex items-center gap-1">
           <UiBtn variant="ghost" size="sm" data-cy="clinic-check-in-portal-copy" @click="copy">{{ copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}</UiBtn>
-          <a :href="url" target="_blank" rel="noopener" class="inline-flex h-8 items-center rounded-ctl px-2.5 text-[12.5px] text-ink-muted2 hover:bg-surface-subtle touch:h-10" data-cy="clinic-check-in-portal-open">{{ t('Open', 'Abrir') }}</a>
+          <UiBtn variant="ghost" size="sm" :to="url" target="_blank" rel="noopener" data-cy="clinic-check-in-portal-open">{{ t('Open', 'Abrir') }}</UiBtn>
           <UiBtn variant="ghost" size="sm" :disabled="busy" data-cy="clinic-check-in-portal-renew" @click="renewOpen = true">{{ t('New link…', 'Nuevo enlace…') }}</UiBtn>
         </span>
       </div>

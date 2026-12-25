@@ -36,8 +36,8 @@ const tel = computed(() => (props.phone ? `tel:+${props.phone.replace(/\D/g, '')
       <p class="text-[13px] font-semibold leading-snug text-warning-text">{{ text.title }}</p>
       <p class="mt-0.5 text-[12.5px] leading-snug text-warning-text">{{ text.detail }}</p>
     </div>
-    <a v-if="tel" :href="tel" class="shrink-0 rounded-ctl border border-warning-border bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-ink-900 hover:bg-surface-subtle" data-cy="thread-whatsapp-unreachable-call">
+    <UiBtn v-if="tel" size="sm" :to="tel" class="shrink-0" data-cy="thread-whatsapp-unreachable-call">
       {{ t('Call', 'Llamar') }}
-    </a>
+    </UiBtn>
   </div>
 </template>

@@ -577,19 +577,15 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
                     <UiInfoTip :text="t(`Last week's takings and payments, visits, no-shows and new patients.`, 'Lo cobrado y los pagos, las visitas, quién no vino y los pacientes nuevos de la semana pasada.')" />
                   </span>
                   <span class="flex min-w-0 flex-1 items-center gap-3">
-                    <button
-                      type="button"
-                      role="switch"
+                    <UiSwitch
                       data-cy="account-weekly-digest-toggle"
-                      :aria-checked="weeklyDigest"
                       aria-labelledby="account-digest-label"
                       :disabled="digestLoading"
-                      class="relative h-[26px] w-11 shrink-0 rounded-full disabled:opacity-50"
-                      :class="weeklyDigest ? 'bg-ink-900' : 'bg-toggle-off'"
-                      @click="toggleDigest"
-                    >
-                      <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="weeklyDigest ? 'translate-x-[18px]' : 'translate-x-0'" />
-                    </button>
+                      :model-value="weeklyDigest"
+                      size="lg"
+                      tone="ink"
+                      @update:model-value="toggleDigest"
+                    />
                     <span :class="hint">{{ t('Every Monday at 8:00, by email', 'Cada lunes a las 8:00, por correo') }}</span>
                   </span>
                 </div>

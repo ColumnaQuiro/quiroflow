@@ -41,10 +41,9 @@ const steps = [
       </div>
 
       <div class="flex flex-wrap justify-center gap-2">
-        <NuxtLink
-          to="/settings/integrations"
-          class="flex h-9 touch:h-11 items-center rounded-ctl bg-brand px-4 text-[12.5px] font-normal text-brand-on hover:bg-brand-hover"
-        >{{ t('Connect WhatsApp', 'Conectar WhatsApp') }}</NuxtLink>
+        <UiBtn
+          variant="primary" to="/settings/integrations"
+        >{{ t('Connect WhatsApp', 'Conectar WhatsApp') }}</UiBtn>
         <UiBtn data-test="leads-empty-add" @click="emit('add')">{{ t('Add lead manually', 'Añadir lead a mano') }}</UiBtn>
       </div>
 

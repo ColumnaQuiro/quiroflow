@@ -135,19 +135,15 @@ const hint = 'text-[13px] leading-snug text-ink-500'
         <span :class="hint">{{ phones }}</span>
         <span :class="hint" data-cy="tap-to-pay-fee">{{ feeLine }}</span>
       </span>
-      <button
-        type="button"
-        role="switch"
+      <UiSwitch
         :data-cy="`tap-to-pay-toggle-${c.id}`"
-        :aria-checked="!!onFor[c.id]"
         :aria-labelledby="`tap-to-pay-title-${c.id}`"
         :disabled="busy === c.id"
-        class="relative h-[26px] w-11 shrink-0 rounded-full disabled:opacity-60"
-        :class="onFor[c.id] ? 'bg-ink-900' : 'bg-toggle-off'"
-        @click="toggle(c)"
-      >
-        <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="onFor[c.id] ? 'translate-x-[18px]' : 'translate-x-0'" />
-      </button>
+        :model-value="!!onFor[c.id]"
+        size="lg"
+        tone="ink"
+        @update:model-value="toggle(c)"
+      />
     </div>
 
     <UiSheet v-if="editing" :title="t('Switch on Tap to Pay', 'Activar Tap to Pay')" width="sm" cy="tap-to-pay-address" :busy="busy === editing.id" @close="editing = null">

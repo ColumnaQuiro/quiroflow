@@ -28,9 +28,9 @@ function openDirections(url: string) {
       <p class="mt-1 text-[14.5px] font-normal text-ink-900">{{ c.name }}</p>
       <p v-if="c.address" class="mt-0.5 text-[12.5px] text-ink-muted">{{ c.address }}</p>
       <div class="mt-2.5 flex flex-wrap gap-2">
-        <a v-if="telUrl(c.phone)" :href="telUrl(c.phone)!" class="flex min-h-9 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" data-cy="patient-clinic-call">{{ t('Call', 'Llamar') }}</a>
+        <UiBtn v-if="telUrl(c.phone)" :to="telUrl(c.phone)!" data-cy="patient-clinic-call">{{ t('Call', 'Llamar') }}</UiBtn>
         <UiBtn v-if="directionsUrl(c, platform)" data-cy="patient-clinic-directions" @click="openDirections(directionsUrl(c, platform)!)">{{ t('Directions', 'Cómo llegar') }}</UiBtn>
-        <NuxtLink v-if="messagesTo" :to="messagesTo" class="flex min-h-9 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle">{{ t('Message', 'Escribir') }}</NuxtLink>
+        <UiBtn v-if="messagesTo" :to="messagesTo">{{ t('Message', 'Escribir') }}</UiBtn>
       </div>
     </section>
   </div>

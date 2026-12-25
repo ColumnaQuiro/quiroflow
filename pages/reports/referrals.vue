@@ -122,7 +122,7 @@ const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07e
         data-cy="referrals-empty"
       >
         <template #actions>
-          <NuxtLink to="/settings/online-booking#referrals" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Programme settings', 'Ajustes del programa') }}</NuxtLink>
+          <UiBtn to="/settings/online-booking#referrals">{{ t('Programme settings', 'Ajustes del programa') }}</UiBtn>
         </template>
       </UiEmptyState>
       <div v-else class="mt-4 overflow-x-auto border-t border-line-divider">

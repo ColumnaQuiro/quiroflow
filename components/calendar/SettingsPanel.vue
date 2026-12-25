@@ -202,7 +202,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
               >
                 <span class="flex w-7 shrink-0 justify-center text-ink-700"><CalendarFlagIcon :kind="a.icon" :size="18" /></span>
                 <span class="flex-1">{{ a.label }}</span>
-                <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="a.on ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="a.on ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
+                <UiSwitchTrack :on="a.on" />
               </button>
             </li>
             <li>
@@ -217,7 +217,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
                 <!-- The initial in its ring, as the block draws it. -->
                 <span class="flex w-7 shrink-0 justify-center text-ink-700" aria-hidden="true"><span class="flex h-[17px] w-[17px] items-center justify-center rounded-full border-[1.25px] border-current text-[9.5px] font-semibold leading-none">M</span></span>
                 <span class="flex-1">{{ t("Practitioner's initial on the visit", 'Inicial del profesional en la cita') }}</span>
-                <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="modelValue.practitionerBadge ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="modelValue.practitionerBadge ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
+                <UiSwitchTrack :on="modelValue.practitionerBadge" />
               </button>
             </li>
           </ul>
@@ -292,7 +292,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
             @click="emit('toggleOpenHours')"
           >
             {{ t('Opening hours only', 'Solo horario de apertura') }}
-            <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="openHoursOnly ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="openHoursOnly ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
+            <UiSwitchTrack :on="openHoursOnly" />
           </button>
 
           <!-- Qué citas se ven: which visits are on screen at all. -->
@@ -304,18 +304,15 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
                 <label :for="`calendar-show-${r.key}`" class="cursor-pointer text-[13.5px] text-ink-800">{{ r.label }}</label>
                 <UiInfoTip :text="r.hint" />
                 <span class="flex-1" />
-                <button
+                <UiSwitch
                   :id="`calendar-show-${r.key}`"
-                  type="button"
-                  role="switch"
-                  :aria-checked="show[r.key]"
                   :aria-description="r.hint"
-                  class="flex h-10 shrink-0 items-center pl-3 touch:h-12"
                   :data-cy="`calendar-show-${r.key}`"
-                  @click="emit('toggleShow', r.key)"
-                >
-                  <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="show[r.key] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="show[r.key] ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
-                </button>
+                  :model-value="show[r.key]"
+                  size="sm"
+                  class="h-10 pl-3 touch:h-12"
+                  @update:model-value="emit('toggleShow', r.key)"
+                />
               </li>
             </ul>
           </div>

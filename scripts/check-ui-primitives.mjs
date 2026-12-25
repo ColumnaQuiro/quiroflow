@@ -29,6 +29,12 @@
 // and underline. One whose look follows its state (a `:class` that is worked out)
 // is a toggle or a filter, and is not looked at.
 //
+// A link that looks like a button is one too (<UiBtn to>): 77 were left, and a
+// blocked download each did its own way. A plain text link is not looked at.
+//
+// And a switch drawn by hand: the track and knob are UiSwitch, or UiSwitchTrack
+// at the end of a row that is itself the switch, or AppToggleKnob in the app.
+//
 // The app (mobile/) has its own kit and keeps its own look (decided 21 Dec
 // 2026), so it is checked separately and everywhere at once: a bottom sheet
 // there is <AppSheet>. The mark of a hand-made one is `v-sheet-drag`, the
@@ -120,6 +126,11 @@ function isCopiedTextButton(classes) {
   const ghost = has(classes, /\shover:bg-\S+\s/) && has(classes, /\sp[xy]?-\S+\s/)
   return link || ghost
 }
+/** A link in a button's box, filled, outlined or filling on hover. A card or a row is not one. */
+function isButtonLink(classes) {
+  if (has(classes, /\s(w-full|rounded-card|border-b|border-t|group)\s/)) return false
+  return isCopiedButton(classes) || (has(classes, /\srounded(-ctl|-md)\s/) && has(classes, /\sh-\S+\s/) && has(classes, /\shover:bg-\S+\s/) && has(classes, /\spx-\S+\s/))
+}
 /** Where the opening tag that starts at `from` ends, quotes respected. */
 function tagEnd(source, from) {
   let quote = null
@@ -153,7 +164,7 @@ for (const file of DIRS.flatMap((d) => walk(join(root, d)))) {
     // What it says on screen: not its icon, nor a name only a screen reader gets.
     const label = source.slice(end + 1, source.indexOf(`</${element}>`, end)).replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<(span) class="sr-only">[\s\S]*?<\/span>/g, '').replace(/<[^>]*>/g, '').trim()
     const iconOnly = label.length < 2
-    if (iconOnly ? NOT_AN_ICON_BUTTON.test(tag) : element !== 'button' || NOT_A_PLAIN_BUTTON.test(tag)) continue
+    if (iconOnly ? NOT_AN_ICON_BUTTON.test(tag) : NOT_A_PLAIN_BUTTON.test(tag)) continue
     // Its classes, and those of the constant it is bound to (`:class="btn"`).
     let classes = tag.match(/\sclass="([^"]*)"/)?.[1] ?? ''
     const worked = tag.match(/\s:class="([^"]*)"/)?.[1]?.trim()
@@ -162,18 +173,38 @@ for (const file of DIRS.flatMap((d) => walk(join(root, d)))) {
       const id = name.trim()
       if (/^\w+$/.test(id)) classes += ` ${source.match(new RegExp(`const ${id}\\s*=\\s*'([^']*)'`))?.[1] ?? ''}`
     }
-    if (iconOnly ? !isCopiedIconButton(classes) : !isCopiedButton(classes) && (followsState || !isCopiedTextButton(classes))) continue
+    if (iconOnly) {
+      if (!isCopiedIconButton(classes)) continue
+    } else if (element !== 'button') {
+      if (!isButtonLink(classes)) continue
+    } else if (!isCopiedButton(classes) && (followsState || !isCopiedTextButton(classes))) continue
     const line = source.slice(0, index).split('\n').length
     if (lines.slice(Math.max(0, line - 4), line).some((l) => l.includes('ui-primitives-ok'))) continue
     if (iconOnly) iconButtons.push({ file: rel, line, text: (tag.match(/aria-label="([^"]*)"/)?.[1] ?? 'no accessible name').slice(0, 80) })
     else buttons.push({ file: rel, line, text: label.replace(/\s+/g, ' ').slice(0, 80) })
   }
 }
+const switches = []
+for (const file of [...DIRS, 'mobile/components', 'mobile/pages', 'mobile/layouts'].flatMap((d) => walk(join(root, d)))) {
+  const rel = relative(root, file)
+  if (rel.startsWith(PRIMITIVES) || rel === 'mobile/components/AppToggleKnob.vue') continue
+  readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+    // A round knob that slides, or the app's colour of a track that is on.
+    if ((/\brounded-full\b/.test(line) && /[\s'"]translate-x-/.test(line)) || /\bbg-switch-on\b/.test(line)) switches.push({ file: rel, line: i + 1, text: line.trim().slice(0, 100) })
+  })
+}
+if (switches.length) {
+  console.error(`check-ui-primitives: ${switches.length} hand-made switch(es):`)
+  for (const s of switches) console.error(`  ${s.file}:${s.line}\n    ${s.text}`)
+  console.error(`
+Use <UiSwitch> (size, tone), or <UiSwitchTrack :on> inside a row that is itself
+the role="switch" button. In the app, <AppToggleKnob :on>.`)
+}
 if (buttons.length) {
   console.error(`check-ui-primitives: ${buttons.length} hand-made button(s) where UiBtn is the rule:`)
   for (const b of buttons) console.error(`  ${b.file}:${b.line}\n    ${b.text}`)
   console.error(`
-Use <UiBtn> (variant, size, loading): it brings the disabled look, the height
+Use <UiBtn> (variant, size, loading; \`to\` makes it a link): it brings the disabled look, the height
 under a thumb and the spinner. For a real exception, add
 \`ui-primitives-ok: <why>\` just above it.`)
 }
@@ -186,7 +217,7 @@ screen reader needs, the tooltip and the size under a thumb. An icon it does not
 know goes in its slot. For a real exception, add \`ui-primitives-ok: <why>\`
 just above it.`)
 }
-if (buttons.length || iconButtons.length) process.exit(1)
+if (buttons.length || iconButtons.length || switches.length) process.exit(1)
 
 if (offences.length > 0) {
   console.error(`check-ui-primitives: ${offences.length} hand-made overlay(s) where UiModal / UiSheet is the rule:`)

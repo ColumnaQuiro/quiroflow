@@ -722,9 +722,9 @@ const fieldId = useId()
         </ul>
       </div>
       <div class="flex gap-3">
-        <NuxtLink to="/patients" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover">
+        <UiBtn variant="primary" to="/patients">
           {{ t('View patients', 'Ver pacientes') }}
-        </NuxtLink>
+        </UiBtn>
         <UiBtn variant="ghost" @click="reset">
           {{ t('Start again', 'Empezar de nuevo') }}
         </UiBtn>

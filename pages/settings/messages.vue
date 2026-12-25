@@ -371,19 +371,15 @@ const hint = 'text-[13px] leading-snug text-ink-500'
                     {{ templateWords(d) }}
                   </span>
                   <span class="flex w-11 shrink-0 justify-end" @click.stop>
-                    <button
+                    <UiSwitch
                       v-if="isAppointment(d)"
-                      type="button"
-                      role="switch"
-                      :aria-checked="enabledOf(d)"
                       :aria-label="t(`Send ${d.title.en}`, `Enviar ${d.title.es}`)"
                       :data-cy="`message-switch-${d.key}`"
-                      class="relative h-[26px] w-11 shrink-0 rounded-full transition-colors"
-                      :class="enabledOf(d) ? 'bg-ink-900' : 'bg-toggle-off'"
-                      @click="setEnabled(d, !enabledOf(d))"
-                    >
-                      <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="enabledOf(d) ? 'translate-x-[18px]' : 'translate-x-0'" />
-                    </button>
+                      :model-value="enabledOf(d)"
+                      size="lg"
+                      tone="ink"
+                      @update:model-value="setEnabled(d, !enabledOf(d))"
+                    />
                   </span>
                   <UiIconBtn icon="chevron-right" size="md" :label="t(`Open ${d.title.en}`, `Abrir ${d.title.es}`)" :title="t('Open', 'Abrir')" data-cy="message-open" @click.stop="openKey = d.key" />
                 </div>

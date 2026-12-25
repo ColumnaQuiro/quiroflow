@@ -122,7 +122,7 @@ async function clock(kind: 'in' | 'break_start' | 'break_end' | 'out') {
         <UiBtn variant="ghost" :disabled="busy" data-cy="clock-out" @click="clock('out')">{{ t('Clock out', 'Salida') }}</UiBtn>
       </template>
     </template>
-    <NuxtLink :to="monthTo" class="inline-flex h-9 items-center rounded-ctl px-2 text-[13px] text-ink-muted2 hover:bg-surface-subtle hover:text-ink-700 touch:h-11" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</NuxtLink>
+    <UiBtn variant="ghost" :to="monthTo" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</UiBtn>
     <p v-if="error" role="alert" class="w-full text-[12px] text-ink-900">{{ error }}</p>
   </section>
   <section

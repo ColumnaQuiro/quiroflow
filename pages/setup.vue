@@ -171,13 +171,12 @@ const textLink = 'whitespace-nowrap text-[14px] underline decoration-line-contro
                     >
                       {{ t('Not now', 'Ahora no') }}
                     </UiBtn>
-                    <NuxtLink
+                    <UiBtn
                       v-if="step.action && step.key === currentKey"
-                      :to="step.action.to"
-                      class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-ctl bg-brand px-3.5 text-[14px] font-medium text-brand-on hover:bg-brand-hover touch:h-11"
+                      variant="primary" :to="step.action.to"
                     >
                       {{ step.action.label }}
-                    </NuxtLink>
+                    </UiBtn>
                     <NuxtLink v-else-if="step.action" :to="step.action.to" :class="textLink" class="text-ink-900">{{ step.action.label }}</NuxtLink>
                   </template>
                   <UiBtn

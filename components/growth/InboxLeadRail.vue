@@ -63,10 +63,9 @@ function stageName(stage: string) {
     </section>
 
     <section class="flex flex-col gap-2 border-t border-line-divider pt-3.5">
-      <NuxtLink
-        :to="`/growth/leads?lead=${thread.id}`"
-        class="flex h-8 items-center justify-center rounded-ctl border border-line-control bg-surface px-3 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle"
-      >{{ t('Open lead', 'Abrir contacto') }}</NuxtLink>
+      <UiBtn
+        size="sm" :to="`/growth/leads?lead=${thread.id}`"
+      >{{ t('Open lead', 'Abrir contacto') }}</UiBtn>
     </section>
   </aside>
 </template>

@@ -197,19 +197,15 @@ const kindLabel = (key: ClinicTypeKey) => t(CLINIC_TYPE_PROFILES[key].label.en, 
               <div v-for="key in CLINIC_MODULE_KEYS" :key="key" :class="row" class="!flex-nowrap max-sm:!flex-wrap">
                 <span :id="`module-${key}`" :class="labelCol">{{ t(CLINIC_MODULE_TEXT[key].label.en, CLINIC_MODULE_TEXT[key].label.es) }}</span>
                 <span :id="`module-${key}-desc`" class="min-w-0 flex-1 text-[14px] text-ink-500">{{ t(CLINIC_MODULE_TEXT[key].body.en, CLINIC_MODULE_TEXT[key].body.es) }}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  :aria-checked="isOn(key)"
+                <UiSwitch
                   :aria-labelledby="`module-${key}`"
                   :aria-describedby="`module-${key}-desc`"
-                  class="relative h-[26px] w-11 shrink-0 rounded-full"
-                  :class="isOn(key) ? 'bg-ink-900' : 'bg-toggle-off'"
                   :data-cy="`clinic-module-${key}`"
-                  @click="setModule(key, !isOn(key))"
-                >
-                  <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="isOn(key) ? 'translate-x-[18px]' : 'translate-x-0'" />
-                </button>
+                  :model-value="isOn(key)"
+                  size="lg"
+                  tone="ink"
+                  @update:model-value="setModule(key, !isOn(key))"
+                />
               </div>
             </div>
           </section>

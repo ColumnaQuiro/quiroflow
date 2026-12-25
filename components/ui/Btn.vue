@@ -27,6 +27,14 @@
 //
 // `wrap` lets a label with a name or an amount in it ("Process · sell Bono 10,
 // use 1 session") take a second line on a phone; every other label is one line.
+//
+// `to` makes it a link that looks like the button it is: a page of the app, a
+// `tel:`, or another site. `external` is for an address the app's router does
+// not know, such as a download under /api. While `disabled` it has no address,
+// so it cannot be followed.
+import { NuxtLink } from '#components'
+import type { RouteLocationRaw } from 'vue-router'
+
 const props = withDefaults(
   defineProps<{
     variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'strong' | 'link'
@@ -36,8 +44,10 @@ const props = withDefaults(
     loading?: boolean
     disabled?: boolean
     wrap?: boolean
+    to?: RouteLocationRaw
+    external?: boolean
   }>(),
-  { variant: 'secondary', size: 'md', tone: undefined, inline: false, loading: false, disabled: false, wrap: false },
+  { variant: 'secondary', size: 'md', tone: undefined, inline: false, loading: false, disabled: false, wrap: false, to: undefined, external: false },
 )
 
 const LINK_TONES = {
@@ -55,13 +65,22 @@ const GHOST_TONES: Partial<Record<NonNullable<typeof props.tone>, string>> = {
   danger: 'text-danger-text hover:bg-danger-bg',
 }
 const LINK_SIZES = { lg: 'text-[14px]', md: 'text-[13px]', sm: 'text-[12.5px]' }
+
+const off = computed(() => props.disabled || props.loading)
+const element = computed(() => {
+  if (!props.to) return { is: 'button', attrs: { type: 'button', disabled: off.value } }
+  if (off.value) return { is: 'a', attrs: { role: 'link', 'aria-disabled': true } }
+  return { is: NuxtLink, attrs: { to: props.to, external: props.external } }
+})
 </script>
 
 <template>
-  <button
-    type="button"
+  <component
+    :is="element.is"
+    v-bind="element.attrs"
     class="inline-flex items-center justify-center gap-1.5 font-normal disabled:cursor-not-allowed disabled:opacity-50"
     :class="[
+      props.to && off && 'pointer-events-none opacity-50',
       // A long link takes a second line, as text does.
       props.variant === 'link' ? '' : props.wrap ? 'max-w-full py-1.5' : 'whitespace-nowrap',
       // The site's scale (tailwind.tokens.ts, touchVariant): md is the
@@ -83,7 +102,6 @@ const LINK_SIZES = { lg: 'text-[14px]', md: 'text-[13px]', sm: 'text-[12.5px]' }
       props.variant === 'danger' && 'border border-danger-text bg-danger-text text-danger-on hover:opacity-90',
       props.variant === 'strong' && 'border border-ink-900 bg-ink-900 text-surface hover:opacity-90',
     ]"
-    :disabled="props.disabled || props.loading"
     :aria-busy="props.loading || undefined"
   >
     <svg v-if="props.loading" class="h-3.5 w-3.5 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true" data-cy="btn-spinner">
@@ -91,5 +109,5 @@ const LINK_SIZES = { lg: 'text-[14px]', md: 'text-[13px]', sm: 'text-[12.5px]' }
       <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
     </svg>
     <slot />
-  </button>
+  </component>
 </template>

@@ -801,7 +801,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
         <SettingsNav />
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This appointment type does not exist, or is not yours.', 'Este tipo de cita no existe o no es tuyo.')" data-cy="type-missing">
           <template #actions>
-            <NuxtLink to="/settings/appointment-types" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to appointment types', 'Volver a tipos de cita') }}</NuxtLink>
+            <UiBtn to="/settings/appointment-types">{{ t('Back to appointment types', 'Volver a tipos de cita') }}</UiBtn>
           </template>
         </UiEmptyState>
         <div v-else-if="!form" class="flex min-w-0 max-w-[720px] flex-1 flex-col gap-4" aria-hidden="true">

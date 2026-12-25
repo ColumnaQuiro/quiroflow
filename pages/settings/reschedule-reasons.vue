@@ -274,19 +274,15 @@ const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-
                     {{ currencySymbol() }}
                   </label>
                   <span v-else class="text-[13px] text-ink-muted">{{ t('Not offered', 'No se ofrece') }}</span>
-                  <button
-                    type="button"
-                    role="switch"
+                  <UiSwitch
                     data-cy="fee-switch"
-                    :aria-checked="feeOn[f.key]"
                     :aria-labelledby="`fee-${f.key}`"
                     :aria-describedby="`fee-${f.key}-desc`"
-                    class="relative h-[26px] w-11 shrink-0 rounded-full transition-colors"
-                    :class="feeOn[f.key] ? 'bg-ink-900' : 'bg-toggle-off'"
-                    @click="toggleFee(f)"
-                  >
-                    <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="feeOn[f.key] ? 'translate-x-[18px]' : 'translate-x-0'" />
-                  </button>
+                    :model-value="feeOn[f.key]"
+                    size="lg"
+                    tone="ink"
+                    @update:model-value="toggleFee(f)"
+                  />
                 </div>
                 <p v-if="feeError[f.key]" class="mt-1 text-[12.5px] font-normal text-danger-text" data-cy="fee-error">{{ feeError[f.key] }}</p>
               </div>
@@ -301,20 +297,16 @@ const hoverOnly = 'opacity-0 transition-opacity focus-visible:opacity-100 group-
                   </span>
                 </div>
                 <span v-if="savedFlash === 'card'" role="status" class="text-[12px] text-ink-muted">{{ t('Saved', 'Guardado') }}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  :aria-checked="cardOnFile && stripeReady"
+                <UiSwitch
                   aria-labelledby="card-on-file-title"
                   aria-describedby="card-on-file-desc"
                   :disabled="!stripeReady"
-                  class="relative h-[26px] w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                  :class="cardOnFile && stripeReady ? 'bg-ink-900' : 'bg-toggle-off'"
                   data-cy="card-on-file-toggle"
-                  @click="toggleCardOnFile"
-                >
-                  <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="cardOnFile && stripeReady ? 'translate-x-[18px]' : 'translate-x-0'" />
-                </button>
+                  :model-value="cardOnFile && stripeReady"
+                  size="lg"
+                  tone="ink"
+                  @update:model-value="toggleCardOnFile"
+                />
               </div>
             </div>
           </section>

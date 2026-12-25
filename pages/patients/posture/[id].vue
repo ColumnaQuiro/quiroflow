@@ -21,12 +21,11 @@ onMounted(async () => {
   <div class="flex h-full flex-col">
     <!-- "Postura · " with nothing after it until the name has loaded. -->
     <UiPageHeader :title="patientName ? t(`${what.en} · ${patientName}`, `${what.es} · ${patientName}`) : t(what.en, what.es)" :meta="t('Estimates from photos, to document and explain — not a diagnosis.', 'Estimaciones a partir de fotos, para documentar y explicar — no para diagnosticar.')">
-      <NuxtLink
-        :to="`/patients/${patientId}?tab=progress`"
-        class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-ctl border border-transparent px-3.5 text-[13px] font-normal text-ink-muted2 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11"
+      <UiBtn
+        variant="ghost" :to="`/patients/${patientId}?tab=progress`"
       >
         {{ t('Cancel', 'Cancelar') }}
-      </NuxtLink>
+      </UiBtn>
     </UiPageHeader>
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-4 sm:px-6">
       <div class="mx-auto max-w-[1180px]">

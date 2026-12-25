@@ -55,6 +55,8 @@ onBeforeUnmount(() => appState?.remove())
 // its composer flush against the keyboard instead of leaving a tab-bar-sized
 // gap above it.
 const { keyboardHeight } = useKeyboardInset()
+// And under an open conversation (useThreadFullScreen).
+const { threadOpen } = useThreadFullScreen()
 
 // On an iPad (md and up) the sections are a side menu instead of the tab bar.
 // Chosen in CSS, so the phone is untouched and nothing swaps on load.
@@ -168,7 +170,7 @@ const initials = computed(() => nameInitials(context.value?.fullName ?? ''))
         <slot />
       </div>
     </div>
-    <AppTabBar v-if="keyboardHeight === 0" class="md:hidden" />
+    <AppTabBar v-if="keyboardHeight === 0 && !threadOpen" class="md:hidden" />
     <AppToastHost />
     <TapToPayOverlay />
   </div>

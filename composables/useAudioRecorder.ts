@@ -18,16 +18,48 @@ function pickMimeType(): string {
   return ''
 }
 
-export function useAudioRecorder() {
+// How loud it was, sampled ten times a second: the bars drawn while recording.
+const LEVEL_MS = 100
+const LEVELS_KEPT = 60
+
+/** `levels`: also measure the sound as it comes in, for a waveform (the staff app's). */
+export function useAudioRecorder(opts: { levels?: boolean } = {}) {
   const recording = ref(false)
   const seconds = ref(0)
   let mediaRecorder: MediaRecorder | null = null
   let chunks: Blob[] = []
   let timer: ReturnType<typeof setInterval> | null = null
   let stream: MediaStream | null = null
+  const levels = ref<number[]>([])
+  let audio: AudioContext | null = null
+  let levelTimer: ReturnType<typeof setInterval> | null = null
+
+  // Only decoration: a browser that will not measure still records.
+  function listen(from: MediaStream) {
+    levels.value = []
+    try {
+      audio = new AudioContext()
+      const analyser = audio.createAnalyser()
+      analyser.fftSize = 512
+      audio.createMediaStreamSource(from).connect(analyser)
+      const samples = new Uint8Array(analyser.fftSize)
+      levelTimer = setInterval(() => {
+        analyser.getByteTimeDomainData(samples)
+        let sum = 0
+        for (const v of samples) sum += ((v - 128) / 128) ** 2
+        levels.value = [...levels.value, Math.min(1, Math.sqrt(sum / samples.length) * 4)].slice(-LEVELS_KEPT)
+      }, LEVEL_MS)
+    } catch {
+      audio = null
+    }
+  }
 
   function cleanup() {
     recording.value = false
+    if (levelTimer) clearInterval(levelTimer)
+    levelTimer = null
+    audio?.close().catch(() => {})
+    audio = null
     if (timer) clearInterval(timer)
     timer = null
     stream?.getTracks().forEach((t) => t.stop())
@@ -44,6 +76,7 @@ export function useAudioRecorder() {
       if (e.data.size > 0) chunks.push(e.data)
     }
     mediaRecorder.start()
+    if (opts.levels) listen(stream)
     recording.value = true
     seconds.value = 0
     timer = setInterval(() => {
@@ -79,7 +112,7 @@ export function useAudioRecorder() {
     cleanup()
   }
 
-  return { recording, seconds, start, stop, cancel }
+  return { recording, seconds, levels, start, stop, cancel }
 }
 
 export function extensionForAudioMimeType(mimeType: string): string {

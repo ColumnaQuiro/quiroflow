@@ -30,6 +30,8 @@ export interface InboxSendParams {
   mediaFilename?: string
   mediaKind?: MediaKind
   caption?: string
+  /** The message this one answers (whatsapp_messages.id), quoted above it on their phone. */
+  replyToMessageId?: string
   /**
    * With `text`: choices to tap under it (a WhatsApp list). The thread keeps
    * them as lines under the text, which is how the team -- and the
@@ -195,6 +197,7 @@ export async function sendInboxMessage(event: H3Event, { supabase, teamMember }:
   // converted from a lead turned up as a third conversation with a bare
   // number, beside both of theirs.
   let leadId = params.leadId ?? null
+  const replyTo = params.replyToMessageId ? await quotableWamid(supabase, account.id, to, params.replyToMessageId) : null
   let patientId = params.patientId ?? leadPatientId
   if (!leadId && !patientId) {
     const admin = serverSupabaseServiceRole<Database>(event)
@@ -212,6 +215,7 @@ export async function sendInboxMessage(event: H3Event, { supabase, teamMember }:
     status: 'sent',
     purpose: 'other',
     sent_by_ai: params.sentByAi === true,
+    reply_to_wamid: replyTo,
   }
 
   // The row is stored the moment Meta answers with its wamid, and the copy
@@ -226,7 +230,7 @@ export async function sendInboxMessage(event: H3Event, { supabase, teamMember }:
       const buffer = params.mediaBuffer
       const filename = params.mediaFilename ?? 'file'
       const mediaId = await uploadMediaToMeta(waAccount, buffer, params.mediaMimeType, filename)
-      insert.wamid = await sendWhatsAppMedia(waAccount, to, params.mediaKind, mediaId, { caption: params.caption, filename })
+      insert.wamid = await sendWhatsAppMedia(waAccount, to, params.mediaKind, mediaId, { caption: params.caption, filename, replyTo })
 
       const path = `${account.id}/out-${Date.now()}-${sanitizeStorageFilename(filename)}`
       upload = { path, buffer, contentType: params.mediaMimeType }
@@ -239,7 +243,7 @@ export async function sendInboxMessage(event: H3Event, { supabase, teamMember }:
       insert.wamid = await sendWhatsAppChoices(waAccount, to, params.text, params.choices)
       insert.body_preview = storedMessageText(withChoiceLines(params.text, params.choices))
     } else if (params.text) {
-      insert.wamid = await sendWhatsAppText(waAccount, to, params.text)
+      insert.wamid = await sendWhatsAppText(waAccount, to, params.text, replyTo)
       insert.body_preview = storedMessageText(params.text)
     }
   } catch (err: any) {
@@ -256,6 +260,23 @@ export async function sendInboxMessage(event: H3Event, { supabase, teamMember }:
     await supabase.storage.from('whatsapp-media').upload(upload.path, upload.buffer, { contentType: upload.contentType, upsert: true })
   }
   if (leadId && params.sentByAi !== true) await clearLeadHandover(supabase, account.id, leadId)
+}
+
+/**
+ * The wamid of the message being answered, or null when it cannot be quoted:
+ * not WhatsApp's, or not from this same number (a patient with two phones --
+ * WhatsApp has no such message in this chat). The reply then goes without the
+ * quote rather than not at all.
+ */
+async function quotableWamid(supabase: Access['supabase'], accountId: string, to: string, messageId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from('whatsapp_messages')
+    .select('wamid, phone_number, channel')
+    .eq('id', messageId)
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!data?.wamid || !data.phone_number || data.channel !== 'whatsapp') return null
+  return whatsappDigits(data.phone_number) === whatsappDigits(to) ? data.wamid : null
 }
 
 /** Text followed by its choices, one per line, as the thread shows a list message. */

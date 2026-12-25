@@ -335,7 +335,7 @@ const emptyState = computed(() => {
         <label class="relative min-w-0 flex-1 basis-56 sm:max-w-[280px]">
           <span class="sr-only">{{ t('Search receipts', 'Buscar recibos') }}</span>
           <svg width="14" height="14" viewBox="0 0 14 14" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden="true"><circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none" /><line x1="9.2" y1="9.2" x2="12" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
-          <input
+          <UiInput
             v-model="search"
             type="search"
             autocomplete="off"
@@ -344,7 +344,7 @@ const emptyState = computed(() => {
             data-lpignore="true"
             data-cy="billing-search"
             :placeholder="t('Patient or receipt number', 'Paciente o número de recibo')"
-            class="h-[34px] w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-ink-500 focus:outline-none touch:h-11"
+            class="w-full pl-[34px]"
           />
         </label>
 

@@ -113,7 +113,7 @@ function save() {
         <label v-for="p in products" :key="p.productId" class="mt-1.5 flex items-center justify-between gap-2 text-[14px] text-ink-700">
           <span class="min-w-0 truncate">{{ p.name }}</span>
           <span class="flex items-center gap-1.5">
-            <input v-model.number="p.units" type="number" min="0" :max="p.returnable" :class="[UI_CONTROL_CLASS, 'w-20 text-right']" :data-cy="`refund-restock-${p.name}`" />
+            <UiInput v-model.number="p.units" type="number" min="0" :max="p.returnable" class="w-20 text-right" :data-cy="`refund-restock-${p.name}`" />
             <span class="text-[13px] text-ink-faint">/ {{ p.returnable }}</span>
           </span>
         </label>

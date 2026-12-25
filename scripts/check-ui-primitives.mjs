@@ -190,11 +190,13 @@ for (const file of DIRS.flatMap((d) => walk(join(root, d)))) {
   }
 }
 // The folders whose fields have moved over; add one as its last field does.
-const FIELD_DIRS = ['pages/settings/', 'components/settings/']
+const FIELD_DIRS = [
+  'pages/settings/', 'components/settings/', 'pages/patients/', 'components/patients/', 'pages/billing/', 'components/billing/',
+]
 const NOT_TEXT = /\stype="(checkbox|radio|file|hidden|range|color)"/
 // UI_CONTROL_CLASS is the kit's look on a native control. FIELD is the automation
 // builder's, which a dialog in Settings shares; it goes when that folder moves.
-const OTHER_LOOK = /\b(UI_CONTROL_CLASS|UI_TEXTAREA_CLASS|FIELD|BODY_TEXTAREA)\b|\s(border-0|bg-transparent)\b|"(border-0|bg-transparent)\b/
+const OTHER_LOOK = /\b(UI_CONTROL_CLASS|UI_CONTROL_SM_CLASS|UI_TEXTAREA_CLASS|FIELD|BODY_TEXTAREA)\b|\s(border-0|border-none|bg-transparent)\b|"(border-0|border-none|bg-transparent)\b/
 const fields = []
 for (const file of FIELD_DIRS.flatMap((d) => walk(join(root, d)))) {
   const source = readFileSync(file, 'utf8')

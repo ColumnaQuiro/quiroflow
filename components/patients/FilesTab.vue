@@ -395,12 +395,13 @@ async function confirmRemove() {
           </span>
         </component>
         <div class="p-2.5">
-          <input
+          <UiInput
             v-if="renamingId === file.id"
             v-model="renameInput"
             type="text"
             maxlength="200"
-            class="w-full rounded border border-brand px-1 py-0.5 tabular-nums text-[12px] text-ink-700 focus:outline-none"
+            size="sm"
+            class="w-full tabular-nums"
             :aria-label="t('File name', 'Nombre del archivo')"
             data-cy="file-rename-input"
             @keydown.enter.prevent="saveRename(file)"
@@ -416,16 +417,16 @@ async function confirmRemove() {
                select a bare chevron and pushed the delete button out of the
                card. -->
           <div class="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
-            <select
+            <UiSelect
               v-model="file.visibility"
-              class="min-w-0 rounded border border-line-control px-1 py-0.5 text-[11px] text-ink-muted focus:border-brand focus:outline-none touch:min-h-10"
+              size="sm" class="min-w-0"
               :aria-label="t('Who can see this file', 'Quién puede ver este archivo')"
               :title="t('A shared file shows in the patient app. Until then only the clinic sees it.', 'Un archivo compartido aparece en la app del paciente. Hasta entonces solo lo ve la clínica.')"
               @change="updateVisibility(file)"
             >
               <option value="generic">{{ t('Clinic only', 'Solo la clínica') }}</option>
               <option value="custom">{{ t('Shared with the patient', 'Compartido con el paciente') }}</option>
-            </select>
+            </UiSelect>
             <div class="flex shrink-0 items-center gap-2">
               <UiBtn v-if="file.storage_path" variant="link" size="sm" class="touch:min-h-10 touch:px-1" @click="view(file)">{{ t('Preview', 'Vista previa') }}</UiBtn>
               <UiBtn v-if="file.storage_path" variant="link" size="sm" class="touch:min-h-10 touch:px-1" @click="download(file)">{{ t('Download', 'Descargar') }}</UiBtn>
@@ -469,13 +470,13 @@ async function confirmRemove() {
         </p>
         <label class="block">
           <span class="text-[12.5px] font-normal text-ink-700">{{ t('Password', 'Contraseña') }}</span>
-          <input
+          <UiInput
             v-model="protectPassword"
             type="text"
             autocomplete="off"
             spellcheck="false"
             data-cy="send-protected-password"
-            class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 tabular-nums text-[13.5px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            class="mt-1 w-full tabular-nums"
           />
           <span class="mt-1 block text-[12px] text-ink-muted2">
             <template v-if="storedNationalId && protectNormalised === storedNationalId">{{ t('Their DNI/NIE on file.', 'Su DNI/NIE guardado.') }}</template>
@@ -489,13 +490,13 @@ async function confirmRemove() {
         </label>
         <label class="block">
           <span class="text-[12.5px] font-normal text-ink-700">{{ t('Message', 'Mensaje') }}</span>
-          <textarea
+          <UiTextarea
             v-model="protectCaption"
             rows="3"
             data-cy="send-protected-caption"
-            class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13.5px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            class="mt-1 w-full"
             @input="protectCaptionEdited = true"
-          ></textarea>
+          />
           <span v-if="protectLeaksPassword" class="mt-1 block text-[12px] text-danger-text">{{ t('The message must not contain the password.', 'El mensaje no puede incluir la contraseña.') }}</span>
         </label>
         <p class="text-[12px] leading-snug text-ink-muted2">

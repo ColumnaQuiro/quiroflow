@@ -146,15 +146,15 @@ async function confirm() {
             <input v-model="choice.payments" type="radio" name="void-bono-payments" value="move" data-cy="void-bono-payments-move" class="mt-0.5" />
             <span class="flex flex-1 flex-col gap-1">
               <span>{{ t('Move to another bono', 'Pasar a otro bono') }}</span>
-              <select
+              <UiSelect
                 v-if="choice.payments === 'move'"
                 v-model="choice.paymentsTo"
                 data-cy="void-bono-payments-to"
                 :aria-label="t('Bono to move the payments to', 'Bono al que pasar los pagos')"
-                class="bg-surface rounded-ctlSm border border-line-control px-2 py-1 text-[13px]"
+                size="sm"
               >
                 <option v-for="b in plan.paymentTargets" :key="b.id" :value="b.id">{{ bonoLabel(b) }}</option>
-              </select>
+              </UiSelect>
             </span>
           </label>
           <label class="flex items-start gap-2">
@@ -192,15 +192,15 @@ async function confirm() {
             <input v-model="choice.sessions" type="radio" name="void-bono-sessions" value="move" data-cy="void-bono-sessions-move" class="mt-0.5" />
             <span class="flex flex-1 flex-col gap-1">
               <span>{{ t('Count on another bono', 'Contar en otro bono') }}</span>
-              <select
+              <UiSelect
                 v-if="choice.sessions === 'move'"
                 v-model="choice.sessionsTo"
                 data-cy="void-bono-sessions-to"
                 :aria-label="t('Bono to count the sessions on', 'Bono en el que contar las sesiones')"
-                class="bg-surface rounded-ctlSm border border-line-control px-2 py-1 text-[13px]"
+                size="sm"
               >
                 <option v-for="b in plan.sessionTargets" :key="b.id" :value="b.id">{{ bonoLabel(b) }}</option>
-              </select>
+              </UiSelect>
             </span>
           </label>
           <label class="flex items-start gap-2">

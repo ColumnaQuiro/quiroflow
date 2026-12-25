@@ -173,16 +173,15 @@ async function confirm() {
 
     <label v-else-if="kind === 'practitioner'" :for="`${fieldId}-practitioner`" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Practitioner', 'Profesional') }}
-      <select
+      <UiSelect
         :id="`${fieldId}-practitioner`"
         v-model="practitioner"
         data-cy="bulk-edit-practitioner"
-        class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
       >
         <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
         <option v-for="m in practitioners" :key="m.id" :value="m.id">{{ m.full_name }}</option>
         <option :value="NONE">{{ t('No practitioner', 'Sin profesional') }}</option>
-      </select>
+      </UiSelect>
     </label>
 
     <template v-else>
@@ -206,14 +205,13 @@ async function confirm() {
       <template v-if="tagMode === 'add'">
         <label :for="`${fieldId}-tag`" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Tag', 'Etiqueta') }}
-          <input
+          <UiInput
             :id="`${fieldId}-tag`"
             v-model="tagInput"
             maxlength="60"
             autocomplete="off"
             data-cy="bulk-edit-tag-input"
             :placeholder="t('Type or pick a tag', 'Escribe o elige una etiqueta')"
-            class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
             @keydown.enter.prevent="confirm"
           />
         </label>
@@ -239,14 +237,13 @@ async function confirm() {
       <template v-else>
         <label v-if="knownTags.length" :for="`${fieldId}-remove`" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Tag', 'Etiqueta') }}
-          <select
+          <UiSelect
             :id="`${fieldId}-remove`"
             v-model="tagToRemove"
             data-cy="bulk-edit-tag-remove"
-            class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
           >
             <option v-for="tag in knownTags" :key="tag" :value="tag">{{ tag }}</option>
-          </select>
+          </UiSelect>
         </label>
         <p v-else class="text-[13px] text-ink-muted">{{ t('No patient has a tag yet.', 'Ningún paciente tiene etiquetas todavía.') }}</p>
       </template>

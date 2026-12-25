@@ -87,7 +87,7 @@ async function send(channel: 'email' | 'whatsapp') {
     </div>
     <div v-else class="mt-2 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" data-cy="direct-debit-link-panel">
       <label :for="`${fieldId}-ddLink`" class="block text-[11px] text-ink-muted">{{ t('Sign-up link (GoCardless)', 'Enlace de alta (GoCardless)') }}</label>
-      <input :id="`${fieldId}-ddLink`" :value="link.url" readonly class="mt-0.5 w-full rounded-ctlSm border border-line-control bg-surface px-2 py-1 tabular-nums text-[12px]" data-cy="direct-debit-link-url" @focus="($event.target as HTMLInputElement).select()" />
+      <UiInput :id="`${fieldId}-ddLink`" :model-value="link.url" readonly size="sm" class="mt-0.5 w-full tabular-nums" data-cy="direct-debit-link-url" @focus="($event.target as HTMLInputElement).select()" />
       <div class="mt-2 flex flex-wrap gap-2">
         <UiBtn variant="secondary" size="sm" data-cy="direct-debit-link-copy" @click="copy">{{ t('Copy', 'Copiar') }}</UiBtn>
         <UiBtn variant="secondary" size="sm" :disabled="!!busy" data-cy="direct-debit-link-email" @click="send('email')">

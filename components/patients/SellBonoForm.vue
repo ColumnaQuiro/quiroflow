@@ -153,24 +153,24 @@ const fieldId = useId()
       <PatientsBonoPicker ref="picker" v-model="packageId" :templates="packageTemplates" :money="formatMoney" />
       <div v-if="packageId && options.length">
         <label :for="`${fieldId}-sellInstallments`" class="block text-[11px] text-ink-muted">{{ t('How it is paid', 'Forma de pago') }}</label>
-        <select :id="`${fieldId}-sellInstallments`" v-model.number="installments" data-cy="sell-package-installments" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]">
+        <UiSelect :id="`${fieldId}-sellInstallments`" v-model.number="installments" data-cy="sell-package-installments" size="sm" class="mt-0.5">
           <option :value="1">{{ t(`At once · ${formatMoney(template!.price_cents)}`, `En un pago · ${formatMoney(template!.price_cents)}`) }}</option>
           <option v-for="o in options" :key="o.installments" :value="o.installments">
             {{ installmentOptionLabel(o, formatMoney, t) }} · {{ formatMoney(optionTotalCents(o)) }}
           </option>
-        </select>
+        </UiSelect>
       </div>
       <div v-if="packageId && installments === 1 && discounting">
         <label :for="`${fieldId}-sellPrice`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}</label>
-        <input :id="`${fieldId}-sellPrice`" v-model="price" data-cy="sell-package-price" type="number" min="0" :max="(template?.price_cents ?? 0) / 100" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]" />
+        <UiInput :id="`${fieldId}-sellPrice`" v-model="price" data-cy="sell-package-price" type="number" min="0" :max="(template?.price_cents ?? 0) / 100" step="0.01" size="sm" class="mt-0.5 w-24" />
       </div>
       <div v-if="packageId">
         <label :for="`${fieldId}-sellAmountPaid`" class="block text-[11px] text-ink-muted">{{ withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) }}</label>
-        <input :id="`${fieldId}-sellAmountPaid`" v-model="amountPaid" type="number" min="0" step="0.01" class="mt-0.5 w-24 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]" />
+        <UiInput :id="`${fieldId}-sellAmountPaid`" v-model="amountPaid" type="number" min="0" step="0.01" size="sm" class="mt-0.5 w-24" />
       </div>
       <div v-if="packageId && Number(amountPaid) > 0">
         <label :for="`${fieldId}-sellMethod`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-        <select :id="`${fieldId}-sellMethod`" v-model="method" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]">
+        <UiSelect :id="`${fieldId}-sellMethod`" v-model="method" size="sm" class="mt-0.5">
           <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
           <!--
             Always rendered, disabled when there is nothing spendable, rather
@@ -182,7 +182,7 @@ const fieldId = useId()
             {{ t('Credit on account', 'Crédito en cuenta') }}
             ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
           </option>
-        </select>
+        </UiSelect>
       </div>
       <UiBtn size="sm" variant="secondary" :disabled="!packageId || selling || specialPriceInvalid" @click="sell">{{ selling ? t('Selling…', 'Vendiendo…') : t('Sell', 'Vender') }}</UiBtn>
     </form>

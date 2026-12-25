@@ -131,12 +131,12 @@ async function unlink(paymentId: string) {
       </li>
     </ul>
     <div v-if="candidates.length" class="mt-1.5 flex flex-wrap items-center gap-1.5">
-      <select v-model="selection" class="w-full max-w-sm rounded-ctlSm border border-line-control bg-surface px-2.5 py-1.5 text-[12px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand">
+      <UiSelect v-model="selection" size="sm" class="w-full max-w-sm">
         <option value="" disabled>{{ t('Select a payment…', 'Selecciona un pago…') }}</option>
         <option v-for="pay in candidates" :key="pay.id" :value="pay.id">
           {{ formatMoney(pay.amount_cents) }} &middot; {{ methodLabel(pay.method) }} &middot; {{ formatShortDateYear(pay.paid_at) }} &middot; {{ invoiceNumberFor(pay.invoice_id) }}
         </option>
-      </select>
+      </UiSelect>
       <UiBtn size="sm" variant="primary" :disabled="!selection || linking" @click="link">
         {{ t('Link', 'Vincular') }}
       </UiBtn>

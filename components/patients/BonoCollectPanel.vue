@@ -98,21 +98,21 @@ const fieldId = useId()
     <div class="flex flex-wrap items-end gap-2">
       <div>
         <label :for="`${fieldId}-collectAmount-${purchase.id}`" class="block text-[11px] text-ink-muted">{{ t('Amount', 'Importe') }}</label>
-        <input :id="`${fieldId}-collectAmount-${purchase.id}`" v-model="amount" type="number" step="0.01" min="0" class="bg-surface mt-0.5 w-28 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
+        <UiInput :id="`${fieldId}-collectAmount-${purchase.id}`" v-model="amount" type="number" step="0.01" min="0" size="sm" class="mt-0.5 w-28" />
       </div>
       <div>
         <label :for="`${fieldId}-collectMethod-${purchase.id}`" class="block text-[11px] text-ink-muted">{{ t('Method', 'Método') }}</label>
-        <select :id="`${fieldId}-collectMethod-${purchase.id}`" v-model="method" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]">
+        <UiSelect :id="`${fieldId}-collectMethod-${purchase.id}`" v-model="method" size="sm" class="mt-0.5">
           <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
           <option value="credit" :disabled="spendableCreditCents <= 0">
             {{ t('Credit on account', 'Crédito en cuenta') }}
             ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
           </option>
-        </select>
+        </UiSelect>
       </div>
       <div>
         <label :for="`${fieldId}-collectDate-${purchase.id}`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-        <input :id="`${fieldId}-collectDate-${purchase.id}`" v-model="date" type="date" :max="todayPaymentDate()" data-cy="bono-collect-date" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[13px]" />
+        <UiInput :id="`${fieldId}-collectDate-${purchase.id}`" v-model="date" type="date" :max="todayPaymentDate()" data-cy="bono-collect-date" size="sm" class="mt-0.5" />
       </div>
       <UiBtn size="sm" variant="primary" :disabled="collecting" @click="submit">
         {{ collecting ? t('Recording…', 'Registrando…') : t('Record payment', 'Registrar pago') }}

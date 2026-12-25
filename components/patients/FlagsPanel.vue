@@ -151,57 +151,54 @@ const fieldId = useId()
       <div class="mt-3 space-y-2.5">
         <div>
           <label :for="`${fieldId}-chiefComplaint`" class="block text-[11px] font-normal text-ink-muted2">{{ t('Chief complaint', 'Motivo de consulta') }}</label>
-          <textarea :id="`${fieldId}-chiefComplaint`"
+          <UiTextarea :id="`${fieldId}-chiefComplaint`"
             v-model="chiefComplaint"
             rows="2"
             :placeholder="t('What brought them in', 'Qué le trae a consulta')"
-            class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none"
-            @blur="track(saveChiefComplaint())"
-          ></textarea>
+            class="mt-1 w-full"
+            @blur="track(saveChiefComplaint())" />
         </div>
 
         <div>
           <label :for="`${fieldId}-diagnosis`" class="block text-[11px] font-normal text-ink-muted2">{{ t('Diagnosis', 'Diagnóstico') }}</label>
-          <textarea :id="`${fieldId}-diagnosis`"
+          <UiTextarea :id="`${fieldId}-diagnosis`"
             v-model="diagnosis"
             rows="2"
             :placeholder="t('Working diagnosis', 'Diagnóstico de trabajo')"
-            class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none"
-            @blur="track(saveDiagnosis())"
-          ></textarea>
+            class="mt-1 w-full"
+            @blur="track(saveDiagnosis())" />
         </div>
 
         <div>
           <label :for="`${fieldId}-goals`" class="block text-[11px] font-normal text-ink-muted2">{{ t('Goals', 'Objetivos') }}</label>
-          <textarea :id="`${fieldId}-goals`"
+          <UiTextarea :id="`${fieldId}-goals`"
             v-model="goals"
             rows="2"
             :placeholder="t('Treatment goals', 'Objetivos del tratamiento')"
-            class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none"
-            @blur="track(saveGoals())"
-          ></textarea>
+            class="mt-1 w-full"
+            @blur="track(saveGoals())" />
         </div>
 
         <div>
           <label :for="`${fieldId}-redFlags`" class="block text-[11px] font-normal text-danger-text">{{ t('Red flags', 'Señales rojas') }}</label>
-          <textarea :id="`${fieldId}-redFlags`"
+          <UiTextarea :id="`${fieldId}-redFlags`"
             v-model="redFlags"
             rows="2"
             :placeholder="t('Urgent findings requiring immediate attention', 'Hallazgos urgentes que requieren atención inmediata')"
-            class="mt-1 w-full rounded-ctl border border-danger-border bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-danger-text focus:outline-none"
+            class="mt-1 w-full !border-danger-border focus:!border-danger-text"
             @blur="track(saveRedFlags())"
-          ></textarea>
+          />
         </div>
 
         <div>
           <label :for="`${fieldId}-yellowFlags`" class="block text-[11px] font-normal text-warning-accent">{{ t('Yellow flags', 'Señales amarillas') }}</label>
-          <textarea :id="`${fieldId}-yellowFlags`"
+          <UiTextarea :id="`${fieldId}-yellowFlags`"
             v-model="yellowFlags"
             rows="2"
             :placeholder="t('Psychosocial or risk factors to keep in mind', 'Factores psicosociales o de riesgo a tener en cuenta')"
-            class="mt-1 w-full rounded-ctl border border-warning-border bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700 focus:border-warning-accent focus:outline-none"
+            class="mt-1 w-full !border-warning-border focus:!border-warning-accent"
             @blur="track(saveYellowFlags())"
-          ></textarea>
+          />
         </div>
 
         <div>
@@ -221,11 +218,11 @@ const fieldId = useId()
               </button>
               <span v-else data-cy="patient-tag-locked" class="sr-only">{{ t('(your role cannot remove tags)', '(tu rol no puede quitar etiquetas)') }}</span>
             </span>
-            <input
+            <UiInput
               v-model="newTag"
               type="text"
               :placeholder="t('+ Add tag', '+ Añadir etiqueta')"
-              class="h-7 w-32 rounded-ctlSm border border-line-control bg-surface px-2 text-[12px] text-ink-700 placeholder-ink-faint2 focus:border-brand focus:outline-none touch:h-10"
+              size="sm" class="w-40"
               @keydown.enter.prevent="addTag"
               @blur="track(addTag())"
             />

@@ -191,34 +191,34 @@ async function onSubmit() {
       <div class="grid grid-cols-2 gap-4">
         <div>
           <label class="block text-sm font-normal text-ink-700" for="first-name">{{ t('First name', 'Nombre') }}</label>
-          <input
+          <UiInput
             id="first-name"
             v-model="firstName"
             type="text"
             data-autofocus
             required
-            class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="mt-1 w-full"
           />
         </div>
         <div>
           <label class="block text-sm font-normal text-ink-700" for="last-name">{{ t('Last name', 'Apellidos') }}</label>
-          <input
+          <UiInput
             id="last-name"
             v-model="lastName"
             type="text"
-            class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="mt-1 w-full"
           />
         </div>
       </div>
 
       <div v-if="isVisible('date_of_birth')">
         <label class="block text-sm font-normal text-ink-700" for="dob">{{ t('Date of birth', 'Fecha de nacimiento') }}</label>
-        <input
+        <UiInput
           id="dob"
           v-model="dateOfBirth"
           type="date"
           :required="isRequired('date_of_birth')"
-          class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+          class="mt-1 w-full"
         />
         <p v-if="birthDateCheck" class="mt-1 text-[12px] text-warning-text" data-cy="new-patient-birth-date-check">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</p>
         <p v-else-if="typedAge !== null" class="mt-1 text-[12px] text-ink-muted2" data-cy="new-patient-age">{{ t(`${typedAge} years old`, `${typedAge} años`) }}</p>
@@ -229,12 +229,12 @@ async function onSubmit() {
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div v-if="isVisible('email')">
           <label class="block text-sm font-normal text-ink-700" for="email">{{ t('Email', 'Correo electrónico') }}</label>
-          <input
+          <UiInput
             id="email"
             v-model="email"
             type="email"
             :required="isRequired('email')"
-            class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="mt-1 w-full"
           />
         </div>
         <div v-if="isVisible('phone')" class="min-w-0">
@@ -242,20 +242,20 @@ async function onSubmit() {
           <div class="mt-1 flex gap-2">
             <!-- See NewAppointmentPanel: unpinned, this select is as wide as
             its longest country name and squeezes the number beside it. -->
-            <select
+            <UiSelect
               v-model="phoneCountry"
               :aria-label="t('Country code', 'Prefijo del país')"
-              class="h-9 w-[120px] shrink-0 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+              class="w-[120px] shrink-0"
             >
               <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
-            </select>
-            <input
+            </UiSelect>
+            <UiInput
               id="phone"
               v-model="phoneNumber"
               type="tel"
               placeholder="612 34 56 78"
               :required="isRequired('phone')"
-              class="min-w-0 flex-1 h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+              class="min-w-0 flex-1"
             />
           </div>
           <label class="mt-1.5 flex items-center gap-1.5 text-sm text-ink-muted">
@@ -268,29 +268,29 @@ async function onSubmit() {
       <div class="grid grid-cols-2 gap-4">
         <div v-if="isVisible('gender')">
           <label class="block text-sm font-normal text-ink-700" for="gender">{{ t('Sex', 'Sexo') }}</label>
-          <select
+          <UiSelect
             id="gender"
             v-model="gender"
             :required="isRequired('gender')"
-            class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="mt-1 w-full"
           >
             <option value="">{{ t('Not set', 'Sin especificar') }}</option>
             <option value="female">{{ t('Female', 'Mujer') }}</option>
             <option value="male">{{ t('Male', 'Hombre') }}</option>
             <option value="other">{{ t('Other', 'Otro') }}</option>
-          </select>
+          </UiSelect>
         </div>
         <div v-if="isVisible('referral_source')">
           <label class="block text-sm font-normal text-ink-700" for="referral-source">{{ t('Referral source', 'Fuente de referencia') }}</label>
-          <select
+          <UiSelect
             id="referral-source"
             v-model="referralSource"
             :required="isRequired('referral_source')"
-            class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="mt-1 w-full"
           >
             <option value="">{{ t('Not set', 'Sin especificar') }}</option>
             <option v-for="s in referralSources" :key="s.id" :value="s.name">{{ s.name }}</option>
-          </select>
+          </UiSelect>
         </div>
         <div v-if="isVisible('referral_source') && asksReferrer" class="col-span-2" data-cy="add-referred-by-picker">
           <label class="block text-sm font-normal text-ink-700" for="add-referred-by">{{ t('Recommended by', 'Recomendado por') }}</label>
@@ -299,7 +299,7 @@ async function onSubmit() {
             <UiBtn variant="link" tone="danger" size="sm" data-cy="add-referred-by-remove" @click="referredBy = null">{{ t('Remove', 'Quitar') }}</UiBtn>
           </div>
           <div v-else class="relative mt-1">
-            <input
+            <UiInput
               id="add-referred-by"
               v-model="referredBySearch"
               type="search"
@@ -309,7 +309,7 @@ async function onSubmit() {
               data-lpignore="true"
               data-cy="add-referred-by-search"
               :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')"
-              class="w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+              class="w-full"
             />
             <ul v-if="referredByResults.length > 0" class="absolute z-10 mt-1 w-full rounded-ctl border border-line bg-surface py-1 shadow-popover">
               <li v-for="p in referredByResults" :key="p.id">
@@ -323,79 +323,79 @@ async function onSubmit() {
       <div class="grid grid-cols-2 gap-4">
         <div v-if="isVisible('occupation')">
           <label class="block text-sm font-normal text-ink-700" for="occupation">{{ t('Occupation', 'Profesión') }}</label>
-          <input
+          <UiInput
             id="occupation"
             v-model="occupation"
             type="text"
             :required="isRequired('occupation')"
-            class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="mt-1 w-full"
           />
         </div>
         <div v-if="isVisible('preferred_language')">
           <label class="block text-sm font-normal text-ink-700" for="preferred-language">{{ t('Preferred language', 'Idioma preferido') }}</label>
-          <select
+          <UiSelect
             id="preferred-language"
             v-model="preferredLanguage"
-            class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="mt-1 w-full"
           >
             <option value="es">Español</option>
             <option value="en">English</option>
             <option value="ca">Català</option>
             <option value="fr">Français</option>
-          </select>
+          </UiSelect>
         </div>
       </div>
 
       <div v-if="isVisible('address')">
         <label class="block text-sm font-normal text-ink-700" for="address">{{ t('Street address', 'Dirección') }}</label>
-        <input
+        <UiInput
           id="address"
           v-model="address"
           type="text"
           :placeholder="t('For invoices', 'Para facturas')"
           :required="isRequired('address')"
-          class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+          class="mt-1 w-full"
         />
       </div>
 
       <div v-if="isVisible('address')" class="grid grid-cols-3 gap-4">
         <div>
           <label class="block text-sm font-normal text-ink-700" for="postal-code">{{ t('Postal code', 'Código postal') }}</label>
-          <input
+          <UiInput
             id="postal-code"
             v-model="postalCode"
             type="text"
-            class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="mt-1 w-full"
           />
         </div>
         <div>
           <label class="block text-sm font-normal text-ink-700" for="city">{{ t('City', 'Ciudad') }}</label>
-          <input
+          <UiInput
             id="city"
             v-model="city"
             type="text"
-            class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="mt-1 w-full"
           />
         </div>
         <div>
           <label class="block text-sm font-normal text-ink-700" for="country">{{ t('Country', 'País') }}</label>
-          <input
+          <UiInput
             id="country"
             v-model="country"
             type="text"
-            class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+            class="mt-1 w-full"
           />
         </div>
       </div>
 
       <div v-if="isVisible('notes')">
         <label class="block text-sm font-normal text-ink-700" for="patient-note">{{ t('Patient note', 'Nota del paciente') }}</label>
-        <textarea
+        <UiTextarea
           id="patient-note"
           v-model="notes"
           rows="2"
           :required="isRequired('notes')"
-          class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="mt-1 w-full"
         />
       </div>
 
@@ -406,26 +406,26 @@ async function onSubmit() {
 
       <div>
         <label class="block text-sm font-normal text-ink-700" for="clinic">{{ t('Clinic', 'Clínica') }}</label>
-        <select
+        <UiSelect
           id="clinic"
           v-model="clinicId"
-          class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+          class="mt-1 w-full"
         >
           <option value="">{{ t('No primary clinic', 'Sin clínica principal') }}</option>
           <option v-for="clinic in store.clinics" :key="clinic.id" :value="clinic.id">
             {{ clinic.name }}
           </option>
-        </select>
+        </UiSelect>
       </div>
 
       <div>
         <label class="block text-sm font-normal text-ink-700" for="tags">{{ t('Tags', 'Etiquetas') }}</label>
-        <input
+        <UiInput
           id="tags"
           v-model="tagsInput"
           type="text"
           :placeholder="t('comma, separated, tags', 'etiquetas, separadas, por, comas')"
-          class="mt-1 w-full h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+          class="mt-1 w-full"
         />
       </div>
     </form>

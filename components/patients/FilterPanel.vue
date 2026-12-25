@@ -74,8 +74,6 @@ const optClass = (on: boolean) =>
     'h-8 rounded-ctl px-2.5 text-[13px] outline-none focus-visible:shadow-focus touch:h-11',
     on ? 'bg-chip-bg2 font-medium text-ink-900' : 'font-normal text-ink-500 hover:text-ink-900',
   ].join(' ')
-const dateClass =
-  'h-8 w-[136px] rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700 outline-none focus:border-ink-500 focus-visible:shadow-focus touch:h-11'
 const rowClass = 'grid grid-cols-1 gap-x-4 gap-y-1.5 border-b border-line-divider py-2.5 sm:grid-cols-[140px_1fr]'
 const labelClass = 'pt-1.5 text-[13px] text-ink-muted'
 </script>
@@ -192,18 +190,18 @@ const labelClass = 'pt-1.5 text-[13px] text-ink-muted'
         <div :class="rowClass">
           <span :class="labelClass">{{ t('Last visit', 'Última visita') }}</span>
           <div class="flex flex-wrap items-center gap-1.5">
-            <input v-model="form.lastVisitFrom" type="date" data-cy="last-visit-from" :aria-label="t('Last visit from', 'Última visita desde')" :class="dateClass" />
+            <UiInput v-model="form.lastVisitFrom" type="date" data-cy="last-visit-from" :aria-label="t('Last visit from', 'Última visita desde')" size="sm" class="w-[136px]" />
             <span class="text-[12px] text-ink-faint">–</span>
-            <input v-model="form.lastVisitTo" type="date" data-cy="last-visit-to" :aria-label="t('Last visit to', 'Última visita hasta')" :class="dateClass" />
+            <UiInput v-model="form.lastVisitTo" type="date" data-cy="last-visit-to" :aria-label="t('Last visit to', 'Última visita hasta')" size="sm" class="w-[136px]" />
           </div>
         </div>
 
         <div :class="rowClass">
           <span :class="labelClass">{{ t('Patient since', 'Paciente desde') }}</span>
           <div class="flex flex-wrap items-center gap-1.5">
-            <input v-model="form.createdFrom" type="date" data-cy="created-from" :aria-label="t('Created from', 'Alta desde')" :class="dateClass" />
+            <UiInput v-model="form.createdFrom" type="date" data-cy="created-from" :aria-label="t('Created from', 'Alta desde')" size="sm" class="w-[136px]" />
             <span class="text-[12px] text-ink-faint">–</span>
-            <input v-model="form.createdTo" type="date" data-cy="created-to" :aria-label="t('Created to', 'Alta hasta')" :class="dateClass" />
+            <UiInput v-model="form.createdTo" type="date" data-cy="created-to" :aria-label="t('Created to', 'Alta hasta')" size="sm" class="w-[136px]" />
           </div>
         </div>
 
@@ -220,14 +218,14 @@ const labelClass = 'pt-1.5 text-[13px] text-ink-muted'
             <button v-for="o in [{ v: '', l: t('Any', 'Cualquiera') }, { v: 'active', l: t('Has a live bono', 'Con bono vivo') }, { v: 'none', l: t('No bono', 'Sin bono') }] as const" :key="o.v" type="button" :data-cy="`filter-bono-${o.v || 'any'}`" :aria-pressed="form.bono === o.v" :class="optClass(form.bono === o.v)" @click="form.bono = o.v">{{ o.l }}</button>
             <label v-if="form.bono === 'active'" class="ml-1.5 flex items-center gap-1.5 text-[13px] text-ink-muted">
               {{ t('left ≤', 'quedan ≤') }}
-              <input
+              <UiInput
                 v-model="form.bonoSessionsMax"
                 type="number"
                 min="0"
                 inputmode="numeric"
                 data-cy="bono-sessions-max"
                 :aria-label="t('At most this many sessions left', 'Como mucho estas sesiones restantes')"
-                class="h-8 w-16 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 outline-none focus:border-ink-500 focus-visible:shadow-focus touch:h-11"
+                size="sm" class="w-16"
               />
             </label>
             <button type="button" data-cy="family-bono" :aria-pressed="form.familyBono" :class="optClass(form.familyBono)" @click="form.familyBono = !form.familyBono">{{ t('Shares a bono', 'Comparte bono') }}</button>

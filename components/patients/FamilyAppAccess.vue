@@ -128,9 +128,9 @@ const basisWord = (b: string) => (b === 'guardian' ? t('guardian', 'tutor/a') : 
     <form v-if="open" class="space-y-2 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" data-cy="family-app-access-form" @submit.prevent="save">
       <label v-if="free.length > 1" class="block text-[12px] text-ink-muted2">
         {{ t('Who manages whom', 'Quién gestiona a quién') }}
-        <select v-model="dir" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11">
+        <UiSelect v-model="dir" class="mt-1 w-full">
           <option v-for="d in free" :key="d" :value="d">{{ t(`${pair(d).manager.first_name} manages ${pair(d).managed.first_name}`, `${pair(d).manager.first_name} gestiona a ${pair(d).managed.first_name}`) }}</option>
-        </select>
+        </UiSelect>
       </label>
       <p v-else class="text-[12.5px] text-ink-700">
         {{ t(`${pair(dir).manager.first_name} will manage ${fullNameOf(pair(dir).managed)}'s account from their own app or portal.`, `${pair(dir).manager.first_name} gestionará la cuenta de ${fullNameOf(pair(dir).managed)} desde su propia app o portal.`) }}
@@ -147,13 +147,13 @@ const basisWord = (b: string) => (b === 'guardian' ? t('guardian', 'tutor/a') : 
           {{ t(`${pair(dir).managed.first_name} has agreed`, `${pair(dir).managed.first_name} ha dado su consentimiento`) }}
         </label>
       </fieldset>
-      <input
+      <UiInput
         v-if="basis === 'consent'"
         v-model="note"
         type="text"
         maxlength="300"
         :placeholder="t('How and when they agreed (e.g. signed at the desk, 6 Nov)', 'Cómo y cuándo lo autorizó (p. ej. firmado en recepción el 6/11)')"
-        class="h-9 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
+        class="w-full"
         data-cy="family-app-note"
       />
 

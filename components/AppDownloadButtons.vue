@@ -49,6 +49,7 @@ const boxClass = computed(() =>
 </script>
 
 <template>
+  <!-- ui-primitives-ok-file: the two stores' own badges, drawn to their proportions. -->
   <div class="flex flex-wrap items-center gap-2.5">
     <a
       v-if="ios"

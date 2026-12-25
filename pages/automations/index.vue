@@ -508,15 +508,14 @@ function hideBanner() {
             >{{ x.label }} <span class="tabular-nums text-[12.5px] text-ink-muted">{{ x.n }}</span></button>
           </nav>
           <div class="ml-auto pb-2">
-            <NuxtLink
+            <UiBtn
               v-if="view === 'sends'"
-              to="/automations/new?kind=broadcast"
-              class="inline-flex h-9 items-center gap-2 rounded-ctl bg-brand px-3.5 text-[13.5px] font-medium text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus touch:h-11"
+              variant="primary" to="/automations/new?kind=broadcast"
               data-test="new-send"
             >
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" class="h-3.5 w-3.5"><path d="M8 3v10M3 8h10" /></svg>
               {{ t('New campaign', 'Nueva campaña') }}
-            </NuxtLink>
+            </UiBtn>
             <div v-else ref="newRoot" class="relative" @keydown.esc="newOpen = false">
               <UiBtn
                 variant="primary"

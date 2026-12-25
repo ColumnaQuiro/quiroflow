@@ -44,12 +44,12 @@ const t = useT()
         </li>
       </ul>
       <div class="mt-5 flex flex-wrap gap-2">
-        <NuxtLink to="/subscription" class="inline-flex h-9 items-center rounded-ctl bg-brand px-4 text-[12.5px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-test="receptionist-upgrade">
+        <UiBtn variant="primary" to="/subscription" data-test="receptionist-upgrade">
           {{ t('Add the receptionist', 'Añadir la recepcionista') }}
-        </NuxtLink>
-        <NuxtLink to="/growth" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-4 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover touch:h-11">
+        </UiBtn>
+        <UiBtn to="/growth">
           {{ t('See what Growth adds', 'Ver qué añade Growth') }}
-        </NuxtLink>
+        </UiBtn>
       </div>
     </div>
 

@@ -202,9 +202,9 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
                 <span class="text-[14.5px] font-medium text-ink-900">{{ status === 'open' ? t('Online sales open', 'Venta online abierta') : t('Online sales closed', 'Venta online cerrada') }}</span>
                 <span class="text-[13px] text-ink-500">{{ statusDetail }}</span>
               </div>
-              <NuxtLink v-if="status === 'no-stripe'" to="/settings/integrations" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 touch:h-11" data-cy="gift-connect-stripe">
+              <UiBtn v-if="status === 'no-stripe'" variant="strong" size="sm" to="/settings/integrations" data-cy="gift-connect-stripe">
                 {{ t('Connect Stripe', 'Conectar Stripe') }}
-              </NuxtLink>
+              </UiBtn>
               <UiBtn v-else-if="status === 'closed'" variant="strong" size="sm" data-cy="gift-open" @click="setEnabled(true)">
                 {{ t('Enable', 'Habilitar') }}
               </UiBtn>

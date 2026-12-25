@@ -343,7 +343,7 @@ const inboxLink = computed(() => {
         </div>
         <UiPill :tone="statusTone(detail.run)" data-test="run-status">{{ statusLabel(detail.run) }}</UiPill>
         <span class="flex-1" />
-        <NuxtLink v-if="inboxLink" :to="inboxLink" class="flex h-9 items-center rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-brand-tint touch:h-11" data-test="run-inbox">{{ t('Open in Inbox', 'Ver en la Bandeja') }}</NuxtLink>
+        <UiBtn v-if="inboxLink" variant="ghost" tone="brand" :to="inboxLink" data-test="run-inbox">{{ t('Open in Inbox', 'Ver en la Bandeja') }}</UiBtn>
         <template v-if="live">
           <UiBtn v-if="detail.run.status === 'failed'" variant="primary" :disabled="!!acting" data-test="run-retry" @click="act('retry')">{{ acting === 'retry' ? t('Retrying…', 'Reintentando…') : t('Retry this step', 'Reintentar este paso') }}</UiBtn>
           <UiBtn :disabled="!!acting" data-test="run-skip" @click="act('skip')">{{ t('Skip to the next', 'Saltar al siguiente') }}</UiBtn>

@@ -236,13 +236,12 @@ const textLink = 'whitespace-nowrap text-[14px] underline decoration-line-contro
               <UiBtn v-else variant="link" tone="ink" size="lg" class="whitespace-nowrap" :data-cy="link.cy" @click="link.onClick?.()">{{ link.label }}</UiBtn>
             </template>
             <template v-if="row.action">
-              <NuxtLink
+              <UiBtn
                 v-if="row.key === currentKey"
-                :to="row.action.to"
-                class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-ctl bg-brand px-3.5 text-[14px] font-medium text-brand-on hover:bg-brand-hover touch:h-11"
+                variant="primary" :to="row.action.to"
               >
                 {{ row.action.label }}
-              </NuxtLink>
+              </UiBtn>
               <NuxtLink v-else :to="row.action.to" :class="textLink" class="text-ink-900">{{ row.action.label }}</NuxtLink>
             </template>
           </span>

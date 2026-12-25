@@ -351,7 +351,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
       <div class="flex flex-col gap-6 p-4 pb-32 sm:px-6 sm:pt-6">
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This clinic does not exist, or is not yours.', 'Esta clínica no existe o no es tuya.')" data-cy="clinic-missing">
           <template #actions>
-            <NuxtLink to="/settings/clinics" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to clinics', 'Volver a clínicas') }}</NuxtLink>
+            <UiBtn to="/settings/clinics">{{ t('Back to clinics', 'Volver a clínicas') }}</UiBtn>
           </template>
         </UiEmptyState>
         <div v-else-if="!form" class="flex min-w-0 max-w-[880px] flex-1 flex-col gap-4" aria-hidden="true">

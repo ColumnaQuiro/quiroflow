@@ -315,18 +315,15 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
                 :title="t('Delete', 'Eliminar')"
                 @click="removeMethod(m)"
               />
-              <button
-                type="button"
-                role="switch"
+              <UiSwitch
                 data-cy="method-active"
-                :aria-checked="m.is_active"
                 :aria-label="t(`Offer ${methodLabel(m)}`, `Ofrecer ${methodLabel(m)}`)"
-                class="relative ml-1 h-[26px] w-11 shrink-0 rounded-full"
-                :class="m.is_active ? 'bg-ink-900' : 'bg-toggle-off'"
-                @click="toggleActive(m, !m.is_active)"
-              >
-                <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="m.is_active ? 'translate-x-[18px]' : 'translate-x-0'" />
-              </button>
+                :model-value="m.is_active"
+                size="lg"
+                tone="ink"
+                class="ml-1"
+                @update:model-value="toggleActive(m, !m.is_active)"
+              />
             </div>
 
             <form v-if="adding" :class="[row, 'border-b']" @submit.prevent="addMethod">
@@ -420,19 +417,15 @@ const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
                 <span id="app-payments-title" class="text-[14.5px] text-ink-900">{{ t('Patients pay their visits from the app', 'Los pacientes pagan sus visitas desde la app') }}</span>
                 <span :class="hint">{{ t('With the card they save in the app, before or after the visit. Not offered to anyone with a bono.', 'Con la tarjeta que guardan en la app, antes o después de la visita. No se ofrece a quien tiene bono.') }}</span>
               </span>
-              <button
-                type="button"
-                role="switch"
+              <UiSwitch
                 data-cy="stripe-app-payments-toggle"
-                :aria-checked="appPayments"
                 aria-labelledby="app-payments-title"
                 :disabled="savingAppPayments"
-                class="relative h-[26px] w-11 shrink-0 rounded-full disabled:opacity-60"
-                :class="appPayments ? 'bg-ink-900' : 'bg-toggle-off'"
-                @click="toggleAppPayments(!appPayments)"
-              >
-                <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="appPayments ? 'translate-x-[18px]' : 'translate-x-0'" />
-              </button>
+                :model-value="appPayments"
+                size="lg"
+                tone="ink"
+                @update:model-value="toggleAppPayments(!appPayments)"
+              />
             </div>
             <div v-else class="border-b border-line-row" />
             <!-- Tap to Pay: the phone as the card reader, per clinic. -->

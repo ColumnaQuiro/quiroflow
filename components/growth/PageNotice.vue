@@ -35,11 +35,10 @@ const heading = computed(() => props.title ?? t("You don't have access to Growth
     </template>
     <template v-if="kind !== 'no-access'" #actions>
       <UiBtn v-if="kind === 'error'" variant="primary" @click="emit('retry')">{{ t('Try again', 'Reintentar') }}</UiBtn>
-      <NuxtLink
+      <UiBtn
         v-else
-        to="/growth"
-        class="inline-flex h-9 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11"
-      >{{ t('See what Growth adds', 'Ver qué añade Growth') }}</NuxtLink>
+        variant="primary" to="/growth"
+      >{{ t('See what Growth adds', 'Ver qué añade Growth') }}</UiBtn>
     </template>
   </UiEmptyState>
 </template>

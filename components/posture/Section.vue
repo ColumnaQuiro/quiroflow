@@ -364,7 +364,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
       </div>
       <span v-if="mode !== 'rom'" class="text-[12.5px] text-ink-muted">{{ t('Estimates from photos, to document and explain', 'Estimaciones a partir de fotos, para documentar y explicar') }}</span>
       <span class="flex-1" />
-      <NuxtLink v-if="mode !== 'rom' && can('visit_notes_access')" :to="mode === 'squat' ? `/patients/posture/${patientId}?kind=squat` : `/patients/posture/${patientId}`" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on touch:h-11" :data-cy="mode === 'squat' ? 'squat-new' : 'posture-new'">{{ mode === 'squat' ? t('New squat', 'Nueva sentadilla') : t('New assessment', 'Nueva valoración') }}</NuxtLink>
+      <UiBtn v-if="mode !== 'rom' && can('visit_notes_access')" variant="primary" :to="mode === 'squat' ? `/patients/posture/${patientId}?kind=squat` : `/patients/posture/${patientId}`" :data-cy="mode === 'squat' ? 'squat-new' : 'posture-new'">{{ mode === 'squat' ? t('New squat', 'Nueva sentadilla') : t('New assessment', 'Nueva valoración') }}</UiBtn>
     </div>
 
     <PostureSquat v-if="mode === 'squat'" :patient-id="patientId" :can="can" />

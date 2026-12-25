@@ -320,10 +320,10 @@ const logGrid = 'grid grid-cols-[110px_minmax(0,1fr)_64px] items-center gap-x-3 
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('API & Tokens', 'API y tokens') }}</h2>
               <UiInfoTip :text="t('A token lets another program (n8n, your website, your scripts) read and write the clinic’s data without signing in. Treat it like a password. The API is off during the free trial.', 'Un token deja que otro programa (n8n, tu web, tus scripts) lea y escriba los datos de la clínica sin iniciar sesión. Trátalo como una contraseña. Durante la prueba gratuita la API está apagada.')" />
             </div>
-            <a :href="DEV_PORTAL_ORIGIN" target="_blank" rel="noopener" class="inline-flex h-9 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] text-ink-900 hover:border-line-controlHover touch:h-11" data-cy="api-docs-link">
+            <UiBtn :to="DEV_PORTAL_ORIGIN" target="_blank" rel="noopener" data-cy="api-docs-link">
               {{ t('Documentation', 'Documentación') }}
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
-            </a>
+            </UiBtn>
             <UiInfoTip v-if="exportsBlocked" :text="t('The API is not available during the free trial. It turns on when you subscribe.', 'Durante la prueba gratuita no se puede usar la API. Se activa al suscribirte.')" data-cy="api-trial-tip" />
             <UiBtn variant="primary" :disabled="exportsBlocked" data-cy="token-new" @click="panelOpen = true">{{ t('New token', 'Nuevo token') }}</UiBtn>
           </header>

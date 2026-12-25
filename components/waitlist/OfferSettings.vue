@@ -81,20 +81,16 @@ const MODES = computed(() => [
           {{ t('Whenever a visit is cancelled or moved — by the desk, by the patient on WhatsApp or from an integration — without anyone having to remember. When a patient cancels from their app or portal it is always offered.', 'Siempre que se cancele o mueva una cita — desde recepción, por el paciente en WhatsApp o desde una integración — sin que nadie tenga que acordarse. Cuando un paciente cancela desde su app o portal se ofrece siempre.') }}
         </p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        :aria-checked="auto"
+      <UiSwitch
         aria-labelledby="waitlist-auto-title"
         aria-describedby="waitlist-auto-desc"
         :disabled="!canEdit"
         data-cy="waitlist-auto-offer"
-        class="relative mt-0.5 h-5 w-[34px] shrink-0 rounded-full transition-colors focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50"
-        :class="auto ? 'bg-ink-900' : 'bg-toggle-off'"
-        @click="setAuto(!auto)"
-      >
-        <span class="absolute left-[3px] top-[3px] h-[14px] w-[14px] rounded-full transition-transform" :class="auto ? 'translate-x-[14px] bg-surface' : 'translate-x-0 bg-white'" />
-      </button>
+        :model-value="auto"
+        tone="ink"
+        class="mt-0.5"
+        @update:model-value="setAuto(!auto)"
+      />
     </div>
 
     <div class="flex flex-wrap items-center gap-3 border-b border-line-row py-3">

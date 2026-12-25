@@ -28,12 +28,11 @@ const t = useT()
         }}
       </p>
       <div class="mt-4 flex flex-col items-center gap-3 lg:flex-row">
-        <NuxtLink
+        <UiBtn
           to="/calendar"
-          class="flex h-9 touch:h-11 items-center justify-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
         >
           {{ t('Back to calendar', 'Volver a la agenda') }}
-        </NuxtLink>
+        </UiBtn>
         <span class="text-[12.5px] text-ink-muted">
           <a :href="`mailto:${supportEmail}`" class="font-normal text-brand-text hover:text-brand-hover">{{ supportEmail }}</a>
         </span>

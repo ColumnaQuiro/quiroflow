@@ -1311,16 +1311,16 @@ watch(billingOpen, (isOpen) => {
         </div>
         <!-- The visit's tools: icons, no border, a grey ground on hover, each named by its tooltip. -->
         <div class="relative flex shrink-0 items-center gap-0.5">
-          <NuxtLink
+          <UiBtn
             v-if="videoVisit.online.value && a.status === 'booked'"
-            :to="videoVisit.href.value"
-            class="flex h-9 shrink-0 items-center gap-1.5 rounded-ctl px-2.5 text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11"
+            variant="ghost" :to="videoVisit.href.value"
+            class="shrink-0"
             :title="t('Open the video call', 'Abrir la videoconsulta')"
             data-cy="checkout-dialog-video"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
             {{ t('Video call', 'Videoconsulta') }}
-          </NuxtLink>
+          </UiBtn>
           <UiIconBtn size="md" :to="`/patients/${a.patient_id}`" :label="t('Chart', 'Ficha')" data-cy="checkout-dialog-chart">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 13.5c.7-2.6 2.8-4 5.25-4s4.55 1.4 5.25 4" /></svg>
           </UiIconBtn>

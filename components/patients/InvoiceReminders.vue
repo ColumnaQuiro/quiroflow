@@ -39,19 +39,13 @@ const when = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t(
 <template>
   <div v-if="ready && anyRule" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-row pt-3 text-[12.5px]" data-cy="invoice-reminders">
     <span class="font-normal text-ink-700">{{ t('Payment reminders', 'Recordatorios de pago') }}</span>
-    <button
-      type="button"
-      role="switch"
-      :aria-checked="!paused"
+    <UiSwitch
       :aria-label="t('Payment reminders', 'Recordatorios de pago')"
       :disabled="!canEdit || saving"
-      class="relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50"
-      :class="paused ? 'bg-line-control' : 'bg-brand'"
       data-cy="invoice-reminders-switch"
-      @click="toggle"
-    >
-      <span class="absolute top-0.5 h-4 w-4 rounded-full bg-surface shadow left-0.5 transition-transform" :class="paused ? 'translate-x-0' : 'translate-x-4'" />
-    </button>
+      :model-value="!paused"
+      @update:model-value="toggle"
+    />
     <span :class="paused ? 'text-warning-text' : 'text-ink-muted2'" data-cy="invoice-reminders-state">{{ paused ? t('Paused for this patient', 'Pausados para este paciente') : t('On', 'Activados') }}</span>
     <span v-if="last" class="text-ink-muted2" data-cy="invoice-reminders-last">· {{ t(`Last sent ${when(last.sent_at)} (${last.invoice_number})`, `Último enviado el ${when(last.sent_at)} (${last.invoice_number})`) }}</span>
   </div>

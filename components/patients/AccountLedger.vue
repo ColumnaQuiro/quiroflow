@@ -397,12 +397,10 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
 }
 const rowActions = computed(() => Object.fromEntries(rows.value.map((r) => [r.key, actionGroups(r)])))
 
-function actionButtonClass(a: LedgerAction) {
-  const base =
-    'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-ctl border px-2.5 text-[12.5px] font-normal outline-none transition-colors focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50 touch:h-10'
-  if (a.tone === 'primary') return `${base} border-brand bg-brand text-brand-on hover:bg-brand-hover`
-  if (a.tone === 'danger') return `${base} border-transparent text-danger-text hover:border-danger-border hover:bg-danger-bg`
-  return `${base} border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle`
+function actionLook(a: LedgerAction) {
+  if (a.tone === 'primary') return { variant: 'primary', size: 'sm' } as const
+  if (a.tone === 'danger') return { variant: 'ghost', tone: 'danger', size: 'sm' } as const
+  return { size: 'sm' } as const
 }
 function menuItemClass(a: LedgerAction) {
   const base = 'flex h-9 w-full items-center gap-2.5 rounded-ctlSm px-2.5 text-left text-[13px] outline-none disabled:opacity-50 touch:h-11'
@@ -854,17 +852,17 @@ async function sendStatement() {
                         <div class="flex flex-col gap-1.5" :class="g2.danger ? 'ml-auto items-end' : ''">
                           <div class="flex flex-wrap items-center gap-2">
                             <template v-for="a in g2.actions" :key="a.key">
-                              <NuxtLink v-if="a.to" :to="a.to" :data-cy="a.dataCy" :class="actionButtonClass(a)">
+                              <UiBtn v-if="a.to" v-bind="actionLook(a)" :to="a.to" :data-cy="a.dataCy">
                                 <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />{{ a.label }}
-                              </NuxtLink>
+                              </UiBtn>
                               <span v-else-if="a.textOnly" class="inline-flex h-8 items-center text-[12px] text-ink-faint touch:h-10" :data-cy="a.dataCy">{{ a.label }}</span>
                               <span v-else-if="a.disabled && a.title" :title="a.title" class="inline-flex">
-                                <button type="button" disabled :data-cy="a.dataCy" :class="actionButtonClass(a)">
+                                <UiBtn v-bind="actionLook(a)" disabled :data-cy="a.dataCy">
                                   <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />
                                   <span>{{ a.label }}</span>
-                                </button>
+                                </UiBtn>
                               </span>
-                              <button v-else type="button" :disabled="a.disabled" :data-cy="a.dataCy" :class="actionButtonClass(a)" @click="a.run?.()">
+                              <UiBtn v-else v-bind="actionLook(a)" :disabled="a.disabled" :data-cy="a.dataCy" @click="a.run?.()">
                                 <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0" :class="a.tone ? '' : 'text-ink-muted'" />
                                 <span>{{ a.label }}</span>
                                 <!-- The space is inside the expression on purpose: a
@@ -872,7 +870,7 @@ async function sendStatement() {
                                      template compiler, and the button's text then
                                      reads "Refund…45,00 €". -->
                                 <span v-if="a.amount" class="tabular-nums text-[12px]">{{ ` ${a.amount}` }}</span>
-                              </button>
+                              </UiBtn>
                             </template>
                           </div>
                           <p v-if="g2.hint" class="max-w-[300px] text-[11.5px] leading-snug text-ink-faint" :class="g2.danger ? 'text-right' : ''">{{ g2.hint }}</p>

@@ -71,9 +71,7 @@ const modes = computed(() => [
         @click="emit('toggle', toggle.key)"
       >
         {{ toggle.label }}
-        <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="settings[toggle.key] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
-          <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="settings[toggle.key] ? 'translate-x-[14px]' : 'translate-x-0.5'" />
-        </span>
+        <UiSwitchTrack :on="settings[toggle.key]" />
       </button>
     </div>
 

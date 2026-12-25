@@ -406,18 +406,13 @@ const summary = computed(() => {
               {{ interval === 'annual' ? t('billed annually', 'facturado anualmente') : t('billed monthly', 'facturado mensualmente') }}
             </div>
           </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="selectedIncludesGrowth || wantsGrowth"
+          <UiSwitch
             :aria-label="t('Growth add-on', 'Complemento Growth')"
             :disabled="selectedIncludesGrowth"
-            class="flex h-[26px] w-11 shrink-0 items-center rounded-pill border p-[3px] outline-none focus-visible:shadow-focus disabled:opacity-60"
-            :class="selectedIncludesGrowth || wantsGrowth ? 'justify-end border-brand bg-brand' : 'justify-start border-line-control bg-toggle-off'"
-            @click="wantsGrowth = !wantsGrowth"
-          >
-            <span class="block h-5 w-5 rounded-full bg-white" />
-          </button>
+            :model-value="selectedIncludesGrowth || wantsGrowth"
+            size="lg"
+            @update:model-value="wantsGrowth = !wantsGrowth"
+          />
         </div>
       </div>
     </SubscriptionCard>
@@ -451,19 +446,14 @@ const summary = computed(() => {
               {{ interval === 'annual' ? t('billed annually', 'facturado anualmente') : t('billed monthly', 'facturado mensualmente') }}
             </div>
           </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="receptionistIncluded || wantsReceptionist"
+          <UiSwitch
             :aria-label="t('AI receptionist', 'Recepcionista IA')"
             :disabled="receptionistIncluded"
             data-testid="receptionist-addon-switch"
-            class="flex h-[26px] w-11 shrink-0 items-center rounded-pill border p-[3px] outline-none focus-visible:shadow-focus disabled:opacity-60"
-            :class="receptionistIncluded || wantsReceptionist ? 'justify-end border-brand bg-brand' : 'justify-start border-line-control bg-toggle-off'"
-            @click="wantsReceptionist = !wantsReceptionist"
-          >
-            <span class="block h-5 w-5 rounded-full bg-white" />
-          </button>
+            :model-value="receptionistIncluded || wantsReceptionist"
+            size="lg"
+            @update:model-value="wantsReceptionist = !wantsReceptionist"
+          />
         </div>
       </div>
     </SubscriptionCard>

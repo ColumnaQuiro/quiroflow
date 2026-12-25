@@ -110,15 +110,13 @@ const monthsCovered = computed(() => (pricing.value ? Math.floor(planPriceIn(CAR
         "Start 14-day trial" and "No card required", and there is no such
         trial: whoever sees this card is past theirs (a trial already has
         Growth), and the picker bills the card on file. -->
-        <NuxtLink
+        <UiBtn
           v-if="store.isOwner"
-          to="/subscription"
-          class="flex h-9 touch:h-11 items-center rounded-ctl bg-brand px-4 text-[12.5px] font-normal text-brand-on hover:bg-brand-hover"
-        >{{ t('Add Growth', 'Añadir Growth') }}</NuxtLink>
-        <a
-          href="mailto:hola@quiroflow.com?subject=QuiroFlow%20Growth"
-          class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-4 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle"
-        >{{ t('Talk to us', 'Hablemos') }}</a>
+          variant="primary" to="/subscription"
+        >{{ t('Add Growth', 'Añadir Growth') }}</UiBtn>
+        <UiBtn
+          to="mailto:hola@quiroflow.com?subject=QuiroFlow%20Growth"
+        >{{ t('Talk to us', 'Hablemos') }}</UiBtn>
       </div>
       <p class="text-[11px] text-ink-faint">
         <template v-if="store.isOwner">

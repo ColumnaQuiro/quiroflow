@@ -95,12 +95,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
             </NuxtLink>
           </nav>
           <a :href="tokenSettingsUrl" class="hidden text-[13px] font-normal text-ink-muted2 hover:text-ink-900 sm:inline">{{ tr('Sign in', 'Iniciar sesión') }}</a>
-          <a
-            :href="tokenSettingsUrl"
-            class="inline-flex h-8 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover"
+          <UiBtn
+            variant="primary" size="sm" :to="tokenSettingsUrl"
           >
             {{ tr('Get a token', 'Crear token') }}
-          </a>
+          </UiBtn>
           <button
             type="button"
             class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-muted2 md:hidden touch:h-10 touch:w-10"

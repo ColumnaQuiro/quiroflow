@@ -70,18 +70,14 @@ function problemText(p: HoursProblem) {
         :class="[i > 0 ? 'border-t border-line-row' : '', (modelValue[d.key] ?? []).length === 0 ? 'bg-surface-subtle' : '']"
       >
         <span class="w-[92px] shrink-0 text-[14px] font-normal text-ink-900">{{ t(d.en, d.es) }}</span>
-        <button
-          type="button"
-          role="switch"
+        <UiSwitch
           data-cy="hours-day-toggle"
-          :aria-checked="(modelValue[d.key] ?? []).length > 0"
           :aria-label="t(`Open on ${d.en}`, `Abierto el ${d.es.toLowerCase()}`)"
-          class="relative my-[9px] h-[26px] w-11 shrink-0 rounded-full"
-          :class="(modelValue[d.key] ?? []).length > 0 ? 'bg-brand' : 'bg-toggle-off'"
-          @click="toggle(d.key)"
-        >
-          <span class="absolute top-[3px] h-5 w-5 rounded-full bg-surface shadow-card left-[3px] transition-transform" :class="(modelValue[d.key] ?? []).length > 0 ? 'translate-x-[18px]' : 'translate-x-0'" />
-        </button>
+          :model-value="(modelValue[d.key] ?? []).length > 0"
+          size="lg"
+          class="my-[9px]"
+          @update:model-value="toggle(d.key)"
+        />
         <div v-if="(modelValue[d.key] ?? []).length > 0" class="flex flex-1 flex-wrap items-center gap-2">
           <span v-for="(r, j) in modelValue[d.key]" :key="j" class="inline-flex items-center gap-1 rounded-ctl border border-line-control bg-surface py-0.5 pl-1.5 pr-0.5" data-cy="hours-range">
             <input

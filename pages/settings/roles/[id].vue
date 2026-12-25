@@ -268,7 +268,7 @@ const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] 
       <div class="flex flex-col gap-6 p-4 pb-32 sm:px-6 sm:pt-6">
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This role does not exist, or is not yours.', 'Este rol no existe o no es tuyo.')" data-cy="role-missing">
           <template #actions>
-            <NuxtLink to="/settings/roles" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to roles', 'Volver a roles') }}</NuxtLink>
+            <UiBtn to="/settings/roles">{{ t('Back to roles', 'Volver a roles') }}</UiBtn>
           </template>
         </UiEmptyState>
         <div v-else-if="!permissions" class="flex min-w-0 max-w-[880px] flex-1 flex-col gap-4" aria-hidden="true">

@@ -897,10 +897,10 @@ defineExpose({
           </div>
           <span class="truncate text-[12.5px] text-ink-muted" data-cy="appt-sheet-facts">{{ headerSub }}</span>
         </div>
-        <NuxtLink :to="`/patients/${appointment.patient_id}`" class="flex h-9 touch:h-11 shrink-0 items-center gap-1 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-brand-tint">
+        <UiBtn variant="ghost" tone="brand" :to="`/patients/${appointment.patient_id}`" class="shrink-0">
           {{ t('Chart', 'Ficha') }}
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
-        </NuxtLink>
+        </UiBtn>
       </div>
 
       <p v-if="appointment.deleted_at" class="mt-3 rounded-ctl border border-line-control bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-600" data-cy="appt-deleted-note">
@@ -1005,15 +1005,15 @@ defineExpose({
           @offered="checkoutOffered = $event"
         />
 
-        <NuxtLink
+        <UiBtn
           v-if="!column && videoVisit.online.value && appointment.status === 'booked'"
           :to="videoVisit.href.value"
-          class="flex h-10 items-center justify-center gap-2 rounded-ctl bg-brand text-[14px] text-brand-on hover:bg-brand-hover touch:h-11"
+          variant="primary" size="lg" class="w-full"
           data-cy="panel-video"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
           {{ t('Open the video call', 'Abrir la videoconsulta') }}
-        </NuxtLink>
+        </UiBtn>
         <!-- Where it stands: status + confirmation + flow, one track. -->
         <section>
           <template v-if="!column">
@@ -1062,9 +1062,9 @@ defineExpose({
               <strong class="text-[13.5px] text-warning-text">{{ pendingFormsLabel(view.pendingForms, t) }}</strong>
               <span class="text-ink-500">{{ stage === 'arrived' ? t('They can fill it in at reception before going in.', 'Puede rellenarlo en recepción antes de pasar.') : t('Sent and still awaiting the patient. Worth a call to check they are coming.', 'Enviado y aún pendiente del paciente. Conviene llamar para confirmar que viene.') }}</span>
             </div>
-            <NuxtLink :to="`/patients/${appointment.patient_id}?tab=attachments`" data-cy="appt-panel-forms-open" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle">
+            <UiBtn :to="`/patients/${appointment.patient_id}?tab=attachments`" data-cy="appt-panel-forms-open" class="shrink-0">
               {{ t('See forms', 'Ver formularios') }}
-            </NuxtLink>
+            </UiBtn>
           </div>
           <!-- Our WhatsApps are not reaching them, so the reminder for this
                visit has not either: only a call tells them it is on. -->
@@ -1101,9 +1101,9 @@ defineExpose({
                 <span v-else-if="view.owesCents <= 0" class="text-[14px] font-normal text-ink-700">{{ t('Nothing owed', 'Sin saldo pendiente') }}</span>
                 <span v-if="view.owesCents > 0 && unpaidList" class="truncate text-[12px] text-ink-500">{{ t(`${unpaidList}, unpaid`, `${unpaidList}, sin cobrar`) }}</span>
               </div>
-              <NuxtLink v-if="view.owesCents > 0" :to="`/patients/${appointment.patient_id}?tab=money`" data-cy="collect-balance" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-danger-text px-3.5 text-[13.5px] font-semibold text-danger-on hover:opacity-90">
+              <UiBtn v-if="view.owesCents > 0" variant="danger" :to="`/patients/${appointment.patient_id}?tab=money`" data-cy="collect-balance" class="shrink-0">
                 {{ t(`Collect ${formatMoney(view.owesCents)}`, `Cobrar ${formatMoney(view.owesCents)}`) }}
-              </NuxtLink>
+              </UiBtn>
             </div>
           </div>
         </section>

@@ -80,22 +80,18 @@ html[data-input='keyboard'] [role='menu'] {
   }
 }
 
-/* The knob of a switch stretches while it is pressed, towards the middle of
-   the track. In % of the track, so it fits every size drawn: 58% against a
-   knob of about 47%. A knob that is not a direct child of its button says
-   qf-knob (the app's switch rows). */
-[role='switch'].rounded-full > span.rounded-full,
+/* The knob of a switch (UiSwitchTrack, and the app's rows) stretches while it
+   is pressed, towards the middle of the track. In % of the track, so it fits
+   every size drawn: 58% against a knob of about 47%. */
 .qf-knob {
   min-width: 40%;
   transition-property: transform, min-width, margin, left, right, background-color;
   transition-duration: 180ms;
   transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-[role='switch'].rounded-full:not(:disabled):active > span.rounded-full,
 [role='switch']:not(:disabled):active .qf-knob {
   min-width: 58%;
 }
-[role='switch'][aria-checked='true'].rounded-full:not(:disabled):active > span.rounded-full,
 [role='switch'][aria-checked='true']:not(:disabled):active .qf-knob {
   margin-left: -11%;
 }

@@ -283,6 +283,7 @@ Restrained and exact: a solid indigo for the one main action, outlined paper for
 - **Secondary (default):** white fill, `line-control` border, `ink-500` text; the border darkens to `line-controlHover` on hover.
 - **Ghost:** no border, `ink-muted2` text, `surface-subtle` fill on hover. `tone="brand"` or `"danger"` colours it.
 - **Link:** no box. Indigo, underlined on hover, at 12.5, 13 or 14px (`sm`, `md`, `lg`). Its `tone`: `ink` is black and always underlined, `muted` is grey for the way out ("Cancel"), `danger` and `warning` say so, and `inherit` takes the colour and size of the message it ends ("Try again"). `inline` takes the size of the sentence it sits in.
+- **A link that is a button:** `UiBtn` with `to`: a page, a `tel:`, or a download (`external`). It looks the same as a button; while `disabled` it has no address.
 - **Disabled:** 50% opacity and a not-allowed cursor.
 - **Icon button** (`UiIconBtn`): 28px square (40px on touch), faint icon, subtle fill on hover; the `danger` tone turns the hover red. Its label is required and becomes the aria-label and tooltip.
 - **Confirm dialogs** commit with a near-black `ink-900` button, or `danger-text` red when the action destroys something.
@@ -301,6 +302,7 @@ Restrained and exact: a solid indigo for the one main action, outlined paper for
 
 ### Inputs / Fields
 - **Components:** `UiField` (label, the control, a hint or an error under it), `UiInput`, `UiSelect` and `UiSwitch`. Inside a `UiField` the control takes its id, hint and error from the field, so the label is always its accessible name. A native control styled by hand uses `UI_CONTROL_CLASS` (`utils/uiControl.ts`), never a local `inputClass`.
+- **Switch:** `UiSwitch`, 34x20 beside a line of text, 44x26 (`lg`) on the settings pages, 30x18 (`sm`) in a menu or a panel; `tone="ink"` is the black one. A row pressed as a whole is itself the `role="switch"` and ends in `UiSwitchTrack`.
 - **Style:** white fill, 1px `line-control` border, 8px corners, 36px tall (44px on touch), 12px side padding, 14px `ink-900` text, `ink-faint2` placeholder. Native selects draw one shared chevron inset 12px from the right edge.
 - **Focus:** the border turns dark ink (`ink-500`), with no coloured ring. Indigo is kept for the primary button and the current place (decided 15 Dec 2026; until then most fields used an indigo border and ring). Onboarding keeps its soft 3px Focus shadow.
 - **Error / Disabled:** red border that stays red on focus (`UI_CONTROL_INVALID_CLASS`); disabled controls take the Paper Shade fill and lose the pointer.

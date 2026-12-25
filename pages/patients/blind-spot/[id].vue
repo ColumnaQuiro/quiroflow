@@ -20,12 +20,11 @@ onMounted(async () => {
       :title="patientName ? t(`Blind spot · ${patientName}`, `Punto ciego · ${patientName}`) : t('Blind spot', 'Punto ciego')"
       :meta="t('A functional measure for follow-up. Not a diagnostic test.', 'Medición funcional para el seguimiento. No es una prueba diagnóstica.')"
     >
-      <NuxtLink
-        :to="`/patients/${patientId}?tab=blind-spot`"
-        class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-ctl border border-transparent px-3.5 text-[13px] font-normal text-ink-muted2 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11"
+      <UiBtn
+        variant="ghost" :to="`/patients/${patientId}?tab=blind-spot`"
       >
         {{ t('Cancel', 'Cancelar') }}
-      </NuxtLink>
+      </UiBtn>
     </UiPageHeader>
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-4 sm:px-6">

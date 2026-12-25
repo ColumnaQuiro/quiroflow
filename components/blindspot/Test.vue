@@ -477,7 +477,7 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
           </div>
           <div v-if="awaitingAfter" class="flex flex-wrap items-center gap-2 rounded-card border border-brand-tintBorder bg-brand-tint p-3.5">
             <p class="flex-1 text-[13px] text-brand-text">{{ t('Saved. Adjust the patient, then measure again.', 'Guardada. Ajusta al paciente y vuelve a medir.') }}</p>
-            <NuxtLink :to="backTo" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 touch:h-11">{{ t('Later', 'Más tarde') }}</NuxtLink>
+            <UiBtn :to="backTo">{{ t('Later', 'Más tarde') }}</UiBtn>
             <UiBtn variant="primary" data-cy="blind-spot-test-after" @click="testAfter">{{ t('Measure after the adjustment', 'Medir después del ajuste') }}</UiBtn>
           </div>
           <div v-else class="flex flex-wrap items-center justify-end gap-2">

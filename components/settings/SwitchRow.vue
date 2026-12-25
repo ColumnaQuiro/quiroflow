@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // A setting that is on or off, said in words: a title, what it does, and a
-// 44x26 switch -- the full-size one the redesigned settings pages use, where
-// UiSwitch's 34x20 is under the 44px touch target. The whole row's text
-// is the switch's label, so a screen reader hears what it turns on.
+// large switch, the one the settings pages use. The whole row's text is the
+// switch's label, so a screen reader hears what it turns on.
 
 // data-cy and the like belong on the switch, not the row around it.
 defineOptions({ inheritAttrs: false })
@@ -40,20 +39,17 @@ function flip() {
         <slot>{{ description }}</slot>
       </span>
     </div>
-    <button
-      type="button"
-      role="switch"
+    <UiSwitch
       v-bind="$attrs"
-      :aria-checked="modelValue"
       :aria-labelledby="`${id}-title`"
       :aria-describedby="description || $slots.default ? `${id}-desc` : undefined"
       :aria-description="info || undefined"
       :disabled="disabled"
-      class="relative my-[9px] h-[26px] w-11 shrink-0 rounded-full disabled:cursor-not-allowed disabled:opacity-50"
-      :class="modelValue ? (tone === 'ink' ? 'bg-ink-900' : 'bg-brand') : 'bg-toggle-off'"
-      @click="flip"
-    >
-      <span class="absolute top-[3px] h-5 w-5 rounded-full bg-surface shadow-card left-[3px] transition-transform" :class="modelValue ? 'translate-x-[18px]' : 'translate-x-0'" />
-    </button>
+      :model-value="modelValue"
+      size="lg"
+      :tone="tone"
+      class="my-[9px]"
+      @update:model-value="flip"
+    />
   </div>
 </template>

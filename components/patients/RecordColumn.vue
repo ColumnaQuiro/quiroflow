@@ -286,7 +286,7 @@ const H3 = 'text-[14px] font-medium text-ink-900'
 
     <!-- Phone: the three things a thumb reaches for. -->
     <div v-if="canMessage || canBook" class="flex gap-2 pb-4 lg:hidden">
-      <a v-if="canMessage && telHref" :href="telHref" class="flex h-[46px] flex-1 items-center justify-center rounded-ctl border border-line-control text-[14px] text-ink-700">{{ t('Call', 'Llamar') }}</a>
+      <UiBtn v-if="canMessage && telHref" size="lg" :to="telHref" class="flex-1">{{ t('Call', 'Llamar') }}</UiBtn>
       <UiBtn v-if="canMessage" size="lg" class="flex-1" @click="emit('message')">{{ t('Message', 'Mensaje') }}</UiBtn>
       <UiBtn v-if="canBook" variant="primary" size="lg" class="flex-1" @click="emit('book')">{{ t('Book', 'Reservar') }}</UiBtn>
     </div>

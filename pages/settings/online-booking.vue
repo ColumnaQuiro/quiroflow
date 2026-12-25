@@ -485,9 +485,9 @@ const inputClass = UI_CONTROL_CLASS
                 <span class="text-[14.5px] font-medium text-ink-900">{{ status === 'open' ? t('Bookings open', 'Reservas abiertas') : t('Bookings closed', 'Reservas cerradas') }}</span>
                 <span v-if="statusDetail" class="text-[13px] text-ink-500">{{ statusDetail }}</span>
               </div>
-              <NuxtLink v-if="status === 'no-types'" to="/settings/appointment-types" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 touch:h-11" data-cy="booking-choose-types">
+              <UiBtn v-if="status === 'no-types'" variant="strong" size="sm" to="/settings/appointment-types" data-cy="booking-choose-types">
                 {{ t('Choose types', 'Elegir tipos') }}
-              </NuxtLink>
+              </UiBtn>
               <UiBtn v-else-if="status === 'closed'" variant="strong" size="sm" :disabled="savingClinics || bookingClinics.length === 0" data-cy="booking-open" @click="openBooking">
                 {{ t('Enable', 'Habilitar') }}
               </UiBtn>

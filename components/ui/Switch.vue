@@ -1,11 +1,15 @@
 <script setup lang="ts">
-// An on/off switch. It was UiSwitch, used outside Settings too, while
-// 22 other files drew role="switch" with 60 hand-animated knobs between
-// them. `tone="ink"` is the black one of the «lujo y simplicidad» screens.
+// An on/off switch. `tone="ink"` is the black one of the «lujo y simplicidad»
+// screens. `size` is UiSwitchTrack's: md beside a line of text, lg on the
+// settings pages, sm in a menu or a panel.
 //
 // It has no visible label of its own: put it in a <label> beside its text,
-// or give it an aria-label.
-withDefaults(defineProps<{ modelValue: boolean; disabled?: boolean; tone?: 'brand' | 'ink' }>(), { disabled: false, tone: 'brand' })
+// or give it an aria-label or an aria-labelledby. Padding or a height given as
+// a class grows what can be pressed, not what is drawn.
+withDefaults(
+  defineProps<{ modelValue: boolean; disabled?: boolean; size?: 'sm' | 'md' | 'lg'; tone?: 'brand' | 'ink' }>(),
+  { disabled: false, size: 'md', tone: 'brand' },
+)
 const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
 </script>
 
@@ -15,13 +19,9 @@ const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
     role="switch"
     :aria-checked="modelValue"
     :disabled="disabled"
-    class="relative inline-flex h-5 w-[34px] shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-    :class="modelValue ? (tone === 'ink' ? 'bg-ink-900' : 'bg-brand') : 'bg-toggle-off'"
+    class="inline-flex shrink-0 items-center rounded-full disabled:cursor-not-allowed disabled:opacity-50"
     @click="emit('update:modelValue', !modelValue)"
   >
-    <span
-      class="absolute left-[2px] top-[2px] h-4 w-4 rounded-full shadow transition-transform"
-      :class="[modelValue ? 'translate-x-[14px]' : 'translate-x-0', modelValue && tone === 'ink' ? 'bg-surface' : 'bg-white']"
-    />
+    <UiSwitchTrack :on="modelValue" :size="size" :tone="tone" />
   </button>
 </template>

@@ -62,12 +62,11 @@ const ICONS: Record<HabitKind, { path: string; tone: string }> = {
           role="switch"
           :aria-checked="h.enabled"
           :aria-label="habitLabel(h, lang)"
-          class="relative h-7 w-[46px] shrink-0 rounded-full transition-colors"
-          :class="h.enabled ? 'bg-switch-on' : 'bg-line-control'"
+          class="flex shrink-0 rounded-full"
           data-cy="habit-toggle"
           @click="toggle(h.id)"
         >
-          <span class="absolute top-[3px] h-[22px] w-[22px] rounded-full transition-all" :class="h.enabled ? 'right-[3px] bg-surface' : 'left-[3px] bg-white'" />
+          <AppToggleKnob :on="h.enabled" />
         </button>
       </article>
 

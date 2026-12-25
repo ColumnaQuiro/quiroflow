@@ -48,9 +48,9 @@ const onCreateAnyway = async () => done(await createAnyway(props.leadId))
 </script>
 
 <template>
-  <button v-bind="$attrs" type="button" :disabled="converting" @click="onConvert">
+  <UiBtn v-bind="$attrs" :disabled="converting" @click="onConvert">
     <slot :converting="converting" />
-  </button>
+  </UiBtn>
 
   <!-- A likely duplicate stops the conversion. Silently creating a second
   record for someone who is already a patient splits their history and

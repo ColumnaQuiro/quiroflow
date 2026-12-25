@@ -222,9 +222,9 @@ const showNote = computed(() => shows('note') && !!props.stickyNote?.trim())
         <UiBtn v-if="canSendForms && !sentIds.includes(doc.id)" size="sm" :disabled="sendingId === doc.id" data-cy="checkout-pending-form-send" @click="sendDoc(doc)">
           {{ sendingId === doc.id ? t('Sending…', 'Enviando…') : t('Send by WhatsApp', 'Enviar por WhatsApp') }}
         </UiBtn>
-        <NuxtLink v-else-if="!sentIds.includes(doc.id)" :to="`/patients/${patientId}?tab=attachments`" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-500 hover:border-line-controlHover">
+        <UiBtn v-else-if="!sentIds.includes(doc.id)" size="sm" :to="`/patients/${patientId}?tab=attachments`" class="shrink-0">
           {{ t('See', 'Ver') }}
-        </NuxtLink>
+        </UiBtn>
       </div>
       <p v-if="sendError?.id === doc.id" role="alert" class="text-[12px] text-danger-text">
         {{ sendError.message }}

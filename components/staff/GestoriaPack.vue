@@ -51,7 +51,6 @@ const url = (format: 'csv' | 'pdf') => `/api/staff/gestoria-pack?month=${month.v
 const num = (n: number) => String(n).replace('.', t('.', ','))
 const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-row px-3 py-2.5 align-top text-[13px] text-ink-900'
-const linkBtn = 'inline-flex h-9 items-center whitespace-nowrap rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11'
 </script>
 
 <template>
@@ -65,9 +64,9 @@ const linkBtn = 'inline-flex h-9 items-center whitespace-nowrap rounded-ctl bord
         <UiBtn variant="primary" :disabled="exportsBlocked" data-cy="gestoria-pack-pdf" @click="props.download(url('pdf'), `gestoria-${month}.pdf`)">{{ t('Summary PDF', 'Resumen en PDF') }}</UiBtn>
       </template>
       <template v-else>
-        <a :href="exportsBlocked ? undefined : url('csv')" :class="[linkBtn, { 'pointer-events-none opacity-50': exportsBlocked }]" :aria-disabled="exportsBlocked || undefined" data-cy="gestoria-pack-csv">{{ t('CSV to import', 'CSV para importar') }}</a>
-        <a :href="exportsBlocked ? undefined : `/api/time-records/export?month=${month}&format=pdf`" :class="[linkBtn, { 'pointer-events-none opacity-50': exportsBlocked }]" :aria-disabled="exportsBlocked || undefined" data-cy="gestoria-pack-registro">{{ t('Working-time record PDF', 'Registro de jornada (PDF)') }}</a>
-        <a :href="exportsBlocked ? undefined : url('pdf')" :aria-disabled="exportsBlocked || undefined" :class="{ 'pointer-events-none opacity-50': exportsBlocked }" class="inline-flex h-9 items-center whitespace-nowrap rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-cy="gestoria-pack-pdf">{{ t('Summary PDF', 'Resumen en PDF') }}</a>
+        <UiBtn :to="url('csv')" external :disabled="exportsBlocked" data-cy="gestoria-pack-csv">{{ t('CSV to import', 'CSV para importar') }}</UiBtn>
+        <UiBtn :to="`/api/time-records/export?month=${month}&format=pdf`" external :disabled="exportsBlocked" data-cy="gestoria-pack-registro">{{ t('Working-time record PDF', 'Registro de jornada (PDF)') }}</UiBtn>
+        <UiBtn variant="primary" :to="url('pdf')" external :disabled="exportsBlocked" data-cy="gestoria-pack-pdf">{{ t('Summary PDF', 'Resumen en PDF') }}</UiBtn>
       </template>
       <ExportTrialTip />
     </div>

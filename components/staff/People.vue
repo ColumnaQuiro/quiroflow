@@ -186,15 +186,15 @@ const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-i
         <UiBtn v-if="pendingLeave" wrap data-cy="staff-waiting-leave" @click="emit('open-leave')">
           {{ pendingLeave === 1 ? t('1 leave request to decide', '1 solicitud de ausencia por decidir') : t(`${pendingLeave} leave requests to decide`, `${pendingLeave} solicitudes de ausencia por decidir`) }} →
         </UiBtn>
-        <NuxtLink v-if="pendingCorrections && props.correctionsTo !== null" :to="props.correctionsTo ?? '/jornada'" class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="staff-waiting-corrections">
+        <UiBtn v-if="pendingCorrections && props.correctionsTo !== null" :to="props.correctionsTo ?? '/jornada'" data-cy="staff-waiting-corrections">
           {{ pendingCorrections === 1 ? t('1 clocking correction to review', '1 corrección de fichaje por revisar') : t(`${pendingCorrections} clocking corrections to review`, `${pendingCorrections} correcciones de fichaje por revisar`) }} →
-        </NuxtLink>
+        </UiBtn>
         <span v-else-if="pendingCorrections" class="px-1 py-1.5 text-[13px] font-normal text-ink-700" data-cy="staff-waiting-corrections">
           {{ pendingCorrections === 1 ? t('1 clocking correction to review, on the web', '1 corrección de fichaje por revisar, en la web') : t(`${pendingCorrections} clocking corrections to review, on the web`, `${pendingCorrections} correcciones de fichaje por revisar, en la web`) }}
         </span>
-        <NuxtLink v-for="u in unopenedList" :key="u.id" :to="`/personal/${u.id}?tab=documents`" class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="staff-waiting-documents">
+        <UiBtn v-for="u in unopenedList" :key="u.id" wrap :to="`/personal/${u.id}?tab=documents`" data-cy="staff-waiting-documents">
           {{ u.count === 1 ? t(`${u.name}: 1 document unopened for a month`, `${u.name}: 1 documento sin abrir desde hace un mes`) : t(`${u.name}: ${u.count} documents unopened for a month`, `${u.name}: ${u.count} documentos sin abrir desde hace un mes`) }} →
-        </NuxtLink>
+        </UiBtn>
       </div>
     </section>
 

@@ -142,21 +142,19 @@ const newTestTo = computed(() => `/patients/blind-spot/${props.patientId}`)
       </div>
       <span class="flex-1" />
       <UiBtn v-if="selected" :disabled="reporting" data-cy="blind-spot-report" @click="openReport">{{ reporting ? t('Preparing…', 'Preparando…') : t('Report PDF', 'Informe PDF') }}</UiBtn>
-      <NuxtLink
+      <UiBtn
         v-if="pending && canTest"
         :to="{ path: newTestTo, query: { session: pending.id, phase: 'post' } }"
-        class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 touch:h-11"
       >
         {{ t('Measure after the adjustment', 'Medir después del ajuste') }}
-      </NuxtLink>
-      <NuxtLink
+      </UiBtn>
+      <UiBtn
         v-if="canTest"
-        :to="newTestTo"
-        class="inline-flex h-9 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11"
+        variant="primary" :to="newTestTo"
         data-cy="blind-spot-new"
       >
         {{ t('New test', 'Nueva prueba') }}
-      </NuxtLink>
+      </UiBtn>
     </div>
 
     <UiSkeleton v-if="loading" class="h-64 w-full" />

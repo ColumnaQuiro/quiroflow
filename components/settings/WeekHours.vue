@@ -73,19 +73,14 @@ const timeInput = 'h-9 w-[92px] rounded-ctl border border-line-control bg-surfac
       :class="i === WEEK.length - 1 ? 'border-b' : ''"
     >
       <span class="w-[96px] shrink-0 text-[14.5px] text-ink-900">{{ t(d.en, d.es) }}</span>
-      <button
-        type="button"
-        role="switch"
+      <UiSwitch
         data-cy="hours-day-toggle"
         :disabled="disabled"
-        :aria-checked="(modelValue[d.key] ?? []).length > 0"
         :aria-label="t(`Open on ${d.en}`, `Abierto el ${d.es.toLowerCase()}`)"
-        class="relative h-[22px] w-[38px] shrink-0 rounded-full disabled:cursor-not-allowed disabled:opacity-50"
-        :class="(modelValue[d.key] ?? []).length > 0 ? 'bg-ink-900' : 'bg-toggle-off'"
-        @click="toggle(d.key)"
-      >
-        <span class="absolute left-[3px] top-[3px] h-4 w-4 rounded-full bg-surface shadow-card transition-transform" :class="(modelValue[d.key] ?? []).length > 0 ? 'translate-x-4' : 'translate-x-0'" />
-      </button>
+        :model-value="(modelValue[d.key] ?? []).length > 0"
+        tone="ink"
+        @update:model-value="toggle(d.key)"
+      />
       <div v-if="(modelValue[d.key] ?? []).length > 0" class="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2">
         <span v-for="(r, j) in modelValue[d.key]" :key="j" class="group inline-flex items-center gap-1.5" data-cy="hours-range">
           <input

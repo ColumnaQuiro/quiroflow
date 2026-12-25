@@ -57,8 +57,8 @@ onMounted(() => {
     >
       {{ t('Turn it on', 'Activar') }}
     </NuxtLink>
-    <button type="button" class="shrink-0 whitespace-nowrap text-[14px] text-ink-muted hover:text-ink-900" data-cy="two-factor-notice-later" @click="notNow">
+    <UiBtn variant="link" tone="muted" size="lg" class="shrink-0 whitespace-nowrap" data-cy="two-factor-notice-later" @click="notNow">
       {{ t('Not now', 'Ahora no') }}
-    </button>
+    </UiBtn>
   </div>
 </template>

@@ -166,7 +166,7 @@ const asDeveloperPage = (path) => `/developers${path.replace(/^\/developers/, ''
 // --- The answer --------------------------------------------------------------
 
 /**
- * `changed`: paths. `touches`: Map of spec -> ['page /x', 'route /api/y'].
+ * `changed`: paths. `touches`: Map of spec -> ['page /x', 'route /api/y'], and 'ran /' always.
  * `read(file)` gives a file's text.
  */
 export function affected({ changed, files, specs, touches, read }) {
@@ -213,7 +213,7 @@ export function affected({ changed, files, specs, touches, read }) {
       let found = pagePatterns.filter(([, p]) => p.test(path))
       if (!found.length) found = pagePatterns.filter(([, p]) => p.test(asDeveloperPage(path)))
       answer = found.map(([p]) => pageHit.get(p)).find(Boolean)
-    } else {
+    } else if (kind === 'route') {
       answer = routePatterns.filter(([, p]) => p.test(path)).map(([r]) => routeHit.get(r)).find(Boolean)
     }
     cache.set(touch, answer)
@@ -222,6 +222,8 @@ export function affected({ changed, files, specs, touches, read }) {
 
   const reasons = {}
   for (const spec of specs) {
+    // Measures by hand; playwright.config.ts leaves it out.
+    if (spec.startsWith('cypress/e2e/_perf/') && !hit.has(spec)) continue
     const own = first(reach(uses, [spec]))
     const reason = own
       ?? (touches.has(spec) ? null : 'not in the last full pass')

@@ -11,7 +11,7 @@ const ROOT = resolve(import.meta.dirname, '../../..')
 const seen = new Set<string>()
 let spec: string | undefined
 
-function touch(kind: 'page' | 'route', href: string) {
+function touch(kind: 'page' | 'route' | 'ran', href: string) {
   if (!DIR) return
   let url: URL
   try { url = new URL(href, APP) } catch { return }
@@ -30,6 +30,8 @@ const ASSET = /^\/(_nuxt|_ipx|__nuxt)\/|\.(js|css|png|jpe?g|svg|webp|avif|ico|wo
 
 export function watchTouches(context: BrowserContext, first: Page) {
   if (!DIR) return
+  // Some specs only talk to the database: that they touch nothing is worth knowing too.
+  touch('ran', '/')
   context.on('request', (request) => {
     const url = new URL(request.url())
     if (!ASSET.test(url.pathname)) touch('route', request.url())

@@ -71,6 +71,12 @@ describe('which browser specs a change can reach', () => {
     expect(run(['docs/notes.md'], { touches: fewer }).specs).toEqual(['api'])
   })
 
+  it('leaves out a spec that only talks to the database, until a migration', () => {
+    const quiet = new Map([...touches, [specs[4]!, ['ran /']]])
+    expect(run(['server/utils/slots.ts'], { touches: quiet }).specs).toEqual([])
+    expect(run(['supabase/migrations/1_x.sql'], { touches: quiet }).all).toBe(true)
+  })
+
   it('runs nothing for what the app is not made of', () => {
     expect(run(['docs/notes.md', 'mobile/pages/login.vue', 'tests/unit/x.test.ts'])).toMatchObject({ all: false, specs: [], api: false })
   })

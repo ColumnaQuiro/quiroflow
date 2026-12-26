@@ -12,7 +12,7 @@
 // prove is that it stays that way:
 //
 //   - the plan covers every spec on disk exactly once, at the shard count
-//     the workflow actually runs;
+//     a full pass uses (a pull request may run fewer: e2e-affected.mjs);
 //   - e2e.yml really runs scripts/e2e-shard-run.sh, and that the splitter,
 //     rather than having drifted back to hand-written globs that nothing here
 //     would check;
@@ -25,7 +25,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { API_TESTS, planShards, readTimings, root, specsOnDisk } from './e2e-shard.mjs'
+import { API_TESTS, MAX_SHARDS, planShards, readTimings, root, specsOnDisk } from './e2e-shard.mjs'
 
 const workflow = readFileSync(join(root, '.github/workflows/e2e.yml'), 'utf8')
 const runner = readFileSync(join(root, 'scripts/e2e-shard-run.sh'), 'utf8')
@@ -34,17 +34,12 @@ const fail = (lines) => {
   process.exit(1)
 }
 
-const matrix = workflow.match(/^\s*shard:\s*\[([\d,\s]+)\]/m)
-if (!matrix) {
+const total = MAX_SHARDS
+if (!/shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.shards\) \}\}/.test(workflow) || !/node scripts\/e2e-plan\.mjs "\$EVENT"/.test(workflow)) {
   fail([
-    'check-e2e-shards: found no `shard: [1, 2, ...]` matrix in .github/workflows/e2e.yml.',
-    'The matrix format must have changed -- update this script to match.',
+    'check-e2e-shards: e2e.yml no longer takes its shards from scripts/e2e-plan.mjs,',
+    'so nothing proves the merge queue runs every spec. Restore that, or update this script.',
   ])
-}
-const shardNumbers = matrix[1].split(',').map((n) => Number(n.trim()))
-const total = shardNumbers.length
-if (shardNumbers.some((n, i) => n !== i + 1)) {
-  fail([`check-e2e-shards: the shard matrix must be 1..${total} in order, found [${shardNumbers.join(', ')}].`])
 }
 if (!/scripts\/e2e-shard-run\.sh \$\{\{ matrix\.shard \}\} \$\{\{ strategy\.job-total \}\}/.test(workflow)) {
   fail([

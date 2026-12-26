@@ -85,3 +85,5 @@ i18n-todo.json
 test-results
 playwright-report
 playwright-results
+/touches
+/e2e-plan.json

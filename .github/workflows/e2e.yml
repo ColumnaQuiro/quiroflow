@@ -157,14 +157,59 @@ jobs:
       - name: Typecheck the mobile app
         run: node scripts/typecheck-mobile.mjs --require
 
+  # What the e2e shards run. A pull request: the specs its changes can reach
+  # (scripts/e2e-affected.mjs), which may be none. The merge queue: all of them,
+  # so one this leaves out here still stands between the change and main.
+  #
+  # Which pages and routes each spec touches is written down by every full pass
+  # and read from the last green queue run. No record, no answer: everything.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      # A pull request is checked out merged into main: its first parent is main.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: What each spec touched in the last full pass
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in $(gh run list --workflow e2e.yml --event merge_group --status success --limit 5 --json databaseId -q '.[].databaseId'); do
+            gh run download "$run" -p 'touches-*' -D touches && break
+          done || true
+          find touches -name '*.txt' 2> /dev/null | wc -l
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: node scripts/e2e-plan.mjs "$EVENT" HEAD^1 touches
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-plan
+          path: e2e-plan.json
+          retention-days: 14
+
   # The app every e2e shard runs against, built once.
   app:
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
     uses: ./.github/workflows/e2e-app.yml
 
   # The database with every migration applied, and the images it runs on. Built
   # here when a migration changes it, so four shards do not each do it; main
   # keeps its own copy for everybody else (warm-caches.yml).
   database:
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -215,20 +260,21 @@ jobs:
   # cypress.yml still runs Cypress itself, by hand.
   #
   # Which specs a shard runs is computed (scripts/e2e-shard.mjs), so a new file
-  # is assigned by construction; `npm run e2e:timings` rebalances them. To change
-  # the number of shards edit this list, which must stay 1..N:
-  # check-e2e-shards.mjs enforces it.
+  # is assigned by construction; `npm run e2e:timings` rebalances them.
   e2e:
-    needs: [app, database]
+    needs: [plan, app, database]
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/e2e-machine
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-plan
 
       - name: Read the Playwright version
         id: playwright
@@ -242,6 +288,19 @@ jobs:
 
       - name: Run the specs (shard ${{ matrix.shard }})
         run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "scripts/e2e-shard-run.sh ${{ matrix.shard }} ${{ strategy.job-total }}"
+        env:
+          E2E_PLAN: ${{ github.workspace }}/e2e-plan.json
+          E2E_TOUCHES: ${{ github.workspace }}/touches
+
+      # Only a full pass that is about to become main is worth reading back.
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'merge_group'
+        with:
+          name: touches-${{ matrix.shard }}
+          path: touches
+          overwrite: true
+          if-no-files-found: ignore
+          retention-days: 30
 
       # The reports are what `npm run e2e:timings` reads; test-results holds a
       # screenshot of each failure.
@@ -267,15 +326,18 @@ jobs:
     # always(), or a failed dependency would skip this job rather than fail
     # it, and a skipped required check reads as "not failed" to some tooling.
     if: always()
-    needs: [typecheck, build, mobile, app, database, e2e]
+    needs: [typecheck, build, mobile, plan, app, database, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Report whether every job passed
         env:
           RESULTS: ${{ toJSON(needs) }}
+          SHARDS: ${{ needs.plan.outputs.shards }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
-          if ! jq -e 'all(.[]; .result == "success")' <<< "$RESULTS" > /dev/null; then
+          # The e2e jobs may be skipped only because the plan has nothing to run.
+          if ! jq -e --arg shards "$SHARDS" 'to_entries | all(.value.result == "success"
+              or ($shards == "[]" and .value.result == "skipped" and (.key | IN("app", "database", "e2e"))))' <<< "$RESULTS" > /dev/null; then
             echo "::error::CI did not pass"
             exit 1
           fi

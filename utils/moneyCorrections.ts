@@ -19,7 +19,7 @@ export interface MoneyPayment {
   amount_cents: number
   method: string
   paid_at: string
-  package_purchase_id: string | null
+  package_purchase_id?: string | null
   purpose?: string | null
   stripe_payment_intent_id?: string | null
   /** Charged through Stripe or GoCardless, on a payment from another record. */

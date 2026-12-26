@@ -166,7 +166,7 @@ describe('Products and stock', () => {
           cy.get('[data-cy=refund-modal]').contains('button', 'Refund').click()
           cy.contains('Reason (optional)').should('not.exist')
           cy.contains('button', 'Facturas & receipts').click()
-          cy.contains('li', 'R-').should('be.visible')
+          cy.contains('[data-cy=factura-row]', 'R-').should('be.visible')
           cy.task<{ kind: string; amount_cents: number; tax_rate_bp: number; tax_base_cents: number; tax_amount_cents: number; tax_exemption_code: string | null }[]>('db:selectRows', {
             table: 'facturas',
             columns: 'kind, amount_cents, tax_rate_bp, tax_base_cents, tax_amount_cents, tax_exemption_code',

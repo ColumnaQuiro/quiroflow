@@ -8591,8 +8591,8 @@ export type Database = {
           email?: string | null
           emergency_contact?: string | null
           external_reference?: string | null
-          extra_changes: number
-          extra_changes_at: string | null
+          extra_changes?: number
+          extra_changes_at?: string | null
           first_name: string
           first_visit_deferred_at?: string | null
           gender?: string | null

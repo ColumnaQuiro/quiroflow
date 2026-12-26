@@ -4,13 +4,18 @@ import { offeredAppointmentTypes } from '~/utils/receptionistTypes'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
+export type CalendarType = Pick<
+  Database['public']['Tables']['appointment_types']['Row'],
+  'id' | 'name' | 'duration_minutes' | 'archived_at' | 'sort_order' | 'stage' | 'online_bookable_by' | 'for_minors' | 'for_referrals' | 'class_capacity' | 'online_payment_required' | 'online_deposit_cents' | 'default_price_cents' | 'deposit_on_every_booking'
+>
+
 /**
  * The visits a patient may book here: the ones booked online by somebody who
  * has been before. Never a first visit, a class, one that asks for a deposit
  * (it is paid on a page this has no way to open) or one for children or
  * referrals, which need more than a day and a time.
  */
-export function calendarTypes<T extends Pick<Database['public']['Tables']['appointment_types']['Row'], 'id' | 'name' | 'duration_minutes' | 'archived_at' | 'sort_order' | 'stage' | 'online_bookable_by' | 'for_minors' | 'for_referrals' | 'class_capacity'>>(
+export function calendarTypes<T extends CalendarType>(
   all: T[],
   chosen: string[] | null,
   bookedOnline: (type: T) => boolean,

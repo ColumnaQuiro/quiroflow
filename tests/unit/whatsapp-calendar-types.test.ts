@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { calendarTypes, readChosenDay } from '../../server/utils/whatsappCalendarRules'
+import { calendarTypes, readChosenDay, type CalendarType } from '../../server/utils/whatsappCalendarRules'
 
-const type = (id: string, more: Record<string, unknown> = {}) =>
-  ({ id, name: id, duration_minutes: 30, archived_at: null, sort_order: null, stage: null, online_bookable_by: null, for_minors: false, for_referrals: false, class_capacity: null, ...more }) as Parameters<typeof calendarTypes>[0][number]
+const type = (id: string, more: Partial<CalendarType> = {}): CalendarType => ({
+  id,
+  name: id,
+  duration_minutes: 30,
+  archived_at: null,
+  sort_order: 0,
+  stage: null,
+  online_bookable_by: 'everyone',
+  for_minors: false,
+  for_referrals: false,
+  class_capacity: null,
+  online_payment_required: false,
+  online_deposit_cents: null,
+  default_price_cents: 4000,
+  deposit_on_every_booking: false,
+  ...more,
+})
 const ids = (all: ReturnType<typeof type>[], chosen: string[] | null = null) => calendarTypes(all, chosen, (t) => t.id !== 'desk only').map((t) => t.id)
 
 describe('the visits the WhatsApp calendar may book', () => {
@@ -18,6 +33,7 @@ describe('the visits the WhatsApp calendar may book', () => {
         type('children', { for_minors: true }),
         type('referral', { for_referrals: true }),
         type('class', { class_capacity: 8 }),
+        type('deposit', { online_payment_required: true, online_deposit_cents: 2000 }),
       ]),
     ).toEqual(['follow-up'])
   })

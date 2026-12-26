@@ -237,9 +237,9 @@ function onEscape(e: KeyboardEvent) {
 }
 onMounted(() => document.addEventListener('keydown', onEscape))
 onBeforeUnmount(() => document.removeEventListener('keydown', onEscape))
-function onFocusOut() {
-  if (b.dirty.value) autosave.flush()
-}
+// Not while a question about this very save is open: it would only be refused
+// again, and forget what the person had asked for (`pending`).
+const onFocusOut = () => { if (b.dirty.value && !people.value && !problems.value) autosave.flush() }
 // Back on this tab with nothing unsaved: pick up what another tab or person
 // saved meanwhile, before the next edit here would conflict with it. Leaving
 // it: write what is pending, in case the tab is closed next.
@@ -604,7 +604,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
           v-if="!isOn"
           variant="primary"
           :class="switchReason ? 'opacity-50' : ''"
-          :disabled="!b.loaded.value || noGrowth || toggling || b.saving.value"
+          :disabled="!b.loaded.value || noGrowth || toggling || autosave.acting.value"
           :aria-busy="toggling || undefined"
           data-test="automation-activate"
           @click="toggleEnabled"
@@ -703,7 +703,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
 
     </template>
 
-    <AutomationsRemovedStepsDialog v-if="people" :people="people" :titles="removedTitles" :busy="b.saving.value" @confirm="confirmRemoved" @cancel="dismissPeople" />
+    <AutomationsRemovedStepsDialog v-if="people" :people="people" :titles="removedTitles" :busy="autosave.acting.value" @confirm="confirmRemoved" @cancel="dismissPeople" />
     <!-- On a live automation whose edits are held, the way out is to pause
     it: then what is on screen can be saved, incomplete or not. -->
     <AutomationsProblemsDialog
@@ -711,7 +711,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
       :problems="problems"
       :where="stepWhere"
       :draft-label="live && (b.dirty.value || b.isNew.value) ? t('Pause it and save', 'Pausarla y guardar') : null"
-      :busy="b.saving.value"
+      :busy="autosave.acting.value"
       @draft="b.dirty.value || b.isNew.value ? saveAsDraft() : (problems = null)"
       @review="gotoStep(problems![0]?.stepId ?? null)"
       @goto="gotoStep"
@@ -738,7 +738,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
       :daily-limit="b.draft.value.rule.segment?.daily_limit ?? null"
       :rule-id="b.ruleId.value"
       :entry-mode="b.draft.value.rule.entry_mode"
-      :busy="b.saving.value"
+      :busy="autosave.acting.value"
       @activate="activateSegment"
       @cancel="segmentDialog = false"
     />

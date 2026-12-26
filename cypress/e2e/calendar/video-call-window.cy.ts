@@ -17,12 +17,21 @@ function seedOnlineVisit() {
   )
 }
 
-/** The other side of the conversation; `heard` is what the app has said. */
-function otherSide(id: string) {
-  const channel = new BroadcastChannel(`quiroflow-llamada-${id}`)
-  const heard: string[] = []
-  channel.onmessage = (e) => heard.push(e.data)
-  return { heard, say: (message: string) => channel.postMessage(message) }
+/**
+ * The other side of the conversation, made inside the page: the channel does
+ * not reach a test that runs outside the browser. `heard` on the window is
+ * what the app has said. Having said 'open', it answers the app's pings as
+ * the real window does; unanswered, the app takes it for closed.
+ */
+function joinChannel(id: string) {
+  cy.window().then((win: any) => {
+    win.eval(`window.heard = ''; window.otherSide = new BroadcastChannel('quiroflow-llamada-${id}'); window.otherSide.onmessage = (e) => { window.heard += e.data + ' '; if (e.data === 'ping' && window.callOpen) window.otherSide.postMessage('open') }; 0`)
+  })
+}
+function say(message: string) {
+  cy.window().then((win: any) => {
+    win.eval(`window.callOpen = '${message}' === 'open'; window.otherSide.postMessage('${message}'); 0`)
+  })
 }
 
 describe('The video call has its own window', () => {
@@ -39,16 +48,14 @@ describe('The video call has its own window', () => {
       cy.get('[data-cy=video-staff-start]').should('contain', 'Start the video call').click()
       cy.get('@open').should('have.been.calledWith', `/llamada/${id}`, `quiroflow-llamada-${id}`)
 
-      cy.wrap(null).then(() => {
-        const call = otherSide(id)
-        call.say('open')
-        cy.get('[data-cy=video-staff-start]').should('contain', 'Show the call').click()
-        // By name only: an address would load the window again and drop the call.
-        cy.get('@open').should('have.been.calledWith', '', `quiroflow-llamada-${id}`)
+      joinChannel(id)
+      say('open')
+      cy.get('[data-cy=video-staff-start]').should('contain', 'Show the call').click()
+      // By name only: an address would load the window again and drop the call.
+      cy.get('@open').should('have.been.calledWith', '', `quiroflow-llamada-${id}`)
 
-        cy.then(() => call.say('closed'))
-        cy.get('[data-cy=video-staff-start]').should('not.contain', 'Show the call')
-      })
+      say('closed')
+      cy.get('[data-cy=video-staff-start]').should('not.contain', 'Show the call')
     })
   })
 
@@ -78,13 +85,12 @@ describe('The video call has its own window', () => {
         cy.window().its('stillHere').should('equal', true)
         cy.get('[data-cy=video-window]').should('have.attr', 'data-phase', 'in_call')
 
-        cy.wrap(null).then(() => {
-          const screen = otherSide(id)
-          screen.say('ping')
-          cy.wrap(screen.heard).should('include', 'open').then(() => screen.say('end'))
-          cy.get('[data-cy=video-window]').should('have.attr', 'data-phase', 'ended')
-          cy.get('@close').should('have.been.called')
-        })
+        joinChannel(id)
+        say('ping')
+        cy.window().its('heard').should('contain', 'open')
+        say('end')
+        cy.get('[data-cy=video-window]').should('have.attr', 'data-phase', 'ended')
+        cy.get('@close').should('have.been.called')
       })
     })
   })

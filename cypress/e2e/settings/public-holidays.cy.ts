@@ -57,8 +57,13 @@ describe('Official public holidays', () => {
       })
       cy.task('db:updateRows', { table: 'clinics', values: { holidays_loaded_through: `${lastYear - 1}-12-31` }, match: { id: account.clinicId } })
       runCron()
+      // The one removed by hand stays removed -- unless it falls in that
+      // last year itself, which this pretends was never loaded. From 26 Dec
+      // every holiday still ahead is in the last known year (2027-01-01 is
+      // the first), so then the cron loads it like the rest.
+      const firstInLastYear = first.date >= `${lastYear}-01-01`
       officialClosures(account.clinicId).then((rows) => {
-        expect(rows.map((r) => r.public_holiday)).to.deep.eq(madrid.slice(1).map((h) => h.date))
+        expect(rows.map((r) => r.public_holiday)).to.deep.eq((firstInLastYear ? madrid : madrid.slice(1)).map((h) => h.date))
       })
       cy.task<{ holidays_loaded_through: string }[]>('db:selectRows', { table: 'clinics', columns: 'holidays_loaded_through', match: { id: account.clinicId } }).its('0.holidays_loaded_through').should('eq', HOLIDAYS_KNOWN_THROUGH)
     })

@@ -37,7 +37,8 @@ describe('A shared bono paid by both people sharing it', () => {
             // business. It is only the bono's figure that counts both.
             // And the linked payments add up to that figure, naming whose
             // record the partner's was taken on.
-            cy.contains('button', 'Link payment').click()
+            cy.openBonoMenu()
+            cy.get('[data-cy=bono-link-payment]').click()
             cy.contains('paid by Beneficiario Pareja').should('be.visible')
           })
         })

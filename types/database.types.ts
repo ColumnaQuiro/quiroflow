@@ -5628,6 +5628,9 @@ export type Database = {
       }
       facturas: {
         Row: {
+          rectification_type: string | null
+          rectified_base_cents: number | null
+          rectified_tax_cents: number | null
           account_id: string
           amount_cents: number
           created_at: string
@@ -5660,6 +5663,9 @@ export type Database = {
           annulment_reason: string | null
         }
         Insert: {
+          rectification_type?: string | null
+          rectified_base_cents?: number | null
+          rectified_tax_cents?: number | null
           account_id: string
           amount_cents: number
           created_at?: string
@@ -5692,6 +5698,9 @@ export type Database = {
           annulment_reason?: string | null
         }
         Update: {
+          rectification_type?: string | null
+          rectified_base_cents?: number | null
+          rectified_tax_cents?: number | null
           account_id?: string
           amount_cents?: number
           created_at?: string
@@ -6795,6 +6804,9 @@ export type Database = {
       }
       package_purchases: {
         Row: {
+          gifted_at: string | null
+          gifted_by: string | null
+          gift_reason: string | null
           account_id: string
           charged_at_purchase: boolean
           created_by: string | null
@@ -6819,6 +6831,9 @@ export type Database = {
           sessions_used: number
         }
         Insert: {
+          gifted_at?: string | null
+          gifted_by?: string | null
+          gift_reason?: string | null
           account_id: string
           charged_at_purchase?: boolean
           created_by?: string | null
@@ -6843,6 +6858,9 @@ export type Database = {
           sessions_used?: number
         }
         Update: {
+          gifted_at?: string | null
+          gifted_by?: string | null
+          gift_reason?: string | null
           account_id?: string
           charged_at_purchase?: boolean
           created_by?: string | null
@@ -13167,6 +13185,14 @@ export type Database = {
         Returns: { account_id: string; outstanding: number; parked: number; oldest_sequence: number }[]
       }
       factura_records_release_parked: { Args: { p_account_id: string }; Returns: number }
+      factura_in_force: { Args: { p_factura_id: string }; Returns: { id: string; number: string }[] }
+      remove_payment_and_annul: { Args: { p_payment_id: string; p_reason?: string }; Returns: undefined }
+      refund_bono_payment: { Args: { p_payment_id: string; p_method: string; p_reason?: string }; Returns: string | null }
+      correct_factura_data: { Args: { p_factura_id: string; p_name: string; p_nif: string; p_address: string; p_concept: string }; Returns: string }
+      gift_bono: { Args: { p_bono_id: string; p_payment?: string; p_method?: string; p_reason?: string }; Returns: undefined }
+      swap_bono: { Args: { p_bono_id: string; p_package_id: string; p_leftover?: string; p_method?: string; p_preview?: boolean }; Returns: Json }
+      correct_payment_amount: { Args: { p_payment_id: string; p_amount_cents: number; p_reason?: string; p_bono?: string }; Returns: string | null }
+      mark_visit_no_show: { Args: { p_appointment_id: string; p_payment?: string; p_method?: string }; Returns: Json }
       annul_factura: { Args: { p_factura_id: string; p_reason?: string }; Returns: string }
       verifactu_certificates_expiring: {
         Args: { p_within_days?: number }

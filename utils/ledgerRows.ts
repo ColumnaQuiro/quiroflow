@@ -377,12 +377,11 @@ export function buildLedgerRows(input: LedgerRowsInput, format: LedgerFormat): L
     // refuse.
     paymentMethodChangeable: !p.stripe_payment_intent_id && p.method !== 'credit' && p.method !== 'write_off',
     // The same refusals correct_payment_amount() makes, so the button is only
-    // on rows it would accept. A bono payment or a top-up keeps books of its
-    // own that a changed amount would leave behind; a refunded payment is
+    // on rows it would accept. A top-up keeps books of its own that a changed
+    // amount would leave behind; a refunded payment is
     // already corrected by its refund's rectificativa.
     paymentAmountCorrectable:
-      !!p.invoice_id &&
-      !p.package_purchase_id &&
+      (!!p.invoice_id || !!p.package_purchase_id) &&
       !p.stripe_payment_intent_id &&
       p.method !== 'credit' &&
       p.method !== 'write_off' &&

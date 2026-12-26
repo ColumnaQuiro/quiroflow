@@ -1,6 +1,6 @@
 {
-  "components/calendar/AppointmentPanel.vue": 1304,
-  "components/calendar/CheckoutDialog.vue": 1848,
+  "components/calendar/AppointmentPanel.vue": 1328,
+  "components/calendar/CheckoutDialog.vue": 1852,
   "components/calendar/NewAppointmentPanel.vue": 1386,
   "components/calendar/VisitCheckout.vue": 796,
   "components/DocBlocks.vue": 732,
@@ -11,7 +11,7 @@
   "components/import/PracticeHubPatientsImporter.vue": 734,
   "components/learn/BlockEditor.vue": 965,
   "components/patients/AccountLedger.vue": 925,
-  "components/patients/BillingTab.vue": 2786,
+  "components/patients/BillingTab.vue": 2721,
   "components/patients/DetailsDialog.vue": 858,
   "components/posture/Section.vue": 613,
   "components/settings/WhatsAppTemplateDialog.vue": 721,

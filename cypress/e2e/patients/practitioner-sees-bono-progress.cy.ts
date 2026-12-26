@@ -30,9 +30,8 @@ describe('A practitioner and the patient\'s bono', () => {
         cy.visit(`/patients/${patient.id}?tab=money`)
         cy.contains('[data-cy="bono-card"]', 'Bono 10 sesiones').within(() => {
           cy.contains('6 of 10 sessions left').should('be.visible')
-          cy.get('[data-cy="log-session-open"]').should('not.exist')
+          cy.get('[data-cy="bono-menu"]').should('not.exist')
           cy.contains('button', 'Take payment').should('not.exist')
-          cy.contains('button', 'Share').should('not.exist')
         })
       })
     })

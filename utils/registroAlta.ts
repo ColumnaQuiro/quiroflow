@@ -95,6 +95,11 @@ export interface RegistroAltaInput {
     /** ISO date, as stored (YYYY-MM-DD). */
     issuedOn: string
   } | null
+  /**
+   * Set on a rectificativa that REPLACES what it corrects (a wrong name, NIF
+   * or concept): the base and cuota of the factura it replaces.
+   */
+  replaces?: { baseCents: number; taxCents: number } | null
   issuerName: string
   accountId: string
   /**
@@ -461,7 +466,7 @@ export function buildRegistroAlta(input: RegistroAltaInput): string {
   // leaving Destinatarios out lets the AEAT say so per record, which is more
   // useful than a fault that blames the envelope.
   const destinatarios =
-    record.invoiceType === 'F2' || !recipientName || (!recipientNif && !input.anonymiseRecipient)
+    record.invoiceType === 'F2' || record.invoiceType === 'R5' || !recipientName || (!recipientNif && !input.anonymiseRecipient)
       ? []
       : [
           '<sum1:Destinatarios>',
@@ -478,20 +483,24 @@ export function buildRegistroAlta(input: RegistroAltaInput): string {
   //   1114  Si la factura es de tipo rectificativa, el campo TipoRectificativa
   //         debe tener valor.
   //
-  // "I" -- por diferencias -- because that is what issueRectificativa()
-  // produces: a factura whose base, cuota and total are NEGATIVE, carrying the
+  // "I" -- por diferencias -- is what issueRectificativa() and an amount
+  // corrected produce: a factura whose base, cuota and total are NEGATIVE, carrying the
   // amount going back rather than a restatement of the corrected invoice. "S"
   // is the other shape, where the record's totals are the corrected invoice's
   // new totals and ImporteRectificacion carries the ones it replaces. Sending
   // "S" for a negative document would tell the AEAT the corrected factura is
   // now worth minus what was refunded.
   //
-  // ImporteRectificacion therefore has no place here: the schema describes it
-  // as the "Base y Cuota sustituida en las Facturas Rectificativas
-  // SUSTITUTIVAS", and there is nothing substituted.
+  // ImporteRectificacion therefore has no place on an "I": the schema
+  // describes it as the "Base y Cuota sustituida en las Facturas
+  // Rectificativas SUSTITUTIVAS". On an "S" -- «Corregir factura», the same
+  // amounts under the right name -- it is required, after FacturasRectificadas.
+  //
+  // A simplificada and its rectificativa (F2, R5) carry no Destinatarios: the
+  // AEAT refuses the block on both.
   const rectificativa = record.invoiceType.startsWith('R')
     ? [
-        L('TipoRectificativa', 'I'),
+        L('TipoRectificativa', input.replaces ? 'S' : 'I'),
         // Which factura is being corrected. Named in full -- emisor, serie and
         // date -- because that is how the AEAT identifies an invoice, the same
         // triple as Encadenamiento. Omitted when the refund could not be traced
@@ -507,6 +516,14 @@ export function buildRegistroAlta(input: RegistroAltaInput): string {
               L('FechaExpedicionFactura', aeatDate(input.rectifies.issuedOn)),
               '</sum1:IDFacturaRectificada>',
               '</sum1:FacturasRectificadas>',
+            ]
+          : []),
+        ...(input.replaces
+          ? [
+              '<sum1:ImporteRectificacion>',
+              L('BaseRectificada', money(input.replaces.baseCents)),
+              L('CuotaRectificada', money(input.replaces.taxCents)),
+              '</sum1:ImporteRectificacion>',
             ]
           : []),
       ]

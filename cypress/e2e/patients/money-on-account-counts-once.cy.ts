@@ -48,7 +48,8 @@ describe('Money taken on account', () => {
 
           // Before: the whole EUR 528 owed on the bono.
           cy.contains('528,00 €').should('be.visible')
-          cy.contains('button', 'Link payment').click()
+          cy.openBonoMenu()
+          cy.get('[data-cy=bono-link-payment]').click()
           // Picked by the option's own text rather than by position: the
           // Billing tab has several selects (sell a package, sell a
           // membership, take payment) and which one comes last depends on

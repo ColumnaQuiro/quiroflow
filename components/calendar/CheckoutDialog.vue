@@ -1165,6 +1165,7 @@ const citaPanel = ref<{
   canUndoVisit: boolean
   undoVisitLabel: string
   askUndoVisit: () => void
+  askChargedNoShow: () => void
   error: string
 } | null>(null)
 const canNoShow = computed(() => !!citaPanel.value?.canAct && !citaPanel.value.arrived && !charged.value)
@@ -1363,6 +1364,9 @@ watch(billingOpen, (isOpen) => {
             </button>
             <button v-if="citaPanel?.canUndoVisit" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="undo-visit" @click="menu(citaPanel.askUndoVisit)">
               {{ citaPanel.undoVisitLabel }}
+            </button>
+            <button v-if="citaPanel?.canUndoVisit" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="charged-no-show" @click="menu(citaPanel.askChargedNoShow)">
+              {{ t('No-show', 'No vino') }}
             </button>
           </div>
           <UiIconBtn icon="close" size="md" :label="t('Close', 'Cerrar')" data-cy="checkout-dialog-close" @click="emit('close')" />

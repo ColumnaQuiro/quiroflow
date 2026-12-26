@@ -583,7 +583,7 @@ async function buildRecordsFor(
   const facturaIds = (records ?? []).map((r) => r.factura_id)
   const { data: facturas } = await supabase
     .from('facturas')
-    .select('id, patient_id, recipient_patient_id, description, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_name, recipient_nif, rectifies_factura_id')
+    .select('id, patient_id, recipient_patient_id, description, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents')
     .in('id', facturaIds)
 
   // The factura each rectificativa corrects, identified by its own RECORD
@@ -597,6 +597,8 @@ async function buildRecordsFor(
         .from('factura_records')
         .select('factura_id, issuer_nif, serie_number, issued_on')
         .in('factura_id', rectifiedIds)
+        // Its alta: once annulled it has a second record under the same number.
+        .eq('record_type', 'alta')
     : { data: [] as { factura_id: string; issuer_nif: string; serie_number: string; issued_on: string }[] }
 
   // The patient behind each factura, for the recipient name. A factura that
@@ -674,8 +676,11 @@ async function buildRecordsFor(
             const p = (patients ?? []).find((x) => x.id === addresseeOf(f))
             return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : null
           })(),
-          patientNif: (patients ?? []).find((x) => x.id === addresseeOf(f))?.national_id ?? null,
+          // '' is a NIF taken off on purpose («Corregir factura»); only one
+          // never fixed (null) is read from the record.
+          patientNif: f.recipient_nif === null ? ((patients ?? []).find((x) => x.id === addresseeOf(f))?.national_id ?? null) : null,
         },
+        replaces: f.rectification_type === 'S' ? { baseCents: f.rectified_base_cents ?? 0, taxCents: f.rectified_tax_cents ?? 0 } : null,
         rectifies: (() => {
           const o = (rectified ?? []).find((x) => x.factura_id === f.rectifies_factura_id)
           return o ? { issuerNif: o.issuer_nif, serieNumber: o.serie_number, issuedOn: o.issued_on } : null

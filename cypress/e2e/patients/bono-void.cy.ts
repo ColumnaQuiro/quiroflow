@@ -46,7 +46,8 @@ function seedPaidBono(withFamilyBono: boolean): Cypress.Chainable<Seed> {
 function openDelete(email: string, password: string, patientId: string) {
   cy.login(email, password)
   cy.visit(`/patients/${patientId}?tab=money`)
-  cy.contains('[data-cy="bono-card"]', 'Bono 12 personal', { timeout: 20000 }).find('[data-cy="bono-delete"]').click()
+  cy.openBonoMenu('Bono 12 personal')
+  cy.get('[data-cy="bono-delete"]').click()
   cy.get('[data-cy="void-bono-dialog"]').should('be.visible')
 }
 

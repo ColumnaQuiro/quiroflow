@@ -9,8 +9,8 @@
 //
 // The payment can still be deleted: refusing outright would leave a
 // known-wrong payment with no way to correct it. What must not happen is the
-// document disappearing. It is then cancelled with a rectificativa of its
-// own, issued with no refund behind it because no money moved.
+// document disappearing. It is then annulled from its own row, which is
+// factura-anulacion.cy.ts.
 describe('A factura outlives the payment it documents', () => {
   it('keeps the factura, and marks it as no longer matching a payment', () => {
     cy.seedStaffAccount().then((account) => {
@@ -55,30 +55,8 @@ describe('A factura outlives the payment it documents', () => {
         // account ledger gets the full width. Bonos stayed on screen because
         // selling one is an everyday action; filing a fiscal document is not.
         cy.contains('button', 'Facturas & receipts').click()
-        cy.contains('payment removed').should('be.visible')
-
-        // Annul it. A rectificativa for the whole amount, naming it, with no
-        // payment behind it: no money moved, so there is no refund to record.
-        // The dialog offers the registro de anulación first
-        // (factura-anulacion.cy.ts); this is the other route.
-        cy.get('[data-cy="factura-annul"]').click()
-        cy.get('[data-cy="factura-annul-mode-rectificativa"]').check()
-        cy.get('[data-cy="factura-annul-reason"]').type('should have come from the bono')
-        cy.contains('button', 'Issue rectifying factura').click()
-        cy.contains('payment removed').should('not.exist')
-        cy.contains('annulled').should('be.visible')
-        cy.get('[data-cy="factura-annul"]').should('not.exist')
-
-        cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {
-          expect(rows, 'the original and its rectificativa').to.have.length(2)
-          const [original, rectificativa] = rows
-          expect(rectificativa.kind).to.eq('rectificativa')
-          expect(rectificativa.number).to.match(/^R-/)
-          expect(rectificativa.rectifies_factura_id).to.eq(original.id)
-          expect(rectificativa.amount_cents).to.eq(-4400)
-          expect(rectificativa.payment_id, 'no refund behind it').to.eq(null)
-          expect(rectificativa.description).to.contain(original.number).and.to.contain('should have come from the bono')
-        })
+        cy.contains('Its payment was removed; the factura still stands').should('be.visible')
+        cy.get('[data-cy="factura-annul"]').should('be.visible')
 
         // And nothing touched the money: no refund receipt, no payment.
         cy.contains('REF-').should('not.exist')

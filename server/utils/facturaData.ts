@@ -26,7 +26,7 @@ export async function loadFacturaDocumentData(
   const { data: factura } = await supabase
     .from('facturas')
     .select(
-      'number, kind, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, issued_at, account_id, patient_id, recipient_patient_id, recipient_name, recipient_nif, recipient_address, rectifies_factura_id, annulled_at, issuer_clinic_id, issuer_name, issuer_legal_name, issuer_address, issuer_tax_id, issuer_footer_text, issuer_logo_storage_path, patients(first_name, last_name, email, address, city, postal_code, country, national_id)',
+      'number, kind, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, issued_at, account_id, patient_id, recipient_patient_id, recipient_name, recipient_nif, recipient_address, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, annulled_at, issuer_clinic_id, issuer_name, issuer_legal_name, issuer_address, issuer_tax_id, issuer_footer_text, issuer_logo_storage_path, patients(first_name, last_name, email, address, city, postal_code, country, national_id)',
     )
     .eq('id', facturaId)
     .maybeSingle()
@@ -98,6 +98,13 @@ export async function loadFacturaDocumentData(
     accountCurrency(supabase, factura.account_id),
   ])
 
+  // A rectificativa that replaces a factura has to name it, with its date and
+  // the amount it corrects (RD 1619/2012 art. 15).
+  const { data: replaced } =
+    factura.rectification_type === 'S' && factura.rectifies_factura_id
+      ? await supabase.from('facturas').select('number, issued_at').eq('id', factura.rectifies_factura_id).maybeSingle()
+      : { data: null }
+
   const frozenName = factura.recipient_name
   const [frozenFirst, ...frozenRest] = (frozenName ?? '').split(' ')
 
@@ -118,9 +125,9 @@ export async function loadFacturaDocumentData(
       lastName: frozenName ? frozenRest.join(' ') || null : (patient?.last_name ?? null),
       email: patient?.email ?? null,
       address: factura.recipient_address ?? patient?.address ?? null,
-      city: factura.recipient_address ? null : (patient?.city ?? null),
-      postalCode: factura.recipient_address ? null : (patient?.postal_code ?? null),
-      country: factura.recipient_address ? null : (patient?.country ?? null),
+      city: factura.recipient_address !== null ? null : (patient?.city ?? null),
+      postalCode: factura.recipient_address !== null ? null : (patient?.postal_code ?? null),
+      country: factura.recipient_address !== null ? null : (patient?.country ?? null),
       nationalId: factura.recipient_nif ?? patient?.national_id ?? null,
     },
     clinic: issuer
@@ -135,6 +142,9 @@ export async function loadFacturaDocumentData(
     documentTitle: `${FACTURA_TITLES[factura.kind] ?? 'Factura'} ${factura.number}`,
     showTotalsBreakdown: false,
     annulledAt: factura.annulled_at ?? null,
+    replaces: replaced
+      ? { number: replaced.number, issuedAt: replaced.issued_at, totalCents: (factura.rectified_base_cents ?? 0) + (factura.rectified_tax_cents ?? 0) }
+      : null,
     tax: {
       baseCents: factura.tax_base_cents ?? factura.amount_cents,
       rateBp: factura.tax_rate_bp ?? 0,

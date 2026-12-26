@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { formatMoney } from '~/utils/money'
+import type { UiMenuItemDef } from '~/components/ui/Menu.vue'
+import { correctionErrorText, paidWithPhrase } from '~/utils/corrections'
+import { PatientsGiftBonoDialog } from '#components'
 import { bonoCardExpiryNote, bonoExpiryButtonLabel, bonoIsExpired, bonoLocalToday, bonoUsable } from '~/utils/bonoExpiry'
 import { bonoOwedCents } from '~/utils/bonoOwed'
 import { bonoDueCents, bonoInstallmentLine, installmentPlanOf, type BonoOwedPosition } from '~/utils/bonoInstallments'
 import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
 import { appliedCreditNote, owedByInvoice, owedReceiptsOf, receiptCoveredElsewhereCents } from '~/utils/owing'
-import { canAnnulFactura } from '~/utils/facturaOutstanding'
+import type { FacturaAnnulQuestion, FacturaPerson, FacturaRow } from '~/types/patientFacturas'
+import { facturaCurrent, facturaRoot } from '~/utils/facturaOutstanding'
 import { SCHEDULE_TONE, scheduleIntervalLabel, scheduleStatusLabel } from '~/utils/paymentSchedules'
 import { cardExpiryText, cardLabelText } from '~/utils/cardDetails'
-import { validSpanishTaxId } from '~/utils/spanishTaxId'
 import { isReceipt } from '~/utils/paymentReceipts'
-import { onAccountShareCents, paymentRefundableCents } from '~/utils/paymentRefund'
+import { onAccountShareCents, paymentRefundableCents, refundedAgainstPaymentCents } from '~/utils/paymentRefund'
 import { bonoAfterRefund, bonoRefundAmountValid, bonoRefundChargeCorrectionCents, bonoRefundPlan, type BonoRefundMode, type BonoRefundPlan, type BonoRefundUpdate } from '~/utils/bonoRefund'
 import { chargeBonoVisit } from '~/utils/bonoVisitInvoice'
 import type { LedgerPackageSession } from '~/utils/ledgerBonoVisits'
@@ -77,6 +80,12 @@ interface PackagePurchaseRow {
   // these; only using a session is something a beneficiary can do too.
   shared?: boolean
   ownerName?: string
+  /** The catalogue bono it was sold as. */
+  package_id?: string | null
+  /** «Regalar bono»: when, by whom and why. */
+  gifted_at?: string | null
+  gifted_by_name?: string | null
+  gift_reason?: string | null
 }
 interface PatientMembershipRow {
   id: string
@@ -158,34 +167,20 @@ const { preference: lang } = useLang()
 const { balanceCents, outstandingCents, creditLedgerCents, spendableCreditCents, lifetimeCents, refresh: refreshCreditSummary, refreshWithDetail } =
   usePatientFinancialSummary(() => props.patientId, { manual: true })
 const { issueRectificativa } = useFacturas()
-const { ensureLoaded: ensurePaymentMethodsLoaded } = usePaymentMethods()
+const { ensureLoaded: ensurePaymentMethodsLoaded, labelFor: methodName } = usePaymentMethods()
 
 // The documents the patient has actually been given, as opposed to the charges
 // that drive their balance. Kept as its own list rather than mixed into the
 // ledger: one is a fiscal record and the other is arithmetic, and the whole
 // point of separating them was that conflating the two is what caused the
 // confusion in the first place.
-interface FacturaRow {
-  id: string
-  number: string
-  kind: string
-  description: string
-  amount_cents: number
-  issued_at: string
-  recipient_nif: string | null
-  /** A minor's tutor, when the factura is in their name (20261021173018). */
-  recipient_patient_id: string | null
-  // Null once the payment this documented has been deleted. The factura still
-  // stands -- a number issued in a correlative series cannot just disappear --
-  // but it no longer matches any money, which someone has to resolve.
-  payment_id: string | null
-  rectifies_factura_id: string | null
-  /** Annulled with a registro de anulación (annul_factura): documents nothing. */
-  annulled_at: string | null
-}
 const facturas = ref<FacturaRow[]>([])
-const sendingFacturaId = ref('')
-const facturaSendResult = ref<Record<string, string>>({})
+
+/** Who the facturas in a tutor's name are for, by patient id. */
+const addresseeById = ref(new Map<string, FacturaPerson>())
+// Who a logged session belongs to when it has to invent the visit.
+const patientDefaultPractitionerId = ref<string | null>(null)
+const facturaPatient = ref<FacturaPerson | null>(null)
 
 // One request (patient_facturas) for what was three, the third waiting on
 // the second: the patient's NIF and usual practitioner, their facturas, and
@@ -193,62 +188,44 @@ const facturaSendResult = ref<Record<string, string>>({})
 async function loadFacturas() {
   const { data } = await supabase.rpc('patient_facturas' as never, { p_patient_id: props.patientId } as never)
   const found = (data ?? {}) as unknown as {
-    patient: { national_id: string | null; default_practitioner_id: string | null } | null
+    patient: (FacturaPerson & { default_practitioner_id: string | null }) | null
     facturas: FacturaRow[] | null
-    addressees: { id: string; first_name: string; last_name: string | null; national_id: string | null }[] | null
+    addressees: (FacturaPerson & { id: string })[] | null
   }
-  patientNationalId.value = found.patient?.national_id ?? null
+  facturaPatient.value = found.patient
   patientDefaultPractitionerId.value = found.patient?.default_practitioner_id ?? null
   // A clinic in the US issues none (utils/facturaRegion.ts); one issued in a
   // test before it was set to the US stays in the series, out of sight.
   facturas.value = store.region === 'us' ? [] : (found.facturas ?? [])
   // Whoever the facturas in a tutor's name are addressed to: their name for
   // the list, their NIF for the warning below.
-  addresseeById.value = new Map((found.addressees ?? []).map((p) => [p.id, { name: fullNameOf(p), nif: p.national_id }]))
+  addresseeById.value = new Map((found.addressees ?? []).map((p) => [p.id, p]))
 }
 
-// What a factura still documents, and whether it can be annulled: utils/facturaOutstanding.
-
-// The factura being annulled, in PatientsAnnulFacturaDialog: one whose payment
-// was recorded in error, annulled with a registro de anulación or a
-// rectificativa of its own.
-const annullingFactura = ref<FacturaRow | null>(null)
-async function onFacturaAnnulled() {
-  annullingFactura.value = null
-  await loadFacturas()
+// What «Anular factura» (PatientsFacturasPanel) may ask about the payment
+// behind a factura: the ledger is here, so is the refund it may record.
+function takenByProcessor(p: LedgerPaymentRow | OtherBonoPaymentRow): boolean {
+  if ('processor' in p && p.processor) return true
+  return ('stripe_payment_intent_id' in p && !!p.stripe_payment_intent_id) || gocardlessPaymentIds.value.includes(p.id)
 }
-
-// A factura by WhatsApp, beside "Send" (which emails it): disabled, saying
-// why, until the clinic has chosen its template and the patient has a number.
-const whatsapp = useInvoiceWhatsApp(() => props.patientId)
-
-async function sendFactura(id: string) {
-  sendingFacturaId.value = id
-  try {
-    await useStaffFetch(`/api/facturas/${id}/send`, { method: 'POST' })
-    facturaSendResult.value = { ...facturaSendResult.value, [id]: t('Sent', 'Enviada') }
-  } catch (e: any) {
-    facturaSendResult.value = { ...facturaSendResult.value, [id]: e?.data?.statusMessage ?? t('Failed', 'Error') }
-  }
-  sendingFacturaId.value = ''
+function refundedOf(paymentId: string): number {
+  return refundedAgainstPaymentCents(paymentId, invoices.value, ledgerPayments.value)
 }
+/** The payment behind a factura and what may be answered about it; null when nothing can be. */
+function facturaAnnulQuestion(f: FacturaRow): FacturaAnnulQuestion | null {
+  const pay = ledgerPayments.value.find((p) => p.id === facturaRoot(f, facturas.value).payment_id)
+  if (!pay) return null
+  const refundableCents = pay.package_purchase_id
+    ? pay.amount_cents - refundedOf(pay.id)
+    : paymentRefundableCents(pay, invoices.value, ledgerPayments.value, new Set(ledgerCredits.value.map((c) => c.payment_id).filter((id): id is string => !!id)))
+  const notMadePossible = !takenByProcessor(pay) && refundedOf(pay.id) === 0
+  if (!notMadePossible && refundableCents <= 0) return null
+  return { pay, refundableCents, notMadePossible }
+}
+const refundFactura = (q: FacturaAnnulQuestion, method: string, reason: string) => createRefund(q.pay.invoice_id, q.pay.id, q.refundableCents, reason, method)
+const onFacturasChanged = () => Promise.all([loadAll(), loadFacturas()])
 
-// A full invoice needs a NIF. It is deliberately not collected at the counter
-// -- nothing should stop a payment being taken -- so this is where reception
-// is told it is still missing, and the document picks it up the moment it is
-// added to the patient record.
-const patientNationalId = ref<string | null>(null)
-// Who a logged session belongs to when it has to invent the visit.
-const patientDefaultPractitionerId = ref<string | null>(null)
-// A valid one: an ID on file that the AEAT would not take as a NIF -- a wrong
-// check letter, a passport -- is sent as no recipient at all (registroAlta),
-// so for this purpose it is still missing.
-const addresseeById = ref(new Map<string, { name: string; nif: string | null }>())
-// The NIF a factura is sent with: the tutor's when it is in their name.
-const facturaNif = (f: FacturaRow) => f.recipient_nif ?? (f.recipient_patient_id ? (addresseeById.value.get(f.recipient_patient_id)?.nif ?? null) : patientNationalId.value)
-const facturasMissingNif = computed(() => facturas.value.filter((f) => f.kind === 'full' && !f.annulled_at && !validSpanishTaxId(facturaNif(f))))
-const missingNifIsTutors = computed(() => facturasMissingNif.value.length > 0 && facturasMissingNif.value.every((f) => !!f.recipient_patient_id))
-const { ensureLoaded: ensureBillingTemplatesLoaded } = useBillingTemplates()
+const { ensureLoaded: ensureBillingTemplatesLoaded, packageTemplates } = useBillingTemplates()
 // Which quick-action panel (if any) is expanded below the summary strip.
 const activePanel = ref<'credit' | 'payment' | 'gift' | 'product' | null>(null)
 
@@ -267,7 +244,15 @@ async function loadHasProducts() {
 const sellForm = ref<{ open: () => void } | null>(null)
 function openSellBono() {
   activePanel.value = null
-  sellForm.value?.open()
+  sellOpen.value = true
+  nextTick(() => sellForm.value?.open())
+}
+// The sale form opens from «Vender bono», in the Bonos card's header or
+// beside Cobrar, and goes once the bono is sold.
+const sellOpen = ref(false)
+async function onBonoSold() {
+  sellOpen.value = false
+  await onMoneyAdded()
 }
 // A gift voucher redeemed here (PatientsRedeemGiftVoucher) is a payment, a
 // credit row or a bono, and a factura: everything this tab shows moves.
@@ -301,7 +286,7 @@ function openTakePayment(target?: { invoiceId: string; amountCents: number }) {
 const actionPanel = ref<HTMLElement | null>(null)
 async function onPaymentTaken(keepOpen: boolean) {
   if (!keepOpen) activePanel.value = null
-  await loadAll()
+  await Promise.all([loadAll(), loadFacturas()]) // its factura too, for «Corregir importe»
 }
 
 // What is really owed on each unpaid receipt (utils/owing owedByInvoice), and
@@ -755,17 +740,32 @@ async function changePaymentMethod(paymentId: string, method: string) {
 // the same transaction, so the payment and the fiscal record cannot end up
 // saying different things. The amount of a payment with a factura can no
 // longer be changed any other way (payments_amount_change).
-async function correctPaymentAmount(paymentId: string, amountCents: number, reason: string) {
+const correctingAmount = ref<{ paymentId: string; currentCents: number; hasFactura: boolean; bono: { name: string; priceCents: number; owedCents: number; priceEditable: boolean } | null } | null>(null)
+const correctingAmountBusy = ref(false)
+function openCorrectAmount(paymentId: string) {
   const payment = ledgerPayments.value.find((p) => p.id === paymentId)
-  const { data, error } = await supabase.rpc(
-    'correct_payment_amount' as never,
-    { p_payment_id: paymentId, p_amount_cents: amountCents, p_reason: reason } as never,
-  )
+  if (!payment) return
+  const bono = payment.package_purchase_id ? purchases.value.find((p) => p.id === payment.package_purchase_id) : null
+  correctingAmount.value = {
+    paymentId,
+    currentCents: payment.amount_cents,
+    hasFactura: facturas.value.some((f) => f.payment_id === paymentId && f.kind !== 'rectificativa' && !f.annulled_at),
+    bono: bono ? { name: bono.package_name, priceCents: bono.price_cents, owedCents: packageOwedCents(bono), priceEditable: canManagePackages.value && !bono.shared } : null,
+  }
+}
+async function correctPaymentAmount({ amountCents, bono }: { amountCents: number; bono: 'price' | 'owed' | null }) {
+  const paymentId = correctingAmount.value?.paymentId
+  if (!paymentId || correctingAmountBusy.value) return
+  const payment = ledgerPayments.value.find((p) => p.id === paymentId)
+  correctingAmountBusy.value = true
+  const { data, error } = await supabase.rpc('correct_payment_amount', { p_payment_id: paymentId, p_amount_cents: amountCents, p_bono: bono ?? undefined })
+  correctingAmountBusy.value = false
+  correctingAmount.value = null
   if (error) {
-    showToast(t('The amount was not corrected', 'No se ha corregido el importe') + `: ${error.message}`, 'error', 10000)
+    showToast(t('The amount was not corrected', 'No se ha corregido el importe') + `: ${correctionErrorText(error, t)}`, 'error', 10000)
     return
   }
-  const rectificativa = data as unknown as string | null
+  const rectificativa = data as string | null
   await Promise.all([loadAll(), loadFacturas()])
 
   // A payment corrected down can leave its receipt short -- the visit was
@@ -1034,11 +1034,11 @@ async function createRefund(
   method: string,
   restock: { productId: string; units: number }[] = [],
   bono: { purchaseId: string; mode: BonoRefundMode; sessionsRemoved: number } | null = null,
-) {
-  if (amountCents <= 0) return
+): Promise<boolean> {
+  if (amountCents <= 0) return false
   const invoice = invoiceId ? (invoices.value.find((i) => i.id === invoiceId) ?? null) : null
-  if (invoiceId && !invoice) return
-  if (!invoice && !paymentId) return
+  if (invoiceId && !invoice) return false
+  if (!invoice && !paymentId) return false
 
   // A bono refund (utils/bonoRefund) is capped by the bono, not by the plain
   // payment rule -- which refuses every bono payment, and must go on refusing
@@ -1051,7 +1051,7 @@ async function createRefund(
     if (!checked || !after || !bonoRefundAmountValid(checked.plan, bono.mode, amountCents, after.removedValueCents)) {
       showToast(t('The bono changed since this was opened, so nothing was refunded. Open it again.', 'El bono ha cambiado desde que abriste esto, así que no se ha reembolsado nada. Vuelve a abrirlo.'), 'error', 10000)
       await loadAll()
-      return
+      return false
     }
     const b = checked.bono
     bonoChange = {
@@ -1064,7 +1064,7 @@ async function createRefund(
     chargeCorrectionCents = bonoChange.chargeCorrectionCents
   } else {
     const room = paymentId ? await refundablePaymentCentsFor(paymentId) : { cents: await refundableCentsFor(invoiceId!), loose: false }
-    if (amountCents > room.cents) return
+    if (amountCents > room.cents) return false
 
     // A payment with no receipt may be handing back money that was still on the
     // account rather than correcting a charge; that share comes off the refund
@@ -1087,7 +1087,7 @@ async function createRefund(
   const { data: invoiceNumber, error: numberError } = await supabase.rpc('next_invoice_number', { p_account_id: store.accountId!, p_prefix: 'REF-' })
   if (!invoiceNumber) {
     notRecorded(numberError)
-    return
+    return false
   }
 
   const { data: refund, error: refundError } = await supabase
@@ -1109,7 +1109,7 @@ async function createRefund(
     .single()
   if (!refund) {
     notRecorded(refundError)
-    return
+    return false
   }
 
   const { error: lineError } = await supabase.from('invoice_line_items').insert({
@@ -1126,7 +1126,7 @@ async function createRefund(
     await supabase.from('invoices').delete().eq('id', refund.id)
     notRecorded(lineError)
     await loadAll()
-    return
+    return false
   }
 
   // Without this, the refund never showed up as money leaving in
@@ -1154,7 +1154,7 @@ async function createRefund(
     await supabase.from('invoices').delete().eq('id', refund.id)
     notRecorded(refundPaymentError)
     await loadAll()
-    return
+    return false
   }
 
   // The bono changes with the money, or neither does. Guarded on the counter
@@ -1175,7 +1175,7 @@ async function createRefund(
       await supabase.from('invoices').delete().eq('id', refund.id)
       notRecorded(bonoError ?? { message: t('the bono changed meanwhile', 'el bono ha cambiado mientras tanto') })
       await loadAll()
-      return
+      return false
     }
   }
 
@@ -1200,7 +1200,7 @@ async function createRefund(
         if (bonoChange) await supabase.from('package_purchases').update(bonoChange.revert).eq('id', bonoChange.purchaseId)
         showToast(err?.data?.statusMessage ?? t('GoCardless did not refund it, so nothing was recorded. Try again.', 'GoCardless no lo ha reembolsado, así que no se ha registrado nada. Inténtalo de nuevo.'), 'error', 10000)
         await loadAll()
-        return
+        return false
       }
     }
   }
@@ -1254,6 +1254,7 @@ async function createRefund(
   }
 
   await Promise.all([loadAll(), loadFacturas()])
+  return true
 }
 
 const hasCard = computed(() => !!stripeCustomer.value?.default_payment_method_id)
@@ -1838,6 +1839,96 @@ async function onBonoVoided() {
   await Promise.all([loadAll(), loadFacturas()])
 }
 
+// --- Regalar bono and Cambiar por otro bono -------------------------------
+/** What is known of the money on a bono: received and not given back, and credit spent on it. */
+function bonoMoney(p: PackagePurchaseRow) {
+  const paid = linkedPaymentsFor(p).filter((x) => x.amount_cents > 0)
+  const real = paid.filter((x) => isReceipt(x.method)).map((x) => ({ x, left: x.amount_cents - refundedOf(x.id) }))
+  return {
+    real,
+    standing: real.filter((r) => r.left > 0),
+    cents: real.reduce((sum, r) => sum + Math.max(0, r.left), 0),
+    creditCents: paid.filter((x) => x.method === 'credit').reduce((sum, x) => sum + x.amount_cents, 0),
+  }
+}
+const giftingBono = ref<InstanceType<typeof PatientsGiftBonoDialog>['$props'] | null>(null)
+function openGiftBono(p: PackagePurchaseRow) {
+  const { real, standing, cents, creditCents } = bonoMoney(p)
+  const numbers = standing.flatMap(({ x }) => {
+    const f = facturas.value.find((y) => y.payment_id === x.id && y.kind !== 'rectificativa' && !y.annulled_at)
+    return f ? [facturaCurrent(f, facturas.value).number] : []
+  })
+  const one = standing.length === 1 ? standing[0]!.x : null
+  giftingBono.value = {
+    bono: p,
+    creditCents,
+    payment: standing.length
+      ? {
+          cents,
+          count: standing.length,
+          method: standing[0]!.x.method,
+          facturaNumbers: numbers,
+          notMadePossible: real.every((r) => r.left === r.x.amount_cents && !takenByProcessor(r.x)),
+          text: one
+            ? t(
+                `It has a payment of ${formatMoney(cents)} ${paidWithPhrase(one.method, methodName(one.method), t)} from ${formatShortDate(one.paid_at)}. What happened to it?`,
+                `Tiene un pago de ${formatMoney(cents)} ${paidWithPhrase(one.method, methodName(one.method), t)} del ${formatShortDate(one.paid_at)}. ¿Qué ha pasado con él?`,
+              )
+            : t(`It has ${standing.length} payments, ${formatMoney(cents)} in all. What happened to them?`, `Tiene ${standing.length} pagos, ${formatMoney(cents)} en total. ¿Qué ha pasado con ellos?`),
+        }
+      : null,
+  }
+}
+async function onBonoGifted() {
+  giftingBono.value = null
+  showToast(t('Bono gifted.', 'Bono regalado.'))
+  await Promise.all([loadAll(), loadFacturas()])
+}
+const swappingBono = ref<PackagePurchaseRow | null>(null)
+async function onBonoSwapped() {
+  swappingBono.value = null
+  showToast(t('Bono swapped.', 'Bono cambiado.'))
+  await Promise.all([loadAll(), loadFacturas()])
+}
+
+/** Under the bono's name once it is paid: when and how, or who gifted it. */
+function bonoPaidLine(p: PackagePurchaseRow): string {
+  if (p.gifted_at) {
+    const on = formatShortDateYear(p.gifted_at)
+    return p.gifted_by_name ? t(`Gifted on ${on} by ${p.gifted_by_name}`, `Regalado el ${on} por ${p.gifted_by_name}`) : t(`Gifted on ${on}`, `Regalado el ${on}`)
+  }
+  const paid = [...bonoMoney(p).real].sort((a, b) => b.x.paid_at.localeCompare(a.x.paid_at))
+  const last = paid[0]?.x
+  if (!last) return t('Paid', 'Pagado')
+  const on = formatShortDateYear(last.paid_at)
+  const how = paid.every((r) => r.x.method === last.method) ? paidWithPhrase(last.method, methodName(last.method), t) : ''
+  return how ? t(`Paid on ${on}, ${how}`, `Pagado el ${on}, ${how}`) : t(`Paid on ${on}`, `Pagado el ${on}`)
+}
+
+// Everything done to a bono, behind its ⋯. Managing the PURCHASE -- its
+// payments, who it is shared with, its price -- is the owner's card only: a
+// relative it is shared with can draw a session from it and nothing else.
+function bonoMenu(p: PackagePurchaseRow): UiMenuItemDef[] {
+  const linked = linkedPaymentsFor(p).length
+  const shares = shareCounts.value[p.id]
+  const own = !p.shared
+  const manage = own && canManagePackages.value
+  const first: UiMenuItemDef[] = [
+    ...(canManagePackages.value ? [{ label: loggingSessionFor.value === p.id ? t('Logging…', 'Registrando…') : t('Log session', 'Registrar sesión'), action: () => openLogSession(p), disabled: !bonoUsable(p, bonoToday) || loggingSessionFor.value !== null, cy: 'log-session-open' }] : []),
+    ...(own && canTakePayments.value ? [{ label: t('Link payment', 'Vincular pago') + (linked ? ` (${linked})` : ''), action: () => toggleLinkPayment(p.id), cy: 'bono-link-payment' }] : []),
+    ...(manage ? [{ label: t('Share', 'Compartir') + (shares ? ` (${shares})` : ''), action: () => toggleShares(p.id), cy: 'bono-share' }] : []),
+    ...(manage ? [{ label: bonoExpired(p) ? bonoExpiryButtonLabel(p, bonoToday, t) : t('Expiry', 'Caducidad'), action: () => { expiringBono.value = p }, cy: 'bono-expiry-open' }] : []),
+  ]
+  const money: UiMenuItemDef[] = [
+    ...(manage && !p.gifted_at && !p.is_closed ? [{ label: t('Gift bono', 'Regalar bono'), action: () => openGiftBono(p), cy: 'bono-gift' }] : []),
+    ...(manage && !p.gifted_at && !p.is_closed ? [{ label: t('Swap for another bono', 'Cambiar por otro bono'), action: () => { swappingBono.value = p }, cy: 'bono-swap' }] : []),
+    ...(own && !p.gifted_at && bonoRefundPlanFor(p) ? [{ label: t('Refund', 'Reembolsar'), action: () => openBonoRefund(p), cy: 'bono-refund-open' }] : []),
+  ]
+  const last: UiMenuItemDef[] = manage ? [{ label: t('Delete bono', 'Eliminar bono'), action: () => deletePackagePurchase(p), danger: true, cy: 'bono-delete' }] : []
+  // A line above the first of each group.
+  return [first, money, last].filter((g) => g.length).flatMap((g, i) => g.map((item, j) => (i > 0 && j === 0 ? { ...item, divider: true } : item)))
+}
+
 // --- Bonos that expire (20261214161824, PatientsBonoExpiryDialog) ---------
 // The card says where a bono stands against its date: grey while it is far,
 // amber in its last 30 days, and "Caducado" once it has come -- then it offers
@@ -2188,7 +2279,10 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
     <div class="space-y-4">
       <!-- Packages / bonos -- always on screen, above the sub-nav. -->
       <div class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Bonos', 'Bonos') }}</p>
+        <div class="flex items-center justify-between gap-3">
+          <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Bonos', 'Bonos') }}</p>
+          <UiBtn v-if="canManagePackages && !packagesLoading" size="sm" data-cy="bonos-sell" @click="openSellBono">{{ t('Sell bono', 'Vender bono') }}</UiBtn>
+        </div>
         <div v-if="packagesLoading" class="mt-3 space-y-3">
           <div v-for="i in 2" :key="i" class="rounded-ctl border border-line-divider p-3.5">
             <div class="flex items-center justify-between gap-2">
@@ -2204,127 +2298,48 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
           </div>
         </div>
         <template v-else>
-        <!-- The sale first, then what they already have. It sat under the
-        list, so a patient with a few bonos behind them pushed it off the
-        screen, and a receptionist looking for "sell a bono" found Cobrar and
-        Vender producto instead (19 Nov). "Vender bono" beside Cobrar brings
-        the eye here too. -->
-        <PatientsSellBonoForm v-if="canManagePackages" ref="sellForm" :patient-id="patientId" :spendable-credit-cents="spendableCreditCents" :credit-ledger-cents="creditLedgerCents" @sold="onMoneyAdded" />
-        <div class="mt-3 space-y-3">
+        <!-- The sale first, then what they already have: under the list, a
+        patient with a few bonos behind them pushed it off the screen. -->
+        <PatientsSellBonoForm v-if="canManagePackages && sellOpen" ref="sellForm" :patient-id="patientId" :spendable-credit-cents="spendableCreditCents" :credit-ledger-cents="creditLedgerCents" @sold="onBonoSold" />
+        <div class="mt-3">
           <!-- data-cy so the specs can scope to one bono's card by name;
                everything in here is styling classes otherwise. -->
-          <div v-for="p in purchases" :key="p.id" data-cy="bono-card" class="rounded-ctl border border-line-divider p-3.5">
-            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-              <div class="flex min-w-0 items-center gap-2">
-                <p class="truncate text-[13.5px] font-normal text-ink-800">{{ p.package_name }}</p>
-                <UiPill v-if="bonoExpired(p)" tone="neutral" data-cy="bono-expired">{{ t('Expired', 'Caducado') }}</UiPill>
-                <UiPill v-else-if="p.is_closed" tone="neutral">{{ t('Closed', 'Cerrado') }}</UiPill>
-                <UiPill v-else-if="p.shared" tone="info">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</UiPill>
-                <UiPill v-else-if="packageDueCents(p) > 0" tone="danger" data-cy="bono-owed">{{ formatMoney(packageDueCents(p)) }} {{ t('owed', 'pendiente') }}</UiPill>
-                <!-- Sold in plazos, the ones paid so far, the next not due yet. -->
-                <UiPill v-else-if="packageOwedCents(p) > 0" tone="info" data-cy="bono-up-to-date">{{ t('Up to date', 'Al corriente') }}</UiPill>
-                <UiPill v-else tone="success">{{ t('Paid', 'Pagado') }}</UiPill>
+          <div v-for="p in purchases" :key="p.id" data-cy="bono-card" class="border-t border-line-divider py-3.5 first:border-t-0 first:pt-1 last:pb-0">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-[14px] leading-normal text-ink-900">{{ p.package_name }}</p>
+                <!-- One line on where it stands, in words: gone, closed, whose
+                it is, what is owed, or when and how it was paid. -->
+                <p class="text-[12.5px] leading-normal text-ink-muted" data-cy="bono-status" :title="p.gift_reason || undefined">
+                  <span v-if="bonoExpired(p)" data-cy="bono-expired"><span data-cy="bono-expired-line">{{ t(`Expired on ${bonoDate(p.expires_at!)}`, `Caducado el ${bonoDate(p.expires_at!)}`) }}<template v-if="p.sessions_used < p.sessions_total"> &middot; {{ t(`${p.sessions_total - p.sessions_used} unused`, `${p.sessions_total - p.sessions_used} sin usar`) }}</template></span></span>
+                  <template v-else-if="p.is_closed">{{ t('Closed', 'Cerrado') }}</template>
+                  <template v-else-if="p.shared">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</template>
+                  <template v-else-if="packageOwedCents(p) > 0">
+                    <template v-if="packageDueCents(p) > 0"><span class="text-danger-text" data-cy="bono-owed">{{ formatMoney(packageDueCents(p)) }} {{ t('owed', 'pendiente') }}</span> &middot; </template>
+                    <!-- Sold in plazos, the ones paid so far, the next not due yet. -->
+                    <template v-else><span data-cy="bono-up-to-date">{{ t('Up to date', 'Al corriente') }}</span> &middot; </template>
+                    {{ formatMoney(p.price_cents - packageOwedCents(p)) }} {{ t('paid of', 'pagado de') }} {{ formatMoney(p.price_cents) }}
+                  </template>
+                  <span v-else data-cy="bono-paid">{{ bonoPaidLine(p) }}</span>
+                  <template v-if="!p.shared && packageInstallmentLine(p)"> &middot; <span data-cy="bono-installments">{{ packageInstallmentLine(p) }}</span></template>
+                  <template v-if="bonoExpiryNote(p)"> &middot; <span data-cy="bono-expiry-note" :class="bonoExpiryNote(p)!.soon ? 'text-warning-text' : ''">{{ bonoExpiryNote(p)!.text }}</span></template>
+                </p>
               </div>
-              <!-- Sessions left, and what they are worth. The line under the
-              bar says what the bono COST, which is a different number -- both
-              used to read "11/12 left" followed by an unlabelled euro figure,
-              so the two were indistinguishable without reading this file. -->
-              <p v-if="bonoExpired(p)" class="shrink-0 text-[12px] text-ink-muted2" data-cy="bono-expired-line">
-                {{ t(`Expired on ${bonoDate(p.expires_at!)}`, `Caducado el ${bonoDate(p.expires_at!)}`) }}
-                <template v-if="p.sessions_used < p.sessions_total">
-                  <span class="px-1 text-ink-faint3">&middot;</span>
-                  {{ t(`${p.sessions_total - p.sessions_used} unused`, `${p.sessions_total - p.sessions_used} sin usar`) }}
-                </template>
-              </p>
-              <p v-else class="shrink-0 text-[12px] text-ink-muted2">
-                <span class="font-normal text-ink-700">{{ p.sessions_total - p.sessions_used }}</span>
-                {{ t('of', 'de') }} {{ p.sessions_total }} {{ t('sessions left', 'sesiones restantes') }}
-                <!-- No "worth" figure on a closed bono: the sessions left on
-                it are a fact about its counter, the euros are a claim about
-                what the patient can spend, and PracticeHub says they cannot
-                spend these. Printing both is how the two figures above came
-                to disagree. -->
-                <template v-if="!p.shared && !p.is_closed">
-                  <span class="px-1 text-ink-faint3">&middot;</span>
-                  {{ t('worth', 'valor') }}
-                  <span class="font-normal text-ink-700">{{ formatMoney(packageRemainingValueCents(p)) }}</span>
-                </template>
-              </p>
+              <div class="flex shrink-0 items-center gap-2">
+                <div class="text-right">
+                  <p v-if="!p.shared" class="text-[14px] leading-normal tabular-nums text-ink-900" data-cy="bono-price">{{ formatMoney(p.price_cents) }}</p>
+                  <p v-if="!bonoExpired(p)" class="text-[12.5px] leading-normal text-ink-muted">{{ p.sessions_total - p.sessions_used }} {{ t('of', 'de') }} {{ p.sessions_total }} {{ t('sessions left', 'sesiones restantes') }}</p>
+                </div>
+                <UiMenu v-if="bonoMenu(p).length" :name="p.package_name" :items="bonoMenu(p)" cy="bono-menu" />
+              </div>
             </div>
 
-            <div class="mt-2.5 h-[6px] w-full overflow-hidden rounded-full bg-line-faint">
-              <div class="h-full rounded-full" :class="bonoExpired(p) ? 'bg-ink-faint3' : 'bg-brand'" :style="{ width: `${Math.min(100, Math.round((p.sessions_used / p.sessions_total) * 100))}%` }" />
+            <div class="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-line-divider">
+              <div class="h-full rounded-full" :class="bonoExpired(p) ? 'bg-ink-faint3' : 'bg-ink-900'" :style="{ width: `${Math.min(100, Math.round((p.sessions_used / p.sessions_total) * 100))}%` }" />
             </div>
 
-            <!-- What the bono cost and how much of it has been paid. The
-            session count is not repeated here: it is already stated above the
-            bar, and printing it twice with a different amount beside it each
-            time is what made this card unreadable. -->
-            <p v-if="!p.shared" class="mt-2 text-[11.5px] text-ink-muted2">
-              <template v-if="packageOwedCents(p) > 0">
-                {{ formatMoney(p.price_cents - packageOwedCents(p)) }} {{ t('paid of', 'pagado de') }} {{ formatMoney(p.price_cents) }}
-              </template>
-              <template v-else>{{ formatMoney(p.price_cents) }} {{ t('paid in full', 'pagado en su totalidad') }}</template>
-              <template v-if="packageInstallmentLine(p)">
-                <span class="px-1 text-ink-faint3">&middot;</span>
-                <span data-cy="bono-installments">{{ packageInstallmentLine(p) }}</span>
-              </template>
-              <template v-if="bonoExpiryNote(p)">
-                <span class="px-1 text-ink-faint3">&middot;</span>
-                <span data-cy="bono-expiry-note" :class="bonoExpiryNote(p)!.soon ? 'font-normal text-warning-text' : ''">{{ bonoExpiryNote(p)!.text }}</span>
-              </template>
-            </p>
-            <p v-else class="mt-2 text-[11.5px] text-ink-muted2">
-              {{ p.sessions_used }} {{ t('of', 'de') }} {{ p.sessions_total }} {{ t('used', 'usadas') }}
-              <template v-if="bonoExpiryNote(p)">
-                <span class="px-1 text-ink-faint3">&middot;</span>
-                <span data-cy="bono-expiry-note" :class="bonoExpiryNote(p)!.soon ? 'font-normal text-warning-text' : ''">{{ bonoExpiryNote(p)!.text }}</span>
-              </template>
-            </p>
-
-            <!-- One button row with a real hierarchy: the everyday action
-            filled, the money action outlined, the rest quiet, destructive
-            pushed to the far end. The old row was five bare text links in
-            four different colors, which read as decoration rather than
-            controls. -->
-            <div class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line-divider pt-3">
-              <!-- One button, and the dialog behind it asks which visit. It
-              used to be two -- "Log session" for today and "Another date" for
-              catching up -- and the second could not see the calendar, so it
-              invented a visit beside the real one. -->
-              <UiBtn
-                v-if="canManagePackages"
-                size="sm"
-                variant="primary"
-                data-cy="log-session-open"
-                :disabled="!bonoUsable(p, bonoToday) || loggingSessionFor !== null"
-                @click="openLogSession(p)"
-              >
-                {{ loggingSessionFor === p.id ? t('Logging…', 'Registrando…') : t('Log session', 'Registrar sesión') }}…
-              </UiBtn>
-              <!-- Everything below manages the PURCHASE itself (its invoice,
-              who it's shared with, deleting it) -- only the owner's own card
-              shows these. A beneficiary viewing a bono shared to them can
-              draw a session from it, same as the owner, but shouldn't see
-              actions that imply they bought or control it. -->
-              <!-- Gated like the rest of the tab: anyone in the clinic can
-              read a bono now (staff_see_bono_progress), so a card is no longer
-              proof that whoever sees it may take money for it. -->
-              <template v-if="!p.shared">
-                <UiBtn v-if="canTakePayments && packageOwedCents(p) > 0" size="sm" variant="secondary" @click="collectOnPackage(p)">
-                  {{ t('Take payment', 'Cobrar') }}…
-                </UiBtn>
-                <UiBtn v-if="canTakePayments" size="sm" variant="secondary" @click="toggleLinkPayment(p.id)">
-                  {{ t('Link payment', 'Vincular pago') }}{{ linkedPaymentsFor(p).length ? ` (${linkedPaymentsFor(p).length})` : '' }}…
-                </UiBtn>
-                <UiBtn v-if="canManagePackages" size="sm" variant="secondary" data-cy="bono-expiry-open" @click="expiringBono = p">{{ bonoExpiryButtonLabel(p, bonoToday, t) }}…</UiBtn>
-                <UiBtn v-if="bonoRefundPlanFor(p)" size="sm" variant="secondary" data-cy="bono-refund-open" @click="openBonoRefund(p)">{{ t('Refund', 'Reembolsar') }}…</UiBtn>
-                <UiBtn v-if="canManagePackages" size="sm" variant="secondary" @click="toggleShares(p.id)">
-                  {{ t('Share', 'Compartir') }}{{ shareCounts[p.id] ? ` (${shareCounts[p.id]})` : '' }}…
-                </UiBtn>
-                <UiIconBtn v-if="canManagePackages" icon="trash" tone="danger" class="ml-auto" data-cy="bono-delete" :label="t('Delete', 'Eliminar')" @click="deletePackagePurchase(p)" />
-              </template>
-            </div>
+            <!-- Money still to come in is the one thing not left in the menu. -->
+            <UiBtn v-if="!p.shared && canTakePayments && packageOwedCents(p) > 0" size="sm" class="mt-3" data-cy="bono-collect" @click="collectOnPackage(p)">{{ t('Take payment', 'Cobrar') }}</UiBtn>
 
             <!-- A visit that happened and that nothing paid for is the thing
             that goes unnoticed: one patient's 15 Sep visit sat with no
@@ -2371,7 +2386,7 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
             this purchase -- meaningless from a beneficiary's view of a bono
             they didn't buy, so the whole block (including the "add a card"
             prompt) is owner-only, same as the button row above. -->
-            <template v-if="!p.shared">
+            <template v-if="!p.shared && (packageOwedCents(p) > 0 || scheduleForPackage(p.id))">
             <div v-if="scheduleForPackage(p.id)" class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-ctl border border-line-divider bg-surface-subtle px-3 py-2">
               <span class="flex items-center gap-1.5 text-[11.5px] text-ink-600">
                 {{ t('Autopay', 'Pago automático') }} <UiPill :tone="SCHEDULE_TONE[scheduleForPackage(p.id)!.status] ?? 'neutral'">{{ scheduleStatusLabel(scheduleForPackage(p.id)!.status, t) }}</UiPill>
@@ -2611,7 +2626,7 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
       @write-off-invoice="writeOffInvoice"
       @delete-payment="(p: { paymentId: string; invoiceId: string | null; amountCents: number }) => deletePayment(p.paymentId, p.invoiceId, p.amountCents)"
       @change-payment-method="(p: { paymentId: string; method: string }) => changePaymentMethod(p.paymentId, p.method)"
-      @correct-payment-amount="(p: { paymentId: string; amountCents: number; reason: string }) => correctPaymentAmount(p.paymentId, p.amountCents, p.reason)"
+      @correct-payment-amount="openCorrectAmount"
       @change-payment-date="(p: { paymentId: string; paidOn: string }) => changePaymentDate(p.paymentId, p.paidOn)"
       @refund-invoice="(payload: { invoiceId: string | null; paymentId: string | null; amountCents: number; reason: string; method: string; restock: { productId: string; units: number }[] }) => createRefund(payload.invoiceId, payload.paymentId, payload.amountCents, payload.reason, payload.method, payload.restock)"
       @refund-bono="openBonoRefundForPayment"
@@ -2627,109 +2642,29 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
       have been charged. Behind the sub-nav with the ledger, because both are
       history you go looking for rather than something you glance at. -->
       <div v-show="subTab === 'documents'" class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Facturas', 'Facturas') }}</p>
-        <p class="mt-0.5 text-[12px] text-ink-muted2">
-          {{ t('One for each payment received. The balance comes from the charges in the account ledger, not from these.', 'Una por cada pago recibido. El saldo sale de los cargos del libro de cuenta, no de estas.') }}
-        </p>
-
-        <p v-if="facturasMissingNif.length > 0" class="mt-2 rounded-ctl border border-amber-border bg-amber-bg px-2.5 py-1.5 text-[12px] text-amber-text">
-          {{
-            missingNifIsTutors
-              ? t(
-                  `${facturasMissingNif.length} of these are in the tutor's name and need their NIF (a valid Spanish DNI/NIE/NIF). Add or correct it on the tutor's record and they will pick it up.`,
-                  `${facturasMissingNif.length} de estas van a nombre del tutor y necesitan su NIF (un DNI/NIE/NIF español válido). Añádelo o corrígelo en la ficha del tutor y se actualizarán solas.`,
-                )
-              : t(
-                  `${facturasMissingNif.length} of these need the patient's NIF (a valid Spanish DNI/NIE/NIF). Add or correct it in the patient's details and they will pick it up.`,
-                  `${facturasMissingNif.length} de estas necesitan el NIF del paciente (un DNI/NIE/NIF español válido). Añádelo o corrígelo en los datos del paciente y se actualizarán solas.`,
-                )
-          }}
-        </p>
-
-        <p v-if="facturas.length === 0" class="mt-3 text-[12.5px] text-ink-faint">
-          {{ t('None yet — the next payment will issue one.', 'Ninguna todavía: el próximo pago generará una.') }}
-        </p>
-        <ul v-else class="mt-3 space-y-2">
-          <li v-for="f in facturas" :key="f.id" class="flex flex-wrap items-baseline justify-between gap-2 rounded-ctl border border-line-divider p-3">
-            <div class="min-w-0">
-              <p class="tabular-nums text-[12.5px] font-normal text-ink-900">
-                {{ f.number }}
-                <span v-if="f.kind === 'simplified'" class="ml-1 rounded-ctlSm bg-chip-bg px-1.5 py-0.5 font-sans text-[11px] text-chip-text">
-                  {{ t('simplified', 'simplificada') }}
-                </span>
-                <!-- Money going back, in a series of its own. Marked here so a
-                     negative amount in this list reads as a correction rather
-                     than as a sale somebody typed wrong. -->
-                <span v-else-if="f.kind === 'rectificativa'" class="ml-1 rounded-ctlSm bg-amber-bg px-1.5 py-0.5 font-sans text-[11px] text-amber-text">
-                  {{ t('rectifying', 'rectificativa') }}
-                </span>
-                <!--
-                  Its payment has since been deleted. The document stays on the
-                  series -- it was issued, and a correlative series cannot have
-                  holes punched in it -- but it now documents money that is no
-                  longer recorded, which needs resolving rather than ignoring.
-                -->
-                <span v-if="canAnnulFactura(f, facturas)" class="ml-1 rounded-ctlSm bg-warning-bg px-1.5 py-0.5 font-sans text-[11px] text-warning-text">
-                  {{ t('payment removed', 'pago eliminado') }}
-                </span>
-                <!-- Resolved: a rectificativa now cancels it. -->
-                <span
-                  v-else-if="!f.payment_id && f.kind !== 'rectificativa'"
-                  class="ml-1 rounded-ctlSm bg-chip-bg px-1.5 py-0.5 font-sans text-[11px] text-chip-text"
-                >
-                  {{ t('annulled', 'anulada') }}
-                </span>
-              </p>
-              <p class="truncate text-[12.5px] text-ink-muted2">{{ f.description }}</p>
-              <p v-if="f.recipient_patient_id && addresseeById.get(f.recipient_patient_id)" class="truncate text-[11.5px] text-ink-muted" data-cy="factura-addressee">{{ t('In the name of', 'A nombre de') }} {{ addresseeById.get(f.recipient_patient_id)!.name }}</p>
-              <p class="text-[11.5px] text-ink-faint">{{ formatShortDateYear(f.issued_at) }}</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="tabular-nums text-[13px]" :class="f.annulled_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ formatMoney(f.amount_cents) }}</span>
-              <a
-                :href="`/api/facturas/${f.id}/pdf`"
-                target="_blank"
-                rel="noopener"
-                class="text-[12px] font-normal text-brand-text hover:text-brand-hover"
-              >
-                {{ t('PDF', 'PDF') }}
-              </a>
-              <UiBtn
-                v-if="canAnnulFactura(f, facturas) && can('financials_edit_all') && can('payments_allocate')"
-                variant="link" tone="danger" size="sm"
-                data-cy="factura-annul"
-                @click="annullingFactura = f"
-              >
-                {{ t('Annul', 'Anular') }}
-              </UiBtn>
-              <span v-if="facturaSendResult[f.id]" class="text-[12px] text-ink-faint">{{ facturaSendResult[f.id] }}</span>
-              <UiBtn v-else variant="link" size="sm" :disabled="sendingFacturaId === f.id" @click="sendFactura(f.id)">
-                {{ sendingFacturaId === f.id ? t('Sending…', 'Enviando…') : t('Send', 'Enviar') }}
-              </UiBtn>
-              <span v-if="whatsapp.results.value[f.id]" class="max-w-[220px] text-[12px]" :class="whatsapp.results.value[f.id]!.ok ? 'text-ink-faint' : 'text-danger-text'" data-cy="factura-whatsapp-result">{{ whatsapp.results.value[f.id]!.message }}</span>
-              <span v-else :title="whatsapp.reason.value || undefined">
-                <UiBtn
-                  variant="link" size="sm"
-                  data-cy="factura-send-whatsapp"
-                  :disabled="!whatsapp.canSend.value || whatsapp.sendingId.value === f.id"
-                  @click="whatsapp.send('factura', f.id)"
-                >
-                  {{ whatsapp.sendingId.value === f.id ? t('Sending…', 'Enviando…') : t('WhatsApp', 'WhatsApp') }}
-                </UiBtn>
-              </span>
-            </div>
-          </li>
-        </ul>
+        <PatientsFacturasPanel :patient-id="patientId" :facturas="facturas" :patient="facturaPatient" :addressees="addresseeById" :annul-question="facturaAnnulQuestion" :refund="refundFactura" @changed="onFacturasChanged" />
       </div>
     </div>
 
-    <PatientsAnnulFacturaDialog
-      v-if="annullingFactura"
-      :factura="annullingFactura"
-      :facturas="facturas"
-      :patient-id="patientId"
-      @done="onFacturaAnnulled"
-      @close="annullingFactura = null"
+    <PatientsPaymentAmountDialog
+      v-if="correctingAmount"
+      :current-cents="correctingAmount.currentCents"
+      :has-factura="correctingAmount.hasFactura"
+      :bono="correctingAmount.bono"
+      :busy="correctingAmountBusy"
+      @save="correctPaymentAmount"
+      @close="correctingAmount = null"
+    />
+    <PatientsGiftBonoDialog v-if="giftingBono" :bono="giftingBono.bono" :payment="giftingBono.payment" :credit-cents="giftingBono.creditCents" @done="onBonoGifted" @close="giftingBono = null" />
+    <PatientsSwapBonoDialog
+      v-if="swappingBono"
+      :bono="swappingBono"
+      :templates="packageTemplates"
+      :paid-cents="bonoMoney(swappingBono).cents + bonoMoney(swappingBono).creditCents"
+      :paid-with="bonoMoney(swappingBono).standing[0]?.x.method ?? null"
+      :has-facturas="store.region !== 'us'"
+      @done="onBonoSwapped"
+      @close="swappingBono = null"
     />
 
     <UiConfirmDialog

@@ -622,10 +622,10 @@ async function charge() {
               <UiIconBtn icon="close" :label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" :disabled="saving || processing" @click="takeOffExtra(i)" />
             </li>
           </ul>
-          <select v-if="canAddService" v-model="addPick" data-cy="checkout-add-service" :disabled="saving || processing" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+          <UiSelect v-if="canAddService" v-model="addPick" data-cy="checkout-add-service" :disabled="saving || processing" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" class="min-w-0">
             <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
             <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatMoney(s.price_cents) }})</option>
-          </select>
+          </UiSelect>
           <label v-if="creditOffered" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600" data-cy="checkout-use-credit">
             <input v-model="useCredit" type="checkbox" :disabled="saving || processing" class="h-4 w-4 accent-brand" />
             <span>
@@ -636,14 +636,14 @@ async function charge() {
           <template v-if="restCents > 0">
             <label v-if="!splitting" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600">
               {{ creditCents > 0 ? t(`The other ${formatMoney(restCents)} by`, `Los otros ${formatMoney(restCents)} en`) : t('Method', 'Método') }}
-              <select v-model="method" data-cy="checkout-method" :disabled="saving || processing" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+              <UiSelect v-model="method" data-cy="checkout-method" :disabled="saving || processing" class="min-w-0 flex-1">
                 <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-              </select>
+              </UiSelect>
             </label>
             <div v-else class="flex flex-col gap-1.5" data-cy="checkout-split">
               <span v-if="creditCents > 0" class="text-[12.5px] text-ink-600">{{ t(`The other ${formatMoney(restCents)}:`, `Los otros ${formatMoney(restCents)}:`) }}</span>
               <div v-for="(p, i) in splitParts" :key="i" class="grid grid-cols-[6.5rem_minmax(0,1fr)_1.75rem] items-center gap-2" data-cy="checkout-split-part">
-                <input
+                <UiInput
                   v-if="i < splitParts.length - 1"
                   v-model="p.amount"
                   type="text"
@@ -652,14 +652,14 @@ async function charge() {
                   data-cy="checkout-split-amount"
                   :disabled="saving || processing"
                   :aria-label="t(`Amount by ${methodName(p.method)}`, `Importe en ${methodName(p.method)}`)"
-                  class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-right text-[13px] tabular-nums text-ink-700 focus:border-brand focus:outline-none"
+                  class="min-w-0 text-right tabular-nums"
                 />
                 <span v-else data-cy="checkout-split-rest" class="flex h-9 touch:h-11 items-center justify-end border-b border-line px-2 text-[13px] tabular-nums" :class="split.restCents > 0 ? 'text-ink-700' : 'text-ink-faint'">
                   {{ formatMoney(Math.max(0, split.restCents)) }}
                 </span>
-                <select v-model="p.method" data-cy="checkout-split-method" :disabled="saving || processing" :aria-label="t('Method', 'Método')" class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+                <UiSelect v-model="p.method" data-cy="checkout-split-method" :disabled="saving || processing" :aria-label="t('Method', 'Método')" class="min-w-0">
                   <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-                </select>
+                </UiSelect>
                 <UiIconBtn icon="close" :label="t(`Take off ${methodName(p.method)}`, `Quitar ${methodName(p.method)}`)" data-cy="checkout-split-remove" :disabled="saving || processing" @click="removePart(i)" />
               </div>
               <p v-if="split.error" role="alert" class="text-[12px] text-danger-text" data-cy="checkout-split-error">

@@ -917,26 +917,26 @@ defineExpose({
         <UiBtn v-if="canAct" variant="ghost" tone="brand" data-cy="appt-edit" class="shrink-0" @click="startEdit">{{ t('Change', 'Cambiar') }}</UiBtn>
       </div>
       <form v-else class="mt-3 grid grid-cols-2 gap-2.5 rounded-ctl border border-line bg-surface-subtle p-3 text-[12.5px]" data-cy="appt-edit-form" @submit.prevent="saveEdit">
-        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Date', 'Fecha') }}<input v-model="form.date" type="date" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700" /></label>
-        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Time', 'Hora') }}<input v-model="form.time" type="time" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700" /></label>
+        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Date', 'Fecha') }}<UiInput v-model="form.date" type="date" required /></label>
+        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Time', 'Hora') }}<UiInput v-model="form.time" type="time" required /></label>
         <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Type', 'Tipo') }}
-          <select v-model="form.typeId" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
+          <UiSelect v-model="form.typeId">
             <option value="">{{ t('No type', 'Sin tipo') }}</option>
             <option v-for="ty in appointmentTypes" :key="ty.id" :value="ty.id">{{ ty.name }}</option>
-          </select>
+          </UiSelect>
         </label>
-        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Minutes', 'Minutos') }}<input v-model.number="form.duration" type="number" min="5" step="5" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700" /></label>
+        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Minutes', 'Minutos') }}<UiInput v-model.number="form.duration" type="number" min="5" step="5" required /></label>
         <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Room', 'Sala') }}
-          <select v-model="form.roomId" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
+          <UiSelect v-model="form.roomId">
             <option value="">{{ t('No room', 'Sin sala') }}</option>
             <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
-          </select>
+          </UiSelect>
         </label>
         <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Practitioner', 'Profesional') }}
-          <select v-model="form.practitionerId" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
+          <UiSelect v-model="form.practitionerId">
             <option value="">{{ onDuty.isDuty(visitClinicId, form.typeId) ? t('On duty', 'De turno') : t('No practitioner', 'Sin profesional') }}</option>
             <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-          </select>
+          </UiSelect>
         </label>
         <div class="col-span-2 flex justify-end gap-2">
           <UiBtn variant="secondary" type="button" @click="editing = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
@@ -1113,11 +1113,11 @@ defineExpose({
           <h3 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Notes', 'Notas') }}</h3>
           <label class="flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-600">
             <span>{{ t('Patient note · shows on every appointment', 'Nota del paciente · se ve en todas sus citas') }} <span v-if="unsavedNote === 'sticky'" class="font-normal text-danger-text" role="alert" data-cy="sticky-note-unsaved">· {{ t('not saved; click outside to try again', 'sin guardar; pulsa fuera para reintentar') }}</span><span v-else-if="savedNote === 'sticky'" class="font-normal text-success-text">· {{ t('saved', 'guardada') }}</span></span>
-            <textarea v-model="stickyNote" rows="2" data-cy="sticky-note" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[13.5px] text-ink-700 focus:border-brand focus:outline-none" @blur="saveSticky" @input="savedNote = null" />
+            <UiTextarea v-model="stickyNote" rows="2" data-cy="sticky-note" class="!border-warning-border !bg-warning-bg focus:!border-ink-500" @blur="saveSticky" @input="savedNote = null" />
           </label>
           <label class="flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-600">
             <span>{{ t('Note for this visit', 'Nota de esta visita') }} <span v-if="unsavedNote === 'visit'" class="font-normal text-danger-text" role="alert" data-cy="visit-note-unsaved">· {{ t('not saved; click outside to try again', 'sin guardar; pulsa fuera para reintentar') }}</span><span v-else-if="savedNote === 'visit'" class="font-normal text-success-text">· {{ t('saved', 'guardada') }}</span></span>
-            <textarea v-model="visitNote" rows="2" data-cy="visit-note" :readonly="readOnly" :placeholder="t('Quick note for this visit…', 'Nota rápida para esta visita…')" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13.5px] text-ink-700 focus:border-brand focus:outline-none" @blur="saveVisitNote" @input="savedNote = null" />
+            <UiTextarea v-model="visitNote" rows="2" data-cy="visit-note" :readonly="readOnly" :placeholder="t('Quick note for this visit…', 'Nota rápida para esta visita…')" @blur="saveVisitNote" @input="savedNote = null" />
           </label>
         </section>
 

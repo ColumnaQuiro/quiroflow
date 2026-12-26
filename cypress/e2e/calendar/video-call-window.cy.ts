@@ -46,7 +46,7 @@ describe('The video call has its own window', () => {
         // By name only: an address would load the window again and drop the call.
         cy.get('@open').should('have.been.calledWith', '', `quiroflow-llamada-${id}`)
 
-        call.say('closed')
+        cy.then(() => call.say('closed'))
         cy.get('[data-cy=video-staff-start]').should('not.contain', 'Show the call')
       })
     })

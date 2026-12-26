@@ -5,7 +5,7 @@ import { accountRegion } from '~/utils/money'
 import { renderTemplateFields } from '~/utils/docFields'
 import { docInLanguage, docTranslationsOf } from '~/utils/docTranslations'
 import { patientAttributeMergeVars } from '~/utils/patientAttributes'
-import { templateVariantForLanguage } from '~/utils/templateLanguage'
+import { templateLanguageToSend, templateVariantForLanguage } from '~/utils/templateLanguage'
 import { phoneForUrlButton } from '~/utils/whatsappUrlButton'
 import { isFormButton } from '~/utils/whatsappTemplateDraft'
 import { metaSendErrorMessage } from '~/utils/whatsappTemplateSend'
@@ -1182,6 +1182,12 @@ async function runWhatsAppAction(
     const own = templateVariantForLanguage(candidates, config.match_patient_language ? recipient.preferredLanguage : null)
     if (own && own !== templateLanguage) {
       templateLanguage = own
+      variables = variablesFor(templateLanguage)
+    }
+    // 'es' on the step, 'es_ES' at Meta: send the code Meta holds.
+    const sendAs = templateLanguageToSend(candidates, templateLanguage)
+    if (sendAs !== templateLanguage) {
+      templateLanguage = sendAs
       variables = variablesFor(templateLanguage)
     }
     const match = candidates.find((t: { language: string }) => t.language === templateLanguage) ?? candidates[0]

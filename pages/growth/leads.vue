@@ -125,7 +125,7 @@ async function onLeadCreated(id: string) {
 const isPhone = useMediaQuery('(max-width: 767px)')
 
 const phoneSearchOpen = ref(false)
-const phoneSearchInput = ref<HTMLInputElement | null>(null)
+const phoneSearchInput = ref<{ focus: () => void } | null>(null)
 async function openPhoneSearch() {
   phoneSearchOpen.value = true
   await nextTick()
@@ -255,7 +255,7 @@ async function onMovePicked(key: string) {
           <UiIconBtn icon="chevron-left" size="lg" :label="t('Close search', 'Cerrar búsqueda')" @click="closePhoneSearch" />
           <label class="relative flex flex-1 items-center">
             <span class="sr-only">{{ t('Search leads', 'Buscar leads') }}</span>
-            <input
+            <UiInput
               ref="phoneSearchInput"
               v-model="search"
               type="search"
@@ -265,9 +265,9 @@ async function onMovePicked(key: string) {
               data-lpignore="true"
               :disabled="showLoading"
               data-test="leads-phone-search"
-              class="h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 placeholder:text-[14px] placeholder:text-ink-faint focus:border-brand focus:outline-none disabled:opacity-60"
+              class="w-full"
               :placeholder="t('Name, phone or email', 'Nombre, teléfono o email')"
-            >
+            />
           </label>
         </div>
         <div class="flex flex-wrap items-center gap-0.5 px-3 pt-2">
@@ -275,9 +275,9 @@ async function onMovePicked(key: string) {
           <UiPlainSelect v-if="CHANNELS.length > 2 || channel" v-model="channel" :label="t('Channel', 'Canal')" :options="CHANNELS" data-test="leads-channel" />
         </div>
         <div v-if="period === 'custom'" class="flex items-center gap-2 px-4 pt-2 text-[13px] text-ink-muted">
-          <input v-model="customFrom" type="date" :aria-label="t('From', 'Desde')" class="h-11 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900">
+          <UiInput v-model="customFrom" type="date" :aria-label="t('From', 'Desde')" />
           <span aria-hidden="true">–</span>
-          <input v-model="customTo" type="date" :aria-label="t('To', 'Hasta')" class="h-11 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900">
+          <UiInput v-model="customTo" type="date" :aria-label="t('To', 'Hasta')" />
         </div>
         <div ref="chipStrip" v-glide role="tablist" :aria-label="t('Stages', 'Etapas')" class="flex gap-1.5 overflow-x-auto px-4 pb-2.5 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-test="leads-stage-strip">
           <button
@@ -393,7 +393,7 @@ async function onMovePicked(key: string) {
           typing that goes nowhere: v-model is not bound yet, hydration then
           binds an empty ref, and the text the user entered is silently
           discarded. Cheaper to refuse the keystroke than to swallow it. -->
-          <input
+          <UiInput
             v-model="search"
             type="search"
             autocomplete="off"
@@ -401,9 +401,9 @@ async function onMovePicked(key: string) {
             data-1p-ignore
             data-lpignore="true"
             :disabled="showLoading"
-            class="h-9 w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-ink-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 touch:h-11"
+            class="w-full pl-[34px]"
             :placeholder="t('Name, phone or email', 'Nombre, teléfono o email')"
-          >
+          />
         </label>
 
         <div role="group" :aria-label="t('View', 'Vista')" class="flex gap-0.5">
@@ -420,9 +420,9 @@ async function onMovePicked(key: string) {
 
         <div class="ml-auto flex flex-wrap items-center gap-0.5">
           <template v-if="period === 'custom'">
-            <input v-model="customFrom" type="date" :aria-label="t('From', 'Desde')" data-test="leads-from" class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[12.5px] text-ink-900 touch:h-11">
+            <UiInput v-model="customFrom" type="date" :aria-label="t('From', 'Desde')" data-test="leads-from" size="sm" />
             <span class="px-1 text-ink-muted" aria-hidden="true">–</span>
-            <input v-model="customTo" type="date" :aria-label="t('To', 'Hasta')" data-test="leads-to" class="mr-1 h-8 rounded-ctl border border-line-control bg-surface px-2 text-[12.5px] text-ink-900 touch:h-11">
+            <UiInput v-model="customTo" type="date" :aria-label="t('To', 'Hasta')" data-test="leads-to" size="sm" class="mr-1" />
           </template>
           <UiPlainSelect v-model="periodModel" :label="t('Period', 'Periodo')" default-value="30" :options="PERIODS" data-test="leads-period" />
           <UiPlainSelect v-if="CHANNELS.length > 2 || channel" v-model="channel" :label="t('Channel', 'Canal')" :options="CHANNELS" data-test="leads-channel" />

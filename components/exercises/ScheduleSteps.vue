@@ -42,7 +42,6 @@ function copyProgram(step: DraftScheduleStep, programId: string) {
 }
 
 const fieldId = useId()
-const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
@@ -62,11 +61,11 @@ const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
         <div class="flex flex-wrap items-end gap-2">
           <label :for="`${fieldId}-v-${sIdx}`" class="w-24 shrink-0 text-[12.5px] font-normal text-ink-700">
             {{ t('From visit', 'Desde la visita') }}
-            <input :id="`${fieldId}-v-${sIdx}`" v-model="step.from_visit" inputmode="numeric" :class="[input, 'mt-1']" data-cy="schedule-step-visit" />
+            <UiInput :id="`${fieldId}-v-${sIdx}`" v-model="step.from_visit" inputmode="numeric" class="w-full mt-1" data-cy="schedule-step-visit" />
           </label>
           <label :for="`${fieldId}-l-${sIdx}`" class="min-w-[10rem] flex-1 text-[12.5px] font-normal text-ink-700">
             {{ t('Name (optional)', 'Nombre (opcional)') }}
-            <input :id="`${fieldId}-l-${sIdx}`" v-model="step.label" maxlength="40" :class="[input, 'mt-1']" :placeholder="t('e.g. Week 2, Maintenance', 'p. ej. Semana 2, Mantenimiento')" data-cy="schedule-step-label" />
+            <UiInput :id="`${fieldId}-l-${sIdx}`" v-model="step.label" maxlength="40" class="w-full mt-1" :placeholder="t('e.g. Week 2, Maintenance', 'p. ej. Semana 2, Mantenimiento')" data-cy="schedule-step-label" />
           </label>
           <UiIconBtn icon="close" size="md" :label="t('Remove this step', 'Quitar este paso')" data-cy="schedule-step-remove" @click="steps.splice(sIdx, 1)" />
         </div>
@@ -77,18 +76,18 @@ const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
 
         <div class="mt-2 space-y-2">
           <div v-for="(item, iIdx) in step.items" :key="iIdx" class="grid grid-cols-[1fr_auto] gap-2 border-b border-line-row pb-2 last:border-0 sm:grid-cols-[minmax(0,2fr)_4rem_minmax(0,1fr)_minmax(0,1.3fr)_auto] sm:border-0 sm:pb-0" data-cy="schedule-item">
-            <select v-model="item.exercise_id" :class="input" :aria-label="t('Exercise', 'Ejercicio')" data-cy="schedule-item-exercise">
+            <UiSelect v-model="item.exercise_id" class="w-full" :aria-label="t('Exercise', 'Ejercicio')" data-cy="schedule-item-exercise">
               <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
               <option v-for="ex in optionsFor(item.exercise_id)" :key="ex.id" :value="ex.id">{{ ex.name }}</option>
-            </select>
+            </UiSelect>
             <UiIconBtn icon="close" size="md" class="sm:order-last" :label="t('Remove from the step', 'Quitar del paso')" @click="step.items.splice(iIdx, 1)" />
             <div class="col-span-2 grid grid-cols-3 gap-2 sm:col-span-3 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.3fr)]">
               <template v-if="!item.progressive">
-                <input v-model="item.sets" inputmode="numeric" :class="input" :placeholder="t('Sets', 'Series')" :aria-label="t('Sets', 'Series')" />
-                <input v-model="item.reps" :class="input" :placeholder="t('Reps or time', 'Reps o tiempo')" :aria-label="t('Reps or time', 'Reps o tiempo')" />
+                <UiInput v-model="item.sets" inputmode="numeric" class="w-full" :placeholder="t('Sets', 'Series')" :aria-label="t('Sets', 'Series')" />
+                <UiInput v-model="item.reps" class="w-full" :placeholder="t('Reps or time', 'Reps o tiempo')" :aria-label="t('Reps or time', 'Reps o tiempo')" />
               </template>
               <span v-else class="col-span-2 flex items-center text-[13px] text-ink-muted">{{ t('Progressive: no fixed number', 'Progresivo: sin número fijo') }}</span>
-              <input v-model="item.frequency" :class="input" :placeholder="t('How often', 'Frecuencia')" :aria-label="t('How often', 'Frecuencia')" />
+              <UiInput v-model="item.frequency" class="w-full" :placeholder="t('How often', 'Frecuencia')" :aria-label="t('How often', 'Frecuencia')" />
               <label class="col-span-full flex items-center gap-2 text-[12.5px] text-ink-700">
                 <input v-model="item.progressive" type="checkbox" class="rounded border-line-control text-brand-text focus:ring-brand" />
                 {{ t('Progressive: they build up as they can', 'Progresivo: va aumentando según pueda') }}
@@ -97,7 +96,7 @@ const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
           </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <UiBtn v-if="step.items.length < MAX_STEP_ITEMS" variant="link" data-cy="schedule-item-add" @click="step.items.push(blankScheduleItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</UiBtn>
-            <select v-if="programs?.length" class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[12.5px] text-ink-700" :aria-label="t('Add a programme to this step', 'Añadir un programa a este paso')" data-cy="schedule-step-program" @change="copyProgram(step, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
+            <select v-if="programs?.length" :class="UI_CONTROL_SM_CLASS" :aria-label="t('Add a programme to this step', 'Añadir un programa a este paso')" data-cy="schedule-step-program" @change="copyProgram(step, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
               <option value="">{{ t('+ Add a programme…', '+ Añadir un programa…') }}</option>
               <option v-for="p in programs" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>

@@ -44,11 +44,11 @@ function remove(index: number) {
     </div>
     <div class="flex flex-col gap-1.5 border-t border-line-divider pt-2.5">
       <div class="flex gap-1.5">
-        <input
+        <UiInput
           v-model="draft"
           type="text"
           :placeholder="t('e.g. Thanks', 'p. ej. Gracias')"
-          class="h-8 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 focus:border-brand focus:outline-none"
+          size="sm" class="min-w-0 flex-1"
           data-test="no-reply-text"
           @keyup.enter="add"
         />

@@ -138,14 +138,14 @@ watch(() => turns.value.length + (thinking.value ? 1 : 0), () => {
     </div>
 
     <div v-if="usable" class="flex shrink-0 items-center gap-2 pt-3">
-      <input
+      <UiInput
         v-model="draft"
         type="text"
-        class="h-8 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 placeholder:text-ink-faint focus:border-brand focus:outline-none"
+        size="sm" class="min-w-0 flex-1"
         :placeholder="t('Write as a patient…', 'Escribe como paciente…')"
         data-test="test-chat-input"
         @keydown.enter.prevent="submit"
-      >
+      />
       <UiBtn variant="primary" size="sm" :disabled="!draft.trim() || thinking" @click="submit">{{ t('Send', 'Enviar') }}</UiBtn>
     </div>
   </aside>

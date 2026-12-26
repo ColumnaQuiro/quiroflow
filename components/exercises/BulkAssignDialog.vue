@@ -102,7 +102,6 @@ async function confirm() {
   }
 }
 
-const select = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
@@ -131,10 +130,10 @@ const select = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-
     </div>
 
     <template v-if="mode === 'program'">
-      <select v-model="programId" :class="select" :aria-label="t('Programme', 'Programa')" data-cy="bulk-assign-program">
+      <UiSelect v-model="programId" class="w-full" :aria-label="t('Programme', 'Programa')" data-cy="bulk-assign-program">
         <option value="">{{ t('Choose a programme…', 'Elige un programa…') }}</option>
         <option v-for="p in programs.programs.value" :key="p.id" :value="p.id">{{ p.name }}</option>
-      </select>
+      </UiSelect>
       <ul v-if="program" class="divide-y divide-line-divider rounded-ctl border border-line">
         <li v-for="i in program.exercise_program_items" :key="i.exercise_id" class="flex items-center gap-3 px-3 py-2 text-[13px]" :class="i.exercises?.archived_at ? 'text-ink-faint line-through' : 'text-ink-700'">
           <span class="min-w-0 flex-1 truncate">{{ i.exercises?.name }}</span>
@@ -147,7 +146,7 @@ const select = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-
     </template>
 
     <template v-else-if="mode === 'exercises'">
-      <input v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :class="select" :placeholder="t('Search the library', 'Buscar en la biblioteca')" data-cy="bulk-assign-search" />
+      <UiInput v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" class="w-full" :placeholder="t('Search the library', 'Buscar en la biblioteca')" data-cy="bulk-assign-search" />
       <ul class="max-h-[240px] divide-y divide-line-divider overflow-y-auto rounded-ctl border border-line">
         <li v-for="e in shownLibrary" :key="e.id">
           <label class="flex cursor-pointer items-center gap-3 px-3 py-2 text-[13px] text-ink-700 hover:bg-surface-subtle">
@@ -160,10 +159,10 @@ const select = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-
     </template>
 
     <template v-else>
-      <select v-model="scheduleId" :class="select" :aria-label="t('Schedule', 'Pauta')" data-cy="bulk-assign-schedule">
+      <UiSelect v-model="scheduleId" class="w-full" :aria-label="t('Schedule', 'Pauta')" data-cy="bulk-assign-schedule">
         <option value="">{{ t('Choose a schedule…', 'Elige una pauta…') }}</option>
         <option v-for="s in schedules.templates.value" :key="s.id" :value="s.id">{{ s.name }}</option>
-      </select>
+      </UiSelect>
       <p class="text-[12px] text-ink-faint">{{ t("Counts visits from the start of each patient's latest care plan, or from today.", 'Cuenta las visitas desde el inicio del último plan de cada paciente, o desde hoy.') }}</p>
     </template>
 

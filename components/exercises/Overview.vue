@@ -201,7 +201,7 @@ const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
       <label class="relative block w-full sm:w-60">
         <span class="sr-only">{{ t('Search patients', 'Buscar pacientes') }}</span>
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
-        <input
+        <UiInput
           v-model="q"
           type="search"
           autocomplete="off"
@@ -209,7 +209,7 @@ const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
           data-1p-ignore
           data-lpignore="true"
           :placeholder="t('Search patients', 'Buscar pacientes')"
-          class="h-9 w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11"
+          class="w-full pl-[34px]"
           data-cy="overview-search"
         />
       </label>

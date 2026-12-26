@@ -212,7 +212,6 @@ onMounted(() => window.addEventListener('beforeunload', beforeUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 
 const label = 'mb-2 block text-[13px] text-ink-muted'
-const area = 'w-full resize-y rounded-ctl border border-line bg-surface px-3 py-2.5 text-[14px] leading-[1.5] text-ink-900 placeholder:text-ink-faint focus:border-ink-900 focus:outline-none'
 </script>
 
 <template>
@@ -321,7 +320,7 @@ const area = 'w-full resize-y rounded-ctl border border-line bg-surface px-3 py-
             </div>
             <label class="block">
               <span :class="label">{{ t('What to bring and how to come', 'Qué traer y cómo venir') }}</span>
-              <textarea v-model="draft.firstVisit.bring" rows="2" :class="area" :placeholder="t('Comfortable clothes. Bring any recent reports or scans.', 'Ropa cómoda. Si tienes informes o pruebas recientes, tráelos.')" data-test="knowledge-bring" />
+              <UiTextarea v-model="draft.firstVisit.bring" rows="2" class="w-full resize-y" :placeholder="t('Comfortable clothes. Bring any recent reports or scans.', 'Ropa cómoda. Si tienes informes o pruebas recientes, tráelos.')" data-test="knowledge-bring" />
             </label>
             <div class="flex items-center justify-between gap-3">
               <span>
@@ -339,14 +338,14 @@ const area = 'w-full resize-y rounded-ctl border border-line bg-surface px-3 py-
               <span>{{ t('Do you see children?', '¿Atendéis a niños?') }}</span>
               <GrowthReceptionistKnowledgeChoice v-model="draft.kidsPregnancy.children" :options="YES_NO" clearable test="knowledge-children" :label="t('Do you see children?', '¿Atendéis a niños?')" />
             </div>
-            <textarea v-model="draft.kidsPregnancy.childrenNote" rows="2" :class="area" :placeholder="t('e.g. From age 3, always with an adult.', 'p. ej. A partir de 3 años, siempre con un adulto.')" data-test="knowledge-children-note" />
+            <UiTextarea v-model="draft.kidsPregnancy.childrenNote" rows="2" class="w-full resize-y" :placeholder="t('e.g. From age 3, always with an adult.', 'p. ej. A partir de 3 años, siempre con un adulto.')" data-test="knowledge-children-note" />
           </div>
           <div class="flex flex-col gap-3 border-t border-line pt-[18px]">
             <div class="flex items-center justify-between gap-3">
               <span>{{ t('Do you see pregnant women?', '¿Atendéis a embarazadas?') }}</span>
               <GrowthReceptionistKnowledgeChoice v-model="draft.kidsPregnancy.pregnancy" :options="YES_NO" clearable test="knowledge-pregnancy" :label="t('Do you see pregnant women?', '¿Atendéis a embarazadas?')" />
             </div>
-            <textarea v-model="draft.kidsPregnancy.pregnancyNote" rows="2" :class="area" :placeholder="t('e.g. In any trimester, with adapted techniques.', 'p. ej. En cualquier trimestre, con técnicas adaptadas.')" data-test="knowledge-pregnancy-note" />
+            <UiTextarea v-model="draft.kidsPregnancy.pregnancyNote" rows="2" class="w-full resize-y" :placeholder="t('e.g. In any trimester, with adapted techniques.', 'p. ej. En cualquier trimestre, con técnicas adaptadas.')" data-test="knowledge-pregnancy-note" />
           </div>
         </template>
 
@@ -387,13 +386,13 @@ const area = 'w-full resize-y rounded-ctl border border-line bg-surface px-3 py-
           </div>
           <label v-for="f in fields" :key="`${open}-${f.key}`" class="block">
             <span :class="label">{{ f.label }}</span>
-            <textarea
-              :value="fieldValue(f.key)"
+            <UiTextarea
+              :model-value="fieldValue(f.key)"
               :rows="f.rows ?? 2"
-              :class="area"
+              class="w-full resize-y"
               :placeholder="f.placeholder"
               :data-test="`knowledge-field-${f.key}`"
-              @input="setField(f.key, ($event.target as HTMLTextAreaElement).value)"
+              @update:model-value="setField(f.key, $event ?? '')"
             />
           </label>
         </template>

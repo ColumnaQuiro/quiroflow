@@ -334,7 +334,6 @@ function origin(pe: AssignedExercise): string {
 const { can } = usePermission()
 const daysDone = (pe: AssignedExercise) => exerciseWeek(pe.patient_exercise_logs.map((l) => l.done_on))
 
-const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
@@ -418,7 +417,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
     <div v-if="!loading && !open && assigned.length >= 2 && can('exercises_manage')" class="mt-1">
       <UiBtn v-if="!savingAs" variant="link" tone="muted" size="sm" data-cy="exercises-save-as-program" @click="savingAs = true; notice = ''">{{ t('Save these as a programme…', 'Guardar como programa…') }}</UiBtn>
       <form v-else class="mt-1.5 flex flex-wrap gap-2" @submit.prevent="saveAsProgram">
-        <input v-model="programName" :class="[input, 'min-w-0 flex-1']" :placeholder="t('Programme name, e.g. Low back basics', 'Nombre, p. ej. Lumbalgia básica')" data-cy="exercises-program-name" />
+        <UiInput v-model="programName" class="min-w-0 flex-1" :placeholder="t('Programme name, e.g. Low back basics', 'Nombre, p. ej. Lumbalgia básica')" data-cy="exercises-program-name" />
         <UiBtn type="submit" variant="primary" data-cy="exercises-program-save">{{ t('Save', 'Guardar') }}</UiBtn>
         <UiBtn type="button" variant="secondary" @click="savingAs = false; programError = ''">{{ t('Cancel', 'Cancelar') }}</UiBtn>
         <p v-if="programError" role="alert" class="w-full text-[12.5px] text-danger-text">{{ programError }}</p>
@@ -427,7 +426,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
 
     <form v-if="open" class="mt-3 space-y-2.5 border-t border-line-row pt-3" data-cy="exercises-assign-form" @submit.prevent="save">
       <template v-if="!creating">
-        <input v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :class="input" :placeholder="t('Search exercises or programmes', 'Buscar ejercicios o programas')" data-cy="exercise-search" />
+        <UiInput v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" class="w-full" :placeholder="t('Search exercises or programmes', 'Buscar ejercicios o programas')" data-cy="exercise-search" />
         <div class="max-h-[340px] overflow-y-auto rounded-ctl border border-line-control" data-cy="exercise-pick">
           <template v-for="section in [{ key: 'clinic', label: t('Your programmes', 'Tus programas'), items: clinicPrograms }, { key: 'catalog', label: t('QuiroFlow programmes', 'Programas de QuiroFlow'), items: catalogPrograms }]" :key="section.key">
             <template v-if="section.items.length">
@@ -483,40 +482,40 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
             </div>
             <div class="mt-1.5 grid grid-cols-[4.5rem_1fr_1fr] gap-2">
               <template v-if="!c.progressive">
-                <input v-model="c.sets" inputmode="numeric" :class="input" :placeholder="t('Sets', 'Series')" :aria-label="t('Sets', 'Series')" data-cy="exercise-sets" />
-                <input v-model="c.reps" :class="input" :placeholder="t('Reps or time', 'Reps o tiempo')" :aria-label="t('Reps or time', 'Reps o tiempo')" data-cy="exercise-reps" />
+                <UiInput v-model="c.sets" inputmode="numeric" class="w-full" :placeholder="t('Sets', 'Series')" :aria-label="t('Sets', 'Series')" data-cy="exercise-sets" />
+                <UiInput v-model="c.reps" class="w-full" :placeholder="t('Reps or time', 'Reps o tiempo')" :aria-label="t('Reps or time', 'Reps o tiempo')" data-cy="exercise-reps" />
               </template>
               <span v-else class="col-span-2 flex items-center text-[12.5px] text-ink-muted">{{ t('No fixed number', 'Sin número fijo') }}</span>
-              <input v-model="c.frequency" :class="input" :placeholder="t('How often', 'Frecuencia')" :aria-label="t('How often', 'Frecuencia')" data-cy="exercise-frequency" />
+              <UiInput v-model="c.frequency" class="w-full" :placeholder="t('How often', 'Frecuencia')" :aria-label="t('How often', 'Frecuencia')" data-cy="exercise-frequency" />
             </div>
             <label class="mt-1.5 flex items-center gap-2 text-[12.5px] text-ink-700">
               <input v-model="c.progressive" type="checkbox" class="rounded border-line-control text-brand-text focus:ring-brand" data-cy="exercise-progressive" />
               {{ t('Progressive: they build up as they can', 'Progresivo: va aumentando según pueda') }}
             </label>
-            <input v-if="chosen.length === 1" v-model="c.notes" :class="[input, 'mt-2']" :placeholder="t('Note for the patient (optional)', 'Nota para el paciente (opcional)')" data-cy="exercise-notes" />
+            <UiInput v-if="chosen.length === 1" v-model="c.notes" class="w-full mt-2" :placeholder="t('Note for the patient (optional)', 'Nota para el paciente (opcional)')" data-cy="exercise-notes" />
           </div>
         </div>
       </template>
 
       <template v-else>
         <UiBtn variant="link" tone="muted" size="sm" data-cy="exercise-back" @click="creating = false; formError = ''">{{ t('← Back to the list', '← Volver a la lista') }}</UiBtn>
-        <input v-model="name" :class="input" :placeholder="t('Name, e.g. Cat-camel', 'Nombre, p. ej. Gato-camello')" data-cy="exercise-name" />
-        <textarea v-model="instructions" rows="2" :class="[input, 'h-auto py-2']" :placeholder="t('How to do it (optional)', 'Cómo hacerlo (opcional)')" />
-        <input v-model="mediaUrl" type="url" inputmode="url" :class="input" :placeholder="t('YouTube or other video link (optional)', 'Enlace de YouTube u otro vídeo (opcional)')" data-cy="exercise-link" />
+        <UiInput v-model="name" class="w-full" :placeholder="t('Name, e.g. Cat-camel', 'Nombre, p. ej. Gato-camello')" data-cy="exercise-name" />
+        <UiTextarea v-model="instructions" rows="2" class="w-full h-auto" :placeholder="t('How to do it (optional)', 'Cómo hacerlo (opcional)')" />
+        <UiInput v-model="mediaUrl" type="url" inputmode="url" class="w-full" :placeholder="t('YouTube or other video link (optional)', 'Enlace de YouTube u otro vídeo (opcional)')" data-cy="exercise-link" />
         <ExercisesMediaField v-model="mediaPath" :account-id="accountId" />
         <div class="grid grid-cols-3 gap-2">
           <template v-if="!progressive">
-            <input v-model="sets" inputmode="numeric" :class="input" :placeholder="t('Sets', 'Series')" data-cy="exercise-sets" />
-            <input v-model="reps" :class="input" :placeholder="t('Reps or time', 'Reps o tiempo')" data-cy="exercise-reps" />
+            <UiInput v-model="sets" inputmode="numeric" class="w-full" :placeholder="t('Sets', 'Series')" data-cy="exercise-sets" />
+            <UiInput v-model="reps" class="w-full" :placeholder="t('Reps or time', 'Reps o tiempo')" data-cy="exercise-reps" />
           </template>
           <span v-else class="col-span-2 flex items-center text-[12.5px] text-ink-muted">{{ t('No fixed number', 'Sin número fijo') }}</span>
-          <input v-model="frequency" :class="input" :placeholder="t('How often', 'Frecuencia')" data-cy="exercise-frequency" />
+          <UiInput v-model="frequency" class="w-full" :placeholder="t('How often', 'Frecuencia')" data-cy="exercise-frequency" />
         </div>
         <label class="flex items-center gap-2 text-[12.5px] text-ink-700">
           <input v-model="progressive" type="checkbox" class="rounded border-line-control text-brand-text focus:ring-brand" data-cy="exercise-progressive" />
           {{ t('Progressive: they build up as they can', 'Progresivo: va aumentando según pueda') }}
         </label>
-        <input v-model="notes" :class="input" :placeholder="t('Note for the patient (optional)', 'Nota para el paciente (opcional)')" data-cy="exercise-notes" />
+        <UiInput v-model="notes" class="w-full" :placeholder="t('Note for the patient (optional)', 'Nota para el paciente (opcional)')" data-cy="exercise-notes" />
       </template>
 
       <p v-if="formError || error" role="alert" class="text-[12.5px] text-danger-text">{{ formError || error }}</p>

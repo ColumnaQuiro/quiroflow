@@ -7,6 +7,10 @@
 // Prints { all, specs, api, reasons }: run everything or these specs, and
 // whether to run the API tests (tests/api).
 //
+// A shared piece of the interface (a button, a dialog, the menu) reaches nearly
+// all of them. For that one a pull request runs a couple of specs per screen,
+// and every spec that names something the piece itself draws.
+//
 // Two halves meet at the page and at the server route:
 //
 //   - what each spec touches: the pages it opened and the routes it called,
@@ -45,6 +49,12 @@ const NOTHING = [
   /^cypress\/e2e-timings\.json$/,
   /^(\.gitignore|\.dockerignore|\.env\.example|Dockerfile|netlify\.toml|eslint\.config\.mjs|cypress\.config\.ts|vitest(\.evals)?\.config\.ts|sentry\.(client|server)\.config\.ts)$/,
 ]
+
+/** Looks, not logic: a composable or a helper as shared as these still runs all it reaches. */
+const INTERFACE = /^(components|layouts)\/.*\.vue$/
+/** Shared: reaches more than this part of the specs. */
+const SHARED_FROM = 0.25
+const SPECS_PER_PAGE = 2
 
 const SOURCE = /^(app\.vue|error\.vue|(components|composables|utils|stores|pages|layouts|middleware|plugins|server|types|cypress|tests\/api)\/.*\.(vue|ts|mjs|js|json))$/
 /** Portuguese and German only: English and Spanish are in the source. */
@@ -131,6 +141,9 @@ export function readGraph(files, read) {
   return { texts, uses }
 }
 
+/** The data-cy and data-test names a component gives to what it draws. */
+const marksIn = (text) => [...new Set([...text.matchAll(/\sdata-(?:cy|test|testid)="([\w-]+)"/g)].map((m) => m[1]))]
+
 function reach(uses, roots) {
   const seen = new Set()
   const queue = [...roots]
@@ -167,10 +180,10 @@ const asDeveloperPage = (path) => `/developers${path.replace(/^\/developers/, ''
 
 /**
  * `changed`: paths. `touches`: Map of spec -> ['page /x', 'route /api/y'], and 'ran /' always.
- * `read(file)` gives a file's text.
+ * `read(file)` gives a file's text. `left`: specs a shared piece reaches that only the queue runs.
  */
 export function affected({ changed, files, specs, touches, read }) {
-  const everything = (reason) => ({ all: true, specs, api: true, reasons: { '*': reason } })
+  const everything = (reason) => ({ all: true, specs, api: true, reasons: { '*': reason }, left: 0 })
   if (!touches?.size) return everything('no record of a full pass')
 
   const catalog = changed.find((f) => CATALOG.test(f))
@@ -183,57 +196,94 @@ export function affected({ changed, files, specs, touches, read }) {
 
   const { texts, uses } = readGraph(files, read)
   const hit = new Set(relevant)
-  const first = (set) => [...set].find((f) => hit.has(f))
+  const hitsIn = (set) => [...set].filter((f) => hit.has(f))
+  const first = (set) => hitsIn(set)[0]
 
   const pages = files.filter((f) => /^pages\/.*\.vue$/.test(f))
   const shared = reach(uses, files.filter((f) => /^(app|error)\.vue$|^(middleware|plugins)\//.test(f)))
-  const sharedHit = first(shared)
-  if (sharedHit) return everything(sharedHit)
+  const sharedHits = hitsIn(shared)
+  const wideHit = sharedHits.find((f) => !INTERFACE.test(f))
+  if (wideHit) return everything(wideHit)
 
   // A page, the page it sits inside and its layout.
-  const pageHit = new Map(pages.map((page) => {
+  const pageHits = new Map(pages.map((page) => {
     const layout = texts.get(page).match(/layout:\s*(?:'(\w+)'|(false))/)
     const parents = pages.filter((p) => page.startsWith(`${p.replace(/\.vue$/, '')}/`))
     const roots = [page, ...parents, ...(layout?.[2] ? [] : [`layouts/${layout?.[1] ?? 'default'}.vue`])]
-    return [page, first(reach(uses, roots))]
+    return [page, [...new Set([...sharedHits, ...hitsIn(reach(uses, roots))])]]
   }))
   const pagePatterns = pages.map((p) => [p, pageOf(p)])
 
   // A route that is gone still counts for the specs that called it.
   const routes = [...new Set([...files, ...relevant])].filter((f) => /^server\/(api|routes)\/.*\.ts$/.test(f))
-  const routeHit = new Map(routes.map((r) => [r, first(reach(uses, [r]))]))
+  const routeHits = new Map(routes.map((r) => [r, hitsIn(reach(uses, [r]))]))
   const routePatterns = routes.map((r) => [r, routeOf(r)])
 
   const cache = new Map()
-  const hitBy = (touch) => {
+  /** The pages and routes behind a touch, and the changed files in them. */
+  const behind = (touch) => {
     if (cache.has(touch)) return cache.get(touch)
     const [kind, path] = [touch.slice(0, touch.indexOf(' ')), decodeURI(touch.slice(touch.indexOf(' ') + 1))]
-    let answer
+    let answer = []
     if (kind === 'page') {
       let found = pagePatterns.filter(([, p]) => p.test(path))
       if (!found.length) found = pagePatterns.filter(([, p]) => p.test(asDeveloperPage(path)))
-      answer = found.map(([p]) => pageHit.get(p)).find(Boolean)
+      answer = found.map(([p]) => [p, pageHits.get(p)])
     } else if (kind === 'route') {
-      answer = routePatterns.filter(([, p]) => p.test(path)).map(([r]) => routeHit.get(r)).find(Boolean)
+      answer = routePatterns.filter(([, p]) => p.test(path)).map(([r]) => [r, routeHits.get(r)])
     }
     cache.set(touch, answer)
     return answer
   }
 
   const reasons = {}
+  const reached = new Map()
   for (const spec of specs) {
     // Measures by hand; playwright.config.ts leaves it out.
     if (spec.startsWith('cypress/e2e/_perf/') && !hit.has(spec)) continue
-    const own = first(reach(uses, [spec]))
-    const reason = own
+    const reason = first(reach(uses, [spec]))
       ?? (touches.has(spec) ? null : 'not in the last full pass')
-      ?? touches.get(spec)?.map(hitBy).find(Boolean)
       ?? (catalog && /['"](pt|de)(-\w+)?['"]/.test(texts.get(spec) ?? '') ? catalog : null)
     if (reason) reasons[spec] = reason
+    const found = new Set((touches.get(spec) ?? []).flatMap(behind).flatMap(([, hits]) => hits))
+    if (found.size) reached.set(spec, found)
+  }
+
+  // Which of the changed files are shared pieces, and what each one draws that a spec can name.
+  const reachedBy = (file) => [...reached.values()].filter((found) => found.has(file)).length
+  const sharedPieces = new Set(relevant.filter((f) => INTERFACE.test(f) && texts.has(f) && reachedBy(f) > specs.length * SHARED_FROM))
+  const drawn = [...sharedPieces].flatMap((f) => marksIn(texts.get(f)).map((mark) => [mark, f]))
+  const words = new Map()
+  const wordsIn = (f) => words.get(f) ?? words.set(f, new Set(texts.get(f)?.match(/[\w-]+/g))).get(f)
+  const waiting = []
+  for (const [spec, found] of reached) {
+    if (reasons[spec]) continue
+    const own = [...found].find((f) => !sharedPieces.has(f))
+    const written = own || !drawn.length ? [] : [...reach(uses, [spec])].map(wordsIn)
+    const named = drawn.find(([mark, f]) => found.has(f) && written.some((w) => w.has(mark)))
+    if (own) reasons[spec] = own
+    else if (named) reasons[spec] = `${named[1]}, which it names`
+    else waiting.push(spec)
+  }
+
+  // The rest only meet a shared piece: enough of them for every screen that has it.
+  const screens = new Map([...reached.keys()].map((spec) => [spec, new Set(
+    touches.get(spec).filter((t) => t.startsWith('page ')).flatMap(behind).filter(([, hits]) => hits.some((f) => sharedPieces.has(f))).map(([p]) => p),
+  )]))
+  const seen = new Map()
+  const see = (spec) => { for (const page of screens.get(spec) ?? []) seen.set(page, (seen.get(page) ?? 0) + 1) }
+  for (const spec of Object.keys(reasons)) see(spec)
+  const lacking = (spec) => [...screens.get(spec)].filter((page) => (seen.get(page) ?? 0) < SPECS_PER_PAGE).length
+  while (waiting.length) {
+    const best = waiting.reduce((a, b) => (lacking(b) > lacking(a) ? b : a))
+    if (!lacking(best)) break
+    waiting.splice(waiting.indexOf(best), 1)
+    reasons[best] = `${[...reached.get(best)][0]}, ${SPECS_PER_PAGE} specs per screen`
+    see(best)
   }
   const apiTests = files.filter((f) => /^(tests\/api|server\/(api|routes))\/.*\.ts$/.test(f))
   const api = relevant.includes('vitest.api.config.ts') || !!first(reach(uses, apiTests)) || relevant.some((f) => /^(tests\/api|server)\//.test(f))
-  return { all: false, specs: Object.keys(reasons), api, reasons }
+  return { all: false, specs: specs.filter((s) => reasons[s]), api, reasons, left: waiting.length }
 }
 
 /** One text file per spec, or one folder of them per machine. */

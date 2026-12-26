@@ -197,26 +197,13 @@ function inviteMeta(i: InviteRow) {
 const importedNames = ref<{ name: string; count: number }[]>([])
 const linkTarget = ref<Record<string, string>>({})
 async function loadImportedNames() {
-  const counts: Record<string, number> = {}
-  const PAGE = 1000
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
-      .from('appointments')
-      .select('practitioner_name')
-      .is('practitioner_id', null)
-      .not('practitioner_name', 'is', null)
-      .is('deleted_at', null)
-      // A fixed order: pages of an unordered read can repeat or skip rows.
-      .order('id')
-      .range(from, from + PAGE - 1)
-    if (error) {
-      showToast(error.message, 'error')
-      return
-    }
-    for (const a of data ?? []) counts[a.practitioner_name!] = (counts[a.practitioner_name!] ?? 0) + 1
-    if (!data || data.length < PAGE) break
+  // Counted by the database: there can be tens of thousands of them.
+  const { data, error } = await supabase.rpc('unlinked_practitioner_names' as never)
+  if (error) {
+    showToast(error.message, 'error')
+    return
   }
-  importedNames.value = Object.entries(counts).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
+  importedNames.value = (data ?? []) as { name: string; count: number }[]
 }
 // A name already promised to someone by a pending invite. Accepting it only
 // takes appointments nobody is linked to yet, so linking the name to anyone

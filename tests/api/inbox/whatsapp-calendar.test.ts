@@ -75,20 +75,20 @@ describe('The calendar inside WhatsApp', () => {
   it('is published at Meta by the switch, and answers its sign of life', () => {
     setUp((x) => {
       cy.task<any[]>('db:metaGraphStubFlowCalls').then((calls) => {
-        expect(calls.map((c) => c.step)).toEqual(['whatsapp_business_encryption', 'flows', 'connect', 'publish'])
-        expect(calls[1].body.endpoint_uri).toMatch(new RegExp(`/api/whatsapp/flow/${x.account.accountId}$`))
-        expect(calls[2].body.application_id).toBe('STUBAPP')
+        expect(calls.map((c) => c.step)).to.deep.eq(['whatsapp_business_encryption', 'flows', 'connect', 'publish'])
+        expect(calls[1].body.endpoint_uri).to.match(new RegExp(`/api/whatsapp/flow/${x.account.accountId}$`))
+        expect(calls[2].body.application_id).to.eq('STUBAPP')
       })
       screen(x, { action: 'ping' }).should('deep.eq', { data: { status: 'active' } })
       cy.request('/api/whatsapp/calendar').then(({ body }) => {
-        expect(body.on).toBe(true)
-        expect(body.types).toEqual([{ id: x.typeId, name: 'Seguimiento' }])
+        expect(body.on).to.eq(true)
+        expect(body.types).to.deep.eq([{ id: x.typeId, name: 'Seguimiento' }])
       })
       // Off and on again: what is published there serves.
       cy.request({ method: 'POST', url: '/api/whatsapp/calendar', body: { enabled: false } })
       cy.request('/api/whatsapp/calendar').its('body.on').should('eq', false)
       cy.request({ method: 'POST', url: '/api/whatsapp/calendar', body: { enabled: true } })
-      cy.task<any[]>('db:metaGraphStubFlowCalls').then((calls) => expect(calls.filter((c) => c.step === 'publish')).toHaveLength(1))
+      cy.task<any[]>('db:metaGraphStubFlowCalls').then((calls) => expect(calls.filter((c) => c.step === 'publish')).to.have.length(1))
     })
   })
 
@@ -105,30 +105,30 @@ describe('The calendar inside WhatsApp', () => {
     setUp((x) => {
       tapsChange(x).its('status').should('eq', 200)
       flowsSent().then((flows) => {
-        expect(flows).toHaveLength(1)
+        expect(flows).to.have.length(1)
         const token = flows[0].interactive.action.parameters.flow_token
         const ask = (from: string, data: Record<string, unknown>) => screen(x, { action: 'data_exchange', screen: from, flow_token: token, data })
 
         screen(x, { action: 'INIT', flow_token: token }).then((day) => {
-          expect(day.screen).toBe('DAY')
-          expect(day.data.practitioner).toBe(x.account.teamMemberId)
+          expect(day.screen).to.eq('DAY')
+          expect(day.data.practitioner).to.eq(x.account.teamMemberId)
           const chosen = day.data.max_date
           ask('DAY', { step: 'day', type: day.data.type, practitioner: day.data.practitioner, day: chosen }).then((hour) => {
-            expect(hour.screen).toBe('HOUR')
+            expect(hour.screen).to.eq('HOUR')
             const time = (hour.data.few ? hour.data.few_times : hour.data.many_times)[0].id
             const choice = { type: day.data.type, practitioner: day.data.practitioner, day: chosen }
             ask('HOUR', { step: 'hour', ...choice, few_time: time, many_time: time }).then((review) => {
-              expect(review.screen).toBe('REVIEW')
-              expect(review.data.moves).toBe(true)
+              expect(review.screen).to.eq('REVIEW')
+              expect(review.data.moves).to.eq(true)
               ask('REVIEW', { step: 'save', ...choice, time }).its('screen').should('eq', 'SUCCESS')
               // The button tapped twice.
               ask('REVIEW', { step: 'save', ...choice, time }).its('screen').should('eq', 'SUCCESS')
             })
           })
           visit(x.appointmentId).then((moved) => {
-            expect(moved.starts_at.slice(0, 10)).toBe(chosen)
-            expect(moved.practitioner_id).toBe(x.account.teamMemberId)
-            expect(moved.appointment_type_id).toBe(x.typeId)
+            expect(moved.starts_at.slice(0, 10)).to.eq(chosen)
+            expect(moved.practitioner_id).to.eq(x.account.teamMemberId)
+            expect(moved.appointment_type_id).to.eq(x.typeId)
           })
           cy.task('db:selectRows', { table: 'appointments', columns: 'id', match: { patient_id: x.patientId } }).should('have.length', 1)
 

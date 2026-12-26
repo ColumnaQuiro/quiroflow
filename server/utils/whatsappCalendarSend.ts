@@ -12,6 +12,7 @@ import { claimAutomaticConfirmation, claimStaffAlert, notifyStaffOfOnlineBooking
 import { automationEvent } from '~/server/utils/automationEngine'
 import { fireBookedWithoutStaff } from '~/server/utils/automationTriggers'
 import { sendInboxMessage } from '~/server/utils/inboxSend'
+import { settleOpenOffers } from '~/server/utils/receptionistOffers'
 import { noteInConversation } from '~/server/utils/receptionistSend'
 import { pushAppointmentEvent } from '~/server/utils/staffPush'
 import { storedMessageText } from '~/server/utils/storedMessageText'
@@ -199,7 +200,7 @@ export async function afterCalendarBooked(event: H3Event, service: Supa, { link,
   setTimeout(() => void tellCalendarBooked(event, service, link), TELL_AFTER_MS).unref?.()
   try {
     // The times she offered are no longer waiting for an answer.
-    await service.from('receptionist_offers').update({ status: 'booked', resolved_at: new Date().toISOString() }).eq('account_id', accountId).eq('conversation_key', link.sent_to_patient_id).eq('status', 'open')
+    await settleOpenOffers(service, accountId, link.sent_to_patient_id)
     const saved = await readSavedVisit(service, link, 'es')
     const { data: before } = wasAt ? await service.from('appointments').select('clinics(timezone)').eq('id', appointmentId).maybeSingle() : { data: null }
     const from = wasAt ? ` (antes ${clinicStamp(wasAt, before?.clinics?.timezone || DEFAULT_CLINIC_TIMEZONE)})` : ''

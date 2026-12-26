@@ -3,9 +3,7 @@ import type { H3Event } from 'h3'
 import type { Database } from '~/types/database.types'
 import { DEFAULT_CLINIC_TIMEZONE, addDaysToDate, clinicDateOf, clinicStamp, startOfLocalDate, wallClockToUtc } from '~/utils/clinicClock'
 import { choiceLanguage, type ChoiceLanguage } from '~/utils/cancellationReason'
-import { typeAsksForDeposit } from '~/utils/depositRelease'
 import { openBono } from '~/utils/patientReplyPrompt'
-import { offeredAppointmentTypes } from '~/utils/receptionistTypes'
 import type { AccountRegion } from '~/utils/money'
 import {
   calendarBonoLine,
@@ -24,6 +22,7 @@ import { accountRegionOf } from '~/server/utils/accountMoney'
 import { resolveWindow, saveAppointmentIfFree } from '~/server/utils/publicApiAppointments'
 import { loadPatientPractitioners, loadReceptionistCalendar, loadRepeatChanges, readAccountTypes, toConfig, toOfferedType } from '~/server/utils/receptionist'
 import { patientServiceClient } from '~/server/utils/receptionistAudit'
+import { calendarTypes, readChosenDay } from '~/server/utils/whatsappCalendarRules'
 import { MAX_DROPDOWN_OPTIONS, MAX_RADIO_OPTIONS, type CalendarScreen } from '~/server/utils/whatsappCalendarFlow'
 
 // What each screen of the calendar inside WhatsApp says and offers, and the
@@ -40,7 +39,6 @@ type AppointmentType = NonNullable<Awaited<ReturnType<typeof readAccountTypes>>[
 /** With nobody in particular: whoever has the time. */
 const ANYONE = 'any'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const DAY = /^\d{4}-\d{2}-\d{2}$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export interface CalendarSettings {
@@ -82,29 +80,6 @@ export async function loadCalendarSettings(service: Supa, accountId: string): Pr
     windowDays: data.whatsapp_calendar_window_days,
     noticeMinutes: data.whatsapp_calendar_notice_minutes,
   }
-}
-
-/**
- * The visits a patient may book here: the ones booked online by somebody who
- * has been before. Never a first visit, a class, one that asks for a deposit
- * (it is paid on a page this has no way to open) or one for children or
- * referrals, which need more than a day and a time.
- */
-export function calendarTypes<T extends Pick<AppointmentType, 'id' | 'name' | 'archived_at' | 'sort_order' | 'stage' | 'online_bookable_by' | 'for_minors' | 'for_referrals' | 'class_capacity'>>(
-  all: T[],
-  chosen: string[] | null,
-  bookedOnline: (type: T) => boolean,
-): T[] {
-  return offeredAppointmentTypes(all, chosen ?? []).filter(
-    (type) =>
-      bookedOnline(type) &&
-      !type.stage?.startsWith('first_visit') &&
-      type.online_bookable_by !== 'new_patients' &&
-      !type.for_minors &&
-      !type.for_referrals &&
-      type.class_capacity == null &&
-      !typeAsksForDeposit(type, 'online'),
-  )
 }
 
 export async function loadCalendarTypes(service: Supa, settings: Pick<CalendarSettings, 'accountId' | 'typeIds'>): Promise<AppointmentType[]> {
@@ -485,15 +460,6 @@ export interface FlowRequest {
   screen?: string
   data?: Record<string, unknown> | null
   flow_token?: string
-}
-
-/** What the phone sends for a chosen day: a date, or from older ones the milliseconds of its midnight. */
-export function readChosenDay(value: unknown): string | null {
-  if (typeof value !== 'string' && typeof value !== 'number') return null
-  const text = String(value)
-  if (DAY.test(text)) return text
-  if (!/^\d{12,13}$/.test(text)) return null
-  return new Date(Number(text)).toISOString().slice(0, 10)
 }
 
 /** The screen that answers a request from the phone. */

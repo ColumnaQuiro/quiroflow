@@ -48,6 +48,11 @@ function toOffer(row: OfferRow): StoredOffer {
   return { id: row.id, createdAt: row.created_at, slots: Array.isArray(row.slots) ? row.slots : [], typeName: row.type_name, moveVisitOn: row.move_visit_on, pinned: row.pinned === true, anyChiropractor: row.any_chiropractor === true, auto: row.auto === true }
 }
 
+/** The times offered are no longer waiting: a visit was booked another way. */
+export async function settleOpenOffers(service: any, accountId: string, conversationKey: string): Promise<void> {
+  await service.from('receptionist_offers').update({ status: 'booked', resolved_at: new Date().toISOString() }).eq('account_id', accountId).eq('conversation_key', conversationKey).eq('status', 'open')
+}
+
 /** The conversation's open offer, if it has one still worth accepting. */
 export async function loadOpenOffer(service: any, accountId: string, conversationKey: string, now = new Date()): Promise<StoredOffer | null> {
   try {

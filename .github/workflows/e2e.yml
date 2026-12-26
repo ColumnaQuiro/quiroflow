@@ -184,7 +184,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for run in $(gh run list --workflow e2e.yml --event merge_group --status success --limit 5 --json databaseId -q '.[].databaseId'); do
+          for run in 51942528120; do
             gh run download "$run" -p 'touches-*' -D touches && break
           done || true
           find touches -name '*.txt' 2> /dev/null | wc -l

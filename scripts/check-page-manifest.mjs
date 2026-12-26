@@ -44,4 +44,14 @@ if (missing.length) {
   for (const page of missing) console.error(`  ${page}`)
   process.exit(1)
 }
+// A language's catalog is 400 KB that only its readers need. Marked for
+// prefetch, every server-rendered page has everyone download all of them
+// ('build:manifest' in nuxt.config.ts takes the mark off).
+const catalogs = Object.entries(manifest).filter(([key, chunk]) => /i18n\/\w+\.json$/.test(chunk.src ?? key))
+const prefetched = catalogs.filter(([, chunk]) => chunk.prefetch)
+if (!catalogs.length || prefetched.length) {
+  console.error(catalogs.length ? 'Language catalogs prefetched by every page:' : 'No language catalog found in the client manifest: has i18n/*.json moved?')
+  for (const [key] of prefetched) console.error(`  ${key}`)
+  process.exit(1)
+}
 console.log(`All ${pages.length} pages are in the client manifest.`)

@@ -183,6 +183,16 @@ export default defineNuxtConfig({
     },
   },
   hooks: {
+    // The Portuguese and German catalogs (i18n/*.json) are asked for only by
+    // someone using the app in that language (utils/uiCatalog.ts). Being a
+    // dynamic import of the entry, each was also a <link rel="prefetch"> on
+    // every server-rendered page: 800 KB, four times the entry itself,
+    // downloaded by people who read Spanish. check:page-manifest holds this.
+    'build:manifest'(manifest) {
+      for (const [key, chunk] of Object.entries(manifest)) {
+        if (/i18n\/\w+\.json$/.test(chunk.src ?? key)) chunk.prefetch = false
+      }
+    },
     // The developer portal lives at pages/developers/* but is published at
     // developers.quiroflow.com, where the URLs carry no /developers prefix.
     // Registering a prefix-free alias for each page means both hosts resolve

@@ -1,12 +1,14 @@
 import * as Sentry from '@sentry/nuxt'
 import { SENTRY_DATA_COLLECTION, scrubBreadcrumb, scrubEvent } from '~/utils/sentryPrivacy'
 import { isUnloadNoise, trackUnload } from '~/utils/sentryUnloadNoise'
+import { onlyPageSpeedAttributes } from '~/utils/pageSpeed'
 import { isChunkLoadError, newerBuildIsLive } from '~/utils/sentryStaleChunk'
 
 // Error monitoring in the browser. Off until NUXT_PUBLIC_SENTRY_DSN is set,
 // so local dev, CI and any deploy without it send nothing.
 //
-// Errors only: no tracing and no Session Replay. A replay of this app is a
+// Errors, and one timing per sampled screen (plugins/page-speed.client.ts). No
+// tracing and no Session Replay. A replay of this app is a
 // recording of patient records, and neither is needed to find a bug. What is
 // sent is scrubbed by utils/sentryPrivacy.ts.
 const config = useRuntimeConfig().public
@@ -36,6 +38,7 @@ if (config.sentryDsn) {
       return scrubEvent(event)
     },
     beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb),
+    beforeSendMetric: (metric) => ({ ...metric, attributes: onlyPageSpeedAttributes(metric.attributes ?? {}) }),
     ignoreErrors: [
       // Browser chatter, not ours.
       'ResizeObserver loop limit exceeded',

@@ -234,6 +234,12 @@ services:
       PGRST_DB_MAX_ROWS: 1000
       PGRST_DB_ANON_ROLE: anon
       PGRST_DB_POOL: 10
+      # Ten minutes instead of the default thirty. Each connection keeps the
+      # plan of every distinct query it has run, up to half a megabyte each
+      # once row-level security is expanded, and never lets one go. On working
+      # days that took the database from 650 MB free to under 90
+      # (20-23 Dec 2026). A new connection starts empty.
+      PGRST_DB_POOL_MAX_LIFETIME: 600
       PGRST_JWT_SECRET: ${JWT_SECRET:?}
       PGRST_APP_SETTINGS_JWT_SECRET: ${JWT_SECRET:?}
       PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY:-3600}

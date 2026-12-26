@@ -259,3 +259,4 @@ Antes de usarlo en producción:
   `check:crons-scheduled` hará fallar el siguiente deploy.
 - No se ha probado contra el sandbox real de GoCardless: solo contra el
   servidor falso.
+

@@ -58,7 +58,10 @@ describe('Official public holidays', () => {
       cy.task('db:updateRows', { table: 'clinics', values: { holidays_loaded_through: `${lastYear - 1}-12-31` }, match: { id: account.clinicId } })
       runCron()
       officialClosures(account.clinicId).then((rows) => {
-        expect(rows.map((r) => r.public_holiday)).to.deep.eq(madrid.slice(1).map((h) => h.date))
+        // Once Christmas is past, the one removed by hand belongs to that year
+        // too, so a year arriving for the first time brings it like the rest.
+        const expected = madrid.filter((h) => h.date !== first.date || h.date >= `${lastYear}-01-01`)
+        expect(rows.map((r) => r.public_holiday)).to.deep.eq(expected.map((h) => h.date))
       })
       cy.task<{ holidays_loaded_through: string }[]>('db:selectRows', { table: 'clinics', columns: 'holidays_loaded_through', match: { id: account.clinicId } }).its('0.holidays_loaded_through').should('eq', HOLIDAYS_KNOWN_THROUGH)
     })

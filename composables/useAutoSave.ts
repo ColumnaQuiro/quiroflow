@@ -44,6 +44,14 @@ export function useAutoSave(opts: {
 }) {
   const state = ref<AutoSaveState>('saved')
   const message = ref('')
+  // How many saves made on purpose (`run`) are on their way. This, and not
+  // whether anything is being saved, is what disables the buttons that ask for
+  // one: pressing a button takes the focus off whatever had it, that starts an
+  // auto-save, and a button disabled by it between the press and the release
+  // never gets its click. Nothing needs protecting from the auto-save either,
+  // since `run` queues behind it.
+  const asked = ref(0)
+  const acting = computed(() => asked.value > 0)
 
   let timer: ReturnType<typeof setTimeout> | undefined
   let retryTimer: ReturnType<typeof setTimeout> | undefined
@@ -123,6 +131,7 @@ export function useAutoSave(opts: {
    */
   function run(fn: () => Promise<AutoSaveOutcome>): Promise<AutoSaveOutcome> {
     clearTimers()
+    asked.value += 1
     const next = queue.then(async () => {
       state.value = 'saving'
       let outcome: AutoSaveOutcome
@@ -133,7 +142,7 @@ export function useAutoSave(opts: {
       }
       apply(outcome)
       return outcome
-    })
+    }).finally(() => { asked.value -= 1 })
     queue = next.catch(() => {})
     return next
   }
@@ -179,5 +188,5 @@ export function useAutoSave(opts: {
     window.removeEventListener('online', onOnline)
   })
 
-  return { state: readonly(state), message: readonly(message), flush, run, resolve }
+  return { state: readonly(state), message: readonly(message), acting, flush, run, resolve }
 }
